@@ -17,8 +17,8 @@ ADR-035 moves operational and planning state into same-repository `refs/arc/*` b
 `state-storage` cohort carries the program and its storage-coupling register. Before building on tracked placement,
 notes-keyed state, append-only history or delivery machinery, find the mechanism's register row: a coupled mechanism
 with no row is a gap to capture, not a license to build. Delivery stays paused; delivery and review work runs ahead only
-as Errands that pass the cohort's pull-forward filter. Land by `RELEASE-GATES` § Landing rules (`archive.cadence:
-manual`).
+as Errands that pass the cohort's pull-forward filter. The cutover landed on 2026-11-30 (#1410) and closed 26 register
+rows; `archive.cadence` now reads `with-integration`, so read `RELEASE-GATES` § Landing rules as revised after it.
 
 **An Owner-accepted review terminus does not yet bind — it is dropped when the Candidate advances and cannot cover
 frontline at all, so compose the Owner's "review is done" decision by hand and never let the gate re-ask:**
@@ -45,14 +45,14 @@ inverse error is as live: `DEV-RULES.PROJECT` was once assumed not to ship, and 
 into a file that does not install deletes it for every project. `CANONICAL_SKILLS` is a second hand-kept list on the
 same seam. Re-derive per region rather than trusting a carried count.
 
-**Do not route anything into the tracked `ATOMIC-INBOX`; hold homeless atomics in `USER-INBOX`:**
-_Remove when: the project inbox has a concurrency-safe, non-hotspot storage/materialization model and the
-`shared-inbox-model` posture has explicitly re-enabled promotion — not merely when that WU merges._
+**Do not route anything into the project `ATOMIC-INBOX`; hold homeless atomics in `USER-INBOX`:**
+_Remove when: the `shared-inbox-model` posture has explicitly re-enabled promotion — not merely when that WU
+merges._
 _Id:_ `a84df9d5`
 
-Parallelism GA made the tracked shared atomic inbox a high-churn multi-writer surface. Until its replacement is safe
-under several concurrent work units and errands, leave it empty and do not add, promote, flush, or route entries there.
-Use explicit `_Hold: true` entries in the identity-global `USER-INBOX` as the interim durable-until-ready buffer.
+The project inbox is no longer a tracked file: the cutover (2026-11-30) moved it into the store. Promotion into it stays
+off until `shared-inbox-model` settles its posture, so leave it empty and do not add, promote, flush, or route entries
+there. Use explicit `_Hold: true` entries in the identity-global `USER-INBOX` as the interim durable-until-ready buffer.
 
 **Derive an Errand's review routing with the recipe below until `arc review resolve` takes `routingFacts`:**
 _Remove when: `review-request-contracts` ships `D4.4` — `arc review resolve` accepts `routingFacts` and derives the
@@ -85,19 +85,6 @@ _Id:_ `a0bf8e37`
 `docs/` (the site, its demos and GIFs) lags on purpose and gets updated all at once near 1.0 by `docs-content-sweep`.
 Don't read it as evidence of current behavior, plan or make edits there, or flag that it's stale. Stage content the
 sweep will need through `arc-inbox` with `WU_Target: docs-content-sweep`. The root `README.md` is not part of `docs/`.
-
-**Under the landing bridge, a singleton's own Candidate record commits after hosted review reopen its applicability
-— expect `covered` re-asks, and commit a convergence attestation before re-running the checkpoint:**
-_Remove when: `cutover-flip` moves Candidate records off the branch (register keys 34 and 45 — a singleton's own
-record writes, and record writes that complete only through a code commit)._
-_Id:_ `45ca02a4`
-
-A commit that changes the Candidate record other than by the selection itself (the Completion Notes commit, the focused
-convergence attestation) moves the head, and `arc review status` returns `resolve-review-applicability` over the same
-residual, so the Owner chooses `covered` again; a commit carrying only that selection settles. `integrate-work-unit`
-Step 10's `candidate-convergence-pending` arm leaves the attestation staged, and the checkpoint then refuses
-`dirty-worktree`: commit it (`chore(arc): record focused convergence for <wu>`) and push before the re-run. Each such
-commit restarts CI.
 
 **When a verification run's only Windows failures are in tests the work unit did not change, each already captured in
 `USER-INBOX § Errand`, rerun the failed jobs once without asking. If the same case fails twice, stop for the Owner:**
@@ -156,5 +143,24 @@ record that evidence; keep the one forced merge gate at convergence verification
 converged head. In `projection-worktrees` the per-fix forced gates ran 13 times, about 293 run-minutes with the store
 suites, 38 of their runs repeating a pass on the identical tree. The stale text is reconciled as its own change on
 `main` once `cutover-flip` lands, since the flip rewrites the neighboring hunks.
+
+**When every failing case in a hosted CI run is a time-limit failure, rerun the failed jobs once without asking.
+If the same case fails twice, stop for the Owner:**
+_Remove when: the capture "Set test time limits from measured hosted durations, not case by case" (`6bd28353`,
+`USER-INBOX § Work Unit`) lands, or a project rule replaces this one._
+_Id:_ `2789f9f4`
+
+Owner rule, 2026-11-29. Name the failed attempt beside the pass, and leave the limits unchanged. A failure of any other
+kind in the run stops as usual. On 2026-11-30 the Owner allowed three further reruns for one case, once, for the
+cutover's merge; that widening ended with it.
+
+**The pre-flip personal files are kept in `~/dev/agents/arc-framework/runs/cutover-flip/window/`:**
+_Remove when: the Owner says they are no longer needed._
+_Id:_ `d143f1fb`
+
+`kept-primary/` holds the inbox and working memory as they were before the import, including the 94 "Removed:" inbox
+tombstones and the working-memory ones, which the store does not carry; `kept-workspace/` holds twelve work units'
+pre-flip workspace folders. The old notes are at the local ref `refs/retired-notes/arc/user/andrew`. Sixteen captures
+that were held for five live units moved from the inbox to those units' inbound records at the import.
 
 ---
