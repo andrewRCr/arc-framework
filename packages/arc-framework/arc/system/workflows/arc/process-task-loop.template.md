@@ -138,7 +138,7 @@ selector. `canonicalize-provisional` resumes the matching delivery-entry route. 
      including any advisory companions they invoke, still fire at their ordinary boundaries.
      Complete only the specified work — write each task's completion note and run the quality request after it, then
      continue without waiting for approval. Leave the completion notes written, quality gates passing, and changes
-     uncommitted and unsaved (user decides commit boundaries when they return). The range's tasks stay open until
+     uncommitted (user decides commit boundaries when they return). The range's tasks stay open until
      item 5 applies their approved closes and deferrals. The cursor stays on the first open task and the notes carry
      the progress. Under
      `arc.commitInterlock ∈ {on-task-approval, on-workflow}`, deferred review
@@ -342,27 +342,36 @@ selector. `canonicalize-provisional` resumes the matching delivery-entry route. 
      calls for the batch. If the increment contains only deferrals or tasks already closed, go directly to the save
      below.
 
-     **Approved completions.** For an increment with no tracked file changes, run `arc task close <ids> --state-only`
-     with the approved completion IDs and go directly to the save below. When the increment needs a commit, follow the
-     commit interlock. Under `arc.commitInterlock: manual`, committing remains an explicit user-invoked action. Under
+     **Approved completions.** Close each approved completion whose work changed no tracked file with
+     `arc task close <ids> --state-only`, naming those IDs, and leave them out of every commit's close. When no approved
+     completion remains, go directly to the save below. When the rest of the increment needs a commit, follow the commit
+     interlock. Under `arc.commitInterlock: manual`, committing remains an explicit user-invoked action. Under
      `on-task-approval` (or `on-workflow`, which subsumes it), the commit-interlock releases on task approval per
      [Configurability Architecture Strategy][config-arch] § Session interlocks. Invoke the
      [arc-commit skill][arc-commit-skill] for its simple-vs-complex path decision and format methods.
 
-     **The commit closes the task.** Where `taskCommit` routes to the wrapper, commit with
-     `arc release commit --close`, which commits and then closes the cursor's task. Name the IDs (`--close=<ids>`)
-     for a deferred range, a batched parent, or a noncursor task. Use the approved completion IDs if the batch
-     included any deferrals. Put the flag on a split's last commit when using default capture. On the raw route, run
-     `arc task close <ids>` right after the commit. Follow the complex path's capture instructions when it applies.
-     When the wrapper's commit lands and its close fails, retry only the `arc task close <ids>` it names. Then save
-     the increment's state:
+     **The commit closes the task.** Where `taskCommit` routes to the wrapper, commit with `arc release commit --close`,
+     which commits and then closes the cursor's task. Name the IDs (`--close=<ids>`) for a deferred range, a batched
+     parent, or a noncursor task. Name only the approved completions the commit carries if the batch included any
+     deferrals or state-only closes. Put the flag on a split's last commit when using default capture. Default capture
+     records every commit on the branch that no task has captured yet, so use it only when those are exactly this
+     increment's commits; when an earlier commit, such as an incidental one, is still uncaptured, commit without the
+     flag and run `arc task close <ids> --commit <sha>` for each commit the tasks own. On the raw route, run
+     `arc task close <ids>` right after the commit. Follow the complex path's capture instructions when it applies. When
+     the wrapper's commit lands and its close fails, retry only the `arc task close <ids>` it names. Then save the
+     increment's state:
 
      ```bash
      arc save
      ```
 
      If close or save refuses, surface the condition and apply the reported remedy. Continue when the remedy completes
-     that step or the command succeeds on retry.
+     that step or the command succeeds on retry. A successful save can still leave a file's edit unstored, so inspect
+     `arc status --json` after it. Require a ready projection with no `files` or `copies` entries for the task list or
+     any notes edited in the increment, and no unresolved ARC conflict blocks in those files. Report outstanding
+     conditions, finish pending edits, and apply any reported remedies. Recover the intended edits from each aside copy
+     before removing it. Resolve conflict blocks in place and remove their markers and any resolve-by-hand line. Then
+     repeat the save and the status check; the step is complete only when the task list's edit is stored.
 
      A deferred delivery-member scale closeout is the bounded exception to ordinary advancement. In manual mode, stop
      for the explicit commit invocation. In an auto-fire mode, commit on approval. After that commit lands, return to
