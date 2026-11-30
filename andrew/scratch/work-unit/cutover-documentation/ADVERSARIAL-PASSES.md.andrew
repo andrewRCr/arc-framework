@@ -895,3 +895,6 @@ round 2 repairs, covered by the post-settle reread.
   that stop before a save; `151c6ff5` (§ Errand): the Markdown lints' refusals on projected records name no remedy.
 - **Checks:** markdownlint and underwrap clean on the three files, `lint:md:descriptors` clean.
 - **Hashes:** task list `9dd019dc449d…`, notes `139e454d5ec8…`, spec `5905cb1ebc3d…`.
+- **After the PM's correction (1:07 pm CT):** notes § Grounding basis states that activation waits for the
+  known-corrections Errand series and that the list is audited again for every file the series changed. Lint clean,
+  `arc check increment` 3 passed; notes `b781a38ea108…`.
