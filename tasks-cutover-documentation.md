@@ -35,9 +35,8 @@ which every later rewrite and amendment points to.
           allows either landing order, so an absence it explains is not a failed claim.
 
     - `[ ]` **1.1.c Check each ‡ claim by § 9's list**
-        - § 1: `template-contributing.md` still says "ownership of tracked state" in both copies; `buildPostJoinMessage`
-          (`src/commands/join.ts`) still has the two messages § 1 describes, the one where state is kept off the branch
-          naming the store, session-init, and the meta.
+        - § 1: `buildPostJoinMessage` (`src/commands/join.ts`) still has the two messages § 1 describes, the one where
+          state is kept off the branch naming the store, session-init, and the meta.
         - § 2: `.arc/system/.internal/manifest.json` is still tracked (`git ls-files`), and the archive is laid
           read-only and opened one file at a time with `arc edit` (its help, and `archive-work-unit.md`).
         - § 3: each symbol the six statements and four behaviors cite still does what the statement says, read in
@@ -74,8 +73,8 @@ which every later rewrite and amendment points to.
           `STATUS.USER` and ROADMAP as files, `plan/` branches, artifacts described as committed or tracked, `git mv`
           archival, the auto-merge lane, and `archive.cadence: manual` as this repository's setting.
         - The corpus is every tracked document outside `docs/` and outside the kinds the Non-Goals leave unsearched
-          (workflows, methods, skills, rules, templates, briefs, and help text), plus their two exceptions: the files
-          holding § 6's lane links and phrases, and `template-contributing.md`.
+          (workflows, methods, skills, rules, templates, briefs, and help text), plus their one exception: the files
+          holding § 6's lane links and phrases.
         - Mark each hit in scope or name the Non-Goal or rule that leaves it. An ADR hit goes to task 1.3.
 
     - `[ ]` **1.2.b The concept read**
@@ -339,8 +338,7 @@ _Design decisions:_ The rules every rewrite follows are in `notes-cutover-docume
 ### `[ ]` **3.6 The remaining shipped passages, comments, and project documents — § 1**
 
 - _Goal:_ Every other in-scope passage outside the ADRs and the project's strategies reads true of the store: the
-  smaller shipped strategies, `TECHNICAL-OVERVIEW.md`, the root `README.md`, two configuration comments, and
-  `template-contributing.md`'s sentence.
+  smaller shipped strategies, `TECHNICAL-OVERVIEW.md`, the root `README.md`, and two configuration comments.
 
     - `[ ]` **3.6.a The smaller shipped strategies**
         - `strategy-task-list-formatting.md`'s tracked artifacts, and each passage the inventory lists in
@@ -359,9 +357,6 @@ _Design decisions:_ The rules every rewrite follows are in `notes-cutover-docume
           names no command and points to `strategy-state-storage.md` for how a clone publishes or moves what it has.
         - `branch.protection`: drop backlog capture committing to the base branch.
         - Targeted edits: afterwards, `diff` of the two copies shows only this project's overrides.
-
-    - `[ ]` **3.6.d `template-contributing.md`, in both copies**
-        - "ownership of tracked state" becomes "ownership of project state", as the contributor brief says.
 
 ### `[ ]` **3.7 `arc join`'s message says where personal context lives — § 1**
 
@@ -560,8 +555,8 @@ text points at exists, and both totals match the recipe.
       in-scope documents from shipped text, its hooks and skills included, each resolving. Run `lint:arc:links`.
     - Recompute both totals from the recipe at this head, and run `arc check segment`.
     - Before the merge approval, the re-run in `notes-cutover-documentation.md` § At landing starts from that recorded
-      commit, covers what differs between it and the tree that merges, and runs tasks 4.2.b's and 5.3.a's ownership
-      checks again there.
+      commit, covers what differs between it and the tree that merges, and runs task 4.2.b's and task 5.3.a's
+      ownership checks again there.
 
 ## **Phase 6:** Verification
 
@@ -592,8 +587,8 @@ merge commit, and their publication are its evidence.
   record in its ADR.
 
 - `[ ]` No heading the shipped text points at is missing, no in-scope text links to § Auto-Merge Lane, no workflow
-  phrase § 6 names still names the lane, the lock's links resolve, `template-contributing.md` says "ownership of project
-  state", and the notes-concurrency strategy opens with § 5's note while notes sync still ships.
+  phrase § 6 names still names the lane, the lock's links resolve, and the notes-concurrency strategy opens with § 5's
+  note while notes sync still ships.
 
 - `[ ]` `arc join`'s message and both configuration comments read as § 1 says, and the tests that pin the rewritten
   text pass on it.
