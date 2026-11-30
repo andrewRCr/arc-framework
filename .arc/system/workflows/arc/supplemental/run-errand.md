@@ -231,7 +231,8 @@ remote base all name the same exact head. Any tracked change continues through t
    **Author check.** The composed facts make the author self-review required for an `unknown`, `sensitive`, or
    `code-bearing` change set. Then, before resolving either lane, apply [code-review's author check][code-author-check]
    over the aggregate diff against the base branch with this Errand's verification and `standalone (code review)`
-   context, and push its approved fixes before either lane resolves.
+   context, and push its approved fixes. After any fix, compose the facts again over the pushed head, so both lanes
+   resolve on the final change set.
 
    Resolve frontline, then the pre-PR standard lane. Follow only the driver's typed `state` / `nextAction`:
 
