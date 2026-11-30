@@ -852,3 +852,26 @@ round 2 repairs, covered by the post-settle reread.
   systemic capture); the archive-timing row blocks the cohort's closeout for every member until the Owner amends its
   fate. J5, J6: the approval-time re-run consumes inputs the earlier tasks do not preserve or re-test.
 - **Loop:** three fix checks, seven findings each; five of round 3's trace to round 2's repairs of § At landing. Recommended: settle after these fixes, with no round 4.
+- **Owner decision (12:00 pm CT 2026-11-30):** J1–J7 approved as proposed, J2 included; the loop settles with no
+  round 4.
+- **Evidence re-read at landed `main` (`62ebc321b8`, #1410's merge):** `archive-store.ts`, `subject-meta.ts`,
+  `cohort-doc.ts`, `push.ts`, `push-tracking.ts`, `sync-state-leg.ts`, `repository.ts`, `errand-adoption.ts`,
+  `integrate-work-unit.md`, `verify-work-unit.md`, and `drain-inbox.md` are unchanged from `2faaba6c9a`;
+  `runTaskClose` now takes `stateOnly`, which closes a task with no capture, so J5 holds.
+- **Performed:**
+    - J1, J2: notes § At landing, "Before any member's archive": every member's integration stops for the Owner before
+      `arc archive` while the cohort line stands, with the reason (`runStoreArchive` reads the inventory inside the
+      call); the archive-timing row reads "Decision required", its fate the Owner's. "When" names the stop.
+    - J2, J3: the cohort line names the saves after the merge and before teardown, and the stop for every member. "Who
+      carries it" states the residual: the merged-PR tail reads neither marker, and the saves then run from the
+      primary checkout.
+    - J4: the line stays until the saves' publication confirms; "Publication" removes it with its own save and
+      `arc sync`, confirmed the same way.
+    - J5: task 5.5 records the commit searched under § Inventory at the landed head; "Before the merge approval" starts
+      from it.
+    - J6: "Before the merge approval" runs 4.2.b's and 5.3.a's ownership checks again on the merging tree, a head note
+      coming off this branch when the notes removal cut the file; task 5.5's last bullet follows.
+    - J7: "Publication" drops "A failed or blocked push publishes nothing"; a retry runs `arc sync` alone.
+    - Checks: markdownlint and underwrap clean on both files, `lint:md:descriptors` clean, `arc check increment` 3
+      passed. The projection saved both records during the check.
+    - Hashes: task list `690732978518…`, notes `6d7c1661f32b…`, spec `dd9ba5f3c083…` (unchanged).
