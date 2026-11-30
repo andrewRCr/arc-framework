@@ -875,3 +875,23 @@ round 2 repairs, covered by the post-settle reread.
     - Checks: markdownlint and underwrap clean on both files, `lint:md:descriptors` clean, `arc check increment` 3
       passed. The projection saved both records during the check.
     - Hashes: task list `690732978518…`, notes `6d7c1661f32b…`, spec `dd9ba5f3c083…` (unchanged).
+
+### Audit at landed `main` before activation (2026-11-30)
+
+- **Basis:** `main` at `62ebc321b8` (#1410's merge), after the flip's deletion commit and this checkout's conversion.
+  Author grounding audit, not an independent pass.
+- **Checked:** every symbol, test and test name, heading, workflow step, configuration comment, and lane link or phrase
+  the task list and notes cite, and each of the specification's 22 symbol-to-file citations. All hold except A1.
+  `arc edit` is absent at this head, as planned: `projection-team-scale` brings it.
+- **A1 (fix before starting, spec-level):** `template-contributing.md` no longer says "ownership of tracked state" in
+  either copy (the flip rewrote the paragraph, already at `2faaba6c9a`: `9babe61c7f`, `af57a4d11a`), and the contributor
+  brief no longer says "ownership of project state"; `framework-sync.test.ts` pins the rewritten paragraph.
+- **Owner decision (1:02 pm CT):** drop the item everywhere; the template returns to the Non-Goals' unsearched kinds.
+- **Performed:** spec Non-Goals (one exception), § 1's bullet, § 9's § 1 line, User-facing impact, and Success
+  Criterion 6; task 1.1.c's § 1 claim, 1.2.a's corpus, 3.6's Goal, 3.6.d removed, and the matching success criterion;
+  notes § Grounding basis records this audit. Author spec-review over the five changed clauses: no findings. Suite
+  coherence and post-settle reread: one wording fix in task 5.5.
+- **Captures (Owner-approved friction):** `a96b746f` (§ Work Unit, `TBD`): automatic projection saves versus workflows
+  that stop before a save; `151c6ff5` (§ Errand): the Markdown lints' refusals on projected records name no remedy.
+- **Checks:** markdownlint and underwrap clean on the three files, `lint:md:descriptors` clean.
+- **Hashes:** task list `9dd019dc449d…`, notes `139e454d5ec8…`, spec `5905cb1ebc3d…`.
