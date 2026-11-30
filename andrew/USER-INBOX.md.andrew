@@ -1204,43 +1204,6 @@
 
 - _Captured during:_ `project-manager.ARC`, at the arc-offload staged-index deploy (Owner), 2026-11-17.
 
-### `[ ]` **Resolve a `Context:` footer's task list under `active/current/`**
-
-- _Observation:_ the commit check resolves a `Context: tasks-<name>.md` footer by searching `active/` without
-  recursion and `completed/` with it (`SEARCH_ROOTS`, `lib/commit-check/artifact-resolver.ts`). At `cutover-flip`'s
-  head (`9d7f885774`), `layout.active` defaults to `nested` (`lib/config/schema.ts`), so the current work unit's task
-  list projects at `.arc/active/current/` (`lib/layout/projection.ts`), and the resolver can't find it. Once the flip
-  lands, every task commit's footer would warn `footer.artifact-not-found` (`lib/commit-check/policy.ts`). The flip's
-  spec § 7.1 doesn't list the resolver, and `cutover-tracked-state-removal`'s spec leaves the footer grammar's
-  behavior alone, so neither change fixes it.
-
-- _Approach:_ search `active/` recursively for task lists, as the design family already does, and add a resolver test
-  for a task list under `active/current/`. Searching recursively also finds today's flat `active/` task lists, so the
-  change can land on `main` before the flip. The flat search was deliberate (`77830e6812`, "keep task artifact lookup
-  flat"), and `__tests__/integration/commit-check-artifact-resolver.test.ts` pins it ("does not resolve task artifacts
-  nested beneath active"), so the Errand revisits that reason and changes the test.
-
-- _Files:_ `packages/arc-framework/src/lib/commit-check/artifact-resolver.ts` and its unit test.
-
-- _Captured during:_ `cutover-tracked-state-removal`'s task generation (census against the flip's head), 2026-11-17.
-  Routed as an Errand to land before `cutover-flip` merges (Owner).
-
-- _Sequencing:_ the flip's first canary, run once the window closes, in place of that placement (Owner, 2026-11-25,
-  10:55 am).
-
-- _Settled approach (`primary.ARC`, 2026-11-25; it replaces the recursive search above):_ add `active/current` as a
-  second flat root for task lists, beside `active`. After the flip each checkout lays other units' records at
-  `active/in-flight/<slug>/`, so a recursive search would accept a footer naming another unit's list. Flat roots find
-  only the checkout's own list, which keeps `77830e6812`'s rule and its pinned test, and `active` still covers
-  `layout.active: flat`. One entry in `SEARCH_ROOTS.tasks` and its doc comments; in the test, one row finding `tasks` in
-  `active/current` and one case where a list at `active/in-flight/<other>/` is not found. Recheck against the landed
-  head before opening; read at `02ae93bc98`, not run.
-
-- _Remind:_ `true`
-
-- _Created:_ `2026-11-17`
-- _Id:_ `3da75fdb`
-
 ### `[ ]` **Make `errand.e2e`'s fake `gh` run on Windows, and add `errand.e2e` to the hosted Windows list**
 
 - _Created:_ `2026-11-17`
