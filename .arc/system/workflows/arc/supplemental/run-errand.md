@@ -228,12 +228,10 @@ remote base all name the same exact head. Any tracked change continues through t
 
    Findings rounds use `arc check increment` for this Errand and `standalone (code review)` as their commit context.
 
-   **Author check.** Before resolving either lane, invoke `arc review frontline resolve -` with the composed facts as
-   `changeSet`, `invocation: { "mode": "inherit" }`, and the target's `{ kind, baseRef, diffBaseSha, headSha }`
-   projection, and read `payload.routing.decision.authorSelfReview`, which every result state carries. When it is
-   `required`, apply [code-review's author check][code-author-check] over the aggregate diff against the base branch
-   with this Errand's verification and `standalone (code review)` context, and push its approved fixes before either
-   lane resolves.
+   **Author check.** The composed facts make the author self-review required for an `unknown`, `sensitive`, or
+   `code-bearing` change set. Then, before resolving either lane, apply [code-review's author check][code-author-check]
+   over the aggregate diff against the base branch with this Errand's verification and `standalone (code review)`
+   context, and push its approved fixes before either lane resolves.
 
    Resolve frontline, then the pre-PR standard lane. Follow only the driver's typed `state` / `nextAction`:
 
