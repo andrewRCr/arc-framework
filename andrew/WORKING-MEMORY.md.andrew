@@ -20,15 +20,6 @@ with no row is a gap to capture, not a license to build. Delivery stays paused; 
 as Errands that pass the cohort's pull-forward filter. Land by `RELEASE-GATES` § Landing rules (`archive.cadence:
 manual`).
 
-**Under `with-integration`, do not invoke the final integration checkpoint as a pre-archive probe; an archived
-singleton with a stale publication boundary currently has no typed exit:**
-_Remove when: `cutover-flip` lands, moving a work unit's own records off its branch (register key 34)._
-_Id:_ `69b885a2`
-
-Dormant here: this repository runs `archive.cadence: manual`. Under `with-integration`, the checkpoint refuses
-`lifecycle-incomplete` before archival and `unsafe-reconcile` between a local ceremony commit and its push, and a
-singleton's post-archive `candidate-publication-required / resume-pre-publication` has no continuation.
-
 **An Owner-accepted review terminus does not yet bind — it is dropped when the Candidate advances and cannot cover
 frontline at all, so compose the Owner's "review is done" decision by hand and never let the gate re-ask:**
 _Remove when: `review-source-authority` lands the durable terminus (routed to its draft, "Make an Owner-accepted
@@ -77,38 +68,6 @@ the five caller-owned judgments plus what `handlers/review.ts` (~1476) supplies 
 `resolveReviewRouting` and `projectStandardReviewObligation` in a scratch `.mts` under `packages/arc-framework` — a
 `.ts` at the repository root loads as CommonJS and fails on top-level await — then pass the facts unchanged as
 frontline's `changeSet` and the projection as `standardReview`. Never hand-write the projection or its rubric identity.
-
-**`arc errand merge` takes `lane: "auto"` when `arc review planning-lane` reports `planning`:**
-_Remove when: `cutover-flip` lands: its workflow rewrite drops the prose that arms on `planning`._
-_Id:_ `0f99061e`
-
-The planning-lane classifier answers `planning` or `reviewed`, but the merge request's lane is `auto` or `reviewed`
-(`scripts/integration/errand-merge.ts`); `run-errand` says a `planning` result selects the auto-merge lane without
-naming the value. Passing `planning` through refuses — harmlessly, nothing changes — and costs a re-approval, so map
-it to `auto` by hand. A workflow fix would take the reviewed lane for a mechanism the cutover deletes, so it waits.
-
-**An Errand-close `nextOffer` can name a capture an open Errand already holds — resume that Errand in its own
-checkout, never open it again:**
-_Remove when: `cutover-flip` lands, and the Errand queue (contract D11) replaces execute-bound marks._
-_Id:_ `85f94a6d`
-
-`resolveExecutionNextOffer` (`lib/user-sync/execution-offer.ts`) offers the first execute-bound `USER-INBOX` capture,
-and an Errand opened `--from-inbox` keeps its capture marked until it closes, so the offer can name one already in
-flight; no check in `arc errand open` was found refusing a second Errand from that capture. Check the roster for an
-open Errand whose origin entry matches before accepting.
-
-**When `arc errand open` refuses `role-conflict` on the free primary right after a close, fast-forward `main` and
-retry — it is not an active transient:**
-_Remove when: `errand-launchpads` settles how a restored checkout stays fresh at base, or `cutover-flip` lands, so
-the base branch no longer carries lifecycle placement._
-_Id:_ `4c015896`
-
-`arc errand close` restores the primary with `git checkout <base>` and never advances it
-(`lib/errand/terminal-occupancy.ts`). When a sibling work unit archived on the remote meanwhile, the stale local base
-still carries its active meta, whose branch fails topology corroboration, so `open` refuses with "settle or leave the
-active transient" though no marker or Errand identity exists. Confirm with `npx arc locus` that no transient holds the
-checkout, then fast-forward a clean `main` from `origin/main` and retry the same open. The capture targeting
-`errand-launchpads` (`USER-INBOX § Work Unit`) holds the evidence.
 
 **Before the cutover, run an `arc decompose` retirement by the procedure in `RELEASE-GATES` § Decomposition until
 the cutover — a procedure for how a cut runs, not a hold on decomposing:**
@@ -186,26 +145,6 @@ _Id:_ `bc30ebb4`
 
 Moved out of the identity root on 2026-11-10 (Owner), under the host conventions' § Where agents write, so a citation
 by name alone resolves there.
-
-**Don't run `arc user load` or `arc user pull` while `arc user save` lists `USER-INBOX.md` under "Skipped files" — its
-notes copy is stale, and a load overwrites the live inbox:**
-_Remove when: `cutover-flip` lands and retires user notes._
-_Id:_ `07382dea`
-
-`arc user save` skips any file over 256 KB, and `arc user status` then advises a load: ignore that hint while the inbox
-is skipped (it was 148 KB after the 2026-11-10 housekeep). `arc sync` only saves and pushes notes, so it is safe. Leave
-`arc user push`'s refusal on 48 orphaned notes; the flip deletes the remote notes ref.
-
-**In the flip's own checkout, follow the rewritten workflows, and where a store verb refuses `unsupported`, take the
-pre-flip step its remedy names:**
-_Remove when: `cutover-flip` merges._
-_Id:_ `c515f492`
-
-Owner decision, 2026-11-13. The flip's checkout runs the in-repo implementation under its override until the merge, but
-from the first commit of its workflow rewrite its `.arc/` text names `arc task close`, `arc task defer`, `arc save`,
-`arc handoff write`, `arc inbox`, and `arc route`, each of which refuses `unsupported` there. Take the step the refusal's
-remedy names instead, such as marking tasks by hand, committing state, or writing SESSION-NOTES by hand. The flip's spec
-(§ 3.1) makes every such remedy name that step concretely.
 
 **Review-fix rounds follow #1350's rule in `code-review.md`, not `prepare-work-unit.md`'s forced merge gate before
 each `full`-scope fix's replay:**
