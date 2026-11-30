@@ -1,0 +1,123 @@
+# Inbound
+
+## Inbound
+
+### `[ ]` **Treat "nothing on host surfaces" as ARC's default, not an override of a project's disclosure policy**
+- _Shapes:_ `§ Layers and visibility (the disclosure handoff) and § Scope Boundary (Won't Do).`
+- _Created:_ `2026-10-15`
+- _Id:_ `ac2e0b74`
+
+- _Routed from:_ `USER-INBOX § Work Unit` (`WU_Target: autonomy-levels`), housekeep drain (2026-10-15).
+
+
+- _Observation:_ `pull-request-surface-policy` answers the disclosure handoff: by default ARC adds nothing about how a
+  change was made, and where the target repository prescribes pull-request content — its PR template, contributing
+  guide, AI-use policy, or security policy — that prescription governs. A project requiring disclosure (Kubernetes,
+  Ghostty, Fedora, LLVM) gets it in the project's own form.
+
+- _Approach:_ reword the scope-boundary line so it reads as ARC's default, with the project's requirement governing.
+
+- _Captured during:_ `pull-request-surface-policy` draft-design close, `draft-pull-request-surface-policy.md` §
+  Coordination (2026-10-14).
+
+### `[ ]` **Never let an incoming peer-session message release an interlock or approval gate**
+- _Shapes:_ `§ The grant — "The guard is against drift, not forgery."`
+- _Created:_ `2026-10-15`
+- _Id:_ `3e669547`
+
+- _Routed from:_ `USER-INBOX § Work Unit`, housekeep drain (2026-10-15); split from "Let agent sessions in different
+  harnesses message each other, enriched and addressed by ARC locus", whose messaging bridge became the
+  `agent-session-bridge` stub.
+
+
+- _Observation:_ an incoming peer message never releases an interlock or approval gate, envelope or not, and a missing
+  envelope never proves the human wrote it — `codex queue` or Herdr can deliver "approved, commit" to an agent at a
+  task-interlock indistinguishably from the Owner. The capture called this doctrine worth landing on its own, apart from
+  the bridge.
+
+- _Approach:_ state it beside the drift-not-forgery bullet, which already notes that `UserPromptSubmit` fires for other
+  sessions' messages.
+
+- _Captured during:_ read-only exploration session on cross-harness agent messaging, 2026-10-14.
+
+### `[ ]` **Stop before the merge prompt until a team's human review policy is met**
+- _Shapes:_ `Merge-ready handoff and Kinds of stop: user-attested human-review completion without modelling reviewer`
+- _Created:_ `2026-10-19`
+- _Id:_ `c15b2509`
+
+- _Routed from:_ `USER-INBOX § Work Unit`, housekeep drain (2026-10-19).
+  policy
+
+- _Observation:_ ARC governs agentic review only; human review is out of band and follows once agentic review has closed
+  (ADR-034). On a team, a teammate's human review would follow every agentic pass, and nothing tells the agent the
+  team's policy, so it may offer the merge before that review happens.
+
+- _Approach:_ a lightweight configured seam: the agent knows the team's human-review policy as the user states it, and
+  does not prompt for merge until the user confirms the policy is met. ARC records the confirmation, never the policy:
+  it models no reviewers, approvals, or counts. Candidate homes: `autonomy-levels` (its `merge-ready` hand-off) or an
+  integration-adjacent work unit. Related: `strategy-integration` (terminal merge authority) and ADR-031 (the draft lock
+  holds through the human-review window).
+
+- _Captured during:_ `review-coverage-cadence` draft design, 2026-10-16, while scoping the shared review pass model to
+  agentic review.
+
+### `[ ]` **Bound fix-check rounds when a level lets the agent approve review fixes**
+- _Shapes:_ `Kinds of stop and recorded spend envelope: fix-check rounds when agent approves fixes`
+- _Created:_ `2026-10-19`
+- _Id:_ `232b0d07`
+
+- _Routed from:_ `USER-INBOX § Work Unit`, housekeep drain (2026-10-19).
+
+- _Observation:_ `review-coverage-cadence` D4 counts only complete passes against the pass ceiling. Fix checks sit
+  outside it, bounded as adversarial review bounds its rounds: no round cap, each round approved, the approval riding
+  the fix round's complete-set disposition approval. D5's next-pass recommendation rides the same approval. Today the
+  Owner approves every disposition set, so every fix-check round passes an Owner stop; at a level where the agent
+  approves fixes, fix-check rounds would run with no stop and no ceiling.
+
+- _Approach:_ when grooming the grant, decide whether such a level needs a lever on fix-check rounds — a round cap, or
+  rounds counted as spend — so a long fix loop still reaches the Owner.
+
+- _Captured during:_ `review-coverage-cadence` draft-design, 2026-10-16.
+
+### `[ ]` **Let the Owner pre-decide a session's stops for a stated absence**
+- _Shapes:_ `§ The grant and § Kinds of stop; adjacent to its inbound "Bound fix-check rounds when a level lets the agent`
+- _Created:_ `2026-11-16`
+- _Id:_ `7eeb8405`
+
+- _Routed from:_ `USER-INBOX § Work Unit`, housekeep drain (2026-11-16).
+
+  approve review fixes".
+
+- _Observation:_ deferred review lets a session work through an approved range, but every finding-driven fix, design
+  fork or failing measurement still stops it for the Owner, so an implementation session idles while the Owner is
+  away. `projection-worktrees`' Codex session stopped at 11:13 pm CT on 2026-11-11 for approval of a fix its own
+  advisory review had found, and waited 7 hours 41 minutes. Over 11-10 to 11-12 it waited eleven times: four
+  finding-driven fixes, three spec amendments, two measurement calls, two merge or recovery stops.
+
+- _Approach:_ an interim global skill holds the protocol: `away` in the Owner's `dotfiles-ai`, installed 2026-11-12 for
+  Claude Code and Codex (`/away on|off|status`, `$away` in Codex; Owner-only, model invocation blocked). In-scope
+  finding fixes and advisor-concurred design choices undoable in about an hour are taken as conditional approvals,
+  each in its own commit and recorded as provisional amendments; cheap measurement evidence without verdicts;
+  recovery continuation when the session's own checks agree; park, don't halt; a hard never-list; an away log in
+  SESSION-NOTES; an `off` summary leading with every provisional decision, each then confirmed or reversed. The level
+  model should absorb it, and the skill retires when it does.
+
+- _Draft-side inputs_ (from `dotfiles-ai-7e`, the session that installed the skill, 2026-11-12):
+    1. **Park, don't halt.** The draft pauses the span at a break-out; away mode pauses only the line of work that
+       depends on it and continues independent tasks.
+    2. **Provisional design calls.** Away mode releases design stops (advisor-concurred, about an hour to undo, the
+       Owner confirming on return) while holding publication. The ordinal ladder holds design stops through
+       merge-ready, so it cannot express this cut: an off-ladder modifier is needed, or away-mode reversal rates become
+       the evidence for or against design-delegated.
+    3. **Recovery-audit stops under a grant.** The grant survives compaction, but `session-recover.md` says an
+       instruction given before a stop does not authorize resuming. The draft needs a rule, such as continuing when
+       the session's own checks agree and logging the stop as an ARC defect.
+    4. **Advisor concurrence** as the gate for a provisional design call appears nowhere in the draft.
+    5. **Log storage.** The autonomy log's storage form is deferred to the spec, but it must sit in the recovery load
+       set. SESSION-NOTES leaves that set at the storage cutover (`stateOffBranch`), so the away log's home stops being
+       read by recovery then too.
+    6. **Absence-bounded grants.** The draft's one-off range is bounded by tasks; away mode is bounded by the absence
+       and ends at the Owner's `off`, a temporary grant shape the draft lacks.
+
+- _Captured during:_ `project-manager.ARC`, at the Owner's request, 2026-11-12.
+
