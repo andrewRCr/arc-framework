@@ -2800,6 +2800,27 @@
 - _Created:_ `2026-11-27`
 - _Id:_ `ca6e8276`
 
+### `[ ]` **Record the cutover window's outcomes against `cutover-flip`'s five deferred success criteria**
+- _Created:_ `2026-11-30`
+- _Id:_ `262eeab2`
+
+- _Observation:_ `cutover-flip`'s archived verification record (Task 7.1) lists five success criteria as superseded,
+  "deferred to the window", each naming the window step that proves it. The window ran on 2026-11-30 and every step
+  passed, but the unit was archived during it, so the record does not say so; the outcomes are only in the Owner's
+  decision log and in evidence kept outside the repository. What happened: the import landed and was published (364
+  refs; 1,080 records imported, 2 deliberately left, 26 superseded; the chain comparison and the recompute passed);
+  #1410 merged as `62ebc321b8` with parents `1a7c596190` and `c91487bb29`, after CI run 46448857992 passed at that
+  head on its fifth attempt and the last read passed; the 12 other live branches each took a deletion commit through
+  their own hooks and pushed; the primary and 11 linked checkouts were converted and materialized, and
+  `projection-team-scale`'s was left to its session, accepted by name; the notes ref was retired and every notes
+  writer refuses; `close` passed with no finding at 11:40 am CT.
+
+- _Approach:_ settle where a shipped unit's post-archive outcome is recorded (an addendum to its archived notes
+  through the store, or the `state-storage` cohort record), then write the five outcomes there against the criteria
+  the record names.
+
+- _Captured during:_ `cutover-flip`'s close (Owner, 2026-11-30).
+
 ## Work Unit
 
 ### `[ ]` **Start the right-sizing design from what verification through integration must keep**
