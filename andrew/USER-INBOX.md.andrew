@@ -3400,3 +3400,19 @@
 
 - _Captured during:_ `cutover-flip`'s pre-publication review (2026-11-27).
 
+### `[ ]` **Reconcile automatic projection saves with workflows that stop before a save**
+- _WU_Target:_ `TBD`
+- _Created:_ `2026-11-30`
+- _Id:_ `a96b746f`
+
+- _Observation:_ Any `arc` command's automatic projection work saves pending edits to projected records. During
+  `cutover-documentation`'s task-list finalize, `arc check increment` saved the task list and notes before the
+  `generate-tasks` pre-save interlock, whose text says to await direction "before the save and the meta update". The
+  interlock no longer bounds what it names: an edit is persisted by the next command whatever the approval state.
+
+- _Approach:_ Decide which side moves: check verbs run without saving (as `--skip-projection` does), or the workflows'
+  pre-save stops name what they still gate (the finalize verb, a commit, publication) rather than the save. Sweep the
+  planning workflows' interlocks either way.
+
+- _Captured during:_ `cutover-documentation` generate-tasks finalize, 2026-11-30 (Owner-approved friction capture).
+
