@@ -309,13 +309,26 @@ describe("command-input no-input matrix", () => {
   }
 
   it.runIf(process.platform === "linux").each([
-    { arm: "create-new", args: ["start", "store-progress", "--new"], label: "Spawning worktree..." },
-    { arm: "graduation", args: ["start", "store-progress"], label: "Spawning graduated worktree..." },
+    {
+      arm: "create-new",
+      args: ["start", "store-progress", "--new"],
+      labels: ["Spawning worktree...", "Worktree ready."],
+    },
+    {
+      arm: "graduation",
+      args: ["start", "store-progress"],
+      labels: ["Spawning graduated worktree...", "Worktree ready."],
+    },
+    {
+      arm: "in-place graduation",
+      args: ["start", "store-progress", "--here"],
+      labels: ["Graduating onto plan branch...", "Graduation complete."],
+    },
   ] as const)(
-    "renders one stable progress line while a no-input $arm start spawns its worktree in a TTY",
-    async ({ arm, args, label }) => {
+    "renders one stable progress line per step for a no-input store $arm start in a TTY",
+    async ({ arm, args, labels }) => {
       const cwd = await createProgressRepository();
-      if (arm === "graduation") {
+      if (arm !== "create-new") {
         const stubbed = await runArcNoTty(
           ["--no-input", "stub", "store-progress", "--commitment", "planned", "--priority", "P2", "--class", "Light"],
           cwd,
@@ -328,7 +341,7 @@ describe("command-input no-input matrix", () => {
       await trackSpawnedWorktrees(cwd);
 
       expect(result.exitCode, JSON.stringify(result)).toBe(0);
-      expectStableProgress(`${result.stdout}\n${result.stderr}`, [label, "Worktree ready."]);
+      expectStableProgress(`${result.stdout}\n${result.stderr}`, labels);
     },
   );
 
