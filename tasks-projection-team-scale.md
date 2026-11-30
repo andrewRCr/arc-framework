@@ -272,8 +272,10 @@ _Amended in:_ review-fix (A2). _Amended in:_ review-fix (A17).
 - _Goal:_ Where the flip landed before this change, the archive's errata convention has a person correct a shipped
   Release Notes Entry through `arc edit` and `arc save`; where it has not, the convention stays the flip's to write.
 
-- _Outcome:_ At merged base `a065b748e5908c2482329d101e52db0f6d052fb5`, the convention still names git history as
-  the lock. Its rewrite condition is false, so both workflow copies stay unchanged.
+- _Outcome:_ At merged base `a065b748e5908c2482329d101e52db0f6d052fb5`, the convention still named git history as
+  the lock, so the rewrite waited. The flipped `main`, merged at `0c179de643`, carries the flip's in-place convention
+  naming no `arc edit`, so the condition holds. `5672de90c4` rewrites both workflow copies: an erratum opens the
+  archived meta with `arc edit`, edits its Release Notes Entry, then saves with `arc save`.
 
 ### `[x]` **3.5 No archived edit lost silently** — validate exit criterion at segment scope
 
