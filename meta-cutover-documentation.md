@@ -5,7 +5,7 @@
 | `Planning` | `andrew`  | `plan/cutover-documentation` | `Heavy`   | `P1`         |
 
 - **Cohort:** `state-storage/storage-cutover`
-- **Depends On:** `cutover-flip`
+- **Depends On:** [none]
 
 - **Origin:** [internal] — the `storage-cutover` cut (2026-11-03)
 - **Design:** `spec-cutover-documentation.md`
