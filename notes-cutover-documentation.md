@@ -72,41 +72,47 @@
 - **When:** after this change merges, in `integrate-work-unit.md` Step 11 before `arc teardown`, from the checkout that
   integrated it, or from the primary checkout once that one is torn down. Under `archive.cadence: with-integration` the
   archive runs before the merge and the merge approval can be redirected, so none of the saves below is made before the
-  merge, and an integration left unmerged makes none. Integration follows this section from its start: the check
-  before an archive, the re-run before the merge approval, and the saves after the merge.
+  merge, and an integration left unmerged makes none. Integration follows this section from its start: the stop
+  before any member's archive, the re-run before the merge approval, and the saves after the merge.
 - **Who carries it:** verification records the landing criterion's `[~]` deferral and leaves two markers, each
   pointing to this section:
     - a `## Errand` capture in the Owner's personal inbox, written through `arc-inbox` with its reminder set: "Make the
       post-merge saves of `cutover-documentation`";
     - one line saved to the Coordination section of `cohort-storage-cutover.md`: "`cutover-documentation`'s saves after
-      its merge are pending (its notes' § At landing). The cohort does not close until they read back and publish; a
-      member whose archive would close it stops for the Owner first."
+      its merge, made before its teardown, are pending (its notes' § At landing). The cohort does not close until they
+      read back and publish; while this line stands, every member's integration stops for the Owner before
+      `arc archive`."
 
   Session-init reads that cohort record for every active member (`resolveActiveCohortDocPath`,
   `lib/session-init/cohort-doc.ts`), this unit's own resumes included, so a sibling's integration and a resume of this
-  one each meet the line at their start, whatever the capture's age. The saves run from these markers. Once every save
-  reads back, one more save removes the cohort line before publication, and the capture is removed only once the remote
-  holds them.
-- **Before an archive that would close the cohort:** while the cohort line stands, a member's integration whose archive
-  would close `storage-cutover` stops for the Owner before `arc archive`: this unit's own when every other member has
-  shipped, or a sibling's after this unit archived. The archive would close the cohort (`prepareObservedCohorts`,
+  one each meet the line at their start, whatever the capture's age. The saves run from these markers. The line stays
+  until the saves' publication confirms, and the capture until the remote holds the saves (Publication, below).
+  Integration's merged-PR tail reads neither marker, so a session that enters it directly, as a same-session finalize
+  pass does, can tear its checkout down first; the saves then run from the primary checkout.
+- **Before any member's archive:** while the cohort line stands, every member's integration stops for the Owner before
+  `arc archive`, this unit's own included. The stop covers every member, not only the one whose archive would close
+  `storage-cutover`: `runStoreArchive` reads the lifecycle inventory inside the call, so two members that each see the
+  other open can archive in turn, and the second closes the cohort (`prepareObservedCohorts`,
   `lib/work-unit/verbs/archive-store.ts`; `archive-work-unit.md` Step 3) while rows its closeout criteria require stay
-  open until the saves after the merge; the cohort's archive-timing row already holds that order as the Owner's
-  decision. If the Owner has the archive run first, the closeout's Follow-up names this section, and the saves open the
-  closed record with `arc edit`.
+  open until the saves after the merge. The cohort's archive-timing row reads "Decision required", and its fate is the
+  Owner's to settle for the cohort. If the Owner has the closing archive run first, the closeout's Follow-up names this
+  section, and the saves open the closed record with `arc edit`.
 - **Before the merge approval:** re-run both parts of the inventory over every in-scope document that differs between
-  the tree task 5.5 searched and the tree that merges, the head composed with the base the integration checkpoint
+  the commit task 5.5 recorded and the tree that merges, the head composed with the base the integration checkpoint
   observed, and recompute both totals on that tree. A hit holds the merge approval until it is corrected on this branch
-  or carries a scope reason.
+  or carries a scope reason. On the same tree, run task 4.2.b's and task 5.3.a's ownership checks again for each of the
+  tracked-state and notes removals that tree holds, with the outcome each task names; a head note already added comes
+  off this branch when the notes removal cut the file.
 - **Each save:** open the record as task 5.4 recorded, with `arc edit <path>` first for an archived one; make the edit;
   run `arc save`; then read the record back and confirm the replacement text stands. A closure names this change's
   merge commit as its witness. A save already read back is not made again, so a resumed session continues from the
   first save that does not read back.
 - **Publication:** after the last save reads back, run `arc sync` from the same checkout and confirm that the state
   push reports "State pushed." or "State already current on its remote." (`handlers/sync-state-leg.ts`); either means
-  the remote holds the saves, the second after a retry whose earlier push the remote accepted. A failed or blocked push
-  publishes nothing: retry `arc sync` alone, never the saves. A skipped push means no state remote is designated, and
-  stops for the Owner. The capture stays until the remote holds the saves.
+  the remote holds the saves, the second after a retry whose earlier push the remote accepted. After a failed or blocked
+  push, retry `arc sync` alone, never the saves. A skipped push means no state remote is designated, and stops for the
+  Owner. Once the push confirms, one more save removes the cohort line, and `arc sync` publishes that removal, confirmed
+  the same way. The capture stays until the remote holds the saves.
 - **Conditions:** a save whose condition fails is not made, and the session stops for the Owner. An item § 5 names
   that its unit's plan has not taken comes back to the Owner, and so does the append-only transfer while
   `history-policy`'s draft still assigns the change elsewhere or that unit has moved past its draft; the row stays as
