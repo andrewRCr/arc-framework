@@ -412,75 +412,78 @@ _Amended in:_ review-fix (A2). _Amended in:_ review-fix (A17).
   explicitly opened or settled by an authorized route (A1); superseded by A2, whose admission rule records no
   requirement to open
 
-- `[ ]` With a symbolic link or a nested checkout placed at a folder above an archive path between two commands, for an
+- `[~]` With a symbolic link or a nested checkout placed at a folder above an archive path between two commands, for an
   opened path, an opened new path awaiting adoption, an unfinished recording, and an entry naming an aside copy, each
   command that selects it (a start, a refresh, a fan-out, `arc save`, `arc sync`, the removal check, and the persist and
   release steps) leaves it untouched, keeping its entry, opening, recording, and copies, and reports it with its remedy,
   the removal check answering `unobservable`; a folder link made between the selection and a change is refused at that
-  path's change while the command finishes its other paths; and after the repair the next command finishes each (A2)
+  path's change while the command finishes its other paths; and after the repair the next command finishes each (A2);
+  superseded by A17
 
-- `[ ]` A waiting edit, at its path or in an aside copy, waits, is put back at its path where its copy's path has not
+- `[~]` A waiting edit, at its path or in an aside copy, waits, is put back at its path where its copy's path has not
   moved on, named with spec § 4's remedy, and never reaches the store, by plain `arc save`, `arc sync`'s restoration, a
   refresh, a later command's settlement of the copy, and the persist and release steps; a refresh's replace guard that
-  meets a forced edit takes it in (spec § 7.1); an unfinished recording or a landing not yet laid finishes at plain
-  `arc save` without an opening; and once `arc edit` opens the file, `arc save` lands a waiting edit at its path, one
-  put back there included (A2)
+  meets a forced edit takes it in (spec § 7.1); an unfinished recording or a landing not yet laid finishes at plain `arc
+  save` without an opening; and once `arc edit` opens the file, `arc save` lands a waiting edit at its path, one put
+  back there included (A2); superseded by A17
 
-- `[ ]` With a symbolic link or a nested checkout placed at a folder above an archived file whose record the store then
+- `[~]` With a symbolic link or a nested checkout placed at a folder above an archived file whose record the store then
   removes or moves, each command's refresh leaves the path and its entry untouched and reports the path once, and the
-  first command after the repair removes the file, or moves it to the record's new path (A4)
+  first command after the repair removes the file, or moves it to the record's new path (A4); superseded by A17
 
-- `[ ]` An opened archived file's save, Markdown or text, stopped after its journal's commit, resolves at the next
+- `[~]` An opened archived file's save, Markdown or text, stopped after its journal's commit, resolves at the next
   command that reaches it: where the store accepted the write, its acceptance is recorded from the retained input
   without a second submission; where it did not, the edit is sent again; and where the store's history cannot answer,
   the file is held with its remedy and resolves after the repair. An opened new file's adoption stopped after the store
-  accepted it is recorded the same way, by the persist and release steps too, while the removal check over it names
-  `arc save` (A3)
+  accepted it is recorded the same way, by the persist and release steps too, while the removal check over it names `arc
+  save` (A3); superseded by A17
 
-- `[ ]` An ordinary command's attachment of an opened archive path to an existing record, stopped after the store
-  accepted it, is recorded at the next command without a second submission (A5)
+- `[~]` An ordinary command's attachment of an opened archive path to an existing record, stopped after the store
+  accepted it, is recorded at the next command without a second submission (A5); superseded by A17
 
-- `[ ]` `arc edit` whose write-bit change meets a folder that became a symbolic link or a nested checkout, or a file
+- `[~]` `arc edit` whose write-bit change meets a folder that became a symbolic link or a nested checkout, or a file
   replaced since its inspection, refuses with its remedy and leaves the path unopened and read-only; after the repair,
-  `arc edit` opens it (A6)
+  `arc edit` opens it (A6); superseded by A17
 
-- `[ ]` An unfinished recording whose retained input copy no longer matches its recorded bytes withholds the file with
+- `[~]` An unfinished recording whose retained input copy no longer matches its recorded bytes withholds the file with
   its remedy and leaves its bytes as they are; once the file is deleted, the next command lays the stored record, which
-  holds the accepted input, and the removal check passes (A8)
+  holds the accepted input, and the removal check passes (A8); superseded by A17
 
-- `[ ]` `arc edit` whose write-bit change meets a folder that became a symbolic link or a nested checkout, or a file
+- `[~]` `arc edit` whose write-bit change meets a folder that became a symbolic link or a nested checkout, or a file
   replaced since its inspection by anything but a symbolic link, refuses with its remedy and leaves the path unopened
   and read-only, opening it after the repair; one that finds the file deleted, or replaced by a link, refuses with the
-  remedy to restore the file and keeps the opening (A9)
+  remedy to restore the file and keeps the opening (A9); superseded by A17
 
-- `[ ]` An own-checkout save stopped after the store accepts an opened archive file's displaced edit records the
-  receipt on retry without resending the same copy and input, keeping any different bytes available as an edit (A10)
+- `[~]` An own-checkout save stopped after the store accepts an opened archive file's displaced edit records the receipt
+  on retry without resending the same copy and input, keeping any different bytes available as an edit (A10); superseded
+  by A17
 
-- `[ ]` A write-bit refusal over a changed parent or replacement withdraws the opening this invocation set and
-  preserves an earlier opening and the replacement's mode. After repair, retry opens the file. A missing file, a
-  leaf link, or a failed mode change on the authorized file keeps the opening and names a repair (A11)
+- `[~]` A write-bit refusal over a changed parent or replacement withdraws the opening this invocation set and preserves
+  an earlier opening and the replacement's mode. After repair, retry opens the file. A missing file, a leaf link, or a
+  failed mode change on the authorized file keeps the opening and names a repair (A11); superseded by A17
 
-- `[ ]` After a stop before the first lay's link, a journaled Markdown or text input completes from its restored
-  original copy without resubmission after a timestamp change. A touched, accepted text adoption still takes its
-  newer peer rendering on retry, and a revert after an installed rendering remains an edit (A12)
+- `[~]` After a stop before the first lay's link, a journaled Markdown or text input completes from its restored
+  original copy without resubmission after a timestamp change. A touched, accepted text adoption still takes its newer
+  peer rendering on retry, and a revert after an installed rendering remains an edit (A12); superseded by A17
 
-- `[ ]` A permission-denied destination stat during missing-copy finalization and a denied link in the no-index sweep
-  each preserve the blocked path's remaining recovery work. An accessible sibling settles and the blocked path
-  recovers after access is restored (A13)
+- `[~]` A permission-denied destination stat during missing-copy finalization and a denied link in the no-index sweep
+  each preserve the blocked path's remaining recovery work. An accessible sibling settles and the blocked path recovers
+  after access is restored (A13); superseded by A17
 
-- `[ ]` Archive enumeration and child stat refusals hold their own scopes. Rebuild records and retries incomplete
+- `[~]` Archive enumeration and child stat refusals hold their own scopes. Rebuild records and retries incomplete
   discovery, withholding and reporting an unindexed edit before advancing state. Sync and retirement settle accessible
-  copies and preserve held copies until a later command after repair (A14)
+  copies and preserve held copies until a later command after repair (A14); superseded by A17
 
-- `[ ]` An interrupted Markdown adoption holds an ambiguous rename-over edit, its opening, and both bases until
-  explicitly reconciled. Exercise the existing save resolution for both readable journal formats (A15)
+- `[~]` An interrupted Markdown adoption holds an ambiguous rename-over edit, its opening, and both bases until
+  explicitly reconciled. Exercise the existing save resolution for both readable journal formats (A15); superseded by
+  A17
 
-- `[ ]` Retry owed archive inventory across structural refusal, index reopen, and repair. Preserve the retry after
-  a returned alias disappears or a validated header outlives an unreadable partition. Verify classification and
-  reporting before state advances, with proved absence as a control (A16)
+- `[~]` Retry owed archive inventory across structural refusal, index reopen, and repair. Preserve the retry after a
+  returned alias disappears or a validated header outlives an unreadable partition. Verify classification and reporting
+  before state advances, with proved absence as a control (A16); superseded by A17
 
-- `[ ]` Criteria 14 to 29 no longer bind: the archive's commands keep no receipt, journal, path check, access or
+- `[x]` Criteria 14 to 29 no longer bind: the archive's commands keep no receipt, journal, path check, access or
   inventory hold, or waiting-edit rule of their own, and the storage contract's provenance, the index's entries, and the
   handling of a copy or a fault under `completed/` are those every projected root has (A17)
 
-- `[ ]` Ready for integration
+- `[x]` Ready for integration
