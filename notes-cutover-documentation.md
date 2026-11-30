@@ -53,9 +53,10 @@
   symbol, test and test name, heading, workflow step, configuration comment, and lane link or phrase they cite holds
   there, each specification symbol in the file it names. `arc edit` is not in the CLI at that head: the change that lays
   the archive read-only brings it, which tasks 1.1.a and 2.1 wait on.
-- Two files the list edits take corrections from an Errand series that lands after the flip and before the follow-ons
-  build: `integrate-work-unit.md`'s last step under manual archive, and `session-handoff.template.md`'s handoff for a
-  completed unit awaiting merge. Audit both against `main` once that series lands, not only at the flip's fixed head.
+- The Errand series of the flip review's known corrections lands after both canaries and before the follow-ons build,
+  and it corrects files the list edits, among them `integrate-work-unit.md`'s last step under manual archive and its
+  recovery from a host-side merge, and `session-handoff.template.md`'s handoff for a completed unit awaiting merge.
+  Activation waits for it. Once it lands, audit the list against `main` again for every file the series changed.
 
 ## Writing the shipped text
 
