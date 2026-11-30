@@ -15,9 +15,10 @@
 - **Current Workflow:** `generate-tasks`
 - **Last Completed:** [none]
 - **Next Task:** [none]
-- **Blockers:** [none]
+- **Blockers:** `cutover-flip`'s window, until it closes; the task list review's round 3 dispositions await approval
 
-- **Next Action:** [begin current workflow]
+- **Next Action:** generate-tasks, Finalize the task list — apply round 3's approved fixes, then the post-settle reread,
+  `arc check increment`, and the finalize commit
 
 - **PR URL:** [none]
 - **Completed:** [none]
