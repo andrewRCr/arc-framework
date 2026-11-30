@@ -45,9 +45,9 @@ _Editable in place until activation, then frozen; changes after that append: `Am
 
 - **`docs/`,** which stays stale until a single sweep before 1.0.
 - **Workflows, methods, skills, rules, templates, briefs, and help text.** The cutover rewrites them, and they are not
-  edited or searched here, with two exceptions: the links and phrases about the auto-merge lane that § 6 names, and one
-  sentence of `template-contributing.md` (§ 1). A false passage found in one of these files is routed as discovered
-  work. The brief's definition of a work unit stays as it is.
+  edited or searched here, with one exception: the links and phrases about the auto-merge lane that § 6 names. A false
+  passage found in one of these files is routed as discovered work. The brief's definition of a work unit stays as it
+  is.
 - **The errata convention and the relocatability rule,** which the archive workflow and the documentation-boundary rule
   already state for the store at the landed head.
 - **Prose that a later removal makes false by removing its subject.** Two such items are named in § 5.
@@ -81,8 +81,6 @@ includes:
   branch;
 - the links to § Auto-Merge Lane and the workflow phrases that name the lane (§ 6), in both copies of each file, where
   each remains;
-- the sentence of `template-contributing.md`, in both copies, that calls the contributor boundary "ownership of tracked
-  state" ‡, which will say "ownership of project state", as the contributor brief does;
 - the tests that pin any of this text, changed with it: `evidence-applicability-doctrine.test.ts`,
   `review-fix-release.test.ts`, `locus-methodology-contracts.test.ts`, `pr-lifecycle.test.ts`,
   `review-gate-workflows.test.ts`, `decompose-doctrine-contract.test.ts`, `unit/join.test.ts`, and
@@ -364,8 +362,7 @@ _ADR disposition:_ `none`; planning records.
 A ‡ claim is checked against the landed head before the build relies on it, and a claim that no longer holds is
 corrected by amendment before the text is written:
 
-- § 1: the inventory itself, taken at that head, the sentence of `template-contributing.md`, and `arc join`'s two
-  messages.
+- § 1: the inventory itself, taken at that head, and `arc join`'s two messages.
 - § 2: the manifest's tracking, and whether the archive is laid read-only and opened with `arc edit`.
 - § 3: the six statements' code and the four behaviors, and the `promoteOrdinaryErrand` refusal.
 - § 4: the clause list's answers, whose words are written from the landed code, and the two amendments to ADR-035 that
@@ -413,8 +410,7 @@ final head.
 ### User-facing impact
 
 Projects that install ARC receive one new strategy and rewritten ones. Other text they receive changes too: `arc join`'s
-message, two configuration comments, one sentence of `template-contributing.md`, and the links and phrases about the
-auto-merge lane that § 6 names.
+message, two configuration comments, and the links and phrases about the auto-merge lane that § 6 names.
 
 ### Security and privacy
 
@@ -430,8 +426,8 @@ public repository's readers are not misled about personal state.
 4. The new ADR is Accepted with its six statements and four behaviors, and each was checked at the landed head.
 5. Every sentence the closing read marks has a row or a stated reason, and every row carries its record.
 6. No heading the cutover's shipped text points at is missing, and no in-scope text links to § Auto-Merge Lane. No
-   workflow phrase § 6 names still names the lane, the lock's links resolve, `template-contributing.md` reads as § 1
-   says, and the notes strategy opens with the note of § 5 while notes sync still ships.
+   workflow phrase § 6 names still names the lane, the lock's links resolve, and the notes strategy opens with the note
+   of § 5 while notes sync still ships.
 7. `arc join`'s message and both configuration comments read as § 1 says, and the tests § 1 names pass on the new
    text.
 8. Both register rows closed by this unit are closed, the isolation row and the append-only row by its transfer, and the
