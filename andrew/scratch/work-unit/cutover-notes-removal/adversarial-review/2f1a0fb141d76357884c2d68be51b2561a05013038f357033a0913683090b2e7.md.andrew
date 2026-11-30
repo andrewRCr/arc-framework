@@ -1,0 +1,122 @@
+```yaml
+findings:
+  - title: The new landing edge on the tracked-state removal is not in the meta's `Depends On` field, and the cohort record still contradicts it
+    severity: major
+    locus: "§ 7 ordering bullet: (`Depends On: cutover-tracked-state-removal`, D2). Also D2, § Alternatives, Cross-cutting § Rollout, and § Open Questions."
+    evidence: >-
+      `.arc/active/meta-cutover-notes-removal.md:8` still reads `**Depends On:** cutover-flip`. `git diff HEAD --stat --
+      .arc/active .arc/backlog` shows only the spec as changed, so no meta edit is pending.
+      `cohort-storage-cutover.md:31` says "Each member's `Depends On` edges are the source of truth". The same file
+      still says "four follow-ons in parallel after it" (line 11) and "no general first-among-follow-ons order remains"
+      (lines 44-47), and gives notes removal as `_Consumes:_ cutover-flip` only (line 262).
+      `create-spec.md` finalize step 3 (lines 300-307) rewrites Design, Class, and the stage pointer, never `Depends On`,
+      so finalizing will not add the edge either. ARC's tooling reads the meta field, not the spec: the dependency
+      reconcile in `lib/work-unit/side-effects/discharge-dep-edges.ts` and `store-dependency-rows.ts`, and the
+      readiness check in `assess-start-readiness.md`.
+    rationale: >-
+      The F3 fix rests on an Owner decision recorded as a `Depends On` edge, but the edge exists only in the spec's
+      prose. The meta field the cohort calls the source of truth, and the cohort's coordination record, both still say
+      this change lands in parallel with the tracked-state removal. Any reader or tool that schedules from them will
+      see no ordering, and nothing in the planned workflow will add one.
+    fails: "Propagation and completeness: a governed site the rule never reached, in the upstream chain."
+
+  - title: § 7 says only a merge and a check rerun remain once the tracked-state removal lands, but held deletions remain too
+    severity: minor
+    locus: "§ 7 ordering bullet, \"verified and ready when it lands, so what remains then is merging `main` and rerunning the checks\" (lines 569-571), against § 7's within-change bullet (lines 585-586) and § 6's third run."
+    evidence: >-
+      On this branch the import, `arc user open`, and their suites exist until `main` carries the tracked-state removal.
+      At `8dcf8562e3`, `__tests__/helpers/store/import-fixture.ts:133-134`, `store-ref-import-notes.test.ts:44,46,74`, and
+      `cutover-window-fixture.test.ts:21` call `runUserSave`, `runUserLoad`, and `writeNote`. The import itself imports
+      § 4's list (`lib/store/ref/import/personal-notes.ts:4`, `personal-recent-notes.ts:4-5`, `personal-disk.ts:8`).
+      `handlers/user.ts:268` calls `reconcileRetiredSubdirsStandalone`.
+      Those deletions can therefore only happen after the merge. That set includes `runUserSave`, which writes
+      `.sync-state.json` (`commands/user/save-load.ts:192`), so part of Goal 4 waits too. § 6's third run says so ("the
+      deletions they held back go"). § 7's within-change bullet names only the deletions held "for the import's and the
+      window tooling's suites", not those held for the import's own source or for `arc user open`'s call.
+    rationale: >-
+      The bullet understates the work left after the sibling lands, and the Owner is told to weigh exactly that when
+      deciding whether to drop the edge. The narrower within-change bullet could also lead the task list to defer only
+      the suite-held deletions.
+    fails: "New failure: an internal contradiction between § 7's ordering bullet and § 6 and § 7's within-change bullet."
+
+  - title: The dropped-edge fallback names Goal 4, § 2, and § 3 but leaves out Goal 2 and Success Criterion 5, whose import exceptions the change removed
+    severity: minor
+    locus: "§ 7 \"If the edge is dropped\" (lines 572-577). D2 (line 601) and § Alternatives' first D2 bullet (line 695): \"against Goal 4 and § 3\"."
+    evidence: >-
+      `runUserSave` writes the notes ref (`8dcf8562e3:packages/arc-framework/src/commands/user/save-load.ts:168`,
+      `io.writeNote(notesRef(identity), json, commit)`). In the dropped-edge case the import still reads notes refs
+      (`lib/store/ref/import/personal-recent-notes.ts`). The diff deleted the exceptions that covered this case from
+      Goal 2 and Success Criterion 5.
+      The fallback's amendment list also leaves out other places that would flip in that case: § 1's
+      "deletes before this change lands" class, § 2.3's `arc user open` bullet, and Cross-cutting § Security ("the import
+      deleted first").
+      The fallback also says "The tracked-state removal's specification expects that case". That text is in the
+      sibling's uncommitted working copy (`spec-cutover-tracked-state-removal.md` § 2.7, around lines 326-331, and the
+      Non-Goals bullet at lines 85-88). It is not in the committed `HEAD` version (§ 2.7 at lines 297-305 has no such
+      sentence).
+    rationale: >-
+      If the Owner drops the edge, an amender working from this list would keep the save/load core and still leave
+      Goal 2 and Success Criterion 5 contradicting it. The commitment the old version carried explicitly is lost. The
+      claim about the sibling spec rests on edits that are not committed.
+    fails: "New failure: a lost commitment. Behavioral grounding: the claim about the other artifact holds only in its uncommitted working copy."
+
+  - title: The F4 fix lists the carriers of the config settings but misses the session-init agenda document's `residual.config`
+    severity: minor
+    locus: "§ 2.9's new paragraph (\"they type `arc config status --session-init --json` and the `config` slot of both the session-init and the session-recover envelopes\"). Also Cross-cutting § User-facing impact (\"The visible changes are these\") and Success Criterion 3."
+    evidence: >-
+      `8dcf8562e3:packages/arc-framework/src/commands/agenda/schema.ts:113` types `residual.config` as
+      `probe(ConfigSessionInitResultSchema)` inside `SessionInitAgendaSchema`, which `arc agenda session-init` emits
+      (`cli.ts:1697`). It is registered as `session-init-agenda`, strict-current version 1
+      (`lib/session-envelope/registry.ts:90,142,157`). `__tests__/unit/agenda/registration.test.ts:17-24` asserts the
+      agenda contract's `$ref` to `config-session-init`. The strict settings schema
+      (`commands/config/status.ts:36-49`) requires all three keys.
+    rationale: >-
+      A third wire surface loses the three keys, and the list that names the carriers, and the list that claims to be
+      complete, both omit it. Under § 1's test rule, no golden or test is planned for it. The schema change itself
+      happens anyway because the type is shared. D5's "the session envelopes' `config` slot" can be read to cover the
+      notice. Graded minor, matching F4's own grade.
+    fails: "Propagation and completeness: the F4 fix leaves out one carrier."
+
+  - title: The narrow-channel paragraph names the start, plan, and Errand entries, but the housekeep and context entries pass the value too
+    severity: minor
+    locus: "§ 2.5's paragraph after the agenda sub-list (lines 353-358)."
+    evidence: >-
+      At `8dcf8562e3:packages/arc-framework/src/commands/agenda/signal-checkout.ts:22,26`, `compileCheckoutEntry` passes
+      `"notes"` to `compileSyncPrefix` and `compileCheckoutSessionOrientation`. That function serves
+      `compileHousekeepSignal` and `compileContextSignal`, which `compile.ts:9` routes. Separately, `resetPending`
+      (`superseded.ts:28`) is never reached with the narrow value: `compileSupersededSync`'s only caller is `prefix.ts:20`,
+      which runs only after the `channels === "notes"` early return (`prefix.ts:14`). That early return is the actual
+      actor for "no superseded-reset".
+    rationale: >-
+      The rule itself ("the narrowing stays") is general, and the rename makes the type checker reach every caller, so
+      the closure holds. The enumeration of who relies on the narrowing is still incomplete, and one cited actor is
+      not the code that does the work.
+    fails: "Propagation and completeness (incomplete list); Behavioral grounding (actor mis-attributed)."
+
+  - title: '"A `Depends On` edge does not block activation" names no actor'
+    severity: minor
+    locus: D2 (lines 601-602).
+    evidence: >-
+      The claim holds at `8dcf8562e3`. `runStoreActivate`
+      (`lib/work-unit/verbs/activate-deactivate-store.ts:20-75`) rejects only on reconcile conflicts. The planner
+      `planStoreDependencyReconcile` (`lib/work-unit/side-effects/store-dependency-rows.ts:23-46`) keeps unlanded edges
+      as `live`, and `discharge-dep-edges.ts:4` says it "preserves live scheduling edges, discharges satisfied ones".
+    rationale: "Source-grounding's name-the-actor rule: a behavior claim with no actor is a minor finding when it holds."
+    fails: "Behavioral grounding (name-the-actor rule)."
+
+withstood:
+  - "F1 (`-y`). At `8dcf8562e3`, `resolveInteractionContext` (`lib/command-input/interaction-context.ts:77-99`) makes any non-absent `yes` forbid interaction and close the subprocess's terminal prompts, and sets `confirmation: accept` only for `authority`. `arc sync` declares `yes: \"authority\"` (`cli.ts:1907`). The only `confirmation` read on the sync path is the notes push (`handlers/sync.ts:769`); `ctx.yes` (line 520) is assigned and never read. The only confirm site is `syncNotesPushPromptSite` (line 1255). `offerStoreDesignation` returns `unanswered` when interaction is not allowed (`handlers/store-designation.ts:38`). `-y` leaves `terminal` unchanged, so the inbound-pull gating is the same as under `--no-input`. `--no-input` is global (`cli.ts:133`). No shipped doc runs `arc sync -y` or `--yes`."
+  - "F5 (`inbox-list`). `runUserInboxList` reads the inbox through `withLockedUserInbox` and reads no notes ref (`commands/user/inbox-list.ts:34-41`). The handler refuses `unsupported` once state is off the branch (`handlers/user-inbox-list.ts`). `arc inbox personal --target <slug>` returns `named`, `clear`, or `refused` (`lib/inbox/listing.ts:21-31`), as the flip specification's § 4.2 states."
+  - "F3 closure. No suite outside the import and window-tooling sets seeds a surviving subject through `runUserSave`, `runUserLoad`, `writeNote`, or `readNote`. `store-pull`, `store-notes-merge-lock-release`, `store-imported-seal`, and `git-executor` pin removed legs; the other hits are mock literals of `UserIOContext`. Once the import and the window tooling are gone, every remaining notes-ref read or write in `src` is in the deletion set (`lib/io-context.ts:577,589`, `lib/store/in-repo/sync-io.ts:29,32`, the session-init modules), so Goal 2 and Success Criterion 5 hold without exceptions. Security: `isAllowedFile` and `MAX_FILE_SIZE` have no reader outside the import and the notes serializer. D7 and the § 4 Errand-helpers bullet: after that removal the remaining callers are `lib/errand/*` and the in-repo transient writer and sync, and `isCasRejectionError`'s last kept caller is `lib/errand/identity-transaction.ts:202`."
+  - "Prerequisite framing. The tracked-state removal's expected contract (it deletes the import, the window's tooling, their suites, and `arc user open`) is stated in the Non-Goals, § 2.3, and § 4, with the availability condition \"once `main` carries\" it in § 4, § 6, and § 7. The one problem is the sibling-spec sentence covered in the third finding."
+  - "F6. Only the paired push fills `retryOffer` (`handlers/sync.ts:909`; `commands/user/paired-push.ts:161,205,224`). `marker-clear-failed` is set at `handlers/sync.ts:720`. Only the compaction slot reads `NOTES_COMPACTION_NUDGE_MARKER_RELATIVE` (`handlers/status/session-evidence.ts:62`, read at `handlers/status.ts:937`). `resolveNudgeState` also serves the work-unit staleness nudge (`handlers/status.ts:912-916`); the stated reason for keeping it is incomplete, but the conclusion that it stays holds."
+  - "F7. At `8dcf8562e3`: `lib/user-sync/` has 33 files and 5,816 lines; `commands/user/` has 20 files and 6,893 lines; `handlers/user-sync.ts`, `handlers/push-recovery.ts`, and `lib/git/user-sync.ts` total 885 lines; `handlers/user-inbox-list.ts` has 174. `InterlockState.notesPush` is at `handlers/sync.ts:162-166`, and `SyncInterlockStateSchema.notesPush` at `lib/release/schema.ts:45`."
+  - "F4 core and the author's grounding correction. `ConfigSessionInitSettingsSchema` is strict and requires all three keys. `ConfigSessionInitResultSchema` is registered as `config-session-init` (`lib/session-envelope/registry.ts:121`, strict-current through the loop at line 157). It types the `config` slot of both the session-init and session-recover envelopes (`commands/status/schema.ts:324,698`). All seven goldens under `__tests__/fixtures/session-envelope/`, the recovery-audit ones among them, carry `session.init_load.notes`."
+
+verdict: >-
+  The changes close F1, F5, F6, and F7. F3 is closed in the specification's text, but the landing edge never reached the
+  meta's `Depends On` field or the cohort record (major), and the change added minor inconsistencies in § 7's ordering
+  bullet and the dropped-edge fallback. F2 and F4 are closed in substance, with incomplete enumerations (minor). Runner:
+  independent. No session files were loaded. The third kept version (`515d…`) was not read. I also opened the sibling's
+  meta file, which is not a path the brief names; no finding relies on it.
+```

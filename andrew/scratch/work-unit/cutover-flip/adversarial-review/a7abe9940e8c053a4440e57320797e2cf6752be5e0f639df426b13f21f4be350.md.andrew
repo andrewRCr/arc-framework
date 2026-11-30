@@ -1,0 +1,129 @@
+```yaml
+findings:
+  - title: F6's new reason for "no identity, no mint" is false at source, and it leaves an identity-less install with no way to get a project ID
+    severity: major
+    locus: /home/andrew/dev/repos/github.com/andrewRCr/arc-framework.cutover-flip/.arc/active/spec-cutover-flip.md § 4.7 lines 482-484 ("the mint is a store write, whose actor names the identity ... so an `arc init` run with no identity designates, mints nothing"); /home/andrew/dev/repos/github.com/andrewRCr/arc-framework.cutover-flip/.arc/active/tasks-cutover-flip.md Task 2.9 lines 376-379 and 384
+    evidence: |
+      - packages/arc-framework/src/lib/store/ref/write-build.ts:128: `actor = identity === null ? undefined : await physical.actor(identity)`. A ref write proceeds with no actor when there is no identity.
+      - `renderStoreCommitMessage` (lib/store/commit-provenance.ts:7-10) takes `actor?` as optional.
+      - The only write refusal tied to identity is `refWriteIdentityRefusal` (lib/store/ref/write-resolution.ts:186-195). It refuses person-owned references only. `project-registry/identity` is project-owned.
+      - The registry's `create-only` rule checks only the current value (lib/store/ref/write-current.ts:54). `checkProjectIdentity` (lib/store/ref/project-identity.ts:25-28) checks shape only.
+      - Source already writes this same record with no identity requirement: `adoptSourceProjectIdentity` puts it through `writeRefRecord` with no identity check (lib/store/ref/adopt-source-project.ts:12-27).
+      - Nothing else can mint the ID later:
+        - .arc/completed/2026-q4/22_storage-ref-backend/spec-storage-ref-backend.md:2377-2384 says "Only `arc init` mints it" and "`arc join` never mints".
+        - `arc init` refuses on an existing installation with `ALREADY_INSTALLED` (packages/arc-framework/src/commands/init.ts:191-199).
+        - Its `--identity` option is "fresh installation only" (src/cli.ts:355).
+      - Once the ID is unminted, `readProjectIdentityBinding` throws "Project identity record is missing." with the remedy "Restore the project's unique, valid identity record from its authoritative state source" (lib/store/project-identity.ts:51, 64). Task close, for example, needs the project identity (`resolveProjectIdentity`, lib/work-unit/verbs/task-close.ts:38-40).
+      - Side note: the re-asserted placement in "`runPostInitSetup`'s off-branch arm" is shared with `arc join` (commands/join.ts:129). Under § 9.8, join must not mint there.
+    rationale: |
+      The correction narrows "init mints" to "init mints only with an identity" and justifies it as something the store forces. The store does not force it: project-owned writes go through with no actor.
+      The approved action chose "mints nothing", so this report does not prescribe a fix. But that choice rests on a stated reason that fails at source.
+      As written, a fresh `arc init --yes` with no `--identity` gets a project ID that only init can mint, and init cannot run again. No remedy in the suite gets the repository out of that state.
+      Two engineers would build different things. One gates the mint on identity because the spec says the store forces it. The other mints anyway, because the store allows it and § 9.8 makes init the only minter.
+    fails: behavioral grounding (false behavior claim behind a design decision) and new failure (a dead end for identity-less installs)
+
+  - title: F7's reworded § 10.1 reason still has no reader that would misread an unsuffixed record, and § 4.8 still lists the record validation as taking only the suffixed form
+    severity: minor
+    locus: spec § 10.1 lines 1375-1376 ("every reader of an Errand's branch takes only the suffixed form (§ 4.8), so a record whose branch predates the suffix would be misread"); spec § 4.8 lines 497-502 (list item for `validateOrdinaryNamespace` under "takes only the suffixed form")
+    evidence: |
+      Under Task 2.10's design (tasks lines 393-397, 407-415), each reader the notes classify handles an unsuffixed record (notes-cutover-flip.md lines 118-140):
+      - the record schema admits both forms;
+      - `validateResumeContinuity` compares the type prefix;
+      - `identityFacts` compares the head branch with the record's own branch link, which matches an unsuffixed record's own branch;
+      - exact matches compare against the record's branch;
+      - the residue slug is display-only and applies only to an unlinked branch.
+      § 4.8's first paragraph (line 493) says the schema "admits both forms". Its list (lines 501-502) still places the record's branch validation among readers that "take only the suffixed form".
+    rationale: |
+      F7 replaced "would be malformed" with "would be misread". That is again an unsupported behavior reason. The precondition itself stands, since the check refuses any Errand record (§ 1.3, § 13.3).
+      The propagation sweep missed § 4.8's list item, which contradicts the dual-form schema that F7 depends on. An implementer of Task 2.10.b reading § 4.8 and § 10.1 could make validation reject the unsuffixed form.
+    fails: closure (F7's § 10.1 reason is still ungrounded) and propagation (§ 4.8's list item)
+
+  - title: F1's rule now reads as covering every pre-merge step in the copied flip checkout, but Stage 2's no-override refusal probe runs there
+    severity: minor
+    locus: notes-cutover-flip.md § The flip's checkout lines 49-52 ("save the copied flip checkout's steps before the copy's merge, which set it"); tasks Task 6.4.a lines 1108-1110; Task 6.4.b lines 1120-1123
+    evidence: |
+      - Task 6.4.b and spec § 9.2 (lines 1133-1134) need the flip build's refusal "with no override set, and again in the flip's checkout after the import and before its deletion commit".
+      - § 13.1's Checks (lines 1683-1684) count that probe as "its refusal in the flip's checkout after the import (§ 9.2)".
+      - The F1 rule says the copied flip checkout's commands before the copy's merge set the override. Task 6.4.a adds that "every other command on the copy drops" it.
+      - Task 3.7 got an explicit carve-out for its own probe ("save the probe run under it", lines 682-683). Task 6.4.b got none.
+      - The before version's 6.4.a already ran "that checkout ... under ARC_IN_REPO_STORE=1 until the copy's merge". What this change added is the rule that states which commands are exempt, with no carve-out for this probe.
+    rationale: |
+      Read literally, the rule runs § 13.1's in-checkout check under the override. The in-repo store would then open, and no refusal would be observed.
+    fails: new failure (the rule's exception list contradicts a Stage 2 step and a § 13.1 check)
+
+  - title: The new landing order skips § 10.1's repository-wide preconditions, including the pre-import tidy, which no tool enforces
+    severity: minor
+    locus: notes-cutover-flip.md § The landing after verification lines 54-73 (steps 2-4; step 4 starts the window at § 10.2)
+    evidence: |
+      - Steps 2-3 carry only § 10.1's flip-specific items: the shared-state PR and the fixed head (spec lines 1400-1406). The rest of § 10.1 (lines 1366-1399) goes unmentioned. Most of it is enforced by the window tooling's check (spec § 1.3 lines 143-154).
+      - The pre-import tidy "worked from the import's trial run" (line 1389) has no tool backstop. Security and privacy (lines 2038-2040) calls it "the control", because "an abort does not unpublish". § 10.2 step 5 (lines 1428-1435) stops only on blocking notices or refused records.
+      - The removal of other machines' clones and the end of review there rest on the Owner's confirmation (window tooling spec lines 97-98).
+      - Step 6 carries only the first bullet of § When the flip lands (line 13). The second bullet, `RELEASE-GATES.md`'s landing rules (lines 16-17), is not carried.
+    rationale: |
+      F2's action scoped the note as ordering what follows Task 7.1 from § 10.1 onward. The note does cite the spec, and the check backstops most items, so this is not graded major. Still, a reader following the ordered list goes from fixing the head straight to § 10.2 with no prompt for the tidy, which is irreversible once publication happens.
+    fails: propagation and completeness (an ordered list that claims to carry § 10.1 carries one bullet)
+
+  - title: Runbook step 5 says deferred criteria are "recorded" but names no place or mechanism, after § 10.5 has archived the flip and released its checkout
+    severity: minor
+    locus: notes-cutover-flip.md lines 70-72; tasks Success Criteria note lines 1214-1219
+    evidence: |
+      - § 10.5 (spec lines 1489-1500) writes the flip's archive first, then closes the register rows, then leaves by `arc locus release`.
+      - Each later criterion is recorded after the flip is archived and no checkout holds it: register rows at § 10.5, notes refs at § 12, the window's completion at § 10.7, and canaries at § 9.11, which is after the window.
+      - The archive is read-only under `projection-team-scale` and is edited through `arc edit` (spec § 1.3 lines 201-209; § 8.12).
+    rationale: |
+      Two engineers would record the `[~]`→`[x]` outcomes differently, or not at all: an archived-record edit through `arc edit`, the cohort record, or an archived notes record.
+    fails: closure (F2's ordering of verification recording is left unexecutable as stated)
+
+  - title: Task 6.8's note and the Success Criteria note attribute the Stage 2 re-confirmation to § 10.1 and to "the window", and drop its condition
+    severity: minor
+    locus: tasks lines 1203-1204 ("The window confirms it again at the head § 10.1 fixes") and lines 1217-1219 ("§ 10.1 confirms it again")
+    evidence: |
+      - § 10.1's flip bullet (spec lines 1400-1406) names review, verification and CI, not Stage 2.
+      - The re-run rule is § 9.2's (lines 1169-1170) and § 11's (lines 1597-1599). It is conditional on a change to the flip change, the import or the rewritten workflows.
+      - The notes' runbook step 3 (lines 65-68) states it correctly.
+      - The window's steps (§ 10.2-§ 10.7) run no Stage 2.
+    rationale: |
+      As worded, the notes read as an unconditional Stage 2 confirmation performed by the window. Read with the notes, they mean a conditional re-run ahead of the window. This is low-materiality wording.
+    fails: behavioral grounding (citation) at minor
+
+  - title: F4's remedy order leaves an uncommitted task-list edit, which is the opposite of the pre-flip step
+    severity: minor
+    locus: tasks Task 1.6 lines 183-185 ("the commit without `--close`, then the hand mark")
+    evidence: |
+      - The pre-flip practice marks first, then commits:
+        - DEV-RULES.ARC.md:197-198: "Before committing, verify task documentation reflects completed work ... Stage task list updates with the commit".
+        - process-task-loop.md:283: "First: Mark the task `[x]`" precedes the quality request and the commit.
+      - The claim the fix rests on holds. The precheck refuses before `git commit` (packages/arc-framework/src/handlers/release/commit.ts:282-285), with `readTaskBasis`'s hand-mark text (lib/work-unit/verbs/task-close.ts:99-100).
+    rationale: |
+      Following the remedy's two steps in order commits the code, then leaves an `[x]` edit unstaged. That edit needs a second commit or rides a later one, against the task-list accuracy rule. This questions the approved action's own wording, which the fix carried verbatim. The remedy that matches today's practice is "mark the task by hand and stage it, then commit without `--close`".
+    fails: new failure (ordering) at minor
+
+  - title: F3's `arc update` case and F5's lookup-default case cannot be exercised in the tasks that list them
+    severity: minor
+    locus: tasks Task 1.1.c lines 75-76; Task 2.5 lines 308-316
+    evidence: |
+      - Task 1.1.c:
+        - `createStore` stays untouched until Task 3.3 (tasks lines 24-27). `arc update`'s root hook composes the default in-repo store (src/lib/store/projection/command-hooks.ts:38-44). The predicate reaches no command until Task 2.2 binds the root hook's input (tasks lines 234-236) and Task 3.3 switches the default.
+        - The case already exists as e2e/update.e2e.test.ts:172-181 ("outside a git repository, refuses before updating", expecting "Not inside a git repository"). Once switched, it still passes because projection start returns `gone` when `.git` is absent (src/lib/store/projection/engine.ts:64-69).
+      - Task 2.5:
+        - The lookup's default builds its source from "the default store composed for that checkout". That store is in-repo throughout Phase 2 (Phase 2 exit, tasks lines 197-199), so "a member lookup's default source refuses the same way off the branch" needs a test seam the task does not name. Alternatively, it is reachable only at Task 3.3.
+        - The two direct test constructions in __tests__/integration/delivery-linked-worktree.test.ts:219 and :244 change once the capability is required, and they are not named.
+    rationale: |
+      Under the `test-first` marker, a case that is green before any code exists, or unreachable without an unnamed seam, can be built two ways. One engineer writes a passing duplicate. Another mocks `createStore`, or defers the case to Task 3.3.
+    fails: new failure (test-first cases placed before the task that makes them reachable) at minor
+
+withstood:
+  - F9 holds at source. `migrate`'s `--import` is a plain `.option` today, hidden only by its hidden parent (src/cli.ts:270, 284-288). `Option#hideHelp` exists in the installed Commander 15.0.0 (node_modules/commander/typings/index.d.ts:175-178). § 2.1 (spec lines 246-249) grounds "the flip build refuses it". `repair-review-roots` and `conflict` have no description today, which matches 4.2.a's "a description on each subcommand".
+  - F10 holds. The eleven operations plus `rehearse` exactly match the window tooling spec's operation table (git show origin/feat/cutover-window-tooling, spec lines 184-195), with `restore` "on an abort before the merge".
+  - F11 holds. Under § 9.3, only perturbation 1's second run and perturbation 2's second run reach the deletion commit. § 11's revert is "an ordinary commit ... made under the override", in the copied flip checkout before the copy's merge, which is consistent with the F1 rule.
+  - F8 holds. `projectionSelectionResult` returns an empty list on a `no-projection` start (src/lib/store/projection/selection.ts:36). An index from a first materialization over an empty store selects nothing. The test already imports from `src`, so an in-process reader call is an available observable.
+  - F2's mapping of `integrate-work-unit.md` holds:
+    - The PR opens in Step 1, as a draft under `merge.lock: draft` (integrate-work-unit.md:119-128; scripts/review-gate/merge-lock.ts:164-166; arc-config.yml:111).
+    - The checkpoint and the merge are in Step 10, and teardown is Step 11.
+    - `archive.cadence` consumers reachable before the merge are limited to readiness (merge-lock release, `arc review readiness`), checkpoint and merge composition (Step 10), and locus evidence that is store-only (lib/locus/store-work-unit-evidence.ts:96; handlers/derived-locus-state-probe.ts:107-110). Removing `manual` at Task 5.6.b therefore changes nothing in Steps 1-7 or Step 9 on the in-repo implementation.
+  - F5's site list is complete for `src`: five `new GitDeliveryRenameTransitionSource(` sites (handlers/delivery.ts:704, delivery-transfer.ts:291, delivery-execution.ts:4122, lib/delivery/repository-entry.ts:84, scripts/review-gate/hosts/local/delivery-member-lookup.ts:123). Every `RepositoryDeliveryMemberLookup` construction takes the default. Review-gate code already imports `store/create` (scripts/review-gate/runtime/invocation.ts), and no eslint architecture rule forbids it.
+  - F6's other claims hold. Designation is a `git config remote.<name>.arc-state push` write (lib/store/ref/designation-first.ts:141). Init reaches `runPostInitSetup`'s store arm only with an identity (lib/setup.ts:183-191).
+  - F1's `env -u ARC_IN_REPO_STORE <command>` form is standard. Its premise that a Claude Code `settings.local.json` `env` entry reaches every command the session runs is harness behavior that cannot be grounded from this checkout. The test-setup clearing covers every Vitest project: root globalSetup plus the e2e globalSetup (packages/arc-framework/vitest.config.ts:72, 140).
+
+verdict: Fold scope over the cutover-flip suite's change (task list, spec, notes); runner independent. No session files (SESSION-NOTES, WORKING-MEMORY) were loaded. The brief's findings, actions and corrections block was taken as the change account that fold scope carries, and none of its claims was relied on unverified. The three before versions the brief names were read. An initial `wc -l` listed line counts of other kept versions in the same folder without reading them. The settled notes and task list and all three diffs were read in full. The spec was read at lines 98-556, 605-756, 944-988, 1110-1749 and 1882-2127, and grep-swept elsewhere. The window tooling spec was read through `git show` and grep-swept.
+```

@@ -1,0 +1,143 @@
+```yaml
+findings:
+  - title: Stage 1's second run re-imports on an aborted copy whose notes ref the first run's notes retirement moved, and the abort never restores it
+    severity: major
+    locus: draft L272-274 (Stage 1's post-import list, "the Errand identity refs gone ... and notes retirement (#7)"); L281-285 ("it ends with an abort ... The second runs on that aborted copy with the backfill restored, so it confirms ... that an aborted repository imports again"); L624-630 (the abort's restore set); L644-648 (§ Notes retirement)
+    evidence: >
+      - The F4 fold put Stage 1's second run on the first run's aborted copy (L284-285, L629-630). The first run's list, unchanged, still includes "notes retirement (#7)" after the import and before its abort (L274, L283).
+      - § Notes retirement defines the window's notes step as a move. The import "deletes no notes ref", and "the importing machine moves its notes ref under a namespace that is neither a tag nor pushed" (L644-648). The import reads `refs/notes/arc/user/` alone (L644).
+      - The abort restores only `refs/arc/*`, `refs/arc-remotes/origin/*`, `<commonDir>/arc/store`, and `remote.origin.arc-state` (L624-628). `refs/notes/arc/user/<id>` is outside all of these.
+      - Live refs show the two refs this splits: `refs/notes/arc/user/andrew` (outside the restore set) and `refs/arc/user/andrew/sync-state` (restored to its recorded tip).
+      - `arc user save` reads that sync-state pointer as its resolution source (`readLocalSyncState`, `commands/user/save-load.ts:916`, `:1030-1043`).
+      - In the real window notes retire after the merge (L514, L638), where recovery is fix-forward (L632). No real abort follows notes retirement.
+    rationale: >
+      The fold's stated purpose is to show "that an aborted repository imports again". The run that is meant to show it starts from a state no window abort can produce: the notes ref has moved away and the sync-state pointer has been restored to point at it. Nothing traces what run 2's save (#34) and import then do.
+      - If the save resolves through the restored pointer, it may refuse.
+      - If it writes a fresh notes ref, the import reads only what is on disk now. Personal content that lived only in the moved notes is silently missing, and the run still passes as "confirmed".
+      Two engineers would build this differently. One runs Stage 1's notes retirement only in run 2, or aborts run 1 before the move. The other restores the notes ref in the abort.
+    fails: new failure (the F4 fix made run 2 depend on an abort whose restore set the same stage's earlier step defeats); closure of F4's "re-import on the aborted copy" not achieved as sequenced
+
+  - title: Each checkout deletes its records from the index and then merges main, with no commit between, and Git refuses that merge
+    severity: minor
+    locus: draft L502-508 ("deletes its own copy ... and its own `.arc/active/` files, from disk as well as the index" followed by "merges `main`, taking ROADMAP's deletion with `git rm`"); restated L1177-1179
+    evidence: >
+      - The F2 fold makes the first per-checkout step a staged deletion (index and disk), and the next step a merge of `main`. No commit is named between them.
+      - git-merge's pre-merge checks abort a merge when any change is registered in the index relative to HEAD, not only on overlapping paths ("the index must match HEAD").
+      - The draft names a commit for the flip's own deletion (L498, "one commit on its branch deletes its own records"), but not for each checkout's.
+    rationale: >
+      As written, the runbook step fails on its first checkout. One engineer commits the deletion first, which is the obvious fix. Another folds it into the merge commit by deleting after the merge. That changes which build's hooks see the deletion and where ROADMAP's `git rm` lands.
+    fails: new failure (unworkable step order introduced by the F2 fold)
+
+  - title: The verify fold commits the verification task's edits, which from the flip are projected state rather than tracked files
+    severity: minor
+    locus: draft L874-878 ("`verify-work-unit.md` commits the verification task's edits and closes the task at that commit (`arc release commit --close`), then runs `arc attest`"); L795-797 (the rewrite's rule)
+    evidence: >
+      - Shipped verify's edits at that point are "the verification task's success-criteria and verification-record edits" (origin/main `verify-work-unit.md` Step 3), made in the task list and spec.
+      - From the flip those are projected records, excluded from Git through `.git/info/exclude` (L773-774).
+      - The rewrite's own rule says "a commit step that carried only state becomes `arc save` or goes" (L795-796), and the save cadence puts a save at each approval gate (L811-812).
+      - The close verb admits a task "should that task have produced no commit" (`spec-seam-lifecycle.md` § 9.2, L1269).
+    rationale: >
+      The ordering fix closes F7: close the task, then attest. The mechanism it names, a commit of the verification edits, has nothing tracked to commit in the ordinary case and contradicts the rule two paragraphs up.
+      One engineer saves, closes with `arc task close`, and keeps `arc release commit --close` only for tracked verification fixes. Another forces an empty commit. Verify is every work unit's final task and ships to adopters.
+    fails: new failure (contradiction with L795-797); behavioral grounding (the verb path the shipped spec offers for a no-commit close is not the one named)
+
+  - title: The session-init `-d` fold names an offer that the shipped cleanup surface no longer makes
+    severity: minor
+    locus: draft L917-920 ("the orphan branch's `git branch -d` offer, compiled into session-init's cleanup surface (`commands/agenda/cleanup.ts`, `lib/session-init/orphan-branch-sweep.ts`), gives way to the sweep slot's action (§ 12.4)")
+    evidence: >
+      - origin/main `commands/agenda/cleanup.ts`: `orphanBranchesSurface` → `orphanCommands` → `orphanRemedies` already dispatches `report.actions` / `report.teardown`.
+      - `withOrphanActions` (`orphan-branch-sweep.ts:256-266`) publishes `arc teardown <slug>` or `git branch -D <branch>`.
+      - `git grep "branch -d "` over the shipped source and workflows finds only an unrelated stale-location warning (`lib/git/in-flight-derivation.ts:1302`).
+      - `spec-session-init-agenda.md:913`: "Merged orphan branches take the published `git branch -D`, not today's prose `git branch -d`."
+      - seam-locus § 12.4 (L2096) handed the swap to "the flip's rewrite", but session-init-agenda shipped it on 2026-11-02.
+    rationale: >
+      F12's fix replaced one wrong locus with another. The work this bullet assigns to the flip is already done. A spec citing it would send an implementer looking for a `-d` offer in `cleanup.ts` that is not there.
+    fails: behavioral grounding (claim about what shipped code does is false at source); F12 closure incomplete for this citation
+
+  - title: Stage 2 runs the pre-import refusal case after the window has already imported on the same copy
+    severity: minor
+    locus: draft L286-292 ("On a fresh copy it runs the whole window in the order § The order sets ... Then it runs: — the flip build's refusal of a ref store over the copy before its import, with no override set")
+    evidence: >
+      - The case is listed under "Then it runs:", which follows the whole window, import, merge, and first materialization included, on the same "fresh copy".
+      - Once the import has run, the registry ref exists, so the refusal's condition, "holds no registry ref" (L674-676), can no longer hold.
+    rationale: >
+      As sequenced, the case cannot exercise the refusal. One engineer runs it on the copy before the import step; another runs it on a second copy.
+    fails: new failure (unrunnable step placement added by the F1 fold)
+
+  - title: The override reaches hooks only through Git's environment, but the draft scopes it to ARC commands
+    severity: minor
+    locus: draft L670-673 ("The flip's checkout sets it for every ARC command it runs until the import, and its hooks inherit it")
+    evidence: >
+      - A hook inherits the environment of the `git` process that runs it, not of an ARC command.
+      - This repository's pre-commit hook runs store-building code directly:
+        - `validate-cohort-consistency.ts` via tsx (origin/main `pre-commit` L582), which calls `createStore` (`validate-cohort-consistency.ts:193`);
+        - `"$arc_cli" check pre-commit` (L653-654).
+      - Shell state does not persist between an agent's commands, so a plain `git commit` in the flip's checkout runs these without the override. Checks routed off the checkout through `arc-offload` also run without it.
+      - Once the switch is committed, those reads meet the new refusal (L674-676).
+    rationale: >
+      It fails closed, so nothing is corrupted, but the stated property ("its hooks inherit it") holds only when the variable is in Git's environment.
+      One engineer exports it for the whole checkout session, or uses a checkout-local setting. Another prefixes ARC commands only and meets refused commits and checks through the flip's own task loop.
+    fails: behavioral grounding (actor of inheritance mis-named); new failure (mechanism scope under-stated for the checkout it exists to cover)
+
+  - title: The override and refusal are routed to `cutover-tracked-state-removal` with no capture and no entry in § Follows
+    severity: minor
+    locus: draft L678 ("Both go with the in-repo implementation in `cutover-tracked-state-removal`"); L1053-1054; § What lands at the flip, Follows, L205-213
+    evidence: >
+      - L205-206 says items routed to follow-on members "travel as pre-routed `USER-INBOX` captures, since none of those members has a session".
+      - L208-213 lists the sealing guard and the quiesce check as "captured 2026-11-05". That capture exists (USER-INBOX L3398, "Delete the cutover's pre-flip guard and its quiesce check with the in-repo implementation").
+      - No capture names the override or the refusal (grep "override" in USER-INBOX finds none relevant). Neither appears in § Follows or in `draft-cutover-tracked-state-removal.md`.
+    rationale: >
+      Two pieces of temporary production code, an environment override and a refusal shipped in the flip release, have a named owner for their deletion, but that owner's chain holds no record of them. The draft's own routing rule is unmet.
+    fails: propagation and completeness
+
+  - title: The F6 fold keeps integrate's manual arm while removing archive's standalone route, and the upstream still retires the key
+    severity: minor
+    locus: draft L879-883 ("under `manual` archival follows the merge ... `archive-work-unit.md`'s standalone route under `manual`, pushing an archive commit of its own, goes with the commit")
+    evidence: >
+      - Shipped integrate's manual arm continues "Archive runs separately post-merge via explicit `archive-work-unit.md` invocation" (origin/main `integrate-work-unit.md:437-438`). That invocation is archive's standalone route (`archive-work-unit.md:11`, `:130-131`).
+      - The fold keeps the arm but says the route "goes". It is unclear whether only the commit-and-push half goes, or the post-merge invocation too.
+      - Upstream statements still say the key retires:
+        - `cohort-storage-cutover.md:94` (cutover-tracked-state-removal's Exposes: "the retired `archive.cadence` ... keys gone");
+        - the sibling draft's `:46` ("Retired keys: `archive.cadence`").
+      - The capture (USER-INBOX L3691) targets item 24 only.
+      - Consumer-map rows 360 ("step 8 cadence dispatch removed") and 530 ("`archive.cadence` retires") now diverge from the draft, and the draft records no correction to them, as it does for D18.
+    rationale: >
+      Under one reading, `manual` adopters keep a post-merge archival step. Under the other, nothing in the workflows runs archival after the merge.
+      The cohort record on this branch still assigns the key's retirement to a member whose premise the capture withdraws.
+    fails: new failure (ambiguous removal leaves the kept arm's actor open); propagation (stale upstream statement)
+
+  - title: Partial propagation of the F3 and F5 folds, and of the post-import commit's scope
+    severity: minor
+    locus: draft L543-554 vs L479-483; L632-634 vs L498-499, L514; L498 and L167-168 vs L717
+    evidence: >
+      - F3: § The order's quiesce now fetches every branch before the check (L481-483). § The quiesce's own list, "What the window does before the check" (L543-554), still names only review attempts, teardowns, and locks.
+      - F5: the fix-forward rule enumerates the post-merge failures as "a checkout's merge and rebuild, its first materialization, or its marker's carry" (L632-634). It omits the flip's own `arc archive` (L499) and notes retirement (L514), which are also post-merge.
+      - Post-import commit, step text: the order and the success signal describe the post-import commit as deleting "its own records" / "its records" (L498, L167).
+      - Post-import commit, shared roots: the shared roots' untrack happens "once their records are imported" (L717).
+      - Post-import commit, why it must wait: under F1's override the flip's in-repo lifecycle runs over its own branch tree until the import, so that tree must still hold `.arc/backlog/`, `.arc/completed/`, and `.internal/`. The post-import commit therefore carries all tracked-state deletion. L522-523 ("only by deleted state files") states this; the order's bullet does not.
+    rationale: >
+      Each is a restatement the fold did not carry. An implementer reading the step text rather than the landing paragraph could place the shared-root deletion at the reviewed head, which breaks the override-run lifecycle's reads.
+    fails: propagation and completeness
+
+  - title: The Readiness line still opens "formalization-ready" after recording a not-ready pass, with no re-check after the folds
+    severity: minor
+    locus: draft L16 ("formalization-ready (2026-11-06)") and L22-23 ("Planning review's first independent pass ... found it not ready ... each folded in place")
+    evidence: >
+      - The approved change updated the Readiness line by appending the pass's not-ready result. The headline status still asserts formalization-ready from the earlier check.
+      - No readiness re-check after the folds is recorded. Next (L114-115) lists the fix check, second pass, and capture commit.
+    rationale: >
+      A reader of the headline takes a stale verdict as current.
+    fails: new failure (contradiction within § Planning state)
+
+withstood:
+  - "F1 grounding holds at source. `lineage` is a subtree of `project-registry` at `refs/arc/project/registry` (`registry.ts:169-170`). `registryRefExists` looks in `<commonDir>/arc/store` first (`store-imported.ts:64-68`), so a stray store's lineage write would seal. `landImportRefs` returns `layout-mismatch` or `occupied` (`land.ts:28-30`)."
+  - "F2's remedy claim holds. `assessRoadmapConflictAutoRemedy` fires only on unmerged ROADMAP, markers in a staged (ACMR) ROADMAP, or a merge-like op with ROADMAP staged ACMR, so a `git rm`-staged deletion triggers nothing. The live branches named do modify ROADMAP (adopter-install-authority, cli-output-contract, decomposition-doctrine, review-checkout-lifecycle, stub-mint-to-launch, candidate-reroot-recovery-frame)."
+  - "F3 and F4 citations hold. § 10.8 L2991 says 'The cutover fetches every branch first'. `acknowledgePushRefs` writes `refs/arc-remotes/${remote}/…` (`push-tracking.ts:44-56`). The import publishes through `store.push()` (`finish.ts:18`). Designation sets only `remote.<name>.arc-state` (`designation-first.ts:141`), so the abort's config restore is complete."
+  - "F6 and F8 grounding holds. seam-locus § 2.1 (L456-479, A26) keeps both arms and reads the cadence when the frame derives. The delivery spec's A39 item 23 (L2702-2705) forbids a landing write without a native binding. The inbox capture's account of A26 is accurate."
+  - "F7 method loci exist as cited: `branch-format.md:48-50` `[invariant]`; `resolve-planning-depth.md:100-102`; `planning-review.md` § Findings and pass record; adversarial-review § Pass record; deactivate Case B's `[~]`; init-work-unit's `plan/` purpose, push, and SESSION-NOTES seeding."
+  - "F10 holds: `open.ts:135` and `errand-branch-cut.ts:63` build `<type>/<slug>`, and `identity-record.ts:225` and `open.ts:400` exact-match. `code-links.ts:98` reads pre-flip names, so it stays correctly."
+  - "F11 holds: all eight named test files exist on origin/main; `exportCandidateResponseDesign` is at `respond-command.ts:1048`; the `project-document` address resolves to `.arc/backlog/ROADMAP.md` (`projection.ts:66-67`); register row 260 says 'never a stored or projected file'."
+  - "F12's other citations hold: § 10.8 L3055 counts 'one merged but not yet archived' as in flight; `arc promote --class` is at `cli.ts:479`; write-back § 11.7 (L1386-1390) reads the capability before running `arc selection`."
+
+verdict: Not clean. No critical finding. The F4 fold introduces one major new failure (Stage 1's second run starts from an aborted copy whose notes ref the first run moved and the abort never restores). The F1, F2, and F7 folds introduce unworkable steps of minor weight (Stage 2's misplaced refusal case, a merge on a dirty index, a commit of projected state). F12's `-d` citation is false at source, and several folds propagate only partly. Runner: independent fix check.
+```

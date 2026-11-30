@@ -1,0 +1,154 @@
+```yaml
+findings:
+  - title: 3.R.b's split of window operations by build leaves the operations between the import and the merge without a rule
+    severity: major
+    locus: /home/andrew/dev/repos/github.com/andrewRCr/arc-framework.cutover-flip/.arc/active/tasks-cutover-flip.md Task 3.R.b (lines 541-545), "A case keeps the override itself around the steps § 10 runs on `main`'s pre-flip build, the quiesce check, the designation, and the import, and runs the operations after the merge without it"
+    evidence: >
+      The list after "pre-flip build" repeats § 10's lead (spec-cutover-flip.md 1413-1414) as a closed list of three steps.
+      The record places more window-tooling operations before the merge: the accounting case, the chain comparison and the
+      recompute after the import (§ 10.4, 1526-1527; § 1.3, 160-164), the last read "as the last act before the merge"
+      (§ 10.5, 1547-1549), and the abort's restore before the merge (§ 11, 1649-1654). The tooling's own README places them
+      the same way (packages/arc-framework/src/scripts/cutover-window/README.md 56-58, 75, 102). None of them is in the
+      three-step list, and none runs "after the merge".
+      Traced: account.ts:27, chain.ts:27 and recompute.ts:40 call createWindowImportContext, which composes
+      `createStore(sourcePorts)` (scripts/cutover-window/import-context.ts:16). last-read.ts:37 reaches it through
+      compareWindowRecompute. Not shown for restore: restore.ts imports no import context.
+      Observed: these files are on the ledger, and in the run they fail at the fixture's check. See
+      /tmp/claude-1001/-home-andrew-dev-repos-github-com-andrewRCr-arc-framework-cutover-flip/85578b9f-65b1-46ba-9599-1ed512fb9098/scratchpad/switch-test-integration.txt
+      at 3279ff (last-read, via importWindowFixture → checkFixture), 8272ff (account) and 4031ff (restore), and
+      switch-test-e2e.txt in the same folder at 1018-1019 (restore cases).
+      Inference, since the record never states it: these source tools run from the importing checkout on `main` before
+      the merge, so on pre-flip source, where `createStore` is in-repo.
+      Unresolved: which build `compare` runs on after the merge. § 10.6 runs the branch comparisons first (1569-1572). The
+      importing checkout's own merge of `main` and rebuild come later, in the per-checkout steps (1605-1611). `compare` also
+      composes the default (compare-checkout.ts:14).
+    rationale: >
+      F7 found pass 1's "runs on main's pre-flip build" wider than its grounding. The fix narrows the pre-flip side to three
+      steps and covers the rest only "after the merge". That leaves eight integration files without a rule (account, chain,
+      recompute, last-read and the four restore suites), plus e2e/cutover-window's restore cases. One engineer keeps the
+      override around these operations, because they run before the merge. Another runs them without it and meets
+      tracked-state refusals from the import context. That engineer then has no diagnosis route, because 3.R.b sends only
+      after-merge failures to 3.R.a's diagnosis. Graded major as an incomplete list stated complete (source-grounding). F7
+      itself was graded minor, so the primary may regrade.
+    fails: closure (F7) and behavioral grounding — the split by build is narrower than § 10.4, § 10.5, § 11 and the tooling's source, and the after-merge premise for `compare` is unstated
+
+  - title: The window tooling's default composition is credited to `readStatusCheckoutRoster` alone, cited at its caller's file
+    severity: minor
+    locus: /home/andrew/dev/repos/github.com/andrewRCr/arc-framework.cutover-flip/.arc/active/spec-cutover-flip.md § 7.2 "Through handlers and scripts", added sentence (700-702); /home/andrew/dev/repos/github.com/andrewRCr/arc-framework.cutover-flip/.arc/active/notes-cutover-flip.md § A12 "In process" bullet (594-597)
+    evidence: >
+      `readStatusCheckoutRoster` is defined in packages/arc-framework/src/handlers/status/checkout-roster.ts:9 and accepts
+      `store?: Store`. Its fallback to the default is in runDerivedLocusStateProbe (handlers/derived-locus-state-probe.ts:105).
+      The caller in scripts/cutover-window/checkout-holders.ts that passes no store is readWindowEndedCheckoutFindings (:35,
+      call at :45).
+      The check also composes the default a second way: captureWindowState (check.ts:52) → createWindowImportContext
+      (capture.ts:27) → createStore(sourcePorts) (import-context.ts:16). The run shows that path failing on its own: the
+      read-map case reports "parked import source: This checkout's HEAD tracks ARC state" (switch-test-integration.txt, about
+      line 3802).
+    rationale: >
+      The substance holds: the check takes no store and composes the default in process. But the fix that replaced
+      `runWindow` names only one of the two places that compose the default, and cites it at its caller's file. It also
+      makes a function that accepts a store the actor of "a path that takes no store". A reader classifying window tests
+      from notes § A12 would miss the import-source path, which account, chain, recompute and compare also take (finding 1).
+    fails: behavioral grounding — named actor and locus (source-grounding § Name the actor; the claim holds once the actor is found)
+
+  - title: The per-file setup's list of loading projects omits `unit-mocks`, where 14 listed unit files run
+    severity: minor
+    locus: spec § 7.3 ¶2 "a per-file setup that the unit, integration, and end-to-end projects load"; tasks 3.3.d "A setup file the unit, integration, and end-to-end projects load"
+    evidence: >
+      /home/andrew/dev/repos/github.com/andrewRCr/arc-framework.cutover-flip/packages/arc-framework/vitest.config.ts defines
+      six projects: `unit`, `unit-mocks`, `integration`, `integration-timing`, `integration-bursts` and `e2e`. `unit-mocks`
+      runs ISOLATED_UNIT_MOCK_FILES (__tests__/helpers/isolated-unit-mock-files.ts). 14 of the 37 listed unit files are on
+      that list, among them unit/sync.test.ts, unit/sync-orchestrator.test.ts, unit/init.test.ts,
+      unit/handlers/errand-check.test.ts, unit/work-unit/executor-context.test.ts and the three review-gate runtime tests.
+      Bounds: __tests__/helpers/unit-setup.ts is loaded by both unit projects, so a setup placed there reaches both. No
+      listed file runs in integration-timing or integration-bursts.
+    rationale: >
+      The fix uses Vitest's own word, "projects". Read literally, a new setup file wired into `unit`, `integration` and
+      `e2e` leaves 14 listed files failing at the switch. The first run shows the gap, hence minor.
+    fails: propagation and completeness — the list of projects is incomplete against vitest.config.ts
+
+  - title: 3.3.b's split routes `integration/view-store-cli.test.ts` both ways
+    severity: minor
+    locus: tasks-cutover-flip.md 3.3.b (500-504)
+    evidence: >
+      Bullet 1 says the callers Task 1.4 recorded as expecting the ref backend "move here". Bullet 2 says a test that
+      dispatches the CLI in process (`dispatchRegisteredCli`) "joins the switch's ledger where it fails".
+      notes-cutover-flip.md § Test callers (180-190) lists `integration/view-store-cli` among the callers expected to see
+      the ref backend at the switch (Task 3.3.b). The file calls dispatchRegisteredCli, and it is on the failing list.
+      Pass 1 had settled which bullet wins ("Only the callers Task 1.4 recorded move here; the others that fail join the
+      switch's ledger"). The split dropped "the others".
+    rationale: >
+      For this file, and any other Task 1.4-recorded dispatcher that fails, one executor moves it in the switch's commit
+      and another puts it on the ledger. That changes the set 3.3.d excludes ("less those Tasks 3.3.b and 3.3.c move").
+      Reading bullet 2 as covering only tests other than those in bullet 1 would close it.
+    fails: new failure — the F4 fix reintroduced an overlap that pass 1 had resolved
+
+  - title: A12's `_Supersedes:_` and its notes quotes disagree, and § 3.1's revised sentence is not listed
+    severity: minor
+    locus: spec § Amendments A12 row (2229-2230); spec § 3.1 ¶3 first sentence (348); notes § A12 ¶1 (581-587)
+    evidence: >
+      The fold widened `_Supersedes:_` to "§ 3.2 ¶4; § 7.2; § 7.3 ¶2; § 7.7", but notes § A12 still quotes only § 3.2 ¶4
+      and § 7.3 ¶2. amend-design § Notes and task-list projections says: "on the design arm, quote the superseded text
+      there." Neither § 7.7's old ending ("...and the spawn helpers set no override by default.") nor the § 7.2 sentence
+      the addition qualifies is quoted.
+      § 3.1 ¶3's opening changed from "The override reaches no test." to "The flip's checkout's override reaches no test
+      (A12)" and carries the A12 mark. It is neither listed nor quoted, although § 7.2's addition is listed.
+    rationale: >
+      The row and its quotes exist so the design at a point in time can be recovered. After this fold, the earlier § 7.7
+      and § 3.1 statements can be recovered only from Git history. Record-form residue.
+    fails: propagation and completeness — the row's widening did not reach its notes section or the marked § 3.1 locus
+
+  - title: A13's file citations point at the wrong files
+    severity: minor
+    locus: spec § 17.2 "Current-work-unit reconciliation and stale-worktree sweep slots" (2009-2012); A13 row (2231-2232)
+    evidence: >
+      `inferRetiredSubdirs` is defined in
+      /home/andrew/dev/repos/github.com/andrewRCr/arc-framework.cutover-flip/packages/arc-framework/src/lib/session-init/recommended-action.ts:548,
+      not in lib/session-init/retired-subdir-detection.ts, which holds runRetiredSubdirDetection and the result schemas.
+      commands/status/run.ts:313-326 reads `session.init_load.notes` and passes it to inferRetiredSubdirs as `policy`. The
+      text "reconcile via `arc user load`" comes from composeRetiredSubdirPromptText in recommended-action.ts.
+      inferRetiredSubdirs already returns skip under stateOffBranch (:554).
+      Practice, not a rule breach: every other design-arm row (A2, A7, A8, A10, A12) has a notes section quoting the text
+      it supersedes. A13 has none for "The slot leaves with the in-repo arm.", though amend-design makes the section
+      depend on length.
+    rationale: >
+      The claim is true in substance: the slot's recommendation rides the notes-load channel. But the citations are wrong,
+      so the removal unit, following the citation, lands in the detection module rather than the function the bullet names.
+    fails: behavioral grounding — wrong file cited (minor under source-grounding)
+
+withstood:
+  - >
+    The per-file setup and F3's "in process" (§ 7.3 ¶2, 3.3.d, notes § A12), checked by trace and probe. In Vitest 4.1.12,
+    collectTests runs setupFiles before importing each test file (node_modules/@vitest/runner/dist/chunk-artifact.js
+    ~2447-2452). TestRunner.importFile invalidates setup modules, so they re-run for each file
+    (node_modules/vitest/dist/chunks/test.DNmyFkvJ.js ~4286-4290). expect.getState().testPath reads workerState.filepath,
+    which is set per file (base.B6Opl8PE.js:87). I probed a throwaway project in the scratchpad (since removed) with
+    isolate:false and one worker, run with the shell's own ARC_IN_REPO_STORE removed. The listed file saw the override at
+    import, in its test and in a spawned child. The next, unlisted file in the same process saw it unset in all three
+    places. __tests__/helpers/unit-process-runner.ts does not touch setup handling.
+  - >
+    F1 closure: § 7.7's ledger clause, 3.6's removal bullet, 3.3.d's `_Retired in:_ Phase 3` and 3.7's added bullet
+    together keep the slice from closing with the ledger in place. `retiringPhaseReferences`
+    (lib/task-list/segmentation.ts) has no consumer beyond the missing-phase diagnostic. The lasting anchor is therefore the
+    A12 Success Criterion (tasks 1337-1338), with 3.6 and 3.7 as the procedure. 3.7's bullet records evidence, consistent
+    with the strategy's rule that a verifier is an evidence sink.
+  - >
+    The ledger moving to 3.3.d, after the switch's subtask: Task 3.2 landed both its subtasks in one commit (dd5886cd09,
+    "Context: ... (Task 3.2)"), and pass 1's 3.3.a already excluded the files 3.3.b and 3.3.c move. The move adds no new
+    dependence on commit order.
+  - >
+    The new Alternatives entry (A12): 141 matches switch-failing-files.txt. "Would break the test that no worker sees the
+    override" matches integration/test-setup-store-override.test.ts, which runs the real unit setup and asserts that
+    ARC_IN_REPO_STORE is undefined in every tier's workers and in their children.
+  - >
+    F6: "(A12)" now appears in the task list only on 3.R's Goal, the two `_Amended in:_` lines and the appended criterion.
+    The criterion's "sets the override itself" already covers the corrected Goal's "builds that arm explicitly", because
+    `inRepoStore` selects the in-repo store by passing the override to `selectStore` (Task 1.3.a).
+  - >
+    A13's assignment of the slot to cutover-notes-removal fits Non-Goals' "notes-specific sync, its configuration keys"
+    (spec 84-85). But Non-Goals line 82 also gives cutover-tracked-state-removal "the user-facing verbs and options that
+    refuse or do nothing after the flip", and § 12 has the sealing guard refuse `load`. The sibling unit's own scope is not
+    in the supplied chain, so the assignment cannot be grounded here.
+
+verdict: Fix check of A12's folds and A13 — the folds hold except F7's — F1, F2, F3 and F6 close; F4 and F5 close with minor residue (the 3.3.b overlap; `unit-mocks` missing from the project list); F7's fix leaves a major gap in 3.R.b's split of window operations by build; minor citation and record-form residue in § 7.2 and notes § A12, the A12 row, and A13. Runner: independent; no session files loaded (scratchpad reads limited to the named switch-test-*.txt and switch-failing-files.txt).
+```

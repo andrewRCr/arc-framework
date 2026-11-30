@@ -1,0 +1,166 @@
+```yaml
+findings:
+  - title: No task carries the flip's landing after verification, Task 6.8 includes a step that happens after Task 7.1, and the default next workflow would archive the flip in the wrong store
+    severity: major
+    locus: Task 6.8 Goal ("and is confirmed again at the head the window fixes (§ 10.1)"); Success Criteria _Note:_; Phase 7; Task 5.6.b; no task for spec § 10.1 (last bullet), § 10.2–§ 10.7, § 11, § 12; notes-cutover-flip.md § When the flip lands
+    evidence: >-
+      tasks-cutover-flip.md L1172-1175: Task 6.8's goal says the exit criterion is "confirmed again at the head the window fixes (§ 10.1)".
+      spec § 10.1 (L1397-1403) fixes that head only after "its verification done", and after the branch "merges `main` after the last landing ahead of the window".
+      So that clause comes after Task 7.1, and strategy-task-list-formatting.md L256-258 says a completed parent is never reopened.
+      The Success Criteria _Note:_ (L1185-1190) defers four criteria "to the window ... naming the step that proves it". No task runs any of those steps:
+      the quiesce, the designation, the import, the deletion commit, the draft release, the head-matched merge, the post-merge archive and register closures (§ 10.5),
+      the § 10.6 branch and checkout steps, notes retirement (§ 12), or the close. Yet spec L50-51 says "This unit delivers the window itself".
+      The § 10.1 items in this unit's own hands also have no task: landing the flip's shared-state edits by their own pull request,
+      merging `main` and fixing the head again, CI with the deletion applied at that head, and the Stage 2 re-run SC 1 requires "after any later change".
+      Pipeline conflict: Task 5.6.b removes `archive.cadence: manual` (.arc/system/arc-config.yml:345). Its stated reason, "as the window's merge-lock readiness needs (§ 10.5)", inverts § 10.5:
+      readiness under `with-integration` refuses until Shipped, which is why the Owner releases the draft with `gh pr ready`.
+      After Task 7.1 the ordinary next workflow is `integrate-work-unit.md`. Its § 8 (L427-431) runs `archive-work-unit.md` inline under `with-integration`,
+      which in the flip's checkout under the override is an in-repo archive before the import.
+      Spec § 10.1 needs the flip's `.arc/active/` files at its branch tip for the import to read, and § 10.5 archives through the store after the merge.
+      notes § When the flip lands (WORKING-MEMORY entries, RELEASE-GATES.md landing rules) is cited by no task.
+    rationale: >-
+      An implementer holding the suite reaches Task 7.1 with no plan for the step-by-step landing the spec makes this unit's deliverable, and cannot close 6.8 as written.
+      The workflow they would naturally load next archives in the in-repo store before the import, which moves the records the import must read as a live unit.
+      The four deferred criteria and SC 1's re-run point at steps that nothing schedules.
+    fails: Gate question (spec § 10–§ 12, SC 1's re-run, and SC 2/9/10/12 not carried by any task); ordering and dependency risks (6.8 after 7.1); executability
+
+  - title: The override is set for the whole session, but Task 3.7 and Stage 2 need flip-build commands run without it
+    severity: major
+    locus: notes-cutover-flip.md § The flip's checkout; Task 3.3.a; Phase 3 _Exit criterion_ and Task 3.7; Tasks 6.4.a-6.4.e, 6.5, 6.6
+    evidence: >-
+      notes L41-47: the override is `ARC_IN_REPO_STORE=1`, set as an `env` entry in the worktree's `.claude/settings.local.json` before Task 3.3, and removed only after the live merge.
+      Claude Code applies a settings `env` entry to every command the session runs, whatever the working directory (a claim about Claude Code's behavior, not probed here).
+      Phase 6 is run from that session. The selection honors any non-empty value and reads no repository to choose (Task 1.1.b).
+      Several tasks require runs without the override:
+      Task 6.4.b, "the flip build's refusal of a ref store over the copy before its import with no override";
+      Task 6.4.c, closures "from the flip build without the override";
+      Task 6.4.d, each copied checkout's refusal and first materialization on the flip build after merging `main`;
+      Tasks 6.4.e and 6.6, the flipped copy's status, view, sync and handoff paths and the end-to-end work unit;
+      the Phase 3 exit criterion, "with no override ... under the override the probe reports `disabled`".
+      No task or note says to remove the variable per command (for example `env -u ARC_IN_REPO_STORE`).
+      Steps run as tests are safe, since the test setups clear it (Task 1.2.a). Direct CLI runs on the copy or a scratch repository are not.
+    rationale: >-
+      With the inherited override, every flip-build command on the copy builds the in-repo implementation.
+      Expected refusals do not fire, the projection stays off, and the status, view, handoff and sync runs exercise the pre-flip arms.
+      So Stage 2's evidence, the gate for the window, is wrong or fails in confusing ways.
+      Two competent engineers would write different runbooks: one runs from the session as is, the other strips the variable.
+    fails: Unexposed assumptions; executability of Phase 6 and Task 3.7 as written
+
+  - title: Task 6.4.a's operation list contradicts the order it says it follows
+    severity: minor
+    locus: Task 6.4.a first bullet
+    evidence: >-
+      tasks L1081-1084 run the operations "in § 10's order — `copy`, `lock`, `check`, `recompute`, `last-read`, `compare`, `confirm`, `close`, `restore`, `account`, and `chain`".
+      Spec § 10.4 (L1460-1461) says "The accounting case and the chain comparison run over it, and then the recompute".
+      The window tooling's spec (origin/feat/cutover-window-tooling, § 5.1) says "`recompute` runs after the import, its accounting case, and its chain comparison", and `restore` runs only on an abort.
+    rationale: Read as a sequence, the list puts `account` and `chain` after `close` and makes `restore` a normal step. The correct order exists only in § 10.
+    fails: Scope ambiguity / executability (wording; the order can be recovered from § 10)
+
+  - title: Task 4.2.a says `migrate --import` "stays hidden", but today only its hidden parent hides it
+    severity: minor
+    locus: Task 4.2.a second bullet
+    evidence: >-
+      cli.ts L270 registers `program.command("store", { hidden: true })`.
+      L288 registers `.option("--import", "Import the current operational state")` as an ordinary visible option.
+      L271 `repair-review-roots` likewise shows once `store` is un-hidden.
+    rationale: >-
+      Un-hiding `store` makes `--import` (and `repair-review-roots`) appear unless the option is hidden explicitly.
+      "Stays" invites the implementer to do nothing, and which subcommands should show is left undecided.
+    fails: Grounding (claim mis-stated); masked design decision
+
+  - title: Task 2.5's "callers pass the store they hold" misses the default-constructed source inside RepositoryDeliveryMemberLookup
+    severity: minor
+    locus: Task 2.5 first bullet
+    evidence: >-
+      scripts/review-gate/hosts/local/delivery-member-lookup.ts L122-123 builds `new GitDeliveryRenameTransitionSource(createRawGitExec(input.cwd))` when no source is passed.
+      That lookup is constructed with no operational store at handlers/candidate.ts:220, scripts/integration/merge-composition.ts:175, and handlers/review.ts:664, 1830 and 2218.
+      lib/delivery/repository-entry.ts:84 holds only a review-record store.
+      The source is consulted only when delivery plan records exist (lib/delivery/plan-resolution.ts L149-150, L174), and delivery is paused.
+    rationale: >-
+      If the capability is an optional parameter defaulting to the pre-flip behavior, these paths stay silent `no-match`, which § 4.3's "fails loudly" exists to prevent.
+      If it is required, five construction sites and their callers change. The task does not choose, and its tests cover neither.
+    fails: Masked design decision; scope ambiguity
+
+  - title: Task 2.9 places designation and minting in an arm that runs only when init has an identity
+    severity: minor
+    locus: Task 2.9 first bullet
+    evidence: >-
+      lib/setup.ts L178-199: `runPostInitSetup` reaches its off-branch arm only inside `if (identityResult)` and otherwise returns false.
+      commands/init.ts L156 and L319-321 pass an `identityResult` that can be null.
+      Spec § 4.7 sets no identity condition, and designation is a `git config` write that needs no identity.
+    rationale: As placed, an init with no identity neither designates nor mints, and the test list has no case for it. The task should say whether that is intended.
+    fails: Unexposed assumptions; test strategy gaps
+
+  - title: Task 2.10's dual-form schema leaves § 13.3's "suffixed-branch check" enforcement unbuilt
+    severity: minor
+    locus: Task 2.10 _Approach:_; spec § 13.3 Enforced by
+    evidence: >-
+      Task 2.10 (L376-380) and spec § 4.8 (L490-491) make the record's schema admit both `<type>/<slug>` and the suffixed form.
+      Spec § 13.3 (L1711-1712) lists "from the flip the record schema's suffixed-branch check, so a record that crossed would read as malformed".
+      lib/errand/identity-record.ts L218-227 (`validateOrdinaryNamespace`) is the check that would carry it.
+    rationale: >-
+      No task builds § 13.3's enforcement. A crossed record would validate rather than read as malformed.
+      The check's C12 refusal and the recompute's Errand-record refusal remain as primary enforcement.
+    fails: Grounding propagation (an enforcement claim no task carries)
+
+  - title: Task 3.5 relies on Task 2.1 to confirm something Task 2.1 never checks, and leaves the test's expected result open
+    severity: minor
+    locus: Task 3.5 bullet; Task 2.1
+    evidence: >-
+      tasks L642-646 say "Task 2.1 confirms whether `projection-worktrees`' first materialization gives the fixture one", meaning a projection index.
+      Task 2.1 (L199-207) lists only the first materialization, withholding and the persist refusal, `.npmignore`, `restoreSyncProjection`, and `arc save`.
+      __tests__/e2e/markdown-fix.e2e.test.ts L37-52 asserts exact per-file outcomes. Whether those change depends on that index.
+    rationale: The later task consumes an answer the earlier task never produces, and "expecting the corpus the connected reader reports there" does not say when the work is done.
+    fails: Interface contracts; missing acceptance criteria
+
+  - title: The late-run perturbation aborts omit § 11's revert of the copy's deletion commit
+    severity: minor
+    locus: Tasks 6.5.b and 6.5.c
+    evidence: >-
+      tasks L1136-1141: "Each run refuses, aborts through `restore`, undoes its change, and re-runs from the check".
+      Perturbation 1's second run and perturbation 2's second run come after the deletion commit (spec § 9.3 L1179-1186).
+      Spec § 11 (L1592-1596) says "An abort after the flip's deletion commit also reverts that commit on the flip's branch".
+      The window tooling's `last-read` requires the flip's branch to equal its recorded head plus exactly one deletion commit.
+    rationale: >-
+      Re-running from the check without the revert records a flip head that tracks no records of its own.
+      The import then misses the flip's records, and `last-read`'s one-commit test sees a second deletion.
+    fails: Ordering and dependency risks; executability
+
+  - title: Task 1.6's list omits `arc release commit --close`, which refuses before it commits
+    severity: minor
+    locus: Task 1.6 bullets and test-first list; Task 5.4.a
+    evidence: >-
+      handlers/release/commit.ts L283 runs `taskClose.precheck()` before the commit. On refusal it reports code 17 `close-precheck-failed` (L414) with task close's remedy.
+      That remedy (lib/work-unit/verbs/task-close.ts L99-100) is "Mark tasks by hand [x] until the flip.".
+      The release wrapper is opted in here (`git config arc.releaseOptedIn` = true).
+      Task 5.4.a makes `arc release commit --close` the loop's commit step, which the flip's own sessions follow from Phase 5.
+    rationale: The remedy names the hand mark but not the commit the refusal blocked (`arc release commit` without `--close`), so the pre-flip step is incomplete. The test-first list pins only `arc task close` and `arc task defer`.
+    fails: Test strategy gaps; spec § 3.1's "names that step concretely" not fully carried
+
+  - title: Task 1.1.c does not say what the tracked-state check does outside a Git repository
+    severity: minor
+    locus: Task 1.1.c; Task 2.2 first bullet
+    evidence: >-
+      Task 1.1.c specifies only that "an unborn `HEAD` tracks nothing".
+      Task 2.2 runs the check in the root hook before `startProjection`. Today `initializeProjection` skips with `gone` when `.git` is missing (lib/store/projection/engine.ts L62-68).
+      __tests__/e2e/update.e2e.test.ts L172-180 runs `arc update` outside a repository and expects "Not inside a git repository".
+    rationale: >-
+      If a failed `git` read throws, every command outside a repository fails in the root hook, ahead of its own message.
+      Whether "not a repository" counts as tracking nothing is a design choice the test list leaves open.
+    fails: Test strategy gaps; unexposed assumptions
+
+withstood:
+  - Task 1.3's helper set matches source. Exactly eight helpers call `createStore(` directly: the seven named, plus `repair-cli`, which Task 3.3.c binds. `follow`, `leave-source` and `remote-move` use `createRefStore`.
+  - Task 1.6's dormant remedies match `servingPath` (commands/store-command-support.ts L27-39), including the single personal-by-target `inbox` form and the queue read naming the write. The dormancy suite has the twelve cases Task 1.5 cites.
+  - Task 3.1.b's departure from spec § 7.1 is grounded. The ROADMAP presence test sits in verify-integrity.sh's File Structure section (L80, L118), the only section the real-tree case asserts, so that case needs no change once the presence test is removed.
+  - Task 6.2's derived sets hold today (read-only probe). No projecting kind lacks a parser beyond the three exceptions, no entry kind lacks a grammar, and `personal/errand-queue` is outside `RECORD_LINK_KINDS` but among the entry kinds.
+  - Running the trial before `check` (Task 6.4.a, § 10.2) holds. An import trial "never places a store directory" (lib/store/ref/import/entry.ts L54-65), and the tooling's preflight refuses only existing store directories, reserved refs, designation, or a hold.
+  - The CI claims in Tasks 1.2.b and 6.7 hold. The two steps are ci.yml L291 and L444, both written as step scripts. `workflow_dispatch` takes only diagnostic inputs, and `ci_ok` runs only `if github.event_name == 'pull_request'`. The lane-attestation workflow builds `github.workflow_sha`.
+  - The notes' site inventory covers all 61 files in the spec's table. A closure search over the package's `arc/` tree (strategies excluded) finds hits outside the inventory only in files Task 3.1 deletes and in hook and script code.
+  - Task 2.2's context holds. `startUnderLease` reads `store.version()` before the no-identity skip (engine-start.ts L39-46), only `--skip-projection` returns earlier, and `endProjection` returns early for `switch`.
+
+verdict: >-
+  Not ready to save as the plan. The whole task list was audited at full depth against its spec and notes, and two major gaps remain: no task carries the flip's landing after verification, and the session-wide override reaches Stage 2's runs that must have none.
+  Ten minor items should be carried as context. Runner: independent. No session files loaded.
+  Disclosure: early in the run I executed one `git fetch -q origin`, which updated remote-tracking refs only. No file, branch or local ref was otherwise changed.
+```

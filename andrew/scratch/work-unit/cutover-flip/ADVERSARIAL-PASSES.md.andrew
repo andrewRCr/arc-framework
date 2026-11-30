@@ -1,0 +1,1472 @@
+# Adversarial passes: `cutover-flip`
+
+Planning review of `draft-cutover-flip.md` at draft-design's capture, `Class: Heavy`, fold verification on.
+
+## Pass 1 of 2 (2026-11-06)
+
+- **Artifact reviewed:** `draft-cutover-flip.md` at `5619c5f338`.
+- **Rubric:** `assess-draft-readiness` § The bar (divergence), `assess-design-proportionality`, `design-audit`, and
+  `source-grounding`; gate question: is the draft formalization-ready, and is its design sound?
+- **Reviewer:** one fresh whole-target reviewer, no authored partition.
+- **Kept looks** (`adversarial-review/`):
+    - `9235a499d7178ec581095ea542b820518520a5e968db7cb55cab45f391b7c60d.md`: prompt, pass 1. Saved after sending,
+      not before; its text is the prompt as sent.
+    - `ff9af0e7386dab79d0be0c987a1e01fccb57620b5313a5e62f763195d56fcdb9.md`: report, pass 1. It is the hand-back's
+      text with the harness's indentation stripped, not the raw bytes.
+- **Kept reviewed versions** (`.arc/user/andrew/.internal/reviewed-versions/cutover-flip/`; first kept under
+  `adversarial-review/` and moved here):
+    - `f3d80827315661b77b73fe9a783bc0a301fee5e43fbec0addc8b34657d682333.md`: `draft-cutover-flip.md` as pass 1
+      reviewed it (`5619c5f338`).
+    - `92a2ac8ef5fd16ecca9e798a1cfaf52f038f0c8f31414985748cbfa424ad6dd0.md`: the draft after pass 1's folds
+      (`2e137bdcb4`), which fix check round 1 reviewed.
+    - `b3ee8382b5968a01bed6847503abf43c2ef6769f2af6f4050b601e702615bcdf.md`: the draft after round 1's repairs
+      (`510bb7945c`), which fix check round 2 reviews.
+- **Verdict:** not formalization-ready; 1 critical, 6 major, 6 minor, all confirmed at source at the reviewer's grades.
+
+### Findings, actions, and folds
+
+Every finding originates in the original artifact.
+
+| #   | Grade    | Finding                                                                                                        | Action | Tag              |
+| --- | -------- | -------------------------------------------------------------------------------------------------------------- | ------ | ---------------- |
+| F1  | critical | The flip's own checkout runs the flip build; nothing kept its ceremonies before the merge on today's machinery | FIX    | new design       |
+| F5  | major    | No recovery path after the merge; "notes stay a valid fallback" undesigned                                     | FIX    | new design       |
+| F7  | major    | The rewrite's site list incomplete; verify's close/attest order unowned                                        | FIX    | new design       |
+| F2  | major    | ROADMAP modify/delete at each branch's merge unnamed; "untracks" ambiguous                                     | FIX    | local correction |
+| F3  | major    | No step fetching every branch before the import                                                                | FIX    | local correction |
+| F4  | major    | The abort's restore set misses `refs/arc-remotes/origin/*`; abort-then-retry unrehearsed                       | FIX    | local correction |
+| F6  | major    | Integrate's step-8 dispatch said to go, against seam-locus § 2.1 (A26)                                         | FIX    | local correction |
+| F8  | minor    | No actor named for the flip's own landing record                                                               | FIX    | local correction |
+| F9  | minor    | The success signal names a head Stage 2 cannot run at; notes-ref survival overstated                           | FIX    | local correction |
+| F10 | minor    | The Errand suffix form ignores the other Errand types and the exact-match checks                               | FIX    | local correction |
+| F11 | minor    | The template item's ROADMAP rationale, test list, and re-export symbol misstated                               | FIX    | local correction |
+| F12 | minor    | Stale citations, the closed write-back divergence among them                                                   | FIX    | local correction |
+| F13 | minor    | Ownership moved by the draft still reads the old way upstream; the meta's Next Action stale                    | DEFER  | —                |
+
+Owner decisions within the set (2026-11-06): F1 option A, an environment override selecting the in-repo
+implementation for the flip's own checkout until the import plus the flip build's refusal of a ref store over an
+unimported repository (rejected: driving ceremonies through `main`'s build by path; choosing the backend by registry
+presence); F5 fix forward after the merge (rejected: revert and restore); F6 keep the cadence dispatch per A26, with a
+capture for `cutover-tracked-state-removal`; F13 deferred to the two existing `USER-INBOX` captures for
+`cutover-documentation`, the meta's Next Action left to the capture ceremony's `arc set-stage`.
+
+Shared causes: F1 and F5, the flip's own landing order not walked through to its own checkout and to failure past the
+merge; F2, F3, and F4, window steps set from the design rather than from what the merge, the import, and its push
+change, fixed at the cause by § The order's rule that the spec sets each step from what its commands change; F6 and
+F7, the consumer map read as complete where rows defer or leave an arm implicit, fixed at the cause by naming the map
+the floor and the spec's list a sweep.
+
+Other changes the Owner approved, landed with the folds: the review stop rule recorded in § Planning state (Resolved),
+Open emptied, and Next updated; the Readiness line and a Resolved bullet for this pass; the entry read's size note at
+about 1,250 lines; the temporary ADR disposition gaining fix-forward and the override with its refusal. One
+`USER-INBOX` capture added for `cutover-tracked-state-removal`: keep `archive.cadence` past the flip (F6).
+
+Author's fold-grounding corrections:
+
+- F1: the registry hazard grounded in the `lineage` family living under the registry ref (`lib/store/registry.ts`),
+  and the import's refusal named as occupied or a layout mismatch (`land.ts`).
+- F10: the import's created-branch test (`code-links.ts`) kept out of scope, since the import reads only pre-flip
+  names.
+- F11: the ROADMAP rationale rests on the register's "never a stored or projected file" rather than on a removal
+  refusal not traced.
+- F12: only the connected-reader divergence went; #5's parser narrowing against write-back § 7.6 and § 18 still
+  stands, so that half of the relay message to `projection-write-back` stays live.
+
+Folds committed at `2e137bdcb4`.
+
+### Fix check, round 1 since pass 1
+
+- **Reviewed:** the change from `f3d80827…` to `92a2ac8e…` (the folds at `2e137bdcb4`), with the account of
+  approved actions, grounding corrections, and other approved changes; rubric closure, behavioral grounding,
+  propagation and completeness, and new failure.
+- **Kept looks:** `b5509d9e3eb29eecba539e8bb4152f995dee8818352285f3253f1f6f2b9c056d.md`, prompt, saved before
+  sending, though its read paragraph was kept truncated, ending at "scope from the account" without "alone and state
+  that limitation in the report."; `6285f12e686c215c83a38de24e69450e26d4cb827b71bd743e73f4bd087028ce.md`, report, the
+  hand-back's text with indentation stripped. The first run stopped on a connection error with no report; the same
+  reviewer resumed and returned this one. Runner: independent.
+- **Result:** 1 major, 9 minor, all confirmed at source at the reviewer's grades; nine originate in pass 1's folds and
+  one in a planning-state change approved with them. All ten approved as fixes (local corrections), committed at `510bb7945c`:
+
+| #   | Grade | Finding                                                                                  | Origin            |
+| --- | ----- | ---------------------------------------------------------------------------------------- | ----------------- |
+| F1  | major | Stage 1's second run starts from a copy whose notes ref the first run's retirement moved | pass 1 F4         |
+| F2  | minor | Each checkout stages its deletions, then merges `main`, which Git refuses                | pass 1 F2         |
+| F3  | minor | Verify's fold commits edits that are projected state from the flip                       | pass 1 F7         |
+| F4  | minor | The orphan-branch `-d` swap was already shipped by `session-init-agenda`                 | pass 1 F12        |
+| F5  | minor | Stage 2 tests the pre-import refusal after the copy's import                             | pass 1 F1         |
+| F6  | minor | Hooks inherit the override from Git's environment, not from ARC commands                 | pass 1 F1         |
+| F7  | minor | The override and refusal reach the deletion member with no capture or Follows entry      | pass 1 F1         |
+| F8  | minor | Archive's post-merge route under `manual` left ambiguous; upstream still retires the key | pass 1 F6         |
+| F9  | minor | The fetch, fix-forward, and post-import commit folds carried only in part                | pass 1 F3, F5, F1 |
+| F10 | minor | The Readiness line still led with "formalization-ready"                                  | approved change   |
+
+- **Inbox:** the capture "Delete the cutover's pre-flip guard…" (`cutover-tracked-state-removal`) now covers the
+  override and the refusal; the `archive.cadence` capture's _Shapes_ now names that member's retired-keys line and
+  the cohort record's _Exposes_ line.
+- **Decision:** round 2 recommended, since round 1's fixes include a material finding; the Owner approved it with the
+  set.
+
+### Fix check, round 2 since pass 1
+
+- **Reviewed:** the change from `92a2ac8e…` to `b3ee8382…` (the repairs at `510bb7945c`), with the account of pass 1
+  and round 1; same rubric.
+- **Kept looks:** `c708dbc321b635a00a48421163433e050385b09387104cabc382c271ff7b52d5.md`, prompt, saved before
+  sending; `365987fab1238947c7d74255bb25b7d27e6d3cc9082a4b980d67a73af338cfc5.md`, report, the hand-back's findings
+  with their evidence set out as lists, not the raw bytes. Runner: independent.
+- **Result:** 1 major, 5 minor, all confirmed at source at the reviewer's grades. All six approved as fixes, with two
+  Owner decisions and two other changes:
+
+| #    | Grade | Finding                                                                                   | Origin                                        | Tag              |
+| ---- | ----- | ----------------------------------------------------------------------------------------- | --------------------------------------------- | ---------------- |
+| R2-1 | major | The post-import commit deletes the flip branch's own project-record edits, never imported | fix-check repair (round 1 F9)                 | new design       |
+| R2-2 | minor | The override bullet cites `arc check pre-commit` as building a store                      | fix-check repair (round 1 F6)                 | local correction |
+| R2-3 | minor | Session-init's slot-action dispatch shipped, yet still listed as rewrite work             | fix-check repair (round 1 F4)                 | local correction |
+| R2-4 | minor | Verify's no-commit path leaves Step 1's dispositions without a home                       | fix-check repair (round 1 F3)                 | local correction |
+| R2-5 | minor | Which cadence this repository runs after the flip is unstated                             | fix-check repair (round 1 F8)                 | local correction |
+| R2-6 | minor | Stale restatements after the verify, post-import-commit, and fix-forward folds            | fix-check repairs (round 1 F3, F9); pass 1 F5 | local correction |
+
+R2-1's loss predates round 1's wording: the original artifact's "head that untracks its records" never placed the
+flip branch's own edits to project records either. Its fold: those edits land on `main` ahead of the window and the
+flip's branch merges `main` after the last landing; the check refuses any checkout's or live work unit's branch that
+changes a project record, and a flip branch without `main`'s head as an ancestor; the register rows the flip realizes
+close through the store after its merge; Stage 1 plants a refused change, and Stage 2 checks the closures. Rejected:
+reading project records across branches in the import, which runs unchanged on `main`'s pre-flip build.
+
+Owner decisions (2026-11-06): R2-5, this repository's `archive.cadence: manual` goes at the flip, as its register row
+has it, so the default `with-integration` applies and the work-unit canary runs archival before the merge; Stage 2
+gains a worktree spawned after the flip that holds `.arc/user/.npmignore` and materializes (handed over by
+`projection-worktrees`).
+
+Other approved changes: the guard capture's title names the unimported-repository refusal (the report's withstood
+note); a Resolved bullet for the fix checks; Next names the third fix check; the entry read's size note at about 1,300
+lines.
+
+Folds committed at `bdf82d679c`.
+
+- **Decision:** round 3 recommended, since R2-1's fix is material new design; the Owner approved it with the set.
+
+### Fix check, round 3 since pass 1
+
+- **Reviewed:** the change from `b3ee8382…` to `4657cf20632bc07a6b49919135e82a5f49522b4c643f74ce645b9d9985457ca5.md`
+  (kept under `reviewed-versions/`; the folds at `bdf82d679c`), with the account of round 2; same rubric.
+- **Kept looks:** `4cbe56da2c12203d625f06b47ece94ffd638af7f344a1d5c9f85e7737ff52d70.md`, prompt, saved before
+  sending; `3a8ad230c7348f4e26f444283cff44f56bba6b31d613bf090c54a92968f7769c.md`, report, the hand-back's text with
+  indentation stripped. Runner: independent.
+- **Result:** 5 minor, all confirmed at source at the reviewer's grades; all six round 2 fixes closed. All five
+  approved as fixes (local corrections), with one Owner decision, committed at `cda584625e`:
+
+| #    | Grade | Finding                                                                                      | Origin                          |
+| ---- | ----- | -------------------------------------------------------------------------------------------- | ------------------------------- |
+| R3-1 | minor | The refusal's remedy given in full only for the flip's branch; Stage 1 cannot pass as stated | fix-check repair (round 2 R2-1) |
+| R3-2 | minor | "Project record" had no extent, and its citation reads only closed cohorts                   | fix-check repair (round 2 R2-1) |
+| R3-3 | minor | Verify's dispositions sent to a two-category record with no slot named                       | fix-check repair (round 2 R2-4) |
+| R3-4 | minor | Stage 2's `.npmignore` case rests on uncommitted text, with no named assumption              | approved change (round 2)       |
+| R3-5 | minor | The landing paragraph still retired the flip by the `manual` arm                             | fix-check repair (round 2 R2-5) |
+
+Owner decision (2026-11-06): R3-3, a `_Captures:_` category, with verify's § Verification Record and the task-list
+strategy's verification-task exception changed together in the flip. Author's grounding correction: R3-2's wrong
+citation was the author's, taken from round 2's evidence without reading `importCohortPlacements`' completed-root
+filter. Other approved change: Next names the second pass (amended into the fold commit).
+
+- **Decision:** no round 4, since none of round 3's fixes is material; pass 2 follows under the stop rule.
+
+## Pass 2 of 2 (2026-11-06)
+
+- **Artifact reviewed:** `draft-cutover-flip.md` at `cda584625e`, kept as
+  `3a000d9e4ee95cdb51138dc233b780c8123f7fcbe8b624544b22fb07b5b8ede5.md` under `reviewed-versions/`.
+- **Rubric:** as pass 1; prior findings: pass 1 and rounds 1 to 3, as reported, with their applied fixes.
+- **Reviewer:** one fresh whole-target reviewer, no authored partition.
+- **Kept looks:** `a9aa18f306cd2fa70f9869e4d4bee01cb102b3a060b6a2bc2c800852e021ff12.md`, prompt, saved before
+  sending; `34336152d3ae4150ac63257fece2d2e7779973305f2a0c1e3d97995c1895315e.md`, report, the hand-back's text with
+  indentation stripped. Runner: independent.
+- **Verdict:** not formalization-ready; 3 major, 3 minor, all confirmed at source at the reviewer's grades.
+
+### Findings, actions, and folds
+
+| #    | Grade | Finding                                                                                      | Origin                          | Action | Tag              |
+| ---- | ----- | -------------------------------------------------------------------------------------------- | ------------------------------- | ------ | ---------------- |
+| P2-1 | major | Host-side auto-merge uncovered; the check scans fewer branches than its stated rule          | original artifact               | FIX    | new design       |
+| P2-2 | major | Identity-root personal files left beside their `scratch/` copies, withheld and unpersistable | original artifact               | FIX    | local correction |
+| P2-3 | major | The deletion-only premise false for check outcomes; a test reads `.arc/backlog/planned`      | original artifact               | FIX    | new design       |
+| P2-4 | minor | The flip's checkout cannot read a retired frame: its pre-flip marker is unbound              | fix-check repair (round 3 R3-5) | FIX    | local correction |
+| P2-5 | minor | `_Captures:_` carries no ADR disposition                                                     | Owner decision (round 3 R3-3)   | FIX    | local correction |
+| P2-6 | minor | The `refs/arc-window/` hold has no stated end                                                | original artifact               | FIX    | local correction |
+
+Owner decisions (2026-11-06): P2-3's check is hosted CI over the flip's head with its deletion commit applied, on a
+branch of its own, ahead of the window (rejected: a CI-shaped run in Stage 2); one fix-check round over these folds,
+though the agreed stop rule ended review at pass 2, the round not being a pass; and, at the Owner's direction, a
+recommendation on a third full pass once the round returns.
+
+Other approved changes: Readiness names the second pass; a Resolved bullet records it; Next names the fix check; the
+entry read's size note at about 1,350 lines.
+
+Folds committed at `4623f53980`.
+
+### Fix check, round 1 since pass 2
+
+- **Reviewed:** the change from `3a000d9e…` to `af52a7d7ad8196cad9d96a5f7e9a663d90fa2126e5678b45154762acb7a8f95f.md`
+  (the folds at `4623f53980`), with the account of pass 2; rubric closure, behavioral grounding, propagation and
+  completeness, and new failure.
+- **Kept looks:** `ab1e7304b505ea9dc8287168d5bae4b84e65fb3470fd03ce8b3c8599c49db2ce.md`, prompt, saved before
+  sending; `5574eb366227b8358992ebf30d433f152f6d8e1c35005b339b3a440357812b06.md`, report, the hand-back's text with
+  indentation stripped. Runner: independent.
+- **Result:** 1 major, 4 minor, all confirmed at source at the reviewer's grades; all six pass 2 fixes closed. All five
+  approved as fixes (local corrections), committed at `a2e0b2a7e1`:
+
+| #     | Grade | Finding                                                                                  | Origin             |
+| ----- | ----- | ---------------------------------------------------------------------------------------- | ------------------ |
+| P2R-1 | major | The before-merge recompute meets the flip's own deletion commit and halts every window   | pass 2 fold (P2-1) |
+| P2R-2 | minor | The `origin/main` recompute names no fresh read of the host                              | pass 2 fold (P2-1) |
+| P2R-3 | minor | The pull-request leg's behavior in the rehearsal's hostless copies undecided             | pass 2 fold (P2-1) |
+| P2R-4 | minor | "Takes its first materialization" nested under the workspace removal, with a stray blank | pass 2 fold (P2-2) |
+| P2R-5 | minor | The hold's end stated only on the success path; notes still called the last step         | pass 2 fold (P2-6) |
+
+P2R-4 was the author's slip: the replacement kept the old indent and prepended four more spaces; the earlier fold
+commits carry no other such slip. Other approved change: the stop-rule bullet records its extension, and Next names
+this round's successor and the third pass.
+
+- **Decisions (Owner, 2026-11-06):** a third full pass, recommended since pass 2's majors came from territory no earlier
+  look reached and the rehearsal cannot see the host boundary; it runs once the rounds over pass 2's folds converge. If
+  it finds nothing material the review stops with the residual named in the capture commit; a material finding is
+  folded and fix-checked and its yield brought back before any fourth pass. Round 2 runs first, since P2R-1's fix is
+  material.
+
+### Fix check, round 2 since pass 2
+
+- **Reviewed:** the change from `af52a7d7…` to `b93d275e499a69cdc956ba3c30a9b73d128150242122f8c3ff19b255660db5e8.md`
+  (the folds at `a2e0b2a7e1`), with the account of round 1 since pass 2; same rubric.
+- **Kept looks:** `310548bd1ba69d7ca68f62baf7e4bfa5d3a13b910c6e821c748610204abd3f35.md`, prompt, saved before
+  sending; `df6ea358503453efd383fa17e024b3d4956d898704fb433555ace0612359e055.md`, report, the hand-back's text with
+  indentation stripped. Runner: independent.
+- **Result:** 4 minor, all confirmed at source at the reviewer's grades; all five round 1 fixes closed. All four approved
+  as fixes (local corrections), committed at `92b4d1bdc4`:
+
+| #      | Grade | Finding                                                                          | Origin                   |
+| ------ | ----- | -------------------------------------------------------------------------------- | ------------------------ |
+| P2R2-1 | minor | The host-read baseline of `main` not tied to the `main` the import reads         | fix-check repair (P2R-2) |
+| P2R2-2 | minor | A stop after the flip's deletion commit leaves its checkout without the override | fix-check repair (P2R-1) |
+| P2R2-3 | minor | The before-merge host read missing from the step list, its timing unstated       | fix-check repair (P2R-1) |
+| P2R2-4 | minor | "The window never takes a supplied listing" with no enforcement                  | fix-check repair (P2R-3) |
+
+Owner decision (2026-11-06): P2R2-2's abort reverts the flip's deletion commit, an ordinary commit, and restores the
+override (rejected: resetting the pushed branch). Other approved changes: a Resolved bullet for the second pass's fix
+checks; Next names the third pass; the size note at about 1,370 lines.
+
+- **Decision:** no round 3, since none of these fixes is material; pass 3 follows under the extended rule.
+
+## Pass 3 (2026-11-06)
+
+- **Artifact reviewed:** `draft-cutover-flip.md` at `92b4d1bdc4`, kept as
+  `642d5926ae21dfa939d822cefefda5b11c91352a01c0e86432ae41b358ab82e6.md` under `reviewed-versions/`.
+- **Rubric:** as pass 1; prior findings: both earlier passes and every fix-check round, as reported, with their
+  applied fixes.
+- **Reviewer:** one fresh whole-target reviewer, no authored partition.
+- **Kept looks:** `9386355d66a4d745fec5dcc225736e739d43df9f9ebdc83a502fee195f8300f0.md`, prompt, saved before
+  sending; `b15e5d9f4fbc14db160a143451db0975927e4e8acc2b362b6128427059a21992.md`, report, the hand-back's text with
+  indentation stripped. Runner: independent.
+- **Verdict:** not formalization-ready; 2 major, 1 minor, all confirmed at source at the reviewer's grades. One
+  correction to P3-1's evidence: `refs/arc/user/andrew/errands` now holds one open Errand, `frontline-run-findings`;
+  `dependency-exposure-refresh` was finalized at the ref's tip.
+
+### Findings, actions, and folds
+
+| #    | Grade | Finding                                                                                  | Origin            | Action | Tag              |
+| ---- | ----- | ---------------------------------------------------------------------------------------- | ----------------- | ------ | ---------------- |
+| P3-1 | major | Errand records imported from before the flip fail the suffix check every reader applies  | original artifact | FIX    | new design       |
+| P3-2 | major | The flip's checkout materializes before the merge; the abort and release order miss it   | original artifact | FIX    | new design       |
+| P3-3 | minor | The parser-check divergence is called open, but write-back's A3 settled it               | original artifact | FIX    | local correction |
+| P3-4 | minor | § Scope's routed items are now pending entries in the sibling drafts, not inbox captures | author, verifying | FIX    | local correction |
+
+Owner decisions (2026-11-06): P3-1 takes a check leg refusing while any Errand is open, under the pre-public-release
+rule against compatibility aliases (rejected: validation that still accepts the unsuffixed form); P3-2 keeps the flip
+checkout's override until its merge (rejected: adding the early projection's residue to the abort's restore list); one
+fix-check round over these folds, its yield brought back before any fourth pass. The pending relay to write-back's
+session is moot, since A3 settled the divergence.
+
+Other approved changes: Readiness names the third pass; a Resolved bullet records it; Next names the fix check; the
+entry read's size note at about 1,410 lines.
+
+Folds committed at `8faebb6583`.
+
+### Fix check, round 1 since pass 3
+
+- **Reviewed:** the change from `642d5926…` to `ca7a4b25f9a8ad83993e53864374fb001f7eec738e2d88cca3f44589dc8b7a7c.md`
+  (the folds at `8faebb6583`), with the account of pass 3's findings and their approved actions.
+- **Kept looks:** `e1913ac5d940987eda7aec3a02efdb8873ba72049bc4beeb7ade21381ade4c3d.md`, prompt, saved before
+  sending; `7aa57bf558ad839a2327628a483af4c1c4d86cc74d129afcf2be8fd0e47aba91.md`, report, the hand-back's text with
+  indentation stripped. Runner: independent.
+- **Result:** 6 minor, all confirmed at source at the reviewer's grades; all four pass 3 fixes closed. All six
+  approved as fixes:
+
+| #     | Grade | Finding                                                                              | Origin      | Action | Tag              |
+| ----- | ----- | ------------------------------------------------------------------------------------ | ----------- | ------ | ---------------- |
+| P3R-1 | minor | The Errand leg's "open" leaves the predicate open; the ref holds claims too          | fold (P3-1) | FIX    | local correction |
+| P3R-2 | minor | "`arc check` builds no store" is false under the flip build                          | fold (P3-2) | FIX    | local correction |
+| P3R-3 | minor | Stage 1 cannot clear a copied Errand awaiting merge on a hostless copy               | fold (P3-1) | FIX    | local correction |
+| P3R-4 | minor | Dispositions row #5 still dismisses the entry-shape inventory                        | fold (P3-3) | FIX    | local correction |
+| P3R-5 | minor | Dispositions intro and rows #3 and H4 still describe captures waiting to drain       | fold (P3-4) | FIX    | local correction |
+| P3R-6 | minor | Tracked-state removal's pending entry on `main` says the override lasts until import | fold (P3-2) | FIX    | capture          |
+
+- **Folds:** committed at `251688fd8b`. P3R-6 is a pre-routed `USER-INBOX § Work Unit` capture for
+  `cutover-tracked-state-removal`, "Correct the override's span in the pending entry deleting the pre-flip guard and
+  the in-repo override".
+- **Decisions (Owner, 2026-11-06):** no second round, since none of these fixes is material, so the six repairs stand
+  unreviewed as the residual; no fourth pass, recommended since majors fell from six to three to two with no critical in
+  pass 3, the remaining class (state and checkouts carried through the window) is what Stage 2's dress rehearsal runs,
+  and create-spec's own planning review covers the spec, to be pointed at that class. The review loop ends here.
+
+## Response performance and continuation
+
+Under the agreed stop rule, pass 1 found critical and major findings, so pass 2 ran once the rounds converged (round 3
+found nothing material). Pass 2 is the cap under that rule; it found three majors, folded, and the Owner added one
+fix-check round over its folds and asked for a recommendation on a third full pass once the round returns. The Owner
+approved a third pass under an extended rule; it found two majors, folded and fix-checked, and the Owner then ended the
+review with no fourth pass and no second round over the last fix check's six minor repairs, which remain the residual.
+
+# Spec review: `spec-cutover-flip.md`
+
+Planning review of `spec-cutover-flip.md` at create-spec's finalization, `Class: Heavy` (cap 2), form `detailed`
+(RFC), fold verification on. Stop rule (Owner-agreed, 2026-11-10): the two-pass cap with fix checks, extended only by
+the Owner, its passes aimed at records and checkouts across the window.
+
+## Spec review — pass 1 of 2 (2026-11-10)
+
+- **Artifact reviewed:** `spec-cutover-flip.md`, staged over `9a806f48a6` with the Owner's Gate 1 decisions on § 17
+  folded in, and its upstream `draft-cutover-flip.md`.
+- **Rubric:** `assess-design-proportionality`, `design-audit`, and `spec-review` at `detailed` with `source-grounding`
+  at artifact scope; gate question: is the spec correct and complete enough to approve? Owner-directed emphasis on how
+  each record and checkout carries through the window, and on each transition's invariant, enforcement, and check.
+- **Prior findings:** the ended draft loop's findings as reported, as context; no folds.
+- **Reviewer:** one fresh whole-target reviewer, no authored partition.
+- **Kept looks** (`adversarial-review/`):
+    - `5fbf22fc98972a50365665e7e18047c0267ce0d3e1dc3819d169d491a7296a97.md`: prompt, pass 1, saved before sending.
+- **Kept reviewed versions** (`.arc/user/andrew/.internal/reviewed-versions/cutover-flip/`):
+    - `6e7272ea260b296d58f18c3e0d42745b16de4134311b5378a9af1b2967619aaa.md`: `spec-cutover-flip.md` as pass 1 reviews
+      it.
+    - `ee89854b85296753e04e006ab7ce200575eb10ff925c82763aae1c39bb98edc2.md`: `draft-cutover-flip.md` at `9a806f48a6`.
+    - `280ef95657afaac191d0e0314e3cf2aeb8d340fb9f4e18c107790e8e4fad0c28.md`: report, pass 1, the hand-back's text with
+      indentation stripped. Runner: independent; no author-side session files loaded.
+- **Verdict:** not approvable; 6 major, 6 minor, all confirmed at source at the reviewer's grades.
+
+### Findings, actions, and folds
+
+Every finding originates in the original artifact, F10 in the Owner's Gate 1 decision folded before the pass.
+
+| #   | Grade | Finding                                                                               | Action | Tag              |
+| --- | ----- | ------------------------------------------------------------------------------------- | ------ | ---------------- |
+| F2  | major | Perturbation 4 cannot pass (fresh UIDs) and does not test what § 13.4 cites it for    | FIX    | new design       |
+| F4  | major | Checkouts on other machines have no window steps                                      | FIX    | new design       |
+| F5  | major | How CI and tests carry the override is unspecified                                    | FIX    | new design       |
+| F6  | major | After the import, nothing refuses a command run without the override                  | FIX    | new design       |
+| F1  | major | The Errand suffix misses review readiness's exact branch checks                       | FIX    | local correction |
+| F3  | major | Unheld branches and branch-added Candidate records keep tracked state past the window | FIX    | local correction |
+| F7  | minor | § 1.3's census of unlanded prerequisites is wrong                                     | FIX    | local correction |
+| F8  | minor | SC 3 and Compatibility give § 3.2's refusal to a pre-flip clone                       | FIX    | local correction |
+| F9  | minor | The abort's re-fix of the flip's head is weaker than § 10.1                           | FIX    | local correction |
+| F10 | minor | The artifact-kind derivation goes to a member whose draft does not hold it            | FIX    | local correction |
+| F11 | minor | § 13.3's checks do not exercise the Errand leases it names                            | FIX    | local correction |
+| F12 | minor | § 13.1 cites `personal.ts` for the import's review refusals                           | FIX    | local correction |
+
+Shared cause: F3, F4, and F6 — § 10.6's per-checkout steps are a procedure, enforced by convention, for the checkouts
+and commands the importing machine can see; the class of the draft loop's pass 2 and pass 3 majors, now at three
+looks. Owner decision (2026-11-10): the cause-level repair — the refusal keyed on tracked state alone, replacing the
+draft loop's F1 decision to key it on the registry's absence — with F3's branch step and F4's precondition for what
+it cannot see; no return to shaping. F2 (Owner, 2026-11-10): the quiesce check refuses a live work unit whose
+shadowed copy is not an ancestor of the selected one, stated as `cutover-window-tooling`'s contract and planted in
+Stage 2. Size (Owner, 2026-11-10): the unit stays one work unit at about 1,735 lines; the PM is told at the close.
+
+Other approved changes: the base merge of `origin/main` (`9187e643ad`) and the register row moving the artifact-kind
+derivation to `cutover-in-repo-removal` (`67355313cc`); `projection-team-scale`'s correction to § 1.3's archive
+contract (the read-only lay is not an edit right; `arc edit` opens a new path only inside an archived work unit's
+folder once the file exists). Two pre-routed `USER-INBOX` captures: the quiesce leg for `cutover-window-tooling` (F2),
+and the CI condition, test-setup clearing, and refusal rename for `cutover-in-repo-removal` (F5, F6).
+
+Author's fold-grounding corrections:
+
+- F1: `ERRAND_BRANCH_TYPES` joins the sweep's tokens beside `isErrandBranchType`.
+- F3: the branch step excludes the flip's branch, whose deletion commit already removes its tracked state.
+- F4: § 10.2 names the Owner's confirmation of the precondition at the quiesce.
+- F6: § 2.1, § 16's temporary list, and a new Alternatives entry carry the refusal's change; Stage 2 checks the
+  refusal in the flip's checkout after the import (§ 9.2).
+- F11 and F2's permuted-listing test: a new § 7.6, the closure renumbered § 7.7.
+
+Folds staged in `spec-cutover-flip.md` (uncommitted until the create-spec commit), kept as
+`645a3f2462f8f749ea47bc2777739f053ed79dc9549391f5aba6d0fb9285e8f3.md`.
+
+### Fix check, round 1 since pass 1
+
+- **Reviewed:** the change from `6e7272ea…` to `645a3f24…` (pass 1's folds, staged), with the account of pass 1's
+  findings, approved actions, grounding corrections, and other approved changes; rubric closure, behavioral grounding,
+  propagation and completeness, and new failure. Owner-approved with the pass's disposition set (2026-11-10).
+- **Kept looks:** `99109e90745cc5198c6fa0e26f24c0b10106385d07275f58f1c4f4e8b707f1c6.md`, prompt, saved before sending.
+    - `a9e47846d4f009356492e8d56ae8589e2da071e8fc3d3355cde4f075f878dd37.md`: report, the hand-back's message text.
+      Runner: independent; it loaded no author-side file beyond those named. It wrote one file despite the read-only
+      rule — a `git show` copy of the team-scale draft in the session scratchpad, disclosed in its report and deleted.
+- **Result:** 1 major, 7 minor, all confirmed at source at the reviewer's grades; F1, F7, F8, F9, and F12 closed. All
+  eight approved as fixes (local corrections), Owner, 2026-11-10:
+
+| #  | Grade | Finding                                                                                      | Origin                    |
+| -- | ----- | -------------------------------------------------------------------------------------------- | ------------------------- |
+| R1 | major | The quiesce refusal rests on a warning that skips same-branch and stale copies               | pass 1 fold (F2)          |
+| R2 | minor | The branch step reaches `main`; the precondition forbids the checkouts its re-entry keeps    | pass 1 folds (F3, F4)     |
+| R3 | minor | The branch step's file set excludes the branch's own records; § 5.1 states the old step      | pass 1 fold (F3)          |
+| R4 | minor | The refusal's remedy, read from the local registry ref, says "import" in CI and fresh clones | pass 1 fold (F6)          |
+| R5 | minor | § 7.6's retirement-race test expects a plain re-run to succeed                               | pass 1 fold (F11)         |
+| R6 | minor | Other machines hand off at the quiesce, after their notes were bundled                       | pass 1 fold (F4)          |
+| R7 | minor | `cutover-in-repo-removal`'s draft lacks the CI condition and test-setup clearing             | pass 1 folds (F5, F6)     |
+| R8 | minor | § 1.3 cites write-back § 8.4 for archived cohort documents' rights; § 8.1 sets them          | approved change (archive) |
+
+- **Folds:** R1 — § 13.4 grounds the selection, its provenance, and the warning's gaps, and the check leg (§ 1.3) reads
+  the provenance; perturbation 4 plants a branch moved both locally and in its fetched copy; § 7.6's permuted-listing
+  test runs over copies the check admits; the `cutover-window-tooling` capture restated. R2 — `main` excluded from the
+  branch step; the other-machine requirement names live branches other than `main` and re-entry its kept `main`
+  checkouts. R3 — the branch step deletes every tracked file under § 3.2's five paths; § 5.1 points to it. R4 — an
+  absent local registry ref names pulling the store where `origin` holds one, else importing. R5 — § 7.6 separates the
+  landing race (fresh run succeeds) from the retirement race (succeeds once the ref is reconciled and the import
+  re-run). R6 — § 10.1 orders each other machine's finish (hand off, land or push and remove, bundle, copy, then no
+  ARC); § 10.2 stops the importing machine's sessions and confirms the others finished; Compatibility aligned. R7 — no
+  specification change; the pass 1 capture carries it. R8 — § 1.3 cites § 8.1 and § 8.4. Staged, kept as
+  `70b5145cb1a6d3c296a4d24b254464d1e9d14be963d15653bc6372c7bb9fc81c.md`.
+- **Decision:** round 2 recommended, since R1's fix is material.
+
+### Fix check, round 2 since pass 1
+
+- **Reviewed:** the change from `645a3f24…` to `70b5145c…` (round 1's folds, staged), with the account of round 1's
+  findings and approved actions; rubric closure, behavioral grounding, propagation and completeness, and new failure.
+  Owner-approved with round 1's disposition set (2026-11-10).
+- **Kept looks:** `3cb14b5c51167354a0ef84b1d5d80394dc141e8d2b5816addf397aa508ed0123.md`, prompt, saved before sending.
+    - `9f68df582238d3a4086016bf567f1a09776df749454e80cfe6959b573c0389cd.md`: report, the hand-back's message text.
+      Runner: independent; it loaded no author-side file beyond those named, and wrote none.
+- **Result:** 5 minor, no major. Four confirmed at source at the reviewer's grades; F2-4 already routed. R5 and R8
+  closed, R1's grounding closed, and R2, R3, and R6 held where they were applied. The author's sweep found A1. All
+  dispositions approved, Owner, 2026-11-10:
+
+| #    | Grade | Finding                                                                             | Origin                 | Disposition                                                          |
+| ---- | ----- | ----------------------------------------------------------------------------------- | ---------------------- | -------------------------------------------------------------------- |
+| F2-1 | minor | § 15 states the branch step R2 and R3 replaced                                      | round 1 folds (R2, R3) | fixed                                                                |
+| A1   | minor | § 10.6 step 2 and § 15 describe a ROADMAP conflict the branch step already prevents | pass 1 fold (F3)       | fixed (author-found)                                                 |
+| F2-2 | minor | R4's remedy names a pull its own refusal blocks, and assumes a read of `origin`     | round 1 fold (R4)      | fixed                                                                |
+| F2-3 | minor | R6's order removes checkouts before their disk-only personal files are copied       | round 1 fold (R6)      | fixed                                                                |
+| F2-4 | minor | The diverging-copy refusal never reached `cutover-window-tooling`'s design          | round 1 fold (R1)      | no change: the pre-routed capture carries it; the account omitted it |
+| F2-5 | minor | Perturbation 4 lets the off-upstream refusal stand in for the new one               | round 1 fold (R1)      | fixed                                                                |
+
+- **Folds:** F2-1 — § 15 names every live branch other than `main` and the five paths § 3.2's refusal reads. A1 —
+  § 10.6 step 2 merges `main` with no ROADMAP conflict, both sides having deleted it, so the conflict remedy stays
+  inert; § 15's ROADMAP sentence matches. F2-2 — § 3.2's refusal reads no remote: a local registry ref names § 10.6's
+  steps; an absent one names both routes with the deciding fact, whether `origin`'s `main` still tracks ARC state; each
+  named step runs without opening a store. F2-3 — § 10.1 removes the pushed branches' checkouts last and copies each
+  checkout's disk-only files before it is removed or torn down. F2-5 — perturbation 4 plants a branch no checkout
+  holds, its refusal naming the work unit and both refs. A split section reference in § 10.4 rejoined. Staged, kept as
+  `527ee0f9316249efe2777ddb20dcf43824781db3247f453733ec93d54a1ee420.md`.
+- **Trend:** spec pass 1, 6 major → round 1, 1 → round 2, 0.
+- **Decision:** spec pass 2, the cap's last, rather than a round 3 (Owner, 2026-11-10): every remaining finding is
+  minor and local, and the pass re-attacks these repairs over the whole specification.
+
+## Spec review — pass 2 of 2 (2026-11-10)
+
+- **Artifact reviewed:** `spec-cutover-flip.md`, staged, with every fold through fix check round 2, and its upstream
+  `draft-cutover-flip.md`.
+- **Rubric:** as pass 1, with the same Owner-directed emphasis; re-attack the repairs after the whole read.
+- **Prior findings:** this loop's pass 1, fix check rounds 1 and 2, with their approved actions; the draft loop's last
+  pass as earlier context.
+- **Reviewer:** one fresh whole-target reviewer, no authored partition.
+- **Kept looks** (`adversarial-review/`):
+    - `0e127d74dbc3c23370951cfeec3561ca3b004528be8b6b81b984c0e750f319a4.md`: prompt, pass 2, saved before sending.
+    - `b237db6364cd96b31ccc2239c08431b17c5044766c30fd5759d6e0939abc983f.md`: report, pass 2 (limit reached), the
+      hand-back's message text. Runner: independent; it loaded the three reports named and no other author-side file,
+      checked only the existence of two personal files, and wrote none.
+- **Kept reviewed versions:** `527ee0f9316249efe2777ddb20dcf43824781db3247f453733ec93d54a1ee420.md`, the specification
+  as pass 2 reviews it.
+- **Verdict:** not approvable; 3 major, 5 minor, all confirmed at source at the reviewer's grades. Stop reason:
+  `cap-exhausted`, not converged.
+
+### Findings, actions, and folds
+
+| #    | Grade | Finding                                                                                           | Origin                               | Action | Tag              |
+| ---- | ----- | ------------------------------------------------------------------------------------------------- | ------------------------------------ | ------ | ---------------- |
+| S2-1 | major | The primary's pre-flip `USER-INBOX.md` and `WORKING-MEMORY.md` are withheld, with no window step  | original (§ 10.6, § 15)              | FIX    | new design       |
+| S2-2 | major | The refusal's remedy runs ARC's hooks, so it blocks itself or projects mid-commit                 | pass 1 fold (F6); round 2 (F2-2)     | FIX    | new design       |
+| S2-3 | major | One recompute covers part of the import-to-merge interval; § 13.1 never names the rest            | original (the draft's recompute)     | FIX    | new design       |
+| S2-4 | minor | CI's condition puts the override on the head that merges, a combination never run                 | pass 1 fold (F5)                     | FIX    | local correction |
+| S2-5 | minor | Another machine's notes have no merge path into the ref the import reads                          | pass 1 fold (F4); round 1 (R6)       | FIX    | local correction |
+| S2-6 | minor | § 13's Preserved clauses claim more than their enforcement and checks cover                       | original (§ 13)                      | FIX    | local correction |
+| S2-7 | minor | § 12 lists `arc user load` as sealed; `runUserLoad` calls no guard                                | original (§ 12)                      | FIX    | local correction |
+| S2-8 | minor | § 13.4 names one reader; parked units take `readImportParkedSources`                              | round 1 fold (R1)                    | FIX    | local correction |
+
+Grounding: S2-2 reconciled with the draft loop's R2-2, which found `arc check pre-commit` building no store; that
+predates write-back's root hook (`registerProjectionHooks`, 2026-11-06), which builds one for every command. S2-1's
+removal is safe because the import takes a file notes cannot save from its disk copy (`comparePersonalFile`).
+
+Recurring cause, at four looks (draft passes 2 and 3, spec passes 1 and 2): window procedures enumerated per case with
+no check that their end state holds. Cause-level repair, carried by S2-1 to S2-3: the window closes only once no
+checkout tracks state or reports a withheld file; the last act before the merge recomputes everything the check
+recorded, and each branch compares its tips before its deletion; Stage 2 runs the refusal's remedy to completion.
+Sustained non-convergence does not hold: one of three majors (S2-2) originates in a new-design fold.
+
+Owner decisions (2026-11-10): S2-2 — the refusal reads `HEAD`, and the commands the Git hooks run open no store
+while it holds (rejected: reading the index, which leaves a projected checkout after an abandoned commit; naming the
+override). S2-3 — extend the checks (rejected: a named residual only). S2-5 — the other machine's clone is removed
+before the quiesce and re-enters by a fresh clone, its notes and personal files staying off the store; it is no longer
+used for this repository. S2-6 — the merge binds through `gh pr merge --match-head-commit`. Continuation: a fix check
+on these folds, then pass 3 (over limit).
+
+- **Folds:** S2-1 — § 10.6 step 4 removes the two files before the first materialization; § 10.7 closes the window
+  only once no checkout tracks state or reports a withheld file; § 9.2 asserts both laid from the store; § 15 lists
+  the step. S2-2 — § 3.2 reads `HEAD`, exempts the hook commands, and states why none needs a store; § 7.6 adds its
+  test; § 9.2 runs a straggler's remedy on the flip build to completion. S2-3 — § 1.3 records live branch tips and
+  recomputes everything as the last act before the merge; § 10.6 compares tips before deletion; § 13.1's enforcement
+  and residual follow; perturbation 1 gains a run after the recompute; a new `cutover-window-tooling` capture. S2-4 —
+  § 3.1 keys CI's condition on tracked state too. S2-5 — § 10.1, § 10.2, § 12, § 13.1, § 17.3, and Compatibility
+  remove the other clone. S2-6 — § 13.1 restates personal records against the recorded digest; perturbation 1 gains a
+  personal-file run; § 10.5 and § 13.2 bind the merge. S2-7 — § 12's list corrected, `load` named open. S2-8 — § 13.4
+  names the parked reader and its refusal; perturbation 4 plants a non-parked branch; § 7.6's test includes a parked
+  unit. The `cutover-in-repo-removal` capture restated for the hook exemption and CI key. Staged, kept as
+  `be2e488c724235df5f2bb1c6bc88fb0e3cd22fa12bc03dc936be41c93aa5b0a9.md`.
+- **Trend:** spec pass 1, 6 major → round 1, 1 → round 2, 0 → pass 2, 3.
+
+### Fix check, round 1 since pass 2
+
+- **Reviewed:** the change from `527ee0f9…` to `be2e488c…` (pass 2's folds, staged), with the account of pass 2's
+  findings and approved actions; rubric closure, behavioral grounding, propagation and completeness, and new failure.
+  Owner-approved with pass 2's disposition set (2026-11-10).
+- **Kept looks:** `33dcc0ab9b51080c72090e5d30707d28c31779e3ef6f08604c44d140b52e3950.md`, prompt, saved before sending.
+    - `a80a9e7ed1c7a703e8ccc8ba2d4c3a12b296d4c9149fa695b886fe6d4a685f55.md`: report, the hand-back's message text.
+      Runner: independent; it loaded the named report and kept versions, counted lines of four other kept versions, and
+      wrote none.
+- **Result:** 2 major, 3 minor, all confirmed at source at the reviewer's grades; S2-2, S2-4, S2-6, and S2-8 closed,
+  S2-1 closed on its own terms. All five approved as fixes, Owner, 2026-11-10:
+
+| #      | Grade | Finding                                                                                    | Origin                    | Tag              |
+| ------ | ----- | ------------------------------------------------------------------------------------------ | ------------------------- | ---------------- |
+| S2R1-1 | major | The new removal steps delete late personal writes that § 13.1, § 12, § 17.3 say are caught | pass 2 folds (S2-1, 3, 7) | new design       |
+| S2R1-2 | major | S2-3's post-merge repair cannot be carried out, and nothing checks it                      | pass 2 fold (S2-3)        | new design       |
+| S2R1-3 | minor | S2-5's rewrite dropped copy-before-teardown, which also governed ended holders' teardown   | pass 2 fold (S2-5)        | local correction |
+| S2R1-4 | minor | § 2.3 and User-facing impact still say every notes command refuses                         | pass 2 fold (S2-7)        | local correction |
+| S2R1-5 | minor | Three actors misnamed: `rename-workspace`, the queue's import, the parked reader's module  | pass 2 folds (S2-1, 7, 8) | local correction |
+
+Signal named at the disposition: one locus, the window's post-merge steps (§ 10.6, § 13.1), needed new design in
+pass 1, pass 2, and this round, so the re-entry valve was offered. Declined (Owner, 2026-11-10) on the recommendation
+that the fixes compose existing mechanism — the projection's withholding and release, the verbs that write each kind —
+rather than an unsettled direction.
+
+Owner decisions (2026-11-10): S2R1-2 — record the moved range and re-apply it through the store once a flip-build
+checkout claims the unit (rejected: a named residual only). Continuation: fix check round 2, then pass 3 as approved.
+
+- **Folds:** S2R1-1 — § 10.6's removals in steps 3, 4, and 6 run only where the checkout's personal digest equals the
+  recorded one, otherwise left for the first materialization to withhold and released by hand; the flip seals
+  `arc user load`, its test in § 7.6; § 1.3's contract, § 12, § 13.1, § 15, and § 17.3 aligned. S2R1-2 — § 10.6's
+  branch comparison records a moved range and re-applies it in the claiming flip-build checkout, a never-projected
+  record by its verb; § 10.7 closes only once each range is re-applied; perturbation 6 moves a branch and a personal
+  file after the merge; § 1.3 gives the comparisons to the window tooling. S2R1-3 — § 10.2 step 2 copies out or records
+  disk-only files before teardown; the other clone's files go with it. S2R1-4 — closed by sealing `load`. S2R1-5 — the
+  three actors corrected. The `cutover-window-tooling` capture extended for the post-merge comparisons. Staged, kept as
+  `42324fdb0509976eb93e2e4144a12adcb36113f22c779a14e653cd75b8586690.md`.
+- **Trend:** pass 2, 3 major → round 1, 2.
+
+### Fix check, round 2 since pass 2
+
+- **Reviewed:** the change from `be2e488c…` to `42324fdb…` (round 1's folds, staged), with the account of round 1's
+  findings and approved actions. Owner-approved with round 1's disposition set (2026-11-10).
+- **Kept looks:** `a45146dcdd95490fd3198be6a6813ae1f80f69d48faef303f2d79200c17bc7ec.md`, prompt, saved before sending.
+    - `aab304e0f30a84a496a9f2689d8cc68c93646c30c0fabbadb6cee3978b01c5dc.md`: report, the hand-back's message text.
+      Runner: independent; it loaded the named report and kept versions, counted lines of five other kept versions, and
+      wrote none.
+- **Result:** 2 major, 2 minor, all confirmed at source at the reviewer's grades; S2R1-3, S2R1-4, and S2R1-5 closed,
+  S2R1-1 closed for the removals it gates, S2R1-2 closed in part.
+  All four approved as fixes, Owner, 2026-11-10:
+
+| #      | Grade | Finding                                                                                   | Origin             | Tag              |
+| ------ | ----- | ----------------------------------------------------------------------------------------- | ------------------ | ---------------- |
+| S2R2-2 | major | Nothing decides "re-applied" at § 10.7, and perturbation 6 asserts no refusal             | round 1 (S2R1-2)   | new design       |
+| S2R2-1 | major | Re-application by edit and save fails for verb-owned changes; shared records unrouted     | round 1 (S2R1-2)   | local correction |
+| S2R2-3 | minor | § 11's lead and § 15 still state the post-merge rule the fixes changed                    | round 1 (S2R1-1/2) | local correction |
+| S2R2-4 | minor | § 12 counts `load` as sealed after the import, but only the flip build seals it           | round 1 (S2R1-1)   | new design       |
+
+Signal named at the disposition: sustained non-convergence — both majors originate in round 1's new-design fold
+(S2R1-2), one needing new design again, at the locus (§ 10.6, § 10.7) that needed new design at pass 1, pass 2, and
+round 1. The re-entry valve was offered and declined (Owner, 2026-11-10) on the recommendation that the fixes complete
+the settled direction's actors through the write checks' own verbs and one refusal on the window tooling's close,
+composing existing mechanism. An Owner-accepted risk with the signal named.
+
+Owner decisions (2026-11-10): S2R2-4 — the seal on `arc user load` lands on `main` ahead of the window with
+`cutover-window-tooling` (rejected: a named residual only); task numbering's gap between the flip and
+`cutover-tracked-state-removal` named as a residual rather than carried by the flip. Other approved changes folded with
+the set: § 9.1's Stage 1 wording and its stand-in merge, and perturbation 4 applying the check's named remedy (both from
+`create-spec.CWT`); § 4.10's cohort member-section rule with its § 7.6 test, § 1.1's and § 17.2's hook-check mapping,
+and Success Criterion 5 (Owner's decision on `create-spec.CTSR`'s question, 2026-11-10). Continuation: fix check round
+3, then pass 3 as approved.
+
+- **Folds:** S2R2-2 — § 1.3 gives the window tooling the close, which lists each moved range, records the Owner's
+  confirmation, and refuses until the flip's head is on the host's `main`, while a checkout tracks state, and until
+  each range is confirmed; § 10.7 closes through it; § 13.1 moves re-application to the close's refusal plus a
+  confirmation residual; perturbation 6 asserts the close's and the persist step's refusals; the Introduction,
+  Non-Goals, and § 17.3 follow. S2R2-1 — § 10.6 routes each change by the write checks: verb-reserved changes by the
+  verb each refusal names, never-projected records by `arc attest`, `arc rename`, or `arc abandon`, the rest by edit
+  and save, shared records from any flip-build checkout; perturbation 6 plants a task close. S2R2-3 — § 11's lead
+  exempts § 10.6's comparisons; § 15 limits the digest gate to the personal removals and edits made before the steps.
+  S2R2-4 — § 1.3 gives the window tooling the seal and its test; § 12 restated; § 7.6's `load` test moved. Staged,
+  kept as `a63c29e215b468d194304b44d89c7cd5ff72a85ace0a1250b95eb4ce5bb280fd.md`.
+- **Trend:** pass 2, 3 major → round 1, 2 → round 2, 2.
+
+### Fix check, round 3 since pass 2
+
+- **Reviewed:** the change from `42324fdb…` to `a63c29e2…` (round 2's folds and the other approved changes, staged),
+  with the account of round 2's findings and approved actions. Owner-approved with round 2's disposition set
+  (2026-11-10).
+- **Kept looks:** `793dd2e96265afe4f74de7e12684f79e01e4d435d69d2f861dd3d179ec5fec1c.md`, prompt, saved before sending.
+    - `c52f4609e4d251a8b8cb40450b12550373fa7b045a2345b0c743c87527bb1c62.md`: report, the hand-back's message text.
+      Runner: independent; it loaded the prompt, the named report, and both kept versions, and wrote none.
+- **Result:** 2 major, 4 minor, all confirmed at source at the reviewer's grades; S2R2-1, S2R2-2, and S2R2-3 closed,
+  S2R2-4 closed only for checkouts that merge `main` after the window tooling lands. Both majors and three minors
+  originate in round 2's other approved changes (§ 4.10, § 17.2), not its fixes.
+  All six approved as fixes, Owner, 2026-11-11:
+
+| #      | Grade | Finding                                                                              | Origin                  | Tag              |
+| ------ | ----- | ------------------------------------------------------------------------------------ | ----------------------- | ---------------- |
+| S2R3-2 | major | § 4.10's rule refuses the at-cap decomposition's own terminal batch                  | round 2 change (§ 4.10) | new design       |
+| S2R3-1 | major | The task-numbering account is false: the store already refuses a numeric third level | round 2 change (§ 17.2) | local correction |
+| S2R3-5 | minor | § 4.10 leaves former names open, and its rename claim turns on them                  | round 2 change (§ 4.10) | new design       |
+| S2R3-3 | minor | The quiesce's descent condition still keys on the sealing guard's merge              | round 2 fix (S2R2-4)    | local correction |
+| S2R3-4 | minor | § 10.6 orders the deletion after a confirmation that can only follow it              | round 2 fix (S2R2-1/2)  | local correction |
+| S2R3-6 | minor | § 1.2, § 9.1, § 15, and § 16 not reached by the fixes                                | round 2 fixes, § 4.10   | local correction |
+
+Owner decisions (2026-11-11): S2R3-2 — the rule checks hand edits only, a verb's write passing (rejected: changing the
+at-cap decomposition's fan-out to remove or convert the origin's section); S2R3-6 — the close reads no withheld file,
+named as the Owner's check (rejected: the close reading withheld files). Continuation: fix check round 4, then pass 3.
+
+- **Folds:** S2R3-2 and S2R3-5 — § 4.10 checks hand edits (`HAND_EDIT_VERBS`), membership as the store's holdings by
+  current name across the cohort's former paths, the at-cap decomposition and the suggest-only rename named as verbs
+  that leave a section for the next hand edit; § 7.6's tests and Success Criterion 5 follow. S2R3-1 — § 1.1 and § 17.2
+  state the rule already runs as `task-list.segmentation`, `meta.prepare-tasks` added; § 17.3's residual dropped.
+  S2R3-3 — § 1.3 keys the descent condition on the window tooling's merge. S2R3-4 — § 10.6's confirmation follows the
+  re-application, the deletion follows the comparison. S2R3-6 — § 1.2 reworded; § 9.1 adds the close's two refusals to
+  Stage 1; § 15, § 13.1, and § 17.3 name the withheld-file check as the Owner's; § 16 places § 4.10's rule. Staged,
+  kept as `aba39f991f2e1bf9097267bb12f8cd9de4c85dc1f9243db0f69564200ca0e756.md`.
+- **Trend:** pass 2, 3 major → round 1, 2 → round 2, 2 → round 3, 2.
+
+### Fix check, round 4 since pass 2
+
+- **Reviewed:** the change from `a63c29e2…` to `aba39f99…` (round 3's folds, staged), with the account of round 3's
+  findings and approved actions. Owner-approved with round 3's disposition set (2026-11-11).
+- **Kept looks:** `a745772d4cea52fda2fe571e7dc886a4ff1356d3c9b6bfd789d11471b79166ce.md`, prompt, saved before sending.
+    - `898ccf98b183c66a2e42fdb46d4629ebb07965b4b086b63aef5676b97b0a7ae9.md`: report, the hand-back's message text.
+      Runner: independent; it loaded the prompt, the named report, and both kept versions, and wrote none.
+- **Result:** 1 major, 2 minor, all confirmed at source at the reviewer's grades, all in § 4.10; S2R3-1, S2R3-3,
+  S2R3-4, and S2R3-6 closed, S2R3-2 closed with an unreachable remedy, S2R3-5 closed on former names but grounded too
+  wide.
+  All three approved as fixes, Owner, 2026-11-11:
+
+| #      | Grade | Finding                                                                      | Origin               | Tag              |
+| ------ | ----- | ---------------------------------------------------------------------------- | -------------------- | ---------------- |
+| S2R4-1 | major | § 4.10's holders admit subcohorts and their members, weaker than the hook    | round 3 fix (S2R3-5) | local correction |
+| S2R4-2 | minor | The same-batch remedy is unreachable for a hand edit                         | round 3 fix (S2R3-2) | local correction |
+| S2R4-3 | minor | A kept rename heading refuses only where no member's current name matches it | round 3 fix (S2R3-5) | local correction |
+
+Owner decisions (2026-11-11): § 9.9 states an at-cap cut's leftover origin section as the rule's expected upkeep, not
+post-transition repair (other approved change). Continuation: fix check round 5, then pass 3.
+
+- **Folds:** S2R4-1 — § 4.10 defines a member as a work unit whose `Cohort` field's last segment names the cohort,
+  current or former name, and names subcohorts, their members, and former member names as non-members; § 7.6 adds the
+  cases. S2R4-2 — the remedy saves the member's meta first, citing § 8.6; § 7.6 and Success Criterion 5 follow.
+  S2R4-3 — § 4.10 states both kept-heading outcomes. § 9.9's line added. Staged, kept as `ff4c3e101ce4e03cd618856515ffbed2e354ea6158da406bd62e627962360055.md`.
+- **Trend:** pass 2, 3 major → round 1, 2 → round 2, 2 → round 3, 2 → round 4, 1.
+
+### Fix check, round 5 since pass 2
+
+- **Reviewed:** the change from `aba39f99…` to `ff4c3e10…` (round 4's folds, staged), with the account of round 4's
+  findings and approved actions. Owner-approved with round 4's disposition set (2026-11-11).
+- **Kept looks:** `1d6863f172a30b0b4930f73430266e880e4802d66b1b30fb311116718fa5ddf9.md`, prompt, saved before sending.
+    - `27644bb3ad55975fb4714917f8f37fa04c0f7b5ed3c7e6fe4be2604df297e390.md`: report, the hand-back's message text.
+      Runner: independent; it loaded the prompt, the named report, and both kept versions, and wrote nothing to the
+      repository (two listings into the session scratchpad, since removed).
+- **Result:** 1 minor, confirmed at source at the reviewer's grade; S2R4-1, S2R4-2, and S2R4-3 closed. The minor
+  originates in round 4's other approved change (§ 9.9).
+  Approved as a fix, Owner, 2026-11-11:
+
+| #      | Grade | Finding                                                                    | Origin                 | Tag              |
+| ------ | ----- | -------------------------------------------------------------------------- | ---------------------- | ---------------- |
+| S2R5-1 | minor | § 9.9's sentence ties the leftover member section to the wrong set of cuts | round 4 change (§ 9.9) | local correction |
+
+Converged: confirmed minors only, all approved. Continuation: pass 3 (over limit), as approved.
+
+- **Folds:** S2R5-1 — § 9.9 ties the leftover section to a retirement or an extraction into a new subcohort, and notes an
+  at-cap extraction keeps its section; § 4.10 and § 7.6 narrow the at-cap case to retirement. Staged, kept as
+  `196ec76609ef23a1b7403b9b7ef7ade94458bb33c6481fbebb5846d7fb9c6d68.md`.
+- **Trend:** pass 2, 3 major → round 1, 2 → round 2, 2 → round 3, 2 → round 4, 1 → round 5, 0.
+
+## Spec review — pass 3 (over limit) (2026-11-11)
+
+- **Artifact reviewed:** `spec-cutover-flip.md`, staged, with every fold through pass 2's fix check round 5, and its
+  upstream `draft-cutover-flip.md`.
+- **Rubric:** as pass 1, with the same Owner-directed emphasis; re-attack the repairs after the whole read.
+- **Prior findings:** this loop's passes 1 and 2 and their fix check rounds, with their approved actions; the draft
+  loop's last pass as earlier context.
+- **Reviewer:** one fresh whole-target reviewer, no authored partition. Owner-approved past the two-pass limit
+  (2026-11-10).
+- **Kept looks** (`adversarial-review/`):
+    - `d7abeae0f27320826750a2c22fef03584d349b6c2c8af9b769bfa8605f211dab.md`: prompt, pass 3, saved before sending.
+    - `6d59e668c2901b12b004d14758e777650277c3c5b104676cc62e49190beda230.md`: report, pass 3 (over limit), the
+      hand-back's message text. Runner: independent; it loaded the prompt and the named reports, listed the review
+      folder's file names, checked only the existence of two personal files, and wrote none.
+- **Kept reviewed versions:** `196ec76609ef23a1b7403b9b7ef7ade94458bb33c6481fbebb5846d7fb9c6d68.md`, the specification
+  as pass 3 reviews it.
+- **Verdict:** not approvable; 1 major, 2 minor, all confirmed at source at the reviewer's grades. The record and
+  checkout carry through the import, the interval, and the post-merge steps withstood the pass.
+
+### Findings, actions, and folds
+
+| #    | Grade | Finding                                                                              | Origin             | Action | Tag              |
+| ---- | ----- | ------------------------------------------------------------------------------------ | ------------------ | ------ | ---------------- |
+| S3-1 | major | The merge step omits releasing the draft lock, which ARC's own gate cannot grant     | pass 2 fold (S2-6) | FIX    | local correction |
+| S3-2 | minor | § 3.1 lists two CI steps that run the CLI; the lane-attestation workflow runs it too | pass 1 fold (F5)   | FIX    | local correction |
+| S3-3 | minor | § 10.1 has units pause before the window; before the flip that is `arc park`         | original (§ 10.1)  | FIX    | local correction |
+
+Grounding: S3-1 — `merge.lock: draft` (`.arc/system/arc-config.yml`), and `arc merge lock release` requires readiness
+(`gateCandidateReadiness`), which under `with-integration` needs a completed, Shipped unit the flip becomes only after
+its merge; CI does not listen for `ready_for_review`. S3-2 — `arc-lane-attestation.yml` builds from
+`github.workflow_sha`, the base's tip. S3-3 — `runPause` refuses before the flip, naming `arc park`, and the import
+carries a parked unit as a pause (`readImportParkedSources`).
+
+Owner decisions (2026-11-11): the three fixes, and five other changes from the window tooling's own spec review —
+§ 1.3's recompute and close lists and § 10.7 defer to that unit's enumeration ("among them"), and so does § 1.3's record
+list, at that unit's later correction, as the same change; the recompute's refusal of a landed Errand record becomes a
+contract item and closes § 13.3's residual; § 13.2 names the refusal while auto-merge is armed; § 10.6 makes a deleted
+live branch a gone range confirmed at the close; § 11's restore leases each push and continues by
+`restore --accept <ref>=<tip>`. Continuation: fix check round 1 since pass 3, then pass 4 or a stop to Gate 1, decided
+at its result.
+
+- **Folds:** S3-1 — § 10.5 adds the Owner's release (`gh pr ready <number>`) after authorizing the head and before the
+  last read, with the reason; § 13.2 adds the auto-merge refusal to its enforcement and a residual for the release and
+  head-matched merge; § 9.11 releases the canary fix's draft. S3-2 — § 3.1 names the lane-attestation workflow and why
+  it needs no override. S3-3 — § 10.1 says parked (`arc park`), carried as a pause. Other changes — § 1.3's record,
+  recompute, auto-merge refusal, close, and restore items; § 10.6's host-side comparison and gone range; § 10.7's close;
+  § 11's leased restore; § 13.3's enforcement, residual, and checks; § 17.3's quiesce residual narrowed to a missed
+  session. Staged, kept as `ca28197f5b17898abb5b218460566bdc5e19d4452b119f459388ebe19d812ec3.md`.
+- **Trend:** spec pass 1: 6 major → 1 → 0; pass 2: 3 → 2 → 2 → 2 → 1 → 0; pass 3: 1.
+
+### Fix check, round 1 since pass 3
+
+- **Reviewed:** the change from `196ec766…` to `ca28197f…` (pass 3's folds, staged), with the account of pass 3's
+  findings, approved actions, and the other approved changes. Owner-approved with pass 3's disposition set
+  (2026-11-11).
+- **Kept looks:** `15051c324ffb78e328840ddd2a4d2123c407000de090033a23499e2373dd8e43.md`, prompt, saved before sending.
+    - `0c9a7c84c328ef4d8f50db014b6bd7599e57caf74df3cb10c834b8191fd24289.md`: report, the hand-back's message text.
+      Runner: independent; it loaded the prompt, the named report, and both kept versions, read the window tooling's
+      specification in its own checkout, ran one inconclusive web search, and wrote none.
+- **Result:** 4 minor, all confirmed at source at the reviewer's grades; S3-1, S3-2, and S3-3 closed, and the other
+  approved changes grounded against code and the window tooling's specification.
+  All four approved as fixes, Owner, 2026-11-11:
+
+| #      | Grade | Finding                                                                     | Origin                 | Tag              |
+| ------ | ----- | --------------------------------------------------------------------------- | ---------------------- | ---------------- |
+| S3R1-1 | minor | An abort after the draft's release leaves the flip's pull request mergeable | pass 3 fix (S3-1)      | local correction |
+| S3R1-2 | minor | § 10.6 compares host tips, but its branch step deletes on the local tip     | pass 3 change (§ 10.6) | local correction |
+| S3R1-3 | minor | § 13.2's new enforcement names no check, and § 17.3 lacks its residual      | pass 3 fix and change  | local correction |
+| S3R1-4 | minor | § 13.1 and § 17.3 describe the close over moved ranges only                 | pass 3 change (§ 10.6) | local correction |
+
+Converged: confirmed minors only, all approved. Owner decisions (2026-11-11): two other changes from the window
+tooling's restore — § 1.3 and § 11 accept a ref another writer deleted (`restore --accept <ref>=absent`), and § 11's
+fix-forward covers a merge the restore finds at its last test. Continuation: fix check round 2 on these fixes and
+changes, then Gate 1.
+
+- **Folds:** S3R1-1 — § 11's abort first returns the flip's pull request to draft (`gh pr ready <number> --undo`) when
+  it follows the release; § 13.2's residual names that step. S3R1-2 — § 10.6's branch step first merges a moved host tip
+  into the branch. S3R1-3 — § 13.2's Checks cite the window tooling's auto-merge refusal tests; § 17.3 adds the flip's
+  merge on the host. S3R1-4 — § 13.1 and § 17.3 say "moved or gone range". Other changes — § 1.3's and § 11's
+  `<ref>=absent`; § 11's fix-forward re-runs the import and deletes the re-created identity refs. Staged, kept as
+  `60f215722292c34b366543c4986e0f704bf7c3de0dbe819e270f9a9db20d4661.md`.
+- **Trend:** spec pass 3, 1 major → round 1, 0.
+
+### Fix check, round 2 since pass 3
+
+- **Reviewed:** the change from `ca28197f…` to `60f21572…` (round 1's folds, staged), with the account of round 1's
+  findings, approved actions, and the other approved changes. Owner-approved with round 1's disposition set
+  (2026-11-11).
+- **Kept looks:** `eb81933aada933fc78420646eb3530538d3bd4b1bfa7de9e2a0794246a23c0be.md`, prompt, saved before sending.
+    - `74149280007f7cff45e0dee3816a96f95b4ce31e209730e7d69bbef00c8c794f.md`: report, the hand-back's message text.
+      Runner: independent; it loaded the prompt, the named report, and both kept versions, read the window tooling's
+      specification, and wrote none. It disclosed two departures from the prompt, both without writes: read-only `grep`
+      and `sed` run from inside the window tooling's checkout, and one `git fetch --dry-run` here.
+- **Result:** 3 minor, all confirmed at source at the reviewer's grades; S3R1-1, S3R1-3, and S3R1-4 closed, S3R1-2
+  closed for the case it named, and `<ref>=absent` grounded.
+  All three approved as fixes, Owner, 2026-11-11:
+
+| #      | Grade | Finding                                                                           | Origin                | Tag              |
+| ------ | ----- | --------------------------------------------------------------------------------- | --------------------- | ---------------- |
+| S3R2-1 | minor | § 11's new sentence names the wrong merge as the one reaching the partial restore | round 1 change (§ 11) | local correction |
+| S3R2-2 | minor | The new recovery rests on restore behaviour § 1.3's contract omits                | round 1 change (§ 11) | local correction |
+| S3R2-3 | minor | § 10.6's host merge triggers too narrowly for a branch no checkout holds          | round 1 fix (S3R1-2)  | local correction |
+
+Converged: confirmed minors only, all approved. Owner decision (2026-11-11): no fix check on these three; the spec goes
+to Gate 1. Stop reason: converged, past the two-pass limit by the Owner's extension.
+
+- **Folds:** S3R2-1 — § 11 says only a merge the draft does not gate reaches the partial restore, and a merge before the
+  restore is its first test's refusal. S3R2-2 — § 1.3's restore item adds the merged-flip refusal, its three tests, and
+  `origin` restored before the local refs; § 13.2's Checks cite the window tooling's merged-flip refusal tests; § 13.2's
+  residual and § 17.3 name the re-import and leased identity-ref deletion as unexercised. S3R2-3 — § 10.6 merges the
+  host tip whenever it is not an ancestor of the local tip; perturbation 6 adds a code-only commit on an unheld branch's
+  mirror copy. Staged, kept as `2b67e14d5fe55dfd1e8b4a556d2573706fbed3c306d25f0ef8fda94fd5d6e913.md`, not independently
+  re-checked.
+- **Trend:** spec pass 1: 6 major → 1 → 0; pass 2: 3 → 2 → 2 → 2 → 1 → 0; pass 3: 1 → 0 → 0.
+
+### Gate 1 amendments (2026-11-11)
+
+Owner-approved at Gate 1, from the window tooling's own pass 2, without an independent fix check, since they restate
+that unit's specification; that session confirms the folded text. § 1.3 and § 11: the restore also refuses over a local
+ref another writer moved, with the same `--accept` route covering either side, and removes three store directories.
+§ 1.3: `main` a proper ancestor of the flip's branch; a host that squashes or rebases; an identity ref differing between
+its sides. § 10.1: merge commits only, and each Errand identity ref matching on both sides or absent from both. § 13.3:
+the matching refusals. § 15: the accounting's Superseded class. The window tooling's session confirmed the folded text
+apart from four sites its own later fix check changed, which were corrected to match: the identity-ref refusal one-sided
+(an `origin` tip the local ref does not equal), the restore's local-ref wording, the Superseded class requiring that
+`main` has not changed the file, and § 15's discovery citations (`heldMetaSources`, `recordPath`). Owner-approved
+additions with them: the quiesce refuses a claim held by an identity other than the configured one and a live unit whose
+records `main` changed after the branch copy the import reads forked, each with its § 10.1 item. That session confirmed
+this text; at its note, § 15's accounting scope reads § 3.2's paths, the Candidate and transition records among them. At
+that session's later correction, the changed-records item exempts a parked unit's pointer, which the import reads on
+`main` (`readImportParkedSources`), so § 10.1's parking passes. Staged, kept as
+`c65784c41f8a4c1e9dc373327771c8c312a936fa9d5883ccbcb083a70336968e.md`.
+
+### Amendment after finalize (2026-11-11)
+
+Owner-approved, from the window tooling's pass 3, without a review round, since it restates that unit's specification:
+once the import has landed, the restore compares what it consumed of each Errand identity ref with the ref's held tip
+and refuses on a difference until the Owner accepts what was consumed (`<ref>=<kept tip>` while kept tips remain,
+`<ref>=absent` once dropped); § 11's recompute exit gains that accept step, and § 13.3 names the abort that stops before
+the recompute. Committed at `38817c9f73`, kept as `2446d517bc19bd13522315447851fb3743b1082a221d81832a9153890dba9d19.md`.
+
+### Amendment during generate-tasks' wait (2026-11-11)
+
+Owner-approved, from the window tooling's task generation, without a review round: § 10.2's save step covers a checkout
+with no built CLI, which the quiesce check passes but whose launcher runs no ARC command; it saves through the importing
+checkout's build, run with that checkout as its working directory, since the freshness check judges the running CLI's
+own package and the import refuses personal files that differ from their notes. That unit's specification does not yet
+state the rule; the author-side reader checks and source grounding ran over the step. Committed at `06262afb8c`, kept
+as `23695baeb88200a9ebbae6824bc5331588ddfb08b8fb491c89e8437d7874851b.md`.
+
+## Task-list review — pass 1 of 2 (2026-11-13)
+
+- **Artifact reviewed:** `tasks-cutover-flip.md`, uncommitted, over `a7c65b4239`, with its upstream
+  `spec-cutover-flip.md` (as amended through the stage's phase-by-phase grounding audits) and
+  `notes-cutover-flip.md`.
+- **Rubric:** `task-audit` at `full` depth over the whole task list (its `source-grounding` floor at artifact scope and
+  the eight-category analysis), plus executability; gate question: is the task list ready to save as the plan the
+  implementation is built and reviewed against? Severity: fix-before-starting is major (critical where the task would
+  break the window, the import, the repository's state, or a gate); carry-as-context is minor.
+- **Prior findings:** the ended spec-review loop's findings as reported, as context; no folds. This is a fresh loop
+  over the task list, cap 2 (Heavy). Independent pass recommended and Owner-approved (2026-11-13).
+- **Reviewer:** one fresh whole-target reviewer, no authored partition; the per-phase grounding audits already covered
+  each phase.
+- **Kept looks** (`adversarial-review/`):
+    - `c521d8861359b580d139c58b3e5e8f701213124c9ea6da3dfa292da9f747d27a.md`: prompt, pass 1, saved as sent.
+    - `ffdd74dba290d8f0e6e8932beeda6571da5347941c2376fc27a6d90115989c4d.md`: report, pass 1, the hand-back's text.
+      Runner: independent; no session files loaded. It ran one `git fetch -q origin`, which moved remote-tracking refs
+      only.
+- **Kept reviewed versions** (`.arc/user/andrew/.internal/reviewed-versions/cutover-flip/`):
+    - `b327582a5f1d56b3f3f0d2fc980ecea5f6bc8792338d50877adc04683cdb6169.md`: `tasks-cutover-flip.md` as pass 1 reviews
+      it.
+    - `1f1c9dd9ed4d4a5f287fa31745e8f97479f9688792637b80344071c265a369fa.md`: `spec-cutover-flip.md` as pass 1 reviews
+      it.
+    - `afd0f29930ff6b24c0c24ac2dada355b2931af007dae283a401d1099c9f095c3.md`: `notes-cutover-flip.md` as pass 1 reviews
+      it.
+- **Verdict:** not ready to save; 2 major, 9 minor, all confirmed at source at the reviewer's grades.
+
+### Findings, actions, and folds
+
+Every finding originates in the original artifact, F2's 6.8 clause and F7's spec text in the stage's own Phase 6 and
+Phase 2 revisions. Owner-approved as one set (2026-11-13).
+
+| #   | Grade | Finding                                                                                  | Action | Tag              |
+| --- | ----- | ---------------------------------------------------------------------------------------- | ------ | ---------------- |
+| F1  | major | The session-wide override reaches Stage 2 and Task 3.7 commands that must run without it | FIX    | local correction |
+| F2  | major | No task carries the landing after verification; 6.8 has a step after 7.1                 | FIX    | local correction |
+| F3  | minor | Task 1.1.c leaves the check outside a Git repository unstated                            | FIX    | local correction |
+| F4  | minor | Task 1.6 omits `arc release commit --close`'s refusal                                    | FIX    | local correction |
+| F5  | minor | Task 2.5 misses the rename source built by default in the member lookup                  | FIX    | local correction |
+| F6  | minor | Task 2.9 places designation and minting where they run only with an identity             | FIX    | local correction |
+| F7  | minor | The dual-form Errand schema contradicts § 13.3's and § 10.1's malformed-record claims    | FIX    | local correction |
+| F8  | minor | Task 3.5 waits on an answer Task 2.1 never produces, with no done condition              | FIX    | local correction |
+| F9  | minor | Task 4.2.a says `migrate --import` stays hidden; nothing hides it once `store` shows     | FIX    | local correction |
+| F10 | minor | Task 6.4.a's operation list contradicts the § 10 order it cites                          | FIX    | local correction |
+| F11 | minor | The late-run aborts omit § 11's revert of the deletion commit                            | FIX    | local correction |
+
+Shared cause: F10 and F11 — the runbook paraphrased § 10's order and § 11's abort rather than deferring to them; fixed
+there. F6 (Owner, 2026-11-13): with no identity, `arc init` designates and mints nothing, reporting the ID unminted.
+
+Author's fold-grounding corrections:
+
+- F2: the runbook keeps `integrate-work-unit.md`'s Steps 1 to 7 and Step 9's push (pull request, review iteration,
+  completion content), the window replacing Steps 8, 10, and 11.
+- F3: the test-first case names `arc update`'s not-a-repository message (`e2e/update.e2e.test.ts`).
+- F5: a test-first case for the member lookup's default source.
+- F6: spec § 4.7 states the no-identity outcome.
+
+Folds staged (uncommitted), kept as `334e02d3a669604e4d5749e7cfd508b506347c40e174cf54afac3755fc6bb7ae.md` (tasks),
+`3795ae0a9140636189c4dbe59b432c41ae34796008677eac3cfb539b5b25d1b3.md` (spec), and
+`a32d0dd3d60016a2881120ce3890e0af3d6c0198aebbe4353a3350f3a5d5aac3.md` (notes).
+
+### Fix check, round 1 since pass 1
+
+- **Reviewed:** the change from pass 1's kept versions to the folds above, with the account of pass 1's findings,
+  approved actions, and grounding corrections; rubric closure, behavioral grounding, propagation and completeness, and
+  new failure. Run on the Owner's agreement to the recommended fix check (2026-11-13).
+- **Kept looks** (`adversarial-review/`):
+    - `d7a6ce1ee45ca1c1d9acfada3231dd8eac3aff058160d43321ddde2f3be9e83d.md`: prompt, fix check round 1, saved as sent.
+    - `a7abe9940e8c053a4440e57320797e2cf6752be5e0f639df426b13f21f4be350.md`: report, fix check round 1, the
+      hand-back's text. Runner: independent; no session files loaded.
+- **Result:** 1 major, 7 minor, all confirmed at source at the reviewer's grades; every finding originates in pass 1's
+  folds. Owner-approved as one set (2026-11-13).
+
+| #    | Grade | Finding                                                                                  | Origin       | Tag              |
+| ---- | ----- | ---------------------------------------------------------------------------------------- | ------------ | ---------------- |
+| R1-1 | major | F6's stated reason is false at source, and its no-identity rule strands an install       | pass 1 (F6)  | local correction |
+| R1-2 | minor | F7's § 10.1 reason is ungrounded; § 4.8's list still contradicts the two-form schema     | pass 1 (F7)  | local correction |
+| R1-3 | minor | F1's override rule covers Stage 2's no-override refusal probe in the copied flip checkout | pass 1 (F1)  | local correction |
+| R1-4 | minor | The landing runbook skips § 10.1's repository-wide preconditions, the tidy among them     | pass 1 (F2)  | local correction |
+| R1-5 | minor | The runbook records deferred criteria without saying where                               | pass 1 (F2)  | local correction |
+| R1-6 | minor | Task 6.8's and the criteria note credit § 10.1 with the Stage 2 re-run, dropping its rule | pass 1 (F2)  | local correction |
+| R1-7 | minor | F4's remedy order leaves the hand mark uncommitted                                       | pass 1 (F4)  | local correction |
+| R1-8 | minor | F3's and F5's test-first cases cannot run in the tasks that list them                    | pass 1 (F3, F5) | local correction |
+
+Shared cause: R1-1, R1-2, and R1-6 — fold text stated "since X" reasons not probed at source; each repair cites the
+source that holds its reason. R1-1 reverses pass 1's F6 decision (Owner, 2026-11-13): `arc init` designates and mints
+whatever the identity, in its own path rather than the setup `arc join` shares. R1-5 (Owner, 2026-11-13): deferred
+criteria become `[x]` in the archived task list through the errata convention.
+
+Author's fold-grounding corrections: none beyond the approved actions; `renderStoreCommitMessage`'s optional actor and
+init's `ALREADY_INSTALLED` refusal confirmed. Folds staged (uncommitted), kept as
+`5874ef3795625f822c2f3aa753c47f3ebf644d95795a52348c142308768e9943.md` (tasks),
+`33d19393cc8738798e6dc5ed8ba6ba41e17afbfc21a0faff8fab8714a572d67c.md` (spec), and
+`b0903800f0350ae4cc0d24abb58e09b4bf4ab2b72a53ac293c6014d24e307afb.md` (notes).
+
+### Fix check, round 2 since pass 1
+
+- **Reviewed:** the change from round 1's kept versions to the folds above, with the account of round 1's findings,
+  approved actions, and corrections; the same four axes. Run on the Owner's agreement to the recommended round
+  (2026-11-13).
+- **Kept looks** (`adversarial-review/`):
+    - `3ed264a53d6d32ca771e104512075e84562acf54fdf7e410da94f433e8e426c2.md`: prompt, fix check round 2, saved as sent.
+    - `741352a9f0d3ce5f66974dce2b95da4b6fa58f3554abe97b76fb53c3fb11cf41.md`: report, fix check round 2, the
+      hand-back's text. Runner: independent; no session files loaded.
+- **Result:** 4 minor, all confirmed at source at the reviewer's grades; every finding originates in round 1's folds.
+  Owner-approved as one set (2026-11-13).
+
+| #    | Grade | Finding                                                                                   | Origin         | Tag              |
+| ---- | ----- | ----------------------------------------------------------------------------------------- | -------------- | ---------------- |
+| R2-1 | minor | `arc init`'s designation is not ordered before its first store write                      | round 1 (R1-1) | local correction |
+| R2-2 | minor | The no-override probe exception reached only the notes, not Task 6.4.a, 6.4.b, or § 9.2   | round 1 (R1-3) | local correction |
+| R2-3 | minor | Runbook step 6 cites a convention covering only the archived meta, and a conditional verb | round 1 (R1-5) | local correction |
+| R2-4 | minor | Plain `arc task close`'s remedy leaves the hand mark uncommitted, the case Task 7.1 hits   | round 1 (R1-7) | local correction |
+
+R2-3 corrects R1-5's mechanism: the mark is the archived owner's edit in place, persisted by `arc save` (write-back
+§ 8.4), or `arc edit` then `arc save` once `projection-team-scale` lands; the step names its departure from
+`verify-work-unit.md`'s marking rule.
+
+Author's corrections: spec § 3.1's opening paragraph rewrapped for the underwrap check, its text unchanged. Folds
+staged (uncommitted), kept as `5e9ccec9b1351c346331e8dc3dc1eb4ef6172f144639dc480b152c8da14d8735.md` (tasks),
+`e812cca97987917e81941e6748940e0a640d567a21847bce13adc2e087988d25.md` (spec), and
+`860b0e5b8f14d69edbde6f541d924b51773694772955bdd622e9bb609d99f038.md` (notes). Minor-only: fix checking ends.
+
+## Task-list review — pass 2 of 2 (2026-11-13)
+
+- **Artifact reviewed:** `tasks-cutover-flip.md`, uncommitted, over `a7c65b4239`, with `spec-cutover-flip.md` and
+  `notes-cutover-flip.md`, as kept after fix check round 2.
+- **Rubric:** as pass 1.
+- **Prior findings:** pass 1's findings and both fix-check rounds', each with its approved action, as context. Run on
+  the Owner's explicit approval naming pass 2 (2026-11-13), the last pass the cap allows.
+- **Reviewer:** one fresh whole-target reviewer, no authored partition.
+- **Kept looks** (`adversarial-review/`):
+    - `df0669ae6af6d46c1e1efbead3b8238ef58c4f2b033e0f0efca0aac22eabde69.md`: prompt, pass 2, saved as sent.
+    - `632ed8bc7804079563359ce07d6c24019d8a22eb5ac43fce764b92dc683f772f.md`: report, pass 2, the hand-back's text.
+      Runner: independent; no session files loaded. It read the checkout's untracked `.claude/settings.json` and
+      `settings.local.json` to ground the override's mechanism; it changed nothing.
+- **Kept reviewed versions:** as kept after fix check round 2 (`5e9ccec9…` tasks, `e812cca9…` spec, `860b0e5b…`
+  notes).
+- **Verdict:** not ready to save; 1 major, 6 minor, all confirmed at source at the reviewer's grades.
+
+### Findings, actions, and folds
+
+F4 originates in round 2's fold (R2-1); the others in the suite as it stood before this loop. No shared cause.
+Owner-approved as one set (2026-11-13).
+
+| #   | Grade | Finding                                                                                     | Action | Tag              |
+| --- | ----- | ------------------------------------------------------------------------------------------- | ------ | ---------------- |
+| F1  | major | The errata convention's form is fixed at Phase 5; a `projection-team-scale` landing after it goes unhandled | FIX | local correction |
+| F2  | minor | Task 1.6's list omits `arc review adversarial record`'s remedy                              | FIX    | local correction |
+| F3  | minor | A spawned e2e case runs over the live checkout, outside § 7.2 and Task 3.6's search          | FIX    | local correction |
+| F4  | minor | Task 2.9's "first store read" cannot hold: the root hook reads before init's action          | FIX    | local correction |
+| F5  | minor | Spec § 7.1 says the verify-integrity real-tree case changes; it passes unchanged             | FIX    | local correction |
+| F6  | minor | Nothing says what a tracked-state refusal in the flip's checkout means                      | FIX    | local correction |
+| F7  | minor | The spec intro names `review-root-repair`; the CLI registers `repair-review-roots`          | FIX    | local correction |
+
+F1 (Owner, 2026-11-13): where `projection-team-scale` has not landed when the flip's head is fixed, the window runs on
+the fallback and the rewrite onto `arc edit` is that unit's at its landing; routed to `generate-tasks.PTS` the same
+day. Spec § 1.3, Task 5.1, Task 5.6.c, and a new landing-runbook step 3 (later steps renumbered) carry it.
+
+Author's fold-grounding corrections: F5 moves the kept case's statement to § 5.3, so § 7.4's "changes" stays true of
+the file's two fresh-install cases. Folds staged (uncommitted), kept as
+`e941cab13952e7069472079efcf3bf6049d221f9ee14c3ea5e63ff7e4372f8e9.md` (tasks),
+`c71b2da82a40be4b5c643da62d21a4e8188e4048460684828a2a18a136a791f9.md` (spec), and
+`e81d9ce48bb1ea549245b10931804dbfaa3811649be53a7df827d6317015a676.md` (notes).
+
+### Fix check, round 1 since pass 2
+
+- **Reviewed:** the change from pass 2's kept versions to the folds above, with the account of pass 2's findings,
+  approved actions, and corrections; the same four axes. Run on the Owner's agreement to the recommended fix check
+  (2026-11-13).
+- **Kept looks** (`adversarial-review/`):
+    - `1fe48111e4ae925fb1f41a6785bd7c7b57cda73c65b67005357a8334fa7c9e97.md`: prompt, fix check round 1 since pass 2, saved as sent.
+    - `819114be733b06a678977547de8dcd8971a61be1ce5c45b467f56adf05ffc7d4.md`: report, fix check round 1 since pass 2, the hand-back's text. Runner: separation-failure — the
+      account carried an author conclusion about an untouched site (F5's § 7.4 correction, itself false); not the
+      independent fix check. No session files loaded.
+- **Result:** 1 major, 3 minor, all confirmed at source at the reviewer's grades; every finding originates in pass 2's
+  folds (R1-1, R1-2 in F1's; R1-3 in F5's correction; R1-4 in F3's). Dispositions pending; `project-manager.ARC`
+  separately asked (2026-11-13) that the flip's Depends On edge on `projection-team-scale` go, the same question.
+
+| #    | Grade | Finding                                                                                   | Origin         | Tag              |
+| ---- | ----- | ----------------------------------------------------------------------------------------- | -------------- | ---------------- |
+| R1-1 | major | The fallback hands the errata rewrite to `projection-team-scale`, whose spec disowns it    | pass 2 (F1)    | local correction |
+| R1-2 | minor | F1's fallback did not reach Task 5.6.c's citation or § 8.12                                | pass 2 (F1)    | local correction |
+| R1-3 | minor | § 7.4 and Task 3.1.c say `verify-integrity.test.ts` changes; its fresh cases pass unchanged | pass 2 (F5)    | local correction |
+| R1-4 | minor | § 7.7's closure search lacks Task 3.6's no-`cwd` clause                                    | pass 2 (F3)    | local correction |
+
+Owner decision (2026-11-13): the flip does not wait for `projection-team-scale`; its Depends On edge goes (meta at the
+save commit; the cohort record's lines 32 and 233 on `main` by their own pull request). R1-1 as revised: § 1.3 keeps
+its three cases and stops calling the unit a dependency; runbook step 3 confirms that unit's plan carries the errata
+rewrite and the read-only lay over a writable archive before the window runs on the in-place form; § 17.3 names that
+form as a residual. R1-2 as revised: Task 5.6.c cites § 1.3 and step 3 and says the in-place form ships where the unit
+has not landed when the head is fixed; § 8.12 points to § 1.3. All four Owner-approved; R1-1 and R1-2 held until
+`project-manager.ARC` clears the ordering with `generate-tasks.PTS`, as the Owner asked. R1-3 and R1-4 applied.
+Then the clean fix check, round 2 since pass 2, over both rounds' folds from pass 2's kept versions.
+
+`project-manager.ARC` reported (2026-11-13) that it and `generate-tasks.PTS` agree to drop the edge, PTS's uncommitted
+tree carrying all three items; R1-1 and R1-2 applied as revised. Folds kept as
+`c110b8f62315abc227e761a78e7c1881934dd76369fc8cc8aebd9fe94998f449.md` (tasks),
+`1961fe7df87f080a72f53be402a253469b7f44ce369aac18cd26ebaf49f05acb.md` (spec), and
+`8bd1cd3059d78b3fe7c3864249faa2f1c0215a1a564a3227cbadb58d46d6a403.md` (notes).
+
+### Fix check, round 2 since pass 2
+
+- **Reviewed:** the change from pass 2's kept versions to the settled suite, covering both rounds of folds, with an
+  account of findings, approved actions, and corrections only; the same four axes. Run as the independent check round
+  1 was not (Owner-approved, 2026-11-13).
+- **Kept looks** (`adversarial-review/`):
+    - `fca3229c52e5cab349f727fb2960bfc0a07246df651c655e30a6c93e0b8c5899.md`: prompt, fix check round 2 since pass 2,
+      saved as sent.
+    - `a9952a2ffeb65ec3c7384561915abd4f6e31afbe0127fc66c56414fa4c6baca0.md`: report, fix check round 2 since pass 2, the hand-back's text. Runner: independent. It read
+      `meta-cutover-flip.md` to check the edge, and ran probes from the session scratchpad over temporary
+      repositories it removed.
+- **Result:** 4 minor, all confirmed at source at the reviewer's grades; origins: R2-1 and R2-2 in F3's and F2's folds
+  (with gaps predating them), R2-3 and R2-4 in R1-1's. Dispositions pending.
+
+| #    | Grade | Finding                                                                                    | Origin           | Tag              |
+| ---- | ----- | ------------------------------------------------------------------------------------------ | ---------------- | ---------------- |
+| R2-1 | minor | `validate-cohort-consistency.test.ts`'s spawned script goes red at the switch, unsearched    | pass 2 (F3)      | local correction |
+| R2-2 | minor | The spawned pin of `arc review adversarial record`'s refusal is unnamed and breaks at 3.6   | pass 2 (F2)      | local correction |
+| R2-3 | minor | Tasks 5.1 and 5.6.c pick the errata form at a different point than § 1.3                   | round 1 (R1-1)   | local correction |
+| R2-4 | minor | Task 5.1's title still says "once it lands"                                                 | round 1 (R1-1)   | local correction |
+
+Owner-approved as one set (2026-11-13) and applied. Minor-only: fix checking ends; the loop ends at its cap with every
+fold a local correction. Final-fold residual covered by the post-settle reread (suite coherence over the settled list,
+no edits). Mechanical corrections after it, from the task-list validator (`lint:md:descriptors`): Task 5.3.c's title
+kept on one line; Task 3.2.b's `_Retired in:_` line reduced to `Phase 3`, its explanation moved to the bullet above.
+`arc check increment`: 4 passed, 16 not selected.
+
+Loop ended (cap reached, minor-only fix checks, all folds local corrections); kept reviewed versions removed
+2026-11-13 after the ceremony commit `a077defac2`.
+
+### Amendment after task-list finalize (2026-11-13)
+
+Owner-approved, from the window tooling's Stage 1 measurements, without a review round, since it restates that unit's
+landing tools and runs: § 1.3 adds the quiesce check's unmarked-linked-checkout refusal and the npm script's bound on
+the TypeScript loader's WebAssembly reservations as contract items; § 10's opening launches the import, its trial, and
+each operation under the importing machine's memory limit (import near 2.4 GiB, the tools near 2.9 GiB after it), the
+operations through the npm script; § 10.2 step 1 adds a running frontline review's unmarked temporary checkout
+(`prepareFrontlineTargetMaterialization`) as a reason reviews finish first; § 10.2 step 5 and § 10.4 budget the trial
+and the import at 11 to 18.5 minutes each. Tasks 6.1 and 6.4.a follow. The author-side reader checks and source
+grounding ran over the changed text; this machine's own gate command stays out of the spec. Committed at `0a5be59bab`.
+
+### Amendment A6 (2026-11-14)
+
+Owner-approved, from the window tooling's report that a commit on a branch holding an unpublished Candidate, such as
+C7's merge of `main`, leaves its checkout unresolved, so the quiesce check refuses it under C4 until the Candidate's
+applicability is settled. § 10.1 adds that such a unit settles it after its last commit ahead of the window and before
+the check (`arc review pre-publication <wu>`, the Owner's choice through `arc candidate applicability resolve`, and that
+choice's commit, pushed); § 1.3's quiesce-check conditions name the unresolved checkout; Task 6.4.b settles each such
+copied unit before Stage 2's `check`. The window tools do not change. Author checks at depth `low`: `spec-review` over
+the § 10.1 bullet, the § 1.3 condition, and the row, with § 10.1's merge bullets, § 10.2's order, and the window
+criterion as the surrounding contract, and `projectCheckoutSubjectMeta` (`lib/locus/subject-meta.ts`) read against the
+claim. One fold: § 1.3 named no unresolved checkout, which the bullet cites it for. No independent pass at `low`, and
+no new criterion, since the window criterion's every § 10 step reaches the new bullet. Committed at `3459c8b62f`.
+
+### Amendment A7 (2026-11-14)
+
+Owner-approved, from Task 6.1's re-check of the window tooling at `main` merged in at `ae8a98fc48`: the landed
+comparison after the merge also takes a branch the check never recorded whose tip tracks a state file, its range running
+from its merge base with `main`'s recorded tip, and refuses one sharing no history with `main`
+(`branch-observations.ts`); the close refuses while such a branch is uncompared (`close-branches.ts`); and confirmation
+is its own operation, `confirm`, recorded at each range's exact tip (`confirm.ts`). § 1.3's recompute and close items,
+§ 10.6 ¶1, and § 10.7 now say so; § 9.3's perturbation 6 adds the two branches, and § 13.1 and § 17.3 name the
+unrecorded range; Task 6.5.e carries the run, with an appended criterion. Author checks at depth `low`: `spec-review`
+over the footprint, with § 10.6's re-application routes, § 13.1's guarantees and residuals, and § 17.3 as the
+surrounding contract, and the tooling's source read against each claim. Three folds, approved with the 6.1 close: § 10.6
+¶1 still had a gone range confirmed "at the close" (every range kind confirms through `confirm`, `comparison-marks.ts`);
+§ 1.3's close item and § 10.7 omitted the close's refusal over an uncompared state-bearing branch; § 13.1's residual
+read "a recorded range" beside the new unrecorded one. The coherence reread after the folds found nothing further.
+`task-audit` at grounding-only depth over Task 6.5.e's case and the criterion: both rest on the tooling's
+`compare --branch` and `confirm`. No independent pass at `low`. Committed at `105bd1fffc`.
+
+### Amendment A8 (2026-11-14)
+
+Owner-approved, from the same re-check: § 1.3's auto-merge item named `gh pr merge --disable-auto` as the remedy of the
+check, the last read, and the restore, but the restore's refusal names the disarming without the command (`restore.ts`).
+The item now states each remedy as landed; no work follows, and the re-check itself revalidates it
+(`_Revalidated:_ 6.1`). Author checks at depth `low`: `spec-review` over the item and the row, with the restore's other
+refusals as the surrounding contract; nothing to fold. No independent pass at `low`. Committed at `105bd1fffc`.
+
+### Amendment A9 (2026-11-16)
+
+Owner-approved, from Task 2.1's re-check of `projection-worktrees` at `main` merged in at `ac09996b07`: the landed
+`createStore` wraps its store in the projection's fan-out decoration (`withFanOut`), inert over the in-repo
+implementation, while § 2.1 described the bare in-repo composition and `selectStore` composes no decoration. § 2.1 now
+keeps the decoration over the ref backend; Task 3.3.a names it with a test, and an appended criterion checks it at 3.7.
+Author checks at depth `low`: `spec-review` over § 2.1's first paragraph, the row, the criterion, and 3.3.a, with
+§ 2.1's port composition, § 3.1's override, and `with-fan-out.ts` and `create.ts` read against each claim; nothing to
+fold. `task-audit` at grounding-only depth over 3.3.a's bullet. No independent pass at `low`. Committed at `9d7f885774`.
+
+### Amendment A10 (2026-11-16)
+
+Owner-approved, from the same re-check: § 1.3 had the landed unit delete any untracked `.arc/user/.npmignore` copy from
+every checkout, which neither its specification nor its code does. A scratch probe showed Git refusing the merge that
+adds the tracked file over an untracked copy, identical or not; the path is not ignored here, and no worktree held such
+a copy. § 1.3 now says a checkout holds the file once it merges `main`, Git refusing over an untracked copy until it is
+removed; no work follows, and the re-check revalidates it (`_Revalidated:_ 2.1`). Author checks at depth `low`:
+`spec-review` over the clause and the row, with § 10.1's and § 10.6's merges of `main` as the surrounding contract. One
+fold, approved with the 2.1 close, in the notes rather than the spec: the A10 note first had § 10.1 merge `main` into
+every live branch, which § 10.1 requires only of a unit whose records `main` changed. No independent pass at `low`.
+Committed at `9d7f885774`.
+
+### Amendment A11 (2026-11-17)
+
+Task arm, found in Task 2.3.a: `arc sync` keeps working on the store, but its description, `-y`, and `--dry-run`
+(`cli.ts`) name the notes leg, `notes_push`, and the matrix decision, and § 6.1's list and Task 4.2.c omit it. Phase 4's
+exit criterion and 4.2's goal already require help to describe the store's arms, so no statement changes: 4.2.c names
+it, and 7.1 revalidates. Author checks at depth `low`: `spec-review` over the row, § 6.1's lead and list, the exit
+criterion, and 4.2.c's item, with the options' readers in `handlers/sync.ts` read against the claim that nothing reads
+`-y` off the branch; nothing to fold. `task-audit` at grounding-only depth over 4.2.c's item. No independent pass at
+`low`.
+
+### Amendment A12 (2026-11-17)
+
+Design arm, Owner-approved with the project manager's three conditions, from Task 3.3's must-stop: a full run over the
+switched default failed 141 test files, most reaching the default through handlers and scripts that Task 1.4's
+classification did not cover. In place of one commit judging every file, or a blanket in-repo default with opt-outs,
+the Owner approved a ledger of the measured files that a per-file setup keeps on the in-repo implementation through
+Phase 3, emptied by family (the row reworded once before writing, Owner-approved). § 3.2 ¶4 and § 7.3 ¶2 change; Task
+3.R takes the suspected defects first and the in-process groups; 3.3, 3.4, 3.5, 3.6, and 3.7 follow; one criterion is
+appended. Depth `medium`. Author checks: `spec-review` over the delta and its surrounding contract (§ 3.1, § 3.2, § 7
+through § 7.7, the decisions entry), with the failure outputs and `selection.ts`, `ignore-guard.ts`,
+`access-shared.ts`, `run-cli.ts`, `vitest.config.ts`, and the window tooling's own specification read against the
+claims; one correction before the pass, 3.R.b's claim that the window steps after the merge run on the flip build,
+which nothing grounds. `task-audit` over Phase 3: 3.3.b's scope made explicit. Independent pass offered at `medium`
+and accepted; fold verification on; cap 2 (`Heavy`).
+
+#### Pass 1 of 2
+
+- **Artifact reviewed:** the uncommitted amendment over `spec-cutover-flip.md`, `tasks-cutover-flip.md`, and
+  `notes-cutover-flip.md` at HEAD `8dcf8562e3`.
+- **Rubric:** the amendment rubric over the footprint: `assess-design-proportionality`, `design-audit`, `spec-review`'s
+  coherence and grounding slices, and `task-audit`'s grounding floor; gate question: is A12 sound, proportionate, and
+  grounded, and does its capture state it coherently, so the switch commit can land green and the phase closes at the
+  end state § 7.7 and Phase 3's exit criterion require?
+- **Reviewer:** one fresh whole-target reviewer, no authored partition. Runner: independent; it loaded this record as
+  named context and `generate-tasks.md` for the stub rule.
+- **Kept looks** (`adversarial-review/`):
+    - `1c9bf34cadabaad044a3c7c0e88694876f9e717fda198f923969d008bb89c59c.md`: prompt, pass 1, saved after sending.
+    - `644123e18fb6574397e384756a69be83659e502661142fba0bc06f3c48b3a9fa.md`: report, pass 1, the hand-back's text with
+      the harness's indentation stripped.
+- **Kept reviewed versions** (session scratchpad, local to this machine, removed when the loop ends):
+    - `f07aded26de55bd39cc1a91d5fc656637b77b415c5c148acae6dd05e8fd534ea`: the spec as pass 1 reviewed it.
+    - `11b05b8677fecaf73ed0800fa5ea97f8d012b3c814cc32455b3b999e0e65149f`: the task list as pass 1 reviewed it.
+    - `e8d21d2ee624231829d718db44341ea1a50436038f1050fe4aca5564e8965f97`: the notes as pass 1 reviewed them.
+    - `e39d82e543a875b118636a1d55a8dd0011d03980f9fb89e89c80d02aea493911`,
+      `02ef5bc97dd5b42849f9a95477a8b54b07940bb01d041297eac098467c68f566`, and
+      `a84c9027bebcb4e75e3777d67e267ee410da2241c927274f8f9d84c8bb028e35`: the spec, task list, and notes after pass 1's
+      folds, which fix check round 1 reviews.
+- **Verdict:** sound and proportionate, its evidence reconciling, but the capture not yet coherent; 1 major, 6 minor,
+  all confirmed at source at the reviewer's grades, all originating in the original amendment.
+
+| #   | Grade | Finding                                                                                     | Action       | Tag              |
+| --- | ----- | ------------------------------------------------------------------------------------------- | ------------ | ---------------- |
+| F1  | major | Phase 3's closing sites name only the spawn default; the phase can close with the ledger     | fix          | local correction |
+| F2  | minor | § 3.1, § 3.2, § 7.2, and the decisions entry unswept; § 7.2 diverges from 3.R's route        | fix          | local correction |
+| F3  | minor | "An unlisted test sees the flipped default" is false for spawned tests                       | fix          | local correction |
+| F4  | minor | Task 3.3.b's scope contradicts itself                                                        | fix          | local correction |
+| F5  | minor | No per-file setup exists in the integration and end-to-end projects                          | fix          | local correction |
+| F6  | minor | Backward sweep skipped 3.2 and § Test callers; "(A12)" tags in task bodies                   | fix, in part | local correction |
+| F7  | minor | The window tooling's actor and its pre-flip premise are wider than their grounding           | fix          | local correction |
+
+Owner-approved as one set (2026-11-17), with the row's `_Supersedes:_` widened to § 3.2 ¶4, § 7.2, § 7.3 ¶2, and § 7.7,
+and amendment A13 alongside; F6's suggested `_Amended in:_` line on 3.6 rejected, since 3.6's own bullets carry its added
+work and that line points to the corrective parent. Grounding corrections after the folds: 3.R's Goal aligned with § 7.2
+(build the in-repo arm explicitly, or set the override where the path takes no store); 3.R.d's "and that"; notes § The
+switch's increment step 3 and 3.6's ledger bullet name 3.3.d's per-file setup; rewraps. The Owner approved both the fix
+check and pass 2.
+
+#### Fix check, round 1 since pass 1
+
+- **Reviewed:** the change from pass 1's kept versions to the folds above, with the account of pass 1's findings,
+  approved actions, grounding corrections, and A13; rubric closure, behavioral grounding, propagation and completeness,
+  and new failure. Run on the Owner's approval of the recommended fix check (2026-11-17).
+- **Kept looks** (`adversarial-review/`):
+    - `b7edfef905851afe57a65dd33638724d8c5df28782b1620c9ad52ff03aa174b4.md`: prompt, fix check round 1, saved as sent.
+    - `8b675d2699a8f705ab2257f619723fc69b70e341bdac932f9be5169a44dbe1d2.md`: report, fix check round 1, the
+      hand-back's text with the harness's indentation stripped. Runner: independent; no session files loaded.
+- **Kept reviewed versions:** `e0a1208bbb9a66e8baff0b47b4874b7171c8187011e7409f453b02e95d056ab7` (spec),
+  `39f38da04670e7225f34eeca181901771af376ea424307f0d568646f107600a2` (task list), and
+  `93b83567aae41067b4a5421cd3e800ecdb0b6b85fb3ede8fd49c1353dcca96ef` (notes), after round 1's repairs, which round 2
+  reviews.
+- **Result:** 1 major, 5 minor, all confirmed at source at the reviewer's grades. Owner-approved as one set
+  (2026-11-17).
+
+| #    | Grade | Finding                                                                                    | Origin          | Tag              |
+| ---- | ----- | ------------------------------------------------------------------------------------------ | --------------- | ---------------- |
+| R1-1 | major | 3.R.b's split by build leaves the window operations between the import and the merge bare | pass 1 (F7)     | local correction |
+| R1-2 | minor | The window check's default composition credited to one function, cited at its caller      | pass 1 (F7, F2) | local correction |
+| R1-3 | minor | The per-file setup's project list omits `unit-mocks`, where 14 listed files run            | pass 1 (F5)     | local correction |
+| R1-4 | minor | 3.3.b's split routes `integration/view-store-cli.test.ts` both ways                        | pass 1 (F4)     | local correction |
+| R1-5 | minor | Notes § A12 does not quote § 7.2's or § 7.7's superseded text, or § 3.1's old opening      | pass 1 (F2)     | local correction |
+| R1-6 | minor | A13 cites `inferRetiredSubdirs` in the detection module                                    | A13             | local correction |
+
+R1-1 reverses the 3.R.b part of F7's approved fix (Owner, 2026-11-17): the window tooling runs every operation on
+`main`'s pre-flip build, the comparisons after the merge and the close included (`spec-cutover-window-tooling.md`,
+Purpose), so its cases keep the override; F7's attribution in the notes stands as R1-2 corrects it. R1-5 records why
+the row does not list § 3.1: the revised sentence narrows it to the flip's checkout's override, which the paragraph
+already concerned. R1-6 adds notes § A13, quoting the superseded sentence. The reviewer noted that A13's assignment to
+notes removal could not be grounded from the supplied chain; it is the Owner's decision, relayed, and takes no action.
+
+Author's corrections: § 7.2's bullet, § 7.3 ¶2, and two notes § A12 paragraphs rewrapped. Round 2 recommended, R1-1
+being material, and approved with the fixes.
+
+#### Fix check, round 2 since pass 1
+
+- **Reviewed:** the change from round 1's kept versions to its repairs, with the account of round 1's findings,
+  approved actions, and corrections; the same four axes. Run on the Owner's approval of the recommended round
+  (2026-11-17).
+- **Kept looks** (`adversarial-review/`):
+    - `71cf1a2f9dcda5e541b3b263bf52e79549295ac7827d5cef3ebd8e53ec4e4ffa.md`: prompt, fix check round 2, saved as sent.
+    - `c6db43f87e3569ecd533f3a99bd9dfcf1f9b405ed774503c09f2cb13655de7c4.md`: report, fix check round 2, the
+      hand-back's text with the harness's indentation stripped. Runner: independent; no session files loaded.
+- **Kept reviewed versions:** `d83e64638f70ddd3b53028239570da6348e5c193915811255f82f6c11efa416f` (task list), after
+  round 2's repair, which round 3 reviews; the spec and notes unchanged from round 1's kept versions.
+- **Result:** 1 major, confirmed at source at the reviewer's grade; R1-2 through R1-6 close. Owner-approved
+  (2026-11-17).
+
+| #    | Grade | Finding                                                                                  | Origin         | Tag              |
+| ---- | ----- | ---------------------------------------------------------------------------------------- | -------------- | ---------------- |
+| R2-1 | major | 3.R.b puts `compare`, `confirm`, and `close` on the pre-flip build, where the close fails | round 1 (R1-1) | local correction |
+
+R1-1's repair cited the tooling spec's Purpose alone; its § 1.4 states both halves: the tools run from the importing
+checkout's source at `main`'s pre-flip head until the merge, and after it `compare`, `confirm`, and `close` read only
+Git and disk, so they run from either build, while the close refuses over a checkout whose `HEAD` tracks state. 3.R.b
+now keeps the override around the operations before the merge, fixture setup included, and runs the three without it,
+a failure there diagnosed as 3.R.a's are. Round 3 recommended, R2-1 being material, and approved with the fix.
+
+#### Fix check, round 3 since pass 1
+
+- **Reviewed:** the change from round 2's kept versions to its repair, Task 3.R.b alone, with the account of R2-1 and
+  its approved action; the same four axes. Run on the Owner's approval of the recommended round (2026-11-17).
+- **Kept looks** (`adversarial-review/`):
+    - `c0bfd5ef260f141d0af3452b140183c8aa94b39d2f83fa86e0f334ca61aa6d5e.md`: prompt, fix check round 3, saved as sent.
+    - `42771a3b90c22f04e51370f0c597ef231e848f27bb3561af44b2567c2754802f.md`: report, fix check round 3, the
+      hand-back's text with the harness's indentation stripped. Runner: independent; no session files loaded.
+- **Result:** clean. The repair closes R2-1, probe-backed: under the switched default, a window fixture checked under
+  the override runs `compare`, `confirm`, and `close` without it, before and after the flip's merge. Fix checking ends.
+
+The report's sweep notes a gap that predates the repair: A12's appended criterion admits an override only where the
+test's subject is the in-repo arm, which 3.R's Goal and 3.R.b widen to a path that takes no store, the window cases
+among them. Confirmed at source and Owner-approved (2026-11-17) as a minor local correction, applied before pass 2 so
+the last pass reads it: the criterion's exception reads "unless it sets the override itself, its subject being the
+in-repo arm or its path one that takes no store".
+
+#### Pass 2 of 2
+
+- **Artifact reviewed:** the settled amendment after round 3 and the criterion fix, at HEAD `8dcf8562e3`.
+- **Rubric:** pass 1's, with its gate question; prior findings: pass 1's, the three fix-check rounds', and the criterion
+  fix, as context; the passes record named only through A11. Run on the Owner's approval (2026-11-17).
+- **Kept looks** (`adversarial-review/`):
+    - `b51b54c0e095009294d96f14a016b479e874e366c83737040fea34cc154f45e6.md`: prompt, pass 2, saved as sent.
+    - `d202efd599b1af1ed246fa572237f0a72f24c576c2367dd264fda64b9e37cf07.md`: report, pass 2, the hand-back's text with
+      the harness's indentation stripped. Runner: independent; it loaded this record through A11, as directed.
+- **Kept reviewed versions:** `e0a1208bbb9a66e8baff0b47b4874b7171c8187011e7409f453b02e95d056ab7` (spec),
+  `65969fe8bfab09c1b1034e4bbd11c0208e76c97a9b212f7c6cedda6d1b54d0cc` (task list), and
+  `93b83567aae41067b4a5421cd3e800ecdb0b6b85fb3ede8fd49c1353dcca96ef` (notes), as pass 2 reviewed them; after its
+  folds, `bec0276683f3c37e8c8fb0c10cbb10356e7e6ab4074efdd35e08a86d8ca1e1b3`,
+  `4c9d587a3b2fc98243571e007b3ca57e4820f0d1130c821ce7b38224febfbd37`, and
+  `04dad5ae4165f9e09b3857cfb4b2616c1280d15a7991351d7fa118c41e68c4d0`, which the fix check since pass 2 reviews.
+- **Verdict:** the ledger sound, proportionate, and grounded, the switch able to land green and the phase closing only
+  with the ledger gone; but the override exception keyed to the path; 1 major, 2 minor, all confirmed at source at the
+  reviewer's grades.
+
+| #  | Grade | Finding                                                                                          | Action | Tag              |
+| -- | ----- | ------------------------------------------------------------------------------------------------ | ------ | ---------------- |
+| F1 | major | Criterion, 3.R's Goal, and § 7.2 let any test whose path takes no store keep the override        | fix    | local correction |
+| F2 | minor | The failure account omits 16 unit files whose real Git launch the unit tier's process guard blocks | fix    | local correction |
+| F3 | minor | Five files Task 1.4 recorded as building in-repo still fail; the notes record them as settled     | fix    | local correction |
+
+F1 originates in the criterion fix after round 3, which went to pass 2 without a fix check, and in 3.R's Goal from
+pass 1's grounding correction; F2 and F3 in the original amendment. Owner-approved as one set (2026-11-17), with the
+fix check, the Owner adding that a third full pass may follow if needed. The exception is keyed to the subject, the
+in-repo arm or an operation the window runs on `main`'s pre-flip build, the path deciding only how a test selects the
+in-repo implementation; 3.R's Goal is worded per case. Grounding corrections: F3's § Test callers record is a new last
+item of its explicit-build list; rewraps.
+
+#### Fix check, round 1 since pass 2
+
+- **Reviewed:** the change from pass 2's kept versions to its folds, with the account of pass 2's findings, approved
+  actions, and grounding corrections; the four fix-check axes. Run on the Owner's approval (2026-11-17).
+- **Kept looks** (`adversarial-review/`):
+    - `817e6fa1e5829bf9833c4672b14365a88b85feeb920f031cb3c96af7707d25a6.md`: prompt, saved as sent.
+    - `04c2efff9584be7f624a1d38b0fcd08effe1c0a46f2e3498321eca71f69971be.md`: report, the hand-back's text with the
+      harness's indentation stripped. Runner: independent; no session files loaded.
+- **Kept reviewed versions:** `d0d6637b6342e644219288d9198bbb2c6194045535da3b298629ad7c419df1f8` (spec),
+  `a2445940665272668dc670c11ab1cbb77b48eed5ac5adeb97310472201962d07` (task list), and
+  `b84b67474fc53595194083e5fe7fea943d001b2eeb1d2e8fb1de8c9295eba230` (notes), after this round's repairs, which round 2
+  since pass 2 reviews.
+- **Result:** 1 major, 2 minor, all confirmed at source at the reviewer's grades; F3 closes. Owner-approved as one set
+  (2026-11-17).
+
+| #    | Grade | Finding                                                                                   | Origin      | Tag              |
+| ---- | ----- | ----------------------------------------------------------------------------------------- | ----------- | ---------------- |
+| R1-1 | major | 3.R.d's "scripts the read" cannot pass the guard: the ref backend's `rawExec` is unscripted | pass 2 (F2) | local correction |
+| R1-2 | minor | "An operation the window runs on the pre-flip build" admits the surviving designation      | pass 2 (F1) | local correction |
+| R1-3 | minor | § 7.3 ¶1's spawned-script rule does not carry the window-operation class                    | pass 2 (F1) | local correction |
+
+R1-1: `createDefaultRefStorePorts` always binds its own `rawExec`, so no unit test reaches the ref backend through the
+default composition, scripted `exec` or not; a surviving case binds a store or moves to the integration tier, and only
+a case expecting the tracked-state refusal scripts the read. R1-2 restores pass 2's "only". R1-3 widens the row's
+`_Supersedes:_` to § 7.3 ¶1–2, the tooling leaving with `cutover-tracked-state-removal` (tooling spec § 13). Round 2
+recommended, R1-1 being material, and approved with the fixes.
+
+#### Fix check, round 2 since pass 2
+
+- **Reviewed:** the change from round 1's kept versions to its repairs, with the account of round 1's findings,
+  approved actions, and corrections; the four fix-check axes. Run on the Owner's approval (2026-11-17).
+- **Kept looks** (`adversarial-review/`):
+    - `e924af95f63c9ea8f3b61a1ac4ca81c924fac6d02c2e7f342e26a78b8f3b21f4.md`: prompt, saved as sent.
+    - `69af1bf8bcc3594325711f31dfd7383d71b7e67d6930d53fdd0ee0dfe8fd919b.md`: report, the hand-back's text with the
+      harness's indentation stripped. Runner: separation-failure, so the report does not count as this round's fix
+      check: the brief's corrections stated what one repaired phrase rests on, a verification claim the fix-check prompt
+      omits. No session files loaded.
+- **Kept reviewed versions:** `1125730b17500d840fe4e6196f0502fd03fa7c89ee1953bcb99493ca79666788` (spec) and
+  `65dc3040f5f649b2e5f3dc3a30c581f8d76c8c880f3603ce92b9ce7f5654d3a6` (task list), after this round's repairs; the notes
+  unchanged from round 1's kept version.
+- **Result:** R1-1 through R1-3 reported closed, R1-1 probe-backed; 2 minor, both confirmed at source at the reviewer's
+  grades. Owner-approved as one set (2026-11-17), with a rerun in place of this round.
+
+| #    | Grade | Finding                                                                                     | Origin         | Tag              |
+| ---- | ----- | ------------------------------------------------------------------------------------------- | -------------- | ---------------- |
+| R2-1 | minor | The unit-tier rule sits under 3.R.d alone, though 3.R.c's group holds unit tests it governs | round 1 (R1-1) | local correction |
+| R2-2 | minor | § 7.3 ¶1's new class also takes in the spawned import, which the paragraph routes otherwise | round 1 (R1-3) | local correction |
+
+R2-1: `unit/scripts/integration/merge.test.ts` (3 cases) and `unit/handlers/errand-check.test.ts` (1) fail on the
+scripted read and sit in 3.R.c's group; the rule moves from 3.R.d to a second `_Note:_` on Task 3.R. R2-2: the import
+also runs only on `main`'s pre-flip build (§ 2.1); the sentence now names the window tooling's operations before the
+merge (tooling spec § 1.4). A clean rerun recommended over round 1's repairs and these two, since the report does not
+count and R1-1 was material, and approved with the fixes.
+
+#### Fix check, rounds 1–2 since pass 2, rerun
+
+- **Reviewed:** the change from round 1's kept versions to round 2's repairs, with the account of both rounds' findings
+  and approved actions and the rewraps alone as corrections; the four fix-check axes. Run on the Owner's approval
+  (2026-11-17) in place of round 2.
+- **Kept looks** (`adversarial-review/`):
+    - `960ba58bea184a6de1f6dc5686380918dc337021c121013e06dccc38d5b99858.md`: prompt, saved as sent.
+    - `f6a8e9c9b48f32ecb8fa1587cb81ac39f6dd31d8d2ff97199e86b048fce6235a.md`: report, the hand-back's text with the
+      harness's indentation stripped. Runner: independent; no session files loaded. Its tree-wide markdownlint output
+      showed one-line fragments of four kept looks, among them the start of round 2's disqualifying correction line,
+      cut off before its claim; the reviewer disclosed them and rests nothing on them, and the Owner accepted the runner
+      as independent.
+- **Result:** R1-1 through R2-2 close, R1-1 probe-backed; 1 minor, confirmed at source at the reviewer's grade.
+  Owner-approved (2026-11-17).
+
+| #    | Grade | Finding                                                                                | Origin               | Tag              |
+| ---- | ----- | -------------------------------------------------------------------------------------- | -------------------- | ---------------- |
+| R3-1 | minor | § 7.3 ¶1's example "as `e2e/cutover-window*` do" is false for the copy test it matches | round 1 (R1-3), kept | local correction |
+
+R3-1: `e2e/cutover-window-copy.e2e.test.ts` sets no override, needs none, and is not on the ledger; only
+`e2e/cutover-window.e2e.test.ts` spawns operations before the merge. § 7.3 ¶1 now names that file, and 3.R.b opens
+"The listed …", since its patterns also match 14 integration window files off the ledger.
+
+**Loop stopped** (2026-11-17): the pass cap of 2 reached, and the last round's approved fix is minor, so no further fix
+check; R1-1, the loop's last material repair, closed under a counted check. A post-settle coherence reread over the
+amended footprint found nothing to change. The kept reviewed versions in the session scratchpad are removed.
+
+### Amendment A13 (2026-11-17)
+
+Owner-approved at this unit's stop, from the project manager's relay of the Owner's decision at `cutover-notes-removal`'s
+draft-design review (2026-11-17): the retired-subdirectory slot's remaining share moves from the in-repo arm to notes
+removal. § 17.2's bullet for the reconciliation and sweep slots now says the slot leaves with notes removal, with
+`inferRetiredSubdirs`, since it reads `session.init_load.notes` and recommends `arc user load`; the flip's own share in
+the row is unchanged, and no work follows (`_Revalidated:_ pending → 7.1`). Author checks at depth `low`:
+`spec-review` over the sentence and the row, with § 17.2's other bullets and the § 17.2 criterion as the surrounding
+contract, and `lib/session-init/retired-subdir-detection.ts`, `lib/session-init/recommended-action.ts`, and
+`commands/status/run.ts` read against the claims; nothing to fold. No independent pass at `low`.
+
+### Amendment A14 (2026-11-18)
+
+Owner-approved at Task 3.R.e's stop, on the finding Task 3.R.d's first slice surfaced: under the ref default `arc init`
+mints the registry ref, so on the flip build every notes writer the sealing guard refuses reports the pre-flip
+condition ("This build of ARC predates the storage cutover") and a merge-and-rebuild remedy that reaches a build
+refusing the same write. Spec-depth arm: criterion 10 requires only that each writer refuse, and no statement sets
+what it says. § 12 now says the flip build's notes refusal states that notes are retired and names the store step
+that replaces each writer, the in-repo arm's refusal unchanged; criterion 13 and the task list's matching criterion
+append; Task 4.R carries the work (`_Revalidated:_ pending → 7.1`). Author checks at depth `low`: `spec-review` over
+the paragraph, the criterion, and the row, with § 12's other paragraphs, criterion 10, and the criteria's deferral
+note as the surrounding contract, and `lib/store/store-imported.ts`, `commands/user/save-load.ts`, `push-fetch.ts`,
+`compact.ts`, `lib/store/in-repo/backend.ts`, and `scripts/cutover-window/rehearse-window.ts` read against the claims;
+one fold, the compact's replacement worded apart from the projected files. Task-audit at grounding only over 4.R. No
+independent pass at `low`.
+
+### Amendment A15 (2026-11-19)
+
+Owner-approved at Task 3.4.a.3's stop, on the finding Task 3.4.a.2's envelope trace surfaced and the project manager
+triaged: on the store every session-init's orphan-branch sweep declines with "Claims acquisition is not complete.",
+since a person with no claim records reads an authoritatively absent claims acquisition, which `spec-seam-locus.md`
+§ 12.4 ¶4 declines and that design's A20 made an empty inventory only for an Errand's terminal and merge admission.
+Design arm: § 4.11 extends A20's reading to the sweep, keeping every other decline; criterion 14 and the task list's
+matching criterion append; Task 3.R2 carries the work, failing test first (`_Revalidated:_ pending → 3.7`), and Task
+3.4.a.2 takes `_Amended in:_ 3.R2 (A15)`, its goldens locking the decline. Author checks at depth `low`: `spec-review`
+over § 4.11, criterion 14, and the row, with § 4's other subsections, criterion 5, and § 9.8's session-init bullet as
+the surrounding contract, and `lib/session-init/orphan-store-candidates.ts`, `lib/errand/store-discovery.ts`,
+`lib/errand/store-terminal-basis.ts`, and `scripts/integration/errand-merge-composition.ts` read against the claims;
+nothing to fold. Task-audit at grounding only over 3.R2: its test case, `completeClaimBranches`, and the four goldens
+carrying the decline (orient, active-resume, branch-gone, current-husk) resolve. No independent pass at `low`.
+
+### Amendment A16 (2026-11-19)
+
+Owner-approved at Task 3.4.a.4's stop: on the store the orphan-branch sweep declines whole on a gone-upstream branch no
+record links, since `readOrphanStoreCandidates` reads the store's `not-found` lookup as the failed lookup
+`spec-seam-locus.md` § 12.4 declines on, and `integration/orphan-store-branches.test.ts` locks that; a probe with a
+Shipped work unit's linked branch beside an unlinked one returned no offers on both paths. Design arm: § 4.12 leaves
+such a branch out, keeping every other decline; criterion 15 and the task list's matching criterion append; Task 3.R3
+carries the work, failing test first (`_Revalidated:_ pending → 3.7`); no completed task's recorded outcome changes.
+Author checks at depth `low`: `spec-review` over § 4.12, criterion 15, and the row, with § 4.11, criterion 14, and
+§ 9.8's session-init bullet as the surrounding contract, and `lib/session-init/store-branch-classification.ts`,
+`orphan-store-candidates.ts`, `orphan-branch-sweep.ts`, `locus-classification.ts`, and `lib/store/ref/lookup.ts` read
+against the claims, with the test store's `missingLookup` (`__tests__/helpers/store/refusals.ts`) refusing the same
+`not-found` code; nothing to fold. Task-audit at grounding only over 3.R3 resolves. No independent pass at `low`.
+
+### Amendment A17 (2026-11-19)
+
+Owner-approved at Task 3.4.a.4's stop: on the ref default `arc status --session-init` in a linked worktree with
+read-only shared `.git` ends with `EACCES` creating the projection lock, where `spec-remote-access-contract.md`'s
+criterion 2 has it return the unrestricted values; with only `arc-projection/` writable the envelope matched the
+unrestricted one in every slot. Spec-depth arm: § 4.13 adds an unwritable state folder or lock file (`EACCES`, `EPERM`,
+`EROFS`) to the lock results `recordProjectionLockSkip` runs unprojected; criterion 16 and the task list's matching
+criterion append; Task 3.R4 carries the work, failing test first (`_Revalidated:_ pending → 3.7`). Author checks at
+depth `low`: `spec-review` over § 4.13, criterion 16, and the row, with § 3.2's skip switch as the surrounding contract,
+and `lib/store/projection/engine.ts`, `lock.ts`, and `location.ts` read against the claims; one fold, narrowing "every
+command takes its checkout's projection lock" to a command's projection start, since the hook commands' skip switch
+returns before any lock; the coherence slice reread over the settled footprint holds. Task-audit at grounding only over
+3.R4 resolves against `integration/store/projection/engine.test.ts`'s held-lock case. No independent pass at `low`.

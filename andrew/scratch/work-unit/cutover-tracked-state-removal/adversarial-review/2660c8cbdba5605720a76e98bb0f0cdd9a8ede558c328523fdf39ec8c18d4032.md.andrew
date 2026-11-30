@@ -1,0 +1,84 @@
+findings:
+  - title: 3.1.c deletes the only resolver-level tests of live shared target resolution instead of retargeting them
+    severity: major
+    locus: Task 3.1.c Tests bullet, "the `resolveVerbTargetOrReport("park")` cases in `unit/handlers/lifecycle.test.ts` and `unit/work-unit/store-read-consumers.test.ts`", and "park's cases in ... `unit/work-unit/verbs/dispatch.test.ts`"
+    evidence: |
+      At 9d7f885774, `resolveVerbTargetOrReport` (src/handlers/lifecycle.ts:184-221) is shared by publish, archive, activate, deactivate, and reopen. It calls `resolveCurrentWuSlug`, `selectVerbTarget`, `canonicalVerbTarget` (:223, store lineage) and the store-view candidate listing. The tests the task removes use "park" only as the stand-in context-defaulting verb:
+      - store-read-consumers.test.ts:44-52 covers "context-defaulting resolves a held store identity without a local meta" and "explicit former slug resolves to the selected work-unit identity" (the lineage canonicalization). :86-92 covers the in-repo bound-store read.
+      - lifecycle.test.ts:59-85 covers the explicit-slug short-circuit with no index read, the current-worktree fallback, and the store-view candidate list.
+      - dispatch.test.ts:53-71 covers `selectVerbTarget`. Its context-defaulting fallback ("falls back to the current worktree's WU") is asserted only through "park".
+      The only other direct resolver test is unit/handlers/lifecycle-store-refusal.test.ts. It covers activate's unbound/bound claim and clash cases, but not lineage or candidate listing.
+    rationale: As written, "Remove park's references and tests" reads as deletion. That loses coverage of live behavior that surviving verbs depend on. One engineer would delete these cases; another would move them to `publish` or `archive`. The task should say to move each case to a surviving context-defaulting verb and keep its assertions.
+    fails: task-audit test strategy gaps (shared code); scope ambiguity
+
+  - title: 3.3.b leaves `runUserInboxRemove` unaddressed after removing its only caller
+    severity: major
+    locus: Task 3.3.b, "the in-repo arm's title read in `handleUserInboxRemove`; that arm then refuses every input"
+    evidence: |
+      `runUserInboxRemove` (src/commands/user/inbox-remove.ts:25, re-exported at commands/user.ts:15) has one production caller, handlers/user.ts:434. That is the in-repo title arm this task removes. The `--id` path refuses in-repo through `rejectLegacyIdOptions` (handlers/user-inbox-remove-store.ts) and never reaches it.
+      integration/user-inbox-remove.test.ts:89-150 has four `runUserInboxRemove` cases. The dormant errand arms use `removeCurrentInboxEntry` directly (handlers/errand.ts:1356,1408), not this wrapper.
+    rationale: |
+      Spec § 1 says the code reachable only through a removed field goes. The notes keep only library code "a dormant arm still reaches through other inputs", and this wrapper is reached through no other input. The task never says whether the wrapper, its re-export, and its integration cases go.
+      The Tests bullet "the title cases in the ... `user-inbox-remove` ... tests" can be read either way. Leaving it ships dead exported code the rule says to remove.
+    fails: source-grounding propagation (a governed site the rule never reached); task-audit masked design decision
+
+  - title: Phase 3 test lists miss direct importers and asserted text that existed at the code basis
+    severity: minor
+    locus: Tests bullets of 3.1.c, 3.2.a, 3.3.a, 3.3.b, and 3.5; 3.6.a has no Tests bullet; notes § Removal mechanics ("found by sweeping importers and asserted text at `9d7f885774`")
+    evidence: |
+      All at 9d7f885774:
+      - 3.3.a: unit/handlers/store-inbox.test.ts:8,109 imports `handleUserInboxMarkExecuteBound`. integration/user-inbox-remove.test.ts:16,199-247 imports `markCurrentInboxEntriesExecuteBound`, including "serializes concurrent mark and remove writers". Both break 3.3.a's own commit.
+      - 3.5: unit/handlers/lifecycle-verbs.test.ts:735-1068 has about ten `handleDecompose` cases using `advanceBase` or a map `finish`. unit/decompose-command-mode.test.ts:28-50 accepts `{finish:"map.json"}` and `{advanceBase}`. e2e/decompose-dormant.e2e.test.ts:33-37 asserts that help shows "--finish [cut-map]" and "--advance-base <cut-map>".
+      - 3.6.a: lifecycle-verbs.test.ts:1315 calls `handleActivate` with `task`; :1390, 1507, 1563, and 1616 pass `lastCompleted`. Store-arm CLI tests pass `--task` outside the override, so the 3.6 Note does not cover them: store-clash-scenarios.test.ts:18,58,76; store-current-claim-cli.test.ts:46; store-dependency-lineage.test.ts:22; store-dependency-tie.test.ts:28; store-lifecycle-reuse.test.ts:32.
+      - 3.2.a: lifecycle-verbs.test.ts "dispatches an in-place runResume under `--here`" (~:1199).
+      - 3.1.c: park-resume-roundtrip.test.ts:243, the "park@Active preserves the branch..." case.
+      - 3.3.b: command-surface-documentation.test.ts:331 has a sample string naming `--inbox-title-file`, which the § 1 reference search will flag.
+    rationale: The type checks and test tiers will catch these, and task 1.1.b re-measures tests, so execution can still converge. But the notes' sweep claim does not hold. Several misses fail only at runtime (schema accept cases, help listing, store-arm argv), and 3.3.a's commit fails type checks unless the implementer goes beyond the list.
+    fails: source-grounding propagation (sweep claim); task-audit test strategy gaps (minor)
+
+  - title: 3.2.b omits the `user open`/`user close` input-schema registrations
+    severity: minor
+    locus: Task 3.2.b first bullet ("... and its policy entry")
+    evidence: In handlers/user.ts, `userCommandInputRegistrations` at :887-896 holds entries for "user open" and "user close" with `wuName` schemas. Those differ from the policy declaration at :940-943, which is the only entry the task names.
+    rationale: Both registrations must go with the commands. The inventory tests would surface them, but the task names only the policy entry.
+    fails: grounding (incomplete enumeration, low materiality)
+
+  - title: 3.6 live-text and option-mapping loci are incomplete or misstated
+    severity: minor
+    locus: Task 3.6.a "Live text that names `--force`"; Task 3.6.b "their option mapping (`handlers/active.ts`, ...)"
+    evidence: |
+      - src/lib/work-unit/lifecycle-transitions.ts:674-676 names "post-action `arc teardown --force`" in its comments, and :634-636 does too. The table is live: lifecycle-store-executor.ts imports it.
+      - handleActivate's doc comment (lifecycle.ts:827-829) names `--task`, and `TeardownOptions.force` is documented at :1725. Neither is listed.
+      - handlers/active.ts has no option mapping for `active in-flight`, only `ActiveInFlightCliOptions.local`/`fetch` (:53-59). The command's only declaration is the json policy at :69.
+    rationale: The notes say "a comment in code that stays live and names a removed check or option is a reference, and goes". The final reference search will flag these, so the list should name them.
+    fails: grounding (minor mis-statement / incomplete list)
+
+  - title: 3.3.b leaves conditional a no-input matrix decision the source already settles
+    severity: minor
+    locus: Task 3.3.b, "rewritten to reach no standard input only if another `errand open` interaction site keeps the command in the inventory"
+    evidence: |
+      `errand open` keeps the `interaction.lib-dev-check.ts-subprocess-execfile-1` site. repository-inventory.test.ts pins it in "assigns the post-action development build refresh..." alongside "base merge", "errand close", and "errand open".
+      "retains one matrix entry for every non-prompt interaction command" (:524-535) then requires a plain matrix row.
+    rationale: The row must be rewritten. The task should say so and give the new args and expected exit/output, rather than leaving the implementer to work out what `errand open matrix` does under unavailable interaction.
+    fails: task-audit executability / missing acceptance criteria (minor)
+
+  - title: 3.1.a misdescribes where runResume's parked state comes from and gives no fixture shape
+    severity: minor
+    locus: Task 3.1.a
+    evidence: |
+      The unit test's runResume cases (park-resume.test.ts:565-720) already seed directly through the in-memory `PARKED` MetaSpec and `buildCtx`; they never call runPark or composePointerRecord.
+      Only integration/park-resume-roundtrip.test.ts seeds through `runPark` (`parkAndShip`, :204-213). That helper also tears down the WU worktree and commits the pointer meta. Resume later respawns at the same location (:336-370).
+      The roundtrip's in-place library cases (:297, :444) and runResume's `ResumeInPlaceParams` arm are not addressed by 3.2.a's "under the override" wording.
+    rationale: A replacement fixture must reproduce the worktree teardown and a committed pointer meta that parses as State Active. The task names neither. Whether the in-place library cases stay is left implicit.
+    fails: task-audit unexposed assumptions / scope ambiguity (minor)
+
+withstood:
+  - Removing "park" from VERBS breaks no stored data. No parse schema reads VERBS, and store provenance `verb` is a free string. `DISPATCH_MODE` is a `Record<TransitionVerb,…>`, which forces its own edit. The three `inverse:"park"` rows are confirmed (lifecycle-transitions.ts:475, 554, 568).
+  - Ordering: every importer of `composePointerRecord` outside the park code (cutover-window helpers, store-ref-import-* tests) leaves in 2.1/2.2 before 3.1. `validateCommittedParkPlanningTransitionStrict` keeps its reader, git-retirement-authorization-context.ts.
+  - 3.6.a removing `--force` keeps `runUserClose` reached. With no mode, runTeardown infers "abandoned" for an unshipped unit (teardown.ts:1361), so lifecycle.ts:1918-1919 still runs. This supports the spec's keep claim.
+  - 3.6.b: the store arm ignores localOnly (in-flight.ts:152-155), and handleErrandCheck uses it only for the unreachable-remote warning.
+  - 3.5: keeping "advanceBase" in `DECOMPOSE_MODE_KEYS` still compiles after the schema field goes, because `decomposeOptionSelected` takes a Partial<Record>.
+  - 3.4: plan.ts and housekeep.ts are imported only by cli.ts, command-input-registrations.ts, cli-loading-boundary.test.ts, and the listed tests. The flip already removed drain-inbox.md's housekeep precondition and activate-work-unit.md's `--task`, so omitting both is correct.
+  - Codebase drift 9d7f885774..8dcf8562e3 touches sync, join, and projection only. No Phase 3 referent changed, and every cited Phase 3 path exists at the basis.
+
+verdict: Group B (Phase 3, tasks 3.1–3.6) is not yet ready to execute. One major test-strategy gap (3.1.c) and one major propagation gap (3.3.b) should be fixed first; the rest are minor. Scope artifact (Phase 3 plus the spec, notes, and cohort chain); runner independent; no session files loaded.

@@ -1,0 +1,168 @@
+You are performing one fresh adversarial-review pass.
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` carry that context; read them only at paths this prompt names.
+
+Repository: the checkout at /home/andrew/dev/repos/github.com/andrewRCr/arc-framework.projection-team-scale (branch
+`plan/projection-team-scale`). Read only: do not edit, create, stage, or delete files, and do not run commands that
+write to the checkout, its refs or notes, a remote, or shared user state. Commands that only read (`git show`,
+`git log`, `git grep`, `grep`, `diff`, reading files) are fine.
+
+Rubric:
+This is a fix check of the folds landed in generate-tasks planning artifacts after a task-list review pass: an
+independent review of those changes, not a full pass. Attack the change on four axes:
+
+- **closure** — does each fix resolve its finding?
+- **behavioral grounding** — `source-grounding` (`.arc/system/methods/source-grounding.md`) at `fold` scope,
+  probe-backed where a probe is cheap and non-mutating: every claim the changed text makes about what shipped or
+  in-progress code, tools, or specifications do holds at source.
+- **propagation and completeness** — `source-grounding`'s propagation sweep: every site the changed rules govern, in
+  the artifacts and their upstream chain and in source, reflects the change; nothing the change should have reached
+  was missed.
+- **new failure** — did a fix introduce a defect: a contradiction, a false claim, a lost obligation, a broken
+  cross-reference, a task that can no longer close with its quality gates passing, or a design hazard?
+
+Map severity as `source-grounding`'s § Severity interpretation states, and for task-plan defects as
+`.arc/system/methods/task-audit.md` § Severity interpretation states. The task list's structural conventions are in
+`.arc/reference/strategies/arc/strategy-task-list-formatting.md`. In your report's `verdict`, name the runner by
+`source-grounding`'s § Runner rule and name each file under `.arc/user/` you loaded. In each finding's `fails`, name
+the axis it fails.
+
+Artifacts (paths — read them directly before forming any finding):
+
+- The touched planning artifacts, each in two kept versions under
+  `.arc/user/andrew/.internal/reviewed-versions/projection-team-scale/`:
+    - `tasks-projection-team-scale.md`: `6da92054de52eef03e8692ea0bc794719717049a88bb31e2a01356140e14283e.md` as the
+      pass reviewed it; `a256e056b2b0d3d1ebf1956eb6da62c61d63411b3f80fa8b9a35971b073b07f2.md` as the folds left it,
+      identical to the working-tree `.arc/active/tasks-projection-team-scale.md`.
+    - `spec-projection-team-scale.md`: `4534719886c1818b7dbf75e70b0a87a592cee94ab34fd38720bd5255c04fdd75.md` as the
+      pass read it; `e0020e04d4855b1a93db9cb749d06b0a4a8920d0b29af12aa1348c9ab13fda72.md` as the folds left it,
+      identical to the working-tree `.arc/active/spec-projection-team-scale.md`.
+    - `notes-projection-team-scale.md`: `f7c470b291eb2585003158084145e868dcb2c605bf64f35aea81e41af49ca888.md` as the
+      pass read it; `777b2424581ef46f61f1222f9c0d94298d7d2755b7775ed99706e8cbd18c5ead.md` as the folds left it,
+      identical to the working-tree `.arc/active/notes-projection-team-scale.md`.
+- Upstream chain:
+    - `.arc/active/meta-projection-team-scale.md`.
+    - The dependency work unit `projection-worktrees`, not merged to this branch's base. Its specification, notes, and
+      task list at commit `8618d5b927` (branch `feat/projection-worktrees`):
+      `git show 8618d5b927:.arc/active/spec-projection-worktrees.md`,
+      `git show 8618d5b927:.arc/active/notes-projection-worktrees.md`,
+      `git show 8618d5b927:.arc/active/tasks-projection-worktrees.md`. The spec cites that specification as committed
+      at `9444325fe8`; it is unchanged since `440a357141`.
+    - `.arc/completed/2026-q4/32_projection-write-back/spec-projection-write-back.md` — shipped.
+    - `.arc/completed/2026-q4/27_projection-substrate/spec-projection-substrate.md` — shipped.
+    - `.arc/reference/adr/adr-035-keep-operational-state-in-repository-refs.md`.
+- Where the code is: the code the task list changes is the dependency's at `8618d5b927`, not this checkout's working
+  tree, which predates it. Read it with `git show 8618d5b927:<path>` / `git grep <pattern> 8618d5b927 -- <path>`, or
+  from the extracted read-only copy of that commit at
+  `/tmp/claude-1001/-home-andrew-dev-repos-github-com-andrewRCr-arc-framework-projection-team-scale/770fb888-0190-4d0d-91e5-32d12d08b2a8/scratchpad/pw/`
+  (same layout: `packages/arc-framework/src/...`, `packages/arc-framework/__tests__/...`). A difference between this
+  checkout's working tree and `8618d5b927` is not a finding.
+- Key files, not necessarily complete (under `packages/arc-framework/` at `8618d5b927`): `src/lib/store/projection/`
+  (`refresh.ts`, `refresh-removals.ts`, `ownership-install.ts`, `ownership-handoff.ts`, `materialization-file.ts`,
+  `staging.ts`, `record-render.ts`, `conflicted-refresh.ts`, `adoption.ts`, `adoption-target.ts`, `index-schema.ts`,
+  `index-file.ts`, `engine.ts`, `sync-materialization.ts`, `command-hooks.ts`); `src/lib/store/history-retry.ts`;
+  `__tests__/helpers/store/projection/seeded-projection.ts`; `__tests__/integration/store/projection/`;
+  `__tests__/integration/store-ref-*.test.ts`.
+
+Orientation (paths — read them directly before forming any finding):
+
+- `.arc/reference/briefs/AGENT-BRIEF.ARC.md`
+- `.arc/reference/briefs/AGENT-BRIEF.PROJECT.md`
+
+Read the complete current artifacts, their upstream chain, and the four-axis rubric.
+Derive the change from both kept versions of each touched artifact, then check the
+findings' approved actions and the listed corrections and other approved changes
+against that diff. Attack the change in its whole-artifact context for closure,
+grounding, propagation, completeness, and new failure. The change, not the account,
+is the search frontier. If kept versions are unavailable, scope from the account
+alone and state that limitation in the report.
+
+Prior findings and fixes:
+
+The checked findings, as reported, are in the pass report at
+`.arc/user/andrew/projection-team-scale/adversarial-review/f441c0f83562795e9748e6ce3e64cd7ecd93d4a042ccbc95c29eb0c9be634c70.md`.
+Labels F1–F11 below follow the report's order of findings. Task numbers in the actions are the folded list's.
+
+- F1 (report finding 1, the read-only lay breaking archived-edit suites before `arc edit` exists) — FIX. Phase 1
+  reordered: 1.1 the mark, 1.2 `arc edit` (was 1.4), 1.3 the lay mode (was 1.2), 1.4 the notice (was 1.3), 1.5
+  `arc status`. 1.3.a gains a bullet migrating the seed helper's suites that write an archived file in place, which
+  open it first and again after each `arc save`. 1.2.b's first test makes its file read-only first. Cross-references
+  in 1.3.a, 2.1, 2.2.a, 2.3's Approach, and 2.4, and the notes' § Grounding basis and § Lifecycle rows, follow the new
+  numbers.
+- F2 (report finding 2, the read-only adoption check `arc edit` and the shared remedy function use) — FIX. Spec § 12
+  gains a bullet stating adoption's read-only verdict as an expected contract and naming its readers (§ 3.3, § 7.2,
+  § 8); spec § 3.3's adoption-refusal bullet gains a sentence pointing to it. 1.2.c's refusal list drops its adoption
+  symbols and gains a bullet that a new path under `completed/` opens or refuses as that verdict answers; 3.2's
+  remedy-function bullet reads a new file's remedy through it. The notes' § Grounding basis names Tasks 1.2 and 3.2 as
+  its readers.
+- F3 (report finding 3, the activation re-grounding only in phase prose) — FIX. 1.1 gains a `_Note:_` to run the
+  grounding-only task audit of Phases 1 and 2 against the landed code; the Phase 1 preamble's closing sentence is
+  removed.
+- F4 (report finding 4, a moved opened file laid read-only) — FIX. 1.1.c's moved-path bullet rewritten: the mark is put
+  on the moved record's entry before staging, the arriving entry at a reused path; its test extended to the reused
+  path. 1.3.b gains a test that the moved file lays writable at its new path, a reused one among them.
+- F5 (report finding 5, a third renderer caller) — FIX. 1.4's path bullet makes the path required in
+  `RecordRenderInput` and names `prepareConflictedRefresh`.
+- F6 (report finding 6, the "never written" rule on an unused schema) — FIX. 1.1.a's first bullet makes the ownerless
+  entry a union type; the "never written" half of its second test is removed.
+- F7 (report finding 7, the history retry's locus) — FIX. 2.2.b's history-retry bullet cites `historyRetryInput`
+  (`engine.ts`) and `retryEndedItemHistory`.
+- F8 (report finding 8, suites missing from 2.2.a's migration list) — FIX. 2.2.a's list drops `save.test.ts` and adds
+  `store-ref-adoption-locations.test.ts` and `store-ref-adoption-existing.test.ts`, with a closing sentence that
+  suites editing an archived file in place open it first from 1.3 on; `fan-out-history.test.ts` is named in 1.3.a's
+  migration bullet.
+- F9 (report finding 9, the entry the lay mode reads at a reused path) — FIX. 1.3.b's entry bullet states that at a
+  reused path the entry read is the arriving record's; 1.3.b gains a test that an arriving record lays read-only where
+  the leaving record was opened.
+- F10 (report finding 10, missing repair legs) — FIX. 2.3.a's test 6 bullet gains the resolution leg; 2.3.c's test 9
+  bullet gains `arc sync`'s writable lay and the editor's save landing, and a new test 9 bullet covers the opened new
+  file recreated, opened, and saved.
+- F11 (report finding 11, 3.1's withheld-file test) — FIX. 3.1's second test restated with its precondition.
+
+Corrections made while grounding the folds:
+
+- 2.2.b's history-retry bullet: `retryEndedItemHistory` located in `lib/store/history-retry.ts`, the sentence restated
+  as `historyRetryInput` wrapping the store in it for `arc save`.
+
+Other changes: none.
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings:
+if the artifact holds up, say that plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the
+artifact is correct, complete, or cleared. Include it only where the absence of a finding
+is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result.
+Do not decide loop state, continuation, or authorization.
+
+Return exactly this report shape:
+
+```yaml
+findings:
+  - title:      # one line
+    severity:   # critical | major | minor
+    locus:      # the specific passage, file, symbol, or diff region at issue
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently
+    fails:      # supplied rubric item it fails, in the review's terms; none with its reason
+
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+
+verdict:        # one line keyed to the fire-point's gate question, naming the runner
+```
+
+For each finding, include source-grounded evidence. The primary will verify every
+finding against source before acting on it.

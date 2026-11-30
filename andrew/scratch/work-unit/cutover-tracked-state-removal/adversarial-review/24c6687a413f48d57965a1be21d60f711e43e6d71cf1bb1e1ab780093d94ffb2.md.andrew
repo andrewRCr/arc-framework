@@ -1,0 +1,75 @@
+findings:
+  - title: 2.3.b keeps mapping code that only the import reaches, contradicting the notes' orphan sweep
+    severity: minor
+    locus: tasks 2.3.b ("The modules live review code reaches stay: … `mapping-listing`, `mapping-error`, and `mapping-types`"; "except `mapping-listing.test.ts`"); notes § Removal mechanics, the sweep bullet; task 2.2.a's sweep sentence
+    evidence: |
+      All at 9d7f885774. None of these files is among the 25 that drifted to 8dcf8562e3.
+      - The only live entry point is `mapReviewAttempt` (scripts/review-gate/lane-progress-outcomes.ts:10,29). Through mapping-outcomes, -hosted and -frontline it reaches `mappingLocalOperation`, `mappingFrontlineOutcome` and `mapReviewSource`. Nothing else outside `kinds/review/mapping*` calls a kept symbol.
+      - After 2.3.b, four kept functions have no production caller:
+        - `indexReviewMappingSources`, with its private helpers `decodeReviewMappingSource`, `indexOperation`, `indexFrontline` and `indexReceipts` (mapping-sources.ts:27-79). Its only caller is mapping.ts:17.
+        - `mappingLegacyDurableRef` (mapping-sources.ts:91). Its only caller is mapping-operations.ts:33.
+        - `collectReviewMappingSources` (mapping-listing.ts:29). Its only caller is mapping.ts:16.
+        - `reviewMappingListingEntry` (mapping-listing.ts:48). Its only callers are the deleted modules.
+      - Live code then reaches mapping-listing.ts and mapping-types.ts only through type imports (`ReviewMappingSource` at mapping-sources.ts:8) that the dead helpers above consume. kinds/review/README.md:44-48 describes both modules as the import's ("the pure import's supplied source bytes").
+      - mapping-listing.test.ts, kept by name, tests only `collectReviewMappingSources` and `reviewMappingListingEntry`.
+      - The notes' sweep ("check each kept symbol the deleted code imported for a production importer left, and remove one with none, with its tests") removes exactly these functions and that test. Spec § 1 agrees: "With a surface goes the code reachable only through it."
+      - The same sweep, run at task 2.2 once `migratePorts`' injection goes (commands/store-migrate.ts:25-26), finds `mapReviewRecords` with no production importer. Its exemptions name dormant code and other changes, not a later task of this change. Only 2.3's _Note_ stops it from deleting the mapping before the 21 tests are re-seeded.
+      - The 2.3.b glob also deletes mapping-integrity.test.ts. Together with 2.2.a's store-ref-import-review-mapping.test.ts, that removes every test that imports `mapping-error`, which stays live through `mappingFrontlineOutcome`.
+    rationale: |
+      Two competent executors build different things here:
+      - One keeps the seven modules and mapping-listing.test.ts whole, as 2.3.b says, and ships the four dead functions with their tests.
+      - The other follows the sweep and the spec, trims those functions and mapping-listing.test.ts, and may empty mapping-listing.ts and mapping-types.ts. The kept test helpers fixtures/review-mapping.ts and helpers/store/assert-review-mapping.ts import types from mapping-types.ts.
+      No gate tells the two apart. The specific text does prevail over the general, but the keep list is stated as live reach, which holds only at type level. Fix:
+      - Name the four functions and their helpers as removed in 2.3.b, and decide whether mapping-listing.ts, mapping-types.ts and mapping-listing.test.ts go.
+      - Exempt "removed by a later task of this change" in the sweep.
+      - Say whether `mapReviewSource` keeps a direct test.
+    fails: source-grounding propagation and behavior (keep list states live reach that holds only through type imports; the § 1 rule never reached four functions); task-audit scope ambiguity; test strategy gaps (kept live `mapping-error` loses its only tests)
+
+  - title: 2.2.b narrows a strict schema that is persisted in migrate refs, and does not account for its stored readers
+    severity: minor
+    locus: tasks 2.2 Goal ("its other modes … behave as before") and 2.2.b ("The contract parts only the import fills: `MigrateReportSchema`'s `move: "import"`, `reviewMapping`, `differingNotes`, `refused`, and `brokenChains`")
+    evidence: |
+      - `MigrateReportSchema` is a `z.strictObject` (lib/store/commands.ts:13-23), and the store persists it in refs:
+        - the move record's `report.json` at `refs/arc/tmp/migrate/move` (migrate-record.ts:104), read back by `readMoveReport` (:89-95), which refuses `move-record-malformed`;
+        - `refs/arc/tmp/migrate/copied/report` (migrate-cleanup-report.ts:16-19, migrate-remote-copy.ts:264 and :371), read by `readRemoteCopyReport` (migrate-cleanup-report.ts:41-46). That reader calls `.parse` and throws a raw ZodError, not a refusal;
+        - the copy journal `JournalSchema.settled` and `.attempt.report` under `refs/arc/tmp/migrate/pending-copy/` (migrate-copy-journal.ts:18-21, 39).
+      - `prepareUnrecordedMigration` (ref/commands.ts:58-62) reads the copied report on every unrecorded `--to` or no-target reconcile. follow, follow-copy-account and leave-source also read it.
+      - A completed move clears these refs: `removeMoveRecord` with `clearRemoteGathering` (migrate-remote-copy.ts:110, migrate-remote-end.ts:39, follow.ts:115). Interrupted or uncertain runs keep them, and `prepareRemoteGathering` keeps the copied report "until a new owner takes it" (:299-304).
+      - No listed test plants an old-format report.
+    rationale: |
+      Suppose a remote move, follow or leave-source is interrupted under a build between the flip and this change. The flip's `arc sync` designation offer at 8dcf8562e3 (handlers/store-designation.ts) runs `arc store remote …`. After this change, that clone's next `arc store migrate` refuses or throws on the unknown keys, so its other modes do not "behave as before". The exposure is narrow and fits the pre-release no-migration-reader posture, but the task should say so: either accept the break explicitly (and say whether D7's notice covers the `--json` report shape), or tolerate legacy keys when parsing stored reports.
+    fails: source-grounding propagation (a changed required-field invariant whose stored readers were not inventoried); task-audit unexposed assumption
+
+withstood:
+  - |
+    2.1's lists match the tree and the tooling's merge.
+    - `9d5c680661^1..9d5c680661` landed exactly the ten outside-folder files 2.1 names.
+    - The four ignores sit on store-production, store-raw-state, surface-names and work-unit-paths (eslint.config.js:58-69). The architecture-config test has two window cases, and command-boundary.test.ts:10 has both allowlist entries.
+    - No suppression, isolated-list, reach, coupling-corpus, lint-rule, ci.yml or arc-checks entry names the tooling.
+    - The kept seal and `provenanceBySlug` have the named tests.
+  - |
+    2.2's transform has two outside importers only: migrate-layout-build.ts:14-15 and ref/commands.ts:32 (dynamic).
+    - Every surviving test that names an import contract part is among the six suites, 2.2.b's listed tests, or store-selection-tracked-state.
+    - The six suites' import cases (failed-acquisition :47, transaction-lock :125, reader-lifetime :369, stray-history :60, plus the persistent-configuration and remote-restart sites) exercise import-only flows. Their other cases do not use the import helpers.
+    - "Only the import fills" holds: migrate-layout.ts:177, migrate-report.ts:25 and store-migrate.ts:47 write the four fields empty, and `appendCleanupReport` touches only refs and notices.
+    - Mapping modules never reference `MigrateReport` or ports.ts, so 2.2 before 2.3 type-checks.
+  - |
+    2.3.a holds as written.
+    - 21 is the union of 13 review-family-access importers and 9 direct importers of removable modules (candidate-review-fix-continuation is in both).
+    - The converter calls sit exactly where named.
+    - Both review-kind writers accept the caller's store (candidate/access.ts:79).
+    - The seven kept modules import no deleted module.
+    - Native code also produces `responseSource` (pre-publication-procedure.ts:405), so respond-mapped-source-native can keep its assertion under native seeding.
+  - |
+    1.2's claims hold at source.
+    - registry.ts:201, the first-two-segment check (path-admission.ts:194), the single remedy (:114), `storedKeyProblem` returning a string, and codec.ts:50 are as described.
+    - Every reader routes through discovery-exclusions, the memory double derives from `MACHINE_LOCAL_PATHS`, and personal-disk.ts:24 already excludes any depth.
+    - No other copy of the pattern exists, and the only tests pinning depth two are the ones named. store-ref-decode.test.ts:187 keeps passing.
+    - Write-back holds a key refusal with its remedy (`decideWriteBackRefusal`), and `userFiles` maps scratch paths to scratch keys.
+  - |
+    1.1's probes are sound.
+    - The personal ref patterns and their `refs/arc-remotes/<remote>/user/…` copies match fetch.ts:37 and :79.
+    - History refs exist only for work and cohort (backend.ts:55), so no personal history namespace is missed.
+    - designation.ts:28, member-sections.test.ts at both heads, `closeWindow`'s cleanup-only pass (close.ts:23-25) and both help strings for 1.1.b all check out.
+
+verdict: Group A (Phases 1–2) is ready to execute against its specification: the grounding, ordering and executability claims held, and two minor findings remain. Rubric: task-audit at full depth, with source-grounding at artifact scope over Group A and its seams. Source was read at 9d7f885774, with drift checked to 8dcf8562e3 and to main. Runner: independent; no session files loaded. A `wc -l` glob touched the adversarial-review folder for file names and line counts only, and I read only the three named reports.

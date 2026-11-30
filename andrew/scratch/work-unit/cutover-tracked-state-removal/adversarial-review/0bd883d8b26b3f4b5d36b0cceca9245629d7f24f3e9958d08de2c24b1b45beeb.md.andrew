@@ -1,0 +1,157 @@
+findings:
+  - title: Six subtasks delete code whose dependent code and tests change only in the next subtask, so each of those commits fails a gate
+    severity: major
+    locus: subtask pairs 2.1.a/2.1.b, 2.2.a/2.2.b, 3.1.b/3.1.c, 4.1.a/4.1.b, 4.3.b/4.3.c and 5.2.a/5.2.b; notes § Removal order, the "changes in that task" bullet
+    evidence: |
+      - Commit unit, read at 9d7f885774:
+        - .arc/system/workflows/arc/process-task-loop.md says "Each checkbox in the task list is one review increment … The task closes with its commit". Batching is agent-proposed and user-approved, and "The default stays per-leaf".
+        - DEV-RULES.ARC.md:197 ("Task list accuracy") closes a task after its commit, and closes a parent "whose subtasks are all closed". It does not make the parent the commit unit, which is how Group B read it in its withstood list.
+        - No task or notes line asks for batching. The notes' own examples (4.1.b, 4.3.b) and 4.3.b's title ("in one commit") treat each subtask as its own commit.
+      - Gates (arc-checks.yml): `typecheck`, `typecheck:test` and `test:arc-contracts` are `gate: commit`, with inputs matching these edits. `test:unit` is `gate: push`.
+      - 2.2.a deletes `lib/store/ref/import/`. `ref/migrate-layout-build.ts:14-15` imports `./import/transient-cleanup.js` and `./import/transient-publication.js`, and `ref/commands.ts:32` runs `await import("./import/entry.js")`. Both are edited only in 2.2.b, so `typecheck` fails at 2.2.a (commit gate).
+      - 3.1.b deletes `pointer-record.ts`, `runPark` and the landing half, and drops "park" from `VERBS`. The tests that use them change only in 3.1.c, so `typecheck:test` fails at 3.1.b (commit gate):
+        - `unit/work-unit/pointer-record.test.ts`
+        - `integration/park-resume-roundtrip.test.ts:22` (imports `runPark`; used at :246)
+        - `integration/work-unit/park-planning-landing.test.ts:18-22`
+        - `lifecycle-executor.test.ts:341, :551, :1040` (`verb: "park"`)
+      - 4.3.b/4.3.c: `review-gate-workflows.test.ts:610-612` soft-matches "`blocked / stop`, `conflict / stop`, and `regenerable-refused / stop` stop before every later fire point" in integrate-work-unit.md:536. 4.3.b edits the assertion and 4.3.c edits the text, so `test:arc-contracts` fails at one of the two (commit gate).
+      - 5.2.a deletes `confirm-live-change-pair.sh` and its init-recipe entry. `review-gate-workflows.test.ts:961-981` reads the script and expects `include_files` to list it, and :989-993 compares both copies. Both cases are 5.2.b's, so `test:arc-contracts` fails at 5.2.a (commit gate).
+      - 2.1.a deletes the tooling. `unit/lib/store/command-boundary.test.ts:10` compares the `createRefStore` callers with `toEqual` against an allowlist that names `scripts/cutover-window/account-records.ts` and `chain.ts`. 2.1.b removes them, so the unit tier fails at 2.1.a.
+      - 4.1.a removes the CHECK blocks. `unit/scripts/pre-commit-shell-invocation.test.ts:148, :195, :203` call `selectCheckBlock`, which throws "Missing check ID" (:31). Pre-commit-installed-validators, pre-commit-state-deletion:49 (drift) and check-pre-commit-hook.e2e also fail. All are listed in 4.1.b, so the unit, integration and E2E tiers fail at 4.1.a.
+      - The notes' rule ("A test that imports what a task deletes changes in that task, so the type checks pass at every commit") covers test importers only. It does not reach production importers (2.2), path allowlists (2.1), or asserted text and files (4.1, 4.3, 5.2), and the 3.1 split breaks the rule itself.
+    rationale: |
+      Under the default per-leaf cadence, four subtask commits fail the commit gate and two leave the unit tier (and the later tiers) red until the next subtask. The gate question asks that each commit pass.
+      The groups read the commit unit differently: Group C per leaf, Group B per parent (citing a rule that does not say so), and Group A did not ask.
+      Fix, either way:
+        - State in the six parents, or in Phase 2's design decisions, that 2.1, 2.2, 3.1.b–c, 4.1.a–b, 4.3.b–c and 5.2 each land as one commit under process-task-loop's batched review.
+        - Or move each dependent edit into the subtask that deletes.
+      Also widen the notes' rule to production importers, path allowlists, and asserted text and files.
+      I grade it major under pass 1's calibration: the commit gate or the notes' per-task runs stop it inside the plan, and nothing ships broken.
+    fails: task-audit ordering and dependency risks (each commit passing the type checks and test tiers); source-grounding propagation (the notes' every-commit rule never reached these sites); scope ambiguity (the commit unit is read two ways across groups)
+
+  - title: 2.3.b keeps mapping functions and a test that only the import reaches, contradicting the notes' sweep (Group A, confirmed)
+    severity: minor
+    locus: 2.3.b keep list and "except `mapping-listing.test.ts`"; notes § Removal mechanics, sweep bullet
+    evidence: |
+      - After 2.3.b, four functions have no production caller:
+        - `indexReviewMappingSources` (mapping-sources.ts:68); its only caller is mapping.ts:17.
+        - `mappingLegacyDurableRef` (:91); its only caller is mapping-operations.ts:33.
+        - `collectReviewMappingSources` (mapping-listing.ts:29); its only caller is mapping.ts:16.
+        - `reviewMappingListingEntry` (:48); its callers are mapping-boundary, -candidates and -evidence, all deleted.
+      - The live entry point is `mapReviewAttempt` (scripts/review-gate/lane-progress-outcomes.ts:10, :29).
+      - mapping-listing.test.ts, which 2.3.b keeps by name, tests only the last two functions.
+      - At 2.2 the sweep finds `mapReviewRecords` without a production importer. Its exemptions do not cover "removed by a later task of this change"; only § Removal order and 2.3's Note hold the mapping.
+    rationale: One executor keeps the dead functions and their test; another trims them under the sweep and spec § 1. Name the four functions as removed in 2.3.b, decide the test's fate, and exempt later tasks in the sweep.
+    fails: source-grounding propagation; task-audit scope ambiguity
+
+  - title: 2.2.b narrows a strict schema that migrate refs persist, without accounting for their stored readers (Group A, confirmed)
+    severity: minor
+    locus: 2.2 Goal ("its other modes … behave as before"); 2.2.b, the contract-parts bullet
+    evidence: |
+      - `MigrateReportSchema` is a `z.strictObject` (lib/store/commands.ts:13-23).
+      - It is written to refs and parsed back by `readMoveReport` (migrate-record.ts:89-90), by migrate-cleanup-report.ts:46 (`.parse`, which throws), by the copy journal (migrate-copy-journal.ts:20-21) and by migrate-remote-copy.ts:264 and :371.
+      - A report kept from an interrupted pre-change remote run still carries the removed keys, so the narrowed schema rejects it.
+    rationale: The exposure is narrow and fits the pre-release posture, but the task should accept the break explicitly or tolerate the legacy keys on read.
+    fails: source-grounding propagation (stored readers of a changed invariant not inventoried); unexposed assumption
+
+  - title: The notes' rule for a removed option's CLI tests would delete cases that pass with the flag dropped (Group B, confirmed)
+    severity: minor
+    locus: notes § Removal rules, second bullet; 3.6.a Tests; 3.6.b (`errand.e2e.test.ts`)
+    evidence: |
+      - lifecycle-exit.e2e runs `["teardown","mono","--force"]` in five non-park cases (calls at :1155, :1182, :1207, :1230, :1252).
+      - `handleTeardown` reads `input.force` only at lifecycle.ts:1824 (the `--branch` refusal) and :1905 (`mode: input.force ? "abandoned" : undefined`). Each case abandons first, so the in-repo arm takes the same path without the flag.
+      - errand.e2e:736 passes `--local` only incidentally.
+      - The spec's Testing bullet says such tests "change with it".
+    rationale: Read literally, the notes delete six cases, among them a regression block. Limit the rule to options whose removal makes the arm refuse, and name these cases as "drop the option, keep the case".
+    fails: scope ambiguity; propagation (the notes contradict the spec)
+
+  - title: A park stand-in in the lint-rule test is unnamed, though the notes say 3.1.c names every stand-in (Group B, confirmed)
+    severity: minor
+    locus: 3.1.c Lint bullet; notes stand-in bullet
+    evidence: unit/eslint-projection-removal-binding.test.ts:53-58 lints opaque and quoted-key `runPark(...)` forms. They exercise the arm runPark shares with runAbandon (eslint/projection-removal-binding.ts:28), and they fail once runPark leaves the rule.
+    rationale: Name the case under `abandon`.
+    fails: propagation (complete-list claim)
+
+  - title: 3.3's test lists cite a pin in the wrong file, skip fixture state, and miss the kept ID check's only unit test (Group B)
+    severity: minor
+    locus: 3.3.a second bullet; 3.3.b Tests
+    evidence: |
+      - The mark command's pin is at unit/lib/cli-help-coverage.test.ts:23; repository-inventory.test.ts does not name it.
+      - e2e/agenda-passivity.e2e.test.ts:92 runs the mark command to set up `--errand --next`, so its fixture must write the disposition itself.
+      - unit/lib/inbox/operand.test.ts holds the only direct test of the kept ID admission, mixed in with the title and file refusals.
+    rationale: The operand case must be edited, not deleted with the title cases.
+    fails: behavior-grade (inventory claim); test strategy gaps
+
+  - title: 3.3.b leaves two outcomes to the implementer (Group B)
+    severity: minor
+    locus: 3.3.b, first and third bullets
+    evidence: |
+      - `ErrandLinkInputSchema` requires "exactly one inbox title source"; the task does not say whether `--from-inbox` becomes required once it is the only source, or what the message says.
+      - The in-repo `handleUserInboxRemove` "refuses every input" with no refusal text or remedy given.
+    rationale: Two executors would write different schemas and messages.
+    fails: masked design decisions
+
+  - title: Claims about kept code in 3.1 and 3.2 are wrong or leave residue (Group B, confirmed in part)
+    severity: minor
+    locus: 3.1.b, second to fourth bullets; 3.2.a; 3.2.b
+    evidence: |
+      - The non-strict `validateCommittedParkPlanningTransition` (park-planning-landing.ts:222) has test callers only (park-planning-landing.test.ts:440-546). The strict form's reader is git-retirement-authorization-context.ts:316.
+      - `prepareGitRefVerification` (io-context.ts:449) loses its only production caller, lifecycle.ts:1027.
+      - Park mentions remain in lifecycle-transitions.ts (:35, :131-132, :680) and in direct-retirement-driver.ts:81.
+      - commands/user/open.ts:25 still has `{@link findStaleUserWuSubdirs}`.
+    rationale: "with their readers" is false for the non-strict form, so the task and the sweep point opposite ways. The sweep and the reference search catch the rest.
+    fails: behavior-grade; propagation
+
+  - title: Test lists leave cross-subtask references or omit cases (Group C, plus one new site)
+    severity: minor
+    locus: 4.1.b ("the assert block"); 4.3.b Tests; 4.4.b; 5.2.a Tests; 4.2; 5.1.b
+    evidence: |
+      - roadmap-regeneration-assert.test.ts:334-355 calls `assertRoadmapRegenerated` (:346). 4.1.b deletes the function but the block is kept until 4.4.c, so `typecheck:test` at 4.1.b needs an edit no task names.
+      - unit/lib/cli-help.test.ts:25-34 builds `planning-lane <base> <head>` and asserts the real summary that 5.2.a removes. Under the notes' stand-in rule it needs a surviving stand-in, and 5.2.a does not name it.
+      - New: 4.3.b's Tests omit pre-commit-shell-invocation.test.ts:164 and :178. Both select the remedy block 4.3.b removes; 4.3.a moves out only the identity case.
+      - Also from Group C:
+        - run-cli.e2e:109 pins `--write`'s text.
+        - fixtures/config/cases.ts holds the line behind 4.2's "PASS count".
+        - 5.1.b omits routing.test.ts:21, review-semantic-schemas.test.ts:120, pre-publication-request.test.ts:1095, review-local-store.test.ts:137/:222 and review.test.ts:591.
+    rationale: The type checks, a tier, or the mandated search catches each one. They are gaps in lists of known members.
+    fails: completeness (low materiality)
+
+  - title: 4.4.c's "with their test blocks" leaves open the fate of the kept function's tests (Group C, confirmed)
+    severity: minor
+    locus: 4.4.c first bullet
+    evidence: The `renderRoadmapFromIndexViewResult` block (roadmap-regeneration-assert.test.ts:357-410) uses the removed `renderRoadmapFromIndex` as its oracle (:365, :400).
+    rationale: Deleting the block drops the only transition-row coverage of a kept function; rewriting it against `view.result.markdown` keeps that coverage.
+    fails: scope ambiguity; test strategy gaps
+
+  - title: strategy-concurrent-work.md keeps a description of the removed regeneration check (Group C, confirmed)
+    severity: minor
+    locus: 4.4.b ("rerender command, both copies")
+    evidence: |
+      - At 8dcf8562e3, both copies keep ":513 the pre-commit regen check refuses a stale render" beside the :517 command, and both describe `CHECK[roadmap-regeneration-assert]`.
+      - Spec § 1 says this change removes the reference and leaves the doctrine rewrite to the documentation change.
+    rationale: Removing only the command leaves guidance for a refusal that no longer happens.
+    fails: propagation
+
+withstood:
+  - The header (title, `**Design:**` filename, rule; no Delivery Plan) conforms to § Task List Headers. The basis `9d7f885774` appears in notes § Census (:45) and spec D2, not in the task list; the format puts no basis in the header.
+  - Coverage: the three groups and the header cover the whole list, and every task sits in exactly one group.
+  - Cross-phase order holds at parent granularity:
+      - 2.1 comes before 2.2, 3.1 and 4.3: the tooling imports the import's readers, and its parked.ts helper imports `composePointerRecord`.
+      - 2.2.b comes before 2.3.
+      - 4.1, 4.3 and 4.4 run in order: `ROADMAP_RERENDER_COMMAND` is read only inside the assert module, and the remedy keeps its own `CONFLICT_MARKER_RE`. The other readers of `resolveStagedTransitionOverlays`, `ROADMAP_PATH` and `renderRoadmapFromIndexResult` leave before 4.4.c.
+      - 5.1, 5.2 and 5.3 run in order.
+  - Committing 5.1.a before 5.1.b passes command-surface-documentation's scan of emitted commands. routing-schema.ts:112's remedy is unquoted prose, and `reviewRequestRetryArgv`'s entry (project-identity-remedy.ts:16) leaves in 5.1.a.
+  - Every path-keyed registry that names a deleted path at the basis has a task:
+      - coupling corpus: 5.2.a
+      - eslint.config.js: :58-69 in 2.1.b, :81 in 4.1.b, :92 in 3.1.c
+      - init-recipe entries: 5.2.a and 5.2.b
+      - store-suites.json: 4.3.b
+      - suppressions: 3.1.c, 3.4 and 4.1.b; the two remedy files' entries fall to the notes' prune mechanic
+      - root package.json script: 2.1.a
+      - `LIVE_PAIR_SCRIPT`: 5.2.a
+    The isolated list loses only off-branch-write-context (3.4).
+  - `lint:arc:links` holds between 5.2.a and 5.2.b. Outside docs and the dated records, only the scripts README and strategy-review-projection.md name the deleted script or workflow, and 5.2.a edits both.
+  - Files edited by more than one group carry separate cases: integrate-base-movement.e2e (3.6.a, 4.3.b), retirement-removal-check.e2e (3.1.c, 3.6.a), and lifecycle-transitions.ts comments (3.1.b, 3.6.a).
+  - Drift: 25 files differ between 9d7f885774 and 8dcf8562e3. Among the plan's sites only pre-commit-state-deletion.test.ts and tracked-state-hooks.test.ts changed, and both are named.
+
+verdict: Not ready to execute against its specification. Under the default per-leaf commit, six subtasks commit before the code and tests that depend on their deletions change (one major, which the groups read differently); ten minors remain. Scope: task-audit at depth full with source-grounding at artifact scope, seam-and-aggregate over the complete union and the header; source read at 9d7f885774 with drift to 8dcf8562e3, plus process-task-loop.md and DEV-RULES.ARC.md under `.arc/` at the basis. Runner: independent. No session files loaded; from `.arc/user/` I read only the three prior reports the brief names.

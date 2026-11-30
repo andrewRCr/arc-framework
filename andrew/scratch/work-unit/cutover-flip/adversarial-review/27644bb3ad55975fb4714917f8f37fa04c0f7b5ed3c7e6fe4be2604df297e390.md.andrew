@@ -1,0 +1,104 @@
+```yaml
+findings:
+  - title: "§ 9.9's new sentence ties the leftover member section to at-cap cuts, but a section refuses only when the origin stops being a direct member of the record's cohort"
+    severity: minor
+    locus: >
+      § 9.9, after-version lines 1180-1182 ("An at-cap cut leaves the origin's member section in its parent cohort
+      record, where it has one, for the record's next hand edit to refuse (§ 4.10); removing it is the cohort upkeep that
+      rule expects, not post-transition repair"). The sentence repeats the framing of two passages the change did not
+      edit: § 4.10, lines 470-472 ("The at-cap decomposition's terminal batch … while it removes the origin"), and
+      § 7.6, lines 647-648 ("an at-cap decomposition's terminal batch admits while it leaves the origin's section").
+    evidence: >
+      - **An at-cap extraction keeps the origin as a direct member.**
+        - `prepareDecomposeExtraction` (`lib/decompose/extraction.ts:38-44`) sets the surviving origin's `Cohort` to
+          `placement.parent`, and writes nothing when it already has that value.
+        - Both shapes use the same terminal plan (`prepareDecomposeTerminalRecords` → `terminalFanout`,
+          `lib/decompose/terminal-records.ts:24-57`). It writes only the fan-out block.
+        - Arm 3 fans out "under its existing parent" (strategy l.388-390). The origin therefore stays a direct member,
+          and § 4.10 admits its section.
+      - **A subcohort-placement cut never writes the parent record.**
+        - `terminalFanout` returns no writes unless the placement is at-cap (`terminal-records.ts:43`).
+        - `planDecomposeCohorts` only creates cohort documents that do not yet exist (`cohort-scaffold.ts:31-41`).
+        - A retirement removes the origin (`finish.ts:39-40`) and leaves its section in the parent record.
+        - An extraction moves the origin's `Cohort` from `P` to `P/X` (`extraction.ts:41-44`). The origin becomes a
+          subcohort's member, which § 4.10's new text (l.466-468) excludes. Under the before-version's any-segment
+          holders (`observeCohortHoldings`, `holdings.ts:41-47`) that section admitted; after S2R4-1 it refuses.
+      - **Nothing fixes which cut the rehearsal runs.** § 9.9, § 9.5 and the draft's § The rehearsal
+        (`draft-cutover-flip.md` l.392-402) leave the representative cut's placement and shape open. The hardening
+        closeout requires a cut "without post-transition repair" (`cohort-decompose-core-hardening.md` l.65-68).
+    rationale: >
+      The sentence was added to settle whether removing a leftover section counts as post-transition repair for the
+      closeout evidence. Tied to at-cap cuts, it misses in both directions:
+      - it predicts a refusal that an at-cap extraction never produces;
+      - it says nothing about subcohort-placement cuts, and one of those (extraction) leaves a refusing section only
+        because of this diff's S2R4-1 narrowing.
+      If the rehearsal runs a subcohort cut, the question the addition meant to close is open again. An author
+      checking the rehearsal after an at-cap extraction would wait for a refusal that never comes.
+
+      Correction: tie the sentence to any cut that leaves the origin's section in the record of a cohort the origin no
+      longer belongs to directly. That covers a retirement of an in-cohort origin under either placement, and an
+      extraction that moves the origin's `Cohort`. Also narrow § 4.10's at-cap sentence and § 7.6's at-cap case to
+      retirement.
+    fails: >
+      Propagation and completeness: S2R4-1 changes which cuts leave a refusing section, but the § 9.9 addition in the
+      same diff covers only at-cap cuts. Behavioral grounding: an at-cap extraction keeps the origin as a direct
+      member, so no refusal follows.
+
+withstood:
+  - "S2R4-1 closes."
+  - "- The new member definition (`Cohort`-field holdings taken at the last segment) can be read straight off `CohortHolding.candidate.field` and `segment` (`holdings.ts:29-33, 41-47`)."
+  - "- It matches the hook's direct members:"
+  - "  - condition (c) of `checkCohortConsistency` is keyed by the exact field value;"
+  - "  - `resolveCohortValidationContext` (`validate-cohort-consistency.ts:177-184`) and `buildCohortMembership` both include completed members;"
+  - "  - the store side (`observeMembers(view, \"all\")`) adds resolution of the cohort's former names."
+  - "- § 7.6 now has the subcohort case and the nested-member case. § 16's claim that the rule carries the invariant, and the subset claim at l.449-450, now hold."
+  - "'No cohort record in this repository has such a section' still holds under the narrower rule, at HEAD and at `origin/main`:"
+  - "- every `## Members` heading in all 12 tracked cohort records names a tracked meta whose `Cohort` leaf is that cohort, including the four `principle-anchored-core/agile-wu-lifecycle` members;"
+  - "- no heading names a subcohort, a nested member or a former name;"
+  - "- so § 10.5's register closures, which hand-edit `cohort-state-storage.md`, pass the rule."
+  - "S2R4-2 closes."
+  - "- Each hand edit is a single-write batch: `prepareStable` (`submission.ts:62-64`), the refinement in `BatchInputSchema` (`write.ts:81-83`), and `submitProjectionBatch`."
+  - "- Write-back sends each pending file in turn (`writeBackProjectionFiles`, `engine-files.ts:29-35`) and holds a refused file with its own mark (`refusedPreparation`, `write-back.ts:286-288`). The meta therefore lands while the cohort record is held, even though `arc save` takes no path."
+  - "- `Cohort` is not a verb-owned field (`checkMetaVerbOwnedField`, `authority-rules.ts:13-14`), subject only to `meta.cohort` (`reference-rules.ts:70-90`). The remedy can be carried out, and SC5 and § 7.6 agree with it."
+  - "S2R4-3 closes."
+  - "- The planner's condition is `owner.name === source` or an alias match (`rename-member-heading.ts:28`)."
+  - "- Its caller, `prepareStoreRename` at `origin/main`, rewrites the heading in the batch only under `authority.memberHeading`, and otherwise reports `memberHeadings` edits. `origin/main`'s change to `lifecycle-rename.ts` touches only `renameMeta`."
+  - "- A heading that another member's current name matches admits."
+  - "- One subcase is not in § 4.10's list: the planner counts same-name holders at any segment, so an archived `foo` in `P/S` keeps the heading of a live `foo` in `P` that is being renamed, and the rule then refuses that heading. The general sentence (l.466-468) and § 7.6's nested-member case already decide it, so I did not count it."
+  - "Dropping 'in the batch's resulting state' does no harm. A hand edit is a one-record batch of the cohort record, which changes no `Cohort` field, and cohort renames are verb-only (§ 8.6), so the before and after views agree on members."
+  - "§ 9.9 calls removal 'cohort upkeep'; the strategy says an orphan 'is caught by the cohort-consistency invariant, not by manual upkeep' (l.324-325). These agree: the strategy is about who detects the orphan, and § 9.9 is about the edit that removes it."
+
+verdict: >
+  Fix check, fold scope.
+  - S2R4-1, S2R4-2 and S2R4-3 close at their loci, and their propagation to § 7.6, § 16 and SC5 holds.
+  - The other approved change, § 9.9's sentence, covers the wrong set of cuts (minor): it predicts a refusal after an
+    at-cap extraction, and it misses subcohort-placement cuts, which S2R4-1 now turns into refusing leftovers.
+
+  Runner: independent. The prompt carried the fold account of the changes, including "(all three fixed)". I treated
+  that as a claim and checked each fix at source.
+
+  Author-side session files loaded: none (no SESSION-NOTES or WORKING-MEMORY).
+
+  Files opened under `.arc/user/`:
+  - the prompt 1d6863f1…;
+  - the prior report 898ccf98…;
+  - both kept versions, aba39f99… and ff4c3e10…, compared with `diff` and `--word-diff`; I read the after version
+    through the byte-identical `.arc/active/spec-cutover-flip.md` (`cmp`).
+
+  Read-only slip: one command redirected `git ls-tree` output into two `metas-*.txt` files in this session's harness
+  scratchpad, outside the checkout. Nothing was written to the repository, its refs or any remote.
+
+  Coverage:
+  - read in full: the after spec, the version diff, the prior report, both briefs, and source-grounding through
+    § Runner;
+  - read in part: the strategy (l.310-410), the hardening cohort (l.50-80), and the draft (l.388-402, plus item 28 at
+    `origin/main`);
+  - code read: `holdings.ts`, `check-support.ts`, `member-section-report.ts`, `check.ts`, `cohort-consistency.ts`,
+    `validate-cohort-consistency.ts`, `lifecycle-membership.ts`, `rename-member-heading.ts`, `lifecycle-rename.ts` (at
+    `origin/main`), `terminal-records.ts`, `extraction.ts`, `topology.ts`, `cohort-scaffold.ts`, `check-names.ts`,
+    `finish.ts`, the meta `authority-rules.ts` and `reference-rules.ts`, `submission.ts`, `write.ts`,
+    `engine-files.ts`, `creation-writer.ts`, and `template-cohort.md`;
+  - grep only: the cohort registers and the removal drafts;
+  - not opened: the window-tooling draft and `spec-projection-worktrees.md`, since the change touches no passage that
+    rests on them.
+```

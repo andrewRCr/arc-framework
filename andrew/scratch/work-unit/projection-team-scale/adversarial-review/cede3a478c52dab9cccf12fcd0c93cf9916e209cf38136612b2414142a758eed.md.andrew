@@ -1,0 +1,96 @@
+findings:
+  - title: "A checkout change after the opened mark commits can make a foreign file writable"
+    severity: major
+    locus: "packages/arc-framework/src/lib/store/projection/edit.ts:57, openPath"
+    evidence: >-
+      edit-path.ts:62–77 checks the containing Git checkout during inspection. edit.ts:59–64 then
+      commits the opening and calls changeArchiveFileMode. archive-file.ts:28–44 takes its first
+      file identity observation after that commit and compares it only with the handle and a second
+      post-commit observation. It does not recheck the containing checkout. edit.test.ts:131–155
+      perturbs this interval with a link or a missing file.
+    rationale: >-
+      If an ancestor is replaced by another checkout with a regular file at the same path during
+      this interval, the new file can pass every mode-change check. The command can make that file
+      writable while recording the opening in the original checkout. Validate the checkout and file
+      identity at the permission change and cover a checkout change at the existing test checkpoint.
+    fails: "4. Rights do not move. arc edit refuses a path in another checkout and names its remedy."
+
+  - title: "A nested checkout outside the parent archive gets the in-flight edit remedy"
+    severity: minor
+    locus: "packages/arc-framework/src/lib/store/projection/edit-path.ts:62, readEditFile"
+    evidence: >-
+      edit.ts:37–41 lets a descendant of the current checkout through its lexical boundary.
+      edit-path.ts:62–65 checks Git checkout ownership only for paths starting with .arc/completed/.
+      An operand such as worktrees/child/.arc/completed/... therefore reaches edit-path.ts:29–30
+      and receives “Edit an in-flight file in place.” edit.test.ts:116–128 puts the linked checkout
+      inside the parent's archive, so its operand takes the Git ownership branch.
+    rationale: >-
+      The refusal directs a user toward an in-place edit of a file that can itself be read-only.
+      Identify the checkout holding a descendant operand before selecting the remedy and verify
+      that the same file opens from that checkout.
+    fails: "4. arc edit refuses a path in another checkout, naming its remedy."
+
+  - title: "Several refusal tests bypass the reported repair"
+    severity: minor
+    locus: "packages/arc-framework/__tests__/integration/store/projection/edit.test.ts:158, path refusal table"
+    evidence: >-
+      Lines 170–178 accept any remedy text for the invalid quarter path, then open an unrelated
+      existing file. The missing stored file case checks for arc sync in the remedy and restores
+      the bytes with writeFile. Lines 199–206 repair a withheld file by replacing the index fixture.
+      The invalid-path table covers a quarter-level file and has no direct-completed or archived
+      cohort-folder case.
+    rationale: >-
+      A broken remedy could pass these assertions. Follow each reported repair and retry the
+      affected file or its repaired location, asserting the specific adoption remedy for invalid
+      archive paths.
+    fails: >-
+      4. The invalid-new-path and missing-file refusals must name their remedies.
+      The runtime paths are present. The assertions leave gaps in the refusal-and-repair evidence
+      required by spec § 1.1 and Cross-cutting Testing.
+
+  - title: "The archive notice omits the distinction between making a file writable and launching an editor"
+    severity: minor
+    locus: "packages/arc-framework/src/lib/store/projection/record-render.ts:75, protectRenderedContent"
+    evidence: >-
+      The visible instruction is “Open this file for editing with arc edit ..., then run arc save.”
+      archive-notice.test.ts:40–43 checks the commands and “for editing”. The command help explains
+      the distinction, and spec § 2.2 and Alternatives & Rationale require the notice to explain
+      it as well.
+    rationale: >-
+      A reader can interpret “open this file for editing” as launching an editor. State what the
+      command does in the rendered notice and assert that meaning in the notice test.
+    fails: "None of the assigned criteria. This is a chunk 0 requirement in spec § 2.2."
+
+withstood:
+  - >-
+    Criterion 3. Every production staging call reaches staging.ts:67–83. Materialization,
+    refresh and fan-out, read-back, checkout clashes, replace-guard restaging, and ownership
+    installation pass the destination entry or arrival. read-back.ts:43–55 and
+    replace-guard.ts:163–169 apply the saving checkout's override. staging-paths.test.ts:57–228
+    and opened-lifetime.test.ts:63–82 assert these mode changes, including a sibling with its
+    own opened entry and a new adoption laid read-only during save.
+  - >-
+    Criterion 4. Existing entries use the shared rights reader and new entries use the read-only
+    adoption verdict. save.test.ts:397–419 asserts another owner's mode, notice, refusal, and
+    successful owner correction. edit.test.ts:280–294 alters the partition after start, checks
+    the refusal and partition removal, and retries the same file successfully.
+  - >-
+    Criterion 9. index-file.ts:163–169 rejects format 2 before reading its partitions.
+    engine-start.ts:62–66 rebuilds it, while fan-out.ts:136–144 and engine-end.ts:24–27 skip it.
+    fan-out-refusals.test.ts:57 and index-loading.test.ts:51 assert the skip and following rebuild.
+  - >-
+    Criterion 11. The in-repo backend declares stateOffBranch false. engine.ts:77–81 exits before
+    projection I/O and edit.ts:23–28 returns unsupported. projection-edit.e2e.test.ts:7–28 asserts
+    the built command's exit, refusal, unchanged mode, subsequent write, and unchanged index bytes.
+
+verdict: "The read-only archive and arc edit scope has findings against criterion 4 and the archive notice requirement."
+
+coverage: >-
+  Reviewed chunk 0 against 2a3cbc2cffa755bada5e9b16ba38c48261e96f79..7c45da428ea6f836b471a691f5956d36ab6867fb
+  and checked criteria 3, 4, 9, and 11. The criterion 11 E2E fixture writes its archive file without
+  adding it to Git, so its runtime assertion covers an ordinary file in an in-repo checkout and
+  the capability guard establishes the tracked-file conclusion. The tracked notes record a Linux
+  100-file pass in a73c114469c14d2f852f63bd2afb4b5c and a five-case native Windows pass in
+  9b57424123de40e4892b510f70fa3924 around the archive boundary corrections. The latter follows
+  a failed Windows run. These are prior scoped runs. This pass inspected source and assertions
+  without executing probes.

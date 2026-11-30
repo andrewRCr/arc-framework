@@ -1,0 +1,113 @@
+findings:
+  - title: "The final archive still has no route that satisfies the cohort’s closeout criteria"
+    severity: critical
+    locus: "Notes § At landing, Before an archive that would close the cohort, and cohort-storage-cutover.md § Closeout criteria"
+    evidence: >
+      The notes say the archive-timing row already records the Owner’s decision. The cohort’s Register shares table
+      still says “Decision required,” and spec-cutover-flip.md § 17.2 at 2faaba6c9a explicitly keeps the row open.
+      Task 5.4.a and specification § 8 supply no edit for that row. Under the cutover’s configured
+      with-integration cadence, integrate-work-unit.md Step 8 runs the archive before Step 10 can merge.
+    rationale: >
+      If documentation is the last member, waiting for its post-merge saves prevents the archive that the default
+      merge path requires. The offered early archive with a Follow-up closes the cohort while required rows are
+      open. Even when a sibling archives last, the archive-timing row remains open after all listed saves.
+      The plan needs a closeout route that settles the row and preserves the approved post-merge timing of the saves.
+    fails: "Ordering and dependency risks. The stated procedure cannot meet the governing closeout criteria."
+
+  - title: "Two members can pass the archive check before either becomes the last member"
+    severity: major
+    locus: "Notes § At landing, Before an archive that would close the cohort"
+    evidence: >
+      The notes put the stop before the arc archive invocation. At 2faaba6c9a, runStoreArchive in
+      packages/arc-framework/src/lib/work-unit/verbs/archive-store.ts reads a fresh lifecycle inventory inside
+      the invocation. archiveMemberCandidates excludes completed members, and prepareObservedCohorts closes the
+      cohort when the resulting holdings are empty. Neither function tests the Coordination line.
+    rationale: >
+      With documentation and one sibling open, documentation can check that its archive will leave the sibling open.
+      The sibling can then check that documentation is open and finish its archive. When documentation invokes
+      arc archive, the command sees no other holding and closes the cohort before the documentation merge.
+      Both sessions can have read the marker and followed the precheck. The hold needs to cover a change in the
+      final-member result between the check and the write.
+    fails: "Ordering and dependency risks. The stop depends on a membership observation that can expire before the write."
+
+  - title: "The merged tail can still reach teardown without reading the landing obligation"
+    severity: major
+    locus: "Notes § At landing, When and Who carries it, and the task-list Success Criteria note"
+    evidence: >
+      At 2faaba6c9a, projectCheckoutSubjectMeta in packages/arc-framework/src/lib/locus/subject-meta.ts uses
+      readStoreCohortDoc for store-backed subject entry and passes its path into resolveLoadSetManifest.
+      session-handoff.md § Same-session finalize pass can instead enter integrate-work-unit.md’s merged-PR tail
+      directly. That tail checks composition, archival and delivery closeout before teardown. It has no cohort
+      or companion-notes read. drain-inbox.md § 4 can move the reminder to the project inbox, and
+      prepareErrandAdoption in lib/inbox/errand-adoption.ts moves it into an active full-protection Errand’s description.
+    rationale: >
+      A same-session finalizer can miss both markers and tear down the checkout. The primary checkout gives recovery
+      a place to run, but the instructions still depend on discovery of a reminder whose starting location can change.
+      Every merged-tail entry needs a read of the pending obligation, and recovery needs to locate its current
+      authoritative record after routing or adoption.
+    fails: "Interface contracts. The procedure creates a durable obligation without a required read on every entry that consumes it."
+
+  - title: "The cohort hold is removed before the publication it promises"
+    severity: major
+    locus: "Notes § At landing, Who carries it, Before an archive that would close the cohort, and Publication"
+    evidence: >
+      The notes say the cohort cannot close until the saves read back and publish, then remove the Coordination
+      line with a separate save before arc sync. At 2faaba6c9a, projectionSaveResult and saveProjectionChanges in
+      packages/arc-framework/src/lib/store/projection/ save local state. lib/store/ref/repository.ts locates the
+      store through Git’s common directory. settleStoredArchiveSteps in lib/work-unit/verbs/archive-store.ts
+      can leave an archive persisted when publication fails.
+    rationale: >
+      If documentation has merged and the session stops after removing the line, the last sibling in another worktree
+      of that clone sees no hold even though the receiver may lack the landing updates. Archival can then persist
+      before publication succeeds. The cohort stop needs a record that remains effective until publication is confirmed.
+    fails: "Ordering and dependency risks. The procedure clears the condition that protects the interval it still needs to cover."
+
+  - title: "The approval-time inventory has no durable record of the tree Task 5.5 searched"
+    severity: major
+    locus: "Task 5.5 and notes § At landing, Before the merge approval"
+    evidence: >
+      The rerun compares the checkpoint’s composed tree with the tree Task 5.5 searched, but Task 5.5 records no
+      commit or tree ID. At 2faaba6c9a, process-task-loop.md closes a task with no tracked edits using arc task close.
+      runTaskClose in packages/arc-framework/src/lib/work-unit/verbs/task-close.ts can close it with no captured
+      commits. verify-work-unit.md Step 1 also allows approved fixes to land after the segment verifier runs.
+    rationale: >
+      After a handoff or verification fix, the approved head need not be the searched head. Using the current head
+      as the comparison baseline can omit a document changed on the work branch after the search. The rerun needs
+      the saved identity of the searched tree or a full scan when that identity is unavailable.
+    fails: "Interface contracts. The approval procedure consumes an exact input that the segment verifier does not preserve."
+
+  - title: "A removal can land after its ownership check and before merge approval"
+    severity: major
+    locus: "Tasks 4.2.b, 5.3.a and 5.4.a, specification § 5, and notes § At landing, Before the merge approval"
+    evidence: >
+      Tasks 4.2.b and 5.3.a test the removal order when those tasks run. Task 5.4.a routes ownership still untaken
+      at landing to the Owner after the merge. The approval-time inventory reads documents whose contents changed.
+      The tracked-state removal specification’s Non-Goals and D10 assign the ADR-021 recipe consequence to the
+      documentation rewrite. The notes removal specification’s Non-Goals and D6 likewise leave the notes strategy
+      rewrite to documentation.
+    rationale: >
+      Tracked-state removal can delete the recipe after Task 4.2.b without touching ADR-021. The composed-tree
+      comparison can therefore omit the very passage whose applicability changed. The notes strategy has the same
+      dependence on removal status. Both ownership checks need to run against the approval-time tree when a removal
+      changes the conditions they tested.
+    fails: "Propagation and ordering. The ownership checks cover the order at task execution and miss a supported order at approval."
+
+  - title: "The publication instructions still treat push failure as proof that nothing was published"
+    severity: minor
+    locus: "Notes § At landing, Publication"
+    evidence: >
+      The revised paragraph accepts “State already current on its remote.” after an earlier push the receiver accepted,
+      then says a failed push publishes nothing. At 2faaba6c9a, publishListing in
+      packages/arc-framework/src/lib/store/ref/push.ts calls recordPushTracking after the receiver responds.
+      RefPushTrackingLockError and RefPushTrackingDeadlineError in push-tracking.ts explicitly report receiver
+      acceptance followed by local acknowledgment failure.
+    rationale: >
+      Retrying arc sync now covers this recovery outcome. The failure sentence still contradicts that procedure and
+      gives the operator the wrong account of remote state while publication remains unconfirmed.
+    fails: "Source-grounding propagation. The new completion signal reaches the retry rule, while the old failure claim remains."
+
+withstood:
+  - "Task 3.1.a distinguishes adoption at the existing target name from rename and covers the taken-name, linked-branch, and detached-commit refusals exercised by activate-deactivate-store.test.ts."
+  - "Task 3.7 and the specification’s Testing section now require the local-only join assertion to qualify both publishing and fetching."
+
+verdict: "The repairs still leave cohort closeout, landing recovery, and approval-time evidence under-specified. Independent third fix check with whole-artifact context and zero personal session files read."

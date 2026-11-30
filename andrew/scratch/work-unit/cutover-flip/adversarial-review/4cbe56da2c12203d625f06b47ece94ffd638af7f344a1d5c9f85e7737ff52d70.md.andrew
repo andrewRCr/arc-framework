@@ -1,0 +1,154 @@
+You are performing one fresh adversarial-review pass.
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` carry that context; read them only at paths this prompt names.
+
+Working directory: /home/andrew/dev/repos/github.com/andrewRCr/arc-framework.cutover-flip (a git worktree on branch
+`plan/cutover-flip`). All repository paths below are relative to it unless absolute.
+
+Constraints: this check is read-only. Do not edit, create, or delete any file, and do not run any command that writes
+(no `git` writes, no `npx arc` commands that change state, no builds, no test runs). Reading files, `git show`,
+`git log`, `git diff`, `git ls-tree`, `git for-each-ref`, `git config --get`, `grep`/`rg`, and `gh` read commands are
+fine. This branch last merged `main` before the current `origin/main`; when shipped code on the branch and on
+`origin/main` differ, read `origin/main`'s with `git show origin/main:<path>`.
+
+Rubric:
+This is a fix check: an independent review of the changes made to a planning draft in response to the previous fix
+check's findings. Judge the change on these four axes:
+
+1. closure — does each fix resolve its finding?
+2. behavioral grounding — `source-grounding` at `fold` scope, probe-backed: every claim the changed text makes about
+   what shipped code does, what an upstream spec or decision says, or what the repository holds is true at source
+   (`.arc/system/methods/source-grounding.md`).
+3. propagation and completeness — `source-grounding`'s sweep: the change carried everywhere the draft states the same
+   rule or fact, with no stale statement left elsewhere in the draft or its upstream chain.
+4. new failure — did a fix introduce a defect: a contradiction, an unworkable step, a mechanism with no stated
+   purpose, or a decision the draft now leaves open?
+
+Artifacts (paths — read them directly before forming any finding):
+
+- The two kept versions of the changed planning artifact:
+    - before: `.arc/user/andrew/.internal/reviewed-versions/cutover-flip/b3ee8382b5968a01bed6847503abf43c2ef6769f2af6f4050b601e702615bcdf.md`
+      (`draft-cutover-flip.md` as the previous fix check read it, commit `510bb7945c`);
+    - after, the settled artifact: `.arc/active/draft-cutover-flip.md` (commit `bdf82d679c`; `git diff 510bb7945c
+      bdf82d679c -- .arc/active/draft-cutover-flip.md` gives the same change).
+- One capture changed with it, in the Owner's inbox,
+  `/home/andrew/dev/repos/github.com/andrewRCr/arc-framework/.arc/user/andrew/USER-INBOX.md`: the entry headed
+  "Delete the cutover's pre-flip guard, its quiesce check, and the flip's in-repo override and unimported-repository
+  refusal with the in-repo implementation".
+- Upstream chain:
+    - Cohort records: `.arc/backlog/planned/state-storage/storage-cutover/cohort-storage-cutover.md` and
+      `.arc/backlog/planned/state-storage/cohort-state-storage.md`.
+    - Sibling drafts: `.arc/backlog/planned/state-storage/storage-cutover/cutover-tracked-state-removal/draft-cutover-tracked-state-removal.md`,
+      `.arc/backlog/planned/state-storage/storage-cutover/cutover-notes-removal/draft-cutover-notes-removal.md`,
+      `.arc/backlog/planned/state-storage/storage-cutover/cutover-documentation/draft-cutover-documentation.md`.
+    - Shipped specs under `.arc/completed/2026-q4/`: `22_storage-ref-backend/spec-storage-ref-backend.md`,
+      `04_storage-contract/notes-storage-contract.md` (the consumer map), `18_seam-locus/spec-seam-locus.md`,
+      `15_seam-lifecycle/spec-seam-lifecycle.md`, `26_session-init-agenda/spec-session-init-agenda.md`.
+    - In-flight spec: `projection-worktrees`' working copy, not yet committed,
+      `/home/andrew/dev/repos/github.com/andrewRCr/arc-framework.projection-worktrees/.arc/active/spec-projection-worktrees.md`
+      (§ 2.5).
+- Key files, not necessarily complete: `packages/arc-framework/src/lib/store/ref/import/cohort-source.ts`,
+  `packages/arc-framework/src/lib/store/in-repo/paths.ts`, `packages/arc-framework/src/lib/store/ref/import/land.ts`,
+  `packages/arc-framework/src/scripts/validate-cohort-consistency.ts`, `.arc/system/.internal/githooks/pre-commit`,
+  `packages/arc-framework/src/lib/checks/declaration.ts`, `packages/arc-framework/src/lib/checks/gates.ts`,
+  `packages/arc-framework/src/commands/agenda/cleanup.ts`, `.arc/system/arc-config.yml`, and the shipped workflow text
+  under `.arc/system/workflows/arc/work-unit-lifecycle/` (`verify-work-unit.md`, `integrate-work-unit.md`,
+  `archive-work-unit.md`).
+
+Orientation (paths — read them directly before forming any finding):
+
+- `.arc/reference/briefs/AGENT-BRIEF.ARC.md`
+- `.arc/reference/briefs/AGENT-BRIEF.PROJECT.md`
+
+Read the complete current artifacts, their upstream chain, and the four-axis rubric.
+Derive the change from both kept versions of each touched artifact, then check the
+findings' approved actions and the listed corrections and other approved changes
+against that diff. Attack the change in its whole-artifact context for closure,
+grounding, propagation, completeness, and new failure. The change, not the account,
+is the search frontier. If kept versions are unavailable, scope from the account
+alone and state that limitation in the report.
+
+Prior findings and fixes:
+The previous fix check's findings as reported are in
+`.arc/user/andrew/cutover-flip/adversarial-review/365987fab1238947c7d74255bb25b7d27e6d3cc9082a4b980d67a73af338cfc5.md`
+(R2-1 to R2-6 below, in that report's order). Approved actions, with locus and what changed:
+
+- R2-1 (the post-import commit deletes the flip branch's own shared-root edits, never imported) — fix.
+    - § The order, "Ahead of the window", the flip's bullet: its changes to project records, its cohort record's
+      planning edits among them, land on `main` first by their own pull request, and its branch merges `main` after
+      the last landing ahead of the window, before its head is fixed.
+    - § The order, "The flip lands": the shared roots' files the commit deletes are `main`'s; the register rows the
+      landing realizes close as store writes to `cohort-state-storage.md`'s record after the merge, beside the
+      archive.
+    - § The quiesce, "The check": two refusals added — any branch a checkout holds, or any live work unit's branch,
+      that changes a project record since its merge base with `main` (its own work item's records exempt); and a flip
+      branch that does not have `main`'s `HEAD` as an ancestor.
+    - § The rehearsal: Stage 1's check first refuses a planted project-record change on a copied branch, then passes
+      once it is removed; Stage 2's landing writes the archive and the register closures through the store.
+    - § Scope: the register rows close through the store after the merge.
+    - § Abort and recovery, fix forward: the register closures join the list.
+    - § Tracked state the import does not claim: a sentence that a third modify/delete case is refused by the check
+      before the import.
+- R2-2 (`arc check pre-commit` cited as building a store) — fix. § The flip change's override bullet: the example
+  dropped; the hook builds a store when a cohort record or a planned meta is staged.
+- R2-3 (slot-action dispatch shipped) — fix. § The workflow rewrite's personal-surfaces first sub-bullet: session-init's
+  whole share, the dispatch and the `-d` swap, shipped with `session-init-agenda`, so neither is rewrite work.
+- R2-4 (verify's dispositions without a home) — fix. § The workflow rewrite's verify bullet: Step 1's record of each
+  rejected or dismissed capture goes into the verification task's verification record, saved with the task; the
+  closing clause now says the task closes through a verb, so attest moves after the close.
+- R2-5 (the repository's cadence unstated) — fix. § The workflow rewrite's archival bullet: this repository's
+  `archive.cadence: manual` goes at the flip, so the default `with-integration` applies and the work-unit canary
+  exercises archival before the merge and the landing-commit link; § The rehearsal's canary paragraph adds archival
+  before the merge.
+- R2-6 (stale restatements) — fix. § Planning state's Resolved: the flip's landing merges the head that deletes the
+  tracked state the import took, and verify closes its task through the close verb; the landing paragraph's commit
+  deletes the tracked state the import took; the fix-forward list adds each checkout's deletion commit and workspace
+  removal.
+
+Author's grounding corrections: none beyond the approved actions.
+
+Other changes approved with the set: § The rehearsal's Stage 2 adds a worktree spawned after the flip that holds
+`.arc/user/.npmignore` and takes its first materialization; § Planning state gains a Resolved bullet for the fix
+checks, Next names the third fix check, and the entry read's size note reads about 1,300 lines; the capture named
+above is retitled to name the unimported-repository refusal.
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings:
+if the artifact holds up, say that plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the
+artifact is correct, complete, or cleared. Include it only where the absence of a finding
+is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result.
+Do not decide loop state, continuation, or authorization.
+
+Return exactly this report shape:
+
+```yaml
+findings:
+  - title:      # one line
+    severity:   # critical | major | minor
+    locus:      # the specific passage, file, symbol, or diff region at issue
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently
+    fails:      # supplied rubric item it fails, in the review's terms; none with its reason
+
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+
+verdict:        # one line keyed to the fire-point's gate question
+```
+
+For each finding, include source-grounded evidence. The primary will verify every
+finding against source before acting on it. Cite draft loci by line number and a short quoted phrase.

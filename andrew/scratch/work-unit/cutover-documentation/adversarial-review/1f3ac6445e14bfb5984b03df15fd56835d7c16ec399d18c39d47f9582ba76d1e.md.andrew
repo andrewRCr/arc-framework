@@ -1,0 +1,79 @@
+findings:
+  - title: "First backing designation is described as publication"
+    severity: major
+    locus: "Draft D1, `storage.backing_repository` comment"
+    evidence: >-
+      On `origin/feat/cutover-flip`, `packages/arc-framework/src/lib/store/ref/remote-backing.ts`
+      runs `setRefBacking` to check the remote and set its role. A source probe of the first-designation path
+      recorded the project check and the `push` role assignment with no state push.
+      `packages/arc-framework/src/handlers/sync-state-leg.ts` calls `store.push()` during `arc sync`.
+    rationale: >-
+      A local-only user could run `arc store remote backing push` and believe their records are available
+      on the remote. The comment needs to identify designation and the subsequent publication step.
+    fails: "Behavioral grounding and new failure."
+
+  - title: "The no-commit close explanation includes Errands behind base"
+    severity: major
+    locus: "Draft D3, explanation below statement 6"
+    evidence: >-
+      On `origin/feat/cutover-flip`, `resolveCloseChangeRequest` in
+      `packages/arc-framework/src/lib/errand/close-runtime.ts` requires the Errand head to equal both
+      local base and pinned remote base. A source probe returned `unchanged-base` with both tips equal
+      and fell through to merged pull-request proof when either base tip differed.
+      `readCloseLandingCommit` in `close-store-landing.ts` omits the capture for `unchanged-base`.
+    rationale: >-
+      An untouched Errand can hold nothing beyond base after someone else advances it and still be refused
+      without a merged pull request. The draft should name the exact unchanged-base condition.
+    fails: "Behavioral grounding and new failure."
+
+  - title: "ADR-021's supersession instructions leave the partial-protection exception behind"
+    severity: major
+    locus: "Draft D4, ADR-021 row, and Cohort-record edits"
+    evidence: >-
+      D3 statement 6 limits the description rule to full protection. D4 attaches its partial-protection
+      caveat to ADR-021's earlier lifecycle decision and assigns the May 31 no-file and retained-origin
+      clauses to New 1–4. The Accepted ADRs row in
+      `.arc/backlog/planned/state-storage/cohort-state-storage.md` also describes those clauses as superseded
+      because the entry becomes the description. A probe of `prepareErrandAdoption` on the flip ref
+      produced only a queue removal for a partial start and also produced a description move for a full start.
+    rationale: >-
+      The planned Status amendment and register update can mark the no-description and inbox-retention
+      clauses superseded across both modes. Both records need the same protection boundary as D3.
+      The no-queue clause is superseded in both modes.
+    fails: "Closure and propagation."
+
+  - title: "The cohort amendment overstates path agreement and leaves the old nesting authority in the briefs"
+    severity: major
+    locus: "Draft D4, ADR-024 row"
+    evidence: >-
+      On `origin/feat/cutover-flip`, `checkCohortParent` in
+      `packages/arc-framework/src/lib/store/kinds/cohort/rules.ts` uses `observeOpenMembers`.
+      A source probe found that a stale open member path blocks the Parent change while a completed
+      member's path is excluded. Both copies of `reference/briefs/AGENT-BRIEF.ARC.md` still locate
+      nesting in the work unit's `Cohort` field, and the draft assigns briefs to the flip.
+    rationale: >-
+      The amendment's unqualified agreement rule implies an archived member must be reconciled on a
+      Parent change. The installed brief also leaves readers without the stored source of nesting for
+      a subcohort with no members. Qualify the Parent check and carry the authority distinction into
+      the governing prose.
+    fails: "Behavioral grounding and propagation."
+
+  - title: "The revised Errand statements omit their source actors"
+    severity: minor
+    locus: "Draft D3, statements 3–5"
+    evidence: >-
+      The flip ref implements these behaviors through `prepareErrandAdoption` in `lib/inbox/errand-adoption.ts`,
+      `setErrandQueue` and `listErrandQueue` in `lib/inbox/queue.ts`, and `createStorePromotionSteps` and
+      `settlePromotedOccupancy` in `lib/errand/`. D3 names none of those symbols.
+    rationale: >-
+      The behavior holds at those source loci. Naming them in the draft makes the claims traceable when
+      the spec checks the final flip head.
+    fails: "Behavioral grounding under source-grounding's Name the actor rule."
+
+withstood:
+  - "D3 allows entries to leave a live description. The routing path removes the observed entry and inserts it at the destination without ending the Errand."
+  - "D3 and D4 put the promotion write before branch and marker settlement. A probe confirmed that primary promotion replaces the Errand marker with a same-UID work-unit marker."
+  - "D5 defers canary selection to flip § 9.11. The sibling specs allow a removal to land before documentation."
+  - "D7 assigns citations to removed passages, including ADR-025's Principle 2 reference and the package-core draft's contract reference, to the shrink itself."
+
+verdict: "The approved fixes do not all hold at fold scope. Runner is independent. No session files were loaded. The two inbox capture edits remain unverified because no personal file path was supplied."

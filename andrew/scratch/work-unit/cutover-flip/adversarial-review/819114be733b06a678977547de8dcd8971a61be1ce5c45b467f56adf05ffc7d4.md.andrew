@@ -1,0 +1,126 @@
+```yaml
+findings:
+  - title: The fallback hands the errata rewrite to projection-team-scale, but that unit's spec disowns it, and nothing confirms the routed amendment before the window commits to the fallback
+    severity: major
+    locus: spec § 1.3, projection-team-scale bullet, lines 208-213 ("Where the unit has not landed by then, the window runs on the fallback, and `projection-team-scale` rewrites the convention onto `arc edit` at its landing, an amendment routed to it ..."); notes § The landing after verification, step 3, lines 70-71 ("`projection-team-scale` carries the rewrite at its landing, as routed to it")
+    evidence: >-
+      I read `git show plan/projection-team-scale:.arc/active/spec-projection-team-scale.md`. The local branch and
+      origin are both at 9d1ad8b437, dated 2026-11-11. Nothing was fetched, and no ref readable here postdates the
+      2026-11-13 routing. What that unit's own artifacts say:
+      - Its Non-Goals (line 106) say the change does not "rewrite a workflow's errata convention onto `arc edit`,
+        which the flip's workflow rewrite does with this command".
+      - Its § 1.4 (line 163) says "this change lands before the flip".
+      - Its notes say "This unit changes no workflow" (notes line 35). They also say the flip's "final full rehearsal
+        (Stage 2) and the cutover window wait for this unit to land" (line 39).
+      - Once it lands, `arc save` reads only opened archived files. An edit written through the read-only lay without
+        `arc edit` is a forced edit: `arc sync` reports it, a refresh takes it in, and the removal check refuses over
+        it (its § 7 and § 8; line 452, "A forced edit refuses, naming `arc edit` then `arc save`").
+      So the fallback convention ("edit in place, then `arc save`") stops persisting at `arc save` once that unit lands.
+    rationale: >-
+      In the fallback branch the flip archives before projection-team-scale lands. Every other § 1.3 contract is
+      re-checked when its member lands, but nothing in this suite re-checks this one. At source the two specs now each
+      assign the rewrite to the other. An implementer of projection-team-scale following its own Non-Goals would leave
+      shipped text telling agents to edit in place and `arc save`. That edit then silently fails to persist at the save.
+      The suite states the hand-off as done, and the only evidence is the account. Two competent engineers would
+      differ: one takes the fallback on the strength of the message; the other confirms first that projection-team-scale's
+      spec carries the amendment (its Non-Goal and "changes no workflow" reversed) before step 3 lets the window run on
+      the fallback. They might also name the fallback as a § 17.3 residual disclosed at the window, the way
+      `projection-base-retention` is named there.
+    fails: >-
+      behavioral grounding: source-grounding's Reach and proposed-repairs check of "what another artifact covers"; the
+      hand-off is unsupported at source. Also new failure: F1's fix introduced a contradiction with the upstream chain.
+
+  - title: F1's fallback did not reach Task 5.6.c's citation or § 8.12's statement of the convention
+    severity: minor
+    locus: tasks Task 5.6.c, lines 945-949; spec § 8.12, lines 1062-1063
+    evidence: >-
+      The approved action says the fallback is "stated in § 1.3, with Task 5.6.c citing it". Task 5.6.c cites only
+      "(Task 5.1)". Task 5.6's heading cites § 8.7 and § 8.12, not § 1.3. Task 5.6.c says nothing about the branch where
+      the unit has not landed when the head is fixed, where the window runs on the fallback and the rewrite goes to
+      another unit. § 8.12 still says "The convention is written around `arc edit <path>` (§ 1.3)" with no condition.
+      § 1.3, Task 5.1 and runbook step 3 now let the merged head ship the in-place-edit form.
+    rationale: >-
+      An implementer at Task 5.6.c cannot see that the fallback form may be what ships and that the later rewrite then
+      belongs to another unit. § 8.12 reads as a requirement the merged head may not meet. Materiality is low because
+      Task 5.1 and § 1.3 carry the rule.
+    fails: closure (the approved action's Task 5.6.c citation was not carried out) and propagation (§ 8.12 states the corrected rule without the fallback)
+
+  - title: § 7.4 and Task 3.1.c still say verify-integrity.test.ts changes, but its fresh arc-in-git cases pass unchanged too
+    severity: minor
+    locus: spec § 7.4, line 721; tasks Task 3.1.c, line 587 ("`integration/scripts/verify-integrity.test.ts`'s two fresh `arc-in-git` install cases"); spec Success Criterion 7 and tasks Success Criteria line 1279 ("Each § 7 entry is changed")
+    evidence: >-
+      Traced, not probed.
+      - The fresh-install `it.each` (test lines 240-257) asserts only: no `^ERROR |^WARN ` lines, empty stderr, exit 0,
+        and "Integrity check: all clear".
+      - The test file names no ROADMAP, ATOMIC-INBOX or `completed/README.md` path (grep), and
+        `helpers/init-temp-repo.ts` asserts nothing about ROADMAP.
+      - The only ROADMAP reference in `verify-integrity.sh` is the presence check (lines 116-119).
+      - Task 3.1 removes the template and the presence check in one commit (its Rationale). So a fresh arc-in-git
+        install still reports all clear.
+      - The other arc-in-git cases (lines 258-307) assert strategy errors, which this change does not touch.
+      The account's correction says § 7.4 "stays true of its two fresh-install cases".
+    rationale: >-
+      This is the same mis-statement F5 fixed for the real-tree case, left at its sibling sites. Those two cases are
+      the evidence for Task 3.1's single-commit rule, not cases that change. An implementer finds nothing to edit, and
+      the criterion "each § 7 entry changed" cannot be met literally for this entry.
+    fails: propagation (F5's corrected rule did not reach § 7.4 or Task 3.1.c); behavioral grounding of the correction's claim
+
+  - title: § 7.7's closure search was not given the no-cwd clause that Task 3.6 added
+    severity: minor
+    locus: spec § 7.7, lines 760-765; tasks Task 3.6, lines 689-693 (heading cites § 7.7); notes § Test callers, line 100
+    evidence: >-
+      § 7.7 defines the search as `createStore(`, `openDefaultStore`, spawned commands over a tracked-state fixture,
+      and the production entry points. Task 3.6 now adds "spawned commands given no `cwd`, which run over this
+      checkout". The notes record "The search § 7.7 asks for".
+    rationale: >-
+      The governing closure criterion and the notes' recorded search no longer match the task. The spec's closure
+      could be judged met without the no-cwd sweep that F3 showed is needed.
+    fails: propagation
+
+withstood:
+  - >-
+    F7: `cli.ts:270-271` registers `repair-review-roots` under the hidden `store` command. The only production caller
+    of `createRefStore` is `commands/store-review-root-repair.ts:49`. No `review-root-repair` command name remains in
+    the suite.
+  - >-
+    F4, traced: the root hook's preAction (`command-hooks.ts:22-29`) runs `startProjection`, then `startUnderLease`
+    calls `input.store.version()` (`engine-start.ts:38`). That reaches `refStateVersion` (`ref/manifest.ts:99-100`),
+    then `restartOnVanishedStore`, then `readRefRepository` (`repository.ts:14-19`). It binds an existing
+    `<commonDir>/arc/store` or the code repository and never reaches `writeRefRepository`. One nuance: this "read" does
+    write the token ref `refs/arc/tmp/version` and its trees into the bound repository (`saveCapturedManifest`,
+    `manifest.ts:86-95`). That ref is not a state ref (`isStateRef`), so `codeHoldsState` and `writeRefRepository`'s
+    later choice are unaffected, and the claim as worded holds.
+  - >-
+    F3: `runCli` defaults to the parent's cwd (`run-cli.ts:26, 71-75`). Bare `integrate` has an action (`cli.ts:606`),
+    so the root hook runs. The file's other no-cwd spawns are help invocations. The other `CLI_PATH` spawners all pass a
+    cwd (`e2e/helpers.ts`, `review-chunking`, `fixtures/checks/runner-cli.ts`, `store-ref-import-personal-batch`,
+    `review-fan-out-lifecycle`). `runCli` is one of Task 3.2.b's default-override helpers, and Task 3.6 fixes the case
+    before removing that default, so every commit stays green. Run from a temporary directory, the start takes
+    `initializeProjection`'s `.git` ENOENT skip (`engine.ts:65-68`), as the file's other temporary-directory cases do.
+  - >-
+    F2: the remedy at `adversarial-record-command.ts:25-30` points to the criteria report for `verification` and
+    `criteria` passes and to `ADVERSARIAL-PASSES.md` for the four planning activities (`adversarial-pass/schema.ts:7-9`).
+    The workspace location matches `planning-review.md:133` and `adversarial-review.md:529`. The existing assertions
+    (`unit/handlers/review-adversarial.test.ts:36`, `e2e/review-cli-surfaces.e2e.test.ts:58`) use `stringContaining`,
+    so they survive the rewritten text.
+  - >-
+    F5 at § 5.3: the presence check sits inside the File Structure section (`verify-integrity.sh:116-119`). That is the
+    only section the real-tree case asserts (test lines 355-366), so the case passes unchanged once the check goes.
+  - >-
+    F6: the remedies matched against are the deletion plus merge and the import (§ 3.2). The window's own deletion commit
+    is made under the override (§ 10.5), so "never take the remedy there" does not conflict with it.
+  - >-
+    F1 ordering: a landing between step 3's check and step 4's head-fixing is covered, because step 3 keys the fallback
+    to "when the head is fixed" and § 1.3 states the rule. The Stage 2 re-run is covered by § 9.2's last paragraph and
+    step 4. No test pins `archive-work-unit.md`'s errata text. `command-surface-documentation`'s registration check
+    reads only the QUICK-REFERENCE copies, so writing `arc edit` before step 4 merges `main` breaks no gate. The
+    renumbering left no stale step citations in the suite.
+
+verdict: >-
+  Fold scope, over the diff of both kept versions of the task list, specification and notes. Runner:
+  separation-failure. The supplied account carried an author conclusion about a site the change did not touch
+  ("so § 7.4's statement that verify-integrity.test.ts changes stays true of its two fresh-install cases").
+  source-grounding's first-match rule classes that as separation failure, so this report does not count as the
+  independent fix check; the Owner decides whether to rerun it. No session files were loaded. projection-team-scale was
+  read at its local and origin ref (9d1ad8b437) without fetching. Evidence is traced, not probed.
+```

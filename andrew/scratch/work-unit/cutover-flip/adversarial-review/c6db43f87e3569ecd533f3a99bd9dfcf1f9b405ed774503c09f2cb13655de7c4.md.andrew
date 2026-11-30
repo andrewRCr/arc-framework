@@ -1,0 +1,102 @@
+```yaml
+findings:
+  - title: Task 3.R.b says compare, confirm, and close run on main's pre-flip build, but the upstream specs say otherwise, and the close cannot pass on that build
+    severity: major
+    locus: >-
+      /home/andrew/dev/repos/github.com/andrewRCr/arc-framework.cutover-flip/.arc/active/tasks-cutover-flip.md
+      Task 3.R.b, lines 543-545: "The window tooling runs every operation on `main`'s pre-flip build, the comparisons
+      after the merge and the close included (`spec-cutover-window-tooling.md`, Purpose), so its cases keep the
+      override themselves."
+    evidence: >-
+      (1) The cited Purpose does say this literally. In
+      /home/andrew/dev/repos/github.com/andrewRCr/arc-framework.cutover-flip/.arc/completed/2026-q4/34_cutover-window-tooling/spec-cutover-window-tooling.md
+      lines 6-8, it lists the "after-merge comparisons, and close" among the tools "the cutover window runs on main's
+      pre-flip build".
+      (2) The same spec's § 1.4 (lines 245-246) qualifies that: "At the window they run from the importing checkout's
+      source at main's pre-flip head. After the merge, `compare`, `confirm`, and `close` read only Git and disk, so they
+      run from either build." Its § 13 (line 1114) keeps the script family in the tree until
+      `cutover-tracked-state-removal`, so after the merge the flip head carries the scripts.
+      (3) The close refuses while any registered checkout's HEAD tracks state. See § 5.4 (lines 644-651) and
+      `readWindowCloseCheckoutFindings` in
+      /home/andrew/dev/repos/github.com/andrewRCr/arc-framework.cutover-flip/packages/arc-framework/src/scripts/cutover-window/close-checkouts.ts.
+      The tools run from the importing checkout's own source, launched through the family's npm script (flip spec
+      § 10, lines 1414-1420). That checkout is registered, and at main's pre-flip head it tracks state. So the close can
+      pass only after that checkout's HEAD has merged the flip, which means it runs on flip-head source.
+      (4) The flip's own design agrees, in
+      /home/andrew/dev/repos/github.com/andrewRCr/arc-framework.cutover-flip/.arc/active/spec-cutover-flip.md:
+      § 10.6 (lines 1606-1612) has each checkout "merge main and rebuild"; § 10.7 (lines 1635-1636) closes only after
+      every checkout's first materialization; § 9.2 (lines 1194-1196) runs the close last. Tasks 6.4.a (tasks lines
+      1161-1164) and 6.4.d (lines 1193-1194) run Stage 2's close last, with the override dropped for every command on
+      the copy except the copied flip checkout's commands before the merge.
+      (5) Effect today, traced from source rather than probed: `close`, `close-*`, and `confirm` compose no default
+      store when they run. `compareWindowCheckout` (compare-checkout.ts) composes one through
+      `createWindowImportContext` (import-context.ts:16, `createStore(sourcePorts)`). In the working tree's switched
+      `selectStore` (packages/arc-framework/src/lib/store/create.ts:26-37) that composition is lazy, and compare reads
+      only Git and disk through ports (`readImportPersonalDisk`,
+      packages/arc-framework/src/lib/store/ref/import/personal-disk.ts:36-57). In the switch run, the compare, close,
+      and confirm cases fail at `checkFixture`, the check that sets up their fixture before the merge, not at the
+      operation itself:
+      /tmp/claude-1001/-home-andrew-dev-repos-github-com-andrewRCr-arc-framework-cutover-flip/85578b9f-65b1-46ba-9599-1ed512fb9098/scratchpad/switch-test-integration.txt
+      lines 3125-3147 and 11798-11820.
+      (6) The previous version (tasks-fold1.md) ran "the operations after the merge without it; a failure there is
+      diagnosed as Task 3.R.a's are". The repair removed both that rule and the route for diagnosing a failure there.
+    rationale: >-
+      The repair closes the before-merge half of R1-1. lock, check, account, chain, recompute, last-read, and restore
+      now have a rule, and it is correct. But it answers R1-1's after-merge half ("which build compare runs on after
+      the merge is unstated") with a statement that § 1.4 and the flip's own § 10.6-10.7 and § 9.2 contradict, and that
+      the close's own refusal makes impossible. Two competent engineers would build this differently. One, following
+      3.R.b, keeps the override around every window case. The other keeps it only around the check that sets up the
+      after-merge cases and runs compare, confirm, and close on the flipped default, which is the configuration that
+      runs them at the window and in Stage 2. As written, no test covers the close on the build that runs it.
+      Pass/fail is the same either way today, since those operations read nothing through the default (item 5), and
+      Stage 2 (Tasks 6.4.a and 6.4.d) still exercises the close on the flip build. Even so, the source-grounding scale
+      grades this major: the claim is false in substance, not just mis-stated, and it directs the implementation.
+    fails: >-
+      closure (only the before-merge half of R1-1 is resolved); behavioral grounding (an upstream claim cited from
+      Purpose alone, contradicted by § 1.4, § 5.4, and the flip's own § 10.6-10.7); new failure (it replaces the
+      previous version's correct after-merge rule with a false premise).
+
+withstood:
+  - >-
+    R1-2 holds. `readWindowEndedCheckoutFindings` (scripts/cutover-window/checkout-holders.ts:35-45) calls
+    `readStatusCheckoutRoster` without a store. That function accepts one (handlers/status/checkout-roster.ts:9), and
+    `runDerivedLocusStateProbe` composes `createStore` when none is passed (handlers/derived-locus-state-probe.ts:105).
+    `createWindowImportContext` composes `createStore(sourcePorts)`, and the check reaches it through
+    `captureWindowState` (capture.ts:27). The switch run shows the check refusing only through the roster's
+    unresolved-checkout row, which carries the tracked-state remedy (switch-test-integration.txt lines 8465-8468). The
+    spec and notes wording claims that the import context composes the default, not that it refuses.
+  - >-
+    R1-3 holds. vitest.config.ts defines unit, unit-mocks, integration, integration-timing, integration-bursts, and
+    e2e. unit-mocks carries ledger files, for example unit/init.test.ts, unit/handlers/active.test.ts, errand-check, and
+    lifecycle-verbs (isolated-unit-mock-files.ts against switch-failing-files.txt). No timing or burst file is on the
+    ledger, so "every test project" is complete and harmless.
+  - >-
+    R1-4 closes. `integration/view-store-cli.test.ts` is on Task 1.4's list of tests that expect the ref backend at the
+    switch (notes line 189), so "Any other" excludes it. `integration/handoff-write-store.test.ts`, which Task 3.3.c
+    moves, also fits the second bullet's description. But its only failure at the switch is the dispatch over the live
+    checkout (switch-test-integration.txt line 15685; test line 169), which 3.3.c's rebinding removes, and 3.3.d
+    excludes 3.3.c's files from the ledger, so it is never routed twice.
+  - >-
+    R1-5 holds. The three quotes in notes § A12 match HEAD exactly: § 7.2 "build it explicitly and pass it in", § 7.7
+    "and the spawn helpers set no override by default.", and § 3.1 "The override reaches no test.". The reason given
+    for leaving § 3.1 out of the row also holds: at HEAD, the spawn helpers' override (Task 3.2.b, done) already
+    reached spawned tests, so the old sentence could only have meant the flip's checkout's override.
+  - >-
+    R1-6 holds. `inferRetiredSubdirs` is at lib/session-init/recommended-action.ts:548, and its prompt names
+    `arc user load`. lib/session-init/retired-subdir-detection.ts exists and handlers/status.ts:78 imports it.
+    commands/status/run.ts:318-325 reads `session.init_load.notes` and passes it as the policy. The tooling spec's § 13
+    (line 1119) sends `runUserLoad` with the notes commands to `cutover-notes-removal`. Notes § A13 quotes HEAD's "The
+    slot leaves with the in-repo arm." exactly. A sweep of all three artifacts for the slot, the setting, and both
+    files found no stale reference.
+  - >-
+    The change matches the account. A word-level diff from the previous round's versions to the repaired ones shows
+    only the listed edits and rewraps. `npm run -s lint:md:file` and `lint:md:underwrap --worktree` pass on all three
+    live files.
+
+verdict: >-
+  Fix check at fold scope. The repairs do not all hold: R1-1's repair adds one major (3.R.b's claim about which build
+  runs the after-merge operations), with no critical. R1-2 through R1-6 close, with no new failure. Runner:
+  independent. No session files were loaded. The switch-run files the brief names were read; the scratchpad's earlier
+  prompts and reports were listed but not opened. The temporary probe directory was removed and the repository was not
+  modified.
+```

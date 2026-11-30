@@ -1,0 +1,175 @@
+You are performing one fresh adversarial-review pass.
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` and a meta's session context carry that context; read them only where this prompt
+names them.
+
+Repository root: /home/andrew/dev/repos/github.com/andrewRCr/arc-framework.cutover-flip (a Git worktree on branch
+`feat/cutover-flip`, HEAD `8dcf8562e3`). The CLI package is `packages/arc-framework/`.
+
+Rubric:
+The subject is a design-arm amendment, A12, to the work unit `cutover-flip`'s design record, together with its
+derivation into the task list and its notes entry. Apply, over the amendment's footprint, the original finalization
+rubric minus nothing:
+- `assess-design-proportionality` (`.arc/system/methods/assess-design-proportionality.md`);
+- `design-audit` (`.arc/system/methods/design-audit.md`);
+- `spec-review`'s coherence and grounding slices, with both common reader checks (`.arc/system/methods/spec-review.md`,
+  grounding through `.arc/system/methods/source-grounding.md`);
+- `task-audit`'s grounding floor over the affected tasks (`.arc/system/methods/task-audit.md`).
+The amendment procedure that governs the record's form, placement, and authority is
+`.arc/system/workflows/arc/supplemental/amend-design.md`; the task list's revision numbering and preserved-text rules
+are in `.arc/reference/strategies/arc/strategy-task-list-formatting.md` (§ Revision Numbering, and the rules on Goal,
+`_Retired in:_`, and `_Amended in:_` bullets).
+Gate question: is A12 sound, proportionate, and grounded, and does its capture state it coherently across the spec,
+the task list, and the notes, so that Phase 3's switch commit can land green and the phase still closes at the end state
+the spec's § 7.7 and Phase 3's exit criterion require?
+Severity: critical | major | minor, as defined in `.arc/system/methods/adversarial-review.md` § Severity model.
+
+Artifacts (paths — read them directly before forming any finding):
+- The amendment is the uncommitted change to three files; read it with `git diff -- .arc/active/` and then read each
+  changed region in its full surrounding context:
+    - `.arc/active/spec-cutover-flip.md`: the amended loci are § 3.1's paragraph on the override, § 3.2's fourth
+      paragraph, § 7.2's bullet "Through handlers and scripts", § 7.3's second paragraph, § 7.7, a new decisions entry
+      headed "A ledger of the test files the switch breaks, not one commit, a blanket default, or per-file markers", and
+      the `A12` row in `## Amendments` (the last section). The affected surrounding contract is all of § 3.1 and § 3.2,
+      the lead of § 7, § 7.2, § 7.3, § 7.6, § 7.7, and the decisions entry headed "Explicit in-repo construction in
+      tests, not a suite-wide override".
+    - `.arc/active/tasks-cutover-flip.md`: Phase 3 in full (its preamble and Tasks 3.1 to 3.7, including Task 3.R
+      between 3.3 and 3.4), and the `## Success Criteria` section, whose new criterion is the one ending "(A12)".
+      Tasks 1.2 and 1.4 record completed work this amendment relies on.
+    - `.arc/active/notes-cutover-flip.md`: § The switch's increment, § Test callers, and § A12 — the switch's ledger.
+    - The same diff also carries a separate amendment, A13: § 17.2's "Current-work-unit reconciliation and
+      stale-worktree sweep slots" bullet, its row after A12's, and notes § A13. It is outside this pass's gate question;
+      read it only as context.
+- The evidence the amendment rests on is a full test run over the switched default store, before any test changed.
+  Its outputs, ANSI-stripped, are in
+  /tmp/claude-1001/-home-andrew-dev-repos-github-com-andrewRCr-arc-framework-cutover-flip/85578b9f-65b1-46ba-9599-1ed512fb9098/scratchpad/
+  as `switch-test-unit.txt`, `switch-test-integration.txt`, `switch-test-store.txt`, and `switch-test-e2e.txt`, with
+  the failing files listed in `switch-failing-files.txt` in the same folder. The working tree also holds the
+  uncommitted source change that switches the default (`packages/arc-framework/src/lib/store/create.ts`) and a test
+  added beside it (`packages/arc-framework/__tests__/integration/store/projection/fan-out-ref.test.ts`); they are not
+  under review.
+- Key files, not necessarily complete:
+    - `packages/arc-framework/vitest.config.ts` (the test projects and their setup files) and
+      `__tests__/helpers/isolated-unit-mock-files.ts`;
+    - `packages/arc-framework/__tests__/helpers/unit-setup.ts`, `__tests__/integration/global-setup.ts`,
+      `__tests__/e2e/global-setup.ts` (where the override is cleared today);
+    - `packages/arc-framework/__tests__/helpers/in-repo-store-override.ts`, `__tests__/helpers/run-cli.ts`,
+      `__tests__/e2e/helpers.ts` (the override helpers and the spawn helpers' default);
+    - `packages/arc-framework/__tests__/integration/test-setup-store-override.test.ts`;
+    - `packages/arc-framework/src/lib/store/create.ts` and `src/lib/store/selection.ts` (the selection and the
+      tracked-state refusal);
+    - `packages/arc-framework/src/lib/store/projection/ignore-guard.ts`;
+    - `packages/arc-framework/src/lib/store/kinds/review/access-shared.ts`;
+    - `packages/arc-framework/src/scripts/cutover-window/` (the window tooling) and its specification,
+      `.arc/completed/2026-q4/34_cutover-window-tooling/spec-cutover-window-tooling.md`.
+- Recorded prior planning findings for this work unit, as context only and not as a search frontier:
+  `.arc/user/andrew/cutover-flip/ADVERSARIAL-PASSES.md`, up to but not including its `### Amendment A12` entry. That
+  entry and the ones after it concern this amendment, and its prior findings are given below instead.
+
+Orientation (paths — read them directly before forming any finding):
+- `.arc/reference/briefs/AGENT-BRIEF.ARC.md`
+- `.arc/reference/briefs/AGENT-BRIEF.PROJECT.md`
+
+Read the complete current artifact and its governing rubric before using prior
+findings. On later passes, re-attack repairs after that read while checking the
+entire artifact for new failures.
+
+Prior findings and fixes:
+This is pass two of two. Pass one's findings, each with its approved action, followed by three fix-check rounds over
+those actions' folds. Each locus named is where the change landed.
+
+Pass one:
+- F1 (major) — Phase 3's closing sites (exit criterion, Mode, Purpose, § 7.7, Task 3.6's Goal) named only the spawn
+  helpers' default, so the phase could close with the ledger in place; § 7.7's search did not catch a non-empty
+  ledger; the ledger carried no `_Retired in:_` bullet; 3.7 did not check it. Fix: § 7.7's closure requires that
+  neither the spawn helpers nor the test setup set the override by default, the ledger gone; Task 3.7 confirms the
+  ledger and its per-file setup are gone and the guard test passes; the ledger moved into a new subtask, 3.3.d, with
+  `_Retired in:_ Phase 3`; the exit criterion, Mode, Purpose, and 3.6's Goal unchanged as pre-commitment text.
+- F2 (minor) — § 3.1, § 3.2 ¶4's first sentence, the § 7 lead, § 7.2's bullet, § 7.6, and the decisions entry were not
+  swept; § 7.2 diverged from 3.R's route for paths that take no store; the ledger's rationale lived only in the notes.
+  Fix: § 3.1 names the flip's checkout's override; § 3.2 ¶4 names the switch's staging and its two defaults; § 7.2 adds
+  that a test whose path takes no store sets the override itself; a new decisions entry carries the rationale; the § 7
+  lead and § 7.6 unchanged.
+- F3 (minor) — "an unlisted test sees the flipped default from the switch on" was false for spawned tests. Fix: "in
+  process" added in § 7.3 ¶2 and notes § A12.
+- F4 (minor) — Task 3.3.b's scope contradicted itself. Fix: 3.3.b split into the callers Task 1.4 recorded, which move
+  there, and dispatch or scripted-`exec` tests, which join the ledger where they fail.
+- F5 (minor) — no per-file setup existed in the integration and end-to-end projects. Fix: § 7.3 ¶2 and 3.3.d name the
+  per-file setup.
+- F6 (minor) — the backward sweep skipped Task 3.2 and notes § Test callers; "(A12)" tags sat in task bodies. Fix, in
+  part: 3.2 gains `_Amended in:_ 3.R (A12).`; notes § Test callers points to § A12; "(A12)" removed from task bodies
+  except 3.R's Goal and the two `_Amended in:_` lines; no `_Amended in:_` line on 3.6 (rejected part).
+- F7 (minor) — the window tooling's actor and its "pre-flip build" premise were wider than their grounding. Fix: the
+  notes name the actor; 3.R.b's rule restated (and corrected again in the rounds below).
+- The A12 row's `_Supersedes:_` widened to § 3.2 ¶4, § 7.2, § 7.3 ¶2, and § 7.7. 3.R's Goal aligned with § 7.2:
+  an in-repo-arm file builds that arm explicitly, or, where its path takes no store, sets the override itself.
+
+Fix check, round 1:
+- R1-1 (major) — 3.R.b's split of window operations by build left the operations between the import and the merge
+  without a rule. Fix: superseded by R2-1 below.
+- R1-2 (minor) — the window check's default composition was credited to one function, cited at its caller. Fix:
+  § 7.2 and notes § A12 name the checkout-holder read that passes no store (`readWindowEndedCheckoutFindings`) and the
+  import context (`createWindowImportContext`).
+- R1-3 (minor) — the per-file setup's project list omitted `unit-mocks`. Fix: § 7.3 ¶2 and 3.3.d say every test
+  project loads it.
+- R1-4 (minor) — 3.3.b's split routed `integration/view-store-cli.test.ts` both ways. Fix: the second bullet opens
+  "Any other test".
+- R1-5 (minor) — notes § A12 did not quote § 7.2's or § 7.7's superseded text, or § 3.1's old opening. Fix: quoted,
+  with the reason § 3.1 stays off the row.
+- R1-6 (minor, A13) — A13's citation of `inferRetiredSubdirs`. Fix: cited at `lib/session-init/recommended-action.ts`;
+  notes § A13 added.
+
+Fix check, round 2:
+- R2-1 (major) — 3.R.b put `compare`, `confirm`, and `close` on `main`'s pre-flip build, where the close cannot pass.
+  Fix: 3.R.b follows `spec-cutover-window-tooling.md` § 1.4: a case keeps the override around the operations before
+  the merge, its fixture's setup included, and runs `compare`, `confirm`, and `close` without it; a failure there is
+  diagnosed as Task 3.R.a's are.
+
+Fix check, round 3: no findings.
+
+One change approved after round 3: the `(A12)` Success Criterion's exception reads "unless it sets the override
+itself, its subject being the in-repo arm or its path one that takes no store", in place of "unless its subject is the
+in-repo arm and it sets the override itself".
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings:
+if the artifact holds up, say that plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the
+artifact is correct, complete, or cleared. Include it only where the absence of a finding
+is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result.
+Do not decide loop state, continuation, or authorization. Do not modify any file in the repository; if you run a
+probe, run it in a temporary directory outside the repository and remove it after.
+
+Return exactly this report shape:
+
+```yaml
+findings:
+  - title:      # one line
+    severity:   # critical | major | minor
+    locus:      # the specific passage, file, symbol, or diff region at issue
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently
+    fails:      # supplied rubric item it fails, in the review's terms; none with its reason
+
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+
+verdict:        # one line keyed to the fire-point's gate question; name the runner (independent, author, or
+                # separation-failure) by source-grounding's rule, and any session files you loaded yourself
+```
+
+For each finding, include source-grounded evidence. The primary will verify every
+finding against source before acting on it.

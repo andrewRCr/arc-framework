@@ -1,0 +1,145 @@
+```yaml
+findings:
+  - title: Removal, persist, release and arc sync still name `arc edit` where rights refuse it, so FC5's precedence and FC6's scoping stop short
+    severity: minor
+    locus: >
+      Draft (= 4de991e0…) § An archived entry's states, removal bullet (lines 399-404: "refuse over a file changed while
+      not opened, naming `arc edit` then `arc save`, and over a new file with no entry: inside an archived work unit's
+      folder naming the same"); § What `arc sync` takes over, second bullet (lines 323-325, "with the remedy `arc edit`
+      then `arc save`"); § D's amendments § 8.4 list, bullet 4 (line 265); settled item 4 (lines 196-198, "so the
+      refusal's remedy works").
+    evidence: >
+      `workUnitRights` (rights.ts:56) returns `protectedRights(input, "identity", …)` for any identity other than the
+      owner. That check runs before the `completed` → `editable` branch at line 58. So `arc edit` refuses another person's
+      archived file (settled item 5), and adoption refuses a new file in another person's archived folder on
+      `readProjectionProtection` (adoption.ts:41-43), naming the owner (`protectedMark`, protection.ts: "Have <owner>
+      apply the edit under their identity"). Shipped worktrees § 12.2 (f2812900fb) answers such a file as "holding an
+      edit its edit rights refuse", with the rights' remedy. The FC5 repair (lines 348-349) gives a protected file the
+      owner's notice "since `arc edit` would refuse it". The FC6 repair limits the `arc edit` remedy to new files "inside
+      an archived work unit's folder", on the grounds that "`arc edit` opens no new path there" elsewhere. That reason is
+      just as true of another person's work-unit folder. None of the remedy sites above carves out protected files or
+      states which remedy wins over § 12.2's rights answer.
+    rationale: >
+      For another person's archived work, whether a forced edit or a new file, each named remedy sends the reader to
+      `arc edit`, which refuses naming the owner. This is the same class of defect FC5 fixed for the notice and FC6 fixed
+      for paths outside a work unit's folder. One builder would let D's "changed while not opened" check override
+      § 12.2's rights refusal and print the looping remedy. Another would keep the rights remedy. No edit is lost, so it is
+      graded minor like FC5 and FC6, although source-grounding's interpretation of a propagation gap would read it higher.
+    fails: >
+      propagation and completeness: a rule the repairs set (name the owner where `arc edit` would refuse) does not reach
+      the sibling remedy sites. Closure of FC5 and FC6 is incomplete for another person's archived work.
+
+  - title: arc save's read-only exception is stated for one read-back, while two other stagings in arc save are described as laying an opened file writable
+    severity: minor
+    locus: >
+      § An archived entry's states, "Read-only is a lay mode" (lines 350-354: the exception "save that `arc save`'s
+      read-back of an opened file's landing lays it read-only", next to "the replace guard's restage … reading the target
+      worktree's own entry"); "What `arc edit` opens" (lines 370-372: "so the adoption's read-back lays the new file
+      writable and it stays opened until `arc save`"); "The re-lock" (lines 389-396); transition-invariant case (lines
+      100-101, "adopted by the next command, still opened and writable after the adoption's read-back").
+    evidence: >
+      The guard's restage (`restage`, replace-guard.ts:129-131) runs inside `installWriteBack`'s guard (read-back.ts:50-52)
+      after it takes in a save made between the landing and the swap. It stages with its own `readOnly`, today
+      `entry.protected`, separately from read-back.ts:42. At that point the entry is still opened, because the mark clears
+      after the lay. An adoption whose adopting command is `arc save` reaches the same `installWriteBack` through
+      `resumeAdoptionReadBack` (adoption-read-back.ts:46-49). That is the ordinary create → `arc edit` → `arc save` flow
+      for a new file. A further exit is missing from the enumerated outcomes: `sendFile`'s branch for a root that is not
+      writable lands with no read-back (engine-files.ts:115-121), so no lay runs although "its edit landed".
+    rationale: >
+      Read literally, the restage and the adoption's read-back at `arc save` both lay writable, because the entry is
+      opened. The re-lock then either clears the mark, leaving the writable, unmarked file the step pair forbids, or keeps
+      it until a second save. A builder who threads the exception only through read-back.ts:42 gets the first outcome.
+      The transition case says "adopted by the next command, still opened and writable" without excluding `arc save` as
+      that command, so its perturbation test does not settle this. Naming each staging that runs inside `arc save` (the
+      read-back, the guard's restage, the adoption's read-back) and the landed-without-read-back exit would close it.
+    fails: >
+      new failure / propagation and completeness: the FC1 and FC3 repairs each set a mode for a read-back that also runs
+      at the other's site, and the composed outcome set is not stated.
+
+  - title: The lay mode cannot sit beneath the protection mark through the caller's mode, because the mark is always a boolean when protection is bound
+    severity: minor
+    locus: >
+      § An archived entry's states, "Read-only is a lay mode" (lines 345-347: the protection mark "overrides the mode its
+      caller passes. The lay mode sits beneath that mark").
+    evidence: >
+      `stageRecordFile` (staging.ts:48) sets `readOnly: rendered.result.protected ?? input.readOnly`.
+      `protectRenderedContent` (record-render.ts:65-70) returns `protected: mark !== null` whenever
+      `context.protection` is bound. Every engine command binds it (`createProjectionProtection`, engine-start.ts:123). So
+      for an editable record the mark is `false`, not `undefined`, and `??` never reaches the caller's mode. The three
+      callers (read-back.ts:42, checkout-drawing.ts:27, replace-guard.ts:131) pass `entry.protected`, which `renderedEntry`
+      (swap.ts:171-176) copies from that same rendering.
+    rationale: >
+      The outcome the draft states is clear: protected files lay read-only with the owner notice, and other files follow
+      the lay mode. The mechanism it grounds that outcome in does not layer that way. A builder who passes the lay mode as
+      the caller's `readOnly` gets a writable archive for its owner. The mark must override only when it protects
+      (`protected === true`), and the callers must pass the lay mode, not `entry.protected`. Perturbation tests would
+      likely catch it, hence minor.
+    fails: behavioral grounding (the precedence stated does not hold at source as placed).
+
+  - title: '"In place of the refusal" and "shown as opened rather than refused" read as exclusive, but a refused adoption carries both'
+    severity: minor
+    locus: >
+      § An archived entry's states, "What `arc edit` opens" (lines 365-367 versus 372-373); § The opened set's read
+      (lines 281-282).
+    evidence: >
+      `refuse` (adoption.ts:119-125) spreads the prior ownerless entry and then sets `refused: mark`. The draft relies on
+      this ("A refused adoption keeps the mark already"). So an opened ownerless entry also carries a refusal after its
+      first refused attempt. The settle gate makes that the first command after `arc edit` on a file still being saved
+      (adoption.ts:34). `snapshot` and `renderFile` (status.ts:78-79, 111-114) are the only readers of an ownerless
+      entry's `refused`.
+    rationale: >
+      One builder makes the schema "mark or refusal" and shows both. Another reads "rather than refused" and suppresses
+      the refusal in `arc status` for an opened entry, which hides why adoption keeps failing. Changing the wording to
+      "opened, and refused where an adoption refused it" removes the divergence.
+    fails: new failure (FC2's wording against FC1's reliance on `refuse`); coherence.
+
+withstood:
+  - >
+    FC1's carrier set. The only `RecordEntry` literals that can replace an opened entry under `completed/` are the two the
+    fix names: adoption-read-back.ts:18 and adoption-existing.ts:12. stub-mint.ts:71 is reached only through backlog
+    minting (adoption.ts:80-90). `planIndexed`'s parse (admission-planner.ts:94) builds a request entry local to
+    preparation. Every later step spreads the entry: `recordPendingWriteBack` (taken-in.ts:195), `completeAdoptionRecording`,
+    `completeReadBack`, swap's `plan`/`renderedEntry` (swap.ts:165-176), `sendFile` (engine-files.ts:112), and `refuse`
+    (adoption.ts:123). Carrying the mark at the two named sites keeps it through adoption.
+  - >
+    FC2's reader inventory. Apart from `status.ts`, the only use of an ownerless entry's required `refused` is
+    `reconcileAbsentAdoption`'s minted-only branch (adoption.ts:105-110). `discovery-links.ts` `withoutPhysicalEdit` drops
+    a non-minted ownerless entry for a path blocked by a link, which is acceptable for an opened file there.
+  - >
+    FC3's mechanism. `installWriteBack` hands the guard `baseline: sent.result.read` (read-back.ts:51), which is what the
+    landing read. The guard takes in a change and restages, at most `GUARD_PASSES` = 3 times, and otherwise returns
+    `unreplaced`/pending (replace-guard.ts:82-107). `state-unresolvable` surfaces as `refused` from `sendWriteBack`
+    (write-back.ts:353-357) or as `pending` from a read (write-back.ts:281-283). Both are in the stay-writable list, so
+    the parenthetical "among them" holds in substance.
+  - >
+    FC4. `adoptionRetries` (engine-files.ts:40-46) leaves the read-back clause ungated and gates ownerless and write-back
+    adoptions in `completed/` to `save`. Under worktrees § 3.1, an adoption makes its partition marked, so "wherever it
+    lies" holds.
+  - >
+    FC6's classification outside work-unit folders. `completedContainer`'s regex excludes `NNNa_cohort-*` folders. A new
+    cohort document resolves and is then refused not-found (adoption.ts:51-52). Loose quarter files are `misplaced`
+    (adoption-target.ts:24-25, 48-50). Every such path does reach a refusal of adoption's own.
+  - >
+    "Decided in one place". On both refs, `stageRecordFile` has exactly three callers, and staging.ts:68 is the only chmod
+    in `lib/store/projection/`. Refresh, fan-out and materialization staging are not built on either `origin/main` or
+    `f2812900fb` (`root.refresh` is never assigned), so the claim holds for shipped code.
+  - >
+    FC5's other parts. The clash drawing and the guard's restage are the remaining stagings, and both are now named. The
+    take-in port never draws (checkout-drawing.ts:17), so a clash reaches an archived file only through a walk's
+    write-back. In `completed/` that is `arc save` writing back an unsettled entry, which matches the clash case's
+    read-only lay.
+  - >
+    FC7 and FC8. Guard 3 and Drafting status record the relay, and the lead of Settled at drafting and the § 8.4 list now
+    agree with the states contract. The relay message itself is held in no readable artifact, so it is a limitation of
+    this check, not a finding. The upstream sweep of the narrowed-views draft, cohort doc, ADR-035 and worktrees notes
+    found no site that contradicts the changed rules.
+
+verdict: >
+  Do the repairs hold? Mostly. FC1–FC4, FC7 and FC8 close at source. FC5 and FC6 close at their own loci, but their
+  precedence does not reach the removal and sync remedies for another person's archived work. Three further minors
+  concern the re-lock's reach inside arc save, the protection-mark precedence, and the opened/refused wording. No
+  critical or major. Scope: fold. Runner: independent. Session files loaded: the two reviewed versions (82427f13…,
+  4de991e0…) and the round-1 report cfa74182… only; pass-1 report 566378… was not read. The `origin/main` source tree
+  and five upstream specs/drafts were extracted with `git archive`/`git show` into the session scratchpad, outside the
+  repository; nothing in the checkout was written.
+```

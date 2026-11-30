@@ -1,0 +1,150 @@
+```yaml
+findings:
+  - title: "§ 2.10 and SC8 bound the deletion by the import report's left-behind list, but that list includes the `identity/` owner index the same bullet keeps, plus live machine-local machinery; nothing keeps the report"
+    severity: major
+    locus: "§ 2.10, third bullet ('exactly what the import's report lists as left behind … Everything else there stays, among it … (`identity/`)'); Success Criterion 8, second clause"
+    evidence: >-
+      `readImportReviewGate` (lib/store/ref/import/review-gate.ts) reads every regular file under the common dir's
+      `arc/review-gate/`. `mapReviewRecords` (lib/store/kinds/review/mapping.ts) returns one listing entry per source,
+      and `inspectReviewCoverage` (review-coverage.ts) requires each source to be covered exactly once.
+      `indexReviewMappingSources` (mapping-sources.ts:66-77) indexes only `operations/`, `outcomes/` and
+      `evidence/receipts-v2.json`. `mapReviewEvidenceSource` handles only `evidence/disposition-*.json`. Every other
+      file falls through to `reviewMappingJoinedSourceListing` → `workingStateReason` → `reviewMappingListingEntry`
+      and gets outcome `left-behind` (mapping-listing.ts:57-59). That covers:
+      `identity/hosted-request-owner-*.json` (614 files locally, reason "Working state read only for legacy review
+      joins."); `identity/repository-identity.json`; `quarantine/*` ("Quarantined disposition records are
+      machine-local."); frontline-run and review-suspension operations ("machine-local working state"); and
+      `operation-locks/*`. The owner index is live: `scripts/review-gate/hosts/local/hosted-request-owner-index.ts`
+      uses it. The register row "Machine-local review/delivery/transient state" says "preserve machine-local
+      machinery" (cohort-state-storage.md:159). The report is never saved: `handleStoreMigrate`
+      (commands/store-migrate.ts) only renders it to stdout, and neither the flip's draft at 9a806f48a6 nor
+      `draft-cutover-window-tooling.md` records keeping it. It also covers only the common dir of the clone the import
+      ran on, while the step runs "on each of the owner's clones".
+    rationale: >-
+      The bullet contradicts itself: "exactly what the report lists as left behind" includes `identity/`, and
+      "everything else stays, among it `identity/`" keeps it. SC8 turns the first reading into the acceptance test,
+      so meeting SC8 means deleting the in-use owner index, quarantine records and operation locks. F9 was that SC8
+      licensed deleting live machine-local state; this fix does not close it, it moves the license onto a different
+      list. The apposition ("review facts, working state, retired snapshots, and older outcomes of shipped work") does
+      not describe what the code lists. The step also depends on a report that nothing persists, and that report has no
+      counterpart for any other clone.
+    fails: "closure (F9 unresolved); behavioral grounding (the claim about what the report lists as left behind is false at source); new failure (a self-contradicting bound on a destructive hand step, made binding by SC8; an unstated precondition that the report is kept)"
+
+  - title: "A1's premise is false: the repository has a changelog, which `arc update` displays; D7's notice moved to a record `arc update` never shows"
+    severity: minor
+    locus: "D7; § 1's point-in-time exemption ('changelog history' → 'their Release Notes Entries among them'); Cross-cutting Compatibility; SC7's exception"
+    evidence: >-
+      `packages/arc-framework/changelog/versions.json` is tracked. Its header says it is "bundled with the npm package,
+      displayed during `arc update`", with `breaking[]` for "breaking changes requiring adopter action". It is read
+      by `readChangelog` and `buildChangelogDisplay` (src/lib/changelog.ts), which `handlers/installation.ts:24,74`
+      calls; `__tests__/unit/changelog.test.ts` tests it. A Release Notes Entry is a section of the work unit's meta
+      (integrate-work-unit.md § 5). In source it is consumed only by the meta schema and reader and by the readiness
+      format checks (readiness-artifact-facts.ts); nothing carries it to `arc update`. After the flip the meta is a
+      store record, not a tracked file.
+    rationale: >-
+      D7 still names its audience as "projects that refresh through `arc update`", but the channel it now names never
+      reaches them. SC7 searches tracked files, so its "only in D7's Release Notes Entry" exception exempts nothing.
+      Meanwhile `changelog/versions.json`, a tracked file outside `docs/`, lost the "changelog history" exemption, so
+      an adopter-facing changelog line naming a removed command would fail SC7. Materiality is low under the
+      pre-public posture.
+    fails: "behavioral grounding (A1's premise contradicted at source); new failure (the notice channel no longer matches the audience D7 names)"
+
+  - title: "D4's added rationale covers every dot-prefixed folder, while the rule refuses only `.internal`"
+    severity: minor
+    locus: "D4 ('would be published for good, at any depth, since notes sync never published a dot-prefixed folder'); Alternatives, 'Refusing only `scratch/.internal/`'"
+    evidence: >-
+      The clause holds at source: `serialize` (lib/git/user-sync.ts:161-162) skips any dot-prefixed segment, but the
+      clause does not name its actor. The ref store publishes other dot-named scratch folders. Projection discovery
+      excludes only side files and `MACHINE_LOCAL_PATHS` (discovery-exclusions.ts; engine-walk.ts). The import marks
+      dot-named, non-`.internal` files disk-only (`notesCanSaveFile`) but still imports them, excluding only
+      `.internal` (`importPersonalExcluded`). spec-storage-contract.md (personal files) stores "everything under
+      `.arc/user/<identity>/` except the machine-local set and `STATUS.USER`".
+    rationale: >-
+      The new decisive rationale is that a person expected privacy because notes sync never published such a folder.
+      That applies equally to `scratch/.private/`, so the rationale does not explain why the refusal stops at
+      `.internal`. Neither D4 nor the Alternatives records why only `.internal` is refused.
+    fails: "new failure (the decisive rationale is broader than the rule; spec-review coherence); behavioral grounding: name-the-actor (the claim holds)"
+
+  - title: "The widened key check also runs on read and decode, and the spec does not address records already stored under the two-segment rule"
+    severity: minor
+    locus: "§ 2.9 widening; SC6"
+    evidence: >-
+      `malformedKeyProblem` is called from `checkRefKey`, which read.ts, read-uid.ts, changes.ts, history.ts,
+      history-snapshots.ts, snapshot-read.ts, write.ts and write-views.ts all use. It is also called from
+      `storedKeyProblem`, which `decodeReference` uses (codec.ts:50) and which returns null on a problem.
+      `decodeCapturedEntry` (read.ts:276-279) turns that null into a "malformed" diagnostic ("The stored path does not
+      name an admitted record"). Under today's two-segment check, and with `<identity>/*/.internal/**` matching only
+      depth 4, a save made after the flip can store `scratch/a/.internal/x`.
+    rationale: >-
+      The change alters which keys are admissible, and that rule has readers as well as the writer. Any record stored
+      between the flip and this change becomes a permanent malformed diagnostic and an unreadable record. The spec
+      neither checks for such records at landing nor says the refusal applies only to writes. The window for this is
+      narrow, since no ARC writer places `.internal` below the identity root.
+    fails: "propagation and completeness (readers of a changed invariant were not inventoried)"
+
+  - title: "SC8's identity-status witness names no actor and leaves out part of the row's fate; the Rollout leaves the other closed rows to the register"
+    severity: minor
+    locus: "Success Criterion 8, last clause; Cross-cutting Considerations, Rollout"
+    evidence: >-
+      "The identity status renders on demand" holds, but the clause does not name the code that does it:
+      `handleStoreUserStatus` (handlers/status/store-user.ts) is documented as "without consulting or writing a
+      rendered cache", and every store transition's `fromFlip.sideEffects` omits `reconcile-status-user`
+      (lifecycle-transitions.ts). The register fate is "rendered on demand; any cache stays machine-local and out of
+      the import" (cohort-state-storage.md:332), and the share says to "include the complete file/cache fate in its
+      closure witness"; SC8 omits "out of the import" (`importPersonalExcluded`). Three rows have this change as their
+      last share: auto-merge planning classification, lifecycle hook checks, and `STATUS.USER`
+      (cohort-storage-cutover.md § Register shares). The Rollout names only the last one and its witness.
+    rationale: >-
+      The witness is not quite the complete fate the register share asks for. Which rows close, and what witnesses the
+      other two, can be determined only from the register.
+    fails: "closure (F3 partially resolved); spec-review reader independence; source-grounding name-the-actor"
+
+  - title: "Residue from the criteria fixes: SC2 names a subcommand whose group § 2.1 removes, and Goal 5 stays unconditional while SC2 now defers to § 2.7"
+    severity: minor
+    locus: "SC2 ('`arc housekeep check`'); Goal 5 versus SC2 ('unless § 2.7's condition keeps it') and § 2.7"
+    evidence: >-
+      `arc housekeep` has only the `check` subcommand (cli.ts:982-998), and § 2.1 removes the classifiers "with their
+      command groups". SC2 lists the group `arc plan` but only the subcommand `arc housekeep check`. The fold added
+      § 2.7's condition to SC2, but Goal 5, also edited in this fold, still says the import transform and `--import`
+      "are gone".
+    rationale: >-
+      An empty, still-registered `arc housekeep` group passes SC2 even though § 2.1 removes it. If § 2.7's condition
+      holds, the Goal contradicts both the criterion and the design.
+    fails: "propagation and completeness (the F6 fix was not carried through the Goals; residue left in a sentence the fold rewrote)"
+
+  - title: "SC7's widened scope now covers tests, and no exemption covers regression tests that pin a removal"
+    severity: minor
+    locus: "SC7 ('a search of the repository's tracked files outside `docs/` …'); § 1's reference reach"
+    evidence: >-
+      Before the fold, SC7 searched `src/`, the shipped `arc/` tree, `.arc/` and `.github/`, so
+      `packages/arc-framework/__tests__/` was out of scope. It is now in scope. SC2 ("registers no … listed or
+      hidden"), SC5 (no `planning-grooming` in `SurfaceAuthoritySchema`) and SC6 are naturally pinned by negative
+      tests, and those tests name the removed command or value. SC7's exceptions are D7's entry, point-in-time records,
+      dormant code and the old decomposition machine.
+    rationale: >-
+      One engineer writes negative tests and fails SC7 as written; another skips them and leaves SC2 and SC5 unpinned.
+      The criteria pull against each other.
+    fails: "new failure (criteria conflict introduced by the scope change)"
+
+  - title: "'The product-renames sweep' is introduced in three places and never defined"
+    severity: minor
+    locus: "§ 3, last bullet; Alternatives, first entry; Cross-cutting Rollout"
+    evidence: >-
+      The term appears nowhere else in the spec. Its meaning, and the edge that makes it wait on this change, live only
+      in `meta-naming-conventions.md` (Depends On lists `cutover-tracked-state-removal`) and in the cohort record.
+    rationale: "An ordering constraint whose subject a reader can identify only from planning history."
+    fails: "spec-review reader independence"
+
+withstood:
+  - "F1's code facts: `malformedKeyProblem` checks only `key.split('/').slice(0, 2)` (path-admission.ts:193-195), and `importPersonalExcluded` excludes `.internal` at any depth (personal-disk.ts:23-25). The only ARC writers that place `.internal` under `.arc/user/<id>/` write at the identity root (setup-marker, audit-log, sync-state, adversarial-review reviewed-versions), so the widening refuses nothing ARC writes."
+  - "Security (F8), probed with `gh api`: ruleset `main-protection` requires only the `ci-ok` status check, its pull_request rule sets `require_code_owner_review: false`, and it has no bypass actors."
+  - "§ 2.10's refs (F10): `git for-each-ref` lists exactly the six named residue refs. `plan/delivery-rebuild-continuity` and `spike/delivery-rebuild-continuity-model` exist locally and on origin. The flip's draft (line 198) imports planning-only units' artifacts, delivery-rebuild-continuity's included, from their branch heads."
+  - "§ 3's hook-ordering sentence: `meta-file-shape`, `cohort-consistency` and `roadmap-regeneration-assert` skip via `skip_source_only_check`; `foreign-write-advisory` swallows failure with `|| true`; the rest run inline. None falls back to `run_arc_cli`. Both hook copies are identical."
+  - "F2's census timing agrees in the Introduction, § 2.11, Open Questions, the PM brief ('generate the task list once cutover-flip's implementation is under way, with a re-measure at its landing') and RELEASE-GATES ('from their task lists at the flip's landing')."
+  - "D2 (F4): the import with its tests is about 9,100 lines (2,445 src, 6,132 tests, 540 helpers). 'Most of the excess' holds: 11,000–13,000 of an 11,000–17,500 excess. The reason quoted matches the cohort record's § Why seven. The recipe is 384 lines per copy and goes in both; counting the second copy shifts the total by about 400, within the stated rounding."
+  - "F7: `publish.ts:283` dispatches to `runStorePublish`, which derives no retired task field. Dropping the rule's third clause orphans no option; `arc reopen --task` governs the workflow override."
+  - "D3's `wrong-cadence` at readiness-store.ts:49; SC3's `lane`/`planning-lane` cases in scripts/classify-change.sh; `isPlanningArtifactPath` and `classifyPlanningLane` exports; the decompose option mapping (handlers/decompose.ts:118-119); `matchInboxEntryTitle` among the notes-removal draft's survivors; the naming-conventions edge behind § 3's new bullet."
+  - "SC8's cache premise: no store-backed path writes `STATUS.USER.md`, and `isExcludedProjectionFile` excludes it at the identity root."
+
+verdict: "Fix check at fold scope: not clean. One major finding: the F9 fix binds the destructive § 2.10 step and SC8 to an import-report list that includes the in-use `identity/` index and machine-local machinery, and nothing keeps that report. Seven minor findings, among them A1's false changelog premise. F1, F2, F4, F5, F7, F8, F10's refs and F11 close at source. Runner: independent. No session files were loaded beyond the paths this prompt names; `.git/arc/review-gate/` was listed read-only to count files."
+```

@@ -1,0 +1,151 @@
+```yaml
+findings:
+  - title: Adding the UID suffix to Errand branches leaves every Errand record imported from before the flip malformed for the post-flip readers, and no decision says how those Errands cross
+    severity: major
+    locus: >
+      Draft L850-859 ("The Errand branch's UID suffix": "The exact-match checks change with the builders: the identity
+      record's branch validation (`lib/errand/identity-record.ts`) and resume's recorded-branch check"; L857 says the
+      import's created-branch test "reads only names from before the flip and stays"). The window's lists say nothing
+      about open Errands: L519-523 (the quiesce), L597-641 (the check), and L615-616, which admits an Errand checkout
+      ("every checkout whose marker names a work unit or an Errand is clean and its branch matches its upstream").
+      L198 and L473: "A small Errand goes first" as a canary.
+    evidence: >
+      - The branch rule is a parse-time refinement, not just a builder check. `validateOrdinaryNamespace`
+        (origin/main `lib/errand/identity-record.ts` L219-227) requires `branch === `${type}/${slug}``. The schema's
+        `superRefine` applies it, so every reader that goes through `deserializeTransientIdentityRecord` or
+        `TransientIdentityRecordSchema` hits it.
+      - The import keeps the old branch name. `appendTransientRecord` (`lib/store/ref/import/transient.ts`) re-homes each
+        Errand as a `work-item/record` under a freshly minted `randomUUID()` and writes the record back with
+        `serializeTransientIdentityRecord`, branch unchanged.
+      - The post-flip readers decode with that schema:
+        - `decodeBasis` (`lib/errand/store-runtime.ts` L84-89) refuses with "Malformed Errand record … Repair the
+          record, then retry";
+        - `decodeErrand` (`lib/inbox/lists.ts` L123-128) returns `null`, so the Errand silently drops out;
+        - `lib/locus/store-identities.ts`, `lib/locus/marker-occupancy.ts`, `lib/errand/store-terminal-basis.ts` and
+          `store-discovery.ts` decode the same way.
+      - Live today: `refs/arc/user/andrew/errands` holds two open Errands, `dependency-exposure-refresh` and
+        `frontline-run-findings`, with branches `chore/dependency-exposure-refresh` and `chore/frontline-run-findings`.
+        Both branches are checked out in worktrees.
+      - The upstream hand-off is silent on records created before the flip:
+        - the register row at `cohort-state-storage.md` L304: "the Errand branch takes an eight-character UID suffix";
+        - `spec-storage-ref-backend.md` § 13.3 (L3523-3528): "an expected contract on the Errand verbs' rewrite at the
+          flip".
+      - A grep of the draft finds no requirement that open Errands be closed or abandoned before the window.
+    rationale: >
+      If the validation changes "with the builders" to `<type>/<slug>-<suffix>`, every Errand open across the window
+      becomes unreadable after the flip: it can be neither resumed, closed, nor abandoned. The inbox listing also drops it
+      silently. The suffix cannot be backfilled before the window either, because the import mints the UID it derives
+      from.
+      Competent engineers would build materially different things:
+      - strict validation, which breaks the imported records;
+      - validation that still accepts the unsuffixed form, which then needs a rule for which records may use it;
+      - a quiesce leg that refuses while any Errand is open;
+      - a post-import rewrite of each record's branch and branch link.
+      Neither rehearsal stage names an imported open Errand, and the destructive CLI matrix runs in synthetic
+      repositories. So the decision would be made only when Stage 2 fails, or not at all.
+    fails: >
+      assess-draft-readiness § The bar 1 (an open design decision under the divergence test); design-audit efficacy,
+      failure modes (an unhandled failure on a path the draft admits); source-grounding propagation (an invariant is
+      changed without checking its readers in source)
+
+  - title: The flip build's first command after the import is the deletion commit's hook, and it materializes the flip's checkout before the merge; the abort's restore list and the flip's release step both ignore that
+    severity: major
+    locus: >
+      - L574-575: "its checkout drops the override and one commit deletes the tracked state".
+      - L712-716: the abort after the deletion commit "reverts that commit … and puts its checkout back under the override
+        before any further `arc` command".
+      - L705-711: the restore list.
+      - L545-548: "that checkout leaves by `arc locus release`", ordered in "The flip lands" ahead of L549-565, "Each
+        checkout, in turn".
+      - L692-694: "exercised by the rehearsal, since it gates an irreversible step".
+      - L305-311: Stage 1's abort. L312-319: Stage 2, which runs no abort.
+      - L758-760: "this repository's pre-commit hook builds a store when a cohort record or a planned meta is staged".
+    evidence: >
+      The trace:
+      1. The pre-commit hook runs `"$arc_cli" check pre-commit` unconditionally (`.arc/system/.internal/githooks/pre-commit`
+         L653-654).
+      2. On `origin/feat/projection-write-back`, `registerProjectionHooks` (`lib/store/projection/command-hooks.ts`) adds a
+         root `preAction` hook to every command. It builds a store through `createStore` and runs `startProjection`
+         (write-back spec § 2.2: "the root `preAction` hook `cli.ts` registers on the program for every command").
+         So under the flip build, every `arc` invocation opens the store, not only the cohort-record case L758-760 names.
+      3. After the import the registry ref exists, so the flip build's refusal (L763-765, which needs no registry ref)
+         does not fire.
+      4. Worktrees § 2.5 (working copy) gives a projection to any checkout whose work-unit marker decodes as `current`,
+         with no condition on binding.
+      5. The shipped decoder returns `current` for a work-unit subject without a UID. `decodeWorktreeMarkerOwnership`
+         (origin/main `lib/git/worktree-marker.ts` L481-498) never reads `uid`, which the subject type makes optional
+         (L43). Unbound handling lives only in the claim readers.
+      6. So the flip's checkout takes its first full materialization at that hook. By projection-substrate § 11.1, the
+         first projection writes `.git/info/exclude` entries for `.arc/active/`, `.arc/backlog/`, `.arc/completed/` and
+         `.arc/system/.local/` "once per clone, when it first projects". It also writes that worktree's projection index
+         and aside folder.
+      7. Worktrees § 2.5 withholds every file at a path where no record is laid, so the flip checkout's pre-flip
+         workspace folder `.arc/user/andrew/cutover-flip/` is withheld from then on. § 12.2 and § 12.3 refuse release
+         over withheld files.
+      What the abort and the rehearsals cover:
+      - The abort list names refs, tracking refs, `<commonDir>/arc/store`, `remote.origin.arc-state`, the hold, the
+        revert and the override. It names none of the projection's residue.
+      - Stage 1's abort runs before any flip-build command, and Stage 2 has no abort, so neither rehearses this path.
+    rationale: >
+      On the normal path, the draft orders `arc locus release` for the flip's checkout before the per-checkout cleanup
+      that removes a pre-flip workspace folder:
+      - one engineer follows the bullet order, and release refuses over the withheld folder;
+      - another runs that cleanup in the flip's checkout first.
+      On the abort path, after a stop at the last host read (L654-662), the clone-wide exclude entries stay. Every pre-flip
+      checkout on the machine then resumes with its state roots excluded: new drafts and metas disappear from
+      `git status`, and `git add` refuses them as ignored.
+      The revert is also ordered before the override, although the revert's own `git commit` runs this same hook. Without
+      the override, after the restore, it opens a ref store over a repository with no registry: the hazard L750-756 exists
+      to prevent.
+      Still unchecked: whether in-repo meta discovery (`collectHeldMetaSources`) would read materialized
+      `active/in-flight/<slug>/` metas left in the reverted checkout as duplicate holders.
+    fails: >
+      design-audit efficacy (a failure mode on an explicitly designed abort path is not handled, and the draft's order
+      contradicts the release step's refusal); assess-draft-readiness § The bar 1 (divergence over release order and the
+      abort's scope); source-grounding behavior-grade and propagation (the hook's store build is understated, and the
+      restore list is stated as complete)
+
+  - title: The parser-check divergence is called open and sent to write-back's session, but write-back's A3 settled it, and A3 hands the rehearsal an entry-shape inventory the draft says is unneeded
+    severity: minor
+    locus: >
+      L1233-1237 ("narrower than write-back § 7.6 and § 18's 'every hand-editable projected kind has its parser'; the
+      divergence goes to that member's session to reconcile in its verification"); L366-369 ("Entry shapes need no
+      check")
+    evidence: >
+      - `origin/feat/projection-write-back:.arc/active/spec-projection-write-back.md` carries A3 (2026-11-06,
+        `6b82b6f671`): "inventory parsers with three explicit exceptions", superseding § 7.6 ¶1 and § 18's
+        storage-cutover entry.
+      - § 7.6 now reads: the rehearsal "inventories every hand-editable projected kind, requiring its registered parser
+        or an explicit intentional exception, and every entry kind's declared entry shape".
+      - The exceptions are `work-item/notes`, `personal/document` and `personal/session-context`, the draft's own three.
+      - § 7.6 also puts `personal/errand-queue` outside the hand-editable inventory.
+      - Worktrees § 18 (working copy) repeats this hand-off.
+      - The quoted phrase no longer appears in either section.
+    rationale: >
+      The next stage would carry forward a reconciliation that is already done, and it would build the rehearsal check
+      without the entry-shape inventory the member's amended spec hands to it. Citing A3 as the settlement, and either
+      adding the inventory or recording why it is dropped, closes this.
+    fails: source-grounding (stale claim about an upstream specification; minor)
+
+withstood:
+  - "All 55 named actors sampled across the draft exist at their cited files on origin/main (import, store, locus, Errand, sync, markdown, review-gate and decompose symbols)."
+  - "The check's exception for 'that work item's records' loses no transition record today. `appendImportLineage` reads transitions only at the code head's tree (`source.ts` `head`). A scan of every remote branch finds none that changes `.arc/system/.internal/transitions/`."
+  - "No modify/delete conflicts beyond those the draft names. Every live branch's changes to its own planned or provisional records are deletions, which delete cleanly against the flip commit's own deletions. The only cohort-record edits (`feat/cohort-identity-verbs`, `feat/projection-write-back`) sit on Depends On members that land first, so the refusal has real targets and is not vacuous."
+  - "`runStoreMigrate` builds the import source through `createStore` (`lib/store/create.ts` L58-64), which grounds 'no flip build imports' and the decision to import on main's pre-flip build."
+  - "The ADR-035 item 2 and 8 amendments: `strategy-adr-methodology.md` Tier 2 sends Decision changes to supersession. The draft states that and argues from the 2026-09-29 precedent (item 10 was folded forward as an amendment), so criterion 4's disposition is recorded and reasoned."
+  - "Tracked state under the projected roots: `report-coupling-blast-radius-audit.md` sits beside its meta, so the companion pattern claims it and the 'three groups' list holds. `.arc/user/README.md` is tracked but outside every projected root (`PROJECTED_PERSONAL_PATTERN` = `.arc/user/*/`)."
+  - "CI over the post-deletion head 'on a branch of its own' needs no open pull request: `ci.yml` accepts `workflow_dispatch`, so it does not trip the open-PR leg of the check."
+  - "Routed follow-on items reached their homes. The 2026-11-06 housekeep (`db742f1f00`, PR #1290) drained them into the sibling drafts on origin/main, among them the guard, check, override and refusal deletion, the CODEOWNERS and meta-shape items, the review-gate arms, and 'Keep `archive.cadence` past the flip'. The draft's L225-226 'travel as pre-routed `USER-INBOX` captures' predates that drain, since this branch last merged main before it."
+
+verdict: >
+  Not formalization-ready, on two major findings:
+  - the Errand UID-suffix validation against Errand records imported from before the flip is an open decision;
+  - the flip build's first post-import command materializes the flip's checkout before the merge, which neither the
+    abort's restore list nor the release order accounts for.
+  There is one minor finding: a stale upstream divergence plus the entry-shape inventory.
+  Runner: independent. Session files loaded:
+  - the seven named prior reports: pass two and the last fix check read in full, finding titles grepped from the rest;
+  - `RELEASE-GATES.md` and `USER-INBOX.md` under the primary's `.arc/user/andrew/`, grep only;
+  - one directory listing of this worktree's `.arc/user/andrew/`, with nothing read there;
+  - the projection-worktrees working-copy spec this prompt named.
+```

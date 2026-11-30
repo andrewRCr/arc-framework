@@ -1,0 +1,197 @@
+```yaml
+findings:
+  - title: The flip unit's own pre-merge lifecycle is meant to run "on today's machinery", but nothing says how, and its checkout runs its own (flip) build
+    severity: critical
+    locus: draft L438-440 "no checkout runs the flip's build until the flip has merged"; L452-455 "the flip itself finished up to its merge on today's machinery"; L486-491 "The flip therefore finishes everything before its merge on today's machinery"; L561 "Each checkout runs its own build"
+    evidence: >
+      - Once the backend switch is committed on `plan/cutover-flip` (L614-617), every `npx arc` in that checkout runs the flip build after `build:fast`. The self-hosting stale check in `lib/dev-check.ts` compares a dist with its own src, and AGENTS.md mandates the rebuild.
+      - The pre-commit hook does the same. It resolves `$repo_root/node_modules/.bin/arc` and runs `arc check pre-commit` (origin/main `.arc/system/.internal/githooks/pre-commit` :36-42, :653-654).
+      - That build's `createStore` is the ref backend. Undesignated, `designatedStoreLayout` returns `"separate"` (`lib/store/ref/layout-designation.ts:6-14`). The first mutation then creates `<commonDir>/arc/store` (`writeRefRepository` / `createStoreDirectory`, `lib/store/ref/repository.ts`) in the common dir that every worktree on the machine shares.
+      - The sealing guard looks for the registry in that directory first (`registryRefExists`, `lib/store/store-imported.ts`).
+      - `runStoreRemote` "perform[s] any layout move required" (`lib/store/create.ts`).
+      - The import's landing refuses `occupied` or `layout-mismatch` when state already exists (`landImportRefs`, `lib/store/ref/import/land.ts:11,29`).
+      - The flip unit's own ceremonies before the window all run in that checkout: the task loop, verification, `arc attest` (Candidate), `arc publish`, review settlement, handoff/sync. The import must read their output from in-repo files at the branch tip (L453-455).
+    rationale: >
+      The draft settles two rules: pre-merge work runs on the pre-flip build, and no checkout runs the flip build before merge. It gives no mechanism that makes them true for the one checkout whose source is the flip. Two engineers would build materially different things:
+      - gate the switch behind a flag until the window, which contradicts "the switch is the flip";
+      - commit the switch last and drive every ceremony through the primary's binary by path;
+      - run ceremonies from a separate pre-flip checkout.
+      Getting it wrong is not cosmetic. A single flip-build store write before the window places a stray store in the live common dir and writes the flip's own Candidate or lifecycle records where the import never reads them. The window's designation step would then move that stray store, or the import would refuse.
+    fails: assess-draft-readiness § The bar 1 (divergence; masked decision); design-audit efficacy, mechanism validity (critical, unsettled fundamental presented as settled)
+
+  - title: The per-checkout "merges main" step misses the ROADMAP modify/delete, which ARC's own remedy resolves by re-tracking the file, and "untracks" leaves `.arc/active/` files on disk
+    severity: major
+    locus: draft L475-483 (Each checkout); L1084-1096 ("Two window steps follow… A third follows"); L210-217 (per-check sort, which considers only the flip commit)
+    evidence: >
+      - The draft handles modify/delete only for Candidate and boundary records (L1094-1096). But live branches modify `.arc/backlog/ROADMAP.md`, which the flip deletes on main: `git diff --name-status origin/main...` shows `M .arc/backlog/ROADMAP.md` on `origin/plan/adopter-install-authority`, `origin/plan/cli-output-contract`, and this branch.
+      - Git refuses a commit while the path is unmerged.
+      - `assessRoadmapConflictAutoRemedy` (`lib/status/roadmap-conflict-auto-remedy.ts`) is eligible on `unmerged-only-roadmap`, and on `merge-staged-roadmap` once ROADMAP is staged. It regenerates and restages the file.
+      - The hook runs it under `CHECK[merge-conflict-markers]` (pre-commit :145-161). The draft keeps the remedy past the flip (L670-671).
+      - A re-tracked `backlog/ROADMAP.md` sits at "`backlog/`'s top level", which write-back maps to no record and refuses at persist (wb spec § 9, L1097-1100).
+      - Separately, branches "untrack" their own `.arc/active/` files (L476-477, L1088-1089) but "remove" workspace folders (L479). wb § 9 maps `active/`'s top level to no record. worktrees § 2.5 withholds such a file whatever its content, and persist and release refuse over it until it is deleted from disk.
+    rationale: >
+      The window's own required step produces a conflict the draft never names, and the default ARC remedy for it puts a tracked file back under a projected root. That breaks the success signal (L159-160) and blocks persist wherever the branch lands.
+      Two engineers would resolve these conflicts differently: `git rm`, `git add` plus remedy, or regenerate. They would also read "untrack" differently: `git rm --cached` versus delete.
+      The three-step list is offered as the complete consequence of the rule, and it is incomplete.
+    fails: design-audit efficacy, failure modes; assess-draft-readiness § The bar 1; source-grounding propagation (incomplete list stated complete)
+
+  - title: The window has no "fetch every branch" step, though the import picks live work from remote-tracking refs
+    severity: major
+    locus: draft § The order L442-484 and § The quiesce L512-542 (the only fetches are L448 notes and L555 `refs/arc-window/`)
+    evidence: >
+      - `spec-storage-ref-backend.md` § 10.8 L2988-2991: the import "reads through the in-repo implementation, which already picks each live work unit's copy across branches and fetched refs… The cutover fetches every branch first."
+      - In-repo README: live work-unit reads use "fetched remote-tracking refs".
+      - The quiesce check tests only the importing machine's checkouts against their upstream (L528-530).
+      - Work handed off from other machines (L456, L448-451), and planning-only branches imported "from their branch heads" (L135-136, e.g. `origin/plan/delivery-rebuild-continuity`), reach the importing clone only through a fetch.
+    rationale: >
+      Without the fetch, the import silently takes a stale but valid copy of any live work unit last pushed from another machine. Nothing refuses: an older copy imports cleanly, and the next step untracks the branch's files.
+      This is a hand-off from a shipped spec that the draft's expected-contract sweep missed, on a one-shot step.
+    fails: source-grounding propagation (shipped-spec hand-off not carried); design-audit efficacy, failure modes
+
+  - title: The abort's restore set omits `refs/arc-remotes/origin/*`, and the abort-then-retry path is never rehearsed
+    severity: major
+    locus: draft L554-559 (what the check records); L589-595 (abort restores `refs/arc/*`, removes `<commonDir>/arc/store`, unsets `remote.origin.arc-state`); L264-267 (Stage 1 runs twice, abort at the end of run one)
+    evidence: >
+      - The import publishes through `store.push()` (`publishImport`, `lib/store/ref/import/finish.ts`).
+      - After an accepted push, `acknowledgePushRefs` writes `refs/arc-remotes/${remote}/…` tracking refs (`lib/store/ref/push-tracking.ts:44-56`).
+      - `readPushListing` reads those tracking refs as the push basis and lease expectation (`lib/store/ref/push-listing.ts:58-66`). Pull and fetch read them too (`fetch.ts`, `fetch-seen*.ts`, `sync-pull-lifecycle.ts`).
+      - Today there are none: `git for-each-ref refs/arc-remotes/` is empty. The namespace sits outside `refs/arc/`, so neither the check's record nor the abort reaches it.
+      - L264-267 does not say whether run two reuses run one's aborted copy or a fresh one.
+    rationale: >
+      After a post-publication abort, the repository is not the recorded pre-import state. Stale tracking tips naming state that origin no longer holds survive, and a re-import's push will lease against them.
+      An abort followed by a fresh window is exactly what a real abort leads to, yet the design never checks that the repository can be imported again. What the retry actually does was not traced.
+      The fix is to name `refs/arc-remotes/<remote>/*` in the record and the restore, and to have Stage 1's second run re-import on the aborted copy.
+    fails: design-audit efficacy, failure modes (recovery path for the irreversible step); assess-draft-readiness § The bar 1
+
+  - title: There is no recovery path after the merge, and "notes stay a valid fallback" names a fallback with no design
+    severity: major
+    locus: draft L494-497 "until the merge, an abort leaves `main` untouched"; L589 "Any refusal… stops the window at that step"; L596-598 "Notes retire last… so the notes stay a valid fallback until then"; L475-483 (post-merge steps)
+    evidence: >
+      - Every abort mechanism (L589-595) restores refs and deletes the store. Applied after the merge, it would remove the store under a `main` whose build selects the ref store (L614-617).
+      - The post-merge steps (each checkout's merge and rebuild, first materialization, marker bind or carry) can fail.
+      - The draft says the window "stops", and keeps notes as a "fallback", but never says what using that fallback means: reverting the flip and restoring refs, or fixing forward under `DEV-RULES.PROJECT.md` § Self-Hosting Defects. It also does not say what happens to store writes made after the merge, such as the flip's own landing and archive (L474).
+    rationale: >
+      The draft's own reasoning implies a rollback ("valid fallback") but specifies only a pre-merge abort.
+      Two engineers would build different post-merge failure handling: revert-and-restore, losing post-merge store writes, versus fix-forward with notes kept only as an archive. The choice decides whether the "fallback" clause means anything.
+    fails: design-audit efficacy, failure modes; assess-draft-readiness § The bar 1
+
+  - title: What replaces integrate's step-8 archive dispatch is unsettled, and a follow-on holds it open
+    severity: major
+    locus: draft L797-798 "`integrate-work-unit.md`'s step-8 cadence dispatch go[es], as archival becomes a store write"
+    evidence: >
+      - Shipped `integrate-work-unit.md` :427-438 dispatches on `archive.cadence`. Under `with-integration`, the shipped default, it runs archive before merge.
+      - The consumer map's integrate row (notes-storage-contract L360) says only "archival at/after merge as a store op".
+      - `draft-cutover-tracked-state-removal.md` item 24 L251-253 leaves open the choice between "integration archiving at merge, or leaving it to a later `arc archive`".
+      - The key stays `manual` at the flip (`.arc/system/arc-config.yml:345`). `spec-seam-locus.md` § 2.1 L459-470 reads the cadence from the flip to derive a completed unit's frame.
+    rationale: >
+      The flip ships the rewritten integrate workflow, to adopters as well, yet the step that decides when archival happens is decided in a follow-on that lands after the flip.
+      Two engineers would write different integrate workflows: archive inside the landing, or a separate post-merge `arc archive`. The difference changes locus behavior under each cadence value.
+    fails: assess-draft-readiness § The bar 1 (divergence); design-audit fit, system coherence
+
+  - title: The workflow-rewrite site list is incomplete; verify-work-unit's close/attest ordering under close-after-commit has no owner
+    severity: major
+    locus: draft L727-731 (consumer map "the authoritative list"); L749-759 (task loop scoped to process-task-loop); L789-795 (delivery and review)
+    evidence: >
+      - verify-work-unit.md (origin/main :18-20, :151-156, :171) marks the verification task `[x]` by hand, then runs `arc attest`. Attest "requires the canonical task list… closed with `no-open-task`", and its review copy rides attest's commit (draft L792-795).
+      - From the flip, a task closes only through `arc task close` or `arc release commit --close`, after its commit (D16; seam-lifecycle § 9). The ordering therefore has to be redesigned.
+      - Map row 362 defers verify's text to "the documentation pass". It is the only such row (grep count 1). The draft takes only rows "whose end state lands at the flip", and `draft-cutover-documentation.md` has no workflow item.
+      - Shipped text the flip makes false that appears neither in the draft nor in a map row:
+        - deactivate-work-unit.md:195, a hand `[~]`;
+        - methods/branch-format.md:44-52, the `plan/` prefix `[invariant]` coupled to "session-init's branch-pattern fallback";
+        - methods/resolve-planning-depth.md:100-103, where the `**Class:**` write "defers to that stage's planning-ceremony commit";
+        - methods/planning-review.md:133-135, the `ADVERSARIAL-PASSES.md` append, which is the real site behind draft L799-800;
+        - init-work-unit.md's `plan/` purpose, push and SESSION-NOTES-seeding steps beyond the preconditions the draft names.
+    rationale: >
+      The draft relies on the consumer map as the complete list, and the map has holes.
+      The verify ordering is a real design choice: close the verification task in an earlier commit, attest after the commit, or move the `no-open-task` check. Two engineers would choose differently.
+      The other sites would ship text that contradicts the store model.
+    fails: source-grounding propagation (incomplete list stated complete); assess-draft-readiness § The bar 1
+
+  - title: Nothing named writes the flip's own landing record, and the shipped design forbids a landing write without a checkpoint
+    severity: minor
+    locus: draft L474 "Its landing and archive are then written through the store from its build"; L493 "no ARC checkpoint runs"
+    evidence: >
+      - The landing-commit link is written only by `scripts/integration/merge.ts`.
+      - `spec-seam-delivery-review.md` A39 (L462-466, L2702-2705): "A missing or foreign binding authorizes no native landing write."
+      - `arc archive` over the ref store needs no landing evidence (`runStoreArchive`, `lib/work-unit/verbs/archive-store.ts`).
+      - Under `manual`, seam-locus § 2.1 derives the retired frame without the link.
+    rationale: >
+      The archive half works. The "landing" half has no path, so the statement either means no link is written or implies an unspecified writer.
+      The consequence is benign under `manual`. The fix is to name the actor or say no link is written.
+    fails: source-grounding, name the actor
+
+  - title: The success signal names a head Stage 2 can never run at, and overclaims where the old notes ref survives
+    severity: minor
+    locus: draft L153-155 "passes at the flip branch's head that merges"; L161-162 "the old ref survives only on the importing machine"
+    evidence: >
+      - The merged head is created mid-window by the post-import untrack commit (L491-492: "the merged head differs from the head reviewed and verified only by deleted state files"). Stage 2 runs before the window on a copy.
+      - Other machines keep their local `refs/notes/arc/user/<id>`, and the draft itself treats them as a residual (L573).
+    rationale: >
+      Readers will disagree on what has to pass and where. The signal should name the reviewed head plus the deletion-only delta, and only the importing machine's own ref.
+    fails: assess-draft-readiness § The bar 2 (signal must be observable as stated)
+
+  - title: The Errand branch's UID suffix is specified as `chore/<slug>-<suffix>`, ignoring the other Errand branch types and the exact-match validators
+    severity: minor
+    locus: draft L691-696
+    evidence: >
+      - `ERRAND_BRANCH_TYPES = ["fix","chore","refactor","hotfix"]` (`lib/errand/branch-type.ts:19`).
+      - The builders are `lib/errand/open.ts:135`, which builds `${type}/${slug}`, and `session-init/errand-branch-cut.ts:63`. `identity-record.ts` validates rather than builds.
+      - Exact-match checks would refuse a suffix: `identity-record.ts:225,234,247`, `open.ts:400`, and the import's `code-links.ts:98`.
+      - Neither § 13.3 nor register row 304 fixes the form.
+    rationale: >
+      One implementer would build `chore/`-only names and break typed Errands; another would build `<type>/<slug>-<suffix>`. The validators belong in scope.
+    fails: assess-draft-readiness § The bar 1 (minor divergence); source-grounding (wrong actor)
+
+  - title: In the template-removal item, the ROADMAP rationale and the test and symbol lists are mis-stated
+    severity: minor
+    locus: draft L649-651 (templates installed "at the paths the projection writes the roadmap view"); L655-658 (tests); L793-794 (`recordPerformedResponse`)
+    evidence: >
+      - ROADMAP is not projected:
+        - `lib/layout/projection.ts` only resolves addresses;
+        - `target-classification.ts:20-21` maps `project-document` to null;
+        - wb `projection/discovery-exclusions.ts` excludes `ROADMAP_PATH`;
+        - register row 260 says "never a stored or projected file".
+      - The test list misses `unit/manifest/plan.test.ts:48-61`, `integration/init.test.ts:569-584`, `e2e/init.e2e.test.ts:202`, `e2e/reconfigure.e2e.test.ts`, and `integration/scripts/verify-integrity.test.ts:245-298`. The last is coupled to the presence-test removal.
+      - The spec re-export is `exportCandidateResponseDesign` (`respond-command.ts:1048`); `recordPerformedResponse` (:910) only records performance.
+    rationale: >
+      The conclusions stand, since the register already justifies deleting ROADMAP. The reasons and lists are wrong in ways CI would surface.
+    fails: source-grounding (true-in-substance mis-statements; incomplete test list, self-revealing)
+
+  - title: Citations and stale claims the next stage would inherit
+    severity: minor
+    locus: draft L1001-1004; L276-277; L305-307; L765-768; L833; L801-803
+    evidence: >
+      - L1001-1004: the write-back divergence no longer exists. wb spec § 11.7 L1389 has scripts read the capability first, Task 2.12 is `[x]`, and wb `projected-selection.ts` checks `stateOffBranch` before `npx arc selection`.
+      - L276-277: "the identity fix" ships before the flip (seam-status-roadmap § 1.4).
+      - L305-307: "a merged work unit's arriving as found". § 10.8 counts merged-not-archived as live, so it should read "archived".
+      - L765-768: "promote's Step 2" is covered for `[TBD]` by `arc promote --class` (`cli.ts:479`). Record-kinds § 6.5 and § 8.4 do not support the Class list; only § 5.4 does.
+      - L833: shipped `session-init.md` has no `-d` orphan offer; it is compiled in `commands/agenda/cleanup.ts`.
+      - L801-803: `archive-work-unit.md` has no review-report sentence; it lives in `adversarial-review.md`.
+    rationale: >
+      The L1001-1004 item would send a reconcile request to another member for a divergence that member already closed. The rest mis-locate sites the spec will cite.
+    fails: source-grounding
+
+  - title: Ownership moved by this draft still reads the old way upstream, and the meta is stale
+    severity: minor
+    locus: `cohort-storage-cutover.md` § Members `cutover-documentation` Exposes ("the errata convention"); `cohort-state-storage.md` register rows 247 and 327 ("documentation pass"); `meta-cutover-flip.md:20` Next Action
+    evidence: >
+      - The draft moves H4 and the relocatability rule into the flip (L52-53, L738-748, L871-873).
+      - This branch's cohort record still lists the errata convention under `cutover-documentation`, and the flip's Exposes names neither item.
+      - The meta's Next Action still says "the consolidation rewrite: fold § Dispositions' rows", which draft L80-81 records as done; the draft's Next is planning review (L101-102).
+    rationale: >
+      The upstream chain disagrees with the draft about who owns these items. The captures exist, but the cohort record on this branch is editable now.
+    fails: design-audit fit, system coherence (minor)
+
+withstood:
+  - "Import cannot run from a flip build: `runStoreMigrate` builds the import source through `createStore` (lib/store/create.ts), so importing on main's pre-flip build (L438-440, L614-617) is required, and the draft gets this right."
+  - "Transient-identity retirement holds at source. `importTransientDeletes` joins the landing transaction, `retireImportLocals` refuses an advanced local ref, `retireImportRemote` deletes origin's copy leased on the kept tip, and `dropKeptTips` runs last (transient-cleanup.ts). Live origin holds only `refs/arc/user/andrew/errands` and no notes refs (`git ls-remote`), so L604 holds."
+  - "The sealing guard is as described. It seals only on a positive registry lookup and reads stay open. Callers: in-repo backend write/batch/push/pull, user save/load/compact/push-fetch, `transactTransientIdentities`, Errand merge reconcile, sync and Errand handlers. The unsealed `writeTransitionRecord` via `terminalTransitionWriter` (handlers/lifecycle.ts:278-284) is correctly named as covered by the quiesce."
+  - "Sync state-first (ADR-035 item 2 amendment) introduces no new exposure. The shipped `push({carry})` already publishes state when a carried code ref is refused (spec-storage-ref-backend § 2.1 L281-283, L369-370: 'A refused carried ref never fails the state publish'), so a record naming an unpushed commit already exists as a class; the attack that state-first newly exposes such records fails at source."
+  - "`refs/notes/arc/user/test-user` (a 2026-10-14 test leak) is enumerated as a person by `readImportPersonalDisk`. `publishableRef` publishes only the configured identity's personal and claims refs, so nothing reaches the public origin."
+  - "68bddbb526 is data-only (23 files under `.arc/completed/`), so reverting it on the Stage 1 copy changes no import code."
+  - "The parser-slot claim holds on origin/main and on feat/projection-write-back: the projected ref-family kinds without a parser are exactly work-item/notes, personal/document and personal/session-context, and errand-queue has a parser but no check. The draft's narrowing of write-back § 7.6's 'every hand-editable projected kind' is disclosed and routed."
+  - "ADR-035 amendments instead of supersession: the methodology sends changes to the Decision section to supersession, but ADR-035's own 2026-09-29 amendments refined items 2 and 10 the same way, and the draft argues the precedent. This is a recorded disposition, not a gap."
+  - "Proportionality: the two-stage rehearsal, `refs/arc-window/` hold, quiesce-check script, destructive CLI matrix and chain comparison each trace to irreversible public publication or a path first run at the flip. No unsupported machinery or missed composition was found beyond the abort's incomplete restore set above."
+
+verdict: Not formalization-ready. One critical (the flip unit's own pre-merge lifecycle has no mechanism for running on the pre-flip build), six majors in window mechanics and rewrite scope, six minors. Runner independent; the session files loaded were RELEASE-GATES.md and USER-INBOX.md (prompt-directed).
+```

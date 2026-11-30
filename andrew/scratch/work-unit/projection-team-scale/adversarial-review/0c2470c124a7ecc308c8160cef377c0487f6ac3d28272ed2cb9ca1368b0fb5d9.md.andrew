@@ -1,0 +1,104 @@
+```yaml
+findings:
+  - title: The `--resolve` exception reached § 6.1 and § 10.1's § 2.4 bullet but not § 10.1's § 8.4 and § 15.1 bullets or § 6.1's lead, which now contradict them
+    severity: minor
+    locus: >
+      § 10.1 § 8.4 bullet ("`arc save` reads only the opened and unsettled archive entries"); § 10.1 § 15.1 bullet
+      ("`arc save` checks those and the unsettled ones the marked partitions hold"); § 6.1 lead ("and in `completed/`
+      the opened entries and the unsettled ones its marked partitions hold").
+    evidence: >
+      The fold made § 6.1's new bullet send the `--resolve` subject "opened or not" and read every partition for the
+      lookup. § 10.1's § 2.4 bullet now lists "the opened entries, the unsettled ones its marked partitions hold, and a
+      `--resolve` subject" and "reads every partition only for `--resolve`'s lookup". Two bullets later, the § 8.4
+      bullet still says arc save "reads only the opened and unsettled archive entries", and the § 15.1 bullet, a full
+      list of what checks `completed/`, leaves out the subject. Both claims hold at source:
+      `writeBackProjectionFiles` adds the selected path outside the walk (`[...walked, selected]`), and
+      `checkFileAtPath`'s `resolving` branch sends it unedited (engine-files.ts:26-29, 98-100 at 9444325fe8).
+      `selectProjectionResolution` loads "all" (save-resolution.ts:32).
+    rationale: >
+      Two forward amendments in one section disagree about what `arc save` reads and sends in `completed/`. The governing
+      § 6.1 bullet and § 10.2's § 3.1 and § 16.3 bullets are right. That makes these stale restatements, not a behavior
+      gap, so minor. Left as written, the § 15.1 amendment's list is incomplete while presented as complete.
+    fails: propagation and completeness — a governed site the `--resolve` exception never reached, contradicting § 10.1's § 2.4 bullet.
+
+  - title: The fold's "markers need `arc edit` first" rule reached § 8's removal remedy but not `--resolve`'s own refusal over a conflict shown with markers
+    severity: minor
+    locus: >
+      § 8 "A file held by a stored conflict" (the rule); § 6.1's `--resolve` bullet; § 10.1 (no write-back § 6.5 bullet).
+      Code: `explicitResolutionMarkerRefusal` (save-markers.ts:19-20).
+    evidence: >
+      Write-back § 6.5 says "A conflict this checkout shows with markers refuses, naming them".
+      `selectProjectionResolution` matches stored marker sets (`markers?.sets ... shows === "stored"`), and the send
+      refuses with "Resolve the shown markers by hand and remove their controls and resolve-by-hand line, then save
+      again." For an archived file that is not opened, § 2.1 lays the file read-only. The fold added "`arc edit` first,
+      since the file lies read-only" to the removal remedy only. § 10.1 carries no § 6.5 amendment for this refusal's
+      remedy.
+    rationale: >
+      A person who runs `arc save --resolve` with a marker token, as § 6.1 now invites for archived files, is told to edit
+      a read-only file by hand. The file's own `arc edit` notice line (§ 2.2) recovers them, so the cost is a detour, not
+      a loss. Even so, the rule the fold introduced has a second remedy site it did not reach. Correction: name
+      `arc edit <path>` first in this refusal for an archived file not opened, and record it as a § 10.1 amendment to
+      § 6.5.
+    fails: propagation and completeness — a remedy site governed by the new § 8 rule was missed.
+
+  - title: The re-asserted complete list ("Three things rest on `arc save` reading the whole archive") still omits new archived files made without `arc edit`
+    severity: minor
+    locus: Introduction, "Three things rest on `arc save` reading the whole archive, and move with it or stay with it".
+    evidence: >
+      The Introduction defines the whole-archive read as both the walk of `completed/` and the read of every partition.
+      At 9444325fe8 the walk is engine-start.ts:41's `mode === "save"` filter, and it is what adopts a new file under
+      `completed/` (write-back § 8.4 "A new file there adopts ... the same way"; § 15.1). Under this design such a file
+      moves to `arc edit` at a new path, `arc sync`'s report and the removal refusal (§ 7.2, § 8, § 11 item 3,
+      Alternatives "`arc save` walking the archive's folders for new files"). The list's second bullet covers only edits
+      written "through the read-only mode". Creating a file needs no forced write, since the lay mode is a file mode. A
+      grep of `loadProjectionGroups(` and `=== "save"` at 9444325fe8 finds no other dependency the list omits:
+      `adoptionRetries`, `clearAcceptedMarks`, aside-copy recovery and the history retry are each handled in § 5 and
+      § 6.1.
+    rationale: >
+      The omission predates the fold, but the fold restated the count and made the list's completeness a changed claim.
+      Every operative section handles new files, so nothing is mis-built, and the severity is minor. A fourth bullet, or
+      wording such as "Among what rests on ...", closes it.
+    fails: propagation and completeness — a changed complete-list claim that is incomplete.
+
+  - title: § 3.3's new refusal names the error class as the actor that deletes, but deletion is an opt-in of the lock wrapper; two new citations name symbols that exist only at 9444325fe8, without the spec's § 12 mark
+    severity: minor
+    locus: >
+      § 3.3 "An archive partition that does not hash to its name ... deletes the partition ... (`ProjectionPartitionMismatch`,
+      `index-memory.ts`; ...)"; Introduction "(`unsettled`, `index-file.ts`)".
+    evidence: >
+      At 9444325fe8, `ProjectionPartitionMismatch` (index-memory.ts:23) only signals. The deletion is `runLeased`'s
+      `options.invalidatePartition` branch (lock.ts:140-146). `ProjectionLockOptions.invalidatePartition` is optional,
+      and each caller opts in (engine.ts:73, save-changed.ts:32, spawn-materialization.ts:55; engine-end.ts:45
+      conditionally). Without the deletion the partition stays present. `readPartitions` checks only presence
+      (index-file.ts:132-135), so a retry's start would not rebuild, and `arc edit` would refuse again. Separately,
+      neither `index-memory.ts` nor an `unsettled` in `index-file.ts` exists at this checkout's HEAD. The pre-fold text
+      marks code that exists only at 9444325fe8 with "§ 12" (for example "`prepareMaterializationFile`
+      (`materialization-file.ts`, § 12)"), and the new citations do not.
+    rationale: >
+      The text binds the behavior ("deletes the partition"), so the claim holds once the actor is found, which makes it
+      minor under Name the actor. The deletion is what makes "naming a retry, whose start rebuilds the index" true, so
+      the citation should point at the `invalidatePartition` opt-in, which `arc edit`'s second lock must pass.
+    fails: behavioral grounding — the actor is mis-named for a load-bearing step, and code that exists only at 9444325fe8 is cited without the § 12 mark.
+
+withstood:
+  - "F1 closes. The Introduction's claims hold at 9444325fe8. `selectProjectionResolution` calls `loadProjectionGroups(index, \"all\")` and searches `notices`, `unshown` and stored marker sets. `unsettled()` (index-file.ts:75-78) counts neither `markers` nor `notices`, so a shown conflict leaves its partition unmarked. § 6.1's 'opened or not ... even unedited' is what `writeBackProjectionFiles` and `checkFileAtPath`'s `resolving` branch do. Goal 1, Goal 4, § 10.2's § 3.1 and § 16.3 bullets, Performance and Success Criterion 8 carry the exception consistently. Routing markers to `arc edit` rather than `--resolve` matches write-back § 6.4 (markers replaced by text resolve) and § 6.5 (`--resolve` refuses a conflict shown with markers)."
+  - "F2 closes, and 'naming a retry, whose start rebuilds the index' holds at source. `readPartitions` checks that every partition named in the header is present, and a missing one makes the start's read `unusable`, which leads to a full materialization (index-file.ts:111-116, 132-135; engine-start.ts:63-68). Worktrees § 3.1 deletes the partition and never the header, so the header goes on naming the missing partition. A target holding markers or an edit would be withheld by that rebuild, as for any rebuild. Success Criterion 4's 'retry that then succeeds' assumes an unedited target, which is the natural test."
+  - "`arc save --resolve` meeting a mismatched unmarked archive partition is not stated in § 6.1, but it is bound. `bindResolution` runs inside `startUnderLease` under `withProjectionLock(..., { invalidatePartition: true })` (engine.ts:72-73), so worktrees § 3.1's general rule deletes the partition and skips the start, and `projectionStartRefusal` makes `arc save` refuse. The first retry then passes a null index to `bindResolution` and refuses as unmapped before the rebuild completes (engine-start.ts:57). That behavior already exists at 9444325fe8 for any unusable index; the fold did not introduce it."
+  - "§ 6.1's 'opened or not' sends a forced edit in a subject that is not opened as the resolution. This is not a finding. It matches write-back § 6.5 ('edited by hand first, the text is the resolution'). The person names the conflict, so this is not the unattended publication the Alternatives reject. The forced-edit removal remedy (`arc edit` then `arc save`) publishes the same edit anyway. Goal 3 and § 11 item 1 do not list this pickup, but nothing is lost."
+  - "F3 closes. § 3.3's 'a path in another checkout names running `arc edit` from the checkout that holds it', § 8's 'run in that checkout' on the forced-edit and new-file bullets and the closing line, and Success Criterion 5's 'the removal run from another checkout among them' follow worktrees § 12.2's pattern ('`arc save` run there'; 'the removal or release run from that checkout'). The less specific summaries in Goal 3 and § 10.1's § 8.4 bullet do not contradict § 8."
+  - "§ 8's conflict bullet inherits write-back § 6.4's hold scope. For another person's archived file, `--resolve` would refuse on rights and name the owner. Whether § 6.4 or worktrees § 12.2 holds a teammate's removal over a conflict on someone else's unchanged archived record is defined upstream, not by this fold. The primary may want to confirm that scope before the team-scale build."
+  - "The other changes hold. No line exceeds 120 columns. Heading, list and blockquote line starts match between versions apart from the stated additions. Renumbering Success Criteria 8–11 to 9–12 leaves no dangling reference: inside the spec, only Success Criteria 1 and 2 and worktrees' Success Criterion 4 are cited, and nothing under .arc/ outside .arc/user/ cites this spec's criteria."
+
+verdict: >
+  Fix check at fold scope. F1, F2 and F3 each close at source. There are four minor findings and no critical or major one:
+  two propagation misses of the folded rules (the `--resolve` exception in § 10.1's § 8.4 and § 15.1 bullets and § 6.1's
+  lead; the `arc edit`-first marker remedy in `--resolve`'s own marker refusal), the restated "Three things" list still
+  omitting new archived files, and § 3.3's deleter citation. Runner: independent. I did not author or work on the artifact,
+  and the fix account was taken only as the fold-scope input. Files loaded from .arc/user/:
+  .arc/user/andrew/projection-team-scale/adversarial-review/bc87703092f5c2163af8b066f9d96eecfbdf3fd26931e7f752a8bd361155e014.md,
+  .arc/user/andrew/.internal/reviewed-versions/projection-team-scale/6df6fd93a3f7090df9c89d82a7d24e967e4a173bb9017b08cbd01e7b0db518b9.md,
+  and .arc/user/andrew/.internal/reviewed-versions/projection-team-scale/d353b481f26f3d603e1a5da66dcef4036d86594f8e921e6326532a2b7605e2ee.md.
+  The other files in those folders were listed by name only. Source at 9444325fe8 was extracted with `git archive` into
+  the session scratchpad, outside the checkout. Of the substrate spec, ADR-035, the cohort document and the narrowed-views
+  draft, I searched only the sections the fold touches. None of them has a site the fold governs.
+```

@@ -1,0 +1,94 @@
+findings:
+  - title: 3.2.a's new bullet deletes runResume's in-place arm, but the dormant `arc start --here` resume arm also calls it
+    severity: major
+    locus: tasks 3.2.a, bullet "`runResume`'s in-place arm, which only that branch reached: `ResumeInPlaceParams`, the in-place worktree operation, and the result's `inPlaceCheckoutPending`", and the two roundtrip in-place cases added to its Tests bullet (F5/F10 fold)
+    evidence: |
+      - handlers/start.ts:182-187 (8dcf8562e3) sends store-backed checkouts to `handleStoreStart` and returns. The in-repo path's `resume()` (:826) calls `runResume(..., { name: wuName, inPlace: true })` (:840-851) for `arc start <parked> --here`. The same call sits at 9d7f885774:851.
+      - unit/handlers/start.test.ts:587 expects `mockRunResume` to be called with `{ name: "widget", inPlace: true }`.
+      - unit/work-unit/verbs/park-resume.test.ts:638-679 drive runResume's in-place arm directly, and 3.2.a does not list them. The roundtrip cases it does list (:297, :444) are the same library coverage. The roundtrip's spawn case also asserts `inPlaceCheckoutPending` is false (:286).
+      - Spec § 1 and § Non-Goals keep code that a dormant arm also reaches, "among it `runResume`". The notes' new sweep bullet exempts what "dormant code § Non-Goals keeps reaching".
+    rationale: |
+      Followed as written, removing `ResumeInPlaceParams` and the in-place op fails `typecheck` at start.ts:851. The task then cannot pass its commit gate unless the executor also deletes start's in-repo `--here` resume path, which § 1 keeps. The two listed roundtrip cases test retained dormant library code, which the notes say stays.
+      Fix: drop the bullet and both roundtrip entries. Keep `handleResume`'s `--here` branch removal and its lifecycle-verbs case.
+      This is the fold's own extension: pass 1's F5 named no 3.2.a site. I grade it major, not critical, under pass 1's calibration: the commit gate's type check stops it inside the plan.
+    fails: behavioral grounding (false "only that branch reached"); new failure (wrong instruction, the task cannot pass its gates as written)
+
+  - title: The new stand-in rule reaches only target resolution; other park stand-ins that are the sole tests of live shared code are still listed for deletion
+    severity: major
+    locus: notes § Removal rules (the stand-in bullet); task 3.1.c Tests ("park's cases in … `dispatch.test.ts`, … `lifecycle-executor.test.ts`") against its new bullet ("only as a stand-in for shared target resolution")
+    evidence: |
+      - unit/work-unit/lifecycle-executor.test.ts:338 "rejects a non-creation verb against a nonexistent slug" calls `executeTransition` with `verb: "park"`. It is the only test of lifecycle-executor.ts:908 ("has no edge from a nonexistent work unit"); a tree-wide grep finds no other.
+      - :544 "rejects before any mutation when a required leg operand is missing" relies on park@Planning's relocate leg. The other inputs-stage cases test other conditions: :719 a missing side-effect handler (publish), :824 a soft field (publish), :917 a branchOp mismatch (deactivate). Rows at lifecycle-transitions.ts:488 and :499 also declare relocate legs and could stand in.
+      - dispatch.test.ts "spans every valid from-state for a multi-source verb" and "orders groups by the verb's valid from-state order" use park as the multi-source example. `abandon`, in the same file, has five from-states.
+      - `executeTransition` is called from the store arms (activate-deactivate-store.ts, publish-store.ts, abandon-store.ts, reopen-store.ts), so it is live shared code.
+    rationale: The fold added the rule but applied it only to the resolver and `selectVerbTarget` cases. 3.1.c still lists these sole-coverage cases alongside park's own, so an executor following the list deletes them. That is F4's failure mode moved to the executor and candidate listing. Fix: name each case in 3.1.c's stand-in bullet with a surviving verb.
+    fails: propagation and completeness (the fix's rule never reached governed sites); closure (F4 only partly closed)
+
+  - title: 3.6.a leaves the new task's placement open, and the natural placement makes the task list malformed
+    severity: minor
+    locus: 3.6.a, "each fixture task list gains a completed parent task (``### `[x]` **1.1 Verification**``) … an assertion on the recorded value follows it"
+    evidence: |
+      - The fixtures write "# Task List: Example\n\n- [x] Verification complete\n" (integrate-base-movement:218, publication-spine:80 and :105, publication-post-ready-pass:64).
+      - With the heading placed above that line, scanner.ts:145-150 returns malformed ("anonymous checkbox … appears inside parent task"). `resolveLastCompletedTask` (cursor.ts:255) then finds nothing, `readLastCompletedWork` returns null (publish.ts:252-266), and publish rejects (:455-459).
+      - Appended after the line, or replacing it, the heading scans as a completed parent with no phase needed (scanner.ts:46, 124-130) and yields "Task 1.1 — Verification".
+      - None of the three suites asserts the recorded Last Completed value; their metas carry `lastCompleted: "verification"`.
+    rationale: Inserted under the title, the obvious spot for a task, the heading makes publish reject in all three suites. The mandated E2E run surfaces this, so execution converges. Say "replaces the checkbox line", and drop or locate the assertion clause.
+    fails: new failure (latent executability); closure (wording precision)
+
+  - title: 2.3.a and the notes cite a precedent that writes none of the records the rewrite must produce
+    severity: minor
+    locus: 2.3.a first bullet; notes § Removal rules ("as `fixtures/native-frontline-review.ts` does")
+    evidence: |
+      - native-frontline-review.ts binds ports, takes its admission from review-mapping.ts, and records one pending frontline attempt through `inFlight`. It writes no evidence, decision, or approved-disposition record.
+      - Surviving actors that do: fixtures/native-local-review.ts runs `prepareLocalReview` over stored outcome, evidence, and decision ports. fixtures/native-review-approval.ts composes approved dispositions as evidence (`composeReviewDispositionRecord`), and family-ports.ts:43 binds `dispositions: evidence`.
+      - `bindNativeReviewPorts` throws unless the store is off-branch. ReferenceBackend reports `stateOffBranch: true` (reference-backend.ts:21). It also needs a `GitCommonStatePublisher`, which today's memory-harness helpers lack.
+    rationale: The value source is now named and can be executed, so F6 is closed in substance. The cited actor does not demonstrate it, though. Naming the two fixtures above would bring the 21 files to one shape.
+    fails: behavioral grounding (precedent claim)
+
+  - title: 5.6 says `--ci` adds the integration and E2E tiers but omits the portability tiers it also selects
+    severity: minor
+    locus: task 5.6, second bullet
+    evidence: arc-checks.yml declares `test:portability` and `test:portability:macos` with `gate: merge, ci_only: true`. lib/checks/selection.ts:94 selects every ci_only check under `--ci` (cli.ts: "Include CI-only checks and apply no fixes"). local-vitest-runner.ts:374-376 runs both locally with no platform refusal.
+    rationale: I did not show that either tier fails. The account of what the run covers is incomplete, so this is wording only.
+    fails: behavioral grounding (incomplete tool-behavior account)
+
+  - title: Residue in the new sweep rule and in 3.6.a's expanded live-text list
+    severity: minor
+    locus: notes § Removal mechanics (the sweep bullet); 3.6.a "Live text that names a removed option"
+    evidence: |
+      - The sweep removes a kept symbol with no production importer "unless dormant code § Non-Goals keeps reaching it". After 3.1, 3.4, and 4.1, `resolveWriteContext` and `classifyPathSurface` keep only lib/git/write-context.ts and the lib/git/index.ts re-export. Notes § Removal rules and spec § Non-Goals keep the guard anyway, so the literal sweep conflicts with them.
+      - handlers/lifecycle.ts:1398, `handlePublish`'s doc comment in live code, names `--last-completed`. The expanded list names `handleActivate`'s comment but not this one.
+    rationale: The specific statements prevail, and the § 1 reference search finds the comment. This is coherence residue.
+    fails: propagation and completeness
+
+withstood:
+  - F1 core holds at source:
+      - Every built-CLI call sets ARC_IN_REPO_STORE (e2e/helpers.ts:28-35), and no test drops it.
+      - `arc check gate merge --ci` exists.
+      - `test:file` resolves through vitest.config.ts, which includes the e2e project, and e2e global-setup calls `ensureTestRuntime`, so the notes' per-task E2E runs work.
+      - In ci.yml, the E2E job runs on pull requests.
+  - F1/4.3.b: integrate-base-movement:450-487 is the case that runs checkpoint.ts:1393-1397's `arc base merge … --regenerate-roadmap` continuation. Its twin at :571 asserts only the offer. The :379 continuation is a checkpoint, not a base merge.
+  - F1/3.6.a and 3.5:
+      - The activation case's base-branch refusal exists only in the in-repo arm (activate-deactivate.ts:138), so dropping the case is right.
+      - The `--task` CLI uses are the five listed integration files plus `reopen --task`, which stays.
+      - decompose-dormant:33-37 is the help listing 3.5 names.
+  - F2: manifest `corpus.repoRootDelta` lists arc-lane-attestation.yml. Among the isolated-list files, only off-branch-write-context.test.ts is deleted, and lifecycle-verbs keeps over 20 `vi.mock` calls.
+  - F3: classify-change.test.ts has separate `planning-lane` (:96) and `lane` (:199) blocks, and decompose-v3:2414 runs both commands.
+  - F4 as scoped: `deactivate` is context-defaulting (dispatch.ts:38, :62) and acts from Active (lifecycle-transitions.ts:399-401). `resolveVerbTargetOrReport` branches only on DISPATCH_MODE (lifecycle.ts:191-196), so the moved assertions hold.
+  - F5 other sites:
+      - `runUserInboxRemove`'s only caller is user.ts:434, and its types are used only in inbox-remove.ts.
+      - `removeCurrentInboxEntry` is still called at errand.ts:1356 and :1408.
+      - `buildCohortMembership`'s only caller is cohort-live-context.ts:46.
+      - `isArchivalTriggeredWithDescendants` stays in use in archive.ts.
+  - F7: `fetchRefRemote` (fetch.ts:33-39) and `find -mindepth 3` are correct.
+  - F8: the remote-restart literal is at :148.
+  - F9: 1.2's readers all route through discovery-exclusions (engine-walk:29-40, removal-residual:47 and :61, desired-paths:115, admission-check:22, materialization:104 via `laidProjectionPaths`). codec.ts:50 calls `storedKeyProblem`. No other hard-coded `*/.internal` rule exists.
+  - F11–F16:
+      - The source sites match: user.ts:885-896; the three `teardown --force` comments at :454 (park row), :636, and :676; active.ts:53-58; errand.ts:323-328.
+      - The rewritten matrix row takes the same in-repo literal-title path as stdin; only `stateOffBranch` checks for an ID.
+      - `parkAndShip` (:204) is the only use of `runPark` there, and `PARKED` sits at park-resume.test.ts:259.
+      - Also confirmed: pre-commit-state-deletion:49, `HOOK_COMMANDS` :28, README :76 and :102 in both copies, roadmap-regeneration-assert.test.ts:258, review-gate-workflows:270 and :297.
+      - Spec Goal 5 and criteria 2 and 7 match the notes' record, and every line is within 120 characters.
+  - Limitation: `arc-offload` (notes § Removal mechanics) is a host tool that the supplied context does not define. I did not ground it.
+
+verdict: Fix check at fold scope. F1–F3, F5 apart from 3.2.a, and F7–F16 close; F4 and F6 close only partly. The fold adds one major defect (3.2.a deletes runResume's in-place arm, which `arc start --here` still reaches) and one major propagation gap (the stand-in rule), so the plan is not ready to execute until both are fixed. Kept versions were available, and the diff was derived from them. Source read at 9d7f885774 and 8dcf8562e3. Runner: independent. No session files loaded; I also read the work unit's meta file, which the brief did not name, for its state only.

@@ -1,0 +1,75 @@
+# Adversarial review passes
+
+## Design review — pass 1 — 2026-11-17
+
+- Artifact: `draft-cutover-decompose-removal.md`.
+- Reviewed SHA-256: `5716dfbda57d4c3b11c815bdfcbe7b0dc522d752330433e66dc880d3be9bf364`.
+- Evaluator: fresh reviewer agent `/root/draft_review_1`; runner independent, no author-side session files loaded.
+- Rubric: draft readiness, design proportionality, design audit, and source grounding at artifact scope.
+- Prompt: `adversarial-review/46e0d028ad315b38ff525dba39a788589380d1249b231a2df500f771dac77be5.md`.
+- Launch message: `adversarial-review/b14fd8d2b6c3a3411747b37ae5dff1475b4688fcf25ef9d97fd4deed0a5e4118.md`.
+- Report: `adversarial-review/2e330745c0dc9609599c84dfd66645293c83cc83b88af62bb7009b3e9ab5b0b8.md`.
+- Reported findings: 0 critical, 0 major, 0 minor. No dispositions or folds.
+- Primary spot checks: the PM inventory boundary, live store dispatcher, protected content/render imports, and the
+  sibling-owned option refusals match the report's external claims.
+- Response performance: no changes required; no fix check offered or pending.
+- Stop reason: converged; the Light allowance of one complete pass is exhausted.
+- Capture approval: pending. No commit or stage-pointer advance authorized by the review request.
+
+## Spec review — pass 1 — 2026-11-17
+
+- Artifact: `spec-cutover-decompose-removal.md`; upstream: `draft-cutover-decompose-removal.md`.
+- Reviewed versions: spec `6112f7c3e1d5d6718dc927c3a69f8f966015706d567b2f348b29ac23e1e75d45`;
+  draft `5716dfbda57d4c3b11c815bdfcbe7b0dc522d752330433e66dc880d3be9bf364`.
+- Evaluator: fresh reviewer agent `/root/spec_review_1`; independent; no author-side session files loaded.
+- Rubric: proportionality, design audit, and outline spec review including source grounding at artifact scope.
+- Prompt: `adversarial-review/de428159d6f227e70b36f9a385d6c44f93c584c4622d6bd9918d7d793f4a6634.md`.
+- Launch message: `adversarial-review/3d766ae1588701e5ec54c5a72884101f0105fa8b472e3489a57825ef19294fdf.md`.
+- Report: `adversarial-review/f479823801cfe3834b18390bf47ab398b45158ec8aaf951db1d143caef1b553c.md`.
+- Findings: 0 critical, 1 major, 0 minor. F1: input-schema cleanup has conflicting ownership.
+- F1 verification: current adjacent spec Non-Goals, boundary rule, and exposed-options clause assign input-schema
+  fields and mappings to exposed-option removal; our Decision 3 and draft scope assign them here. The schema,
+  command registration, store refusals, and command-input inventory tests establish the command-input boundary.
+- F1 origin: original reviewed specification and its inherited draft boundary.
+- Proposed action: FIX (local correction), pending approval. Reserve input-schema fields/mappings and the handler
+  branches exclusive to removed input to exposed-option removal; retain old renderer/routing residue here. Propagate
+  the corrected ownership through both our spec and draft, including its inbound disposition and assumption wording.
+- No finding-driven edits performed. Proposed independent fix check is pending Owner direction.
+- Complete-pass allowance: Light, 1; exhausted. Stop reason: cap-exhausted if the proposed material fix is approved.
+- Stage approval and finalization: pending. No additional pass authorized.
+
+### Approved F1 response and independent fix check — round 1 since spec pass 1
+
+- Owner approved the F1 local correction and one independent fix check.
+- F1 action performed: corrected ownership in draft Scope, its dated decision, assumptions, and inbound disposition;
+  spec Decision 1, Decision 3, and scope exclusions. Table alignment is the only mechanical extra change.
+- Author fold grounding: corrected claims agree with the current adjacent spec's Non-Goals, boundary rule, and
+  exposed-options clause; source schema/registration and command-input inventory support the input boundary.
+- Fix-check reviewed versions: draft before `5716dfbda57d4c3b11c815bdfcbe7b0dc522d752330433e66dc880d3be9bf364`,
+  after `e73341ea535a32278db784e38941370b318c4d307dc8c7296828e37119e162b4`; spec before
+  `6112f7c3e1d5d6718dc927c3a69f8f966015706d567b2f348b29ac23e1e75d45`, after
+  `1e229b725ee53bd615cbcfa894cf2c68eeb1ecaae0c502237efe6603232a1e76`.
+- Prompt: `adversarial-review/70cf7c338a3181e5c96d3a50719fb5e0419a38ac83b236c0c8b334af09ee9180.md`.
+- Launch message: `adversarial-review/9c1a364975e0c23ab2e5d910706f9d62e2b6c4c507252918ec50fd0b99c0f5f6.md`.
+- Report: `adversarial-review/231f113af53179f5227532be1bb337093506c7be4abb655376669ad75fd08611.md`.
+- Evaluator: fresh reviewer `/root/spec_fix_check_1`; independent, no author-side session files loaded.
+- Findings: 0 critical, 0 major, 0 minor; F1 closed at fold scope. No further folds or fix-check round required.
+- Primary spot checks: compared complete correction diffs and current adjacent boundary; checked schema fields,
+  mappings, inventory assertions, and surviving bare-finish dispatch. Current hashes match the reviewed after copies.
+- Checks: increment passed, formatting the draft tables; selection feedback found no files. Direct Markdown,
+  wrapping, and link checks passed separately for each corrected artifact; diff whitespace check passed.
+- Post-settle reread: corrected outline retains reader independence, binding completeness, and coherent decisions,
+  exclusions, prerequisites, survivor protection, and success criteria; no further edits.
+- Response performance: complete. Fix-check permission consumed by this one round; no successor pass authorized.
+- Trend: spec pass 1, 1 major -> fix check round 1, 0 material findings. The full pass retains its original count.
+- Complete-pass stop reason: cap-exhausted. Recommend advancing the locally corrected design after the clean fix check.
+- Gate 1 approval of the corrected spec and Gate 2 finalization remain pending; no commit or draft retirement done.
+
+## Spec finalization
+
+- Owner approved the corrected specification as correct and explicitly requested finalization followed by handoff
+  for task generation in a fresh session. These directions authorized Gate 1 and the named Gate 2 actions.
+- Finalization commit: `31045ef628`. The spec preserves binding design; notes retain supplemental flip-task
+  evidence pointers; the draft is retired; the meta selects `generate-tasks` and retains Light classification.
+- Independent spec pass 1 remains recorded with one major finding, resolved by the approved local correction and
+  the independent no-finding fix check. No additional review was invoked.

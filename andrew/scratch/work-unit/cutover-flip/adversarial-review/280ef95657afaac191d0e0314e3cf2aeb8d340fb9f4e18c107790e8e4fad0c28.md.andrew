@@ -1,0 +1,188 @@
+```yaml
+findings:
+  - title: The Errand branch suffix (§ 4.8) misses review readiness's exact branch checks, so `arc errand merge` refuses every suffixed Errand, the canary included
+    severity: major
+    locus: "§ 4.8 lines 373-377, \"The exact-match checks change with the builders: an Errand record's branch validation ... and resume's recorded-branch check\"; § 9.11 lines 1063-1064 (Errand canary through `arc errand merge`)"
+    evidence: >
+      `scripts/review-gate/readiness.ts` `identityFacts` (lines ~261-286) runs for every vehicle. For `vehicle.kind === "errand"`
+      it splits the PR head branch and raises `errand-branch-mismatch` unless the second segment equals `vehicle.slug` with no tail.
+      `storedWorkUnit` is set only for `work-unit` vehicles (line 816), so the `branchToWorkUnitSlug(headBranch) !== vehicle.slug`
+      check (`vehicle-branch-mismatch`) also runs for Errands. `branchToWorkUnitSlug` (`lib/work-unit/work-unit-slug.ts`) returns
+      everything after the first slash, so `chore/foo-1a2b3c4d` yields `foo-1a2b3c4d`, not `foo`.
+      `scripts/integration/errand-merge-composition.ts` builds the merge-lock request with `vehicle: { kind: "errand", slug }`
+      (line 240). `errand-merge.ts` calls `releaseLock` (line 749). In `merge-lock.ts`, `release` has `gatesReadiness: true`
+      and the readiness gate runs before the `lock === "none"` exit (lines 239-244). This repository sets `merge.lock: draft`.
+    rationale: >
+      From the flip, every Errand's head branch is `<type>/<slug>-<suffix>`, so both facts fire and the merge refuses. The spec
+      lists only two sites as the complete set of exact-match checks that change. The canary would surface this, but under § 9.11
+      it would then need an Owner-directed merge of its own fix. The suffix change must also cover `identityFacts`, with a test.
+    fails: "source-grounding propagation (an incomplete list stated as complete: a governed site the rule never reached); spec-review binding completeness"
+
+  - title: Perturbation 4 compares two independent imports by tree ID, but the import mints random UIDs, so the check cannot pass and does not test what § 13.4 says it establishes
+    severity: major
+    locus: "§ 9.3 item 4 lines 946-947; § 13.4 lines 1301-1305, \"perturbation 4 is what establishes it\" and \"identical `refs/arc/*` trees, compared by tree ID; a difference fails Stage 2\""
+    evidence: >
+      `bindOwner` (`lib/store/ref/import/source.ts`) assigns each work-item and cohort owner `randomUUID()`. `appendImportLineage`
+      mints origins with `randomUUID()`, and `transientReference` gives Errand records a fresh UID. Ref names embed the UID:
+      `refs/arc/work/<uid>` and `refs/arc/cohort/<uid>` (`FAMILY_REGISTRY`, `lib/store/registry.ts` lines 165-166). Separately,
+      `composedMetaSource` (`lib/store/in-repo/meta.ts`) returns `undefined` when the selected record has no source path, and
+      `readImportSource` has no explicit refusal for `location-ambiguous`.
+    rationale: >
+      Two imports of identical input on two copies produce different ref names and trees, so Stage 2 fails deterministically.
+      The stated repair ("fixed in the import") would wrongly change the import, when the comparison is what is wrong. The
+      perturbation plants no work unit whose copies disagree, so it never exercises the refusal § 13.4 says it establishes. It
+      also gives no way to make Git enumerate branches "in opposite orders" without changing the inputs: branch names are
+      recorded in links. A correct check needs a UID-normalized comparison (each UID mapped to its owner's slug or path), a
+      planted disagreeing copy that must refuse, and a stated way to reverse the order.
+    fails: "design-audit efficacy (mechanism validity of a named check); spec-review binding completeness (verification cannot validate § 13.4 as written)"
+
+  - title: Branches no checkout holds, and Candidate or boundary records a branch added, carry tracked state past the window with no step
+    severity: major
+    locus: "§ 10.6 lines 1183-1188 (\"Each checkout, in turn: deletes its own copy of a Candidate or boundary record that differs from main's, and its own `.arc/active/` files\"); § 15 lines 1363-1365; § 10.1 line 1085 (\"paused at a task boundary\"); SC 4 lines 1608-1610"
+    evidence: >
+      Pre-flip pausing is `arc park`, which keeps the branch and removes the checkout. The import reads a parked unit's records
+      from its branch tip (`readImportParkedSources`, `resolveImportBranchTip`, `lib/store/ref/import/parked-source.ts`), so that
+      tip still tracks the unit's `.arc/active/` files after the window. § 10.6 acts only on checkouts. Candidate records are
+      first added on the work branch at verification (for example, the `chore(arc): verify projection-write-back` /
+      `verify cohort-identity-verbs` commits add `.arc/system/.internal/candidates/<slug>.json`). `main` lacks such a record until
+      the branch lands, so merging `main` after the deletion commit raises no modify/delete conflict. § 15 frames the Candidate
+      deletion purely as conflict avoidance ("each a modify/delete conflict").
+    rationale: >
+      A paused unit materialized after the flip checks out a branch whose flat `.arc/active/` files sit at projected paths where
+      no record is laid. They are withheld, and the persist and release steps refuse over them. A verified-but-unlanded branch
+      keeps its Candidate record tracked through its merge of `main` and re-adds it to `main` when it lands. That breaks SC 4's
+      "no tracked file ... in `.arc/system/.internal/candidates/`" and § 5.4's "missed reader fails on the missing folder". Two
+      engineers would read "differs from main's" differently. The step should apply to every live branch, held or not, and
+      delete every tracked file under the three roots and `.internal/{candidates,transitions}/`. Stage 2 should carry a parked
+      unit and a verified-but-unlanded branch.
+    fails: "design-audit efficacy (failure mode unaddressed for a record kind crossing the merge); spec-review binding completeness (selection ambiguous)"
+
+  - title: Checkouts on other machines have no window steps, the guard does not reach them, and § 3.2's remedies misdirect there
+    severity: major
+    locus: "§ 10.1 lines 1095-1101 (other machines' notes, disk-only files, review); § 10.6 lines 1181-1199; Compatibility lines 1579-1582 (\"Other machines take the flip by fetching, merging `main`, and pulling state\"); § 3.2 lines 275-281; § 13.1 residual lines 1266-1267; § 17.3"
+    evidence: >
+      `storeImported` (`lib/store/store-imported.ts`) seals only when `refs/arc/project/registry` exists in the local common dir
+      or store directory. Another clone gets that ref only by fetching `refs/arc/*`. `remote.origin.arc-state` is per-clone
+      configuration (`readRefDesignation`). The recompute compares only this machine's worktree `HEAD`s, personal digests, and
+      `origin/main`'s tip (§ 1.3, window-tooling draft § What the check records). § 3.2's refusal names "import from the
+      pre-flip build, or set the override" as its remedies.
+    rationale: >
+      § 10.1 assumes other machines hold work, but after the merge the spec gives them only "fetch, merge `main`, pull". It omits
+      § 10.6's deletion of the checkout's own tracked records before the merge, workspace and identity-root removal, marker
+      binding, and designating the state remote. Concrete consequences:
+      (a) An other-machine checkout that merges `main` still tracks its own `.arc/active/` files and has no local registry ref.
+      The flip build refuses and names "set the override", which selects an in-repo implementation that is unsealed there, so
+      its writes go silently to tracked state nothing reads.
+      (b) Until that machine fetches the registry ref, its pre-flip build writes tracked state and notes with no seal: the
+      silent loss the guard exists to prevent.
+      (c) A push from another machine to a live branch between the import and the merge is never imported and is deleted by
+      that branch's § 10.6 step 1, and nothing the recompute compares observes it.
+      § 17.3 names only another machine's notes ref as a residual.
+    fails: "design-audit efficacy (Goal 2, nothing lost across the window, unmet for other machines' checkouts and records); spec-review binding completeness (no enumerable steps for a checkout class the spec contemplates)"
+
+  - title: How CI and routed checks carry the override is unspecified, at heads that need it and at the merged head that must not keep it
+    severity: major
+    locus: "§ 3.1 lines 266-267 (\"a check that runs the checkout's code elsewhere carries the override too\"); § 3.2 lines 283-286 (no suite-wide override); § 10.1 lines 1102-1104 (\"CI passing there and over that head with its deletion commit applied\"); Goal 1"
+    evidence: >
+      `.github/workflows/ci.yml` line 291 runs `node --import tsx packages/arc-framework/src/cli.ts check gate merge --ci --dry-run --json`.
+      `cli.ts` line 2588 registers `registerProjectionHooks` for every command. Its `nativeProjectionInput` builds `createStore`
+      and `initializeProjection` opens the store when `stateOffBranch` is true (`lib/store/projection/engine.ts`). A CI clone has
+      no `refs/arc/project/registry`, and every pre-deletion head tracks state, so under § 3.2 ("A command run in such a
+      repository without the override refuses") every `arc` invocation in the flip PR's CI refuses, from the first commit that
+      flips `createStore` through the window.
+    rationale: >
+      The same workflow file governs the pre-deletion heads (override needed), the post-deletion head that is merged, and
+      `main` afterward. A job-level env var would reach the CLIs that tests spawn, which § 3.2 forbids. It would also land on
+      `main`, where post-flip CI's `arc` runs would use the in-repo store, and no follow-on lists it for removal. A step-level or
+      conditional override is undesigned. Routed checks through the external `checks.runner` adapter likewise need the
+      variable forwarded. Two engineers would build different mechanisms. The spec should state how CI and routed runners carry
+      the override (for example, scoped to `arc` invocations and conditioned on the tree tracking state) and that it is absent
+      at the merged head.
+    fails: "spec-review binding completeness (a precondition of § 10.1 with no defined mechanism); design-audit forward compatibility"
+
+  - title: After the import, a lapsed override in the flip's checkout is unguarded and leaves state the abort does not restore
+    severity: major
+    locus: "§ 3.1 lines 262-271; § 10.5 lines 1155-1160 (\"Without the override, write-back's root hook would materialize the checkout before the merge, writing the clone's exclude entries ..., which every pre-flip checkout would meet after an abort\"); § 13.1 line 1263 (override as enforcement); § 11 lines 1211-1217"
+    evidence: >
+      § 3.2's refusal fires only while no registry ref exists, so once the import has landed nothing refuses a flip-build
+      command run in the flip's checkout without the override. Such a command builds the ref store, projects, and writes the
+      exclude entries once per clone (`spec-projection-substrate.md` § 11.1: `PROJECTED_LIFECYCLE_ROOTS`), plus a projection
+      index under the worktree's `arc-projection/**`. The abort's restore (§ 1.3; window-tooling § The abort's restore) covers
+      `refs/arc/*`, tracking refs, the store directory, `remote.origin.arc-state`, and the hold, not `.git/info/exclude` or
+      projection files.
+    rationale: >
+      The spec names this exact hazard, and its only control in the import-to-merge interval is a per-command environment
+      convention, which agent harness shells do not persist. § 13.1 lists the override as enforcement, but nothing enforces it.
+      A cheap mechanical control exists: key the refusal on the window hold under `refs/arc-window/` as well, or have the abort
+      remove the clone's exclude entries and any projection the flip's checkout acquired. Otherwise the residual should be
+      stated.
+    fails: "design-audit efficacy (failure mode named but unaddressed in the interval; enforcement claim unsupported)"
+
+  - title: § 1.3's prerequisite census is wrong, and it lists a landed member among the four it says have not landed
+    severity: minor
+    locus: "§ 1.3 line 128 (\"Every other `state-storage` member has landed except the four below\") against line 165 (\"`cohort-identity-verbs` has landed\")"
+    evidence: >
+      `origin/main`'s `cohort-storage-projection.md` adds `projection-narrowed-views`, which follows the cutover window and is
+      unlanded, and the cutover follow-ons are unlanded members too. `cohort-identity-verbs` has shipped
+      (`.arc/completed/2026-q4/33_cohort-identity-verbs/`).
+    rationale: "The statement should say the members this unit depends on, three of them unlanded."
+    fails: "spec-review coherence; source-grounding (true in substance, mis-stated)"
+
+  - title: SC 3 and Compatibility attribute § 3.2's refusal to a pre-flip clone, which runs its own pre-flip build
+    severity: minor
+    locus: "SC 3 lines 1606-1607 (\"a pre-flip clone that has not merged refuses as § 3.2 states\"); Compatibility lines 1579-1580"
+    evidence: >
+      Each checkout runs its own build (`node_modules/.bin/arc`, § 3). A clone that has not merged the flip has no § 3.2
+      refusal. What it meets is the sealing guard on writes, and only once the registry ref exists locally.
+    rationale: "As written the criterion is unverifiable or conflates two mechanisms. It should name the build and which mechanism refuses."
+    fails: "spec-review coherence (success criterion vs design)"
+
+  - title: An abort's re-fix of the flip's head is weaker than the invariant that the merged head differs from the verified head only by the deletion commit
+    severity: minor
+    locus: "§ 11 lines 1214-1217 (\"the flip's head is fixed again, merging `main` and passing CI as in § 10.1\"); § 10.1 lines 1102-1108; § 13.1 lines 1251-1252; SC 1 lines 1598-1601"
+    evidence: >
+      After an abort past the deletion commit, the head gains a revert and a merge of `main`. The stated re-fix requires only CI.
+    rationale: >
+      Whether review, verification, and a Stage 2 re-run must be redone at the re-fixed head is ambiguous. § 13.1's invariant
+      and SC 1 do not hold otherwise.
+    fails: "spec-review coherence and binding completeness"
+
+  - title: § 17.2 hands the artifact-kind-list derivation to a member whose draft does not hold it
+    severity: minor
+    locus: "§ 17.2 lines 1476-1481 (\"moves to `cutover-in-repo-removal` (Owner, 2026-11-10)\")"
+    evidence: >
+      `origin/main:.../cutover-in-repo-removal/draft-cutover-in-repo-removal.md` contains no item for deriving
+      `WorkUnitArtifactKindSchema`, `VIEW_KINDS`, or the store kind maps. The register's later share for that row names only
+      pattern deletions.
+    rationale: "The obligation would be orphaned when this spec retires. The receiving draft needs the entry."
+    fails: "source-grounding propagation (governed site not reached)"
+
+  - title: § 13.3's named checks exercise only the check's refusal, not the leases and schema check it lists as enforcement
+    severity: minor
+    locus: "§ 13.3 lines 1286-1293; § 9.3 item 3 lines 944-945 (\"After the quiesce, Stage 2 opens an Errand before the check\")"
+    evidence: >
+      Perturbation 3 and Stage 1's Errand case both plant the Errand before the check. The landing lease
+      (`landImportRefs` with `importTransientDeletes`) and `retireOriginRefs`' kept-tip lease are never perturbed. The
+      after-import case (the guard in `transactTransientIdentities`) is never perturbed either.
+    rationale: "The invariant's interval enforcement is unproven by any named check. Add a post-check perturbation or state the residual as unexercised."
+    fails: "spec-review binding completeness (check named does not prove the stated enforcement)"
+
+  - title: § 13.1 attributes the import's review refusals to `personal.ts`
+    severity: minor
+    locus: "§ 13.1 lines 1259-1260"
+    evidence: "The in-flight attempt and unmapped review-source refusals are in `lib/store/ref/import/review-mapping.ts` (lines 41-42, 79), not `personal.ts`."
+    rationale: "Stale locus; the claim holds."
+    fails: "source-grounding (minor locus)"
+
+withstood:
+  - "§ 3.1's mechanism holds at source: `registerProjectionHooks` builds a store for every command, and `initializeProjection` returns `disabled` when `stateOffBranch` is false, so the override does keep projection off before the import."
+  - "§ 10.5's post-merge order (register closures saved through write-back before the workspace-folder removal) holds. Write-back skips withheld files; only the persist and release steps refuse over them (`spec-projection-worktrees.md` § 2.5, § 12.2-12.3). A pre-flip work-unit marker decodes `current` (`decodeWorktreeMarkerOwnership`), so the flip's checkout does hold a projection."
+  - "The abort's restore covers the import's local footprint. Nothing under `lib/store/ref/import/` writes files, and the only configuration the ref backend writes for designation is `remote.<name>.arc-state`."
+  - "§ 13.3's Errand leases exist as stated. In the designated layout, `landImportRefs` deletes transient refs leased at the tips read, and `retireOriginRefs` deletes origin's ref only at the kept tip, refusing \"advanced after the import read it\"."
+  - "§ 12: `git ls-remote origin` shows no `refs/notes/*`; origin holds only `refs/arc/user/andrew/errands`, matching the local tip."
+  - "§ 14.2: `runStoreArchive` revalidates prospective members' lifecycle records (`held.children` in `records`, `revalidateLifecycleRecords`) and observes the closed cohorts."
+  - "§ 9.4: all six entry kinds declare `ENTRY_CONFIGS`; § 7.2's twelve `unsupported` dormancy cases are confirmed."
+  - "§ 1.3's `projection-team-scale` contract (`arc edit`, read-only archive) matches that member's branch draft as settled 2026-11-10; `origin/main`'s collapse split into `cutover-in-repo-removal` is reflected in § Non-Goals."
+
+verdict: "Not approvable at `detailed` as written: six major findings. Three are window-carry gaps (branches with no checkout and branch-added Candidate records, other machines' checkouts, an unguarded override lapse after the import); the others are an incomplete Errand-suffix site list, a perturbation-4 check that cannot pass, and an unspecified CI and routed-check override mechanism. Runner: independent. No author-side session files were loaded."
+```

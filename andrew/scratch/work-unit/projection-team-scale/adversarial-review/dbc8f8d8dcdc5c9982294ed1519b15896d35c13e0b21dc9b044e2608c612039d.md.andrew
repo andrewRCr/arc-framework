@@ -1,0 +1,64 @@
+```yaml
+findings:
+  - title: A2's admission rule holds an edit the store already accepted when its recording or read-back did not finish, so the "arc save finishes it" remedies loop
+    severity: major
+    locus: E1 (the admission rule; "No index field records a requirement to open"), E0 Held edit, E2 ("finishes only work that takes in no edit"), E6, E8 SC 15 ("after the repair the next command finishes each"); spec § 6.1 opening paragraph; § 10.2's § 12.2 bullet ("which finishes it")
+    evidence: |
+      - Two admitted routes can leave an entry unsettled and unopened while its file still reads changed: a refresh guard that admits a forced edit, and an unopened `--resolve` subject.
+        - If the read-back fails, write-back.ts:471-476 (`pendingAcceptedRecording`) returns `pending` with `pending: true, refused` and `persisted.recording: true`. The guard keeps that state (replace-guard.ts:116, 183-186).
+        - `recordPendingWriteBack` (taken-in.ts:194-198) leaves `stat` and `written` unchanged, so by the racy rule the file still reads as changed.
+      - Under E0 this is a held edit: the entry is a record entry, neither opened nor settled.
+      - The recording only finishes inside the take-in: `sendWriteBack` → `completeWriteBackRecording` (write-back.ts:389-394).
+      - Plain save sends this state to that take-in. A recording skips the clean branch (engine-files.ts:143-151), `readUnchangedProjectionFile` returns null for it (unchanged-file.ts:13-16), and the path goes to `sendFile`. That is the gate A2's rule replaces (engine-files.ts:203; engine-binding.ts:85).
+      - Today, `openingHold` is set only by routes that hold an edit, so this entry finishes: `canRecoverArchiveEntry` (archive-inspection.ts:22-25) and the save gate both pass it.
+      - Several existing remedies for this state name plain `arc save`: removal-files.ts:118-123; recording-state.ts:5-11; spec § 6.1 lists "an unfinished recording" among what `arc save` finishes; § 10.2's § 12.2 bullet says `arc save` "finishes it"; SC 15 says "the next command finishes each".
+      - Other admitted-but-uninstalled outcomes end in the same state: landed-held (write-back.ts:484-491) and refused restage (replace-guard.ts:123-126).
+    rationale: |
+      Read literally, A2 holds bytes the store already accepted until someone runs `arc edit`, and plain `arc save` (the removal check's own remedy) loops. Exempting recordings needs a rule A2 does not state: finish the recorded acceptance without taking in any later edit made over it. Today one take-in call does both. Two competent engineers would build different gates. Dropping the field removed the only thing that told a held edit apart from an accepted edit that is still unfinished. Repair, either way: state that plain save and persist finish an unopened entry's accepted landing without admitting new bytes; or make it a held edit, and amend § 6.1, § 10.2, SC 15, and the recording remedies to name `arc edit`.
+    fails: assess-design-proportionality adequacy-regression; spec-review coherence (E0/E1 against § 6.1, § 10.2, SC 15); source-grounding propagation
+  - title: E5 (fold R4) holds a path whose file is itself a symbolic link, reversing shipped and tested repair of such links with no forward amendment
+    severity: major
+    locus: E5 first sentence; E8 SC 15; E7
+    evidence: |
+      - spec-projection-write-back.md:1366-1371 (§ 9), spec-projection-worktrees.md:479-482 (§ 2.4), spec-projection-substrate.md:661-662: a leaf link reads as a deleted file and is replaced; the removal check and the persist and release steps never refuse over one.
+      - `archiveDestinationRefusal(checkout, path, allowLeafLink = false)` (archive-file.ts:58, 65); repair callers pass `true`: swap.ts:190, swap.ts:266, lay-folder.ts:19, change-detection.ts:103; materialization-selection.ts:27-30 and 44-48.
+      - __tests__/integration/store/projection/swap.test.ts:231, "can replace an archive leaf link without reading its target".
+      - A leaf link is never followed (O_NOFOLLOW, lstat, rename moves the link itself), so E7's "reads follow it" is false for a leaf link.
+      - § 10.1 and § 10.2 do not amend write-back § 9 or worktrees § 2.4.
+    rationale: An implementation following E5 stops `arc sync` repairing a leaf link, makes the removal check answer `unobservable` where write-back § 9 says it never refuses, and breaks an existing test. Fold R4 matched the function's default and skipped its `allowLeafLink` callers. Repair: scope E5 to folders and keep the file-level link as a deleted file per write-back § 9, or record the reversal in § 10.
+    fails: spec-review coherence and grounding; assess-design-proportionality
+  - title: "Its entry otherwise unchanged" contradicts the unsettled entry A2's rule depends on, E4 calls an edit over a settled entry held, and Terms says only an opening admits while E1 also admits `--resolve`
+    severity: minor
+    locus: E1, E4, E0
+    evidence: replace-guard.ts:183-186 (`held`), rights-binding.ts:16-19, swap.ts:345-348 (`yielded`), materialization-file.ts:121-125 all mark pending; restoration selects deleted files whose entries are normally settled (materialization-selection.ts:52-66); E0 vs E1's `--resolve`.
+    rationale: State that a holding route marks the entry pending (unsettled), and align E0 with `--resolve`.
+    fails: spec-review coherence and binding completeness
+  - title: Held edits "stay in their copy", silently dropping substrate § 5.2's put-back; where the path is absent, the named remedy cannot reach the copy
+    severity: minor
+    locus: E1, E4, SC 16
+    evidence: substrate § 5.2 (spec-projection-substrate.md:762-768); swap.ts:253-257, aside-copies.ts:224-229, `putBack` aside-copies.ts:241-278; swap.ts:111-114; removal swap swap.ts:199-200, 243-245; edit-path.ts:80; aside-copies.ts:53-56.
+    rationale: E1 and E4 remove put-back for held archive copies, which § 10 does not record, and in the absent-path case the named remedy does not land the edit. State whether put-back applies to held archive copies.
+    fails: spec-review coherence; design-audit failure modes
+  - title: The companion records annotate only tasks 2.3 and 4.1, but A2 changes behavior that task 3.2 and Phase 3's design-decision line record
+    severity: minor
+    locus: companion records; tasks 3.2 Goal and Phase 3 _Design decisions:_
+    evidence: E6 and E5 change persist and removal answers; task 3.2's Goal and Phase 3's decision line describe the old answers; amend-design.md:306-309, 330-336; task 2.5's refused take-in outcome also needs checking.
+    rationale: Without the line, the task list misstates what 3.2 delivers after A2.
+    fails: task-audit grounding floor; amend-design propagation sweep
+  - title: E1 says a held edit costs "like a file left open", but every command re-plans, restages, and guards its path
+    severity: minor
+    locus: E1 last sentence
+    evidence: refresh-plan.ts:39-41, 49-66; refresh.ts:57-61; materialization-file.ts:107-118; replace-guard.ts:183-186, 95; a file left open costs one partition read and a stat (§ 4).
+    rationale: The claim leaves out a store read, a render, a staged write and its deletion, and a hash, per held edit per command. § 11 has no residual for it.
+    fails: source-grounding behavior check
+withstood:
+  - Fold R1 holds on the main routes; no path found where an unopened held edit reaches the store or is lost.
+  - Both triggers close (round-7 restoration; retirement of a linked opened ownerless entry).
+  - Folds R2 and R3 are closed; R5's § 8 bullet and Terms change are in place.
+  - E5 adds no material cost.
+  - E7's residual stays inside the trust boundary; aside copies and staged files live under the aside root (aside.ts:58).
+  - Removing `openingHold` and `restoreLegacyOpeningHolds` needs no migration; E9's row follows the grammar.
+verdict: Not ready to record. Two major gaps remain (unfinished accepted landings unclassified; E5's leaf-link rule contradicts write-back § 9, worktrees § 2.4, and an existing test), plus four minor coherence and record fixes.
+```
+
+Note: condensed from the hand-back; the full evidence bullets for findings 3–6 and the withstood list are abridged.

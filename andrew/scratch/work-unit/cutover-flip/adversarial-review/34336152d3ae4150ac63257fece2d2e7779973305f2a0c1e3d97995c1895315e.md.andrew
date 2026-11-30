@@ -1,0 +1,191 @@
+```yaml
+findings:
+  - title: The window does not cover merges the host makes on its own; the check scans fewer branches than the draft's stated rule
+    severity: major
+    locus: >
+      Draft L114-117 (Resolved: "every live branch's changes ... land on `main` ... the check refusing any branch that
+      carries such a change"); L484-486 (Ahead of the window: "every live branch's changes to tracked state outside its
+      own work item's records landed on `main`"); L596-603 (the check: "no branch a checkout holds, and no live work
+      unit's branch, changes tracked state"); L561-564 ("the Owner stops every other session"); L517 and L619-620 (the
+      post-import recompute covers "Each worktree's `HEAD` and a digest of its personal files" and the `refs/arc/*` tips);
+      L604-606 (the ancestry check)
+    evidence: >
+      - An Errand session that ends while its merge is still pending runs `arc errand leave <slug> --state
+        awaiting-merge --json` (origin/main `packages/arc-framework/arc/system/workflows/arc/supplemental/run-errand.md`
+        L589-592). That closes its checkout and leaves the PR open.
+      - The grooming lane arms `gh pr merge <pr-number> --auto --<method> --match-head-commit <head-sha>`
+        (`drain-inbox.md` L255-256). Its branch, `chore/<slug>`, is occupied in place in the primary (L205-207) and is
+        released once the primary returns to base.
+      - Neither such branch is "a branch a checkout holds", and an Errand is not a work unit, so L596's refusal never
+        scans them. The L587-590 clause ("every checkout whose marker names ... an Errand is clean") likewise reaches only
+        Errands that still have a checkout.
+      - `main`'s ruleset requires only `ci-ok` (`draft-cutover-tracked-state-removal.md` § The per-check sort). So an
+        armed PR merges as soon as its checks pass, with no session involved.
+      - The draft's quiesce stops sessions (L561-564), and the sealing guard stops writers inside checkouts. Nothing in
+        § The order, § The quiesce, or the check mentions open pull requests or armed auto-merge; a grep of the draft for
+        "auto-merge" finds only the planning-lane prose that the flip removes.
+      - The post-import recompute (L517, L619) re-reads worktree `HEAD`s, personal digests, and `refs/arc/*`, not
+        `origin/main`. A host merge after the ancestry check (L604-606) therefore goes unseen.
+      - The import reads the project's own records, cohort records, project inbox and lineage at the importing checkout's
+        `HEAD` (`readImportSource`, `lib/store/ref/import/source.ts`). A change that reaches `main` after that point is
+        never imported.
+      - `gh pr list --state open` returns `[]` today. That describes the current state only and does not mitigate the
+        gap.
+    rationale: >
+      A grooming or Errand PR that adds a stub or edits a cohort record, merged by the host after the check or after the
+      flip, does one of two things:
+      - it puts tracked files back under a projected root on `main`, which the flip's deletion commit never touched. This
+        breaks the success signal (L180-181), and every checkout's projection then withholds those files;
+      - or it meets a modify/delete conflict, and its content was never imported.
+      Either way the change is lost from the store without any refusal. The draft states the rule as "any branch" and
+      "every live branch" but builds the check narrower. Two engineers would build different quiesces:
+      - freeze merges and require no open PR;
+      - disarm auto-merge and scan every fetched remote branch;
+      - or re-run the ancestry check and the shared-root diff against `origin/main` after the import and before the host
+        merge.
+    fails: >
+      assess-draft-readiness § The bar 1 (divergence: the stated rule and the specified check disagree); design-audit
+      efficacy, failure modes (the host writer is not covered on the irreversible path); source-grounding propagation
+      (the "any branch" rule never reached the check's scope)
+
+  - title: The import moves the primary's identity-root personal files into `scratch/`, but the window removes only workspace folders, so the originals are left where write-back refuses them and the projection withholds them
+    severity: major
+    locus: >
+      Draft L535-536 ("removes its pre-flip workspace folder, which the import has folded into the meta's session context
+      and `scratch/`"); L1232-1241 ("Two window steps follow from the same rule ... each checkout's pre-flip workspace
+      folder under `.arc/user/<id>/<slug>/` maps to no record (`spec-projection-write-back.md` § 9)"); L671-675 (the
+      fix-forward list); L180-181 (success signal)
+    evidence: >
+      - `spec-storage-ref-backend.md` § 10.12 (L3250-3255): "everything else at the identity's root that is not one of
+        ARC's surfaces or kept out ... moves to `scratch/`. So from the flip ... the identity root holds only ARC's
+        surfaces and `scratch/`."
+      - Shipped code does this:
+        - `appendPersonalRecord` (`lib/store/ref/import/personal.ts` L78-82) re-keys every `personal/document` through
+          `importPersonalPath`;
+        - `importPersonalPath` (`lib/store/ref/import/personal-layout.ts`) returns `scratch/${path}` for any root file or
+          non-workspace folder;
+        - `importPersonalExcluded` (`personal-disk.ts` L23-25) excludes only `.internal` segments and `STATUS.USER.md`.
+      - `.arc/user/<identity>/` is a projected root (`spec-projection-substrate.md` L54).
+      - Write-back § 9 (`origin/feat/projection-write-back:.arc/active/spec-projection-write-back.md` L1105-1108): "A
+        path the classifier maps to no record — ... the identity root outside `scratch/` ... — refuses at persist".
+      - Worktrees § 2.5 (working copy L438-447): a file at a path where the projection lays no stored record is "left as
+        it is, written over by nothing and sent nowhere", is marked withheld, and the persist and release steps refuse
+        over it.
+      - The primary holds such files today: `RELEASE-GATES.md`, `PM-NOTES.md`, `CINEXPLORER-MIGRATION.md`,
+        `roadmap-page-draft.md`, and several analysis and log files, plus the folders `pm-briefs/`, `postmortems/`,
+        `cinexplorer-migration/`, `decompose-probe/`, `tools/`, and `native-hook-probe-outside/`.
+      - The draft applies the same § 9 bullet to `<slug>/` workspace folders (L1239-1240) and stops there.
+    rationale: >
+      After the window, the Owner's live planning documents in the primary stay at their familiar paths but are
+      withheld, and any edit made there is never persisted. Their imported copies appear separately under `scratch/`.
+      Every command reports the withheld set, and persist refuses over it. The draft presents its per-checkout steps as
+      the full consequence of the withheld-file rule, but the list misses this class, which the shipped import produces
+      in the one checkout that holds every identity-global file.
+      Two engineers would differ:
+      - one removes, in the primary, every pre-flip personal file the import moved, after checking its `scratch/` copy;
+      - the other follows the text and leaves them.
+      Stage 2's accounting case tallies tracked files only, so it would not surface this.
+    fails: >
+      source-grounding propagation (a list stated as complete misses a governed site; major); design-audit efficacy,
+      failure modes (the window does not leave the primary in a persistable state)
+
+  - title: The draft treats the merged head as differing only by deleted state files, but at least one shipped test reads the repository's own state roots, and no rehearsal runs checks on the post-deletion tree
+    severity: major
+    locus: >
+      Draft L548-550 ("so the merged head differs from the head reviewed and verified only by deleted state files. The
+      Owner authorizes that exact head, every independent check run there first"); L173-176 (success signal); L298-304
+      (Stage 2's stand-in merge, with no checks named at the post-deletion head); L447-448 ("no pull request, hosted
+      review, CI, or Candidate tail runs in either stage"); L786-790 (only `live-transition-records.test.ts` named as
+      failing on a missing folder)
+    evidence: >
+      - `packages/arc-framework/__tests__/integration/review-gate-legacy-sweep.test.ts` (origin/main):
+        - `filesBelow` calls `readdir(resolve(repositoryRoot, relativeRoot), { recursive: true })` (L10-12);
+        - its case "limits planned-work references to explicitly historical baselines" reads the repository's own
+          `.arc/backlog/planned` and expects exactly two tracked drafts (L40-47), both present on `main` today
+          (`git ls-tree`).
+      - Once the flip untracks the shared roots, a CI clone has no `.arc/backlog/planned`. `readdir` on a missing
+        directory rejects with `ENOENT` (probed), so the test fails at the merged head.
+      - On a post-flip local checkout the projection writes that folder, so the test can still pass locally. Stage 2
+        runs with a projection and stops at the host boundary, so it would not catch the failure.
+      - The test is not in `ARC_CONTRACT_SUITES` (`lib/local-vitest-runner.ts`), which is documented as the "Integration
+        suites that read this repository's own tracked content". So neither that inventory nor the draft's single named
+        test is a complete sweep.
+    rationale: >
+      The draft justifies authorizing an unreviewed head by saying the delta is deletion-only. That premise is false for
+      check outcomes. The first run of CI on the post-deletion tree happens in the real window, after the import has
+      published to the public origin. A failure there cannot be fixed in place, because Stage 2 must re-run after any
+      change to the flip change (L320-322), so it forces an abort after publication and a second public import.
+      Two engineers would differ:
+      - one sweeps tests and checks for reads of this repository's state roots, and has a rehearsal run the full suite on
+        the post-deletion tree with no projection (a CI-shaped run);
+      - the other relies on the deletion-only premise.
+    fails: >
+      design-audit efficacy, failure modes and load-bearing assumptions (the premise is false at source on the
+      irreversible path); source-grounding propagation (the missing-folder sweep stops at one test)
+
+  - title: The R3-5 sentence says the flip's checkout reads the retired frame by patch identity, but its unbound pre-flip marker is refused before any frame is derived
+    severity: minor
+    locus: Draft L523-526 ("its archived work unit reads the retired frame because its checkout's `HEAD` has landed in base by patch identity, which the merge gives it ... (`completedWorkUnitRetired` ...)")
+    evidence: >
+      - `spec-lifecycle-slug-selection.md` § 7.4:
+        - a marker written before the flip is unbound;
+        - "a claim reader that acts on the checkout refuses an unbound marker";
+        - for "a spawned marker, an anchored one whose slug has a completed [holder]" the only exit is
+          `arc locus release`.
+      - The store's locus evidence returns `unreadable` / `work-unit-marker-unbound` for such a marker
+        (`lib/locus/store-work-unit-evidence.ts`, around L60) before reaching `completedWorkUnitRetired`'s `git cherry`
+        leg.
+      - The draft's own § The checkout carries (L371-375) says the same.
+    rationale: >
+      The work unit may well retire by patch identity for readers that do not go through the marker. But "its checkout"
+      reads no frame until it is released, and an archived holder cannot be bound. A spec or a Stage 2 assertion built
+      from this sentence would expect a retired frame in that checkout, which it will not see.
+    fails: source-grounding behavior-grade (a claim about shipped behavior that is false for the named reader; new failure from the R3-5 fold)
+
+  - title: '`_Captures:_` is a settled decision with no ADR disposition'
+    severity: minor
+    locus: Draft L919-926 (the `_Captures:_` category, which changes `verify-work-unit.md` § Verification Record and `strategy-task-list-formatting.md`'s verification-task exception; Owner, 2026-11-06); § ADR dispositions, L1069-1128
+    evidence: >
+      - None of the four disposition lists names the verification record's new category or the strategy change.
+      - "`none`, not this unit's decision" covers text that "a shipped or approved specification settled". This category
+        is this unit's own decision (R3-3), not a specification's.
+    rationale: >
+      Under assess-draft-readiness criterion 4, a missing disposition is a `needs-detail` gap. The disposition is likely
+      `none` (tactical), but the draft does not record it.
+    fails: assess-draft-readiness § The bar 4 (missing disposition; needs-detail)
+
+  - title: The `refs/arc-window/` hold has no stated end after a successful window
+    severity: minor
+    locus: Draft L624-629 (the check holds every `refs/arc/*` tip, local and `origin`'s, under `refs/arc-window/`); L1105-1107 ("`none`, temporary ... done or deleted once the window closes ... the refs it records for the abort")
+    evidence: >
+      - No step in § The order, § Notes retirement, or the fix-forward list deletes `refs/arc-window/`.
+      - Greps of the sibling drafts and of `USER-INBOX.md` for "arc-window" find nothing.
+      - Today those refs hold the residue the register's residue row removes (`refs/arc/recovery/delivery-state/*`,
+        `refs/arc/bootstrap/*`, `refs/arc/delivery-candidates/…`, `refs/arc/user/andrew/errands-remote`) and the notes
+        sync state.
+    rationale: >
+      The hold keeps copies of exactly the refs that `cutover-tracked-state-removal` and `cutover-notes-removal` delete,
+      under a namespace neither member names. The consequence is small, since the refs are local and unpushed, but the
+      temporary-machinery disposition promises a deletion that no step owns.
+    fails: design-audit fit, system coherence (residue with no owner; minor)
+
+withstood:
+  - "The designation asking points of `spec-storage-ref-backend.md` § 9.3, which it says are wired \"at the flip\", already surface `designation-needed`: `handlers/join.ts` L61, `lib/session-init/store-user-pull.ts` L28, `lib/handoff/state-history.ts` L35-38. § 9.2's automatic `push` setting covers another clone of this repository once `origin` holds the registry. So the draft not mentioning them is not a gap."
+  - "`arc archive` for the flip after the merge is sound: `runStoreArchive` (`lib/work-unit/verbs/archive-store.ts`) goes through the `archive` transitions from both `ACTIVE` and `INTEGRATING` (`lifecycle-transitions.ts` L577-606, guard `unpaused` only) and needs no landing evidence, whatever state the in-repo lifecycle left the flip in."
+  - "CI's Markdown lint at the merged head is unaffected by projected selection: `readProjectedSelection` is called only by `fix-markdown.ts` and by `selection`-mode checks (`handlers/check/run.ts` L231), both on origin/main and on `feat/projection-write-back`."
+  - "L239-240's link claim holds: no tracked Markdown link outside the state roots, `docs/` and the tests targets `active/`, `backlog/` or `completed/`, and `docs/` has none either. `verify-integrity.sh`'s meta-shape scan skips missing roots (`[ -d \"$meta_root\" ] || continue`)."
+  - "The import's personal-file scope was checked before the identity-root finding: `importPersonalExcluded` excludes only `.internal` and `STATUS.USER.md`, so root documents are imported and re-keyed rather than skipped."
+  - "`designatedStoreLayout` returns `default` once `origin` alone carries `push` (`lib/store/ref/layout-designation.ts`), so L504-509's same-repository landing holds. `spec-storage-ref-backend.md` L4555-4558 confirms that the cutover un-hides `arc store`."
+
+verdict: >
+  Not formalization-ready. There are three major findings:
+  - the quiesce and check do not cover host-side auto-merge or Errand and grooming branches without a checkout, and the
+    check is narrower than the draft's own "any branch" rule;
+  - the import moves the primary's identity-root personal files into `scratch/`, but no window step removes the
+    originals, which write-back refuses and the projection withholds;
+  - the deletion-only premise for the merged head is false, since a shipped test reads `.arc/backlog/planned`, and no
+    rehearsal runs checks on the post-deletion tree.
+  There are three minor findings. Runner: independent. Session files loaded, all at the prompt's direction: the four
+  prior review reports, `RELEASE-GATES.md` (grep only), and `USER-INBOX.md` (grep only). The primary's
+  `.arc/user/andrew/` directory was listed, not read.
+```

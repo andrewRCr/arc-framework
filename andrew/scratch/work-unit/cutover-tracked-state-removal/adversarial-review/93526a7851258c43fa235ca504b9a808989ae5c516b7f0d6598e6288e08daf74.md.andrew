@@ -1,0 +1,94 @@
+findings:
+  - title: 3.3.a holds up inbox-state.test.ts as a test that already writes the mark directly, but that file calls the function 3.3.a deletes
+    severity: minor
+    locus: tasks 3.3.a, third bullet ("Tests that marked an entry only to set up their fixture write the mark directly, as `unit/session-init/inbox-state.test.ts` already does"), read with its first bullet (`markInboxEntriesExecuteBoundInOrder` … which only it reached)
+    evidence: |
+      - At 9d7f885774 (no drift to 8dcf8562e3), `__tests__/unit/session-init/inbox-state.test.ts:15` imports `markInboxEntriesExecuteBoundInOrder` from `lib/user-sync/inbox-writer.ts:333`.
+      - Three cases call it, at :149, :178 and :211. They assert the mark's own normalization (Hold dropped, Remind kept, CRLF handling) and also assert `runInboxState` and `extractReminderEntries` over its output.
+      - The function's only production caller is `commands/user/inbox-mutation.ts:125`, which 3.3.a also deletes.
+      - `typecheck:test` is `gate: commit` (`.arc/system/arc-checks.yml:269-276`).
+      - The earlier version made the same claim ("writes its execute-bound marks directly"). The P6 rewrite repeated it and made the file the model to follow.
+    rationale: |
+      3.3.a's commit fails the commit gate on an edit no task names. That breaks the every-commit rule the P1 fix just wrote into the notes.
+      What happens to the three cases is also left open. One engineer deletes them as tests of a removed function. Another keeps the `runInboxState` and `extractReminderEntries` assertions over literal marked content.
+      The type check finds the problem, which is why this is minor rather than major. Pass 2 graded P9's single-site gaps the same way.
+    fails: behavioral grounding (claim about the test's content); propagation (the every-commit rule's test-importer clause never reached this site); new failure (repeated in changed text)
+
+  - title: Moving the hook-text cases into 4.1.a narrowed the list, so three cases that read the removed checks' text are now named by no task
+    severity: minor
+    locus: task 4.1.a, fourth bullet ("the removed checks' `selectCheckBlock` cases"); the 4.1.b shared-test list, which lost `pre-commit-shell-invocation`
+    evidence: |
+      - In `unit/scripts/pre-commit-shell-invocation.test.ts` at 9d7f885774, three cases check the hook text with `toContain` rather than `selectCheckBlock`:
+        - :141 "invokes the foreign-write entry point through the TypeScript loader"
+        - :153 "uses neutral wording for foreign-write and skip-note output", which expects "Warning: In-flight artifact advisory:"
+        - :188 "invokes the ROADMAP assert entry point through the TypeScript loader"
+      - The text they look for sits inside blocks 4.1.a removes: pre-commit hook lines 608, 635 and 637.
+      - The earlier 4.1.b covered the whole file's cases, so these three were included. Now only the `selectCheckBlock` cases at :148, :195 and :203 are named.
+    rationale: Read literally, 4.1.a leaves the unit tier red until the search or a test run finds these cases. Both whole describes ("foreign-write advisory backstop wiring" and "ROADMAP regeneration assert wiring") should go in 4.1.a.
+    fails: completeness (list of known members narrowed by the fix); new failure (test tier left red at 4.1.a as written)
+
+  - title: P7 is only partly closed - the in-repo inbox-remove guard lets an input with no ID through, and the message for a missing --from-inbox is unstated
+    severity: minor
+    locus: task 3.3.b, first bullet ("which leaves the handler as the store arm's guard … under in-repo state the guard refuses them with its pre-flip step") and the end of its third bullet; notes § Removal rules, dormant-arm bullet ("through the store arm's guard")
+    evidence: |
+      - In `handlers/user-inbox-remove-store.ts`, under in-repo state `handleStoreInboxRemove` returns `rejectLegacyIdOptions(opts)`. That function returns `false` when both `id` and `expectedVersion` are undefined, so the input passes through.
+      - The only runtime parse of `UserInboxRemoveInputSchema` is in `handlers/user.ts:402`. It runs after the guard (:399), inside the in-repo arm that 3.3.b strips.
+      - The registration at `handlers/user.ts:904` feeds the inventory only.
+      - In `cli.ts:1436-1447`, `--id` and `--expected-version` are not required options.
+      - `--from-inbox` "becomes required", but the text names neither the layer (Commander `requiredOption`, which `repository-inventory.ts:59` would classify `parser-required`, or the zod schema) nor the refusal text that replaces "Provide exactly one inbox title source."
+    rationale: If the handler is reduced to the guard, `arc user inbox-remove` with no options under in-repo state exits 0 with no output. The notes and spec § 1 say that arm refuses every input. Keeping the schema parse, run before or after the guard, closes this. The `errand link` refusal still differs between implementers.
+    fails: closure (P7 asked what the message says); behavioral grounding ("the guard refuses them" holds only when the schema is enforced)
+
+  - title: The new MigrateReportSchema step says to confirm no migrate ref exists, but not what to do if one does or which Git directory to read
+    severity: minor
+    locus: task 2.2, the bullet beginning "The narrowed `MigrateReportSchema` no longer parses…"
+    evidence: |
+      - `readRemoteCopyReport` (`lib/store/ref/migrate-cleanup-report.ts:41-46`) strict-parses `refs/arc/tmp/migrate/copied/report` and throws on failure. `runRefMigrate` reaches it from the no-target and `--to` migrate paths when no move record exists (`ref/commands.ts:59`).
+      - `prepareRemoteGathering` (`migrate-remote-copy.ts:299-303`) keeps that report "until a new owner takes it". It is not only what an interrupted move leaves.
+      - 2.2 itself says the layout move and the fallback write the removed keys empty. So every report written before this change fails the strict parse, not just interrupted ones.
+      - The import's own kept refs sit under the same prefix: `IMPORT_KEPT_PREFIX = "refs/arc/tmp/migrate/import/kept/"` (`import/transient-cleanup.ts:17`), "kept … until all licensed cleanup finishes". After the window they may well be present.
+      - Task 1.1.c names the store's Git directory for each layout (`<commonDir>/arc/store`). This step names none.
+    rationale: One executor deletes the refs it finds and another stops. Ref deletion is an Owner stop elsewhere in the plan (5.5). A plain `git for-each-ref` in a clone can miss refs held in the store's own directory under the separate layout.
+    fails: behavioral grounding (scope of the hazard understated); new failure (a check with no stated outcome)
+
+  - title: 5.2.a says 5.2.b deletes the two recipe cases, but 5.2.b says each case keeps its checks on files that survive
+    severity: minor
+    locus: task 5.2.a, new bullet ("…which task 5.2.b then deletes"); task 5.2.b, second bullet
+    evidence: |
+      - The case "keeps every shipped host-policy asset byte-identical to its project mirror" (`integration/review-gate-workflows.test.ts:989-1005`) also checks the surviving `system/workflows/arc/initial-setup/01_verify-and-configure.md`.
+      - 5.2.b's rule ("each keeps its guards on files that survive") would keep that check. 5.2.a says the case is deleted.
+      - That mirror is also asserted by "offers review-source and merge-lock setup…", so coverage holds under either reading.
+    rationale: Wording residue. The changed text disagrees with the text around it.
+    fails: propagation (changed text inconsistent with unchanged text); low materiality
+
+withstood:
+  - |
+    P1, commit-by-commit order for the folded and moved subtasks:
+      - Only `ref/migrate-layout-build.ts:14-15` and `ref/commands.ts:32` import the transform, so 2.2 as one task compiles.
+      - The 2.1.a/2.1.b split holds. The `eslint-architecture-config.test.ts` cases resolve configuration by path and need no files, and the basis has no suppression entries under the folder.
+      - 4.1.b's remaining tests hold: `pre-commit-current-workflow.test.ts` and `status-project.test.ts`'s parity cases run the scripts directly, not the hook.
+      - The 4.3 and 5.2.a pairings match the asserting sites at `review-gate-workflows.test.ts` :961-993.
+      - No stale 2.2.a/2.2.b, 3.1.c or 4.3.c reference remains in the task list, notes, spec or meta.
+  - |
+    P2:
+      - `mapping-sources.ts` imports `ReviewMappingSource` only for the private helpers 2.3.b removes.
+      - The `mapReviewSource` description matches `mapping-error.ts:15-22`.
+      - Only `mapping-error`'s indirect tests leave. `mapReviewAttempt` and `mapHostedAttempt` keep direct tests in `in-flight-state-store.test.ts`.
+      - Moving `ReviewMappingInput` also needs `ReviewMappingWorkItem`, which the compiler forces.
+  - |
+    P4:
+      - `runTeardown` infers `abandoned` for an unshipped unit when `mode` is omitted (`verbs/teardown.ts:1361`), so the five `--force` cases keep their path.
+      - Two of the four "silently-broken" cases retire the unit by removing its meta rather than running `arc abandon`. The inference still covers them, so "after an abandon" is wording only.
+      - The `errand.e2e` overlap case creates its own bare remote.
+  - P5 and P8 hold at source:
+      - The lint rule's `runPark`/`runAbandon` arm is shared (`eslint/projection-removal-binding.ts:28`).
+      - `runResume` reads only `composed`, `executor` and `fs.rm`/`readdir`/`rmdir`; `ctx.removal` is park-only (:366).
+      - The non-strict validator has only test callers; `prepareGitRefVerification`'s sole production caller is `lifecycle.ts:1027`.
+      - `DirectTransitionConfig` is at `direct-retirement-driver.ts:80-83`.
+      - The `runUserOpen` `{@link}` is at `commands/user/open.ts:25`.
+  - P9, P10 and P11 hold at source:
+      - P9 sites: `fixtures/config/cases.ts:14`, `--write`'s "requires omitting --json" (`cli.ts:1763`), `cli-help.test.ts:25-34`, and all seven files 5.1.b names, each of which carries `planning-grooming`.
+      - The rewritten `renderRoadmapFromIndexViewResult` block stays non-vacuous because its row assertions move to `view.result.markdown`.
+      - The `strategy-concurrent-work.md` passages are unchanged in both copies at basis and head, and no test reads them.
+
+verdict: The repairs close all eleven pass-2 findings in substance. P7 is only partly closed, and five minor residues remain, with no critical or major finding. Scope: task-audit's rubric with source-grounding at `fold` scope, source read at 9d7f885774 with drift checked to 8dcf8562e3. Runner: independent. No session files were loaded; from `.arc/user/` I read only the four kept reviewed versions and pass 2's report, as the brief names them.

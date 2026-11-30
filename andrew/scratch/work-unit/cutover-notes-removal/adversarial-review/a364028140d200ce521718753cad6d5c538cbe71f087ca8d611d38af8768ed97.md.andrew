@@ -1,0 +1,83 @@
+```yaml
+findings:
+  - title: Correction a adds a second move, but the Boundary bullet and the Tests rule still count only D4's
+    severity: minor
+    locus: "draft-cutover-notes-removal.md: Planning state, Boundary (lines 21-24, \"every decision here deletes or keeps code in place, and the one move (D4) repoints two callers\"); § Scope Rules, Tests (line 311, \"A test is added only where a survivor moves (D4)\"). Compare D4 (line 192) and D7 (line 238), which the fold did update."
+    evidence: >-
+      The fold's D1 `arc rename` bullet moves `runUserRenameWorkspace`, without its save, and `nodeRenameUserWorkspaceFs`
+      out of `commands/user/save-load.ts` (227-275 at 2cd07bb283) into `lib/work-unit/rename-user-workspace.ts`. That
+      module currently holds only the pure `reconcileRenameUserWorkspaceDirectory` state machine. The fold updated D3, D4
+      ("Apart from `arc rename`'s workspace move (D1)") and D7 ("Nothing moves except D4's callers and `arc rename`'s
+      workspace move"). It did not update the Boundary or the Tests rule. The only behavioral test of the moved function,
+      `__tests__/integration/user.test.ts:684-708`, asserts the notes save: it reads `refs/notes/arc/user/test-user` and
+      checks the manifest paths. `store-imported-seal.test.ts:117` lists it among the notes writers. The PM brief
+      (`cutover-follow-ons-planning.md`, Planning limits) asks the planning to "flag anything that stops being a pure
+      deletion", and the Boundary bullet is where this draft does that.
+    rationale: >-
+      The Boundary bullet is the draft's statement to the Owner that the unit is still a pure deletion with one move, and
+      it now undercounts. Because the Tests rule says "(D4)", it reads as exhaustive. One engineer re-homes and rewrites
+      the rename case beside the moved function; another drops it with the save-load suite and leaves the moved code with
+      no test. What gets built does not change.
+    fails: propagation and completeness. A complete-count claim that the change altered was not updated at two governed sites.
+
+  - title: The new "Every outside caller is classified" rule has no class for surviving live hosts that lose a notes part
+    severity: minor
+    locus: § Scope Rules, "Every outside caller is classified" (lines 302-305), approved with the set for findings 1, 2, 3 and 11
+    evidence: >-
+      At 2cd07bb283, several outside callers into the deletion set are live code that survives this unit:
+      - `handleCompositeStatus` (`handlers/status/session.ts`) calls `runUserStatus` on both arms (D9).
+      - `handleSync`'s live arm builds `interlockState.notesPush` from the resolved notes-push policy (`handlers/sync.ts`,
+        about lines 449-461) (D5).
+      - `lib/session-envelope/registry.ts:44-47` imports and registers `NotesCompactionSessionAdvisoryResultSchema`,
+        `PartialPushMarkerSurfaceResultSchema` and `RetiredSubdirDetectionResultSchema`. Its header says production
+        publishes these roots through the shared contract projection.
+      - `commands/status/schema.ts:54-58` imports the same three schemas, and `:598-600` runs
+        `requireExactPresence(..., "retiredSubdirs" | "partialPushMarker", identityKnown)` on both arms.
+      - `lib/validation-surfaces/registry.ts` imports `PersistedLocalSyncStateSchema`.
+      None of these is a § Survivors entry, a D2 leftover, or a dormant host (D1 says "a dormant host that loses its notes
+      leg"). The draft names D9, the keys' readers and the validation registry elsewhere. It names neither the
+      session-envelope registry nor the session-init presence rule.
+    rationale: >-
+      The rule presents three classes as covering every caller, but the inventory will meet callers that fit none of
+      them. One engineer reads "survivor" as "surviving module, edited" and removes the registrations and presence
+      checks. Another reads "survivor (§ Survivors)" literally as kept unchanged, which would keep the three schemas that
+      `retired-subdir-detection.ts` and its siblings export. Compile errors push most engineers to the first reading,
+      hence minor. The evident fix is a fourth class: a live host whose notes part § What goes, D5 or D9 removes.
+    fails: "new failure / propagation and completeness: an approved rule's class list, stated complete, misses a class found by the importer sweep at source"
+
+  - title: The arc sync output fields in D1's live-arm claim and in D5's changelog list are mis-scoped
+    severity: minor
+    locus: D1, `arc sync` bullets (lines 99-101, "its failure path emits a skipped `notes` record, so the field also leaves that path's output on the live arm"); D5 changelog list (line 204, "its output's `notesPush` and `notes`"); Tests rule (lines 311-312)
+    evidence: >-
+      `handlers/sync-worktree-inspection.ts:41-50` sends the skipped `notes` record only to `writeSyncAuditEntry`, which
+      encodes it as the audit entry's `outcome.notes` (`handlers/sync-audit.ts:33`). The path's stdout JSON (:52-60) has
+      no `notes`. Nor does the store arm's own outcome (`finishStoreSync`, `handlers/sync.ts:574`). On the live arm,
+      `notes` reaches only `.audit-log.jsonl`. `notesPush` does reach live stdout, through `interlockState`. On the
+      capability-off arm, stdout also carries a `save` leg record (`SyncOutcome.save`, `handlers/sync.ts:368`, set at
+      :811 and :1189). It goes with `performSave`, but neither D1's outcome bullet nor D5's list names it.
+    rationale: >-
+      The claim holds once its actor is named (`writeSyncAuditEntry`), but it names the wrong surface. A changelog line
+      written from D5 would tell users that the live command output loses `notes`, which it never carried. A test written
+      to it would look in stdout rather than the audit entry. `save` is a dormant-arm output removal of the same class as
+      `notes` and is left unnamed.
+    fails: behavioral grounding (name-the-actor; true in substance, mis-stated surface) and completeness of the D5 list the fold added
+
+withstood:
+  - "Finding 1 closes. Only `handlers/sync.ts` calls `recordErrandPartialPushMarker` and `clearErrandPartialPushMarker`. Nothing in production reads `partialPushErrand`. The `:marker-not-recorded` suffix is at `handlers/sync.ts:731`. The success arm's `marker-clear-failed` detail (:720) also leaves. The draft does not say so, but no implementer can keep it once the clear function goes."
+  - "Finding 2 and correction a close. `runUserRenameWorkspace` runs refuse, surface resolver, notes lock, `reconcileRenameUserWorkspaceDirectory` over `nodeRenameUserWorkspaceFs`, then save. `commands/rename.ts:319-328` discards its result, so dropping `save` affects no caller. D3's list of `getNotesLockPath` callers matches source. `reconcileRetiredSubdirsStandalone`'s only caller is `handleUserOpen`, after its capability-on refusal."
+  - "Finding 3 closes. `commands/status/run.ts:312-327` feeds `session.init_load.notes` into `inferRetiredSubdirs`. Its prompt routes to `arc user load`. The store arm's probe returns `{ candidates: [] }` (`handlers/status.ts:781`). The register fate's removal condition, \"if user sync leaves no lingering subdirectories\", is met by the window: `spec-cutover-flip.md` § 10.6 steps 3 and 6 remove pre-flip workspace folders and identity-root leftovers. Removing rather than rewriting is therefore grounded, though the draft does not cite it. The draft reads § 17.2 accurately. The cohort record still lists that row as a proposed flip closure, but the flip spec governs."
+  - "Finding 8's `-y` claims hold. `-y`'s only reader is `ctx.interaction.confirmation` at the notes question (`handlers/sync.ts:769`). `ExecuteContext.yes` is set but never read. The only echo outside the notes path is `sync-worktree-inspection.ts:55`. No tracked file invokes `arc sync -y`. `noop` covers the collapsed skip-not-configured case: today's save-only, notes-only, notes-prompt and notes-blocked cells."
+  - "Dropping `notesPush` from `SyncInterlockStateSchema`, part of the strict-current version-2 `AuditEntrySchema`, makes existing `.audit-log.jsonl` lines non-conforming. The log is write-only in production (`appendAuditEntry` parses only new entries), and the pre-public posture in `DEV-RULES.PROJECT.md` permits changing it in place, so this is not a finding."
+  - "Finding 4 and correction c hold. `spec-storage-ref-backend.md` § 13.2 retires all four symbols, and § 11.1 retires `isCasRejectionError` at the cutover. Minor nit: the import reaches only `errandsRef` and `ErrandRecordIO` (`lib/store/ref/import/transient.ts`), not `writeTreeCommit` or `MAX_RECONCILE_ATTEMPTS`. D7's collective attribution is harmless."
+  - "Finding 5 holds. 12 checkouts hold `.arc/user/andrew/.internal/.sync-state.json` and the primary holds four pre-load backups, matching the draft. No checkout-local `.machine-id` or `.sync-state.lock` residue exists."
+  - "Finding 11 and correction d hold. `commands/user/` has 20 files: the 8 kept plus the 12 listed. No kept module imports a deleted one. Every outside importer of the 12 is the barrel, an in-repo arm, the import, `commands/status/run.ts`, `commands/status/format.ts`, or `notes-compaction-advisory.ts`."
+  - "Findings 6, 7 and 10 hold. `handleUserStatus` is unsealed. `matchInboxEntryTitle`'s live callers all import from `lib/store/kinds/entry-fields.ts`, and `parser.ts`'s copy has no caller in src. ADR-035 item 8 is amended at the flip head (Task 4.4 checked off) and still reads \"archive tag\" on `origin/main`. Wording nit: `arc user inbox-list` reads the inbox through survivors only, not notes."
+
+verdict: >-
+  Fold scope. The folds close all eleven pass-1 findings and introduce no critical or major failure. Three minor
+  needs-detail items remain: the stale one-move count and Tests rule after correction a, an incomplete caller-class
+  list in the new classification rule, and mis-scoped `arc sync` output fields. None reopens design before capture
+  and `create-spec`. Runner: independent. The change account was the method's fold input. I loaded no session files:
+  beyond the paths the brief named, I only listed each checkout's `.arc/user/andrew/.internal/`. Limitation: D6's
+  capture to `cutover-documentation` sits outside the named paths and was not verified.
+```

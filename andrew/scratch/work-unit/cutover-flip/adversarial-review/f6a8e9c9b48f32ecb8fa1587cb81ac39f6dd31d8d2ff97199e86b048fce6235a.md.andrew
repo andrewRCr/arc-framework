@@ -1,0 +1,101 @@
+```yaml
+findings:
+  - title: >-
+      § 7.3 ¶1's new example "as `e2e/cutover-window*` do" fits only one of the four files the glob matches;
+      `e2e/cutover-window-copy.e2e.test.ts` sets no override and needs none
+    severity: minor
+    locus: >-
+      /home/andrew/dev/repos/github.com/andrewRCr/arc-framework.cutover-flip/.arc/active/spec-cutover-flip.md
+      § 7.3 ¶1, last sentence (lines 723–725). R1-3 added it and R2-2 reworded it.
+    evidence: >-
+      The glob matches four files in
+      /home/andrew/dev/repos/github.com/andrewRCr/arc-framework.cutover-flip/packages/arc-framework/__tests__/e2e/:
+      cutover-window.e2e.test.ts, -after-merge, -rehearse and -copy.
+      (1) cutover-window-copy.e2e.test.ts (lines 29–31) spawns `copy` with `node --import tsx .../main.ts copy` and
+      does not set ARC_IN_REPO_STORE. `copy` runs before the merge (spec-cutover-window-tooling.md § 1.4, § 9.1).
+      `copyWindow` (src/scripts/cutover-window/copy.ts) and copy-safety.ts build only `createDefaultStorePorts`. They
+      call `scanRegisteredWorktrees` (lib/git/worktree-roster.ts), which reads Git only; `runWorktreeRoster`, the
+      function that does compose `createStore`, is never called. transients.ts, native-host.ts and git.ts compose no
+      store either. The file is not in switch-failing-files.txt. switch-test-e2e.txt reports 16 failed and 147 passed
+      of 163 files, which is every e2e file in the tree, and none of them is skipped, so this test passed under the
+      switch. Task 3.R's Goal covers only files on the ledger, so no task changes it.
+      (2) cutover-window-after-merge.e2e.test.ts spawns only `compare`, `confirm` and `close` (`sourceWindow`, lines
+      11–14), which § 1.4 places outside the class. Its steps before the merge (`checkFixture` calling `runWindow`;
+      `importWindowFixture` calling `h.migrate()`) run in process, which is § 7.2's case.
+      (3) cutover-window-rehearse.e2e.test.ts runs `rehearse` in process (`invokeWindow` calling `runWindow`). What it
+      spawns is the built CLI, through `builtCliLauncher` and `runWindowRehearsalCommand`, which inherits
+      `process.env`. So the override does reach it, but the tooling operation itself is not spawned.
+      (4) Only cutover-window.e2e.test.ts spawns operations from before the merge directly (`check`, `last-read`, and
+      the restore path).
+      Task 3.R.b, unchanged in these rounds, uses the same glob and says these files "compose the default in process
+      over fixtures that track state", which -copy does not.
+    rationale: >-
+      The rule is sound and its route works. Task 3.R.b carries the instruction that actually drives the work. But the
+      example is a claim about how named tests behave: it is false for -copy and only roughly true for -after-merge and
+      -rehearse. Read literally, the sentence asks -copy to set an override that would do nothing. One engineer
+      working 3.R.b would add it to a passing file that is not on the ledger to match "as ... do"; another would leave
+      it. Task 3.6's search covers callers of the default store, so it would flag neither. Either way no test would
+      select the wrong store, so materiality is low. Naming `e2e/cutover-window.e2e.test.ts`, or "the listed
+      `e2e/cutover-window*` files", would remove the gap.
+    fails: >-
+      behavioral grounding (the claim about named tests does not hold at source) and new failure (R1-3 introduced it
+      and R2-2 kept it)
+
+withstood:
+  - >-
+    R1-1's reason, checked by probe. Setup: scripted `exec`, every native launch from `child_process` intercepted, the
+    real `selectStore` and `createStore` from source, a fresh `git init` directory, override unset. When the tree is
+    clean, the ref backend's first operation (`version`, `lookup`) launches `git --version` (the Git floor gate on
+    `rawExec`) and `git --no-lazy-fetch for-each-ref ... refs/arc/` natively through `createExecaRawGitExec`. The
+    scripted `exec` is never consulted. `composeRefStorePorts` (lib/store/selection.ts) passes only `exec` and
+    `execInput`. `createDefaultRefStorePorts` (lib/store/default-ports.ts) always binds `rawExec` itself, and
+    `StorePorts` has no `rawExec` field.
+  - >-
+    The new 3.R `_Note:_` claims a unit test cannot reach the ref backend at all, so I checked every unit file on the
+    ledger. None of the 37 is on `UNIT_PROCESS_ALLOWLIST`. None calls vi.mock on execa, node:child_process,
+    process-executor, default-ports or store/create. Both unit projects, `unit` and `unit-mocks`, load
+    __tests__/helpers/unit-setup.ts, which calls `installUnitProcessGuard`. No allowlisted unit file composes the
+    default store in process. The claim would fail only for a case moved into an allowlisted file, and the note's
+    fixed list of routes rules that out.
+  - >-
+    The note's route of scripting only for a case that expects the refusal, checked by probe. With the scripted read
+    reporting tracked state, `createStore` (fan-out decoration included) returns `tracked-state` from read, list,
+    version, lookup, write, batch, push, pull and maintain, with zero native launches. `storeImportedHere` uses only
+    `exec` and `lstat`. The fan-out's `capture` (`createProjectionFanOutDependencies`) returns null unless a command
+    entry has bound a fan-out, so `finally`-time notification on push and pull launches nothing.
+  - >-
+    R2-1: the move is complete and correctly placed. The `_Note:_` sits in Task 3.R's root descriptor group with the
+    required blank lines. No unit file on the ledger moves with a Task 3.4 family; the only seeder grep hit, in
+    lifecycle-verbs, is a mocked module path. The unit caller Task 3.3.b moves (unit/lib/store/kinds/review/access-shared)
+    is not on the failing list, and 3.3.b sends its failures to 3.R.
+  - >-
+    R1-2: the phrase is in place at all three sites, and no form of "the window runs on" remains in the spec, tasks or
+    notes. The designation is now excluded: spec § 10 ¶1 runs it on the pre-flip build, and `runStoreRemote` goes
+    straight to the ref backend whatever the override says. The import stays inside the class: Task 4.2.a says the
+    flip build refuses it.
+  - >-
+    R2-2: the text matches the approved action word for word. None of the operations `runWindow` dispatches is the
+    import. `recompute` and `last-read` run before the merge (tooling § 5.1), so "before the merge" agrees with
+    § 1.4's "only on main's pre-flip build". Stage 1 rehearses entirely on the copy's pre-flip build, and Stage 2 runs
+    the operations one at a time (spec § 9.2). "Leaves with the tooling" matches the tooling spec's removal table
+    (`cutover-tracked-state-removal`). That is a different route from ¶1's spawned import, which leaves with the
+    in-repo arm, because a window test's subject is the tooling, not the import.
+  - >-
+    Notes § A12: the quote of § 7.3 ¶1 matches HEAD word for word, and the added `rawExec` sentence holds (as in the
+    first item). The A12 row's `_Supersedes:_` (§ 7.3 ¶1–2) matches what changed and still fits in two lines.
+  - >-
+    The other corrections: a word diff from p2fold1 to p2fold3 shows nothing beyond the approved edits, and the rewraps
+    change no wording. markdownlint-cli2 reports no errors in the three files. The kept p2fold3 copies are
+    byte-identical to the live files.
+
+verdict: >-
+  Fix check, rounds 1–2 since pass 2 (p2fold1 to p2fold3): each repair (R1-1, R1-2, R1-3, R2-1, R2-2) fixes its
+  finding and is grounded at source, R1-1 by probe. One minor residue: the `e2e/cutover-window*` example R1-3 added to
+  § 7.3 ¶1. No critical or major finding. Runner: independent. Session files: none read. markdownlint output showed
+  one-line context fragments from four files I did not open, and nothing here rests on them:
+  .arc/user/andrew/cutover-flip/adversarial-review/df0669ae6af6d46c1e1efbead3b8238ef58c4f2b033e0f0efca0aac22eabde69.md,
+  .arc/user/andrew/cutover-flip/adversarial-review/e924af95f63c9ea8f3b61a1ac4ca81c924fac6d02c2e7f342e26a78b8f3b21f4.md,
+  .arc/user/andrew/cutover-flip/adversarial-review/fca3229c52e5cab349f727fb2960bfc0a07246df651c655e30a6c93e0b8c5899.md and
+  .arc/user/andrew/cutover-flip/adversarial-review/ffdd74dba290d8f0e6e8932beeda6571da5347941c2376fc27a6d90115989c4d.md.
+  A grep of .arc/active/meta-cutover-flip.md for delivery-plan terms matched nothing.
+```

@@ -1,0 +1,173 @@
+findings:
+  - title: No planned step runs the e2e tier, and the task list as written fails it at 3.5, 3.6 and 4.3
+    severity: critical
+    locus: Task 3.6 _Note_ ("a CLI test that passes one of these options under the override drops it"); notes § Removal rules ("…loses that case"); 4.3.b and 3.6.a Tests; 5.6's gate list; Phase 5 exit criterion; the Success Criterion "All quality gates pass"
+    evidence: |
+      - e2e/helpers.ts:33 (`builtCliEnvironment`) sets `[IN_REPO_STORE_OVERRIDE]: "1"`, so every e2e case runs the in-repo arm. In arc-checks.yml, `test:e2e` is `gate: merge, ci_only: true`, and `test:e2e:local` has no gate. `arc check segment` runs only the commit and push checks (lib/checks/gates.ts:18). 5.6 adds the integration tier but not e2e (the `--ci` flag on `arc check gate merge` is unused), and spec criterion 7 also leaves e2e out.
+      - 3.6.a / publish (new): in-repo `runRepositoryPublish` needs `lastCompleted` or `readLastCompletedWork` (verbs/publish.ts:252-266, 427, 453). The fixtures' line `- [x] Verification complete` is root-level content to the scanner (task-list/scanner.ts:132-151), so `resolveLastCompletedTask` returns none and publish rejects. If the option is dropped as the Note says, the following fail: integrate-base-movement.e2e.test.ts:246 (the landing fixture behind every case in that suite), publication-spine.e2e.test.ts (8 sites), and publication-post-ready-pass.e2e.test.ts:161. If the notes' rule is followed instead ("loses that case"), those suites are deleted. 3.6.a has no Tests bullet.
+      - 3.6.a / activate (new): retirement-removal-check.e2e.test.ts:54 activates with `--task`. Without it, in-repo activate refuses at activate-deactivate.ts:110, before the base-branch refusal at :138 that the case asserts ("git switch -c feat/demo"). 3.1.c names only this file's park case.
+      - 4.3.b (Group C): integrate-base-movement.e2e.test.ts:450-481 runs the checkpoint's `--regenerate-roadmap` remedy argv (checkpoint.ts:1396, kept as dormant). No name search finds this case.
+      - 3.5 (Group B): decompose-dormant.e2e.test.ts:33-37 asserts that help lists "--advance-base <cut-map>" and "--finish [cut-map]".
+    rationale: |
+      Followed as written, 5.6 and Phase 6 certify a head whose required `ci-ok` check fails. In one case the instruction itself (the 3.6 Note) causes the failure. Calibration: I grade critical because no planned run surfaces this break before integration. Tier breaks that a planned run catches inside the plan (unit tier at push, integration tier at 5.6) are graded major below.
+      Fix:
+      - Have 5.6 and the criterion name the e2e tier (`arc check gate merge --ci` or `test:e2e`).
+      - Decide the publish case: give the fixtures canonical task markers, or remove the cases.
+      - List the instances above in their tasks.
+    fails: task-audit ordering and dependency, and test strategy gaps; source-grounding propagation (asserted text and argv no name search finds)
+
+  - title: The notes' path-keyed registry list is incomplete; two registries keyed by deleted paths break tiers
+    severity: major
+    locus: notes § Removal mechanics (registry list); task 5.2.a; task 3.4
+    evidence: |
+      - 5.2.a (Group C): audits/coupling-blast-radius/manifest.json `corpus.repoRootDelta` lists `.github/workflows/arc-lane-attestation.yml`. `selectCorpusPaths` throws "Missing tracked corpus path" (coupling-audit/corpus.ts:61). integration/audit-coupling-blast-radius.test.ts "keeps the checked-in tooling corpus runnable" runs it against the repository.
+      - 3.4 (new): __tests__/helpers/isolated-unit-mock-files.ts:40 lists `unit/handlers/off-branch-write-context.test.ts`, which 3.4 deletes. unit/isolated-mock-files.guard.test.ts "matches the isolated-tier list exactly" compares that list with toEqual against the unit files that call `vi.mock(`. The guard also fails when an edit removes a file's last mock.
+      - Neither registry appears in 5.2.a, 3.4, or the notes' list. A sweep of reach/, vitest configs, ci.yml, and arc-checks.yml found no others.
+    rationale: 3.4's commit fails the unit tier and 5.2's commit fails the integration tier, and the notes present the list as the set a command search misses. Add both registries to the list, and each entry to its task.
+    fails: source-grounding propagation (incomplete list stated complete)
+
+  - title: 5.2.a omits the tests that drive `classify-change.sh planning-lane` and `arc review planning-lane`
+    severity: major
+    locus: 5.2.a Tests vs 5.3.a ("the lane cases in `classify-change.test.ts`")
+    evidence: integration/classify-change.test.ts:96 `describe("classify-change.sh planning-lane")` (3 cases); decompose-v3-repository-plan.test.ts ~:2414 runs both commands under `useInRepoStore()` and expects exit 0 with "planning".
+    rationale: |
+      Four integration cases fail from 5.2's commit until 5.6.
+      - 5.3.a's "lane cases" can be read as deferring them.
+      - The second case sits in the old machine's suite, so § 1's exemption could be read to keep it.
+    fails: ordering and dependency; test strategy gaps
+
+  - title: 3.1.c deletes the only resolver-level tests of live shared target resolution
+    severity: major
+    locus: 3.1.c Tests ("the `resolveVerbTargetOrReport("park")` cases…"; park's cases in dispatch.test.ts)
+    evidence: |
+      - `resolveVerbTargetOrReport` (handlers/lifecycle.ts:184) serves:
+        - activate (:847), deactivate (:885), archive (:1694), and the generic dispatchers (:732, :1436);
+        - `CONTEXT_DEFAULTING_VERBS` (dispatch.ts:38) keeps publish, reopen, archive, activate, and deactivate.
+      - The cases removed use park only as the stand-in verb:
+        - store-read-consumers.test.ts:44-52 covers the context default and `canonicalVerbTarget` former-slug lineage;
+        - :86-97 adds an occupancy-guard assertion;
+        - lifecycle.test.ts:59-85 and dispatch.test.ts:53-71 (Group B) carry the rest.
+    rationale: Read as written, the task deletes coverage of behavior that stays. Retarget each case to a surviving context-defaulting verb and keep its assertions, removing only park-specific text such as "usage `arc park <slug>`".
+    fails: task-audit test strategy gaps (shared code); scope ambiguity
+
+  - title: Code a removal leaves with no caller is unaddressed, and no step would find it
+    severity: major
+    locus: 3.3.b; 4.1.b; 2.2.a with 1.1.b; notes § Removal mechanics
+    evidence: |
+      - 3.3.b (Group B, major): `runUserInboxRemove` (commands/user/inbox-remove.ts:25, re-exported at commands/user.ts:15) has one caller, handlers/user.ts:434, in the title arm 3.3.b removes. Its cases are integration/user-inbox-remove.test.ts:89-150.
+      - 4.1.b (Group C, minor): `buildCohortMembership` (lifecycle-membership.ts:32) has one caller, cohort-live-context.ts:46, which 4.1.b deletes. Its test is lifecycle-membership.test.ts:23.
+      - 2.2.a (Group A, minor): 2.2.a leaves "which remain" of the notes helpers to task 1.1, but 1.1.b's classes never check whether `cutover-notes-removal` has landed or which helpers only the transform imports.
+      - Nothing would catch them: there is no knip or ts-prune, `noUnusedLocals` ignores exports, and the notes' "type checks and a search for the removed names" finds dangling references, not orphans.
+    rationale: All three apply § 1's "code reachable only through it" rule with the same detection gap, so I grade them alike. Each ships dead exported code that no gate ever flags. Name each disposition, and add an orphan sweep to the mechanics: for each import a deletion held, look for other importers.
+    fails: source-grounding propagation (governed site never reached); interface contracts (1.1 to 2.2.a)
+
+  - title: 2.3.a names the writers but not where each record's values come from
+    severity: major
+    locus: 2.3.a ("write each record kind the mapping wrote … The shape they return stays")
+    evidence: |
+      - fixtures/review-family-access.ts:14-90: both helpers run a live review (`fixture.conclude()`) and push an approved-disposition gate file. They then take every record from `mapReviewRecords(input)` (:37, :85) and batch-write it.
+      - The notes give a kept builder only for outcomes (`mapReviewAttempt`).
+      - Two writer pairs exist: lib/store/kinds/review/{candidate,integration-boundary}/access.ts and lib/work-unit/{candidate-record-store,submission-boundary-store}.ts. Only the notes pick between them.
+    rationale: Spec D2 rests "pure deletion, checked mechanically" on this seeding being the one non-mechanical part, yet the 21 files allow divergent builds. Copying the converters into test code keeps the deleted mapping alive. Literal records must reproduce digested content. Live builders change shapes. Name the value source for each kind and the writer modules.
+    fails: masked design decision (regraded from Group A's minor)
+
+  - title: Task 1.1.c's probes are narrower than, or riskier than, the claims they ground
+    severity: minor
+    locus: 1.1.c
+    evidence: |
+      - `.arc/user/*/*/.internal/` reaches depth 2 only. After 1.2, `isMachineLocalProjectionPath` walks deeper folders and `observeUnprojectedPersonalFiles` counts them; `find .arc/user -mindepth 3 -type d -name .internal` covers every depth.
+      - The cited fetch-target.ts only builds negotiation tips. The identity-scoped refspecs are in `fetchRefRemote` (ref/fetch.ts:33-39).
+      - The `cohort.member-sections` hand edit targets the live store and names no disposable copy or revert step.
+    rationale: All Group A. The probe proves less than the exit criterion records; the citation lands on the wrong code; and the probe can mutate shared state in exactly the failure case it exists to detect.
+    fails: source-grounding propagation and name-the-actor; executability
+
+  - title: Task 2.2.a's five-suite list misses an import-namespace assertion
+    severity: minor
+    locus: 2.2.a ("Five surviving suites carry import cases")
+    evidence: integration/store-ref-remote-restart.test.ts:148 plants the literal `refs/arc/tmp/migrate/import/kept/project/registry` and asserts that it is kept. A search for `IMPORT_KEPT_PREFIX` misses it.
+    rationale: After 2.2 the assertion becomes vacuous rather than failing (Group A).
+    fails: propagation (list presented as complete)
+
+  - title: Wording and format residue in 1.2 and 5.1.b
+    severity: minor
+    locus: 1.2 bullets; 1.2 and 5.1.b `test-first` blocks
+    evidence: |
+      - `storedKeyProblem` lives in path-admission.ts:139, and codec.ts:50 calls it. The walk, retirement, desired-path, and admission readers change through `isMachineLocalProjectionPath` with no edit; only `machineLocalPersonalPath` needs code (Group A).
+      - In both blocks, detail bullets follow the marker. The strategy places them before it.
+    rationale: An executor may hunt for edits that aren't needed. The format rule is applied inconsistently across groups.
+    fails: coherence / wording
+
+  - title: Phase 3's test lists miss direct importers and asserted text (non-e2e)
+    severity: minor
+    locus: Tests bullets of 3.1.c, 3.2.a, 3.3.a, 3.3.b, 3.5; 3.6.a has none
+    evidence: |
+      - 3.3.a: store-inbox.test.ts:8,109 and user-inbox-remove.test.ts:16,199-247 import the deleted symbols, so 3.3.a's own commit fails type checks.
+      - 3.5: lifecycle-verbs.test.ts `handleDecompose` cases; decompose-command-mode.test.ts:28-50.
+      - 3.6.a: lifecycle-verbs.test.ts:1315, 1390, 1507, 1563, 1616; store-arm CLI tests pass `--task` outside the override (store-clash-scenarios, store-current-claim-cli, store-dependency-lineage, store-dependency-tie, store-lifecycle-reuse).
+      - 3.2.a: the "runResume under `--here`" case.
+      - 3.1.c: park-resume-roundtrip.test.ts:243.
+      - 3.3.b: command-surface-documentation.test.ts:331.
+    rationale: Type checks and the planned tiers surface them, so execution converges, but the notes' sweep claim at the basis does not hold (Group B).
+    fails: test strategy gaps (minor)
+
+  - title: Some Phase 3 locus lists are incomplete or misstated
+    severity: minor
+    locus: 3.2.b first bullet; 3.6.a live text; 3.6.b option mapping
+    evidence: |
+      - user.ts:887-896 registers "user open"/"user close" input schemas, separate from the policy entry the task names.
+      - "`arc teardown --force`" comments sit at lifecycle-transitions.ts:454, :636, and :676 (Group B missed :454), with further mentions in `handleActivate`'s doc comment and `TeardownOptions.force`.
+      - handlers/active.ts has no schema option mapping, only `ActiveInFlightCliOptions.local/fetch` (:55-58).
+    rationale: The § 1 reference search will flag these (Group B).
+    fails: grounding (incomplete enumeration)
+
+  - title: Acceptance is left to the executor where source already settles it
+    severity: minor
+    locus: 3.3.b ("rewritten … only if another `errand open` interaction site keeps the command"); 3.1.a
+    evidence: |
+      - `errand open` keeps the dev-check site (repository-inventory.test.ts "post-action development build refresh"), and "retains one matrix entry for every non-prompt interaction command" then requires a row.
+      - The runResume cases in park-resume.test.ts already seed through `PARKED`. Only park-resume-roundtrip.test.ts uses `runPark` (`parkAndShip`), which also tears down the worktree and commits the pointer meta.
+    rationale: The row's new args and expected output, and the fixture's shape, are left unstated (Group B).
+    fails: missing acceptance criteria; unexposed assumptions
+
+  - title: Two tests added after the code basis break under 4.1 and 4.3
+    severity: minor
+    locus: 4.1.b shared tests; 4.3.b entries (drift 9d7f885774..8dcf8562e3)
+    evidence: pre-commit-state-deletion.test.ts "selects the cohort check for a staged planned meta" expects "Cohort-consistency validation". tracked-state-hooks.test.ts:28 `HOOK_COMMANDS` lists `hook-remedy-roadmap-conflict`. The `hook-` arm of `runsFromGitHook` stays live through `hook-validate-frontmatter`.
+    rationale: Name both now rather than relying on 1.1.b's re-measure, which names neither class (Group C).
+    fails: codebase drift
+
+  - title: The hooks README keeps descriptions of co-staging checks that nothing implements
+    severity: minor
+    locus: 4.1.a ("the removed checks' text")
+    evidence: githooks/README.md:76 ("Meta file not advanced…") and :102 ("…not co-staged"), in both copies.
+    rationale: Residue against Goal 6, outside 4.1.a's stated scope (Group C).
+    fails: coherence / propagation residue
+
+  - title: Test residue in 4.4.b and 5.3.a
+    severity: minor
+    locus: 4.4.b Tests; 5.3.a Tests
+    evidence: |
+      - The `resolveStagedTransitionOverlays` block in roadmap-regeneration-assert.test.ts:258 is not listed in 4.4.b.
+      - review-gate-workflows.test.ts pins job `if` strings containing `lane == 'reviewed'`, beyond the one lane-call assertion 5.3.a names.
+    rationale: Both fail at their tasks' commits until updated, and both sit in files the list already touches (Group C).
+    fails: test strategy gaps (low materiality)
+
+  - title: The window-tooling criterion omits the provenance field that 2.1 keeps
+    severity: minor
+    locus: Success Criteria ("Nothing of the window's tooling remains … but the sealing guard's reach")
+    evidence: 2.1's goal and spec § 2.8 keep `ComposedLifecycleIndexResult.provenanceBySlug`. The criterion's wording is inherited from spec criterion 2 and Goal 5.
+    rationale: Read literally, the criterion fails at verification. Operationalize it to name the kept field (Group C).
+    fails: missing acceptance-criteria precision
+
+withstood:
+  - Coverage facts hold. Every task lies in exactly one group. The header (title, `**Design:**` filename, `---`) conforms to § Task List Headers. The code basis appears only in the notes (§ Census, § Removal mechanics), which the Phase 2 design decisions cite.
+  - Cross-phase order is type-safe:
+    - 2.1 goes first: the tooling imports pointer-record, the remedy library, and the import readers.
+    - 2.2.b before 2.3: mapping-types.ts depends on neither ports.ts nor `MigrateReport`.
+    - 4.1, then 4.3, then 4.4: the remedy library keeps its own `CONFLICT_MARKER_RE` and imports only the helpers that 4.4.c removes.
+    - 5.1, then 5.2, then 5.3: ci.yml's `lane` runs change-facts `lane-paths`, not `planning-lane`.
+  - Shared registries: each removed command's rows are named by its task, across no-input-matrix.ts, the repository-inventory paths, the cli-help-coverage groups ("Clear planning changes:" loses planning-grooming in 5.1 and the heading in 5.2), the cli-loading-boundary entries, production-schema-ids, and store-suites.json.
+  - The dormant-text rule is applied correctly: the `arc user close` remedies in `handleArchive` and the executor are reached only from in-repo arms, since `runStoreArchive` returns no continuation.
+  - Drift does not pin the `--import` text of `trackedStateRefusal`, so 2.2.b's remedy rewrite is safe.
+
+verdict: Not ready to execute against its specification. One critical (the e2e tier is never run and fails as written), five major, ten minor. task-audit full with source-grounding at artifact scope over the whole task list (seam-and-aggregate), source at 9d7f885774 with drift to 8dcf8562e3; runner independent; no session files loaded.

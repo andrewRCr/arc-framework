@@ -1,0 +1,82 @@
+findings:
+  - title: Task 2.2.a hands a finding to task 1.1 that task 1.1 never produces
+    severity: minor
+    locus: tasks 2.2.a ("If the notes-specific sync was removed first … task 1.1 finds which remain") and 1.1.b
+    evidence: 1.1.b's census walks only § 2.11's classes (commands, options, hook checks, keys, CI steps, shipped-script checks, CODEOWNERS/.gitattributes, init-recipe entries, the tooling). It never checks whether `cutover-notes-removal` has landed, and it never checks which notes helpers only the transform still reaches. At 9d7f885774 the transform (`lib/store/ref/import/`) imports `mergeCrossWuFromNotes` (commands/user/save-load.ts), `projectManifest`, `notePathToCommit`/`NOTES_COMPACTION_SNAPSHOT_MESSAGE`/`CROSS_WU_NOTE_WINDOW*` (user-sync/notes-ref.ts), and `isAllowedFile`/`MAX_FILE_SIZE`/`isSafeManifestPath` (git/user-sync.ts). Today each of these has other notes-sync users. No unused-export gate exists (no knip or ts-prune in either package.json), and the § 1 reference search hunts removed names, not orphaned survivors.
+    rationale: If notes removal lands first, it keeps these helpers because the import still uses them. The 2.2.a executor then consults 1.1's record, finds nothing, and the helpers stay as dead code that no check will ever flag. Fix: add a 1.1.b bullet (has `cutover-notes-removal` landed, and what is left importer-only behind the transform), or have 2.2.a sweep importers itself.
+    fails: interface contracts / ordering and dependency (a later task consumes an output the earlier task never specifies); low materiality because no gate breaks
+
+  - title: Task 1.1.c's on-disk `.internal` check covers depth 2 only, but the claim it verifies covers any depth
+    severity: minor
+    locus: task 1.1.c ("List `.arc/user/*/*/.internal/` on each of the owner's checkouts") vs the Phase 1 exit criterion and spec § 2.9/§ 2.11 ("no checkout … holds a `.internal` folder below the identity root's own")
+    evidence: The glob matches only `<identity>/<x>/.internal/`. After task 1.2, `isMachineLocalProjectionPath` (lib/store/projection/discovery-exclusions.ts) also walks a deeper folder such as `scratch/a/.internal/`. `observeUnprojectedPersonalFiles` (removal-residual.ts) then counts its files as unindexed, which holds up retirement the same way a depth-2 folder does.
+    rationale: The command proves less than the criterion it is recorded against. Pre-1.2 write-back would usually have published deeper files, so the ref scan catches most cases; a file that write-back never took in would still escape. Use `find .arc/user -mindepth 3 -type d -name .internal`.
+    fails: source-grounding propagation (the check's reach is narrower than the claim it grounds)
+
+  - title: Task 1.1.c cites the wrong file for "a fetch takes only the configured identity's refs"
+    severity: minor
+    locus: task 1.1.c, "(`lib/store/ref/fetch-target.ts`)"
+    evidence: In fetch-target.ts, `refFetchNegotiation` restricts only the `--negotiation-tip` patterns. The identity-scoped refspecs a fetch actually takes are built by `fetchRefRemote` in lib/store/ref/fetch.ts:33-39 (`refs/arc/user/${identity}/personal*`). Read-role remotes fetch no personal refs at all (`identity = remote.role === "read" ? null`).
+    rationale: The claim holds, but the cited file is wrong, so a reader verifying it lands on the negotiation code.
+    fails: source-grounding name-the-actor / stale locus (true in substance)
+
+  - title: Task 1.1.c's confirming hand edit targets the live store with no disposable copy
+    severity: minor
+    locus: task 1.1.c ("one hand edit taken in by write-back")
+    evidence: The confirmation edits a real cohort record so that `## Members` names an orphan slug, then relies on `cohort.member-sections` (lib/store/kinds/cohort/member-section-rule.ts) to refuse it. In the failure case the confirmation exists to detect, write-back stores the bad section, and the next sync or push publishes it.
+    rationale: The step can corrupt shared state exactly when the confirmation fails. Name a disposable clone, or name the revert step.
+    fails: executability (a probe mutates shared state)
+
+  - title: Task 2.3.a names the five writers but not where the record values come from
+    severity: minor
+    locus: task 2.3.a, "write each record kind the mapping wrote … The shape they return stays"
+    evidence:
+      - `storedLocalApproval` and `storedCandidateApproval` (fixtures/review-family-access.ts) currently get every record's content from `mapReviewRecords(fixture.input())`.
+      - The notes give a kept builder only for outcomes (`mapReviewAttempt`, mapping-outcomes.ts, precedent in-flight-state-store.test.ts). Evidence, decision, Candidate, and v2 boundary contents come from mapping-evidence, mapping-decisions, mapping-candidates, and mapping-boundary, all deleted in 2.3.b.
+      - Live alternatives exist, such as `createNativeReviewApprovalEvidence` (scripts/review-gate/runtime/native-review-approval.ts).
+      - Readers still destructure `fixture` (composed-record, family-ports, invocation, stored-result-reader tests), so `createLocalMappingFixture` must stay.
+      - Two `writeCandidateRecord`/`writeSubmissionBoundary` pairs exist: lib/store/kinds/review/{candidate,integration-boundary}/access.ts and lib/work-unit/{candidate-record-store,submission-boundary-store}.ts. Only the notes say which one to use.
+    rationale: Two competent engineers would diverge: literal digested JSON, live runtime builders, or copying the deleted converters into test code. The last quietly keeps the mapping alive in tests. Name the value source per kind and the writer modules in the task.
+    fails: masked design decision
+
+  - title: A surviving suite keeps an import-ref assertion that task 2.2 neither lists nor removes
+    severity: minor
+    locus: task 2.2.a ("Five surviving suites carry import cases … only those cases go")
+    evidence: integration/store-ref-remote-restart.test.ts:148-161 plants `refs/arc/tmp/migrate/import/kept/project/registry` (the value of `IMPORT_KEPT_PREFIX`, import/transient-cleanup.ts:17) and asserts that a no-target reconcile keeps it. Traced: that flow reaches only `clearLayoutGathering(code, true)` and `clearRemoteGathering`, so the case still passes after 2.2.b. It then asserts preservation of a namespace nothing writes. A search for `IMPORT_KEPT_PREFIX` misses it, because the test uses the literal string.
+    rationale: The case becomes residue: its assertion becomes vacuous rather than failing. It is outside the list the task presents as the five-suite set.
+    fails: source-grounding propagation (a list stated as complete; low materiality)
+
+  - title: Task 1.2 wording misattributes `storedKeyProblem` and blurs which readers need edits
+    severity: minor
+    locus: task 1.2 bullets "The rule's other readers follow the pattern …" and "(`storedKeyProblem`, `lib/store/ref/codec.ts`)"
+    evidence:
+      - `storedKeyProblem` is defined in lib/store/ref/path-admission.ts:139; codec.ts's `decodeReference` calls it.
+      - The walk, retirement check, desired paths, and admission check all reach `MACHINE_LOCAL_PATHS` only through `isMachineLocalProjectionPath`/`isExcludedProjectionPath`, so they change with no edit. `laidProjectionPaths` (materialization.ts, refresh.ts) does the same and is unlisted.
+      - Only the memory double (`machineLocalPersonalPath`, helpers/store/refusals.ts) needs code.
+      - Two implementation-detail bullets follow the `test-first` marker; the formatting strategy places detail bullets before it.
+    rationale: An executor may go looking for edits in walk/admission code that need none.
+    fails: coherence / wording
+
+withstood:
+  - Task 2.3.b's module partition is exact. Of 23 mapping modules, 16 go and 7 stay, and the kept seven are precisely the import closure of the only live importer (scripts/review-gate/lane-progress-outcomes.ts → mapping-outcomes → hosted, frontline, sources → error, listing → types). The README, fixture, and helper retentions hold; mapping-types.ts does not depend on ports.ts, so 2.2.b's type removal leaves it compiling.
+  - Task 2.3.a's "fixture and 21 test files" is complete. 13 tests read the two seeding helpers, 9 surviving tests import a removable module directly, and candidate-review-fix-continuation overlaps: 13 + 9 − 1 = 21, in exactly the four named directories. The converter call sites (`mapReviewReplayDecisions`, `mapReviewBoundaryAction`) match the named files.
+  - Task 2.2.b's wiring loci all verified:
+      - cli.ts:288; `option.import` in store-input.ts:31; the `import` field and `MigrateReportSchema` in lib/store/commands.ts.
+      - Validation messages and dispatch in ref/commands.ts:29-33; `runStoreMigrate`'s branch in create.ts:84-89; `migratePorts` in store-migrate.ts:23.
+      - `RefStorePorts.importSource`/`reviewMapping` in ports.ts; the two constants at migrate-layout-build.ts:14-15,85.
+      - `import-refused` handling in store-remote.ts:53 and ref/commands.ts:118/175/183; the `trackedStateRefusal` remedy in selection.ts:71; both QUICK-REFERENCE copies.
+      - Only the import fills `refused`, `brokenChains`, `reviewMapping`, and `differingNotes`; migrate-layout.ts, migrate-report.ts, and the store-migrate fallback write them empty.
+  - Task 2.2.a's five surviving suites are the complete set of non-import tests that import `helpers/store/import-*`, and each holds exactly one importFixture case. migrate-command.ts and the command-line-capacity test drive no import.
+  - Task 2.1 is complete and safe to run first:
+      - Nothing outside the tooling imports it; the only external references are package.json:11, eslint.config.js:58/67/68/69, eslint-architecture-config.test.ts (two cases), and command-boundary.test.ts:10.
+      - No suppressions reference it, and no commits after merge 9d5c680661 touch it.
+      - In src, the merge landed only the save-load.ts seal call and `provenanceBySlug`, both kept, with the named tests.
+      - The `closeWindow` cleanup-only claim matches close.ts:22-25.
+  - Task 1.2's grounding holds:
+      - `MACHINE_LOCAL_PATHS`'s only src importer is discovery-exclusions.ts.
+      - `checkRefKey` attaches one remedy to every malformed condition, and `storedKeyProblem` returns only a string.
+      - Each listed pinning test fails under narrowing (engine-walk's fs double throws on any `.internal` probe; removal-residual.test.ts:35; materialization.test.ts:721; registry.test.ts:186), and no test pins the refusal texts outside the double.
+      - No tooling or import test depends on the old projection pattern; the import excludes `.internal` by its own rule in personal-disk.ts. So 1.2 landing before Phase 2 breaks no tier.
+  - Drift 9d7f885774..8dcf8562e3 (4 commits: sync fan-out, projection skip for Git hook commands, an ADR-035 amendment, a test pin) touches no Group A referent.
+
+verdict: Group A (tasks 1.1–1.2, 2.1–2.3) is ready to execute against its specification. task-audit at full depth with source-grounding at artifact scope, over source at 9d7f885774 with drift to 8dcf8562e3, found seven minor findings and nothing critical or major. Runner: independent; no session files loaded.

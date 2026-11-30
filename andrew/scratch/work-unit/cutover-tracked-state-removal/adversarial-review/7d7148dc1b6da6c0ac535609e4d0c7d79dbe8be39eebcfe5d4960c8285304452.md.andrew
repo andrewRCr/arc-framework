@@ -1,0 +1,90 @@
+```yaml
+findings:
+  - title: F3's corollary exemption for "the old decomposition machine" covers the kept `--advance-base` references only through a hand-off its upstream does not hold
+    severity: minor
+    locus: § Scope, boundary-rule paragraph (settled lines 113-118, "So do ... the old decomposition machine `cutover-decompose-removal` deletes"), read with § Scope's `arc decompose` item (lines 143-148) and § Success signal's search bullet (lines 492-495)
+    evidence: >
+      § Scope keeps three things "for `cutover-decompose-removal`": the schema's fields, the mode keys and the renderer's argv.
+      In {BASE}/packages/arc-framework/src these are:
+      `lib/work-unit/decompose-command-renderer.ts:52-57` `v3DecomposeAdvanceBaseArgv` returns `["arc","decompose",origin,"--advance-base",cutMapPath]`, and `:81-85` `renderV3DecomposeAdvanceBaseCommand` wraps it. The only caller is `decompose-v3-refusal.ts:16,123`, part of the old machine.
+      `lib/work-unit/decompose-command-routing.ts:11` holds the `"advanceBase"` mode key; only `cli.ts` and `handlers/decompose.ts` import that module.
+      `handlers/decompose.ts:78,118-119` holds the schema field, and `:389` maps `"option.advance-base": "advanceBase"` in the command-input registration.
+      The `cutover-decompose-removal` draft at aaa312880a says "The store version in `lib/decompose/` survives with ... `decompose-content.ts` and `decompose-command-renderer.ts`". Its list of what this unit leaves for it names only the imported modules, not the options' handling. `spec-seam-decomposition.md` § 13 lists the renderer as "Carried unchanged ... they survive the deletion pass". The account routes a capture to that member for `deriveInFlight` only.
+    rationale: >
+      Inside the draft, F3 is closed: the corollary and the success signal now carry the same two exemptions, and § Scope boundary hands "the repository arm's handling of the `arc decompose` options this unit removes" to `cutover-decompose-removal`.
+      But the exemption holds for these three references only if that member deletes code inside modules its own draft and the shipped spec carry forward, and neither upstream records that duty. After both units land, `--advance-base` can remain in surviving source (the renderer's orphaned argv, the routing key, the registration mapping) with no owner.
+      A success-signal search at this unit's head also has to decide whether a module that survives counts as "the old decomposition machine".
+      Correction boundary: name these three as `cutover-decompose-removal`'s in a capture to that member, or state in § Scope who removes them once the old machine's last caller is gone.
+    fails: propagation and completeness — the exemption the F3 fix added depends on an assignment the upstream member does not hold
+
+  - title: The widened rule ("reaches, directly or through what it calls") leaves "imports" scoping at three sites, among them the Won't Do hand-off
+    severity: minor
+    locus: § Scope boundary (Won't Do), line 561 "The old decomposition machine and the modules it imports"; the section heading at line 379; Planning state "Resolved at the cut", lines 22-24
+    evidence: >
+      The F2 fix restated the rule at line 381 and added `deriveInFlight` with its readers at lines 389-392. No old-machine module imports them; they are reached through a call chain.
+      Old-machine module `git-decompose-v3-repository-plan.ts:218` calls `resolveProjectReadinessViewInput` with `localRefs`.
+      In `project-view.ts`, that path runs `:813` → `resolveProjectReadinessComposition` `:765` → `oracleOptionsFor` `:760-761`, which sets `acquisitionPolicy: "local"` → `resolveOracleCandidates` `:646`, which calls `deriveInFlight({ localOnly: true, ... })`.
+      In `in-flight-derivation.ts`, that runs `:394` → `deriveFromResolvedInputs` → `classifyInput` `:1156` (`listMetaPathsAtRef`) and `readMetaCandidate` `:1521` (`readMetaAtRef`).
+      The old machine's direct imports from outside it include `project-view.ts` and only `readLiveRemoteBranchTip` from `remote-ref-reader.ts`, never `in-flight-derivation.ts`.
+      Upstream at aaa312880a is unchanged: the cohort record's lines 46-53 still say "every module the old machine imports" and omit `deriveInFlight`, as does `cutover-decompose-removal`'s list. The account's PM message and capture cannot be verified from the supplied artifacts.
+    rationale: >
+      § Scope boundary is where a spec author reads which modules are out of this unit's (and the collapse's) scope. As worded, it hands `cutover-decompose-removal` only the modules the old machine imports, so `deriveInFlight` and the meta-at-ref readers fall outside it. The branch-tree-readers bullet's new exemption is the only site that carries them.
+      The heading and the Planning-state recap are historical or label residue. Line 561 is the operative one.
+      Correction boundary: make line 561 (and, if wanted, the heading) say "reaches", or point it to the section's rule.
+    fails: propagation and completeness — the changed rule did not reach the Won't Do site that restates it
+
+  - title: F1's new scope item reaches § The size and Open but not D2's decided size or § Success signal
+    severity: minor
+    locus: D2 (lines 421-425); § Success signal (lines 478-498); against § Scope "The window's tooling" (lines 218-223) and § The size (lines 94-96)
+    evidence: >
+      D2, listed as decided, reads: "The excess is the import transform and its tests, a pure deletion of one subsystem ... this unit's source share, about 6,500–8,000 lines ... with its tests ... about 18,500–23,000 changed lines". The PM re-reads the calendar from these figures at the draft's close.
+      The fold adds `cutover-window-tooling`'s whole build to this unit's deletions. RELEASE-GATES sizes that tooling at "about a fifth of the change" of the flip, and the window-tooling draft's Origin gives the flip's change set as "about 10,000 to 20,000".
+      § The size notes the tooling "adds its size once `cutover-window-tooling`'s spec measures it". The new Open entry sets "§ Scope's item on the window's tooling and its size" but does not reopen D2.
+      § Success signal names `arc store migrate --import` as gone (line 486) and the window's leftovers (line 497), but has no criterion for removing the window's tooling, which goes "with the import".
+    rationale: >
+      D2's stated excess and figures, which the PM reads, now leave out a second deletion of roughly 2,000–4,000 changed lines. That moves the unit from about twice the mark toward 2.7 times.
+      D2's reason for keeping the excess here (moving it would leave `arc store migrate --import` visible) does not apply to inert tooling. The tooling's placement here rests instead on the boundary rule's "cleanup the window leaves" clause, which D2 does not cite.
+      The decision probably stands, which is why this is minor, but D2 as written is incomplete.
+      Correction boundary: add the tooling, pending measurement, to D2's excess, or make the Open entry reopen D2's figures; then add a success criterion that the tooling is gone.
+    fails: propagation and completeness — a decided site that depends on the unit's size was not updated when the scope grew
+
+  - title: The new chain-comparison sentence says the collapse deletes `readRepositoryCandidateSupersessionChain`; it deletes only that function's capability-false arm
+    severity: minor
+    locus: § Scope, "The window's tooling" (lines 222-223, "which the collapse share deletes after, so it goes here first")
+    evidence: >
+      `lib/store/kinds/review/candidate/history.ts:12-22` sends a store-backed call to `readStoredCandidateSupersessionChain` when `input.store?.capabilities.stateOffBranch` is true. Only `:23-45` (the `git log` walk) is the in-repo arm.
+      The function has seven callers outside the import: `handlers/review.ts:2528`, `handlers/review-next-pass-context.ts:31`, `native-policy-grants.ts:101`, `native-frontline-pass-judgments.ts:36`, `local-prepare-composition.ts:229`, `native-hosted-pass-judgments.ts:44` and `pre-publication-composition.ts:717`.
+      Line 215-217 of the draft already states this correctly: "two capability-false arms ... `readRepositoryCandidateSupersessionChain` through `import/review.ts`; the collapse share deletes them after".
+    rationale: >
+      The claim is true in substance, and the ordering conclusion still follows: the comparison's "today's reader" side is the `git log` arm. Once the collapse removes that arm, the comparison would silently compare the store with itself.
+      As worded, though, the sentence attributes deletion of a function that stays live for the review gate.
+      Correction boundary: "through `readRepositoryCandidateSupersessionChain`'s in-repo arm, which the collapse share deletes after".
+    fails: behavioral grounding — the claim misstates what the collapse removes, though it holds in substance
+
+withstood:
+  - >
+    F1 closure.
+    The scope item matches the cohort record's `cutover-window-tooling` _Exposes_ entry and that draft's Scope "In" list: the check with its record, recompute and last tip read; the abort's restore; the lock step; Stage 1's copy driver, accounting case and chain comparison.
+    PR #1316 is confirmed on origin/main (92e3dba492, "mint cutover-window-tooling").
+    The hedged "any hold under `refs/arc-window/` ... once the window completes" is right: the flip draft closes the window by deleting the hold, and the window-tooling draft's abort deletes it too. D5's step and the last success bullet ("the window's other leftovers") both reach it.
+    Placement in this unit rather than the collapse is grounded by the boundary rule's "cleanup the window leaves" clause.
+  - >
+    F2 closure and grounding. The call path from the old machine to `deriveInFlight`'s local-refs path and to both meta-at-ref readers is traced above.
+    The new exemption in the branch-tree-readers bullet agrees with the parent register's branch-tree row and the cohort's "Shared transition readers remain until old decomposition's last caller leaves".
+    Nothing else `deriveInFlight` or `resolveProjectReadinessViewInput` reaches is a collapse-share deletion:
+    - `locusOwnsBranch` runs only when a `derivedRoster` is supplied, and the old machine passes none.
+    - The worktree roster and marker survive.
+    - No `nextTask`, `lastCompleted` or `blockers` read sits on the path, so #4's field removal does not collide.
+  - >
+    `handleDecompose`'s dispatch (`handlers/decompose.ts:233`, `usesOffBranchState`) against the collapse's "then the capability itself".
+    Both landing orders build: the collapse can keep the capability or reduce the dispatch to the store arm. The collapse share's "Its own derivation" already holds the rule for when an arm is deletable and "the order against `cutover-decompose-removal`". Not raised.
+  - >
+    F4. `lib/git/worktree-scaffold.ts:136` returns early on the store arm. The in-repo arm (`:151-196`) writes the meta, calls `runUserOpen` with `sessionNotesSeed` (`:182-189`), then writes the marker.
+    `runUserOpen`'s other production caller is the executor's workspace side effect (`executor-context.ts:162`), apart from `handlers/user.ts:282`, which this unit removes. The three edited sites (Open, § Scope, § The collapse share) read alike.
+  - >
+    F3 within the draft. The corollary and § Success signal now name the same two exemptions. D6's dormant `--regenerate-roadmap` emitters and the dormant `runUserOpen`/`runUserClose` references are covered.
+  - >
+    Out-of-draft approved changes (the PM message and the capture to `cutover-decompose-removal`) cannot be checked from the supplied artifacts. Both upstream copies at aaa312880a predate them.
+
+verdict: scope fold; runner independent (only the supplied artifacts, upstream chain and orientation were used — the pass-3 findings with their approved actions and a description of the edits, which is the required fold-scope input, with no author conclusions, suspected weak spots or self-verification claims); no session files loaded beyond the paths this prompt names.
+```

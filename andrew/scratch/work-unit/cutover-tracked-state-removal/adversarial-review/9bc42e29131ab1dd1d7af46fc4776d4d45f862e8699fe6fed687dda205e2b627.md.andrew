@@ -1,0 +1,179 @@
+You are performing one fresh adversarial-review pass.
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` carry that context; read them only at paths this prompt names.
+
+Work read-only. Do not edit, create, move, or delete any file, and run only read-only commands (`cat`, `sed -n`,
+`grep`/`rg`, `find`, `wc`, `diff`, `git show`, `git log`, `git grep`, `git for-each-ref`). Do not run `npx arc`, `npm`,
+builds, or tests.
+
+This is a fix check (round 1 since pass 1) of a design review of a planning `draft`, not a complete pass.
+
+Rubric — the four fix-check axes:
+
+- **closure** — does each approved fix resolve its finding?
+- **behavioral grounding** — `source-grounding` at `fold` scope, probe-backed where a behavior claim can be probed:
+  `/home/andrew/dev/repos/github.com/andrewRCr/arc-framework.cutover-tracked-state-removal/.arc/system/methods/source-grounding.md`
+- **propagation and completeness** — `source-grounding`'s sweep: does each changed rule or claim hold everywhere the
+  draft states or depends on it, including sections the fix did not touch?
+- **new failure** — did a fix introduce a defect (a contradiction, a false claim, a broken seam, an unsettled decision
+  presented as settled)?
+
+Artifacts (paths — read them directly before forming any finding):
+
+- The two kept versions of the one planning artifact the change touched,
+  `draft-cutover-tracked-state-removal.md`:
+  - as pass 1 reviewed it:
+    `/home/andrew/dev/repos/github.com/andrewRCr/arc-framework.cutover-tracked-state-removal/.arc/user/andrew/.internal/reviewed-versions/cutover-tracked-state-removal/5ab0f819ce22a9638b4090a2811d1bd17f92d4e36641c8ec4becb2c1f7acbc2e.md`
+  - settled, after the folds (identical to the working copy at
+    `/home/andrew/dev/repos/github.com/andrewRCr/arc-framework.cutover-tracked-state-removal/.arc/active/draft-cutover-tracked-state-removal.md`):
+    `/home/andrew/dev/repos/github.com/andrewRCr/arc-framework.cutover-tracked-state-removal/.arc/user/andrew/.internal/reviewed-versions/cutover-tracked-state-removal/41f72cbccb219353d47b203de8630b8662411aebb220c78aee225755e9bbc4f5.md`
+
+- Upstream chain. `{BASE}` below is a read-only export of `origin/main` at commit `6a8ba934cf`:
+  `/tmp/claude-1001/-home-andrew-dev-repos-github-com-andrewRCr-arc-framework-cutover-tracked-state-removal/7afae381-8d90-4656-9d38-4e92987984f2/scratchpad/base-6a8ba934cf`
+  - The cutover cohort record: `{BASE}/.arc/backlog/planned/state-storage/storage-cutover/cohort-storage-cutover.md`
+  - The parent storage cohort record (with the coupling register's rows):
+    `{BASE}/.arc/backlog/planned/state-storage/cohort-state-storage.md`
+  - The sibling member `cutover-flip`'s captured draft at its planning branch head `3a1b8d605c`:
+    `/tmp/claude-1001/-home-andrew-dev-repos-github-com-andrewRCr-arc-framework-cutover-tracked-state-removal/7afae381-8d90-4656-9d38-4e92987984f2/scratchpad/review-inputs/draft-cutover-flip.at-3a1b8d605c.md`
+  - The planning brief: `/home/andrew/dev/agents/arc-framework/pm/pm-briefs/cutover-tracked-state-removal-planning.md`
+  - The release-gate record the draft cites as `RELEASE-GATES`: `/home/andrew/dev/agents/arc-framework/pm/RELEASE-GATES.md`
+  - Sibling member drafts: `{BASE}/.arc/backlog/planned/state-storage/storage-cutover/*/draft-*.md`
+  - Key files (not necessarily complete): CLI source `{BASE}/packages/arc-framework/src/` (`cli.ts` registers every
+    command); shipped content `{BASE}/packages/arc-framework/arc/`; the install recipe
+    `{BASE}/packages/arc-framework/init-recipe.json`; hooks `{BASE}/.arc/system/.internal/githooks/`; shipped specs
+    under `{BASE}/.arc/completed/*/`. The draft's line citations were measured at `9c63a803ae`; between it and
+    `6a8ba934cf` the only changed files under `packages/arc-framework/src/` are `lib/work-unit/completed-index.ts` and
+    five files under `scripts/review-gate/`.
+
+Orientation (paths — read them directly before forming any finding):
+
+- `/home/andrew/dev/repos/github.com/andrewRCr/arc-framework.cutover-tracked-state-removal/.arc/reference/briefs/AGENT-BRIEF.ARC.md`
+- `/home/andrew/dev/repos/github.com/andrewRCr/arc-framework.cutover-tracked-state-removal/.arc/reference/briefs/AGENT-BRIEF.PROJECT.md`
+
+Read the complete current artifacts, their upstream chain, and the four-axis rubric.
+Derive the change from both kept versions of each touched artifact, then check the
+findings' approved actions and the listed corrections and other approved changes
+against that diff. Attack the change in its whole-artifact context for closure,
+grounding, propagation, completeness, and new failure. The change, not the account,
+is the search frontier. If kept versions are unavailable, scope from the account
+alone and state that limitation in the report.
+
+Prior findings and fixes (the account):
+
+Pass 1's findings as reported, each with its approved action (all FIX, Owner-approved 2026-11-10):
+
+- F1 (major) Deletion-set modules still imported by in-repo arms the split hands to the collapse share
+  (`roadmap-regeneration-assert.ts`, `park-resume.ts`/`pointer-record.ts`, `--regenerate-roadmap`). Action: state a
+  boundary rule in § Scope — this unit removes each exposed surface with the code reachable only through it; code a
+  dormant arm also reaches stays, named in § The collapse share — and apply it: the assert hook script and the module
+  parts only it uses go, `renderRoadmapFromIndexViewResult` stays; `runPark` and `pointer-record.ts` go, `runResume`
+  stays; `arc start`'s store-side resume refusal leaves this unit for the collapse share; D6 extended so its one change
+  also takes `arc base merge --regenerate-roadmap` with base merge's remedy application (the remedy library's other
+  importer), with the dormant `reconcile-regenerable` emitters named in the collapse share; the crossings
+  `migrate-layout-build.ts` (two import constants) and the planning-grooming command's schema registrations named; the
+  success signal restated (no removed surface in help, verb index, recipe, configuration, or CI; build green; residual
+  references only in the dormant code the collapse share names). Loci: § Scope, § The per-check sort's ordering
+  hazards, § The collapse share (new bullet "The dormant code this unit's removals leave"), D6, § Success signal.
+- F2 (major) Visible verbs that go vacuous after the flip are missed, and the success signal cannot detect them
+  (`arc plan check`, `arc user close`). Action: add to § Scope, from a census of every registered command path against
+  the flip's end state: the write-context classifiers (`arc plan check`, `arc housekeep check`, their groups, options,
+  and shipped callers unless the flip's rewrite takes them), `arc user close`, `arc resume --here`, `arc status
+  --project --staged` and `--write`, the title-keyed inbox operands, and options the store arm never reads (with the
+  spec confirming each, `--pr-url` possibly a flip defect); restate the success signal over verbs and options that
+  refuse on every input or act on nothing; place help text that goes stale on working commands with `cutover-flip`
+  by its rule (this unit's if it declines), the refusing `arc decompose` options with `cutover-decompose-removal`, the
+  notes verbs with `cutover-notes-removal`, and the pre-flip-only refusals in the collapse share. Loci: § Scope,
+  § Success signal, § Unknowns and Assumptions, § Scope boundary, § The collapse share.
+- F3 (major) The merge-gate recipe's fate after its classify step and CODEOWNERS block go is unsettled and unowned.
+  Action: new decision D10, retire the recipe whole (README, CODEOWNERS template, `setup-merge-gate.md`, their
+  `init-recipe.json` entries, any onboarding offer the flip's rewrite leaves), keep `arc merge lock`, D7's notice names
+  the retirement, `cutover-documentation` retires § Auto-Merge Lane and moves the draft-lock model; the order against
+  `adopter-install-authority`'s claims table named. Loci: § Scope, § The per-check sort, D7, D10, § ADR dispositions,
+  § Scope boundary.
+- F4 (major) D3, D6, and the split contradict the cohort record and the flip draft; the draft claimed the split is
+  "recorded in the cohort record". Action: correct the draft's claim; the cohort record's lines for this member are
+  amended upstream (not in this artifact); the flip and the PM told of the changes that affect them. Locus: § ADR
+  dispositions.
+- F5 (major) The Planning state's Open list omits unsettled or conditional items the body carries. Action: settle
+  `verify-integrity.sh` § 7 (goes); place the `Context:` footer's state-only kinds in this unit (in
+  `artifact-resolver.ts` and `policy.ts`) and the interim `personal/session-context` kind in the collapse share, each
+  leaving if the flip's spec takes it; make `CHECK[task-numbering]` unconditional (the task-list kind's
+  `task-list.segmentation` already refuses a numeric third segment); name `git-retirement-authorization-context.ts` as
+  an open question for the collapse unit; put the window's machine-local leftovers in D5's Owner-present step, with no
+  shipped code; rewrite the Open list. Loci: Planning state, § Scope, § The moves that remain, § The collapse share,
+  D5.
+- F6 (minor) The flip's four pieces said to exist only on its branch, but the guard is on `main`. Action: correct the
+  Unknowns entry and list the guard's callers in the collapse share.
+- F7 (minor) `remote-ref-reader.ts` survivors mis-attributed to the ref backend. Action: name the ref backend's
+  imports (`classifyRemoteFailure`, `PASSIVE_REMOTE_INTERACTION`, `DEFAULT_NETWORK_TIMEOUT_MS`); `fetchRefsBounded`
+  and `readLiveRemoteHeads` follow their callers. Locus: § The moves that remain.
+- F8 (minor) The size table's test-line ranges are internally inconsistent. Action: the whole unit's test lines
+  ~17,000–50,000; Alternatives' changed lines ~37,000–75,000.
+- F9 (minor) `none` ADR dispositions name no "Don't write an ADR for" category. Action: D3 tactical, D1/D9 temporary,
+  D4 tactical (recorded at the spec level of the rule it excepts), D10 covered by ADR-035.
+- F10 (minor) Scope items fail the Scope's own criterion; D3's locus is imprecise. Action: move `arc view`'s pre-flip
+  arm and D3's readers to the collapse share; name readiness's in-repo cadence dispatch precisely and that the store's
+  `wrong-cadence` survives; widen the Scope intro to cover D4.
+- F11 (minor) The ROADMAP merge driver's installed residue is not named. Action: D6's change takes the attribute
+  writer and this repository's `.gitattributes` line; local `merge.arc-roadmap.*` configuration joins D5's step.
+- F12 (minor) The "builds first among the follow-ons" rationale is stale after the split. Action: the planning posture
+  says the unit lands before the collapse unit and that building first turns on the flip's answer on base drift and
+  the delivery rename source.
+
+Author grounding corrections while performing the actions:
+
+- F4: the draft's ADR disposition says the cohort record holds the split "once its pending amendment lands"; D1/D9's
+  ADR line names only `RELEASE-GATES`. Locus: § ADR dispositions.
+- D6's citation of the flip draft names its § Tracked state the import does not claim. Locus: D6.
+
+Other changes the Owner approved with the set:
+
+- The Planning state records the pass, its decisions, and the declined re-entry offer; "Decided" adds D10. Locus:
+  Planning state.
+- The size section adds a note on the census's additions and moves and D10's shipped lines. Locus: § The size.
+- The Problem paragraph names verbs and options that act on nothing and the merge-gate recipe. Locus: § Problem.
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings:
+if the artifact holds up, say that plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the
+artifact is correct, complete, or cleared. Include it only where the absence of a finding
+is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result.
+Do not decide loop state, continuation, or authorization.
+
+Return exactly this report shape:
+
+```yaml
+findings:
+  - title:      # one line
+    severity:   # critical | major | minor
+    locus:      # the specific passage, file, symbol, or diff region at issue
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently
+    fails:      # rubric axis it fails (closure | behavioral grounding | propagation and completeness | new failure); none with its reason
+
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+
+verdict:        # one line naming the scope (fold), the runner (author | separation-failure | independent, by
+                # source-grounding § Runner), and any session files you loaded beyond the paths this prompt names
+```
+
+Severity: `critical` — a real correctness defect or gate-breaking gap; `major` — a substantive design, grounding, or
+conformance problem that should resolve; `minor` — coherence residue, wording, or another low-materiality finding.
+
+For each finding, include source-grounded evidence. The primary will verify every
+finding against source before acting on it.

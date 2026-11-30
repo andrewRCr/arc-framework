@@ -1,0 +1,108 @@
+findings:
+  - title: Three subtask splits put an edit and the test that pins it in different commits, so one commit in each pair fails a test tier
+    severity: major
+    locus: 4.1.a vs 4.1.b (hook-text pins); 4.3.b vs 4.3.c (`regenerable-refused / stop`); 5.2.a vs 5.2.b (`confirm-live-change-pair.sh`)
+    evidence: |
+      - Commit unit: process-task-loop.template.md:31-33 says "Each checkbox in the task list is one review increment … The task closes with its commit". Batching is per parent, by agent proposal plus user approval, and "the default stays per-leaf" (:152-168). 4.3.b's own title says "in one commit".
+      - 4.1.a removes the CHECK blocks, but 4.1.b lists the tests that pin them. Source at 9d7f885774:
+          - pre-commit-shell-invocation.test.ts: `selectCheckBlock(…, "foreign-write-advisory")` at :148 and `"roadmap-regeneration-assert"` at :195 and :203. `selectCheckBlock` throws "Missing check ID" (:83). This is the unit tier, gate push.
+          - pre-commit-installed-validators.test.ts:113, "skips the lifecycle checks…", runs under `describe.each` over both hook paths.
+          - pre-commit-state-deletion.test.ts:49 (drift) expects "Cohort-consistency validation".
+          - check-pre-commit-hook.e2e.test.ts:134, :165, :199, :233 expect "Invalid task numbering format" and "Modified task lists not staged".
+          - The commit gate runs none of these, so 4.1.a commits red; the push gate or the notes' per-task runs catch it.
+      - 4.3.b changes "the `regenerable-refused / stop` text those cases assert", and 4.3.c changes the workflow text it pins.
+          - review-gate-workflows.test.ts:610-612 soft-matches "`blocked / stop`, `conflict / stop`, and `regenerable-refused / stop` stop before every later fire point" in integrate-work-unit.md (:536).
+          - review-gate-workflows is an ARC contract suite (local-vitest-runner.ts:21), run by `test:arc-contracts`, which is `gate: commit` (arc-checks.yml:515-522).
+          - If 4.3.b edits the regex, 4.3.b fails; if not, 4.3.c fails.
+      - 5.2.a deletes `confirm-live-change-pair.sh` (both copies) and its init-recipe entry.
+          - review-gate-workflows.test.ts:961 reads the packaged script (:966-968) and expects `include_files` to contain it (:975, :978-980).
+          - :989 compares both copies (:993).
+          - 5.2.b names both cases, so 5.2.a's commit fails `test:arc-contracts` at the commit gate.
+      - Notes § Removal order (:128-130) applies "changes in that task" only to importers and type checks. The whole-tree search (:149-154) would surface the asserted text, but the task text places these edits in the later subtask outright.
+    rationale: |
+      Followed as written, three commits fail a gate, and two of them fail the commit gate.
+      Fix:
+        - Move 4.1.b's hook-pinning cases into 4.1.a.
+        - Fold 4.3.c's workflow text into 4.3.b.
+        - In 5.2.a, drop the live-pair parts of the :961 and :989 cases, or move the script deletion to 5.2.b.
+      I grade it major, not critical, under the earlier passes' calibration: a gate stops it inside the plan.
+    fails: ordering and dependencies (each task's commit can pass the type checks and test tiers)
+
+  - title: Test lists leave cross-subtask references or name a case only in part
+    severity: minor
+    locus: 4.1.b ("the assert block"); 4.4.b (run-cli.e2e pins); 5.2.a test list; 4.2 ("the `PASS` count"); 5.1.b ("among them")
+    evidence: |
+      - roadmap-regeneration-assert.test.ts:334-355: the `renderRoadmapFromIndex` block calls `assertRoadmapRegenerated` (:346).
+          - 4.1.b deletes that function but keeps this block until 4.4.c, so `typecheck:test` fails at 4.1.b until the executor rewrites a block the task does not name.
+      - run-cli.e2e.test.ts:109 `/requires omitting\s+--json/u`: only `--write`'s description (cli.ts:1763) carries the text. 4.4.b names run-cli.e2e only for the "Project rendering:" pin (:98).
+      - cli-help.test.ts:25-34, "wraps qualifiers beside long registered command terms", builds `planning-lane <base> <head>`.
+          - It asserts the real summary "Classify a Git change for planning clearance", which 5.2.a removes from cli-help-summaries.ts.
+          - 5.2.a's tests name cli-help-coverage but not this file, which needs a surviving stand-in under the notes' stand-in rule.
+      - fixtures/config/cases.ts holds the line "PASS  hooks.task_numbering: [absent, default: error]"; the count is derived from the lines.
+      - 5.1.b also omits these places that pass the value:
+          - routing.test.ts:21
+          - review-semantic-schemas.test.ts:120
+          - pre-publication-request.test.ts:1095
+          - review-local-store.test.ts:137, plus :222, which asserts the refusal message 5.1.b's fourth bullet removes
+          - review.test.ts:591
+    rationale: Each one is caught by the type checks, the unit tier, or the mandated search. They are coherence gaps in lists presented as the known members.
+    fails: completeness (a list presented as complete is not); low materiality, since a gate or the search catches each one
+
+  - title: 4.4.c's "with their test blocks" leaves the fate of the kept function's own tests open
+    severity: minor
+    locus: 4.4.c first bullet; unit/status/roadmap-regeneration-assert.test.ts:357-410
+    evidence: |
+      - The `describe("renderRoadmapFromIndexViewResult")` block tests the kept function, including staged-transition rows (`it.each` at :379).
+      - It uses the removed `renderRoadmapFromIndex` as its oracle (:366, :400) and names the "hook" and "`--staged` path" in its titles and comments.
+      - The oracle-rewrite bullet names only archive-staging.test.ts:126 and in-repo-render-identity.test.ts.
+    rationale: One executor deletes the block as one of "their test blocks"; another rewrites it to assert `view.result.markdown`. The first drops the only transition-rendering coverage of a kept function. Materiality is low, because the importers left after 4.4.b (rename.ts, executor-context-status.ts) are dormant arms.
+    fails: executability (ambiguous scope); test-strategy coverage for kept code
+
+  - title: strategy-concurrent-work.md keeps two bullets that describe the removed regeneration check; 4.4.b removes only the command
+    severity: minor
+    locus: 4.4.b ("`strategy-concurrent-work.md`'s rerender command, both copies")
+    evidence: |
+      - At 8dcf8562e3, both copies still carry these bullets:
+          - :511-513: "the pre-commit regen check refuses a stale render, so a forgotten regen fails loud".
+          - :515-518: "A commit is blocked because the readiness view 'wants' a row…", which ends in the rerender command.
+      - Both describe `CHECK[roadmap-regeneration-assert]` (4.1.a).
+      - A search for the check ID, the script name, or `--staged` misses the paraphrase at :513.
+    rationale: Removing only the command leaves guidance for a refusal that no longer happens. The bullets should go or be rewritten in 4.4.b.
+    fails: propagation (shipped text left describing a removed surface)
+
+withstood:
+  - The inventory in 4.1.a and 4.1.b holds:
+      - `skip_source_only_check` sits inside `CHECK[meta-file-shape]`, and `pm_mode` is read only by the remedy block until 4.3.b.
+      - The README's two warnings have no implementation.
+      - `buildCohortMembership`'s only caller is cohort-live-context.ts; `metaCohortDir` stays for git-retirement-authorization-context.
+      - Every suppression entry exists (eslint-suppressions.json:642, :2479, :2959, :2964) and is named.
+      - The kept-code comments exist where cited.
+  - The 4.1.c homes are behavior-grounded:
+      - `checkTaskListSegmentation` (task-list/shape-rules.ts) has "refuses new numeric third-level task grammar" (shape-rules.test.ts:21).
+      - `cohort.member-sections` is in member-section-rule.ts:7.
+      - lint:md:descriptors selects `template-tasks.md` (descriptor-worktree.ts:16-17, :46).
+      - Spec § 2.2 also names `cohort.purpose` and `cohort.parent` (cohort/rules.ts). 4.1.c omits them, but they exist and no task touches them.
+  - 4.2's unknown-key warning exists (validate.ts:371). The config inventory and adapter-literal tests stay consistent when schema, validate.ts, and both arc-config copies change together.
+  - 4.3.b's other claims hold:
+      - The command-input inventory synthesizes an empty declaration, so dropping the `base merge` entry is safe.
+      - The `satisfies` maps force the key removal.
+      - `HOOK_COMMANDS` (drift) is named.
+      - command-surface-documentation's "registers emitted corrective commands" does not match setup.ts's `\"arc hook-remedy-roadmap-conflict\"`: the lookahead needs a quote, and a backslash follows. Leaving the driver text until 4.4.a therefore passes.
+  - 5.1.b and 5.1.c, traced:
+      - Embedding chain: `SurfaceAuthoritySchema` → `ReviewRoutingFactsSchema` → `ReviewRoutingProjectionSchema` → `FrontlineAdmissionSchema` / `PortableFrontlineAdmissionSchema`.
+      - The stored review outcome kind (outcome/frontline.ts:17) and operation state (operation-state-schema.ts:704) embed that chain, so 5.1.c's parse is the check D11's "no stored record carries it" needs.
+      - The only producer of the value is the planning-grooming command (cli.ts:2270), and local prepare refuses it (routing-schema.ts:111).
+      - outcome/schema.ts:47 carries `requirement: ReviewRequirementV2Schema.optional()`, and mapping-hosted.ts:19-21 maps hosted requirements, so read ports can reach the #932 requirement.
+      - `REASON_FACTS` is a `Record<CoreRoutingReason, …>`, so keeping the entry is forced.
+      - The policy-version preimage excludes routing.
+      - No schema snapshot pins the enum.
+      - 5.1.c names no route if a record fails, which I do not grade, since D11 makes that a precondition.
+  - The four cases 5.2.b names (:505, :961, :989, :1007) are the complete set of recipe-file readers in review-gate-workflows.test.ts.
+  - 5.3.a:
+      - ci.yml has exactly four `lane` conditions.
+      - The classify job stays for `weight`, and check-plumbing.yml maps no check to it.
+      - The cross-phase order 5.1 → 5.2 → 5.3 removes every `classifyPlanningLane` importer before the function.
+  - 5.6's gate account is accurate, the Success Criteria map to spec criteria 1–8, and no line exceeds 120 characters.
+  - Drift (25 files): only pre-commit-state-deletion.test.ts and tracked-state-hooks.test.ts touch Group C, and both are named. The `not.toContain(COHORT_CHECK)` at :62 turns vacuous but passes.
+
+verdict: Not ready to execute against its specification for Group C (Phases 4–5, Phase 6, Success Criteria). One major ordering defect spans three subtask pairs (4.1.a/b, 4.3.b/c, 5.2.a/b), plus three minors. Rubric: task-audit at depth full, with source-grounding at artifact scope. Source read at 9d7f885774, with drift to 8dcf8562e3. Runner: independent. I read the three prior reports the brief names and loaded no session files.

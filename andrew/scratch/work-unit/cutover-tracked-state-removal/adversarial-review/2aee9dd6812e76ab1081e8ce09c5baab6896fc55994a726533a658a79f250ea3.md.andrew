@@ -1,0 +1,140 @@
+```yaml
+findings:
+  - title: The draft misses the 2026-11-10 split of the window tooling into `cutover-window-tooling`, so its quiesce-check item is assigned to the wrong unit and the other window-only tooling has no owner
+    severity: major
+    locus: "§ Scope, 'The flip's quiesce check' (draft L215); § Unknowns and Assumptions, 'The flip's pieces' (L527-528); § The per-check sort's ordering hazards; § Success signal ('the build is green', the census)"
+    evidence: >
+      The draft says "The flip's quiesce check, a script the rehearsal and the window run before the import" and "the quiesce
+      check, the override, and the refusal exist only in `cutover-flip`'s draft, and their placement here assumes its shape."
+      The draft cites `RELEASE-GATES` as its planning record (D1). In /home/andrew/dev/agents/arc-framework/pm/RELEASE-GATES.md,
+      § Stage 3 Boundary (L169-174) says: "Split 2026-11-10 (Owner, at the flip's create-spec entry …): `cutover-window-tooling`
+      (planned, P1, Heavy, a Gate B Must) takes the quiesce check and its record, the abort restore, the worktree lock step, and
+      Stage 1 with its copy driver, accounting case and chain comparison, and lands on `main` ahead of the window". The Gate B
+      Must list (L241-243) and L791-796 say the same. The string `cutover-window-tooling` appears nowhere in the draft. Some of
+      that tooling depends on what this unit and the collapse share delete. In the flip's draft (0c6575b14d, § The rehearsal),
+      Stage 1 runs "a real import" and the accounting case tallies the import's result (L1322-1326). The chain comparison reads
+      every Candidate chain "through today's reader", `readRepositoryCandidateSupersessionChain` (L361-368). The draft names
+      that reader as an arm the import keeps live and the collapse share deletes afterwards (draft L212-214).
+    rationale: >
+      The upstream claim behind the item is out of date: a different unit now builds the check, and it lands on `main` before
+      the window instead of with the flip. The set of window-only code that is dead after the window also grew: the check's
+      record, the abort restore, the worktree lock step, and Stage 1's driver, accounting case and chain comparison. Removing
+      `arc store migrate --import` here, and `readRepositoryCandidateSupersessionChain` in the collapse share, would break or
+      orphan whichever of those pieces call them. The draft names none of them, so "the build is green" and the census rest on
+      an unstated scope. Two engineers would differ: one removes only the check, the other removes every post-window piece
+      together with the import. Correction boundary: name `cutover-window-tooling`; point the Unknowns assumption at that
+      unit's spec; say which of its pieces this unit removes with the import and which the collapse share takes with the reader,
+      or route that question to it and list it under Open.
+    fails: >
+      source-grounding (a false claim about an upstream record, plus a propagation gap); design-audit efficacy (coverage of the
+      goal of removing every shipped file or check that is dead, and a load-bearing assumption); assess-draft-readiness
+      criterion 1 (an unsettled scope item presented as settled)
+
+  - title: The list of modules the old decomposition machine still needs leaves out in-flight derivation, which the collapse share deletes, so "either landing order" is not grounded
+    severity: major
+    locus: "§ What the old decomposition machine still imports (draft L369-383); § The collapse share, #1's internal share, 'the ref-reading parts of `in-flight-derivation.ts`' (L330)"
+    evidence: >
+      The draft says "The collapse share leaves in place every module the old machine imports", lists
+      `resolveProjectReadinessViewInput` (`lib/status/project-view.ts`), and concludes "the two land in either order". It also
+      says "The cluster, `transition-overlay.ts`, and `relocate-artifacts.ts` import nothing the collapse share deletes", and
+      makes no such claim for `project-view.ts`. At 6a8ba934cf, the old machine
+      (`lib/work-unit/git-decompose-v3-repository-plan.ts:218-228`) calls `resolveProjectReadinessViewInput` with `localRefs`.
+      `oracleOptionsFor` (`project-view.ts:757-761`) turns `localRefs` into oracle options, `resolveOracleCandidates` (`:774`)
+      then calls `deriveInFlight` (`:646`), which `project-view.ts:23-29` imports from `lib/git/in-flight-derivation.ts`.
+      `deriveInFlight`'s other callers are in-repo arms (`commands/active/in-flight.ts:330`, `lib/status/user-view.ts:140`), so
+      it is the "ref-reading part" the collapse share lists for deletion. The same list is inherited without change in
+      `cohort-storage-cutover.md` § Coordination and in `draft-cutover-decompose-removal.md` § Scope (L38-41), so that unit also
+      plans on a `project-view.ts` that still compiles.
+    rationale: >
+      This is a list stated as complete that is not. Either landing order works only if the collapse keeps `deriveInFlight`
+      (and what it reaches) until `cutover-decompose-removal` deletes its last caller, or trims `project-view.ts`'s
+      `localRefs`/`oracle` path, which only dormant callers use. The draft makes neither choice, so whoever lands the collapse
+      first meets a compile break in a module both units count on being left in place. Correction boundary: add in-flight
+      derivation's `deriveInFlight` to the list as kept until its last caller goes, or state the trim, and name it among the
+      collapse unit's open questions.
+    fails: >
+      source-grounding (propagation: a complete-list claim, re-grounded at source); design-audit fit (the landing-order claim
+      the design depends on)
+
+  - title: The boundary rule's reference corollary conflicts with the dormant references that D6, the collapse share, and the success signal keep
+    severity: minor
+    locus: "§ Scope, the boundary rule's corollary (L110-114); D6 (L445-446); § The collapse share (L308-309, L315-316); § Success signal (L479-482)"
+    evidence: >
+      The corollary says that removing a surface removes "every reference to it that remains when this unit lands — links,
+      remedy and help strings, examples, prose mentions — in source …". It exempts only point-in-time records and doctrine that
+      another member rewrites. The success signal also exempts "the dormant code § The collapse share names" and "the old
+      decomposition machine". D6 and the collapse share keep "the `--regenerate-roadmap` argument its dormant arms still emit"
+      (`scripts/integration/checkpoint.ts:1396`). The pre-flip refusals the collapse share keeps include
+      `lib/work-unit/verbs/pause-handover.ts:31` ("… use arc park …"), which names a verb this unit removes.
+    rationale: >
+      Read as written, the rule requires editing strings and argv in dormant arms that D6 and the collapse share say stay. The
+      success signal accepts either outcome. Two implementers would differ on whether to touch dormant emitters and refusals.
+      Correction: carry the success signal's two exemptions into the corollary.
+    fails: assess-draft-readiness criterion 1 (a divergence the draft leaves open) and coherence; minor because the outcome is still bounded by the success signal
+
+  - title: The collapse share lists "the worktree scaffold" as dormant code, but the scaffold is live on the store path; only its in-repo arm reaches `runUserOpen`
+    severity: minor
+    locus: "§ The collapse share, 'the executor's workspace side effect and the worktree scaffold, with `runUserOpen` …' (L319-321); Open (L50-51)"
+    evidence: >
+      `lib/git/worktree-scaffold.ts:131-150`: the store arm of `scaffoldIntoWorktree` writes the meta through the store and
+      returns before the `runUserOpen` call at `:182`. The store-path cold start calls it (`runStoreColdStart`,
+      `commands/start-cold-store.ts:42`). The executor's half of the claim does hold: store transitions fire only
+      `fromFlip.sideEffects` (`lib/work-unit/lifecycle-store-executor.ts:174`), and no `fromFlip` entry in
+      `lifecycle-transitions.ts` names `user-workspace`.
+    rationale: >
+      Under "dormant code", the words "the worktree scaffold" point at a module the store path uses, and "unless `cutover-flip`
+      removes the two with the workspace" assumes the flip could remove it. Correction: say "the worktree scaffold's in-repo arm
+      (its workspace open and SESSION-NOTES seed)".
+    fails: source-grounding (a claim true in substance with a mis-stated locus); minor
+
+withstood:
+  - >
+    Census spot-checks hold at source: `arc park` refuses on the store (`handlers/lifecycle.ts:987-989`), `arc resume --here`
+    (`pause-handover.ts:80`), `arc user open` (`handlers/user.ts:262-265`), `inbox-mark-execute-bound` (`handlers/user.ts:506-511`),
+    the title operands (`user-inbox-remove-store.ts:22`, `inbox-entry-operand.ts:67-68`), and `arc plan check`'s
+    always-`proceed` store arm (`handlers/plan.ts:99-104`). `runStoreActivate` ignores `nextTask`, and the shipped lines that
+    pass `--task` are `activate-work-unit.md` L83/L87 and `QUICK-REFERENCE.template.md` L226. A sweep of store-arm "unsupported"
+    refusals found no visible refusing verb outside the draft and its siblings' shares.
+  - >
+    D6: under `arc-in-git`, the hook block runs the remedy on every commit and falls back to
+    `run_arc_cli hook-remedy-roadmap-conflict` only when the in-tree script is absent (`pre-commit:147-162`; the two copies are
+    identical). `.husky/pre-commit` runs the tracked hook.
+  - >
+    D10: the recipe totals 384 lines. Every remaining reference in `arc/`, `.arc/` and `src/` is one the draft names:
+    `01_verify-and-configure.md` 211/321/344, `draft-design.md` 251/288, the templates README :15,
+    `strategy-work-organization.md` 1142/1144/1231/1442, `surface-classifier.ts:72`, manifest 80/85/575, and `init-recipe.json`
+    18/19/130. `confirm-live-change-pair.sh`'s copies and entries match. The planning-grooming command is mentioned in exactly
+    15 source files, and the remedy in `routing-schema.ts:111-112` names the removed command.
+  - >
+    D3's loci match source: `checkpoint-composition.ts` 456-480 and :804, `merge-composition.ts` 341-347, and `readiness.ts`
+    846-864, :469 and :770.
+  - >
+    D4: `MACHINE_LOCAL_PATHS` is read only by `projection/discovery-exclusions.ts`, and ARC writes `.internal/` only at the
+    identity root, so narrowing the pattern breaks no ARC writer.
+  - >
+    D5: the local refs are exactly the six named, and `origin` holds only `refs/arc/user/andrew/errands`.
+  - >
+    The in-repo implementation is 32 `.ts` files and 2,782 lines, and the importers of the seal match the draft. `runUserClose`
+    is reached only by teardown's in-repo arm for an abandoned unit (`handlers/lifecycle.ts:1890-1891`).
+  - >
+    The size arithmetic is consistent: 20.5-26k against about 20-25k, 37-75k against 4-7.5x the mark, and 18.5-23k for D2.
+  - >
+    ADR dispositions: ADR-035 is Accepted and records that the classifiers can be deleted (L41, L154). ADR-021's
+    lighter-merge-gate and recipe passages exist (L139-140, L169-170). The ADR-021 hand-off's capture and
+    `cutover-documentation`'s buffer match the Open item.
+  - >
+    Readiness self-report: "maturing", with D9 and the items that depend on the flip named under Open. That matches what the
+    draft holds. There is no inbound buffer, and each conditional on the flip states both branches.
+  - >
+    Proportionality: the design is deletion only. Its only new pieces are D4's narrowing and a changelog notice, and the split
+    rests on measured size. No proportionality finding.
+  - >
+    The footer kinds now go to `ghost-mode` on the flip's planning branch as well (`387535fd3c`), which matches the draft.
+
+verdict: >
+  Not ready to capture at this pass: two major findings (the `cutover-window-tooling` split is unaccounted for, and the
+  decomposition-decoupling list omits in-flight derivation), and by the draft's own account D9 is still open. Scope: artifact.
+  Runner: independent. No session files loaded beyond the named paths; I also inspected, without relying on, the later
+  `plan/cutover-flip` commits (`387535fd3c`, `47b83e0512`) and the unmerged remote branch `chore/storage-register-reconcile`
+  (`c0d3623710`).
+```

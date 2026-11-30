@@ -1,0 +1,121 @@
+```yaml
+findings:
+  - title: "The orphan member-section rule's move is a new flip contract that § 2.2's 'stays' and SC2 depend on, but the spec does not carry it where it carries the flip's other contracts and gives it no confirm-or-route-back step"
+    severity: major
+    locus: "§ 2.2, last sentence ('moves to the cohort kind at the flip … which stays, with its unit test, when the hook's script goes'), SC2's cohort clause, the Introduction's 'From its landing:' list, Non-Goals 'What the flip itself changes', § 2.11's landing run, and Open Questions"
+    evidence: >-
+      Following the prompt, I take the move as the flip's expected contract and do not contest it. What I checked is
+      how the spec carries it.
+
+      Every other flip behavior the spec relies on appears in the Introduction's list or in the Non-Goals list
+      'What the flip itself changes … is not redone here'. Examples: the archive fields (§ 2.1), the ROADMAP deletion
+      (§ 2.5 and § 2.10), the presence test (§ 2.6) and base drift (§ 3). The orphan-rule move appears in neither.
+
+      The spec's other expected contracts have a confirmation path. § 2.8 names the window's tooling 'an expected
+      contract, available once it has landed', and the census takes it from the merged source. § 2.9's landing
+      confirmation routes a contrary find back to the spec. The landing run in § 2.11 and Open Questions confirm only
+      the `.internal` key.
+
+      Today's source:
+      - `reportOrphanCohortMemberSections` (`lib/store/kinds/cohort/member-section-report.ts:8`) has one production
+        caller, `lib/active/cohort-consistency.ts:268`, inside `checkCohortConsistency`.
+      - `checkCohortConsistency`'s only caller is `src/scripts/validate-cohort-consistency.ts:140`, which only the
+        hook runs (pre-commit:578-582).
+      - `checkCohortDocument` (`lib/store/kinds/cohort/check.ts:9`) does not call it.
+      - The cohort kind's README (`src/lib/store/kinds/cohort/README.md:24`) says it 'supports advisory consistency
+        diagnostics rather than refusing a document write'.
+
+      No supplied upstream artifact records the move: not the flip draft at 9a806f48a6, not the live
+      `draft-cutover-flip.md`, not the cohort records, not the captures, not the brief.
+    rationale: >-
+      § 2.2 keeps `member-section-report.ts` and SC2 requires the cohort write check to refuse orphan sections. Both
+      hold only if the flip delivers the move.
+
+      If the flip's branch head at task generation, or the flip as merged, lacks it, two things break:
+      - § 1's rule ('With a surface goes the code reachable only through it') removes the module, contradicting
+        'stays'.
+      - SC2's cohort clause cannot be met.
+
+      The spec says neither whether this change then adds the rule nor that the find routes back. One competent
+      engineer would implement it here; another would route it back.
+
+      Correction: state the move as part of the flip's expected contract, in the Introduction's list or in Non-Goals'
+      flip list. Then add to § 2.11's landing run (and Open Questions) that the census confirms the cohort kind refuses
+      an orphan member section, and that an absent rule is a design question routed back, as § 2.9 does.
+    fails: "propagation and completeness: a new expected-contract decision does not reach the governed sites where the spec states its prerequisite and its landing confirmations. Graded by source-grounding's propagation-gap severity."
+
+  - title: "The new Non-Goals § 7 bullet makes a write-back behavior claim with no named actor"
+    severity: minor
+    locus: "Non-Goals, `verify-integrity.sh`'s § 7 bullet: 'a hand edit not yet sent, or one write-back refused and left at its path'"
+    evidence: >-
+      The claim holds at source:
+      - `checkParsedHandEdit` (`lib/store/projection/check-edit.ts:56-66`) runs the kind's parser and its `check` with
+        `writer: { kind: \"hand-edit\" }`.
+      - `decideWriteBackRefusal` (`lib/store/projection/write-refusal.ts`; its file comment reads 'Decide whether a
+        refused hand edit needs one base recovery or remains safely at its path') returns `held`.
+      - § 7 (`verify-integrity.sh:418-433`, identical in both copies by `cmp`) runs `find` over `meta-*.md` on disk
+        under active/, backlog/planned, backlog/provisional and completed/.
+
+      The bullet names none of these. 'write-back' and 'sent' appear nowhere else in the spec, and neither
+      orientation brief defines them. The rest of the spec names actors in backticked symbol form throughout.
+    rationale: >-
+      Source-grounding's 'Name the actor' rule makes an unattributed behavior claim a finding, `minor` when it holds.
+      This claim is now the only stated reason § 7 is kept. A reader has to find the projection write-back code to
+      check it. Correction: name `decideWriteBackRefusal` (and, if useful, `checkParsedHandEdit`) in the bullet.
+    fails: "behavioral grounding (source-grounding § Name the actor: a behavior claim with no named actor that holds once the actor is found)"
+
+withstood:
+  - "V1 closure:"
+  - "  - The keep reason holds at source (see the second finding). Removing the stored-meta confirmation from § 2.11 and Open Questions left no residual reference: grepping the spec finds no 'stored meta'."
+  - "  - § 2.6's new complete-list claim 'None is known' holds after walking every check in the shipped scripts:"
+  - "    - `verify-integrity.sh` §§ 1-9: only § 2's ROADMAP presence check (`check_file … backlog/ROADMAP.md` under `arc-in-git`) reads a path the flip removes. The flip draft at 9a806f48a6 (line 801) removes it in both copies."
+  - "    - §§ 1, 4, 5 and 6 read only tracked shipped content or configuration."
+  - "    - `validate-config.sh` is an 8-line launcher for `arc config validate`. `run-shellcheck.sh` and `arc-lib.sh` hold no state check."
+  - "    - `confirm-live-change-pair.sh` is § 2.3's."
+  - "    - `validate-links.sh`'s movable-source and movable-target rules are not members. `strategy-quality-gates.md` (lines 113-121) declares the script as a `mode: selection` check over the editable selection, which is projected files, and the flip draft (line 883) keeps that declaration. So the rules still act on the projection."
+  - "  - The draft's § 7 removal (lines 208 and 596) and the flip draft's routing note (line 263) now diverge from the spec. That is an alignment matter, and no hand-off depends on it: `RELEASE-GATES` has no `verify-integrity` entry."
+  - "V2 grounding, apart from the first finding:"
+  - "  - `checkCohortDocument` exists at `lib/store/kinds/cohort/check.ts:9`, and the unit test exists at `__tests__/unit/lib/store/kinds/cohort/member-section-report.test.ts`."
+  - "  - 'live or completed' matches the hook's membership: `buildLiveCohortContextFromDisk` walks `completed/` (`validate-cohort-consistency.ts:90-96`)."
+  - "  - SC2 now names the rule and reads 'these rules'."
+  - "V3 closure:"
+  - "  - SC1 now spans every class § 2.11 walks. Of the classes SC1 does not fit, SC2 covers the window's tooling and SC4 covers `init-recipe.json`."
+  - "  - § 1's surface list carries the two new classes."
+  - "  - § 2.5's `.gitattributes` line and the CODEOWNERS block are now observable, through SC1 and SC3."
+  - "  - I found no vacuous CI step, configuration key or CODEOWNERS entry outside § 2.3, § 2.2 and Non-Goals. `ci.yml`'s lane wiring and the attestation workflow are § 2.3's. The schema's only tracked-state keys are the two § 2.2 retires. The CODEOWNERS entries other than the unowned block match tracked paths."
+  - "V4 grounding:"
+  - "  - All three commands write the configuration: `arc init` (`commands/init.ts:295-297`, with the attribute for `arc-in-git`), `arc join` (`join.ts:111`, attribute off by default) and `arc update` (`update.ts:472-477`)."
+  - "  - `setLocalGitConfigWithRetry` runs `git config --local`. The resulting `[merge \"arc-roadmap\"]` sits in the main checkout's common `.git/config` (lines 119-121), shared by every worktree."
+  - "  - `writeArcGitattributesBlock`'s only caller writes `ROADMAP_MERGE_ATTRIBUTE` (`setup.ts:108`), which grounds 'the driver serves only `.arc/backlog/ROADMAP.md`'."
+  - "  - 'From the flip no merge reaches it': a merge with post-flip `main` deletes the file on one side, and git does not run a content merge driver for that. A pair of pre-flip trees that both carry the file would reach it, so I probed the refs the spec keeps. `spike/delivery-rebuild-continuity-model` (D5) has neither the attribute nor ROADMAP.md. `plan/delivery-rebuild-continuity` has both, but local and origin are the same commit (36320b547c). No concrete pair exists."
+  - "  - SC8 is now a check at the time of the step, and D7 names the driver."
+  - "  - D7 reaches a project installed from a post-flip tarball. `filterChangelogRange` shows (installed, current] (`changelog.ts:64-88`) and `package.json` is 0.1.0, so the notice shows once D7's re-key rule moves the entry to the first published version above the installed one."
+  - "V5 closure: the supplied `capture-review-gate-records.md` now reads 'and `cutover-tracked-state-removal`'s import removal (its § 2.7)', with no condition."
+
+verdict: >-
+  Fix check, scope fold, not clean. V1, V3, V4 and V5 close. V2's SC2 contradiction closes, but the fix depends on a
+  flip contract the spec does not carry where it carries the flip's others, and the spec gives it no landing
+  confirmation (major). One minor finding: the new § 7 keep reason names no actor.
+
+  Runner: independent. The account carried author-side statements: 'closed by an upstream decision … treat that as the
+  flip's expected contract' and 'the supplied copy is current'. I treated them as fold-scope account and checked
+  each at source or in the supplied capture. If the Owner reads them as author conclusions or self-verification, the
+  label is separation-failure.
+
+  Session files: beyond the paths this prompt names, none were loaded. I read the named prior-round report under
+  `.arc/user/andrew/` in full.
+
+  Exposure:
+  - `ls -la` of the scratchpad `review-inputs/` folder showed the names of `prompt-spec-*.md`,
+    `capture-adr-021-record.md` and `headings.txt`. None was opened.
+  - A `git grep` of `.arc/active/*` on `plan/cutover-flip` and `origin/plan/cutover-flip` for the orphan-rule symbols
+    returned nothing. I did not use it as evidence, since the flip's specification is out of scope.
+
+  Searched rather than read whole: the flip draft at 9a806f48a6, the live `draft-cutover-flip.md`, this unit's draft,
+  the cohort records, the sibling drafts and `RELEASE-GATES`, each with targeted passages read. I read in full the
+  spec, both kept versions (by `diff`), both captures, the planning brief, both orientation briefs and both methods.
+
+  Commands outside the enumerated list, all read-only: `ls`, `cmp`, `awk`, `cut`, `head`, `sort`, `node -e` (listed
+  the keys of `changelog/versions.json`), and `cat` of the worktree's `.git` pointer and the main checkout's
+  `.git/config`. No files were written.
+```

@@ -1,0 +1,141 @@
+You are performing one fresh adversarial-review pass.
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` carry that context; read them only at paths this prompt names.
+
+Working directory: /home/andrew/dev/repos/github.com/andrewRCr/arc-framework.cutover-flip (a git worktree on branch
+`plan/cutover-flip`, which last merged `origin/main` at `9187e643ad`; `origin/main` has since advanced by several
+pull requests, so where a claim rests on a file `git diff --stat 9187e643ad origin/main` lists, read it at
+`origin/main`). All repository paths below are relative to it unless absolute.
+
+Constraints: this pass is read-only. Do not edit, create, or delete any file, and do not run any command that writes
+(no `git` writes, no `npx arc` commands that change state, no builds, no test runs). Reading files, `git show`,
+`git log`, `git ls-tree`, `git ls-remote`, `git for-each-ref`, `git config --get`, `grep`/`rg`, `diff`, and `gh` read
+commands are fine.
+
+Rubric:
+This is a fix check — an independent review of the changes folded into `spec-cutover-flip.md` after a review pass —
+not a full pass. Attack the change on four axes:
+
+1. **closure** — does each fix resolve its finding?
+2. **behavioral grounding** — `source-grounding` at `fold` scope (`.arc/system/methods/source-grounding.md`),
+   probe-backed: every claim the change makes about shipped code, an upstream specification or decision, or the
+   repository is true at the source it cites or implies.
+3. **propagation and completeness** — `source-grounding`'s sweep: every other passage of the specification that states
+   a rule a fix changed now agrees with it, and every governed site the change names or implies is reached.
+4. **new failure** — did a fix introduce a defect: a contradiction, a broken mechanism, an unenforced invariant, a
+   lost obligation, or scope beyond its finding?
+
+Artifacts (paths — read them directly before forming any finding):
+
+- The two kept versions of the specification under check:
+    - before the change: `.arc/user/andrew/.internal/reviewed-versions/cutover-flip/42324fdb0509976eb93e2e4144a12adcb36113f22c779a14e653cd75b8586690.md`;
+    - after the change (identical to `.arc/active/spec-cutover-flip.md`):
+      `.arc/user/andrew/.internal/reviewed-versions/cutover-flip/a63c29e215b468d194304b44d89c7cd5ff72a85ace0a1250b95eb4ce5bb280fd.md`.
+- Upstream chain:
+    - the settled design: `.arc/active/draft-cutover-flip.md`;
+    - cohort records: `.arc/backlog/planned/state-storage/storage-cutover/cohort-storage-cutover.md` and
+      `.arc/backlog/planned/state-storage/cohort-state-storage.md`;
+    - unlanded members' designs the specification states contracts for:
+      `.arc/backlog/planned/state-storage/storage-cutover/cutover-window-tooling/draft-cutover-window-tooling.md`,
+      `.arc/backlog/planned/state-storage/storage-projection/projection-worktrees/spec-projection-worktrees.md`;
+    - the siblings that remove what the change leaves temporary or hands on:
+      `.arc/backlog/planned/state-storage/storage-cutover/cutover-in-repo-removal/draft-cutover-in-repo-removal.md` and
+      `.arc/backlog/planned/state-storage/storage-cutover/cutover-tracked-state-removal/draft-cutover-tracked-state-removal.md`;
+    - the shipped strategy the change cites: `.arc/reference/strategies/arc/strategy-work-organization.md`;
+    - shipped specifications the change cites, under `.arc/completed/` (find each by `git ls-files | grep <name>`).
+- Key files, not necessarily complete: `packages/arc-framework/src/` (in particular `cli.ts`,
+  `lib/store/projection/command-hooks.ts` and `engine.ts`, `lib/store/ref/import/` — `personal.ts`, `source.ts`,
+  `branch-tip.ts`, `code-links.ts`, `inbound-entries.ts`, `pending-entries.ts` — `lib/store/projection/rights.ts`,
+  `lib/store/kinds/cohort/` (`check.ts`, `rules.ts`, `member-section-report.ts`, `member-heading-writer.ts`),
+  `lib/store/kinds/meta/` (`check.ts`, `authority-rules.ts`, `shape-rules.ts`, `lifecycle-rules.ts`),
+  `lib/store/kinds/task-list/authority-rules.ts`, `lib/active/cohort-consistency.ts`,
+  `scripts/validate-cohort-consistency.ts`, `scripts/validate-meta-spec.ts`, `lib/git/in-flight-derivation.ts`,
+  `lib/user-surfaces.ts`, `handlers/lifecycle-delivery-review.ts`, `commands/user/save-load.ts`, and `cli.ts`), its
+  tests under `packages/arc-framework/__tests__/`, `.arc/system/.internal/githooks/`, and `.github/workflows/ci.yml`.
+
+Orientation (paths — read them directly before forming any finding):
+
+- `.arc/reference/briefs/AGENT-BRIEF.ARC.md`
+- `.arc/reference/briefs/AGENT-BRIEF.PROJECT.md`
+
+Read the complete current artifacts, their upstream chain, and the four-axis rubric.
+Derive the change from both kept versions of each touched artifact, then check the
+findings' approved actions and the listed corrections and other approved changes
+against that diff. Attack the change in its whole-artifact context for closure,
+grounding, propagation, completeness, and new failure. The change, not the account,
+is the search frontier. If kept versions are unavailable, scope from the account
+alone and state that limitation in the report.
+
+Prior findings and fixes:
+The checked findings, as reported, are the previous fix-check round's four, S2R2-1 to S2R2-4 in that report's order:
+`.arc/user/andrew/cutover-flip/adversarial-review/aab304e0f30a84a496a9f2689d8cc68c93646c30c0fabbadb6cee3978b01c5dc.md`.
+
+Approved actions (all four fixed), each with its locus and what changed:
+
+- S2R2-1 — § 10.6: each change in a moved range takes the route the store's write checks give it — a change they
+  reserve to a verb by the verb each refusal names, a record the projection never lays by the verb that writes it, any
+  other change by editing and saving; a change to a shared record from any checkout on the flip build; perturbation 6
+  plants a task's close.
+- S2R2-2 — § 1.3 and § 10.7: the window tooling's close deletes the hold, lists each recorded moved range, records the
+  Owner's confirmation that it was re-applied, and refuses until the flip's recorded head is reachable from the host's
+  `main`, while any registered checkout's `HEAD` tree tracks a file under § 3.2's paths, and until each range is
+  confirmed; § 13.1's enforcement and residuals, § 17.3, perturbation 6's refusals, the Introduction, and Non-Goals
+  follow.
+- S2R2-3 — § 11's lead exempts § 10.6's comparisons; § 15 limits the digest gate to the personal removals and to edits
+  made before a checkout's steps.
+- S2R2-4 — the seal on `arc user load` moves to the window tooling, on `main` ahead of the window, with its test (§ 1.3,
+  § 12, § 7.6).
+
+Other approved changes in the same diff:
+
+- § 9.1: Stage 1's account reads the abort as one over two runs, and adds the last recompute and the comparisons after
+  the merge around a stand-in flip branch.
+- § 9.3 perturbation 4: the repair applies the quiesce check's remedy, the passed-over copy merged into the selected one.
+- § 4.10 (new): the store's cohort check refuses a member section naming no member; § 7.6's test, § 1.1's and § 17.2's
+  account of the hook checks' content rules, Success Criterion 5, and § 17.3's residual for task numbering follow.
+
+The window-tooling unit's specification, which takes the § 1.3 contract items above, is being written outside the
+paths this check may read; its draft at `HEAD` predates them.
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings:
+if the artifact holds up, say that plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the
+artifact is correct, complete, or cleared. Include it only where the absence of a finding
+is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result.
+Do not decide loop state, continuation, or authorization.
+
+Return exactly this report shape:
+
+```yaml
+findings:
+  - title:      # one line
+    severity:   # critical | major | minor
+    locus:      # the specific passage, file, symbol, or diff region at issue
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently
+    fails:      # supplied rubric item it fails, in the review's terms; none with its reason
+
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+
+verdict:        # one line keyed to the fix check's question, naming the runner (author | separation-failure |
+                # independent) by source-grounding's § Runner rule and each author-side session file you loaded
+```
+
+For each finding, include source-grounded evidence. The primary will verify every
+finding against source before acting on it. Cite specification loci by section number, line number in the after
+version, and a short quoted phrase.

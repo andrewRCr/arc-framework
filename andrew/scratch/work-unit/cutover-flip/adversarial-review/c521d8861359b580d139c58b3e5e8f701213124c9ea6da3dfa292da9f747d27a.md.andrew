@@ -1,0 +1,139 @@
+You are performing one fresh adversarial-review pass.
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` carry that context; read them only at paths this prompt names.
+
+Work in the repository checkout at `/home/andrew/dev/repos/github.com/andrewRCr/arc-framework.cutover-flip` (all paths below are relative to it). This is a read-only review: do not modify any file, branch, or ref. Use `git show <ref>:<path>` to read other branches.
+
+Rubric:
+- `task-audit` (`.arc/system/methods/task-audit.md`) at `full` depth over the whole task list: its grounding floor,
+  `source-grounding` (`.arc/system/methods/source-grounding.md`) at `artifact` scope over the task list and its upstream
+  chain, with that method's behavior check, propagation sweep, and severity interpretation; and its eight-category
+  analysis over every task.
+- Executability: can an implementer holding only this suite and the repository carry out each task as written, in the
+  order written, and know when it is done?
+- Gate question: is the task list ready to save as the plan this work unit's implementation is built and reviewed
+  against — every design element and success criterion of the spec carried by some task, and every task grounded and
+  executable?
+- Severity: a fix-before-starting finding is `major`, or `critical` where the task as written would break the window,
+  the import, this repository's state, or a quality gate; a carry-as-context finding is `minor`.
+
+Artifacts (paths — read them directly before forming any finding):
+- Under audit: `.arc/active/tasks-cutover-flip.md`.
+- Upstream chain: `.arc/active/spec-cutover-flip.md` (the governing design) and `.arc/active/notes-cutover-flip.md`
+  (the companion notes the task list cites).
+- Key files, not necessarily complete:
+    - The repository at this checkout's `HEAD`: CLI source under `packages/arc-framework/src/`, tests under
+      `packages/arc-framework/__tests__/`, the shipped methodology text under `packages/arc-framework/arc/` and its
+      synced copy under `.arc/`, `.github/workflows/ci.yml`, and `.arc/system/arc-checks.yml`.
+    - Other work units' specifications and notes the suite cites by filename are in this checkout; find each with
+      `git ls-files | grep <filename>`. Three cited units have not landed, and their specifications are on their
+      branches: `git show origin/feat/cutover-window-tooling:.arc/active/spec-cutover-window-tooling.md`,
+      `git show origin/feat/projection-worktrees:.arc/active/spec-projection-worktrees.md`, and
+      `projection-team-scale` on `origin/plan/projection-team-scale`. Read code on those branches with `git show` the
+      same way.
+    - The cohort record: `.arc/backlog/planned/state-storage/storage-cutover/cohort-storage-cutover.md`.
+    - Task-list conventions: `.arc/reference/strategies/arc/strategy-task-list-formatting.md`.
+
+Orientation (paths — read them directly before forming any finding):
+- `.arc/reference/briefs/AGENT-BRIEF.ARC.md`
+- `.arc/reference/briefs/AGENT-BRIEF.PROJECT.md`
+
+Read the complete current artifact and its governing rubric before using prior
+findings. On later passes, re-attack repairs after that read while checking the
+entire artifact for new failures.
+
+Prior findings and fixes:
+These are the findings of the ended specification-review loop, as reported, over `spec-cutover-flip.md` before this
+task list was written. They are context, not the search frontier, and each was settled in the specification.
+- Pass 1: Perturbation 4 cannot pass (fresh UIDs) and does not test what § 13.4 cites it for (major); Checkouts on
+  other machines have no window steps (major); How CI and tests carry the override is unspecified (major); After the
+  import, nothing refuses a command run without the override (major); The Errand suffix misses review readiness's
+  exact branch checks (major); Unheld branches and branch-added Candidate records keep tracked state past the window
+  (major); § 1.3's census of unlanded prerequisites is wrong (minor); SC 3 and Compatibility give § 3.2's refusal to a
+  pre-flip clone (minor); The abort's re-fix of the flip's head is weaker than § 10.1 (minor); The artifact-kind
+  derivation goes to a member whose draft does not hold it (minor); § 13.3's checks do not exercise the Errand leases it
+  names (minor); § 13.1 cites `personal.ts` for the import's review refusals (minor).
+- Fix check, round 1 since pass 1: The quiesce refusal rests on a warning that skips same-branch and stale copies
+  (major); The branch step reaches `main`, and the precondition forbids the checkouts its re-entry keeps (minor); The
+  branch step's file set excludes the branch's own records, and § 5.1 states the old step (minor); The refusal's remedy,
+  read from the local registry ref, says "import" in CI and fresh clones (minor); § 7.6's retirement-race test expects a
+  plain re-run to succeed (minor); Other machines hand off at the quiesce, after their notes were bundled (minor);
+  `cutover-in-repo-removal`'s draft lacks the CI condition and test-setup clearing (minor); § 1.3 cites write-back § 8.4
+  for archived cohort documents' rights where § 8.1 sets them (minor).
+- Fix check, round 2 since pass 1: § 15 states the branch step its replacements replaced (minor); § 10.6 step 2 and
+  § 15 describe a ROADMAP conflict the branch step already prevents (minor); The refusal's remedy names a pull its own
+  refusal blocks, and assumes a read of `origin` (minor); The other-machine order removes checkouts before their
+  disk-only personal files are copied (minor); The diverging-copy refusal never reached `cutover-window-tooling`'s
+  design (minor); Perturbation 4 lets the off-upstream refusal stand in for the new one (minor).
+- Pass 2: The primary's pre-flip `USER-INBOX.md` and `WORKING-MEMORY.md` are withheld, with no window step (major);
+  The refusal's remedy runs ARC's hooks, so it blocks itself or projects mid-commit (major); One recompute covers part
+  of the import-to-merge interval, and § 13.1 never names the rest (major); CI's condition puts the override on the head
+  that merges, a combination never run (minor); Another machine's notes have no merge path into the ref the import
+  reads (minor); § 13's Preserved clauses claim more than their enforcement and checks cover (minor); § 12 lists `arc
+  user load` as sealed though `runUserLoad` calls no guard (minor); § 13.4 names one reader where parked units take
+  `readImportParkedSources` (minor).
+- Fix check, rounds 1 to 5 since pass 2: The new removal steps delete late personal writes that § 13.1, § 12, and
+  § 17.3 say are caught (major); The post-merge repair cannot be carried out, and nothing checks it (major); The
+  rewrite dropped copy-before-teardown, which also governed ended holders' teardown (minor); § 2.3 and User-facing
+  impact still say every notes command refuses (minor); Three actors misnamed: `rename-workspace`, the queue's import,
+  the parked reader's module (minor); Nothing decides "re-applied" at § 10.7, and perturbation 6 asserts no refusal
+  (major); Re-application by edit and save fails for verb-owned changes, and shared records go unrouted (major); § 11's
+  lead and § 15 still state the post-merge rule the fixes changed (minor); § 12 counts `load` as sealed after the
+  import, but only the flip build seals it (minor); § 4.10's rule refuses the at-cap decomposition's own terminal batch
+  (major); The task-numbering account is false: the store already refuses a numeric third level (major); § 4.10 leaves
+  former names open, and its rename claim turns on them (minor); The quiesce's descent condition still keys on the
+  sealing guard's merge (minor); § 10.6 orders the deletion after a confirmation that can only follow it (minor);
+  § 1.2, § 9.1, § 15, and § 16 not reached by the fixes (minor); § 4.10's holders admit subcohorts and their members,
+  weaker than the hook (major); The same-batch remedy is unreachable for a hand edit (minor); A kept rename heading
+  refuses only where no member's current name matches it (minor); § 9.9's sentence ties the leftover member section to
+  the wrong set of cuts (minor).
+- Pass 3: The merge step omits releasing the draft lock, which ARC's own gate cannot grant (major); § 3.1 lists two CI
+  steps that run the CLI where the lane-attestation workflow runs it too (minor); § 10.1 has units pause before the
+  window, which before the flip is `arc park` (minor).
+- Fix check, rounds 1 and 2 since pass 3: An abort after the draft's release leaves the flip's pull request mergeable
+  (minor); § 10.6 compares host tips, but its branch step deletes on the local tip (minor); § 13.2's new enforcement
+  names no check, and § 17.3 lacks its residual (minor); § 13.1 and § 17.3 describe the close over moved ranges only
+  (minor); § 11's new sentence names the wrong merge as the one reaching the partial restore (minor); The new recovery
+  rests on restore behaviour § 1.3's contract omits (minor); § 10.6's host merge triggers too narrowly for a branch no
+  checkout holds (minor).
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings:
+if the artifact holds up, say that plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the
+artifact is correct, complete, or cleared. Include it only where the absence of a finding
+is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result.
+Do not decide loop state, continuation, or authorization.
+
+Return exactly this report shape:
+```yaml
+findings:
+  - title:      # one line
+    severity:   # critical | major | minor
+    locus:      # the specific passage, file, symbol, or diff region at issue
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently
+    fails:      # supplied rubric item it fails, in the review's terms; none with its reason
+
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+
+verdict:        # one line keyed to the gate question, naming the scope and the runner (author | separation-failure |
+                # independent) by source-grounding's rule, and any session files you loaded yourself
+```
+
+For each finding, include source-grounded evidence. The primary will verify every
+finding against source before acting on it.

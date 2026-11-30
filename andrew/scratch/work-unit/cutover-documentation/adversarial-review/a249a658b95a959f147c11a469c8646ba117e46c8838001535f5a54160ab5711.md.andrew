@@ -1,0 +1,119 @@
+findings:
+  - title: "A sibling can close the cohort while the documentation merge is still pending"
+    severity: critical
+    locus: "Notes § At landing, Before the archive, and cohort-storage-cutover.md § Closeout criteria"
+    evidence: >
+      At 2faaba6c9a, integrate-work-unit.md Steps 8 and 10 archive before merge under with-integration and
+      permit the merge approval to be redirected. In packages/arc-framework/src/lib/work-unit/verbs/archive-store.ts,
+      archiveMemberCandidates excludes completed records, and prepareObservedCohorts closes a cohort when its
+      holdings are empty. The notes check for a final member only at this unit's archive. The cohort's archive-timing
+      row still says Decision required, and spec-cutover-flip.md § 17.2 explicitly keeps the corresponding register
+      row open.
+    rationale: >
+      Documentation can archive while one sibling remains open and then wait for merge approval. The sibling can
+      subsequently archive and close the cohort while the isolation row still awaits the documentation merge. The
+      closeout condition needs to hold regardless of which member executes the closing archive. A Follow-up pointer
+      leaves the register criteria unmet.
+    fails: "Ordering and dependency risks. A supported sequence records cohort closeout before its required rows close."
+
+  - title: "The pre-approval inventory can still miss files already present on the target base"
+    severity: major
+    locus: "Task 5.5, notes § At landing, Before the merge approval, and specification criteria 1 and 9"
+    evidence: >
+      Task 5.5 searches the work-unit head and records no target-base SHA or composed tree. The notes make
+      the approval-time rerun conditional on movement after that task and limit the reread to what changed.
+      At 2faaba6c9a, strategy-integration.md § Terminal Integration Authority admits disjoint base movement
+      without a reconcile commit. packages/arc-framework/src/scripts/integration/checkpoint.ts gives the
+      interlock the approved head and observed base as distinct coordinates.
+    rationale: >
+      A sibling can add old-model prose to base before Task 5.5 while the documentation branch still lacks
+      those files. The head-only scan misses them, and neither coordinate needs to move again before approval.
+      Even if removing the review copy triggers a rerun, a scan of changes since Task 5.5 can still omit the
+      sibling's prose. Bind the evidence to the composed tree at approval and require actual correction or a
+      valid scope reason before approving an unexplained hit. Assigning it to a completed task leaves it in the tree.
+    fails: "Ordering and missing acceptance criteria. The required approval-time evidence can cover a different tree."
+
+  - title: "The inbox reminder leaves the merged tail free to tear down first"
+    severity: major
+    locus: "Notes § At landing, When and Who carries it, and the task-list Success Criteria note"
+    evidence: >
+      At 2faaba6c9a, integrate-work-unit.md's merged-PR entry and Step 11 check composition, archival and
+      delivery closeout before teardown. session-handoff.md § Same-session finalize pass enters that same tail.
+      Neither path reads the companion notes or checks the capture. runErrandStalenessSweep in
+      packages/arc-framework/src/lib/session-init/errand-staleness-sweep.ts surfaces reminders only once their
+      age exceeds the threshold. drain-inbox.md § 4 can route the entry out of the personal inbox, and
+      prepareErrandAdoption moves it into the description when a full-protection Errand starts from it.
+    rationale: >
+      A same-day resume can reach teardown without seeing the reminder. The notes anticipate discovery after
+      teardown but require saves and publication from the checkout that may already have been removed. Every
+      merged-tail entry needs a durable obligation it reads before cleanup, and the fallback needs a usable
+      checkout and a route that preserves the obligation through publication.
+    fails: "Interface contracts. The pending work can bypass the workflow that must consume it."
+
+  - title: "Publication retry can strand an already published landing"
+    severity: major
+    locus: "Notes § At landing, Publication, and the landing success criterion"
+    evidence: >
+      The notes say a failed push publishes nothing and use “State pushed.” as the completion signal.
+      At 2faaba6c9a, publishListing in packages/arc-framework/src/lib/store/ref/push.ts calls recordPushTracking
+      after the remote push. RefPushTrackingLockError and RefPushTrackingDeadlineError in push-tracking.ts
+      explicitly describe remote acceptance followed by a local acknowledgment failure. The next sync can
+      report “State already current on its remote.” through handlers/sync-state-leg.ts.
+    rationale: >
+      A receiver can accept every landing save before the command fails or the session stops. Retrying then
+      has no new update to send, and the procedure supplies no way to clear the capture. Completion should
+      establish that the designated remote contains the saved updates on either a successful push or an
+      already-current retry.
+    fails: "Interface contracts and missing acceptance criteria. The publication test excludes a valid recovery outcome."
+
+  - title: "The removal-first ownership check skips ADR-021's recipe consequence"
+    severity: major
+    locus: "Task 4.2.b, Task 5.4.a, and specification § 5"
+    evidence: >
+      Task 5.3.a checks whether the notes removal actually made its assigned rewrite. Task 4.2.b leaves
+      ADR-021's recommended-recipe consequence to the tracked-state removal without the equivalent check,
+      and Task 5.4.a raises unclaimed items at landing. On origin/plan/cutover-tracked-state-removal,
+      spec-cutover-tracked-state-removal.md § Non-Goals and D10 leave ADR changes, including that consequence,
+      to the documentation rewrite. ADR-021's Consequences still say ARC owns a recommended recipe at 2faaba6c9a.
+    rationale: >
+      Tracked-state removal can land first and delete the recipe while both plans assign the ADR correction
+      to the other. The documentation PR can then merge before the mismatch is raised. Resolve who makes the
+      correction before Task 4.2.b skips it when the recipe is already gone.
+    fails: "Propagation and ordering. The repaired ownership rule reaches one of the two passages governed by § 5."
+
+  - title: "The branch rewrite still promises a takeover where activation keeps the name or refuses"
+    severity: major
+    locus: "Task 3.1.a"
+    evidence: >
+      Task 3.1.a says activation takes over any non-base branch and otherwise renames it when same-type link
+      retention does not apply. At 2faaba6c9a, planActivationBranch in
+      packages/arc-framework/src/lib/work-unit/verbs/activation-branch-plan.ts uses a no-op Git step when
+      the current branch already has the target name. It refuses a branch linked to another work item or
+      a target name already taken. activate-deactivate-store.test.ts covers the already-named adoption
+      and both refusals.
+    rationale: >
+      Literal execution would teach that an unlinked branch already at the target name gets renamed and
+      that a branch another item holds can be taken over. Include adoption at the current name and the
+      conditions that prevent adoption or rename.
+    fails: "Source-grounding behavior and suite coherence. The proposed strategy contradicts tested activation outcomes."
+
+  - title: "The local-only join assertion checks publishing and leaves fetching unguarded"
+    severity: minor
+    locus: "Task 3.7 and specification § Testing"
+    evidence: >
+      Specification § 1 and Task 3.7's goal qualify both publishing and fetching, but the test instructions
+      require the qualification only for publication. At 2faaba6c9a,
+      packages/arc-framework/__tests__/e2e/join-storage-guidance.e2e.test.ts uses a scratch repository
+      without a remote. pullRefStoreOnce in lib/store/ref/pull.ts returns without fetching when there
+      are no eligible sources, and fetchRefRemote in lib/store/ref/fetch.ts excludes personal refs from
+      a read-only remote.
+    rationale: >
+      Copy that correctly qualifies publishing but still promises an unconditional personal fetch can pass
+      the specified assertion. The local-only case can check that the qualification governs both verbs.
+    fails: "Test strategy. The named assertion proves only half of the revised message contract."
+
+withstood:
+  - "Task 5.3.a now checks both the notes strategy and its index row before skipping the rewrite, and stops before proceeding if the notes removal left them in place."
+  - "Task 3.1.a now distinguishes spawned and in-place starts, the partial-protection base-checkout default, and same-type retention of a linked branch."
+
+verdict: "The task list still permits premature cohort closeout and leaves approval-time evidence and post-merge publication recovery incomplete. Independent second fix check with whole-artifact context. No personal session files read."

@@ -1,0 +1,163 @@
+```yaml
+findings:
+  - title: The census misses `arc activate --task`, an option the store arm ignores but the help calls required
+    severity: major
+    locus: "§ Scope, 'Options the store arm ignores or cannot honor'; § Success signal, first bullet ('the census, redone on the merged head, finds none'); § Unknowns and Assumptions, the help-text list"
+    evidence: >
+      {BASE}/packages/arc-framework/src/lib/work-unit/verbs/activate-deactivate-store.ts:44-45. `runStoreActivate` passes
+      `softFields: { nextAction: params.nextAction }` and never reads `params.nextTask`. The in-repo arm
+      (`activate-deactivate.ts:107-109`) is the only arm that requires or writes it. `handleActivate`
+      (`handlers/lifecycle.ts:840-846`) forwards `task` without using it again. `ActivateCommandInputSchema`
+      (`lifecycle.ts:340-345`) marks `task` optional, but the cli.ts registration's help says "First task to orient on →
+      meta `Next Task` (required)". The shipped `activate-work-unit.md:83,87` still tells agents to compute and pass
+      `--task "{first task}"`, and so does `QUICK-REFERENCE.template.md:226`. The draft lists `arc publish
+      --last-completed` (whose store arm, `publish-store.ts:61`, likewise drops `lastCompleted`), but not `--task`. Neither
+      the flip's help-text entry (items 1-11) nor its workflow rewrite (no `--task` mention in
+      draft-cutover-flip.at-0c6575b14d.md) takes it.
+    rationale: >
+      After the flip, a visible option on a working verb that shipped doctrine tells agents to use does nothing. This is
+      the exact class the unit exists to remove, and its symmetric sibling (`--last-completed`, the retired `Last
+      Completed` field) was caught. The inventory is presented as a complete census and the success signal depends on it,
+      so the gap would carry into create-spec's scope. The fix is to add `--task` with its shipped workflow and
+      quick-reference references, or name whose it is.
+    fails: "source-grounding (propagation: an incomplete list stated complete); design-audit efficacy (goal coverage of 'every command, option … that would read as working')"
+
+  - title: The draft claims the `Context:` footer's state-only kinds, but the register gives that row to `ghost-mode`
+    severity: major
+    locus: "§ Scope, 'Shipped scripts and footers' (the `Context:` footer grammar's state-only commit kinds); Planning state Open; § Unknowns and Assumptions, 'What cutover-flip's spec takes'"
+    evidence: >
+      {BASE}/.arc/backlog/planned/state-storage/cohort-state-storage.md:344, a register row: "The `Context:` footer grammar
+      accepts commit kinds that exist only to carry state (`meta-*` lifecycle options, `draft`/`spec` planning, `standalone
+      (planning)`)". Its owner is `ghost-mode`, its fate is "`ghost-mode` owns the footer policy", and its status is
+      closed. {BASE}/.arc/backlog/planned/ghost-mode/draft-ghost-mode.md:150-155 says "Every other `Context:` kind leaves
+      code commits: the lifecycle and planning kinds go with state … until then footers stay as they are. This work unit
+      owns the trailer's form, `commit.context_footer`'s values and default, the commit hook, and `arc log`; the register's
+      footer-grammar row folds into it." `meta-ghost-mode.md` depends on `cutover-flip`. The draft names only
+      `cutover-flip` as a possible other owner. It never mentions `ghost-mode`, and it does not list which kinds count as
+      "state-only" (the patterns are at `lib/commit-check/policy.ts:214-218`).
+    rationale: >
+      Two post-flip units now claim the same edit to `lib/commit-check/policy.ts` with different end states and timing:
+      removal here, and ghost-mode's policy that keeps footers as they are until the store's task capture exists. A spec
+      writer would either duplicate or contradict ghost-mode. The ownership has to be settled with `ghost-mode` (and the
+      register row) and recorded as Open or routed, along with the exact kinds removed.
+    fails: "source-grounding (claim contradicted by upstream record); assess-draft-readiness criterion 1 (an unsettled ownership decision presented as settled)"
+
+  - title: Work handed to `cutover-documentation` has no routing record, and its draft holds none of it
+    severity: major
+    locus: "D10 ('cutover-documentation moves it when it retires that section'); § Scope boundary, 'Strategy and ADR rewrites … retiring § Auto-Merge Lane and moving the draft-lock model'; § ADR dispositions, ADR-021/029/031 lane passages"
+    evidence: >
+      {BASE}/.arc/backlog/planned/state-storage/storage-cutover/cutover-documentation/draft-cutover-documentation.md
+      (147 lines, unchanged on origin/main 6e9ff6ef08) never mentions § Auto-Merge Lane, the draft-lock model, `arc merge
+      lock`, or the merge-gate recipe. Its Scope covers the register's documentation rows and an ADR list. Its five
+      Inbound Buffer entries (#33, H3, H4, the H4 drop, the relocatability drop) contain none of these. Register row 343,
+      the doctrine rewrite, does not name § Auto-Merge Lane. The flip's planning-lane prose item
+      (draft-cutover-flip.at-0c6575b14d.md:1115-1121) covers workflows only, not
+      `strategy-work-organization.md:1133-1260`. The draft records routing for its flip hand-offs ("asked 2026-11-10",
+      "offered") but no routing and no Open item for these.
+    rationale: >
+      Retiring the section, and moving the doctrine of a surviving command (`arc merge lock`) out of it, currently belongs
+      to no holder's record. Cohort closeout counts an item only when the owning draft holds it. Once this unit strips the
+      recipe mentions, the section would remain describing a retired lane, or the draft-lock doctrine could be lost when
+      the section goes. The fix is to route an inbound entry to `cutover-documentation` (or record it as pending in Open)
+      before capture.
+    fails: "source-grounding (an unsupported claim about another member's scope); assess-draft-readiness criterion 1 (a hand-off presented as settled)"
+
+  - title: D10's disposition "covered by ADR-035" covers the lane but not retiring the recipe whole
+    severity: minor
+    locus: "§ ADR dispositions, D10"
+    evidence: >
+      ADR-035 (`adr-035-*.md:41,154`) records only that "the related classifiers can be deleted". ADR-021's Decision
+      (`adr-021-*.md:139-140`) names "the path-graded lighter merge gate … implemented via a conditional 'merge-ok' status
+      job", and its Consequences (`:170`) say "ARC owns the classification and a recommended recipe, not enforcement". D10
+      also rejects keeping a slim recipe (the `ci-ok` roll-up), so it decides that ARC ships no recommended recipe at all.
+    rationale: >
+      Under assess-draft-readiness criterion 4, "covered by" must name an ADR that records the decision unchanged. Dropping
+      the recommended recipe changes ADR-021's recorded Decision and Consequence. The disposition should name the ADR-021
+      amendment, and who delivers it, explicitly. It currently leans on the unrouted `cutover-documentation` hand-off above.
+    fails: "assess-draft-readiness criterion 4 (needs-detail)"
+
+  - title: The recipe inventory omits the shipped live-pair script that only the lane attestation runs
+    severity: minor
+    locus: "D10 and § Scope, 'The merge-gate recipe, whole' (384 lines); § Scope, CI classifier ('arc-lane-attestation.yml with what only it runs'); § Success signal, fourth bullet"
+    evidence: >
+      `.arc/system/.internal/scripts/confirm-live-change-pair.sh` (93 lines) is called only at
+      `.github/workflows/arc-lane-attestation.yml:95`. It ships as `packages/arc-framework/arc/system/.internal/scripts/confirm-live-change-pair.sh`
+      through `init-recipe.json:100`, with an entry at `.arc/system/.internal/manifest.json:430`. Both scripts READMEs (`:17`)
+      describe it as the "live-pair check used by lane attestation". Its tests are
+      `__tests__/integration/confirm-live-change-pair.test.ts`, and `review-gate-workflows.test.ts:976-1002` counts it in
+      `mergeGateShipped` and the host-policy byte-identity list. D10's file list and its 384-line figure (81+140+163) leave
+      it out. The success signal ("installs no merge-gate file, nothing it installs names a removed command") would still
+      pass with it installed, because the script calls `gh api` and names no removed command.
+    rationale: >
+      Under the boundary rule a shipped file is an exposed surface. This one would ship orphaned, with its README calling it
+      lane machinery. It should be named with its recipe, manifest, README and test entries, as the recipe files are.
+    fails: "source-grounding (propagation gap)"
+
+  - title: The abandon arm is a third path to `runUserClose`, so the keep-condition is incomplete
+    severity: minor
+    locus: "§ Scope ('runUserOpen and runUserClose stay while the executor's workspace side effect and the worktree scaffold reach them'); § The collapse share ('unless cutover-flip removes those with the workspace')"
+    evidence: >
+      `handlers/lifecycle.ts:1890-1891` calls `runUserClose` from abandon's in-repo arm (`!usesOffBranchState(base.store)`).
+      Its other callers are `lib/work-unit/executor-context.ts:171`, `handlers/user.ts:375`, and `worktree-scaffold.ts`
+      (`runUserOpen`).
+    rationale: >
+      By the boundary rule, code a dormant arm also reaches stays until the collapse unit, whatever the flip does to the
+      workspace side effect and the scaffold. The "unless" clause implies `runUserClose` could leave earlier, which would
+      strand abandon's import.
+    fails: "source-grounding (propagation; rule applied incompletely)"
+
+  - title: The routing-schema version-bump list names two schemas, but the enums are embedded in more
+    severity: minor
+    locus: "§ Scope, CI classifier ('… a version bump of its strict-current schema (`review-routing-facts` v1 and `review-routing-decision` v1)')"
+    evidence: >
+      `CoreRoutingReasonSchema` (with `auto-eligible-planning`, `policy/routing-schema.ts:24-50`) also feeds
+      `review-requirement` v2 (`core/gate-contract-v2-schema.ts:158`, strict-current, with its requirement-id preimage) and
+      `standard-review-obligation-projection` v1 (`policy/standard-review-projection-schema.ts:17,29-33`). The stored
+      `review/outcome` kind embeds `ReviewRequirementV2Schema` (`lib/store/kinds/review/outcome/schema.ts:47`).
+      `ReviewRoutingDecisionSchema` and the facts schema are also embedded in `response-plan-schema.ts:35`,
+      `frontline-admission.ts:21`, `review-command-envelope.ts:233,350`, and `pre-publication-procedure.ts:85`. In
+      practice the reason appears only with `standardReview: "exempt"` (`policy/routing.ts:141-156`), so no stored
+      requirement carries it.
+    rationale: >
+      The decision is left to the spec, but the parenthetical reads as the complete set to bump. Choosing removal would
+      change the shape of further strict-current schemas, one of them a stored kind, under unchanged versions.
+    fails: "source-grounding (incomplete list stated complete; low materiality given exempt-only use)"
+
+  - title: The per-check sort says the hook "selects only staged paths", but two checks read other path sets
+    severity: minor
+    locus: "§ The per-check sort, first bullet"
+    evidence: >
+      `.arc/system/.internal/githooks/pre-commit`: CHECK[task-list-staging] reads `git diff --name-only --diff-filter=M`
+      (unstaged), and the ROADMAP remedy reads unmerged entries (`:149-153`; `scripts/base/merge-composition.ts:147`). The
+      flip's draft (`:259-262`) states this correctly.
+    rationale: >
+      The conclusion still holds, since ignored projected files appear in neither path set, but the stated premise is
+      false as written.
+    fails: "source-grounding (claim true in substance, mis-stated)"
+
+  - title: D2's "the Must half grew from the map's 9,000–10,000 lines" compares total changed lines with source lines
+    severity: minor
+    locus: "D2, last sentence"
+    evidence: >
+      RELEASE-GATES.md:168-169 gives the map's figures as source lines ("`cutover-notes-removal` (about 13,600 source
+      lines) … `cutover-tracked-state-removal` (about 9,000–10,000)"), and the PM brief says "about 8,500 source lines
+      before tests". The draft's own table gives this unit's share as 6,500–8,000 source lines, below the map's figure. It
+      exceeds the map only when its 12,000–15,000 test lines are added.
+    rationale: >
+      The calendar re-read is still warranted, because the total changed lines are about twice the mark, but the stated
+      reason misstates the comparison the PM will act on.
+    fails: "source-grounding (mis-stated figure comparison)"
+
+withstood:
+  - "D6's no-wait landing. Both hook copies are byte-identical. The hook block runs on every arc-in-git commit and falls back to `run_arc_cli` only when the in-tree script is absent (`pre-commit:148-161`). `.husky/pre-commit` runs the tracked hook. CineXplorer's `core.hooksPath=.githooks` and its hooks call no `arc` command. `arc init`, `arc join` and `arc update` install the driver (`init.ts:295`, `join.ts:111`, `update.ts:474`). The remedy library's only importers are the hidden command and base merge."
+  - "The write-context classifiers. Both store arms answer `proceed` unconditionally (`plan.ts:99-104`, `housekeep.ts:58-63`). The `plan` and `housekeep` groups hold only `check`, so removing the groups matches the success signal. Their shipped callers are exactly `draft-design.md:49`, `QUICK-REFERENCE.template.md:263` and `drain-inbox.md:45,292`."
+  - "The 15 planning-grooming source files match a full grep exactly. `isPlanningArtifactPath` edits `isIntegrationTargetPath` (`change-facts.ts:466`). The CODEOWNERS block heading matches. § Auto-Merge Lane has three recipe mentions plus a link definition (`:1142,1144,1231,1442`). The recipe is 384 lines."
+  - "Verified loci: park's refusal (`lifecycle.ts:987`), `pointer-record.ts` used only by `runPark`, `user.ts:506`, `resume --here` (`pause-handover.ts:80`), decompose's two store refusals, the D3 cadence loci (`checkpoint-composition.ts:456-480,804`; `merge-composition.ts:341-347`; `readiness.ts:846-864,469,770`), `check-foreign-writes.ts:241`, `handlers/start.ts:182`, the import's single outside importer (`migrate-layout-build.ts`), the in-repo module (32 .ts files, 2,782 lines), the sealing guard's importer set, and the mixed-module importer claims."
+  - "D5. There are exactly six local residue refs, and origin's `refs/arc/*` holds only `refs/arc/user/andrew/errands`. `.git/arc/review-gate/` is about 27 MB."
+  - "D4. `malformedKeyProblem` refuses `.internal` in a personal key's first two segments (`path-admission.ts:194`), which covers `scratch/.internal/`."
+  - "The help-text list in § Unknowns matches the flip's inbound entry items 1-11 one for one."
+  - "Proportionality holds. The unit adds no mechanism; D5 is an Owner-present step with no shipped code; retiring the recipe whole (D10) is lighter than rewriting a slim one; and keeping the import transform in the Must half follows the Owner-settled boundary rule, with D2 recording the trade-off. No proportionality finding."
+  - "The readiness self-report matches what the draft holds. It says `maturing`; D9 and the items that wait on the flip are named as Open, with conditional placement if the flip declines them; no Inbound Buffer section remains. D9 is settle-able now and has to close before capture."
+
+verdict: "artifact scope, draft-design readiness: not ready to capture yet. Three major gaps, none critical, all closable in place: the `--task` census miss, the footer ownership shared with `ghost-mode`, and the unrouted `cutover-documentation` hand-off; D9 is still to close. Runner: independent. No session files loaded. Read beyond the named paths: the `ghost-mode` and `cutover-documentation` drafts in {BASE}, CineXplorer's `.githooks/` (read-only), the sizes of `.git/arc/` folders, and directory-name listings only of `.arc/user/andrew/` and the scratchpad. Not probed, because `gh` was outside the permitted commands: the claim that `main`'s ruleset requires only `ci-ok`."
+```

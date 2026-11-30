@@ -1,0 +1,71 @@
+findings: []
+
+withstood:
+  - |
+    Diff scope. The only changes between the kept versions are the nine hunks the account names:
+      - tasks: 2.1.b, 2.2 (two hunks), 3.2.b (two hunks), 3.4 and 3.6.a;
+      - notes: § Removal rules and § Removal mechanics.
+    Each settled file matches its named reviewed version byte for byte (`cmp` clean), the spec is unchanged, and no line exceeds 120 columns after the reflow.
+  - |
+    T1, what the scan reads and whether the exemption can be built.
+      - Of the three entry points, `loadRepositoryCommandInputSnapshot` (`lib/command-input/repository-inventory.ts:82-86`) leads to `loadCommandInputSourceSnapshot` (via `loadTypescriptSources`, `source-scanner.ts:567-574`). That snapshot holds every non-`.d.ts` `.ts` file under `src/`, keyed by relative path (for example `handlers/lifecycle.ts`). So "reads every source file" holds.
+      - "registers emitted corrective commands" (`command-surface-documentation.test.ts:203-215`) reports each miss as `` `${file}: ${invocation.line}` ``. An exemption keyed by file plus `arc user close` can therefore be built, and the scan still refuses every other path.
+  - |
+    T1, the three sites.
+      - At both 9d7f885774 and 8dcf8562e3, `src/` has five `arc user close` occurrences. Two are not hits:
+          - `handlers/user.ts:351`, `p.intro` in `handleUserClose`, which leaves in 3.2.b;
+          - `lib/work-unit/verbs/archive.ts:116`, a tuple type that the `ArrayLiteralExpression` visitor never sees.
+      - The three hits are `handlers/lifecycle.ts:1714`, `lib/work-unit/lifecycle-executor.ts:778` and `archive.ts:242`.
+      - `user` declares no operands (`cli.ts:1377-1381`), so all three resolve to null once `user close` is unregistered.
+  - |
+    T1, the list of exemptions is complete. No other kept emitter of a removed command is visible to the scan:
+      - the `arc park` remedies (`store-command-support.ts:33`, `locus/release.ts:30`, `pause-handover.ts:32`) and `pre-flip-steps.ts:78` are preceded by a space;
+      - in `setup.ts:37`, `\"arc hook-remedy-roadmap-conflict\"` is followed by a backslash, so the lookahead fails;
+      - the `arc plan check`, `arc housekeep check`, `arc park` and `arc user open` literals are either in handlers deleted with their own task or on comment lines the scan drops;
+      - the only argv literals in `src/` that start `"arc", "user", "close"` are at `archive.ts:116`/`:242`.
+    I found no other suite that checks source text against registered commands. The guidance `--json` check skips paths it cannot resolve. So the notes' new "named exemption" rule has exactly the one instance it names.
+  - |
+    T1, the dormancy claim in the exemption's comment holds.
+      - `runArchive` returns `runStoreArchive` under `usesOffBranchState` (`archive.ts:134`), and `archive-store.ts` sets no continuation.
+      - `executeTransition` returns `executeStoreTransition` when `stateOffBranch` (`lifecycle-executor.ts:551-552`), before `closeWorkspaceAfterRecords` runs at `:729`.
+      - The store executor's failure advisory (`lifecycle-store-executor.ts:198`) names no command.
+  - |
+    T1, a new hit for the reference search. The exemption puts `arc user close` into a surviving test, so 5.6's search will find it.
+      - This is the same class as `unit/work-unit/verbs/archive.test.ts:496`'s `argv: ["arc", "user", "close", "foo"]`.
+      - Notes § Removal rules already places that class under § 1's dormant-code exemption ("stays with the tests that assert it").
+      - So the hit can be placed, and no Success Criterion breaks.
+  - |
+    T1, the § Removal mechanics sentence holds and changes the per-task runs as intended.
+      - A test-tree search for "user close" does not find `command-surface-documentation.test.ts`. Its only text naming a removed surface is the `--inbox-title-file` sample, which 3.3.b already handles.
+      - So "every task that unregisters a command runs it" adds a run the search would otherwise miss.
+      - The scan's fixed point (`arc review pre-publication`, `arc publish`, `arc attest`) loses no emitter in any task.
+  - |
+    T2, the changed text holds.
+      - Both writers call the seal: `refuseWriteIfStoreImported` at `save-load.ts:120` (`runUserSave`) and `:292` (`runUserLoad`). So "the seal's calls in the two writers" holds.
+      - `store-imported-seal.test.ts:88-109` drives both writers.
+      - `unit/sync.test.ts:379` mocks `runUserLoad` under `handleUserSync`, and `e2e/user.e2e.test.ts:138` spawns `arc user load`. Both are notes-command cases, so "the cases notes removal left" correctly allows that none may be left.
+      - In "refuses every other notes writer" (`:111`), `runUserLoad` is one of six writers, so only that entry would go, not the whole case. How that suite looks after notes removal cannot be judged at this basis.
+      - 2.1.b's deferral to 2.2 is ordered correctly: at 2.1 the import suites still call `runUserLoad`.
+  - |
+    T2 caveat, for the primary's awareness; this is not a defect in the changed text. Both writers also have dormant production callers in the in-repo backend, reached from `backend.ts:39-40`:
+      - `pushInRepo` calls `runUserSave` (`lib/store/in-repo/sync.ts:21-28`);
+      - `pullInRepo` calls `runUserLoad` (`lib/store/in-repo/pull.ts:23,41`).
+    While those calls survive, two rules keep the writers, and with them the seal's call ("go with `runUserLoad`"):
+      - 2.2's unchanged condition, "when those suites are their last callers";
+      - the dormant-code exception in notes § Removal mechanics.
+    So the T2 branch fires only if `cutover-notes-removal` also takes those in-repo calls. The changed text leads to no wrong action in either case.
+  - |
+    T3 grounding.
+      - The two comments are at `:255`/`:373` and `:283`/`:401` in both copies, at both commits.
+      - "--action overrides the boundary read the verb makes on its own" matches three places:
+          - `runStorePublish`'s `nextAction: params.nextAction ?? boundary.nextAction.interactionText` (`publish-store.ts:61`);
+          - `cli.ts:592` ("default: the publication boundary's own pointer");
+          - `prepare-work-unit.md:207-208`.
+      - The plan-check comment is the caption for that one line only, with a blank line on each side.
+  - |
+    T3 propagation. No test, `src/` string or third copy pins either comment.
+      - The other "planning-entry route" hits are `cli.ts:1049-1051`, `handlers/plan.ts`, `cli-help-summaries.ts:85` and `e2e/plan.e2e.test.ts`. They fall under 3.4's existing items.
+      - `lib/git/write-context.ts` is the kept guard.
+      - The only other shipped text naming `arc plan check` is `draft-design.md:44`, which 3.4 already covers.
+
+verdict: The repairs hold. T1–T3 each close their finding, ground at source, are consistent with the text around them, and introduce no new failure; I have no findings at any severity. Scope: source-grounding at fold scope over pass 3's repairs, with task-audit as the governing rubric; source read at 9d7f885774, drift checked to 8dcf8562e3 (no change in the scan, the seal suite, `save-load.ts` or `lib/command-input/`). Runner: independent. From `.arc/user/` I read only the pass-3 report and the four reviewed versions the brief names, and loaded no session files.

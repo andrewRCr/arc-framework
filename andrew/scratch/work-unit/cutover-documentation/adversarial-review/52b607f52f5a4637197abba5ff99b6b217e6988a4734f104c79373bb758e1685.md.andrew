@@ -1,0 +1,116 @@
+findings:
+  - title: The history-policy follow-on still excludes the doctrine change it needs to ship
+    severity: major
+    locus: D6 lines 233–234 and Cohort-record edits lines 343–346
+    evidence: >-
+      D6 keeps append-only in force until `history.policy` lands. On `origin/feat/cutover-flip`,
+      `.arc/backlog/planned/history-policy/draft-history-policy.md` lines 181–194 assign the policy-aware code
+      to that follow-on, but lines 206–214 explicitly assign rewriting the rule to `storage-cutover`.
+      The draft updates the parent register and ADR anchors without reconciling the follow-on's scope.
+    rationale: >-
+      Both units can deliver exactly what they promise and leave the shipped strategy forbidding a rewrite
+      that the new default permits. The handoff needs to assign the strategy and rule-text change to the
+      landing that makes the policy configurable.
+    fails: Design-audit system coherence and source-grounding propagation.
+
+  - title: The closeout instructions omit the separate isolation row and assume the removals land later
+    severity: major
+    locus: Success signal lines 317–319 and Cohort-record edits lines 339–346
+    evidence: >-
+      `.arc/backlog/planned/state-storage/cohort-state-storage.md` has distinct open rows for per-worktree
+      isolation, general doctrine, and Accepted ADRs at lines 339, 343, and 345. Its reconciliation witness
+      at lines 399–402 names this unit as the remaining doctrine owner for isolation.
+      `storage-cutover/cohort-storage-cutover.md` line 159 assigns that share to documentation, and lines
+      216–219 require every cutover-owned row to close. D6 delivers the isolation rewrite, but the success
+      signal accounts for only two rows and says they stay open for D5's transfers even though D5 permits
+      the removals to land first.
+    rationale: >-
+      A closer can satisfy every listed edit and leave the isolation row open after its last obligation lands.
+      Conversely, if notes removal has already delivered its share, keeping the doctrine row open for that
+      removal gives the next closer a nonexistent dependency. Record each row against the shares actually
+      outstanding at landing.
+    fails: Draft-readiness success signal and source-grounding propagation across the upstream chain.
+
+  - title: ADR-021 would still say every work unit has a branch
+    severity: major
+    locus: D4 lines 172–176, ADR-019 and ADR-021 rows
+    evidence: >-
+      `.arc/reference/adr/adr-021-introduce-errand-work-class.md` lines 94–98 expressly preserves ADR-019's
+      one-branch rule for every work unit. D4 covers the original in ADR-019 and the adjacent Errand lifecycle
+      clause in ADR-021, but omits that express preservation. On `origin/feat/cutover-flip`,
+      `packages/arc-framework/__tests__/integration/start-store.test.ts` lines 98–108 verifies a stored
+      Planning work unit with `branch: null` and no planning branch. `runStoreAbandon` in
+      `src/lib/work-unit/verbs/abandon-store.ts` also admits abandonment from Planning.
+    rationale: >-
+      A work unit can exist and end without ever acquiring a branch. Annotating ADR-019 alone leaves a second
+      Accepted decision explicitly preserving the old invariant. The ADR-021 annotation needs to distinguish
+      branchless planning from the surviving rule that a branch need not belong to a work unit.
+    fails: Source-grounding completeness of D4's clause inventory.
+
+  - title: The Errand ADR covers only one of the old identity ref's two destinations
+    severity: major
+    locus: D3 statement 1 and D4's ADR-033 retained-set row at line 186
+    evidence: >-
+      `.arc/reference/adr/adr-033-retire-locus-records-derive-roles.md` lines 75–77 retain the shared
+      identity ref and its transaction. The parent register at `cohort-state-storage.md` line 341 records
+      both replacements. On `origin/feat/cutover-flip`, `claimPayloadReference` in
+      `packages/arc-framework/src/lib/store/ref/lookup-claims.ts` lines 76–85 resolves an ordinary Errand
+      against a work-item record and resolves grooming and housekeeping against the person's claims ref.
+      D4 points the retained-ref clause to New 1 and 5, which decide work-item identity and promotion only.
+    rationale: >-
+      A reader following that supersession can locate an Errand but cannot locate the other claims the same
+      ref held. The ADR-033 annotation needs to account for both destinations while keeping the new Errand
+      ADR within its stated scope.
+    fails: Source-grounding propagation and design-audit mechanism validity.
+
+  - title: The new partial-protection decision makes a temporary footer policy durable
+    severity: major
+    locus: D3 statement 6 at line 115 and Scope boundary line 329
+    evidence: >-
+      Statement 6 makes the base commit with its context footer the partial Errand's completion record.
+      `.arc/completed/2026-q4/04_storage-contract/spec-storage-contract.md` D19 explicitly accepts that a
+      partial Errand's direct commit will carry no ARC trace once the footer policy changes.
+      `.arc/backlog/planned/ghost-mode/draft-ghost-mode.md` lines 168–173 removes `standalone` and allows an
+      opt-in trailer only on task commits. The draft assigns footer policy to that follow-on.
+    rationale: >-
+      The cutover workflow currently prescribes the footer, so it is accurate as current procedure. Making it
+      an unqualified part of the new Accepted decision creates a second architectural obligation for the
+      already-planned footer removal. The durable statement can identify the direct base commit as the record
+      and qualify the footer by the policy in force.
+    fails: Design-audit forward compatibility.
+
+  - title: The flip's shipped brief still extends Parent agreement to completed members
+    severity: major
+    locus: D4's ADR-024 row at line 178 and the brief handoff at line 324
+    evidence: >-
+      D4 correctly limits agreement to open members. On `origin/feat/cutover-flip` at `677549c2f8`,
+      `packages/arc-framework/arc/reference/briefs/AGENT-BRIEF.ARC.md` lines 47–50 says each member's path
+      agrees with `Parent`. The cohort template at lines 6–9 says each open member.
+      `checkCohortParent` calls `observeOpenMembers`, whose implementation in
+      `src/lib/store/kinds/cohort/check-support.ts` skips completed records. The flip spec §4.10 expressly
+      includes completed work units in the term “member.”
+    rationale: >-
+      After a subcohort changes parent, the brief directs a reader to expect agreement from archived members
+      whose historical paths the store permits to remain. The flip spec §8.16 already describes the correct
+      check. The documentation handoff needs to verify that qualification in the delivered brief as well as
+      the template.
+    fails: Source-grounding propagation across the governing prose.
+
+withstood:
+  - >-
+    D1's revised backing-repository comment distinguishes the configured pointer from the clone's publishing
+    designation. `composeRefStorePorts` supplies the pointer lazily, and `setRefBacking` checks the existing
+    designation and repository layout before acting.
+  - >-
+    D3's full-protection close distinguishes a merged close from an unchanged-base close.
+    `resolveCloseChangeRequest` compares the branch with both local and remote base, and
+    `readCloseLandingCommit` omits the capture on the unchanged-base path.
+  - >-
+    D2's single shipped strategy composes with the existing recipe, index, and manifest. The draft correctly
+    distinguishes the installed-files total checked by `framework-sync.test.ts` from the separately computed
+    Framework count.
+  - >-
+    D5's canary preference agrees with the flip spec §9.11. A mostly-prose work unit is preferred, and an
+    earlier-ready removal can still serve as the work-unit canary.
+
+verdict: "Not ready to formalize. Scope: the complete cutover-documentation draft and upstream chain. Runner: independent. Session files loaded: none."

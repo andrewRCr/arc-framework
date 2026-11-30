@@ -1,0 +1,153 @@
+You are performing one fresh adversarial-review pass.
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` carry that context; read them only at paths this prompt names.
+
+Work read-only. Do not edit, create, move, or delete any file outside your own reasoning, and run only read-only
+commands (`cat`, `sed -n`, `grep`/`rg`, `find`, `wc`, `git show`, `git log`, `git grep`, `git for-each-ref`,
+`git ls-remote`). Do not run `npx arc`, `npm`, builds, or tests.
+
+Rubric:
+
+This is design review of a planning `spec` at its finalization gate (ARC's `create-spec` stage), resolved form
+`detailed` (subtype RFC), work-unit `Class: Heavy`. The gate question: is this specification correct and complete
+enough to approve and finalize — does the formalized design still hold as written and solve its stated goals, is it
+proportionate, does it stand on its own for a reader, is its enumerable design complete enough to generate a task list
+from and validate one against, and is every claim it makes about code, files, refs, records, and upstream work
+grounded in source?
+
+Apply these three rubric methods. Read each one in full first; they define the questions and how to interpret
+severity for this artifact:
+
+1. `assess-design-proportionality` — whether every material mechanism the spec keeps, adds, or removes traces to a
+   stated goal, real constraint, trust boundary, or observed failure, and whether the design's size is proportionate.
+   `/home/andrew/dev/repos/github.com/andrewRCr/arc-framework.cutover-tracked-state-removal/.arc/system/methods/assess-design-proportionality.md`
+2. `design-audit` at the `spec` point — efficacy (does the formalized design solve its goals) and fit (optimal,
+   forward-compatible). Goal referents: the spec's own Purpose and Goals, and this member's entry in the cutover cohort
+   record (its `_Exposes_` line and its shares in that record's register table).
+   `/home/andrew/dev/repos/github.com/andrewRCr/arc-framework.cutover-tracked-state-removal/.arc/system/methods/design-audit.md`
+3. `spec-review` over the complete specification at the `detailed` form — the common reader checks (reader
+   independence, binding completeness) plus full coherence and grounding; grounding follows `source-grounding` at
+   `artifact` scope.
+   `/home/andrew/dev/repos/github.com/andrewRCr/arc-framework.cutover-tracked-state-removal/.arc/system/methods/spec-review.md`
+   `/home/andrew/dev/repos/github.com/andrewRCr/arc-framework.cutover-tracked-state-removal/.arc/system/methods/source-grounding.md`
+
+Those methods may link further methods or strategy documents under the same `.arc/system/` and `.arc/reference/`
+trees; read those on demand. The spec template this form follows:
+`/home/andrew/dev/repos/github.com/andrewRCr/arc-framework.cutover-tracked-state-removal/.arc/reference/templates/arc/work-unit/spec/template-spec-detailed-rfc.md`
+
+Artifacts (paths — read them directly before forming any finding):
+
+`{WT}` below is this work unit's checkout,
+`/home/andrew/dev/repos/github.com/andrewRCr/arc-framework.cutover-tracked-state-removal`. Its tracked tree is
+`origin/main` at `4ff0c8f0a7` merged into the planning branch `plan/cutover-tracked-state-removal` (head
+`50d3b993fc`), plus the uncommitted specification below. The flip described as a prerequisite has not landed, so the
+code on disk still carries the in-repo store as the active backend, with the ref-store paths built behind the store
+capability.
+
+- Artifact under audit (the specification; staged, uncommitted):
+  `{WT}/.arc/active/spec-cutover-tracked-state-removal.md`
+- The upstream design it crystallizes (the work unit's settled draft, retired at finalization; the spec is the binding
+  artifact, and the draft is its source):
+  `{WT}/.arc/active/draft-cutover-tracked-state-removal.md`
+- Its work-unit meta, for state fields only: `{WT}/.arc/active/meta-cutover-tracked-state-removal.md`
+
+- Upstream chain:
+  - The cutover cohort record, which names this member and its siblings and holds the register shares:
+    `{WT}/.arc/backlog/planned/state-storage/storage-cutover/cohort-storage-cutover.md`
+  - The parent storage cohort record, with the storage-coupling register:
+    `{WT}/.arc/backlog/planned/state-storage/cohort-state-storage.md`
+  - The sibling member `cutover-flip`'s draft, at its planning branch head `9a806f48a6` (its `## Inbound Buffer` holds
+    entries routed in after its capture). Not supplied: `cutover-flip`'s specification, which is in progress and
+    unapproved in that member's own checkout; a difference from it is not a finding for this pass.
+    `/tmp/claude-1001/-home-andrew-dev-repos-github-com-andrewRCr-arc-framework-cutover-tracked-state-removal/5eb247cb-dfe1-43c4-8f52-3fa2bf272597/scratchpad/review-inputs/draft-cutover-flip.at-9a806f48a6.md`
+  - The sibling member `cutover-in-repo-removal` (minted 2026-11-10), its draft and meta:
+    `{WT}/.arc/backlog/planned/state-storage/storage-cutover/cutover-in-repo-removal/`
+  - The sibling member `cutover-window-tooling`, its draft and meta:
+    `{WT}/.arc/backlog/planned/state-storage/storage-cutover/cutover-window-tooling/`
+  - A routing record for `cutover-documentation`, a capture copied from the identity-global `USER-INBOX.md`
+    (gitignored, not visible in the repository):
+    `/tmp/claude-1001/-home-andrew-dev-repos-github-com-andrewRCr-arc-framework-cutover-tracked-state-removal/5eb247cb-dfe1-43c4-8f52-3fa2bf272597/scratchpad/review-inputs/capture-adr-021-record.md`
+  - The planning brief for this work unit, from the project-management session:
+    `/home/andrew/dev/agents/arc-framework/pm/pm-briefs/cutover-tracked-state-removal-planning.md`
+  - The release-gate record the project keeps outside the repository (`RELEASE-GATES`):
+    `/home/andrew/dev/agents/arc-framework/pm/RELEASE-GATES.md`
+
+- Key files (orientation, not necessarily complete):
+  - CLI source: `{WT}/packages/arc-framework/src/` (`lib/`, `handlers/`, `commands/`, `scripts/`; `cli.ts` registers
+    every command); tests: `{WT}/packages/arc-framework/__tests__/`; shipped content:
+    `{WT}/packages/arc-framework/arc/`; the shipped install recipe: `{WT}/packages/arc-framework/init-recipe.json`.
+  - The project manifest: `{WT}/.arc/system/.internal/manifest.json`; the check declaration:
+    `{WT}/.arc/system/arc-checks.yml`.
+  - Other sibling member drafts: `{WT}/.arc/backlog/planned/state-storage/storage-cutover/*/draft-*.md`
+    (`cutover-notes-removal`, `cutover-decompose-removal`, `cutover-documentation`).
+  - Shipped storage specs and their task lists under `{WT}/.arc/completed/*/`, among them the folders for
+    `storage-contract`, `seam-record-kinds`, `seam-lifecycle`, `seam-locus`, `seam-status-roadmap`,
+    `seam-decomposition`, `storage-ref-backend`, `seam-delivery-review`, `storage-ref-hardening`, and
+    `cli-substrate-complete-migration`.
+  - Repository hooks and CI: `{WT}/.husky/`, `{WT}/.arc/system/.internal/githooks/`, `{WT}/.github/`,
+    `{WT}/.gitattributes`.
+  - ADRs: `{WT}/.arc/reference/adr/`; the ADR methodology:
+    `{WT}/.arc/reference/strategies/arc/strategy-adr-methodology.md`; `{WT}/.arc/reference/PROJECT-PRD.md`;
+    `{WT}/.arc/reference/TECHNICAL-OVERVIEW.md`.
+  - Project rules that govern compatibility and size: `{WT}/.arc/system/rules/DEV-RULES.PROJECT.md`.
+  - Live repository state, read-only: run git in `{WT}` (for example `git for-each-ref refs/arc/` and
+    `git ls-remote origin 'refs/arc/*'`); its `.git` common directory holds `arc/` machine-local state.
+
+Orientation (paths — read them directly before forming any finding):
+
+- `AGENT-BRIEF.ARC`: `{WT}/.arc/reference/briefs/AGENT-BRIEF.ARC.md`
+- `AGENT-BRIEF.PROJECT`: `{WT}/.arc/reference/briefs/AGENT-BRIEF.PROJECT.md`
+
+Read the complete current artifact and its governing rubric before using prior
+findings. On later passes, re-attack repairs after that read while checking the
+entire artifact for new failures.
+
+Prior findings and fixes:
+None. This is pass one.
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings:
+if the artifact holds up, say that plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the
+artifact is correct, complete, or cleared. Include it only where the absence of a finding
+is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result.
+Do not decide loop state, continuation, or authorization.
+
+Return exactly this report shape:
+
+```yaml
+findings:
+  - title:      # one line
+    severity:   # critical | major | minor
+    locus:      # the specific passage, file, symbol, or diff region at issue
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently
+    fails:      # supplied rubric item it fails, in the review's terms; none with its reason
+
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+
+verdict:        # one line keyed to the gate question, naming the scope (artifact), the runner
+                # (author | separation-failure | independent, by source-grounding § Runner), and any
+                # session files you loaded beyond the paths this prompt names
+```
+
+Severity: `critical` — a real correctness defect or gate-breaking gap (the verdict cannot read clean with one live);
+`major` — a substantive design, grounding, or conformance problem that should resolve; `minor` — coherence residue,
+wording, or another low-materiality finding.
+
+For each finding, include source-grounded evidence. The primary will verify every
+finding against source before acting on it.

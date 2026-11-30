@@ -1,0 +1,98 @@
+I found four minor issues and nothing that blocks implementation.
+
+```yaml
+findings:
+  - title: A second remedy telling people to run arc save to rebuild the index is not in 2.2's list of remedies that move to arc sync
+    severity: minor
+    locus: tasks 2.2 (fourth bullet, `unusableProjectionIndexDetail`) and spec § 10.2 § 3.1; packages/arc-framework/src/lib/store/projection/local-capture.ts:47-49
+    evidence: >
+      On e19c713be1 (read from the extracted copy, which matches the checked files), `captureProjectionLocal` re-reads the
+      header and only the partition holding its path when no index is passed in (local-capture.ts:47). If that read is
+      unusable, it refuses with "Let the command publishing the projection index at <checkout> finish, or run arc save
+      there to rebuild it, then retry."
+      The engine binds `captureLocal` through engine-capture.ts:19, which passes no index. So every write-back
+      preparation can hit this branch, and so can the removal check and the persist step through submission.ts:50.
+      removal-check-observations.test.ts:276-279 pins this text as what `checkProjectionRemoval` prints. Task 2.2 and
+      spec § 10.2 move only `unusableProjectionIndexDetail` (removal-check.ts:30) to `arc sync`.
+      After 2.3, `arc save`'s start loads only the `walked` groups (start-observations.ts:39). Every start checks that
+      each partition file exists (index-file.ts:143-145), so a missing partition is still rebuilt. A partition whose
+      bytes do not hash to its name is never loaded, so `arc save` no longer rebuilds it.
+    rationale: >
+      This is a place where the old remedy is still printed and the propagation never reached it. Its reach is narrow.
+      The removal check and the persist step read every group first (removal-check.ts:39, removal-persist.ts:81,112), so
+      this text only appears when a partition changes after that read. In the common case, a concurrent publication,
+      the first clause of the remedy is still correct. Fix: add the local-capture remedy to 2.2's bullet, naming
+      `arc sync` where the unusable read carries its header, as `unusableProjectionIndexDetail` will. Then add
+      removal-check-observations.test.ts's "...run arc save there to rebuild it" assertion to notes § Test migrations
+      at 2.2.
+    fails: source-grounding propagation (a place governed by the moved remedy that the change never reached; minor because only a mid-check race reaches it)
+
+  - title: 2.4.a keeps the mark after a link-only rebuild, but no signal tells the re-lock this happened, and the Approach's own rule would clear it
+    severity: minor
+    locus: task 2.4 _Approach_ ("An edit counts as landed only as `taken-in` with its installation attempted, read through ... `onFile`") versus 2.4.a's second bullet (path absent when the swap plans it → "the mark stays")
+    evidence: >
+      When the path is absent at plan time (swap.ts:158-163), the swap rebuilds it by linking the staged file alone
+      (swap.ts:204, 234-240). Settlement then marks it installed (swap.ts:141-146), and it never appears in
+      `unreplaced`. `readBackSwapResult` then returns the take-in's own `taken-in` answer (read-back-outcome.ts:19).
+      Neither `SwapBatchResult` (swap.ts:63-70) nor `ProjectionFileWriteObservation` (engine-files.ts:23-27) records
+      whether the swap moved a file aside or rebuilt it by the link. So `onFile` reports `taken-in` with installation
+      `attempted`, exactly as for an ordinary landing.
+    rationale: >
+      Followed as written, the Approach's rule clears the mark in this case, which contradicts 2.4.a and spec § 6.2.
+      One implementer clears the mark, and only § 9.2 test 9's leg catches it. Another adds a signal, and the task
+      does not say what shape it takes. Fix: name the signal in 2.4.a, for example a per-file "rebuilt by link"
+      outcome on the swap result or on the observation that the re-lock reads. Then state the Approach's rule as
+      "landed, unless rebuilt by the link alone".
+    fails: task-audit masked design decisions / interface contracts (the outcome is stated; the mechanism that tells the cases apart is not)
+
+  - title: 1.2.b's test needs a hook point between arc edit's two steps, but the task list only provides it in 2.4's Note
+    severity: minor
+    locus: task 1.2.b first test bullet ("the opened mark committed before the write bit"); task 2.4 _Note_ ("adding a hook point where a pair has none")
+    evidence: >
+      1.2.b asserts the order of `arc edit`'s two steps: the mark committed, then the write bit set. That can only be
+      seen by stopping or watching between them. On main, the only hook port the engine carries is `SwapHooks`
+      (engine-ports.ts:30; swap.ts:33-42), which has no point inside `arc edit`. The task list adds missing hook points
+      only in 2.4's Note, for the § 9.2 tests, and § 9.2 test 1 (arc edit stopped between its mark and its write bit)
+      sits in 2.4.b.
+    rationale: >
+      The test-first test in 1.2.b relies on a hook point that is assigned two parents later. Either the implementer
+      adds it early without being told, or the 1.2.b test asserts only the end state and not the order. Fix: move the
+      `arc edit` hook point into 1.2.b, or reword 1.2.b's test to the end state and leave the order to § 9.2 test 1.
+    fails: task-audit ordering and dependency risks (hidden forward dependency)
+
+  - title: 2.6 says to keep each run's raw record but not where
+    severity: minor
+    locus: task 2.6 third bullet ("keep each run's raw record"); task-list Success Criterion 1 ("every raw sample and paired difference kept")
+    evidence: >
+      The timing suite reports raw medians and paired differences without asserting the bounds
+      (store-ref-projection-timing.test.ts:187-202; notes § The scale benchmark's fixtures). Neither the task, the notes
+      section it points to, nor the spec names a durable home for the samples. The dependency put its equivalent
+      record in notes-projection-worktrees.md § A4, which cites reference hosts and run identifiers (lines 683-706 at
+      e19c713be1).
+    rationale: >
+      "Done" for the benchmark depends on the samples being kept, and SC 1 is checked at verification against wherever
+      they went. A competent implementer would probably follow the A4 precedent, so completion can still be inferred.
+      Naming the home (a notes section, citing commit or CI run identifiers) removes the guesswork.
+    fails: task-audit missing acceptance criteria (marginal; completion still inferable)
+
+withstood:
+  - "1.3.b's staging inventory is complete on main. The only callers of `stageRecordFile` or `stageRenderedRecordFile` in src are read-back.ts:42, checkout-drawing.ts:26, ownership-install.ts:45, replace-guard.ts:163 (`restage`) and materialization-file.ts:89. staging.ts:79 is the only chmod under lib/store/projection. `restage` receives the target entry, and `installProjectionHandoff` stages only once the reused path is absent (ownership-install.ts:36), so 'the arriving record's entry, never the leaving one's' can be implemented."
+  - "1.1.a's list of readers is complete. The only code that treats an ownerless entry's `refused` as present is status.ts `snapshot`, adoption.ts:28 and :74, and materialization-file.ts:133. Readers that take record or ownerless entries either use `??` (removal-files.ts:64) or short-circuit on `kind` (index-file.ts:78). Zod 4.4.3 derives propValues for unions (v4/core/schemas.js:1128), so an ownerless union can sit inside `IndexEntrySchema`'s discriminated union."
+  - "1.1.b holds. materialization.ts:69 has the only format literal `2` in src. `decodeHeader` already answers another format as unusable with no header (index-file.ts:161). The test files that use the literal match notes § Test migrations exactly, and the schema guard is wired in through vitest.config.ts:113."
+  - "2.2's mechanism holds at source. With every group loaded, `readProjectionIndex` catches the mismatch and returns unusable with its header (index-file.ts:123-127) before the lock's `invalidatePartition` delete (lock.ts:145-150). The copy concern is real: engine-start.ts:77 and materialization.ts:154-156 (`recordSweep`) both push the sweep's copies onto `root.copies`. `unusableProjectionIndexDetail` takes only the cause, and a broken header and a broken partition both report `unreadable`, so the read itself must be passed, as the task's 'where the unusable read carries its header' implies."
+  - "The selection changes in 2.1 and 2.3 hold. `loadProjectionGroups('walked')` loads every unsettled group (index-memory.ts:104-107), so opened entries reach every start and `arc status` (status.ts:66). `retriesIndexedEntry` is shared with `retainedReleaseEntry` only for ownerless entries (release-entries.ts:40). Persist runs at verb write-back, so selecting opened entries at every verb lets release finish an opened new entry. `markStoreRefusal` names arc save for history refusals at write-back (refusal-mark.ts:7)."
+  - "The changed marks that 2.3.a leaves uncleared in unread archive partitions do not surface. `changed` is read only by selection (excludes completed/), `movedProjectionChanges`, `installProjectionHandoff` and save-changed; edit-observation only sets it. No verb moves archived records out of completed/: `runStoreReopen` refuses unless the State is Integrating (reopen-store.ts)."
+  - "Where the re-lock runs (the start's lease or `saveProjectionChanges`' later lease) is left open ('once it is placed'). Either place satisfies § 9.1's ordering, and a write-through save between the swap and the clear is the same exposure as § 11 item 1. It is not load-bearing."
+  - "3.1 and 3.2's code claims hold. `selectDeletedFiles` stats each laid path it can write and throws the stat away (materialization-selection.ts:38-48). The restoration walks every projected root even for `onlyDeleted` (materialization.ts:87-89). The walk already skips side files and folder files (engine-walk.ts:39-40). The removal check walks the whole archive and sends every file without a record entry to `checkProjectionAdoption` (removal-files.ts:42-65). Rights marks come from `readProjectionProtection` in both the check and take-in (rights-binding.ts:11-12). No code holds the phrase 'whose walk finishes it'."
+  - "External claims hold at e19c713be1. ADR-035 has § Amending This Document (line 216), and item 6's wording is at line 113. strategy-adr-methodology.md has § Tier 2 (line 302) and DEV-RULES.PROJECT.md has § Package-Project Sync (line 219). archive-work-unit.md:121 still reads 'git history is the lock', so 3.4 changes nothing on this base. The A4 medians, paired differences and repeat in notes-projection-worktrees.md:683-706, and the fixture counts in ref-projection-timing.ts:126, match the notes, and the derived margins (5.4, 37.6, 13.0 ms) check out."
+  - "Coverage is complete. § 9.2 tests 1-10 are each assigned (2.4.a-c, 2.5, 3.2.a-b), and both findings from the earlier loop are repaired: test 10's removal leg, and the migration rows split across 2.3 and 2.4. Every test named in notes § Test migrations exists on main. Segments, verifiers (2.7 and 3.5 as last parents), test-first markers, the terminal 4.1, and the flat Success Criteria (spec SC 1-13 plus 'Ready for integration') follow the formatting strategy and generate-tasks § Finalize."
+
+verdict: >
+  Implementation-ready, with four minor findings: a second arc-save rebuild remedy (local-capture.ts) that 2.2's move to
+  arc sync does not reach; a missing signal for the link-only rebuild case in 2.4; a hook point 1.2.b needs before 2.4
+  adds it; and no named home for the benchmark's raw records. The task list and spec's claims about the code they change
+  hold at e19c713be1, every task can be executed as written, and they cover the spec's Proposed Design and Success
+  Criteria faithfully. Scope: artifact. Runner: independent. Files I loaded under .arc/user/: the brief
+  (.arc/user/andrew/projection-team-scale/adversarial-review/74b89cec….md) and the earlier loop's report it names
+  (30ff776d….md). I loaded no session notes or working memory.
+```

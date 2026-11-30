@@ -1,0 +1,76 @@
+You are performing one fresh adversarial-review pass.
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under .arc/user/ carry that context; do not read them.
+
+Rubric:
+Read and apply these complete rubric methods from this checkout:
+- .arc/system/methods/assess-draft-readiness.md: readiness and divergence before formalization.
+- .arc/system/methods/assess-design-proportionality.md.
+- .arc/system/methods/design-audit.md: efficacy and fit.
+- .arc/system/methods/source-grounding.md: artifact scope, behavioral grounding, propagation, named actors.
+Gate question: Does the complete draft settle the design sufficiently to formalize it, with a concrete success signal, drained inbound concerns, appropriate ADR dispositions, and scope consistent with its governing inputs?
+
+Artifacts (paths — read them directly before forming any finding):
+- .arc/active/draft-cutover-decompose-removal.md (the complete review target).
+Upstream scope and timing:
+- /home/andrew/dev/agents/arc-framework/pm/pm-briefs/cutover-follow-ons-planning.md
+- /home/andrew/dev/agents/arc-framework/pm/pm-briefs/cutover-decompose-removal-guardrails.md
+- .arc/backlog/planned/state-storage/storage-cutover/cohort-storage-cutover.md
+Key files and references, not necessarily complete; read relevant sections and follow source as needed:
+- packages/arc-framework/src/handlers/decompose.ts
+- packages/arc-framework/src/handlers/decompose-store.ts
+- packages/arc-framework/src/lib/decompose/
+- packages/arc-framework/src/lib/work-unit/decompose-content.ts
+- packages/arc-framework/src/lib/work-unit/decompose-command-renderer.ts
+- packages/arc-framework/src/lib/work-unit/decompose-command-routing.ts
+- packages/arc-framework/src/lib/work-unit/verbs/teardown.ts
+- packages/arc-framework/src/lib/git/in-flight-derivation.ts
+- packages/arc-framework/__tests__/unit/lib/decompose/
+- packages/arc-framework/__tests__/integration/
+- /home/andrew/dev/repos/github.com/andrewRCr/arc-framework.cutover-flip/.arc/active/spec-cutover-flip.md
+- /home/andrew/dev/repos/github.com/andrewRCr/arc-framework.cutover-flip/.arc/active/tasks-cutover-flip.md
+- /home/andrew/dev/repos/github.com/andrewRCr/arc-framework.cutover-tracked-state-removal/.arc/active/spec-cutover-tracked-state-removal.md
+
+Orientation (paths — read them directly before forming any finding):
+- .arc/reference/briefs/AGENT-BRIEF.ARC.md
+- .arc/reference/briefs/AGENT-BRIEF.PROJECT.md
+
+Read the complete current artifact and its governing rubric before using prior findings.
+Attack the entire artifact for new failures.
+
+Prior findings and fixes:
+None. This is pass one.
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings:
+if the artifact holds up, say that plainly and specifically.
+
+withstood records decision-relevant attention without a finding. It does not mean the artifact is correct, complete, or cleared. Include it only where the absence of a finding is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result.
+Do not decide loop state, continuation, or authorization.
+This is a read-only review. Do not run a mutating CLI operation against live state.
+
+Return exactly this report shape:
+findings:
+  - title: one line
+    severity: critical | major | minor
+    locus: specific passage, file, symbol, or diff region
+    evidence: paths plus source-grounded observations
+    rationale: why it breaks or what two competent engineers would build differently
+    fails: supplied rubric item it fails, or none with its reason
+withstood:
+  - decision-relevant claim or region examined without a finding
+verdict: one line answering the gate question, naming the runner under source-grounding's rules (independent, author, or separation-failure), and any session files loaded.
+
+For each finding, include source-grounded evidence. The primary will verify every finding against source before acting on it.

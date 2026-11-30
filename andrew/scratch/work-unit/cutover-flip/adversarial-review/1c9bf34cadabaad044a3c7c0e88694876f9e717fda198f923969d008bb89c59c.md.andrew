@@ -1,0 +1,112 @@
+You are performing one fresh adversarial-review pass.
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` and a meta's session context carry that context; read them only where this prompt
+names them.
+
+Repository root: /home/andrew/dev/repos/github.com/andrewRCr/arc-framework.cutover-flip (a Git worktree on branch
+`feat/cutover-flip`, HEAD `8dcf8562e3`). The CLI package is `packages/arc-framework/`.
+
+Rubric:
+The subject is a design-arm amendment, A12, to the work unit `cutover-flip`'s design record, together with its
+derivation into the task list and its notes entry. Apply, over the amendment's footprint, the original finalization
+rubric minus nothing:
+- `assess-design-proportionality` (`.arc/system/methods/assess-design-proportionality.md`);
+- `design-audit` (`.arc/system/methods/design-audit.md`);
+- `spec-review`'s coherence and grounding slices, with both common reader checks (`.arc/system/methods/spec-review.md`,
+  grounding through `.arc/system/methods/source-grounding.md`);
+- `task-audit`'s grounding floor over the affected tasks (`.arc/system/methods/task-audit.md`).
+The amendment procedure that governs the record's form, placement, and authority is
+`.arc/system/workflows/arc/supplemental/amend-design.md`; the task list's revision numbering and preserved-text rules
+are in `.arc/reference/strategies/arc/strategy-task-list-formatting.md` (§ Revision Numbering, and the rules on Goal,
+`_Retired in:_`, and `_Amended in:_` bullets).
+Gate question: is A12 sound, proportionate, and grounded, and does its capture state it coherently across the spec,
+the task list, and the notes, so that Phase 3's switch commit can land green and the phase still closes at the end state
+the spec's § 7.7 and Phase 3's exit criterion require?
+Severity: critical | major | minor, as defined in `.arc/system/methods/adversarial-review.md` § Severity model.
+
+Artifacts (paths — read them directly before forming any finding):
+- The amendment is the uncommitted change to three files; read it with `git diff -- .arc/active/` and then read each
+  changed region in its full surrounding context:
+    - `.arc/active/spec-cutover-flip.md`: the amended loci are § 3.2's fourth paragraph and § 7.3's second paragraph,
+      and the `A12` row in `## Amendments` (the last section). The affected surrounding contract is § 3.1 (the
+      override), all of § 3.2, the lead of § 7, § 7.2, § 7.3, § 7.6, § 7.7, and the decisions entry headed "Explicit
+      in-repo construction in tests, not a suite-wide override".
+    - `.arc/active/tasks-cutover-flip.md`: Phase 3 in full (its preamble and Tasks 3.1 to 3.7, including the new
+      Task 3.R between 3.3 and 3.4), and the `## Success Criteria` section, whose new criterion is the one ending
+      "(A12)". Tasks 1.2 and 1.4 record completed work this amendment relies on.
+    - `.arc/active/notes-cutover-flip.md`: § The switch's increment, § Test callers, and § A12 — the switch's ledger.
+- The evidence the amendment rests on is a full test run over the switched default store, before any test changed.
+  Its outputs, ANSI-stripped, are in
+  /tmp/claude-1001/-home-andrew-dev-repos-github-com-andrewRCr-arc-framework-cutover-flip/85578b9f-65b1-46ba-9599-1ed512fb9098/scratchpad/
+  as `switch-test-unit.txt`, `switch-test-integration.txt`, `switch-test-store.txt`, and `switch-test-e2e.txt`, with
+  the failing files listed in `switch-failing-files.txt` in the same folder. The working tree also holds the
+  uncommitted source change that switches the default (`packages/arc-framework/src/lib/store/create.ts`) and a test
+  added beside it (`packages/arc-framework/__tests__/integration/store/projection/fan-out-ref.test.ts`); they are not
+  under review.
+- Key files, not necessarily complete:
+    - `packages/arc-framework/vitest.config.ts` (the test projects and their setup files);
+    - `packages/arc-framework/__tests__/helpers/unit-setup.ts`, `__tests__/integration/global-setup.ts`,
+      `__tests__/e2e/global-setup.ts` (where the override is cleared today);
+    - `packages/arc-framework/__tests__/helpers/in-repo-store-override.ts`, `__tests__/helpers/run-cli.ts`,
+      `__tests__/e2e/helpers.ts` (the override helpers and the spawn helpers' default);
+    - `packages/arc-framework/__tests__/integration/test-setup-store-override.test.ts`;
+    - `packages/arc-framework/src/lib/store/create.ts` and `src/lib/store/selection.ts` (the selection and the
+      tracked-state refusal);
+    - `packages/arc-framework/src/lib/store/projection/ignore-guard.ts`;
+    - `packages/arc-framework/src/lib/store/kinds/review/access-shared.ts`.
+- Recorded prior planning findings for this work unit, as context only and not as a search frontier:
+  `.arc/user/andrew/cutover-flip/ADVERSARIAL-PASSES.md`.
+
+Orientation (paths — read them directly before forming any finding):
+- `.arc/reference/briefs/AGENT-BRIEF.ARC.md`
+- `.arc/reference/briefs/AGENT-BRIEF.PROJECT.md`
+
+Read the complete current artifact and its governing rubric before using prior
+findings. On later passes, re-attack repairs after that read while checking the
+entire artifact for new failures.
+
+Prior findings and fixes:
+None for this amendment. This is pass one. The work unit's earlier recorded planning findings are named above as
+context.
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings:
+if the artifact holds up, say that plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the
+artifact is correct, complete, or cleared. Include it only where the absence of a finding
+is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result.
+Do not decide loop state, continuation, or authorization. Do not modify any file in the repository; if you run a
+probe, run it in a temporary directory outside the repository and remove it after.
+
+Return exactly this report shape:
+
+```yaml
+findings:
+  - title:      # one line
+    severity:   # critical | major | minor
+    locus:      # the specific passage, file, symbol, or diff region at issue
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently
+    fails:      # supplied rubric item it fails, in the review's terms; none with its reason
+
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+
+verdict:        # one line keyed to the fire-point's gate question
+```
+
+For each finding, include source-grounded evidence. The primary will verify every
+finding against source before acting on it.

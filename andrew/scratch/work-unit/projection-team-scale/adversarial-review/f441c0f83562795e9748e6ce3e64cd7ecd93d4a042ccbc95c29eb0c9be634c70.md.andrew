@@ -1,0 +1,166 @@
+```yaml
+findings:
+  - title: Task 1.2's read-only lay breaks existing archived-edit suites in Phase 1, but their migration waits for 2.2.a and an arc edit that only lands at 1.4
+    severity: major
+    locus: tasks-projection-team-scale.md Task 1.2 (1.2.a/1.2.b) vs Task 2.2.a's "Tests that pin `arc save` taking in an archived edit ..." bullet; ordering 1.2 → 1.4 → 2.2
+    evidence: >
+      At 8618d5b927, the test helper `seedProjection` (__tests__/helpers/store/projection/seeded-projection.ts, `stageFile`)
+      lays files through the production `stageRecordFile`. `createEngineFixture.edit` and `archivedView().edit` in
+      save.test.ts write in place with `writeFile`. save.test.ts `staleArchivedView` (line 208) edits an archived meta,
+      runs `save(h)`, then edits it again. The test that uses it is "memoizes the retried historical base of an archived
+      correction and merges it after a writer repair" (line 222). After 1.2.b, the read-back inside `arc save`
+      (`installWriteBack`, read-back.ts:42) lays that file 0444, so the second `writeFile` fails with EACCES (EPERM on
+      Windows). process-task-loop.md requires quality gates (`arc check increment`) to pass at each task. The only
+      migration bullet sits in 2.2.a (Phase 2). It is scoped to tests pinning save's archive reads, and its remedy is to
+      open the file with `arc edit`, which does not exist until 1.4.
+    rationale: >
+      Task 1.2 cannot close with gates passing as written. The implementer must choose how existing in-place archive
+      edits survive the lay before `arc edit` exists: a test-side chmod, a helper that writes the opened mark, or
+      reordering 1.4. The task list does not make that choice, and two engineers would choose differently.
+    fails: Ordering and dependency risks / test strategy gap on shared code (hidden dependency of 1.2 on test migration scheduled in 2.2.a and on 1.4)
+
+  - title: arc edit's adoption refusal and the shared archived-file remedy need a read-only adoption check that does not exist at the grounded commit; the tasks do not say which one to use
+    severity: major
+    locus: Task 1.4.c ("any other new path under `completed/`, naming adoption's own remedy (`resolveLocatedAdoption` ...; `adoptProjectionFile`)"); Task 3.2 ("One function answers an archived file's remedy ... 3.3's check and persist step call it too")
+    evidence: >
+      adoption.ts `adoptProjectionFile` runs its refusal checks interleaved with writes: `root.unsent.add`, `refuse` →
+      `commitProjectionIndex`, `submitProjectionBatch`, `recordAdoptionAcceptance`. A new cohort document's refusal is
+      inline there (`existing.refusal.code !== "not-found" || reference.kind === "cohort/document"`), as are the
+      link-boundary, protection, and `work-item/meta` refusals. `resolveLocatedAdoption` (adoption-target.ts) is
+      read-only but covers only target resolution. The dependency's open Task 2.1 (tasks-projection-worktrees.md at
+      8618d5b927) "extracts" exactly these inline checks into a read-only adoption verdict that `adoptProjectionFile`
+      "calls before it writes, so the two cannot drift". notes-projection-team-scale.md § Grounding basis records that
+      extraction as pending.
+    rationale: >
+      `arc edit` cannot call `adoptProjectionFile` without writing. It must either duplicate adoption's checks now or
+      wait for and reuse the dependency's verdict. 3.2's remedy function, which 3.3 consumes, faces the same choice. The
+      tasks name both symbols but do not choose, so the interface 3.3 consumes and the drift risk the dependency is
+      removing stay open.
+    fails: Masked design decision / interface contract (module boundary for read-only adoption verdict, consumed by 1.4.c, 3.2, and 3.3)
+
+  - title: The activation re-grounding of Phases 1–2 is recorded only in phase prose; no task or workflow step runs it
+    severity: minor
+    locus: Phase 1 _Design decisions_ ("Phases 1 and 2 are re-grounded against that unit's landed code at activation"); notes § Grounding basis
+    evidence: >
+      Only Phase 3 carries an executable audit subtask (3.3.a). activate-work-unit.md has no audit or grounding step, and
+      process-task-loop.md reads task-level `**Additional Context:**` pointers, not phase preambles. task-audit.md requires
+      a carry-forward to be "cross-referenced explicitly from the task-level description (not the phase)". The dependency's
+      unlanded Phase 2 touches adoption.ts, engine-files.ts, adoption-existing.ts, adoption-read-back.ts, index-schema.ts,
+      and engine-start.ts, which 1.1, 1.4, 2.1, and 2.2 cite.
+    rationale: >
+      An implementer starting at 1.1 can skip the re-grounding. They would build on stale loci and miss the extracted
+      adoption verdict (finding above).
+    fails: Ordering and dependency risks; task-audit durable-home rule (cross-reference placed at phase, not task)
+
+  - title: Moving the opened mark the way the changed mark moves lays the file at its new path read-only
+    severity: minor
+    locus: Task 1.1.c ("moves the mark with its entry, as it moves the changed mark (`refresh-removals.ts`, `refresh.ts`)") and its test
+    evidence: >
+      refresh.ts `applyProjectionRefresh` computes `moved` (`movedProjectionChanges`). It sets `changed: true` on the new
+      path's entry only after `prepareIndexedFile` has staged that file through `prepareMaterializationFile` →
+      `stageRenderedRecordFile`, from a fresh `projectionEntryForRecord` entry that carries no mark. So 1.2's lay mode,
+      which reads the target's entry at staging time, lays the file read-only, and the mark is set afterwards. An archived
+      owner rename can move paths this way (refresh-archive.test.ts, "finds a renamed owner's old files in a settled
+      completed quarter").
+    rationale: >
+      The result is an opened entry whose file is read-only, against spec § 2.1's lay rule. 1.1.c's test checks only that
+      the mark lands on the new entry, not the file's mode.
+    fails: Ordering and dependency risks (1.1.c ↔ 1.2) / test strategy gap
+
+  - title: Task 1.3 gives the renderer its path from two callers, but a third caller calls the renderer directly
+    severity: minor
+    locus: Task 1.3 ("`stageRecordFile` and `prepareMaterializationFile` each hold the path")
+    evidence: >
+      conflicted-refresh.ts:47 `prepareConflictedRefresh` calls `renderRecordContent(context, { record, content,
+      markerLength, stamped })` directly. Its context carries `protection` (refresh.ts `renderContext`), and it holds
+      `input.path`.
+    rationale: >
+      If the path field is optional, a conflicted refresh of an archived file renders without the `arc edit` notice. Its
+      bytes then differ from an ordinary render, which breaks § 2.2's rule that the notice is content.
+    fails: Propagation (source-grounding) — governed caller not listed
+
+  - title: Task 1.1.a puts the "never written" rule on a schema that no runtime write or read uses
+    severity: minor
+    locus: Task 1.1.a (`OwnerlessEntrySchema` "carries at least one of the two"; test "one carrying neither mark nor refusal is never written")
+    evidence: >
+      index-file.ts `publish` writes partitions with `stringifyProjectionJson`, and index-memory.ts `loadGroup` reads them
+      with `parseProjectionJson`; neither runs a schema. `ProjectionIndexSchema`, `decodeProjectionIndex`, and
+      `encodeProjectionIndex` have no callers in src. A zod refine changes neither runtime writes nor the `z.output` type.
+    rationale: >
+      A test written against the schema would pass while the write path accepts any shape. The rule has to live in the
+      type (a union) or in a write-path guard.
+    fails: Test strategy gap (test exercises an imagined enforcement point)
+
+  - title: Task 2.2.b names the wrong code for the history retry
+    severity: minor
+    locus: Task 2.2.b ("The history retry stays as shipped (`markStoreRefusal`, `refusal-mark.ts`)")
+    evidence: >
+      engine.ts `historyRetryInput` wraps the store in `retryEndedItemHistory` when `mode === "save"`; that is the retry.
+      refusal-mark.ts `markStoreRefusal` only writes the "Run arc save to pull the named history" remedy for the
+      write-back verb.
+    rationale: The claim is true in substance, but it points the implementer at the wrong code.
+    fails: Name the actor (source-grounding) — wrong symbol/locus
+
+  - title: Task 2.2.a's list of tests to migrate leaves out other suites that depend on arc save reading the archive
+    severity: minor
+    locus: Task 2.2.a, "Tests that pin `arc save` ... among them ..."
+    evidence: >
+      integration/store-ref-adoption-locations.test.ts: "adopts an archived owner's new companion at save without
+      changing its archive placement". integration/store-ref-adoption-existing.test.ts: "binds an unindexed archived
+      cohort file to its archive coordinates ...". integration/store/projection/fan-out-history.test.ts: "fans out a
+      history pull after releasing the save-start lease even when its retry lands no archive write"; its history pull is
+      triggered by an archived edit sent at save without `arc edit`.
+    rationale: >
+      "Among them" marks the list as partial, so this is context, not a contract break. The fan-out-history case changes
+      meaning if it is not opened first.
+    fails: none — carry-as-context; list is explicitly non-exhaustive
+
+  - title: Task 1.2.b does not say which entry sets the lay mode when a record is installed at a reused path, and its writable-where-opened test cannot be built there
+    severity: minor
+    locus: Task 1.2.b (`installProjectionHandoff`, "Each reads the target worktree's own entry"; test "each but the spawn and the rebuild lays it writable where the target's entry is opened")
+    evidence: >
+      ownership-install.ts installs only when the path is absent and the leaving entry (`previous`) has no copies. The
+      target's own entry at the path is that leaving entry. ownership-handoff.ts `reconcilePath` then replaces it with
+      `{ ...arriving, ... }`, built fresh, with no mark.
+    rationale: >
+      Followed literally, the wording lays an arriving record writable because the leaving record was opened, and leaves
+      it unmarked. That breaks 1.2's Goal that no staging leaves an unopened archived file writable. The arriving entry is
+      never opened, so the test is vacuous for this staging; the task should exempt it as it does the spawn and the rebuild.
+    fails: Scope ambiguity / interface contract (which entry governs the lay at a handoff)
+
+  - title: Two perturbation-test bullets leave out the repair step that spec § 9.2 and Success Criterion 6 require
+    severity: minor
+    locus: Task 2.3.c test bullet "(§ 9.2 test 9)"; Task 2.3.a test bullet "(§ 9.2 test 6)"; Task 2.1 test "an opened new file deleted ..."
+    evidence: >
+      Spec § 9.2 test 9 also requires "the editor's save lands at the next command" and, for an opened new file deleted,
+      "once the file is created again, `arc edit` and `arc save` land it". Spec test 6 requires "once resolved `arc save`
+      lands it and re-locks it". 2.3.c and 2.3.a list their cases without these steps, and 2.1 covers the dropped entry
+      but not the repair.
+    rationale: An implementer following the bullets as written would leave those repair steps untested.
+    fails: Coverage fidelity to spec § 9.2 / Success Criterion 6 (missing acceptance legs)
+
+  - title: Task 3.1's second test cannot happen as phrased, because arc sync's own start takes opened edits in first
+    severity: minor
+    locus: Task 3.1 test "an opened file holding an edit in that checkout is withheld and named by the rebuild"
+    evidence: >
+      command-hooks.ts runs `startProjection` in preAction for every command, `arc sync` included. After 2.1,
+      `adoptionRetries` sends opened entries at every start, so a landable edit is taken in before `restoreSyncProjection`
+      rebuilds. An opened entry's partition is marked and so read at the start, which means a mismatch in that partition
+      is found by the start, not by the sync.
+    rationale: >
+      The scenario only occurs with an edit the start cannot land, such as a refused take-in. The test needs that
+      precondition stated, or it will not show the behavior it claims.
+    fails: Test strategy gap (scenario not constructible as written)
+
+withstood:
+  - Task 1.2.b's staging-caller inventory is complete. In src the only callers of `stageRecordFile` and `stageRenderedRecordFile` are read-back.ts, checkout-drawing.ts, replace-guard.ts `restage`, materialization-file.ts, and ownership-install.ts. `resumeAdoptionReadBack` reaches `installWriteBack`, and refresh, fan-out, spawn, and sync all reach `prepareMaterializationFile`. The fan-out Note holds: fan-out.ts `targetRoot` binds with `...round.input`, so `context.verb` carries `save`.
+  - The opened mark survives landings. Every take-in, swap, and refusal path spreads the entry (`renderedEntry`, write-back.ts results, `refuseProjectionEdit`, `withoutPhysicalEdit`). The only fresh record-entry constructions on archived paths are the two 1.1.c names plus `projectionEntryForRecord`; `refuse` spreads the ownerless entry.
+  - Task 1.1.a's list of code that reads an ownerless entry's `refused` is complete (status.ts `snapshot`; adoption.ts `reportWithheld` and `reconcileAbsentAdoption`). `decodeHeader` already reads another format as `other-format`, and `materializeProjectionRoot` holds the only `format: 2` literal in src.
+  - Task 2.2.a's inventory of code that runs only for `arc save` is complete: `launchProjectionStart`'s two filters, `adoptionRetries`, and `clearAcceptedMarks`. Retained are `startUnderLease`'s recovered filter, `bindResolution`/`selectProjectionResolution`, and `historyRetryInput`. Every other reader loads `walked` or one path's group, so the no-change, no-unmarked-partition test is achievable.
+  - Task 3.1's mismatch handling holds. `readProjectionIndex` catches `ProjectionPartitionMismatch` inside the sync's lock callback and returns `unusable` with the header. `restoreSyncProjection` is `onlyDeleted`, but `selectDeletedFiles` stats every desired path, so 3.2's "no extra stat" is feasible. Context: the rebuild must not keep `onlyDeleted: true`, which `startUnderLease`'s path already omits.
+  - Task 2.3.c handles emptied files correctly: `captureWriteBackFile` answers `no-edit` for an absent or emptied Markdown file, and 2.3.c keeps those apart from the unchanged re-lock.
+  - Coverage: all ten § 9.2 tests are assigned. Spec Success Criteria 1–12 map to the list's criteria. Every § 3.3 refusal appears in 1.4.c, and `projectionStartRefusal` covers lock held, lease lost, mismatch, Git directory gone, the switch, and refused starts. `explicitResolutionMarkerRefusal` has the request's path and entry, so it can tell an archived file not yet opened.
+  - Structure follows the strategy: preamble order, segment verifiers 2.6 and 3.5 as the last parents of their closing phases, test-first markers, and flat Success Criteria with the gates and integration items.
+
+verdict: Not implementation-ready. Two major findings come first. Task 1.2's read-only lay breaks existing archived-edit suites before any migration path exists, so it cannot close with gates passing. Tasks 1.4.c and 3.2 leave open the read-only adoption check they and Task 3.3 depend on. The minor findings are tracing and test-detail gaps; outside the major findings, the rest is grounded in source at 8618d5b927. Scope is artifact. Runner: independent; no session files loaded.
+```

@@ -1,0 +1,76 @@
+findings:
+  - title: The append-only register handoff leaves the policy-text rewrite unassigned
+    severity: major
+    locus: .arc/active/draft-cutover-documentation.md D6 and Cohort-record edits, lines 234–236 and 344–352
+    evidence: >-
+      D6 assigns the rules and strategies to `history-policy`. The cohort edits mark documentation’s share done and
+      change when the invariant expires. They leave `.arc/backlog/planned/state-storage/storage-cutover/cohort-storage-cutover.md:118`
+      assigning `history-policy` only policy-aware code and a lease-guarded rewrite. The parent register at
+      `.arc/backlog/planned/state-storage/cohort-state-storage.md:282` likewise assigns code only. The flip’s shipped
+      `packages/arc-framework/arc/system/rules/DEV-RULES.ARC.md:185` still forbids the rewrite.
+    rationale: >-
+      A code-only `history-policy` landing can satisfy the last share recorded in both cohort records while the shipped
+      rule still forbids the new default. The cohort edits need to carry the prose obligation that D6 assigns to that landing.
+    fails: Closure and propagation across the upstream chain.
+
+  - title: The closeout instructions can drop a D5 share when its sibling lands without delivering it
+    severity: major
+    locus: .arc/active/draft-cutover-documentation.md Cohort-record edits, lines 344–353
+    evidence: >-
+      The success signal at lines 322–324 measures what remains outstanding. The subcohort edit instead lists each D5
+      share only if its unit has not landed. On `origin/plan/cutover-notes-removal`,
+      `.arc/active/spec-cutover-notes-removal.md:95` and `:690` explicitly leave the strategy rewrite with documentation.
+      On `origin/plan/cutover-tracked-state-removal`, `.arc/active/spec-cutover-tracked-state-removal.md:508` likewise
+      leaves the ADR-021 recipe annotation with the strategy and ADR rewrite. D5 calls for future amendments to transfer
+      both shares.
+    rationale: >-
+      If either sibling lands before its transfer is incorporated, the parent register can still show an outstanding
+      obligation while the subcohort’s share map omits it. Both edits need to use delivery of the named share as their
+      closeout test.
+    fails: Closure, propagation, and new failure under the permitted landing orders.
+
+  - title: Two Accepted decision definitions still require a branch for every work unit
+    severity: major
+    locus: .arc/active/draft-cutover-documentation.md D4, ADR-019, ADR-021, and ADR-024 rows
+    evidence: >-
+      The added ADR-021 row supersedes the universal branch requirement. D4’s ADR-019 row covers the lifecycle surfaces
+      but omits its Decision vocabulary at `.arc/reference/adr/adr-019-work-unit-lifecycle-reform.md:172`, which defines
+      a work unit as having a branch and PR. The ADR-024 row covers nesting and enforcement but omits its Decision
+      definition at `.arc/reference/adr/adr-024-cohort-decomposition-model.md:82`, which describes the leaf as having one
+      branch and one PR. On the flip, a probe of `runCreateNew` with simulated ports confirmed detached creation with
+      `branch: null`; `runStoreAbandon` also permits abandonment from Planning.
+    rationale: >-
+      A work unit can exist and end without either a branch or a PR. A reader following either Accepted definition can
+      still infer the requirement that the new ADR-021 annotation removes. Both definitions need an annotation that
+      accounts for branchless Planning.
+    fails: Behavioral grounding and propagation of the changed branch invariant.
+
+  - title: The ADR-033 amendment cites the missing-payload check for claim storage
+    severity: minor
+    locus: .arc/active/draft-cutover-documentation.md D4, ADR-033 rule 2 row, line 188
+    evidence: >-
+      On the flip, `claimPayloadReference` in `packages/arc-framework/src/lib/store/ref/lookup-claims.ts:76` is called
+      by `claimPayloadRefusal` to identify missing claim bytes. A separate probe of `appendTransientRecord` in
+      `packages/arc-framework/src/lib/store/ref/import/transient.ts:72` confirmed that it routes grooming and
+      housekeeping to person-owned claim kinds. `FAMILY_REGISTRY` in `packages/arc-framework/src/lib/store/registry.ts:172`
+      gives those kinds their claims ref.
+    rationale: >-
+      The destination holds. The cited helper establishes how lookup identifies a missing payload. The import and
+      registry establish where those records are stored.
+    fails: Behavioral grounding, specifically attribution to the code that performs the behavior.
+
+withstood:
+  - >-
+    D3’s completion-record split holds. The full-protection probe distinguished a merged close that captures the
+    host’s landing commit from an unchanged-base close that captures none. The partial-protection probe closed from
+    published-base evidence and the captured inbox version without reading a footer. The ghost-mode plan can remove
+    the footer without changing D3’s durable decision.
+  - >-
+    The isolation closeout has a distinct witness and an explicit close instruction. The corrected D7 rationale also
+    holds against the register. History policy has an open row, ghost mode’s footer row is closed, and
+    `framework-core-from-package` has no row obligation, so cohort close does not ensure all three have finished.
+  - >-
+    The Parent-agreement defer introduced no draft change. D4 retains the open-member qualification supported by
+    `checkCohortParent` and `observeOpenMembers` on the flip.
+
+verdict: The approved fixes do not fully hold at fold scope for 2bf54530b4 to be63fdc6d8. Runner independent. Session files loaded none.

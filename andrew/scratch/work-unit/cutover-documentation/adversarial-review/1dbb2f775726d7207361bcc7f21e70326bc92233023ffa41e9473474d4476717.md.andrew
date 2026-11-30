@@ -1,0 +1,218 @@
+You are performing one fresh adversarial-review pass.
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` carry that context; read them only at paths this prompt names.
+
+Rubric:
+Gate question: do the approved fixes to this planning draft hold? Attack only what the fixes changed, on four axes:
+- closure: does each fix resolve its finding?
+- behavioral grounding: `.arc/system/methods/source-grounding.md` at `fold` scope, probe-backed
+- propagation and completeness: the same method's sweep
+- new failure: did a fix introduce a defect?
+
+Artifacts (paths — read them directly before forming any finding):
+- The artifact, two kept versions: before, `git show 1ddd2a91a4:.arc/active/draft-cutover-documentation.md`; after, the
+  settled artifact at `e81a56fcf6`, `.arc/active/draft-cutover-documentation.md`. Compare with
+  `git diff --word-diff 1ddd2a91a4 e81a56fcf6 -- .arc/active/draft-cutover-documentation.md`.
+- Upstream chain: `.arc/backlog/planned/state-storage/storage-cutover/cohort-storage-cutover.md` and
+  `.arc/backlog/planned/state-storage/cohort-state-storage.md`; the latter's storage-coupling register has a documentation
+  row for doctrine and one for Accepted ADRs.
+- Key files, not necessarily complete:
+  - `.arc/reference/adr/` and `.arc/reference/strategies/` (shipped strategies also live under
+    `packages/arc-framework/arc/reference/strategies/arc/`)
+  - `.arc/reference/strategies/project/strategy-storage-evolution.md`
+  - `.arc/reference/PROJECT-PRD.md`, `.arc/reference/TECHNICAL-OVERVIEW.md`, `README.md`
+  - `.arc/completed/2026-q4/04_storage-contract/spec-storage-contract.md` and
+    `.arc/completed/2026-q4/35_projection-worktrees/spec-projection-worktrees.md`
+  - `packages/arc-framework/init-recipe.json`, `packages/arc-framework/src/commands/join.ts`,
+    `packages/arc-framework/arc/system/arc-config.yml`
+
+The checkout is this repository before the flip. The unit under design builds after `cutover-flip` lands. The flip and its
+siblings are present as remote-tracking refs; read them with Git (`git show <ref>:<path>`, `git grep <pattern> <ref> -- <paths>`):
+- `origin/feat/cutover-flip` (its spec: `.arc/active/spec-cutover-flip.md`)
+- `origin/plan/cutover-tracked-state-removal` (`.arc/active/spec-cutover-tracked-state-removal.md`)
+- `origin/plan/cutover-notes-removal` (`.arc/active/spec-cutover-notes-removal.md`)
+- `origin/plan/cutover-decompose-removal`
+
+The draft records decisions the Owner has approved. Judge whether they hold; do not treat an Owner approval as evidence
+that they do. Nothing in `docs/` is in scope, and it is deliberately stale.
+
+Orientation (paths — read them directly before forming any finding):
+- `.arc/reference/briefs/AGENT-BRIEF.ARC.md`
+- `.arc/reference/briefs/AGENT-BRIEF.PROJECT.md`
+
+Read the complete current artifacts, their upstream chain, and the four-axis rubric.
+Derive the change from both kept versions of each touched artifact, then check the
+findings' approved actions and the listed corrections and other approved changes
+against that diff. Attack the change in its whole-artifact context for closure,
+grounding, propagation, completeness, and new failure. The change, not the account,
+is the search frontier. If kept versions are unavailable, scope from the account
+alone and state that limitation in the report.
+
+Prior findings and fixes:
+The pass's findings as reported:
+
+findings:
+  - title: "A full-protection Errand can close without a landing commit"
+    severity: major
+    locus: "D3 statement 2 and its explanation, lines 113 and 119–123"
+    evidence: >-
+      On origin/feat/cutover-flip, resolveCloseChangeRequest in packages/arc-framework/src/lib/errand/close-runtime.ts accepts an unchanged-base close when the Errand head matches both the local and pinned remote base. readCloseLandingCommit in close-store-landing.ts returns no capture for that case. The close still retires the record at completed. The unit test in close-store-landing.test.ts explicitly expects no capture.
+    rationale: >-
+      Someone interpreting an archived Errand under the proposed ADR could mistake a successful no-change close for an abandonment. The ADR needs to distinguish a merged close, an unchanged-base close, and an abandon before promising what the landing link proves.
+    fails: "Source-grounding, behavior-grade. The proposed completion rule excludes a supported close path."
+
+  - title: "An entry can leave an Errand description while the Errand is open"
+    severity: major
+    locus: "D3 statement 3, line 114"
+    evidence: >-
+      spec-seam-locus.md §§7.1–7.2 makes an Errand description a source for arc route. On origin/feat/cutover-flip, prepareObservedMove in packages/arc-framework/src/lib/inbox/route-prepare.ts accepts that source, and prepareEntryMove in mover.ts removes the observed entry from it and inserts the entry at the destination. The Errand stays open. prepareTextDescription in errand-adoption.ts also creates a fresh entry when an Errand starts from text.
+    rationale: >-
+      A reader following “it stays until the Errand closes or is abandoned” can look in the wrong place for live work. The durable statement can identify the description as the entry’s home while it is held there and qualify the move-at-start rule to an inbox-backed start.
+    fails: "Source-grounding, propagation. The retention claim misses a live writer of the description."
+
+  - title: "The partial-protection exception incorrectly extends to the personal queue"
+    severity: major
+    locus: "D3 statements 4 and 6, lines 115–117"
+    evidence: >-
+      spec-seam-locus.md §7.7 says a partial start leaves the origin entry in its inbox and drops its queue reference. On origin/feat/cutover-flip, setErrandQueue and listErrandQueue in packages/arc-framework/src/lib/inbox/queue.ts operate on the person’s store record. completePartialQueueDrop in src/handlers/errand-entry-storage.ts writes the removal after a successful partial start.
+    rationale: >-
+      Saying statement 6 “bounds 1–5” lets an implementer preserve ADR-021’s old no-queue rule under partial protection. The exception applies to the individual Errand’s record and lifecycle. The personal queue works in both protection modes.
+    fails: "Draft-readiness, divergence. The selected scope of the exception gives two materially different accounts of the default protection mode."
+
+  - title: "ADR-033 would still instruct readers to remove the primary checkout’s marker on promotion"
+    severity: major
+    locus: "D4, ADR-033 rows, lines 173–175"
+    evidence: >-
+      The 2026-08-05 Decision refinement in .arc/reference/adr/adr-033-retire-locus-records-derive-roles.md says promotion removes a primary transient marker. On origin/feat/cutover-flip, settlePromotedOccupancy in packages/arc-framework/src/lib/errand/promote-runtime.ts selects anchorPromotedMarker for the primary. It replaces the exact Errand marker with a work-unit marker. spec-seam-locus.md §8.3 expressly describes that change.
+    rationale: >-
+      The listed annotations correct the identity record and replay authority while leaving a separate checkout instruction operative. After promotion the work unit still holds the primary. D4 needs to identify the marker clause and point to the replacement rule.
+    fails: "Source-grounding, propagation. The claimed complete clause inventory misses a changed ownership rule."
+
+  - title: "D4 leaves explicit commit instructions in Accepted ADRs"
+    severity: major
+    locus: "D4’s ADR-009 rows and exclusions for ADR-003 and ADR-008, lines 150–151 and 177–181"
+    evidence: >-
+      ADR-003 Part 1 says partial protection permits backlog capture directly on the base branch, the same instruction D1 corrects in arc-config.yml. The parent register explicitly includes ADR-003 in the ADR rewrite. ADR-008 §7d prescribes a standalone handoff commit, and ADR-009 Part 3 expressly preserves that commit. On origin/feat/cutover-flip, runStoreStub in packages/arc-framework/src/lib/work-unit/verbs/stub.ts creates the backlog record through a store transition, and session-handoff.template.md saves the handoff with arc save.
+    rationale: >-
+      These passages tell a reader when to commit. Updating the configuration comment and ADR-016’s handoff clause alone leaves other Accepted decisions endorsing the old actions. D4 needs to cover the operative instructions and ADR-009’s express preservation of one of them.
+    fails: "Source-grounding, propagation, and design-audit goal coverage. The listed edits can pass the success signal while the old instructions remain."
+
+  - title: "The ADR-024 amendment leaves the authority for subcohort nesting ambiguous"
+    severity: major
+    locus: "D4, ADR-024 row, line 166"
+    evidence: >-
+      ADR-024 § The nesting cap says nesting lives in the work unit’s path-valued Cohort field and an inner cohort differs only by path depth and document content. The flip’s shipped work-unit/template-cohort.md says Parent records the subcohort’s nesting. checkCohortParent in packages/arc-framework/src/lib/store/kinds/cohort/rules.ts validates that parent and checks open member paths against it.
+    rationale: >-
+      Correcting the directory projection and replacing the backlog guard still leaves a reader looking only at member paths to determine a subcohort’s parent. The amendment needs to distinguish work-unit membership from the subcohort’s own stored parent, which exists even when it has no members.
+    fails: "Source-grounding, propagation. D4 covers the enforcement change but misses the changed source of the relationship."
+
+  - title: "Two governing records select different work-unit canaries"
+    severity: major
+    locus: "Planning posture and D5, lines 7–9 and 185–199"
+    evidence: >-
+      D5 makes landing documentation before the removals unconditional. On origin/feat/cutover-flip, .arc/active/spec-cutover-flip.md §9.11 selects whichever work unit is ready first and gives prose a preference. The tracked-state-removal and notes-removal specs each say in §1 that their landing order relative to documentation is unbound. The proposed cohort edits assign the transferred prose but do not change the canary selector.
+    rationale: >-
+      If a removal is ready first, the window operator following §9.11 lands it, while the documentation author following D5 holds it. The draft needs one selection rule shared with the window owner. Approval of the two prose transfers would leave this conflict intact.
+    fails: "Draft-readiness, divergence, and design-audit system coherence. The same readiness state yields different landing decisions."
+
+  - title: "The history-policy follow-on still assigns the rule change to cutover"
+    severity: major
+    locus: "D6 append-only rule and Cohort-record edits, lines 221–222 and 325–327"
+    evidence: >-
+      .arc/backlog/planned/history-policy/draft-history-policy.md says in its planning posture and Problem / Motivation that cutover flips the rule. Its Scope boundary excludes rewriting the rule’s text, and Coordination assigns that rewrite to cutover documentation. D6 keeps append-only in force until history-policy lands. The specified record edits correct the parent register and ADR anchors but leave the follow-on’s scope intact.
+    rationale: >-
+      The two units can each fulfill their written scope and ship a configurable history policy alongside doctrine that still requires append-only. The follow-on needs the obligation to change that doctrine when its setting becomes available.
+    fails: "Source-grounding, propagation, and design-audit forward compatibility. The handoff omits the work unit responsible at the new cutoff."
+
+  - title: "Shrinking the check-doc breaks citations before its retirement sweep"
+    severity: major
+    locus: "D7, lines 239–256"
+    evidence: >-
+      D7 removes Principle 2 and the contract section now and defers the repository-and-store citation sweep until retirement. ADR-025’s Decision, § Forward-compatibility (storage), cites Principle 2. .arc/backlog/planned/framework-core-from-package/draft-framework-core-from-package.md cites the contract’s “Core from the package” passage, which is in § The Contract, Settled. That follow-on is one of the reasons D7 keeps the file.
+    rationale: >-
+      Keeping the filename and surviving principle numbers does not preserve either target. The first change needs to repair citations to the passages it removes, including a point-in-time reference where the citation records historical reasoning. The later Errand can handle citations to material that survives the first change.
+    fails: "Source-grounding, propagation, and design-audit mechanism validity. The specified sweep fires after an identified consumer needs its source."
+
+  - title: "The backing-repository guidance omits the local-only migration case"
+    severity: major
+    locus: "D1, storage.backing_repository comment, lines 50–55"
+    evidence: >-
+      On origin/feat/cutover-flip, resolveMoveRemotes in packages/arc-framework/src/lib/store/ref/migrate-remote.ts refuses arc store migrate --to backing with no-state-remote unless the clone already has exactly one designated push source. spec-storage-ref-backend.md explicitly distinguishes that refusal from designating a backing destination for local-only state with arc store remote backing push.
+    rationale: >-
+      D1 correctly allows a clone to have no publishing designation, but gives that reader the same migration instruction as a clone moving between remotes. The configuration comment needs to distinguish first publication of local-only state from moving an existing state remote.
+    fails: "Source-grounding, behavior-grade. The documented command refuses in a configuration the paragraph itself includes."
+
+  - title: "D2’s stated ADR-disposition reason conflicts with its alternatives analysis"
+    severity: minor
+    locus: "D2 ADR disposition, lines 99–100, and Alternatives, lines 265–268"
+    evidence: >-
+      D2 says documentation placement meets none of the five criteria. The draft weighs extending session operations against adding a strategy, including the index and installation costs, and also considers distributing the explanation. Multiple alternatives weighed is criterion 2 of strategy-adr-methodology.md § When to Write an ADR.
+    rationale: >-
+      The readiness method permits a tactical choice to carry a none disposition. If documentation organization is the reason, citing that category would support the disposition without requiring another ADR.
+    fails: "Draft-readiness, ADR disposition. The recorded reason is contradicted by the draft’s own decision analysis."
+
+Approved actions, every one a fix, in the order above (the reviewer's findings 1 to 11):
+1. D3 statement 2 limits the landing commit to a close that landed one; D3 no longer says it tells a close from an abandon.
+2. D3 statement 3 makes the description an entry's home while it is held there, and limits "starting moves the entry" to a
+   start from an inbox.
+3. D3 statement 6 bounds statements 1-3 and 5; statement 4 says the queue works in either protection mode.
+4. D4 adds ADR-033's 2026-08-05 marker sentence as a rule 2 amendment; D3 statement 5 says the promotion write settles the
+   record, and the branch and the checkout's marker follow it.
+5. D4 adds ADR-003 Part 1's configuration sample (rule 2), ADR-008 section 7d and ADR-009 Part 3's preservation of it
+   (rule 1, ADR-035 item 3), and `ROADMAP` / `STATUS.PROJECT` in ADR-022's member row. The list of clauses left alone drops
+   ADR-003's, and the Unknowns entry on D4's table says where the misses were.
+6. D4's ADR-024 row adds that a subcohort's own `Parent` records its nesting.
+7. D5 keeps landing first as the intent, not a condition. `spec-cutover-flip.md` section 9.11 governs which work unit is the
+   canary.
+8. D7 re-points, in this unit, every citation of what it removes. The retirement Errand covers the citations that remain,
+   and the capture holding it, in the Owner's inbox, says the same.
+9. No draft edit. The existing inbox capture aimed at `history-policy` now names all four places in that draft.
+10. D1's backing-repository comment says a clone publishing elsewhere moves its state with `arc store migrate --to backing`,
+   and a local-only clone publishes there with `arc store remote backing push`.
+11. D2's ADR disposition gives its reason as a tactical choice.
+
+Corrections made after those fixes landed: none.
+
+Other changes the Owner approved: none.
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings:
+if the artifact holds up, say that plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the
+artifact is correct, complete, or cleared. Include it only where the absence of a finding
+is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result.
+Do not decide loop state, continuation, or authorization.
+
+You run read-only, headless and alone: no repository file outside `review-probes/` is yours to write, and no network access
+is needed. Do not run the test suite. Do not stop to ask a question.
+
+Return exactly this report shape:
+findings:
+  - title:      # one line
+    severity:   # critical | major | minor
+    locus:      # the specific passage, file, symbol, or diff region at issue
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently
+    fails:      # supplied rubric item it fails, in the review's terms; none with its reason
+
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+
+verdict:        # one line keyed to the gate question, naming the scope, the runner (author | separation-failure |
+                # independent) by source-grounding's rule, and any session files it loaded
+
+For each finding, include source-grounded evidence. The primary will verify every
+finding against source before acting on it.

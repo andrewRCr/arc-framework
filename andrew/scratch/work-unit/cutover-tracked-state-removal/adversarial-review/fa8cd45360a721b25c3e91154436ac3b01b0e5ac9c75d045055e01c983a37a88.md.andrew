@@ -1,0 +1,70 @@
+findings:
+  - title: 3.1.c moves "orders groups by the verb's valid from-state order" to `abandon`, where the case can no longer fail
+    severity: minor
+    locus: tasks 3.1.c stand-in bullet, the sub-bullet "to `abandon`, a verb with several from-states: … "orders groups by the verb's valid from-state order" in `dispatch.test.ts`"; notes § Removal rules, the stand-in bullet ("It keeps what it tests")
+    evidence: |
+      - `formatVerbCandidates` (lib/work-unit/verbs/dispatch.ts:162-176 at 8dcf8562e3) builds its groups in `validFromStates(verb)` order. `findVerbCandidates` (:135-144) sorts the candidates by slug.
+      - The case (dispatch.test.ts:139-142) feeds it `findVerbCandidates(everyState, "park")`. Park's table order is active, planning (:94), while slug order is `c-planning` before `d-active`. The expected "Active: `d-active` · Planning: `c-planning`" passes only if the formatter really groups by from-state order.
+      - Abandon's from-states (:96) are provisional, planned, planning, active, parked. The `everyState` slugs (:24-32) are a-provisional, b-planned, c-planning, d-active, f-parked, which is the same order. So the moved case would also pass under grouping by candidate order.
+      - No surviving verb's table order differs from slug order on `everyState`: archive is active, integrating; start is provisional, planned, parked; decompose is provisional, planned, planning.
+      - No other test checks multi-group order. Tests grep for "· <State>:" find only :141. Production reaches the formatter from `resolveVerbTargetOrReport` (handlers/lifecycle.ts:204), store arm included.
+    rationale: |
+      The text tells the executor to change park's text and the expected values. For the demote case it also names a fixture change, but here it names none. Followed as written, the moved case passes green but no longer proves the ordering, and no gate catches that.
+      Fix: add a fixture change for this case, such as a two-entry index whose slug order reverses abandon's table order (for example `a-parked` and `z-provisional`).
+      I grade it minor: the formatter has one production caller, and what it orders is message text.
+    fails: closure (R2 keeps what the stand-ins test for every case but this one); propagation (the "keeps what it tests" rule fails at this site)
+
+  - title: The rewritten stand-in rule leaves unplaced the park uses that are neither stand-ins nor about park
+    severity: minor
+    locus: notes § Removal rules stand-in bullet ("Park's stand-ins move to … each named with its cases in task 3.1.c; a case about park itself goes"); tasks 3.1.c Tests ("park's own cases in … `e2e/lifecycle-exit.e2e.test.ts`")
+    evidence: |
+      - lifecycle-exit.e2e.test.ts:1003 "fails closed when historical abandon evidence does not bind the retiring branch" runs under `useInRepoStore()`. It runs `arc park mono` (:1013) only to reach a parked state, then tests `abandon` and `teardown` retirement evidence (:1024-1036). This is the same set-up-through-park pattern as the roundtrip's `parkAndShip`, which 3.1.a turns into a fixture. 3.1.c does not name it.
+      - Three seeds write `provenance: { verb: "park", lifecycleAction: "park" }`: view-store.test.ts:168, revision-starter.test.ts:164, and store-ref-withdraw-generic-format.test.ts:248. `CallerProvenanceSchema.verb` is a free string (lib/store/links.ts:45-49), so they still compile and pass. They remain as test strings that name the removed verb.
+    rationale: |
+      The notes now say every stand-in is named in 3.1.c, but these cases fit neither class. For :1003, one executor would delete it, by analogy with the notes' rule that an override-only CLI case is lost. Another would seed the parked state the way 3.1.a does. Either is defensible because the case covers only dormant machinery, but the plan should say which.
+      The provenance strings will turn up in the § 1 reference search without a stated exemption.
+    fails: propagation and completeness (a changed rule's reach and its claim that the list is complete)
+
+  - title: Wording left over in two touched bullets
+    severity: minor
+    locus: tasks 3.2.a Tests ("the `--here` case in `unit/work-unit/verbs/pause-handover.test.ts`"); notes § Removal rules second bullet ("the publication suites' task lists gain a completed task")
+    evidence: |
+      - The wording at pause-handover.test.ts predates the fix: the R1 repair rewrote the bullet but kept the phrase. It names a single `it` (:50-61), "resume clears only the section, repairs malformed structure, and refuses --here". Only :53 is about `--here`. The other assertions are the only tests of live store-arm `runResumePaused` clearing the section and repairing malformed structure; a grep for repair or malformed finds no other.
+      - The R3 repair changed 3.6.a to "replaces the `- [x] Verification complete` line" and explains that placing the parent above it is refused. The notes' parallel sentence still says "gain".
+    rationale: |
+      Read as "delete the case", the first item drops live coverage, though the spec's Testing rule (surviving tests change with the removed option) points the other way. Say "the `--here` assertion".
+      The notes sentence is the reading round 1 flagged. It defers to 3.6.a, so this is only coherence residue.
+    fails: propagation and completeness (changed text inconsistent with the text around it)
+
+withstood:
+  - R1 holds at source:
+      - The in-repo `resume()` in handlers/start.ts (:826-851) calls `runResume(…, { name, inPlace: true })`. Store checkouts return earlier, at :182-186.
+      - `handleResume`'s in-place branch (lifecycle.ts:1152-1153) is reached only through `input.here`.
+      - Both in-place roundtrip cases set up through `parkAndShip` (:298, :445), so 3.1.a's fixture keeps them.
+      - 3.1.b keeps `runResume` and the resume types.
+      - `runResumePaused`'s `here` has one caller, `handleStoreResume`.
+      - The cited lifecycle-verbs case is at :1199-1203.
+  - R2's other destinations hold:
+      - Deactivate against a nonexistent slug fails lookup with "has no edge from a nonexistent work unit" (lifecycle-executor.ts:906-909), which matches /nonexistent|existing/.
+      - Demote from PLANNED, which is (Planning, planned) at lifecycle-transitions.ts:274 and :494-503, has no guards and a relocate leg. Run with no `toDir`, `validateInputs` (:968-970) refuses at the inputs stage, and the test file already has `PLANNED_META`.
+      - The "spans every valid from-state" case still discriminates under abandon.
+      - "park@Active does NOT write the field…" (:1033-1055) is park's own case.
+  - R3 holds:
+      - In the scanner, ``### `[x]` **1.1 Verification**`` parses as a parent. The same heading above the checkbox line fails as "anonymous checkbox … inside parent task" (scanner.ts:139-150).
+      - With an implicit phase, the analyzer gives no-open-task (cursor.ts:194-211). So `arc attest` goes ahead and `readLastCompletedWork` returns "Task 1.1 — Verification".
+      - In-repo attest now writes that value as the meta's Last Completed (lifecycle-delivery-review.ts:458-459). No assertion in the three suites reads it.
+  - R4 closes in substance:
+      - native-local-review.ts binds the stored outcome, evidence, and decision ports with a `RepositoryGitCommonStatePublisher`, which implements `GitCommonStatePublisher`.
+      - native-review-approval.ts creates an outcome and composes approved dispositions as evidence. This matches what `storedLocalApproval` writes today: an outcome plus approved disposition evidence.
+      - Neither fixture calls `bindNativeReviewPorts` or writes a decision record, so "as … do" vouches for the bound ports, not for decision writes.
+  - R5 holds:
+      - arc-checks.yml declares `test:portability` and `test:portability:macos` as `gate: merge, ci_only: true`, and selection.ts:94 selects ci_only checks under `--ci`.
+      - local-vitest-runner.ts:374-377 runs both as file filters on any platform.
+  - R6 holds:
+      - `handlePublish`'s doc (lifecycle.ts:1393-1401) is now listed.
+      - Of the other `--last-completed` sites in src, cli.ts:591 and lifecycle.ts:475 go in 3.6.a. publish.ts:210's `LAST_COMPLETED_REMEDY` is reached only from `runRepositoryPublish`, the dormant in-repo arm (:283-284), so it is exempt.
+      - The sweep's write-context exemption matches § Removal rules and spec § Non-Goals.
+  - The author correction "search all of `src/`" is sound. The only tooling outside src that imports CLI source is three root scripts (run-ci-checks, run-local-e2e, run-reach-check), and they import only check-runner modules this plan does not touch.
+  - Format holds: no line exceeds 120 characters, and the nested sub-bullets in 3.1.c sit at the 12-space depth the strategy's § Indentation sets.
+
+verdict: Fix check at fold scope over the round-1 repairs. R1, R3, R4, R5, and R6 close. R2 closes except one case: moved to abandon, the dispatch ordering case no longer discriminates. The repairs add no critical or major defect; three minors remain. Kept versions were available, and I derived the diff from them. I read source at 8dcf8562e3; none of the files I cite is among the 25 that differ from 9d7f885774. Runner: independent. No session files loaded.

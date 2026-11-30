@@ -1,0 +1,184 @@
+```yaml
+findings:
+  - title: "§ 2.9, D4 and SC6 overstate the personal-key `.internal` refusal: the check looks only at the first two key segments"
+    severity: major
+    locus: "§ 2.9 ('keeps refusing a `.internal` segment in a personal key'); D4 ('the key check fails closed'); Success Criteria 6"
+    evidence: >-
+      packages/arc-framework/src/lib/store/ref/path-admission.ts:193-195 refuses a personal/document key only when
+      `key.split("/").slice(0, 2).includes(".internal")`. A scratch document's key is `parts.slice(3).join("/")`, which
+      always starts with `scratch/` (lib/layout/file-identification.ts:78; lib/layout/schema.ts:204-206). So the check
+      refuses `scratch/.internal/x` but not `scratch/work-unit/<slug>/.internal/x` or `scratch/notes/.internal/x`.
+      The machine-local exclusion matches by position: `<identity>/*/.internal/**` requires segment 4 to be `.internal`
+      (lib/store/projection/discovery-exclusions.ts:20-29). Deeper `.internal` folders are therefore neither
+      machine-local, before or after the narrowing, nor refused. They are stored and published.
+    rationale: >-
+      D4 justifies keeping the check because a file placed under `.internal` "expecting privacy would be published for
+      good". The spec states that guarantee in general terms, but the code gives it only at depth two. SC6 as written
+      ("a personal key with a `.internal` segment is refused") is false against current code for any deeper segment.
+      Two engineers would split: one extends the check to every segment (a code change no design item states), the
+      other tests only `scratch/.internal/x` and leaves the stated privacy property untrue. The spec needs to state
+      which one it means.
+    fails: "source-grounding behavior check (a false claim about shipped behavior that a settled decision and its criterion rest on); spec-review binding completeness (the criterion does not distinguish correct behavior)"
+
+  - title: "The census timing is stated three ways and conflicts with the Musts being implementation-ready before the flip lands"
+    severity: major
+    locus: "Introduction ('measured against the base the flip lands on'); § 2.11 ('against the base the flip lands on, before the task list is generated'); Open Questions ('The census at the flip's landing … sets the members … including the conditional ones')"
+    evidence: >-
+      The Open Questions section equates the pre-task-list census with "the census at the flip's landing", and that
+      census settles the conditional members (runUserOpen, the classifiers' callers, the recipe's onboarding offer, the
+      window tooling). The cohort record (cohort-storage-cutover.md, Gate B placement) says "The Musts among the
+      follow-ons are planned to implementation-ready before cutover-flip lands", and RELEASE-GATES re-reads the
+      follow-ons "from their task lists at the flip's landing". The PM brief
+      (pm-briefs/cutover-tracked-state-removal-planning.md, Planning limits) says to generate the task list "once
+      cutover-flip's implementation is under way, with a re-measure at its landing". The draft keeps both measurements
+      ("re-measured against the base the flip lands on, and again at its landing"). The spec drops the re-measure at
+      the flip's landing and puts its single pre-task census at that landing.
+    rationale: >-
+      Read literally, generate-tasks cannot start until the flip lands. That pushes this Gate B Must's task list into
+      the post-flip window, which RELEASE-GATES calls the plan's tightest. Read the other way, the census runs before
+      landing, and nothing says how the task list carries the conditional members or how a re-measure at landing
+      amends it. Either way the precondition for task generation is ambiguous.
+    fails: "spec-review binding completeness (an ambiguous precondition and a lost upstream requirement); design-audit forward compatibility (conflicts with the cohort's implementation-ready placement)"
+
+  - title: "No closure obligation for the register rows whose last share is this change; the STATUS.USER share's required witness is missing"
+    severity: major
+    locus: "§ 2.10, Success Criteria 8; no section names register rows"
+    evidence: >-
+      In cohort-storage-cutover.md § Register shares, three rows have this member as their only later share. (1)
+      "Auto-merge planning classification by tracked prefix": tracked-state removal deletes the commands, classifier, CI
+      workflow, CODEOWNERS block, and merge-gate recipe. (2) "Lifecycle hook checks": it deletes the hooks and checks.
+      (3) "`STATUS.USER` file, offline cache, and notes sync": "Tracked-state removal cleans the window's leftover file;
+      include the complete file/cache fate in its closure witness". The parent row's fate is "rendered on demand; any
+      cache stays machine-local and out of the import" (cohort-state-storage.md:332), and a row closes "when its fate
+      is realized" (cohort-state-storage.md:268). The flip's draft puts register-row closure in its own scope; this
+      spec never mentions register rows. SC8 checks only that leftover STATUS.USER.md files are gone, not the cache
+      fate or any witness.
+    rationale: >-
+      The goal referents for this review include this member's register shares. One share imposes an explicit
+      acceptance condition, the closure witness covering both the file and the cache fate. The spec omits it, so a task
+      list generated from the spec will not close these rows, and the cohort's closeout criterion stays unmet.
+    fails: "design-audit efficacy, goal coverage (a register share not carried); spec-review binding completeness (an acceptance condition dropped)"
+
+  - title: "D2 says the whole excess over the size mark is the import transform; the draft said 'most of', and the figures do not support 'all'"
+    severity: minor
+    locus: "D2 ('The excess over the mark is the import transform and its tests')"
+    evidence: >-
+      The draft (§ The size) says "Most of the excess is the import transform and its 43 test files" and gives the
+      window tooling its own reason. Import size by filename match, a lower bound, with the transform essentially
+      unchanged since 9c63a803ae (`git diff --shortstat 9c63a803ae HEAD` touches 3 files): src/lib/store/ref/import is
+      36 files and about 2,445 lines (`wc -l`); store-ref-import-*.test.ts, the store-import-errands e2e test and
+      helpers/store/import-* are 44 files and about 6,400 lines. Against D2's 20,500–27,000 total, the excess over
+      10,000 is 10,500–17,000. The non-import remainder, about 11,650–18,150 lines, is above the mark on its own.
+    rationale: >-
+      This decisive rationale was strengthened in transcription. Moving the import out would not bring the change under
+      the mark, so the sentence misstates why the change is held whole. Restore "most of" and name the window tooling's
+      share.
+    fails: "source-grounding: true in substance but misstated"
+
+  - title: "Goal 1 and Goal 6 are unqualified, but the Non-Goals keep surfaces that violate them"
+    severity: minor
+    locus: "Goals 1 and 6 versus Non-Goals (notes-era `arc user` verbs; `docs/`)"
+    evidence: >-
+      Goal 1 says no registered verb or option refuses on every input on a store-backed checkout. `arc user inbox-list`
+      refuses on every input from the flip (handlers/user-inbox-list.ts:85), and the Non-Goals keep it for notes
+      removal. SC1 adds "outside the shares § Non-Goals names"; Goal 1 has no such qualifier. Goal 6 exempts only "the
+      records this change exempts (§ 1)", and § 1's exemptions do not include `docs/`. The Non-Goals, however, leave
+      `docs/customization/configuration.md`'s rows naming the two retired keys.
+    rationale: >-
+      The goals contradict the scope boundary as written, so a reader cannot tell whether those surviving surfaces are
+      failures.
+    fails: "spec-review coherence (the goals disagree with the scope boundary)"
+
+  - title: "Some success criteria cannot tell a removed surface from a surviving one"
+    severity: minor
+    locus: "Success Criteria 2, 3 and 7; § 2.7's contingency"
+    evidence: >-
+      `arc hook-remedy-roadmap-conflict` is registered `{ hidden: true }` (cli.ts:265), so SC2's "absent from
+      `arc --help`" passes whether or not the command is removed. The `lane` and `planning-lane` commands in the root
+      `scripts/classify-change.sh` (cli at scripts/classify-change.sh:255-262) fall outside SC7's search scope (src/,
+      arc/, .arc/, .github/). `isPlanningArtifactPath` and `classifyPlanningLane` are function names, not "command,
+      option, key, or file path", and SC3 tests only ci.yml. SC2 requires `arc store migrate --import` to be absent
+      unconditionally, while § 2.7 keeps the transform if an existing project's migration comes to use it.
+    rationale: >-
+      Leaving the CI classifier's script commands and library functions in place, or keeping a hidden command, passes
+      every criterion. The criteria do not separate correct behavior from incorrect behavior for these members.
+    fails: "spec-review binding completeness (criteria must distinguish correct behavior)"
+
+  - title: "The description of `arc publish --last-completed` is the in-repo arm's behavior, not the store arm's"
+    severity: minor
+    locus: "§ 2.1, bullet for `arc publish --last-completed`"
+    evidence: >-
+      publish.ts:283 hands a store-backed run to `runStorePublish` before reaching `readLastCompletedWork` (publish.ts
+      lines 372, 427, 453). `runStorePublish` (lib/work-unit/verbs/publish-store.ts) never reads `lastCompleted`; its
+      doc comment says "without deriving retired task fields".
+    rationale: >-
+      The store arm ignores the option outright and derives nothing from the task list. The removal is still right,
+      but the stated behavior ("only overrides the value publish otherwise derives from the task list") is wrong for
+      the arm that matters after the flip.
+    fails: "source-grounding: true in substance but misstated"
+
+  - title: "The Security claim about CODEOWNERS review conflicts with project documentation"
+    severity: minor
+    locus: "Cross-cutting Considerations, Security; § 2.3 (header rewritten 'to describe the reviewed ownership that remains')"
+    evidence: >-
+      The spec says the remaining CODEOWNERS ownership "still requires code-owner review on every path".
+      .arc/reference/TECHNICAL-OVERVIEW.md:183-186 says "code and constitutional PRs merge deliberately (solo repo: no
+      formal Code Owner review)". The last recorded ruleset state lists "all four ruleset rules … no bypass actors"
+      (completed merge-readiness-control tasks 4.1); a code-owner review rule there would block a solo owner's own
+      pull requests.
+    rationale: >-
+      This is an unsupported claim about host configuration, and the header rewrite in § 2.3 would repeat it as an
+      assurance.
+    fails: "source-grounding Reach (an unsupported claim about external configuration)"
+
+  - title: "SC8's bound on `.git/arc/review-gate/` is looser than § 2.10 and could delete live machine-local machinery"
+    severity: minor
+    locus: "Success Criteria 8 ('`.git/arc/review-gate/` holds only what the store still reads')"
+    evidence: >-
+      § 2.10 limits the removal to what the import's review mapping leaves behind, as its left-behind report records,
+      and keeps `identity/`. The directory also holds `operation-locks/`, `materializations/` and `quarantine/`. The
+      register row "Machine-local review/delivery/transient state" says to "preserve machine-local machinery".
+    rationale: >-
+      This is a destructive hand step. The review gate's local runtime uses that machinery, not "the store", so reading
+      SC8 literally licenses deleting live state. The criterion should match § 2.10's bound.
+    fails: "spec-review coherence (criteria disagree with the design); binding completeness"
+
+  - title: "The hand-run cleanup step uses terms the spec never defines, and one ref name is truncated"
+    severity: minor
+    locus: "§ 2.10 and D5"
+    evidence: >-
+      "the held delivery work's artifacts", "that held work archives", and "whose left-behind report stays the record"
+      are not defined anywhere in the spec. The ref is written `refs/arc/delivery-candidates/d2f24ab2-…`; locally it is
+      `d2f24ab2-f5b2-4702-a545-3356082fa379` (`git for-each-ref refs/arc/`).
+    rationale: >-
+      An Owner-run destructive step needs exact targets and preconditions that stand without planning history.
+    fails: "spec-review reader independence"
+
+  - title: "§ 2.9 and D4 trace to no stated goal and are not in the cohort's `_Exposes_` line"
+    severity: minor
+    locus: "§ 2.9, D4 and SC6 versus the Purpose and Goals 1–6"
+    evidence: >-
+      The Purpose and Goals cover surfaces that read as live but do nothing, plus the cutover machinery and its
+      leftovers. The `<identity>/*/.internal/**` pattern is not inert: it currently makes `scratch/.internal/`
+      machine-local (discovery-exclusions.ts). D4 changes that behavior to a refusal. Neither the goals nor this
+      member's `_Exposes_` line in cohort-storage-cutover.md mentions it. The draft carried a third scope category,
+      "a rule the flip's layout makes wrong (D4)"; the spec dropped it.
+    rationale: >-
+      A design item and its success criterion have no goal supporting them, so a reader of the goals cannot tell that
+      this behavior change is in scope.
+    fails: "spec-review coherence (design and goals disagree)"
+
+withstood:
+  - "D11's premise. No stored review record carries `surfaceAuthority: planning-grooming`: 196 machine-local operations carry `surfaceAuthority`, none with that value; tracked `.arc/system/.internal` has none; the user-notes hits are prose. Exactly one operation carries `auto-eligible-planning`: the PR #932 requirement (operation-57846fd6…). `ReviewRequirementV2Schema` stores reasons, not facts, and `policyVersionFor` hashes no enum, so keeping the value in `CoreRoutingReasonSchema` while removing the input is sound and proportionate."
+  - "D6's premise. The hook's remedy block runs on every arc-in-git commit and falls back to `run_arc_cli hook-remedy-roadmap-conflict` (pre-commit:148-163). `.husky/pre-commit` runs the branch's own tracked hook. CineXplorer's `.githooks/pre-commit` calls neither `arc` nor the remedy."
+  - "The `main` ruleset claim. Completed merge-readiness-control task 4.1 recorded 'Required checks are `merge-ok` alone' after the lane attestation was extracted (9ea7a5c07a). Commit cefe2adab8 (2026-10-14) moved the required check to `ci-ok`. No record ever lists `arc-lane` as required. The workflow posts `arc-lane` success on both lanes."
+  - "§ 2.1's store-arm behaviors, traced at source: park refuses (lifecycle.ts:987); `resume --here` refuses (pause-handover.ts:80); `user open` returns unsupported (user.ts:262); `user close` has no capability branch; `inbox-mark-execute-bound` refuses (user.ts:506); `plan check` and `housekeep check` answer proceed (plan.ts:100, housekeep.ts:58); decompose refuses `--advance-base` and a `--finish` map (decompose-store.ts:23-28); `runStoreActivate` writes only `nextAction`; `runStoreTeardown` ignores mode and force; the in-flight store arm ignores `localOnly`. `pointer-record.ts` is used only by `runPark`. `resolveDraftPresent` has no importer outside plan.ts."
+  - "`arc status --local`/`--no-fetch` are correctly left out of the inventory: spec-seam-status-roadmap.md § 2.4 keeps them, with precedence over `--fetch`, and the store arm pulls only under `--fetch` without `--local`."
+  - "§ 2.2's eight hook check IDs, scripts, config keys and default `active/|backlog/` match pre-commit, and both copies are identical. `check-foreign-writes.ts:241` already returns on the capability. The leftovers after removal (the contributor-mode notice, the unused `pm_mode`) fall under § 1's reference rule."
+  - "§ 2.3 and § 2.4 inventories match source: the `classify-change.sh` command set, ci.yml's lane gating, `confirm-live-change-pair.sh` (both copies plus init-recipe, manifest and README entries), the recipe's 384 lines and its classify job calling `arc review planning-lane`, the three recipe mentions in § Auto-Merge Lane, the coupling-audit path entry, and TECHNICAL-OVERVIEW § 3."
+  - "D5's refs: exactly six local residue refs, and `origin` holds only `refs/arc/user/andrew/errands`, which the import deletes on both sides according to the flip draft."
+  - "Import transient refs: `transient-cleanup.ts` deletes both the kept tips and the publication journal when the import completes. § 2.7 makes removal conditional on the window having run, so removing the `migrate-layout-build.ts` exclusion strands nothing."
+  - "D3 is grounded in spec-seam-locus.md A26 (lines 455-470), and the ADR-035, ADR-021, ADR-029 and ADR-031 passages the spec cites exist as described."
+
+verdict: "artifact scope: not ready to approve as written. Three major findings (the `.internal` key-check claim and SC6, the census timing against implementation-readiness, and the missing register-row closure and witness) and seven minor ones; the rest of the inventory is grounded at source. Runner: independent. The prerequisite section was checked against the flip's draft only, since its spec was not supplied. Loaded session files, from incidental grep output only and relied on for nothing: lines from .arc/user/andrew/.internal/reviewed-versions/cutover-tracked-state-removal/fa478e8c20ba77991d43095ea4d6a6923ad324bc40752bc7b02abb7694f1d4b5.md and .arc/user/andrew/cutover-tracked-state-removal/adversarial-review/62600d5ec8e9f33bcd7d6ac79c1fe7a6ebc074cf20e52b454ec5c2faa8ebfbaf.md, and match snippets from refs/notes/arc/user/andrew."
+```

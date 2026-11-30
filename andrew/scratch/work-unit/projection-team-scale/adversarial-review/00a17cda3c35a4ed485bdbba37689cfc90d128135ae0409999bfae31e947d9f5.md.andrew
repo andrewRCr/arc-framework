@@ -1,0 +1,134 @@
+You are performing one fresh adversarial-review pass.
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` carry that context; read them only at paths this prompt names.
+
+Repository: the checkout at /home/andrew/dev/repos/github.com/andrewRCr/arc-framework.projection-team-scale (branch
+`plan/projection-team-scale`). Read only: do not edit, create, stage, or delete files, and do not run commands that
+write to the checkout, its refs or notes, a remote, or shared user state. Commands that only read (`git show`,
+`git log`, `grep`, `diff`, reading files) are fine.
+
+Rubric:
+This is a fix check of the folds landed in a create-spec planning artifact after a review pass: an independent review
+of those changes, not a full pass. Attack the change on four axes:
+
+- **closure** — does each fix resolve its finding?
+- **behavioral grounding** — `source-grounding` (`.arc/system/methods/source-grounding.md`) at `fold` scope,
+  probe-backed where a probe is cheap and non-mutating: every claim the changed text makes about what shipped or
+  in-progress code, tools, or specifications do holds at source.
+- **propagation and completeness** — `source-grounding`'s propagation sweep: every site the changed rules govern, in
+  the artifact and its upstream chain and in source, reflects the change; nothing the change should have reached was
+  missed.
+- **new failure** — did a fix introduce a defect: a contradiction, a false claim, a lost obligation, a broken
+  cross-reference, or a design hazard?
+
+Map severity as `source-grounding`'s § Severity interpretation states, and for design hazards as
+`.arc/system/methods/design-audit.md` § Severity interpretation states. In your report's `verdict`, name the runner by
+`source-grounding`'s § Runner rule and name each file under `.arc/user/` you loaded. In each finding's `fails`, name
+the axis it fails.
+
+Artifacts (paths — read them directly before forming any finding):
+
+- The touched planning artifact, in two kept versions under
+  `.arc/user/andrew/.internal/reviewed-versions/projection-team-scale/`:
+    - `e4afbb180fb459ec73d44761fd0d13572773fc8f6e88d46c1e2564151befba09.md` — `spec-projection-team-scale.md` as the
+      pass reviewed it;
+    - `74c4c722456730b90f450db5b5e16da9e4ec7303f47d3f38eb60766a0555c0b0.md` — the spec as the folds left it, identical
+      to the working-tree `.arc/active/spec-projection-team-scale.md`.
+- Upstream chain:
+    - `.arc/active/draft-projection-team-scale.md` — the settled design the spec crystallizes (unchanged by the folds).
+    - `.arc/backlog/planned/state-storage/storage-projection/cohort-storage-projection.md`.
+    - `spec-projection-worktrees.md` and `notes-projection-worktrees.md` as committed at `9444325fe8` on branch
+      `feat/projection-worktrees` — read with
+      `git show 9444325fe8:.arc/active/spec-projection-worktrees.md` and
+      `git show 9444325fe8:.arc/active/notes-projection-worktrees.md`. The copies under `.arc/backlog/planned/` in this
+      checkout are older.
+    - `.arc/completed/2026-q4/32_projection-write-back/spec-projection-write-back.md` — shipped.
+    - `.arc/completed/2026-q4/27_projection-substrate/spec-projection-substrate.md` — shipped.
+    - `.arc/reference/adr/adr-035-keep-operational-state-in-repository-refs.md`.
+    - `.arc/backlog/planned/state-storage/storage-projection/projection-narrowed-views/draft-projection-narrowed-views.md`.
+- Key files, not necessarily complete: the projection code under `packages/arc-framework/src/lib/store/projection/` on
+  this checkout and at `9444325fe8` (`git show 9444325fe8:<path>`), `packages/arc-framework/src/lib/layout/projection.ts`,
+  and `packages/arc-framework/src/cli.ts`.
+
+Orientation (paths — read them directly before forming any finding):
+
+- `.arc/reference/briefs/AGENT-BRIEF.ARC.md`
+- `.arc/reference/briefs/AGENT-BRIEF.PROJECT.md`
+
+Read the complete current artifacts, their upstream chain, and the four-axis rubric.
+Derive the change from both kept versions of each touched artifact, then check the
+findings' approved actions and the listed corrections and other approved changes
+against that diff. Attack the change in its whole-artifact context for closure,
+grounding, propagation, completeness, and new failure. The change, not the account,
+is the search frontier. If kept versions are unavailable, scope from the account
+alone and state that limitation in the report.
+
+Prior findings and fixes:
+
+The checked findings, as reported, are in the pass report at
+`.arc/user/andrew/projection-team-scale/adversarial-review/bec6cf2f0f4625f739e9b8e88ea75fdcfe061d2d4292a7c8bf592dcc8ba085fc.md`
+(labels F1–F9 below follow the report's order of findings):
+
+- F1 (report finding 1, the lay-mode injection point) — FIX. § 2.1 and § 2.3 rewritten: the rule placed at
+  `stageRenderedRecordFile`, the staging paths that reach it listed; a new Success Criterion 3 for every staging path.
+- F2 (report finding 2, the unchanged re-lock window and § 9.1's stop state) — FIX. § 6.2 rewritten by the opened
+  file's state (lands, unchanged, gone, does not land); § 9.1's `arc save` pair split into a landing pair and an
+  unchanged-file pair; § 9.2 test 2 restated and test 4 added.
+- F3 (report finding 3, borrowed definitions and unpinned contracts) — FIX. Terms cite the shipped
+  `spec-projection-write-back.md`; `spec-projection-worktrees.md` pinned at `9444325fe8` in the Terms, § 10's lead,
+  and § 12; § 12 rewritten to state each consumed contract locally.
+- F4 (report finding 4, the § 3.1 and § 16.2 deletion clauses and the start's reads) — FIX. § 10.2's § 3.1 and § 16.2
+  bullets amend the deletion clauses; § 5, § 6.1, and Goal 1 qualified.
+- F5 (report finding 5, figures) — FIX. The Introduction's 210 ms attributed to a re-run of the model; § 4's Windows
+  codec marked modelled and the range corrected.
+- F6 (report finding 6, archived Errand descriptions) — FIX. The New archived path term widened; § 3.2, § 3.3, § 8,
+  § 10.1's § 8.4 and § 9 bullets, and Success Criteria 2 and 4 follow.
+- F7 (report finding 7, an opened file deleted from disk) — FIX. § 6.2's "It is gone" case; § 9.2 test 9.
+- F8 (report finding 8, `arc sync` naming unindexed archived files) — FIX. A new § 7.2 bullet; § 10.1's § 9 bullet,
+  § 10.2's § 2.4 bullet, § 11 items 2 and 3, § 13's `arc sync` line, the Alternatives' walk entry, the user-facing
+  line, and Success Criterion 5 follow.
+- F9 (report finding 9, refusing rather than persisting at removal) — FIX. A new Alternatives entry.
+
+Other changes: § 9.2's tests renumbered around the added tests; Success Criteria renumbered around the added
+criterion; the file re-wrapped to 120 columns.
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings:
+if the artifact holds up, say that plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the
+artifact is correct, complete, or cleared. Include it only where the absence of a finding
+is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result.
+Do not decide loop state, continuation, or authorization.
+
+Return exactly this report shape:
+
+```yaml
+findings:
+  - title:      # one line
+    severity:   # critical | major | minor
+    locus:      # the specific passage, file, symbol, or diff region at issue
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently
+    fails:      # supplied rubric item it fails, in the review's terms; none with its reason
+
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+
+verdict:        # one line keyed to the fire-point's gate question, naming the runner
+```
+
+For each finding, include source-grounded evidence. The primary will verify every
+finding against source before acting on it.

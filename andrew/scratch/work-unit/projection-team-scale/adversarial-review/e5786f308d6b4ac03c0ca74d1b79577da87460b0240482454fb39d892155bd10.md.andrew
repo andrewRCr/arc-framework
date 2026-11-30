@@ -1,0 +1,99 @@
+# Draft: A2 for spec-projection-team-scale.md (design arm, depth medium)
+
+## E0 — Terms, add after "Forced edit"
+
+- **Held edit** — an edit to an archived file, at its path or in an aside copy, whose entry is a record entry neither
+  opened nor settled; only an opening admits it (§ 4, A2).
+
+## E1 — § 4, replace the A1 bullet "The opening requirement is durable (A1)"
+
+- **Only an opening admits an archived edit (A2).** One rule, applied where an edit reaches the take-in, decides from
+  the entry and the route alone whether an edit to an archived file lands. It lands where its entry is opened in this
+  worktree, where `arc save --resolve` sends it as its subject (§ 6.1), or where a refresh's replace guard meets a
+  forced edit, whose entry is settled (§ 7.1). Any other edit to an archived file is a held edit: plain `arc save`,
+  `arc sync`'s restoration, a refresh over an unsettled entry, a later command's settlement of an aside copy, and the
+  persist and release steps each leave it where it lies, at its path or in its copy, its entry otherwise unchanged,
+  and name `arc edit` then `arc save` where the edit rights allow the edit, and otherwise the rights' remedy naming the
+  owner. No index field records a requirement to open, so no route writes, carries, or clears one. A held edit's
+  entry stays unsettled, so each command's refresh stages, guards, and reports its path again until it is opened, at
+  a cost like a file left open (§ 11 item 4).
+
+## E2 — § 6.1, append to the opening paragraph (after "deliberately holds.")
+
+An unsettled entry that is not opened finishes only work that takes in no edit, such as a lay a refusal left; a held
+edit in its file or in a copy waits for an opening (§ 4, A2), so a refusal a refresh left over the edit it met names
+§ 4's remedy.
+
+## E3 — § 7.1, append to the bullet "A refresh that touches a forced edit"
+
+Where the store refuses or defers that take-in, the edit stays in its file as a held edit, which only an opening
+admits after that refresh: its remedy names `arc edit` then `arc save` where the edit rights allow the edit, and
+otherwise the rights' remedy naming the owner (§ 4, A2).
+
+## E4 — § 7.2, replace the A1 bullet "Restoration records the opening requirement before changing the path (A1)"
+
+- **Restoration takes nothing in (A2).** An edit an editor writes at a path the restoration is laying, whether its
+  replace guard or its swap's copy check meets it, is a held edit: it stays at its path or in its copy, is named with
+  § 4's remedy, and lands only after an opening.
+
+## E5 — § 8, replace the A1 paragraph "Archive adoption, retirement selection and confirmation, …"
+
+**Archive destination authority (A2).** An archive path is this checkout's to read or change only while neither the
+file nor any folder between it and the checkout's root is a symbolic link, and no such folder holds a `.git` entry. One
+function answers that for a path (`archiveDestinationRefusal`, `archive-file.ts`), and `arc edit` asks it for its
+target too, refusing a nested checkout's path with § 3.3's remedy. Each command asks it once for each archive path it
+selects: at its start, in a refresh or a fan-out's visit, in `arc sync`'s restoration, in the removal check and the
+persist and release steps, and for `arc edit`'s target. A path it refuses is held for that command: no step reads,
+takes in, writes, or drops the path or its entry, so any opening, adoption, unfinished recording, and copy wait, and
+the command reports the path with the function's reason and remedy, which the removal check answers `unobservable`.
+Each change a command makes at an archive path, whether a move into place or aside, a folder created, a mode changed,
+or a copy deleted, asks again just before it changes the path. A refusal there stops the work on that path: the path
+is left as a command stopped at that step leaves it, which the next command settles
+(`spec-projection-substrate.md` § 5.4), and is reported with its remedy and held for the rest of the command, which
+goes on with its other paths, as `arc save`'s re-lock and a fan-out's visit report each file they cannot finish
+(§ 6.3); the next command's selection holds it. The removal check and the persist and release steps take the archive's
+work from one selection, the walk joined with every opened or unsettled archive entry, so a path the walk cannot see
+keeps its work.
+
+## E6 — § 8, amend the last bullet "An unsettled entry"
+
+- **An unsettled entry** keeps `spec-projection-worktrees.md` § 12.2's handling. It sits in a partition the header
+  marks, which `arc save` reads (§ 6.1), so its remedies naming `arc save` still work, and the persist step still
+  finishes it, save a held edit, over which the removal check answers `persist-would-refuse` and the persist and
+  release steps refuse, naming § 4's remedy (A2).
+
+## E7 — § 11, append item 9
+
+9. **A link or nested checkout made during a command (A2).** A command checks an archive path's folders when it
+   selects the path and again just before each change it makes there, never at each read (§ 8). A symbolic link or a
+   `.git` entry made at or above the path after its selection lets that command's reads follow it until the command
+   ends: change detection and the take-in can read the link's target as the file, and an opened file's edit, or a
+   forced edit a refresh meets, read there can land as the record's next version, which its history keeps and a
+   correction replaces. A write lands outside the checkout only in the instant between a change's own check and the
+   change. The next command's selection holds the path.
+
+## E8 — Success Criteria, append 15 and 16 (14 is left as written and superseded at verification)
+
+15. **Archive authority is asked once per selection (A2).** With a symbolic link or a nested checkout placed at or above
+    an archive path between two commands, for an opened path, an opened new path awaiting adoption, an unfinished
+    recording, and an entry naming an aside copy, each command that selects it (a start, a refresh, a fan-out,
+    `arc save`, `arc sync`, the removal check, and the persist and release steps) holds it, keeping its entry, opening,
+    recording, and copies, and reports it with its remedy, the removal check answering `unobservable`; a link made
+    between the selection and a change is refused at that path's change while the command finishes its other paths;
+    and after the repair the next command finishes each.
+16. **Only an opening admits an archived edit (A2).** A held edit, at its path or in an aside copy, is held, named with
+    § 4's remedy, and never reaches the store, by plain `arc save`, `arc sync`'s restoration, a refresh, a later
+    command's settlement of the copy, and the persist and release steps; a refresh's replace guard that meets a forced
+    edit takes it in (§ 7.1); and once `arc edit` opens the file, `arc save` lands it.
+
+## E9 — Amendments, append the row
+
+- **A2** — 2026-11-19 — design: one admission rule, one path check. _Supersedes:_ § 4 ¶5, § 7.2 ¶4, § 8 ¶2, SC 14.
+  _Trigger:_ sync-pre-swap-refusal-omits-opening-requirement review. _Work:_ review-fix. _Revalidated:_ review-fix.
+
+## Companion records written with the fix
+
+- `tasks-projection-team-scale.md`: Task 2.3 gains `_Amended in:_ review-fix (A2)` beneath its Goal; Task 4.1 gains a
+  review follow-up note for A2.
+- `notes-projection-team-scale.md`: an `A2` section with the shared-cause reasoning and the superseded text quoted (the
+  two A1 bullets, § 8 ¶2, and Success Criterion 14).

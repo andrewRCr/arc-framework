@@ -1,0 +1,99 @@
+You are performing one fresh adversarial-review pass.
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` carry that context; read them only at paths this prompt names.
+
+Rubric:
+A fix check over the repairs landed in the task list and its notes companion after a task-list review pass. Four axes:
+- closure: does each fix resolve its finding?
+- behavioral grounding: `source-grounding` at `fold` scope (/home/andrew/dev/repos/github.com/andrewRCr/arc-framework.cutover-tracked-state-removal/.arc/system/methods/source-grounding.md), probe-backed:
+  every claim the changed text makes about code holds at source;
+- propagation and completeness: `source-grounding`'s sweep: a rule a fix changed holds everywhere the suite states or
+  applies it, and the changed text is consistent with the unchanged text around it;
+- new failure: did a fix introduce a defect, such as a wrong instruction, a broken ordering, or a task that can no
+  longer pass its gates?
+The review's governing rubric is `task-audit` (/home/andrew/dev/repos/github.com/andrewRCr/arc-framework.cutover-tracked-state-removal/.arc/system/methods/task-audit.md); task-list format rules are in
+/home/andrew/dev/repos/github.com/andrewRCr/arc-framework.cutover-tracked-state-removal/.arc/reference/strategies/arc/strategy-task-list-formatting.md.
+
+Severity: critical — a defect that would make execution produce a wrong result or break a gate; major — a grounding,
+coverage, ordering, or executability problem that should be fixed before execution starts; minor — coherence residue,
+wording, or a low-materiality gap.
+
+Artifacts (paths — read them directly before forming any finding):
+- The task list: earlier version /home/andrew/dev/repos/github.com/andrewRCr/arc-framework.cutover-tracked-state-removal/.arc/user/andrew/.internal/reviewed-versions/cutover-tracked-state-removal/6eab16701877a4ca02c52bc34c32ec0bbb3f4df241ff39409e4cc6c8b1ea8c28.md (the version pass 3 reviewed); settled version /home/andrew/dev/repos/github.com/andrewRCr/arc-framework.cutover-tracked-state-removal/.arc/active/tasks-cutover-tracked-state-removal.md (identical to /home/andrew/dev/repos/github.com/andrewRCr/arc-framework.cutover-tracked-state-removal/.arc/user/andrew/.internal/reviewed-versions/cutover-tracked-state-removal/cf0488bc4947c52015e917a18ba4ad1d963a57b86194c8242d593b788536f39c.md).
+- The notes companion: earlier version /home/andrew/dev/repos/github.com/andrewRCr/arc-framework.cutover-tracked-state-removal/.arc/user/andrew/.internal/reviewed-versions/cutover-tracked-state-removal/d714cd545e0c17b80ee555e9d8e56038854389c573b40e1933f904b961cdba1c.md (the version pass 3 reviewed); settled version /home/andrew/dev/repos/github.com/andrewRCr/arc-framework.cutover-tracked-state-removal/.arc/active/notes-cutover-tracked-state-removal.md (identical to /home/andrew/dev/repos/github.com/andrewRCr/arc-framework.cutover-tracked-state-removal/.arc/user/andrew/.internal/reviewed-versions/cutover-tracked-state-removal/9c7b102d4131db349d064a0ad0d6af6a314875b56c6fad592cd6e58de3f665b4.md).
+- The specification, unchanged by these fixes: /home/andrew/dev/repos/github.com/andrewRCr/arc-framework.cutover-tracked-state-removal/.arc/active/spec-cutover-tracked-state-removal.md (identical to /home/andrew/dev/repos/github.com/andrewRCr/arc-framework.cutover-tracked-state-removal/.arc/user/andrew/.internal/reviewed-versions/cutover-tracked-state-removal/eadd67c32cc67a2a60c616df990a1c443c4ed3017ec016738a69e78abfd2a2fc.md).
+- Upstream chain: the cohort record /home/andrew/dev/repos/github.com/andrewRCr/arc-framework.cutover-tracked-state-removal/.arc/backlog/planned/state-storage/storage-cutover/cohort-storage-cutover.md.
+
+Where the code is: the code basis is commit `9d7f885774`, the head of the `cutover-flip` branch; its current head is
+`8dcf8562e3`. Read source with read-only Git commands from /home/andrew/dev/repos/github.com/andrewRCr/arc-framework.cutover-tracked-state-removal: `git show <commit>:<path>`, `git grep -n <pattern>
+<commit> -- <paths>`. CLI source is `packages/arc-framework/src/` and tests `packages/arc-framework/__tests__/`; the
+task list abbreviates paths relative to them. The checkout's own working tree is `main` plus planning files.
+
+Orientation (paths — read them directly before forming any finding):
+- /home/andrew/dev/repos/github.com/andrewRCr/arc-framework.cutover-tracked-state-removal/.arc/reference/briefs/AGENT-BRIEF.ARC.md
+- /home/andrew/dev/repos/github.com/andrewRCr/arc-framework.cutover-tracked-state-removal/.arc/reference/briefs/AGENT-BRIEF.PROJECT.md
+
+Read the complete current artifacts, their upstream chain, and the four-axis rubric.
+Derive the change from both kept versions of each touched artifact, then check the
+findings' approved actions and the listed corrections and other approved changes
+against that diff. Attack the change in its whole-artifact context for closure,
+grounding, propagation, completeness, and new failure. The change, not the account,
+is the search frontier. If kept versions are unavailable, scope from the account
+alone and state that limitation in the report.
+
+Prior findings and fixes:
+This is round 1 of the fix check after pass 3; it checks pass 3's repairs. Pass 3's whole-target result is in
+/home/andrew/dev/repos/github.com/andrewRCr/arc-framework.cutover-tracked-state-removal/.arc/user/andrew/cutover-tracked-state-removal/adversarial-review/0553021f492274caa79b56ec185f0d58a841caa59c1e9d801754e2585a05e093.md (T1–T3 below follow that report's
+order). Every finding's approved action was fix. T1's approved handling: the emitted-command scan takes a named
+exemption for the three dormant emitters, which keep their text, so the scan still refuses every other unregistered
+command and each entry goes when its arm is deleted. The account of what changed, by locus:
+
+- T1: task 3.2.b, the bullet keeping `runUserOpen` and the dormant `arc user close` text now names the three
+  emitters, and a new bullet after its Tests bullet adds the exemption; notes § Removal rules, the dormant-text
+  bullet's closing sentence; notes § Removal mechanics, the registries bullet's closing sentence on the scan.
+- T2: task 2.2, the end of the bullet on what the sweep checks when notes sync is gone, and the "What stays" bullet;
+  task 2.1.b, the end of its "What stays" bullet.
+- T3: task 3.4's shipped-text bullet; task 3.6.a's shipped-text bullet.
+
+Author corrections made while folding: long and short lines reflowed.
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings:
+if the artifact holds up, say that plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the
+artifact is correct, complete, or cleared. Include it only where the absence of a finding
+is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result.
+Do not decide loop state, continuation, or authorization.
+
+Work read-only: run only read-only commands (git show, grep, ls-tree, log, diff; grep; sed -n; wc), write no files
+anywhere, and run no npm, npx, build, or test command. Keep the report under 150 lines.
+
+Return exactly this report shape:
+findings:
+  - title:      # one line
+    severity:   # critical | major | minor
+    locus:      # the specific passage, file, symbol, or diff region at issue
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently
+    fails:      # supplied rubric item it fails, in the review's terms; none with its reason
+
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+
+verdict:        # one line keyed to the gate question; name the runner label by source-grounding's rule
+
+For each finding, include source-grounded evidence. The primary will verify every
+finding against source before acting on it.

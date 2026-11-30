@@ -1,0 +1,150 @@
+```yaml
+findings:
+  - title: The Errand leg says the errands ref "holds only open Errands", which is false at source, and it leaves the check's predicate open
+    severity: minor
+    locus: >
+      Draft L666-672: "no Errand is open, read from every `refs/arc/user/<id>/errands`, locally and on `origin`, which
+      holds only open Errands". The same "open" wording appears at L134-135 ("the check refuses while any Errand is open")
+      and L893 ("since no Errand crosses the window open"). L515 ("every Errand closed or abandoned") is fine.
+    evidence: >
+      - origin/main `lib/errand/identity-record.ts`: `TransientIdentityRecordV3Schema` is a union of three record
+        families:
+        - ordinary Errands (`kind: "errand"`, `purpose: "errand"`);
+        - housekeep routing records (`kind: "errand"`, `purpose: "housekeep-routing"`, checked by
+          `validateErrandBranch`);
+        - grooming claims (`kind: "groom"`, checked by `validateGroom`).
+      - `identity-claims.ts` writes the routing records and grooming claims through `transactTransientIdentities` into
+        the same ref (`ref-tree.ts` `errandsRef`).
+      - The import re-homes those two as `claims/housekeep` and `claims/groom` (`transientKind`,
+        `lib/store/in-repo/transient-common.ts`, called from `appendTransientRecord`).
+      - The register row (`cohort-state-storage.md` L304) says the claims move to `refs/arc/user/<id>/claims` and the
+        errands ref "re-homes both".
+      - An ordinary record's `state` is one of `open`, `paused` or `awaiting-merge`, so "open" is also the name of
+        one of those states.
+    rationale: >
+      The text names no predicate for what the check refuses on, so two builds are both plausible:
+      - Keyed on `state === "open"`: a paused Errand crosses the window. Its `<type>/<slug>` branch then fails the
+        suffix-only `validateOrdinaryNamespace` from the flip, which is the P3-1 failure.
+      - Keyed on "any record in the ref": the window refuses over a live grooming or housekeep routing claim, and the
+        remedy (close or abandon the Errand) does not fit those.
+      The causal clause ("since a close, an abandon, or a promotion retires…") shows the intended meaning, so this is
+      minor. Fix: refuse while any ordinary Errand record (`purpose: "errand"`) remains in any state. Note that
+      grooming and routing claims cross the window and keep their own branch checks, and reword L134-135 and L893 to
+      match.
+    fails: behavioral grounding (false claim about the ref's contents); new failure (the check's predicate is left open)
+
+  - title: "`arc check` builds no store" contradicts the fix's own statement and write-back's source
+    severity: minor
+    locus: >
+      Draft L594-595: "the deletion commit's hook writes nothing through it, since its checks read and the table
+      formatter only restages Markdown it rewrites, while `arc check` builds no store". Compare L596 ("every command
+      runs write-back's root hook, which builds a store") and L791-793 ("under the flip build every `arc` command builds
+      a store in write-back's root hook").
+    evidence: >
+      - On origin/feat/projection-write-back, `registerProjectionHooks` (`lib/store/projection/command-hooks.ts`)
+        registers a root `preAction` on `program` (`cli.ts` L2563).
+      - `check` and `check pre-commit` are subcommands of `program` (`cli.ts` L139-140, L234-235), with no early
+        dispatch. commander ^15 runs ancestor hooks for a subcommand's action.
+      - So `nativeProjectionInput` calls `createStore` for `arc check pre-commit`.
+      - `readProjectedSelection` (`lib/checks/projected-selection.ts` L37) builds another store for selection checks.
+      - The conclusion still holds: under the override, `initializeProjection` (`engine.ts` L59) returns `disabled`
+        when `stateOffBranch` is false.
+    rationale: >
+      The paragraph's supporting reason is false, and it contradicts the same fix's flip-change bullet. A reader can't
+      tell whether the hook's store is in scope. Fix: drop the clause, or say that under the override the store the
+      hook builds is the in-repo one, with projection disabled.
+    fails: behavioral grounding (false claim about shipped-branch code); new failure (internal contradiction)
+
+  - title: Stage 1's Errand leg can't pass when the copy holds an Errand awaiting merge, and doesn't say whether that Errand is planted or copied
+    severity: minor
+    locus: >
+      Draft L298-301: "an Errand left open on the copy, then passing once the planted change and pull request are
+      removed and the Errand is abandoned on the copy". Stage 2 (L319-320) inherits "Stage 1's steps".
+    evidence: >
+      - The copy is a full copy of the primary (L347-352), so it carries every record in the live
+        `refs/arc/user/<id>/errands`. Live today it holds `frontline-run-findings`, `state: "open"`.
+      - The new check refuses on every unretired Errand in the copy, not on one.
+      - Abandoning an `awaiting-merge` Errand reads the change request's lifecycle through `gh`:
+        `createGhChangeRequestLifecyclePort` and the `lifecycle` retire arm (`abandon-runtime.ts` L59, L75-78,
+        L100-101). `retirementDesired` (`identity-transitions.ts` L404-411) accepts it only with `closed-unmerged`
+        evidence.
+      - A close needs `merged` evidence, or `unchanged-base` from `open`.
+      - Copy safety requires that `gh` finds no repository in the copy (L351).
+    rationale: >
+      An Errand that is awaiting merge when the copy is taken can be neither abandoned nor closed on the hostless copy,
+      so the check never passes and the stage stalls.
+      The planted change and pull request are named as planted; the Errand is not. So:
+      - one engineer opens an Errand on the copy;
+      - another relies on whatever was copied;
+      - if nothing is live at copy time, the refusal leg tests nothing.
+      Fix: plant an open Errand on the copy, and state what the stage does with copied Errands. Abandon those that are
+      open or paused; for one awaiting merge, settle it live before copying.
+    fails: new failure (a step that can't be carried out in one reachable state; a decision the draft leaves open)
+
+  - title: Dispositions row #5 still dismisses the entry shape and limits the parser check to "structured content"
+    severity: minor
+    locus: >
+      Draft L1370: "| #5 | fold; dismiss entry shape | § The rehearsal, the parser check, for each kind with structured
+      content | Entry shape resolved: `ENTRY_CONFIGS` declares …".
+    evidence: >
+      - After the fix, L373-379 lists every kind with a writable projected path, save A3's three exceptions, and every
+        entry kind, refusing one with no declared entry grammar.
+      - L1268-1274 says the same.
+      - Write-back § 7.6 and § 18 (A3) make the entry-shape inventory part of the rehearsal's check.
+    rationale: >
+      The table maps every inbound number to where it lands, and this row now contradicts the body. A create-spec pass
+      reading it would drop the entry-kind inventory A3 hands the rehearsal.
+    fails: propagation and completeness (P3-3 not carried to the Dispositions table)
+
+  - title: The Dispositions intro and rows #3 and H4 still describe routing by USER-INBOX capture that has since drained
+    severity: minor
+    locus: >
+      - Draft L1364-1365: "Each capture is a pre-routed `USER-INBOX` capture for the named member, which has no
+        session".
+      - L1398: "Its entry stays in `draft-cutover-tracked-state-removal.md` until the move capture drains".
+      - L1399: the same sentence for `draft-cutover-documentation.md`.
+    evidence: >
+      - `db742f1f00` (PR #1290) held 13 captures as pending entries in the three cutover drafts.
+      - origin/main `draft-cutover-tracked-state-removal.md` L314: "Drop #3 from this unit: the flip untracks the
+        `.internal/` records…". `draft-cutover-documentation.md` gains "Drop H4 from this unit…".
+      - The original #3 entry still stands at L158 of origin/main's draft. Its removal now waits on that member's
+        planning pass, not on a capture draining.
+    rationale: >
+      The P3-4 fix corrected this fact in § Scope (L230-232) only. The same fact stated in the Dispositions table now
+      contradicts it and points at a drain that has already happened.
+    fails: propagation and completeness (P3-4 not carried to every statement of the routing fact)
+
+  - title: The upstream pending entry on origin/main still says the override is set "until the import"
+    severity: minor
+    locus: >
+      origin/main `.arc/backlog/planned/state-storage/storage-cutover/cutover-tracked-state-removal/draft-cutover-tracked-state-removal.md`
+      L305-306: "an environment override under which `createStore` builds the in-repo implementation, which the flip's
+      own checkout sets until the import".
+    evidence: >
+      - P3-2 changed the override's span to "until its merge" (draft L109, L325, L501-503, L585, L591-592, L789).
+      - A grep of the other two sibling drafts and of `cohort-storage-cutover.md` on origin/main finds no other stale
+        statement.
+    rationale: >
+      This is a stale statement in the upstream chain about the flip's design. It matters little, since that entry
+      exists to delete the override. It is on `main`, so this branch can't edit it; the fix is a capture for that
+      member's planning pass, or a note in this draft that the entry predates P3-2.
+    fails: propagation and completeness (stale statement left in the upstream chain)
+
+withstood:
+  - "P3-2's closure holds at source: under the override, `createStore` builds the in-repo store, and `initializeProjection` (write-back `engine.ts` L57-59) returns `disabled` when `stateOffBranch` is false. So the deletion commit and an abort's revert project nothing. The pre-push gate (`githooks/pre-push` L101-110, `arc check pre-push`) and `validate-cohort-consistency.ts` (pre-commit L582) also inherit the override through git's environment."
+  - "The release order at L561-563 holds: worktrees § 2.5 writes the clone's exclude entries at the first materialization and withholds a file at a path that has no record. Write-back § 9 makes the identity root outside `scratch/` refuse at persist rather than go unadopted. § 2.5 says deleting a withheld file releases it, and § 12.3's release runs the persist steps, which refuse over withheld files. `MACHINE_LOCAL_PATHS` (`registry.ts` L199-201) covers `<identity>/.internal/**` and `<identity>/*/.internal/**`, so the flip checkout's own `.arc/user/andrew/.internal/` is left alone and only the workspace folder needs removing."
+  - "P3-1's core claims hold: `validateOrdinaryNamespace` runs only in the ordinary schemas' `superRefine`; routing and groom records keep `chore/<slug>`-style checks; `retire` writes `null`, deleting the record; `appendTransientRecord` serializes the branch unchanged; `decodeBasis` refuses with \"Malformed Errand record\" and `decodeErrand` returns null, as cited."
+  - "`writeTreeCommit` (`lib/git/ref-tree.ts` L211-230) commits an empty tree when the last record goes, so the errands ref survives every Errand being retired. Stage 1's check that the Errand identity refs are gone, with kept tips dropped, still tests something."
+  - "P3-3 matches A3 (2026-11-06): the three exceptions are `work-item/notes`, `personal/document` and `personal/session-context`; `personal/errand-queue` has no recognized projected address; write-back § 18's storage-cutover entry reads the same; `ENTRY_CONFIGS` declares `work-item/description`, `work-item/inbound` and `personal/errand-queue`."
+  - "P3-4's new sentence is accurate: all 13 entries the housekeep added are present on origin/main, and each item § Scope marks as captured has a matching pending entry."
+
+verdict: >
+  The four folds close their findings (P3-1 to P3-4), and no change introduces a major defect. Six minor issues
+  remain, best treated as corrections rather than a readiness block:
+  - the check's "open Errand" predicate and its false description of the ref;
+  - a false "`arc check` builds no store" clause;
+  - Stage 1's Errand leg on a copy with no host;
+  - three propagation misses: Dispositions row #5, the Dispositions intro with rows #3 and H4, and the upstream entry
+    on the override.
+  Kept versions were available, and the change was scoped from the diff `92b4d1bdc4..8faebb6583`.
+```

@@ -1,0 +1,44 @@
+findings:
+  - title: "Text recovery can overwrite an edit made after read-back installed newer bytes"
+    severity: major
+    locus: "packages/arc-framework/src/lib/store/projection/unchanged-file.ts:20"
+    evidence: >-
+      `taken-in.ts:223` retains the accepted input hash. `swap.ts:184` carries
+      that hash into the pending entry for the new rendering, and `swap.ts:242`
+      exposes a stop after installation and before index settlement. If the save
+      accepted text B, read-back installed a peer's newer text C, and the editor
+      then changed C back to B, the retry matches B against the retained hash.
+      `read-back-recovery.ts:75` passes that observation as the replacement
+      baseline, so the guard accepts B and the swap replaces it with C.
+    rationale: >-
+      An edit made after installation can disappear while the retry closes its
+      opening. Bind the accepted-input match to the pre-installation state and
+      test a same-bytes edit after a newer rendering has been installed.
+    fails: "New failure and behavioral grounding for Success Criterion 6 and §§ 6.2 and 9.1."
+
+  - title: "An interrupted archive adoption can submit its accepted input again"
+    severity: major
+    locus: "packages/arc-framework/src/lib/store/projection/adoption.ts:45"
+    evidence: >-
+      The ownerless archive adoption uses the same post-batch checkpoint at
+      `submission.ts:85` and publishes its acceptance afterward at
+      `adoption.ts:47`. The new receipt path excludes adoption at
+      `write-back.ts:434`, and `write.ts:79` requires indexed selection. On
+      restart, `adoption.ts:40` attaches the now-existing record with its
+      current version and an unsent adoption mark at `adoption-existing.ts:24`.
+      `engine-files.ts:97` queues that attachment as an edit, and
+      `pending-request.ts:10` forces the observed-edit path even for identical text.
+    rationale: >-
+      Stopping after the store creates an opened text companion can cause a
+      second submission. If a peer updates the new record before the retry,
+      attachment can submit the old local text against the peer's new version.
+      Extend durable acceptance recovery to opened archive adoptions and cover
+      the post-batch checkpoint with a submission count and a newer-store-version case.
+    fails: "Propagation and completeness for task 2.3 and the opened-file transition in § 9."
+
+withstood:
+  - "For existing indexed archive files, the staged input reaches the index before the native batch. The record-specific receipt supports recovery even when the accepted bytes leave the record version unchanged. The added tests distinguish accepted, unaccepted, and temporarily unreadable history."
+  - "The existing-text tests count submissions across direct save and ordinary-command-then-save retries and assert read-only re-locking."
+  - "The working notes record the prior exact head's Linux and hosted timing evidence, including the macOS misses and the repeat."
+
+verdict: independent source review of db32bc500f through 5173717612 found a late-edit loss risk in text recovery and an acceptance gap for archive adoption. Timing on 5173717612 remains pending separately.

@@ -1,0 +1,44 @@
+findings:
+  - title: The recipient can confirm a stale version of the same work unit
+    severity: major
+    locus: "§ 6, Locus and handover, transfer completion"
+    evidence: >-
+      At `d06e566de2`, `lib/store/ref/designation.ts:22–34` selects state remotes per clone,
+      and `lib/store/ref/pull.ts:52–65` pulls from those sources. In a disposable-clone probe,
+      Bob handed a work unit to Alice. Alice wrote a fresh handoff, synced it, handed the
+      unit back to Bob, synced again, and released the checkout. Bob then successfully
+      synced against a different state remote that still held his earlier ownership.
+      He read `Owner: bob` on the same work-unit UID, at an older record version without
+      Alice's handoff. A clone using Alice's state source read the new version.
+    rationale: >-
+      The new completion check accepts an earlier ownership assignment as evidence of
+      the current transfer. The recipient needs to verify that their ownership read
+      reflects this handoff before treating it as complete.
+    fails: "Closure, behavioral grounding, and new failure."
+
+  - title: The Errand contract changes have no traceable follow-up in the reviewed records
+    severity: minor
+    locus: "§ 8, deleted Shared contracts action, and § 4, closing-read exception"
+    evidence: >-
+      `cohort-state-storage.md:123–126` requires a dated entry for changes to storage
+      decisions. `spec-storage-contract.md:1259–1267,1407–1412` gives the prior archive
+      placement and return destination. `spec-seam-locus.md:1556–1566,1727–1735` changes both.
+      A flip-ref probe returned Bob's entry to Alice and placed the abandoned Errand in
+      `refs/arc/archive/2026-q4`. The fold deletes the D10 recording action. The reviewed
+      cohort records contain neither dated entry and identify no follow-up for the pair.
+    rationale: >-
+      Section 4 can close its read on both discrepancies because § 3 states the shipped
+      behavior. The external capture cited in the approved action has no named location
+      in the supplied sources, so this pass could verify the deletion but could not
+      verify that both recording obligations were carried forward.
+    fails: "Closure and propagation and completeness."
+
+withstood:
+  - >-
+    The archive change is consistently a landing expectation. The dependency provider
+    returned `ready` with the flip shipped and `projection-team-scale` still active.
+    The same owner-editable archive file staged as `0644` at the flip and `0444` at
+    `projection-team-scale`, where `arc edit` is registered. Sections 2 and 9 route the
+    flip-only case before the strategy text is written.
+
+verdict: "No at fold scope. The recipient check can accept stale ownership, and the shared-contract follow-up could not be verified. Runner separation-failure because the supplied account carried the primary's support judgment. No personal session files loaded."

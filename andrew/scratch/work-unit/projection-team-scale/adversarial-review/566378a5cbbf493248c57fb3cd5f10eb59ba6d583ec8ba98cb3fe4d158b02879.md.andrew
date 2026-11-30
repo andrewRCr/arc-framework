@@ -1,0 +1,266 @@
+```yaml
+findings:
+  - title: An opened new path has no index entry that can be built, and the cited adoption route would not adopt it
+    severity: critical
+    locus: >
+      § Settled at drafting, "Amended 2026-11-10 (Owner), items 2 and 3" ("A new path opened takes a record entry carrying
+      an adoption"); § The opened set's read, first bullet ("A new path opened before its file exists takes a record entry
+      carrying an adoption, with a null `stat` for its absence (`RecordEntrySchema` ...)"); § Transition invariants ("A
+      new path adopts through § 9's existing route"; "`arc edit` writes no store record").
+    evidence: >
+      `RecordEntrySchema` (lib/store/projection/index-schema.ts @ origin/main) allows a null `stat` only. It requires
+      `reference`, `written: BlobIdSchema` and `base: { blob, version: RecordVersionSchema }`, where the version is an
+      opaque string of at least one character (lib/store/identity.ts:26), with no null form. Every shipped constructor of
+      a record entry with an adoption fills `base` from a stored record that already exists: `attachExistingProjectionFile`
+      (adoption-existing.ts, an existing record), `bindMintedMetadata` (stub-mint.ts, after the mint) and
+      `recordAdoptionAcceptance` (adoption-read-back.ts, after the store accepted it). `checkFileAtPath`
+      (engine-files.ts) sends only entries that are not record entries to `adoptProjectionFile`, the one route that
+      prepares a creation. A record entry with `adoption.kind === "write-back"` returns `edited: true`, and
+      `pendingFileRequest`/`sendFile` send it as an edit of `entry.reference` against `entry.base`. The other shipped
+      shape fails too: `reconcileAbsentAdoption` (adoption.ts) deletes an ownerless entry with no mint receipt once its
+      file is absent.
+    rationale: >
+      For a new file in an archived folder the store holds no record, so the named entry cannot be built without
+      inventing a record version or writing the record at `arc edit`, which the draft rules out. If it were built, the
+      existing route would send an edit to a record that does not exist rather than adopt the file. "Opened, no file, no
+      record" therefore needs a new entry state: a new kind, a nullable base, or an ownerless entry exempt from
+      `reconcileAbsentAdoption`. That also bears on "the header's format is unchanged; the entry gains the mark". Two
+      builders would choose different shapes. The design this reopens is narrow (one entry representation), but the
+      settled item as written cannot work.
+    fails: >
+      source-grounding behavior-grade, critical by that rubric's definition (a false claim a settled decision depends on,
+      so it cannot work as written); design-audit mechanism validity; assess-draft-readiness divergence (needs-design,
+      narrow).
+
+  - title: The draft never says what makes an archived file read-only or how the opened mark reaches rendering, and shipped code ties both to edit rights
+    severity: major
+    locus: >
+      Held text Part 1 and § D's amendments § 8.4 bullet 1 ("protected, reason `archive`"); settled item 2 ("take an
+      opened file's edit in without re-locking it"); item 5 ("it moves no authority"); § The opened set's read, last
+      bullet (a refresh "lays the file read-only again").
+    evidence: >
+      `readProjectionProtection` (protection.ts) returns a mark exactly when `readProjectionEditRights` (rights.ts) is not
+      `editable`. That one mark does two things. At render it lays the file read-only with its notice
+      (`protectRenderedContent`, record-render.ts, `protected: mark !== null`; then staged by `readOnly` in staging.ts,
+      `replace-guard.ts:131` and `read-back.ts:42`). At take-in it refuses the edit (`bindProjectionRights` →
+      `refuseProjectionEdit`, rights-binding.ts, called from `sendFile`). The protected reasons in `ProjectionEditRights`
+      are only `"identity" | "checkout" | "verb"`, and `workUnitRights` returns `editable` for a `completed` placement
+      once the owner matches. In a fan-out, protection comes from the round's evidence shared across worktrees per record
+      (worktrees spec § 15.5, § 16.3 @ f2812900fb), while the opened mark is per-worktree index state.
+    rationale: >
+      Adding `archive` as a rights reason makes take-in refuse every archived edit, including opened files and the refresh
+      pickup the draft keeps. Keeping rights `editable` leaves the renderer no signal to lay the file read-only. The draft
+      names neither the code that decides an archived file's mode, nor that rendering reads the opened entry, nor how the
+      shared protection evidence answers per worktree. One consequence: an ordinary command that lands an opened file's
+      edit re-lays it through read-back with `readOnly: entry.protected`. Unless protection reads the mark, the file
+      re-locks at the first command, which is exactly what settled item 2 rejects. The same holds for a refresh or fan-out
+      that lays an opened file after a concurrent store change, the first transition case the draft lists.
+    fails: >
+      assess-draft-readiness divergence; design-audit mechanism validity and system coherence; source-grounding (no actor
+      named for the claimed behavior).
+
+  - title: Removing arc save's walk of the archive reaches more shipped and sibling sites than the carry list or the one named filter
+    severity: major
+    locus: >
+      § Drafting status "Carried to the specification" (which lists only write-back § 8.4 and § 15.1, worktrees § 2.4,
+      § 3.1 and § 16.3, and the remedy sentence in § 3.1/§ 16.2); § Scope; the § 15.1 walk bullet, which names only
+      `startUnderLease`'s `mode === "save"` filter.
+    evidence: >
+      Code is at origin/main; origin/feat/projection-worktrees has no diff under lib/store/projection/. Besides the walk
+      filter at engine-start.ts:40, the following sites depend on save-only handling or on the save walk:
+      (1) `adoptionRetries` (engine-files.ts:43) retries write-back adoptions and ownerless entries under
+      `.arc/completed/` only when `verb === "save"`, yet amended item 3 relies on "the first command after the file
+      appears adopts it".
+      (2) engine-start.ts:79 writes back swept copies under `.arc/completed/` only in save mode.
+      (3) `saveProjectionChanges`/`clearAcceptedMarks` (save-changed.ts) read the whole index to clear changed marks,
+      under write-back § 2.4 and § 11.7's "every file". If that stays, `arc save` reads every archive partition, against
+      the § 3.1 amendment and D's criterion. Since the selection never lists `completed/` (write-back § 11.7), the rule can
+      narrow, but the draft does not say so.
+      (4) Write-back § 2.4 ("every projected root, `completed/` included", twice) and § 9 ("`completed/` — adopted into its
+      archived work unit") are absent from the carry list.
+      (5) Scope says "with its rights and the removal check's changes", but the carry list omits worktrees § 12.2 (the
+      check's `persist-would-refuse` list; persist steps 2 and 4, which write back and adopt every `completed/` file; the
+      hold remedy "`arc save` run there, whose walk finishes it"), § 12.3, and Success Criterion 2. D turns those
+      write-backs and adoptions of a file that was not opened into refusals.
+      (6) The new § 15.1 bullet limits write-back in `completed/` to opened entries and says nothing about unsettled
+      entries that were not opened, whose shipped remedies name `arc save`: § 8.4's refusal left by a refresh, via
+      `markStoreRefusal` (refusal-mark.ts), and `unfinishedRecordingRefusal` (recording-state.ts). `historyRetryInput`
+      (engine.ts) wraps the whole save command's store, so arc save's refresh of a pending entry may still cure some of
+      these; the draft does not say which path does. Only § 12.2's "whose walk finishes it" depends on the walk in its own
+      words.
+    rationale: >
+      The spec writer works from the carry list. These sites either contradict D (persisting or adopting where D refuses)
+      or print remedies whose stated cure was arc save's archive walk, which D removes. Item (1) is required by an
+      Owner-amended settled item. Item (3) decides whether D's own criterion can pass.
+    fails: >
+      source-grounding propagation (governed sites the change never reached; a list stated as the specification's carry
+      set is incomplete).
+
+  - title: The arc save re-lock step pair states only "lands or unchanged" and leaves its listed concurrent case unstated
+    severity: major
+    locus: >
+      § Transition invariants, first case ("`arc edit`, the edit, and the re-lock at `arc save`, across a concurrent change
+      to the same archived record") and the `arc save` step-pair bullet; settled item 2 ("`arc save` lands it, or finds it
+      unchanged, and lays it read-only again").
+    evidence: >
+      Take-in also answers `deferred`, `pending`, `clashed`, `refused` and `unparseable` (`TakeInResult`,
+      take-in-port.ts; substrate spec § 5.1). Worktrees § 12.2's `would-refuse` list names conflicts, failures to parse,
+      refused edits, files not yet settled and pending files as states an edit can be left in. Write-back § 8.2 records
+      that Claude Code's Edit and Write and Vim's `:w!` write through mode 0444, and laying a file read-only changes only
+      its mode.
+    rationale: >
+      When the landing does not land (markers placed in the file, a refusal, a parse failure, an unsettled save, or
+      `state-unresolvable` after the single retry), the draft does not say whether the file stays writable and marked or
+      is laid read-only, which would need `arc edit` again before the markers can be resolved. A save that lands between
+      the landing's read and the read-only lay, before the mark clears, leaves a changed, read-only file that is no longer
+      opened. Neither arc save nor ordinary commands visit such a file, so it sits in the forced-edit state, unless the lay
+      re-checks the file before clearing the mark. The draft lists this concurrent case as a transition invariant to state,
+      then states none for it.
+    fails: >
+      assess-draft-readiness divergence (transition invariant unstated); design-audit failure modes.
+
+  - title: arc edit's scope refuses archived cohort documents and Errand descriptions that D lays read-only
+    severity: major
+    locus: >
+      § Details the readiness pass closed ("A path outside an archived work unit's folder ... refuses"); settled item 3;
+      item 5 ("anyone may open an archived cohort document"; "Rights stay § 8.4's ... it moves no authority"); the ADR text
+      ("lays `.arc/completed/` read-only").
+    evidence: >
+      Archived cohort documents project to `.arc/completed/<quarter>/<NN>{a|b}_cohort-<leaf>/cohort-<leaf>.md`
+      (`projectCohort`, lib/layout/projection.ts), which is a cohort folder, not a work unit's folder. Archived Errand
+      descriptions sit loose at `.arc/completed/<quarter>/errand-<slug>.md` (`resolveArcPath`'s `errand-description` case,
+      projection.ts; `completedErrands`, lib/layout/file-identification.ts). `errandRights` (rights.ts) lets the owner edit
+      the description in any placement, and write-back § 8.1 says "an Errand's owner edits its description from any
+      checkout". AGENT-BRIEF.ARC defines an Errand as distinct from a work unit.
+    rationale: >
+      As written, `arc edit` refuses archived cohort documents, contradicting item 5. It also refuses archived Errand
+      descriptions, which D still lays read-only, so their owner loses a correction that shipped rights grant. That
+      contradicts "moves no authority". Builders would split between scoping the command to work-unit folders and scoping
+      it to any record under `completed/` that the rights allow.
+    fails: >
+      assess-design-proportionality adequacy-regression; source-grounding propagation (the archived record kinds are
+      listed incompletely); assess-draft-readiness divergence.
+
+  - title: frozenCheckoutRights is cited for an archived landing but is never reached for archived records
+    severity: minor
+    locus: § Transition invariants, "Checked on 2026-11-10" paragraph.
+    evidence: >
+      `workUnitRights` (rights.ts) returns `editable` for a `completed` placement right after the owner check, before
+      `checkoutRights` or `frozenCheckoutRights` could run.
+    rationale: >
+      The conclusion that D adds no prepared write of its own for existing files survives, but the actor named for the
+      fence is the wrong one.
+    fails: source-grounding name-the-actor (wrong symbol; the claim's conclusion holds).
+
+  - title: An idempotent arc edit does not repair the state its own stop leaves
+    severity: minor
+    locus: >
+      § Details ("`arc edit` on a file already opened succeeds and changes nothing") versus § Transition invariants, the
+      `arc edit` step pair (a stop between steps leaves an opened file still read-only).
+    evidence: The two passages quoted at the locus.
+    rationale: >
+      Rerunning `arc edit` after that stop leaves the file read-only while it reads as opened. The idempotent case should
+      reassert the write bit, or the invariant should name the repair.
+    fails: design-audit failure modes (residue).
+
+  - title: Two rationales in the arc sync section do not hold against the draft's other paths
+    severity: minor
+    locus: § What `arc sync` takes over, the "Chosen over" and "residual" bullets; settled item 3.
+    evidence: >
+      First, taking an edit in at sync is rejected because it "would leave the removal refusing what sync and a refresh
+      land", but the kept refresh pickup already lands what the removal refuses. Second, the report "compares each
+      archived file it visits against its entry", so it never sees a new file made without `arc edit`, which has no entry.
+      The draft's own argument for the report (an edit "in a checkout that is never removed" stays "unpersisted with no
+      signal") applies to such files too, and item 3 relies on the removal to see them.
+    rationale: >
+      The accepted gap for new archive files rests on removal, which the draft itself says never comes for some checkouts.
+      The residual names only the `manual` sync setting.
+    fails: design-audit failure modes and coherence (an acceptance whose premise the draft contradicts).
+
+  - title: The scale anchor's ADR disposition is not in an allowed form
+    severity: minor
+    locus: § ADR dispositions, "The scale anchor" ("`none` here ... realigned through the capture for `arc-coordination-service`").
+    evidence: >
+      assess-draft-readiness criterion 4 requires a `none` to name a category from "Don't write an ADR for", or to state
+      that the decision meets none of the five criteria. This entry gives a deferral instead.
+    rationale: >
+      The anchor (Owner, 2026-11-10) challenges ADR-035 item 7's envelope. D needs no team size, so the stakes are low.
+    fails: assess-draft-readiness criterion 4 (needs-detail).
+
+  - title: The success criterion's Linux N is left as "a few ms"
+    severity: minor
+    locus: § The growth-relative scale criterion, "N is the brief's: a few ms on Linux and about 10 ms on Windows".
+    evidence: The criterion's pass/fail turns on N, and no number is given for Linux.
+    rationale: Two spec writers would pick different thresholds for the same benchmark.
+    fails: assess-draft-readiness criterion 2 (success signal not fully stateable).
+
+  - title: Text that still describes the opened set as a list in the header
+    severity: minor
+    locus: >
+      Settled item 2 ("reading the open entries the header lists"), overridden only by the amendment paragraph; the sibling
+      draft's § Sequencing @ origin/main.
+    evidence: >
+      The sibling draft still says this unit and it "each add a field to the index header ... the opened archive set there"
+      and "whichever lands second changes the header's format on top of the other's". This draft settles that no header
+      field is added, and records routing to the sibling only for its ADR sentence.
+    rationale: >
+      A reader of item 2 or of the sibling would build or expect a header list that this draft does not add.
+    fails: source-grounding propagation (sibling specification, coherence residue).
+
+  - title: The format-version call is left to the specification although the draft names a cross-build risk
+    severity: minor
+    locus: § The opened set's read, first bullet ("whether that takes a format version is the specification's call").
+    evidence: >
+      This is reasoning at specification grade, not traced code. Worktrees § 3.1 has a write set each written partition's
+      mark from its entries, and says checkouts on different branches can run different builds.
+    rationale: >
+      A build without D that writes an archive partition would compute its mark without the opened state and unmark it.
+      After that, neither ordinary commands nor arc save under D read the partition, so the opened edit stops landing
+      silently until removal. The choice is cheap to make while the projection is dark, but it bears on correctness.
+    fails: assess-draft-readiness divergence (minor residue).
+
+  - title: The new-path branch assumes that a path missing from the index has no stored record, which the visible narrowing direction breaks
+    severity: minor
+    locus: Settled item 3 ("a path the index does not hold ... marks it open, and `arc save` adopts it").
+    evidence: >
+      The sibling draft's recency window, point 4 (proposed, not yet answered), expects "`arc edit <path>` on an older file
+      lays it and opens it". Under narrowing, a record the store holds may be absent from the index.
+    rationale: >
+      D would open such a path as a new file and lay nothing. The sibling can amend this, but D's rule keys on the index
+      rather than on the store.
+    fails: design-audit forward compatibility (residue).
+
+withstood:
+  - >
+    The naming rationale is grounded. `unlockFirst` (missing-worktree-folders.ts), `manualHuskCleanup`
+    (commands/agenda/cleanup.ts) and `removeWorktreeCheckout`'s unlock step (worktree-removal.ts) exist as cited,
+    `arc editor` exists (cli.ts:1849), and no `edit` command exists yet.
+  - >
+    The corrections to the held text hold. Seam-lifecycle § 8.7 has no verb reopen archived work. `reopen-work-unit.md`
+    refuses a merged pull request. `amend-design.md` amends in-flight design only. The errata convention is the one
+    workflow hand edit under `completed/`, and the flip draft @ d547658a84 already writes it around `arc edit` (guard 3).
+  - >
+    The seam summaries match the worktrees spec @ f2812900fb (§ 3.1, § 15.3, § 15.5, § 16.2, § 16.3, and the `arc save`
+    remedy sentence the sync amendment replaces), as does the `mode === "save"` filter at engine-start.ts:40. The
+    partition behavior is grounded at specification grade only, since that branch has no projection code diff.
+  - >
+    Proportionality trace. The read-only lay, `arc edit`, the sync partition remedy and the sync report each trace to D's
+    goal or a named failure mode. Carrying the opened state in A's existing unsettled-partition mark composes existing
+    substrate rather than adding a header list. Apart from the new-path case, no prepared store write is added.
+  - >
+    The ADR-035 disposition holds as a Tier 2 dated amendment. The Decision text is unchanged, the four 2026-09-29 "refines
+    item N" amendments are precedent, the proposed text stands without planning history, and item 7 covers the refresh
+    pickup.
+  - >
+    Cost arithmetic: origin/main holds 594 archived files over 152 metas, about 3.9 files a unit against the draft's 3.7.
+    About 255 entries a quarter and 2–3 ms follow, with the Windows per-entry cost labeled as model v2.
+  - >
+    § 8.4's line range at 56f812030b, ADR-035 item 6's quoted wording, the handoff `manual` sync skip, and the editors that
+    write through mode 0444 (write-back § 8.2) all check out. The draft has no Inbound Buffer section.
+
+verdict: >
+  Not formalization-ready. One critical (no buildable entry for an opened new path) and four majors (the code that lays
+  archived files read-only and its link to the opened mark, the missed sites of removing arc save's archive walk, the arc
+  save re-lock invariants, and arc edit's scope) leave design open where builders would diverge. Scope: artifact. Runner:
+  independent. No session files loaded.
+```

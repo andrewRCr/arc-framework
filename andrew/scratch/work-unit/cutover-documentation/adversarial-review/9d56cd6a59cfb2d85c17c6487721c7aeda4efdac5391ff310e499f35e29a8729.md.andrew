@@ -1,0 +1,26 @@
+findings:
+  - title: The rollout checks archive availability without confirming the canary ran
+    severity: major
+    locus: "Migration and rollout, lines 400–403, and the archive checks in §§ 2 and 9"
+    evidence: >-
+      At `06c77c443a`, `spec-cutover-flip.md:1532–1536` makes the first work unit after the window the canary and requires the Owner to attend hosted review, pre-merge archival, and the integration checkpoint. `spec-projection-team-scale.md:171–178` on `origin/feat/projection-team-scale` and `cohort-storage-cutover.md:239–241` still permit projection to land before the flip. The revised RFC names projection as the canary, while §§ 2 and 9 check whether the archive is read-only and `arc edit` is available. A read-only ordering probe confirmed that projection → window → Errand → documentation satisfies the archive check with zero post-window work-unit canaries before documentation.
+    rationale: >-
+      The projection planner can follow its specification and land before the window. The documentation planner can then observe the expected archive behavior and proceed without confirming the hosted canary. Carry the selected post-window ordering into the records that govern those landings and make the documentation rollout check the canary's completion.
+    fails: "Closure and propagation of the rollout fix."
+
+  - title: The Shared contracts follow-up has no completion witness
+    severity: major
+    locus: "§ 8, lines 347–353, and success criterion 8, lines 427–428"
+    evidence: >-
+      `cohort-state-storage.md:123–126` requires dated entries naming the member and revised decisions. At `06c77c443a`, `spec-storage-contract.md:1259–1267,1407–1412` gives the earlier rules. `spec-seam-locus.md:1556–1576,1730–1735`, `prepareErrandReturn`, and `prepareMutation` establish the two changes that need recording, namely where an abandoned Errand's entries go and its placement in the archive. § 8 calls for a separate Errand capture without naming either change or requiring a locator. Criterion 8 checks only the register rows. `generate-tasks.md:224–227` distinguishes task coverage from implementation validation against the success criteria.
+    rationale: >-
+      The completion check can pass with no way for a later reader to locate the capture or tell whether it covers both decisions. Require the landing record to identify the capture and the two contract changes it carries.
+    fails: "Propagation and completeness of the Shared contracts fix."
+
+withstood:
+  - >-
+    The scope exception now covers the named link edits. A read-only scan at `06c77c443a` found the three uses of the shared setup reference and exactly the two remaining unlinked phrases in each mirror. The separate lock reference can survive removal of the recipe and its links.
+  - >-
+    The full-protection close addition is grounded. Isolated probes of `copyArchiveEntries` and the store-backed branch of `runErrandCloseHandler`, using stubbed ports, copied the stored description into the archive and returned without calling the inbox removal port.
+
+verdict: "No. At fold scope, the canary ordering and Shared contracts follow-up still have propagation gaps. Runner independent. No session files loaded."

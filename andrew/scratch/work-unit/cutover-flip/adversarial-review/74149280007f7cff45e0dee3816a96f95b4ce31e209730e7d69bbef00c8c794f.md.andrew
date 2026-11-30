@@ -1,0 +1,184 @@
+```yaml
+findings:
+  - title: "§ 11's new partial-restore paragraph names the wrong merge as the one that reaches it"
+    severity: minor
+    locus: >
+      § 11, "After the merge, fix forward", after-version lines 1456-1457: "Since the pull request is a draft throughout
+      the restore, only a merge landing as the abort starts reaches this." This is the approved change taken from the
+      window tooling's specification.
+    evidence: >
+      - The window tooling's specification, as read today and still being revised, places three tests:
+        - § 6.3 (lines 567-571) and Success Criterion 3 (lines 1004-1006 of that file): "The restore runs the test
+          first, again immediately before its first push to `origin`, and again before it deletes `origin`'s registry
+          ref"; "A merge found at that last test refuses with the registry ref kept".
+        - A merged flip found at the first test is the restore's plain "merged flip" refusal: "The window fixes forward
+          and nothing restores" (line 567).
+      - The flip's own ordering:
+        - The pull request opens as a draft (§ 10.5, lines 1327-1329).
+        - An abort after the release "first returns the flip's pull request to draft" before it runs the restore
+          (§ 11, lines 1430-1433).
+      - Walking the timings against the three tests:
+        - A merge that lands as the abort starts lands before the return to draft takes. On a merged pull request, the
+          `gh pr ready --undo` cannot apply.
+        - The restore's first test then finds that merge before any push to `origin`, and nothing is restored.
+        - The state the paragraph repairs needs a merge found only at the last test: one that lands after the test just
+          before the first push, while the restore is pushing.
+        - At that point the pull request is a draft, which cannot merge.
+    rationale: >
+      - What actually reaches this case:
+        - The case cannot arise through the flip's pull request while that pull request is a draft.
+        - It arises only from a merge the draft does not gate, or from a return to draft that did not take.
+        - § 10.1 (line 1249) says `main`'s ruleset requires only `ci-ok`, so a direct push to `main` carrying the flip's
+          head is one such route.
+      - Consequence: an Owner who sees a merge land as the abort starts is told to expect a half-restored `origin` and to
+        run the re-import and the leased deletions. The restore never re-created the identity refs in that case, so
+        their deletion "leased on their held tips" refuses.
+      - Why minor: the substance holds. The draft confines this to an edge case, and the recipe is correct for the state
+        it describes. What is wrong is which timing reaches it.
+      - Correction boundary: say the case is unreachable through the flip's pull request while it is a draft and arises
+        only from a merge the draft does not gate. Note that a merge before the restore is the first test's refusal,
+        with nothing restored. Or drop the sentence.
+    fails: >
+      behavioral grounding — the claim about which of the restore's tests sees which merge is untrue at the window
+      tooling's § 6.3. new failure — it contradicts § 11's own ordering of the return to draft ahead of the restore.
+
+  - title: "The new partial-restore recovery rests on restore behaviour that § 1.3's contract omits, and no check or residual names it"
+    severity: minor
+    locus: >
+      § 11, lines 1451-1456 (new), against:
+      - § 1.3's restore item, lines 163-167;
+      - § 1.3's preamble rule, lines 132-134;
+      - § 13.2's "Enforced by … § 11's fix-forward rule" (line 1536), its Residual (lines 1537-1538) and its Checks
+        (lines 1539-1540);
+      - § 17.3, lines 1802-1804.
+    evidence: >
+      - The rule: § 1.3 requires each item the specification "rests on an unlanded member" to be stated as that
+        member's contract and re-checked when the member lands.
+      - What the new recovery depends on, none of which § 1.3 states:
+        - the restore re-testing the merge before it deletes `origin`'s registry ref;
+        - refusing with that ref kept;
+        - restoring `origin` before the local refs, so the local store is still whole when the import runs again. This is
+          the order of the tooling's § 6.1, step 1 for `origin` and step 2 for local refs (lines 533-544 of that file).
+      - § 1.3's restore item (lines 163-167) lists only what the restore puts back and its lease and `--accept`. It
+        states no merged-flip refusal and no order.
+      - The auto-merge bullet (lines 157-158) lists the restore's auto-merge refusal but not its refusal on a merged flip.
+      - § 11 sends the reader to § 1.3 for the restore (line 1433), and then refers to "its last test", which the flip
+        specification never defines.
+      - Checks:
+        - The tooling tests only the refusal (Success Criterion 3, "A merge landed on origin after its first test
+          refuses before the registry ref is deleted, leaving the local store whole").
+        - Stage 1's stand-in merge happens before the restore runs, so it exercises only the first-test refusal (tooling
+          § 9.4, lines 758-760).
+        - No stage or test runs the re-import over a half-restored `origin` or the leased deletion of the identity refs.
+        - § 13.2's Checks cite only the auto-merge tests, and neither § 13.2's Residual nor § 17.3 names this recovery.
+      - What I traced of the recovery at source (none of these files differ at `origin/main`):
+        - The import's entry, `entry.ts:26-28`, routes to `publishImport` when `inspectImportDestination` returns true.
+        - `retireImportRemote` returns at `!kept.size` (`transient-cleanup.ts`), so the import's own retirement does
+          skip the identity refs, as § 11 says.
+        - Refs pruned on `origin` raise no notice when fetched (`checkSeenRefFetch` skips flag "-", `fetch-seen.ts`).
+        - `readPushListing` compares against the surviving tracking refs (`push-listing.ts`), so locally held state refs
+          should list as changes and be pushed. Work and cohort refs are pushed with a null expected value.
+        - Not traced: the merge's end detection over the `previous` tips (`refEndPublished`, `sync-lifecycle.ts`).
+        - Identity refs are not publishable store refs (`publishableRef`), so the leased deletion of them is genuinely
+          needed.
+    rationale: >
+      - When the window tooling lands and § 1.3 is re-checked, nothing would catch a restore that runs its local step
+        first or drops the last test. Either change silently breaks the recovery § 11 now prescribes.
+      - § 13.2 counts the fix-forward rule as an enforcement, and this recovery path has neither a check nor a named
+        residual. That is the same gap S3R1-3 closed for the auto-merge refusal.
+      - Correction boundary:
+        - Add to § 1.3's restore item: the merged-flip test before any push and before deleting `origin`'s registry ref;
+          `origin` restored before the local refs; and the refusal keeping that ref and the local store.
+        - Cite the tooling's Success Criterion 3 test in § 13.2's Checks.
+        - Name the unexercised re-import and leased identity-ref deletion as a residual in § 13.2 and § 17.3, or add
+          them to Stage 2.
+    fails: >
+      propagation and completeness — the approved § 11 change rests on contract terms and an enforcement path that do
+      not reach § 1.3's contract list, § 13.2's Checks or Residual, or § 17.3.
+
+  - title: "§ 10.6's new host merge guarantees a fast-forward push only when the host moved, but the check admits unheld branches whose local tip is not at the host's"
+    severity: minor
+    locus: >
+      § 10.6, lines 1376-1378: "Where the branch's tip on the host moved, it first merges that tip into the branch, a
+      fast-forward when only the host moved, … and the push that follows is a fast-forward". Also lines 1383-1384 (the
+      unheld branch's temporary checkout and push) and § 9.3's perturbation 6, lines 1094-1101.
+    evidence: >
+      - S3R1-2 closes for the case it named. `compare` fetches a host tip that is not local, so the merge has the commit
+        (tooling § 5.3, lines 479-484). For a held branch, C1 makes the local tip equal its upstream and C13 makes the
+        fetched tip equal the host's, so recorded local equals recorded host, and "a fast-forward when only the host
+        moved" holds.
+      - For a branch no checkout holds:
+        - C1 does not apply. C13 ties only the fetched tip to the host's.
+        - C8 refuses only a copy that is "not an ancestor" of the selected copy, "a branch's local and fetched copies
+          included". Flip § 1.3 says the same at lines 142-145, and the tooling at C8, lines 279-280.
+        - So the check admits a local tip behind the host's, and the record keeps both (tooling § 4.1, lines 382-385).
+      - With the host unmoved since the check, the new trigger does not fire. The step commits its deletion on the stale
+        local branch and pushes it (line 1384), and that push is not a fast-forward.
+      - Where the unheld branch's local tip was ahead at the check, a later host move needs a true merge, not a
+        fast-forward.
+      - This gap predates this diff. Before it, the step never merged. The fix's new sentence states a general guarantee
+        that its trigger does not cover.
+      - Separately, no rehearsal step exercises the new merge arm. Perturbation 6 commits only on the local branch in a
+        checkout, and nothing moves the mirror's copy of a live branch after the merge.
+    rationale: >
+      - Two engineers would build this differently. One merges the host tip whenever it is not an ancestor of the local
+        tip. The other merges only when `compare` reports a host-side moved range. The second's push fails for a branch
+        the check admitted, which stops the window after the merge (§ 11).
+      - Goal 4 asks the rehearsal to run every step the window runs.
+      - Correction boundary:
+        - Key the merge on the host tip not being an ancestor of the branch's local tip, or start an unheld branch's
+          temporary checkout from the host tip.
+        - Keep "fast-forward" only where it holds.
+        - Optionally move the mirror's copy in perturbation 6.
+    fails: >
+      propagation and completeness — the fix's guarantee does not reach a branch state the check admits, which predates
+      this diff, and its new arm has no rehearsal.
+
+withstood:
+  - "S3R1-1 closes:
+    - § 11 returns the pull request to draft before the restore (lines 1430-1432).
+    - `gh pr ready --undo` is exactly the adapter's hold (`hosts/github/merge-lock.ts:98-101`).
+    - `transitionMergeLock`'s hold has `gatesReadiness: false` and skips `gateCandidateReadiness`
+      (`merge-lock.ts:173-180, 239-242`). The claim that it passes no readiness gate holds.
+    - CI and the lane workflow do not listen for `converted_to_draft` or `ready_for_review` (`ci.yml:6-16`;
+      `arc-lane-attestation.yml` types).
+    - The re-run passes § 10.5's release again, and § 13.2 and § 17.3 name the step as a residual."
+  - "S3R1-3 closes:
+    - § 13.2's Checks cite tests that exist in the window tooling's specification: Success Criteria 1-3 test the check,
+      `last-read` and `restore` refusing while auto-merge is armed.
+    - § 17.3 carries the § 13.2 residual."
+  - "S3R1-4 closes: § 13.1 (line 1503) and § 17.3 (line 1799) say 'moved or gone range'. No other site in the after
+    version restates the close's range set more narrowly; § 1.3 line 159 and § 10.7 line 1418 already agreed."
+  - "`<ref>=absent` at § 1.3 and § 11 matches the tooling's § 6.1 step 1 and Success Criterion 3, including the lease on
+    absence for retired identity refs."
+  - "The rest of the fix-forward paragraph's code claims hold at source:
+    - 'over a landed store only publishes': `inspectImportDestination` then `publishImport`.
+    - The retirement skip once the kept tips are gone (`retireImportRemote`).
+    - `origin` 'having lost the published refs and regained the Errand identity refs' matches the tooling's § 6.1
+      step 1."
+  - "None of the cited source files, workflows or `arc-config.yml` differ between `9187e643ad` and `origin/main`."
+
+verdict: >
+  Fix check: all four of S3R1-1 to S3R1-4 close, and the `<ref>=absent` change is grounded. The approved fix-forward
+  paragraph in § 11 misstates which merge reaches it, and rests on restore behaviour that § 1.3, § 13.2 and § 17.3 do
+  not carry. S3R1-2's guarantee does not reach an unheld branch state the check admits; that gap predates this diff.
+  There are three minor findings.
+
+  Runner: independent.
+
+  Files loaded under `.arc/user/`: the two kept versions (ca28197f… read through the diff; 60f21572…, identical to
+  `.arc/active/spec-cutover-flip.md`, read in full except lines 346-1018) and the prior report (0c9a7c84…). No session
+  files (SESSION-NOTES or WORKING-MEMORY) were loaded.
+
+  Disclosures:
+  - Contrary to the prompt, I ran read-only `grep` and `sed` with the working directory in the cutover-window-tooling
+    checkout before switching to Read.
+  - I ran one `git fetch --dry-run` in this worktree. It is not on the allowed list, wrote no refs, and printed nothing.
+  - Nothing was edited.
+
+  Limitations:
+  - Spec lines 346-1018 were swept by grep for the fixes' terms, not read.
+  - The sibling drafts, cohort records and `spec-projection-worktrees.md` were swept by grep only.
+  - Findings that rest on the window tooling's specification quote it as read today; it is still being revised.
+  - The store merge's end detection in the re-import was not fully traced.
+```

@@ -1,0 +1,89 @@
+findings:
+  - title: The append-only transfer loses its closeout witness when history-policy finalizes its spec
+    severity: major
+    locus: "D6, lines 252–256, and Success signal, lines 339–341"
+    evidence: >-
+      `meta-history-policy.md:7–8` gives `history-policy` only the flip as a dependency. D6 corrects four passages in
+      its draft, and the success signal requires either a landing or a draft that holds the remaining work. On
+      `origin/feat/cutover-flip`, `create-spec.md:273–295` retires the draft at spec finalization. A read-only probe
+      of `repointThroughStore` in `lib/work-unit/verbs/repoint-design.ts:106–125` confirmed that finalization writes
+      the spec pointer and removes the draft in the same batch.
+    rationale: >-
+      If `history-policy` finalizes its spec before this unit lands, the four passages can disappear while the live
+      spec still assigns the rule text to the cutover. Working through the owner supplies a contact but leaves the
+      receiving artifact and the required closeout evidence unspecified. The closeout needs to check the obligation
+      in the follow-on's current governing artifact or in its landed rule text.
+    fails: "Closure and propagation. A reachable work-unit state falls between the two stated closeout conditions."
+
+  - title: The append-only closeout leaves conflicting rules in the cohort records
+    severity: major
+    locus: "Cohort-record edits, lines 361–372"
+    evidence: >-
+      The planned edits close the append-only row while handing the policy work to `history-policy`.
+      `cohort-storage-cutover.md:102–105,118,216–219` says a split row stays open until its last obligation lands
+      and requires every cutover-owned row closed at closeout. `cohort-state-storage.md:268–269` allows closure
+      on placement in an owning follow-on's draft, while lines 282 and 440–441 treat this as a cutover-owned rewrite
+      whose complete fate must hold. The planned edits name the row and ADR anchors but leave those governing
+      passages unaddressed. A read-only probe of `prepareObservedCohorts` in `archive-store.ts:230–253` confirmed
+      that zero remaining holders yields a completed placement even when the register still records the obligation.
+    rationale: >-
+      The register needs to say consistently that verified transfer completes the cutover's obligation. As written,
+      one reader can close the row on transfer and another can keep it open until the policy ships. Cohort archival
+      supplies no check that resolves the disagreement.
+    fails: "Propagation and completeness. The new closure rule reaches the row edits but leaves competing closeout instructions in force."
+
+  - title: The branchless work-unit definition is still classified as a mechanism amendment
+    severity: major
+    locus: "D4, ADR-019 and ADR-024 definition rows, lines 188 and 195"
+    evidence: >-
+      ADR-019 places the branch-and-PR definition in its Decision and calls it invariant at lines 172–178.
+      ADR-024 repeats the requirement in its Decision at lines 78–84. The revised rows allow a work unit to finish
+      with neither, yet assign Rule 2. D4 assigns Rule 1 to ADR-019's lifecycle branch requirement and ADR-021's
+      equivalent one-branch claim at lines 186 and 190. `strategy-adr-methodology.md:312–342` calls for supersession
+      when a decision changes materially.
+    rationale: >-
+      Applying the table as written gives the same branch requirement two treatments. A reader following Status
+      can find the replacement for the lifecycle clause while the definition still presents the old requirement
+      as binding. The definition rows need the same classification as the lifecycle clause, with an Owner referral
+      for any replacement the cited ADR fails to decide.
+    fails: "Closure and propagation. D4 applies inconsistent classifications to the same changed Decision requirement."
+
+  - title: The branchless definition still conflicts with the installed agent brief
+    severity: major
+    locus: "D4, lines 188 and 198, and Scope boundary, line 346"
+    evidence: >-
+      On `origin/feat/cutover-flip`, `packages/arc-framework/arc/reference/briefs/AGENT-BRIEF.ARC.md:36`
+      requires one branch and one PR, and `packages/arc-framework/init-recipe.json:41` installs that brief.
+      ADR-019:172–178 expressly places its definition there. The flip's `runStoreGraduate` in `commands/start-store.ts:47–70`
+      can start a stub detached and return no branch. Its shipped `decompose-work-unit.md:32,203–209` permits retirement
+      from started Planning, and `applyDecomposeRetirement` in `lib/decompose/retirement.ts:33–46` writes that terminal
+      transition without requiring a branch or PR.
+    rationale: >-
+      Correcting the ADR leaves agents with the opposite rule in the brief where ADR-019 directs them to learn the
+      vocabulary. The draft can keep ownership with the flip and require evidence that the flip carried the change to
+      the installed brief.
+    fails: "Closure and propagation. The corrected definition has yet to reach its installed reader."
+
+  - title: The storage strategy can retire while its newly retained authority rule is still needed
+    severity: major
+    locus: "D7, retained Principle 4 and retirement conditions, lines 275–293"
+    evidence: >-
+      `strategy-storage-evolution.md:162–167` keeps ARC canonical for work-unit artifacts.
+      `draft-external-pm-composition.md:102–105,244–252` identifies that rule as an input to its central unresolved
+      question. `strategy-pm-composition-evolution.md:151–162,178–182` bars a provider from being the sole durable
+      home and leaves the authority boundary open. D7 allows the retirement Errand to drop a surviving rule after
+      three other follow-ons land or are dropped.
+    rationale: >-
+      D7 preserves Principle 4 through the immediate rewrite. Its retirement rule still permits removing that
+      constraint before external PM composition settles the boundary. An external system could then become canonical
+      while ARC keeps a durable copy, which satisfies the successor's sole-home restriction. The retirement criteria
+      need to preserve the interim authority rule until it is carried forward or deliberately replaced.
+    fails: "Propagation and completeness. The retirement condition omits a live consumer of the newly retained rule."
+
+withstood:
+  - "The spawned-start qualification removes the closed exception list. The activation probe selected branch creation from detached HEAD or base and adoption or rename from a topic branch."
+  - "ADR-035 item 7's placement distinction held in the rights probe. An archived owner could edit meta and tasks with no checkout check, while active-placement edits invoked that check."
+  - "The ADR-027 pointer now leads to a holder-specific remedy. The live two-Errand probe returned `arc errand close <uid>`, consistent with rename's admitted kinds."
+  - "D4 now sends late discoveries through the same classification as findings from the closing read."
+
+verdict: "The approved fixes leave material gaps at fold scope. Independent runner, with no session files loaded."

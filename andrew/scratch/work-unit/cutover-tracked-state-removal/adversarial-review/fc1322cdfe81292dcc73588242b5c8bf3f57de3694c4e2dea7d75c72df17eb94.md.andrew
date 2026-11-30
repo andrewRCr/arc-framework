@@ -1,0 +1,67 @@
+findings:
+  - title: 4.3.b leaves an e2e case that runs the checkpoint's `--regenerate-roadmap` continuation, and no Group C step runs the e2e tier
+    severity: major
+    locus: Task 4.3.b "Tests:" list; Task 5.6's gate list; Success Criteria "All quality gates pass"
+    evidence: At both 9d7f885774 and 8dcf8562e3, `scripts/integration/checkpoint.ts` (around L1396) still emits remedy argv `arc base merge --expected-base … --expected-head … --regenerate-roadmap` for `reconcile-regenerable`, and 4.3.b keeps that emitter as dormant code. In `__tests__/e2e/integrate-base-movement.e2e.test.ts`, the case "offers a reconcile for an advance over the regenerable projection alone" (the first of the two cases with that name, ~L449–481) calls `takeContinuation` → `runArc(argv)`. It expects `{ state: "merged", nextAction: "run-quality-gates" }` and a `ROADMAP.md` with no conflict markers. `builtCliEnvironment` (`__tests__/e2e/helpers.ts`) sets `ARC_IN_REPO_STORE=1` by default, so the dormant checkpoint does run. The file contains only `reconcile-regenerable`, not `regenerate-roadmap` or `regenerable-refused`. In `.arc/system/arc-checks.yml`, `test:e2e` is `gate: merge, ci_only: true`, and `test:e2e:local` selects only e2e files that changed.
+    rationale: Once 4.3.b removes the option and the remedy application, Commander rejects the argv. The case then fails in CI's E2E job (which `ci-ok` counts) from 4.3's commit onward. Type checks won't catch it, and neither will the notes' search for removed names. 5.6 runs the integration tier but not e2e, and the quality-gates criterion names no e2e tier. Notes § Removal rules ("a CLI test that drove a removed option under the in-repo override loses that case") say the continuation step and its merged/ROADMAP assertions go in 4.3.b. 5.6 should name the e2e tier, or say explicitly that CI is its only e2e check.
+    fails: grounding propagation (the test list for a removed option is incomplete); test-strategy gap; ordering (4.3's commit cannot pass the e2e tier)
+
+  - title: 5.2.a misses the coupling-audit manifest entry for the deleted lane-attestation workflow
+    severity: major
+    locus: Task 5.2.a "`.github/workflows/arc-lane-attestation.yml` and what only it runs"; notes § Removal mechanics, the list of path-keyed registries
+    evidence: In `packages/arc-framework/audits/coupling-blast-radius/manifest.json`, `corpus.repoRootDelta` lists `.github/workflows/arc-lane-attestation.yml`. `collectCorpus` → `selectCorpusPaths` (`src/lib/coupling-audit/corpus.ts`) throws `Missing tracked corpus path: <path>` for any exact-delta path that `git ls-files` doesn't return. `integration/audit-coupling-blast-radius.test.ts` "keeps the checked-in tooling corpus runnable" runs `collectCorpus` on that manifest against the repository.
+    rationale: Deleting the workflow fails that integration case and `npm run audit:coupling`. The manifest is named neither in 5.2.a nor in the notes' registry list. `test:changed` selects by import graph and the integration tier is `ci_only`, so the break first shows at 5.6 or in CI. (5.2.b does name the coupling audit's `surface-classifier.ts` entry, but not this manifest.)
+    fails: propagation — a governed path registry the removal never reaches
+
+  - title: The planning-lane script tests are not in 5.2.a, so 5.2's commit can fail the integration tier
+    severity: major
+    locus: Task 5.2.a "Tests:" vs Task 5.3.a "the lane cases in `classify-change.test.ts`"
+    evidence: 5.2.a removes `classify-change.sh`'s `planning-lane` command and `arc review planning-lane`. Two tests still drive them. First, `integration/classify-change.test.ts` `describe("classify-change.sh planning-lane")`: three cases using `ARC_PLANNING_CLI` / `npx arc review planning-lane`. Second, `integration/decompose-v3-repository-plan.test.ts` "keeps local and hosted exact-ref verdicts aligned for generic transition records", which spawns both `arc review planning-lane` and `classify-change.sh planning-lane` under `useInRepoStore()`. 5.2.a lists neither. 5.3.a's "lane cases" can be read to cover the planning-lane describe, which would defer it past 5.2.
+    rationale: As written, 5.2's commit leaves four integration cases failing. The decompose case sits in the old decomposition machine's suite, and § 1 exempts that machine's references, so an implementer could keep a case that drives removed surfaces. Naming both in 5.2.a fixes the order.
+    fails: ordering and dependency; test-strategy gap
+
+  - title: Two tests added on cutover-flip after the basis commit break under 4.1 and 4.3 and are not in the lists
+    severity: minor
+    locus: Task 4.1.b's shared tests; Task 4.3.b's "entries in …" list (codebase drift 9d7f885774..8dcf8562e3)
+    evidence: Both files exist at 8dcf8562e3 but not at 9d7f885774. `integration/pre-commit-state-deletion.test.ts` "selects the cohort check for a staged planned meta" expects the shipped hook to print "Cohort-consistency validation", so it fails after 4.1.a. `integration/store/projection/tracked-state-hooks.test.ts`'s `HOOK_COMMANDS` includes `{ path: ["hook-remedy-roadmap-conflict"] }`; its `recordAction` throws "No registered command for …", so it fails after 4.3.b.
+    rationale: Task 1.1 re-measures at the flip's landing, and a search for removed names finds both files, so this is minor. However, 1.1.b's re-measure only names CLI-spawning tests and tests that pass removed options, not tests that run the hook or list registered commands. Recording both now in 4.1.b and 4.3.b avoids depending on that reading.
+    fails: codebase drift
+
+  - title: 4.1.b leaves `buildCohortMembership` reachable only from its own tests
+    severity: minor
+    locus: Task 4.1.b "with `lib/active/cohort-live-context.ts` and the parts of `lib/active/cohort-consistency.ts` only it reaches"
+    evidence: `buildCohortMembership` (`lib/work-unit/lifecycle-membership.ts`) has one production caller, `cohort-live-context.ts` L46, which 4.1.b deletes. Its doc comment says "the cohort-consistency live context consumes". 4.1.b edits that file's comments but keeps the function. `noUnusedLocals` does not flag exported symbols.
+    rationale: § 1 removes "the code reachable only through it". Two engineers could reasonably differ on whether this function and its `lifecycle-membership.test.ts` block go.
+    fails: propagation (the "only it reaches" set is incomplete)
+
+  - title: The hooks README keeps descriptions of task-list and meta co-staging checks that 4.1.a does not reach
+    severity: minor
+    locus: Task 4.1.a "The hooks `README.md`, both copies: the removed checks' text"
+    evidence: The `githooks/README.md` pre-commit warnings list "Task list staged with completions but sibling meta file not co-staged (maintainer only)". The commit-msg warnings list "Meta file not advanced when committing a completed parent task (derived from the staged task list's directory)". No hook or `lib/commit-check` code implements either (searched for "co-staged", "not advanced", "sibling meta").
+    rationale: These lines describe checks over staged state paths that the change claims are gone. 4.1.a's scope ("the removed checks' text") won't remove them, which leaves residue against Goal 6.
+    fails: none of the grounding claims; it is a coherence and propagation residue
+
+  - title: Test-list residue in 4.4.b and 5.3.a
+    severity: minor
+    locus: Task 4.4.b "Tests:"; Task 5.3.a "Tests:"
+    evidence: In `unit/status/roadmap-regeneration-assert.test.ts`, the `resolveStagedTransitionOverlays` cases are not listed in 4.4.b; type checks will catch them. In `review-gate-workflows.test.ts`, "pins the focused ARC contract slice and light-only CI invocation" pins exact job `if` strings containing `needs.classify.outputs.lane == 'reviewed'` for the e2e, portability, integration, and store jobs. 5.3.a names only "the assertion of the lane call" (L57).
+    rationale: A search finds both and they are in files the list already touches, but each will fail at its task's commit until updated.
+    fails: test-strategy gap (low materiality)
+
+  - title: Success criterion on the window's tooling omits the provenance field that task 2.1 keeps
+    severity: minor
+    locus: Success Criteria, "Nothing of the window's tooling remains … but the sealing guard's reach to `arc user load`"
+    evidence: Task 2.1's goal and spec § 2.8 keep `ComposedLifecycleIndexResult.provenanceBySlug` (`lib/work-unit/composed-lifecycle-index.ts`). The criterion names only the sealing guard.
+    rationale: Read literally, the criterion fails at verification. It should name the kept field, as 2.1 does.
+    fails: missing acceptance-criteria precision
+
+withstood:
+  - The one-commit set in 4.3.b (D6) is complete for the type checks. It covers the hook block; `hook-remedy-roadmap-conflict` in `cli.ts`, `command-input-registrations.ts`, and the script; the library; base merge's `conflictRemedy`, `baseRegenerateRoadmapPolicy`, and the `regenerable-refused` arm; and both `satisfies Record<BaseMergeResult["state"],…>` maps. After 4.1, `pm_mode`'s last reader is the remedy block. `run_arc_cli` and `tsx_loader` still serve frontmatter and neutrality.
+  - 4.1.a's claims about hook variables hold: `arc_role` is read only by the contributor notice and the three removed checks, and `skip_source_only_check` only by the three removed script checks. The two hook copies are identical at the basis.
+  - 4.4.c's claims about sole users hold. Every other `ROADMAP_PATH` is a module-local constant. `renderRoadmapFromIndexViewResult` keeps `commands/rename.ts` and `executor-context-status.ts`. The order 4.1 → 4.3 → 4.4 keeps type checks passing.
+  - 4.2's list of key sites is complete. A configuration that still holds a removed key draws the "Unknown key" warning in `validate.ts`.
+  - 4.4.a: `writeArcGitattributesBlock`'s only caller is `lib/setup.ts`. `arc join` reaches the installer through `configureGitIntegration`, and `arc update` calls it directly.
+  - Phase 5 order is safe: `classifyPlanningLane`'s only callers (`handlers/review.ts` and `planning-grooming-command.ts`) leave in 5.1 and 5.2, before 5.3 removes it.
+  - The segment structure follows the formatting strategy: Phase 2 opens with `replication through Phase 5`, Phase 5 carries the exit criterion, 5.6 is the closing verifier, and Phase 6 is the single terminal task. The task criteria map onto the spec's criteria 1–8.
+
+verdict: Not ready. In Group C (Phases 4, 5, 6 and the Success Criteria), checked by source-grounding at artifact scope against 9d7f885774 with drift to 8dcf8562e3, three major gaps (the 4.3.b e2e continuation, the 5.2.a coupling-audit manifest entry, and the 5.2.a planning-lane script tests) break the e2e or integration tier at their task commits. Runner: independent; no session files loaded.

@@ -1,0 +1,248 @@
+```yaml
+findings:
+  - title: "The new task-numbering account is false: the store already refuses a numeric third-level task id, so the rule is not hook-only, nothing moves to cutover-tracked-state-removal, and the § 17.3 residual does not exist"
+    severity: major
+    locus: >
+      § 1.1, after-version lines 114-116 ("task numbering once `cutover-tracked-state-removal` moves it (§ 17.2)");
+      § 17.2 "Lifecycle hook checks", lines 1707-1708 ("The task-numbering format rule runs only in the hook
+      (`CHECK[task-numbering]`) and takes its surviving home in `cutover-tracked-state-removal`"); § 17.3, lines
+      1729-1730 ("a task list written through the store is not checked for a numeric third level").
+    evidence: >
+      - The store already enforces the rule. `ParentTaskIdSchema` (`lib/task-list/scanner.ts:10-14`) refines away
+        "Numeric third task-id segments". `parseTaskBody` (`scanner.ts:237`) applies it to both parent and subtask ids.
+        A failure becomes a `task-list-malformed` diagnostic (`scanTaskListSegmentation`, `lib/task-list/segmentation.ts:124-135`).
+        `checkTaskListSegmentation` (`lib/store/kinds/task-list/shape-rules.ts:31-38`) then refuses the write as
+        `task-list.segmentation`.
+      - That check runs on every task-list write: `TASK_LIST_REGISTRATION` → `checkTaskListRecord`.
+      - An existing test covers it: `__tests__/unit/lib/store/kinds/task-list/shape-rules.test.ts:21-22`, "refuses new
+        numeric third-level task grammar".
+      - The one gap: `diagnosticIdentity` (`shape-rules.ts:55-57`) reduces `task-list-malformed` to its bare code. A list
+        that is already malformed therefore admits a further bad id (test line 41, "change a legacy malformed scanner
+        error").
+      - The hook is the weaker check. Its exact pattern `^\s*- \[[x ]\] \*?\*?[0-9]+\.[0-9]+\.[0-9]+`
+        (`.arc/system/.internal/githooks/pre-commit:265`) matched only an unbackticked legacy line in a probe. It does not
+        match the canonical `` - `[ ]` **1.1.1 …** ``, which is the form task lists in this repo use.
+      - The upstream chain agrees with the source:
+        - `draft-cutover-tracked-state-removal.md` lines 59-61 name `task-list.segmentation` as the surviving write check.
+          Line 46 retires `hooks.task_numbering`. Nothing there "moves" the rule.
+        - `cohort-state-storage.md:307` says the rule moves into a record-family parser (`storage-seam`).
+        - The spec's own § 8.14 (lines 946-948) says the task-list write check covers task lists through
+          `checkTaskListSegmentation`.
+      - Aside, same new bullet: the meta list (`meta.field-block`, `meta.stage`, `meta.design-entry`, `meta.cohort`)
+        leaves out `meta.prepare-tasks` (`lib/store/kinds/meta/lifecycle-rules.ts`). That rule carries the hook's
+        prepare-work-unit task-list check (`scripts/validate-meta-spec.ts:218-236`).
+    rationale: >
+      This fold added three false claims about shipped behavior. They give a sibling unit an obligation its draft does not
+      record and that the source already meets, and they disclose a residual at the window that does not exist. Two
+      engineers would differ: one builds a new numbering check in cutover-tracked-state-removal, the other deletes the
+      hook check as that draft plans.
+
+      Correction:
+      - say the rule already runs as `task-list.segmentation` through `ParentTaskIdSchema`, except where the prior list was
+        already malformed;
+      - drop the "moves it" clauses and the § 17.3 residual;
+      - add `meta.prepare-tasks` to § 17.2's list.
+    fails: "behavioral grounding (false claim about shipped write checks); propagation (contradicts § 8.14, the tracked-state-removal draft, and register row 307)"
+
+  - title: "§ 4.10's new rule refuses the at-cap decomposition's own terminal batch whenever the origin has a member section, and the spec never reaches that verb"
+    severity: major
+    locus: >
+      § 4.10, lines 455-461 ("a section a removed member left refuses the record's next write, by hand or by a verb, until
+      it is removed"); § 7.6, lines 627-629; § 8.8, lines 868-870; § 9.9, lines 1152-1155 ("a representative real cut
+      showing the shipped properties without post-transition repair").
+    evidence: >
+      - For an at-cap placement, `terminalFanout` (`lib/decompose/terminal-records.ts:41-61`) puts a `recordPut` of the
+        origin's own parent cohort document into the terminal writes.
+      - `applyDecomposeRetirement` (`lib/decompose/retirement.ts:33-38`) submits those writes as `additionalWrites` in the
+        same store transition that removes the origin's meta. The removal is shown by `removal-edges-rule.ts:62`: verb
+        `decompose` with `next === undefined`.
+      - `writeCohortFanout` (`lib/store/kinds/cohort/fanout-writer.ts:7-22`) only appends a marked block. Its heading
+        `` ### `origin` decomposition fan-out `` falls outside the member-section grammar. Nothing removes the origin's
+        `` ### `origin` `` section.
+      - `strategy-work-organization.md` lines 384-389 send every at-cap WU (one in a two-segment cohort) down this lateral
+        arm.
+      - This repository's two-segment cohorts carry per-member sections: `cohort-storage-cutover.md` has 7 (one per
+        member), `cohort-storage-projection.md` 5, `cohort-decompose-core-hardening.md` 1. I checked this by extracting
+        `## Members` headings at HEAD.
+      - The batch's resulting state keeps the origin's section and drops the origin. Under § 4.10's rule the
+        decomposition's `--finish` refuses, however "names" is read. Extraction keeps the origin and is unaffected.
+    rationale: >
+      § 4.10 reasons about verbs ("`arc rename` … leaves none"; a removed member's section refuses "the record's next
+      write"). It misses the one verb that removes a member and writes that member's cohort record in the same batch, so
+      the verb refuses itself.
+      - Neither § 8.8's rewritten workflow nor § 7.6's tests name the case.
+      - § 9.9's representative cut may hit it.
+
+      Two engineers would build different things: one makes the fan-out drop the origin's section or fold it into the
+      provenance block; the other leaves a refusal that needs a manual pre-step.
+
+      Correction:
+      - settle it in § 4.10: the terminal batch removes or converts the origin's section, or the rule exempts it;
+      - add a § 7.6 case, or name the pre-step in § 8.8.
+    fails: "new failure (broken mechanism on a shipped verb path); propagation (a governed site of the new rule never reached)"
+
+  - title: "S2R2-4 closes only for checkouts merged after the window tooling: the quiesce's descent condition still keys on the sealing guard's merge, not the load seal's"
+    severity: minor
+    locus: >
+      § 1.3, lines 141-142 ("a checkout not descending from the sealing guard's merge") against lines 163-165 ("so every
+      pre-flip build refuses a load once the registry ref exists"); § 12, lines 1404-1406 ("so the pre-flip build each
+      checkout runs until its own merge of `main` refuses a load").
+    evidence: >
+      - `draft-cutover-window-tooling.md:82-83` keys the condition on `a61e24716a`, the guard's merge (PR #1287).
+      - At `origin/main`, `commands/user/save-load.ts` calls `refuseWriteIfStoreImported` only at :120 (save) and :250
+        (rename workspace). `runUserLoad` (:288) has no guard; the seal arrives later, with the tooling.
+      - Each checkout runs its own build (§ 3, line 270, `node_modules/.bin/arc`; the tooling draft's § Context: "Each
+        checkout runs its own build").
+      - Nothing requires every live branch to merge `main` after the tooling lands: the quiesce conditions in § 1.3 and
+        § 10.1 do not.
+    rationale: >
+      A checkout whose branch merged `main` between #1287 and the tooling's landing passes the quiesce while running a
+      build with an unsealed `load`. That is the hazard S2R2-4 was meant to close, so § 1.3's "every pre-flip build" and
+      § 12's "each checkout" overstate the fix. § 13.1's first residual (lines 1448-1451) still covers it generically, so
+      the grade is minor.
+
+      Correction: key the descent condition, and "its build carries the guard", on the commit that adds the load seal (or
+      the tooling's merge).
+    fails: "closure (S2R2-4 partial); propagation (§ 1.3's quiesce condition not reached by the fix)"
+
+  - title: "§ 10.6 now orders the branch step's deletion after the Owner's confirmation, which can only follow that deletion"
+    severity: minor
+    locus: >
+      § 10.6, lines 1315-1328: "is re-applied once a checkout on the flip build claims the unit — … (steps 5 and 7)" …
+      "The Owner then confirms the range re-applied to the window tooling's close" … "The step then deletes every tracked
+      file".
+    evidence: >
+      - Re-application needs steps 5 and 7, which follow step 1, this branch step (lines 1341-1361).
+      - The flip build refuses to open a store in a checkout whose `HEAD` still tracks state (§ 3.2, lines 304-322), so
+        no claim, and no re-application, can precede the deletion.
+      - The fix inserted "The Owner then confirms…" between the deferred re-application and "The step then deletes". The
+        "then … then" chain now reads compare → re-apply → confirm → delete, which is circular.
+      - § 10.7 (lines 1365-1371) places the confirmation correctly, at the close.
+    rationale: >
+      A runbook author following § 10.6 literally would hold the deletion until confirmation and deadlock. A careful
+      reader recovers the intent from § 10.7, so the grade is minor.
+
+      Correction: say the deletion follows the comparison, and the confirmation follows re-application at the close.
+    fails: "new failure (sequencing contradiction introduced by the S2R2-1/S2R2-2 text)"
+
+  - title: "§ 4.10 does not say whether a former name counts, and the two rename paths it cites turn on that"
+    severity: minor
+    locus: >
+      § 4.10, lines 456-460 ("a slug that is no work unit … whose `Cohort` field names that cohort"; "so a rename leaves
+      none").
+    evidence: >
+      - Member rename:
+        - `planRenameMemberHeading` (`lib/store/rename-member-heading.ts:24-47`) returns `rewrite: false` and only
+          suggested edits when another holder with the same current name or alias holds the cohort.
+        - `renameMutation` (`lib/store/lifecycle-rename.ts:271`, unchanged at `origin/main`) then leaves the old heading.
+      - Cohort rename:
+        - `prepareMembershipWrites` (`lib/store/cohort-rename.ts:117-140`) keeps ambiguous and disagreeing holders' Cohort
+          paths unrewritten (`reportAmbiguousHoldings`, `reportDisagreeingPaths`).
+        - It does so in the batch that rewrites the cohort document.
+      - Holdings already resolve "across current and former path segments" (`lib/store/kinds/cohort/holdings.ts:1`;
+        `observeAllHoldings`).
+    rationale: >
+      The two readings give different results.
+      - Literal current-name reading: `arc rename <cohort>` refuses its own batch wherever a retained holder has a
+        section, and a member rename's kept heading becomes an orphan. "so a rename leaves none" is then false.
+      - Holdings-based reading: both admit.
+
+      Correction: define the rule over `observeAllHoldings` (current and former names), say whether a heading may match a
+      member's former name, and add a § 7.6 row.
+    fails: "behavioral grounding (rename claim holds only under one reading); new failure (under-specified rule at the verbs it cites)"
+
+  - title: "Sweep gaps the fixes left"
+    severity: minor
+    locus: >
+      - § 1.2, lines 122-125 ("only the window's pre-flip machinery can sit inert on `main` … so that machinery is a
+        prerequisite unit");
+      - § 9.1, lines 999-1003;
+      - § 15, lines 1573-1575 ("The window closes only once no checkout reports a withheld file … stops the window");
+      - § 13.1 residuals, lines 1447-1458, and § 17.3;
+      - § 9.3 perturbation 6, lines 1067-1070;
+      - § 16, line 1588 ("Every decision this spec settles").
+    evidence: >
+      - (a) § 1.2 vs the prerequisite's new scope: the prerequisite now also carries comparisons after the merge, the
+        close and the load seal (Introduction lines 47-50; § 1.3 lines 149-165). § 1.2 still justifies the split by
+        "pre-flip machinery".
+      - (b) § 9.1's Stage 1 vs the close:
+        - § 9.1 adds the comparisons after the merge to Stage 1, "the window tooling's verification", but not the close.
+        - Perturbation 6 exercises only the unconfirmed-range refusal.
+        - The close's refusal before the flip's head is on `main`, which protects the hold the abort restores from, is
+          exercised nowhere. So is its tracked-file refusal.
+      - (c) The withheld-file condition is Owner procedure but not listed as such:
+        - § 10.7 makes "no withheld file" Owner procedure ("The Owner runs it once…"), and the close does not check it.
+        - § 15 still says such a file "stops the window".
+        - § 13.1 and § 17.3 name range confirmation as Owner-held, but not this condition.
+        - Perturbation 6 runs the close while a withheld file exists.
+      - (d) § 16 gives no disposition for § 4.10's new `cohort.member-sections` rule.
+    rationale: >
+      Each passage now states a rule the fixes changed, or omits one they added. A reader of § 15 would expect the tooling
+      to stop the window on a withheld file. A reader of § 9.1 would expect the close to be verified before the window.
+
+      Correction:
+      - reword § 1.2;
+      - add the close's refusals to Stage 1's account;
+      - name the withheld-file condition among the Owner-held residuals, or have the close check it;
+      - place § 4.10 in § 16.
+    fails: "propagation (sweep incomplete for S2R2-2, S2R2-4 and § 4.10)"
+
+withstood:
+  - "S2R2-1 closes. The route split matches the source:"
+  - "- `checkTaskListClose` reserves close and defer, with remedies naming `arc release commit --close`, `arc task close` and `arc task defer`."
+  - "- `checkMetaVerbOwnedField` reserves creation, removal, State, Class, Current Workflow, Owner and pause, with remedies naming `arc handover`, `arc pause`/`arc resume` and 'the lifecycle or Class verb'."
+  - "- `handleAttest` writes the Candidate and boundary (`writeStoredAttestation` → `prepareSubmissionBoundaryPut`)."
+  - "- Every named verb is registered in `cli.ts`, and write-back § 8.1 lets anyone edit cohort documents and the project inbox."
+  - "Perturbation 6's sequence works. `Blockers` is a hand-editable narrative field outside the verb-owned set (`meta/projection.ts:88`). Refresh and write-back skip withheld files (projection-worktrees § 2.5), so saving the meta in a checkout holding withheld personal files proceeds."
+  - "A late task reopen has no verb route, but it refuses loudly ('add a new task'); not material."
+  - "S2R2-2 closes. § 1.3, § 10.7, § 13.1 (enforced-by and residual), § 17.3, perturbation 6, the Introduction and the Non-Goals agree. 'The flip's recorded head' is defined by § 1.3's record and recompute."
+  - "S2R2-3 closes. § 11 exempts § 10.6's comparisons and § 15 limits the gate to the three personal removals. Every other 'stops the window' passage (lines 60, 67, 151, 1392) concerns pre-merge stops or failed post-merge steps."
+  - "§ 4.10's grounding holds apart from the findings above:"
+  - "- The quoted strategy sentence is accurate (`strategy-work-organization.md` 324-325)."
+  - "- `checkCohortDocument` holds purpose, parent, open-members, remove-holdings, archive-closeout and rename, and no member-section rule."
+  - "- The hook's condition (c) runs only over staged planned cohort records and counts completed members (`validate-cohort-consistency.ts`, `cohort-consistency.ts:261-271`). No CI or `arc-checks.yml` step runs it."
+  - "- No tracked cohort record has an orphan section: all 21 checked at HEAD."
+  - "- Store abandon writes no cohort record (`reportEmptyCohorts` only). Archive closeout and `arc cohort close` leave members' Cohort fields as they are. v3 creation writes cohort documents without member sections."
+  - "S2R2-4's grounding holds: `runUserLoad` has no guard at `origin/main`; `resolveUserSurfaceResolver` roots identity-global files at the primary (`lib/user-surfaces.ts:110-122`); `integration/store-imported-seal.test.ts` exists."
+  - "Perturbation 4's repair is coherent with § 13.4: merging the passed-over copy into the selected one makes it an ancestor, which the check admits."
+
+verdict: >
+  Fix check, fold scope.
+  - S2R2-2 and S2R2-3 close.
+  - S2R2-1 closes. The fix's text adds a sequencing contradiction (minor).
+  - S2R2-4 closes only for checkouts that merged `main` after the window tooling lands; the quiesce's descent condition
+    was not moved (minor).
+  - The other approved changes add two major defects:
+    - a false task-numbering account across § 1.1, § 17.2 and § 17.3;
+    - § 4.10's rule refusing the at-cap decomposition's own terminal batch.
+  - They also add three minor gaps: former-name semantics, the stale § 1.2, and the close's Stage 1 coverage with its
+    withheld-file condition.
+
+  Runner: independent. The prompt carried the change account fold scope prescribes, including "all four fixed". I treated
+  it as a claim and checked it at source.
+
+  Author-side session files loaded: none (no SESSION-NOTES or WORKING-MEMORY).
+
+  Files under `.arc/user/` opened:
+  - the prompt 793dd2e9…;
+  - the prior report aab304e0…;
+  - both kept versions, 42324fdb… through `diff` only, and a63c29e2… through the byte-identical
+    `.arc/active/spec-cutover-flip.md` (`cmp`).
+
+  One early `grep -r` from the repo root, restricted to json, yml, yaml, sh and pre-commit files, walked `.arc/user/`. Its
+  output had no `.arc/user/` hits.
+
+  Coverage:
+  - read in full: the after spec, the version diff, the prior report, source-grounding, and both briefs;
+  - read in part: the window-tooling draft (lines 60-130 and 252-265), the tracked-state-removal draft (40-70 and
+    135-160), projection-worktrees (382-425 and 516-560), write-back § 8.1, the strategy (318-330 and 379-404), and
+    `cohort-storage-cutover.md` (Coordination, the tooling section, row 131, and its diff against `origin/main`);
+  - grep only: the design draft, `cohort-state-storage.md`, and the in-repo-removal draft;
+  - rename sources re-read at `origin/main`.
+
+  Limitations:
+  - The window-tooling spec is unreadable here, so perturbation 4's "the check's remedy", Stage 1's stand-in branch, and
+    the close's own tests rest on it.
+  - The cohort's `_Exposes:_` for `cutover-window-tooling` at HEAD still lacks the comparisons after the merge, the
+    close, and the load seal.
+```

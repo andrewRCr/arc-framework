@@ -1,0 +1,100 @@
+findings:
+  - title: A successful second sync can leave the new owner unpublished
+    severity: major
+    locus: "§ 6, Locus and handover, publication before release"
+    evidence: >-
+      At `39fc82b396`, `runHandover` writes `Owner` locally and `handleHandover` reports success
+      (`lib/work-unit/verbs/pause-handover.ts:103–117`, `handlers/lifecycle-collaboration.ts:75–82`).
+      The ref backend can return `no-remote` with an empty publication list
+      (`lib/store/ref/designation-first.ts:41–45`, `lib/store/ref/push.ts:104–109,149–156`).
+      `runStateLeg` maps that to a non-failing push `noop` (`handlers/sync-state-leg.ts:53–83`).
+      A probe of those paths with `origin` designated `off` and the branch leg skipped returned
+      exit code 0 for both syncs. The sender had the new owner and the recipient still had the old one.
+    rationale: >-
+      A sender can satisfy the specified sync check, release the checkout, and confirm a transfer
+      the recipient cannot start. The sender's release condition needs evidence that the owner
+      change reached the shared state store.
+    fails: "Closure and behavioral grounding."
+
+  - title: Both handoff workflows still direct release before ownership publication
+    severity: major
+    locus: "§ 6, Locus and handover, and Non-Goals"
+    evidence: >-
+      At `39fc82b396`, `.arc/system/workflows/arc/session-lifecycle/session-handoff.md:88–91`
+      and `packages/arc-framework/arc/system/workflows/arc/session-lifecycle/session-handoff.template.md:88–91`
+      tell readers to sync the handoff, run `arc handover`, and free the checkout. They link to the
+      strategy, but neither includes its new publication step. The RFC assigns that step to the
+      strategy and limits workflow edits to three unrelated phrases.
+    rationale: >-
+      A reader following the workflow can still release with the owner change local. Both installed
+      instructions need to require the same publication check before release.
+    fails: "Propagation and completeness."
+
+  - title: The partial Errand failure text overstates what remains in the queue
+    severity: minor
+    locus: "§ 3, Starting from an inbox"
+    evidence: >-
+      At `39fc82b396`, `prepareErrandAdoption` prepares a queue write only for an observed matching
+      reference (`lib/inbox/errand-adoption.ts:31–44`). `setErrandQueue` can replace the whole queue
+      (`lib/inbox/queue.ts:31–46`). `completePartialQueueDrop` returns an error on refusal without
+      rereading the queue (`handlers/errand-entry-storage.ts:42–46`). A probe with an intervening
+      queue replacement and the ref backend's `lock-held` refusal (`lib/store/ref/write.ts:75–81`)
+      returned `error` after provisioning while the reference was already absent.
+    rationale: >-
+      The refusal leaves the Errand open and establishes that its queue write failed. The reference's
+      presence depends on the queue's current state. An entry that was never queued needs no drop.
+    fails: "Behavioral grounding of the revised partial-start outcome."
+
+  - title: The notes-removal capture is checked after its amendment deadline
+    severity: major
+    locus: "§ 5, final paragraph, and § 8, conditional ownership"
+    evidence: >-
+      At `39fc82b396`, `activate-work-unit.md:19,29–57` checks targeted captures after task generation
+      and can fold them into an existing task list. Both copies of `generate-tasks.md` lack that inbox
+      check at entry and finalization. On `origin/plan/cutover-notes-removal`,
+      `meta-cutover-notes-removal.md:15–20` points to task generation once the named flip tasks close,
+      and `spec-cutover-notes-removal.md` D6 still assigns the strategy rewrite to documentation.
+    rationale: >-
+      The notes-removal unit can write and finalize its task list under its current plan before the
+      capture reaches an Owner pass. The transfer needs a decision at that unit's task-generation
+      entry to meet the stated deadline.
+    fails: "Closure and propagation of the pre-task-generation ownership transfer."
+
+  - title: The closing read omits the required cohort record for shared contract changes
+    severity: major
+    locus: "§ 4, first closing-read bullet"
+    evidence: >-
+      `.arc/backlog/planned/state-storage/cohort-state-storage.md:114–126` requires a later member
+      changing the shared contract to describe the change in its spec and record it as a dated change
+      in the cohort. The RFC's own example exercises the distinction. `spec-storage-contract.md` D10
+      excludes abandoned items from the archive, `spec-seam-locus.md` § 8 explicitly places abandoned
+      Errands at `completed`, and a probe of `prepareMutation` at `39fc82b396` returned that placement.
+      `archiveWrites` includes it in the quarter archive (`lib/store/ref/write-archive.ts:65–68,168–170`).
+      The parent's Shared contracts section has no dated entry for that change.
+    rationale: >-
+      One reader can treat the shipped spec and matching code as resolving the conflict, while
+      another must ask the Owner how to settle the unrecorded contract change. The closing read needs
+      to check the cohort record before treating the later decision as controlling.
+    fails: "Closure and propagation of the shared-contract amendment rule."
+
+  - title: The archive prerequisite is checked against a head that can precede it
+    severity: major
+    locus: "§ 2, archive prerequisite, and § 9, landed-head checks"
+    evidence: >-
+      The fold adds the ‡ marker to read-only archive and `arc edit`, so § 9 checks both against the
+      cutover's landed head. `spec-cutover-flip.md` § 1.3 and `spec-projection-team-scale.md` § 1.4
+      explicitly allow the archive change to land after the flip. At `39fc82b396` there is no `arc edit`
+      registration, and a staging probe left an unprotected archive file at `0644`. The archive ref
+      registers the command and the same probe produced `0444`. The documentation meta and the
+      cutover cohort's documentation member still list only `cutover-flip` as the dependency.
+    rationale: >-
+      In the allowed flip → archive → documentation order, the archive can already be live on `main`
+      when the documentation build starts, yet the prescribed check still fails at the historical
+      flip head. Record the prerequisite in the plan and check the combined build base that contains it.
+    fails: "Behavioral grounding and propagation of the revised rollout."
+
+withstood:
+  - The owner-only explanation was removed. At the flip ref, `releaseAuthority` permits the outgoing developer to release a valid work-unit checkout once the recorded owner has changed.
+  - Success Criterion 6 now tracks the notes capability at landing. The flip still guards notes push and load through `refuseWriteIfStoreImported`, and the notes-removal design deletes those commands while retaining the lock.
+
+verdict: "No. At fold scope, the fixes leave gaps in handover publication, partial Errand failure wording, removal timing, ADR authority, and archive verification. Runner independent. No session files loaded."

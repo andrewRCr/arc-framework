@@ -1,0 +1,138 @@
+You are performing one fresh adversarial-review pass.
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` carry that context; read them only at paths this prompt names.
+
+Work read-only. Do not edit, create, move, or delete any file outside your own reasoning, and run only read-only
+commands (`cat`, `sed -n`, `diff`, `grep`/`rg`, `find`, `wc`, `git show`, `git log`, `git grep`, `git for-each-ref`,
+`git ls-remote`). Do not run `npx arc`, `npm`, builds, or tests.
+
+Rubric:
+
+This is a fix check on a planning `spec` (ARC's `create-spec` stage, form `detailed`·RFC): an independent review of
+the changes made in response to a review pass, judged on four axes:
+
+- **closure** — does each fix resolve its finding?
+- **behavioral grounding** — `source-grounding` at `fold` scope, probe-backed: every claim the changes make about code,
+  files, refs, records, host configuration, or upstream work holds at source.
+  `/home/andrew/dev/repos/github.com/andrewRCr/arc-framework.cutover-tracked-state-removal/.arc/system/methods/source-grounding.md`
+- **propagation and completeness** — `source-grounding`'s sweep: each changed rule, term, or decision is carried
+  everywhere the spec states or depends on it, and nothing the change touched is left inconsistent.
+- **new failure** — did a fix introduce a defect, contradiction, or reader-independence gap?
+
+The spec's own review rubric, for context on what the spec must satisfy:
+`/home/andrew/dev/repos/github.com/andrewRCr/arc-framework.cutover-tracked-state-removal/.arc/system/methods/spec-review.md`
+
+Artifacts (paths — read them directly before forming any finding):
+
+`{WT}` below is `/home/andrew/dev/repos/github.com/andrewRCr/arc-framework.cutover-tracked-state-removal`, the work
+unit's checkout: `origin/main` at `4ff0c8f0a7` merged into `plan/cutover-tracked-state-removal` (head `50d3b993fc`),
+with the spec staged and uncommitted. The flip the spec builds on has not landed; the code on disk still runs the
+in-repo store, with the ref-store paths built behind the store capability.
+
+- The two kept versions of the only planning artifact the change touched (the spec):
+  - before: `{WT}/.arc/user/andrew/.internal/reviewed-versions/cutover-tracked-state-removal/6335146efcbc38110ed565a8130203c10472e67cde1116262273368f238d289d.md`
+  - after (settled; byte-identical to the working spec):
+    `{WT}/.arc/user/andrew/.internal/reviewed-versions/cutover-tracked-state-removal/2b5412183c6b2550d83ed6a811edd90a50c07ad2c8dc6db174935d63e81bf7fc.md`
+  - the working spec: `{WT}/.arc/active/spec-cutover-tracked-state-removal.md`
+- The upstream design the spec crystallizes (unchanged by these fixes): `{WT}/.arc/active/draft-cutover-tracked-state-removal.md`
+- Upstream chain:
+  - `{WT}/.arc/backlog/planned/state-storage/storage-cutover/cohort-storage-cutover.md` (the cutover cohort record and
+    its register shares)
+  - `{WT}/.arc/backlog/planned/state-storage/cohort-state-storage.md` (the storage-coupling register)
+  - `cutover-flip`'s draft at `9a806f48a6` (its in-progress specification is not part of this review):
+    `/tmp/claude-1001/-home-andrew-dev-repos-github-com-andrewRCr-arc-framework-cutover-tracked-state-removal/5eb247cb-dfe1-43c4-8f52-3fa2bf272597/scratchpad/review-inputs/draft-cutover-flip.at-9a806f48a6.md`
+  - sibling drafts: `{WT}/.arc/backlog/planned/state-storage/storage-cutover/*/draft-*.md`
+  - the planning brief: `/home/andrew/dev/agents/arc-framework/pm/pm-briefs/cutover-tracked-state-removal-planning.md`
+  - `RELEASE-GATES`: `/home/andrew/dev/agents/arc-framework/pm/RELEASE-GATES.md`
+- Key files (orientation, not necessarily complete): CLI source `{WT}/packages/arc-framework/src/`, tests
+  `{WT}/packages/arc-framework/__tests__/`, shipped content `{WT}/packages/arc-framework/arc/`, hooks
+  `{WT}/packages/arc-framework/arc/system/.internal/githooks/pre-commit`, CI and CODEOWNERS `{WT}/.github/`, the root
+  `{WT}/scripts/`, ADRs `{WT}/.arc/reference/adr/`, `{WT}/.arc/reference/TECHNICAL-OVERVIEW.md`, the shipped workflows
+  under `{WT}/packages/arc-framework/arc/system/workflows/arc/`; live refs read-only via git in `{WT}`. The host's
+  branch ruleset for `main` can be read with `gh api repos/andrewRCr/arc-framework/rulesets` if `gh` is available to
+  you; otherwise say it was not probed.
+
+Orientation (paths — read them directly before forming any finding):
+
+- `AGENT-BRIEF.ARC`: `{WT}/.arc/reference/briefs/AGENT-BRIEF.ARC.md`
+- `AGENT-BRIEF.PROJECT`: `{WT}/.arc/reference/briefs/AGENT-BRIEF.PROJECT.md`
+
+Read the complete current artifacts, their upstream chain, and the four-axis rubric.
+Derive the change from both kept versions of each touched artifact, then check the
+findings' approved actions and the listed corrections and other approved changes
+against that diff. Attack the change in its whole-artifact context for closure,
+grounding, propagation, completeness, and new failure. The change, not the account,
+is the search frontier. If kept versions are unavailable, scope from the account
+alone and state that limitation in the report.
+
+Prior findings and fixes (the account; context, not the search frontier):
+
+This round checks the repairs made after the previous fix-check round. That round's findings as reported are in
+`{WT}/.arc/user/andrew/cutover-tracked-state-removal/adversarial-review/c6c21fb77539a63018e6cbc761ede9c4f8cb1592b354cb07ad269b497b8d5773.md`.
+Approved actions, each with its locus and what changed:
+
+- R1 (§ 2.10 and SC8 bound deletion by the import report's left-behind list): fix. § 2.10's review-gate bullet now
+  removes each file no code reads once the flip has landed, with the census's run at landing fixing the set, names
+  what stays, and makes the step's own listing the record; § 2.11 adds that reading to the landing census; SC8's
+  review-gate clause follows.
+- R2 (A1's premise false; a changelog exists): fix. D7 names the package changelog and its breaking changes; § 1's
+  point-in-time exemption, Cross-cutting Compatibility, and SC7's exception return to the changelog.
+- R3 (D4's rationale broader than the rule): fix. D4's rationale rewritten to `.internal`'s own meaning.
+- R4 (the widened key check also runs on read and decode): fix. § 2.9 gains a passage on stored keys and a landing
+  check; § 2.11's landing run and SC6 follow.
+- R5 (SC8's witness and the Rollout's rows): fix. SC8's identity-status clause names its actors and adds the import;
+  Rollout names the three rows with their criteria.
+- R6 (SC2's `arc housekeep check`; Goal 5 unconditional): fix. SC2 names the group; Goal 5 carries § 2.7's condition.
+- R7 (SC7's scope covers tests): fix. § 1 gains an exemption for tests that assert a removed surface is absent; SC7
+  follows.
+- R8 (the product-renames sweep undefined): fix. § 3's bullet defines it.
+
+Author grounding corrections: in § 2.10, quarantined disposition records are kept as a stated exception, the removal
+set's members are described as expected candidates, and SC8 keeps the quarantined records by name; D4's paragraph and
+SC8 rewrapped.
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings:
+if the artifact holds up, say that plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the
+artifact is correct, complete, or cleared. Include it only where the absence of a finding
+is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result.
+Do not decide loop state, continuation, or authorization.
+
+Return exactly this report shape:
+
+```yaml
+findings:
+  - title:      # one line
+    severity:   # critical | major | minor
+    locus:      # the specific passage, file, symbol, or diff region at issue
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently
+    fails:      # supplied rubric item it fails, in the review's terms; none with its reason
+
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+
+verdict:        # one line keyed to the fix check, naming the scope (fold), the runner
+                # (author | separation-failure | independent, by source-grounding § Runner), and any
+                # session files you loaded beyond the paths this prompt names
+```
+
+Severity: `critical` — a real correctness defect or gate-breaking gap; `major` — a substantive design, grounding, or
+conformance problem that should resolve; `minor` — coherence residue, wording, or another low-materiality finding.
+
+For each finding, include source-grounded evidence. The primary will verify every
+finding against source before acting on it.

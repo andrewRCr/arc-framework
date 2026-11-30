@@ -1,0 +1,71 @@
+```yaml
+findings:
+  - title: "§ 5 lists the residue refs by name and misses notes-era backup refs the primary clone holds, so Goal 7 and SC10 can pass while a full copy of the old personal notes remains"
+    severity: major
+    locus: "§ 5 (the ref bullets and the 2026-11-17 observation paragraph), Goal 7, SC10, D8"
+    evidence: |
+      Observed on the primary clone (git for-each-ref, read-only):
+      - refs/arc-backup/notes-pre-retirement (1f1d8f1a76): a notes commit, "Notes added by 'git notes add'", dated 2026-07-14.
+      - refs/arc-backup/sync-state-pre-retirement (22024b68ac): "sync-state: write 1f1d8f1a…".
+      - refs/backup/notes-arc-user-andrew-2026-07-06 (81b4b7c045): a notes commit.
+      main:.arc/completed/2026-q3/18_finalize-parallelism/notes-finalize-parallelism.md:723-724 records the first two as "undo anchors" of the notes ref and the sync-state ref, kept local.
+      The only rules that name refs are in § 5's first three bullets: the moved-aside ref, four named refs/notes/* residue refs, and refs/arc/user/<id>/sync-state. Only machine-local files get a general rule ("wherever the notes code wrote it").
+      Separately, the notes code at 8dcf8562e3 writes refs outside refs/notes/. None was present on the primary today:
+      - compaction backups refs/backup/<ref>-compaction-g<N>-created-…: `backupRefFor`, lib/user-sync/compaction.ts:422-427. They are kept 30 days (`COMPACTION_BACKUP_RETENTION_DAYS`, compaction-retention.ts:17) and pruned only by `arc user compact` (`pruneExpiredBackupRefs`, commands/user/compact.ts:347), which this change deletes.
+      - best-effort temp refs refs/arc-sync-temp/<id>_*: `TEMP_SYNC_REF_PREFIX`, sync-status.ts:71.
+      - best-effort temp refs <sync-state ref>__incoming__*: sync-state-merge.ts:147.
+      Context only: ADR-035's 2026-11-14 amendment at the flip commit rests on the moved-aside ref being "the only copy".
+    rationale: |
+      Goal 7 and SC10 test for "a notes ref" and "the sync-state ref". An operator who checks refs/notes and refs/arc/user passes both, while refs/arc-backup/notes-pre-retirement still holds the personal notes history. A mirror or refs/* push would publish it.
+      § 5 is the one irreversible hand step. It needs a decision: either delete notes-era refs outside refs/notes, meaning notes or sync-state snapshots under any namespace plus the code-written backup and temp patterns, or record that the backups are kept. As written, two operators would run different steps.
+    fails: "source-grounding propagation (a list used as the step's rule omits governed refs the source and the live clone show); design-audit failure modes (residue that defeats Goal 7 is neither handled nor accepted)"
+
+  - title: "SC9 searches every tracked file outside docs/, but the census and the reference rule reach a narrower set that omits eslint-suppressions.json, which names about two dozen deleted files"
+    severity: minor
+    locus: "§ 1 References ('It covers … source, tests, the shipped arc/ tree, this repository's .arc/ and .github/, and the root scripts/'); § 6 census reach; SC9"
+    evidence: |
+      At 8dcf8562e3, packages/arc-framework/eslint-suppressions.json has entries for files this change deletes. Examples:
+      - src/commands/user/save-load.ts, push-fetch.ts and sync-status.ts
+      - src/handlers/user-sync.ts
+      - src/lib/user-sync/notes-ref.ts, sync-state.ts, sync-state-ref.ts and compaction.ts
+      - src/lib/session-init/partial-push-marker-surface.ts
+      - __tests__/unit/save-load.test.ts
+      The file is outside every path § 6 lists, and § 6 says "the task list's file lists come from it". SC9's search covers it, and SC9's exemptions do not include it.
+      I checked the other package-level config (tsconfig shard files, test-cost-budgets.json, audits/) and found no hits. The planning-record half of my draft does not apply: TRACKED_STATE_ROOTS (lib/store/selection.ts:15, from projected-roots.ts:8) makes .arc/active, .arc/backlog and .arc/completed untracked after the flip.
+    rationale: "A task list built from the census never lists this file, so SC9 fails at verification, or lint trips on stale suppressions, and the work gets rediscovered late. Widening the census and rule scope to every tracked file outside docs/, matching SC9, closes the gap."
+    fails: "spec-review coherence (the scope the census covers and the scope SC9 checks disagree); source-grounding propagation (a governed tracked file sits outside the sweep's stated reach)"
+
+  - title: "§ 7 says the change is 'verified and ready' before the tracked-state removal lands, which SC5 and the SC preamble make impossible"
+    severity: minor
+    locus: "§ 7, third bullet ('this change builds alongside that one and is verified and ready when it lands, so what remains then is merging main, making the deletions held for it (§ 4), and rerunning the checks')"
+    evidence: |
+      The SC preamble reads "At this change's verified head, with main merged in". SC5 requires that no code in src reads a refs/notes/ ref.
+      Before the sibling lands, the import still reads refs/notes/arc/user/ (lib/store/ref/import/personal-disk.ts:44, personal-recent-notes.ts:13, personal.ts:28). runUserSave, runUserLoad and the note writer and reader are also held (§ 4), so Goals 2 and 4 and SC5 cannot pass.
+      § 5's hand step is tied to "this change's verification".
+    rationale: "The bullet FC2 repaired still says 'verified'. One engineer runs verification before the sibling lands and again after the held deletions; another waits. That changes when § 5's irreversible step runs. Use something like 'implemented and checked', and state that verification, § 5 included, runs after the held deletions."
+    fails: "spec-review coherence (§ 7 contradicts the Success Criteria preamble and SC5)"
+
+  - title: "'The window' is never defined, though § 5's precondition and the sibling's deletion timing rest on it"
+    severity: minor
+    locus: "§ Introduction ('the window moves…'), § Non-Goals ('once the window has run', 'the window's refs and tooling'), § 1 caller classes, § 2.2, § 4, § 5 ('after the window has closed'), § 7"
+    evidence: "The term appears about a dozen times and is never defined or linked. Its established definition is ADR-035's 'quiesce → import → flip window' (adr-035 line 143 at 8dcf8562e3; the flip spec § 10 and § 12). The spec cites ADR-035 only for item 8."
+    rationale: "A reader without planning history cannot tell when § 5 may run or when the import and its suites are gone. One clause defining the term, or citing ADR-035's window, closes it."
+    fails: "spec-review reader independence (a required concept is neither defined locally nor tied to its established definition)"
+
+withstood:
+  - "F1 repair (`-y`): any `yes` value other than `absent` makes interaction forbidden (`resolveInteractionContext`, interaction-context.ts:77-95). Sync reads `confirmation: accept` only at handlers/sync.ts:769 and through the prompter's require-authority path (prompter.ts:40) for `syncNotesPushPromptSite`. `offerStoreDesignation` returns unanswered when interaction is not allowed (store-designation.ts:38). `ExecuteContext.yes` is set (sync.ts:520) and never read. Shipped, CI and source argv compose no `arc sync -y`."
+  - "F2/FC5 repair: the narrow value is passed only by signal-start, signal-plan, signal-errand and `compileCheckoutEntry` (housekeep and context); there is no sixth passer. `compileSyncPrefix` returns at prefix.ts:14, `compileSyncState` skips worktree and base (sync-state.ts:27), and `resetPending` requires `all` (superseded.ts:29)."
+  - "F3 repair, from source: every test outside the import and window suites that calls runUserSave, runUserLoad or the note writer and reader pins a removed leg. That covers the git-executor readNote case, store-pull, store-notes-merge-lock-release, store-imported-seal's notes cases, the sync-store-leg mock, user.test and the notes suites. No suite whose subject survives seeds notes, so D2's caller rule reopens nothing. The sibling's working-copy § 2.7 states the dropped-edge contract. The sibling's meta depends only on cutover-flip, so there is no cycle."
+  - "F4/FC4: `ConfigSessionInitSettingsSchema` is strict (config/status.ts:36). Its only carriers are status/schema.ts:324 (init) and :698 (recover), agenda/schema.ts:113 (`residual.config`) and the `config-session-init` registration. The agenda schema has no other notes-bearing closed enums (surface and id are free strings)."
+  - "D5's 'keeps loading': `ArcConfigSchema` is a looseObject intersected with a key-regex record (config/schema.ts:382-397), so checkout-layout.ts:72 and the arc-config validation surface accept a retired key. `readConfigSettings` reads only known keys, and validate.ts:371 warns 'Unknown key'."
+  - "Persisted strict readers: the audit log is parsed only on append (audit-log.ts:168-184). No source strict-parses a persisted session envelope or config slot back: the compaction seed carries no notes or config slots, and agenda input parses only signals and answers."
+  - "§ 2.8: only `notesPublish` (in-repo/sync-outcomes.ts) produces the five notes-only statuses. `conflict` comes from `transientPublish`. Ref-backend `history-diverged` is a notice kind, not a publish status."
+  - "D4: the wrappers' only outside callers are default-ports.ts:38 and engine-ports.ts:40. The primary clone holds `<common-dir>/arc/user/andrew/.internal/.machine-id`. A clone without one has never written through these ports (the wrappers create the file on first use), so minting a new ID is benign."
+  - "D2's actors: `runStoreActivate` reads no dependency edge. `planStoreDependencyReconcile` discharges an edge only at integrating or shipped (store-dependency-rows.ts:71)."
+  - "Goal 2/SC5: every refs/notes hit in src at 8dcf8562e3 falls in the deletion set or the import. There is no notes refspec or `notes.*` config writer, and the primary's Git config has only `arc.notespush` among notes settings."
+  - "Grounded claims: § 2's counts (33 files/5,816 lines and 20/6,893; about 885 and 174 lines). The Errand marker is read only by its own write and clear path (`partialPushErrand`). spec-storage-contract D15, spec-storage-ref-backend § 11.1/§ 13.2, ADR-035 item 8 on main against the flip, TECHNICAL-OVERVIEW § Customization Surfaces and § Cross-Machine User State, and `filterChangelogRange`."
+  - "§ 4's sealing-guard callers omit the live `trackedStateRefusal` (lib/store/selection.ts:62-65, `storeImportedHere`). § 4's rule already keeps a piece whose last caller no change removes, so nothing built changes."
+  - "Proportionality (assess-design-proportionality): proportionate. It is a pure deletion. The only moves are D4's two callers and the rename workspace move. D3 keeps the lock rather than designing its replacement. D1's dormant-arm surgery is justified because the in-repo removal is a Should that may land after the sweep (cohort Gate B). The narrow-channel rename is minimal."
+
+verdict: "Not ready to approve as written. The design otherwise holds and the pass-1 and fix-check repairs stand, but § 5's residue-ref rule needs a decision first. Runner: independent. The caller supplied the loop's prior findings and approved actions as standard later-pass context; I loaded no author session files (SESSION-NOTES, WORKING-MEMORY). Files read outside the brief: main:.arc/completed/2026-q3/18_finalize-parallelism/notes-finalize-parallelism.md, notes-cutover-flip.md at 8dcf8562e3 (grep only), .arc/system/methods/assess-boundary-fit.md (grep), .arc/reference/strategies/project/strategy-user-notes-concurrency.md, the sibling's meta, and ~/.codex/AGENTS.md. Ungrounded: the 12-checkout and four-backup counts (other clones' .arc/user not inspected), `arc update`'s template handling of arc-config.yml, and the moved-aside namespace, which no artifact names yet. No tests or checks were run; all grounding was read-only Git inspection at 8dcf8562e3, on main, and on the primary clone."
+```

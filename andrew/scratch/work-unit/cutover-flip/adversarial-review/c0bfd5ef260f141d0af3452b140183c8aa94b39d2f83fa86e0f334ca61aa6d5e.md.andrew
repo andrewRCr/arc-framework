@@ -1,0 +1,101 @@
+You are performing one fresh adversarial-review pass.
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` and a meta's session context carry that context; read them only where this prompt
+names them.
+
+Repository root: /home/andrew/dev/repos/github.com/andrewRCr/arc-framework.cutover-flip (a Git worktree on branch
+`feat/cutover-flip`, HEAD `8dcf8562e3`). The CLI package is `packages/arc-framework/`.
+
+Rubric:
+This is a fix check of the repair that followed the second fix-check round over amendments A12 and A13 to the work unit
+`cutover-flip`'s design record, its task list, and its notes. Attack only what the repair changed, on four axes:
+- closure — does each fix resolve its finding?
+- behavioral grounding — `source-grounding` at `fold` scope, probe-backed (`.arc/system/methods/source-grounding.md`);
+- propagation and completeness — `source-grounding`'s sweep;
+- new failure — did a fix introduce a defect?
+The amendment procedure that governs the record's form is `.arc/system/workflows/arc/supplemental/amend-design.md`;
+the task list's revision and preserved-text rules are in `.arc/reference/strategies/arc/strategy-task-list-formatting.md`.
+Severity: critical | major | minor, as defined in `.arc/system/methods/adversarial-review.md` § Severity model.
+
+Artifacts (paths — read them directly before forming any finding):
+- Kept versions as the previous round reviewed them, and as its repair left them (the later is identical to the live
+  file): in /tmp/claude-1001/-home-andrew-dev-repos-github-com-andrewRCr-arc-framework-cutover-flip/85578b9f-65b1-46ba-9599-1ed512fb9098/scratchpad/a12-reviewed/
+    - `spec-fold2.md` → `spec-fold3.md` (live: `.arc/active/spec-cutover-flip.md`)
+    - `tasks-fold2.md` → `tasks-fold3.md` (live: `.arc/active/tasks-cutover-flip.md`)
+    - `notes-fold2.md` → `notes-fold3.md` (live: `.arc/active/notes-cutover-flip.md`)
+- Upstream chain: the amendments are the uncommitted change to those three live files against HEAD
+  (`git diff -- .arc/active/`); the run A12 rests on is in the same scratchpad folder (`switch-test-*.txt`,
+  `switch-failing-files.txt`); the window tooling's specification,
+  `.arc/completed/2026-q4/34_cutover-window-tooling/spec-cutover-window-tooling.md`, and its scripts under
+  `packages/arc-framework/src/scripts/cutover-window/`; the CLI package's source and tests under
+  `packages/arc-framework/`.
+
+Orientation (paths — read them directly before forming any finding):
+- `.arc/reference/briefs/AGENT-BRIEF.ARC.md`
+- `.arc/reference/briefs/AGENT-BRIEF.PROJECT.md`
+
+Read the complete current artifacts, their upstream chain, and the four-axis rubric.
+Derive the change from both kept versions of each touched artifact, then check the
+findings' approved actions and the listed corrections and other approved changes
+against that diff. Attack the change in its whole-artifact context for closure,
+grounding, propagation, completeness, and new failure. The change, not the account,
+is the search frontier. If kept versions are unavailable, scope from the account
+alone and state that limitation in the report.
+
+Prior findings and fixes:
+The previous round's finding as reported, with its approved action:
+
+- R2-1 (major) — Task 3.R.b says the window tooling runs every operation on `main`'s pre-flip build, the comparisons
+  after the merge and the close included, citing `spec-cutover-window-tooling.md`'s Purpose; that spec's § 1.4 says
+  that after the merge `compare`, `confirm`, and `close` read only Git and disk, so they run from either build, and the
+  close refuses while any registered checkout's `HEAD` tracks state, so it cannot pass on the pre-flip build. Action,
+  fix: 3.R.b now says that until the merge the window tooling runs from the importing checkout's source at `main`'s
+  pre-flip head, and after it `compare`, `confirm`, and `close` read only Git and disk, so they run from either build
+  (§ 1.4); a case keeps the override itself around the operations before the merge, its fixture's setup included, and
+  runs `compare`, `confirm`, and `close` without it; a failure there is diagnosed as Task 3.R.a's are.
+
+Corrections made while grounding the repair:
+None.
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings:
+if the artifact holds up, say that plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the
+artifact is correct, complete, or cleared. Include it only where the absence of a finding
+is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result.
+Do not decide loop state, continuation, or authorization. Do not modify any file in the repository; if you run a
+probe, run it in a temporary directory outside the repository and remove it after.
+
+Return exactly this report shape:
+
+```yaml
+findings:
+  - title:      # one line
+    severity:   # critical | major | minor
+    locus:      # the specific passage, file, symbol, or diff region at issue
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently
+    fails:      # supplied rubric item it fails, in the review's terms; none with its reason
+
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+
+verdict:        # one line keyed to the fire-point's gate question; name the runner (independent, author, or
+                # separation-failure) by source-grounding's rule, and any session files you loaded yourself
+```
+
+For each finding, include source-grounded evidence. The primary will verify every
+finding against source before acting on it.

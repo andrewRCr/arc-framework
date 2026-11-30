@@ -1,0 +1,243 @@
+You are performing one fresh adversarial-review pass.
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` carry that context; read them only at paths this prompt names.
+
+Rubric:
+This look is a fix check, not a complete pass. It attacks the repairs made after the pass whose findings are below:
+whether each repair closes its finding, is grounded in source, reaches every place the same rule or passage appears,
+and introduces no new failure, reading the whole subject for context. It is the second fix check since that pass; the
+findings below are the first fix check's. The rubric the repairs answer is the same as the
+pass's: is this task list grounded in source and executable as written, so that carrying it out produces what its
+specification requires? It is `.arc/system/methods/task-audit.md` at `full` depth, with the methods it names (its
+grounding floor is `.arc/system/methods/source-grounding.md`), plus executability: each task can be carried out from
+its text and the documents it points to, the specification's Proposed Design, Success Criteria, and cross-cutting
+sections are covered, and the list's ordering, stops, and success criteria hold together. The specification's changed
+passages are also judged by `.arc/system/methods/spec-review.md` over the changed footprint. Format rules are
+`.arc/reference/strategies/arc/strategy-task-list-formatting.md` and the pre-save checklist in
+`.arc/system/workflows/arc/generate-tasks.md` § Finalize the task list.
+
+Artifacts (paths — read them directly before forming any finding):
+- The artifact: `.arc/active/tasks-cutover-documentation.md`, with its companion
+  `.arc/active/notes-cutover-documentation.md` and its specification `.arc/active/spec-cutover-documentation.md`, at
+  `ba783e24bc` in this checkout. The repairs are the diff `git diff eea86704b8 ba783e24bc`; `eea86704b8` is the
+  version the first fix check reviewed, and `320bafc8b7` the version the complete pass reviewed.
+- Upstream chain: `.arc/backlog/planned/state-storage/storage-cutover/cohort-storage-cutover.md` and
+  `.arc/backlog/planned/state-storage/cohort-state-storage.md`, whose storage-coupling register the list's landing
+  saves edit.
+- Key files, not necessarily complete: `.arc/reference/adr/`, `.arc/reference/strategies/` (shipped strategies also
+  under `packages/arc-framework/arc/reference/strategies/arc/`), `.arc/system/rules/DEV-RULES.PROJECT.md`,
+  `packages/arc-framework/init-recipe.json`, `.arc/system/.internal/manifest.json`, `.arc/system/arc-checks.yml`,
+  and `packages/arc-framework/__tests__/`.
+
+The checkout is this repository before the cutover. The list executes after the cutover lands, on the cutover's
+rewritten workflows (in its tree: `process-task-loop.md`, `verify-work-unit.md`, `integrate-work-unit.md`,
+`archive-work-unit.md`), and the specification calls that change "the cutover". The cutover and the other branches it
+meets are present as remote-tracking refs; read them with Git (`git show <ref>:<path>`, `git grep <pattern> <ref> --
+<paths>`):
+- `origin/feat/cutover-flip` at `2faaba6c9a` (the cutover; its specification is `.arc/active/spec-cutover-flip.md`)
+- `origin/feat/projection-team-scale` (the change that lays the archive read-only and adds `arc edit`;
+  `.arc/active/spec-projection-team-scale.md`)
+- `origin/plan/cutover-tracked-state-removal`, `origin/plan/cutover-notes-removal`, and
+  `origin/plan/cutover-decompose-removal` (each with its specification under `.arc/active/`)
+
+The cutover's branch is still changing. By the Owner's direction, the list rests on no line number or count from it: its
+first task re-checks the specification's ‡ claims and takes the inventory at the head the build starts from. Judge claims
+about the cutover at the ref above. The list and the specification record decisions the Owner has approved, among them
+that the landing saves are made after this change merges; judge whether they hold, and do not treat an approval as
+evidence that they do. Two Owner decisions are settled and not to be raised again without new evidence: ADR-035 item 7
+takes a dated amendment, and the brief's definition of a work unit stays as it is. A third is settled from the first
+fix check: the inventory and the totals are bounded at this unit's final head and the tree that merges at the merge
+approval, and binding them to base movement after that approval is not taken. Nothing in `docs/` is in scope, and
+it is deliberately stale.
+
+Orientation (paths — read them directly before forming any finding):
+- `.arc/reference/briefs/AGENT-BRIEF.ARC.md`
+- `.arc/reference/briefs/AGENT-BRIEF.PROJECT.md`
+
+Read the complete current artifact and its governing rubric before using prior
+findings. On later passes, re-attack repairs after that read while checking the
+entire artifact for new failures.
+
+Prior findings and fixes:
+The first fix check's findings, as reported:
+
+findings:
+  - title: "The final inventory can still describe a different tree from the one that lands"
+    severity: major
+    locus: "Task 5.5, notes § At landing, and specification criteria 1 and 9"
+    evidence: >
+      The notes rerun the inventory before merge approval. At `6f6ee2a0f9`,
+      `strategy-integration.md` § Terminal Integration Authority binds approval to the Candidate head and target ref
+      and explicitly allows disjoint base movement without a reconcile commit. In
+      `packages/arc-framework/src/scripts/integration/merge.ts`, `mergeIntegration` can proceed on a fresh base
+      observation after approval. `mergePinned` in `merge-composition.ts` sends the host the PR head SHA and merge
+      method, with no base SHA constraint.
+    rationale: >
+      A sibling can land old-model prose after the inventory rerun while the approved PR head stays identical.
+      Even base movement observed before approval requires inspecting the composed tree, since the PR head alone
+      lacks the sibling's files. Bind both inventory passes and the recipe totals to the observed base and head,
+      then reconcile that evidence against the actual landing commit before closeout. Give any missed passage a
+      correction route, since assigning it to a completed task leaves it in the delivered tree.
+    fails: "Ordering and missing acceptance criteria. The approved head can carry evidence from a different tree than the delivered result."
+
+  - title: "The post-merge save obligation can be missed on integration resume"
+    severity: major
+    locus: "Task 5.4, the Success Criteria note, and notes § At landing"
+    evidence: >
+      Task 5.4 puts the pending operations in the companion notes. The only instruction to surface them in an
+      integration artifact is the cohort Closeout Follow-up, which applies only to the last member. At
+      `6f6ee2a0f9`, `integrate-work-unit.md` checks composition and archival on merged-PR re-entry, then Step 11
+      authorizes teardown once archival and delivery closeout succeed. `session-handoff.md` § Same-session finalize
+      pass enters that same tail. Neither route checks the archived criterion or opens this unit's companion notes
+      before teardown.
+    rationale: >
+      An interruption after the merge succeeds can send a fresh session through the ordinary teardown path before
+      it encounters the prepared saves, especially when the cohort stays open. Read-back makes an entered procedure
+      retryable. The handoff also needs a pending obligation that every merged-tail entry reads and resolves before
+      cleanup, with durable completion evidence for each save.
+    fails: "Interface contracts. Verification records a deferral that the normal integration recovery path can leave unconsumed."
+
+  - title: "The final-member path records cohort closeout before its criteria can be met"
+    severity: critical
+    locus: "Notes § At landing, final-member case, and `cohort-storage-cutover.md` § Closeout criteria"
+    evidence: >
+      At `6f6ee2a0f9`, `integrate-work-unit.md` Steps 8 and 10 archive before merge approval under
+      `with-integration` and allow the approval to be redirected. `prepareObservedCohorts` in
+      `packages/arc-framework/src/lib/work-unit/verbs/archive-store.ts` moves a cohort to `completed` when its
+      holdings are empty. `archive-work-unit.md` Step 3 then records `Closed`. The cohort's own closeout criteria
+      require every register row it owns to be closed. The isolation row stays open until this unit's rewrite
+      merges, and the notes defer that register save until after merge.
+    rationale: >
+      When documentation is the final member, the plan publishes a dated cohort closeout while the required
+      isolation row is open. A redirected merge can leave that state indefinitely. A Follow-up pointer preserves
+      the location of the pending work while the record still says the cohort is closed. The plan needs an explicit
+      way to represent the pending closeout or a cadence that lets the register criteria be satisfied before the
+      cohort is declared closed.
+    fails: "Ordering and dependency risks. The allowed final-member path certifies a cohort before its required last obligation lands."
+
+  - title: "The landing read-back proves local persistence without proving shared publication"
+    severity: major
+    locus: "Notes § At landing, Each save, and the landing success criterion"
+    evidence: >
+      The procedure ends each operation with `arc save` and a read-back from the integrating checkout. At
+      `6f6ee2a0f9`, `submitProjectionBatch` in `packages/arc-framework/src/lib/store/projection/submission.ts`
+      persists through `store.batch`, and `saveProjectionChanges` in `save-changed.ts` clears accepted marks and
+      returns the store version. Remote publication is a separate `store.push()` in `handlers/sync-state-leg.ts`.
+      `spec-cutover-flip.md` § 10.3 designates `origin` for this repository's state publication.
+    rationale: >
+      Every local read-back can succeed and the checkout can be torn down while another clone still sees the old
+      register and citations. Require successful state publication for the saved versions, with a resume path that
+      retries publication without reapplying edits that already persisted.
+    fails: "Interface contracts and missing acceptance criteria. The witness does not establish the shared register state."
+
+  - title: "The notes-removal-first path leaves the strategy rewrite unassigned"
+    severity: major
+    locus: "Tasks 1.1.b–c and 5.3.a, specification § 5, and the notes-strategy success criterion"
+    evidence: >
+      Task 5.3.a says the cut is the notes-removal plan's when that change lands first, and the success criterion
+      only requires the head note while notes sync ships. On `origin/plan/cutover-notes-removal`,
+      `spec-cutover-notes-removal.md` § Non-Goals and D6 explicitly leave the strategy rewrite to
+      `cutover-documentation`. The removal only edits references to its deletion set. At `6f6ee2a0f9`,
+      `strategy-user-notes-concurrency.md` also teaches notes publication, compaction, and cross-machine recovery.
+    rationale: >
+      The entry classification can correctly record that notes commands disappeared, and 5.3.a can skip the file
+      without verifying that the surviving strategy was narrowed to the lock. The late capture check can raise
+      ownership after this PR merges, but it supplies no earlier correction. Require evidence that the removal
+      actually took and completed the rewrite, or resolve its owner before taking the skip path.
+    fails: "Propagation and ordering. A supported landing order lets both plans leave the same live doctrine to the other."
+
+  - title: "The off-branch join message still promises remote sync in a local-only clone"
+    severity: major
+    locus: "Task 3.7, specification § 1, and success criterion 7"
+    evidence: >
+      Both passages say `arc sync` publishes and fetches personal context and say that this wording remains true for
+      a local-only store. At `6f6ee2a0f9`, `buildPostJoinMessage` receives `identity` and `stateOffBranch` but no
+      remote designation. The no-destination arm in `packages/arc-framework/src/lib/store/ref/push.ts` reports
+      `no-remote` with `publishes: []`. The existing ref-backed E2E case checks for store and recovery guidance
+      without checking a remote qualification.
+    rationale: >
+      Literal implementation can pass the named tests and still tell a local-only user that their context is
+      published. State that remote transfer depends on a configured state remote, and make the local-only assertion
+      prove that qualification.
+    fails: "Source-grounding behavior and test strategy. The repaired copy still overstates what the backend does."
+
+  - title: "The branch rewrite still makes detached planning unconditional for fresh starts"
+    severity: major
+    locus: "Task 3.1.a"
+    evidence: >
+      Task 3.1.a says a unit started for planning starts detached and says activation keeps an already linked branch.
+      At `6f6ee2a0f9`, `planning/init-work-unit.md` § Execution Modes limits detachment to spawned starts and says
+      `arc start --here` leaves `HEAD` where it stands. In
+      `packages/arc-framework/src/lib/work-unit/verbs/activation-branch-plan.ts`, `planActivationBranch` uses a
+      no-op Git step when the target already equals the current branch, and `activationTarget` preserves a linked
+      branch name only when its type matches the requested type.
+    rationale: >
+      The repair covers promotion and deactivation, but it would still teach the wrong initial topology for an
+      in-place start. It also skips the distinction between adopting a branch already at the desired name and
+      renaming one. Carry the spawned and in-place cases and the same-type retention condition into the shipped
+      strategy.
+    fails: "Source-grounding behavior and suite coherence. The strategy would disagree with the start and activation contracts."
+
+withstood:
+  - "Task 3.2 now keeps the lane anchor in place while the external links and lock assertions move. The two lock links can use a definition independent of the recipe."
+  - "Task 5.4.b now reaches the known archived specification and task-list citations. The revised criterion keeps its verification-time `[~]` disposition and names the landing records as evidence."
+  - "Task 2.1.b now assigns an explicit recipe and core-manifest shipment assertion. Task 2.1.a names the remote-designation actor, and Task 3.1.e states the Errand rules without citing an internal ADR."
+  - "Task 1.1.c now requires checking each floor row's passage, rule, and superseding record, including rows the closing readers do not mark."
+
+verdict: "The task list still leaves required landing outcomes unproved or bypassable. Independent fix check over the repaired footprint with whole-artifact context. No personal session files read."
+
+The repairs, by finding in the order above, as they stand at `ba783e24bc` (read the diff for the text):
+- 1: the notes' § At landing, "Before the merge approval", and task 5.5 name movement of the head or of the base it
+  merges into, and the re-run covers the tree that merges. The rest of the finding is the settled decision above.
+- 2: the notes' § At landing, "When" and "Who carries it": integration follows the section from its start, and
+  verification writes one inbox capture, with its reminder set, that points to the section and is removed only once
+  every save reads back and publishes. The Success Criteria note follows.
+- 3: the notes' § At landing, "Before the archive": the session stops for the Owner before `arc archive` when every
+  other member has shipped.
+- 4: the notes' § At landing, "Publication": `arc sync` with a confirmed state push, retried alone; the landing
+  criterion adds publication.
+- 5: task 5.3.a checks whether the notes removal cut the file, and stops for the Owner if it did not.
+- 6: the specification's § 1 bullet and § Testing, and task 3.7's Goal and test bullet: publication only when a state
+  remote is designated, asserted in the ref-backed join case.
+- 7: task 3.1.a describes spawned, in-place, and partial-protection starts, and activation keeping a linked branch's
+  name only when its type matches.
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings:
+if the artifact holds up, say that plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the
+artifact is correct, complete, or cleared. Include it only where the absence of a finding
+is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result.
+Do not decide loop state, continuation, or authorization.
+
+You may write probe files only under `review-probes/`.
+
+Return exactly this report shape:
+findings:
+  - title:      # one line
+    severity:   # critical | major | minor
+    locus:      # the specific passage, file, symbol, or diff region at issue
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently
+    fails:      # supplied rubric item it fails, in the review's terms; none with its reason
+
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+
+verdict:        # one line keyed to the fire-point's gate question
+
+For each finding, include source-grounded evidence. The primary will verify every
+finding against source before acting on it.

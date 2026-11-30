@@ -1,0 +1,221 @@
+# Working Memory
+
+> _Personal context spanning work units. Each entry carries an explicit
+> `_Remove when: <trigger>._` line, reviewed at handoff to keep the file actionable.
+> Additions are **proposed, not self-added** — proposed when they arise, at the latest at the next report
+> boundary, landing on approval.
+> See `strategy-session-operations.md` § Working Memory._
+
+## Memories
+
+**Read `cohort-state-storage.md` before storage, landing-path, delivery-scoping, or lifecycle-placement work, and
+`RELEASE-GATES.md` for the sequence around it:**
+_Remove when: the `state-storage` cohort closes — every storage-coupling register row closed._
+_Id:_ `4394682d`
+
+ADR-035 moves operational and planning state into same-repository `refs/arc/*` behind one storage contract; the
+`state-storage` cohort carries the program and its storage-coupling register. Before building on tracked placement,
+notes-keyed state, append-only history or delivery machinery, find the mechanism's register row: a coupled mechanism
+with no row is a gap to capture, not a license to build. Delivery stays paused; delivery and review work runs ahead only
+as Errands that pass the cohort's pull-forward filter. Land by `RELEASE-GATES` § Landing rules (`archive.cadence:
+manual`).
+
+**Under `with-integration`, do not invoke the final integration checkpoint as a pre-archive probe; an archived
+singleton with a stale publication boundary currently has no typed exit:**
+_Remove when: `cutover-flip` lands, moving a work unit's own records off its branch (register key 34)._
+_Id:_ `69b885a2`
+
+Dormant here: this repository runs `archive.cadence: manual`. Under `with-integration`, the checkpoint refuses
+`lifecycle-incomplete` before archival and `unsafe-reconcile` between a local ceremony commit and its push, and a
+singleton's post-archive `candidate-publication-required / resume-pre-publication` has no continuation.
+
+**An Owner-accepted review terminus does not yet bind — it is dropped when the Candidate advances and cannot cover
+frontline at all, so compose the Owner's "review is done" decision by hand and never let the gate re-ask:**
+_Remove when: `review-source-authority` lands the durable terminus (routed to its draft, "Make an Owner-accepted
+review terminus bind thereafter, across every lane and every later subject")._
+_Id:_ `438cc21a`
+
+The three defects are recorded in `review-source-authority`'s draft. Until it lands, express
+the decision as `lanes.frontline.invocation: { mode: "skip" }` plus
+`lanes.standard.terminus: { mode: "owner-accepted" }`, re-supplied after every Candidate advance, and say where it
+matters that the record reads frontline skipped rather
+than accepted residual risk. The Owner's acceptance binds thereafter: report that the subject moved, but never revoke,
+re-ask or route another metered pass on that movement alone.
+
+**Recipe disposition is the only ship evidence — check `init-recipe.json` in both directions before acting on a
+file's ship status, and before demoting content into any strategy, workflow, or method:**
+_Remove when: `adopter-install-authority` derives the install set rather than hand-listing it, or lands the check
+that fails when a shipped file carries no recipe disposition._
+_Id:_ `984ecaf7`
+
+`init-recipe.json` alone decides what a project installs, and it has drifted: a file can sit in
+`packages/arc-framework/arc/`, match across both copies and the index, and still reach nobody, with no check firing. The
+inverse error is as live: `DEV-RULES.PROJECT` was once assumed not to ship, and it does. Demoting always-loaded content
+into a file that does not install deletes it for every project. `CANONICAL_SKILLS` is a second hand-kept list on the
+same seam. Re-derive per region rather than trusting a carried count.
+
+**Do not route anything into the tracked `ATOMIC-INBOX`; hold homeless atomics in `USER-INBOX`:**
+_Remove when: the project inbox has a concurrency-safe, non-hotspot storage/materialization model and the
+`shared-inbox-model` posture has explicitly re-enabled promotion — not merely when that WU merges._
+_Id:_ `a84df9d5`
+
+Parallelism GA made the tracked shared atomic inbox a high-churn multi-writer surface. Until its replacement is safe
+under several concurrent work units and errands, leave it empty and do not add, promote, flush, or route entries there.
+Use explicit `_Hold: true` entries in the identity-global `USER-INBOX` as the interim durable-until-ready buffer.
+
+**Derive an Errand's review routing with the recipe below until `arc review resolve` takes `routingFacts`:**
+_Remove when: `review-request-contracts` ships `D4.4` — `arc review resolve` accepts `routingFacts` and derives the
+`standardReview` projection itself._
+_Id:_ `27687548`
+
+Every review verb now prints its request schema with `--schema`; read that, not source, for a request's shape. Two
+gaps remain: `arc review resolve -` still demands a `standardReview` projection no command emits, and
+`arc review frontline resolve -` types `changeSet` as unknown although it is the routing facts. Compose the facts from
+the five caller-owned judgments plus what `handlers/review.ts` (~1476) supplies for an Errand: `changeSetState:
+"known"`, `assurance: { workContext: "errand", workClass: "none" }`, and the method activity from
+`composePlanningGroomingMethodActivity(createLocalReviewMethodFilePort({ cwd }))`. Run them through
+`resolveReviewRouting` and `projectStandardReviewObligation` in a scratch `.mts` under `packages/arc-framework` — a
+`.ts` at the repository root loads as CommonJS and fails on top-level await — then pass the facts unchanged as
+frontline's `changeSet` and the projection as `standardReview`. Never hand-write the projection or its rubric identity.
+
+**`arc errand merge` takes `lane: "auto"` when `arc review planning-lane` reports `planning`:**
+_Remove when: `cutover-flip` lands: its workflow rewrite drops the prose that arms on `planning`._
+_Id:_ `0f99061e`
+
+The planning-lane classifier answers `planning` or `reviewed`, but the merge request's lane is `auto` or `reviewed`
+(`scripts/integration/errand-merge.ts`); `run-errand` says a `planning` result selects the auto-merge lane without
+naming the value. Passing `planning` through refuses — harmlessly, nothing changes — and costs a re-approval, so map
+it to `auto` by hand. A workflow fix would take the reviewed lane for a mechanism the cutover deletes, so it waits.
+
+**An Errand-close `nextOffer` can name a capture an open Errand already holds — resume that Errand in its own
+checkout, never open it again:**
+_Remove when: `cutover-flip` lands, and the Errand queue (contract D11) replaces execute-bound marks._
+_Id:_ `85f94a6d`
+
+`resolveExecutionNextOffer` (`lib/user-sync/execution-offer.ts`) offers the first execute-bound `USER-INBOX` capture,
+and an Errand opened `--from-inbox` keeps its capture marked until it closes, so the offer can name one already in
+flight; no check in `arc errand open` was found refusing a second Errand from that capture. Check the roster for an
+open Errand whose origin entry matches before accepting.
+
+**When `arc errand open` refuses `role-conflict` on the free primary right after a close, fast-forward `main` and
+retry — it is not an active transient:**
+_Remove when: `errand-launchpads` settles how a restored checkout stays fresh at base, or `cutover-flip` lands, so
+the base branch no longer carries lifecycle placement._
+_Id:_ `4c015896`
+
+`arc errand close` restores the primary with `git checkout <base>` and never advances it
+(`lib/errand/terminal-occupancy.ts`). When a sibling work unit archived on the remote meanwhile, the stale local base
+still carries its active meta, whose branch fails topology corroboration, so `open` refuses with "settle or leave the
+active transient" though no marker or Errand identity exists. Confirm with `npx arc locus` that no transient holds the
+checkout, then fast-forward a clean `main` from `origin/main` and retry the same open. The capture targeting
+`errand-launchpads` (`USER-INBOX § Work Unit`) holds the evidence.
+
+**Before the cutover, run an `arc decompose` retirement by the procedure in `RELEASE-GATES` § Decomposition until
+the cutover — a procedure for how a cut runs, not a hold on decomposing:**
+_Remove when: `cutover-flip` lands, making a decomposition one store write, and the held decompose Errands in
+`USER-INBOX § Errand` are removed unrun._
+_Id:_ `278685b3`
+
+That section holds the arm's defects, the held Errands, the rehearsal kit and why each workaround takes the Owner's
+direction; read it before any cut.
+
+**Leave `docs/` alone — it is deliberately stale until a holistic pre-1.0 rewrite:**
+_Remove when: `docs-content-sweep` (release-readiness) starts, or `docs/` is otherwise brought current._
+_Id:_ `a0bf8e37`
+
+`docs/` (the site, its demos and GIFs) lags on purpose and gets updated all at once near 1.0 by `docs-content-sweep`.
+Don't read it as evidence of current behavior, plan or make edits there, or flag that it's stale. Stage content the
+sweep will need through `arc-inbox` with `WU_Target: docs-content-sweep`. The root `README.md` is not part of `docs/`.
+
+**Under the landing bridge, a singleton's own Candidate record commits after hosted review reopen its applicability
+— expect `covered` re-asks, and commit a convergence attestation before re-running the checkpoint:**
+_Remove when: `cutover-flip` moves Candidate records off the branch (register keys 34 and 45 — a singleton's own
+record writes, and record writes that complete only through a code commit)._
+_Id:_ `45ca02a4`
+
+A commit that changes the Candidate record other than by the selection itself (the Completion Notes commit, the focused
+convergence attestation) moves the head, and `arc review status` returns `resolve-review-applicability` over the same
+residual, so the Owner chooses `covered` again; a commit carrying only that selection settles. `integrate-work-unit`
+Step 10's `candidate-convergence-pending` arm leaves the attestation staged, and the checkpoint then refuses
+`dirty-worktree`: commit it (`chore(arc): record focused convergence for <wu>`) and push before the re-run. Each such
+commit restarts CI.
+
+**When a verification run's only Windows failures are in tests the work unit did not change, each already captured in
+`USER-INBOX § Errand`, rerun the failed jobs once without asking. If the same case fails twice, stop for the Owner:**
+_Remove when: hosted Windows qualification runs clean through the storage chain's landings, or a project rule replaces
+this one._
+_Id:_ `f7fa88e1`
+
+Owner rule, 2026-11-02. A passing rerun at the same head with no diagnostic inputs is the run that attests; name the
+failures and the rerun in the verification commit body. If a failing case is in a test the work unit changed, or has no
+capture, stop as now. The known cases and their captures are listed in `PM-NOTES.md` under "Hosted Windows failures".
+
+**Don't run `arc review local prepare` as a probe, and cancel a prepared local review only to re-run it locally — a
+cancelled dispatch blocks another source and an Owner-accepted stop at that head:**
+_Remove when: the work unit that takes "Let a prepared, unlaunched local review be withdrawn or superseded"
+(`USER-INBOX § Work Unit`) lands, so a cancelled dispatch that never ran no longer blocks its head._
+_Id:_ `fc589155`
+
+`prepare` admits a pending local pass, and while it is pending `arc review hosted request` refuses "Hosted review
+capacity is already held by a pending request." `arc review local cancel` ends it as `terminal-failure`, which the
+policy driver blocks on before it reaches the terminus check. Ask `arc review resolve -` or `arc review status` what the
+lane admits instead of preparing. Once a review is prepared, run and attest it, or cancel it to retry locally in the
+same pass. To switch source or take the Owner's stop after a cancel, move to a new head — the next fix commit or a base
+merge — never hand-edit review records.
+
+**At the integration checkpoint, a base conflict beyond ROADMAP has no typed path: merge by hand, and stop for
+approval before committing:**
+_Remove when: a typed `arc base merge` continuation for substantive conflicts ships (`USER-INBOX § Work Unit`, "Give
+the integration checkpoint a typed continuation for a base merge with substantive conflicts",
+`WU_Target: history-policy`)._
+_Id:_ `3edf4733`
+
+Owner-approved, 2026-11-10, from `cohort-identity-verbs`' integration (13 conflicting paths).
+`arc integrate checkpoint` returns `blocked / stop` with reason `conflict`, and its remedy, `arc base drift --json`,
+only reports; `arc base merge` covers a clean or ROADMAP-only merge, and `integrate-work-unit.md` Step 10 has no arm
+for this case. Merge base with `git merge --no-commit` (never rebase a pushed branch), resolve, and stop at a
+structured approval gate before the commit: `DEV-RULES.ARC`'s provisional-candidate exception names only a typed base
+reconcile, so a hand-resolved merge is an ordinary change. Then run `arc check new-head --from <pre-merge head>`,
+push, and re-run the checkpoint. `arc hook-remedy-roadmap-conflict` acts only once every other conflict is staged, and
+exits 0 silently before then.
+
+**`RELEASE-GATES.md`, `PM-NOTES.md`, `CINEXPLORER-MIGRATION.md` and `pm-briefs/` live in
+`~/dev/agents/arc-framework/pm/`:**
+_Remove when: they move again, or the project-manager session and its files retire._
+_Id:_ `bc30ebb4`
+
+Moved out of the identity root on 2026-11-10 (Owner), under the host conventions' § Where agents write, so a citation
+by name alone resolves there.
+
+**Don't run `arc user load` or `arc user pull` while `arc user save` lists `USER-INBOX.md` under "Skipped files" — its
+notes copy is stale, and a load overwrites the live inbox:**
+_Remove when: `cutover-flip` lands and retires user notes._
+_Id:_ `07382dea`
+
+`arc user save` skips any file over 256 KB, and `arc user status` then advises a load: ignore that hint while the inbox
+is skipped (it was 148 KB after the 2026-11-10 housekeep). `arc sync` only saves and pushes notes, so it is safe. Leave
+`arc user push`'s refusal on 48 orphaned notes; the flip deletes the remote notes ref.
+
+**In the flip's own checkout, follow the rewritten workflows, and where a store verb refuses `unsupported`, take the
+pre-flip step its remedy names:**
+_Remove when: `cutover-flip` merges._
+_Id:_ `c515f492`
+
+Owner decision, 2026-11-13. The flip's checkout runs the in-repo implementation under its override until the merge, but
+from the first commit of its workflow rewrite its `.arc/` text names `arc task close`, `arc task defer`, `arc save`,
+`arc handoff write`, `arc inbox`, and `arc route`, each of which refuses `unsupported` there. Take the step the refusal's
+remedy names instead, such as marking tasks by hand, committing state, or writing SESSION-NOTES by hand. The flip's spec
+(§ 3.1) makes every such remedy name that step concretely.
+
+**Review-fix rounds follow #1350's rule in `code-review.md`, not `prepare-work-unit.md`'s forced merge gate before
+each `full`-scope fix's replay:**
+_Remove when: the `prepare-work-unit.md` reconciliation lands on `main` after `cutover-flip`._
+_Id:_ `51581735`
+
+Owner decision, 2026-11-16. Between fix rounds, run the commit and push gates plus the tests that exercise each fix and
+record that evidence; keep the one forced merge gate at convergence verification; dispatch hosted CI once, at the
+converged head. In `projection-worktrees` the per-fix forced gates ran 13 times, about 293 run-minutes with the store
+suites, 38 of their runs repeating a pass on the identical tree. The stale text is reconciled as its own change on
+`main` once `cutover-flip` lands, since the flip rewrites the neighboring hunks.
+
+---

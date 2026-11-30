@@ -1,0 +1,99 @@
+```yaml
+findings:
+  - title: The F1 repair sends every suite that writes an archived file in place to 1.3 and cites save.test.ts's owner-correction case as its chmod model, but that case breaks at 1.3 and again at 2.2, and no task names it
+    severity: major
+    locus: >
+      tasks-projection-team-scale.md 1.3.a seed-helper bullet. The second nested bullet cites "(`chmod`, as
+      `save.test.ts`'s owner-correction case does)". The first nested bullet puts all of save.test.ts's
+      "`archivedView`'s edits" in the open-first class. 2.2.a's restated closing sentence reads "Suites that write an
+      archived file in place migrate at 1.3", and 2.2.a's list omits save.test.ts.
+    evidence: >
+      At 8618d5b927, __tests__/integration/store/projection/save.test.ts:385-406 ("protects another person's archived %s
+      and lands the same correction for its owner") runs as follows: archivedView(artifact, "bob"); chmod 0o644 (:391);
+      h.edit (:392); bob's `arc save` must refuse naming andrew (:394-395); the identity switches to andrew (:398-399);
+      andrew's `arc save` lands the edit (:400-401); and the file must then be writable,
+      `mode & 0o222` not 0 (:405).
+      (a) At 1.3 the writable assertion inverts. Spec § 2.1 and 1.3.b have `arc save`'s own landing lay the file
+      read-only in its own worktree, and the entry is not opened. Neither migration bullet covers an assertion; both
+      cover only how a suite writes.
+      (b) At 2.2 the first leg fails. 2.2.a has `arc save` read the `walked` groups and walk no `.arc/completed` root,
+      where today `launchProjectionStart` loads "all" and walks completed for save (start-observations.ts:39-40) and
+      `adoptionRetries` selects completed for save (engine-files.ts:49-56). The "walked" selection loads an archive
+      group only when the header marks it unsettled (index-memory.ts:91-97). The seeded entry is settled:
+      seedProjection's stageFile writes refused null, copies [], pending false, and `unshown` from the rendering, which
+      holds only unshown conflict references (record-render.ts:101). `unsettled()` (index-file.ts:76-79) is therefore
+      false for it, and the header bit is computed from it (index-file.ts:52). So bob's `arc save` never reads the forced
+      edit, no refusal names andrew, and the refused mark never exists. The previous round's withstood entry relied on
+      that mark to keep the entry read at 2.2, but only a save that has already read the file can write it. The identity
+      switch gives no other route: reprojection's `governedPath` returns false under `.arc/completed/`
+      (reprojection.ts). Spec § 6.1 confirms that `arc save` reads only opened entries, unsettled entries, and the
+      `--resolve` subject in `completed/`.
+      (c) The open-first parenthetical covers this case, but bob cannot open the file: 1.2.c refuses a file whose rights
+      refuse the edit, naming its owner.
+      `test:integration` and `test:store` run at the merge gate, and test:integration runs only in CI
+      (.arc/system/arc-checks.yml at 8618d5b927). So both breaks surface after their tasks close.
+    rationale: >
+      2.2.a's first clause ("Tests that pin `arc save` walking the archive ... among them") can be read to cover this
+      case. Two things steer a reader away from it. The restated closing sentence says in-place writers are dealt with
+      at 1.3. The citation shows the case's chmod write as the migrated form that "holds through 2.1". One implementer
+      therefore leaves the case alone at 1.3 and 2.2 and meets it at the merge gate. Another recognizes the save walk and
+      rewrites it. Opening the file first is not available for bob's leg. The rewrite has to move to the new contract:
+      bob's refusal comes from `arc edit` naming the owner (1.2.c) or from a refresh or `arc sync` (2.4, 3.2), and
+      andrew opens the file before his save. This is the hidden ordering dependency and test-strategy gap on shared code
+      that the previous round graded major for F1. The correction is narrow: name save.test.ts's owner-correction case
+      in 2.2.a's list, flip its closing writable assertion at 1.3, and limit the closing sentence to suites that do not
+      also pin `arc save` reading an unopened archived edit.
+    fails: >
+      propagation and completeness. 2.2's migration rule and 1.3's lay mode govern this case, and the restated routing
+      never reached it. Secondary: new failure, because the restated 2.2.a sentence routes it to the wrong task.
+
+withstood:
+  - >
+    F1 closes for the two suites it names. engine-walk.test.ts:62 writes all four seeded files with writeFile, and
+    command-hooks.test.ts:111 writes through engine-fixture's `edit` (writeFile). seedProjection stages through
+    `stageRecordFile`, so both files lie read-only after 1.3, and chmod is the needed migration. Neither file carries an
+    opened mark, so 2.1's change to `adoptionRetries` does not select them. command-hooks' `user save` leg runs in
+    write-back mode (command-hooks.ts:25-26), which makes it an ordinary command. Its root `save` leg relies on the save
+    walk, holds through 2.1, and is moved at 2.2 under 2.2.a's list. Opening that file first at 2.2 would invert the
+    `user save` leg; 2.2.a's "or move to the new contract" branch covers it. engine-walk has no save leg and holds past
+    2.2 too.
+  - >
+    Sweep bound: importers of seeded-projection.js and the six fixtures that wrap it (engine, adoption, fan-out,
+    projection-burst, save-loss, swap). Within that bound, only engine-walk, command-hooks, save.test.ts, and
+    fan-out-history write a staged archived file in place. swap.test.ts's completed cases, sync-materialization's
+    cold-partition case, and the store-ref adoption suites read, delete, or write new unindexed files. Tests that reach
+    staging without these helpers were not swept.
+  - >
+    save.test.ts:285 and :336 have titles that sound like the unsent contract, but they belong in the open-first class.
+    Their "offline" assertions come from `lackingEndedHistory` and the save-only history retry (`historyRetryInput`,
+    engine.ts:106-109). An opened edit sent at an ordinary command from 2.1 meets the same refusal without a pull. Not
+    traced: :336's `inProgress` expectation under 2.1's send.
+  - >
+    fan-out-history.test.ts sits correctly in the open-first class. Its only command after the edit is a save-mode
+    start whose retried batch refuses, so an opened file keeps its edit through 2.1–2.3.
+  - >
+    F2 closes. 2.3.a's test 6 leg now states both halves of the spec's re-lock term ("laying an opened file read-only
+    again and clearing its mark"), matching spec § 9.2 test 6 and the subtask's first test bullet.
+  - >
+    F3 closes and is carried to every place that states the audit's scope. projection-worktrees' Task 2.1 at 8618d5b927
+    extracts the read-only adoption verdict ("read through one read-only adoption verdict in two parts ... which this
+    task extracts"). That task is in that unit's Phase 2, so "that phase" in Phase 3's `_Design decisions:_` points to
+    the right phase. Spec § 12 lists `arc sync`'s remedy among the verdict's readers. The meta's Depends On and spec
+    § 12's "lands before this change starts" place the extraction before activation. The 1.1 `_Note:_`, Phase 3's
+    `_Design decisions:_`, and the notes' § Grounding basis agree, and no other artifact states the audit's scope.
+  - >
+    The fold's nested bullets sit at 12-space indent, matching strategy-task-list-formatting § Indentation. The
+    markdownlint stage reports no issue in either changed artifact; `lint:md:descriptors` was not run.
+
+verdict: >
+  Second-round fix check of the generate-tasks folds, fold scope. Not ready until 2.2.a names save.test.ts's
+  owner-correction case. F2 and F3 close and hold at source at 8618d5b927. F1 closes for engine-walk and command-hooks.
+  However, the repair's own chmod model, save.test.ts's owner-correction case, breaks at 1.3 and again at 2.2, and no
+  task names it (major). Runner: independent. `.arc/user/` files loaded: the review prompt
+  (.arc/user/andrew/projection-team-scale/adversarial-review/97281c74….md), the previous fix-check report
+  (…/adversarial-review/f6674e1e….md), and the kept versions a256e056…, 1b7f0957…, 777b2424…, and 4879e210… (read)
+  plus e0020e04… (byte-compared with the working-tree spec). A markdownlint run over the two artifacts also linted
+  other files under …/adversarial-review/ and printed only their names with MD047 lines; their content was not read.
+  Not read, since the folds do not touch them: spec lines 1–54, 79–112, 530–613, and 708 to the end; the dependency's
+  spec and notes; the write-back and substrate specs; and ADR-035.
+```

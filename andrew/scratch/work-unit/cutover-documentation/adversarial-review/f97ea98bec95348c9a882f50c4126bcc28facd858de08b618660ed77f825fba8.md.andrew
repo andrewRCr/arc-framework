@@ -1,0 +1,47 @@
+findings:
+  - title: D4 assigns supersession to the Errand ADR after D3 moves the replacement rules to the spec
+    severity: major
+    locus: .arc/active/draft-cutover-documentation.md, D3 lines 107–115 and D4 rows for ADR-021 and ADR-033
+    evidence: >-
+      D3 assigns entry movement and promotion recovery to the implementation spec. D4 still names the new ADR
+      as superseding ADR-021’s 2026-05-31 clause retaining the originating entry until completion and, alongside
+      ADR-035 item 6, ADR-033’s clauses governing promotion settlement and replay. ADR-035 item 6 covers projection
+      and checkout-role derivation. On the flip ref, an in-memory probe of `createStorePromotionSteps` in
+      `packages/arc-framework/src/lib/errand/promote-store.ts` recovered the same UID with the exact role write
+      in history and refused recovery when that write was removed, even with the correct `Promotion Receipt`.
+      The Accepted ADRs row in `cohort-state-storage.md` explicitly requires the inbox-retention clause to be superseded.
+    rationale: >-
+      D4 directs readers of the old decisions to an ADR that will record the Errand’s structure and identity.
+      Readers need a pointer to the replacement rules for entry retention and recovery when those old clauses are retired.
+    fails: Propagation and completeness, and new failure.
+
+  - title: D7 leaves ADR-035’s historical citation without a defined retirement treatment
+    severity: major
+    locus: .arc/active/draft-cutover-documentation.md, D7 lines 231–235 and D4 rule 3
+    evidence: >-
+      D7 directs the Errand to re-point or remove every citation and applies D4 to Accepted ADRs. D4 rule 3
+      leaves historical Context alone. ADR-035 line 47 cites the direction as of 2026-09-24, and line 258 points
+      to the file D7 deletes. A Markdown link probe resolved that citation to the retiring file. A Git comparison
+      showed that the pre-alignment strategy at `042066fadc` describes the separate-repository model referenced
+      there, while the current strategy describes the later model. `strategy-adr-methodology.md` § Tier 1 permits
+      broken-link corrections that preserve meaning, a treatment D4 does not specify.
+    rationale: >-
+      Leaving the relative target in place breaks the link when the file retires. Redirecting it to current storage
+      doctrine changes the historical evidence. The retirement needs to preserve a resolvable point-in-time source
+      for that citation.
+    fails: Closure and propagation and completeness.
+
+withstood:
+  - >-
+    D3 cites the seam amendment and removes the exhaustive list of entry paths. Flip-source probes confirmed that
+    `prepareErrandReturn` selects the abandoner’s inbox for work-item and other-person origins and the project inbox
+    for a project origin. `readProjectionEditRights` permits the Errand owner to edit the description directly.
+  - >-
+    D5 removes the post-removal Errand from the decision, Scope boundary, and Cohort-record edits. The sibling
+    amendments are due before activation and task generation, respectively, with a decline returning to the Owner.
+    A probe confirmed that structural cohort closure itself accepts completed placement with an open prose share.
+  - >-
+    D7’s expanded sweep reaches ADR-022’s live self-check and the stored planning references that the previous
+    open-draft instruction could miss.
+
+verdict: "The approved fixes do not fully hold at fold scope for e1cb8fd02b to 558826b011. Runner: independent. Session files loaded: none. The held inbox capture had no supplied path for direct verification."

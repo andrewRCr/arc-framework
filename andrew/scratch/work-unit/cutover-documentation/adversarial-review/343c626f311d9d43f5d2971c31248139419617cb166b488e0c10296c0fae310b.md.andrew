@@ -1,0 +1,43 @@
+findings:
+  - title: The removal handoff can pass activation with its capture still outstanding
+    severity: major
+    locus: "§ 5, lines 259–261, and § 8, lines 340–343"
+    evidence: >-
+      At `010d9a30fe`, `activate-work-unit.md:28–41` checks the invoking identity's personal inbox and the work unit's inbound list. `resolveEntryList` in `packages/arc-framework/src/lib/inbox/lists.ts:32–39` resolves `personal` using `context.identity`. An in-memory probe gave Alice a named capture and showed that Bob's lookup read only Bob's empty inbox. The store's `checkMetaInboundHeld` in `lib/store/kinds/meta/inbound-held-rule.ts:18–24` checks the unit's inbound record.
+    rationale: >-
+      A capture in the documentation author's personal inbox can name a removal while a different identity activates it with an empty inbound list. By the time § 5 returns the missing handoff to the Owner at documentation landing, the removal may already be active. Specify how the capture reaches a list the receiving unit's gate actually checks.
+    fails: "Behavioral grounding and closure of the removal handoff."
+
+  - title: The rollout leaves out the first work unit's canary obligations
+    severity: major
+    locus: "Introduction prerequisite and Migration and rollout, lines 396–400"
+    evidence: >-
+      The revised rollout removes the categorical canary exclusion and gives an Owner route only for missing archive capability. The upstream draft's D5 retains the first-ready rule. At `010d9a30fe`, `spec-cutover-flip.md:1532–1536` requires the first post-window work unit to land as a canary with the Owner present. The archive change's spec § 1.4 allows that change to land before the flip.
+    rationale: >-
+      If the archive change lands before the flip and documentation is the first work unit ready afterward, § 2's archive condition is satisfied and the RFC permits an ordinary landing. Carry the flip's conditional canary obligation into the rollout so the task plan preserves it.
+    fails: "Propagation and completeness of the rollout fix."
+
+  - title: The known work-unit definition can escape the discovered-work route
+    severity: major
+    locus: "Non-Goals, lines 47–50, and § 9's inventory check"
+    evidence: >-
+      At `010d9a30fe`, both copies of `AGENT-BRIEF.ARC.md:36` give every work unit one branch and one PR. `planning/init-work-unit.md:48` starts a spawned work unit detached, and `abandonmentSubject` in `packages/arc-framework/src/lib/work-unit/verbs/abandon-store.ts:64–68` allows abandonment in Planning. The RFC recognizes this case in the ADR-019 and ADR-024 rows. The revised scope excludes the brief from the inventory and leaves routing contingent on finding a false passage.
+    rationale: >-
+      An implementer can complete every named inventory check without recording this already identified contradiction. The RFC can preserve the brief's wording in this work unit and still require a discovered-work record for the passage.
+    fails: "Closure and propagation of the scope-boundary fix."
+
+  - title: The Errand ADR leaves the shared project capture case underspecified
+    severity: minor
+    locus: "§ 3, statement 6 and Starting from an inbox, lines 141–155"
+    evidence: >-
+      At `010d9a30fe`, `prepareErrandAdoption` in `packages/arc-framework/src/lib/inbox/errand-adoption.ts:31–44` updates the queue selected by `readQueueState`, which keys it to `context.identity` in `lib/inbox/queue-storage.ts:24–29`. An in-memory probe of both start modes produced a queue write only for the starter. `spec-storage-contract.md:1413–1415` explicitly covers two people taking the same project entry under partial protection. A probe of `removeInboxEntry` in `lib/inbox/removal.ts:22–26` returned `absent` for the second close and `retained` for an edited entry. `handlers/errand.ts:279–287,1440–1453` exposes that distinction in the structured result; a formatter probe showed that the default success text omits it.
+    rationale: >-
+      When two people queue one project entry, the other person's reference survives the first person's start. If both start under partial protection, the second close can succeed with an already-absent capture. The ADR should identify whose queue changes and name both structured close outcomes.
+    fails: "Behavioral grounding and completeness of the two-mode fix."
+
+withstood:
+  - "The full-protection close now distinguishes the proofs correctly. With all tips equal, a probe of `resolveCloseChangeRequest` selected the retained request for an `awaiting-merge` record and the unchanged-base proof for a paused record. `readCloseLandingCommit` omits the capture for the latter."
+  - "The notes-strategy notice matches the imported-store guard. Probes confirmed the save, sync, and load guidance, and `runUserPush` checks the guard before selecting force. The notes-removal spec separately preserves the live notes-lock caller."
+  - "The flat-layout correction matches the projection functions. The checkout's own item and cohort copy move together, while the in-flight and canonical cohort paths stay in place. The rename cancellation also reaches the stored draft's explicit rename instruction."
+
+verdict: "No. At fold scope, the approved fixes leave gaps in removal handoff enforcement, canary rollout, discovered-work routing, and shared Errand outcomes. Runner independent. No session files loaded."

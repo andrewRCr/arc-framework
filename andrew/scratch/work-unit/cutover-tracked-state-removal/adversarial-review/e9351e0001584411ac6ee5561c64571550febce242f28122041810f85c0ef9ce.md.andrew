@@ -1,0 +1,150 @@
+```yaml
+findings:
+  - title: "§ 2.10's new keep list says the runtime still reads the repository identity file. After the flip it does not (§ 2.7 says so too), and the list leaves out `sources/`, which the runtime does read"
+    severity: major
+    locus: "§ 2.10, review-gate bullet: 'Everything the review gate's local runtime still reads stays: the hosted-request owner index and repository identity (`identity/`), operation locks, materializations, and live working state …'; SC8 ('keeps … every file the review gate's local runtime still reads')"
+    evidence: >-
+      `readRepositoryIdentity` and `resolveRepositoryIdentity` (scripts/review-gate/hosts/local/git-common-state.ts:26-35,
+      79-85) return `requireProjectIdentity(...)` from the store when `invocation.store?.capabilities.stateOffBranch`.
+      They read `identity/repository-identity.json` only on the capability-false arm. Every runtime call site passes an
+      invocation as the third argument: handlers/review.ts (10 sites), local-attest-composition.ts:30,
+      local-prepare-composition.ts:258, review-result-reader-composition.ts:29, checkpoint-composition.ts:1114,
+      lineage-review-composition.ts:95, lifecycle-publication-boundary.ts:35, pre-publication-composition.ts:420 and
+      lane-read-composition.ts:86. `resolveReviewInvocation` always binds a store (runtime/invocation.ts:32-35). Only
+      the import calls the file arm: lib/store/ref/import/entry.ts:25 (`readRepositoryIdentity(publisher)`) and :43. The
+      mapping's own reason for that file is "Repository identity adopted as the project ID"
+      (mapping-source-listing.ts:20). § 2.7 itself calls `readRepositoryIdentity` a capability-false arm that only the
+      import keeps live. The list also leaves out `sources/`, which the store path uses with no capability check:
+      `createBoundLocalPrepareDependencies` builds `RepositoryLocalReviewSourceStore(publisher)`
+      (local-prepare-composition.ts:253), `core/local-prepare.ts:123` calls `appendSource`, and
+      `runtime/local-prepare.ts:367` calls `readSource`. It also leaves out `in-flight/`, which
+      `NativeReviewInFlightStateStore` uses (in-flight-state-store.ts:19). The new quarantine sentence ("records the
+      review gate set aside") names a writer that does not exist: no source on any ref writes `quarantine/` (`git log -S
+      quarantine -- packages/arc-framework/src` finds only the mapping commits). Only the import's mapping names it.
+    rationale: >-
+      The fold rewrote this bullet to sort files by what the runtime still reads, then gave a list that does not match
+      that set. By § 2.10's own removal rule, the repository identity file is in the removal set, since nothing a
+      flipped checkout runs reads it. The keep list keeps it, so the bullet contradicts itself on that file, and it
+      contradicts § 2.7. The listed members read as a complete list after "Everything … stays:", so an implementer
+      checking SC8 against that list would not know that `sources/` and `in-flight/` must stay. Keeping a dead file
+      is harmless. The problem is that the destructive step's keep criterion, which SC8 binds, is described by a false
+      behaviour claim.
+    fails: "behavioral grounding (the repository identity is not read on the store path; the quarantine writer does not exist); new failure (contradicts § 2.7 and § 2.10's own removal rule); closure (R1 only partly closed)"
+
+  - title: "The Rollout's 'whole fate' witnesses miss part of two of the three rows: `planning-lane-relief`'s retirement and the hook row's preserved content rules"
+    severity: major
+    locus: "Cross-cutting Considerations, Rollout ('each with a witness to the row's whole fate: the planning classification by tracked prefix (Success Criteria 2–5), the lifecycle hook checks (Success Criteria 2 and 4) …')"
+    evidence: >-
+      The register row at cohort-state-storage.md:285 has the fate "Removed at cutover; the rest of `change-facts.ts`
+      survives, and `planning-lane-relief` retires with it". Line 346 is an open row owned by `planning-lane-relief`
+      ("Retire with the planning-lane classification"). Line 427 reads "`planning-lane-relief` | Retirement with the
+      classifier, still held by tracked-state removal; the unit has not retired." The upstream draft (line 181) says
+      "`planning-lane-relief` retires with them". `meta-planning-lane-relief.md` is in State `Planning`. The spec has
+      no mention of it (`grep -i relief` finds nothing). The hook row (cohort-state-storage.md:307) says "Removed …
+      except content rules that move into a record-family parser … among them pre-commit `CHECK[task-numbering]` and
+      `lint:md:descriptors`". The cohort share (cohort-storage-cutover.md) adds "preserving the task-numbering content
+      rule and `lint:md:descriptors` in their surviving homes". SC2 and SC4 test only removal. No criterion asserts
+      that `task-list.segmentation` still refuses the numeric segment or that `lint:md:descriptors` still runs, and
+      SC7's list of checks leaves it out (root package.json:15).
+    rationale: >-
+      R5's fix turned a general promise into a named mapping of witnesses. For the planning-classification row, that
+      mapping closes the row at archive while a backlog unit the register says this change holds is never retired, and
+      the spec gives no design or criterion for it. For the hook row, the witness covers only the deletion half. The
+      spec's reader-independence rule bars the register from supplying this obligation.
+    fails: "closure (R5: the witnesses do not cover each row's whole fate); propagation and completeness (a register obligation held by this change is left out); spec-review reader independence"
+
+  - title: "SC8's new merged-head witness for 'out of the import' is a function in the folder § 2.7 deletes"
+    severity: minor
+    locus: "Success Criterion 8, last clause ('… out of the import (… `importPersonalExcluded`, `lib/store/ref/import/personal-disk.ts`)'); § 2.7; Goal 5; SC2"
+    evidence: >-
+      The criteria are evaluated "On this change's merged head". `importPersonalExcluded` is defined at
+      personal-disk.ts:23 and used only inside `lib/store/ref/import/` (personal.ts, personal-links.ts,
+      personal-notes.ts). § 2.7 removes `lib/store/ref/import/`, and Goal 5 and SC2 call the import gone unless
+      § 2.7's condition keeps it.
+    rationale: >-
+      Unless § 2.7's condition holds, the cited symbol is gone on the head where SC8 is checked. "Out of the import"
+      then holds only as a fact about the window's import run, which the criterion does not say. The register fate
+      ("out of the import") needs a witness that survives the import's deletion, such as the window's run, or a clause
+      tied to § 2.7's condition.
+    fails: "new failure (R5's added witness contradicts § 2.7, Goal 5 and SC2)"
+
+  - title: "§ 2.9's remedy for a stored deeper-`.internal` key clears only the tip; stored history keeps the key, and change comparisons then refuse as terminal"
+    severity: minor
+    locus: "§ 2.9, added passage ('confirm the store holds no such key, and the owner moves any found out of the repository before this change lands'); § 2.11's added sentence; SC6 ('no stored personal key has one')"
+    evidence: >-
+      `collectChangeEvents` (changes.ts:66-79) calls `changeWindowReferences` for every window before it filters by
+      the requested references. `changeWindowReferences` (changes-records.ts:36-58) decodes every entry of every tree
+      in `captured.trees`, and `readRefTrees` loads a tree for every revision in the window (changes-graph.ts:66).
+      `changeEntryReference` (changes-records.ts:72-81) returns `namespace-corrupt`, class `terminal`, when
+      `decodeReference` (codec.ts:47-50, through `storedKeyProblem` → `malformedKeyProblem`) returns null. Personal refs
+      are in the windows when an identity is set (changes.ts:50-51). Callers include the handoff restate
+      (lib/handoff/restate-store.ts:37) and lib/checks/merged.ts:93.
+    rationale: >-
+      Moving the record out of the repository deletes it from the tip, but the personal ref's history still holds the
+      key. After this change, any comparison whose window captures that commit is refused, so the fix's goal ("would
+      become unreadable") is met only for tip reads. SC6's "stored" does not say whether history counts. Likelihood is
+      low, since no ARC writer places `.internal` below the identity root. The census check at the flip's landing adds
+      little, because the import already excludes `.internal` at any depth and the exposure starts after landing.
+    fails: "closure (R4: the readers of the changed invariant include history comparisons the remedy does not reach); propagation and completeness"
+
+  - title: "D7's changelog entry reaches `arc update` only on a version change the spec neither makes nor names; Goal 6 does not clearly exempt the entry"
+    severity: minor
+    locus: "D7; § 1's point-in-time exemption ('the package changelog's history'); Goal 6; SC7"
+    evidence: >-
+      changelog/versions.json holds only "0.0.0", and its header says "Add an entry for each published version". The
+      package is at 0.1.0 (published in 01869f028b, 2026-04-03), and this repository's
+      `.arc/system/.internal/manifest.json` records `framework_version` 0.1.0. handlers/installation.ts:73 shows the
+      changelog only when `previousVersion !== currentVersion`, and `filterChangelogRange` keeps only semver keys in
+      (previous, current]. Goal 6 exempts only "the records this change exempts (§ 1)". § 1 exempts "the package
+      changelog's history", while SC7 lists "D7's changelog entry" apart from § 1's records.
+    rationale: >-
+      An entry keyed 0.1.0, or added without a version bump, is never shown to a project already at 0.1.0. That means
+      the projects "that refresh through `arc update`", which D7 names as its audience, would not see it. One engineer
+      adds the entry alone; another also bumps the version, which is a release decision. Separately, whether the new
+      entry counts as "history" under § 1, and so is exempt under Goal 6, is unstated. Low materiality under the
+      pre-public posture.
+    fails: "behavioral grounding (the 'which `arc update` displays' channel is conditional on a version change); new failure (Goal 6 versus SC7's exemption list)"
+
+  - title: "§ 2.10's removal rule does not say which code counts, and on the owner's other clones it removes review records the import never carried"
+    severity: minor
+    locus: "§ 2.10, review-gate bullet ('each file no code reads once the flip has landed, expected to be the durable review records the import carries into the store …'); § 2.11 ('reads which files under `.git/arc/review-gate/` the code still opens')"
+    evidence: >-
+      When the census runs at the flip's landing, `readImportReviewGate` (lib/store/ref/import/review-gate.ts:8-18)
+      reads every regular file under `arc/review-gate/`, quarantine/ and retired/ included. The capability-false arms
+      that Non-Goals keeps still read `operations/`, `outcomes/`, `evidence/` and `sources/`. For example,
+      `readReviewedTarget` (candidate-review-fix-continuation.ts:138-160) is reached only when `family.mode ===
+      "in-repo"` (line 200). The flip's draft at 9a806f48a6 (lines 513-514) says the review gate's ID "is minted per
+      clone and only the importing clone's facts are read". § 2.10 runs "on each of the owner's clones that predates
+      the flip".
+    rationale: >-
+      Read statically, the census finds every file still opened, so the removal set comes out empty. The intended
+      reading, which is runtime reads on a flipped checkout, can be recovered only from the quarantine sentence ("though
+      no code reads them"). On every clone except the importing one, the same rule deletes durable review records the
+      import never carried into the store. That contradicts the stated expectation and is an irreversible loss the spec
+      does not mention. Stating "code a store-backed checkout runs" and the fate of other clones' records would settle
+      both.
+    fails: "new failure (an underdetermined bound on a destructive step); behavioral grounding (the 'expected' description holds only on the importing clone)"
+
+  - title: "Open Questions' list of census-set members was not updated for the two new census-fixed items"
+    severity: minor
+    locus: "Open Questions ('The census (§ 2.11) sets the members of each rule in § 2, including the conditional ones: …'); § 2.10; § 2.11's added sentence"
+    evidence: >-
+      § 2.11 now has the run at the flip's landing fix § 2.10's review-gate removal set and confirm the § 2.9 key
+      state. The Open Questions list of conditional members still names only the classifiers' shipped callers, the
+      recipe's onboarding offer, `runUserOpen`, and the window's tooling.
+    rationale: "A list of census-set members, stated as complete, that the R1 and R4 fixes did not reach."
+    fails: "propagation and completeness"
+
+withstood:
+  - "R6: `arc housekeep` and `arc plan` each register only `check` (cli.ts:982-998, 1039-1056); `arc delivery plan` is a separate command path. Goal 5 now carries § 2.7's condition, consistent with § 2.7 and SC2. Closed."
+  - "R7: § 1's absence-test exemption, SC7's matching clause, and Testing ('Tests of surviving behavior … change with it') agree. Closed."
+  - "R8: § 3's definition matches RELEASE-GATES' 'Product renames' entry (work unit → design unit across CLI verbs, output and help, file names, docs, and shipped prose), and the edge it waits on is naming-conventions' Depends On. Closed."
+  - "R3: D4's new rationale holds at source. `importPersonalExcluded` drops `.internal` at any depth. `isExcludedProjectionPath` excludes only side files, legacy views and MACHINE_LOCAL_PATHS, and `malformedKeyProblem` refuses only `.internal`, so `scratch/.private/x` is discovered and stored as scratch. The rule and its rationale now match."
+  - "R4's core claims: `checkRefKey` (path-admission.ts:111) and `storedKeyProblem` (:139) both call `malformedKeyProblem`, and `decodeCapturedEntry` (read.ts:273-279) turns a null decode into a 'malformed' diagnostic."
+  - "R5's row selection: in the cohort's Register shares, the planning-classification, lifecycle hook checks and `STATUS.USER` rows are exactly those whose later share falls to tracked-state removal alone. The others end with collapse, notes removal or the held spike."
+  - "SC8's other witnesses: `handleStoreUserStatus` is documented as 'without consulting or writing a rendered cache' (handlers/status/store-user.ts:18). `isExcludedProjectionFile` excludes `STATUS.USER` at `.arc/user/<id>/` (discovery-exclusions.ts:11-16)."
+  - "§ 2.10's other keep members are live on the store path. `withRepositoryReviewOperationLock` uses `operation-locks/`; the source sweep uses `materializations/`; `executeDefaultHostedRequest` builds `HostedRequestOwnerIndex` with no capability gate (handlers/review.ts:3541)."
+  - "D7's file path, its `breaking[]` field and the `arc update` display all exist as stated (changelog.ts; installation.ts:73-84). Only the version condition is at issue."
+
+verdict: "Fix check at fold scope: not clean. Two major findings: § 2.10's new keep list misstates the runtime's read set (repository identity, against § 2.7), and the Rollout's whole-fate witnesses miss `planning-lane-relief`'s retirement and the hook row's preserved rules. Five minor findings. R3, R6, R7 and R8 close at source. Runner: independent. Beyond the named paths I read the kept draft version fa478e… (byte-identical to the named draft) and the first line of 7d7f…, both in the reviewed-versions folder. A filename-only grep also listed `.arc/user/andrew/cutover-tracked-state-removal/ADVERSARIAL-PASSES.md`, which was not opened. I listed `.git/arc/review-gate/` read-only and read the first 600 bytes of one quarantine file. No session notes or working memory were loaded. The `main` branch ruleset was not probed."
+```

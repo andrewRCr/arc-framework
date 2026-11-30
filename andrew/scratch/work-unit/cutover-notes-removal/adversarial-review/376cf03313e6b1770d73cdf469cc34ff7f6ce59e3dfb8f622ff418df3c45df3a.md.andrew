@@ -1,0 +1,151 @@
+You are performing one fresh adversarial-review pass.
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` carry that context; read them only at paths this prompt names.
+
+Rubric:
+
+This is a fix check: an independent review of the changes landed in a `detailed` · RFC specification after its first
+review pass, at the create-spec finalization of a `Class: Heavy` work unit. Attack only what the changes altered, while
+reading the whole specification and its upstream chain for context. Four axes:
+
+- **Closure** — does each change resolve the finding it answers?
+- **Behavioral grounding** — `source-grounding` at `fold` scope (`.arc/system/methods/source-grounding.md`),
+  probe-backed: every claim the changes make about shipped code, tools, configuration, or shipped rules holds at the
+  cited source.
+- **Propagation and completeness** — `source-grounding`'s sweep: every other place in the specification that states
+  a rule or list a change touched now agrees with it, and every reader and caller the change implies is covered.
+- **New failure** — did a change introduce a defect: a contradiction, a broken cross-reference, a lost commitment, or
+  a dependence on planning history?
+
+The specification must stay readable on its own (spec-review's reader-independence check,
+`.arc/system/methods/spec-review.md`): it does not depend on planning history, register rows, or another work unit's
+numbered decisions, and an unshipped prerequisite is stated as an expected contract with its availability condition.
+
+Artifacts (paths — read them directly before forming any finding):
+
+Checkout root for this work unit: `/home/andrew/dev/repos/github.com/andrewRCr/arc-framework.cutover-notes-removal`
+
+- Kept versions of the one planning artifact the changes touched, under
+  `.arc/user/andrew/.internal/reviewed-versions/cutover-notes-removal/`:
+    - `d94a2361a10123859a6ab8ff7ec6f5eede0e3270b8bdc33190952b74d0c36ce8.md` — the specification as the first pass
+      reviewed it;
+    - `a5fa1bb448dd6da1adf9d858ab5b0fbcfa714d8dc24b237638411ce8bd3d1f75.md` — the specification after the changes,
+      identical to `.arc/active/spec-cutover-notes-removal.md`.
+- Upstream chain:
+    - `.arc/active/draft-cutover-notes-removal.md` (unchanged since the first pass);
+    - `.arc/active/meta-cutover-notes-removal.md`;
+    - `.arc/backlog/planned/state-storage/storage-cutover/cohort-storage-cutover.md`;
+    - `.arc/backlog/planned/state-storage/cohort-state-storage.md`.
+- The prerequisite change (`cutover-flip`), not yet on `main`. Its checkout is
+  `/home/andrew/dev/repos/github.com/andrewRCr/arc-framework.cutover-flip`, at commit `8dcf8562e3`. That checkout's
+  working tree has uncommitted edits: read it only through Git at that commit, for example
+  `git -C <that checkout> show 8dcf8562e3:<path>` and `git -C <that checkout> grep -n <pattern> 8dcf8562e3 -- <path>`.
+  Its specification and task list are `.arc/active/spec-cutover-flip.md` and `.arc/active/tasks-cutover-flip.md` at
+  that commit. The specification grounds its source claims at that commit.
+- The sibling change `cutover-tracked-state-removal`: its checkout is
+  `/home/andrew/dev/repos/github.com/andrewRCr/arc-framework.cutover-tracked-state-removal`. Its specification is
+  `.arc/active/spec-cutover-tracked-state-removal.md`, both as committed at that checkout's `HEAD` and as its working
+  copy, which carries uncommitted edits.
+
+Key files (orientation, not necessarily complete), under `packages/arc-framework/` at the flip's commit:
+`src/handlers/sync.ts`, `src/lib/command-input/interaction-context.ts`, `src/handlers/store-designation.ts`,
+`src/handlers/sync-state-leg.ts`, `src/commands/agenda/` (`compile-input.ts`, `prefix.ts`, `sync-state.ts`,
+`superseded.ts`, `orientation.ts`, the `signal-*.ts` files), `src/commands/config/status.ts`,
+`src/commands/status/schema.ts`, `src/lib/session-envelope/registry.ts`, `src/handlers/status.ts`,
+`src/handlers/status/session-evidence.ts`, `src/commands/user/save-load.ts`, `src/commands/user/types.ts`,
+`src/commands/user/inbox-list.ts`, `src/lib/release/schema.ts`, `src/lib/work-unit/side-effects/`,
+`__tests__/helpers/integration.ts`, `__tests__/helpers/store/import-fixture.ts`, `__tests__/integration/`
+(`store-ref-import-*.test.ts`, `cutover-window-fixture.test.ts`), `__tests__/fixtures/session-envelope/`.
+Project rules: `.arc/system/rules/DEV-RULES.ARC.md` and `.arc/system/rules/DEV-RULES.PROJECT.md`.
+
+Orientation (paths — read them directly before forming any finding):
+
+- `.arc/reference/briefs/AGENT-BRIEF.ARC.md`
+- `.arc/reference/briefs/AGENT-BRIEF.PROJECT.md`
+
+Read the complete current artifacts, their upstream chain, and the four-axis rubric.
+Derive the change from both kept versions of each touched artifact, then check the
+findings' approved actions and the listed corrections and other approved changes
+against that diff. Attack the change in its whole-artifact context for closure,
+grounding, propagation, completeness, and new failure. The change, not the account,
+is the search frontier. If kept versions are unavailable, scope from the account
+alone and state that limitation in the report.
+
+Prior findings and fixes:
+
+The first pass's findings, as reported, and their approved actions:
+
+- F1 (major) — "The stated reason for removing `arc sync -y` is false, because `-y` also affects the live store arm."
+  Action: fix. § 2.4's `-y` bullet restates the option's effects and names `--no-input` as its replacement; D5's list
+  and Cross-cutting § User-facing impact name the replacement.
+- F2 (major) — "Removing the agenda's `notes` sync channel silently changes the start, plan, and Errand signals on the
+  live path." Action: fix. § 2.5's first agenda sub-bullet now removes only the notes steps of the narrow entry
+  channel, and a paragraph after that list states the behavior the start, plan, and Errand entries keep and that the
+  value is renamed once it selects no notes step; § 1's list of exceptions gains that channel.
+- F3 (major) — "If this change lands first, § 4 contradicts Goal 4, § 2.1, § 2.2, § 2.7, and § 3." Action: fix, by
+  the Owner's decision that this change lands after the tracked-state removal (`Depends On`), with a recorded
+  condition under which the Owner may drop that edge. Changed loci: § Non-Goals' first two bullets; Goal 2; § 1's
+  caller classes (one class added); § 2.3's `arc user open` bullet; § 4's import paragraphs and its Errand-helpers
+  bullet; § 6 (a fourth run); § 7 (the ordering bullets, the dropped-edge condition, and a within-change bullet); D2;
+  D7's `isCasRejectionError` bullet; two § Alternatives bullets; Cross-cutting § Security and § Rollout; Success
+  Criterion 5; § Open Questions.
+- F4 (minor) — "Wire and user-facing impact list misses the config slot's three keys and the recover envelope."
+  Action: fix. § 1's exceptions list and test rule, a new § 2.9 paragraph, D5's list, Cross-cutting § User-facing
+  impact and § Testing, and Success Criterion 3.
+- F5 (minor) — "`arc user inbox-list` is called notes-era, with no reason given for removing it and no replacement
+  named." Action: fix. A new § 2.2 paragraph, D5's list, the ADR-035 coverage paragraph after D9, Cross-cutting
+  § User-facing impact, and Success Criterion 2's wording.
+- F6 (minor) — "Code left without callers outside the deletion set is never removed: the census only runs from callers
+  into the set." Action: fix. A new § 1 rule paragraph; § 2.4's `SyncOutcome` and Errand-marker bullets; § 2.5's first
+  bullet (the compaction nudge marker path); § 5's machine-local files (the nudge marker file); § 6's first paragraph.
+- F7 (minor) — "Two smaller misstatements: the file count and the `notesPush` locus." Action: fix. § 2's measured
+  count; § 2.4's `notesPush` bullet.
+
+Author grounding correction after the changes landed: the new § 2.9 paragraph names the settings schema and the
+registered result schema that carries it separately.
+
+Other changes since the first pass's version: § 2.4's dry-run and rendering bullet and the ADR-035 coverage paragraph
+are rewrapped.
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings:
+if the artifact holds up, say that plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the
+artifact is correct, complete, or cleared. Include it only where the absence of a finding
+is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result.
+Do not decide loop state, continuation, or authorization.
+
+Return exactly this report shape:
+
+```yaml
+findings:
+  - title:      # one line
+    severity:   # critical | major | minor
+    locus:      # the specific passage, file, symbol, or diff region at issue
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently
+    fails:      # supplied rubric item it fails, in the review's terms; none with its reason
+
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+
+verdict:        # one line keyed to whether the changes close their findings without new failure, naming the runner
+                #   (author | separation-failure | independent, by source-grounding's rule) and any session files you
+                #   loaded
+```
+
+For each finding, include source-grounded evidence. The primary will verify every
+finding against source before acting on it.

@@ -1,0 +1,99 @@
+findings:
+  - title: The rule for a removed option's tests would delete CLI cases that still pass with the option dropped (`teardown --force`, `errand check --local`)
+    severity: minor
+    locus: notes § Removal rules, second bullet ("A CLI test that drove a removed option under the in-repo override loses that case"); 3.6.a Tests, which names no teardown test; 3.6.b "the cases in … `errand.e2e.test.ts`"
+    evidence: |
+      - All built-CLI calls in e2e/lifecycle-exit.e2e.test.ts run the in-repo arm, because `builtCliEnvironment` in e2e/helpers.ts sets IN_REPO_STORE_OVERRIDE "1".
+      - The park cases at :840 and :873 also pass `--force`; 3.1.c removes them. That leaves five non-park cases that run `["teardown","mono","--force"]`:
+        - :1148 "arc abandon → commit → teardown --force preserves a retained primary projection" (call at :1155)
+        - the block "arc teardown --force — the four silently-broken behaviors": :1169, :1189, :1216, :1238 (calls at :1182, :1207, :1230, :1252)
+      - The file header (:3, :16) describes "the force mode's four behaviors". 3.6.a names none of these.
+      - Without the flag, the in-repo arm takes the same path:
+        - `handleTeardown` reads `input.force` only at handlers/lifecycle.ts:1824 and :1905 (`mode: input.force ? "abandoned" : undefined`).
+        - teardown.ts:1361 sets `params.mode ?? (shipped ? "shipped" : "abandoned")`, and the completed-evidence read above it does not depend on the mode.
+        - Each case abandons first. The :1116 case already runs `teardown mono` without the flag after abandon and expects exit 0.
+      - errand.e2e.test.ts:736, "reports an open Errand's edit to another checkout's check, never to its own", passes `--local` (:753, :758) only incidentally. It has its own bare remote, so a run without the flag can fetch. By contrast, errand-check-live-branches.e2e:60 really is about `--local`.
+      - The spec's Cross-cutting Testing bullet says the opposite of the notes: "Tests of surviving behavior that assert a removed surface's text or option change with it."
+      - The 3.5 decompose cases differ: there, dropping the option has no equivalent, because in-repo `--finish` without a map refuses.
+    rationale: |
+      For these cases the notes say delete and the spec says drop the flag and keep the case. Followed literally, the notes delete six cases, including a named regression block.
+      Library tests already cover dirty-tree refusal and abandoned mode (integration/teardown.test.ts:805, unit teardown.test.ts:916). The two behaviors covered only here are the missing-retirement-evidence refusal after an unrelated historical deletion and the deletion of a strict-ancestor remote ref. Both run only on the dormant arm, so I grade this minor.
+      Fix: limit the rule to options whose removal makes the arm refuse. Name the five cases and the header in 3.6.a, and the :736 case in 3.6.b, as "drop the option, keep the case".
+    fails: scope ambiguity (the case can be read two ways); propagation (the notes' rule contradicts the spec's Testing rule at these sites)
+
+  - title: A park stand-in in the lint-rule test is not named, though the notes say 3.1.c names every stand-in
+    severity: minor
+    locus: 3.1.c Lint bullet ("the `runPark` arm of `eslint/projection-removal-binding.ts` with its case in `unit/eslint-projection-removal-binding.test.ts`"); notes § Removal rules, stand-in bullet
+    evidence: |
+      - The it.each row at :34 of unit/eslint-projection-removal-binding.test.ts is runPark's own case.
+      - The separate it.each "rejects an opaque or absent context (%s)" (:53-58) lints `runPark("")`, `runPark(context)` and `runPark({ removal: context })`, plus the quoted-key `runPark({ "removal": { "check": slots.check } })`.
+      - The logic it exercises is in the arm runPark shares with runAbandon: eslint/projection-removal-binding.ts:28, `name === "runPark" || name === "runAbandon"`.
+      - Once runPark leaves the rule, `runPark(...)` reports nothing and all three cases fail.
+    rationale: This case stands in for runAbandon's handling of opaque contexts and quoted keys; it is not about park. One executor would delete it and lose that coverage of a live lint gate; another would switch the callee to runAbandon. Name it under `abandon` in 3.1.c's stand-in list.
+    fails: propagation (a complete-list claim)
+
+  - title: 3.3's test lists cite one pin in the wrong file, skip fixture state one case needs, and miss the only direct test of the kept ID check
+    severity: minor
+    locus: 3.3.a second bullet; 3.3.b Tests bullet
+    evidence: |
+      - 3.3.a cites "its command path in `repository-inventory.test.ts`", but no file under unit/command-input names `inbox-mark-execute-bound` at the basis.
+        - The actual pin is unit/lib/cli-help-coverage.test.ts:23, the "Maintain notes and inbox:" group, which 3.3.a does not name.
+        - 3.2.b's mention of "the user groups" in that file covers only open and close.
+      - e2e/agenda-passivity.e2e.test.ts:92 runs the mark command. Then `--errand --next` expects `fromInbox: "Queued passive concern"` (:104-106), a value that comes from the execute-bound queue (commands/errand-next.ts: "No execute-bound Errand is queued."). 3.3.a removes the run but does not say the fixture must now write `- _Disposition:_ \`execute-bound\`` itself (inbox-writer.ts:87).
+      - 3.3.b names "the `inbox-entry-operand` … tests". unit/lib/inbox/operand.test.ts is a separate file, and its one case is the only direct test of the kept `stateOffBranch` ID admission, which errand-entry-storage.ts:29 and agenda/errand-captures.ts:31 reach. That case mixes the admission with literal-title and `{file}` refusals, and it passes an `io` argument that goes away with the file reads.
+    rationale: The tree search, the notes' setup rule and the type checks would lead an executor to each site. But the operand case must be edited, not deleted along with the "title cases", or the kept live check loses its only unit test.
+    fails: behavior-grade (the inventory claim); test strategy gaps (a kept live check whose test is not named)
+
+  - title: 3.3.b leaves two outcomes to the implementer
+    severity: minor
+    locus: 3.3.b, first and third bullets
+    evidence: |
+      - In handlers/errand.ts, `ErrandLinkInputSchema` refines with "Provide exactly one inbox title source." and `ErrandOpenInputSchema` with "at most one" (`titleSourceCount`, :483-492). Once the file options go, link has only `--from-inbox` left: does it become required, and with what message?
+      - In-repo `handleUserInboxRemove` "then refuses every input", but the task gives no refusal text or remedy. The refinement messages in handlers/user-inbox-remove-input.ts also name title sources.
+    rationale: Two executors would write different schemas and messages. Low materiality.
+    fails: masked design decisions
+
+  - title: Claims about kept code in 3.1 and 3.2 are wrong or leave residue
+    severity: minor
+    locus: 3.1.b, second through fourth bullets; 3.2.a; 3.2.b
+    evidence: |
+      - 3.1.b says "`validateCommittedParkPlanningTransition` and its strict form stay, with their readers". The non-strict form (park-planning-landing.ts:222) has no production reader at the basis: its only callers are integration/work-unit/park-planning-landing.test.ts:440-546, a file 3.1.c trims. The notes' sweep rule would therefore remove it, contradicting "stay". The strict form does have a reader (git-retirement-authorization-context.ts:316).
+      - `prepareGitRefVerification` (lib/io-context.ts:449) loses its only production caller, lifecycle.ts:1027 (park `--land`). Its tests are integration/git-executor.test.ts:346 and :363. 3.1.b does not name it, so only the sweep would catch it.
+      - 3.1.b keeps "the rest of `ParkContext`", but `runResume` reads only `ctx.composed`, `ctx.executor` and `ctx.fs.rm/readdir/rmdir`. `ParkContext.removal` (park-resume.ts:131) and `ParkResumeFs.writeFile`/`mkdir` (:109, :111) are used only by park.
+      - lifecycle-transitions.ts keeps three park mentions besides the start-inverse comment 3.1.b names: :35 ("`park` ⊥ `resume`"), :131-132 (the park@Active/park@Planning example) and :680 ("mirroring `park@Planning`").
+      - direct-retirement-driver.ts:81 keeps `"park-planning"` in `DirectTransitionConfig.transition` after its only use (:344) goes.
+      - Two kept comments still name removed surfaces:
+        - commands/user/open.ts:25, in `runUserOpen`'s doc, links `{@link findStaleUserWuSubdirs}`, which 3.2.b deletes.
+        - `handleResume`'s doc at about lifecycle.ts:1120 still says "`--here` re-attaches in the current checkout".
+    rationale: The § 1 reference search, the type checks and the sweep catch most of these. The validator claim is the exception: it sends the sweep and the task in opposite directions.
+    fails: behavior-grade ("with their readers"); propagation (residue under 3.1's goal "nothing outside dormant code names it")
+
+withstood:
+  - The 3.1.b lifecycle-table edit:
+    - With `inverse: null` on the three rows, the round-trip test (lifecycle-transitions.test.ts:180-191) skips them.
+    - `sourceWorkflowFor` returns the same result, since no candidate park edge sets `setCurrentWorkflowField`.
+    - Both `illegalCells("park", …)` blocks (:755, :760) are named.
+  - Ordering within 3.1:
+    - 3.1.a builds the parked-state helper before 3.1.b removes runPark.
+    - `composePointerRecord`'s other importers are removed in Phase 2: helpers/cutover-window/parked.ts and four store-ref-import-* integration files.
+    - I read the commit unit as the parent task (DEV-RULES.ARC "Task list accuracy"), so the test-side type breaks from 3.1.b close in 3.1.c within the same commit.
+  - 3.2: `runResume`'s in-place arm stays, reached from `resume()` in handlers/start.ts. `handleResume`'s `--here` branch is reached only through `input.here`. `removeStaleUserWuSubdir` stays, reached through `removeReconciledSubdirs` on the load path in save-load.ts.
+  - 3.4: the handlers, the shipped text (draft-design.md and QUICK-REFERENCE in both copies, still present at 8dcf8562e3), the cli-loading-boundary entries and off-branch-write-context.test.ts's isolated-list entry are as named. `resolveBacklogStub` and `resolveActiveWu` keep other importers.
+  - 3.5:
+    - `DECOMPOSE_MODE_KEYS` is a `Partial` record, so it compiles once the field goes.
+    - The store refusals (decompose-store.ts:23-28), decompose-store.test.ts's it.each at :124, and the e2e cases at :592, :632 and :777 match the list.
+    - The in-repo arm keeps `finish-map-operand`.
+  - 3.6:
+    - The replacement heading in the fixture task lists scans as a completed parent.
+    - Activate's `--task` CLI uses are the five integration files plus retirement-removal-check.
+    - activate-work-unit.md in both copies already lacks `--task`, so 3.6.a is right to leave it out.
+    - On the store arm, `runActiveInFlightExpansion` returns before it reads `localOnly`, and `handleErrandCheck` uses `localOnly` only for a warning.
+    - The files 3.6.b names hold every `--local`/`--no-fetch` use for these two commands.
+  - Registries:
+    - The no-input matrix has no inbox-remove or errand-link rows, so only the `errand open` row needs rewriting.
+    - The eslint.config.js file set, the suppression entries, the help pins and the inventory paths are named or caught by the tree search.
+    - The coupling manifest and test-cost budgets name no Phase 3 file.
+  - Drift: the 25 files changed between 9d7f885774 and 8dcf8562e3 are sync, join and projection code plus one isolated-list entry. None of them names a Phase 3 surface.
+  - 3.1.a's helper contract is not a finding: its inputs (slug, branch, worktree) and the pointer meta can be read off both consumers, `parkAndShip` and the lifecycle-exit :1003 case.
+
+verdict: Group B (Phase 3, tasks 3.1–3.6) is ready to execute against its specification; I found no critical or major defect and five minor findings. The most consequential is that the removed-option test rule conflicts with the spec's Testing rule for the `teardown --force` and `errand check --local` cases. Scope: task-audit at depth full, with source-grounding at artifact scope; source read at 9d7f885774, with drift checked to 8dcf8562e3. Runner: independent; no session files loaded. Process note: early in the pass I redirected output into one scratch file in the session scratchpad, outside the repository, against the brief's no-writes rule, and deleted it at once. Nothing in the repository changed.

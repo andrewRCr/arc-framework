@@ -1,0 +1,143 @@
+findings:
+  - title: The retirement row can close while standalone follow-ons still need the check-doc
+    severity: major
+    locus: D7, lines 229–239, and Cohort-record edits, lines 300–303
+    evidence: >-
+      `cohort-state-storage.md` § Coordination makes `history-policy`, `ghost-mode`, and
+      `framework-core-from-package` standalone. Its Closeout criteria permit a follow-on row to close when
+      the owning draft holds the work. On `origin/feat/cutover-flip`, all three metas have `Cohort: [none]`,
+      and `observeArchiveHoldings` in `lib/work-unit/verbs/archive-store.ts` counts members and open
+      subcohorts. `draft-ghost-mode.md:154` and `draft-framework-core-from-package.md:155` still invoke
+      the check-doc. The new row requires retirement before the last member archives.
+    rationale: >-
+      A closing session can follow the new criterion exactly and delete the check-doc while those follow-ons
+      are still using it. The retirement criterion needs to account for their remaining uses and the
+      references that must move with any surviving rules.
+    fails: Closure and propagation and completeness.
+
+  - title: The missed-retirement fallback bypasses explicit cohort close
+    severity: major
+    locus: D7, lines 233–236
+    evidence: >-
+      On `origin/feat/cutover-flip`, `runCohortAbandon`'s work-unit counterpart in
+      `lib/work-unit/verbs/abandon-store.ts` calls `reportEmptyCohorts` after abandonment.
+      `lib/store/cohort-retirement.ts:45–58` recommends `arc cohort close` when open holdings are gone
+      and completed holders remain. `runCohortClose` in `commands/cohort.ts:34–47` writes completed
+      placement directly. A mocked-store probe of that function with empty holdings and an open retirement
+      row returned `closed`. `archive-work-unit.md` Step 3 runs only after its own Step 2 reports a closure.
+    rationale: >-
+      If the last open member is abandoned and the operator takes the explicit close remedy, the cohort
+      closes without the step D7 relies on to capture the retirement Errand. The fallback needs a trigger
+      that covers this close path too.
+    fails: Behavioral grounding and propagation and completeness.
+
+  - title: The declined-amendment Errands have conflicting ownership records
+    severity: major
+    locus: D5, lines 175–177, and Cohort-record edits, lines 296–299
+    evidence: >-
+      D5 sends a declined amendment to a post-removal Errand. The prescribed register edits still name
+      the removal siblings for both shares, and the Scope boundary at line 285 assigns both items to
+      those siblings. `cohort-storage-cutover.md` § Register shares keeps the cohort as register owner
+      and uses the share map to assign delivery obligations. On the removal refs,
+      `spec-cutover-tracked-state-removal.md` D10 and `spec-cutover-notes-removal.md` D6 currently
+      assign the rewrites to the documentation work.
+    rationale: >-
+      The new fallback resolves this unit's landing order. If an amendment is declined, following the
+      prescribed register edits still assigns the open share to the sibling that declined it. The gate
+      outcome needs to update the share to the corresponding Errand.
+    fails: Propagation and completeness and new failure.
+
+  - title: The Errand ADR leaves out direct routing from an inbox
+    severity: major
+    locus: D3, lines 106–107
+    evidence: >-
+      On `origin/feat/cutover-flip`, `resolveWorkItemList` in `lib/inbox/lists.ts:47–63` resolves
+      an Errand destination to its description. `routeEntry` and `prepareRoute` in `lib/inbox/route.ts`
+      and `route-prepare.ts` admit a versioned move from an inbox into that description.
+      `prepareEntryMove` in `lib/inbox/mover.ts:42–50` composes the append, source removal, and receipt.
+      An in-memory probe with mocked store and mover ports routed a fresh project inbox entry to an
+      already-open Errand through these routing functions. `spec-storage-contract.md` D11 also
+      expressly allows routing a surviving edit into an open Errand.
+    rationale: >-
+      Opening and late linking are the origin-adoption paths. Direct routing can also move an inbox entry
+      into an existing Errand without changing its origin binding. D3 presents the adoption paths as the
+      ways entries move into the description, which leaves that distinction out of the Accepted ADR.
+    fails: Behavioral grounding and propagation and completeness.
+
+  - title: The ADR inventory still leaves operative old-substrate clauses in place
+    severity: major
+    locus: D4, ADR-021 and ADR-024 rows, and the clause-by-clause sweep at lines 155–159
+    evidence: >-
+      `adr-021-introduce-errand-work-class.md:64–69` still specifies Git history and the footer as the
+      Errand's tracking surface and excludes `active/`. Its May 31 amendment at lines 204–209
+      also derives lifecycle from branch and PR status beyond the three clauses D4 names.
+      On `origin/feat/cutover-flip`, `transitionStoreErrand` and `prepareMutation` in
+      `lib/errand/store-runtime.ts` persist the full-protection Errand and its placement.
+      Separately, `adr-024-cohort-decomposition-model.md:117–120` mandates a backlog-scoped guard
+      that enforces a field-to-directory path match. D4 names the directory-mirroring passage,
+      while the flip's § 4.10 and `checkCohortMemberSections` in
+      `lib/store/kinds/cohort/member-section-rule.ts` put the surviving member-section check on
+      the stored record and its derived membership.
+    rationale: >-
+      An implementer can make the annotations D4 names and leave independent Accepted clauses that
+      still prescribe Git-only Errand tracking and the former cohort enforcement mechanism. The
+      clause-level inventory needs to cover those passages while preserving the partial-protection
+      case and the membership rule.
+    fails: Closure and propagation and completeness.
+
+  - title: Promotion leaves the old replay authority partly operative
+    severity: major
+    locus: D3, lines 112–113, and D4, ADR-033 row at line 142
+    evidence: >-
+      `adr-033-retire-locus-records-derive-roles.md:66–68` assigns lost-response replay authority to
+      the receipt after identity removal. D4 names the old commit and retention sequence but leaves
+      that replay clause unaddressed. On `origin/feat/cutover-flip`, `replace` and `recover` in
+      `lib/errand/promote-store.ts` use the primary role write and its recorded cut. A probe of
+      `sourceFromHistory` matched the receipt to the prior Errand and recovered the cut only when
+      the matching role-write provenance was present. `promoteStoreErrandAtRuntime` in
+      `lib/errand/promote-store-runtime.ts:31–34` supplies an inbox settlement step that performs
+      no inbox write.
+    rationale: >-
+      The receipt still binds the original slug and claim. The role write replaces the primary,
+      and replay uses that write's exact cut to recover branch and checkout settlement. The new ADR's
+      generic reference to store history and the old ADR's surviving replay clause leave that
+      authority ambiguous.
+    fails: Closure and behavioral grounding of settlement and replay.
+
+  - title: The parent register still gives the flip as the append-only cutoff
+    severity: major
+    locus: Cohort-record edits, lines 300–303, and D4, ADR-025 and ADR-035 row
+    evidence: >-
+      The draft updates the parent cohort's ADR anchors. The separate storage-coupling register row in
+      `cohort-state-storage.md:282` still makes the invariant defer to `history.policy` once the
+      cutover retires notes. `draft-history-policy.md:181–184` likewise assigns the rule change to
+      the cutover. On `origin/feat/cutover-flip`, `DEV-RULES.ARC.md:185–188` retains the pushed-branch
+      invariant, and `spec-cutover-flip.md` § 8.16 preserves it pending the policy.
+    rationale: >-
+      The amended anchors and ADRs would keep append-only in force while the program's closeout
+      register and the policy's own draft still direct readers to the earlier cutoff. Those
+      instructions need the same timing correction.
+    fails: Propagation and completeness.
+
+  - title: The shipment check does not compare the Framework total
+    severity: minor
+    locus: D2, lines 88–91
+    evidence: >-
+      On `origin/feat/cutover-flip`, `framework-sync.test.ts:300–326` asserts the installed-files
+      total, the Configurable count, and manifest membership and classification. Its Framework
+      check at lines 93–144 compares file contents. The Framework total appears in both the
+      Framework subsection and summary table of `strategy-package-project-sync.md`. A recipe
+      probe confirmed that the added strategy increases both the Framework and installed totals.
+    rationale: >-
+      The delivery list now calls for both totals, but its test attribution implies the test catches
+      a stale Framework figure. That count needs verification from the recipe independently of the
+      cited assertion.
+    fails: Behavioral grounding of the verification claim.
+
+withstood:
+  - An empty backing destination pointer is compatible with either a configured backing publisher or no publisher. The designation and target-resolution probes exercised both cases.
+  - The abandon plan returns eligible project and personal entries to the stated destinations and skips the entry held by a different open Errand. The source probe exercised those cases.
+  - D1's concept read covers both prior counterexamples, and the success signal and drift recheck both require it alongside the term search. D2 also gives the documentation-placement decision its own disposition.
+  - The flip recheck now binds to the final head, and the closed and open task claims match the task record at `4738eea1e3`.
+
+verdict: The approved fixes do not all hold at fold scope for `06c19634a6` to `924b138394`. Runner independent. No session files loaded.

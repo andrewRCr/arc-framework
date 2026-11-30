@@ -1,0 +1,335 @@
+# Adversarial Passes — adopter-install-authority
+
+## Loop 1 — draft-design capture (`planning-review`, artifact: draft)
+
+### Pass 1 of 2 — 2026-10-23
+
+- **Artifact:** `draft-adopter-install-authority.md`, reviewed version
+  `713d0f9eedea0cfbfe99ac1b6153a592e22ba24d8c7d4d6ed2df1afa32250169`; settled after folds
+  `2c168ce8fff4721f368d4339cf5b0315f82721484651719759b2b295aebe6f15`.
+- **Rubric:** `assess-draft-readiness` divergence, `assess-design-proportionality`, `design-audit`,
+  `source-grounding`.
+- **Runner:** independent; loaded `USER-INBOX.md` at the prompt's named path.
+- **Findings, accounts, actions** (all origin: original artifact):
+    - F1 🟠 major — the Problem said only the default configuration is installed in tests; `init.test.ts` installs all
+      six `pm.mode` × `team.mode` arms, leaving D4's fixture open. FIX (local correction): Problem corrected; D4 names
+      the per-configuration installs, adds whole-tree and `auditLinks` assertions per arm, drops the arms to three
+      `pm.mode` values after D2.
+    - F2 🟠 major — glob claims select a new package file at creation, and `createMarkdownAuthority` refuses to load
+      while any selected source lacks its `.arc/` copy, so `format:tables` and `render:framework` both fail. FIX (new
+      design): the authority records a claimed source with no copy as pending; `render:framework` writes it; other
+      consumers refuse with the remedy. `package-project-development-sync` capture corrected.
+    - F3 🟠 major — D2 claimed each index entry's firing condition already scopes it; planning-module's does not. FIX
+      (local correction): its trigger gains the `pm.mode: arc-in-git` scope; D2's claim corrected.
+    - F4 🟠 major (reviewer graded minor) — `EXECUTABLE_GITHOOKS` is a sixth hand list; a glob-claimed hook would install
+      non-executable and Git skips it silently. FIX (new design): path rule replaces the set; Problem list extended.
+    - F5 🟡 minor — residue: `run-shellcheck.sh` identical and its move unstated; override-active wording; D4
+      placement gate, inputs, integration-tier reason, template skip; `layer` readers; shipped text naming retired
+      authorities; Purpose scope vs `templates/user/`; Copier refuses a dirty tree; `verify-integrity.sh` end state;
+      meta `Depends On`. FIX (local correction).
+- **Proportionality on new-design folds:** F2 — relaxing the refusal everywhere drops the only copy-presence guard,
+  and a hand list defeats D1; proportionate. F4 — a path rule removes a list and adds no claim field; proportionate.
+- **Author fold-grounding corrections:** `isExecutableInstall` → `isExecutableInstallPath`; the Problem's
+  conditional-files bullet rewrapped; the override bullet rewrapped.
+- **Other Owner-approved changes:** a pre-routed capture to `framework-core-from-package` for the
+  Configurable-to-Framework reclassification, recorded in the routing record and draft-close coordination; the
+  dirty-tree Errand capture's Copier wording corrected.
+- **Decisions:** fix check approved (recommended: two new-design folds, four material fixes); pass 2 of 2 approved
+  conditionally, after the fix check settles.
+- **Convergence:** not converged (material fixes approved).
+
+#### Fix check, round 1 since pass 1
+
+- **Versions:** `2c168ce8fff4721f368d4339cf5b0315f82721484651719759b2b295aebe6f15` →
+  `dbdf05300edf9a87cb8c5415f8229edff521b89201a4d9b9e9160d4027280b54`.
+- **Runner:** independent; loaded the named `USER-INBOX.md` entries and neighboring § Work Unit entries.
+- **Findings, accounts, actions:**
+    - F1 🟠 major (origin: pass-1 F2 fold) — `render:framework` serves only Framework Markdown, so it was the wrong
+      remedy for other pending sources. FIX (local correction): authority admits pending sources only for
+      `render:framework`; other classes keep a hand-placed copy; general projection named as
+      `package-project-development-sync`'s.
+    - F2 🟠 major (origin: pass-1 F2 fold) — the commit-gate alignment test fails on every new file, unnamed. FIX
+      (local correction): both commit-gate sites named; the contract check prints the missing manifest entry.
+    - F3 🟠 major (origin: Owner-approved routing change) — Configurable-to-Framework routing checked the wrong window.
+      FIX (new design): D8 generalized to any reclassification giving ARC more ownership, held unless the copy
+      matches its recorded `pristine_hash`; `framework-core-from-package` capture, row, and coordination entry
+      retracted; `composable-workflows` coordination and capture revised.
+    - F4–F12 🟡 minor — success-signal scope; arc-in-git install block; "only guard" claim; `lint:sh` declaration
+      inputs; Git's ignored-hook hint; template-skip wording; `auditLinks` parity wording; D6 `Depends On` wording
+      and tracking; D8's `pristine_hash` premise (origins: pass-1 folds, except F5 and F12 from the original
+      artifact). FIX (local correction).
+- **Proportionality on the new-design fold:** F3 — one hash comparison replaces "always hold Scaffolded" and covers
+  both directions; proportionate.
+- **Author fold-grounding corrections:** rewraps only (success signal, Problem inventory, ledger bullet).
+- **Other approved changes:** `USER-INBOX` captures updated (`package-project-development-sync`,
+  `config-migration-registry`, `composable-workflows`, `customization-arch-realign`); `framework-core-from-package`
+  capture retracted.
+- **Trend:** converging — P1: 4 → R1: 3 material.
+- **Decisions:** round 2 approved; pass 2 of 2 remains approved for after the rounds converge.
+
+#### Fix check, round 2 since pass 1
+
+- **Versions:** `dbdf05300edf9a87cb8c5415f8229edff521b89201a4d9b9e9160d4027280b54` →
+  `5d1416fe18abe0a67dae1f07a21546226d3dbb3d16a7ae74439763857ae603d0`.
+- **Runner:** independent; loaded the named `USER-INBOX.md` entries.
+- **Findings, accounts, actions:**
+    - F1 🟠 major (origin: round-1 F3 fold) — `applyChangePlan`'s `buildEntry` records the claim's class through
+      `classifyFile`, so a held Configurable-to-Framework file is overwritten at the next update. FIX (local
+      correction): D8 plans a held file under its recorded class, `applyChangePlan` records the class the plan used,
+      and `buildChangePlan` takes the current copy's hash as an input; the Constraints exception names both.
+    - F2 🟡 minor (origin: original artifact) — a Scaffolded file claimed Configurable keeps its content on the first
+      merge (no baseline, so `mergeFileContents` returns the current side); the harm is later upstream merges, not lost
+      edits. FIX (local correction): Problem bullet and D8 opening corrected; the `SCAFFOLDED_FILES` comment retires
+      with the lists.
+    - F3 🟡 minor (origin: round-1 F1/F2 folds) — the self-hosting Constraint still named the alignment test and the
+      retiring inventory and omitted the copy; the alignment test's printed entry had no owner. FIX (local
+      correction): Constraint restated from D1; D4's diagnostics bullet covers the alignment test.
+    - F4 🟡 minor (origin: round-1 minor fold) — the arc-in-git block's per-user seed test was called flip-removed;
+      `runPostInitSetup` writes those files, and the default block already asserts them. FIX (local correction): D4
+      disposes each of the block's three tests.
+- **Author fold-grounding corrections:** `buildChangePlan` is pure and never sees disk, so F1's fold names the hash
+  input its callers compute (found verifying F1); the whole-tree assertion names `listFiles`'s scope; two rewraps.
+- **Trend:** converging — P1: 4 → R1: 3 → R2: 1 material.
+- **Decisions:** four fixes approved; round 3 recommended (F1 changes the mechanism), pending the Owner's decision;
+  pass 2 of 2 remains approved for after the rounds converge.
+
+#### Fix check, round 3 since pass 1
+
+- **Versions:** `5d1416fe18abe0a67dae1f07a21546226d3dbb3d16a7ae74439763857ae603d0` →
+  `c9d5438924e915b2ca6870d3dfeac73f2f656588651b74256fe0b34e9bced0db`.
+- **Runner:** independent; loaded the named `USER-INBOX.md` entries. Round-2 findings F1–F4 closed.
+- **Findings, accounts, actions:**
+    - F1 🟡 minor (origin: latent in the original D8, surfaced by the round-2 F1 fold) — an unedited Scaffolded file
+      reclaimed as Configurable merges with no baseline, keeps its old bytes, and records a hash of the new version;
+      a later raise to Framework would hold it. FIX (local correction): a reclaimed file the check verifies unedited
+      takes the new version outright; D5's scope line and the Constraints exception name it.
+    - F2 🟡 minor (origin: round-2 F4 fold) — the arc-in-git seed test checks byte identity, which the default
+      block's does not, and the block's `pm.mode` config check had no fate. FIX (local correction): the byte check
+      moves into the default block's seed test; the config check stays.
+- **Author fold-grounding corrections:** one rewrap.
+- **Trend:** converging — P1: 4 → R1: 3 → R2: 1 → R3: 0 material.
+- **Decisions:** two fixes approved; the rounds converge (confirmed minors only); pass 2 of 2 approved to run next.
+
+### Pass 2 of 2 — 2026-10-23
+
+- **Artifact:** `draft-adopter-install-authority.md`, reviewed version
+  `c9d5438924e915b2ca6870d3dfeac73f2f656588651b74256fe0b34e9bced0db`.
+- **Rubric:** as pass 1. **Runner:** independent; loaded only the named `USER-INBOX.md`.
+- **Findings, accounts, actions:**
+    - F1 🟠 major (origin: original artifact) — the in-memory closure check costs about 1.3 s per configuration, not
+      milliseconds, and per-install `auditLinks` passes would grow the integration tier; the performance clauses
+      would fail. FIX (new design): measured cost stated; the closure check parses each distinct rendered file once
+      across a matrix; real installs assert bytes equal the closure render instead of re-auditing; performance
+      clauses stated per tier.
+    - F2 🟡 minor (origin: original gap) — the `format:tables` inputs are a third hand-kept derived copy. FIX (local
+      correction): named; `framework-sync.test.ts` checks them against `routeMarkdownFormatting`'s `format-direct`.
+    - F3 🟡 minor (origin: original gap) — `generateSkills` copies skills unchanged, so seven relative links break in
+      harness copies. FIX (local correction): skill sources carry no relative links; the coverage check refuses one.
+    - F4 🟡 minor (origin: original artifact) — the closure matrix was a fixed list. FIX (local correction):
+      configurations derive from the recipe's prompt options for referenced keys.
+- **Proportionality on the new-design fold:** F1 — removes three planned audit passes and adds no component;
+  proportionate.
+- **Author fold-grounding corrections:** reproduced F1's timing (1.3 s per configuration, about 0.3 s start) and
+  measured parse cost for one configuration (GFM 0.89 s, CommonMark 0.49 s, 121 files); rewraps.
+- **Other approved changes:** two `auditLinks` cuts — one parse per file for links and anchors, and a link-syntax
+  prefilter — estimated to save about a third of the audit. Settled after folds: `b2ea5293f21b9825…`.
+- **Trend:** discovering — P1: 4 → R1: 3 → R2: 1 → R3: 0 → P2: 1 material; F1 is a new class in text pass 1 read.
+- **Decisions:** four fixes approved; the pass does not converge, so the loop ends `cap-exhausted` at 2 of 2.
+  Recommended: a fix check for F1's fold (outside the cap), and no pass 3 — the core withstood with measured
+  evidence, and create-spec runs its own independent review. Fix check approved.
+
+#### Fix check, round 1 since pass 2
+
+- **Versions:** `b2ea5293f21b98258389464ff11bcfbedf6d4a92cd3509de9c88f4e117485023` →
+  `2c3c5b0e099b9d04a597db4550fdb47d7cfa079ef84088a21e0ca656ea7c4d03`.
+- **Runner:** independent; reproduced the cost figures with probes. Pass-2 F1–F4 closed.
+- **Findings, accounts, actions** (all FIX, local correction):
+    - F1 🟠 major (origin: the approved `auditLinks` cuts) — the link-syntax skip passed files whose only reference
+      usage is `[text][ref]`, defeating the undefined-reference rule. Fix: the skip also keeps files containing `][`.
+    - F2 🟡 minor (origin: pass-2 F2 fold) — `format:tables` inputs already miss `disposition-report` and
+      `pull-request-format`; "name exactly" over-scoped. Fix: Problem states the drift; assertion scoped to copies with
+      a package counterpart routed `format-direct`.
+    - F3 🟡 minor (origin: pass-2 F3 fold) — the skill-link rule needs a parse the coverage check lacks. Fix: rule
+      moves to the closure check, fragment-only links exempt; coverage description names declared contracts.
+    - F4 🟡 minor (origin: pass-2 F1 fold) — cross-configuration parse sharing needed an unnamed `auditLinks` seam.
+      Fix: a content-keyed parse cache shared across calls.
+    - F5 🟡 minor (origin: pass-2 F1 fold) — two package files carry `arc:if`, not three. Fixed.
+    - F6 🟡 minor (origin: pass-2 F1 fold) — byte identity scoped to Markdown outputs rendered from the install's
+      answers.
+    - F7 🟡 nit (origin: pass-2 F4 fold) — a yes/no prompt enumerates true and false.
+    - F8 🟡 nit (origin: pass-2 F1 fold and cuts) — commit-gate figure: about 1.7 s before the cuts, about 1.3 s after.
+- **Author fold-grounding corrections:** reflowed the touched paragraphs.
+- **Trend:** converging — P2: 1 → R1: 1 material; all findings from folds or the approved cuts.
+- **Decisions:** eight fixes approved; round 2 approved (F1 corrects a soundness argument).
+
+#### Fix check, round 2 since pass 2
+
+- **Versions:** `2c3c5b0e099b9d04a597db4550fdb47d7cfa079ef84088a21e0ca656ea7c4d03` →
+  `f0fe0f273c8c3054afc6dff0a277a9ed7a64f6d0dfdd89960c7550ac122421d7`.
+- **Runner:** independent; reproduced the skip, cost, and `format:tables` probes. Round-1 F1–F8 closed.
+- **Findings, accounts, actions:**
+    - F1 🟡 nit (origin: round-1 F3 fold) — D3's "relative link" could read as inline links only, while all seven cases
+      are reference definitions. FIX (local correction): the rule names inline links, images, and definitions.
+- **Other approved changes:** D4's undefined-reference rule matches the hook's pattern over source text, since mdast
+  splits a reference with marked-up link text across nodes (reviewer's spec note, verified).
+- **Trend:** converging — P2: 1 → R1: 1 → R2: 0 material.
+- **Decisions:** rounds converged; loop 1 ended `cap-exhausted` at pass 2 of 2 with its fix checks converged. Next:
+  post-settle reread.
+
+#### Post-settle reread
+
+- Readiness bar: ready. Coherence corrections, wording only: D8's "a method made fixed" sentence rejoined to the
+  unedited-file rule; D4's Placement and Audience now agree on one declared check holding both checks. Kept reviewed
+  versions removed; loop 1 closed `cap-exhausted` with its fix checks converged.
+
+## Loop 2 — create-spec finalization (`planning-review`, artifact: spec, form: `detailed` RFC)
+
+- **Author checks:** proportionality over the saved spec — proportionate; spec-review (primary) — two local
+  corrections (Practice elsewhere wording; generic-conditions rationale carried from the draft); PROJECT-PRD and
+  TECHNICAL-OVERVIEW alignment pass; `arc check increment` exit 0.
+- **Independent offer:** recommended at `Heavy` (cap 2); Owner approved.
+
+### Pass 1 of 2 — 2026-10-23
+
+- **Artifacts kept:** `spec-adopter-install-authority.md`
+  `9fe391efe224e8aeecf9515f1d2234472325bf0517b9c3d75cf97bb30e5d679d`; `draft-adopter-install-authority.md`
+  `0ba97862d5a79cf866b1c7832d660c2a619f5a081c2ff0bec0db74aad0698254`.
+- **Rubric:** `assess-design-proportionality`, `design-audit`, `spec-review` at `detailed`.
+- **Runner:** independent; read only the briefs, artifacts, and source the prompt named — no personal files.
+- **Settled after fixes:** `spec-adopter-install-authority.md`
+  `18e9cd2acf092f3a6ad16a69cd625b89eda6fdacb92a09cd265035630e440165`.
+- **Findings, accounts, actions** (all origin: original artifact):
+    - F1 🟠 major — the two new `auditLinks` rules do not match what the hook refuses: its regex over sanitized text
+      treats links in HTML comments, `~~~` fences, indented code, list-nested fences, and escaped brackets as links,
+      which the parser passes; probe confirmed (hook exit 1, `auditLinks` pass). FIX (new design): § 5.3 runs a
+      hook-pattern pass of the closure check's own, outside `auditLinks`, absorbing the undefined-reference and
+      skill relative-target rules; `auditLinks` keeps anchors.
+    - F2 🟠 major — retiring `CANONICAL_SKILLS` missed `arc join` and `removeArcSkills`; `join.ts` has no install
+      configuration. FIX (local correction): skill claims carry no condition and the set reads without a
+      configuration; § 2.3 readers and SC5 add `arc join`.
+    - F3 🟠 major — "`team.mode` changes no installed file" is false: `buildConfigKeyOverrides` writes
+      `arc-config.yml`. FIX (local correction): § 3.3 restated.
+    - F4–F13 🟡 minor — resolution class for uninstalled package files; duplicate-target claims; contents of the `arc/`
+      listing (tracked at check time, walk at runtime, unmatched files skip); override-key rename passing vacuously;
+      prompt-to-key mapping and unprompted keys; check inputs omitting CLI source; Configurable takeover baseline;
+      CRLF hash comparison; five missing § 9 remedies (plus two from F5 and F7); SC10's commit condition. FIX
+      (local correction); § 4 list renumbered to eight refusals.
+- **Proportionality on new-design folds:** F1 — a regex pass over sanitized text costs milliseconds per configuration
+  and closes the Origin's failure; a shell-hook run needs a materialized install and about a second more, and
+  narrowing the parity claim leaves the failure open; proportionate.
+- **Author fold-grounding corrections:** § 5.1's `tools` clause — `buildConfigMap` joins a multi-select prompt's
+  choices, so the key has no declared set of values (the prompt's options are finite).
+- **Decisions:** 13 fixes approved; fix check round 1 since pass 1 recommended (F1 adds a mechanism; F2, F3 major)
+  and approved; pass 2 of 2 decided after the fix checks settle.
+- **Convergence:** not converged (material fixes approved).
+
+#### Fix check, round 1 since pass 1
+
+- **Versions:** `9fe391efe224e8aeecf9515f1d2234472325bf0517b9c3d75cf97bb30e5d679d` →
+  `18e9cd2acf092f3a6ad16a69cd625b89eda6fdacb92a09cd265035630e440165`; draft unchanged.
+- **Settled after fixes:** `079715a437509e042e81d841fde20678dd0b6fbb107b77ca10063efc90cb629a`.
+- **Runner:** independent; loaded no session files beyond the two kept spec versions named.
+- **Closure:** F1–F13 closed; F4 leaves a residual (an unclaimed or ambiguous walked file has no runtime class; the
+  coverage check refuses it at commit).
+- **Findings, accounts, actions:**
+    - FC1 🟠 major (origin: pass-1 F1 fold) — the hook-pattern pass refused relative targets resolving to a directory,
+      which the hook (`-e`) and `auditLinks` accept; `reference/strategies/README.md` links three directories and
+      installs everywhere, so SC2 could not pass. FIX (local correction): § 5.3 accepts an installed file or a directory
+      holding one.
+    - FC2 🟡 minor (origin: pass-1 F1 fold) — the skill rule narrowed to the hook's per-line extractions, missing wrapped
+      or bracketed link text the parser finds. FIX (local correction): § 5.3 applies it to the union of parsed links,
+      images, and definitions and the pass's extractions.
+    - FC3 🟡 minor (origin: pass-1 F1 and F8 folds) — Cross-cutting Testing still placed the undefined-reference rule in
+      `auditLinks` and listed no multi-select-key case. FIX (local correction): unit list names the hook-pattern pass
+      and a multi-select key; hook-pattern and `auditLinks` cases split.
+    - FC4 🟡 minor (origin: pass-1 F3 fold) — "the default `user.notes_push`" misstated team mode's `prompt`. FIX (local
+      correction): § 3.3 restated.
+- **Author fold-grounding corrections:** a Testing bullet merged into its predecessor by the edit, split back.
+- **Decisions:** 4 fixes approved; round 2 since pass 1 recommended (FC1 material) and approved.
+
+#### Fix check, round 2 since pass 1
+
+- **Versions:** `18e9cd2acf092f3a6ad16a69cd625b89eda6fdacb92a09cd265035630e440165` →
+  `079715a437509e042e81d841fde20678dd0b6fbb107b77ca10063efc90cb629a`.
+- **Settled after fixes:**
+  `9ff267b7fb5b682be679beaf0232326509e3fcefd5f732b1a758547fff2bb0f0`.
+- **Runner:** independent; no session files loaded.
+- **Closure:** FC1–FC4 closed.
+- **Findings, accounts, actions:**
+    - FC2-1 🟡 minor (origin: round-1 FC1 fold) — the directory rule reached the hook-pattern pass but not the in-memory
+      I/O `auditLinks` runs over (`checkTarget` reports a broken link when `kind` returns null). FIX (local correction):
+      § 5.2 says the in-memory I/O reports a directory when an installed output lies beneath it; the Testing directory
+      case covers both.
+- **Decisions:** fix approved; round 3 declined (minor-only local correction, covered by the post-settle reread); pass
+  2 of 2 approved (pass 1 non-converged on three major fixes and a new-design fold; round 1 added a major).
+- **Convergence of rounds:** converged (minor-only repair).
+
+### Pass 2 of 2 — 2026-10-23
+
+- **Artifacts kept:** `spec-adopter-install-authority.md`
+  `9ff267b7fb5b682be679beaf0232326509e3fcefd5f732b1a758547fff2bb0f0`; `draft-adopter-install-authority.md`
+  `0ba97862d5a79cf866b1c7832d660c2a619f5a081c2ff0bec0db74aad0698254`.
+- **Rubric:** `assess-design-proportionality`, `design-audit`, `spec-review` at `detailed`.
+- **Runner:** independent; no session files loaded.
+- **Settled after fixes:** `spec-adopter-install-authority.md`
+  `ca8a1946dbc97f1c5c67c18d8db0d81bc3275d864509c8f396147c69bc74ca4d`.
+- **Findings, accounts, actions** (origins: F1 the pass-1 F7 fold; F6 the round-1 FC1 fold; others the original
+  artifact):
+    - F1 🟠 major — § 4 item 5 refused a method carrying `override-active` under any class but Configurable and, after
+      F7, any method without the key, so no method could be Framework; contradicted § 8.3, the draft's fixed-method
+      coordination, and recovery-complete refusals. FIX (local correction): key present exactly when claimed
+      Configurable; § 9 remedies per case.
+    - F2 🟡 minor — a condition value no configuration takes passed both checks. FIX (local correction): § 5.1 refuses
+      it; § 9 remedy; Testing case.
+    - F3 🟡 minor — closure listing, glob grammar, and skill-claim identity unstated; the stray-editor-file clause false
+      under glob-claimed directories. FIX (local correction): § 2.1 grammar; both checks read the Git index; clause
+      dropped; § 4 item 7 defines a skill claim.
+    - F4 🟡 minor — Goal 4 and the Purpose covered additions the guard does not (`applyChangePlan` additions overwrite).
+      FIX (local correction): narrowed to files ARC already installed; Non-Goals name the addition case, already held
+      by an Errand capture covering `arc init` and `arc update`.
+    - F5 🟡 minor — without the pristine store a merge records the new hash over old bytes, so the guard can hold an
+      unedited file. FIX (local correction): Trust bullet and § 8.3 record it as accepted, safe-direction.
+    - F6 🟡 minor — Goal 2 and § 3.1 still said "installed file". FIX (local correction): directory clause; Goal 2
+      excludes reference templates.
+    - F7 🟡 minor — "three fewer real installs" undercounted. FIX (local correction): about eleven, itemized.
+- **Author fold-grounding corrections:** F1's § 9 remedy "or drop its override contract" removed and § 4 item 5 states
+  that `parseMethodFrontmatter` (pre-commit `frontmatter-schema`) requires the key on every method today, so dropping it
+  is not yet a working remedy.
+- **Decisions:** 7 fixes approved; fix check round 1 since pass 2 recommended (F1 material) and approved; at the cap,
+  recommended stopping after the fix checks converge (all local corrections; closure re-probed clean), approved.
+- **Convergence:** not converged (major fix approved); `cap-exhausted` pending the fix checks.
+
+#### Fix check, round 1 since pass 2
+
+- **Versions:** `9ff267b7fb5b682be679beaf0232326509e3fcefd5f732b1a758547fff2bb0f0` →
+  `ca8a1946dbc97f1c5c67c18d8db0d81bc3275d864509c8f396147c69bc74ca4d`.
+- **Settled after fixes:**
+  `06ae64d64d3abac8cae6b1c626e4832931695c941c14444d81fedf43e7e2052f`.
+- **Runner:** independent; no session files loaded.
+- **Closure:** F1, F2, F3, F7 closed; F4, F5, F6 partially closed (one governed site each, below).
+- **Findings, accounts, actions:**
+    - FC1 🟡 minor (origin: pass-2 F3 fold) — both checks read "the Git index", but § 6.1 never declared `reads_index`
+      (`checks/declaration.ts`; `handlers/check/run.ts:414`), so the check would read `.git/index` rather than the
+      gate's index, and the content source was unstated. FIX (local correction): § 6.1 declares `reads_index: true`
+      and reads listing and content from that index; § 2.3 regains the clean-checkout qualifier.
+    - FC2 🟡 minor (origin: pass-2 F6 fold) — § 3.1 still covered reference templates. FIX (local correction): excluded.
+    - FC3 🟡 minor (origin: pass-2 F4 fold) — "No install migrations" still said no update takes over an edited file.
+      FIX (local correction): "no reclassification".
+    - FC4 🟡 minor (origin: pass-2 F5 fold) — the Alternatives hold bullet still claimed "every checkout". FIX (local
+      correction): stale-hash qualifier added.
+- **Decisions:** 4 fixes approved; round 2 since pass 2 declined (minor-only local corrections; the post-settle reread
+  covers the residual).
+
+### Loop 2 close
+
+- **Stop reason:** `cap-exhausted` — pass 2 of 2 not converged (F1 major fixed); fix-check rounds settled with
+  minor-only repairs; no third pass, per the cap recommendation the Owner approved.
+- **Final repair residual:** round 1 since pass 2's four local corrections, unattacked by a successor look; covered by
+  the post-settle reread.
+
+#### Post-settle reread
+
+- **Coherence slice and common reader checks** over the settled spec: one correction — SC2 gains the two § 5.1
+  refusals (a referenced key no `select` or `confirm` prompt sets; a condition value its key never takes), which had no
+  success criterion. No other contradiction, placeholder, or planning-history dependence found.
+- **`arc check increment`:** 4 passed, 13 not selected.

@@ -1,0 +1,158 @@
+```yaml
+findings:
+  - title: D10 sends a change to ADR-021's Decision through an amendment, which the shipped ADR methodology does not allow
+    severity: major
+    locus: >-
+      draft § ADR dispositions, D10 ("Retiring the recipe whole changes ADR-021's Decision ... and its Consequences
+      ...; `cutover-documentation` amends both"); Planning state, Open, the hand-off item ("amending ADR-021's
+      Decision and Consequences (D10)"); the routed capture's Approach ("amend ADR-021's Decision and Consequences")
+    evidence: >-
+      `.arc/reference/strategies/arc/strategy-adr-methodology.md` § Amending Accepted ADRs (L282-283) says an
+      accepted ADR's "decision is final once the change that accepts it merges · `[invariant]`". Its Tier 2 list
+      (L317-322) puts "Changing the Decision section" and "Removing or contradicting original consequences" under
+      "What doesn't qualify (use supersession instead)". The tier table (L343) maps "Reverse or significantly alter
+      the decision" to Supersession. The draft's own wording says ADR-021 changes in both places: the Decision
+      (`adr-021-introduce-errand-work-class.md` L139-140, inside `## Decision` at L59) names "planning / grooming
+      auto-merges ... conditional 'merge-ok' status job", and the Consequences (L170, under `## Consequences` /
+      Negative) say "ARC owns the classification and a recommended recipe". Project practice keeps the same line.
+      The register's ADR row (`cohort-state-storage.md` L345) and `draft-cutover-documentation.md` Scope both say
+      ADR-021's changed clauses are "superseded, not amended, each recorded when the move is made true". ADR-035 never
+      mentions ADR-021, the lane, or the recipe (grep of `adr-035-*.md`), so no existing record supersedes these
+      clauses.
+    rationale: >-
+      F4 asked for a disposition covering the retirement of the whole recipe. The fix now says ADR-021's Decision
+      changes, then picks a tier the methodology's invariant forbids for that kind of change, and presents it as
+      Decided. `cutover-documentation` would either append an amendment that rewrites a locked decision, or find
+      that a supersession (a new ADR, so its spec must be at least an `outline`) was never routed. The capture
+      carries the same instruction. There is also an ordering problem. The retirement becomes true only when this
+      unit lands, and the register records such changes "when the move is made true". Recording it in ADR-021
+      therefore ties `cutover-documentation` to landing after this unit, but the boundary rule says "no landing order
+      binds it to that member" and the draft names no such order. The correction should either name a supersession
+      of ADR-021's lighter-merge-gate clause and its recipe consequence, with an owner, or show that the change is
+      only a note-level passage and drop "changes ADR-021's Decision". It should also state the landing order.
+    fails: new failure (also closure of F4, since the retirement of the whole recipe still has no valid ADR record)
+
+  - title: The direct runUserClose caller that keeps it "either way" is teardown's in-repo arm, not abandon's, and the arc user close locus names runUserClose's own module
+    severity: minor
+    locus: >-
+      § Scope, the `arc user open` / `arc user close` item ("abandon's in-repo arm reaches `runUserClose`"; "`arc user
+      close` (`commands/user/close.ts`)"); § The collapse share, the `runUserOpen` / `runUserClose` item ("abandon's
+      in-repo arm (`handlers/lifecycle.ts`) keeps `runUserClose` here either way")
+    evidence: >-
+      The direct call at `handlers/lifecycle.ts:1890-1892` sits inside `handleTeardown` (which starts at L1769). It is
+      gated on `result.mode === "abandoned" && !usesOffBranchState(base.store)`. The in-repo mode becomes
+      `abandoned` through `--force` (L1880) or, by default, for an unshipped unit (`lib/work-unit/verbs/teardown.ts:1354`),
+      so "either way" still holds after this unit removes `--force`. `handleAbandon`'s in-repo arm calls `runAbandon`
+      and never calls `runUserClose` directly. It reaches `runUserClose` only through the executor's `user-workspace`
+      side effect: the abandon transitions carry `withRender("user-workspace")` (`lifecycle-transitions.ts:651-702`),
+      handled by `executor-context.ts:153-171`. If `cutover-flip` removed that side effect, `arc abandon` would stop
+      reaching `runUserClose`. Separately, `commands/user/close.ts` contains only `runUserClose`. The `arc user close`
+      command is `handleUserClose` (`handlers/user.ts:350`), registered at `cli.ts:1403`. The worktree scaffold
+      reaches only `runUserOpen` (`lib/git/worktree-scaffold.ts:182`), yet § Scope says the two callers "reach them".
+    rationale: >-
+      The keep-condition the F6 fix added holds in substance but names the wrong actor. The collapse unit's spec would
+      look for the call in `handleAbandon`'s in-repo arm and not find it. The same bullet tells an implementer to
+      remove `arc user close` at `commands/user/close.ts`, the file it also says stays. Name the caller as
+      `handleTeardown`'s in-repo arm for an abandoned unit, and cite `arc user close` at `handlers/user.ts`
+      (`handleUserClose`) and `cli.ts`.
+    fails: behavioral grounding
+
+  - title: The draft gives runUserOpen two destinations for the case where the flip removes the workspace side effect and the scaffold
+    severity: minor
+    locus: >-
+      § The collapse share ("unless `cutover-flip` removes those two with the workspace, and then `runUserOpen` with
+      them"); § Scope, the `arc user open` item ("`runUserOpen` and `runUserClose` stay (§ The collapse share)");
+      Planning state, Open ("... the worktree scaffold that keep `runUserOpen` ... which sets parts of § Scope")
+    evidence: >-
+      `runUserOpen` has three callers: `executor-context.ts:162`, `worktree-scaffold.ts:182`, and `handleUserOpen`'s
+      in-repo arm (`handlers/user.ts:282`, after the `stateOffBranch` refusal at L262). That third caller remains
+      until this unit removes `arc user open` after the flip. Before the fix, § Scope read "stay while the executor's
+      workspace side effect and the worktree scaffold reach them", so the boundary rule sent them to § Scope once
+      neither reached them. The fix made § Scope say "stay" without condition. The collapse share now reads as
+      though `runUserOpen` goes "with them", that is, with the flip's removal. The `cutover-flip` draft at
+      `0c6575b14d` plans no change to `arc user open` beyond its store refusal (L1077).
+    rationale: >-
+      If the flip removes the side effect and the scaffold, `runUserOpen` is reachable only through `arc user open`.
+      The boundary rule then makes it this unit's, which matches Open's "sets parts of § Scope". The collapse-share
+      text instead assigns it to the flip, which could not delete it without editing this unit's surface, and
+      § Scope no longer records the conditional. One engineer would wait for the flip to delete it; another would
+      delete it here. Restore the conditional in § Scope ("stay while ...; otherwise `runUserOpen` goes here with
+      `arc user open`") and say the same in the collapse share.
+    fails: new failure
+
+  - title: The F7 version-bump rule does not follow the enum through review-requirement into the schemas that embed the requirement
+    severity: minor
+    locus: >-
+      § Scope, the CI planning classifier item ("a version bump of every strict-current schema that embeds it,
+      directly or through the routing facts or decision (among them ... `review-requirement` v2, which the stored
+      `review/outcome` kind embeds) ...; the reason is raised only on an exempt route ..., so no stored requirement
+      carries it")
+    evidence: >-
+      `CoreRoutingReasonSchema` reaches `review-requirement` v2 directly (`gate-contract-v2-schema.ts` L152-165,
+      `schemaVersion: z.literal(2)`, `reasons`). It also reaches `review-requirement-id-preimage` v2 (L174), and
+      through the requirement it reaches `local-review-state` v1 (`LocalReviewStateSchema`,
+      `operation-state-schema.ts:144`, strict-current at L767-771), the hosted lane-attempt bindings in the
+      lane-progress and operation state (`operation-state-schema.ts:496`, `:537`), and the stored `review/outcome`
+      kind (`lib/store/kinds/review/outcome/schema.ts:47`). None of these is reached "through the routing facts or
+      decision".
+    rationale: >-
+      The rule says it covers "every strict-current schema that embeds it", but its reach stops at the routing facts
+      and decision. Bumping the requirement changes its `schemaVersion` literal. Every container that embeds it then
+      needs its own bump or migration, or every stored non-exempt `review/outcome` record would stop parsing. The
+      "no stored requirement carries it" clause makes the bump look safe when the literal change is the part that
+      breaks stored records. The choice is the spec's, but the rule as written understates the cost of the bump
+      option. State the rule transitively, through the requirement as well, or say the requirement keeps the reason
+      and is not bumped.
+    fails: propagation and completeness
+
+withstood:
+  - >-
+    F1. `runStoreActivate` passes `softFields: { nextAction }` only
+    (`lib/work-unit/verbs/activate-deactivate-store.ts`). `runActivate` sends the store arm off before its
+    `--task` check (`activate-deactivate.ts:107-109`). `ActivateCommandInputSchema` holds `task` as optional while
+    `cli.ts:569` says "(required)". The shipped lines exist in both copies (`activate-work-unit.md:87` and the
+    first-task bullet; `QUICK-REFERENCE.template.md:226`, plus this repository's `QUICK-REFERENCE.md:343`). The fix
+    covers the instance, and the class holds. `arc reopen --task` is not inert: `runStoreReopen` checks it against
+    the stored cursor (`reopen-store.ts:80-84`).
+  - >-
+    F2. Register row 344 (`cohort-state-storage.md`) assigns the footer grammar's state-only kinds to `ghost-mode`
+    and is closed. `draft-ghost-mode.md` L150-155 says "until then footers stay as they are" and folds that row.
+    No footer claim remains in § Scope, Open, or § Unknowns. The footer patterns name no command this unit
+    removes (`policy.ts:215-218`), so the success signal's search is unaffected. Limit: the captured `cutover-flip`
+    draft (L1499-1507) still says this unit names the footer kinds as its own. The correction went by message,
+    which I cannot see.
+  - >-
+    F3. The Open item matches the routed capture's content: retiring § Auto-Merge Lane, moving the draft-lock
+    model, and the ADR-021 change. A pre-routed `USER-INBOX` capture is a valid vehicle for routing to a sibling
+    (`route-discovered-work.md` L201-202). The tier problem in its ADR instruction is reported above.
+  - >-
+    F4 loci. ADR-021's Decision does name the conditional "merge-ok" job (L139-140), and its Consequences do say
+    "ARC owns the classification and a recommended recipe" (L170). Only the tier is disputed (finding above).
+  - >-
+    F5. Of the workflows, only `arc-lane-attestation.yml` runs `confirm-live-change-pair.sh` (L95, planning lane only).
+    Its other references are all named classes: `init-recipe.json:100`, `manifest.json:430`, both scripts READMEs,
+    `__tests__/helpers/run-script.ts:34-37`, `confirm-live-change-pair.test.ts`, and `review-gate-workflows.test.ts`
+    L930/970-1002. Neither the merge-gate README nor `setup-merge-gate.md` names it.
+  - >-
+    F8. The hook's checks select from `git diff --cached --diff-filter=ACMR`, except task-list staging (`git diff
+    --name-only --diff-filter=M`, pre-commit L242) and the ROADMAP remedy (`ls-files --unmerged`, `diff
+    --diff-filter=U`, and staged paths; `roadmap-conflict-auto-remedy.ts:219,339,348`). All of these are tracked
+    sets. `CHECK[declared-commit-gate]` runs `arc check pre-commit` with staged scope over `stagedIndexTree`
+    (`request.ts:30`, `resolve-request.ts:161`), and `files` mode filters through a private index (`path-list.ts`).
+    Not traced: what each `project`-mode command reads once selected.
+  - >-
+    F7 exempt-only claim. `auto-eligible-planning` is raised only by the exempt base route (`routing.ts:141-156`),
+    and `createReviewRequirement` returns null on exempt (`gate-contract-v2.ts:139`), so the claim holds for every
+    shipped caller. Caveat: `applyProjectPromotion` (`routing.ts:229-262`) keeps the base reasons while promoting
+    past exempt, but no production caller of `resolveReviewRouting` passes a `projectPolicy`.
+  - >-
+    F9. 6,500–8,000 source plus 12,000–15,000 test lines gives 18,500–23,000, about twice the ~10,000 mark.
+    `RELEASE-GATES` lists "`cutover-tracked-state-removal` (about 9,000–10,000)" in a list of source-line figures
+    (L168-169), so D2 now compares like with like.
+
+verdict: >-
+  Fold-scope fix check (round 1 since pass 2). Runner: independent. Inputs were the fold-scope account (approved
+  actions and the author's correction notes, one of which, the abandon-arm claim, I re-derived from source and
+  found misattributed), the two kept versions, the upstream chain, and the orientation briefs. No session files
+  were loaded beyond the paths the prompt named.
+```

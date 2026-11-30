@@ -1,0 +1,145 @@
+```yaml
+findings:
+  - title: The new refusal applies to every live branch, but the draft states its full remedy (land on main, then merge main) only for the flip's own branch and only for the window, so the remedy as written fails and Stage 1 cannot pass as stated
+    severity: minor
+    locus: >
+      Draft L595, "the remedy is to land it on `main` first"; L1236-1237, "the check refuses such a branch before the
+      import, so its change lands on `main` first"; L481, "implementation work units landed where possible, or parked at a
+      task boundary"; L491-495, the flip's own two steps ("land on `main` first ... and its branch merges `main`"); L275-278,
+      Stage 1 runs "from this unit's branch" and is "first refusing a change to a project record planted on a copied
+      branch and then passing once it is removed".
+    evidence: >
+      - The refusal tests "changes a project record ... since its merge base with `main`" (L591-593). Suppose a branch's
+        edit lands on `main` through a separate pull request and the branch does not merge `main`. Its merge base stays
+        where it was, the diff still shows the edit, and the check refuses again. Git also still sees a modify/delete
+        conflict against the flip's deletion: the base has the old file, the branch has a modified one, `main` deletes it.
+        Only the flip's bullet (L492-493) adds the merge of `main` that moves the merge base.
+      - Live branches change cohort records today. Each was checked with `git diff $(git merge-base B origin/main) B`:
+        - `origin/feat/projection-write-back` changes `storage-projection/cohort-storage-projection.md`;
+        - `origin/feat/cohort-identity-verbs` changes `cohort-state-storage.md` and `storage-seam/cohort-storage-seam.md`;
+        - this unit's own branch changes `cohort-storage-cutover.md` (`git diff --stat` since the merge base).
+      - Stage 1 runs before `projection-worktrees` lands (L271-276), from this unit's branch, on a full copy. Nothing
+        orders the flip's project-record pull request, its merge of `main`, or any other branch's landing ahead of
+        Stage 1. "Ahead of the window" (L478-495) is window-time only, and it allows parked implementation units without
+        requiring their project-record changes landed.
+    rationale: >
+      The check correctly refuses each of these branches. But the remedy it names does not satisfy it, and the order
+      carries the two-step remedy for one branch only. As written, Stage 1 refuses on real branches, the flip's own
+      included, after the planted change is removed. Two implementers would differ:
+      - one writes the remedy as "land, then merge `main`";
+      - one writes "land", which loops;
+      - one has the Stage 1 driver remove the real edits on the copy.
+      Nothing is lost, since the refusal is loud, but the steps as written do not converge.
+    fails: propagation and completeness (R2-1's land-then-merge rule carried for the flip's branch alone); new failure (Stage 1's stated pass is unworkable without unstated preconditions)
+
+  - title: '"Project record" has no stated extent, and its one code citation reads only closed cohorts, never the open cohort records at issue'
+    severity: minor
+    locus: >
+      Draft L591-596, "changes a project record, one of the project's own records such as a cohort record"; L493-494 and
+      L593-594, "the import reads project records only at `main`'s `HEAD` (§ 10.8; `importCohortPlacements`,
+      `lib/store/ref/import/cohort-source.ts`)".
+    evidence: >
+      - `importCohortPlacements` (origin/main `cohort-source.ts`) is documented "Open cohorts have no completed
+        placement". It skips every path outside the `completed` placement root (`if (!path.startsWith(root)) continue;`),
+        so it never reads `backlog/planned/**/cohort-*.md`.
+      - The `HEAD` reads are in `readImportSource` (origin/main `lib/store/ref/import/source.ts`), at
+        `codeHead^{tree}` (`entry.ts:30`, `git rev-parse HEAD`). They cover three kinds:
+        - `appendListing(..., "cohort/document", undefined, head)`;
+        - `appendListing(..., "project-inbox/inbox", undefined, head)`;
+        - `appendImportLineage(..., head)` for `lineage/transition`.
+      - Work-item kinds are listed with `asOf` undefined and picked per work unit through composition
+        (`composedMetaSource`). Review records are read at the work unit's picked revision (`appendWorkItem`).
+      - § 10.8 (L2991-2995) uses "the project's own records" for the `HEAD`-read set, as distinct from the work-item
+        kinds.
+      - The draft defines the term by one example, plus one exclusion (ROADMAP) and one exemption (a branch's own work
+        item).
+    rationale: >
+      The check is a script that gates an irreversible step, so its spec needs a path set. Two implementers would scope it
+      differently:
+      - one reads § 10.8's term and checks cohort documents, the project inbox, and possibly lineage;
+      - one reads the exemption, which implies work-item records are otherwise in scope, and checks every shared-root path
+        outside the branch's own work item.
+      Only the second catches a branch editing another work item's records. The import reads those at that work item's
+      own pick, which is `main` for a planned stub, so the edit is lost the same way. The citation would send an
+      implementer to a function that reads no open cohort.
+    fails: behavioral grounding (citation does not ground the claim at source); new failure (the refusal's extent left open)
+
+  - title: Verify's dispositions are sent to a verification record whose shape is two fixed categories, with no new slot named
+    severity: minor
+    locus: >
+      Draft L912-914, "Step 1's record of each rejected or dismissed capture ... goes into the verification task's
+      verification record (`verify-work-unit.md` § Verification Record), saved with the task"
+    evidence: >
+      - origin/main `verify-work-unit.md` § Verification Record (L169-180) gives the record as two italic descriptor
+        bullets: "Cover both: `_Quality gates:_` ... `_Success criteria:_`".
+      - `strategy-task-list-formatting.md` L239-242: the verification task "carries two required completion-note
+        categories at root ... in lieu of `_Outcome:_`. All three (Goal + two categories) protected post-completion".
+      - The store's write check (`checkTaskListDescriptor`, `shape-rules.ts`) checks spacing only, so this is a closed
+        documented shape, not a refusal.
+    rationale: >
+      R2-4 asked where the dispositions go. The fix names the record but not how it holds them:
+      - a third category, which changes § Verification Record and the strategy's verification-task exception, and the
+        draft does not say which member edits the strategy;
+      - or a line inside one of the two existing categories.
+      Implementers would place it differently in a workflow every work unit runs.
+    fails: new failure (a decision the fix leaves open)
+
+  - title: Stage 2's new worktree item rests on projection-worktrees text that is not in its committed spec, and no named assumption covers it
+    severity: minor
+    locus: >
+      Draft L312-313, "a worktree spawned after the flip holding `.arc/user/.npmignore` ... (`spec-projection-worktrees.md`
+      § 2.5)"; Planning limits L32-33; § Named assumptions on unlanded members, L1124-1156.
+    evidence: >
+      - "npmignore" appears in projection-worktrees' working copy § 2.5 (L431-436): "a linked worktree holds it only where
+        the repository tracks it, as this repository does from this change".
+      - `git show HEAD:.arc/active/spec-projection-worktrees.md | grep npmignore` on `plan/projection-worktrees` returns
+        nothing, and the working copy is uncommitted (`git status`: `M`).
+      - `git ls-tree origin/main .arc/user/.npmignore` is empty.
+      - The guard's requirement itself is shipped (`spec-projection-substrate.md` § 11.2, L929-931, A8). Only the
+        repository's tracking of the file is in flight.
+      - The named-assumption list cites projection-worktrees § 11.7, § 12.2, and § 18, but not § 2.5.
+    rationale: >
+      The draft's own rule is that an item resting on an unlanded member is written against its approved specification as
+      a named assumption, re-checked when the member lands. This item rests on unapproved text. If that member's final
+      spec drops the tracking, nothing flags that the flip or Stage 2 must make the worktree hold the file. The bullet also
+      leaves open whether Stage 2 checks that the worktree holds the file or supplies it.
+    fails: propagation and completeness (the planning-limits convention not applied to the added item)
+
+  - title: The landing paragraph still derives the flip's completed frame "from the archive", the `manual` arm the cadence fix removes
+    severity: minor
+    locus: >
+      Draft L520-521, "its completed frame derives from the archive or from the merge's patch identity
+      (`spec-seam-locus.md` § 2.1)"; R2-5's fold at L925-928, "`archive.cadence: manual` ... goes at the flip, ... so it
+      runs the default `with-integration`".
+    evidence: >
+      - `spec-seam-locus.md` § 2.1 (L460-470):
+        - under `manual` a completed work unit derives the retired frame;
+        - under `with-integration` it does so only through a landing-commit link, a retiring lineage record, or `HEAD`
+          landed in base by patch identity;
+        - "Otherwise, archived and not yet merged, it derives the integration frame".
+      - Shipped code matches: `completedWorkUnitRetired` (origin/main `lib/locus/store-work-unit-evidence.ts:96`) returns
+        true unconditionally only for `manual`.
+      - The flip's merged head removes `manual`, so the default `with-integration` (`lib/config/schema.ts:308`) governs
+        its post-merge archive. A39 gives it no landing link, so only patch identity applies.
+    rationale: >
+      Before the fix the repository ran `manual`, and the "or" covered both arms. With the cadence now set at the flip,
+      "from the archive" names an arm that no longer governs the flip, and the sentence misdescribes how Stage 2 should
+      expect the flip's checkout to read. The impact is small, since this repository merges with merge commits, so patch
+      identity holds.
+    fails: propagation and completeness (R2-5's decision not carried to the landing paragraph)
+
+withstood:
+  - "R2-1's core closes. The flip's cohort record is not its own work item's record, so the first new refusal (L591-595) applies to the flip's branch. After its merge of `main` the merge base is `main`'s HEAD, so a later edit is caught. The ancestry refusal (L597-599) correctly excludes both a modify/delete conflict and a `main`-added file surviving in a projected root. The exemption is sound for the work-item and review kinds: `source.ts` lists them through per-work-unit composition and reads review records at the picked revision. The register closures as post-merge store writes, and their addition to Scope, Stage 2, and fix-forward, are consistent."
+  - "R2-2's replacement claim is true at source. Pre-commit L575-582 selects ACMR `.arc/backlog/planned/**/(meta|cohort)-*.md` and runs `validate-cohort-consistency.ts` from source. That script calls `createStore` (L193) and reads the lifecycle view when `stateOffBranch` (L172-173). `check-foreign-writes.ts:241` also builds a store, for any staged work-unit artifact (hook L631-635). It returns early on `stateOffBranch` and runs fail-open (`|| true`), so the named trigger is the one that matters."
+  - "R2-3 closes. `spec-seam-locus.md` § 16's cutover share (L2364-2366) names the dispatch and the `-d` drop. `spec-session-init-agenda.md` § 4.2 (L376-378) dispatches published `actions`, § 6.3 (L913) publishes `-D`, and § 7.3 (L980) shrinks the rewrite. No shipped workflow on origin/main carries `git branch -d`."
+  - "R2-4's reorder rationale now matches shipped Step 3 (`verify-work-unit.md` L151-155): attest runs over the staged subject with `no-open-task`, before the verification commit."
+  - "R2-5's grounding holds:
+    - the default is `with-integration` (`schema.ts:308`);
+    - register row 249 reads 'Removed at cutover';
+    - integrate's Step 8 inline archive precedes Step 10's checkpoint, so the canary's listed order holds;
+    - the sibling draft (L46, item 24) and `cohort-storage-cutover.md` L94 still retire the key, but the USER-INBOX capture at L3727 already targets exactly those."
+  - "R2-6 closes. Resolved L88-89 and L110, the landing paragraph L542-544, and the fix-forward list L664-666 now match the order's post-merge steps (L515-534)."
+  - "The capture retitle (USER-INBOX L3430) names the unimported-repository refusal, and its approach deletes all four pieces."
+
+verdict: Not clean. All six fixes close their findings: R2-1's silent loss is now refused before the import, R2-2 and R2-3 are corrected at source, and R2-4, R2-5 and R2-6 are decided and carried through. The change leaves five minor findings, none critical or major. The check's remedy for branches other than the flip's is incomplete, and Stage 1's stated pass ignores today's live branches. "Project record" has no stated extent and its citation reads only closed cohorts. Verify's dispositions go to a fixed two-category record with no slot named. Stage 2's npmignore item rests on uncommitted text with no named assumption. The landing paragraph still names the `manual` frame arm.
+```

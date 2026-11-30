@@ -1,0 +1,6 @@
+findings: []
+withstood:
+  - "Ordinary attachment to an existing archive record stages its receipt before submission. The regression checks that retry sends no duplicate and preserves a newer peer version without a conflict."
+  - "Interrupted adoption read-back restores the observation from the accepted late edit. The regression checks that retry preserves the accepted version and re-locks the file without another submission."
+  - "Persist and release recover staged adoption under the checkout lease. The read-only removal check still holds unchecked receipts, and both retirement tests verify the accepted version survives."
+verdict: independent source review of e8b422a1771800153806520d896ffae991db0288..4b723680aeb28685a28cb43cdc7c87d8a6fa4767 found no actionable defects in the three repairs. Git diff checks passed. Regression execution and timing remain unverified in this pass.

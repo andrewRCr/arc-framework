@@ -1,0 +1,162 @@
+```yaml
+findings:
+  - title: F6's split of `--advance-base` and the map form of `--finish` leaves the shared parse layer without an owner, and the success signal cannot pass if this unit lands first
+    severity: minor
+    locus: "§ Scope, the `arc decompose` bullet; § Scope boundary (Won't Do), the `cutover-decompose-removal` line; § Success signal, the search line"
+    evidence: >-
+      In {BASE}/packages/arc-framework/src, both arms parse every invocation through `DecomposeCommandInputSchema`
+      (`handlers/decompose.ts:69-95`). That schema carries `advanceBase` and the string form of `finish`, and its live
+      error message reads "Exactly one of --preflight, ..., or --advance-base is required." `DECOMPOSE_MODE_KEYS`
+      (`lib/work-unit/decompose-command-routing.ts:8-11`), which `cli.ts` imports, lists `finish` and `advanceBase`. The
+      repository arm's `v3DecomposeInvocation` (`handlers/decompose.ts:98-121`) reads `input.advanceBase` and the string
+      `input.finish`. `lib/work-unit/decompose-command-renderer.ts:35-57` renders `--finish <map>` and
+      `--advance-base <map>` argv (`v3DecomposeAdvanceBaseArgv`, called from `decompose-v3-refusal.ts:123`).
+      `cutover-decompose-removal`'s draft keeps this renderer module as a survivor ("the two old modules it imports,
+      `decompose-content.ts` and `decompose-command-renderer.ts`"). The success signal allows a removed option to remain
+      only in "the changelog entry and in the dormant code § The collapse share names", while § What the old
+      decomposition machine still imports says the two units "land in either order".
+    rationale: >-
+      Removing `advanceBase` from the shared schema breaks the repository arm's compile, which this draft gives to
+      `cutover-decompose-removal`. Keeping it leaves a live error message naming a removed option, against the boundary
+      rule's new corollary. If this unit lands first, a search of `src/` still finds `--advance-base` in the surviving
+      renderer and the old machine, neither of which the signal exempts. Two engineers would place the schema, the
+      routing keys and the renderer's dead functions differently.
+    fails: new failure
+
+  - title: The success signal now searches all of `.arc/`, but the corollary reaches only `.arc/` copies; the search catches point-in-time records and a project strategy the rule does not reach
+    severity: minor
+    locus: "§ Scope, the boundary rule's corollary (\"this repository's `.arc/` copies\") against § Success signal (\"this repository's `.arc/`\")"
+    evidence: >-
+      At {BASE}, tracked `.arc/` files outside the projected roots name removed surfaces:
+      `.arc/reference/strategies/project/strategy-review-projection.md:89,97` describes `arc-lane-attestation.yml`'s
+      `review-projection/` skip as live and lists "the lane-attestation guard" in its Retirement steps. This is
+      repository-only doctrine: the package's `arc/reference/strategies/project/` holds only README.md and style, and the
+      workflow's guard is at `.github/workflows/arc-lane-attestation.yml:16-20`.
+      `.arc/reference/supplemental/analysis/analysis-test-suite-cost-baseline.md:969` is a historical measurement table
+      naming the `user-inbox-mark-execute-bound` suite. `.arc/reference/adr/adr-022-...md:26` names `validate-meta-spec`
+      in its Context. `strategy-adr-methodology.md` § Amending Accepted ADRs says Context "should not be rewritten" and
+      marks it `[invariant]`.
+    rationale: >-
+      Taken literally, the signal fails on records this unit must not rewrite: an ADR's Context and a dated analysis.
+      Meanwhile the rule never directs the one live, now-false doctrine (`strategy-review-projection.md`) to be fixed,
+      and § Scope does not name it. The rule's reach and the signal's reach need to agree, with point-in-time records
+      exempted explicitly.
+    fails: propagation and completeness
+
+  - title: "`docs/` is outside both the corollary's reach and the signal's search, yet it documents two keys this unit removes"
+    severity: minor
+    locus: "§ Scope, the boundary rule's corollary; § Success signal, the search line"
+    evidence: >-
+      {BASE}/docs/customization/configuration.md:220 and :227 document `hooks.task_numbering` and
+      `hooks.contributor_protected_paths`, which § Scope removes from `lib/config/schema.ts`. The corollary covers
+      "source, the shipped `arc/` tree, and this repository's `.arc/` copies". The signal searches `src/`, `arc/`,
+      `.arc/` and `.github/`. RELEASE-GATES gives current docs content to `docs-content-sweep`, which the draft never
+      names.
+    rationale: >-
+      This page is published, user-facing configuration reference. It would describe keys the schema no longer has, with
+      no unit named to fix it. Either name `docs/` in the reach, or record that `docs-content-sweep` takes it.
+    fails: propagation and completeness
+
+  - title: "§ Auto-Merge Lane: three different removal scopes for the same references, and the receiving member does not hold the rewrite"
+    severity: minor
+    locus: "Boundary-rule corollary (\"prose mentions\"); D10 bullet (\"the recipe's sentence and link definition\"); Won't Do (\"this unit removes only the recipe's link there\")"
+    evidence: >-
+      In {BASE}/packages/arc-framework/arc/reference/strategies/arc/strategy-work-organization.md (the `.arc/` copy is
+      identical), § Auto-Merge Lane mentions the recipe at :1142 ("a recommended recipe"), :1144 (the sentence and link)
+      and :1231 ("This is why the recipe uses a conditional status job"), with the link definition at :1442.
+      `cutover-documentation`'s draft holds no § Auto-Merge Lane retirement and no draft-lock move, at {BASE} or at
+      origin/main 6e9ff6ef08.
+    rationale: >-
+      Under the rule, all three prose mentions go. The D10 bullet says one sentence plus its link. The Won't Do line says
+      only the link. Implementers will differ. The "doctrine another member rewrites" carve-out also rests on a hand-off
+      the receiving member has not recorded, so the section could be left describing a retired recipe with no owner.
+    fails: new failure
+
+  - title: F7's footprint list omits the project manifest's three recipe entries, which `arc health` reports as missing
+    severity: minor
+    locus: "§ Scope, the merge-gate recipe bullet (D10)"
+    evidence: >-
+      {BASE}/.arc/system/.internal/manifest.json:80, :85 and :575 hold entries for both merge-gate templates and
+      `setup-merge-gate.md`. `commands/health.ts:90-97` reports a manifest entry whose file is absent as `missing`. The
+      precedent commit a50e08a6e0 ("retire installable clearance setup and template") edited this manifest ("Drop them
+      from init-recipe and project manifest"). The flip's draft names `manifest.json` entries for its own template
+      deletions. `__tests__/integration/review-gate-workflows.test.ts:509-511` and `:970-983` assert that the recipe
+      ships.
+    rationale: >-
+      The bullet lists `init-recipe.json` entries and two outside references as the recipe's footprint. Deleting the
+      `.arc/` copies by hand per that list leaves three manifest entries that `arc health` flags. The widened `.arc/`
+      search would catch them, but the enumeration reads as complete.
+    fails: closure
+
+  - title: The F4 version question covers two strict-current schemas, not one
+    severity: minor
+    locus: "§ Scope, the CI planning classifier bullet (\"part of the strict-current `review-routing-facts` v1 ... `policy/routing.ts`'s `auto-eligible-planning` arm follows\")"
+    evidence: >-
+      `auto-eligible-planning` is a value of `CoreRoutingReasonSchema`
+      ({BASE}/packages/arc-framework/src/scripts/review-gate/policy/routing-schema.ts:24-26), which feeds
+      `review-routing-decision` v1, registered `strict-current` at :146-150. It is also a key in
+      `policy/routing-reason-facts.ts:18`.
+    rationale: >-
+      If `planning-grooming` leaves `review-routing-facts` with a bump, the arm's reason value is left in a second
+      strict-current record. The spec question should name both schemas, so the decision record isn't left with a
+      reason nothing can produce.
+    fails: propagation and completeness
+
+  - title: The sealing guard's caller list adds `arc sync`'s seal but not the Errand handler's four seals through the same function
+    severity: minor
+    locus: "§ The collapse share, the in-repo implementation bullet (\"The guard's callers are ...\")"
+    evidence: >-
+      `preCutoverBuildSealed` (`handlers/pre-cutover-seal.ts`) has two importers in {BASE}/packages/arc-framework/src:
+      `handlers/sync.ts:1357`, now named, and `handlers/errand.ts:211`, `:241`, `:775` (`arc errand link`) and `:2047`
+      (`arc errand promote`), not named. The named "Errand identity and merge paths" are `lib/errand/identity-transaction.ts:88`
+      and `lib/errand/merge.ts:94`, which use `storeImportedHere`.
+    rationale: >-
+      This list claims to be complete, and the F5 repair fixed one instance of a class: callers of the handler-level
+      seal. The compiler would surface the rest, so materiality is low.
+    fails: propagation and completeness
+
+  - title: The F8 wording claims a store-arm network read with no named actor, and none was found
+    severity: minor
+    locus: "§ Scope, the inert-options bullet (\"while the network read the option promises to skip still runs\")"
+    evidence: >-
+      In {BASE}/packages/arc-framework/src, `handleErrandCheck`'s store arm (`handlers/errand.ts:373-382`) calls
+      `runStoreErrandOverlap`, which hard-codes `reachable: true` (`lib/errand/store-overlap.ts:42`). So the
+      `!reachable && !localOnly` warning at :441 never fires, which supports the draft. However, `deriveStoreInFlight`
+      is documented "Derive membership without fetching" (`lib/git/in-flight-store.ts:33`), and
+      `detectForeignArtifactOverlap` says it uses "no remote fetch" (`lib/git/foreign-artifact-detection.ts:8`). I
+      traced no network read on this path.
+    rationale: >-
+      The conclusion, that the option is inert on the store arm, holds either way. The stated mechanism looks wrong: there
+      is nothing to skip, rather than a skip that goes unhonored. Name the actor or drop the clause.
+    fails: behavioral grounding
+
+  - title: Items the fixes say are asked of or placed with the flip are not in the flip's record
+    severity: minor
+    locus: "Planning state, the Open bullet (\"... `PR URL` and `Completed` ... (asked 2026-11-10)\"); § Unknowns and Assumptions, the help-text list (with `arc decompose`'s option text added)"
+    evidence: >-
+      The flip's planning branch head is now c91cde4a18 (2026-11-10 1:35 pm CT), later than the captured 3a1b8d605c. Its
+      buffer holds this unit's other asks from the same day, including "Rewrite the help text the flip makes false on
+      commands that keep working". That entry has ten items, including `arc view`'s `session-notes` kind, which this
+      draft's list omits. It has no `arc decompose` option text and no question about `PR URL` / `Completed`.
+      `runStoreArchive` (`lib/work-unit/verbs/archive-store.ts`) never reads `params.prUrl` or `params.completed`, which
+      confirms the substance of the ask.
+    rationale: >-
+      § Scope's `--pr-url` / `--completed` and the decompose help text depend on the flip answering. If the asks went by
+      message after c91cde4a18, that is fine. Otherwise the flip has nothing to take or decline, and the two lists of
+      help text disagree in both directions.
+    fails: behavioral grounding
+
+withstood:
+  - "F9's ratio. The cut's ~37,000–75,000 changed lines (§ The size, § Alternatives) over the ~10,000 mark give 3.7–7.5, so \"about four to seven and a half times\" holds, and no stale \"three to seven\" remains."
+  - "F2's premise that the store arm drops `--pr-url` and `--completed`. Only the in-repo arm writes them (`writeFinalizeFields`, `lib/work-unit/verbs/archive.ts:206`), and `runStoreArchive` ignores them. The `arc user close` remedy in `handleArchive` (`handlers/lifecycle.ts:1696`) is reachable only from the in-repo arm's continuation (`archive.ts:229`), so it is dormant code, not a live reference to a removed command."
+  - "F4's refusal claim. `LocalReviewRoutingInputSchema`'s refine (`routing-schema.ts:111-113`) names `arc review planning-grooming resolve` and is consumed by `runtime/local-prepare.ts:99`. Exactly 15 source files mention planning-grooming, matching the draft's count and named members."
+  - "F3's added references are real: `integrate-work-unit.md:596`, `strategy-concurrent-work.md:517`, `lib/markdown/contracts.ts:154` (the `markdown.derived-readiness` remedy), `drain-inbox.md:45`, and `QUICK-REFERENCE.template.md:263`."
+  - "F1's named recipe references and the ordering hazard. The references are `draft-design.md:251/288`, `01_verify-and-configure.md:211-213/321/344`, `reference/templates/arc/README.md:15`, and `surface-classifier.ts:72`. `lint:arc:links` audits tracked `.arc/` Markdown (`audit-links.ts` header) and CI runs it (`ci.yml:451`, `arc-links`). The recipe is 384 shipped lines."
+  - "F6's store-arm refusals: `handlers/decompose-store.ts:23-28` refuses `advanceBase` and a string `finish` on every input."
+  - "The Open bullet's workspace items match § Scope (`runUserOpen` / `runUserClose` stay while the executor's side effect and scaffold reach them) and § The collapse share."
+
+verdict: >-
+  Fold scope (fix check, round 2). Runner: independent. No session files were loaded beyond the paths the prompt names.
+  I also read repository history with read-only git: the flip planning-branch head c91cde4a18, origin/main's
+  `cutover-documentation` draft, and commit a50e08a6e0. I did not open the other files in `review-inputs/`.
+```

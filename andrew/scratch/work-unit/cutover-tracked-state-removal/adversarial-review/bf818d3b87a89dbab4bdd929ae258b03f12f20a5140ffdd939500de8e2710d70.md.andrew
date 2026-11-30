@@ -1,0 +1,101 @@
+```yaml
+findings:
+  - title: The new claim that the ADR-021 record "is true from the flip's landing", so no landing order binds the two members, fails for the recipe-consequence half
+    severity: minor
+    locus: >
+      D10's ADR disposition (draft L503-509: "That record is true from the flip's landing, which both members follow,
+      so no landing order binds the two"); the same claim in the routing capture (capture-adr-021-record.md L13:
+      "The record is true from `cutover-flip`'s landing"); and the Open bullet it feeds (draft L53-55)
+    evidence: >
+      The record covers two passages: ADR-021's lighter merge gate and its recipe consequence, "ARC owns the
+      classification and a recommended recipe, not enforcement" (base adr-021 L169-170).
+
+      The lane half holds. From the flip the classifier answers `reviewed` on every diff (draft L267-268), and the
+      flip drops the prose that arms the lane (draft-cutover-flip.at-0c6575b14d.md L162-164 and L1115-1121).
+
+      The recipe half is made true only when this unit lands, not at the flip:
+      - This unit removes the classification command, `arc review planning-lane` (draft L167).
+      - This unit also removes the recipe files, their `init-recipe.json` entries, and "whatever onboarding offer of
+        it `cutover-flip`'s rewrite leaves" (draft L183-188).
+      - The flip deliberately keeps its own rewrite of the recipe "minimal, enough not to mislead until the recipe
+        goes" (flip draft L1581-1593). The recipe therefore ships, and may still be offered, after the flip.
+      - Retiring the recipe whole, rather than keeping the slim alternative, is D10's own choice (draft L455-458).
+
+      The register's ADR row records its moves "each recorded when the move is made true" (base cohort-state-storage.md
+      L345). The only ordering mitigation is the cohort's "Tracked-state removal builds first among the follow-ons"
+      (cohort-storage-cutover.md L39). That is an ordering, not an edge.
+    rationale: >
+      The draft tells `cutover-documentation` that it may land first. If it does, it writes a dated, append-only
+      ADR-021 note that records ARC's classification and recommended recipe as retired. During that interval ARC still
+      ships `arc review planning-lane`, the recipe, and its install entries, and possibly an onboarding offer. Under
+      the ADR methodology the note's date then makes a false record permanent.
+
+      It is graded minor because the record is true in substance at the decision level and only mis-timed for one
+      half, and because the cohort's ordering makes the bad order unlikely.
+
+      Correction boundary: narrow "true from the flip's landing" to the lane. Then either bind the recipe-consequence
+      record to this unit's landing (with it or after it), or require in D10 and the capture that the record be worded
+      so it holds before the recipe files go.
+    fails: new failure (a claim the fix introduced that does not hold); behavioral grounding
+
+withstood:
+  - >
+    F1 closure. D10 no longer says it changes ADR-021's Decision or that `cutover-documentation` "amends both", and no
+    such wording remains anywhere in the draft (grep). "Covered by ADR-035" is grounded:
+    - ADR-035's Context (L41-42) says several hook, CI, and lint classifiers "exist only because state rides code
+      history", and its Consequences (L153-154) say the related classifiers "can be deleted".
+    - The register lists the lane's classification and the shipped CODEOWNERS template as "Removed at cutover" (L285).
+    - The register gives ADR-021's note-level passages to the documentation pass, "Superseded or amended" (L345).
+      `cutover-documentation`'s Scope (L31-33) matches.
+
+    The precedent clause does not pre-select a tier the methodology forbids. ADR-021's note for ADR-037 (L226-228) is
+    a Tier 2 cross-reference, and the methodology (L312-318) allows "Cross-references to later ADRs". The fix's own
+    wording, "by the ADR methodology's tiers", leaves the tier to `cutover-documentation`.
+
+    The analogy is still imperfect, and the reviewer of `cutover-documentation`'s change should know it. ADR-037 names
+    the ADR-021 parts it retires in its own Decision (adr-037 L7-8, L45). ADR-035 names no ADR-021 passage: its Context
+    lists only ADR-012 Part 3 and ADR-025 as giving way (L54-56). The planned note would therefore rest on ADR-035's
+    coverage of the lane's classifier as a class, not on an explicit retirement.
+  - >
+    The "Every removal in § Scope" disposition (L493-495) now reads "superseded or amended … by the ADR methodology's
+    tiers", matching the register's fate column. Propagation sweep: the Won't Do line "Strategy and ADR rewrites"
+    (L546) is looser than the cohort record's "ADR supersessions and amendments" (cohort-storage-cutover.md L24), but it
+    directs nothing.
+  - >
+    F2 closure is confirmed in source:
+    - `handleUserOpen` is at handlers/user.ts:235 and refuses on `stateOffBranch` at L262-266. `handleUserClose` is at
+      L350.
+    - `handleTeardown` (handlers/lifecycle.ts:1769) calls `runUserClose` only when
+      `result.mode === "abandoned" && !usesOffBranchState` (L1890-1891).
+    - Abandon replaces the executor's `user-workspace` handler with a no-op (lib/work-unit/verbs/abandon.ts:302-311).
+      That bears out F2's correction: teardown closes an abandoned unit's workspace, not abandon.
+    - Removing `arc teardown --force` (§ Scope L148) does not strand that call, because `runTeardown` infers the mode
+      from arc-state (lib/work-unit/verbs/teardown.ts:1354).
+  - >
+    F3 closure. `runUserClose` and `runUserOpen` are stated the same way in § Scope (L125-127), § The collapse share
+    (L316-320), and Open (L48-52).
+
+    Two caller relations the split no longer records. Neither changes any destination:
+    - The executor's `userWorkspaceHandler` also calls `runUserClose` on its close direction
+      (executor-context.ts:162-171). It runs only on the in-repo path: `executeTransition` hands store transitions to
+      `executeStoreTransition` (lifecycle-executor.ts:551-552), whose `fromFlip` side effects are only `withdraw-pr`.
+    - Only `scaffoldIntoWorktree`'s in-repo tail reaches `runUserOpen` (worktree-scaffold.ts:182). Its store arm
+      returns earlier (L136-150) and is live through `runStoreColdStart` (start-cold-store.ts:42). So "the worktree
+      scaffold" in that item means only its in-repo tail.
+  - >
+    F4 closure. The sentence (L174-177) is the rule alone, as approved. The loci it keeps exist:
+    - `policy/routing.ts`'s `auto-eligible-planning` arm is at L142-153.
+    - `policy/routing-reason-facts.ts` lists the reason at L18.
+
+    The enums are embedded by `gate-contract-v2-schema.ts:158`, `standard-review-projection-schema.ts:17`,
+    `planning-grooming-command-schema.ts:28`, and `routing-schema.ts:58` and `:100`, so the at-any-depth wording is
+    needed.
+  - >
+    The Open item's narrowing holds. `cutover-documentation`'s draft at c1bd5bbb1b already holds "Retire § Auto-Merge
+    Lane, and move the draft-lock model it holds" (L147-163), routed by the 2026-11-10 housekeep. The new capture
+    matches D10's wording and pending state.
+
+verdict: >
+  Fix check at fold scope; runner independent; no session files loaded beyond the paths this prompt names. The inputs
+  were the approved-action account that fold scope requires; no prior pass prompts or reports were opened.
+```

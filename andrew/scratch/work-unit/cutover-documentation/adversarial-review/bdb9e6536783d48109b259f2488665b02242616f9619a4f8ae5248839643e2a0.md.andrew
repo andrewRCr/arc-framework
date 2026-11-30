@@ -1,0 +1,240 @@
+You are performing one fresh adversarial-review pass.
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` carry that context; read them only at paths this prompt names.
+
+Rubric:
+This look is a fix check, not a complete pass. It attacks the repairs made after the pass whose findings are below:
+whether each repair closes its finding, is grounded in source, reaches every place the same rule or passage appears,
+and introduces no new failure, reading the whole subject for context. It is the third fix check since that pass; the
+findings below are the second fix check's. The rubric the repairs answer is the same as the
+pass's: is this task list grounded in source and executable as written, so that carrying it out produces what its
+specification requires? It is `.arc/system/methods/task-audit.md` at `full` depth, with the methods it names (its
+grounding floor is `.arc/system/methods/source-grounding.md`), plus executability: each task can be carried out from
+its text and the documents it points to, the specification's Proposed Design, Success Criteria, and cross-cutting
+sections are covered, and the list's ordering, stops, and success criteria hold together. The specification's changed
+passages are also judged by `.arc/system/methods/spec-review.md` over the changed footprint. Format rules are
+`.arc/reference/strategies/arc/strategy-task-list-formatting.md` and the pre-save checklist in
+`.arc/system/workflows/arc/generate-tasks.md` § Finalize the task list.
+
+Artifacts (paths — read them directly before forming any finding):
+- The artifact: `.arc/active/tasks-cutover-documentation.md`, with its companion
+  `.arc/active/notes-cutover-documentation.md` and its specification `.arc/active/spec-cutover-documentation.md`, at
+  `2a02c01089` in this checkout. The repairs are the diff `git diff ba783e24bc 2a02c01089`; `ba783e24bc` is the
+  version the second fix check reviewed, and `320bafc8b7` the version the complete pass reviewed.
+- Upstream chain: `.arc/backlog/planned/state-storage/storage-cutover/cohort-storage-cutover.md` and
+  `.arc/backlog/planned/state-storage/cohort-state-storage.md`, whose storage-coupling register the list's landing
+  saves edit.
+- Key files, not necessarily complete: `.arc/reference/adr/`, `.arc/reference/strategies/` (shipped strategies also
+  under `packages/arc-framework/arc/reference/strategies/arc/`), `.arc/system/rules/DEV-RULES.PROJECT.md`,
+  `packages/arc-framework/init-recipe.json`, `.arc/system/.internal/manifest.json`, `.arc/system/arc-checks.yml`,
+  and `packages/arc-framework/__tests__/`.
+
+The checkout is this repository before the cutover. The list executes after the cutover lands, on the cutover's
+rewritten workflows (in its tree: `process-task-loop.md`, `verify-work-unit.md`, `integrate-work-unit.md`,
+`archive-work-unit.md`), and the specification calls that change "the cutover". The cutover and the other branches it
+meets are present as remote-tracking refs; read them with Git (`git show <ref>:<path>`, `git grep <pattern> <ref> --
+<paths>`):
+- `origin/feat/cutover-flip` at `2faaba6c9a` (the cutover; its specification is `.arc/active/spec-cutover-flip.md`)
+- `origin/feat/projection-team-scale` (the change that lays the archive read-only and adds `arc edit`;
+  `.arc/active/spec-projection-team-scale.md`)
+- `origin/plan/cutover-tracked-state-removal`, `origin/plan/cutover-notes-removal`, and
+  `origin/plan/cutover-decompose-removal` (each with its specification under `.arc/active/`)
+
+The cutover's branch is still changing. By the Owner's direction, the list rests on no line number or count from it: its
+first task re-checks the specification's ‡ claims and takes the inventory at the head the build starts from. Judge claims
+about the cutover at the ref above. The list and the specification record decisions the Owner has approved, among them
+that the landing saves are made after this change merges; judge whether they hold, and do not treat an approval as
+evidence that they do. Two Owner decisions are settled and not to be raised again without new evidence: ADR-035 item 7
+takes a dated amendment, and the brief's definition of a work unit stays as it is. A third is settled from the first
+fix check: the inventory and the totals are bounded at this unit's final head and the tree that merges at the merge
+approval, and binding them to base movement after that approval is not taken. Nothing in `docs/` is in scope, and
+it is deliberately stale.
+
+Orientation (paths — read them directly before forming any finding):
+- `.arc/reference/briefs/AGENT-BRIEF.ARC.md`
+- `.arc/reference/briefs/AGENT-BRIEF.PROJECT.md`
+
+Read the complete current artifact and its governing rubric before using prior
+findings. On later passes, re-attack repairs after that read while checking the
+entire artifact for new failures.
+
+Prior findings and fixes:
+The second fix check's findings, as reported:
+
+findings:
+  - title: "A sibling can close the cohort while the documentation merge is still pending"
+    severity: critical
+    locus: "Notes § At landing, Before the archive, and cohort-storage-cutover.md § Closeout criteria"
+    evidence: >
+      At 2faaba6c9a, integrate-work-unit.md Steps 8 and 10 archive before merge under with-integration and
+      permit the merge approval to be redirected. In packages/arc-framework/src/lib/work-unit/verbs/archive-store.ts,
+      archiveMemberCandidates excludes completed records, and prepareObservedCohorts closes a cohort when its
+      holdings are empty. The notes check for a final member only at this unit's archive. The cohort's archive-timing
+      row still says Decision required, and spec-cutover-flip.md § 17.2 explicitly keeps the corresponding register
+      row open.
+    rationale: >
+      Documentation can archive while one sibling remains open and then wait for merge approval. The sibling can
+      subsequently archive and close the cohort while the isolation row still awaits the documentation merge. The
+      closeout condition needs to hold regardless of which member executes the closing archive. A Follow-up pointer
+      leaves the register criteria unmet.
+    fails: "Ordering and dependency risks. A supported sequence records cohort closeout before its required rows close."
+
+  - title: "The pre-approval inventory can still miss files already present on the target base"
+    severity: major
+    locus: "Task 5.5, notes § At landing, Before the merge approval, and specification criteria 1 and 9"
+    evidence: >
+      Task 5.5 searches the work-unit head and records no target-base SHA or composed tree. The notes make
+      the approval-time rerun conditional on movement after that task and limit the reread to what changed.
+      At 2faaba6c9a, strategy-integration.md § Terminal Integration Authority admits disjoint base movement
+      without a reconcile commit. packages/arc-framework/src/scripts/integration/checkpoint.ts gives the
+      interlock the approved head and observed base as distinct coordinates.
+    rationale: >
+      A sibling can add old-model prose to base before Task 5.5 while the documentation branch still lacks
+      those files. The head-only scan misses them, and neither coordinate needs to move again before approval.
+      Even if removing the review copy triggers a rerun, a scan of changes since Task 5.5 can still omit the
+      sibling's prose. Bind the evidence to the composed tree at approval and require actual correction or a
+      valid scope reason before approving an unexplained hit. Assigning it to a completed task leaves it in the tree.
+    fails: "Ordering and missing acceptance criteria. The required approval-time evidence can cover a different tree."
+
+  - title: "The inbox reminder leaves the merged tail free to tear down first"
+    severity: major
+    locus: "Notes § At landing, When and Who carries it, and the task-list Success Criteria note"
+    evidence: >
+      At 2faaba6c9a, integrate-work-unit.md's merged-PR entry and Step 11 check composition, archival and
+      delivery closeout before teardown. session-handoff.md § Same-session finalize pass enters that same tail.
+      Neither path reads the companion notes or checks the capture. runErrandStalenessSweep in
+      packages/arc-framework/src/lib/session-init/errand-staleness-sweep.ts surfaces reminders only once their
+      age exceeds the threshold. drain-inbox.md § 4 can route the entry out of the personal inbox, and
+      prepareErrandAdoption moves it into the description when a full-protection Errand starts from it.
+    rationale: >
+      A same-day resume can reach teardown without seeing the reminder. The notes anticipate discovery after
+      teardown but require saves and publication from the checkout that may already have been removed. Every
+      merged-tail entry needs a durable obligation it reads before cleanup, and the fallback needs a usable
+      checkout and a route that preserves the obligation through publication.
+    fails: "Interface contracts. The pending work can bypass the workflow that must consume it."
+
+  - title: "Publication retry can strand an already published landing"
+    severity: major
+    locus: "Notes § At landing, Publication, and the landing success criterion"
+    evidence: >
+      The notes say a failed push publishes nothing and use “State pushed.” as the completion signal.
+      At 2faaba6c9a, publishListing in packages/arc-framework/src/lib/store/ref/push.ts calls recordPushTracking
+      after the remote push. RefPushTrackingLockError and RefPushTrackingDeadlineError in push-tracking.ts
+      explicitly describe remote acceptance followed by a local acknowledgment failure. The next sync can
+      report “State already current on its remote.” through handlers/sync-state-leg.ts.
+    rationale: >
+      A receiver can accept every landing save before the command fails or the session stops. Retrying then
+      has no new update to send, and the procedure supplies no way to clear the capture. Completion should
+      establish that the designated remote contains the saved updates on either a successful push or an
+      already-current retry.
+    fails: "Interface contracts and missing acceptance criteria. The publication test excludes a valid recovery outcome."
+
+  - title: "The removal-first ownership check skips ADR-021's recipe consequence"
+    severity: major
+    locus: "Task 4.2.b, Task 5.4.a, and specification § 5"
+    evidence: >
+      Task 5.3.a checks whether the notes removal actually made its assigned rewrite. Task 4.2.b leaves
+      ADR-021's recommended-recipe consequence to the tracked-state removal without the equivalent check,
+      and Task 5.4.a raises unclaimed items at landing. On origin/plan/cutover-tracked-state-removal,
+      spec-cutover-tracked-state-removal.md § Non-Goals and D10 leave ADR changes, including that consequence,
+      to the documentation rewrite. ADR-021's Consequences still say ARC owns a recommended recipe at 2faaba6c9a.
+    rationale: >
+      Tracked-state removal can land first and delete the recipe while both plans assign the ADR correction
+      to the other. The documentation PR can then merge before the mismatch is raised. Resolve who makes the
+      correction before Task 4.2.b skips it when the recipe is already gone.
+    fails: "Propagation and ordering. The repaired ownership rule reaches one of the two passages governed by § 5."
+
+  - title: "The branch rewrite still promises a takeover where activation keeps the name or refuses"
+    severity: major
+    locus: "Task 3.1.a"
+    evidence: >
+      Task 3.1.a says activation takes over any non-base branch and otherwise renames it when same-type link
+      retention does not apply. At 2faaba6c9a, planActivationBranch in
+      packages/arc-framework/src/lib/work-unit/verbs/activation-branch-plan.ts uses a no-op Git step when
+      the current branch already has the target name. It refuses a branch linked to another work item or
+      a target name already taken. activate-deactivate-store.test.ts covers the already-named adoption
+      and both refusals.
+    rationale: >
+      Literal execution would teach that an unlinked branch already at the target name gets renamed and
+      that a branch another item holds can be taken over. Include adoption at the current name and the
+      conditions that prevent adoption or rename.
+    fails: "Source-grounding behavior and suite coherence. The proposed strategy contradicts tested activation outcomes."
+
+  - title: "The local-only join assertion checks publishing and leaves fetching unguarded"
+    severity: minor
+    locus: "Task 3.7 and specification § Testing"
+    evidence: >
+      Specification § 1 and Task 3.7's goal qualify both publishing and fetching, but the test instructions
+      require the qualification only for publication. At 2faaba6c9a,
+      packages/arc-framework/__tests__/e2e/join-storage-guidance.e2e.test.ts uses a scratch repository
+      without a remote. pullRefStoreOnce in lib/store/ref/pull.ts returns without fetching when there
+      are no eligible sources, and fetchRefRemote in lib/store/ref/fetch.ts excludes personal refs from
+      a read-only remote.
+    rationale: >
+      Copy that correctly qualifies publishing but still promises an unconditional personal fetch can pass
+      the specified assertion. The local-only case can check that the qualification governs both verbs.
+    fails: "Test strategy. The named assertion proves only half of the revised message contract."
+
+withstood:
+  - "Task 5.3.a now checks both the notes strategy and its index row before skipping the rewrite, and stops before proceeding if the notes removal left them in place."
+  - "Task 3.1.a now distinguishes spawned and in-place starts, the partial-protection base-checkout default, and same-type retention of a linked branch."
+
+verdict: "The task list still permits premature cohort closeout and leaves approval-time evidence and post-merge publication recovery incomplete. Independent second fix check with whole-artifact context. No personal session files read."
+
+The repairs, by finding in the order above, as they stand at `2a02c01089` (read the diff for the text):
+- 1: the notes' § At landing, "Who carries it": verification also saves one line to the Coordination section of
+  `cohort-storage-cutover.md`, which session-init reads for every active member of the cohort; "Before an archive that
+  would close the cohort": while that line stands, any member's integration whose archive would close the cohort stops
+  for the Owner before `arc archive`. The Success Criteria note follows.
+- 2: the notes' § At landing, "Before the merge approval": the re-run is unconditional, covers every in-scope document
+  that differs between the tree task 5.5 searched and the tree that merges, and recomputes both totals there; a hit
+  holds the approval until it is corrected on this branch or carries a scope reason. Task 5.5's last bullet follows.
+- 3: the notes' § At landing, "When": the saves and publication run from the primary checkout once the integrating
+  checkout is torn down, and the cohort line of repair 1 is the marker a merged-tail entry reads at its start; task
+  5.4.c records where each record is projected from both checkouts.
+- 4: the notes' § At landing, "Publication": "State already current on its remote." also shows the remote holds the
+  saves.
+- 5: task 4.2.b checks, where the tracked-state removal has landed first, whether ADR-021 records the consequence's
+  retirement, and stops for the Owner if it does not.
+- 6: task 3.1.a adds adoption of a branch already at the target name and activation's refusals.
+- 7: task 3.7's test bullet and the specification's § Testing: the assertion covers publishing and fetching.
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings:
+if the artifact holds up, say that plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the
+artifact is correct, complete, or cleared. Include it only where the absence of a finding
+is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result.
+Do not decide loop state, continuation, or authorization.
+
+You may write probe files only under `review-probes/`.
+
+Return exactly this report shape:
+findings:
+  - title:      # one line
+    severity:   # critical | major | minor
+    locus:      # the specific passage, file, symbol, or diff region at issue
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently
+    fails:      # supplied rubric item it fails, in the review's terms; none with its reason
+
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+
+verdict:        # one line keyed to the fire-point's gate question
+
+For each finding, include source-grounded evidence. The primary will verify every
+finding against source before acting on it.

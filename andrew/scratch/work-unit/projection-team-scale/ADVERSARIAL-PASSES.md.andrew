@@ -1,0 +1,952 @@
+# Adversarial passes: `projection-team-scale`
+
+Planning review of `draft-projection-team-scale.md` at draft-design's capture, `Class: Heavy` (cap 2), fold verification
+on.
+
+## Pass 1 of 2 (2026-11-10)
+
+- **Artifact reviewed:** `draft-projection-team-scale.md` on `plan/projection-team-scale` at `d3070b14be`.
+- **Rubric:** `assess-draft-readiness` (divergence), `assess-design-proportionality`, `design-audit`, and
+  `source-grounding` at artifact scope; gate question: is the draft formalization-ready, ready to capture and advance to
+  `create-spec`?
+- **Upstream chain supplied:** `cohort-storage-projection.md` and `draft-projection-narrowed-views.md` at `origin/main`
+  `8cab050808`; `spec-projection-worktrees.md` and `notes-projection-worktrees.md` at `feat/projection-worktrees`
+  `f2812900fb`; the shipped `spec-projection-write-back.md`, `spec-projection-substrate.md`, and
+  `spec-seam-lifecycle.md`; `draft-cutover-flip.md` at `d547658a84`; ADR-035. Neutral key-file pointers: the projection
+  modules on both refs, the worktree-unlock remedy sites, the lifecycle and handoff workflows, and the ADR methodology.
+- **Reviewer:** one fresh whole-target reviewer, no authored partition.
+- **Kept looks** (`adversarial-review/`):
+    - `f0a9f46c6673536082f083c91fed5d13bf0575ca02cc18fdea8557519191be4d.md`: prompt, pass 1, saved before sending.
+    - `566378a5cbbf493248c57fb3cd5f10eb59ba6d583ec8ba98cb3fe4d158b02879.md`: report, pass 1, the hand-back's exact text
+      extracted from the subagent transcript.
+- **Kept reviewed versions** (`.arc/user/andrew/.internal/reviewed-versions/projection-team-scale/`):
+    - `9f45a39cc1484d6111041af282643fd7e53309a052695c57ad1207634cdcaeb3.md`: the draft as pass 1 reviewed it.
+- **Verdict:** not formalization-ready; 1 critical, 4 major, 8 minor, all confirmed at source at the reviewer's grades.
+  Runner: independent.
+- **Shared cause** (review-model § Shared causes): F1, F2, F3, F4, F7, F12, and F13 each patch one participant of a
+  contract the draft never states — how each engine path (render and lay mode, take-in, adoption retry, `arc save`'s
+  write-back and mark clearing, refresh and fan-out, sync, and the removal, persist, and release steps) treats an
+  archived entry by its opened state. Proposed fix at the cause: state that contract in the draft, as new design put to
+  the Owner.
+
+### Findings, actions, and folds
+
+Every finding originates in the original artifact.
+
+| #   | Grade    | Finding                                                                                     | Action   | Tag              |
+| --- | -------- | ------------------------------------------------------------------------------------------- | -------- | ---------------- |
+| F1  | critical | An opened new path has no buildable entry; the cited route would send an edit, not adopt    | FIX      | new design       |
+| F2  | major    | Nothing says what lays an archived file read-only; protection is rights, editable here      | FIX      | new design       |
+| F3  | major    | Removing `arc save`'s archive walk reaches sites the carry list and the one filter miss     | FIX      | new design       |
+| F4  | major    | The re-lock pair states only "lands or unchanged"; its concurrent case is unstated          | FIX      | local correction |
+| F5  | major    | `arc edit` refuses archived cohort documents and Errand descriptions D lays read-only       | FIX      | local correction |
+| F6  | minor    | `frozenCheckoutRights` is cited for an archived landing it never reaches                    | FIX      | local correction |
+| F7  | minor    | An idempotent `arc edit` does not repair the state its own stop leaves                      | FIX      | local correction |
+| F8  | minor    | Two `arc sync` rationales do not hold against the draft's other paths                      | FIX      | local correction |
+| F9  | minor    | The scale anchor's ADR disposition is not in an allowed form                                | FIX      | local correction |
+| F10 | minor    | The criterion's Linux N is "a few ms"                                                       | CARRY    | —                |
+| F11 | minor    | Text still describes the opened set as a header list                                        | FIX      | local correction |
+| F12 | minor    | The format-version call is left to the specification despite a named cross-build risk       | FIX      | local correction |
+| F13 | minor    | The new-path branch keys on the index, which narrowing breaks                               | FIX      | local correction |
+
+Approved as proposed (Owner, 2026-11-10), with the recommended option at each design choice: F2, read-only as a lay mode
+the target worktree's entry decides, not an `archive` edit right; F1, a new file opened only once it exists, as an
+ownerless entry carrying the opened mark, new where the store holds no record at the path.
+
+- **Folds:** a new § An archived entry's states states the contract at the shared cause (F1–F4, F7, F12, F13); dated
+  amendment to settled item 3 (F1, F13); the readiness pass's details widened to every archived record the rights allow
+  and the idempotent `arc edit` re-setting the write bit (F5, F7); the transition invariants' new-file case, the
+  non-landing and save-between cases, and the `arc save` pair's re-check (F4); the prepared-write actor corrected to
+  `workUnitRights` (F6); the sync rationale and residual restated (F8); the scale anchor's disposition restated (F9);
+  the routed sibling correction named in § Sequencing (F11); the format version moving with the mark (F12); the carry
+  list widened (F3) and the Linux N carried to the specification (F10).
+- **Author grounding of the folds:** `adoptProjectionFile` takes any entry that is not a record entry
+  (`checkFileAtPath`, `engine-files.ts`); `adoptionRetries` selects `completed/` only for `arc save`;
+  `clearAcceptedMarks` iterates every entry; `readProjectionEditRights` makes cohort documents editable by anyone and
+  `errandRights` an Errand's description by its owner; `TakeInResult` answers `no-edit`, `taken-in`, `deferred`,
+  `pending`, `clashed`, `refused`, and `unparseable` (`take-in-port.ts`); all at `origin/main`.
+- **Response performance:** every approved action performed in the draft; F10 carried as recorded.
+- **Trend:** Planning pass 1: 5 material (1 critical, 4 major). Reading: `baseline`.
+- **Owner decisions (2026-11-10):** the fix check of pass 1's folds, run; and pass 2 after it settles, approved.
+
+### Fix check, round 1 (2026-11-10)
+
+- **Span:** `9f45a39c…` (the draft as pass 1 reviewed it) to
+  `82427f13b0eab2a46a118cd4167b2be6c6976045ee389786bdebd874200e9433.md` (the draft at `dab00e1fa1`), both kept under
+  `.arc/user/andrew/.internal/reviewed-versions/projection-team-scale/`.
+- **Rubric:** closure, behavioral grounding, propagation and completeness, new failure.
+- **Kept looks** (`adversarial-review/`):
+    - `20fa83c7ccb52a23e1d5631b1c6c0e52bbdff27107d988514f91fe46ca3a3951.md`: prompt, round 1, saved before sending.
+    - `cfa74182eb9d8c87a9d10be146d7a6c9df5565d7925e8082cf8add046ec8bddb.md`: report, round 1, the hand-back's exact text
+      extracted from the subagent transcript.
+- **Verdict:** the folds mostly hold. F2–F10, F12, and F13 close at source; F1's closure is incomplete (1 major), with 7
+  minors. All 8 were confirmed at source at the reviewer's grades. Runner: independent. Files it loaded from the
+  personal tree: only the two reviewed versions and the pass-1 report.
+
+| #   | Grade | Finding                                                                                 | Action | Tag              |
+| --- | ----- | --------------------------------------------------------------------------------------- | ------ | ---------------- |
+| FC1 | major | Adoption rebuilds the entry and drops the opened mark, re-locking a new file at once    | FIX    | local correction |
+| FC2 | minor | An ownerless entry must carry a refusal; the opened entry's shape is unnamed            | FIX    | local correction |
+| FC3 | minor | Re-lock checks pre-render bytes; `state-unresolvable` is cited as a take-in answer      | FIX    | local correction |
+| FC4 | minor | "Not opened waits for `arc save`, as today" is false for accepted read-back adoptions   | FIX    | local correction |
+| FC5 | minor | The lay mode ignores rights' owner notice and misses the clash drawing and restage      | FIX    | local correction |
+| FC6 | minor | The removal names `arc edit` for new files outside a work unit's folder                 | FIX    | local correction |
+| FC7 | minor | Guard 3's relay of the lay-mode change to `cutover-flip` was not sent                   | FIX    | local correction |
+| FC8 | minor | Settled items 2 and 3 and the § 8.4 list keep superseded text                           | FIX    | local correction |
+
+Approved as proposed (Owner, 2026-11-10), with the recommended option at FC3 (`arc save`'s read-back stages the file
+read-only under the shipped replace guard's re-check) and at FC5 (a clash drawn into an unopened archived file is laid
+read-only, its resolution opened with `arc edit`). No fold is tagged new design.
+
+- **Folds:** § An archived entry's states — the lay mode placed in `stageRecordFile` beneath rights' protection, every
+  staging named, and the clash case (FC5); the opened ownerless entry's shape and the adoption keeping the mark (FC1,
+  FC2); the start's read-back retries (FC4); the re-lock through the read-back (FC3); the removal's new-file remedy
+  scoped (FC6). § Transition invariants: the new-file case and the `arc save` step pair (FC1, FC3). § The opened set's
+  read: the mark's carriers (FC1, FC2). § D's amendments § 8.4 list: the lay mode's notice and the new-file sequence
+  (FC5, FC8). § Settled at drafting's lead: the amendments govern items 2 and 3, kept as settled (FC8). Guard 3,
+  § Drafting status, and § Scope: the relay recorded and § 8.2 carried (FC5, FC7).
+- **Relay (FC7):** sent to `create-spec.CF` on 2026-11-10: the read-only lay is a lay mode, not an `archive` rights
+  reason; a new path opens once its file exists; H4's flow is unchanged.
+- **Author grounding of the folds:** `stageRecordFile` takes `rendered.result.protected ?? input.readOnly`
+  (`staging.ts`), the mark from `protectRenderedContent` (`record-render.ts`); its three callers are `installWriteBack`,
+  `drawCheckoutClash`, and the guard's restage; `guardReplacement` re-checks against the landing's `read` and takes in a
+  changed file for up to three passes; `refuse` spreads the prior ownerless entry; `resolveLocatedAdoption` answers
+  `misplaced` and `adoptProjectionFile` refuses a new cohort document; all at `origin/main` `4ff0c8f0a7`.
+- **Owner decision (2026-11-10):** the fix check's second round, run.
+
+### Fix check, round 2 (2026-11-10)
+
+- **Span:** `82427f13…` (the draft round 1 reviewed) to
+  `4de991e05212127ad855d1a29e0a6a2a45f98b3fdf5d425a2cd07807e05b7341.md` (the draft at `920384dbd2`), both kept under
+  `.arc/user/andrew/.internal/reviewed-versions/projection-team-scale/`.
+- **Rubric:** closure, behavioral grounding, propagation and completeness, new failure.
+- **Kept looks** (`adversarial-review/`):
+    - `aa74e370bd1f798ac2c93938eb99ec25791d856d2646b5926b1f89bfcdd88f0e.md`: prompt, round 2, saved before sending.
+    - `e2ff48f38bf22497df59e42a4e75240288a30350756edb1e6702296979b33f2b.md`: report, round 2, the hand-back's exact text
+      extracted from the subagent transcript.
+- **Verdict:** the repairs mostly hold. FC1–FC4, FC7, and FC8 close at source; FC5 and FC6 close at their loci but not
+  at the sibling remedy sites; 4 minors, no critical or major. All 4 were confirmed at source at the reviewer's grades.
+  Runner: independent. Files it loaded from the personal tree: the two reviewed versions and the round-1 report.
+
+| #   | Grade | Finding                                                                                | Action | Tag              |
+| --- | ----- | -------------------------------------------------------------------------------------- | ------ | ---------------- |
+| R1  | minor | Removal, persist, release, and sync name `arc edit` where rights refuse it             | FIX    | local correction |
+| R2  | minor | `arc save`'s read-only exception misses the restage, its adoption, and a bare landing  | FIX    | local correction |
+| R3  | minor | The lay mode cannot sit beneath the mark through the caller's mode, a boolean once bound | FIX    | local correction |
+| R4  | minor | "Shown as opened rather than refused" contradicts a refused adoption keeping both      | FIX    | local correction |
+
+Approved as proposed (Owner, 2026-11-10), with no third fix check: four minor local corrections, no new mechanism, no
+edit at risk. The Owner asked whether another person's archived work needs a dedicated verb; answered in session (not
+for D).
+
+- **Folds:** § An archived entry's states — the mark-or-lay-mode precedence with the callers passing the lay mode (R3);
+  every staging inside `arc save`'s landing re-locking, and a landing with no read-back left opened and pending (R2);
+  the rights' remedy at the removal steps (R1); the opened entry's refusal shown beside the mark (R4). § What `arc sync`
+  takes over and the § 8.4 list: the rights' remedy (R1). § Transition invariants: the new-file case split by the
+  adopting command; the guard's restage in the `arc save` pair (R2). § The opened set's read: the refusal made optional
+  (R4). § Drafting status: the rounds recorded; pass 2 next.
+- **Author grounding of the folds:** `workUnitRights` answers `protectedRights` for anyone but the owner before reading
+  the placement (`rights.ts`); `renderedEntry` copies `protected` from the rendering (`swap.ts`); `sendFile`'s
+  unwritable branch sends with no read-back and holds the entry pending (`engine-files.ts`); `resumeAdoptionReadBack`
+  installs through `installWriteBack`; all at `origin/main` `4ff0c8f0a7`.
+- **Response performance:** every approved action performed; the fix check resolved after round 2.
+
+## Pass 2 of 2 (2026-11-10)
+
+- **Artifact reviewed:** `draft-projection-team-scale.md` on `plan/projection-team-scale` at `5555d023f4`.
+- **Rubric:** as pass 1.
+- **Upstream chain supplied:** as pass 1, with `origin/main` at `4ff0c8f0a7` and the key-file pointers widened to the
+  modules the folds cite.
+- **Prior findings supplied:** pass 1's report with its approved actions, and both fix-check reports, all fixed.
+- **Reviewer:** one fresh whole-target reviewer, no authored partition.
+- **Kept looks** (`adversarial-review/`):
+    - `f1a55548b615785b5a7b313e08171ac3fe99b05eaf3e5055bbd671e33eca0631.md`: prompt, pass 2, saved before sending.
+- **Kept reviewed versions:**
+    - `9bba184fcd7d9021f9074e00062ad584aa94579597cb7bfaa5fe70095a624bb9.md`: the draft as pass 2 reviews it.
+    - `6b4e996a50e9a50fb80deede4b5becf78a515eb1a71e48175a8bf60c5864cf91.md`: report, pass 2, the hand-back's exact text
+      extracted from the subagent transcript.
+- **Verdict:** formalization-ready; no critical or major, 5 minor, all confirmed at source at the reviewer's grades.
+  Runner: independent. Files it loaded from the personal tree: only the three reports the prompt names.
+- **Trend:** Planning pass 1: 5 → 1 → 0 (its two fix checks); Planning pass 2: 0. Reading: `converging` — the material
+  count fell to none across complete passes, and pass 2's minors are local: an unstated actor, a residual left
+  unrecorded, and three restatements of sibling text.
+
+### Findings, actions, and folds
+
+| #   | Grade | Finding                                                                                 | Action | Tag              |
+| --- | ----- | --------------------------------------------------------------------------------------- | ------ | ---------------- |
+| P1  | minor | The `arc edit` notice has no stated actor or key; a mode-only re-lock may lose it      | FIX    | local correction |
+| P2  | minor | A re-lock at a workflow-run `arc save` makes an agent's later edit a silent forced edit | FIX    | local correction |
+| P3  | minor | The criterion reads Windows medians by Success Criterion 4's superseded form            | FIX    | local correction |
+| P4  | minor | The reason for `arc sync` materializing in full misstates worktrees § 3.1               | FIX    | local correction |
+| P5  | minor | The ADR-035 amendment says a correction persists at `arc save`                          | FIX    | local correction |
+
+Approved as proposed (Owner, 2026-11-10), with the recommended option at P2 (`arc save`'s report names each file it
+re-locks, and the later edit is recorded as an accepted residual), and the fix check declined: five minor local
+corrections, the post-settle reread covering coherence. The Owner also approved the line added to the
+`projection-narrowed-views` capture in `USER-INBOX § Work Unit` (`arc edit`'s reach-back holds only where the reader may
+edit; otherwise `arc view` or a pin).
+
+- **Folds:** § An archived entry's states — the notice written by the renderer for every archived record the rights
+  allow, opened or not (P1); the re-lock's report line and the accepted residual (P2). § The growth-relative scale
+  criterion: Success Criterion 4's current reading at both sites (P3). § What `arc sync` takes over: the mismatch
+  premise and the real benefit (P4). § D and ADR-035: the amendment's persistence point (P5). § Drafting status:
+  formalization-ready; next, capture.
+- **Author grounding of the folds:** `protectRenderedContent` renders a notice only from the protection mark
+  (`record-render.ts`); worktrees § 3.1 at `f2812900fb` has a deleted partition's header rebuilt at the next start and
+  the removal check answering `unobservable`, and Task 1.2's read checks every named partition is present; Success
+  Criterion 4 and its 2026-11-07 amendment at `f2812900fb`; the flip's H5 at `d547658a84`.
+- **Response performance:** every approved action performed; fix check declined by the Owner.
+- **Post-settle reread (2026-11-10):** the settled draft reread against the readiness bar; no incoherence. Precedence
+  among the held text, the settled items and their dated amendments, and § An archived entry's states is stated at each;
+  the held text stays as guard 2 keeps it. `arc check increment` selected nothing (tree clean, each fold commit through
+  the commit gate); `lint:md`, `lint:md:underwrap`, and `lint:arc:links` over the branch's range pass.
+
+---
+
+# Spec review: `spec-projection-team-scale.md`
+
+Planning review of `spec-projection-team-scale.md` at create-spec's finalization, `detailed` · RFC, `Class: Heavy` (cap
+2), fold verification on. A fresh loop: the draft's loop above ended converging, not re-entered, so its findings are not
+supplied as prior findings.
+
+## Spec pass 1 of 2 (2026-11-10)
+
+- **Artifact reviewed:** `spec-projection-team-scale.md`, uncommitted, staged on `plan/projection-team-scale` at
+  `9730e3e981` (base merged at the start of `create-spec`).
+- **Rubric:** `assess-design-proportionality`, `design-audit` at the spec audit point, and `spec-review` at `detailed`
+  with `source-grounding` at artifact scope; gate question: is the spec correct and complete enough to finalize as the
+  contract its task list is built from and validated against?
+- **Upstream chain supplied:** the draft (working tree); `cohort-storage-projection.md`; `spec-projection-worktrees.md`
+  and `notes-projection-worktrees.md` at `feat/projection-worktrees` `9444325fe8`; the shipped
+  `spec-projection-write-back.md` and `spec-projection-substrate.md`; ADR-035; `draft-projection-narrowed-views.md`.
+  Neutral key-file pointers: the projection modules on base and on `feat/projection-worktrees`, `cli.ts`,
+  `worktree-removal.ts`, `lifecycle-rename.ts`, the ADR methodology, the readiness method, and the RFC template.
+- **Prior findings supplied:** none (pass one of a fresh loop).
+- **Reviewer:** one fresh whole-target reviewer, no authored partition.
+- **Kept looks** (`adversarial-review/`):
+    - `509f17325676e229cd54cf65b8902ab0d54996a806832adef09a10df577394d5.md`: prompt, spec pass 1, saved before sending.
+    - `bec6cf2f0f4625f739e9b8e88ea75fdcfe061d2d4292a7c8bf592dcc8ba085fc.md`: report, spec pass 1, the hand-back's exact
+      text extracted from the subagent transcript.
+- **Kept reviewed versions** (`.arc/user/andrew/.internal/reviewed-versions/projection-team-scale/`):
+    - `e4afbb180fb459ec73d44761fd0d13572773fc8f6e88d46c1e2564151befba09.md`: the spec as pass 1 reviewed it.
+    - `648c08466c23788ce0e44fb90ad0d538f65ea7393ff0a7eadb6a6e6dba76a822.md`: the draft as pass 1 read it.
+- **Verdict:** not finalizable as written; 3 major and 6 minor, no critical, none reopening design; all confirmed at
+  source at the reviewer's grades. Runner: independent; no session files loaded.
+- **Shared causes** (review-model § Shared causes): F1, F3, and F4 — the spec builds on `projection-worktrees`'
+  unshipped text and code without pinning a version or stating what it takes from them; F2 and F7 — § 6.2 lists the
+  re-lock's outcomes without covering every state of the opened file. Each fix is made at its cause.
+
+### Findings, actions, and folds
+
+Every finding originates in the original artifact.
+
+| #   | Grade | Finding                                                                                  | Action | Tag              |
+| --- | ----- | ---------------------------------------------------------------------------------------- | ------ | ---------------- |
+| F1  | major | The read-only rule sits in `stageRecordFile`, which a full materialization bypasses      | FIX    | local correction |
+| F2  | major | Re-locking an unchanged file can lock in a save made mid-step; § 9.1's stop state wrong  | FIX    | local correction |
+| F3  | major | Terms and contracts borrowed from `projection-worktrees`' unshipped spec, unpinned       | FIX    | local correction |
+| F4  | minor | Worktrees § 3.1 and § 16.2's partition-deletion clauses for `arc sync` left unamended    | FIX    | local correction |
+| F5  | minor | Three cost figures untraceable or off                                                    | FIX    | local correction |
+| F6  | minor | Adoption does take a new archived Errand description, which § 3.3 says it refuses        | FIX    | local correction |
+| F7  | minor | An opened file deleted from disk has no outcome at `arc save`                            | FIX    | local correction |
+| F8  | minor | `arc sync` could name new archived files from its existing walk                          | FIX    | new design       |
+| F9  | minor | Refusing removal over a forced edit, rather than persisting it, is unargued              | FIX    | local correction |
+
+Approved as proposed (Owner, 2026-11-10), F8's new-design fold included, which narrows the residual the draft recorded
+for a new archived file made without `arc edit`.
+
+- **Folds:** § 2.1 and § 2.3 — the rule placed at `stageRenderedRecordFile`, every staging path named, a later one
+  inheriting it (F1); Success Criterion 3 added, every staging path laying by the lay mode (F1). § 6.2 — rewritten over
+  the opened file's states: lands, unchanged (lay, re-check, then clear), gone, does not land (F2, F7). § 9.1's
+  `arc save` pairs split into the landing and the unchanged file; § 9.2's tests 2 and 4 restated and added, test 9 added
+  (F2, F7). Terms cite the shipped write-back spec; `spec-projection-worktrees.md` pinned at `9444325fe8` in the terms,
+  § 10, and § 12; § 12 states each consumed contract locally (F3). § 10.2's § 3.1 and § 16.2 bullets amend the
+  partition-deletion clauses; § 5, § 6.1, and Goal 1 qualified for partitions a sweep or refresh touches (F4). The
+  Introduction's 210 ms attributed to the model's re-run; § 4's Windows codec marked modelled and the range corrected to
+  20–30 ms (F5). The new archived path's term widened to an archived Errand's description; § 3.2, § 3.3, § 8, § 10.1,
+  and Success Criteria 2 and 4 follow (F6). § 7.2's report of new archived files; § 10.1's § 9 bullet, § 10.2's § 2.4
+  bullet, § 11 items 2 and 3, § 13, the Alternatives' walk entry, the user-facing line, and Success Criterion 5 follow
+  (F8). Alternatives' entry for refusing rather than persisting a forced edit at removal or release (F9).
+- **Proportionality of the new-design fold (F8):** proportionate — it reuses the walk the full materialization already
+  makes, adds no state, and traces to the no-signal gap residual 3 recorded.
+- **Author grounding of the repairs and folds:** on `feat/projection-worktrees` `9444325fe8`,
+  `prepareMaterializationFile` calls `stageRenderedRecordFile` directly and `ownership-install.ts`, `read-back.ts`,
+  `checkout-drawing.ts`, and `replace-guard.ts` call `stageRecordFile`, which calls it; `materializeProjectionRoot`
+  walks `PROJECTED_LIFECYCLE_ROOTS` unconditionally; `resolveErrandAdoption` binds a completed Errand's description;
+  `reconcileAbsentAdoption` drops a non-minted ownerless entry whose file is absent. `FileStatSchema` carries `ino`
+  (`index-schema.ts`); `projectAddress` places an archived Errand's description directly in its quarter folder
+  (`lib/layout/projection.ts`); the checkout's copy of `spec-projection-worktrees.md` (1,132 lines) has no header,
+  partitions, § 16.2, or § 16.3.
+- **Response performance:** every approved action performed; markdown lint and the underwrap check pass on the folded
+  spec. Fix check offered.
+
+### Fix check, round 1 since pass 1 (2026-11-10)
+
+- **Span:** the spec as pass 1 reviewed it (`e4afbb180fb459ec73d44761fd0d13572773fc8f6e88d46c1e2564151befba09.md`) to
+  the spec its folds left (`74c4c722456730b90f450db5b5e16da9e4ec7303f47d3f38eb60766a0555c0b0.md`); the draft
+  (`648c08466c23788ce0e44fb90ad0d538f65ea7393ff0a7eadb6a6e6dba76a822.md`) unchanged. Fix check approved with pass 2
+  (Owner, 2026-11-10).
+- **Rubric:** the four fix-check axes — closure, behavioral grounding, propagation and completeness, new failure.
+- **Account supplied:** pass 1's report as reported, each finding's approved action and fold loci, and the other changes
+  (test and criterion renumbering, the re-wrap); no rationale or verification claims.
+- **Kept looks** (`adversarial-review/`):
+    - `00a17cda3c35a4ed485bdbba37689cfc90d128135ae0409999bfae31e947d9f5.md`: prompt, round 1, saved before sending.
+    - `12111387ca8a20e33b20debc5ab5c3ee5cb4189001b36659cf8524263b433c0e.md`: report, round 1, the hand-back's exact text
+      extracted from the subagent transcript.
+- **Verdict:** not clean; 1 major and 4 minor, all confirmed at source at the reviewer's grades. Runner: independent; it
+  loaded the two kept spec versions and pass 1's report from `.arc/user/`.
+- **Shared cause** (review-model § Shared causes): F1 is the rule pass 1's F2 broke — an opened mark clears only on a
+  settled observation of a read-only file holding nothing the store lacks. A sweep of every site that clears a mark or
+  drops an opened entry (the landing, the unchanged case, adoption's read-back, a moved entry, the rebuild with no
+  index, the removal) found only § 6.2's "gone" case, both halves; fixed there, with the one single-look drop left, an
+  opened new path's, named as a residual and reported.
+
+| #  | Grade | Finding                                                                                  | Origin        | Action | Tag              |
+| -- | ----- | ---------------------------------------------------------------------------------------- | ------------- | ------ | ---------------- |
+| F1 | major | "It is gone" reads one absent look as a deletion, so a mid-save editor loses the mark    | pass 1 F7 fix | FIX    | local correction |
+| F2 | minor | Success Criterion 3 covers five of nine stagings; § 2.1's exception unscoped by worktree | pass 1 F1 fix | FIX    | local correction |
+| F3 | minor | The pin misses the worktrees notes; § 12 cites a file absent at the pinned commit        | pass 1 F3 fix | FIX    | local correction |
+| F4 | minor | The 210 ms figure still has no traceable source                                          | pass 1 F5 fix | FIX    | local correction |
+| F5 | minor | § 7.2's new-files remedy drops the rights-refused case                                   | pass 1 F8 fix | FIX    | local correction |
+
+Approved as proposed (Owner, 2026-11-10), F1's open question settled as recommended: the command that drops an opened
+new path's entry names it in its report, and § 11 names the race, rather than keeping the entry until `arc save`.
+
+- **Folds:** § 6.2 "It is gone" — no command clears an opened mark on an absent path (substrate § 5.5); `arc save`
+  leaves a stored record's file opened, its report naming `arc sync`, which rebuilds it writable, after which `arc save`
+  re-locks it; an opened new path's absent entry drops as shipped, named in the command's report (F1). § 5's adoption
+  retry names that drop; § 8 adds an opened entry whose file is gone, which holds no edit; § 9.2 test 9 restated; § 11
+  item 4 extended and item 6 added (F1). § 2.1's `arc save` exception and § 6.2's landing list scoped to `arc save`'s
+  own worktree; Success Criterion 3 names all nine stagings (F2). Terms pin `notes-projection-worktrees.md` at
+  `9444325fe8`; § 12 drops `ownership-install.ts`, keeping worktrees § 15.2's path-reuse clause (F3). The Introduction's
+  figure derived from § Spike 4's `split` rows: about 3,100 archived files at about 49 µs each, about 220 ms (F4).
+  § 7.2's new-files remedy and § 8's new-file bullet name the owner where the edit rights refuse (F5).
+- **Author grounding corrections:** § 6.2's "unchanged" case said a rename-save changes the inode; ext4 reuses inode
+  numbers (substrate notes § Spike 3), so it now cites the modification time `isStatClean` compares. Pass 1's grounding
+  line above placed `ownership-install.ts` at `9444325fe8`; it first appears at `4a209ddebe`.
+- **Author grounding of the repairs and folds:** at `9444325fe8`, `checkChange` returns `absent` on its first missed
+  `lstat`, `checkFileAtPath` returns `edited: false` for it, and `reconcileAbsentAdoption` drops an absent non-minted
+  ownerless entry at once; `isStatClean` compares type, size, `mtimeNs`, and `ino`; `adoptProjectionFile` locates a
+  target and then refuses on `readProjectionProtection`; the pinned notes' `split` rows give 112 and 765 ms at T=50, k=2
+  and 70 ms a command at this repository's size; the pinned worktrees spec's § 15.2 holds the path-reuse handoff.
+  Substrate § 5.5 and its notes' § Spike 3 record Vim leaving a path absent 14 ms mid-save.
+- **Response performance:** every approved action performed; markdown lint and the underwrap check pass on the folded
+  spec. Round 2 approved with the set (Owner, 2026-11-10).
+
+### Fix check, round 2 since pass 1 (2026-11-10)
+
+- **Span:** `74c4c722456730b90f450db5b5e16da9e4ec7303f47d3f38eb60766a0555c0b0.md` to the spec round 1's folds left
+  (`7db9e478c6eb3759ba02274c942e2102bf724e48aaff15b97d78da4f34497b8c.md`); the draft
+  (`648c08466c23788ce0e44fb90ad0d538f65ea7393ff0a7eadb6a6e6dba76a822.md`) unchanged.
+- **Rubric:** the four fix-check axes.
+- **Account supplied:** round 1's report as reported, each finding's approved action and fold loci, the author's
+  grounding correction to § 6.2's "unchanged" case, and the re-wrap; no rationale or verification claims.
+- **Kept looks** (`adversarial-review/`):
+    - `757afe2dbb548a440cfdb4cc15dac99a60a394e556d5e705bba54322da5f7140.md`: prompt, round 2, saved before sending.
+    - `aa083535bb6cae3f2739ade75a867b871d91772b82faaa1f81b84d146b6dc10a.md`: report, round 2, the hand-back's exact text
+      extracted from the subagent transcript.
+- **Verdict:** not clean; 2 minor, both confirmed at source at the reviewer's grades; round 1's five fixes and its
+  grounding correction close. Runner: independent; it loaded round 1's report and the two kept spec versions from
+  `.arc/user/`.
+- **Shared cause** (review-model § Shared causes): F1 is a third instance of the rule behind pass 1's F2 and round 1's
+  F1 — clearing the opened mark on a look that has not settled — here at the landing's guard re-check. Its three looks
+  hold two material findings, short of the sustained-non-convergence stop. Fixed at the cause: § 6.2's lead states the
+  rule once, and each case follows it.
+
+| #  | Grade | Finding                                                                                  | Origin         | Action | Tag              |
+| -- | ----- | ---------------------------------------------------------------------------------------- | -------------- | ------ | ---------------- |
+| F1 | minor | "It is gone" also governs the landing's guard re-check, where the landing case clears it | round 1 F1 fix | FIX    | local correction |
+| F2 | minor | An opened Markdown file emptied past the settle window has no outcome at `arc save`      | round 1 F1 fix | FIX    | local correction |
+
+Approved as proposed (Owner, 2026-11-11). Round 3 declined as recommended — minor-only repairs; pass 2, approved with
+round 1, follows (Owner, 2026-11-11).
+
+- **Folds:** § 6.2's lead states the rule: the mark clears only once the last look after the read-only lay finds the
+  file present and holding nothing the store lacks, never on an absent or emptied file (F1, F2). The landing case keeps
+  the mark where the guard finds the path absent and the swap rebuilds it by the link, the state § 9.1 gives a stop
+  after the swap (F1). The case becomes "It is gone or emptied", limited to `arc save`'s check and the unchanged case's
+  re-check, naming `arc sync`'s link and swap per worktrees § 2.4 (F1, F2). § 8's bullet, § 9.2 test 9, and § 11 item 4
+  follow (F1, F2).
+- **Author grounding of the repairs and folds:** at `9444325fe8`, `recheck` returns `replace(entry)` for an absent
+  verdict, `installWriteBack` then swaps, `rebuild` (`swap.ts`) links an absent path's staged file and yields to a
+  recreated path, and `readBackSwapResult` answers `pending` only on a yield; `settledVerdict` returns `no-edit` with
+  `deleted: "emptied"` for an emptied Markdown file past the settle window, which `captureWriteBackFile` answers
+  `no-edit`; the pinned worktrees § 2.4 writes an absent file by the link alone and replaces an emptied one by the swap.
+- **Response performance:** every approved action performed; markdown lint and the underwrap check pass on the folded
+  spec. Fix-check rounds converged at round 2's approval; the last rounds' repairs are pass 2's to re-attack.
+
+## Spec pass 2 of 2 (limit reached) (2026-11-11)
+
+- **Artifact reviewed:** `spec-projection-team-scale.md`, uncommitted, staged on `plan/projection-team-scale` at
+  `9730e3e981`, after pass 1's folds and fix-check rounds 1 and 2.
+- **Rubric:** as pass 1 — `assess-design-proportionality`, `design-audit` at the spec audit point, and `spec-review` at
+  `detailed` with `source-grounding` at artifact scope.
+- **Upstream chain supplied:** as pass 1, with `spec-projection-worktrees.md`, `notes-projection-worktrees.md`, and the
+  projection code pointed at `9444325fe8`, the version the spec pins.
+- **Prior findings supplied:** pass 1's report and fix-check rounds 1 and 2's reports by path, each finding's approved
+  action and fold loci, and round 1's grounding correction; labeled context, not the search frontier.
+- **Approval:** with round 1 (Owner, 2026-11-10); permitted once round 2's response was performed and round 3 declined.
+- **Kept looks** (`adversarial-review/`):
+    - `23a47773cd7d9e828689d27af0fbe152f32936ed7ba14a989ce2eb91e454a4cb.md`: prompt, spec pass 2, saved before sending.
+- **Kept reviewed versions:** the spec, `6df6fd93a3f7090df9c89d82a7d24e967e4a173bb9017b08cbd01e7b0db518b9.md`; the
+  draft, `648c08466c23788ce0e44fb90ad0d538f65ea7393ff0a7eadb6a6e6dba76a822.md`.
+    - `bc87703092f5c2163af8b066f9d96eecfbdf3fd26931e7f752a8bd361155e014.md`: report, spec pass 2, the hand-back's exact
+      text extracted from the subagent transcript.
+- **Verdict:** not finalizable as written; 1 major and 2 minor, no critical; all confirmed at source at the reviewer's
+  grades; the repaired § 6.2 and § 9 loci held. Runner: independent; it loaded pass 1's and rounds 1 and 2's reports
+  from `.arc/user/`, and extracted the source at `9444325fe8` into the session scratchpad with `git archive`.
+- **Shared cause** (review-model § Shared causes): F1 is a sibling of pass 1's F4 — a dependent of `arc save`'s
+  whole-archive read the narrowing did not carry. Fixed at the cause: a sweep of every reader that loads every partition
+  on `arc save`'s path (the start, `adoptionRetries`, `clearAcceptedMarks`, `selectProjectionResolution`) found this the
+  only one the spec missed, so the Introduction's list is complete.
+
+| #  | Grade | Finding                                                                                                    | Origin            | Action | Tag              |
+| -- | ----- | ---------------------------------------------------------------------------------------------------------- | ----------------- | ------ | ---------------- |
+| F1 | major | `arc save --resolve`'s lookup reads every partition; the narrowing and its list of dependents leave it out | original artifact | FIX    | local correction |
+| F2 | minor | `arc edit` has no refusal for a mismatched archive partition it reads after its start                      | original artifact | FIX    | local correction |
+| F3 | minor | The removal's `arc edit` then `arc save` remedy does not name the checkout to run it in                    | original artifact | FIX    | local correction |
+
+Approved as proposed (Owner, 2026-11-11). Approving F1's fix leaves pass 2 non-converged at the cap: stop reason
+`cap-exhausted`. Owner direction with the set, as recommended: one fix-check round on these folds, then stop — no pass
+3.
+
+- **Folds:** the Introduction's list gains the token lookup, now three items; Goal 1 excepts `--resolve`'s lookup and
+  Goal 4 cites § 6.1; § 6.1 keeps `--resolve`'s lookup of every partition, writing back its subject opened or not; § 8
+  places a file held by a stored conflict, its remedy `--resolve` or `arc edit` first for markers; § 10.1's § 2.4 bullet
+  and § 10.2's § 3.1 and § 16.3 bullets follow; Cross-cutting Performance names the read; a new Success Criterion 8,
+  criteria 9–12 renumbered (F1). § 3.3 refuses over a mismatched archive partition read after the start, naming a retry;
+  Success Criterion 4 tests it (F2). § 8's forced-edit and new-file remedies and its closing line name `arc edit` then
+  `arc save` run in that checkout; § 3.3 refuses a path in another checkout; Success Criteria 4 and 5 follow (F3).
+- **Author grounding of the repairs and folds:** at `9444325fe8`, `selectProjectionResolution` (`save-resolution.ts`)
+  loads every partition and matches `notices`, `unshown`, and stored marker sets; `unsettled()` (`index-file.ts`) counts
+  none of `notices` or `markers`; `loadGroup` (`index-memory.ts`) throws `ProjectionPartitionMismatch` on a
+  content-address mismatch; the pinned worktrees § 3.1 deletes a partition a command finds mismatched after its start,
+  and § 12.2 names held entries' `arc save` "run there". Write-back § 6.4 holds a conflict-held file at removal, and
+  § 6.5 sends a `--resolve` subject even unedited.
+- **Response performance:** every approved action performed; markdown lint and the underwrap check pass on the folded
+  spec.
+
+### Fix check, round 1 since pass 2 (2026-11-11)
+
+- **Span:** `6df6fd93a3f7090df9c89d82a7d24e967e4a173bb9017b08cbd01e7b0db518b9.md` to the spec pass 2's folds left
+  (`d353b481f26f3d603e1a5da66dcef4036d86594f8e921e6326532a2b7605e2ee.md`); the draft
+  (`648c08466c23788ce0e44fb90ad0d538f65ea7393ff0a7eadb6a6e6dba76a822.md`) unchanged.
+- **Rubric:** the four fix-check axes.
+- **Account supplied:** pass 2's report as reported, each finding's approved action and fold loci, and the re-wrap.
+- **Kept looks** (`adversarial-review/`):
+    - `3699fdf3a17f7764c0e72cba306be05dd9d81113756a4a1e57c2449259d07c6a.md`: prompt, round 1 since pass 2, saved before
+      sending.
+    - `0c2470c124a7ecc308c8160cef377c0487f6ac3d28272ed2cb9ca1368b0fb5d9.md`: report, round 1 since pass 2, the
+      hand-back's exact text extracted from the subagent transcript.
+- **Verdict:** 4 minor, no critical or major; pass 2's three fixes close at source. All four confirmed at source at the
+  reviewer's grades. Runner: independent; it loaded pass 2's report and the two kept spec versions from `.arc/user/`,
+  and extracted the source at `9444325fe8` into the session scratchpad with `git archive`.
+
+| #   | Grade | Finding                                                                             | Origin        | Action | Tag              |
+| --- | ----- | ----------------------------------------------------------------------------------- | ------------- | ------ | ---------------- |
+| F1  | minor | The `--resolve` exception missed § 6.1's lead and § 10.1's § 8.4 and § 15.1 bullets | pass 2 F1 fix | FIX    | local correction |
+| F2  | minor | The `arc edit`-first marker remedy missed `--resolve`'s own marker refusal          | pass 2 F1 fix | FIX    | local correction |
+| F3  | minor | The restated list of what rests on the whole-archive read omits new archived files  | pass 2 F1 fix | FIX    | local correction |
+| F4  | minor | § 3.3's refusal names the error class as deleter; two citations lack the § 12 mark  | pass 2 F2 fix | FIX    | local correction |
+
+Approved as proposed (Owner, 2026-11-11). Round 2 since pass 2 not run, as recommended: minor-only repairs.
+
+- **Folds:** § 6.1's lead and § 10.1's § 8.4 and § 15.1 bullets name the `--resolve` subject (F1). § 6.1's `--resolve`
+  bullet has the marker refusal name `arc edit <path>` first for an archived file not opened; § 10.1 gains a § 6.5
+  bullet (F2). The Introduction's list becomes four things, adding a new file under `completed/` (F3). § 3.3 names
+  `invalidatePartition` in `lock.ts` as the deletion's opt-in, and it, `index-memory.ts`, and the Introduction's
+  `unsettled` carry the § 12 mark (F4).
+- **Author grounding of the repairs and folds:** at `9444325fe8`, `runLeased` (`lock.ts`) unlinks a mismatched partition
+  only under `options.invalidatePartition`; `explicitResolutionMarkerRefusal` (`save-markers.ts`, present at HEAD) names
+  the markers; write-back § 6.5 refuses a conflict shown with markers and § 8.4 adopts a new archived file. At HEAD,
+  `lock.ts` has no `invalidatePartition`, and neither `index-memory.ts` nor an `unsettled` function exists.
+- **Response performance:** every approved action performed; markdown lint and the underwrap check pass on the settled
+  spec (`669f9d030df15e8b82dc631eba669e5655beb9e3fc06ef5efbb610c0fd7067b4`).
+
+## Loop end
+
+- **Stop reason:** `cap-exhausted` — pass 2, the last under the Heavy cap of 2, did not converge (its F1, a major, was
+  fixed); its fix-check round converged with minor-only repairs. No pass 3, by Owner direction (2026-11-11). Every fold
+  across the loop is a local correction but pass 1's F8, so the stage may advance on the design holding.
+- **Final-fold residual:** round 1 since pass 2's repairs, unattacked by a successor review; the post-settle coherence
+  re-read covers it.
+- **Post-settle coherence re-read** (2026-11-11): spec-review's common reader checks and coherence slice over the
+  settled spec, by the author. Two inline corrections: the Terms' Section-numbers entry reads "takes from them" for its
+  two pinned files, and Cross-cutting Testing names the conflict hold and `--resolve`'s marker refusal among the
+  refusals tested. `arc check increment`: 4 passed, 16 not selected.
+- **Gate 1 iteration** (Owner-approved, 2026-11-11), from the project-manager session's relay of `projection-worktrees`'
+  budget re-base: the Introduction and § 7.2 cite § 15.3 and § 15.4 by section without figures; § 12 adds the budgets
+  and tripwires as an expected contract under re-base and Assumption A1, a settled archive costing a start nothing;
+  Success Criterion 1 reads its medians as worktrees' Success Criterion 4 reads its own and rests on A1, its 5 ms and 10
+  ms margins unchanged; Cross-cutting Performance and Open Questions name A1. Coherence re-read of the touched sites;
+  `arc check increment`: 4 passed, 16 not selected. No further independent review, as recommended.
+- **Gate 1 iteration, A1 settled** (2026-11-11): the project-manager session relayed `projection-worktrees`' paired run,
+  verified at `1999ade81e` (`notes-projection-worktrees.md` § Implementation timing feedback, "Paired settled-archive
+  comparison"): median paired start difference −0.27 ms from 800 to 60,320 files, and the invalid-partition check
+  passing. As the approved iteration held, A1 became § 12's measured statement, citing that commit; Success Criterion 1,
+  Cross-cutting Performance, and Open Questions no longer name an assumption. The budgets stay cited by section while
+  their re-base awaits approval. `arc check increment`: 4 passed, 16 not selected.
+- **Gate 1 iteration, A4 landed** (Owner-approved, 2026-11-11): the project-manager session relayed
+  `projection-worktrees`' amendment A4, verified at `43a4ade5c0` and `440a357141` on its local branch, not yet on its
+  remote (head `1999ade81e`): § 15.3–§ 15.5 recalibrated on complete native operations over named Linux, Windows, and
+  macOS references, the 800-file fixture (480 archived across four quarters) paired with 60,320, and Success Criterion
+  11 superseding Success Criterion 4 and its Git-cost reading. Folds: § 12's budgets bullet and the Terms cite A4 by its
+  amendment ID, the `9444325fe8` pin kept for the rest; Success Criterion 1 restated as interleaved paired comparisons
+  over those fixtures — `arc save` within 5 ms on Linux and 10 ms on Windows and macOS, and a start with one archived
+  file opened within § 15.3's start margin — its Git-cost sentence dropped; § 4 states the mark's start cost at the
+  reference fixture and at team scale; § 11 item 4 names Linux's margin passed near ten people's archive; the
+  Introduction and § 7.2 restate model figures as increments rather than against A4's native bounds; Cross-cutting
+  Performance and Testing, and § 13's scale entry, follow. Coherence re-read of the touched sites; markdown lint and the
+  underwrap check pass; `arc check increment`: 4 passed, 16 not selected. Re-check at finalize whether A4 is published.
+- **Finalize** (Gate 1 and Gate 2 approved, 2026-11-11): A4's commits proved published (ancestors of the remote head
+  `4c81df9ec8`, the worktrees spec unchanged since `440a357141`), so the Terms and § 12 cite A4 at `440a357141` beside
+  its amendment ID. The draft retired: its binding content already in the specification; supplemental context — the
+  benchmark's fixtures and A4's figures, the workflows that write under `completed/`, the flip's errata convention, and
+  the model's evidence — moved to `notes-projection-team-scale.md`. Post-settle reread: spec-review's common reader
+  checks and coherence slice over the settled specification, by the author, with no correction. Markdown lint and the
+  underwrap check pass; `arc check increment`: 4 passed, 16 not selected.
+
+---
+
+# Task-list review: `tasks-projection-team-scale.md`
+
+Planning review of `tasks-projection-team-scale.md` at generate-tasks' finalization, `Class: Heavy` (cap 2), fold
+verification on. A fresh loop: the spec's loop above ended at `cap-exhausted`, not re-entered, so its findings are not
+supplied as prior findings.
+
+## Task-list pass 1 of 2 (2026-11-11)
+
+- **Artifact reviewed:** `tasks-projection-team-scale.md`, uncommitted, on `plan/projection-team-scale` at `9d1ad8b437`,
+  beside the spec's § 6.1 locus correction and two new notes sections (Grounding basis, Lifecycle rows), both
+  uncommitted.
+- **Rubric:** `task-audit` at `full` depth (its `source-grounding` floor at artifact scope plus the eight categories);
+  gate question: is the task list implementation-ready — grounded at source, executable as written, and covering the
+  spec's enumerable design completely and faithfully?
+- **Upstream chain supplied:** the spec, notes, and meta (working tree); `spec-projection-worktrees.md`,
+  `notes-projection-worktrees.md`, and `tasks-projection-worktrees.md` at `feat/projection-worktrees` `8618d5b927`; the
+  shipped `spec-projection-write-back.md` and `spec-projection-substrate.md`; ADR-035. Code read at `8618d5b927`, by
+  `git show` or an extracted copy of that commit. Neutral key-file pointers: the projection modules, `cli.ts`, the
+  handlers, command-input registrations and help, `worktree-removal.ts`, `layout/projection.ts`, and the projection and
+  `store-ref-*` test suites.
+- **Prior findings supplied:** none (pass one of a fresh loop).
+- **Reviewer:** one fresh whole-target reviewer, no authored partition.
+- **Kept looks** (`adversarial-review/`):
+    - `372ab9d80dec276477bd44758a20138cca64986dbc02e3f86eea054e14be4bde.md`: prompt, task-list pass 1, saved before
+      sending.
+- **Kept reviewed versions** (`.arc/user/andrew/.internal/reviewed-versions/projection-team-scale/`):
+    - `6da92054de52eef03e8692ea0bc794719717049a88bb31e2a01356140e14283e.md`: the task list as pass 1 reviewed it.
+    - `4534719886c1818b7dbf75e70b0a87a592cee94ab34fd38720bd5255c04fdd75.md`: the spec as pass 1 read it.
+    - `f7c470b291eb2585003158084145e868dcb2c605bf64f35aea81e41af49ca888.md`: the notes as pass 1 read them.
+    - `f441c0f83562795e9748e6ce3e64cd7ecd93d4a042ccbc95c29eb0c9be634c70.md`: report, task-list pass 1, the hand-back's
+      exact text.
+- **Verdict:** not implementation-ready; 2 major and 9 minor, no critical, none reopening design; all confirmed at
+  source at the reviewer's grades, F9 in part (its claim that the writable test is vacuous at a reused path is not
+  upheld: a move can bring an opened record onto one). Runner: independent; no session files loaded.
+- **Shared causes** (review-model § Shared causes): F1, F4, and F9 — the lay mode reads an entry's opened mark at
+  staging, and the list did not order or place the mark where each staging reads it (the suites and `arc edit` before
+  the lay; the moved mark before the refresh stages; the arriving entry at a reused path). F2 and F5 — a consumer named
+  without the one shared producer it must call. Each fix is made at its cause.
+
+### Findings, actions, and folds
+
+Every finding originates in the original artifact.
+
+| #   | Grade | Finding                                                                                    | Action | Tag              |
+| --- | ----- | ------------------------------------------------------------------------------------------ | ------ | ---------------- |
+| F1  | major | The read-only lay breaks existing archived-edit suites before `arc edit` exists           | FIX    | local correction |
+| F2  | major | `arc edit` and the shared remedy function leave open which read-only adoption check to use | FIX    | new design       |
+| F3  | minor | The activation re-grounding of Phases 1–2 sits only in phase prose                         | FIX    | local correction |
+| F4  | minor | A moved, opened file lays read-only at its new path                                        | FIX    | local correction |
+| F5  | minor | A third renderer caller (`prepareConflictedRefresh`) is unnamed                            | FIX    | local correction |
+| F6  | minor | 1.1.a's "never written" rule sits on a schema no runtime write or read uses                | FIX    | local correction |
+| F7  | minor | 2.2.b cites `markStoreRefusal` for the history retry                                       | FIX    | local correction |
+| F8  | minor | 2.2.a's migration list misses two adoption suites                                          | FIX    | local correction |
+| F9  | minor | The lay mode's entry at a reused path is unspecified                                       | FIX    | local correction |
+| F10 | minor | Two perturbation-test bullets drop § 9.2's repair legs                                     | FIX    | local correction |
+| F11 | minor | 3.1's withheld-file test cannot occur as written                                           | FIX    | local correction |
+
+Approved as proposed (Owner, 2026-11-11), with the spec-review of the spec edit; the recommended fix check agreed.
+
+- **Folds:** Phase 1 reordered to the mark (1.1), `arc edit` (1.2), the lay mode (1.3), the notice (1.4), and
+  `arc status` (1.5); 1.3.a migrates the seed helper's suites that write an archived file in place, which open it first
+  and again after each `arc save` (`save.test.ts`, `fan-out-history.test.ts`); `arc edit`'s write-bit test makes its
+  file read-only first; cross-references in 2.1, 2.2.a, 2.3, and 2.4 and the notes' Grounding basis and Lifecycle rows
+  follow (F1). Spec § 12 gains adoption's read-only verdict as an expected contract naming its readers (§ 3.3, § 7.2,
+  § 8), and § 3.3 points to it; 1.2.c and 3.2 read it and repeat none of adoption's checks (F2). Task 1.1's `_Note:_`
+  runs the grounding-only audit of Phases 1–2 at activation; the Phase 1 preamble's sentence goes (F3). 1.1.c puts the
+  mark on the moved record's entry before staging, the arriving entry at a reused path, with its test; 1.3.b gains the
+  moved file laid writable (F4). 1.4 names `prepareConflictedRefresh` and makes the path required (F5). 1.1.a's
+  ownerless entry becomes a union type; the "never written" test goes (F6). 2.2.b cites `historyRetryInput` and
+  `retryEndedItemHistory` (F7). 2.2.a adds `store-ref-adoption-locations.test.ts` and
+  `store-ref-adoption-existing.test.ts`, its in-place cases moving to 1.3.a (F8). 1.3.b reads the arriving entry at a
+  reused path, with a read-only test (F9). 2.3.a gains test 6's resolution leg; 2.3.c test 9's `arc sync`, editor-save,
+  and recreated-new-file legs (F10). 3.1's test states the start's refused take-in as its precondition (F11).
+- **Proportionality of the new-design fold (F2):** proportionate — it consumes the verdict the dependency already
+  extracts, adds no mechanism, and removes a duplicate the tasks left open.
+- **Author grounding of the repairs and folds:** at `8618d5b927`, `applyProjectionRefresh` reaches
+  `prepareMaterializationFile` with a fresh `projectionEntryForRecord` entry and sets `changed: true` only after
+  (`refresh.ts`); `installProjectionHandoff` stages while the path's entry is the leaving `previous`, and `reconcilePath`
+  installs `{ ...arriving, … }`; `prepareConflictedRefresh` calls `renderRecordContent` (`conflicted-refresh.ts`);
+  `historyRetryInput` wraps the store in `retryEndedItemHistory` for `save` (`engine.ts`); `seedProjection` stages
+  through `stageRecordFile`, `staleArchivedView` edits after `save`, and `fan-out-history.test.ts` edits with `h.edit`;
+  both added adoption suites write a new file under `completed/` and start with `mode: "save"`. The verdict is stated in
+  `spec-projection-worktrees.md` § 12.2 at `9444325fe8` and `8618d5b927`.
+- **Spec-review of the spec edit** (§ 3.3, § 12): clean — reader-independent, the verdict defined locally as an
+  expected contract, grounded in the dependency's § 12.2, and consistent with § 7.2's and § 8's remedies.
+- **Response performance:** every approved action performed; markdown lint, descriptor lint, and the underwrap check
+  (worktree) pass on the folded task list, spec, and notes.
+- **Fold-grounding correction:** 2.2.b's F7 fold placed `retryEndedItemHistory` in `engine.ts`; it is
+  `lib/store/history-retry.ts`'s, which `historyRetryInput` (`engine.ts`) wraps the store in for `arc save`. Folded
+  inline as carrying out the approved action.
+- **Kept versions after the folds:**
+    - `a256e056b2b0d3d1ebf1956eb6da62c61d63411b3f80fa8b9a35971b073b07f2.md`: the task list.
+    - `e0020e04d4855b1a93db9cb749d06b0a4a8920d0b29af12aa1348c9ab13fda72.md`: the spec.
+    - `777b2424581ef46f61f1222f9c0d94298d7d2755b7775ed99706e8cbd18c5ead.md`: the notes.
+
+### Fix check, round 1 since pass 1 (2026-11-11)
+
+- **Span:** the task list, spec, and notes as pass 1 read them
+  (`6da92054de52eef03e8692ea0bc794719717049a88bb31e2a01356140e14283e.md`,
+  `4534719886c1818b7dbf75e70b0a87a592cee94ab34fd38720bd5255c04fdd75.md`,
+  `f7c470b291eb2585003158084145e868dcb2c605bf64f35aea81e41af49ca888.md`) to what the folds left
+  (`a256e056b2b0d3d1ebf1956eb6da62c61d63411b3f80fa8b9a35971b073b07f2.md`,
+  `e0020e04d4855b1a93db9cb749d06b0a4a8920d0b29af12aa1348c9ab13fda72.md`,
+  `777b2424581ef46f61f1222f9c0d94298d7d2755b7775ed99706e8cbd18c5ead.md`). Fix check agreed with the dispositions (Owner,
+  2026-11-11).
+- **Rubric:** the four fix-check axes — closure, behavioral grounding, propagation and completeness, new failure.
+- **Account supplied:** pass 1's report as reported, each finding's approved action and fold loci, and the
+  fold-grounding correction; no rationale or verification claims.
+- **Kept looks** (`adversarial-review/`):
+    - `4e2e2585c2c6149dc060417ef263c86beb28292213af825985e5ba291080116f.md`: prompt, round 1, saved before sending.
+    - `f6674e1e59e69ae93c28fcfe2239e9b83c396f4fd436f5017bcfd9690570a86e.md`: report, round 1, the hand-back's exact
+      text.
+- **Verdict:** not clean; 1 major and 2 minor, all confirmed at source at the reviewer's grades. Runner: independent; it
+  loaded the round's prompt, pass 1's report, and the six kept versions from `.arc/user/`.
+- **Shared cause** (review-model § Shared causes): F1 is the rule pass 1's F1 fixed at one kind of suite — 1.3.a's
+  migration of suites that write an archived file in place told every suite to open the file, though some pin an
+  unopened edit staying unsent. The fix restates the rule once, by what each suite pins.
+
+| #   | Grade | Finding                                                                                     | Origin       | Action | Tag              |
+| --- | ----- | ------------------------------------------------------------------------------------------- | ------------ | ------ | ---------------- |
+| F1  | major | "Open it first" also covers suites pinning an unopened archived edit unsent; they break at 2.1 | pass 1's F1 fix | FIX    | local correction |
+| F2  | minor | Test 6's added leg checks the read-only lay but not the cleared mark                        | pass 1's F10 fix | FIX    | local correction |
+| F3  | minor | 3.2 reads the dependency's unlanded verdict, but no audit reaches that use                  | pass 1's F2 fix  | FIX    | local correction |
+
+Approved as proposed (Owner, 2026-11-11), with a second round as recommended; the pass 2 decision waits for the rounds
+to converge.
+
+- **Folds:** 1.3.a's migration bullet splits by what a suite pins: a correction opens the file first and again after
+  each `arc save` (`save.test.ts`, `fan-out-history.test.ts`); a suite pinning an unopened edit unsent writes through
+  the mode as a forced edit does (`engine-walk.test.ts`, `command-hooks.test.ts`), holding through 2.1's last test;
+  2.2.a's closing sentence says such suites migrate at 1.3 (F1). 2.3.a's test 6 leg re-locks, laid read-only and
+  unmarked (F2). 1.1's `_Note:_` extends the activation audit to 3.2's read of adoption's verdict; Phase 3's
+  `_Design decisions:_` and the notes' § Grounding basis follow (F3).
+- **Author grounding of the folds:** `save.test.ts:390` makes its file writable with `chmod` before a forced edit;
+  `engine-walk.test.ts` (62–91) and `command-hooks.test.ts` (111–126) assert an archived edit unsent after an ordinary
+  command; 2.1's last test is the unopened archived edit neither checked nor sent.
+- **Response performance:** every approved action performed; markdown lint, descriptor lint, and the underwrap check
+  (worktree) pass on the folded task list and notes.
+- **Kept versions after the folds:**
+    - `1b7f0957da8e7c25faf626d3482d532ba0bc01d96c114de9b44810113f7b86a7.md`: the task list.
+    - `4879e21068fae5cd4acd5230103ccf15f1652981b0cf844deccc99a89d381554.md`: the notes.
+    - The spec unchanged (`e0020e04d4855b1a93db9cb749d06b0a4a8920d0b29af12aa1348c9ab13fda72.md`).
+
+### Fix check, round 2 since pass 1 (2026-11-11)
+
+- **Span:** the task list and notes round 1 reviewed (`a256e056b2b0d3d1ebf1956eb6da62c61d63411b3f80fa8b9a35971b073b07f2.md`,
+  `777b2424581ef46f61f1222f9c0d94298d7d2755b7775ed99706e8cbd18c5ead.md`) to what its repairs left
+  (`1b7f0957da8e7c25faf626d3482d532ba0bc01d96c114de9b44810113f7b86a7.md`,
+  `4879e21068fae5cd4acd5230103ccf15f1652981b0cf844deccc99a89d381554.md`); the spec unchanged. Approved with round 1's
+  dispositions (Owner, 2026-11-11).
+- **Rubric:** the four fix-check axes.
+- **Account supplied:** round 1's report as reported and each finding's approved action and fold loci; no rationale or
+  verification claims.
+- **Kept looks** (`adversarial-review/`):
+    - `97281c742d62a03ca9acaa2a050ded91b138876582e253aef3f58d9135420303.md`: prompt, round 2, saved before sending.
+    - `b735ad93a3d73621c120ba13a9b387d9a1cd273011ecfa16bfbb303543c90fc3.md`: report, round 2, the hand-back's exact
+      text.
+- **Verdict:** not clean; 1 major, confirmed at source at the reviewer's grade (origin: round 1's F1 fix). Runner:
+  independent; it loaded the round's prompt, round 1's report, and the kept versions from `.arc/user/`. Round 1's F2
+  and F3 close.
+- **Shared cause and trend:** the same cause as pass 1's F1 and round 1's F1 — the task list migrates existing suites
+  that write or assert on a staged archived file through class rules over a set it never enumerated
+  (`save.test.ts`'s owner-correction case asserts the file writable after its owner's `arc save`, which 1.3 inverts,
+  and needs `arc save` to read an unopened forced edit in a settled partition, which 2.2 removes). A third look with a
+  material finding from one named cause reads `sustained non-convergence`: stopped for the Owner's decision.
+
+| #   | Grade | Finding                                                                                   | Origin          | Action | Tag              |
+| --- | ----- | ----------------------------------------------------------------------------------------- | --------------- | ------ | ---------------- |
+| F1  | major | `save.test.ts`'s owner-correction case breaks at 1.3 and 2.2, and no task migrates it      | round 1's F1 fix | FIX    | local correction |
+
+Approved (Owner, 2026-11-11): F1 fixed at its cause — an inventory of every existing test that writes a staged archived
+file in place, asserts on its mode, or relies on `arc save` reading an unopened archived edit, each case recorded once
+with the task where it first breaks and its migration, 1.3.a and 2.2.a citing it in place of their class rules — through
+a return to grounding that surface. The Owner asked why archived records are editable at all; the design stands
+(write-back § 8.4's corrections, the post-Shipped errata convention, `cutover-flip`'s dependency on `arc edit`), and
+the inventory proceeds.
+
+## Loop end
+
+- **Stop reason:** `re-entered` — `sustained non-convergence` on one cause across pass 1, round 1, and round 2, and the
+  Owner accepted the return to grounding the test-migration surface (2026-11-11).
+- **Next:** the inventory and its folds, the stage's grounding and readiness re-run over them, then a fresh loop offered
+  with a fresh cap and this loop's findings as context.
+
+## Re-entry: the test-migration inventory (2026-11-11)
+
+- **Sweep:** two read-only sweeps at `8618d5b927`. The first covered tests that write a staged archived file in place,
+  assert its mode, or rely on `arc save` reading an unopened archived edit; it found 50 legs across 7 suites. The
+  second covered the same cause's siblings: the notice's bytes, the renderer's required path, the format literal, the
+  ownerless union, `arc edit`'s registration, `arc status`'s shape, and `arc sync`'s report. In-repo tests are out of
+  reach (`createStore`'s `stateOffBranch: false`). Rows needing more than "open first" were verified at source by the
+  author: the owner-correction, failed-admission, interrupted-stampless, and late-aside cases in `save.test.ts`, the
+  adoption-archives cases, the twelve format-literal files, the cold-partition sync case, the lazy-module list, and
+  `timing-archive.ts`'s direct renderer call.
+- **Folds:** `notes-projection-team-scale.md` § Test migrations holds the inventory, each test by title with its first
+  breaking task and migration; 1.1.b, 1.2.a, 1.3.a, 1.4, 1.5, 2.2.a, 2.3.a, and 3.1 cite it in place of the class
+  rules.
+- **Masked decision surfaced:** which channel `arc save`'s re-lock report takes (2.3.d), since the landing tests expect
+  empty stderr; put to the Owner with a lean.
+- **Decision (Owner, 2026-11-12):** `arc save`'s result, on standard output, names each re-locked file; each file left
+  opened goes to the projection's diagnostics with its remedy. 2.3.d and its test, and § Test migrations' note on the
+  landing legs that expect empty standard error, follow.
+- **Grounding and readiness re-run:** the pre-save checklist passes over the whole task list; markdown lint, descriptor
+  and segmentation lint, and the underwrap check pass on the task list, spec, and notes.
+
+# Task-list review, loop 2: `tasks-projection-team-scale.md`
+
+A fresh loop after the first ended `re-entered`, offered once the inventory's grounding and readiness re-run settled
+and accepted (Owner, 2026-11-12). `Class: Heavy` (cap 2), fold verification on. The ended loop's findings are supplied
+as context, not its folds.
+
+## Loop 2, pass 1 of 2 (2026-11-12)
+
+- **Artifact reviewed:** `tasks-projection-team-scale.md` with the spec and notes, uncommitted, on
+  `plan/projection-team-scale` at `9d1ad8b437`.
+- **Rubric:** as loop 1's pass 1 — `task-audit` at `full` depth with its `source-grounding` floor, and the same gate
+  question.
+- **Upstream chain and code:** as loop 1's pass 1, with the test helpers and unit projection tests added to the
+  key-file pointers.
+- **Prior findings supplied:** loop 1's three reports, as context.
+- **Reviewer:** one fresh whole-target reviewer, no authored partition.
+- **Kept looks** (`adversarial-review/`):
+    - `45182387909580787ecce2eb6465f29f60f05863f223efd6e0169f97133ee92e.md`: prompt, loop 2 pass 1, saved before sending.
+- **Kept reviewed versions:**
+    - `f2c56a62f778a944d6e41f2d47a4c0bdd78a7a25d981ab86919a2624dd298ddc.md`: the task list.
+    - `e0020e04d4855b1a93db9cb749d06b0a4a8920d0b29af12aa1348c9ab13fda72.md`: the spec.
+    - `129d748689aa64e58d24010feed1edda2f6a71bc35fee1c8d0ccfe2ed0c28e6a.md`: the notes.
+    - `30ff776d6ed8dafbffd2e4038c65d12597487d28cf756963a7ff7429f31f74b9.md`: report, loop 2 pass 1, the hand-back's
+      exact text.
+- **Verdict:** implementation-ready apart from 2 minor findings, no critical or major; both confirmed at source at the
+  reviewer's grade. Runner: independent; it loaded the prompt and loop 1's three reports from `.arc/user/`.
+
+| #   | Grade | Finding                                                                 | Origin                     | Action | Tag              |
+| --- | ----- | ----------------------------------------------------------------------- | -------------------------- | ------ | ---------------- |
+| F1  | minor | No task asserts § 9.2 test 10's removal leg                             | original artifact          | FIX    | local correction |
+| F2  | minor | Two 2.2 test migrations end in the re-lock that lands only at 2.3       | the inventory's re-entry   | FIX    | local correction |
+
+Approved as proposed (Owner, 2026-11-12), with no further look, as recommended.
+
+- **Folds:** 3.3.b and 3.3.c each gain a test of an opened file withheld after a lost index, refused until deleted,
+  opened again, re-applied, and saved (§ 9.2 test 10); the notes' Lifecycle row for a lost index names 3.3 beside 2.4
+  (F1). § Test migrations' owner-correction and failed-admission rows end their 2.2 form before the mark clears and add
+  the unmarked file and the re-lock at 2.3 (F2).
+- **Response performance:** both approved actions performed; markdown lint, descriptor lint, and the underwrap check
+  (worktree) pass.
+
+## Loop 2 end
+
+- **Stop reason:** converged — pass 1 found no critical or major finding, and the Owner took no fix check and no
+  pass 2 (2026-11-12). The post-settle reread follows.
+
+## After loop 2: the late-landing amendment
+
+- **Decision (Owner, 2026-11-13):** carry the errata-convention case `cutover-flip`'s session routed here. Where the
+  flip lands first, this unit's landing rewrites `archive-work-unit.md`'s post-`Shipped` errata convention onto
+  `arc edit`; this unit lands before the flip or after it.
+- **Writes:** spec Purpose, Non-Goals, § 1.1, § 1.3, § 1.4, § 10 and a new § 10.4, § 13, Cross-cutting Rollout and
+  User-facing impact, and Success Criterion 12 (quality gates now 13); task list Phase 3's `_Purpose:_`, a new 3.5 with
+  the verifier renumbered 3.6 and re-reading 3.5's condition, and a Success Criterion; notes § Lifecycle rows (3.6),
+  § Workflows that write under `completed/`, and § The flip's errata convention.
+- **Author checks:** spec-review over the changed footprint. Reader checks folded: the non-goal and § 10.4 state this
+  change's behavior, not the flip's work, and User-facing impact covers a late landing. Coherence and grounding folded:
+  3.5 and its criterion read the condition from the merged base's convention text, since a work unit's recorded state
+  can trail its merge, and 3.6 re-reads it; § 1.4's rebuild withholds in every projected root, not only the archive
+  (`rebuildBasis`, `materialization-file.ts` at `8618d5b927`). Grounded without change: Success Criterion 11 stays
+  reachable after the flip, whose tests build the in-repo backend through `createInRepoBackend`; and no landing falls
+  between the flip's fixed head and its merge, since its quiesce refuses while `main` is not a proper ancestor of the
+  flip's branch (cutover-flip spec § 1.3, § 1.2, working tree on 2026-11-13).
+- **Checks:** markdown lint, descriptor and segmentation lint, and the underwrap check (worktree) pass on the three
+  artifacts. `arc check increment` selected no Markdown, since nothing is staged; the gate runs over the staged bytes at
+  the commit.
+- **Independent look:** none yet over this footprint; offered at the resume audit.
+- **Cohort record:** not carried. The flip's window requires every live branch's changes to tracked state outside its
+  own work item's records to be on `main` or dropped (cutover-flip spec § 10.1), and this unit may land after the
+  window, so the sentence for `cohort-storage-projection.md` § Why a fifth goes to `main` through `generate-tasks.CF`'s
+  Errand instead (project-manager session, 2026-11-13).
+
+## Regrounding against the merged dependency (2026-11-16)
+
+- **Trigger:** `projection-worktrees` merged (#1354, `57a4ea7df5`), lifting the Owner's hold; the Owner asked for the
+  task list regrounded against it (relayed by the project-manager session, 2026-11-16).
+- **Grounding:** against a read-only extract of `main` at `e19c713be1`; this branch was not merged, its commit and the
+  merge waiting on the Owner. Four author-briefed sweeps — Phase 1, Phase 2, Phase 3 in full, and spec § 12 against the
+  dependency's shipped specification (A5 to A11 landed after A4) — each finding then checked at source by the author.
+  Runner: author. Two briefs named suspects, so none counts as an independent pass.
+- **Findings:** no critical; majors on the held mark and the unset state version (A7), the opened mark's carriers at a
+  reused path, the persist step's write order, the forced edit's definition, the partition remedy's ordering against
+  `arc save`'s narrowed read, the conflict remedy's text, and ten unlisted test migrations; minors on symbols, loci, and
+  pins. One withdrawn on a probe: the ownerless union is a valid discriminated-union option (zod 4.4.3). The verified set
+  is kept outside the repository for the session.
+- **Decisions (Owner, 2026-11-16):** `arc sync`'s partition remedy moves into Phase 2 (Task 2.2), ahead of `arc save`'s
+  narrowed read; the primary's release refuses over a forced edit, as § Alternatives already held, now a residual
+  (§ 11 item 8) with a test. Every other correction approved as proposed.
+- **Writes:** spec Terms (withheld and held; forced edit; section pins), Non-Goals, § 1.3, § 1.4, § 2.3 (the in-place
+  keep), § 3.3, § 4, § 5, § 6.1, § 6.2, § 7.1, § 7.2, § 8, § 9.2 tests 9 and 10, § 10 and § 10.2, § 11 items 5, 7, 8,
+  § 12 (rewritten to the merge), Cross-cutting Performance, Alternatives, and Success Criterion 3's wording; the task
+  list rewritten with Phase 2 gaining 2.2 and renumbered through 2.7, Phase 3 renumbered 3.1 to 3.5, and the deferred
+  audits dropped; notes § Grounding basis, § Lifecycle rows, § Test migrations, and task references.
+- **Author checks:** spec-review over the changed footprint, both reader checks retained; coherence and grounding hold,
+  each new code claim checked at `e19c713be1`. Suite coherence: no stale task number or pin remains.
+- **Checks:** markdown lint, descriptor and segmentation lint, and the underwrap check (worktree) pass on the three
+  artifacts.
+
+# Task-list review, loop 3: `tasks-projection-team-scale.md`
+
+A fresh loop over the regrounded suite, recommended at `Class: Heavy` and accepted (Owner, 2026-11-16). Cap 2, fold
+verification on. Loop 2's report is supplied as context, not its folds.
+
+## Loop 3, pass 1 of 2 (2026-11-16)
+
+- **Artifact reviewed:** `tasks-projection-team-scale.md` with the spec as one suite, and the notes, uncommitted, on
+  `plan/projection-team-scale` at `9d1ad8b437`, the code read at `origin/main` `e19c713be1`.
+- **Rubric:** `task-audit` at `full` depth with its `source-grounding` floor; the gate question extends grounding to
+  the specification's code claims.
+- **Reviewer:** one fresh whole-target reviewer, no authored partition.
+- **Kept looks** (`adversarial-review/`):
+    - `74b89cecf38e13663707dd14b8ddb449c5f932a161713cf576d0a64b42cc2aad.md`: prompt, loop 3 pass 1, saved before sending.
+    - `1ecc0b3d5f517ec0b188173a50135823f80aa694ff3a810162d6a515c447c406.md`: report, loop 3 pass 1, the hand-back's
+      exact text.
+- **Kept reviewed versions:**
+    - `323536a5b7cc4ad9becc34d03503813f1956b097b1cf409d770f8b7d7726d7e6.md`: the task list.
+    - `cb3e7232036c0057f74c05dda1322459d9cdbd563e8bf9c497b4f8bb23e6bc7f.md`: the spec.
+    - `f2bada7ee0c9b5fc0f54c352fcfc63536beba2bdda632efec71bd1ed0ee077e0.md`: the notes.
+- **Verdict:** implementation-ready apart from 4 minor findings, no critical or major; all four confirmed at source at
+  the reviewer's grade. Runner: independent; it loaded the prompt and loop 2's report from `.arc/user/`. Its run stopped
+  once on a usage limit and resumed in the same context.
+
+| #   | Grade | Finding                                                                   | Origin            | Action | Tag              |
+| --- | ----- | ------------------------------------------------------------------------- | ----------------- | ------ | ---------------- |
+| F1  | minor | The local capture's refusal still names `arc save` for a broken partition | the regrounding   | FIX    | local correction |
+| F2  | minor | Nothing tells the re-lock a landing the swap rebuilt by the link alone    | the regrounding   | FIX    | local correction |
+| F3  | minor | 1.2.b's order test needs `arc edit`'s hook point, which 2.4 adds          | original artifact | FIX    | local correction |
+| F4  | minor | 2.6 keeps each run's raw record without naming where                      | original artifact | FIX    | local correction |
+
+Approved as proposed (Owner, 2026-11-17), with no fix check and no pass 2, as recommended.
+
+- **Folds:** 2.2's remedy bullet and spec § 10.2's § 3.1 bullet give the local capture's refusal
+  (`captureProjectionLocal`) the same header-based rule after its first clause; 2.2's test list names it; notes § Test
+  migrations at 2.2 moves `removal-check-observations.test.ts`'s capture case and records that
+  `removal-verdict.test.ts`'s native-refusal case holds (F1). 2.4's Approach and spec § 6.2 re-lock a landed file only
+  where the swap did not rebuild its path by the link alone, and 2.4.a and § 6.2's landing bullet name the signal: the
+  swap's result lists those paths beside `unreplaced`, and the read-back carries that onto write-back's per-file
+  observation (F2). 1.2.b adds `arc edit`'s hook point between the index commit and the write bit, and 2.4's Note
+  reuses it for § 9.2 test 1 (F3). 2.6 adds a § The scale benchmark's results to the notes, each reference's medians
+  and paired differences with its environment, citing the commit and each run or job identifier, as the dependency's
+  § A4 does (F4).
+- **Author checks:** spec-review over the changed footprint (§ 6.2's lead and landing bullet, § 10.2's § 3.1 bullet),
+  both reader checks retained; each new code claim grounded at `e19c713be1` (`SwapBatchResult`, `readBackSwapResult`,
+  `ProjectionFileWriteObservation` and its `installation` set in `sendFile`, `captureProjectionLocal` reached through
+  `prepareStable`'s capture). Suite coherence: the diff against the kept reviewed versions holds only these folds.
+- **Response performance:** all four approved actions performed; markdown lint, descriptor lint, and the underwrap
+  check (worktree) pass.
+
+## Loop 3 end
+
+- **Stop reason:** converged — pass 1 found no critical or major finding, and the Owner took no fix check and no
+  pass 2 (2026-11-17). The post-settle reread follows.
+
+## Loop 4 (amendment A2), pass 1 of 2 (2026-11-19)
+
+- **Artifact reviewed:** design amendment A2, a draft of its edits to `spec-projection-team-scale.md` held outside the
+  spec at Candidate head `f0baeb2b56`, with the spec, task list, notes, shipped upstream specs, and the archive code.
+- **Rubric:** the amendment finalization rubric over the footprint: proportionality, design-audit, spec-review's
+  reader checks with its coherence and grounding slices, and task-audit's grounding floor over affected tasks; the gate
+  question asks whether A2 is ready to record and sufficient to settle its triggering code-review findings.
+- **Reviewer:** one fresh whole-target reviewer, no authored partition. Prior findings: the code-review reports and
+  this file.
+- **Kept looks** (`adversarial-review/`):
+    - `43b7178f88a7f7fcc15a4687598857cb0f4326a6af2cda7a4845ad9fcb679c49.md`: report, the hand-back's exact text. The
+      prompt was not saved before sending.
+- **Kept reviewed versions:** the reviewed draft was not kept; the folds file
+  `00c173e90759ab131e51786cb286e6df669e8647e868dc1322fa21a25ebad9c9.md` states each change from it, and the folded
+  draft is `e5786f308d6b4ac03c0ca74d1b79577da87460b0240482454fb39d892155bd10.md`.
+- **Verdict:** not ready to record: 1 critical and 4 minor findings, all confirmed at source at the reviewer's grade.
+
+| #   | Grade    | Finding                                                                      | Origin   | Action | Tag              |
+| --- | -------- | ---------------------------------------------------------------------------- | -------- | ------ | ---------------- |
+| R1  | critical | Any refresh admits a held edit, so the next command publishes it             | the draft | FIX    | new design       |
+| R2  | minor    | The held-edit remedy ignores edit rights that refuse the edit                | the draft | FIX    | local correction |
+| R3  | minor    | A refusal at a change ends the command, against save's per-file re-lock      | the draft | FIX    | local correction |
+| R4  | minor    | `arc edit`'s remedy, the report term, and the selection's members unsettled  | the draft | FIX    | local correction |
+| R5  | minor    | § 8's last bullet, a term, task 2.3, and the notes keep the superseded text  | the draft | FIX    | local correction |
+
+Approved as proposed (Owner, 2026-11-19 7:13 pm), with a fresh pass 2 over the folded draft.
+
+- **Folds:** a refresh's guard admits only a forced edit, a settled entry; any other unopened archived edit is a held
+  edit, defined in Terms, held again at every refresh at a cost like a file left open (R1). Every held-edit remedy
+  carries the edit-rights qualifier (R2). A refusal at a change stops that path, reported, while the command finishes
+  its other paths (R3). `arc edit` keeps § 3.3's remedy, `unobservable` stays the removal check's answer, and
+  retirement's selection is the walk joined with every opened or unsettled archive entry (R4). § 8's last bullet gains
+  the held-edit exception, E2 drops "forced edit", and the task and notes annotations are listed for the fix (R5).
+- **Author checks:** each fold checked against `refresh-plan.ts`, `refresh.ts`, `engine-files.ts`
+  (`retriesIndexedEntry`), `rights-binding.ts`, `replace-guard.ts`, `save-relock.ts`, and the spec's Terms and § 8.
+
+## Loop 4 (amendment A2), pass 2 of 2 (2026-11-19, limit reached)
+
+- **Artifact reviewed:** the pass-1-folded A2 draft, `e5786f308d6b4ac03c0ca74d1b79577da87460b0240482454fb39d892155bd10.md`.
+- **Rubric and reviewer:** as pass 1; prior findings were pass 1's report, its folds, and this file.
+- **Kept looks:** report `dbc8f8d8dcdc5c9982294ed1519b15896d35c13e0b21dc9b044e2608c612039d.md`, condensed from the
+  hand-back, with findings 3–6's evidence abridged as it notes. The prompt was not saved before sending.
+- **Verdict:** not ready to record: 2 major and 4 minor findings, all confirmed at source at the reviewer's grade.
+
+| #   | Grade | Finding                                                                         | Origin         | Action | Tag              |
+| --- | ----- | ------------------------------------------------------------------------------- | -------------- | ------ | ---------------- |
+| Q1  | major | An accepted but unfinished landing reads as a held edit, so `arc save` loops    | the draft      | FIX    | new design       |
+| Q2  | major | A link at the file itself is held, reversing write-back § 9's deleted-file rule | pass 1 fold R4 | FIX    | local correction |
+| Q3  | minor | "Entry otherwise unchanged" against the unsettled mark the rule needs           | the draft      | FIX    | local correction |
+| Q4  | minor | Held copies stay in their copy, dropping substrate § 5.2's put-back             | the draft      | FIX    | local correction |
+| Q5  | minor | Tasks 2.5, 3.2 and Phase 3's decisions are not annotated                         | pass 1 fold R5 | FIX    | local correction |
+| Q6  | minor | A held edit's cost misstated                                                    | pass 1 fold R1 | FIX    | local correction |
+
+Approved as proposed (Owner, 2026-11-19 7:35 pm), with the fix check of these folds; the re-entry valve offered and
+declined on recommendation (each gap is one statement of how the rule composes with shipped behavior).
+
+- **Folds:** proposed in `7115b16b0fad34e3af6e7a5e88ce59cc14854edba5a5f746c36153bdfc6d515d.md`; the folded draft is
+  `922a1e163c5cc6b84de15cad63abd715d66128d5f3a5ea1c872698624dedb032.md`.
+- **Trend:** amendment pass 1: 1 → pass 2: 2; reading `discovering`.
+
+## Loop 4 (amendment A2), fix check, round 1 since pass 2 (2026-11-19)
+
+- **Artifact reviewed:** the pass-2-folded draft, `922a1e163c5cc6b84de15cad63abd715d66128d5f3a5ea1c872698624dedb032.md`.
+- **Kept looks:** report `d5cf1faa65711f494c3913962aae4c0c4ccdd664cdb7647d97b03c60a080318c.md`, transcribed from the
+  hand-back, with the withstood list condensed. The prompt was not saved before sending.
+- **Verdict:** Q1–Q6 closed with no critical or major gap; 4 minor findings, all confirmed at source.
+
+| #   | Grade | Finding                                                                     | Origin  | Action (proposed) | Tag              |
+| --- | ----- | --------------------------------------------------------------------------- | ------- | ----------------- | ---------------- |
+| m1  | minor | A moved-on copy gets `arc edit` then `arc save`, which cannot land it       | fold Q4 | FIX               | local correction |
+| m2  | minor | E5 says a refresh replaces a leaf link; the named function's default refuses | fold Q2 | FIX               | local correction |
+| m3  | minor | The waiting-edit cost omits fan-out visits into the worktree                | fold Q6 | FIX               | local correction |
+| m4  | minor | "Held" collides with the spec's defined held mark                           | fold R1 | FIX               | local correction |
+
+- **Folds proposed:** m1 gives a moved-on copy the shipped recover-then-delete remedy and scopes SC 16's landing to the
+  path; m2 names `arc sync` as the only rebuild and the selection's leaf exclusion; m3 adds fan-out visits to E1 and
+  § 11 item 10; m4 renames the held edit to a waiting edit and a refused path to one left untouched. The proposed final
+  draft is `3fbb8c60ab98e83a34afe14c3a6c50d38ffa0fb64aa40decb5a7615c5e7f9df7.md`.
+- **Trend:** amendment pass 1: 1 → pass 2: 2 → fix check 1: 0.
+
+Approved as proposed (Owner, 2026-11-19 8:00 pm). The loop ends converged with settled minor findings at its pass
+limit (2 of 2); the folded draft `3fbb8c60ab98e83a34afe14c3a6c50d38ffa0fb64aa40decb5a7615c5e7f9df7.md` is A2 as
+recorded, and the post-settle reread runs when the specification is written.

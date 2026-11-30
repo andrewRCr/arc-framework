@@ -1,0 +1,166 @@
+```yaml
+findings:
+  - title: The stated reason for removing `arc sync -y` is false, because `-y` also affects the live store arm
+    severity: major
+    locus: "§ 2.4 'On both arms' -> '-y' ('Answering the notes push question was its only effect, and the store designation question it sits beside does not read it'); § 1 boundary rule's list of live-surface removals; D5 changelog list"
+    evidence: >-
+      All references are at 8dcf8562e3, under packages/arc-framework/src/.
+      `cli.ts:1891-1909` registers `-y, --yes` through `withInteractionContext({ yes: "authority", ... })`.
+      `lib/command-input/interaction-context.ts:139-140` turns that into `yes: "authority"`. In
+      `resolveInteractionContext` (`:76-96`), `forbidden = ... || signals.yes !== "absent"`, which yields
+      `interaction: "forbidden"`, `subprocess.terminalPrompts: "forbidden"` and `ambientStdin: "closed"`, besides
+      `confirmation: "accept"`.
+      On the store arm, `runStateLeg` (`handlers/sync-state-leg.ts:43`) passes that context to `offerStoreDesignation`.
+      `offerStoreDesignation` returns `unanswered` without asking whenever `context.interaction !== "allowed"`
+      (`handlers/store-designation.ts:38`). So `-y` suppresses the designation question, and the state leg then fails
+      as `designation-needed`.
+      `handleSync` builds its Git I/O with `createUserIOContext(context.subprocess)` (`handlers/sync.ts:441`). Under
+      `-y`, branch-leg Git runs with `GIT_TERMINAL_PROMPT=0` and its stdin ignored (`lib/git/process-executor.ts:62-65,
+      145`).
+    rationale: >-
+      The designation question does read `-y`, through `context.interaction`, and so does the branch leg's subprocess
+      policy. Removing `-y` therefore removes a non-notes behavior on the live path; it is not a pure deletion of notes
+      sync. The task list and the D5 notice would ship with no word on the replacement: the global `--no-input` gives
+      the same non-interactive effect. Two outcomes are defensible: keep `-y`, or remove it and say `--no-input` covers
+      its non-notes effect. The specification has to pick one on a correct premise.
+    fails: "source-grounding behavior check (false claim about shipped behavior that a § 1 live-surface removal and D5 rest on); design-audit efficacy (load-bearing assumption)"
+
+  - title: Removing the agenda's `notes` sync channel silently changes the start, plan, and Errand signals on the live path
+    severity: major
+    locus: "§ 2.5 agenda bullets ('the `notes` sync channel (`SyncChannels`, `commands/agenda/compile-input.ts`) and the signals that pass it'); § 6 landing run; § 1 pure-deletion rule"
+    evidence: >-
+      All references are at 8dcf8562e3, under src/commands/agenda/. `SyncChannels = "all" | "notes"`
+      (`compile-input.ts:11`). The value `"notes"` does two jobs beyond notes:
+      (1) `compileSyncPrefix` returns only the notes steps when `channels === "notes"` (`prefix.ts:12-14`). That skips
+      the worktree pull, base sync, superseded reset, and user-reference apply.
+      (2) `compileSyncState` marks `worktree:pull` and `base-sync:pull` as unsynced when `channels === "notes"`
+      (`sync-state.ts:27`). `checkout.ts:28,42,60` then renders "Worktree behind … pull when ready" and the base-behind
+      text instead of an offer.
+      Three surviving signals pass `"notes"`: `signal-start.ts:23,26`, `signal-plan.ts:16,25`, and
+      `signal-errand.ts:21,32,68`. The flip deletes `notes.ts` (flip tasks 3.3.c), but neither its specification
+      (§ 8.9) nor its tasks say what happens to the channel value.
+    rationale: >-
+      If the `notes` value goes and the signals stop passing it, start, plan, and Errand entries fall back to `"all"`.
+      Their agendas would then start offering worktree, base, superseded-reset, and reference-apply syncs, and stop
+      rendering the unsynced surfaces. That changes surviving agenda behavior on store-backed checkouts, which § 1
+      forbids and which no listed exception covers. Two competent engineers would diverge: one keeps a renamed
+      narrow-scope selector (new naming), the other drops it (behavior change). The specification needs to say what
+      these signals keep once notes sync is gone, for example no sync prefix with worktree and base still unsynced.
+    fails: "design-audit fit and efficacy (masked decision the task list inherits; survivor behavior changed); spec-review binding completeness"
+
+  - title: If this change lands first, § 4 contradicts Goal 4, § 2.1, § 2.2, § 2.7, and § 3
+    severity: major
+    locus: "§ 4 ('If this change lands first, it keeps … `runUserSave` and `runUserLoad` with the notes code they reach'); Goal 4; § 2.1 (`resolveCurrentWuName`, tombstone writers, materialized-baseline stamp, `UserIOContext` note fields, `createUserIOContext` note writer/reader); § 2.2 (guard calls in `save-load.ts`); § 2.3 (retired-subdirectory reconcile); § 2.7 (local sync-state file, schema, registration); § 3 (`UserIOContext` 'without its note writer and reader')"
+    evidence: >-
+      All references are at 8dcf8562e3.
+      `runUserSave` (`commands/user/save-load.ts`):
+      - calls `refuseWriteIfStoreImported` and `resolveCurrentWuName` (`:120-121`);
+      - calls `applyRemovalTombstones` (`:160-163`) and `io.writeNote` (`:166`);
+      - writes the materialized-baseline stamp (`:174-181`);
+      - writes `.sync-state.json` through `writeLocalSyncStateBestEffort` -> `writeLocalSyncState` (`:191-201`,
+        `:439-446`; `lib/user-sync/sync-state.ts:229-262`);
+      - verifies through `io.readNote` (`:842`).
+      `runUserLoad` imports `planRetiredSubdirReconcile` and `readLocalSyncState` (`:19-43`).
+      `UserSaveOptions.io` is `UserIOContext` with required `writeNote` and `readNote` (`commands/user/types.ts:34-40,
+      60-62`).
+      The import's suites also write notes directly through `makeUserIO(...).writeNote`
+      (`__tests__/integration/store-ref-import-notes.test.ts:44,46,79,175-203`). `makeUserIO` is typed `UserIOContext`
+      and sets `writeNote` and `readNote` (`__tests__/helpers/integration.ts:405-412`).
+      Goal 4 has no exception for § 4. SC 5 and SC 9 do.
+    rationale: >-
+      If this change lands first, keeping these functions "with the notes code they reach" keeps several things the
+      specification deletes unconditionally: the local sync-state writer and its schema, `resolveCurrentWuName`, the
+      tombstone writers, the baseline stamp, the retired-subdirectory planner, and `UserIOContext`'s note fields. Deleting
+      them instead breaks the kept code and the import's suites at type check. The way out is new typing (a notes IO
+      subtype) or trimming a leftover, and neither is a pure deletion. Goal 4 cannot hold in this order as written.
+      Qualify the unconditional § 2 and § 3 statements, and Goal 4, with § 4's exception, or settle which pieces the
+      leftovers may keep.
+    fails: "spec-review coherence (goal and decisions disagree in one sanctioned landing order) and binding completeness"
+
+  - title: "Wire and user-facing impact list misses the config slot's three keys and the recover envelope"
+    severity: minor
+    locus: "Cross-cutting 'User-facing impact'; SC 3; D5 changelog list; § 1 test rule ('the session-init envelope's removed slots, which its wire-compatibility goldens pin')"
+    evidence: >-
+      All references are at 8dcf8562e3.
+      `ConfigSessionInitSettingsSchema` is a `z.strictObject` that requires `session.init_pull.notes`,
+      `session.init_load.notes`, and `user.notes_push` (`src/commands/config/status.ts:36-49`, `:58-71`). It is
+      registered `config-session-init` strict-current (`src/lib/session-envelope/registry.ts`), and it types the
+      `config` slot of both the session-init envelope (`src/commands/status/schema.ts:324`) and the session-recover
+      envelope (`:698`).
+      All seven goldens under `__tests__/fixtures/session-envelope/` pin these keys, `recovery-audit-*.json` among them.
+      `arc config status --session-init --json` and the full `arc config status` output also change.
+    rationale: >-
+      § 2.9's reader rule makes the implementer remove them, so this is not a design gap. But the stated user-visible
+      and wire changes cover only four session-init fields. The changelog, SC 3, and the test rule under-describe a
+      strict-current envelope change, and the recover envelope goes unnamed.
+    fails: "spec-review binding completeness (cross-cutting surface and acceptance conditions incomplete)"
+
+  - title: "`arc user inbox-list` is called notes-era, with no reason given for removing it and no replacement named"
+    severity: minor
+    locus: "Goal 1; § 2.2; Cross-cutting 'nine notes-era subcommands'; closing ADR-035 coverage paragraph"
+    evidence: >-
+      `commands/user/inbox-list.ts:1-40` at 8dcf8562e3 is a read-only target listing. It reads the inbox under the
+      notes lock, which D3 keeps, and does no notes-ref I/O.
+      The flip's specification (§ 4.2, `spec-cutover-flip.md:438-448` at 8dcf8562e3) states that `arc inbox <list>`
+      replaces it and that it is inert from the flip.
+      The specification under audit gives neither the reason nor the replacement. Its ADR-035 paragraph claims every
+      § 2 removal rests on notes retirement.
+    rationale: >-
+      A reader cannot tell from the specification why a non-sync listing command leaves, or what users run instead.
+      The D5 notice would also lack the replacement.
+    fails: "spec-review reader independence and binding completeness (decisive rationale)"
+
+  - title: "Code left without callers outside the deletion set is never removed: the census only runs from callers into the set"
+    severity: minor
+    locus: "§ 6 census ('finds every importer, caller, registration, or reader outside that set'); § 1 classification rule; § 5's file list"
+    evidence: >-
+      At 8dcf8562e3:
+      - `NOTES_COMPACTION_NUDGE_MARKER_RELATIVE = ".internal/notes-compaction-last-nudge.txt"`
+        (`src/handlers/status/session-evidence.ts:62`) is used only by the compaction-advisory slot
+        (`src/handlers/status.ts:105,937`), which § 2.5 deletes. Its marker file is a notes-era machine-local file that
+        § 5's list omits; none exists today.
+      - `SyncOutcome.retryOffer` (`src/handlers/sync.ts:392`) is set only by `executePaired` (`:909`).
+      - The Errand leg's `marker-clear-failed` detail (`:713-722`) is set only around the removed marker.
+      The project runs no unused-export lint. The sibling's specification carries the reverse rule ("with a surface goes
+      the code reachable only through it", `spec-cutover-tracked-state-removal.md:126`, working copy).
+    rationale: >-
+      A sweep that runs only from callers into the deletion set leaves notes-named dead code outside it. That is the
+      residue D1 says the product-renames sweep should not have to rename. A short "code reachable only through a
+      removed surface goes" clause, with § 5's list stated as open, would close it.
+    fails: "source-grounding propagation (an invariant's readers and the orphans it leaves); design-audit efficacy toward Purpose and D1"
+
+  - title: "Two smaller misstatements: the file count and the `notesPush` locus"
+    severity: minor
+    locus: "§ 2 opening ('`lib/user-sync/` (29 files, 5,816 lines)'); § 2.4 'notesPush' bullet"
+    evidence: >-
+      At 8dcf8562e3, `lib/user-sync/` holds 33 `.ts` files totalling 5,816 lines.
+      The `notesPush` in `arc sync --json` output comes from `InterlockState` (`src/handlers/sync.ts:162-166`).
+      `SyncInterlockStateSchema` (`src/lib/release/schema.ts:42-47`) is the audit entry's snapshot. Both lose
+      `notesPush`.
+    rationale: "Both are true in substance but stated wrongly. A count or locus used for task file lists should be exact."
+    fails: "source-grounding (minor: claim true in substance, misstated)"
+
+withstood:
+  - "D9's live-reader claim holds. `handleCompositeStatus` fills `user` from `runUserStatus` on both arms (`src/handlers/status/session.ts:232`); the handoff `user` probe returns null off the branch (`:93`); session-init's `user` slot reads `getStoreUser()`, which yields null when the capability is false (`src/handlers/status.ts:297,419`)."
+  - "D3 holds. `getNotesLockPath`'s only live caller is `handlers/user-reference-store.ts:22`. `composeRefStorePorts` drops `locks` (`src/lib/store/selection.ts:27-35`)."
+  - "D4 holds. The wrappers add only the legacy candidates (`src/lib/user-sync/sync-state.ts:136-158`). The primary holds `.git/arc/user/andrew/.internal/.machine-id`; all 17 worktrees share that common directory, and none holds a checkout-local `.machine-id`."
+  - "§ 5's live facts hold, checked 2026-11-17 against the primary clone and origin:"
+  - "  - the primary holds all five notes refs, with the old one at `refs/notes/arc/user/andrew`, plus `refs/arc/user/andrew/sync-state`;"
+  - "  - `arc.notesPush` is `manual`; 12 checkouts hold `.internal/.sync-state.json`; the primary holds 4 backups;"
+  - "  - `git ls-remote origin` shows only `refs/arc/user/andrew/errands`."
+  - "D5's 'keeps loading' claim holds. `ArcConfigSchema` uses a loose object (`src/lib/config/schema.ts:388-390`). `readConfigSettings` reads only catalog keys. `arc config validate` warns 'Unknown key' (and exits 1 on warnings), and no CI job runs it."
+  - "§ 2.8 holds. The five statuses appear only in `PublishOutcomeSchema` and come only from `notesPublish`. `PushResultSchema` is not registered."
+  - "ADR-035 item 8's 2026-11-14 amendment is present at 8dcf8562e3, and item 8 on `main` still says 'archive tag'."
+  - "§ 4's list of the import's notes imports is complete at 8dcf8562e3, checked against every import in `src/lib/store/ref/import/`."
+  - "The `arc rename` relocation stays a pure move. The port discards the result (`src/commands/rename.ts:319-327`), and `runRename` routes off-branch stores to `runStoreRename` (`src/lib/work-unit/verbs/rename.ts:119-121`)."
+  - "D2's fallback is currently the live branch. The sibling's working specification now states the import's reach (§ Non-Goals, § 2.7) but not its suites' reach (`runUserSave`/`runUserLoad`). Unless that changes before its task-generation commit, the fallback (`Depends On`) applies."
+  - "On proportionality, the design is a deletion with one small new cell (`noop`) and two moves that need no design. I found no unneeded machinery or missed reuse beyond the agenda-channel and `-y` findings above."
+
+verdict: >-
+  Not yet ready to approve. Three major findings must be resolved first: the false premise behind removing `-y`, the
+  unhandled agenda channel-scope behavior, and the contradiction between § 4 and § 2/§ 3/Goal 4 when this change lands
+  first. The remaining minor findings are completeness and wording. Runner: independent. No session files were loaded.
+  Disclosed out-of-brief access: listed file names only, no contents, under `.arc/user/*/.internal/` in the primary and
+  its worktrees to ground § 5's counts; grepped the sibling's untracked `tasks-cutover-tracked-state-removal.md`, which
+  no finding relies on.
+```

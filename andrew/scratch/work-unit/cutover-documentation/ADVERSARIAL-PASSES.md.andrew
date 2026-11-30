@@ -1,0 +1,854 @@
+# Adversarial passes: cutover-documentation
+
+## Draft — pass 1 of 2 (2026-11-24)
+
+- **Kind and rubric:** design review of `draft-cutover-documentation.md`; `assess-draft-readiness` divergence,
+  `assess-design-proportionality`, `design-audit`, `source-grounding` (artifact scope). `Class: Heavy`, cap 2.
+- **Reviewed version:** `draft-cutover-documentation.md`
+  `1e5bff65df5847c400e05f2af94d591282745ee4730184ba03f574affbd401b7`.
+- **Kept files:** prompt `32f0b59ff1d3b3d90324c842ff5220f88b3e79c15d320a43e1b0dad0986e7e43.md`; report
+  `df4cbfcc786d1139caa313e1b536bcc7e29969948fb0688869df5b688c0458de.md`.
+- **Runner:** independent; no session files loaded.
+- **Verified grades:** 8 major, 3 minor (reviewer: 1 critical, 8 major, 2 minor).
+
+| #   | Grade | Finding                                                         | Action | Tag              | Origin   |
+| --- | ----- | --------------------------------------------------------------- | ------ | ---------------- | -------- |
+| F1  | major | the cohort can close with the check-doc live (reviewer: critical) | FIX    | local correction | original |
+| F2  | major | a declined sibling amendment leaves two landing orders          | FIX    | local correction | original |
+| F3  | major | the Errand ADR omits late claims and misstates returns          | FIX    | local correction | original |
+| F4  | major | the ADR table misses clauses the cutover makes false            | FIX    | local correction | original |
+| F5  | major | promotion's settlement and replay change                        | FIX    | local correction | original |
+| F6  | major | the closing search can pass over false guidance                 | FIX    | local correction | original |
+| F7  | major | an empty backing pointer does not say where a clone publishes   | FIX    | local correction | original |
+| F8  | major | the cohort edits leave two upstream passages contradicting      | FIX    | local correction | original |
+| F9  | minor | the new strategy's delivery list is incomplete (reviewer: major) | FIX    | local correction | original |
+| F10 | minor | ADR-035 does not record D2's placement choice                   | FIX    | local correction | original |
+| F11 | minor | the rechecks name flip tasks that are done or unrelated         | FIX    | local correction | original |
+
+- **Owner decision:** all 11 fixes and the fix check approved, 2026-11-24 11:21 am CT. Pass 2 not decided.
+- **Author fold-grounding corrections (inline, carrying out approved actions):**
+    - D4, ADR-021 row: narrowed from "never enters lifecycle, orientation, handoff, or archival" to lifecycle and
+      archival.
+    - D4, ADR-017 row: the reviewed wording restored.
+    - D4, closing paragraph: a sentence listing Decisions as read whole removed; ADR-035 credited to this review.
+    - Unknowns: closed flip phases and tasks restated at `4738eea1e3`; the code-read claim narrowed to cited symbols.
+    - Success signal and the drift assumption: both parts of D1's inventory named (F6).
+    - The whole draft was rewrapped when the fixes landed; text outside the listed changes is otherwise the same.
+- **Correction to the disposition report:** it said F3, F4, and F5 shared the cause that the Decisions had not been read
+  whole. The session's record shows the Decisions of ADR-012, 021, 026, and 033 on screen before the pass.
+- **Returned for approval, then approved 2026-11-24 11:29 am CT and landed:** the inventory compares all 41 records
+  clause by clause against D1's concept list (F4); the `state-storage` cohort owns D7's register row, which closes only
+  on retirement, before the last member archives (F1).
+- **Added in the folds beyond the approved wording, disclosed 11:31 am CT:** D1's concept "what an external tool is
+  needed for".
+
+### Fix check, round 1 since pass 1 (2026-11-24)
+
+- **Versions:** `draft-cutover-documentation.md` from
+  `1e5bff65df5847c400e05f2af94d591282745ee4730184ba03f574affbd401b7` to
+  `e198d4d9274bf756f1f69cd1f7d257f6896b570a795fdc58897260766f7cfdee` (clone commits `06c19634a6` to `924b138394`).
+- **Kept files:** prompt `f39dea526629a5a144c7b430da09caafb452e14b88a8bf2d15cb59c8788a566a.md`; report
+  `40798c0682074cec78348c71e1549f99f39ce2818bb287640769bc4c829e7c13.md`.
+- **Runner:** independent (`gpt-6.2-sol`); no session files loaded.
+- **Verified grades:** 6 major, 2 minor (reviewer: 7 major, 1 minor; F7 lowered). All eight fixes approved 2026-11-24 12:09 pm CT,
+  with round 2; pass 2 not decided.
+
+| #  | Grade | Finding                                                        | Proposed                | Origin                        |
+| -- | ----- | -------------------------------------------------------------- | ----------------------- | ----------------------------- |
+| F1 | major | the retirement row can close while follow-ons need the doc     | FIX (new design)        | pass 1 F1's fix               |
+| F2 | major | the fallback misses an explicit cohort close                   | FIX (new design, by F1) | pass 1 F1's fix               |
+| F3 | major | a declined amendment leaves conflicting register shares        | FIX (local correction)  | pass 1 F2's fix               |
+| F4 | major | the Errand ADR omits direct routing                            | FIX (local correction)  | pass 1 F3's fix               |
+| F5 | major | the ADR inventory still leaves old clauses in force            | FIX (new design)        | pass 1 F4's fix, a correction |
+| F6 | major | ADR-033's replay authority stays partly in force               | FIX (local correction)  | pass 1 F5's fix               |
+| F7 | minor | the parent register still gives the flip as append-only's end  | FIX (local correction)  | pass 1 F8's fix               |
+| F8 | minor | the cited test does not compare the Framework total            | FIX (local correction)  | pass 1 F9's fix               |
+
+- **Shared causes:** the ADR clause inventory (pass 1 F4, F5, F8; round 1 F5, F6, F7); D7's retirement trigger (pass 1
+  F1; round 1 F1, F2); D3 restating contract behavior piecemeal (pass 1 F3, F5; round 1 F4, F6).
+- **Author fold-grounding corrections (inline):** D3 cites the contract's A5 for promotion and D4's first ADR-021 row;
+  the floor sentence moved before D4's table.
+- **Routed:** held Errand capture for the check-doc's retirement, and a `history-policy` Work Unit capture (F7), both in
+  `USER-INBOX`.
+- **Not fixed here:** nothing. F2 is resolved by F1's fix.
+
+### Fix check, round 2 since pass 1 (2026-11-24)
+
+- **Versions:** `draft-cutover-documentation.md` from
+  `e198d4d9274bf756f1f69cd1f7d257f6896b570a795fdc58897260766f7cfdee` to
+  `4a8e2772e0733ae27e28145ba3dc24dde8e8b41d5703036b2c18d547ad6ab1c4` (clone commits `924b138394` to `e1cb8fd02b`).
+- **Kept files:** prompt `4550b84f3214688008e670abef18c2126109930b2e23b1191a5bbf2d49495a0c.md`; report
+  `b91335a19374920c789ecf08d179242aceb75665c4efea06a315932885e130e0.md`.
+- **Runner:** independent (`gpt-6.2-sol`); no session files loaded.
+- **Verified grades:** 4 major, as reported. All four fixes, round 3, and no re-entry approved 2026-11-24
+  12:51 pm CT; pass 2 not decided. The three causes' looks count afresh from this decision.
+
+| #  | Grade | Finding                                                    | Proposed               | Origin              |
+| -- | ----- | ---------------------------------------------------------- | ---------------------- | ------------------- |
+| F1 | major | D3 cites a superseded abandon rule                         | FIX (new design)       | round 1 F4's fix    |
+| F2 | major | D3 omits entries an owner adds by editing the description  | FIX (new design)       | round 1 F4's fix    |
+| F3 | major | a declined amendment can leave the cohort closed and owing | FIX (new design)       | round 1 F3's fix    |
+| F4 | major | the retirement sweep leaves ADR citations out              | FIX (local correction) | round 1 F1's fix    |
+
+- **Reading:** sustained non-convergence. Three causes have each produced material findings at three looks: D3's
+  statement of Errand behavior (pass 1 F3, F5; round 1 F4, F6; round 2 F1, F2); D5's declined-amendment arm (pass 1 F2;
+  round 1 F3; round 2 F3); D7's retirement (pass 1 F1; round 1 F1, F2; round 2 F4). Re-entry offered to the Owner.
+- **Author fold-grounding corrections:** none in the draft. The held capture's ADR list was corrected (ADR-020 is
+  Proposed).
+
+### Fix check, round 3 since pass 1 (2026-11-24)
+
+- **Versions:** `draft-cutover-documentation.md` from
+  `4a8e2772e0733ae27e28145ba3dc24dde8e8b41d5703036b2c18d547ad6ab1c4` to
+  `666067c575b660cedd42b9639431a1e55d62cd5e89e4246763a27f2a75ea6636` (clone commits `e1cb8fd02b` to `558826b011`).
+- **Kept files:** prompt `fcba267424526f0157279cd80bf7b7f14c9cb065383d605c737b4def449df4d3.md`; report
+  `f97ea98bec95348c9a882f50c4126bcc28facd858de08b618660ed77f825fba8.md`.
+- **Runner:** independent (`gpt-6.2-sol`); no session files loaded.
+- **Verified grades:** 1 major, 1 minor (reviewer: 2 major; F2 lowered, since ADR methodology Tier 1 already permits the
+  link correction). F2's fix and the return to shaping for D3 and D4 approved 2026-11-24
+  1:21 pm CT; F1 is settled by that shaping.
+
+| #  | Grade | Finding                                                         | Proposed               | Origin           |
+| -- | ----- | --------------------------------------------------------------- | ---------------------- | ---------------- |
+| F1 | major | D4 names the new ADR for clauses D3 no longer has it replace    | FIX (new design)       | round 2 F1's fix |
+| F2 | minor | ADR-035's historical link has no treatment when the file goes   | FIX (local correction) | round 2 F4's fix |
+
+- **Reading:** `discovering`. D3's cause again (one look since the 12:51 pm decision). Return to shaping for D3 and D4
+  offered and recommended: D3 cannot close before D4's complete clause table, which round 1 F5's fix moved to the spec.
+- **Stop reason:** `re-entered` (Owner, 2026-11-24 1:21 pm CT), at pass 1 with its rounds. The fresh loop takes this
+  loop's findings as context and starts at pass 1 of a fresh cap of 2.
+
+## Clause comparison for the D3 and D4 shaping (2026-11-24; not a review pass)
+
+- **Corpus:** 1,448 numbered units, 1,389 from the Status, Decision, Amending, and Coordination sections of the 41 ADRs
+  at the flip's `bcb1f2d498`, and 59 from amendments under other headings. A fence-aware check of every in-scope line then
+  found one more gap, ADR-026's two `###`-headed amendments (32 lines), read by the author alone: 2026-06-16 is already in
+  the draft's table, and 2026-06-15 stands.
+- **Readers:** A, `gpt-6.1-terra` medium; B, `gpt-6.2-sol` xhigh with a tighter "history" verdict. Every unit has one
+  verdict from each. Hidden test of 17 known clauses: A 14, B 16, union 16. Both missed ADR-022 item 8, which its own
+  2026-09-29 amendment already gives way; that was noticed after the result, so it counts as a miss. ADR-025's Status
+  clause, not in the test set: A missed it, B found it. 261 units flagged by either.
+- **Author verification:** all 261 read in full at source. 73 are in the draft's table, 47 are not, 102 are left alone, and
+  39 have another owner. Of the 1,187 both readers passed, the 95 using the cutover's vocabulary were read too, and added
+  nothing; 1,092 were not read by the author. Verdicts: `clauses/verdicts.tsv`; proposed table: `clauses/table.md`.
+- **Kept versions:** removed with the ended loop, as the method directs.
+
+## Draft — fresh loop, pass 1 of 2 (2026-11-24)
+
+- **Kind and rubric:** design review of `draft-cutover-documentation.md`; the same four methods as the first loop's pass 1.
+  First-loop findings (25) given as context; no folds.
+- **Reviewed version:** `draft-cutover-documentation.md`
+  `a9a09ed91d061836a29f848be503125cb851827d34d309240a6fc971706c5e28` (clone commit `1ddd2a91a4`, flip at `583e7db566`).
+- **Kept files:** prompt `714611923d61a64a081b25b36e9d2fc4b582e387e311ddef1b5c8b1d82a520b0.md`; report
+  `528a5210e7120d25342163030ecf38b229e5f156f7994a814dd31a7244836e94.md`.
+- **Runner:** independent (`gpt-6.2-astra` xhigh); no session files loaded.
+- **Verified grades:** 8 major, 3 minor (reviewer: 10 major, 1 minor). All 11 confirmed at source at the flip's
+  `583e7db566`; two lowered from major (F9, F10). Dispositions approved 2:24 pm CT (11 fixes, F7 by
+  `spec-cutover-flip.md` § 9.11), with the fix check, round 1.
+
+| #   | Grade | Finding                                                            | Reviewer's # | Proposed                     |
+| --- | ----- | ------------------------------------------------------------------ | ------------ | ---------------------------- |
+| F1  | major | a full-protection Errand can close with no landing commit          | 1            | FIX (local correction)       |
+| F2  | major | an entry can leave an Errand's description while it is open        | 2            | FIX (local correction)       |
+| F3  | major | the partial-protection exception wrongly covers the personal queue | 3            | FIX (local correction)       |
+| F4  | major | D4 misses ADR-033's removal of the primary's marker on promotion   | 4            | FIX (local correction)       |
+| F5  | major | D4 leaves commit instructions in ADR-003, 008, and 009             | 5            | FIX (local correction)       |
+| F6  | major | ADR-024's amendment omits a subcohort's stored parent              | 6            | FIX (local correction)       |
+| F7  | major | D5's unconditional order conflicts with the flip's canary rule     | 7            | FIX (local correction), open |
+| F8  | major | D7's shrink breaks citations before its retirement sweep           | 9            | FIX (local correction)       |
+| F9  | minor | `history-policy` still assigns the rule change to the cutover      | 8            | FIX (local correction)       |
+| F10 | minor | D1's backing comment omits the local-only clone                    | 10           | FIX (local correction)       |
+| F11 | minor | D2's ADR disposition reason conflicts with its alternatives        | 11           | FIX (local correction)       |
+
+- **Shared causes:** (a) D3's statements put absolutes on behavior the code qualifies: F1-F3, and statement 5's "that
+  write settles it", found by reading the other statements against the code. Look 1 since the Owner's 1:52 pm decision.
+  (b) The author's rows in D4's table record part of a clause the readers flagged, or misjudge one: F4 (`033.011`) and F6
+  (`024.006`) were marked changed and recorded in part; F5 (`003.004`, `008.102`, `009.042`) was marked left alone. Reader A flagged
+  all five and reader B all but `024.006`. Look 1 since 1:52 pm. A sentence-level reread of the 120 clauses marked changed,
+  in full, and the 102 left alone, found one more, ADR-022's `ROADMAP` member (`022.005`), landed with F5. Its long clauses' remainders were read after the set was
+  presented and added nothing.
+- **Correction to this entry:** its first version said the dispositions had been presented and gave grades before
+  verification had finished (F6 and F9 above were then graded the other way round). Both claims were wrong.
+- **Performed:** all 11, at draft `d1c19eae3219dba4429e153b37e5aba4011ed51c559c6fa146c0fd44228d55c2`; F8's and F9's inbox
+  parts are in the held check-doc Errand and the `history-policy` capture. `arc check increment` passed. Grounding
+  corrections after landing: none.
+
+### Fresh loop, pass 1 — fix check, round 1 (2026-11-24)
+
+- **Spans:** `a9a09ed91d061836a29f848be503125cb851827d34d309240a6fc971706c5e28` to
+  `d1c19eae3219dba4429e153b37e5aba4011ed51c559c6fa146c0fd44228d55c2` (clone commits `1ddd2a91a4` to `e81a56fcf6`, flip at
+  `583e7db566`).
+- **Kept files:** prompt `1dbb2f775726d7207361bcc7f21e70326bc92233023ffa41e9473474d4476717.md`; report
+  `1f3ac6445e14bfb5984b03df15fd56835d7c16ec399d18c39d47f9582ba76d1e.md`.
+- **Runner:** independent (`gpt-6.2-sol` xhigh); no session files loaded. It had no path to the Owner's inbox, so the two
+  inbox edits (pass 1's F8 and F9) were not checked by it.
+- **Verified grades:** 2 major, 3 minor (reviewer: 4 major, 1 minor). All confirmed at source.
+  Dispositions approved 2:45 pm CT (5 fixes, and the brief line to the flip's session).
+
+| #  | Grade | Finding                                                          | Reviewer's # | Origin          | Proposed               |
+| -- | ----- | ---------------------------------------------------------------- | ------------ | --------------- | ---------------------- |
+| F1 | major | D1 describes first backing designation as publication            | 1            | pass 1's F10    | FIX (local correction) |
+| F2 | major | D4's rows and the register lose the partial-protection exception | 3            | pass 1's F3     | FIX (local correction) |
+| F3 | minor | the no-commit close wording includes Errands behind base         | 2            | pass 1's F1     | FIX (local correction) |
+| F4 | minor | ADR-024's row says every member's path must agree                | 4            | pass 1's F6     | FIX (local correction) |
+| F5 | minor | D3's statements 3-5 name no source symbols                       | 5            | pass 1's F2-F4  | FIX (local correction) |
+
+- **Shared cause:** the partial-protection boundary, pass 1's F3 and this round's F2: two looks since the Owner's
+  1:52 pm decision. Proposed at the rule, as one sentence stating it for every row, not per row.
+- **Performed:** all five, at draft `a202ab868bfc4b04937a07ac54c8831b2fd0aad3555ec0aefd429a350004baf8` (kept).
+  `arc check increment` passed. `process-task-loop.CF` was sent F4's brief line, with a note on the template's wording.
+  Grounding corrections after landing: none. Round 2 is offered, not yet approved.
+
+### Fresh loop, pass 1 — fix check, round 2 (2026-11-24)
+
+- **Spans:** `d1c19eae3219dba4429e153b37e5aba4011ed51c559c6fa146c0fd44228d55c2` to
+  `a202ab868bfc4b04937a07ac54c8831b2fd0aad3555ec0aefd429a350004baf8` (clone commits `e81a56fcf6` to `087c949e04`, flip at
+  `583e7db566`). Approved 2:48 pm CT. The flip moved to `677549c2f8` during the run; only briefs, the cohort template,
+  and its own planning records changed.
+- **Kept files:** prompt `6ab28ab9d16f0899288893944ce11f870c399da7c9c0ffb15e8de94a45126a9e.md`; report
+  `ecb012695e7fd5f5e66a5fbbf20e1d87b3339eee0756b6d393fa5e769d467cd5.md`.
+- **Runner:** independent (`gpt-6.2-sol` xhigh); no session files loaded.
+- **Verified grades:** 1 major, 3 minor, 1 not supported (reviewer: 4 major, 1 minor).
+
+| #  | Grade         | Finding                                                             | Reviewer's # | Origin              | Proposed               |
+| -- | ------------- | ------------------------------------------------------------------- | ------------ | ------------------- | ---------------------- |
+| F1 | major         | the partial-protection exception keeps a retired notes transport    | 2            | round 1's F2        | FIX (new design)       |
+| F2 | minor         | re-pointing an existing backing can push before a sync              | 1            | round 1's F1        | FIX (local correction) |
+| F3 | minor         | the doctrine register row lacks the partial-protection boundary     | 3            | round 1's F2        | FIX (new design)       |
+| F4 | minor         | statement 6's actor is the inbox planner                            | 5            | round 1's F5        | FIX (local correction) |
+| F5 | not supported | the flip's brief and template keep the old nesting sentences        | 4            | handoff             | REJECT                 |
+
+- **Shared cause:** the partial-protection boundary: pass 1's F3, round 1's F2, this round's F1. Three looks since the
+  Owner's 1:52 pm decision, so the trend is sustained non-convergence. Re-entry offered for that rule.
+
+**Loop ended 3:01 pm CT: `re-entered`** (Owner), for the partial-protection rule in D3 and what depends on it in D4 and the
+register. Approved: F1 and F3 into that shaping, F2 and F4 as local corrections landing with it, F5 rejected. Round 2's
+repairs land with the reshaping, so no further round is offered here; a fresh loop, with a fresh cap, follows it. The
+kept reviewed versions of this loop are removed.
+
+## Shaping: the partial-protection rule (2026-11-24; not a review pass)
+
+Agreed 3:03 pm CT: the new ADR's statement 6 decides partial protection outright, so the clauses beside statements 1-3 are
+superseded in both modes and no boundary is repeated per row. Landed with the ended loop's approved F2 and F4, at draft
+`d70def51bea62bcbe1b85837d3648c095281b3b004caaa7829f716df87630e77`. `arc check increment` passed; readiness rerun by the
+author: ready. One wording change made while landing: "no old clause stands" became "no clause in the table stands", since
+clauses outside the table do.
+
+## Draft — third loop, pass 1 of 2 (2026-11-24)
+
+- **Kind and rubric:** design review of `draft-cutover-documentation.md`; the same four methods as earlier passes. 46
+  findings of the two ended loops given as context; no folds.
+- **Reviewed version:** `draft-cutover-documentation.md`
+  `d70def51bea62bcbe1b85837d3648c095281b3b004caaa7829f716df87630e77` (clone commit `2bf54530b4`, flip at `677549c2f8`).
+- **Kept files:** prompt `f5ccdf6f174e3ad03a06aa0ddab7d49b71088782dcf103ca8d6e15de4b79c334.md`; report
+  `52b607f52f5a4637197abba5ff99b6b217e6988a4734f104c79373bb758e1685.md`.
+- **Runner:** independent (`gpt-6.2-astra` xhigh); no session files loaded.
+- **Verified grades:** 3 major, 3 minor (reviewer: 6 major). All six confirmed at source, at the flip's `677549c2f8`;
+  three lowered (F4-F6). Dispositions approved 3:19 pm CT (5 fixes, 1 defer), with the fix check, round 1.
+
+| #  | Grade | Finding                                                                  | Reviewer's # | Origin                | Proposed               |
+| -- | ----- | ------------------------------------------------------------------------ | ------------ | --------------------- | ---------------------- |
+| F1 | major | the closeout omits the isolation row and assumes the removals land later | 2            | original draft        | FIX (local correction) |
+| F2 | major | ADR-021 would still say every work unit has exactly one branch           | 3            | original table        | FIX (local correction) |
+| F3 | major | statement 6 makes the context footer part of a durable decision          | 5            | the 3:03 pm shaping   | FIX (local correction) |
+| F4 | minor | the draft does not say who changes the append-only rule later            | 1            | second loop's F9      | FIX (local correction) |
+| F5 | minor | ADR-033's retained identity ref gets one of its two destinations         | 4            | original table        | FIX (local correction) |
+| F6 | minor | the flip's brief says each member agrees with `Parent`                   | 6            | second loop's F4 line | DEFER (message)        |
+
+- **Shared causes:** (b) from the second loop, the author's D4 rows recording part of a flagged clause: F2 (`021.007`).
+  Reader B quoted the missed sentence, and the row left it out. Look 2 with a material instance since the Owner's 1:52 pm
+  decision. The second loop's sentence-level reread covered this clause and missed the same sentence. Both readers'
+  quotes were then compared with D4's rows for the 120 changed clauses, and read for the 57 left alone for a reason
+  other than already being retired. That found one more phrase, ADR-021's "fully consumed when its commit lands"
+  (`021.004`), proposed with F2. A search of all 1,448 clauses for one record preserving another's rule (16 read) found
+  no other. (a) D3 statements stating more than the contract decides: F3, look 2. F5 has its own cause: the concepts the
+  readers were given did not name grooming and housekeeping claims, and both readers reported only the Errand half. A
+  search of all clauses for the identity ref and its other claims found no other.
+- **Performed:** F1-F5, at draft `c3f1bcd8f7670336cea53cfba97eef30284e161aa4e6199d3164c126996105df` (kept). F6's message was
+  sent to `process-task-loop.CF`. `arc check increment` passed. Grounding corrections: D7's and the Alternatives' claims
+  that no cohort's close waits for the follow-ons, reworded to "all three" beside F1's append-only row; the Unknowns'
+  account of D4's misses.
+
+### Third loop, pass 1 — fix check, round 1 (2026-11-24)
+
+- **Spans:** `d70def51bea62bcbe1b85837d3648c095281b3b004caaa7829f716df87630e77` to
+  `c3f1bcd8f7670336cea53cfba97eef30284e161aa4e6199d3164c126996105df` (clone commits `2bf54530b4` to `be63fdc6d8`, flip at
+  `677549c2f8`). Approved 3:19 pm CT.
+- **Kept files:** prompt `9459a93979de15fda39888210b44c5cd7bd95b00fc12f74abbe0fc21bde9d156.md`; report
+  `a0038a9c3666e6fc7643e26fe4f0746d1db3004311f4de782979d11a3267d454.md`.
+- **Runner:** independent (`gpt-6.2-sol` xhigh); no session files loaded.
+- **Verified grades:** 4 minor (reviewer: 3 major, 1 minor). F1-F3 lowered. Dispositions approved 3:31 pm CT (4 fixes,
+  and D1's concept list gaining claims on a checkout). The round converged; pass 2 is recommended, not yet approved.
+
+| #  | Grade | Finding                                                                   | Reviewer's # | Origin      | Proposed               |
+| -- | ----- | ------------------------------------------------------------------------- | ------------ | ----------- | ---------------------- |
+| F1 | minor | the register edits do not give `history-policy` the rule's text           | 1            | pass 1's F4 | FIX (local correction) |
+| F2 | minor | the share edit tests whether a sibling landed, not whether it delivered   | 2            | pass 1's F1 | FIX (local correction) |
+| F3 | minor | D4 does not say why two definitions with "a branch" are left alone        | 3            | pass 1's F2 | FIX (local correction) |
+| F4 | minor | ADR-033's row cites the missing-payload check for where claims are stored | 4            | pass 1's F5 | FIX (local correction) |
+
+- **Shared causes:** F3 asks again about clauses the author left alone (`019.043`, `024.005`). Verified as not material:
+  both definitions also name a pull request, which no planning work unit had before the cutover, so they never said what
+  a work unit has at every moment, and the flip's brief keeps the definition. A search found 20 clauses
+  with a sentence tying a work unit to a branch or pull request; those sentences were read, and none but these two
+  (`019.043` was outside the search) is unrecorded. So cause (b) stays at two looks with a material instance.
+- **Pass 1's F6:** the flip made the change (`dea444c117`).
+- **Performed:** F1-F4 and D1's added concept, at draft
+  `40d33d87592be95ca3e697f37170dfa79de17524e6564a11c3cce0807778fded` (kept). `arc check increment` passed. Grounding
+  corrections after landing: none. The planning state's `Next` line was updated.
+
+## Draft — third loop, pass 2 of 2 (2026-11-24)
+
+- **Kind and rubric:** design review of `draft-cutover-documentation.md`; the same four methods as earlier passes. This
+  loop's ten findings with their approved actions, and the two ended loops' 46 findings, given as context.
+- **Reviewed version:** `draft-cutover-documentation.md`
+  `40d33d87592be95ca3e697f37170dfa79de17524e6564a11c3cce0807778fded` (clone commit `f871a436ce`, flip at `dea444c117`).
+  Approved 3:32 pm CT.
+- **Kept files:** prompt `e69fe4bd5303aa2de9057546919683929d75f7f01d4647c0aa8f9a8bf67a81d9.md`; report
+  `1ae51dad13f9dfad2a79760595dca99e1541064d98172babde664f0817d2f854.md`.
+- **Runner:** independent (`gpt-6.2-astra` xhigh); no session files loaded.
+- **Verified grades:** 4 major, 3 minor (reviewer: 6 major, 1 minor). All seven confirmed at source, at the flip's
+  `dea444c117`; F5 and F6 lowered. Dispositions approved 3:44 pm CT (6 fixes, 1 defer).
+
+| #  | Grade | Finding                                                                      | Reviewer's # | Origin             | Proposed               |
+| -- | ----- | ---------------------------------------------------------------------------- | ------------ | ------------------ | ---------------------- |
+| F1 | major | a decomposed work unit never has the branch or PR D4 says it comes to have   | 1            | round 1's F3       | FIX (new design)       |
+| F2 | major | ADR-035 item 7 gives the wrong permissions for backlog work                  | 3            | original table     | FIX (local correction) |
+| F3 | major | ADR-033's retained transaction over the whole identity ref stays operative   | 5            | pass 1's F5        | FIX (new design)       |
+| F4 | major | the flip's `init-work-unit.md` keeps the old promotion and primary wording   | 6            | handoff            | DEFER (message)        |
+| F5 | minor | ADR-035 item 10 as amended states detached planning without its exceptions   | 2            | original table     | FIX (local correction) |
+| F6 | minor | ADR-035 item 7 as amended gives every record a UID                           | 4            | original table     | FIX (local correction) |
+| F7 | minor | D3 cites `retirementLinks` for the placement `prepareMutation` sets          | 7            | second loop's text | FIX (local correction) |
+
+- **Shared causes:** (b) the author's D4 rows recording part of a flagged clause, or misjudging one: F1 (`019.043`,
+  `024.005`) and F3 (`033.010`, whose quoted words include the transaction). Third look with a material instance since the
+  Owner's 1:52 pm decision, so the trend is sustained non-convergence. Round 1's grade of F1's subject as minor rested on
+  a reason this pass refutes. (c) new: the comparison told its readers to treat ADR-035 as given, so neither flagged
+  `035.025` or `035.028`: F2, F5, F6. The cap is reached.
+
+**Loop ended 3:44 pm CT: `re-entered`** (Owner), for D4. Approved: F1-F3, F5, and F6 as rows within that shaping, F7 as a
+local correction landing with it, F4 by message. The fixes land with the reshaping, so no fix check is offered here; a
+fresh loop, with a fresh cap, follows it. The kept reviewed versions of this loop are removed.
+
+## Shaping: D4's closing read (2026-11-25; not a review pass)
+
+Agreed 6:54 am CT. D4's table becomes the known rows, and a closing read in the build makes the list complete (two
+independent readers over every ADR sentence, ADR-035 included, then a third comparing rows and reasons with the marks).
+Landed with the ended loop's approved F1-F3 and F5-F7, at draft
+`2dde4037a2fa3d09068c0d533cafa89e90baedc11f28634835e060182067286c`. `arc check increment` passed; readiness rerun by the
+author: ready. F4's message was sent; the flip made the change (`606b23580b`).
+
+## Draft — fourth loop, pass 1 of 2 (2026-11-25)
+
+- **Kind and rubric:** design review of `draft-cutover-documentation.md`; the same four methods as earlier passes. 63
+  findings of the three ended loops given as context; no folds.
+- **Reviewed version:** `draft-cutover-documentation.md`
+  `2dde4037a2fa3d09068c0d533cafa89e90baedc11f28634835e060182067286c` (clone commit `c3d89ecae0`, flip at `c9410c1318`).
+  Approved 6:54 am CT.
+- **Kept files:** prompt `676278e69fecafff4206f4e299eca1be4ceeec0bafb88f83ea8033a338cfaed6.md`; report
+  `78909018e6591df4add7eeead33feb7d3d37b539d8a889827144ce4365e4544b.md`.
+- **Runner:** independent (`gpt-6.2-astra` xhigh); no session files loaded.
+- **Verified grades:** 4 major, 3 minor (reviewer: 7 major). All seven confirmed at source, at the flip's `c9410c1318`;
+  F5-F7 lowered. Dispositions approved 7:16 am CT (6 fixes, 1 reject), with the fix check, round 1.
+
+| #  | Grade | Finding                                                                     | Reviewer's # | Origin                   | Proposed               |
+| -- | ----- | --------------------------------------------------------------------------- | ------------ | ------------------------ | ---------------------- |
+| F1 | major | the append-only row has no closeout that holds in both landing orders       | 1            | third loop's F1 and F4   | FIX (local correction) |
+| F2 | major | ADR-035's item 7 row omits the owner's edits to an archived unit            | 3            | 2026-11-25 shaping       | FIX (local correction) |
+| F3 | major | ADR-035's item 7 sends two clashing Errands to a rename that refuses        | 4            | original table           | FIX (local correction) |
+| F4 | major | D7 drops Principle 4, which its named home does not hold                    | 7            | original draft           | FIX (local correction) |
+| F5 | minor | ADR-035's item 10 row lists two exceptions and omits the in-place start     | 2            | 2026-11-25 shaping       | FIX (local correction) |
+| F6 | minor | D4 gives a sentence found later a lesser record than its rules              | 6            | 2026-11-25 shaping       | FIX (local correction) |
+| F7 | minor | the flip's `init-work-unit.md` lists promotion's steps in the old order     | 5            | handoff                  | REJECT                 |
+
+- **Shared causes:** F2, F3, and F5 are ADR-035 rows that state a replacement rule from a partial reading, as the third
+  loop's F2, F5, and F6 were. Proposed at the rule: a row names the clause and where the answer is, and its words are
+  written from the landed code. D7's other removed principles were checked against their named homes: 15 is in the cohort
+  record, and only 4 was wrong.
+- **Performed:** F1-F6, at draft `a8bcdd56d5f43484198dccf40ea018d70a25d70453fece96dd189d47c6f8ef15` (kept). `arc check increment`
+  passed. Grounding corrections: D6's "otherwise by routing the entry to it" became "otherwise through its owner".
+
+### Fourth loop, pass 1 — fix check, round 1 (2026-11-25)
+
+- **Spans:** `2dde4037a2fa3d09068c0d533cafa89e90baedc11f28634835e060182067286c` to
+  `a8bcdd56d5f43484198dccf40ea018d70a25d70453fece96dd189d47c6f8ef15` (clone commits `c3d89ecae0` to `0800d3cf79`, flip at `c9410c1318`). Approved 7:16 am CT.
+- **Kept files:** prompt `8affd5d4b1b65583fd6c649986027390a6f8ed0ebe1f2c51308ec2a7f3985255.md`; report
+  `16e5a4ef45f2af36cafa0c72a6686bbf20e35b6302dcbd50664c610cb30cd130.md`.
+- **Runner:** independent (`gpt-6.2-sol` xhigh); no session files loaded.
+- **Verified grades:** 2 major, 3 minor (reviewer: 5 major). All five confirmed at source, at the flip's `c9410c1318`.
+  Dispositions approved 7:28 am CT (4 fixes, 1 reject), with round 2.
+
+| #  | Grade | Finding                                                                  | Reviewer's # | Origin                  | Proposed               |
+| -- | ----- | ------------------------------------------------------------------------ | ------------ | ----------------------- | ---------------------- |
+| F1 | major | closing the append-only row contradicts the records' rules for its owner | 2            | pass 1's F1             | FIX (local correction) |
+| F2 | major | the two work-unit definitions take rule 2 where the same clause takes 1  | 3            | 2026-11-25 shaping      | FIX (local correction) |
+| F3 | minor | the handed-over item is looked for only in a draft                       | 1            | pass 1's F1             | FIX (local correction) |
+| F4 | minor | the check-doc's retirement may drop Principle 4 with its user still open | 5            | pass 1's F4             | FIX (local correction) |
+| F5 | minor | the flip's brief keeps the old definition                                | 4            | handoff                 | REJECT                 |
+
+- **Shared causes:** F1 and F3 share pass 1's F1's: a closing rule written onto one row without the register's own
+  rules. Proposed at the rule: the row's owner changes to `history-policy`, so the register's follow-on rule applies. F2:
+  the other rule 2 rows were searched for a Decision clause an accepted ADR now decides otherwise, by locating their
+  clauses in ADR-009, 012, 016, 017, 018, 019, 021, 022, 024, and 033; no other was found.
+- **Correction:** pass 1's F1 said the register's own rule closes the row. That rule covers rows a follow-on owns, and
+  this row's owner is `storage-cutover`.
+- **Performed:** F1-F4, at draft `22337a321c032e69d527a66a7395e6b9eb338eb8c8c675cc4e95466f2a96719a` (kept), and the held Errand's
+  capture. `arc check increment` passed. Grounding correction: the cohort edit's "that one exception" became "it as an
+  exception".
+
+### Fourth loop, pass 1 — fix check, round 2 (2026-11-25)
+
+- **Spans:** `a8bcdd56d5f43484198dccf40ea018d70a25d70453fece96dd189d47c6f8ef15` to
+  `22337a321c032e69d527a66a7395e6b9eb338eb8c8c675cc4e95466f2a96719a` (clone commits `0800d3cf79` to `79062f4144`, flip at `c9410c1318`).
+  Approved 7:28 am CT.
+- **Kept files:** prompt `d1ff97c06f5591c89d17af672daab4258d7963f11357985e9fde4e6fdc7c1ee2.md`; report
+  `fbbc06b1232f35555b96065642aefb9fd05ac9e128c4c256fe899743e6674a08.md`.
+- **Runner:** independent (`gpt-6.2-sol` xhigh); no session files loaded.
+- **Verified grades:** 3 minor (reviewer: 3 major). All three confirmed at source, at the flip's `c9410c1318`. Each needs
+  an unstarted P2 or P3 unit to be specified, landed, or dropped before this one lands or the retirement Errand runs.
+  Dispositions approved 7:37 am CT (3 fixes).
+
+| #  | Grade | Finding                                                             | Reviewer's # | Origin           | Proposed               |
+| -- | ----- | ------------------------------------------------------------------- | ------------ | ---------------- | ---------------------- |
+| F1 | minor | the parent register's follow-on rule names a draft, not a spec      | 1            | round 1's F1, F3 | FIX (local correction) |
+| F2 | minor | a landed `history-policy` has no live design to correct             | 2            | round 1's F3     | FIX (local correction) |
+| F3 | minor | Principle 4's move is conditional on a unit that may be dropped     | 3            | round 1's F4     | FIX (local correction) |
+
+- **Shared causes:** F1 and F2 are the append-only handover again, in its third look (two with majors). Proposed by
+  removing cases: the draft states the ordinary transfer and sends any other state to the Owner at landing. F3: the move
+  happens in this unit, so the Errand has no case to decide.
+- **Performed:** F1-F3, at draft `049d12570514a53847d6c8332d63f1265e2f8bdc27c540c67e4798bd42d2d17c`, and the held Errand's
+  capture returned to its earlier text. `arc check increment` passed. Grounding corrections: D7's re-pointing covers what
+  moves, naming Principle 4's citers; Unknowns names the head D4's code was read at. The round converged (minor only).
+
+Loop ended 7:37 am CT: Owner-accepted. The Owner stopped the review after pass 1 and its two rounds in place of pass 2 of
+2. Pass 1 did not converge (4 major fixed, then 2, then 0); every fix in this loop is a local correction. Residual: the
+round 2 repairs, covered by the post-settle reread.
+
+## Spec — pass 1 of 2 (2026-11-25)
+
+- **Kind and rubric:** spec review of `spec-cutover-documentation.md`; `assess-design-proportionality`, `design-audit`,
+  and `spec-review` at `detailed` · RFC. `Class: Heavy`, cap 2. Approved 1:09 pm CT.
+- **Reviewed versions:** `spec-cutover-documentation.md`
+  `0353b92da30be3825df1a591ff9982229a7f37a1f8007f4194c222ee9733e08d`; `draft-cutover-documentation.md`
+  `049d12570514a53847d6c8332d63f1265e2f8bdc27c540c67e4798bd42d2d17c` (clone at `ce02731a72` with the spec uncommitted;
+  flip at `39fc82b396`).
+- **Kept files:** prompt `74908bffeb039f28fda96905eafb5139f100d3f4763cd09667140681f03bc583.md`; report
+  `b271104e93297b03a4218892f52868c427660d2076cca0d2eb4a215a7132fd17.md`.
+- **Runner:** independent (`gpt-6.2-astra` xhigh); no session files loaded.
+- **Verified grades:** 7 major, 4 minor (reviewer: 10 major, 1 minor; F8, F9, F10 lowered). All evidence confirmed at
+  source, at the flip's `39fc82b396`.
+
+| #   | Grade | Finding                                                                  | Reviewer's # | Origin                 | Proposed               |
+| --- | ----- | ------------------------------------------------------------------------ | ------------ | ---------------------- | ---------------------- |
+| F1  | major | the partial-protection Errand omits the queue drop and what a close keeps | 1            | original               | FIX (local correction) |
+| F2  | major | a change in who may write takes rule 2                                   | 3            | original               | REJECT                 |
+| F3  | major | the excluded families are said to be true already                       | 5            | Gate 1 rewording        | FIX (local correction) |
+| F4  | major | the handover command is put at the wrong step                            | 6            | original               | FIX (local correction) |
+| F5  | major | flat layout also moves the cohort copies                                 | 7            | original (from draft)  | FIX (local correction) |
+| F6  | major | the two handoffs lose their deadlines                                    | 9            | original (draft D5)    | FIX (local correction) |
+| F7  | major | the closing read drops the shipped specifications                        | 10           | original (draft D4)    | FIX (local correction) |
+| F8  | minor | matching tips do not alone decide a landing commit                       | 2            | original (from draft)  | FIX (local correction) |
+| F9  | minor | the notes strategy's push instruction is false at the cutover            | 4            | original               | FIX (local correction) |
+| F10 | minor | the archive and canary statements disagree                               | 8            | original               | FIX (local correction) |
+| F11 | minor | the cancelled rename still stands in a stored draft                      | 11           | original               | FIX (local correction) |
+
+- **Shared causes:** F6 and F7 are draft commitments dropped in writing the spec; a second comparison found two more (the
+  verbs follow the cutover's text; where the Framework total is stated). F1, F5, and F8 state a behavior from one arm;
+  re-reading the other arms of § 3 and § 6 found that a partial abandon keeps the entry, folded into F1.
+- **Owner decision, 1:32 pm CT** ("yes - agreed as recommended"): 10 fixes, 1 reject (F2, the amendment stays), the
+  `template-contributing.md` sentence as a second named exception, three corrections no finding covers, fix check round 1,
+  and pass 2 after the rounds converge (conditional; pending until then).
+- **Performed:** spec `109be582dbea603ba4860af786066b245a146b01280dd9688fe4e3f33ba1af68` (kept). `arc check increment`
+  4 passed after two wrap fixes; lint clean.
+- **Author fold-grounding corrections:** the template's new wording is the contributor brief's, "ownership of project
+  state" (F3); the notes note names loads too, since `refuseWriteIfStoreImported` refuses `runUserLoad` (F9); § 9 and
+  criterion 6 gained entries for the template sentence, the notes note, the flat layout, and the handover order.
+- **Other changes the Owner approved:** § 2's verb-naming sentence and the Framework total's two places; § 6's
+  `session-handoff.template.md`.
+
+### Fix check, round 1 since spec pass 1 (2026-11-25)
+
+- **Versions:** `spec-cutover-documentation.md` from
+  `0353b92da30be3825df1a591ff9982229a7f37a1f8007f4194c222ee9733e08d` to
+  `109be582dbea603ba4860af786066b245a146b01280dd9688fe4e3f33ba1af68` (clone commits `55f55976cd` to `a27accbc06`, flip at
+  `39fc82b396`).
+- **Kept files:** prompt `22f840a3b4e2db087cef40941c588f58bd2dfe11f455f250fd889600d002db7e.md`.
+- **Interrupted run:** launched 1:34 pm CT and cut off by a host restart at 1:35 pm with an empty report; its events are kept in the run folder. Relaunched about 1:37 pm with the same prompt, as the same round.
+- **Report:** `f1c801d61e332d1d85897f3dda417557fc990b12cbc8b3b1626e922d083fde4d.md`. Runner independent (`gpt-6.2-sol`
+  xhigh); no session files loaded.
+- **Verified grades:** 3 major, 4 minor (reviewer: 6 major, 1 minor; F4, F6, F7 lowered). Evidence confirmed at the flip's
+  `39fc82b396`.
+
+| #  | Grade | Finding                                                             | Reviewer's # | Origin                         | Proposed               |
+| -- | ----- | ------------------------------------------------------------------- | ------------ | ------------------------------ | ---------------------- |
+| F1 | major | the handover order leaves the new owner unpublished                 | 1            | pass 1 F4's fix                | FIX (local correction) |
+| F2 | major | the notes-note criterion fails if notes removal lands first         | 4            | pass 1 F9's fix                | FIX (local correction) |
+| F3 | major | a later spec that only describes the behavior could settle a conflict | 6          | pass 1 F7's fix                | FIX (local correction) |
+| F4 | minor | the handover rationale overstates what the verb checks              | 2            | pass 1 F4's fix                | FIX (local correction) |
+| F5 | minor | a refused queue drop leaves a partial Errand open and still queued  | 3            | pass 1 F1's fix                | FIX (local correction) |
+| F6 | minor | the escalation could come after the siblings' gates                 | 5            | pass 1 F6's fix                | FIX (local correction) |
+| F7 | minor | the archive fallback has no update in the archive change's plan     | 7            | original § 2; pass 1 F10's fix | FIX (local correction) |
+
+- **Shared causes:** F6 and F7 are duties left to another unit's plan, as pass 1's F6 and the draft's first F2 were: two
+  earlier looks with a major instance, none here. Proposed at the cause: no duty rests on another plan (an inbox capture
+  its unit's activation must settle, and the archive change as a prerequisite). F1 and F4: the order was taken from the
+  workflow without reading the verbs.
+- **Discovered work:** the flip's `session-handoff.md` lacks a sync after `arc handover`; messaged `process-task-loop.CF`.
+- **Owner decision, 1:47 pm CT** ("yes, agreed as recommended"): the 7 fixes and fix check round 2; spec pass 2 after the
+  rounds converge stays approved.
+- **Performed:** spec `995960bd8532063ada330327dfdaf9284cf03ce4443739c3a1d4d49a16b65744` (kept). `arc check increment`
+  4 passed; lint clean. F1 as CF confirmed it: the new owner stays local until a sync.
+- **Author fold-grounding corrections:** § 6 names `handleHandover`; § 5 states the two deadlines as settlement by
+  amendment.
+
+### Fix check, round 2 since spec pass 1 (2026-11-25)
+
+- **Versions:** `spec-cutover-documentation.md` from
+  `109be582dbea603ba4860af786066b245a146b01280dd9688fe4e3f33ba1af68` to
+  `995960bd8532063ada330327dfdaf9284cf03ce4443739c3a1d4d49a16b65744` (clone commits `a27accbc06` to `61d3a4917c`, flip at
+  `39fc82b396`).
+- **Kept files:** prompt `73055cb1acfe39e3127d961ec8bce0ac6ae504d7bbeb1b1b6344a16421638235.md`.
+- **Report:** `cecd4026cae5c6f054665e8d62fe50dfb2c4ec4ebe34b567c41b34c2c20a9e7e.md`. Runner independent (`gpt-6.2-sol`
+  xhigh); no session files loaded.
+- **Verified grades:** 1 major, 5 minor (reviewer: 5 major, 1 minor; F2, F3, F5, F6 lowered). Evidence confirmed at the
+  flip's `39fc82b396`.
+
+| #  | Grade | Finding                                                            | Reviewer's # | Origin             | Proposed               |
+| -- | ----- | ------------------------------------------------------------------ | ------------ | ------------------ | ---------------------- |
+| F1 | major | the archive is checked at a head that can precede it               | 6            | round 1 F7's fix   | FIX (local correction) |
+| F2 | minor | a sync can succeed and publish nothing                             | 1            | round 1 F1's fix   | FIX (local correction) |
+| F3 | minor | the handoff workflows still release before publication             | 2            | round 1 F1's fix   | FIX (local correction) |
+| F4 | minor | the queue wording overstates what stays                            | 3            | round 1 F5's fix   | FIX (local correction) |
+| F5 | minor | the notes-removal capture is checked after its stated deadline     | 4            | round 1 F6's fix   | FIX (local correction) |
+| F6 | minor | the closing read omits the cohort's shared-contract record         | 5            | round 1 F3's fix   | FIX (local correction) |
+
+- **Shared causes:** F5 is again a duty left to another unit's plan (see round 1); proposed by dropping the two dates and
+  keeping the activation gate. F6 and F1 are rules this review added, closed by removing the rule (F6) and by defining the
+  checked head once (F1).
+- **Owner decision, 2:18 pm CT** ("yes, agreed"): the 6 fixes with § 5's dates dropped, the § 8 line, and fix check round
+  3; spec pass 2 after the rounds converge stays approved.
+- **Performed:** spec `0db79fba36853c37f9b0e2fbe89a79541f5115b15f277ad713222219b7faeb51` (kept). `arc check
+  increment` 4 passed; lint clean.
+- **Author fold-grounding corrections:** § 6 names `runStateLeg`; § 8 names `prepareMutation` and contract D10.
+
+### Fix check, round 3 since spec pass 1 (2026-11-25)
+
+- **Versions:** `spec-cutover-documentation.md` from
+  `995960bd8532063ada330327dfdaf9284cf03ce4443739c3a1d4d49a16b65744` to
+  `0db79fba36853c37f9b0e2fbe89a79541f5115b15f277ad713222219b7faeb51` (clone commits `61d3a4917c` to `3bfdeee40d`, flip at
+  `39fc82b396`).
+- **Kept files:** prompt `972529c7f6da7372b3a09433ab6593892490e6798d5276632d156586e782103e.md`.
+- **Report:** `3cdc535eb3d8d633737e8245b0d0e3796ab3f361c45737913b4beb83af5e480d.md`. Runner independent (`gpt-6.2-sol`
+  xhigh); no session files loaded.
+- **Verified grades:** 1 major, 3 minor, 1 not supported (reviewer: 5 major; F2, F3, F4 lowered, F5 refuted). Evidence
+  read at the flip's `d06e566de2`, one commit past the reviewed `39fc82b396` and touching none of the cited files.
+
+| #  | Grade | Finding                                                           | Reviewer's # | Origin           | Proposed               |
+| -- | ----- | ----------------------------------------------------------------- | ------------ | ---------------- | ---------------------- |
+| F1 | major | what the sync reports does not show the recipient sees the owner  | 1            | round 2 F2's fix | FIX (new design)       |
+| F2 | minor | § 8 records one unrecorded contract change of at least nine       | 4            | round 2 § 8 line | FIX (local correction) |
+| F3 | minor | the archive change is called a prerequisite with no edge          | 5            | round 2 F1's fix | FIX (local correction) |
+| F4 | minor | the activation check reads the activating person's inbox          | 3            | round 1 F6's fix | REJECT                 |
+| F5 | —     | the handoff workflows still release first                         | 2            | round 2 F3's fix | REJECT                 |
+
+- **Shared causes:** the handover passage, pass 1's F4 (major), round 1's F1 (major) and F4, round 2's F2 and F3, and this
+  round's F1 (major) and F5: no text said what makes a transfer complete, so each repair named another step or report.
+  Three looks with a material instance: `sustained non-convergence`. Put to the Owner as a design question; the fix states
+  the completion rule. The closing read's conflict rule (pass 1 F7 and round 1 F3 major, round 2 F6 and this F2 minor)
+  and the removal items (pass 1 F6 major, round 1 F6, round 2 F5, and this F4 minor) were each in all four looks, below
+  three material.
+- **From CF, 2:21 pm CT:** the flip will change what `arc sync` reports with no push destination, so § 6's `runStateLeg`
+  sentence would be false at the landed head; its removal is in F1's fix.
+- **Owner decision, 2:35 pm CT** ("yes, agreed"): 3 fixes, 2 rejects; the handover design question settled in the spec by
+  F1's rule, so its looks count afresh from here; F2's gap captured as a held Errand; fix check round 4; spec pass 2 after
+  the rounds converge stays approved.
+- **Performed:** spec `1d5a06a1d1bc186713b7e98bb93331cdb0c9bef1f0b1781bf030e0a9210c2d9e` (kept). `arc check
+  increment` 4 passed; lint clean. Capture written to `USER-INBOX` § Errand.
+
+### Fix check, round 4 since spec pass 1 (2026-11-25)
+
+- **Versions:** `spec-cutover-documentation.md` from
+  `0db79fba36853c37f9b0e2fbe89a79541f5115b15f277ad713222219b7faeb51` to
+  `1d5a06a1d1bc186713b7e98bb93331cdb0c9bef1f0b1781bf030e0a9210c2d9e` (clone commits `3bfdeee40d` to `c1ba8157f3`, flip at
+  `d06e566de2`).
+- **Kept files:** prompt `85518fe40aeacfb6cb6dbb6891737cfe8a9229c95bca203b040e5a783ed26018.md`.
+- **Report:** `72291023b8029c9af1b279f97b1f82975143bb8ac00849aa0a5bd523ab33763e.md`. Runner `separation-failure`
+  (`gpt-6.2-sol` xhigh): the brief carried the author's "not supported". It does not count. The briefs of rounds 1–3 carried
+  the author's verified grades too, and round 3's a disposition reason; their reports said `independent`.
+- **Verified grades:** 1 minor, 1 not supported (reviewer: 1 major, 1 minor). Evidence confirmed at the flip's `3343d43af0`.
+- **Proportionality, run late:** `assess-design-proportionality` over round 3 F1's new-design fold (required before that set
+  was presented) returns `revise`: `missed-composition` and `disproportionate-rigor`. The section being rewritten already
+  has the incoming developer verify `Owner`, and calls itself guidance a team may follow in part. The completion rule adds
+  an obligation nothing requires.
+
+| #  | Grade | Finding                                                            | Reviewer's #  | Origin           | Proposed               |
+| -- | ----- | ------------------------------------------------------------------ | ------------- | ---------------- | ---------------------- |
+| F1 | major | the completion rule is more than the section needs, and can be met by a stale read | 1 (minor) and author | round 3 F1's fix | FIX (local correction) |
+| F2 | —     | the contract changes have no follow-up in the reviewed records     | 2             | round 3 F2's fix | REJECT                 |
+
+- **Shared causes:** F1 is the handover passage again, the first look since the Owner's 2:35 pm decision on it. The cause is
+  the author's: the passage was repaired four times without reading the section it rewrites.
+- **Owner decision, 2:55 pm CT** ("yes, agreed"): 1 fix, 1 reject; the simpler handover text replaces the 2:35 pm rule; one
+  clean fix check over everything changed since pass 1, in place of rounds 1–4 as evidence; spec pass 2 after it converges
+  stays approved.
+- **Performed:** spec `2c4ccf61b130b6a8f15c1aeb7bc5719d128e82345b6e95517421c4a3b0ed22e2` (kept). `arc check
+  increment` 4 passed; lint clean.
+
+### Fix check, round 5 since spec pass 1, over the whole change (2026-11-25)
+
+- **Versions:** `spec-cutover-documentation.md` from
+  `0353b92da30be3825df1a591ff9982229a7f37a1f8007f4194c222ee9733e08d` to
+  `2c4ccf61b130b6a8f15c1aeb7bc5719d128e82345b6e95517421c4a3b0ed22e2` (clone commits `55f55976cd` to `4d71e05579`, flip at
+  `010d9a30fe`).
+- **Kept files:** prompt `20f58252e05cb33e7a4a89e87533c2a9019c2c5bf8a355ccdcd224c1b6255b0a.md`.
+- **Report:** `343c626f311d9d43f5d2971c31248139419617cb166b488e0c10296c0fae310b.md`. Runner independent (`gpt-6.2-sol`
+  xhigh); no session files loaded.
+- **Verified grades:** 2 minor, 2 not supported (reviewer: 3 major, 1 minor). Evidence read at the flip's `1f027117cc`.
+
+| #  | Grade | Finding                                                           | Reviewer's # | Origin             | Proposed               |
+| -- | ----- | ----------------------------------------------------------------- | ------------ | ------------------ | ---------------------- |
+| F1 | minor | § 5 says a gate holds that reads only the activating person's inbox | 1          | round 1 F6's fix   | FIX (local correction) |
+| F2 | minor | whose queue a start changes, and a close that finds no entry      | 4            | pass 1 F1's fix    | FIX (local correction) |
+| F3 | —     | the canary's obligations are not carried                          | 2            | pass 1 F10's fix   | REJECT                 |
+| F4 | —     | the known work-unit definition is not routed                      | 3            | pass 1 F3's fix    | REJECT                 |
+
+- **Shared causes:** F1 is round 3's F4, rejected then and raised again by a reviewer that had not seen it; proposed by
+  removing the gate claim. No look named a new cause.
+- **Other change proposed:** the flip rewrites § Person-to-Person Task Handoff itself (`1f027117cc`, CF, 3:00 pm CT), so
+  § 6's rewrite and § 9's comparison go, and the Introduction stops saying the cutover leaves the strategies as they are.
+- **Owner decision, 3:06 pm CT** ("yes, agreed, and pass 2"): 2 fixes, 2 rejects, the three handover edits, and spec pass 2.
+  Both fixes are minor, so the rounds converge at round 5.
+- **Performed:** spec `8d1b1e59c6021f3dc3a7a9e097c9a9546fae550ba16cdfd624f306e879b6a264` (kept). `arc check
+  increment` 4 passed; lint clean.
+
+## Spec — pass 2 of 2 (2026-11-25)
+
+- **Kind and rubric:** as pass 1. Approved 3:06 pm CT.
+- **Reviewed versions:** `spec-cutover-documentation.md`
+  `8d1b1e59c6021f3dc3a7a9e097c9a9546fae550ba16cdfd624f306e879b6a264`; `draft-cutover-documentation.md`
+  `049d12570514a53847d6c8332d63f1265e2f8bdc27c540c67e4798bd42d2d17c` (clone `aa74a56ea0`; flip at `04b200fd2f`).
+- **Kept files:** prompt `71088081fec3437449f2874b51229345d0ed4fcdd0b22afc2413f506ef4aa64b.md`. Prior findings: pass 1's and round 5's as reported, rounds 1–4 by title and locus, and
+  the fixes as they stand, with no grades of the author's or reasons.
+- **Report:** `668e31b03dd939eb8c5996e3c2b8811ca7167a99a1279f9999f29468612b327a.md`. Runner independent (`gpt-6.2-astra`
+  xhigh); no session files loaded.
+- **Verified grades:** 2 major, 5 minor, 1 not supported (reviewer: 6 major, 2 minor). Evidence read at the flip's
+  `0d32a48b01`.
+
+| #  | Grade | Finding                                                             | Reviewer's # | Origin                  | Proposed               |
+| -- | ----- | ------------------------------------------------------------------- | ------------ | ----------------------- | ---------------------- |
+| F1 | major | Non-Goals exclude the link edits § 6 requires                       | 2            | original; pass 1 F3's fix | FIX (local correction) |
+| F2 | major | the ADR-035 item 7 row takes an amendment for an authority change   | 4            | original (pass 1 F2)    | REJECT                 |
+| F3 | minor | a full-protection close's description and inbox are unsaid          | 7            | original                | FIX (local correction) |
+| F4 | minor | the rollout does not say who the canary is                          | 6            | pass 1 F10's fix        | FIX (local correction) |
+| F5 | minor | the contract changes have no traceable follow-up                    | 5            | round 3 F2's fix        | FIX (local correction) |
+| F6 | minor | a personal capture is not at the receiving unit's gate              | 3            | round 5 F1's fix        | REJECT                 |
+| F7 | minor | the brief's work-unit definition has no required record             | 8            | pass 1 F3's fix         | REJECT                 |
+| F8 | —     | a published handoff can stay pending on retry                       | 1            | round 5's handover edit | REJECT; messaged CF    |
+
+- **Shared causes:** F1 is pass 1 F3's boundary sentence: its fix corrected the premise and not the exception list. F4 to
+  F7 are Owner decisions a reader of the specification cannot see; F4 and F5 state theirs.
+- **Found while verifying:** the flip dropped one of § 6's three lane phrases (`0d32a48b01`); the count goes with F1.
+- **Owner decision, 3:21 pm CT** ("yes, agreed"): 4 fixes, 4 rejects; a fix check, then stop; the ADR-035 item 7 amendment
+  stays.
+- **Performed:** spec `7f1e5aab87f62e10c5140670e01391920a4a5508959646c6493e832eed3c77f1` (kept). `arc check
+  increment` 4 passed; lint clean.
+- **Author fold-grounding corrections:** § 3 names `copyArchiveEntries` and `runErrandCloseHandler`; § 6 no longer lists the
+  phrase the flip removed.
+
+### Fix check, round 1 since spec pass 2 (2026-11-25)
+
+- **Versions:** `spec-cutover-documentation.md` from
+  `8d1b1e59c6021f3dc3a7a9e097c9a9546fae550ba16cdfd624f306e879b6a264` to
+  `7f1e5aab87f62e10c5140670e01391920a4a5508959646c6493e832eed3c77f1` (clone commits `aa74a56ea0` to `542532c13b`, flip at
+  `06c77c443a`).
+- **Kept files:** prompt `fe203de4466d7278d0728720c52cbbda26bd2fddeb5aa4dd4a5120862ad9259c.md`.
+- **Report:** `9d56cd6a59cfb2d85c17c6487721c7aeda4efdac5391ff310e499f35e29a8729.md`. Runner independent (`gpt-6.2-sol`
+  xhigh); no session files loaded.
+- **Verified grades:** 2 minor (reviewer: 2 major). Evidence confirmed at the flip's `06c77c443a`.
+
+| #  | Grade | Finding                                                         | Reviewer's # | Origin             | Proposed               |
+| -- | ----- | --------------------------------------------------------------- | ------------ | ------------------ | ---------------------- |
+| F1 | minor | the rollout says who the canary is, not what a changed order does | 1          | pass 2 F4's fix    | FIX (local correction) |
+| F2 | minor | § 8's follow-up names no place or change                        | 2            | pass 2 F5's fix    | FIX (local correction) |
+
+- **Shared causes:** none new. Both are sentences pass 2's fixes added.
+- **Owner decision, 3:31 pm CT** ("yes, agreed"): 2 fixes, and stop.
+- **Performed:** spec `ba8bd6bbf729378e5efd6c411d1d21abbde2aa399749b63ab7f916f6b1e7014a` (kept). `arc check
+  increment` 4 passed; lint clean.
+- **Stop reason:** `cap-exhausted`: pass 2's approved set fixed one major, its fix check converged, and the Owner declined
+  a pass over the limit. Final-fold residual: the last two sentence-level fixes, covered by the post-settle reread.
+- **Finalize, 3:38 pm CT:** Owner approved Gate 1 and Gate 2 (3:36 pm), then one § 8 clause the draft audit found dropped
+  (3:37 pm: `history-policy` takes the append-only rule's text beside its code). Committed as `581fe40c23` and pushed.
+  Correction, 4:00 pm: the reread before the commit was partial and did not cover the clause; it read only the § 8 bullet
+  after the clause, and not all of §§ 1, 3, and 4.
+- **Review commits:** `review-subjects-spec.bundle` in the run folder holds the eight spec review commits (base
+  `ce02731a72`).
+- **Kept reviewed versions:** removed 2026-11-25 by 3:38 pm CT, after the stop reason was recorded (first written as 3:40 pm, which was wrong).
+- **After the finalize, 4:15 pm CT:** a full author reread and author checks found four minor wording issues; the Owner
+  ("yes, agreed") approved the fixes and confirmed Gate 1 on the corrected spec. Committed and pushed as `5b71e66a1d`. No
+  independent look followed.
+
+## Task list — pass 1 of 2 (2026-11-25)
+
+- **Kind and rubric:** `task-audit` at full depth with executability, over `tasks-cutover-documentation.md`, its
+  specification, notes, and the two cohort records. `Class: Heavy`, cap 2.
+- **Reviewed version:** `tasks-cutover-documentation.md`
+  `43f70f901ab711cd30728ddcbe6296b3fa6cdf8cc44413b9002521216cf542c5` (clone commit `320bafc8b7`, flip at `459eaedcb5`).
+- **Kept files:** prompt `96ff6c9901d2281cad807866735e4dcaadf57ca2d704db4260fa45995af7a129.md`; report
+  `1d9b68290e8468f5876b00810fe9da5930a9a2615b1795914758b1efd45788d2.md`.
+- **Runner:** independent (`gpt-6.2-astra` xhigh); no session files loaded. The clone's subject commit was made with
+  `--no-verify` in the disposable, push-disabled clone.
+- **Verified grades:** 1 critical, 10 major (one partly supported), 3 minor, as reported except F3's scope. All confirmed
+  at source at the flip's `459eaedcb5`.
+
+| #   | Grade    | Finding                                                         | Reviewer's # | Proposed                         |
+| --- | -------- | --------------------------------------------------------------- | ------------ | -------------------------------- |
+| F1  | critical | register closures are saved before the merge they attest        | 1            | FIX (new design; Owner re-decides) |
+| F2  | major    | retiring the lane heading first fails the commit gate's links   | 2            | FIX (local correction)           |
+| F3  | major    | a head move after 5.5 re-runs only the term search              | 3            | FIX in part; REJECT the rest     |
+| F4  | major    | the post-landing saves have no durable, read-back procedure     | 4            | FIX (by F1's fix)                |
+| F5  | major    | the stored-citation sweep omits archived records                | 5            | FIX (local correction)           |
+| F6  | major    | activation is said always to create the branch                  | 6            | FIX (local correction)           |
+| F7  | major    | the shipped strategy is told to cite an internal ADR            | 7            | FIX (at the cause)               |
+| F8  | major    | the join message already has a store arm; the spec's premise is stale | 8      | FIX (spec correction)            |
+| F9  | major    | expected removal orders trigger the amendment stop              | 9            | FIX (local correction)           |
+| F10 | major    | the table's answers are not re-checked                          | 10           | FIX (local correction)           |
+| F11 | major    | an uncorrected `history-policy` draft has no route at landing   | 11           | FIX (by F1's fix)                |
+| F12 | major    | the spec's `framework-sync.test.ts` change is unassigned        | 12           | FIX (local correction)           |
+| F13 | minor    | the term search exceeds the spec's search boundary              | 13           | FIX (local correction)           |
+| F14 | minor    | ADR-025 is edited twice against the "once" promise              | 14           | FIX (local correction)           |
+| F15 | minor    | the remote-designation claim names the wrong actor              | 15           | FIX (local correction)           |
+
+- **Shared causes:** the saves at landing had no stated contract — when they run against the merge, what they cover,
+  what each waits on, and how they are read back (F1, F4, F5's stored half, F11). The rules for shipped text omitted
+  internal references (F7). Claims about the flip drifted since planning read it (F6, F8, F10).
+- **Owner decision, 6:07 pm CT** ("yes, agreed on all"): all 15 dispositions as proposed, F1's move of the saves to
+  after the merge (integration Step 11, before teardown), F8's spec correction, the note to the tracked-state removal,
+  and a fix check.
+- **Performed:** task list `252eff27e3a3282e061cc43f1f8e035c4b568332d7b31a4abc702f802cf7e131`, spec
+  `7a3d83e8ddabab083a5731a74f104ca194f50d295e099efbf680af8c375b03ff`, notes
+  `f7402ddea8417b28e23b21e7890698a72d28dcc93b14c2a9141a25ef9b74351b` (all kept). `arc check increment` 4 passed; lint
+  clean. The spec's changed footprint (§ 1's `arc join` bullet and test list, § 9, Testing, criterion 7) passed an author
+  spec-review.
+- **Author fold-grounding additions:** § At landing covers the case where this unit is the cohort's last member, whose
+  archive closes the cohort before the merge; task 5.4.c records how each record is opened (`arc edit` for an archived
+  one); the shipment test case comes first in 2.1.b.
+- **The note to `cutover-tracked-state-removal`:** no session is listed for it, so the method's fallback, an
+  owner-adoption capture, goes to the Owner for approval.
+
+### Fix check, round 1 since task list pass 1 (2026-11-25)
+
+- **Versions:** task list `43f70f90…` to `252eff27…`, with the notes and the spec's F8 footprint (clone commits `320bafc8b7`
+  to `eea86704b8`, flip at `6f6ee2a0f9`).
+- **Kept files:** prompt `1105a600ee16d3c25c47cdd48ee95edf3512c580a4d486d9216a6e00074c616b.md`; report
+  `493f6b0d6758160e0a7339d3958c2e645d792973c8bcbf81be1e4bf7b9b280b0.md`. Runner independent (`gpt-6.2-sol` xhigh); no
+  session files loaded.
+- **Verified grades:** 6 major, 1 minor (reviewer: 1 critical, 6 major). Evidence confirmed at the flip's `6f6ee2a0f9`.
+
+| #  | Grade | Finding                                                            | Reviewer's # | Origin            | Proposed                      |
+| -- | ----- | ------------------------------------------------------------------ | ------------ | ----------------- | ----------------------------- |
+| G1 | major | the last member's archive closes the cohort before its rows close  | 3            | pass 1 F1's fix   | FIX (at the cause)            |
+| G2 | major | an interrupted integration can tear down without the saves         | 2            | pass 1 F4's fix   | FIX (at the cause)            |
+| G3 | major | a save's read-back proves no publication to `origin`               | 4            | pass 1 F1's fix   | FIX (at the cause)            |
+| G4 | major | the notes removal landing first leaves the strategy's cut unowned  | 5            | original          | FIX (local correction)        |
+| G5 | major | the off-branch join message still promises remote sync locally     | 6            | original; F8 fix  | FIX (spec and task)           |
+| G6 | major | 3.1.a makes a detached start unconditional                         | 7            | pass 1 F6's fix   | FIX (at the cause)            |
+| G7 | minor | the pre-approval re-run misses base movement; the merge pins no base | 1          | pass 1 F3's fix   | FIX wording; REJECT the rest  |
+
+- **Shared causes:** G1–G3 are pass 1 F1 and F4's cause: the post-merge saves have no stated contract for their owner on
+  resume, their publication, or the last member's closeout. G6 is pass 1 F6's: 3.1.a's branch topology was grounded
+  against activation and not start. G7's rejected half stands on pass 1 F3's rejection: the spec bounds the inventory
+  at this unit's final head, and base movement after the approval reaches no head this unit can check.
+
+- **Owner decision (7:26 pm CT):** all seven approved as proposed, with a fix check round 2; the capture for
+  `cutover-tracked-state-removal` approved.
+- **Performed:**
+    - G1: notes § At landing, "Before the archive": stop for the Owner before `arc archive` when every other member has
+      shipped; the closed-record `arc edit` path kept for an Owner-chosen archive first.
+    - G2: notes § At landing, "Who carries it": verification writes one `## Errand` capture with its reminder set
+      (the flip sets `_Hold:_` only at a drain, so the capture carries `_Remind:_`), removed once the saves read back
+      and publish; "When" says integration follows the section from its start; the Success Criteria note names the
+      capture and that start.
+    - G3: notes § At landing, "Publication": `arc sync` with a confirmed state push, retried alone; a skipped push
+      stops for the Owner. The landing criterion adds publication to the state remote.
+    - G4: task 5.3.a checks whether the notes removal cut the file, and stops for the Owner if it did not.
+    - G5: spec § 1's bullet and § Testing, task 3.7's Goal and test bullet: publication only when a state remote is
+      designated, asserted in the ref-backed join case. Author spec-review over the footprint: reader-independent
+      (§ 2 defines designation), the `no-remote` arm grounded at the flip's `2faaba6c9a`; the Testing line added for
+      binding completeness.
+    - G6: task 3.1.a grounds spawned, `--here`, and partial-protection starts (`init-work-unit.md` § Execution Modes)
+      and the same-type retention (`activationTarget`) at `2faaba6c9a`.
+    - G7: "the head or the base it merges into" in notes § At landing and task 5.5.
+    - Capture written to `USER-INBOX § Work Unit`: "Close the auto-merge classification and lifecycle hook rows after
+      the merge, not at archive".
+    - Hashes: task list `f04960666ab4…`, notes `20862bbb62d6…`, spec `8de1f5f31484…`.
+
+### Fix check, round 2 since task list pass 1 (2026-11-25)
+
+- **Versions:** clone commits `eea86704b8` to `ba783e24bc` (task list `f04960666ab4…`, notes `20862bbb62d6…`, spec
+  `8de1f5f31484…`), flip at `2faaba6c9a`.
+- **Kept files:** prompt `bc527ecd6638fe1eeeee29bb2b1b2fb484d844de7853cf5d23838deb2cf74d4e.md`; report
+  `a249a658b95a959f147c11a469c8646ba117e46c8838001535f5a54160ab5711.md`. Runner independent (`gpt-6.2-sol` xhigh, 378 s); no session files loaded.
+- **Verified grades:** 4 major, 3 minor (reviewer: 1 critical, 5 major, 1 minor). Evidence confirmed at `2faaba6c9a`.
+
+| #  | Grade | Finding                                                                 | Reviewer's # | Origin         | Proposed           |
+| -- | ----- | ----------------------------------------------------------------------- | ------------ | -------------- | ------------------ |
+| H1 | major | a sibling's later archive closes the cohort before this unit's saves    | 1            | G1's fix       | FIX (at the cause) |
+| H2 | major | the approval-time re-run misses base changes the head lacked at 5.5     | 2            | G7's fix       | FIX                |
+| H3 | major | the saves need the integrating checkout; the reminder waits on its age  | 3            | G2's fix       | FIX (at the cause) |
+| H4 | minor | an already-accepted push retries to "already current", not "pushed"    | 4            | G3's fix       | FIX                |
+| H5 | major | ADR-021's recipe consequence has the same two-way hand-off as G4        | 5            | G4's fix reach | FIX                |
+| H6 | minor | 3.1.a omits activation's refusals and the already-named adoption        | 6            | G6's fix       | FIX                |
+| H7 | minor | the join test asserts the publish qualification but not the fetch one   | 7            | G5's fix       | FIX                |
+
+- **Shared causes:** H1 and H3: the pending saves are recorded only in this unit's notes and the Owner's inbox, not
+  where the sessions that can close the cohort or resume this unit read at their start. H5 is G4's: the ownership check
+  reached one of spec § 5's two items. H4 and H6 are wording that excludes a valid outcome.
+
+- **Owner decision (8:35 pm CT):** all seven approved as proposed, with a fix check round 3; the capture of the
+  systemic cohort-closure defect approved.
+- **Performed:**
+    - H1 and H3: notes § At landing, "Who carries it": verification leaves two markers, the inbox capture and one line
+      saved to `cohort-storage-cutover.md`'s Coordination section, which session-init reads for every active member
+      (`resolveActiveCohortDocPath` at `2faaba6c9a`); one more save removes the line before publication. "Before an
+      archive that would close the cohort" stops any member's closing archive while the line stands. "When" adds the
+      primary checkout once the integrating one is torn down; task 5.4.c records projection from both; "If the saves
+      are not made" keeps the line; the Success Criteria note names it.
+    - H2: notes § At landing, "Before the merge approval": an unconditional re-run over every in-scope document that
+      differs between the tree 5.5 searched and the tree that merges, totals recomputed there; a hit is corrected on
+      this branch or carries a scope reason. Task 5.5's last bullet follows.
+    - H4: "Publication" accepts "State already current on its remote." as well as "State pushed.".
+    - H5: task 4.2.b checks ADR-021 where the tracked-state removal landed first, mirroring 5.3.a.
+    - H6: task 3.1.a adds the already-named adoption and the three refusals of `planActivationBranch` at `2faaba6c9a`
+      (a taken name, a branch another work item links, a detached checkout with commits not on the base).
+    - H7: task 3.7's test bullet and spec § Testing assert both publishing and fetching. Author spec-review over the
+      one changed clause: consistent with § 1, task 3.7, and success criterion 7.
+    - Capture written to `USER-INBOX § Work Unit`: "Close a cohort at archive only when its closeout criteria hold, not
+      when its last member leaves" (`WU_Target: TBD`).
+    - Checks: markdownlint and underwrap clean on the three files, segmentation 2 segments with no diagnostics,
+      `arc check increment` 4 passed.
+    - Hashes: task list `4d1e64a2a5d6…`, notes `0cf117628a55…`, spec `758bdfc1695b…`.
+
+### Fix check, round 3 since task list pass 1 (2026-11-25)
+
+- **Versions:** clone commits `ba783e24bc` to `2a02c01089` (the hashes above), flip at `2faaba6c9a`. The clone commit
+  uses `--no-verify` in the disposable push-disabled clone only.
+- **Kept files:** prompt `bdb9e6536783d48109b259f2488665b02242616f9619a4f8ae5248839643e2a0.md`; report
+  `05d5a8fedaea4b0561365da7935bc7cbfab8e077b4e3947637bd293c4f506bb3.md`. Runner independent (`gpt-6.2-sol` xhigh, 347 s); no session files loaded.
+- **Verified grades:** 4 major, 3 minor (reviewer: 1 critical, 5 major, 1 minor). Evidence read at `2faaba6c9a`: the archive-timing row and flip § 17.2 (J1); `runStoreArchive` reading the lifecycle inventory inside the call (J2); `projectCheckoutSubjectMeta` reading the cohort record for any stored work-unit subject, and session-handoff § Same-session finalize pass (J3); the store under Git's common directory and `publishArchive`'s `store.push` (J4); `runTaskClose` closing a task with no commit (J5); J6 and J7 against the task and notes text.
+
+| #  | Grade | Finding                                                                      | Reviewer's # | Origin    | Proposed |
+| -- | ----- | ---------------------------------------------------------------------------- | ------------ | --------- | -------- |
+| J1 | major | the notes call the archive-timing row the Owner's decision; it reads "Decision required" (flip § 17.2 keeps it open) | 1 | G1's fix | FIX the sentence; the row's fate is the Owner's |
+| J2 | major | two members can each pass the closing-archive check before either archives   | 2            | H1's fix  | Owner: stop every member's archive while the line stands |
+| J3 | minor | the cohort line names the archive stop, not the saves before teardown         | 3            | H3's fix  | FIX the line's text; residual: the merged tail reads nothing |
+| J4 | minor | the cohort line is removed before publication succeeds                        | 4            | H1's fix  | FIX: keep the line until the push confirms |
+| J5 | major | 5.5 keeps no record of the tree it searched, which the approval re-run needs  | 5            | H2's fix  | FIX: 5.5 records the commit it searched |
+| J6 | major | a removal landing after 4.2.b or 5.3.a and before approval escapes both checks | 6           | H5's, G4's | FIX: re-test 4.2.b and 5.3.a at approval |
+| J7 | minor | "a failed push publishes nothing" contradicts the accepted-then-unacknowledged case | 7      | H4's fix  | FIX      |
+
+- **Shared causes:** J1, J2, J4: the plan compensates in prose for archive closing a cohort without its criteria (the
+  systemic capture); the archive-timing row blocks the cohort's closeout for every member until the Owner amends its
+  fate. J5, J6: the approval-time re-run consumes inputs the earlier tasks do not preserve or re-test.
+- **Loop:** three fix checks, seven findings each; five of round 3's trace to round 2's repairs of § At landing. Recommended: settle after these fixes, with no round 4.

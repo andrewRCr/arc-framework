@@ -1,0 +1,218 @@
+You are performing one fresh adversarial-review pass.
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` carry that context; read them only at paths this prompt names.
+
+Rubric:
+Gate question: do the approved fixes to this planning draft hold? Attack only what the fixes changed, on four axes:
+- closure: does each fix resolve its finding?
+- behavioral grounding: `.arc/system/methods/source-grounding.md` at `fold` scope, probe-backed
+- propagation and completeness: the same method's sweep
+- new failure: did a fix introduce a defect?
+
+Artifacts (paths — read them directly before forming any finding):
+- The artifact, two kept versions: before, `git show 2bf54530b4:.arc/active/draft-cutover-documentation.md`; after, the
+  settled artifact at `be63fdc6d8`, `.arc/active/draft-cutover-documentation.md`. Compare with
+  `git diff --word-diff 2bf54530b4 be63fdc6d8 -- .arc/active/draft-cutover-documentation.md`.
+- Upstream chain: `.arc/backlog/planned/state-storage/storage-cutover/cohort-storage-cutover.md` and
+  `.arc/backlog/planned/state-storage/cohort-state-storage.md`; the latter's storage-coupling register has a documentation
+  row for doctrine and one for Accepted ADRs.
+- Key files, not necessarily complete:
+  - `.arc/reference/adr/` and `.arc/reference/strategies/` (shipped strategies also live under
+    `packages/arc-framework/arc/reference/strategies/arc/`)
+  - `.arc/reference/strategies/project/strategy-storage-evolution.md`
+  - `.arc/reference/PROJECT-PRD.md`, `.arc/reference/TECHNICAL-OVERVIEW.md`, `README.md`
+  - `.arc/completed/2026-q4/04_storage-contract/spec-storage-contract.md` and
+    `.arc/completed/2026-q4/35_projection-worktrees/spec-projection-worktrees.md`
+  - `packages/arc-framework/init-recipe.json`, `packages/arc-framework/src/commands/join.ts`,
+    `packages/arc-framework/arc/system/arc-config.yml`
+
+The checkout is this repository before the flip. The unit under design builds after `cutover-flip` lands. The flip and its
+siblings are present as remote-tracking refs; read them with Git (`git show <ref>:<path>`, `git grep <pattern> <ref> -- <paths>`):
+- `origin/feat/cutover-flip` (its spec: `.arc/active/spec-cutover-flip.md`)
+- `origin/plan/cutover-tracked-state-removal` (`.arc/active/spec-cutover-tracked-state-removal.md`)
+- `origin/plan/cutover-notes-removal` (`.arc/active/spec-cutover-notes-removal.md`)
+- `origin/plan/cutover-decompose-removal`
+
+The draft records decisions the Owner has approved. Judge whether they hold; do not treat an Owner approval as evidence
+that they do. Nothing in `docs/` is in scope, and it is deliberately stale.
+
+Orientation (paths — read them directly before forming any finding):
+- `.arc/reference/briefs/AGENT-BRIEF.ARC.md`
+- `.arc/reference/briefs/AGENT-BRIEF.PROJECT.md`
+
+Read the complete current artifacts, their upstream chain, and the four-axis rubric.
+Derive the change from both kept versions of each touched artifact, then check the
+findings' approved actions and the listed corrections and other approved changes
+against that diff. Attack the change in its whole-artifact context for closure,
+grounding, propagation, completeness, and new failure. The change, not the account,
+is the search frontier. If kept versions are unavailable, scope from the account
+alone and state that limitation in the report.
+
+Prior findings and fixes:
+The complete pass's findings as reported:
+
+findings:
+  - title: The history-policy follow-on still excludes the doctrine change it needs to ship
+    severity: major
+    locus: D6 lines 233–234 and Cohort-record edits lines 343–346
+    evidence: >-
+      D6 keeps append-only in force until `history.policy` lands. On `origin/feat/cutover-flip`,
+      `.arc/backlog/planned/history-policy/draft-history-policy.md` lines 181–194 assign the policy-aware code
+      to that follow-on, but lines 206–214 explicitly assign rewriting the rule to `storage-cutover`.
+      The draft updates the parent register and ADR anchors without reconciling the follow-on's scope.
+    rationale: >-
+      Both units can deliver exactly what they promise and leave the shipped strategy forbidding a rewrite
+      that the new default permits. The handoff needs to assign the strategy and rule-text change to the
+      landing that makes the policy configurable.
+    fails: Design-audit system coherence and source-grounding propagation.
+
+  - title: The closeout instructions omit the separate isolation row and assume the removals land later
+    severity: major
+    locus: Success signal lines 317–319 and Cohort-record edits lines 339–346
+    evidence: >-
+      `.arc/backlog/planned/state-storage/cohort-state-storage.md` has distinct open rows for per-worktree
+      isolation, general doctrine, and Accepted ADRs at lines 339, 343, and 345. Its reconciliation witness
+      at lines 399–402 names this unit as the remaining doctrine owner for isolation.
+      `storage-cutover/cohort-storage-cutover.md` line 159 assigns that share to documentation, and lines
+      216–219 require every cutover-owned row to close. D6 delivers the isolation rewrite, but the success
+      signal accounts for only two rows and says they stay open for D5's transfers even though D5 permits
+      the removals to land first.
+    rationale: >-
+      A closer can satisfy every listed edit and leave the isolation row open after its last obligation lands.
+      Conversely, if notes removal has already delivered its share, keeping the doctrine row open for that
+      removal gives the next closer a nonexistent dependency. Record each row against the shares actually
+      outstanding at landing.
+    fails: Draft-readiness success signal and source-grounding propagation across the upstream chain.
+
+  - title: ADR-021 would still say every work unit has a branch
+    severity: major
+    locus: D4 lines 172–176, ADR-019 and ADR-021 rows
+    evidence: >-
+      `.arc/reference/adr/adr-021-introduce-errand-work-class.md` lines 94–98 expressly preserves ADR-019's
+      one-branch rule for every work unit. D4 covers the original in ADR-019 and the adjacent Errand lifecycle
+      clause in ADR-021, but omits that express preservation. On `origin/feat/cutover-flip`,
+      `packages/arc-framework/__tests__/integration/start-store.test.ts` lines 98–108 verifies a stored
+      Planning work unit with `branch: null` and no planning branch. `runStoreAbandon` in
+      `src/lib/work-unit/verbs/abandon-store.ts` also admits abandonment from Planning.
+    rationale: >-
+      A work unit can exist and end without ever acquiring a branch. Annotating ADR-019 alone leaves a second
+      Accepted decision explicitly preserving the old invariant. The ADR-021 annotation needs to distinguish
+      branchless planning from the surviving rule that a branch need not belong to a work unit.
+    fails: Source-grounding completeness of D4's clause inventory.
+
+  - title: The Errand ADR covers only one of the old identity ref's two destinations
+    severity: major
+    locus: D3 statement 1 and D4's ADR-033 retained-set row at line 186
+    evidence: >-
+      `.arc/reference/adr/adr-033-retire-locus-records-derive-roles.md` lines 75–77 retain the shared
+      identity ref and its transaction. The parent register at `cohort-state-storage.md` line 341 records
+      both replacements. On `origin/feat/cutover-flip`, `claimPayloadReference` in
+      `packages/arc-framework/src/lib/store/ref/lookup-claims.ts` lines 76–85 resolves an ordinary Errand
+      against a work-item record and resolves grooming and housekeeping against the person's claims ref.
+      D4 points the retained-ref clause to New 1 and 5, which decide work-item identity and promotion only.
+    rationale: >-
+      A reader following that supersession can locate an Errand but cannot locate the other claims the same
+      ref held. The ADR-033 annotation needs to account for both destinations while keeping the new Errand
+      ADR within its stated scope.
+    fails: Source-grounding propagation and design-audit mechanism validity.
+
+  - title: The new partial-protection decision makes a temporary footer policy durable
+    severity: major
+    locus: D3 statement 6 at line 115 and Scope boundary line 329
+    evidence: >-
+      Statement 6 makes the base commit with its context footer the partial Errand's completion record.
+      `.arc/completed/2026-q4/04_storage-contract/spec-storage-contract.md` D19 explicitly accepts that a
+      partial Errand's direct commit will carry no ARC trace once the footer policy changes.
+      `.arc/backlog/planned/ghost-mode/draft-ghost-mode.md` lines 168–173 removes `standalone` and allows an
+      opt-in trailer only on task commits. The draft assigns footer policy to that follow-on.
+    rationale: >-
+      The cutover workflow currently prescribes the footer, so it is accurate as current procedure. Making it
+      an unqualified part of the new Accepted decision creates a second architectural obligation for the
+      already-planned footer removal. The durable statement can identify the direct base commit as the record
+      and qualify the footer by the policy in force.
+    fails: Design-audit forward compatibility.
+
+  - title: The flip's shipped brief still extends Parent agreement to completed members
+    severity: major
+    locus: D4's ADR-024 row at line 178 and the brief handoff at line 324
+    evidence: >-
+      D4 correctly limits agreement to open members. On `origin/feat/cutover-flip` at `677549c2f8`,
+      `packages/arc-framework/arc/reference/briefs/AGENT-BRIEF.ARC.md` lines 47–50 says each member's path
+      agrees with `Parent`. The cohort template at lines 6–9 says each open member.
+      `checkCohortParent` calls `observeOpenMembers`, whose implementation in
+      `src/lib/store/kinds/cohort/check-support.ts` skips completed records. The flip spec §4.10 expressly
+      includes completed work units in the term “member.”
+    rationale: >-
+      After a subcohort changes parent, the brief directs a reader to expect agreement from archived members
+      whose historical paths the store permits to remain. The flip spec §8.16 already describes the correct
+      check. The documentation handoff needs to verify that qualification in the delivered brief as well as
+      the template.
+    fails: Source-grounding propagation across the governing prose.
+
+Approved actions, in the order above:
+1. Fix. D6 says the rule's text in the rules and strategies changes with `history-policy`, and that its draft's contrary
+   statements are captured for it. The capture is in the person's inbox, outside this repository.
+2. Fix. The success signal covers four register rows, each recorded against what is still outstanding when this lands:
+   isolation closes; doctrine and ADRs stay open only for whatever remains of D5's two items and ADR-014; append-only stays
+   open for `history-policy`. The Cohort-record edits say the same.
+3. Fix. ADR-021's statement that ADR-019's rule is unchanged and every work unit has exactly one branch is added to D4 under
+   ADR-035 item 10 as amended; its "fully consumed when its commit lands" is added to D4 and to D3's statement 2. "Not
+   every branch is a work unit" stands. ADR-019's and ADR-024's definitions of a work unit are left alone.
+4. Fix. The new ADR's part of ADR-033's retained identity ref is limited to Errands, in D3 and D4, with a rule 2 amendment
+   for grooming and housekeeping claims.
+5. Fix. Statement 6 says the base commit is a partial-protection Errand's completion record, and names no footer. ADR-012's
+   row keeps "New 2 and 6".
+6. Defer. The flip's session was sent the brief's wording. No draft edit.
+
+Corrections made after those fixes landed:
+- D7, "It retires after": "no cohort's close waits for them, since all three are standalone" became "no cohort's close
+  waits for all three, which are standalone".
+- Alternatives, "Retiring the check-doc at the `state-storage` cohort's close": "The close waits for no standalone
+  follow-on, so it can come while they still use the file" became "The close does not wait for all three follow-ons, so it
+  can come while one still uses the file".
+- Unknowns and Assumptions, the D4 comparison: the sentence on the misses found since now gives two causes and what was
+  read for each.
+
+Other changes the Owner approved: none.
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings:
+if the artifact holds up, say that plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the
+artifact is correct, complete, or cleared. Include it only where the absence of a finding
+is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result.
+Do not decide loop state, continuation, or authorization.
+
+You run read-only, headless and alone: no repository file outside `review-probes/` is yours to write, and no network access
+is needed. Do not run the test suite. Do not stop to ask a question.
+
+Return exactly this report shape:
+findings:
+  - title:      # one line
+    severity:   # critical | major | minor
+    locus:      # the specific passage, file, symbol, or diff region at issue
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently
+    fails:      # supplied rubric item it fails, in the review's terms; none with its reason
+
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+
+verdict:        # one line keyed to the gate question, naming the scope, the runner (author | separation-failure |
+                # independent) by source-grounding's rule, and any session files it loaded
+
+For each finding, include source-grounded evidence. The primary will verify every
+finding against source before acting on it.

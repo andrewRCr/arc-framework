@@ -1,0 +1,72 @@
+```yaml
+findings:
+  - title: The fold's blanket "open it first" migration mis-migrates suites that pin an unopened archived edit staying unsent, and they break once Task 2.1 lands, with no task that migrates them
+    severity: major
+    locus: tasks-projection-team-scale.md 1.3.a, the seed-helper bullet ("every suite that writes an archived file in place opens it first (1.2) and again after each `arc save`"); 2.2.a's closing sentence ("Suites that edit an archived file in place open it first from 1.3 on"); Task 2.1, which has no migration bullet
+    evidence: >
+      At 8618d5b927, `seedProjection` stages through `stageRecordFile` (helpers/store/projection/seeded-projection.ts,
+      `stageFile`), and `createEngineFixture(...).edit` writes in place with `writeFile` (engine-fixture.ts). So after
+      1.3 every seeded archived file lies read-only, and the fold's rule has each such suite open the file first. Two
+      suites write a seeded archived file in place to pin the opposite contract, that an ordinary command leaves an
+      archived edit unsent. (1) integration/store/projection/engine-walk.test.ts:62, "finds edited files across active,
+      backlog, and personal roots while leaving completed files unsent": it seeds a completed notes file, edits it, runs
+      `startProjection` without a mode, and expects `original 3`. No task names this suite. (2)
+      integration/store/projection/command-hooks.test.ts:111, "writes completed roots under save only for the root save
+      command": it edits through the engine fixture, runs `user save`, and expects the stored content unchanged. 2.2.a
+      schedules this one, after 2.1. Task 2.1 makes `adoptionRetries` (engine-files.ts:49-56) select opened entries
+      under `completed/` at every command and send them. Once these files are opened as the rule directs, both
+      assertions fail from 2.1 on. Gate cadence: `arc check increment` maps to the commit gate and `arc check segment`
+      to the push gate (src/lib/checks/gates.ts:17-18). `test:integration` and `test:store` are merge-gate checks
+      (.arc/system/arc-checks.yml), so the failure first shows at the merge gate or in CI, after 2.1 has closed.
+    rationale: >
+      For these suites, opening the file inverts what they test. The migration that keeps their meaning is a write
+      through the mode (chmod, which save.test.ts:390 already uses for a forced edit). Under that migration they hold
+      through 2.1, and their meaning is exactly 2.1's own fourth test. Following the rule as written, one engineer
+      opens the file and then has to rewrite the test as "sent" at 2.1. Another chmods. Either way 2.1 carries an
+      unscheduled test migration that surfaces late. The correction is narrow: limit the open-first rule to suites
+      whose archived write models an intended correction, give the suites that pin an unopened edit a
+      write-through-the-mode migration at 1.3, and name engine-walk.test.ts.
+    fails: new failure — the F1/F8 fix leaves a hidden ordering dependency and a test-strategy gap on shared code (Task 2.1 breaks suites the plan migrates late or never)
+
+  - title: Task 2.3.a's test 6 resolution leg asserts a read-only lay where spec § 9.2 test 6 requires a re-lock
+    severity: minor
+    locus: tasks-projection-team-scale.md 2.3.a, test bullet "(§ 9.2 test 6)" ("once the conflict is resolved `arc save` lands it and lays it read-only")
+    evidence: >
+      Spec § 9.2 test 6 reads "once resolved `arc save` lands it and re-locks it". The spec's Terms define re-lock as
+      "`arc save` laying an opened file read-only again and clearing its mark". The first test bullet in the same
+      subtask spells out both halves ("lays it read-only and unmarks it"). The folded leg keeps only the lay.
+    rationale: >
+      As written, the leg passes with the opened mark left set after the resolved landing. The mark's lifetime is the
+      data-loss rigor point (spec Cross-cutting Considerations), so this falls short of F10's purpose of making each
+      § 9.2 test end in its full repair.
+    fails: closure — F10's added leg does not fully restate the spec's repair step
+
+  - title: Task 3.2 now reads the unlanded adoption verdict, but no audit scope or Phase 3 preamble reaches it
+    severity: minor
+    locus: tasks-projection-team-scale.md 3.2's remedy-function bullet; 1.1's `_Note:_` (audit of Phases 1 and 2); 3.3.a (audit of 3.3 only); Phase 3 `_Design decisions:_`
+    evidence: >
+      The F2 fold makes 3.2's remedy function read "adoption's read-only verdict (spec § 12)". That verdict is the
+      dependency's open Task 2.1 extraction (tasks-projection-worktrees.md at 8618d5b927) and does not exist at the
+      grounded commit. The notes' § Grounding basis names Tasks 1.2 and 3.2 as its readers. The audit it schedules
+      covers "Phases 1 and 2" (1.1's note), and 3.3.a audits only its own parent. Phase 3's `_Design decisions:_`
+      still name only 3.3 as resting on the unbuilt Phase 2.
+    rationale: >
+      The fold extends the reader set without extending the audit or the preamble that warns of unlanded code. The
+      risk is small: 1.2 consumes the same verdict, and the activation audit grounds it there first. But nothing
+      re-grounds 3.2's own use of it, such as the per-new-file call the remedy function makes.
+    fails: propagation and completeness — a governed site (Task 3.2) that the audit and preamble changes did not reach
+
+withstood:
+  - F2's spec § 12 bullet describes adoption's verdict as the single extracted inline check, while the dependency's § 12.2 reads it in two parts (the extracted checks, then the shared planner where adoption plans). The inline half alone gives the same answer for every reader the bullet names. `arc edit` must not run the planner's content checks on a file about to be edited. 3.2's remedy and § 8's refusal at a new archived path name `arc edit` then `arc save` regardless of the planner. Elsewhere, adoption's refusal comes from the inline half. The cited § 12.2 states the extraction at 9444325fe8, the spec's citation commit.
+  - The F4/F9 grounding holds at source. `applyProjectionRefresh` sets `changed` only after `prepareIndexedFile` stages (refresh.ts:80-86), and `movedProjectionChanges` (refresh-removals.ts:13) tracks only changed entries. `prepareMaterializationFile` builds the arriving entry fresh for `installProjectionHandoff` (materialization-file.ts:53). The install spreads `input.arriving` (ownership-install.ts:49), and `reconcilePath` returns `{ ...arriving }` (ownership-handoff.ts:69). So the arriving entry is the one place a moved opened mark survives a reused path, which makes the installation's writable test buildable and the arriving-record read-only test sound.
+  - F5 is complete. The only renderer calls in src are staging.ts:44, materialization-file.ts:57, and conflicted-refresh.ts:47 (`renderRecordContent`), and `prepareConflictedRefresh` holds `input.path`.
+  - F7 holds: `historyRetryInput` (engine.ts:106-109) wraps the store in `retryEndedItemHistory` (lib/store/history-retry.ts:15) when `mode === "save"`.
+  - F10's test 9 legs are buildable. `restoreSyncProjection`'s `onlyDeleted` selection takes an emptied Markdown file past the settle window as deleted (materialization-selection.ts:52-61), so `arc sync` re-lays both the deleted and the emptied opened file through the lay mode.
+  - F11's restated precondition is constructible. An opened entry's partition is marked and read at `arc sync`'s own start, so only an edit the start could not land survives into the rebuild, which withholds it. A taken-in file stamps clean and is refreshed read-only, as spec § 7.1 has it.
+  - F1's renumbering is complete. Every task cross-reference in the task list ((1.2), (1.3), "from 1.3 on", "1.3's read-only lay", "1.3's lay mode") and the notes' § Grounding basis and § Lifecycle rows resolve to the new numbers, and no other tracked file cites this unit's task numbers. 1.2's tests need nothing from 1.3 or 1.4, given the file made read-only first.
+  - F6 closes in type terms. Placing a two-member ownerless union inside `IndexEntrySchema`'s `z.discriminatedUnion("kind", …)` (index-schema.ts:116) will need restructuring under zod 4.4.3, which typecheck surfaces at once.
+  - F3's `_Note:_` sits at task level on 1.1, which satisfies task-audit's durable-home rule for the activation audit.
+  - Dropping save.test.ts from 2.2.a's list does not orphan its forced-edit owner-correction case (save.test.ts:385). The refused take-in leaves a refused mark, so the entry is unsettled and its partition marked, and the 2.2 `arc save` still reads it.
+
+verdict: Fix check of the generate-tasks folds, scope fold. F2, F4–F9, F11 and the 2.2.b correction close and hold at source at 8618d5b927; F3 closes as a task-level note. The F1/F8 migration rule introduces a major new failure (suites pinning an unopened archived edit break once 2.1 lands, unmigrated), and F10's test 6 leg and 3.2's audit scope leave minor gaps. Not ready until the migration rule is narrowed. The rest of the upstream chain (substrate spec, ADR-035, unread dependency sections) was not read, as the folds do not touch it. Runner: independent. `.arc/user/` files loaded: the review prompt (.arc/user/andrew/projection-team-scale/adversarial-review/4e2e2585….md), the pass report (…/adversarial-review/f441c0f8….md), and the six kept versions under .arc/user/andrew/.internal/reviewed-versions/projection-team-scale/ (6da92054…, a256e056…, 45347198…, e0020e04…, f7c470b2…, 777b2424…); no session notes or working memory.
+```

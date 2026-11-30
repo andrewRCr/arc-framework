@@ -1,0 +1,142 @@
+You are performing one fresh adversarial-review pass.
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` carry that context; read them only at paths this prompt names.
+
+Rubric:
+
+This is the create-spec finalization review of a `detailed` · RFC specification for a work unit of `Class: Heavy`.
+Gate question: is the specification correct, complete, and ready to be approved as the design its task list is built
+from and validated against?
+
+Apply these rubric methods in full (read each method file; paths are relative to the checkout root named below):
+
+- `assess-design-proportionality` — `.arc/system/methods/assess-design-proportionality.md`: is the specified design the
+  least elaborate credible design that satisfies the chartered problem and its real constraints?
+- `design-audit` — `.arc/system/methods/design-audit.md`: efficacy (does the design solve the goal) and fit (optimal
+  and forward-compatible). Goal referents: `.arc/reference/PROJECT-PRD.md` and `.arc/reference/TECHNICAL-OVERVIEW.md`.
+- `spec-review` at the `detailed` form — `.arc/system/methods/spec-review.md`: the common reader checks (reader
+  independence, binding completeness), coherence, and grounding. Its grounding slice runs `source-grounding` at
+  `artifact` scope (`.arc/system/methods/source-grounding.md`): behavior-grade checks of every claim about shipped
+  code, tools, configuration, and shipped rules, and the propagation sweep for every rule and list claim, reaching
+  into source by importers and callers rather than by the specification's own file lists.
+
+The form's template is `.arc/reference/templates/arc/work-unit/spec/template-spec-detailed-rfc.md`. The draft feeds
+the specification: a specification must carry every binding commitment the draft recorded (scope boundary, decisions,
+exclusions, success signal), restated without dependence on planning history; it may sharpen them.
+
+Artifacts (paths — read them directly before forming any finding):
+
+Checkout root for this work unit: `/home/andrew/dev/repos/github.com/andrewRCr/arc-framework.cutover-notes-removal`
+
+- Artifact under audit: `.arc/active/spec-cutover-notes-removal.md`
+- Upstream chain:
+    - `.arc/active/draft-cutover-notes-removal.md` (the settled draft that feeds the specification)
+    - `.arc/active/meta-cutover-notes-removal.md`
+    - `.arc/backlog/planned/state-storage/storage-cutover/cohort-storage-cutover.md`
+    - `.arc/backlog/planned/state-storage/cohort-state-storage.md`
+- The prerequisite change (`cutover-flip`), not yet on `main`. Its checkout is
+  `/home/andrew/dev/repos/github.com/andrewRCr/arc-framework.cutover-flip`, at commit `8dcf8562e3`. That checkout's
+  working tree has uncommitted edits: read it only through Git at that commit, for example
+  `git -C <that checkout> show 8dcf8562e3:<path>` and `git -C <that checkout> grep -n <pattern> 8dcf8562e3 -- <path>`.
+  Its specification and task list are `.arc/active/spec-cutover-flip.md` and `.arc/active/tasks-cutover-flip.md` at
+  that commit. The specification under audit grounds its source claims at that commit.
+- The sibling change `cutover-tracked-state-removal`: its checkout is
+  `/home/andrew/dev/repos/github.com/andrewRCr/arc-framework.cutover-tracked-state-removal`. Its specification is
+  `.arc/active/spec-cutover-tracked-state-removal.md`, both as committed at that checkout's `HEAD` and as its working
+  copy, which carries uncommitted edits.
+
+Key files (orientation, not necessarily complete):
+
+- Source under `packages/arc-framework/src/` at the flip's commit: `lib/user-sync/`, `commands/user/`, `commands/user.ts`,
+  `handlers/user.ts`, `handlers/user-sync.ts`, `handlers/push-recovery.ts`, `handlers/user-inbox-list.ts`,
+  `handlers/sync.ts`, `handlers/sync-worktree-inspection.ts`, `handlers/sync-audit.ts`, `handlers/status.ts`,
+  `handlers/status/session.ts`, `commands/status/`, `lib/session-init/`, `lib/session-envelope/registry.ts`,
+  `commands/agenda/`, `lib/config/`, `commands/config/`, `commands/update.ts`, `lib/release/schema.ts`,
+  `lib/release/audit-log.ts`, `lib/store/in-repo/`, `lib/store/ref/import/`, `lib/store/machine-id.ts`,
+  `lib/store/default-ports.ts`, `lib/store/projection/engine-ports.ts`, `lib/store/sync.ts`, `lib/git/user-sync.ts`,
+  `lib/git/ref-tree.ts`, `lib/git/pushability.ts`, `lib/errand/`, `lib/io-context.ts`, `commands/rename.ts`,
+  `lib/work-unit/verbs/rename.ts`, `lib/validation-surfaces/registry.ts`, `cli.ts`, `command-input-registrations.ts`.
+- Tests under `packages/arc-framework/__tests__/` at the flip's commit.
+- The shipped template `packages/arc-framework/arc/system/arc-config.yml` and this repository's
+  `.arc/system/arc-config.yml`; `packages/arc-framework/changelog/versions.json`.
+- Shipped specifications the specification cites: `.arc/completed/2026-q4/04_storage-contract/spec-storage-contract.md`
+  and `.arc/completed/2026-q4/22_storage-ref-backend/spec-storage-ref-backend.md` (in the work unit's checkout).
+- `.arc/reference/adr/adr-035-keep-operational-state-in-repository-refs.md`, on `main` and at the flip's commit.
+- Project rules: `.arc/system/rules/DEV-RULES.ARC.md` and `.arc/system/rules/DEV-RULES.PROJECT.md`.
+- Live refs and configuration of the primary clone `/home/andrew/dev/repos/github.com/andrewRCr/arc-framework`, read
+  only (for example `git for-each-ref`, `git config --get`, `git ls-remote origin`). Do not modify any ref,
+  configuration, file, or remote.
+
+Orientation (paths — read them directly before forming any finding):
+
+- `.arc/reference/briefs/AGENT-BRIEF.ARC.md`
+- `.arc/reference/briefs/AGENT-BRIEF.PROJECT.md`
+
+Read the complete current artifact and its governing rubric before using prior
+findings. On later passes, re-attack repairs after that read while checking the
+entire artifact for new failures.
+
+Prior findings and fixes:
+
+This is the first pass of a fresh review loop at the specification stage. The findings below come from the ended
+review loop over the draft (draft-design stage, two passes and one fix-check round, 2026-11-17). They are context, not
+the search frontier, and say nothing about whether the specification holds.
+
+- Draft pass 1: major — the Errand leg the draft kept writes the `.sync-state.json` the draft deleted; major — two
+  dormant callers into `save-load.ts` were missing from the decision on dormant arms; major — the retired-subdirectory
+  exception needed the key and command the unit deletes; major — the hand step's list of leftover machine-local files
+  was incomplete; minor — `arc sync` surfaces left once the notes leg goes were unsettled; minor — the problem
+  statement misstated which notes readers are live after the flip; minor — the survivor list named an unused type and
+  placed `matchInboxEntryTitle` wrongly; minor — `RefTreeWriteIO` was said to go though it types a surviving
+  function's parameter; minor — a strategy handoff was not recorded with the receiving unit; minor — ADR dispositions
+  named no category, and the notes-ref deletion was not covered on the base; minor — the named lists of notes modules
+  omitted members.
+- Draft fix check, round 1: minor — the boundary and test rules still counted one move after a correction; minor — the
+  outside-caller classification rule had no class for live hosts that lose a notes part; minor — the `arc sync` output
+  surface for `notes` was misnamed and `save` was missed.
+- Draft pass 2: minor — a strategy capture's ask was misdescribed; minor — the notes-lock move was called homeless
+  though the register places it; minor — departures from the register's named survivors were not recorded; minor —
+  deleting `composeCombinedPrompt` left the envelope's `recommendedCombinedPrompt` undecided; minor — the pure-deletion
+  rule's exceptions left out the machine-ID change to a live survivor.
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings:
+if the artifact holds up, say that plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the
+artifact is correct, complete, or cleared. Include it only where the absence of a finding
+is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result.
+Do not decide loop state, continuation, or authorization.
+
+Return exactly this report shape:
+
+```yaml
+findings:
+  - title:      # one line
+    severity:   # critical | major | minor
+    locus:      # the specific passage, file, symbol, or diff region at issue
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently
+    fails:      # supplied rubric item it fails, in the review's terms; none with its reason
+
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+
+verdict:        # one line keyed to the fire-point's gate question, naming the runner (author |
+                #   separation-failure | independent, by source-grounding's rule) and any session files you loaded
+```
+
+For each finding, include source-grounded evidence. The primary will verify every
+finding against source before acting on it.

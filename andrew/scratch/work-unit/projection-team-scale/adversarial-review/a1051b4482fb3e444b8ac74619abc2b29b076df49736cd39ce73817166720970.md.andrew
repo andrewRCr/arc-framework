@@ -1,0 +1,57 @@
+findings:
+  - title: "An ordinary command can resubmit an accepted archive attachment"
+    severity: major
+    locus: "packages/arc-framework/src/lib/store/projection/write-back.ts:486"
+    evidence: >-
+      An opened ownerless path can encounter a record created by a peer. `adoption.ts:55`
+      attaches the record and `adoption-existing.ts:24` marks it `write-back`.
+      `write-back.ts:486` requires `arc save` to journal that submission. If an ordinary
+      command stops at the post-batch checkpoint in `submission.ts:85`, the index still
+      marks the edit `write-back`. On retry, `engine-files.ts:118` queues it and
+      `pending-request.ts:8` forces the observed-edit path even if the file is unchanged.
+    rationale: >-
+      The retry submits the accepted bytes again against the pre-acceptance base. A peer
+      update to the same lines can turn the duplicate into a conflict. Apply receipt
+      recovery to opened archive attachments submitted by ordinary commands and assert
+      the submission count after an interrupted attachment.
+    fails: "Closure and propagation for task 2.3 and spec §§ 5 and 9.1."
+
+  - title: "Interrupted adoption read-back can resubmit a later edit it already landed"
+    severity: major
+    locus: "packages/arc-framework/src/lib/store/projection/archive-save-recording.ts:54"
+    evidence: >-
+      When the guard for an accepted creation sees a later edit, it can submit that edit
+      under `arc save` and stage its new observation. If the command stops at the
+      post-batch checkpoint, `recoverArchiveSave` recovers the later receipt but preserves
+      the older observation for an adoption already marked `read-back`.
+      `adoption-read-back.ts:56` uses that older observation as the guard baseline.
+      `unchanged-file.ts:13` excludes adoption entries from its accepted-input check,
+      so the guard sends the unchanged later edit again.
+    rationale: >-
+      Recovery finds the exact receipt and still replays its input. Carry the recovered
+      submission's observation into an existing adoption read-back, and test interruption
+      immediately after the guard's later submission lands.
+    fails: "Behavioral grounding and new failure under spec §§ 6.2 and 9.1."
+
+  - title: "Retirement can refuse after successfully recovering archive adoption"
+    severity: minor
+    locus: "packages/arc-framework/src/lib/store/projection/archive-inspection.ts:44"
+    evidence: >-
+      The new inspection refusal is recorded by `removal-persist.ts:186`.
+      `engine-files.ts:41` adds the opened path back to the write-back walk through its
+      indexed retries, so that walk can recover the receipt and install the file.
+      `removal-persist.ts:167` still returns the refusal captured before recovery.
+    rationale: >-
+      If an adoption is interrupted between the retirement check and persistence,
+      persistence can finish the read-back and still demand a separate `arc save`.
+      Keep the read-only check's hold and judge persistence by the outcome of its
+      leased recovery.
+    fails: "Propagation under team-scale spec § 8 and the inherited worktrees spec § 12.2."
+
+withstood:
+  - "The indexed text shortcut now requires the captured file's identity, modification time, and accepted content. The focused cases exercise interruption on both sides of the link and preserve the late revert."
+  - "Expected-absent archive adoption records the submission before the batch and recovers its exact store receipt before attachment. The focused cases cover direct and ordinary-command recovery with a newer peer version."
+  - "The observation stays in the projection index. Prepared admission still binds one hand-edit put, and command-end cleanup retains copies named by ownerless submissions."
+  - "The Windows notice case alone gets 60 seconds. Its repository setup, reconciliation, and assertions are preserved, and the Windows measurements support the case-specific increase."
+
+verdict: independent source review of 5173717612 through e8b422a177 found three remaining adoption and retirement findings. Exact-head hosted CI and timing acceptance are tracked separately.

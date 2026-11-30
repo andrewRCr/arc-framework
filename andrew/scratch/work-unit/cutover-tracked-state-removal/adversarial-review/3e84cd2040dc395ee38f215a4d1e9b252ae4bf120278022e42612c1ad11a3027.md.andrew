@@ -1,0 +1,199 @@
+```yaml
+findings:
+  - title: D10 deletes the merge-gate recipe while shipped files owned by other members still link to it, and no landing order covers this
+    severity: major
+    locus: D10; § Scope "The merge-gate recipe, whole"; § The per-check sort, ordering hazards (third bullet); § Scope boundary (cutover-documentation line)
+    evidence: >
+      {BASE}/packages/arc-framework/arc/reference/strategies/arc/strategy-work-organization.md:1144 ("a concrete GitHub-flavored
+      recipe ships in [`reference/templates/arc/merge-gate/`][merge-gate-templates]") and :1442 define a link to
+      `../../templates/arc/merge-gate/README.md`. Its `.arc/` copy carries the same link at line 1442.
+      `draft-design.md:251` and `:288` link to `supplemental/setup-merge-gate.md` from "Ship instead of pause", which is not an
+      onboarding offer. `initial-setup/01_verify-and-configure.md:211`, `:321` and `:344` link to it as well, and that is covered
+      by "whatever onboarding offer of it cutover-flip's rewrite leaves".
+      `audit-links.ts` (header) checks every relative link and reference definition in tracked `.arc/` Markdown, and
+      `.github/check-plumbing.yml:8` runs `lint:arc:links` in CI (job lint-typecheck, step arc-links).
+      `init-recipe.json:13-40` installs `strategy-work-organization.md`, so a fresh install would also carry a link to a file the
+      recipe no longer installs. RELEASE-GATES' Must "A fresh install reaches its first commit" tracks exactly this class of
+      failure.
+      The draft gives the retirement of § Auto-Merge Lane to `cutover-documentation`. That member's draft at 6a8ba934cf
+      (`.../cutover-documentation/draft-cutover-documentation.md` § Scope) does not carry § Auto-Merge Lane or the draft-lock
+      move. Both follow-ons depend only on `cutover-flip` (`cohort-storage-cutover.md` § Coordination). The ordering hazards name
+      only the order against the claims table.
+    rationale: >
+      If this unit lands first, deleting the README or `setup-merge-gate.md` turns CI's link audit red, or ships a dangling link
+      in an installed strategy. Two engineers would resolve this differently: one edits the strategy here, against § Scope
+      boundary; the other holds the deletion until `cutover-documentation` lands, an edge that is not recorded. The success
+      signal's search looks only for removed commands, options and keys, so it does not catch this.
+    fails: new failure (a broken seam with an unowned, unordered dependency)
+
+  - title: Items the fold made conditional on cutover-flip are missing from Open and Unknowns, including a likely flip defect deferred past the flip's spec
+    severity: major
+    locus: Planning state, Open (second bullet); § Unknowns and Assumptions, "What cutover-flip's spec takes"; § Scope (write-context classifiers, inert options, merge-gate bullet); § The collapse share (runUserOpen and runUserClose); D6
+    evidence: >
+      Open and Unknowns list only three flip-owed items: the `Context:` footer kinds, `personal/session-context`, and help text.
+      The body carries more conditionals on cutover-flip:
+      (a) the classifiers' shipped callers go "unless cutover-flip's rewrite takes them first";
+      (b) `runUserOpen` and `runUserClose` stay "unless cutover-flip removes those with the workspace";
+      (c) "whatever onboarding offer of it cutover-flip's rewrite leaves";
+      (d) `--pr-url` "is a cutover-flip defect and goes there instead" if the spec confirms it.
+      On (d): `runStoreArchive` ({BASE}/.../lib/work-unit/verbs/archive-store.ts:31-60) reads neither `params.prUrl` nor
+      `params.completed`. It writes only cleared session fields (line 58), so a store-backed archive drops both the PR URL and the
+      Completed date. `completed-index.ts:338-346` reads `meta.prUrl`. The confirmation is left to this unit's spec, which the
+      planning brief says "is approved only after cutover-flip's".
+      Two fold decisions also diverge from the flip draft at 3a1b8d605c, and its buffer carries no entry for either:
+      D6 against "Removing `arc hook-remedy-roadmap-conflict` waits on every live branch's refreshed pre-commit hook" (flip,
+      § The flip change), and D10 against the flip rewriting `setup-merge-gate.md` (flip, § The workflow rewrite, "The
+      planning-lane prose").
+      The help-text fallback ("Help text it declines is this unit's to rewrite") sits only in Unknowns. Unlike the
+      `Context:` kinds, it is not a conditional § Scope item, and the success signal has no criterion for it.
+    rationale: >
+      F5 required the Open list to carry the body's unsettled items. The census added new flip conditionals without adding them
+      there, so the flip, now in create-spec, is not asked about them. One of them is a probable user-visible gap in the flip's
+      store archive, which would surface only after the flip's spec is approved.
+    fails: propagation and completeness (F5's rule does not reach the items the census added); closure partial for F5 and F4's
+      "flip told"
+
+  - title: Shipped prose and source that name the removed ROADMAP options and `arc housekeep check` are missing from § Scope
+    severity: minor
+    locus: § Scope, "The ROADMAP's remaining visible paths" (names only the hooks README text); § Scope, write-context classifiers ("Their shipped callers … `draft-design.md`'s preflight and the quick-reference line")
+    evidence: >
+      `arc/system/workflows/arc/work-unit-lifecycle/integrate-work-unit.md:596`: "only the regenerable arm carries `--regenerate-roadmap`".
+      `arc/reference/strategies/arc/strategy-concurrent-work.md:517`: "`arc status --project --staged --write`". This is a
+      strategy, which the draft gives to `cutover-documentation`.
+      `src/lib/markdown/contracts.ts:154`, reached through `lib/markdown/authority.ts:167` for `.arc/backlog/ROADMAP.md`, returns
+      the remedy "npx arc status --project --staged --write". It is not a capability arm, and § The collapse share does not name it.
+      `arc housekeep check`'s only shipped caller is `arc/system/workflows/arc/supplemental/drain-inbox.md:45` and `:292`
+      (§ Precondition), which the caller list omits. The quick-reference line, `QUICK-REFERENCE.template.md:263`, is
+      `arc plan check` only.
+    rationale: >
+      Each site would still name a removed surface. The success signal's search of `src/` and `arc/` would flag them, so this is
+      residue rather than a gate break. The strategy line repeats the cross-member ordering problem in the first finding.
+    fails: propagation and completeness
+
+  - title: Several planning-grooming crossings are unnamed, including a surviving input schema whose refusal points at the removed command
+    severity: minor
+    locus: § Scope, "The CI planning classifier" ("with its registrations in `handlers/review-request-schema.ts` and `scripts/review-gate/core/register-review-schemas.ts`")
+    evidence: >
+      `scripts/review-gate/policy/routing-schema.ts:111-112`: `LocalReviewRoutingInputSchema`, used by the surviving `arc review
+      local prepare` (`runtime/local-prepare.ts:99`), refuses `surfaceAuthority: "planning-grooming"` with "use arc review
+      planning-grooming resolve instead".
+      `routing-schema.ts:84` keeps `planning-grooming` in `SurfaceAuthoritySchema`, which is registered as `review-routing-facts`
+      v1, strict-current (`:141-145`). `policy/routing.ts:142` keeps the `auto-eligible-planning` arm.
+      Further registrations: `core/review-command-envelope-registry.ts:30`, `core/review-command-mode.ts:12`,
+      `runtime/project-identity-remedy.ts:16`, `command-input-infrastructure-policies.ts:123`, and `lib/cli-help-content.ts:28`
+      and `:176`.
+    rationale: >
+      F1's action was to name the crossings, and the fold names two of about eight. Removing the routing vocabulary value from a
+      registered, strict-current schema needs a decision (keep it or bump the version) that the draft does not record.
+    fails: closure (F1's "crossings named" is partial)
+
+  - title: The sealing guard's caller list leaves out `arc sync`'s seal
+    severity: minor
+    locus: § The collapse share, in-repo implementation bullet ("The guard's callers are …")
+    evidence: >
+      `handlers/sync.ts:83` and `:1357-1361` call `preCutoverBuildSealed` in `resolveSyncRoot` and emit the `store-imported`
+      envelope (`:1380-1384`, `storeImportedRefusal`). `arc sync` survives the flip, which rewires it, and is not a notes writer
+      that leaves with notes sync.
+      The other callers match the list: `in-repo/backend.ts:16`, `errand/identity-transaction.ts:26`, `errand/merge.ts:35`,
+      `handlers/errand.ts:27`, `refusal.ts:62`, `errand/result-common.ts:37`, and the notes writers `commands/user/compact.ts`,
+      `push-fetch.ts` and `save-load.ts`.
+    rationale: The collapse unit would have to edit a surviving handler that F6's list does not name.
+    fails: closure (F6's caller list is incomplete)
+
+  - title: Refusing `arc decompose` options are placed with a Gate B Should, against D1's own Must criterion
+    severity: minor
+    locus: § Scope boundary (cutover-decompose-removal line); § Success signal, first bullet ("outside other members' shares"); D1
+    evidence: >
+      `cli.ts:459`: `--advance-base` ("unavailable when state is off branch"), refused by `handlers/decompose-store.ts:23`.
+      D1 says "Gate B's Musts are what a user, CI, the recipe, or `--help` exposes; internal machinery is a Should".
+      `cutover-decompose-removal` is a Should that "waits until after the deadline" if late. Its draft at 6a8ba934cf
+      (§ Scope) names no CLI options.
+    rationale: >
+      A surface visible in `--help` that refuses on every input is the class this Must unit exists to remove. The success
+      signal's carve-out lets it ship past Gate B if decompose removal slips. The harm is reduced because the option's help text
+      already says it is unavailable.
+    fails: new failure (a contradiction with D1 and the Purpose)
+
+  - title: The D10 file list drops "both copies" and the recipe's footprint outside its own folder
+    severity: minor
+    locus: § Scope, "The merge-gate recipe, whole"; § Success signal (its search scope)
+    evidence: >
+      Before the fold, the scope said "(`arc/reference/templates/arc/merge-gate/CODEOWNERS`, both copies)". The new bullet names
+      only the package paths. This repository holds `.arc/reference/templates/arc/merge-gate/{README.md,CODEOWNERS}` and
+      `.arc/system/workflows/arc/supplemental/setup-merge-gate.md`.
+      Two more references stay: `arc/reference/templates/arc/README.md:15` ("`merge-gate/` — GitHub-flavored auto-merge-lane
+      recipe …") and `src/lib/coupling-audit/surface-classifier.ts:72`, which classifies the template's path.
+      The success signal searches `src/`, `arc/` and `.github/` for commands, options and keys, so it sees neither file paths nor
+      `.arc/`.
+    rationale: Residue that describes a retired recipe as live would outlast the success check.
+    fails: propagation and completeness
+
+  - title: "`arc errand check --local`/`--no-fetch` is said to be unread by the store arm, but that arm reads it"
+    severity: minor
+    locus: § Scope, "Options the store arm never reads"
+    evidence: >
+      `handlers/errand.ts:373-381` passes `localOnly` to `emitErrandCheckResult` on the store arm. At `:441` it suppresses
+      "Remote unreachable — checked local refs only" when `localOnly` is set. `runStoreErrandOverlap`
+      (`lib/errand/store-overlap.ts:24`) takes no `localOnly`, so the network read still happens.
+      The other listed options were traced and are unread by the store arm: `publish-store.ts` (no `lastCompleted`),
+      `teardown-store.ts:28-49` (mode derived from evidence), `commands/active/in-flight.ts:153-156`, and `archive-store.ts`.
+    rationale: >
+      The removal is still justified, since the option does not skip the read its help text promises. But "never reads" is false
+      here, and removing the option changes the warning output.
+    fails: behavioral grounding (true in substance, wrongly stated)
+
+  - title: Planning state's "three to seven times the mark" no longer matches the corrected range
+    severity: minor
+    locus: Planning state, Resolved in draft-design, Boundary bullet
+    evidence: >
+      F8 changed Alternatives to "About 37,000–75,000 changed lines". Against the 10,000-line mark that is about 3.7 to 7.5
+      times. The pass-1 text derived "three to seven" from the earlier 30,000–70,000.
+    rationale: A ratio is left stale after its inputs changed.
+    fails: propagation and completeness
+
+withstood:
+  - >
+    D6's "dormant emitters". The regenerable class is ROADMAP alone: `path-treatment.ts` `PROJECT_DOCUMENT_TREATMENT`
+    `{roadmap: "regenerable"}`, used by the checkpoint through `createCurrentBaseDriftAdapters(...).classifyReconciliation`
+    (`checkpoint-composition.ts:765-772`; `merge-feasibility.ts:57`). Once the window has had each branch take ROADMAP's
+    deletion, no tracked path qualifies, so the `--regenerate-roadmap` emitters cannot fire on a live path.
+  - >
+    The workspace side effect is dormant on the store: `prepareStoreSideEffects` (`lifecycle-store-executor.ts:169-187`)
+    admits only `withdraw-pr`, the worktree scaffold's store arm returns before `runUserOpen` (`worktree-scaffold.ts:135-147`),
+    and only the in-repo archive (`archive.ts:115`, `:229`) yields a `user-close` continuation. Placing `runUserOpen` and
+    `runUserClose` in the collapse share holds.
+  - >
+    The importer claims behind F1's boundary rule hold: `pointer-record.ts` is imported only by `park-resume.ts:70`;
+    `roadmap-regeneration-assert.ts`'s importers are views.ts, the assert script, `commands/rename.ts:21`,
+    `executor-context-status.ts:17` and the remedy library; the remedy library's other importer is `scripts/base/merge-composition.ts`,
+    and remedy application exists only in its `regenerate-roadmap` arm (`:150`); outside the import, only
+    `migrate-layout-build.ts:14-15` (the two constants) and `ref/commands.ts:31` import from it.
+  - >
+    F2's behavior claims hold: `plan check` and `housekeep check` answer `proceed` on the store (`plan.ts:100-104`,
+    `housekeep.ts:58-63`); `--staged` refuses on the store (`views.ts`, `handleStoreProjectStatus`); `resume --here` refuses
+    (`pause-handover.ts:80`); title operands refuse (`user-inbox-remove-store.ts:22`, `inbox-entry-operand.ts:67-68`);
+    `status --conflicts` and `arc editor` refuse only before the flip. The census was spot-checked, not re-derived.
+  - >
+    F5's grounding holds: `ParentTaskIdSchema` (`scanner.ts:10-14`) rejects a numeric third segment, which the segmentation
+    check reports; the hook pattern `^\s*- \[[x ]\]` cannot match backticked markers; `verify-integrity.sh` § 7 checks the same
+    H1 and closing-delimiter shape as `checkMetaFieldBlock`; `policy.ts:217` carries the meta footer kinds; `registry.ts:117`
+    carries the interim `session-context` kind.
+  - >
+    F7, F9, F10, F11 and F12 hold. F7: the ref backend imports exactly `classifyRemoteFailure`, `PASSIVE_REMOTE_INTERACTION` and
+    `DEFAULT_NETWORK_TIMEOUT_MS`. F9: the dispositions name the `strategy-adr-methodology.md:78` categories, and the "anything
+    goes" rule D4 refines is in `spec-storage-contract.md:670`. F10: the readiness lines check out at 9c63a803ae, and
+    `readiness-store.ts:49` keeps `wrong-cadence`. F11: `setup.ts:32` and `:109` write the attribute, and this repository's
+    `.gitattributes:13` carries it. F12 matches RELEASE-GATES' Must line. The F8 table sums are consistent.
+  - >
+    D10's figure of 384 lines is exact (81 + 140 + 163), and nothing in `src/` reads `ci-ok`.
+  - >
+    F4 holds on the draft side (the ADR line now says "once its pending amendment lands"). The cohort record at 6a8ba934cf still
+    carries the superseded lines on the remedy order, `archive.cadence` and "builds first", which is consistent with a pending
+    amendment. This pass cannot confirm the upstream amendment or the messages to the flip and PM. Sibling absences above are
+    observations of the 6a8ba934cf and 3a1b8d605c snapshots only.
+
+verdict: >
+  Scope: fold (fix check, round 1). Runner: independent. Loaded no session files beyond the paths the prompt names. I listed
+  the session scratchpad and its review-inputs directory (file names only) and read no file there other than the named base
+  export and the flip draft. I also read source at 9c63a803ae through `git show`.
+```

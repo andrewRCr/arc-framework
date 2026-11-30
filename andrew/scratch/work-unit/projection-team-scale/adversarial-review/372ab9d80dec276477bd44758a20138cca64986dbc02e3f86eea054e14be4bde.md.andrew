@@ -1,0 +1,100 @@
+You are performing one fresh adversarial-review pass.
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` carry that context; read them only at paths this prompt names.
+
+Repository: /home/andrew/dev/repos/github.com/andrewRCr/arc-framework.projection-team-scale (a git worktree on branch
+`plan/projection-team-scale`). Read-only: do not edit, stage, commit, or run any command that writes to the checkout,
+its refs, a remote, or shared user state.
+
+Rubric:
+- The `task-audit` method at `full` depth: its grounding floor (the `source-grounding` method at `artifact` scope)
+  plus its eight-category analysis, with its severity interpretation. Read both methods before forming any finding:
+  `.arc/system/methods/task-audit.md` and `.arc/system/methods/source-grounding.md`.
+- Gate question: is the task list implementation-ready — every claim it makes about code it will change or build on
+  grounded at source, every task executable as written, and the task list covering the specification's enumerable
+  design (its Proposed Design sections and Success Criteria) completely and faithfully?
+- The task list's structural conventions are defined in `.arc/reference/strategies/arc/strategy-task-list-formatting.md`
+  and `.arc/system/workflows/arc/generate-tasks.md` (§ Finalize the task list); consult them where a finding turns on
+  structure (segments, verifiers, test-first grouping).
+
+Artifacts (paths — read them directly before forming any finding):
+- Artifact under audit: `.arc/active/tasks-projection-team-scale.md`.
+- Upstream chain:
+    - `.arc/active/spec-projection-team-scale.md` — the specification the task list realizes.
+    - `.arc/active/notes-projection-team-scale.md` — the work unit's notes companion.
+    - `.arc/active/meta-projection-team-scale.md` — the work unit's metadata.
+    - The dependency work unit `projection-worktrees`, which has not merged to this branch's base. Its specification,
+      notes, and task list are at commit `8618d5b927` (branch `feat/projection-worktrees`):
+      `git show 8618d5b927:.arc/active/spec-projection-worktrees.md`,
+      `git show 8618d5b927:.arc/active/notes-projection-worktrees.md`,
+      `git show 8618d5b927:.arc/active/tasks-projection-worktrees.md`.
+    - Shipped sibling specifications: `.arc/completed/2026-q4/32_projection-write-back/spec-projection-write-back.md`
+      and `.arc/completed/2026-q4/27_projection-substrate/spec-projection-substrate.md`.
+    - `.arc/reference/adr/adr-035-keep-operational-state-in-repository-refs.md`.
+- Where the code is: the code this task list changes is the dependency's, at commit `8618d5b927`, not this checkout's
+  working tree, which predates it (this checkout lacks dozens of `lib/store/projection/` modules and holds older
+  versions of others). Read code at that commit: either `git show 8618d5b927:<path>` / `git grep <pattern> 8618d5b927 --
+  <path>`, or the extracted read-only copy of that commit at
+  `/tmp/claude-1001/-home-andrew-dev-repos-github-com-andrewRCr-arc-framework-projection-team-scale/770fb888-0190-4d0d-91e5-32d12d08b2a8/scratchpad/pw/`
+  (same tree layout: `packages/arc-framework/src/...`, `packages/arc-framework/__tests__/...`). A difference between
+  this checkout's working tree and `8618d5b927` is not a finding.
+- Key files, not necessarily complete (all under `packages/arc-framework/` at `8618d5b927`):
+  `src/lib/store/projection/` (the projection engine: index schema and file, staging, rendering, swap, read-back,
+  replace guard, adoption, engine start and files, save, status, materialization, refresh, fan-out, sync
+  materialization, rights and protection, lock); `src/cli.ts`; `src/handlers/`; `src/command-input-registrations.ts`;
+  `src/lib/cli-help-content.ts`; `src/lib/cli-help-summaries.ts`; `src/lib/git/worktree-removal.ts`;
+  `src/lib/layout/projection.ts`; `__tests__/integration/store/projection/`; `__tests__/integration/store-ref-*.test.ts`;
+  `__tests__/helpers/store/ref-projection-timing.ts`.
+
+Orientation (paths — read them directly before forming any finding):
+- `.arc/reference/briefs/AGENT-BRIEF.ARC.md`
+- `.arc/reference/briefs/AGENT-BRIEF.PROJECT.md`
+
+Read the complete current artifact and its governing rubric before using prior
+findings. On later passes, re-attack repairs after that read while checking the
+entire artifact for new failures.
+
+Prior findings and fixes:
+None. This is pass one.
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings:
+if the artifact holds up, say that plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the
+artifact is correct, complete, or cleared. Include it only where the absence of a finding
+is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result.
+Do not decide loop state, continuation, or authorization.
+
+Return exactly this report shape:
+
+```yaml
+findings:
+  - title:      # one line
+    severity:   # critical | major | minor
+    locus:      # the specific passage, file, symbol, or diff region at issue
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently
+    fails:      # supplied rubric item it fails, in the review's terms; none with its reason
+
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+
+verdict:        # one line keyed to the gate question; name the runner (author | separation-failure | independent)
+                #   by the source-grounding method's rule, and any session files you loaded
+```
+
+For each finding, include source-grounded evidence. The primary will verify every
+finding against source before acting on it.

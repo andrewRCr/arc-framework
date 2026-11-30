@@ -1,0 +1,79 @@
+findings:
+  - title: Repointing an off backing can publish state before sync
+    severity: major
+    locus: "Draft D1, `storage.backing_repository` comment"
+    evidence: >-
+      On `origin/feat/cutover-flip` at `583e7db566`, `lib/store/ref/designation.ts` retains a configured backing with role
+      `off` while excluding it from `pushes`. When its URL differs from the tracked pointer, `setRefBacking` in
+      `lib/store/ref/remote-backing.ts` calls `leaveRefSource`. The probe exercised a clone with no publisher and an old
+      backing set to `off`. `resolveLeaveSource` took the retained tracking view, and `copyLastSourceView` called
+      `atomicMigrationPush` with a personal-state ref before the designation switched.
+    rationale: >-
+      A user can follow the draft's instructions and publish retained state during `arc store remote backing push`,
+      before running `arc sync`. The comment needs to distinguish first designation from repointing an existing backing.
+    fails: "Behavioral grounding and new failure."
+
+  - title: The partial-protection exception preserves obsolete notes transport
+    severity: major
+    locus: "Draft D3 after statement 6, D4 ADR-021 row, and Cohort-record edits"
+    evidence: >-
+      ADR-021's 2026-05-31 amendment describes the retained goal as a notes-synced inbox entry.
+      D3 says the listed clauses stand under partial protection, and D4 gives that passage no separate transport
+      amendment. On the flip ref, `prepareHandlerErrandAdoption` in `handlers/errand-entry-storage.ts` selects the store
+      path and `removePartialOrigin` in `lib/inbox/partial-origin.ts` removes a stored entry by qualified ID and version.
+      A probe confirmed that partial adoption kept the entry in the inbox and passed that stored ID and version to
+      terminal settlement. ADR-035 items 3 and 8 move inboxes to the store and retire notes across protection modes.
+    rationale: >-
+      The planned amendment preserves the correct inbox-retention rule but leaves the same passage's transport
+      instruction intact. The ADR and register need to distinguish the retained goal from the retired notes mechanism.
+    fails: "Closure and propagation."
+
+  - title: The doctrine register still promises a lifecycle and description for partial Errands
+    severity: major
+    locus: "Draft Cohort-record edits and `cohort-state-storage.md:343`, doctrine row"
+    evidence: >-
+      The repair qualifies the Accepted ADRs row at line 345. The doctrine row at line 343 still says the rewrite gives
+      an Errand a lifecycle location where its description projects, and the draft's only planned update to that row
+      concerns criterion 3. On the flip ref, `prepareErrandAdoption` produced a description move for full protection
+      and only a queue mutation for the partial fixture. `openOrdinaryErrand` also provisioned the partial fixture
+      without an Errand identity.
+    rationale: >-
+      The two register rows would give the strategy rewrite and its closeout different acceptance criteria. The
+      full-protection boundary needs to reach the doctrine row as well as the ADR row.
+    fails: "Propagation and completeness."
+
+  - title: The flip handoff leaves conflicting cohort nesting instructions
+    severity: major
+    locus: "Draft D4 ADR-024 row and scope boundary, with `spec-cutover-flip.md` §§ 8.6 and 8.16"
+    evidence: >-
+      On the inspected flip head, both copies of `reference/briefs/AGENT-BRIEF.ARC.md:48` still locate nesting in the work
+      unit's `Cohort` field. Both copies of `reference/templates/arc/work-unit/template-cohort.md:8` name `Parent` as the
+      nesting record but require agreement from each member. The probe of `checkCohortParent` with
+      `observeOpenMembers` admitted the Parent change with no members or only a completed member and refused it with a
+      mismatched open member. The draft assigns briefs and templates to the flip, and neither correction is present
+      in those files at the inspected head.
+    rationale: >-
+      The ADR wording now has the right boundary, but the handoff has yet to close the governing prose gap. A reader
+      can still infer that a memberless subcohort has no nesting authority or that a Parent change requires rewriting
+      completed members.
+    fails: "Closure and propagation."
+
+  - title: Statement 6 names the inbox planner as the record lifecycle actor
+    severity: minor
+    locus: "Draft D3, source attribution after the six statements"
+    evidence: >-
+      `prepareErrandAdoption` in `lib/inbox/errand-adoption.ts` prepares inbox and queue mutations.
+      `openOrdinaryErrand` in `lib/errand/open.ts` selects the identity-free partial start, and
+      `settlePartialErrandAtRuntime` in `lib/errand/partial-settle-runtime.ts` settles partial occupancy.
+      In the partial-open probe, provisioning received a null identity and neither identity port was called.
+    rationale: >-
+      The cited inbox planner explains why the description stays absent, while the open and settlement actors
+      establish the claim that a partial Errand has no stored lifecycle.
+    fails: "Behavioral grounding under the Name the actor rule."
+
+withstood:
+  - First backing designation set the push role without publishing. On the normal sync path, `runStateLeg` pulled before calling `store.push()`.
+  - The unchanged-base close omitted the landing capture only with matching Errand, local base, and pinned origin base tips. Either mismatch reached merged-PR proof.
+  - Queue operations worked independently of protection mode. The promotion probe recorded the same-UID role write before branch and marker settlement and recovered the cut from store history.
+
+verdict: The approved fixes do not fully hold at fold scope for `e81a56fcf6..087c949e04`. Runner independent. Session files loaded none.

@@ -1,0 +1,117 @@
+```yaml
+findings:
+  - title: No task asserts the removal leg of spec § 9.2 test 10, which Success Criterion 6 requires
+    severity: minor
+    locus: tasks-projection-team-scale.md Task 2.4, third test bullet ("(§ 9.2 test 10)"); Tasks 3.3.b and 3.3.c test lists
+    evidence: >
+      Spec § 9.2 test 10 reads: "the next start rebuilds it, an opened file holding an edit is withheld, named, and
+      refused over by the removal check and the persist and release steps, and an unedited one is laid read-only
+      again". Spec Success Criterion 6 says "Each perturbation test of § 9.2 asserts its state, then succeeds after its
+      repair". Task 2.4's test keeps the withheld, named, and laid read-only legs and the repair. It drops "refused over by
+      the removal check and the persist and release steps". None of the eight test bullets in 3.3.b and 3.3.c covers a
+      file withheld after a lost index, and 3.5's scenario does not either. The withheld refusal itself ships with the
+      dependency (tasks-projection-worktrees.md at 8618d5b927, Task 2.1: "would-refuse ... a file or aside copy withheld
+      (1.5)"). Spec § 12 has that unit land before this one starts, so the leg can be asserted in 2.4 or in 3.3.
+    rationale: >
+      Each perturbation test exists to prove its state end to end. As the tasks are written, test 10's removal state is
+      never asserted in this unit's tests, so Success Criterion 6 cannot be checked against test 10 at verification.
+      The behavior relies on shipped dependency code, so the risk is low and the fix is one leg: add the removal check
+      answering `persist-would-refuse` over the withheld opened file, and the persist and release steps refusing over
+      it, to 2.4's test, or as a 3.3.b/3.3.c bullet.
+    fails: Coverage fidelity to spec § 9.2 and Success Criterion 6 (task-audit missing acceptance criteria; a marginal gap where completion is still inferable)
+
+  - title: Two test migrations scheduled at 2.2 end in the re-lock, which only lands at 2.3
+    severity: minor
+    locus: notes-projection-team-scale.md § Test migrations, the rows for save.test.ts's "protects another person's archived %s and lands the same correction for its owner" and "leaves failed archived admission for explicit save…"; Task 2.2.a's migration bullet, which defers to those rows
+    evidence: >
+      The first row reads "At 2.2 it moves: ... the owner opens the changed file, which `arc save` lands read-only and
+      unmarked". The second reads "At 2.2 it moves: ... and `arc save` re-locks it". Clearing the opened mark is 2.3's
+      work: 2.3.a ("then the mark cleared") and the spec's re-lock term ("laying an opened file read-only again and
+      clearing its mark"). At 8618d5b927, `saveProjectionChanges` (save-changed.ts) clears only changed marks, and no
+      code before 2.3 clears an opened mark. Both rows must move at 2.2 (2.2.a ends the archive walk that bob's refusal
+      and the save-time adoption rely on). As written, though, their closing assertions fail until 2.3 lands. Other rows
+      handle this split explicitly ("their later legs, which rest on where 2.3's re-lock runs, are re-checked there").
+    rationale: >
+      An implementer who writes these two rows as stated at 2.2 gets red tests until 2.3. They then have to defer the
+      legs or pull 2.3's mark clearing forward. Another implementer would split the legs. The impact is small:
+      `test:integration` and `test:store` run only at the merge gate (.arc/system/arc-checks.yml at 8618d5b927), so no
+      task's commit gate fails. Still, the migration plan carries a hidden 2.2→2.3 dependency. Fix: end
+      each row's 2.2 form at "lands read-only" or "adopts it, writable and opened", and add the unmarked or re-lock leg
+      at 2.3.
+    fails: Ordering and dependency risks / test strategy (task-audit; migration scheduled before the code its final assertion needs)
+
+withstood:
+  - >
+    Task 1.3.b's staging inventory is complete at 8618d5b927. The only callers of `stageRecordFile` or
+    `stageRenderedRecordFile` in src are read-back.ts (`installWriteBack`), checkout-drawing.ts, ownership-install.ts,
+    replace-guard.ts (`restage`), and materialization-file.ts. staging.ts:68 is the only `chmod` under
+    lib/store/projection, so spec § 2.1's "one place sets a staged file's mode" holds. Refresh, fan-out visits
+    (fan-out.ts → `root.refresh` → `prepareCurrentFile`), spawn, rebuild, and `arc sync` all reach
+    `prepareMaterializationFile`. Task 1.4's renderer-caller list (staging.ts:44, materialization-file.ts:57,
+    conflicted-refresh.ts:47) is also complete, and each caller holds the path.
+  - >
+    The opened mark survives every write-back, swap, refusal, and recovery path. All entry rebuilds in write-back.ts,
+    swap.ts (`renderedEntry`, the planned entry), aside-copies.ts, checkout-drawing.ts, withheld.ts,
+    `completeAdoptionRecording`, `resumeAdoptionReadBack`, and `reconcilePath` spread the prior entry. The only fresh
+    record-entry constructions on archived paths are the ones 1.1.c names (`recordAdoptionAcceptance`,
+    `attachExistingProjectionFile`) plus `projectionEntryForRecord`, which 1.1.c's moved-path and reused-path legs
+    address (`prepareMaterializationFile`:53 builds the arriving entry fresh). `refuse` (adoption.ts:125) spreads a prior
+    ownerless entry.
+  - >
+    Task 1.1.a's list of code that reads an ownerless entry's `refused` is complete: status.ts `snapshot` (via
+    `readRecordedProjectionStatus`), adoption.ts:35 `reportWithheld`, and adoption.ts:113 `reconcileAbsentAdoption`.
+    Every ownerless construction in src (materialization.ts:140, stub-mint.ts:44, adoption.ts `refuse`) carries a
+    refusal. `decodeHeader` already answers another format as `other-format`. materialization.ts:62 holds the only
+    `format: 2` literal in src, and fan-out.ts:76/88 and engine-end.ts skip a non-index read.
+  - >
+    Task 2.2.a's inventory of save-only reads is complete by grep of `mode === "save"`, `verb === "save"`, and
+    `loadProjectionGroups(` across src: start-observations.ts:39–40, engine-files.ts:50/53, and save-changed.ts:44.
+    engine-start.ts:84 (recovery), save-resolution.ts:33 (`--resolve` lookup), and engine.ts:107 (`historyRetryInput` →
+    `retryEndedItemHistory`) are retained. refresh-rebuild.ts:12 loads "all" only on a `state-unresolvable` rebuild, for
+    every verb. Every other reader loads "walked" or one path's group, so a no-change `arc save` reading no unmarked
+    archive partition is achievable. The `changed` mark that 2.2.a stops clearing in unread partitions is read only by
+    selection (which excludes `completed/`), `markOwnWrites`, `movedProjectionChanges`, and edit observation, which only
+    sets it.
+  - >
+    Task 1.3's Note ("save verb on the command's own checkout's root") and its Approach ("whether the staging belongs to
+    `arc save`'s landing") can be read two ways for a clash drawn into, or a refresh of, an opened file inside
+    `arc save`. I traced both. A file holding an unlanded edit is in `root.unsent` and is not restaged by the refresh
+    (refresh.ts:133). A clash laid read-only is laid writable again under 2.3.c's "any take-in answer but `no-edit` and
+    `taken-in`". The final states converge.
+  - >
+    Task 3.1's mechanism holds. With every group loaded, `readProjectionIndex` catches `ProjectionPartitionMismatch`
+    from `loadProjectionGroups` and returns `unusable` with the header (index-file.ts:113–117), inside
+    `restoreSyncProjection`'s `withProjectionFanOutLock` callback, so the lock's `invalidatePartition` deletion is never
+    reached. `materializeProjectionRoot` with `index: null` withholds a file whose stamp does not match its bytes
+    (`rebuildBasis`, materialization-file.ts:76–88), which is what 2.4 and 3.1 rely on.
+  - >
+    The test-migration notes were re-swept at 8618d5b927. Every named test exists. The format literal sites match
+    (index-file.test.ts:41's missing-fields case correctly keeps the constant). The renderer-calling tests match
+    (record-render, render-overlap, stale-entry-conflict, marker-parse, protection-round, admission-conflict-token,
+    timing-archive). No unlisted projection suite writes a staged archived file in place:
+    store-ref-projection-admission-containers writes under backlog/, and refresh-archive, refresh-rebuild,
+    index-loading, and the `--resolve` completed-owner case read only.
+  - >
+    Notes § The scale benchmark's fixtures matches source. A4's 14.57/14.64, 107.40/106.91, and 31.79/32.04 ms medians,
+    the −0.27/+1.49/−1.09 ms paired differences, and the 17.94/19.77 ms repeat are in notes-projection-worktrees.md at
+    8618d5b927. The 20/145/45 ms start budgets are in `projectionPerformanceBounds` (timings.ts:23–27). The cited
+    `440a357141` carries A4's spec text unchanged from A4's commit `43a4ade5c0`.
+  - >
+    Codebase drift past 8618d5b927 is already handled by 1.1's Note and 3.3.a. The local `feat/projection-worktrees`
+    head 69deff1e03 (2026-11-12) extracts `inspectProjectionAdoption` (adoption-verdict.ts) and an adoption intent. Its
+    verdict answers `existing`, `new`, or `refused` without writing, which is the read-only verdict 1.2.c and 3.2
+    assume. bb28370847 changes spec-projection-worktrees.md only to mark A1, A2, and A4 revalidated, which spec § 12's
+    cite-by-section rule absorbs.
+  - >
+    Structure follows strategy-task-list-formatting and generate-tasks § Finalize. The slice segments run 1–2 and 3,
+    with their verifiers 2.6 and 3.5 as the last parents of their closing phases, each requesting `arc check segment`.
+    Preamble order, test-first markers and indentation, the terminal 4.1, and flat root-indent Success Criteria are all
+    correct. Every spec Success Criterion maps to a task-list criterion and a task.
+
+verdict: >
+  Implementation-ready apart from two minor gaps. Its claims about the code it changes hold at source at 8618d5b927.
+  The tasks cover spec § 1–§ 13 and Success Criteria 1–12, except § 9.2 test 10's removal leg. Two 2.2 test-migration
+  rows need 2.3's re-lock. Runner: independent. Files loaded under .arc/user/: the review prompt
+  (.arc/user/andrew/projection-team-scale/adversarial-review/45182387….md) and the prior loop's three reports it names
+  (f441c0f8….md, f6674e1e….md, b735ad93….md). No session notes or working memory were loaded.
+```

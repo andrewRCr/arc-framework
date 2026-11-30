@@ -1,0 +1,153 @@
+```yaml
+findings:
+  - title: "§ 4.10's new holder definition admits more than the cohort's members: `observeAllHoldings` counts subcohort documents and the members of a subcohort, so the rule is weaker than the invariant it says it carries"
+    severity: major
+    locus: >
+      § 4.10, after-version lines 459-465 ("a slug that is not the current name of a holder of that cohort, live or
+      completed" … "Holders are the store's (`observeAllHoldings`, `lib/store/kinds/cohort/check-support.ts`)").
+      These lines conflict with lines 449-450 ("are a subset of its derived membership") and line 472 ("as the hook
+      refuses the next commit that stages the record today"). Also § 16, lines 1649-1650 ("carrying
+      `strategy-work-organization.md`'s cohort-consistency invariant onto the store"), and § 7.6, lines 639-643, which
+      has no case for either widening.
+    evidence: >
+      - `observeAllHoldings` (`check-support.ts:91`) goes through `observeHoldings` (l.95-108). That adds every
+        work-item meta's `Cohort` path, and also every cohort document whose `Parent` is non-null as a
+        `field: "parent"` candidate (l.103-105).
+      - `resolveCandidates` (`holdings.ts`, about l.56) splits a member's `Cohort` path into all of its segments.
+        `observeCohortHoldings` (l.42-48) then records a holding for every segment that resolves to the target
+        (`holdingResolution`). So a work unit with `Cohort: A/B` is a holder of `A`, and a subcohort document `B` with
+        `Parent: A` is also a holder of `A`, under its own name `B`.
+      - The hook the rule replaces counts direct members only:
+        - condition (c) in `checkCohortConsistency` (`lib/active/cohort-consistency.ts:261-271`) uses `membersByDir`,
+          keyed by the exact field value;
+        - `liveMembersByDir` comes from `buildCohortMembership` (`lib/work-unit/lifecycle-membership.ts:32-41`), keyed
+          by exact field;
+        - the store arm (`scripts/validate-cohort-consistency.ts:177-184`) is also keyed by exact field.
+      - The strategy agrees with the hook:
+        - "Membership comes from each WU's `Cohort` field" (`strategy-work-organization.md` l.319-320);
+        - "A WU's `Cohort` value names the one grouping whose … per-member partition it lives under" (l.351);
+        - an orphan is a section whose WU was "renamed or removed" (l.324-325).
+      - Concrete case, arm 2 ("In-cohort WU → sub-cohort … Name preserved", strategy l.386-387; decomposition
+        placement kind `subcohort`, `lib/decompose/cohort-scaffold.ts:32-33`). The origin's `` ### `origin` `` section
+        in the parent record is an orphan to the hook. Under § 4.10's rule it matches the new subcohort document, which
+        is named `origin` and whose `Parent` holds the parent, so the rule admits it permanently.
+      - A section in `cohort-state-storage.md` for a member of `state-storage/storage-cutover`, such as
+        `cutover-flip`, would likewise admit.
+      - No tracked record is affected today. Every section heading in every tracked cohort record matches a meta whose
+        `Cohort` names that cohort exactly (checked at HEAD), so the impact is on future edits.
+    rationale: >
+      The S2R3-5 fix grounded "holders" in a function built for retention and removal. For those purposes subcohorts
+      and nested members rightly count: `checkCohortRemoveHoldings` uses the same function. For member sections they
+      should not. The spec says the rule carries the strategy's invariant and matches the hook, but as written it admits
+      sections the strategy calls orphans, on a shipped decomposition arm.
+
+      Two competent engineers would build different rules: one calls `observeAllHoldings` as cited, the other filters
+      it to direct work-unit holdings.
+
+      Correction: define holders as `field: "cohort"` holdings whose leaf segment resolves to the cohort (still across
+      former paths). Otherwise, state that subcohorts and their members count, and amend the subset claim and § 16 to
+      match. Either way, add § 7.6 cases for a subcohort-named section and a nested member's section.
+    fails: "behavioral grounding (the cited function does not compute the membership the rule names); new failure (an unenforced invariant: weaker than the hook check it replaces, introduced by the S2R3-5 fix)"
+
+  - title: "The hand-edit-only rule keeps a remedy and a test case that no hand edit can reach: 'settle that membership in the same batch'"
+    severity: minor
+    locus: >
+      § 4.10, lines 461-462 ("with the remedy to remove or rename the section or to settle that membership in the same
+      batch"); § 7.6, line 640 ("or in a batch that makes the slug a holder").
+    evidence: >
+      - Every hand edit is a single-record batch:
+        - `prepareStable` (`lib/store/projection/submission.ts:63-65`) builds `writes: [plan.result.mutation]` with
+          `provenance.verb` set to `write-back` or `save`;
+        - `BatchInputSchema`'s refinement (`lib/store/write.ts`, about l.76-84) refuses a projection admission that is
+          not "its one bound hand-edit content put";
+        - `submitProjectionBatch` throws unless exactly one write results;
+        - `write-back.ts:153` and `submission.ts:64` are the only builders of hand-edit provenance.
+      - The spec says the same at § 8.6, lines 839-840 ("each edited file persists as its own write"), as does
+        `spec-projection-worktrees.md` § 12.2 step 2.
+      - A membership change is a separate record: the meta's `Cohort` field, which is hand-editable and outside
+        `meta.verb-owned-field`.
+      - Verb batches, which could carry both, now pass the rule entirely (§ 4.10, line 459).
+    rationale: >
+      The before-version's rule checked every write, so a verb batch could settle membership alongside the cohort
+      record. The S2R3-2 scoping removed that path but kept the clause. A refused user is now pointed at a remedy they
+      cannot take, and § 7.6's case could only be exercised by a synthetic multi-write batch with `save` provenance,
+      which no production path emits.
+
+      Correction:
+      - remedy: remove or rename the section, or first make the slug a holder by saving its meta, then retry;
+      - § 7.6: restate the case as that sequence.
+    fails: "new failure (a remedy the scoping made unreachable); propagation (contradicts § 8.6's one-write-per-file statement)"
+
+  - title: "'Such a section … refuses the record's next hand edit' is false when the other holder's current name is the old name"
+    severity: minor
+    locus: >
+      § 4.10, lines 469-472 ("`arc rename` rewrites a member's heading … only where no other holder shares the old name,
+      and otherwise suggests the edit … Such a section, like one a removed member left, refuses the record's next hand
+      edit").
+    evidence: >
+      - `planRenameMemberHeading` (`lib/store/rename-member-heading.ts` at `origin/main`) treats another entry as
+        sharing the old name when `entry.reference.owner.name === input.source`, or when one of its aliases matches. It
+        returns `rewrite: false` whenever such an entry holds the cohort.
+      - In the current-name case, for example an archived member and a live member both named `foo`, the kept
+        `` ### `foo` `` matches the other holder's current name, so under § 4.10's own current-name rule it admits.
+      - It refuses only in the alias case, where the other holder was formerly named `foo`.
+    rationale: >
+      The consequence is stated for both suggest-only cases, but it holds only for the alias case. An implementer or
+      test author following the sentence would expect a refusal the rule never produces.
+
+      Correction: say the kept heading refuses only where no remaining holder's current name is the old name, and is
+      otherwise attributed to that holder.
+    fails: "behavioral grounding (the claim holds in one of the two subcases the planner produces)"
+
+withstood:
+  - "S2R3-1 closes:"
+  - "- `ParentTaskIdSchema` (`scanner.ts:10-14`) rejects a numeric third segment. `parseTaskBody` applies it to parents and subtasks, and `MARKED_CHECKBOX_BULLET_RE` brings unbackticked markers into scope."
+  - "- `checkTaskListSegmentation` is registered through `checkTaskListRecord` → `registration.ts`. `diagnosticIdentity` reduces `task-list-malformed` to its code, which is the stated exception."
+  - "- `validate-meta-spec.ts`'s five validators map onto `meta.field-block`, `meta.design-entry`, `meta.stage`, `meta.cohort` and `meta.prepare-tasks`."
+  - "- § 1.1, § 8.14, § 17.2, the tracked-state-removal draft (l.59-63) and the cohort register's row (l.131) agree. No 'moves it' remnant or § 17.3 residual remains."
+  - "S2R3-2 closes at its locus:"
+  - "- `HAND_EDIT_VERBS` is `[write-back, save]`. `deriveWriteCheckWriter` maps those to hand edits. `checkTaskListClose` and `checkMetaVerbOwnedField` return early for verbs, and `checkCohortDocument` receives the writer."
+  - "- `terminalFanout`'s `recordPut` is a verb (`decompose`) write. Its `` ### `origin` decomposition fan-out `` heading falls outside `memberSlugs`' exact-heading regex."
+  - "- An at-cap cut does leave an orphan that the parent record's next hand edit trips on, and neither § 8.8 nor § 9.9 mentions it. I did not count this as a finding: the strategy expects orphans to be caught and then fixed, and the hardening cohort's representative-cut properties do not cover cohort sections. The Owner may still want § 9.9 to say whether removing the orphan counts as post-transition repair."
+  - "S2R3-3 closes. § 1.3 (l.141-142) and § 12 (l.1422-1424) agree, and no other passage keys the descent on the guard's merge. A checkout that descends from the tooling's merge but has not been rebuilt meets the self-hosting stale-build refusal."
+  - "S2R3-4 closes. § 10.6 now reads: comparison, then branch deletion, then the checkout's steps, then re-application, then confirmation. § 10.7, § 11, § 13.1 and perturbation 6 agree."
+  - "S2R3-6 closes:"
+  - "- § 15 (l.1592-1594) matches § 10.7 (l.1388-1389). The persist step's refusal over a withheld file is grounded in `spec-projection-worktrees.md` § 2.5 and § 12.2, step 2."
+  - "- § 13.1 and § 17.3 now name the Owner's check, and § 9.1 adds the close's two refusals."
+  - "- § 16's placement matches register row 307's fate ('content rules that move into a record-family parser')."
+  - "- § 1.2's list leaves out the load seal, which the prior finding named. 'The window's machinery' and § 1.3 still cover it, so I did not count it."
+  - "'No cohort record in this repository has such a section' still holds under the current-name rule: every member-section heading in every tracked cohort record matches a meta whose `Cohort` names that cohort."
+
+verdict: >
+  Fix check, fold scope.
+  - S2R3-1, S2R3-3, S2R3-4 and S2R3-6 close.
+  - S2R3-2 closes but leaves an unreachable same-batch remedy (minor).
+  - S2R3-5 settles the former-name question but grounds 'holder' in `observeAllHoldings`. That admits subcohorts and
+    nested members, which weakens the invariant the rule claims to carry (major), and its suggest-only consequence is
+    overstated (minor).
+
+  Runner: independent. The prompt carried the fold account's change summary ("all six fixed"); I treated it as a claim
+  and checked each fix at source.
+
+  Author-side session files loaded: none (no SESSION-NOTES or WORKING-MEMORY).
+
+  Files opened under `.arc/user/`:
+  - the prompt a745772d…;
+  - the prior report c52f4609…;
+  - both kept versions, a63c29e2… and aba39f99…, via `diff`, with the after version read through the byte-identical
+    `.arc/active/spec-cutover-flip.md` (`cmp`).
+
+  Coverage:
+  - read in full: the after spec, the version diff, the prior report, source-grounding, and both briefs;
+  - read in part: the strategy (l.310-330, 366-410), the tracked-state-removal draft (l.44-72, 135-160),
+    `spec-projection-worktrees.md` (l.410-422, 500-512, 578-602), the decompose-core-hardening cohort (l.60-72),
+    `spec-seam-decomposition.md` (l.1550-1558), and `decompose-work-unit.md` (l.40-120);
+  - grep only: the window-tooling draft, `cohort-state-storage.md`, `cohort-storage-cutover.md` (plus its diffs against
+    `9187e643ad`), and the design draft;
+  - not opened: the in-repo-removal draft, which the fold does not touch.
+
+  Limitations:
+  - The window-tooling unit's specification is not readable here, and its draft (`a61e24716a`) and the cohort record's
+    `_Exposes:_` predate the § 1.3 contract items, as the prompt declares. § 9.1's close cases and § 1.3's descent
+    condition therefore rest on that unread specification.
+```

@@ -1,0 +1,202 @@
+You are performing one fresh adversarial-review pass.
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` carry that context; read them only at paths this prompt names.
+
+Rubric:
+Gate question: do the approved fixes to this specification hold? Attack only what the fixes changed, on four axes:
+- closure: does each fix resolve its finding?
+- behavioral grounding: `.arc/system/methods/source-grounding.md` at `fold` scope, probe-backed
+- propagation and completeness: the same method's sweep
+- new failure: did a fix introduce a defect?
+
+Artifacts (paths — read them directly before forming any finding):
+- The artifact, two kept versions: before, `git show aa74a56ea0:.arc/active/spec-cutover-documentation.md`; after, the settled
+  artifact at `542532c13b`, `.arc/active/spec-cutover-documentation.md`. Compare with
+  `git diff --word-diff aa74a56ea0 542532c13b -- .arc/active/spec-cutover-documentation.md`.
+- Upstream chain: `.arc/active/draft-cutover-documentation.md`, which the specification crystallizes;
+  `.arc/backlog/planned/state-storage/storage-cutover/cohort-storage-cutover.md`; and
+  `.arc/backlog/planned/state-storage/cohort-state-storage.md`, whose storage-coupling register has a documentation row
+  for doctrine and one for Accepted ADRs
+- Key files, not necessarily complete:
+  - `.arc/reference/adr/` and `.arc/reference/strategies/` (shipped strategies also live under
+    `packages/arc-framework/arc/reference/strategies/arc/`)
+  - `.arc/reference/strategies/arc/strategy-adr-methodology.md`
+  - `.arc/reference/strategies/project/strategy-storage-evolution.md`
+  - `.arc/reference/PROJECT-PRD.md`, `.arc/reference/TECHNICAL-OVERVIEW.md`, `README.md`
+  - `.arc/reference/templates/arc/work-unit/spec/template-spec-detailed-rfc.md`
+  - `packages/arc-framework/init-recipe.json`, `packages/arc-framework/src/commands/join.ts`,
+    `packages/arc-framework/arc/system/arc-config.yml`
+
+The checkout is this repository before the cutover. The work under design builds after the cutover lands, and the
+specification calls that change "the cutover". The cutover and the other branches it meets are present as
+remote-tracking refs; read them with Git (`git show <ref>:<path>`, `git grep <pattern> <ref> -- <paths>`):
+- `origin/feat/cutover-flip` at `06c77c443a` (the cutover; its specification is `.arc/active/spec-cutover-flip.md`)
+- `origin/feat/projection-team-scale` (the change that lays the archive read-only;
+  `.arc/active/spec-projection-team-scale.md`)
+- `origin/plan/cutover-tracked-state-removal` (`.arc/active/spec-cutover-tracked-state-removal.md`)
+- `origin/plan/cutover-notes-removal` (`.arc/active/spec-cutover-notes-removal.md`)
+- `origin/plan/cutover-decompose-removal`
+
+A claim marked ‡ in the specification depends on the cutover's landed head. Check it at the cutover's ref above. The
+specification records decisions the Owner has approved. Judge whether they hold; do not treat an Owner approval as
+evidence that they do. Nothing in `docs/` is in scope, and it is deliberately stale.
+
+Orientation (paths — read them directly before forming any finding):
+- `.arc/reference/briefs/AGENT-BRIEF.ARC.md`
+- `.arc/reference/briefs/AGENT-BRIEF.PROJECT.md`
+
+Read the complete current artifacts, their upstream chain, and the four-axis rubric.
+Derive the change from both kept versions of each touched artifact, then check the
+findings' approved actions and the listed corrections and other approved changes
+against that diff. Attack the change in its whole-artifact context for closure,
+grounding, propagation, completeness, and new failure. The change, not the account,
+is the search frontier. If kept versions are unavailable, scope from the account
+alone and state that limitation in the report.
+
+Prior findings and fixes:
+The pass's findings as reported:
+
+findings:
+  - title: A handoff that reached the remote can stay pending on every retry
+    severity: major
+    locus: "§6, Locus and handover, and §9’s check of Person-to-Person Task Handoff"
+    evidence: >-
+      At `04b200fd2f`, `strategy-team-coordination.md:111–114` and `session-handoff.md:84–91` require `state.push.result` to be `success` before the sender confirms transfer and releases the checkout. In `packages/arc-framework/src/handlers/sync-state-leg.ts:75–83`, a push with every family already current yields `noop`. The store conformance case in `__tests__/helpers/store/suite-sync.ts:70–79` expects exactly that on a second push. The same result can also arise with no publication destination, through `src/lib/store/ref/push.ts:105–110`.
+    rationale: >-
+      If the remote accepts the transfer and the sender loses the response, retrying against the now-current remote cannot produce the required success without another change. Checking only that the cutover rewrote the passage preserves this failure. The task list needs a recovery condition that can verify this particular owner and handoff on the intended remote. Accepting every `noop` would also clear a local-only transfer.
+    fails: "Design-audit failure handling and source-grounding of the handover procedure."
+
+  - title: The scope excludes workflow and template edits that §6 requires
+    severity: major
+    locus: "Non-Goals lines 47–50, §1 lines 78–80, and §6 lines 276–287"
+    evidence: >-
+      The exceptions allow three unlinked workflow phrases and one contributor-template sentence. §6 additionally requires link edits in `01_verify-and-configure.md`, `setup-merge-gate.md`, and `merge-gate/README.md`. At `04b200fd2f`, `01_verify-and-configure.md:208,212,316,336` uses the same heading reference for the retiring lane and the surviving draft lock. On `origin/plan/cutover-tracked-state-removal`, `spec-cutover-tracked-state-removal.md` §2.4 removes the setup workflow and recipe README, while D10 keeps the lock.
+    rationale: >-
+      A task author following the scope can leave live lock instructions pointing to a deleted heading. One following §6 must edit explicitly excluded files, some of which may already be gone. Name the link edits as exceptions wherever their source files still exist, and require the surviving lock instructions to resolve in either landing order.
+    fails: "Spec-review coherence and binding completeness of the inventory and acceptance check."
+
+  - title: Naming a removal in a personal capture does not put it before the receiving unit’s gate
+    severity: major
+    locus: "§5 lines 259–261 and §8 lines 337–341"
+    evidence: >-
+      At `04b200fd2f`, `activate-work-unit.md:28–41` checks the invoking identity’s personal captures and the unit’s inbound entries. `packages/arc-framework/src/lib/inbox/lists.ts:32–39` resolves `personal` against `context.identity`. The upstream `draft-cutover-documentation.md:222–228` calls for the notes amendment before task generation and the tracked-state amendment before activation. The sibling specifications still assign these documentation changes back to this unit in notes-removal D6 and tracked-state-removal D10.
+    rationale: >-
+      A capture held by the documentation author can name the right unit and remain invisible to a different person generating its tasks or activating it. Returning the item at documentation landing can occur after either deadline. Specify how the item reaches the receiving unit’s inbound list or how the receiving planner acknowledges it by the applicable deadline.
+    fails: "Design-audit failure handling and spec-review binding completeness against upstream D5."
+
+  - title: The ADR table classifies a change in removal authority as an unchanged decision
+    severity: major
+    locus: "§4 rule 2 and the ADR-035 item 7 row at line 230"
+    evidence: >-
+      `adr-035-keep-operational-state-in-repository-refs.md:227–231` reserves removal of routed entries to the owner’s sessions. At `04b200fd2f`, `spec-seam-locus.md:1487–1490` explicitly lets anyone remove a backlog stub’s entry, and `packages/arc-framework/src/lib/inbox/admission.ts:36–40` implements that distinction. `adr-040-accept-adrs-when-their-work-merges.md:67–70` requires supersession for a changed decision. The RFC assigns rule 2 and names no successor.
+    rationale: >-
+      For the same backlog entry, the Accepted rule forbids a collaborator’s removal and the shipped verb permits it. An amendment about how storage works cannot tell readers which Accepted decision now grants that authority. Separate the authority change from the row’s mechanism corrections and identify its governing record or use §4’s Owner route.
+    fails: "Design-audit system coherence and Goal 3’s requirement to identify what decides in place of a contradicted ADR."
+
+  - title: The closing ADR read can bypass two unrecorded changes to the shared Errand contract
+    severity: major
+    locus: "§4 lines 233–239 and §8’s storage-cohort register update"
+    evidence: >-
+      At `04b200fd2f`, `spec-storage-contract.md:1259–1267,1407–1412` keeps abandoned items out of the archive and returns entries to their origin inbox. `spec-seam-locus.md:1556–1576,1730–1735` changes both outcomes. The implementation follows the later design in `lib/errand/store-runtime.ts` and `lib/inbox/errand-return.ts`. `cohort-state-storage.md:123–126` requires a dated Shared contracts entry naming the member and revised decision. That section records neither change. §4 exempts disagreements already stated in §3, and §8 only directs the register rows to the new ADR.
+    rationale: >-
+      The new ADR can describe the implemented behavior correctly while a reader following the cohort’s designated contract history still finds the older rules. Require the missing Shared contracts entry or a traceable follow-up for it. The shipped specifications can retain their historical text.
+    fails: "Source-grounding of the governing rule and spec-review propagation across the upstream chain."
+
+  - title: The rollout omits the condition under which documentation must land as the canary
+    severity: major
+    locus: "Introduction prerequisite and Migration and rollout, lines 394–396"
+    evidence: >-
+      `draft-cutover-documentation.md:215–219` preserves the first-ready rule. At `04b200fd2f`, `spec-cutover-flip.md:1532–1536` requires the first post-window work unit to land with the Owner present, through hosted review, pre-merge archival, and the integration checkpoint, with other landings held. On `origin/feat/projection-team-scale`, `spec-projection-team-scale.md:170–177` expressly permits the read-only archive change to land before the flip.
+    rationale: >-
+      If the archive change lands before the flip and documentation is the first work unit ready afterward, the RFC’s archive prerequisite is satisfied and its rollout permits an ordinary landing. Bind canary duties to the actual first post-window work unit so the task list covers that case.
+    fails: "Design-audit forward compatibility and spec-review completeness of rollout."
+
+  - title: Full-protection close leaves the fate of the captured text unspecified
+    severity: minor
+    locus: "§3 statements 2–3 and Closing and abandoning under full protection, lines 157–166"
+    evidence: >-
+      §3 distinguishes the machine record from `errand-<slug>.md` and requires close to archive the record. At `04b200fd2f`, `spec-storage-contract.md:1402–1412` also requires close to archive the description and leave the inbox untouched, including an edit that survived the original move. `packages/arc-framework/src/lib/store/ref/write-archive.ts:107–115,145–149` copies the item’s files, and the store close path in `src/handlers/errand.ts:1390–1394` performs no inbox deletion.
+    rationale: >-
+      An ADR can pass the six-statement, four-behavior check without telling a reader where to recover the captured text after close or whether closing consumes a surviving inbox edit. State both outcomes alongside the close proof, as §3 already does for partial close and full abandon.
+    fails: "Spec-review binding completeness of Goal 4’s two-mode lifecycle."
+
+  - title: The known work-unit definition has no checkable discovered-work handoff
+    severity: minor
+    locus: "Non-Goals lines 47–50 and §1’s inventory boundary"
+    evidence: >-
+      At `04b200fd2f`, `AGENT-BRIEF.ARC.md:36` defines every work unit as having one branch and one PR. `planning/init-work-unit.md:48` starts a spawned unit detached, and `packages/arc-framework/src/lib/work-unit/verbs/abandon-store.ts:64–68` permits abandonment during Planning. §4 recognizes the branchless case in the ADR-019 and ADR-024 rows. The RFC expressly keeps the brief’s definition and excludes the brief from the inventory.
+    rationale: >-
+      The general instruction to route a false passage when found leaves this already identified passage without a required capture. An implementer can pass every inventory check while the always-loaded definition still contradicts the amended ADRs. Require a discovered-work record for this passage while preserving the stated edit boundary.
+    fails: "Spec-review propagation and closure of the scope exception."
+
+withstood:
+  - >-
+    One shipped store strategy is proportionate to the five consumers. §2 identifies how to verify delivery through `init-recipe.json`, the self-hosting manifest, and `framework-sync.test.ts:305–325`. It also calls for a separate count of Framework-classified paths, which the installed-files assertion does not establish.
+  - >-
+    The revised close-proof distinction holds. At `04b200fd2f`, `resolveCloseChangeRequest` in `lib/errand/close-runtime.ts:290–329` checks the retained change request first for an awaiting-merge Errand, even when the tips agree. `lib/errand/close-store-landing.ts:12–20` omits the landing commit for the unchanged-base proof.
+  - >-
+    The flat-layout criterion now follows the projection code. `lib/store/projection/desired-cohorts.ts` passes the active layout for the checkout’s cohort copies, and `lib/layout/projection.ts` places those copies alongside the checkout’s own item. The in-flight views and canonical cohort documents keep their locations.
+
+verdict: "No. At whole-artifact scope, the RFC cannot yet support a complete, verifiable task list for handoff recovery, removal ownership, ADR authority, and rollout. Runner independent. No session files loaded."
+
+The approved actions, in the report's order:
+1. reject.
+2. fix: Non-Goals' first exception is the links and phrases about the auto-merge lane that § 6 names; § 1's scope names the
+   links beside the phrases; § 6 applies each link where its file still exists, gives the lock's two links a reference of
+   their own, and lists two phrases, each where it remains; success criterion 6 follows.
+3. reject.
+4. reject.
+5. fix: § 8 says the entries the storage cohort's § Shared contracts lacks are captured as an Errand of their own.
+6. fix: rollout says `projection-team-scale` is the cutover's work-unit canary and lands before this unit, by the Owner's
+   decision.
+7. fix: § 3 says a full-protection close archives the description with the record and leaves the inbox untouched.
+8. reject.
+
+Corrections made while grounding the fixes:
+- § 3: `copyArchiveEntries` and `runErrandCloseHandler` are named.
+- § 6: the phrase the cutover has since removed from `integrate-work-unit.md` is no longer listed.
+
+Other changes approved between these versions:
+None.
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings:
+if the artifact holds up, say that plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the
+artifact is correct, complete, or cleared. Include it only where the absence of a finding
+is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result.
+Do not decide loop state, continuation, or authorization.
+
+You run read-only, headless and alone: no repository file outside `review-probes/` is yours to write, and no network access
+is needed. Do not run the test suite. Do not stop to ask a question.
+
+Return exactly this report shape:
+findings:
+  - title:      # one line
+    severity:   # critical | major | minor
+    locus:      # the specific passage, file, symbol, or diff region at issue
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently
+    fails:      # supplied rubric item it fails, in the review's terms; none with its reason
+
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+
+verdict:        # one line keyed to the gate question, naming the scope, the runner (author | separation-failure |
+                # independent) by source-grounding's rule, and any session files it loaded
+
+For each finding, include source-grounded evidence. The primary will verify every
+finding against source before acting on it.

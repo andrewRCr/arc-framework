@@ -1,0 +1,230 @@
+```yaml
+findings:
+  - title: The new shadowed-copy quiesce refusal rests on a `candidate-shadowed` report that skips mirror and stale copies, and the window-tooling design does not include it
+    severity: major
+    locus: >
+      § 13.4 lines 1379-1384 ("reports each copy it passes over as `candidate-shadowed`"; "never by listing position");
+      § 1.3 lines 139-140 ("a live work unit with a copy that the lifecycle composition shadows and that is not an
+      ancestor of the copy it selects"); § 9.3 item 4 lines 995-997 ("A diverging copy")
+    evidence: >
+      lib/git/in-flight-derivation.ts `dedupeWorkUnitCandidates`:
+      (1) a passed-over copy is reported `candidate-shadowed` only when its relation is not `stale` and
+      `isLocalRemoteMirror` is false (line 1288);
+      (2) a same-branch local/remote pair, both `consistent`, gets no warning at all (lines 1478-1484);
+      (3) a stale copy is reported `stale-location-shadow` (line 1290);
+      (4) an all-stale group returns `winner === null`, and the work unit is dropped as `stale-location-dropped`
+      (lines 1272-1278).
+      `compareContentOrder` ends on `right.input.branch.localeCompare(left.input.branch)` (line 1402), which is 0 for a
+      mirror pair. `pickByContentOrder` keeps the earlier-listed candidate on 0 (line 1376). So a diverged mirror with
+      equal state and equal commit second is selected by listing position.
+      `provenanceForGroup` lists every candidate with `selected` (line 1464), so a complete check can be built, but only
+      from provenance, not from the report § 13.4 names.
+      The import reads no marks (`composedMetaSource`, lib/store/in-repo/meta.ts:157-172; nothing under
+      lib/store/ref/import/ reads warnings or `qualityFacts`). Only parked units refuse diverged local/origin tips
+      (`resolveImportBranchTip`, branch-tip.ts:17, via parked-source.ts:33); unparked units go through the composition.
+      draft-cutover-window-tooling.md § The check (lines 66-117) has no shadowed-copy condition, and the file is
+      unchanged since its mint (13cb23dc1a). Its lines 49-52 still assign Stage 2 a "reversed input order"
+      perturbation.
+    rationale: >
+      Two competent builds diverge.
+      (a) A check keyed on `candidate-shadowed`, as § 13.4 directs, misses the realistic case: a live, unparked work
+      unit whose local branch and fetched copy have both moved. § 10.1's new precondition ("its live branches are
+      pushed and their checkouts removed") makes that the expected shape on the importing machine. The import then
+      drops one side silently.
+      (b) A check keyed on every non-selected provenance entry also includes the stale copies the composition
+      deliberately supersedes, and may refuse leftover copies that are not ancestors.
+      Perturbation 4 plants two consistent copies on different branches, the one case the report does cover, so
+      Stage 2 passes under either build.
+      The condition is also a new obligation on an unlanded member whose design lacks it. § 1.3's re-check at landing
+      only amends this spec, so nothing makes window-tooling build the refusal.
+    fails: >
+      behavioral grounding (false claim about `chooseWorkUnitCandidate`'s reporting and ordering); propagation and
+      completeness (the window-tooling design never reached); closure of F2 (enforcement of § 13.4's new preserved
+      property not established)
+
+  - title: The widened § 10.6 branch step reaches `main` under § 10.1's live-branch definition, and the other-machine precondition then forbids the checkouts its re-entry route keeps
+    severity: minor
+    locus: >
+      § 10.1 lines 1137-1138 ("a live branch is one a checkout holds, or a live work unit's or Errand's"); § 10.6
+      lines 1240-1247 ("every live branch other than the flip's ... deletes every tracked file ... and commits the
+      deletion") and line 1251 ("1. takes its branch's step above"); § 10.1 lines 1149-1154 ("holds a checkout of a
+      live branch"; "taking § 10.6's checkout steps in each checkout it kept")
+    evidence: >
+      The importing checkout runs `main`'s build (§ 10 lines 1126-1127), and § 1.3 lines 142-143 require
+      `origin/main`'s tip to equal its `HEAD`. So `main` is held, and therefore live.
+      `git ls-tree -r origin/main .arc/active` lists 0 files, so the before version's step 1 ("its own copy of a
+      Candidate or boundary record that differs from main's, and its own .arc/active/ files") did nothing on `main`.
+      The after version's step deletes every state file on local `main` and commits, then "merges main".
+    rationale: >
+      Read literally, the primary commits a deletion on local `main` before pulling. That leaves it diverged from the
+      protected `origin/main` during fix-forward, where nothing reverts.
+      On another machine, any checkout makes its branch live, so the precondition forbids even a `main` checkout. Yet
+      the re-entry route speaks of "each checkout it kept".
+      The step should exclude the base branch, which only merges, and the precondition should say which checkouts
+      another machine may keep.
+    fails: new failure (scope beyond F3's finding; contradicts F4's re-entry route)
+
+  - title: The branch step's selector names only what the deletion commit removes from `main`, yet claims the branch's own records are "among them"; § 5.1 still states the old step
+    severity: minor
+    locus: >
+      § 10.6 lines 1241-1242 ("every tracked file the flip's deletion commit removes from `main` (§ 5.1, § 5.4) — its
+      own `.arc/active/` files and Candidate or boundary record among them"); § 5.1 lines 429-430 ("Every other branch
+      deletes its own `.arc/active/` files after the import (§ 10.6).")
+    evidence: >
+      `origin/main` tracks no file under `.arc/active/`. A branch's own active files, and a Candidate record that `main`
+      lacks, are therefore never among the deletion commit's removals from `main`.
+      § 5.1 has no hunk in the diff between the kept versions, and still limits other branches to their `.arc/active/`
+      files.
+    rationale: >
+      Two competent builds diverge.
+      (a) Use the deletion commit's list of removed paths plus the named own records. On an unheld branch this leaves
+      inherited paths that `main` moved before the flip (for example, a stub archived after the branch forked) until
+      the branch merges `main`.
+      (b) Delete every tracked file under the five roots, which SC 4 and § 3.2's refusal require.
+      The refusal later catches (a), loudly.
+      The step should state the path set (§ 3.2's five roots), and § 5.1 should be brought into agreement.
+    fails: propagation and completeness (§ 5.1 not swept); behavioral grounding (the selector does not match what it names)
+
+  - title: The tracked-state refusal picks its remedy from the local registry ref, so in CI, and in a post-window clone that has not fetched `refs/arc/*`, it says to import from the pre-flip build
+    severity: minor
+    locus: >
+      § 3.2 lines 290-292 ("where `refs/arc/project/registry` is absent, import from the pre-flip build"); § 3.1
+      lines 283-284 ("which still meets § 3.2's refusal in CI if its tree tracks state"); Alternatives lines 1611-1612
+      ("a fact every flip build can read for itself on any machine and in CI. The registry is read only to choose the
+      remedy")
+    evidence: >
+      `storeImported` reads only the local common dir (`registryRefExists`, lib/store/store-imported.ts:64-67).
+      .github/workflows/ci.yml checks out with `fetch-depth: 0` and has no `refs/arc/*` refspec. A default `git clone`
+      fetches only heads and tags.
+      The re-entry route (§ 10.1 lines 1153-1154) has the machine designate and pull before its checkout steps, but
+      nothing stops a merge and rebuild from coming first.
+    rationale: >
+      After the window, a missing local ref means "not fetched", not "not imported".
+      An agent that follows the remedy on a second machine would run a pre-flip import against a store that already
+      exists on `origin`. In CI the message is simply wrong.
+      This repeats the misdirection F4(a) raised against the override remedy, now in the new remedy selection. A
+      missing ref should also name pulling state, or the refusal should check `origin`.
+    fails: new failure (misdirecting remedy introduced by F6's fix); closure of F4(a)
+
+  - title: § 7.6's retirement-race test expects "a fresh run then succeeds", but a re-run re-reads the same kept tip and refuses again until the ref is reconciled
+    severity: minor
+    locus: >
+      § 7.6 lines 574-577 ("and `origin`'s copy between the landing and its retirement. Each refuses with nothing
+      landed or retired ... and a fresh run then succeeds")
+    evidence: >
+      `publishImport` (lib/store/ref/import/finish.ts:14-34) lands and publishes before it calls `retireImportRemote`.
+      `retireOriginRefs` (transient-cleanup.ts:81-97) returns "origin's … advanced after the import read it"
+      (line 93).
+      `cleanupRefused`'s remedy (line 139) reads: "Preserve the kept tips. Reconcile the named transient refs with the
+      imported records, then rerun arc store migrate --import".
+      `dropKeptTips` removes the kept tips only after retirement succeeds (line 100), so a re-run meets the same
+      comparison.
+      The loop also retires earlier kept refs before it reaches an advanced one.
+    rationale: >
+      As specified, the test cannot pass without a repair, and § 13's "refusal, legitimate repair, continuation"
+      pattern requires one: reconcile `origin`'s ref, then re-run.
+      "Nothing ... retired" holds only with a single kept ref, and by then the landing and publication have already
+      happened.
+    fails: behavioral grounding (the claimed re-run behavior is false at source)
+
+  - title: Other machines hand off at the quiesce, after § 10.1 has already bundled their notes and copied their disk-only files, and the new precondition starts only at the quiesce
+    severity: minor
+    locus: >
+      § 10.2 lines 1168-1169 ("stops every other session, in every harness and on every machine, after each has handed
+      off"); § 10.1 lines 1145-1148 (notes "brought to the importing machine by `git bundle`"; disk-only files "copied
+      there") and line 1149 ("from the quiesce")
+    evidence: >
+      The bundle and copy are § 10.1 items, "Ahead of the window". The other machines' final handoffs are § 10.2's.
+      The import's notes-versus-disk refusal compares only the importing machine's disk (§ 10.1 line 1148;
+      lib/store/ref/import/personal.ts:66-69).
+      § 12 lines 1302-1303 leave another machine's notes ref as that machine's residual.
+    rationale: >
+      A handoff written on another machine after its bundle is neither imported nor refused. That contradicts Goal 2
+      ("a write that slips past the quiesce refuses the import rather than vanishing").
+      The bundle and copy should follow each machine's final handoff and checkout removal, or the precondition should
+      run from that machine's bundle.
+    fails: >
+      closure of F4(b) (an unsealed write on another machine is still unobserved for one interval); new failure (an
+      ordering problem made explicit by § 10.2's "on every machine")
+
+  - title: Non-Goals, § 3.2 and § 16 hand the CI steps' condition and the test setup's clearing to `cutover-in-repo-removal`, whose draft has neither and still names the old refusal
+    severity: minor
+    locus: >
+      Non-Goals lines 78-80 ("the override and refusal of § 3 with the CI steps' condition and the test setup's
+      clearing ... (`cutover-in-repo-removal`)"); § 3.2 line 302; § 16 lines 1487-1488
+    evidence: >
+      draft-cutover-in-repo-removal.md lines 57-59 list "the environment override in `createStore` and the flip build's
+      unimported-repository refusal"; line 214 lists "the pre-flip guard, override, and refusal". No line names
+      ci.yml, a step condition, or test setup.
+      The item it came from (draft-cutover-tracked-state-removal.md lines 293-307) defines the refusal as over a
+      repository that "holds no registry ref", the rule F6 replaced.
+    rationale: >
+      When this spec retires, the two new pieces are orphaned: a CI step that sets an override for a branch that no
+      longer exists, and a setup line that clears a variable nothing reads.
+      This leaves dead code behind rather than breaking anything, but it is the same pattern as pass 1's F10. The
+      receiving draft needs the entry, or a routed capture; none exists at any path this pass may read.
+    fails: propagation and completeness (a governed site not reached)
+
+  - title: § 1.3 attributes archived cohort documents' edit rights to write-back § 8.4; § 8.1 sets them
+    severity: minor
+    locus: >
+      § 1.3 lines 162-163 ("edit rights stay as `spec-projection-write-back.md` § 8.4 sets them, so the archived work
+      unit's owner may still edit and anyone may edit an archived cohort document")
+    evidence: >
+      .arc/completed/2026-q4/32_projection-write-back/spec-projection-write-back.md § 8.4 covers only the archived work
+      unit's owner and "anyone else's archived work". § 8.1 states "Cohort documents, live or archived ... are edited
+      by anyone".
+      The team-scale draft (origin/plan/projection-team-scale:.arc/active/draft-projection-team-scale.md line 200)
+      cites § 8.1 for this rule.
+    rationale: The claim is true in substance; the section cited is wrong.
+    fails: behavioral grounding (minor: wrong section cited)
+
+withstood:
+  - >
+    F1: `identityFacts` (scripts/review-gate/readiness.ts:243-288) runs both the `branchToWorkUnitSlug` test and the
+    split test for Errand vehicles. `arc errand merge` reaches it through `releaseMergeLock` (merge-lock.ts:475;
+    errand-merge-composition.ts:303).
+    No Errand-branch reader escapes § 4.8's search tokens: the only other `hotfix` occurrence is CLI help. The store
+    arm's residue reader compares record branch links (`addResidue`'s `this.linked`, lib/git/in-flight-store.ts:137-142).
+  - >
+    F12: notices block the landing (`blocked = report.refused.length > 0 || report.notices.length > 0`,
+    lib/store/ref/import/entry.ts:39). The cited refusals are where § 13.1 now places them: review-mapping.ts:41-61
+    and personal.ts:69.
+  - >
+    F7: the meta's Depends On names five members. `cohort-identity-verbs` and `projection-write-back` are under
+    `.arc/completed/2026-q4/`; the other three are in `backlog/planned`.
+  - >
+    F5: CI runs the CLI in exactly two steps (ci.yml lines 291 and 444). The other groups run npm scripts through
+    `run-ci-checks.mjs` / `ci-check-runner.ts`, and none of those builds a store; only `lint:md:fix` reaches
+    `readProjectedSelection`.
+    The routed checks in arc-checks.yml are the type checks, `lint:ts`, and the test tiers.
+    `CHECK_EXECUTION_ENVIRONMENT` clears exactly four `ARC_CHECK_*` channels.
+  - >
+    F6 and SC 4: every tracked file on `origin/main` under the refusal's five roots is a record or one of § 5.2's
+    deletions (`ATOMIC-INBOX.md`, `ROADMAP.md`, `completed/README.md`; all 110 `.internal` files are JSON records). So
+    after the flip, `main` never trips the refusal.
+  - >
+    F8: the sealing guard's REMEDY (store-imported.ts:22) names merging and rebuilding, as § 3.2 and Compatibility now
+    say.
+  - "F9: § 11's re-fix now matches § 10.1's conditions and SC 1's Stage 2 re-run."
+  - >
+    The rewritten `projection-team-scale` contract in § 1.3 (lay mode rather than edit right; a new path only inside
+    an archived work unit's folder, once the file exists) matches that member's settled "An archived entry's states"
+    (its branch draft, lines 345-375).
+
+verdict: >
+  Fix check (fold scope): not closed.
+  - F2 is not closed (major): its enforcement rests on a mis-grounded `candidate-shadowed` report and on an
+    obligation the window-tooling design does not hold.
+  - F3, F4 and F6 close their findings but bring new minor defects: `main` swept in as a live branch, an ill-defined
+    selector with § 5.1 left stale, a remedy keyed on the local registry ref, and the bundle-before-handoff order.
+  - F5 and F6 hand two pieces to a draft that does not carry them.
+  - F11 closes except for its retirement re-run claim.
+  - F1, F7, F8, F9 and F12 are closed.
+  - F10 is verified only up to the register row in 67355313cc; its capture is outside the paths this pass may read.
+  Runner: independent. Author-side files loaded: only those the prompt named (the pass 1 report and the two kept
+  versions). A repository grep listed .arc/user/andrew/cutover-flip/adversarial-review/99109e90745cc5198c6fa0e26f24c0b10106385d07275f58f1c4f4e8b707f1c6.md
+  and .arc/user/andrew/cutover-flip/ADVERSARIAL-PASSES.md as matches; neither was opened. Disclosure: despite the
+  pass's no-create rule, one file was written outside the repository: the team-scale draft, saved via `git show` to
+  /tmp/claude-1001/-home-andrew-dev-repos-github-com-andrewRCr-arc-framework-cutover-flip/9ba50317-b144-4a34-b142-70ba7725af73/scratchpad/team-scale.md.
+```

@@ -1,0 +1,121 @@
+```yaml
+findings:
+  - title: The amended search's no-`cwd` clause still misses a spawn that composes the default store, so `validate-cohort-consistency.test.ts` goes red at the switch outside every staging rule
+    severity: minor
+    locus: spec § 7.7 (spec-cutover-flip.md:764-770); Task 3.6 search bullet (tasks-cutover-flip.md:693-697); notes § The switch's increment, step 3 (notes-cutover-flip.md:28-29); notes § Test callers (100-106)
+    evidence: >
+      The fold added "spawned commands given no `cwd`, which run over this checkout" to the § 7.7 / Task 3.6 search.
+      `__tests__/integration/validate-cohort-consistency.test.ts:37-45` spawns `node --import tsx
+      src/scripts/validate-cohort-consistency.ts` with `cwd: REPO_ROOT`. Its header (lines 10-13) says "the subprocess
+      keeps `cwd` at the repo root". It passes a `cwd`, so the clause misses it. Its fixture is under `mkdtemp(tmpdir())`
+      and is not a Git repository, so it tracks nothing and "over a tracked-state fixture" misses it too. The file has no
+      `createStore(` call. No suite file names it.
+      Mechanism: the script roots its store at the fixture through `deriveScanRoot` (script lines 156-164) and calls
+      `createStore(createDefaultStorePorts({ checkoutRoot: <fixture> }))` (lines 192-194). After Task 3.3, Task 1.1.c's
+      selection finds nothing tracked outside a Git repository and composes the ref backend. `resolveCohortValidationContext`
+      then calls `readLifecycleView` (lines 171-173).
+      Probed: `createRefStore` over `createDefaultRefStorePorts`, with a stub `backingRepository` (not Task 1.1's selection,
+      which does not exist yet), threw `ENOENT: lstat '<fixture>/.git'` from `resolveCohortValidationContext`. So the
+      "passes a consistent cohort" case, which expects exit 0 and empty stderr, fails.
+      The spawn uses `execFile` outside `runCli` and `builtCliEnvironment`, so Task 3.2.b's default override never covers
+      it. Notes step 3 ("every spawned test still runs the in-repo implementation through the spawn helpers' override")
+      is false for it.
+      The file is in the integration tier, not `ARC_CONTRACT_SUITES` (`lib/local-vitest-runner.ts:18-37`). The commit gate
+      therefore misses it, and CI on Task 3.3's push catches it.
+      Bound: four scripts call `createStore(` (validate-cohort-consistency, check-foreign-writes,
+      review-gate/runtime/invocation, integration/errand-merge-composition). Only validate-cohort-consistency is spawned
+      by a test through tsx, so this is one file.
+      A second, harmless instance of the clause's narrowness: `integration/scripts/verify-integrity.test.ts:355-366` runs
+      verify-integrity.sh with `cwd: repoRoot`, whose `validate-config.sh` execs `arc config validate` over this checkout.
+      It asserts only the File Structure section, so it passes under either backend.
+    rationale: >
+      The clause is keyed on a missing `cwd`, but its stated reason is "run over this checkout". A spawn given this
+      checkout or a derived root explicitly falls outside it. This test's failure comes from the ref backend over a
+      non-repository root, not from the live checkout. A clause keyed on spawns that compose the default store would have
+      found it.
+      The gap predates the fold; the fold's part is the narrower clause. It surfaces loudly in CI at Task 3.3. It
+      contradicts that commit's "each commit green" staging rule, but it is the same kind of unlisted-test gap F3 was
+      graded at, so it is minor.
+    fails: propagation and completeness — the search classes the fold amended do not reach every test that spawns a default-store caller, and the switch-staging rule overstates what the helper override carries
+
+  - title: F2 rewrites `arc review adversarial record`'s in-repo remedy, but the spawned test that pins that refusal is not named and no search class finds it
+    severity: minor
+    locus: Task 1.6 F2 bullet and test (tasks-cutover-flip.md:187-191, 201); Task 1.5 (148-160); spec § 7.3 (dormancy sentence); § 7.7
+    evidence: >
+      The case "reports adversarial recording's pre-flip remedy" (`__tests__/e2e/review-cli-surfaces.e2e.test.ts:44-58`)
+      spawns `runCli(["review","adversarial","record",…], { cwd: fixtureRoot })`. The fixture is a fresh `git init`
+      directory holding only `.arc/system/arc-config.yml`, so nothing is committed. The case asserts `error: { code:
+      "unsupported" }` with a remedy containing "ADVERSARIAL-PASSES.md", which is the remedy F2 now rewrites.
+      Traced, not probed: `runCli` carries Task 3.2.b's default override until Task 3.6. After that the selection composes
+      the ref backend, since an unborn `HEAD` tracks nothing. `recordApprovedAdversarialPass`
+      (`adversarial-record-command.ts:23-31`) then passes its capability check, and `readWorkUnit` answers not-found,
+      which is `invalid-input`, so the case fails in CI's e2e tier at Task 3.6.
+      What each place says:
+      - Task 1.5 names the analogous case, `e2e/store-command-dormancy.e2e.test.ts`, as keeping the override with
+        "expected texts change with Task 1.6's remedies".
+      - Task 1.5's classification reads only the tracked-state seeders in notes § Test callers, and this file seeds none.
+      - No § 7.7 class finds it: it has a `cwd`, an untracked fixture, and no `createStore(`.
+      - Task 1.5's goal and Task 3.4.c's review family could reach it, but nothing names it.
+      The text assertion itself survives, since it uses `stringContaining` and the rewritten remedy still names
+      ADVERSARIAL-PASSES.md. The other pin, `unit/handlers/review-adversarial.test.ts:31-36`, calls `createStore(`
+      directly, so Task 1.4's search finds it.
+    rationale: >
+      F2 made Task 1.6 own this remedy and its test, but it did not propagate to the existing spawned pin. That pin needs
+      the override explicitly, as store-command-dormancy has it, or it breaks when the helper default goes. The
+      class-level gap predates the fold; the unnamed F2-specific dependent is the fold's.
+    fails: propagation and completeness — a test depending on the remedy F2 rewrites is not named, and the amended search does not reach it
+
+  - title: Tasks 5.1 and 5.6.c pick the in-place errata form by Task 5.1's finding, while § 1.3 picks it by whether the unit had landed when the convention is written
+    severity: minor
+    locus: spec § 1.3 (spec-cutover-flip.md:209-212); Task 5.1 goal (tasks-cutover-flip.md:814-819); Task 5.6.c (946-952)
+    evidence: >
+      § 1.3: "Where the unit has not landed when the convention is written, it is written against write-back's in-place
+      archived edit; a landing after that … rewrites it onto `arc edit`."
+      Task 5.1: "The errata convention (Task 5.6.c) is written against the archive as this task finds it."
+      Task 5.6.c: "… where `projection-team-scale` has not landed at Task 5.1".
+      Task 5.1 closes before Task 5.6.c runs in Phase 5.
+    rationale: >
+      Suppose the unit lands after Task 5.1 closes but before Task 5.6.c. Under § 1.3, 5.6.c writes the `arc edit` form,
+      with no contract re-check, since 5.1 has closed. Under the tasks, 5.6.c writes the in-place form, and runbook step 3
+      rewrites it after verification, costing a re-verification and a Stage 2 re-run. The two readings converge at the
+      head fix but build differently in between.
+    fails: new failure — two passages the fix wrote disagree on which form a Phase 5 landing produces
+
+  - title: Task 5.1's title still says "once it lands", while its revised goal closes the task whether or not the unit has landed
+    severity: minor
+    locus: Task 5.1 heading (tasks-cutover-flip.md:812)
+    evidence: >
+      The heading reads "Re-check `projection-team-scale`'s contract once it lands — § 1.3, § 8.12". The goal
+      (814-819) reads "Either way the task closes here; a landing after it is taken up before the head is fixed". Tasks
+      2.1 and 6.1 use the same title form for dependencies that must land; after the Owner's 2026-11-13 decision,
+      `projection-team-scale` is no longer one.
+    rationale: >
+      This is wording left over from R1-1. The title implies the task waits for a landing that the goal no longer requires.
+    fails: closure — R1-1's change of `projection-team-scale` to a non-dependency did not reach the task's own title
+
+withstood:
+  - F7 holds. `cli.ts:271` registers `repair-review-roots` under the hidden `store` group, and `createRefStore`'s only production caller is `commands/store-review-root-repair.ts:49`.
+  - "F4, probed: in a fresh repository with `origin` and no designation, the ref store's `version()` creates no `<commonDir>/arc/store` and leaves `remote.origin.arc-state` unset. It does write `refs/arc/tmp/version` (the empty tree) into the code repository, through `refStateVersion` → `restartOnVanishedStore` → `readRefRepository`, then `saveCapturedManifest` (manifest.ts:86-96). That ref is not a state ref (`isStateRef` returns false, probed), so `codeHoldsState` and `writeRefRepository`'s layout choice are unaffected. `spec-storage-ref-backend.md` § 9.2 governs designations and state refs, not this token. The projection's lock state lives in `gitDir` (`locateProjection`). \"Creates no repository\" holds as written."
+  - F2's grounding holds. The in-repo remedy names "the criteria report for work unit …" for `verification` or `criteria` passes and "…'s ADVERSARIAL-PASSES.md" otherwise (adversarial-record-command.ts:25-30). The pre-flip pass record is the one adversarial-review.md:528-530 and planning-review.md:133 describe, which Tasks 5.3.c and 5.6.d replace.
+  - "F3's ordering and claims hold. `runCli` defaults `cwd` to the parent's (helpers/run-cli.ts:26, 71-75) and is one of Task 3.2.b's spawn helpers, so the bare `integrate` case is carried by the default override from Task 3.3 until Task 3.6, which moves it before removing the default. From a temporary directory outside Git, `initializeProjection` skips at `lstat .git` (engine.ts:64-69), so the namespace message stands. The notes' \"only one whose command runs an action\" holds: the other no-`cwd` spawns in run-cli, cli-help, cli-help-examples, and cli-entry (`--version`) run help or version only."
+  - "F5 and R1-3, traced (the fresh-install helper's identity setup was not read). verify-integrity.sh's only check into a projected root is the arc-in-git `backlog/ROADMAP.md` check (line 118). None of the five key documents it link-checks points into a projected root. `validate-config.sh`'s CLI output is relayed with `projection:`-prefixed lines (report.ts:17-22), which do not match the fresh-install case's `^ERROR |^WARN ` assertion."
+  - F6 holds. § 3.2's registry-absent remedy names both the deletion-and-merge route and an import from the pre-flip build, which matches the notes' "its import and its deletion of tracked state belong to the window".
+  - R1-1 and R1-2 handle the unit's branch correctly. `origin/plan/projection-team-scale` (9d1ad8b437) still says it lands before the flip and disowns the errata rewrite (spec lines 6-8, 106, 162-163). The suite gates on that through runbook step 3 rather than asserting it as settled; "agreed with that unit's planning the same day" is attribution only.
+  - "A team-scale landing after the head is fixed is caught. Window-tooling C10 refuses when `main` is not a proper ancestor of the flip's branch, with the remedy \"merge `main` … then fix its head again\". C11 refuses on an open pull request into `main`. Both are grounded on origin/feat/cutover-window-tooling (9033503ad3), spec lines 407-418. § 10.1 and § 11's re-fix (spec 1615) do not repeat step 3, but § 1.3 ties the rewrite to any head fixed for the window, and that covers a re-fix."
+  - Writing `arc edit` into archive-work-unit.md at runbook step 3, before step 4 merges `main`, fails no gate. `command-surface-documentation.test.ts` enforces registration only for the two QUICK-REFERENCE copies; across guidance it checks only `--json`, and only on registered commands.
+  - Step 3's "both" needs no third item for the index format version. Team-scale's own criterion 9 rebuilds an index from the previous format version at the next start.
+  - "§ 17.3's new residual is grounded. `startUnderLease` walks `.arc/completed` only in save mode (engine-start.ts:40, 79). \"The archive lays writable\" holds except for entries the protection mark guards (`readOnly: entry.protected`, read-back.ts:42, staging.ts:48); in this single-owner repository that is none of its own archive. No other list of what is disclosed at the window exists that this residual would need to join."
+  - "Every diff hunk maps to a listed action, with no unlisted change. Tasks: 1.6 to F2, 2.9 to F4, 3.1.c to R1-3, 3.3.a to F6, 3.6 to F3, 5.1 and 5.6.c to F1/R1-1/R1-2. Spec: intro to F7, § 1.3 to R1-1, § 4.7 to F4, § 5.3 and § 7.1 to F5, § 7.2 to F3, § 7.4 to R1-3, § 7.7 to R1-4, § 8.12 to R1-2, § 17.3 to R1-1; § 5.3 also carries a pure re-wrap. Notes: the flip's checkout to F6, runbook step 3 and the renumbering to F1/R1-1, Test callers to R1-4."
+
+verdict: >
+  Scope fold; runner independent. Session file loaded: `.arc/active/meta-cutover-flip.md`, which carries session fields
+  and was read only to check its Depends On edge; no SESSION-NOTES or WORKING-MEMORY was loaded. The kept reviewed
+  versions were read at the brief's paths, along with `~/.codex/AGENTS.md`.
+  Read in full: the notes and the three diffs. The spec was read in full except § 9.3–§ 9.11 (about 1191-1375),
+  § 10.6–§ 16 (1525-1900) and 2010-2100. The task list was read in full except 415-540, 822-924, 962-1063 and
+  1086-1229. Those ranges were searched by term only.
+  Of the other specs, only § 9.1–§ 9.2 of `spec-storage-ref-backend.md` and C10–C11 of the window tooling's branch spec
+  were read.
+  Probes ran from the scratchpad (`/tmp/claude-1001/-home-andrew-dev-repos-github-com-andrewRCr-arc-framework-cutover-flip/9ba50317-b144-4a34-b142-70ba7725af73/scratchpad/probe/`).
+  Their temporary repositories were created under `/tmp` and have since been removed.
+```

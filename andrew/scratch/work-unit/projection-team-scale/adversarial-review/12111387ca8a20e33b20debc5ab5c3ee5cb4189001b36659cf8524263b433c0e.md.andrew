@@ -1,0 +1,107 @@
+```yaml
+findings:
+  - title: The F7 fold's "It is gone" case reads a single absent observation as a deletion, so an editor's non-atomic save can lose the opened mark
+    severity: major
+    locus: spec § 6.2 "It is gone" (lines 338-341) and its lead (326-327, "clears its mark last, only once the file is read-only and holds nothing the store lacks"); § 9.2 test 9 (467-468)
+    evidence: >
+      In the shipped engine an absent path answers at once, with no settle. At 9444325fe8, `checkChange`
+      (change-detection.ts:97-99) returns `absent` on the first `lstat` miss, and `checkFileAtPath` (engine-files.ts) then
+      returns `edited: false`. `gateRead` (read-gate.ts) settles only a file that is present and young, so a missing path
+      returns `absent` immediately. For an ownerless entry, `adoptProjectionFile` sends `absent` to `reconcileAbsentAdoption`
+      (adoption.ts:105-118), which deletes the entry and reports nothing.
+      The repository's own measurements say editors do leave the path missing mid-save. substrate § 5.5: "Vim, Neovim, and
+      Emacs leave the path absent or empty mid-save (§ Spike 3)".
+      The spec cites substrate § 4 for "a stored record's file deleted from disk holds no edit". § 4 calls only an emptied
+      file "deleted", and only once it is 50 ms old. It does that because editors leave files empty mid-save. It says nothing
+      that makes one absent observation safe.
+      The reviewed version kept the mark here: "Anything else leaves the file writable and opened". The fold changed that to
+      clearing the mark. Test 9 now asserts both the mark clearing and the new path's entry going.
+    rationale: >
+      Two cases follow.
+      Opened record file: if `arc save` checks it, or re-checks it after the lay, inside an editor's rename-then-write
+      window, it clears the mark. The editor then writes a writable, unmarked, edited file, which is a forced edit. The
+      report's "gone, run `arc sync`" is the only signal, and it contradicts what the person sees on disk.
+      Opened new path: if any command starts in that window, the entry and its mark are dropped silently. The file comes back
+      with no entry. No command names it until `arc sync` runs or the checkout is removed (residual 2 and 3 territory), even
+      though the person ran `arc edit`.
+      This is the same class of hazard as F2's window, which the spec closed for the unchanged case by laying, then
+      re-checking, then clearing. A competent build would settle an absent opened file before acting, or keep the mark (and
+      keep an opened ownerless entry) until a later `arc save` or `arc sync`. The reviewed text already behaved that way for
+      record files.
+    fails: new failure (a design hazard the F7 fix introduced; design-audit unhandled failure mode → major) and behavioral grounding (substrate § 4 does not support the absent case, and § 5.5 contradicts it)
+
+  - title: The new Success Criterion 3 is titled "every staging" but covers five of § 2.3's paths, and parts of its wording are vacuous or conflict with § 2.1
+    severity: minor
+    locus: Success Criterion 3 (723-725); § 2.3 (193-199); § 2.1's exception clause (173-174); § 6.2's landing list (331-333)
+    evidence: >
+      § 2.3 lists nine stagings. SC3 tests five: spawn, the rebuild, `arc sync`, refresh, and fan-out.
+      SC2 covers the read-back, and tests 3 and 4 cover the guard's restage. No criterion or test covers `drawCheckoutClash`
+      (the only caller of the "laid read-only like any other" clause), and none covers the reused-path installation.
+      SC3 requires each listed path to "lay one opened in their target worktree writable". A spawned worktree has no opened
+      entry. The rebuild has "no opened marks to read" (§ 7.1). So that clause cannot be tested for either of them.
+      § 2.1's exception, "inside `arc save`, every staging of an opened file's landing lays it read-only", is not scoped to
+      `arc save`'s own worktree. § 6.2 counts "the guard's restage after it takes such a save in" among those stagings.
+      Suppose another worktree's `arc save` fans out into a worktree where the file is opened and holds an edit. The guard
+      takes that edit in and restages the file (substrate § 5.1). § 2.1 then lays it read-only while it stays marked, but
+      SC3 expects a fan-out to lay it writable.
+    rationale: >
+      F1 asked for a criterion covering each staging path. Putting the rule in `stageRenderedRecordFile` protects the paths
+      structurally, but a caller that never passes the lay mode would still lay the file writable, and no criterion would
+      catch it. The exception also needs to say "in `arc save`'s own worktree", or SC3 needs to name the fan-out it means.
+    fails: closure (F1's criterion is partial) and new failure (SC3 conflicts with § 2.1's unscoped exception)
+
+  - title: F3's pin does not reach the worktrees notes, and § 12 cites a file the pinned commit does not hold
+    severity: minor
+    locus: Introduction (22-26) and Cross-cutting Performance (691-694), both citing `notes-projection-worktrees.md` § Spike 4; Terms, Section numbers (65-67); § 12, reused-path bullet (600-602)
+    evidence: >
+      Notes: the Terms pin only `spec-projection-worktrees.md` at 9444325fe8. The notes copy in this checkout
+      (.arc/backlog/planned/.../projection-worktrees/notes-projection-worktrees.md) has § Spike 2 and no § Spike 4. § Spike 4
+      exists only in `git show 9444325fe8:.arc/active/notes-projection-worktrees.md`.
+      `ownership-install.ts`: it is absent at 9444325fe8, both in the tree and in that commit's spec. It first appears at
+      4a209ddebe, the next commit on feat/projection-worktrees. § 12 says it takes these contracts "as that commit states and
+      builds them". The staging claim itself holds at 4a209ddebe: `installProjectionHandoff` stages through
+      `stageRecordFile`.
+    rationale: >
+      This is the same reader-independence gap F3 closed for the spec: from this checkout the figures' source cannot be
+      found. It is graded minor because only motivating figures depend on it. Pinning the notes too, and citing
+      `ownership-install.ts` at its commit (or as an expected contract), closes it.
+    fails: propagation and completeness (a governed citation the pin never reached, and a stale locus)
+
+  - title: The F5 fold rewords the 210 ms attribution without adding a source
+    severity: minor
+    locus: Introduction (22-26)
+    evidence: >
+      The reviewed text already read "the scale model (`notes-projection-worktrees.md` § Spike 4), re-run at that rate,
+      puts …". The fold changed only the syntax. The notes' growth table at 9444325fe8 has no row at k=23 over three years.
+      Its "This repo" row (`arc save` split 99 ms, spawn 1.3 s) is the repository's current size.
+      The draft's § Evidence names `draft-projection-narrowed-views.md` § Evidence's re-run as the source. That re-run's
+      table has no `arc save` column. The constants still put the figure at roughly 210–250 ms.
+      The rest of F5 closed: § 4's 8–12 µs is now marked modelled, and 10 × 255 × 8–12 µs ≈ 20–31 ms matches the corrected
+      "20–30 ms".
+    rationale: The figure is plausible and nothing depends on it, but the finding asked for a traceable source, and the fold supplied none. Cite the narrowed-views re-run, or state the model's inputs where the figure appears.
+    fails: closure (F5 is only partly resolved)
+
+  - title: The F8 bullet's remedy for new archived files drops the rights-refused case that its sibling bullet carries
+    severity: minor
+    locus: § 7.2 "`arc sync` reports new archived files" (385-389), compared with "`arc sync` reports forced edits" (381-384)
+    evidence: >
+      By the widened term, a new file in another person's archived work-unit folder is a new archived path: adoption binds it
+      through `resolveLocatedAdoption`, then refuses it on `readProjectionProtection`. The forced-edit bullet gives "the
+      rights' remedy naming the owner" where the rights refuse. The new-files bullet gives only "`arc edit` then `arc save`
+      at a new archived path, and adoption's own remedy elsewhere". For this file, § 3.3 makes `arc edit` refuse and name
+      the owner.
+    rationale: For that case the report points the person at a command that will refuse. Add the owner's remedy, as the forced-edit bullet does.
+    fails: new failure (an inconsistency inside text the fold added)
+
+withstood:
+  - "F1 grounding holds. `stageRenderedRecordFile` (staging.ts) is the only `chmod` site at both 9444325fe8 and 4a209ddebe. Every staging reaches it. `stageRecordFile` is called by `installWriteBack`, `drawCheckoutClash`, `guardReplacement`, and, at the tip, `installProjectionHandoff`. `prepareMaterializationFile`, which spawn, the rebuild, and the tip's refresh.ts use, passes `readOnly: entry.protected`. The § 2.1 code claims hold: `rendered.result.protected ?? input.readOnly`, a boolean `protected` from `protectRenderedContent`, and the copy in `renderedEntry`."
+  - "F2 closes. The order lay, then re-check, then clear works because `FileStatSchema` carries `ino` and `isStatClean` compares it, while `chmod` changes no compared field. `installWriteBack` stages, then guards against `sent.result.read`, then swaps. § 9.1's landing pair now agrees with § 6.2. Test 2 is restated and test 4 is added."
+  - "F3's terms and contracts hold. Every term the Terms attribute to write-back § Introduction / Context is defined there, withheld mark, removal check, and persist and release steps included. § 12's restatements match 9444325fe8: the unsettled set equals `unsettled()` (index-file.ts); the root groups equal `projectionIndexGroup` (index-memory.ts), with files directly in `completed/` sharing one group; § 2.4's and § 2.5's materialization; and § 12.2's answers and § 12.3's release."
+  - "F4 closes. At 9444325fe8, worktrees § 3.1 lists `arc sync`'s materialization among the sites that delete a mismatched partition, and § 16.2's header-and-partitions bullet carries both the deletion clause and the `arc save` remedy. § 10.2 now amends both. Goal 1 names the refresh but not the sweep, which is immaterial."
+  - "F6 grounding holds. `resolveErrandAdoption` binds a completed quarter folder's `errand-<slug>.md` when exactly one archived Errand matches, and `projectAddress` places it there. `adoptProjectionFile` refuses a cohort document it cannot find, and `resolveLocatedAdoption` refuses other quarter-folder files as misplaced. The term change reached § 3.2, § 3.3, § 8, § 10.1, and SC2 and SC4."
+  - "F8's cost premise holds. `materializeProjectionRoot` walks `PROJECTED_LIFECYCLE_ROOTS`, `.arc/completed` included, on every run, and records unknown files only when rebuilding. A sync with a usable index therefore already makes the walk the report compares against. The change reached § 10.1, § 10.2, § 11, § 13, the Alternatives, the user-facing line, and SC5."
+  - "F9 holds at source. Write-back § 8.4 has a correction persist 'at the persist or release step'. Worktrees § 12.3 runs the release, the primary's included, on the persist step's refusal conditions."
+  - "The renumbering left no dangling references. 'Success Criterion 2' in § 10.2 is worktrees' removal criterion, and SC1's 'Success Criterion 4' is worktrees' budget criterion at 9444325fe8."
+
+verdict: Fold scope, not clean. F1–F4 and F6–F9 close in substance, F5 only partly. The F7 fold adds one major hazard, an absent-at-a-glance re-lock that can lose the opened mark, and there are four minor findings. Runner is independent. Loaded from .arc/user/ were .arc/user/andrew/.internal/reviewed-versions/projection-team-scale/e4afbb180fb459ec73d44761fd0d13572773fc8f6e88d46c1e2564151befba09.md (read), .arc/user/andrew/.internal/reviewed-versions/projection-team-scale/74c4c722456730b90f450db5b5e16da9e4ec7303f47d3f38eb60766a0555c0b0.md (byte-compared, identical to the working-tree spec, which was read), and .arc/user/andrew/projection-team-scale/adversarial-review/bec6cf2f0f4625f739e9b8e88ea75fdcfe061d2d4292a7c8bf592dcc8ba085fc.md (read); other files in those folders were only line-counted, never read.
+```

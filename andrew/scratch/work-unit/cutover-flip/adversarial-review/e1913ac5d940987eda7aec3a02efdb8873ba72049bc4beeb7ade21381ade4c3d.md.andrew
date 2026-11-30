@@ -1,0 +1,149 @@
+You are performing one fresh adversarial-review pass.
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` carry that context; read them only at paths this prompt names.
+
+Working directory: /home/andrew/dev/repos/github.com/andrewRCr/arc-framework.cutover-flip (a git worktree on branch
+`plan/cutover-flip`). All repository paths below are relative to it unless absolute.
+
+Constraints: this check is read-only. Do not edit, create, or delete any file, and do not run any command that writes
+(no `git` writes, no `npx arc` commands that change state, no builds, no test runs). Reading files, `git show`,
+`git log`, `git diff`, `git ls-tree`, `git for-each-ref`, `git config --get`, `grep`/`rg`, and `gh` read commands are
+fine. This branch last merged `main` before the current `origin/main`; when shipped code on the branch and on
+`origin/main` differ, read `origin/main`'s with `git show origin/main:<path>`.
+
+Rubric:
+This is a fix check: an independent review of the changes made to a planning draft in response to an independent
+review pass's findings. Judge the change on these four axes:
+
+1. closure — does each fix resolve its finding?
+2. behavioral grounding — `source-grounding` at `fold` scope, probe-backed: every claim the changed text makes about
+   what shipped code does, what an upstream spec or decision says, or what the repository holds is true at source
+   (`.arc/system/methods/source-grounding.md`).
+3. propagation and completeness — `source-grounding`'s sweep: the change carried everywhere the draft states the same
+   rule or fact, with no stale statement left elsewhere in the draft or its upstream chain.
+4. new failure — did a fix introduce a defect: a contradiction, an unworkable step, a mechanism with no stated
+   purpose, or a decision the draft now leaves open?
+
+Artifacts (paths — read them directly before forming any finding):
+
+- The two kept versions of the changed planning artifact:
+    - before: `.arc/user/andrew/.internal/reviewed-versions/cutover-flip/642d5926ae21dfa939d822cefefda5b11c91352a01c0e86432ae41b358ab82e6.md`
+      (`draft-cutover-flip.md` as the review pass read it, commit `92b4d1bdc4`);
+    - after, the settled artifact: `.arc/active/draft-cutover-flip.md` (commit `8faebb6583`; `git diff 92b4d1bdc4
+      8faebb6583 -- .arc/active/draft-cutover-flip.md` gives the same change).
+- Upstream chain:
+    - Cohort records: `.arc/backlog/planned/state-storage/storage-cutover/cohort-storage-cutover.md` and
+      `.arc/backlog/planned/state-storage/cohort-state-storage.md`.
+    - Sibling drafts, read on `origin/main` with `git show`, since this branch predates their latest change:
+      `.arc/backlog/planned/state-storage/storage-cutover/cutover-tracked-state-removal/draft-cutover-tracked-state-removal.md`,
+      `.arc/backlog/planned/state-storage/storage-cutover/cutover-notes-removal/draft-cutover-notes-removal.md`,
+      `.arc/backlog/planned/state-storage/storage-cutover/cutover-documentation/draft-cutover-documentation.md`.
+    - Shipped specs under `.arc/completed/2026-q4/`: `22_storage-ref-backend/spec-storage-ref-backend.md`,
+      `18_seam-locus/spec-seam-locus.md`, `23_lifecycle-slug-selection/spec-lifecycle-slug-selection.md`,
+      `27_projection-substrate/spec-projection-substrate.md`.
+    - In-flight specs: `origin/feat/projection-write-back:.arc/active/spec-projection-write-back.md` (read with
+      `git show`), and `projection-worktrees`' working copy, not yet committed,
+      `/home/andrew/dev/repos/github.com/andrewRCr/arc-framework.projection-worktrees/.arc/active/spec-projection-worktrees.md`.
+- Key files, not necessarily complete (under `packages/arc-framework/src/` unless named otherwise):
+  `lib/errand/identity-record.ts`, `lib/errand/identity-transitions.ts`, `lib/errand/close-runtime.ts`,
+  `lib/errand/abandon-runtime.ts`, `lib/errand/open.ts`, `lib/errand/store-runtime.ts`, `lib/inbox/lists.ts`,
+  `lib/store/ref/import/transient.ts`, `lib/store/ref/import/code-links.ts`, `lib/git/worktree-marker.ts`,
+  `lib/store/create.ts`, `lib/store/kinds/entry-configs.ts`, `lib/locus/store-work-unit-evidence.ts`; on
+  `origin/feat/projection-write-back`, `lib/store/projection/command-hooks.ts` and `lib/store/projection/engine.ts`;
+  `.arc/system/.internal/githooks/pre-commit` and `.arc/system/arc-checks.yml`.
+
+Orientation (paths — read them directly before forming any finding):
+
+- `.arc/reference/briefs/AGENT-BRIEF.ARC.md`
+- `.arc/reference/briefs/AGENT-BRIEF.PROJECT.md`
+
+Read the complete current artifacts, their upstream chain, and the four-axis rubric.
+Derive the change from both kept versions of each touched artifact, then check the
+findings' approved actions and the listed corrections and other approved changes
+against that diff. Attack the change in its whole-artifact context for closure,
+grounding, propagation, completeness, and new failure. The change, not the account,
+is the search frontier. If kept versions are unavailable, scope from the account
+alone and state that limitation in the report.
+
+Prior findings and fixes:
+The review pass's findings as reported are in
+`.arc/user/andrew/cutover-flip/adversarial-review/b15e5d9f4fbc14db160a143451db0975927e4e8acc2b362b6128427059a21992.md`
+(P3-1 to P3-3 below, in that report's order). P3-4 was raised by the author while verifying them. Approved actions,
+with locus and what changed:
+
+- P3-1 (Errand records imported from before the flip fail the suffix check) — fix.
+    - § The quiesce, "The check": a new refusal while any Errand is open, read from every
+      `refs/arc/user/<id>/errands`, locally and on `origin`; the remedy is to close each Errand, landing its branch, or
+      abandon it.
+    - § The order, "Ahead of the window": every Errand closed or abandoned.
+    - § The flip change, the Errand branch's UID suffix: the changed validation is named as an Errand record's
+      (`validateOrdinaryNamespace`), the housekeep routing record and the grooming claim keeping their own checks, and
+      each changed check takes only the suffixed form, since no Errand crosses the window open.
+    - § The rehearsal, Stage 1: the check also refuses an Errand left open on the copy, then passes once it is
+      abandoned there.
+- P3-2 (the flip's checkout materializes before the merge) — fix.
+    - § The order, its opening and "The flip lands", and the flip's own landing paragraph: the flip's checkout keeps
+      the override until its merge, its deletion commit made under it; after the merge the checkout drops the override,
+      and before its `arc locus release` removes its pre-flip workspace folder, copying out what it keeps.
+    - § The flip change, the override bullet: the checkout sets the override until its merge, and under the flip build
+      every `arc` command builds a store in write-back's root hook, beside the cohort-record case.
+    - § Abort and recovery: the revert after the deletion commit is made under the override the checkout keeps, so no
+      projection is left to remove; the clause restoring the override is dropped. The fix-forward list adds the flip
+      checkout's folder removal and release.
+    - § The rehearsal, Stage 2: the copy's flip checkout keeps the override until its merge into the copy's mirror, its
+      deletion commit included, and its release follows its workspace folder's removal.
+    - § Planning state's Resolved: the first pass's bullet reads "until its merge", and the second pass's fix-check
+      bullet no longer says the abort restores the override.
+- P3-3 (the parser-check divergence, settled by write-back's A3) — fix. § The rehearsal, the parser check: it takes
+  A3's inventory, refusing an empty parser slot save A3's three exceptions, and an entry kind with no declared entry
+  grammar. § What the flip needs from the projection members, #5: A3 cited as the settlement, the divergence's
+  hand-off to that member dropped.
+- P3-4 (§ Scope's routing sentence stale) — fix. § Scope, "Follows, in the follow-on members": the items this draft
+  routed there are held as pending entries in those members' drafts on `main`, routed by the 2026-11-06 housekeep
+  (PR #1290).
+
+Author's grounding corrections: none beyond the approved actions.
+
+Other changes approved with the set: § Planning state's Readiness names the third pass; a Resolved bullet records it;
+Next names this fix check; the entry read's size note reads about 1,410 lines.
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings:
+if the artifact holds up, say that plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the
+artifact is correct, complete, or cleared. Include it only where the absence of a finding
+is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result.
+Do not decide loop state, continuation, or authorization.
+
+Return exactly this report shape:
+
+```yaml
+findings:
+  - title:      # one line
+    severity:   # critical | major | minor
+    locus:      # the specific passage, file, symbol, or diff region at issue
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently
+    fails:      # supplied rubric item it fails, in the review's terms; none with its reason
+
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+
+verdict:        # one line keyed to the fire-point's gate question
+```
+
+For each finding, include source-grounded evidence. The primary will verify every
+finding against source before acting on it. Cite draft loci by line number and a short quoted phrase.

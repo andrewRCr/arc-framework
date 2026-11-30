@@ -1,0 +1,79 @@
+findings:
+  - title: D3 sends the Errand ADR to a superseded abandon rule
+    severity: major
+    locus: D3, lines 102–111
+    evidence: >-
+      The kept diff replaces the explicit return rule with a direction to follow D10 and D11 of
+      `.arc/completed/2026-q4/04_storage-contract/spec-storage-contract.md`. D11 says to return an entry to its
+      original inbox. `.arc/completed/2026-q4/18_seam-locus/spec-seam-locus.md` § 7.5 and § 15.1 explicitly amend
+      that rule. On the flip ref, `prepareErrandReturn` in `packages/arc-framework/src/lib/inbox/errand-return.ts`
+      follows the amendment. An in-memory probe returned entries from a work unit and from another person's
+      inbox to the abandoner's personal inbox. A project-inbox entry returned to the project inbox.
+    rationale: >-
+      A spec author following the cited decision would document a different return destination from the one ARC
+      uses. The ADR needs the forward amendment as authority for abandon.
+    fails: Behavioral grounding and new failure.
+
+  - title: D3 omits entries added by editing the Errand description
+    severity: major
+    locus: D3, lines 109–111
+    evidence: >-
+      D3 lists opening, late linking, and `arc route` as the ways an entry comes in.
+      `spec-storage-contract.md` D13 also gives the Errand owner edit rights over the description. On the flip
+      ref, `packages/arc-framework/src/lib/store/projection/rights.ts` grants those rights, and
+      `packages/arc-framework/src/lib/store/projection/write-back.ts` prepares the edited description as an
+      expected-version put. A probe through `readProjectionEditRights`, `prepareRefPut`, and the production
+      entry parser accepted an owner's added heading and stamped it as a second entry.
+    rationale: >-
+      The ADR needs to distinguish entry adoption and routing from entries the owner creates directly. The
+      enumerated paths would otherwise leave a supported write path out of the decision.
+    fails: Behavioral grounding and propagation and completeness.
+
+  - title: A declined D5 amendment can leave the cohort closed with an open share
+    severity: major
+    locus: D5, lines 177–179, and Cohort-record edits, lines 295–299
+    evidence: >-
+      The revised share map names a post-removal Errand if the sibling amendment is declined.
+      `cohort-storage-cutover.md` § Register shares keeps row ownership with `storage-cutover`, and
+      § Closeout criteria requires its rows to be closed. On the flip ref, `prepareObservedCohorts` in
+      `packages/arc-framework/src/lib/work-unit/verbs/archive-store.ts` closes the cohort when its last
+      member archives. `checkCohortArchiveCloseout` in `packages/arc-framework/src/lib/store/kinds/cohort/rules.ts`
+      enforces that structural close. A mocked-store probe of the final-member path prepared completed
+      placement with the deferred Errand share still marked open.
+    rationale: >-
+      If notes removal is the final member and its amendment was declined, the prescribed sequence can
+      archive the cohort before the Errand satisfies the row. The fallback needs a closeout treatment
+      that reconciles the register's completion rule with the Errand's post-removal timing.
+    fails: Closure, propagation and completeness, and new failure.
+
+  - title: D7 leaves Accepted ADR references outside the retirement sweep
+    severity: major
+    locus: D7, lines 231–235
+    evidence: >-
+      The new Errand covers citations in open drafts and the lists of check-docs.
+      `.arc/reference/adr/adr-022-managed-operational-state-documents.md` item 8 directs the record layer
+      to follow `strategy-storage-evolution`, and § Coordination calls for its self-check. Its file-as-record
+      amendment supersedes the interim storage assignment without redirecting that check.
+      `.arc/reference/adr/adr-035-keep-operational-state-in-repository-refs.md` also links directly to the file
+      as evidence of the decision's antecedent.
+    rationale: >-
+      The retirement can follow D7 as written and leave a live ADR instruction pointing to a deleted
+      check-doc, along with a broken historical reference. The citation sweep needs to include ADR consumers.
+    fails: Propagation and completeness.
+
+withstood:
+  - >-
+    D7's retirement trigger now follows the three standalone work units across both archive and explicit
+    cohort close. The Owner-inbox captures were outside the clone.
+  - >-
+    D3 and D4 distinguish the promotion receipt's slug-and-claim binding from the role write's recorded
+    cut. A replay probe required the receipt match and recovered the cut from the matching role write.
+  - >-
+    D4's ADR-024 row covers the old path guard and preserves the membership rule. A probe of
+    `checkCohortMemberSections` refused an orphan section on a hand edit and admitted the verb write.
+  - >-
+    D2 correctly assigns the installed-files assertion to `framework-sync.test.ts` and requires a separate
+    Framework count. The recipe probe moved the installed total from 148 to 149 and the Framework total from
+    103 to 104 on the inspected flip ref.
+
+verdict: Some approved fixes still fail at fold scope. Independent runner with zero session files loaded.

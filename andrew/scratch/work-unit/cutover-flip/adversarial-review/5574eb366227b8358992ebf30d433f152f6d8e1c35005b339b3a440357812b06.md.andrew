@@ -1,0 +1,130 @@
+```yaml
+findings:
+  - title: The new before-merge recompute contradicts the flip's own deletion commit, so as written it halts every window and Stage 2
+    severity: major
+    locus: >
+      Draft L643-645 ("Each worktree's `HEAD`, a digest of its personal files, and `origin/main`'s tip, which the window
+      computes again after the import and once more before the flip's merge, any change stopping it before the flip
+      change"); against L565-567 ("After the import has read its records and `main`'s, its checkout drops the override
+      and one commit deletes the tracked state the import took from its branch") and L530-538 (the flip lands; "its own
+      checkout, spawned before the flip"); Stage 2 at L304-307; success signal L179-182
+    evidence: >
+      - The P2-1 fold took a sentence that recomputed each worktree's HEAD and personal digest once, after the import,
+        and added `origin/main` plus a second recompute "once more before the flip's merge". Read naturally, the relative
+        clause covers all three recorded items.
+      - The flip's checkout is a registered linked worktree. Its marker is at
+        `.arc/system/.internal/worktree-marker.json` with `"spawnedByArc": true` and no UID, which the P2-4 fold itself
+        relies on. The draft orders that checkout's deletion commit between the import and the merge (L565-567, L530),
+        so at the second recompute that worktree's `HEAD` has always moved, and "any change" stops the window.
+      - Stage 2 runs "the whole window in the order § The order sets" (L304-307), so it halts at the same point, and the
+        success signal "Stage 2 is clean at the head that lands" (L179) cannot be reached as written.
+      - "stopping it before the flip change" is stale for a recompute that runs after the deletion commit, which is part
+        of "The flip lands".
+      - Supporting leg, lower confidence: worktrees § 2.5 (working copy L402-407) gives a checkout whose marker decodes
+        `current` a projection "at its first `arc` command". `classifyUnboundMarker` (`lib/locus/unbound-marker.ts`)
+        shows that an unbound pre-flip marker decodes `current`. The deletion commit's pre-commit hook runs the flip build
+        once the override is dropped (L726-728). The flip checkout's first materialization can therefore also land
+        between the two recomputes and move its personal-file digest.
+    rationale: >
+      This gate sits immediately before the irreversible merge, and the draft states it in a way that contradicts the
+      draft's own order. Competent implementers would build three different scripts:
+      - recompute every recorded item, and so block every run;
+      - recompute only `origin/main` before the merge;
+      - expect the flip worktree's HEAD to equal its recorded HEAD plus the deletion commit, and exempt its digest.
+      The fix is small: state which items the second recompute covers and how the flip's own checkout is treated. Until
+      then the draft's gate cannot pass.
+    fails: new failure (a contradiction and an unworkable step introduced by the P2-1 fix); closure of P2-1's recompute leg
+
+  - title: The `origin/main` recompute names no fresh read of the remote, so it can re-read a ref that has not moved
+    severity: minor
+    locus: >
+      Draft L643-645 ("`origin/main`'s tip, which the window computes again after the import and once more before the
+      flip's merge"); the only fetch is at L513-515 and L600-601 ("fetches every branch from `origin`"), before the check
+    evidence: >
+      - `origin/main` is a remote-tracking ref, and it changes only when the clone fetches. The window fetches once,
+        before the check.
+      - The import's publication pushes `refs/arc/*` (`publishImport`, `lib/store/ref/import/finish.ts`). Pushing does
+        not update `refs/remotes/origin/main`.
+      - No fetch or `ls-remote` is named before either recompute.
+    rationale: >
+      The recompute exists to detect a host-side merge during the window, which is P2-1's harm. One implementer would
+      run `git rev-parse origin/main` and get a check that can never fire. Another would fetch first or query the host.
+      The draft should name the read, either a fetch of `main` or `git ls-remote origin refs/heads/main`.
+    fails: behavioral grounding / closure (the mechanism added for P2-1 does not say how it sees the host's state)
+
+  - title: The new open-pull-request leg cannot run in the rehearsal's hostless copies, and the draft does not say how it behaves there
+    severity: minor
+    locus: >
+      Draft L626-630 ("no pull request into `main` is open but the flip's own ..."); copy safety L333-336 ("with
+      `storage.backing_repository` naming no other repository and `gh` finding none in the copy"); L675-677 ("reviewed
+      and tested with it and exercised by the rehearsal, since it gates an irreversible step"); Stage 1 L281-287 (only the
+      branch leg's refusal is rehearsed)
+    evidence: >
+      - The leg reads host state: open pull requests and auto-merge.
+      - Copy safety requires `gh` to find no repository in every copy, so neither stage can run this leg against a host.
+      - Stage 1 rehearses the branch leg explicitly ("first refusing such a change planted on a copied branch and then
+        passing once it is removed"). The PR leg gets no rehearsal counterpart and no stated hostless behavior: skip,
+        refuse, or an injected source.
+    rationale: >
+      This is a decision the fix leaves open on a gate for an irreversible step.
+      - Fail-closed on "no host" blocks both stages until someone adds an undocumented rehearsal bypass, and that bypass
+        must then be kept out of the window.
+      - Fail-open, treating a `gh` error as "no PRs", is a silent-pass path. If `gh` fails in the window, an armed PR could
+        merge after the import, which reproduces P2-1's harm.
+      The draft should say how the rehearsal exercises the leg (for example, an injected PR source with a planted open PR)
+      and that the window's run fails closed.
+    fails: new failure (a decision now left open); propagation (the check's "exercised by the rehearsal" claim did not reach the new leg)
+
+  - title: The P2-2 edit nests "takes its first materialization" under the workspace-folder removal and leaves a stray blank line in the per-checkout list
+    severity: minor
+    locus: Draft L547-556 (L549 "        - takes its first materialization;" at eight spaces; empty L554 before "- has its pre-flip marker bound or released")
+    evidence: >
+      - `git diff cda584625e 4623f53980` shows "-    - takes its first materialization;" replaced by "+        -
+        takes its first materialization;" and an added empty line.
+      - `cat -A` confirms the eight-space indent. With MD007 at indent 4, this is a valid third-level item, so markdownlint
+        does not flag it, but it renders as a child of "removes its pre-flip workspace folder".
+    rationale: >
+      The first materialization is a step in its own right. The new identity-root step ("once that materialization has
+      written their `scratch/` copies") and the fix-forward list (L697-698) both depend on it, but in the list it now reads
+      as a sub-action of removing the workspace folder. Restore the four-space indent and drop the blank line.
+    fails: new failure (structural defect introduced by the fix)
+
+  - title: The hold's end is stated only for a successful window; the abort path and the notes section were not updated
+    severity: minor
+    locus: >
+      Draft L557-558 ("the window closes by deleting the check's hold under `refs/arc-window/`"); L297-303 (Stage 1's
+      first run ends in an abort, and "The second runs on that aborted copy"); L648-650 (the check "holds each under
+      `refs/arc-window/`"); L688-694 (the abort restores from the hold and says nothing of it after); L711-712 ("so the
+      window's last step is local: the importing machine moves its notes ref")
+    evidence: >
+      - The P2-6 fix gives the hold an end only after notes retirement on the success path.
+      - Neither the abort bullet nor Stage 1 says what happens to the hold after a restore. Stage 1's second run re-runs
+        the check, which writes the hold again under the same namespace while the first run's hold is still there. The
+        real window meets the same situation after an abort and a re-run.
+      - § Notes retirement still calls the notes move "the window's last step", but deleting the hold now follows it.
+    rationale: >
+      One implementer would make the check refuse when `refs/arc-window/` already exists, to protect a restore point,
+      and Stage 1's second run would refuse. Another would overwrite it, possibly leaving stale entries. A one-line rule
+      fixes it: the abort clears the hold after its restore, or the check replaces any earlier hold. The notes sentence
+      should stop calling the notes move the last step.
+    fails: propagation and completeness (P2-6's end-of-life rule not carried to the abort path or § Notes retirement)
+
+withstood:
+  - "P2-1's premises hold at source.\n  - The repository has `allow_auto_merge: true`.\n  - Ruleset 13591109 on `refs/heads/main` requires a pull request, `ci-ok` as its only status check, and has no bypass actors.\n  - `drain-inbox.md` L255 arms `gh pr merge <pr-number> --auto`.\n  - `run-errand.md` L592-597 leaves an Errand `awaiting-merge` with its PR open.\n  - `gh pr list --state open` returns `[]` today.\n  - The live-branch definition is the same in the Ahead-of-window bullet (L491-493) and the check (L615)."
+  - "P2-2 is grounded.\n  - `importPersonalPath` (`personal-layout.ts`) returns `scratch/<path>` for root files and non-workspace folders, and `appendPersonalRecord` re-keys every `personal/document` through it.\n  - `importPersonalExcluded` and `MACHINE_LOCAL_PATHS` (`<identity>/.internal/**`) keep `.internal/` and `STATUS.USER.md` out of the import, so the claim that the root holds \"only ARC's surfaces and `scratch/`\" stands.\n  - Write-back § 9 refuses \"the identity root outside `scratch/`\".\n  - Worktrees § 2.5 releases a withheld file when it is deleted, and gives a checkout with an unbound but `current` marker a projection, so the order (materialize, then bind or release) works.\n  - The primary does hold `RELEASE-GATES.md` and `pm-briefs/` (existence probed only). No code, skill, or tracked file outside the state roots reads either by path, so removing them from the identity root breaks no reader."
+  - "P2-3 is grounded and workable.\n  - `review-gate-legacy-sweep.test.ts`'s planned-work case calls `readdir` on `.arc/backlog/planned` through `filesBelow`, and the test is not in `ARC_CONTRACT_SUITES`.\n  - CI has `workflow_dispatch`, so \"on a branch of its own\" can run without a PR. `ci_ok` runs only on `pull_request`, so if a PR is used instead, the new PR leg forces it closed before the check, which is consistent.\n  - With `main` an ancestor, the merge commit's tree is the head's tree, so \"the merged head's tree is that one\" holds.\n  - With no bypass actors, the host still requires `ci-ok` on the in-window deletion head, which matches \"every independent check run there first\"."
+  - "P2-4 is grounded.\n  - `readStoreWorkUnitEvidence` returns `work-unit-marker-unbound` before any frame or `completedWorkUnitRetired`.\n  - `selectExit` yields `release` when `ownedInFlight` fails for a completed holder, which matches lifecycle-slug-selection § 7.4's \"Otherwise: `arc locus release` alone ... a spawned marker\".\n  - `runStoreArchive` reads the work unit by name and the occupancy guard fires only when the transition materializes in the current checkout, so `arc archive` from the flip's unbound checkout is not blocked."
+  - "P2-5 closes: `_Captures:_` sits in the tactical `none` list, and CI over the post-deletion tree sits in the temporary list."
+  - "The Resolved bullet (L121-126) omits P2-4 and P2-5. The earlier bullets read as summaries rather than inventories, so this is not raised as a finding."
+
+verdict: >
+  Not clean. Each of the six fixes closes its finding and grounds at source. The P2-1 fold, however, introduces a
+  before-merge recompute that, as written, sees the flip checkout's own deletion commit and halts every window and Stage 2
+  (major). Four minor gaps remain:
+  - the recompute names no fresh read of `origin/main`;
+  - the PR leg's hostless behavior in the rehearsal is undecided;
+  - an indentation slip nests the first materialization under the workspace-folder removal;
+  - the hold's end is stated only on the success path.
+  Kept versions were available, and the review was scoped from their diff. Session files read: the named prior report
+  and the named kept version. The primary's identity root was probed for the existence of two named entries only.
+```

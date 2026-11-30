@@ -1,0 +1,175 @@
+findings:
+  - title: "An accepted archive edit can be interrupted before its recording is published"
+    severity: major
+    locus: "packages/arc-framework/src/lib/store/projection/read-back.ts:60"
+    evidence: >-
+      `write-back.ts:427–461` submits the write and returns the accepted input's recording in memory.
+      `taken-in.ts:204–222` builds the entry, and `read-back.ts:31–35,60–63` passes it to the swap.
+      A stop at `afterSaveGuard` occurs before `swap.ts:102–107` publishes the entry. The
+      `save-relock.test.ts:249–281` case labeled “before swap” stops at `afterRecheck`, which
+      `swap.ts:102–111,211–216` invokes after journal publication. The new-file adoption path
+      separately commits its acceptance before read-back at `adoption-read-back.ts:24–28`.
+    rationale: >-
+      A stop before journal publication leaves the edited file opened against its previous basis.
+      The next command can submit the same input again. Shipped write-back §17 item 6 expressly
+      recognizes this window, including duplicate conflicts and reapplication of changes. Team-scale
+      §9.1 promises recovery from a stop after acceptance and before the swap. Exercise the boundary
+      before journal publication and establish how the accepted input is recovered without resubmission.
+    fails: "6. The steps' order holds. §9.1 and §9.2 item 2 require the edited file and its accepted-write recording to survive the interruption."
+
+  - title: "Losing the index leaves an unedited empty archive companion writable and withheld"
+    severity: major
+    locus: "packages/arc-framework/src/lib/store/projection/materialization-file.ts:107"
+    evidence: >-
+      `save-relock.test.ts:126–145` establishes that a settled empty stored text companion can be
+      opened and re-locked. `read-gate.ts:92–98` treats a settled empty non-Markdown file as readable.
+      With no index, `materialization-file.ts:107–119` requires `bytes.length > 0` even when the
+      file matches the stored empty text. Lines 71–80 and 122–127 leave the file in place under a
+      withheld mark, retaining its writable mode. `archive-rebuild.test.ts:89–97` exercises the
+      unedited case with nonempty Markdown.
+    rationale: >-
+      A supported opening can become a retirement hold despite containing no correction. This
+      behavior follows shipped `spec-projection-worktrees.md` §2.5 at `57a4ea7df5`, which explicitly
+      withholds empty files. Team-scale §7.1 and §9.2 item 10 promise that unedited opened files are
+      laid read-only after index loss. Reconcile those contracts for settled empty text that matches
+      the stored record and assert the recovered mode, index state, and retirement answer.
+    fails: "6. The steps' order holds. §9.2 item 10 requires an unedited opened file to be laid read-only after index loss."
+
+  - title: "The timing record predates changes to the measured opened-start path"
+    severity: major
+    locus: ".arc/active/notes-projection-team-scale.md:306"
+    evidence: >-
+      Windows job `134228887339` reports +0.674 ms save growth and +1.414 ms opened-start cost
+      on `24d91d6636`. macOS job `134278343343` reports +1.858 ms and +1.470 ms with production
+      source matching that revision. `5397c3c40b` adds link inspection of selected archive files
+      on the ordinary command-start path in `engine-files.ts:86–89,129–137`.
+      The notes at lines 503–504 record eleven pairs for the later reference Linux run
+      `c53d15a89f94479b92e6cae64e7a1e78`, with +0.085 ms and +2.492 ms. The tracked record
+      gives no input tree or blob binding for that later run.
+    rationale: >-
+      The recorded pairs meet the numerical limits on the inputs described. The evidence leaves
+      the changed opened-start path unmeasured on the named Windows and macOS references and
+      the later Linux run's timing inputs unbound to the reviewed source. Bind the retained
+      raw pairs for both comparisons to the applicable timing inputs on each reference.
+    fails: "1. Cost follows what is opened, not what is archived. The paired limits and retained samples must establish the behavior on each named reference."
+
+  - title: "A checkout change after the opening is committed can make a foreign file writable"
+    severity: major
+    locus: "packages/arc-framework/src/lib/store/projection/edit.ts:57"
+    evidence: >-
+      `edit-path.ts:62–77` verifies the containing Git checkout. `edit.ts:59–64` then publishes
+      the opened mark and calls `changeArchiveFileMode`. `archive-file.ts:28–44` begins a new
+      regular-file observation at that point, compares it to the handle and a second observation,
+      and changes the mode. It carries forward neither the checkout proof nor the file identity
+      from the opening inspection. `edit.test.ts:131–155` perturbs this interval with a link or a
+      missing file.
+    rationale: >-
+      A regular replacement in a nested checkout can pass the later checks and become writable
+      while the original checkout records the opening. Bind the permission change to the
+      authorized checkout and file observation and exercise a regular replacement at this boundary.
+    fails: "4. Rights do not move. arc edit refuses a path in another checkout and names its remedy."
+
+  - title: "A nested checkout outside the parent archive receives an in-flight edit remedy"
+    severity: minor
+    locus: "packages/arc-framework/src/lib/store/projection/edit-path.ts:62"
+    evidence: >-
+      `edit.ts:37–41` allows a lexical descendant through the first check.
+      `edit-path.ts:62–65` checks Git ownership only for operands starting with `.arc/completed/`
+      relative to the parent. A regular archived file inside a nested checkout elsewhere
+      reaches lines 29–30 and receives “Edit an in-flight file in place.”
+      `edit.test.ts:116–128` nests the other checkout inside the parent's archive.
+    rationale: >-
+      The remedy can send a user to edit a read-only file in place. Determine which checkout
+      holds the operand before choosing the remedy and verify the opening from that checkout.
+    fails: "4. Rights do not move. A path in another checkout must name the remedy for that checkout."
+
+  - title: "Several opening refusal tests bypass the reported repair"
+    severity: minor
+    locus: "packages/arc-framework/__tests__/integration/store/projection/edit.test.ts:158"
+    evidence: >-
+      Lines 165–178 accept arbitrary remedy text for the invalid quarter path and then open
+      an unrelated existing file. The missing stored file test checks for `arc sync` but
+      restores the bytes directly. The table has no direct-`completed/` or archived cohort
+      folder case. Lines 199–206 repair a withheld file by restoring the index fixture.
+      `archive-rebuild.test.ts:58–87` separately exercises a real withheld-file repair.
+    rationale: >-
+      The invalid-location and missing-file assertions leave the prescribed remedies unproved.
+      Verify the adoption remedies for the invalid archive locations and use the named sync
+      repair before reopening the same missing stored file.
+    fails: "4. Rights do not move. The invalid-path and missing-file refusals must name their remedies, with refusal and repair verification required by §1.1 and Cross-cutting Testing."
+
+  - title: "The save perturbations leave required take-in state unproved"
+    severity: minor
+    locus: "packages/arc-framework/__tests__/integration/store/projection/save-relock.test.ts:146"
+    evidence: >-
+      The `lock-held` injection at lines 146–160 maps to `pending` in `write-back.ts:391–395`.
+      The young empty case at lines 330–346 also returns `pending` through `write-back.ts:255–259`.
+      Contrary to the scoped report's broader claim, `save.test.ts:422–449` exercises distinct
+      `refused` answers over an opened archive file, checks their remedies and preserved bytes,
+      and lands the correction after repair. It omits opening and mode assertions before and
+      after repair. `take-in-port.ts:40–49` defines a distinct `deferred` answer, which is
+      injected in lower-level tests and has explicit save handling at `save-relock.ts:123–125`.
+    rationale: >-
+      The selected criterion asks for the intermediate and repaired state for each take-in
+      answer. Complete the existing typed-refusal assertions and exercise or reconcile the
+      required save-level deferred case.
+    fails: "6. The steps' order holds. §9.2 item 5 requires the opening, mode, remedy, and successful re-lock after repair."
+
+  - title: "The archive notice leaves the editor-launch distinction implicit"
+    severity: minor
+    locus: "packages/arc-framework/src/lib/store/projection/record-render.ts:75"
+    evidence: >-
+      The rendered notice says “Open this file for editing with arc edit ..., then run arc save.”
+      `archive-notice.test.ts:40–43` asserts the commands and “for editing.” The help states
+      the distinction explicitly.
+    rationale: >-
+      §2.2 and Alternatives & Rationale require the notice itself to explain the effect. State
+      that the command makes the working copy writable for editing in the reader's own editor,
+      and verify that meaning in the rendered notice.
+    fails: "Outside Success Criteria 1–12. This is the archive notice requirement of spec §2.2."
+
+  - title: "A pending refresh can admit an unopened archive correction at retirement"
+    severity: major
+    locus: "packages/arc-framework/src/lib/store/projection/archive-inspection.ts:28"
+    evidence: >-
+      `replace-guard.ts:69–75` sets a pending and refused mark when a directory occupies the
+      file path. After a regular edited copy returns, `index-file.ts:77–79` classifies the entry
+      as unsettled. `archive-inspection.ts:28–44` skips the closed-file check, and
+      `removal-files.ts:65–71,99–119` falls through to ordinary feasibility.
+      `removal-persist.ts:118–124,163–165` can admit that correction through the same exemption.
+      Team-scale Terms at lines 73–74 exclude unsettled entries from the definition of a forced
+      edit. Section 8 at lines 526–528 expressly preserves ordinary retirement handling for
+      unsettled entries.
+    rationale: >-
+      The scoped report identifies a real consequence of using a pending mark as recovery
+      authority. Its criterion 5 failure framing conflicts with the governing text. Treat the
+      handling of a new correction under an unrelated pending mark as a design question unless
+      the criterion is clarified to include that case.
+    fails: "Outside criterion 5 as written. The illustrated entry is unsettled, and §8 permits its retirement recovery."
+
+withstood:
+  - "Criterion 1's structural selection and measurement design. The start excludes archive discovery, reads walked and marked groups, and preserves all-partition lookup for explicit resolution. `save-archive-selection.test.ts:60–74` exercises a damaged cold partition. The benchmark alternates the fixtures and emits the raw pairs."
+  - "Criterion 2. `archive-correction-worktrees.test.ts:127–169` covers two ordinary pickups of the owner's meta, writable state after each, save's re-lock report, new companion and Errand description adoption, shared cohort correction, and an existing owned Errand correction."
+  - "Criterion 3. The staging and ownership paths use the target's entry through `projectionLayMode`. `staging-paths.test.ts:57–228` exercises spawn, rebuild, sync, refresh, fan-out, landing, guard restaging, conflict drawing, and ownership arrival. The save landing override is checkout-local."
+  - "Criterion 4's ordinary owner protection and partition retry. `save.test.ts:397–419` checks the read-only notice, owner refusal and successful owner correction. `edit.test.ts:280–294` corrupts the partition after start and retries the same path successfully."
+  - "Criterion 5's specified settled, new, and opened cases. `archive-rebuild.test.ts:39–56` checks forced-pickup mode and rights. `sync-archive-report.test.ts` covers reporting with local and stored bytes preserved. `archive-retirement-worktrees.test.ts:24–61` and `removal-archive-persist.test.ts:117–169` exercise linked retirement, reopening and repair, and persistence of previously opened edits."
+  - "Criterion 6's other tested boundaries. The exact-source assertions cover an interrupted opening, stops after journal publication and read-only lay, writes and rename saves during re-lock, competing checkouts, opened adoption, disappearance, link-only rebuild, and withheld-edit repair through retirement."
+  - "Criterion 7. `removal-check.test.ts:761–802` covers all three retirement operations and target-local sync repair. `sync-rebuild.test.ts:20–31,61–87` checks immediate rebuild and preservation of the referenced partition until a usable index is published."
+  - "Criterion 8. `save-resolution.ts:31–50` retains all-partition lookup. `removal-archive.test.ts:106–137` checks both native conflict forms on a closed archive path, their repair, and the resulting removable verdict."
+  - "Criterion 9. The reader rejects format 2 before its partition reads. Fan-out skips it, and `index-loading.test.ts:51–65` exercises the end skip and the next-start rebuild."
+  - "Criterion 10. The exact ADR-035 diff appends the dated item 6 amendment under Amending This Document and preserves the prior decision and amendments."
+  - "Criterion 11. The in-repo capability guard exits before projection I/O, and the built edit command returns unsupported. The E2E file is untracked in the fixture, so the conclusion for tracked archive files also rests on the capability guard."
+  - "Criterion 12's condition is false on this base and exact head. The normal store composition still selects the in-repo backend, and both workflow copies retain the Git-history errata convention."
+
+verdict: "The aggregate review found implementation and evidence gaps against criteria 1, 4, and 6. The retirement candidate identifies behavior allowed by the current unsettled-entry contract. Criterion 12's rewrite condition does not apply."
+
+coverage: >-
+  Reviewed the exact range
+  `2a3cbc2cffa755bada5e9b16ba38c48261e96f79..7c45da428ea6f836b471a691f5956d36ab6867fb`.
+  Git confirms all 142 changed paths and 6,592 changed lines. The supplied map assigns every
+  path once across 84 opening paths, 30 pickup paths, 21 retirement paths, and seven planning
+  paths. Read all three scoped reports and checked their union against all twelve criteria.
+  Inspected the planning and evidence records, the exact production and test seams for opening,
+  acceptance, recovery and retirement, and the shipped contracts called out above. Raw timing
+  artifacts and execution on the exact target remain independently unverified. This read-only
+  pass ran no runtime probes. Merge gates and integration readiness are outside the review.

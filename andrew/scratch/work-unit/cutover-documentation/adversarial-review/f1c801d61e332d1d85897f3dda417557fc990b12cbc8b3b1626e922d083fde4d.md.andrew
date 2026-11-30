@@ -1,0 +1,119 @@
+findings:
+  - title: "The handover sequence leaves the new owner unpublished"
+    severity: major
+    locus: "§ 6, Locus and handover"
+    evidence: >-
+      At 39fc82b396, `runHandover` in `packages/arc-framework/src/lib/work-unit/verbs/pause-handover.ts:103–117`
+      writes `Owner` through `batchLifecycleWrites`. The ref-store batch ends in a local ref transaction
+      (`lib/store/ref/write-publication.ts:10–16`), and `handleHandover` reports success without publishing
+      (`handlers/lifecycle-collaboration.ts:75–82`). A probe of `runHandover` with separate local and remote state
+      returned `handed-over` with the incoming owner locally and the outgoing owner still on the remote.
+      The workflow copied by § 6 places `arc sync` before that write
+      (`.arc/system/workflows/arc/session-lifecycle/session-handoff.md:79–91`).
+    rationale: >-
+      The incoming developer on another clone can fetch the handoff context while the record still names the
+      outgoing owner. The protocol needs to account for successful publication of the ownership change before
+      treating the transfer as complete.
+    fails: "Closure and behavioral grounding of the cross-developer handover."
+
+  - title: "The handover rationale overstates the owner check on handoff writes"
+    severity: major
+    locus: "§ 6, Locus and handover, final sentence"
+    evidence: >-
+      At 39fc82b396, `workUnitRights` checks identity for projected edits
+      (`packages/arc-framework/src/lib/store/projection/rights.ts:60–67`). The actual handoff verb resolves
+      a checkout claim and writes the meta at its observed version without comparing the caller with `Owner`
+      (`lib/handoff/write.ts:28–47`, `lib/store/current-work-unit-marker.ts:67–73`). The claim matches the
+      record UID (`lib/store/ref/lookup-claims.ts:32–35`), and the store's projection admission check returns
+      immediately for a write without projection-admission data (`lib/store/projection/admission-check.ts:15–18`).
+      Probes confirmed that the retained marker still matches the same UID and that the meta's verb-owned-field
+      check admits the handoff verb.
+    rationale: >-
+      Between handover and locus release, the outgoing checkout still has the matching claim. The RFC should
+      preserve the approved ordering and distinguish the ownership rule for projected edits from the authority
+      the handoff verb actually checks.
+    fails: "Behavioral grounding and new failure in the stated authority boundary."
+
+  - title: "A partial Errand can be open while its queue reference survives"
+    severity: minor
+    locus: "§ 3, Starting from an inbox"
+    evidence: >-
+      At 39fc82b396, `openOrdinaryErrand` provisions the partial marker with its origin binding
+      (`packages/arc-framework/src/lib/errand/open.ts:268–291`). `handleErrandOpen` then calls
+      `completePartialQueueDrop` (`handlers/errand.ts:665–676`). That helper attempts a separate store batch
+      and returns an error on refusal without undoing provisioning (`handlers/errand-entry-storage.ts:35–46`).
+      Probing the helper with successful provisioning and a refused queue batch returned `error`.
+    rationale: >-
+      A version race can leave both an open Errand and its queued reference. State the queue drop as an
+      outcome of a successful open and name the partial-mode failure boundary.
+    fails: "Behavioral grounding and completeness of the partial-start outcome."
+
+  - title: "The notes-note acceptance criterion fails when notes removal lands first"
+    severity: major
+    locus: "§ 5, notes-strategy head note, and Success Criterion 6"
+    evidence: >-
+      The refusal holds at 39fc82b396. `runUserPush` calls `refuseWriteIfStoreImported` before its force path
+      (`packages/arc-framework/src/commands/user/push-fetch.ts:68–87`), and `runUserLoad` calls it before
+      materializing files (`commands/user/save-load.ts:288–300`). The notes-removal specification §§ 2.1–2.2
+      removes those implementations and registrations, while D3 retains the lock. RFC § 5 says the note
+      applies until removal, but Success Criterion 6 unconditionally requires it at documentation landing.
+    rationale: >-
+      If notes removal lands first, a verifier must either fail a correct lock-only strategy or require
+      prose about refusals from commands that have been deleted. The acceptance criterion needs to follow
+      the installed capabilities at landing.
+    fails: "Propagation and completeness across both permitted removal orders."
+
+  - title: "The removal handoffs escalate after their deadlines can pass"
+    severity: major
+    locus: "§ 5, final paragraph, and § 8, conditional ownership"
+    evidence: >-
+      Draft D5 requires the ADR-021 transfer before tracked-state-removal activation and the strategy transfer
+      before notes-removal task generation. The tracked-state-removal ref already has a task list and its
+      meta says ready to activate after the flip. The notes-removal meta gates task generation on flip tasks.
+      Neither meta gates on documentation. The sibling specifications still assign the rewrites to
+      documentation (`spec-cutover-tracked-state-removal.md` D10 and `spec-cutover-notes-removal.md` D6).
+      The RFC's explicit escalation happens at documentation landing.
+    rationale: >-
+      The deadlines are stated, but either sibling can reach its deadline under its current plan before
+      the transfer reaches the Owner. A missing transfer needs a decision at the applicable sibling gate,
+      while that gate can still incorporate the work.
+    fails: "Closure and completeness of the two deadline-bound ownership transfers."
+
+  - title: "Agreement with later prose can override a governing specification without an amendment"
+    severity: major
+    locus: "§ 4, closing ADR read, first bullet"
+    evidence: >-
+      RFC § 4 says a later specification that agrees with the code settles a disagreement.
+      `.arc/backlog/planned/state-storage/cohort-state-storage.md:114–126` instead requires the member whose
+      design changes the shared contract to state the change in its own specification and record the dated
+      change in the cohort. The draft's D3 example has a substantive replacement at 39fc82b396.
+      `spec-storage-contract.md` D10 keeps abandonment out of the archive, and `spec-seam-locus.md` § 8
+      explicitly changes the retirement placement to `completed`.
+    rationale: >-
+      A later specification can describe behavior it consumes without deciding a change to the governing
+      contract. The closing read can currently use that agreement to bypass the Owner route. It needs to
+      establish that the later specification actually amends the same decision before treating it as controlling.
+    fails: "Behavioral grounding and new failure in the disagreement rule."
+
+  - title: "The later archive landing has no matching strategy update in its plan"
+    severity: major
+    locus: "Migration and rollout, final sentence, and § 2, writable-archive fallback"
+    evidence: >-
+      The revised rollout points to § 2 for the order in which documentation lands first. In that order,
+      § 2 publishes writable-archive prose and assigns its replacement to the archive change.
+      At `origin/feat/projection-team-scale`, `spec-projection-team-scale.md` §§ 1.1, 1.4, and 10.3–10.4
+      bind the read-only lay, `arc edit`, the ADR amendment, and the errata workflow rewrite. They do not
+      assign an update to `strategy-state-storage.md`.
+    rationale: >-
+      Both work units can satisfy their current plans while the shipped strategy continues to describe the
+      archive as writable after it becomes read-only. The fallback needs an acknowledged update in the
+      archive plan or another explicit completion condition.
+    fails: "Propagation and completeness of the revised rollout."
+
+withstood:
+  - "With equal branch and base tips, the close proof probe selected change-request evidence for an awaiting-merge Errand and unchanged-base evidence for a paused one. `readCloseLandingCommit` omits the capture only for unchanged-base close."
+  - "The flat-layout probe moved the checkout's meta and cohort copy together and preserved both the in-flight path and the canonical cohort path."
+  - "The rename sweep found the two directions naming `strategy-storage-forward-compat.md`, and § 7 now covers both while preserving the document-family question."
+  - "The revised rollout no longer preassigns the canary. `spec-cutover-flip.md` § 9.11 still selects it by actual post-window landing order."
+
+verdict: "No. At fold scope, the approved fixes leave defects in handover publication and authority, partial Errand settlement, removal coordination, ADR conflict handling, and archive rollout. Runner independent. No session files loaded."

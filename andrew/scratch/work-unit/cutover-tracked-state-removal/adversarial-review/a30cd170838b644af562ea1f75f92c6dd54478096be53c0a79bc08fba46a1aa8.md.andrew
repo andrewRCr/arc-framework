@@ -1,0 +1,104 @@
+```yaml
+findings:
+  - title: "The new Non-Goals bullet hands the review gate's local records (#35) to `cutover-in-repo-removal`, but no artifact in the supplied chain records that hand-off, so #35 has no home once create-spec retires this unit's draft"
+    severity: major
+    locus: "Non-Goals, new bullet: 'The review gate's local records under `.git/arc/review-gate/` stay untouched. Which files nothing reads is exact only once the import and the in-repo arms are gone, so `cutover-in-repo-removal` removes them.' Also Goal 5's new parenthetical."
+    evidence: >-
+      `draft-cutover-in-repo-removal.md`, the only version on any ref (`git log --all`: c5a0b983c3, f97101d3af),
+      carries no share for the on-disk records. § Scope (lines 56-138) names only the code arm: "the per-clone
+      repository ID record (`identity/repository-identity.json`), which the review gate stops reading" (line 121).
+      § Carried in (line 213) lists "#1's branch-tree readers …; #4; #10's in-repo suites; #24's reader pruning; H2;
+      …", with no #35 and no hand-run step. The upstream design folds #35 into this unit:
+      `draft-cutover-tracked-state-removal.md` line 590 ("#35. Remove the review gate's inert local folders | fold |
+      § Scope, what the window leaves") and lines 224-229 (the step that removes "the inert `.git/arc/review-gate/`
+      folders (#35), about 26 MB"). The flip draft at 9a806f48a6 (lines 258-260) also lists #35 among items held by
+      `cutover-tracked-state-removal`. Neither `cohort-storage-cutover.md`'s spanning-items list nor the
+      storage-coupling register mentions these folders (no grep hits for `review-gate/`). A search of `.arc/`
+      Markdown and the planning brief found no other capture of the hand-off. The in-repo-removal draft's own Origin
+      says it was minted because "create-spec's retirement of the origin's draft would otherwise leave the share
+      without a home". The bullet's premise does hold at source: `readImportReviewGate`
+      (lib/store/ref/import/review-gate.ts:8-11) reads every file under `arc/review-gate`, and `readReviewedTarget` is
+      reached only when `family.mode === "in-repo"` (candidate-review-fix-continuation.ts:200).
+    rationale: >-
+      The scope decision is approved; the problem is the claim it rests on. "`cutover-in-repo-removal` removes them"
+      states what another artifact covers, and that artifact does not cover it. Once this unit's draft retires at
+      create-spec, #35 survives only as a sentence in this spec naming an owner that never took it. The
+      in-repo-removal planners have nothing telling them to add a hand-run removal step, so the folders stay
+      indefinitely. Spec-review also says exclusions state behaviour rather than another change's ownership, and the
+      ownership clause here is unsupported. The correction lies outside this spec: record #35 in
+      `draft-cutover-in-repo-removal.md` § Carried in, or reword the bullet so it asserts only behaviour.
+    fails: "behavioral grounding (a claim about upstream work that does not hold); propagation and completeness (the scope decision never reached the receiving unit's record, and #35 is orphaned)"
+
+  - title: "The register-row scope decision drops the obligations upstream records still assign to this change: `planning-lane-relief`'s retirement and cohort row 148's closure witness. Nothing in the spec records that it declines them, unlike the review-gate decision"
+    severity: minor
+    locus: "Cross-cutting Considerations, Rollout (row-closure sentence removed); Success Criterion 8 (identity-status clause removed); Non-Goals (no matching bullet)"
+    evidence: >-
+      The spec now has no mention of `planning-lane-relief`, register closure, or a closure witness (`grep` finds
+      none). Upstream still assigns both to this change. `cohort-state-storage.md:427`: "`planning-lane-relief` |
+      Retirement with the classifier, still held by tracked-state removal; the unit has not retired."
+      `cohort-storage-cutover.md:148` (`STATUS.USER` row): "Tracked-state removal cleans the window's leftover file;
+      include the complete file/cache fate in its closure witness." The upstream draft (line 181): "`planning-lane-relief`
+      retires with them." `archive-work-unit.md` has no per-member register step, only cohort closeout for a cohort's
+      final member, and this unit is not final, since `cutover-in-repo-removal` follows it. The parallel review-gate
+      scope decision did record its exclusion, as a Non-Goals bullet.
+    rationale: >-
+      Removing the Rollout sentence closed the prior finding's "witnesses miss the whole fate" by removing the
+      witnesses. It did not close the other half, "a held obligation left out". The obligations are still assigned
+      here and are now neither carried nor declined. When the draft retires, an implementer or archiver reading only
+      the spec cannot learn that the register expects this change to retire a backlog unit and author a witness. The
+      upstream records will still say "held by tracked-state removal" after this change ships. One fix keeps the
+      decision and states it as behaviour: a Non-Goals line saying this change retires no backlog unit and authors
+      no register witness, with the upstream records re-pointed. The other restores the obligation.
+    fails: "closure (Q2 partly closed); propagation and completeness (the decision's effect on upstream assignments is not carried)"
+
+  - title: "§ 2.9's census bound does not cover pre-change builds. A worktree on a branch cut before this change still stores a deeper `.internal` key in the shared personal ref after SC6 is witnessed"
+    severity: minor
+    locus: "§ 2.9, revised passage ('… saved under a deeper `.internal/` folder between the flip and this change would become unreadable … the census at the flip's landing and this change's verification confirm that no personal ref holds such a key …'); SC6's last clause"
+    evidence: >-
+      Before this change, `isExcludedProjectionPath` (projection/discovery-exclusions.ts:20-31) matches
+      `<identity>/*/.internal/**` with `*` as exactly one segment, so `.arc/user/<id>/scratch/a/.internal/x` is not
+      excluded. `malformedKeyProblem` (path-admission.ts:193-195) checks only `key.split("/").slice(0, 2)`, so
+      `scratch/a/.internal/x` is admitted. Each worktree runs its own checkout's build (AGENTS.md's self-hosting
+      rule). The personal ref `refs/arc/user/<id>/personal` lives in the shared ref namespace (push-listing.ts:80-81,
+      maintain.ts:17). After this change, that key decodes to null through `decodeReference` → `storedKeyProblem`
+      (codec.ts:47-50), and any change window that captures it refuses with `namespace-corrupt`, class `terminal`
+      (changes-records.ts:72-81). The spec already allows for this pattern with hooks: "a branch cut before this
+      change keeps its own hook … until it merges base" (Cross-cutting, Hooks).
+    rationale: >-
+      The fix bounds the exposure window at "this change's verification". The window actually lasts until every
+      checkout running a pre-change build has merged base. A key written in that gap re-enters the state SC6 just
+      witnessed as absent, and the spec's remedy ("a design question routed back to this specification") has nowhere
+      to go after landing. Likelihood is low, since no ARC writer places `.internal` below the identity root and the
+      host rules bar personal files there. Once it happens, though, the comparisons are terminal for that identity. A
+      sentence saying pre-change builds still admit the key, or that the bound holds only once base is merged
+      everywhere, would close it.
+    fails: "closure (Q4: the fix's bound on the exposure window is incomplete); new failure (the bound described in the revised passage is too narrow)"
+
+  - title: "D7's new 'entry under the next published version' cannot be keyed at implementation time, and the key decides whether `arc update` shows it"
+    severity: minor
+    locus: "D7 ('An entry under the next published version in the package changelog …, which `arc update` displays to a project moving to that version'); SC7 ('D7's changelog entry')"
+    evidence: >-
+      `filterChangelogRange` (lib/changelog.ts:64-77) keeps only semver-valid keys with `previous < key <= current`.
+      `handlers/installation.ts:73` shows the changelog only when the version changes. `versions.json` holds only
+      "0.0.0", and `package.json` is at 0.1.0. RELEASE-GATES names the next publication only as "the published
+      prerelease" (lines 235, 280), and release automation is a later unit (`wu5-public-release`). `arc release` wraps
+      commit and push only (cli.ts:1915, handlers/release/). Nothing in the chain fixes the version string. Under
+      semver, an entry keyed `0.2.0` is excluded for a move to `0.2.0-rc.1`, because `0.2.0` is not `<=`
+      `0.2.0-rc.1`.
+    rationale: >-
+      The display claim is now accurate, which closes the prior finding's grounding half. But the implementer must
+      still invent the key. One engineer picks a release-shaped key that a prerelease never reaches; another bumps
+      the package version to make the key concrete, which is a release decision. Either way the notice can miss its
+      audience. Stating how the key is chosen (for example, keyed by the release that publishes it, or carried for
+      the release to key) would settle it. Materiality is low before the public release.
+    fails: "closure (Q5 partly closed: the 'which version' ambiguity remains)"
+
+withstood:
+  - "SC2's new clause grounds at source. `ParentTaskIdSchema` (lib/task-list/scanner.ts:10-14) refuses `\\d+.\\d+.\\d+` ids, and `parseTaskBody` applies it to both parent and subtask bodies, covering the bullet lines `CHECK[task-numbering]` matched (hook lines 262-267). `checkTaskListSegmentation` raises it as `task-list.segmentation`. `lint:md:descriptors` selects `CANONICAL_TASK_DESCRIPTOR_FIXTURE` (`template-tasks.md`; descriptor-worktree.ts:16-46) and runs as a stage of `lint:md` (lint-markdown.ts:16). Two qualifiers. The write check refuses only newly introduced diagnostics and collapses every `task-list-malformed` to one identity, so a list that is already malformed admits a numeric third segment. And 'the rules the removed checks carried' is loose wording for `lint:md:descriptors`, which is a CI lint, not a hook check. Wording only."
+  - "§ 2.9 and SC6's history wording hold. `changeWindowReferences` decodes every entry of every captured tree, and a null decode becomes a terminal `namespace-corrupt`. History refs exist only for work and cohort families (`refs/arc/history/work|cohort/<uid>`; backend.ts:54, missing-history.ts:12), and `maintainRefStore` only measures, so 'in its history' means the personal ref's own commit chain, which the census can walk. `malformedKeyProblem` is scoped to `personal/document`, so 'personal ref' is the right locus."
+  - "The Q1 removal is complete. No residual reference to the review-gate removal set, the quarantine rule, or the census's review-gate read remains in § 2.10, § 2.11, SC8, or Open Questions. § 2.10's four bullets now match SC8 exactly. D11's mention of `.git/arc/review-gate/operations/` and SC5's store-parse criterion agree with 'stay untouched'. Ten local records contain `planning-grooming`, but only in errand keys and finding text, never as a surface-authority value, so keeping them does not disturb D11's 'no stored record carries it'."
+  - "D7, § 1, Goal 6 and SC7 now agree. § 1 exempts 'the package changelog, D7's entry among it', Goal 6 points to § 1, and SC7's separate mention is redundant but consistent. 'Which `arc update` displays to a project moving to that version' matches installation.ts:73 and the range filter."
+  - "Q7's Open Questions addition matches § 2.11. Its shorter form ('a key with a `.internal` segment') points to § 2.9, which carries the full tip-and-history condition."
+
+verdict: "Fix check at fold scope: not clean. One major finding: the Non-Goals hand-off of the review gate's local records (#35) to `cutover-in-repo-removal` is not recorded in that unit's draft or anywhere else in the chain, leaving #35 orphaned. Three minor findings: the register-row scope decision drops held obligations without recording that the spec declines them; § 2.9's census bound misses pre-change builds; D7's version key is still unresolved. Q3 and Q7 close at source, and Q1's removals are complete apart from the hand-off claim. Runner: independent. No session notes or working memory were loaded. Beyond the named paths: I listed the reviewed-versions folder; listed `.git/arc/review-gate/` read-only and grepped ten local records there, reading short excerpts. A filename-only search returned `.arc/user/andrew/cutover-tracked-state-removal/ADVERSARIAL-PASSES.md` and two other adversarial-review reports (11911ae…, 54b42ad…), none of which I opened. I read the named prior report e9351e…. The upstream draft, the register, the cohort record and the flip draft were searched and read in passages, not whole; of the sibling drafts, only the in-repo-removal draft was read in full. The `main` ruleset was not probed (outside the fold)."
+```

@@ -1,0 +1,215 @@
+```yaml
+findings:
+  - title: D1 keeps reconcileErrandLeg, but that leg writes the .sync-state.json file that § Scope and D4 delete
+    severity: major
+    locus: draft-cutover-notes-removal.md D1 "arc sync with the capability off" (lines 86-87, "The arm keeps ... the Errand reconcile leg (`reconcileErrandLeg`)"); § Scope "The sync-state contracts" (lines 316-322); D4 (line 170, "This is the only survivor the deletion would strand"); § Scope Rules "changes no survivor's behavior" (lines 264-266)
+    evidence: >-
+      At 2cd07bb283, `reconcileErrandLeg` (packages/arc-framework/src/handlers/sync.ts:640-686) calls
+      `recordErrandPartialPushMarker` or `clearErrandPartialPushMarker` on every outcome (wrappers at :688-711, imported at
+      :55-58 through commands/user.ts:44-50). Both functions are in lib/user-sync/sync-state.ts:381-410 and write through
+      `updateLocalSyncStateRecord` (:275-306), which writes `.sync-state.json` (LOCAL_SYNC_STATE_FILENAME, :47; the module
+      header at :2-4 names it as the home of "the partial-push recovery marker") under `LocalSyncStateSchema`. When no
+      `.sync-state.json` exists, `recordErrandPartialPushMarker` returns false (`if (!current) return null`, :389-390), and
+      the leg's detail then gains `:marker-not-recorded` (handlers/sync.ts:724-730). Nothing in production reads
+      `partialPushErrand`: it appears only in lib/user-sync/schema.ts:29,74,113,129 and sync-state.ts, and
+      commands/user/sync-status.ts:517 reads only the notes `partialPush`. The flip's Task 2.3 goal (tasks-cutover-flip.md
+      :195-198) confirms this leg runs only on the capability-off arm.
+    rationale: >-
+      The draft keeps the leg and also deletes the file, its schema, and its module (the D4 wrappers live in the same
+      module). Two competent engineers would build different things. One keeps `recordErrandPartialPushMarker`,
+      `clearErrandPartialPushMarker` and the local sync-state writer as unnamed survivors, which contradicts § Scope and
+      D4's "only survivor" claim. The other strips the marker calls from the kept leg, which changes its outcome detail and
+      breaks the "changes no survivor's behavior" rule. Under D8's cleanup, a kept writer becomes a permanent no-op that
+      reports `marker-not-recorded` on every failure.
+    fails: assess-draft-readiness criterion 1 (divergence test). source-grounding behavior-grade and propagation checks (D4's "only survivor the deletion would strand" is false). design-audit mechanism validity.
+
+  - title: D1's "every notes leg, wherever it runs" omits two dormant-arm callers into save-load.ts, and no sibling unit owns them
+    severity: major
+    locus: D1 (lines 62-99, the four host arms and the three exceptions); § Scope "What goes" (lines 283-284, save-load.ts goes); D2 (lines 107-131, the either-order rule, analyzed only for the import and cutover-in-repo-removal)
+    evidence: >-
+      (1) At 2cd07bb283, `runRenameCommand` (src/commands/rename.ts:100-112) sends a store without off-branch state to
+      `runInRepoRenameCommand`, whose `renameUserWorkspace` port (:319-328) calls `runUserRenameWorkspace`
+      (commands/user/save-load.ts:247-275). Under the notes lock, that function moves the directory
+      (`reconcileRenameUserWorkspaceDirectory`, lib/work-unit/rename-user-workspace.ts:36) and then runs a notes save
+      (`saveUserDirectoryUnderHeldLock`). commands/rename-store.ts never calls it. spec-cutover-flip.md § 12 (spec line
+      ~1684) names "`arc rename`'s workspace leg (`runUserRenameWorkspace`)" as a notes writer. (2) `handleUserOpen`
+      (handlers/user.ts:235-268), on its capability-off arm, calls `reconcileRetiredSubdirsStandalone`
+      (save-load.ts:1181-1210, which takes the notes lock and writes a pre-load backup). `arc user open` is removed by
+      cutover-tracked-state-removal (its spec § 2.1, working copy lines 161-167). Neither the tracked-state spec nor
+      draft-cutover-in-repo-removal.md names `runUserRenameWorkspace`, `renameUserWorkspace`, or
+      `reconcileRetiredSubdirsStandalone` (grep).
+    rationale: >-
+      If this unit lands first and deletes save-load.ts as § Scope says, the in-repo rename arm and the still-registered
+      `arc user open` no longer compile. D1 neither lists these hosts nor excepts them, and D2's either-order analysis
+      does not cover them. Engineers would diverge. For rename, one deletes the whole port and loses the in-repo directory
+      move, while another keeps the move and drops the save, which is what D1's "host arm keeps the rest of its behavior"
+      implies. For open, one keeps `reconcileRetiredSubdirsStandalone` as a D2-style leftover, while another deletes it
+      and edits a handler that belongs to another unit.
+    fails: source-grounding propagation (a complete-list claim, "every notes leg ... wherever it runs", misses governed callers found by an importer sweep). assess-draft-readiness criterion 1.
+
+  - title: D1's retired-subdirs exception depends on the session.init_load.notes key and the arc user load command, both of which this unit deletes
+    severity: major
+    locus: D1 exceptions (lines 94-96, "the `retiredSubdirs` slot and `inferRetiredSubdirs`"); § Scope keys (lines 328-336, "their readers in ... `commands/status/run.ts`"); § Scope subcommands (line 299, `load`)
+    evidence: >-
+      At 2cd07bb283, the retired-subdir enrichment in src/commands/status/run.ts:312-327 reads
+      `config.value.settings["session.init_load.notes"]` and passes the result as `inferRetiredSubdirs`' required `policy:
+      NotesLoadPolicy` (lib/session-init/recommended-action.ts:548-574). `ConfigSettingsSchema` is a `z.strictObject`
+      (lib/config/schema.ts:420), so once the key leaves the schema, that read is a type error. The function's prompt text
+      is "reconcile via `arc user load`" (recommended-action.ts:576-581). The reconcile itself runs inside `runUserLoad`
+      (save-load.ts:320-334). The slot is filled only on the capability-off arm (handlers/status.ts:780-781).
+    rationale: >-
+      The draft says the exception keeps what it imports until cutover-in-repo-removal deletes it. It also deletes the
+      key reader that feeds the exception and the only command that carries out its recommendation, so both cannot hold as
+      written. The settled design has to choose one of these:
+      - keep the key and its reader until the in-repo removal, which contradicts § Scope;
+      - change `inferRetiredSubdirs`' input, for example to a fixed policy, which changes code that was excepted untouched;
+      - drop the slot's recommendation.
+      Two engineers would pick differently.
+    fails: assess-draft-readiness criterion 1. design-audit mechanism validity (a causal chain that fails at compile time). source-grounding propagation (an invariant removed without inventorying its readers).
+
+  - title: RefTreeWriteIO "goes" even though it types the io parameter of writeTreeCommit, a named survivor
+    severity: minor
+    locus: § Scope "What goes" (line 293); § Survivors "Until their last caller leaves" (lines 369-371); inbound row "Settle the Errand ref-tree and publish-outcome residue" (line 470); D7 (lines 213-215)
+    evidence: >-
+      At 2cd07bb283, src/lib/git/ref-tree.ts:56-61 declares `RefTreeWriteIO`, and `writeTreeCommit(io: RefTreeWriteIO,
+      ...)` (:203-210) uses it. `writeTreeCommit` survives for lib/errand/identity-transaction.ts, lib/errand/merge.ts,
+      lib/errand/ref-tree.ts, scripts/cutover-window/hold.ts and restore-decision.ts. Three test files import the type:
+      __tests__/integration/ref-tree-cas.test.ts:28, ref-tree-cas-retry.test.ts:27, and ref-tree-read.test.ts:31.
+      spec-storage-ref-backend.md § 13.2's row (line 3509) retires `writeTreeCommit`, `RefTreeWriteIO`,
+      `MAX_RECONCILE_ATTEMPTS` and `isCasRejectionError` together. The draft records a departure from that row only for
+      `isCasRejectionError` (D7).
+    rationale: >-
+      "Its only importer is cas-retry.ts" is true for production imports, but deleting the type breaks a survivor's
+      signature unless the survivor is refactored, which the "refactors no survivor" rule forbids. The fix is evident
+      (keep the type), so materiality is low. Keeping `writeTreeCommit` and `MAX_RECONCILE_ATTEMPTS` also departs from the
+      ref-backend spec without a recorded departure.
+    fails: source-grounding propagation (writeTreeCommit's signature and three test files are governed sites the deletion never reached).
+
+  - title: D8's list of leftover machine-local files is incomplete and places a per-checkout file in one location
+    severity: major
+    locus: § Scope "The refs" (lines 382-387, "the leftover machine-local files: `.sync-state.json` in the identity root's `.internal/`, and the materialized-baseline stamp"); D8 (lines 219-227)
+    evidence: >-
+      At 2cd07bb283, `getUserInternalDir(cwd, identity)` resolves `<checkout>/.arc/user/<id>/.internal`
+      (lib/user-sync/sync-state.ts:69-75), so `.sync-state.json` is written per checkout. A read-only `ls` on 2026-11-17
+      found `.arc/user/andrew/.internal/.sync-state.json` in the primary and in 11 linked worktrees. Only notes load
+      writes the pre-load backups (`writeTimestampedBackup`, save-load.ts:738, with the prefix at :77;
+      `BACKUP_FILENAME = ".pre-load-backup.json"`, commands/user/types.ts:104). The primary's `.internal/` holds
+      `.pre-load-backup.json` and three timestamped backups. Neither is in D8's list.
+    rationale: >-
+      The hand step's list is stated as its scope. As written it would leave 11 `.sync-state.json` files and every
+      pre-load backup in place: dead notes-era state no code reads after this unit. The functional consequence is residue
+      only, but the step and its verification would be built from an incomplete list.
+    fails: source-grounding propagation (an incomplete list stated complete).
+
+  - title: The Problem section and D9 misstate the post-flip live notes readers; arc user status runs unsealed on the store
+    severity: minor
+    locus: Problem (lines 46-51, "from the notes-era `arc user` commands, which only refuse"; "live, from one place"); D9 (lines 232-233, "the one notes reader on the live path that the flip leaves")
+    evidence: >-
+      At 2cd07bb283, `handleUserStatus` (src/handlers/user.ts:1185-1252) calls `runUserStatus` or
+      `runUserSessionInitStatus` with no seal and no capability check, and commands/user/sync-status.ts has no
+      `refuseWriteIfStoreImported`. `arc user inbox-list` (`runUserInboxList`, commands/user/inbox-list.ts) also works:
+      it reads the inbox through `withLockedUserInbox`.
+    rationale: >-
+      The design holds, since both commands are deleted here, but the account of live reach that motivates D9 and the
+      dormant-versus-live split is wrong for `arc user status`.
+    fails: source-grounding behavior-grade (minor: true in substance for D9's own subject, but mis-stated).
+
+  - title: Survivor list names a contract no named consumer uses, and a symbol outside the notes subsystem
+    severity: minor
+    locus: § Survivors "The cross-work-unit entry parser and its contracts" (lines 346-353)
+    evidence: >-
+      At 2cd07bb283, `CrossWuShape` (lib/user-sync/types.ts:17) is used only by parser.ts (`shapeForFile`,
+      `parseCrossWuEntries`) and merge.ts. The named consumers (inbox-state.ts, inbox-reminders.ts, personal-inbox.ts,
+      legacy-inbox-origin.ts, session-notes-fields.ts) import `EntryParse`, `hasExecuteBoundDisposition`,
+      `inboxEntrySourceDigest` and `stripHtmlComments`, never `CrossWuShape`. `matchInboxEntryTitle` is defined in
+      lib/store/kinds/entry-fields.ts:65, not in lib/user-sync/. `parseCrossWuEntries` has only notes callers
+      (merge.ts:100, materialized-baseline.ts:138).
+    rationale: >-
+      Keeping `CrossWuShape` as an unconditional survivor would leave dead code once D1's exceptions and the import are
+      gone, which is the outcome D1 exists to prevent. The `matchInboxEntryTitle` entry is harmless but mislocated.
+    fails: source-grounding behavior-grade (the "they serve ..." claim is partly false).
+
+  - title: "`arc sync` surfaces left after the notes leg goes are undecided: --yes, the notes-push prompt site, live interlockState.notesPush, and the no-op cell's name"
+    severity: minor
+    locus: D1 "arc sync with the capability off" (lines 78-89); § Scope keys (`notesPush` in lib/release/schema.ts); § Scope Rules "Tests" (lines 269-273); D5 (lines 177-178)
+    evidence: >-
+      At 2cd07bb283, only the notes push question reads authority on `arc sync` (`ctx.interaction.confirmation`,
+      handlers/sync.ts:769; `syncNotesPushPromptSite`, :121-126). The store arm reads none (tasks-cutover-flip.md:637,
+      "nothing reads `-y`"). The `--yes` option (cli.ts:1896-1900) and its input-policy site (handlers/sync.ts:138-141)
+      therefore become inert. `interlockState.notesPush` is emitted on the live store arm's JSON and audit entry
+      (handlers/sync.ts:449-456; `SyncInterlockStateSchema` is a `strictObject` with a required `notesPush`,
+      lib/release/schema.ts:42-47). With `decideNotes` gone, the skip-not-configured case's cell (today one of
+      `save-only`, `notes-only`, `notes-prompt` or `notes-blocked`, :329-353) has no stated name.
+    rationale: >-
+      Whether `-y` goes is a user-visible CLI change, and the draft does not settle it. D6 adopts the tracked-state
+      removal's rule only for references, not its rule that inert options go. The live JSON field's removal is
+      user-visible on the store path, yet the Tests rule and D5's entry list only the `arc user` subcommands, the keys,
+      and `arc status`.
+    fails: assess-draft-readiness criterion 1 (a needs-detail particular).
+
+  - title: Cross-unit handoff of strategy-user-notes-concurrency.md is not carried by the receiving draft, and the strategy governs the lock D3 keeps
+    severity: minor
+    locus: D6 (lines 201-202, "That unit rewrites or retires ... `strategy-user-notes-concurrency.md` with its index entry")
+    evidence: >-
+      .arc/backlog/planned/state-storage/storage-cutover/cutover-documentation/draft-cutover-documentation.md does not
+      name the file. Its scope says only "notes prose" and "the append-only and Git-framed concurrency doctrine".
+      .arc/reference/strategies/project/strategy-user-notes-concurrency.md is an `[invariant]` strategy whose scope covers
+      "notes locks" and the repo-shared `.notes.lock`, which D3 keeps live for `runStoreUserReferenceReconcileCommand`.
+    rationale: >-
+      The claim about the other unit's scope has no support in that unit's draft. Retiring the strategy whole would also
+      drop the discipline that still governs a surviving lock's live caller. Its routing and its fate need confirming.
+    fails: source-grounding reach (an external claim about another artifact is unsupported).
+
+  - title: ADR dispositions miss the methodology's categories, and "covered by ADR-035" does not hold on base for the notes-ref deletion
+    severity: minor
+    locus: D5 (line 188), D8 (line 227), D9 (line 251), D3 (lines 155-159), "What every removal rests on" (lines 253-256)
+    evidence: >-
+      D5's "a release-note convention" and D8's "a one-time cleanup" do not name a "Don't write an ADR for" category
+      (strategy-adr-methodology.md § When to Write an ADR: tactical, obvious from code, temporary). D9 removes a
+      user-visible output section after weighing two alternatives (criteria 1-2) yet is labelled "tactical". It sits in
+      § Scope, so "covered by ADR-035" fits it. ADR-035 on origin/main item 8 says "the old notes ref is kept as an
+      archive tag", so covering § Scope's notes-ref deletion depends on the flip's item-8 amendment. That amendment is done
+      at the flip head (Task 4.4) but is not on the base branch. D3's "temporary" names no owner for its end ("a capture
+      with no home yet").
+    rationale: >-
+      Each disposition exists, so criterion 4 mostly holds. These are needs-detail particulars that create-spec can close
+      by picking the fitting category, or by stating that coverage of the ref deletion depends on the flip landing first.
+    fails: assess-draft-readiness criterion 4 (dispositions that do not name a category, and a coverage claim against an ADR that is not on base unchanged).
+
+  - title: Named lists of notes modules omit governed members
+    severity: minor
+    locus: § Scope "What goes" (lines 283-284, "the `commands/user/` family: `save-load.ts`, `push-fetch.ts`, `compact.ts`, and `sync-status.ts`"); Unknowns, Task 3.3 (lines 414-418, the agenda's channel callers)
+    evidence: >-
+      At 2cd07bb283, commands/user/ also holds notes-only drift.ts (398 lines; `resolveCleanArmNotesVerdict` is read by
+      commands/status/run.ts:64), paired-push.ts (309), notes-push-retry.ts (154), format.ts (147), ancestry-message.ts,
+      relative-time.ts and shared.ts (`notesRef`). The agenda's orientation.ts imports `compileNotesOrientation` from
+      commands/agenda/notes.ts and lists `partialPushMarker` and `compactionAdvisory` among its slots (:6, :34, :60).
+      The draft names only prefix.ts and sync-state.ts as the channel's callers.
+    rationale: >-
+      The "Inventory late" and "pure deletion" rules decide these, so no design diverges. The four-file list still reads
+      as complete, and a spec copying it would under-scope.
+    fails: source-grounding propagation (minor, because the rules govern the omitted sites).
+
+withstood:
+  - "D4: `default-ports.ts:38` and `engine-ports.ts:40` are the only external callers of the sync-state machine-ID wrappers. The wrappers delegate to `lib/store/machine-id.ts` (on origin/main) and adopt the checkout-local `.machine-id` or `.sync-state.json` field as the candidate. The primary holds `.git/arc/user/andrew/.internal/.machine-id`."
+  - "D2: the import's direct notes imports match the listed symbols exactly. `hasExecuteBoundDisposition`, `inboxEntrySourceDigest` and `listExecuteBoundInboxEntries` (through execution-offer.ts) do survive anyway. The tracked-state spec's working copy (§ Non-Goals and § 2.7) carries the stated amendment."
+  - "D3: the store arm's reference reconcile takes `getNotesLockPath` (handlers/user-reference-store.ts:22). `composeRefStorePorts` drops `locks`. Once pushInRepo's notes leg goes, only `in-repo/personal-write.ts` reads `locks.notes`. The citation of spec-storage-contract D15 is accurate."
+  - "D5: `readConfigSettings` ignores keys outside the schema. `arc config validate` warns `Unknown key ... (possible typo?)`. validate-config.sh delegates to `arc config validate`."
+  - "D7: the three predicates are in lib/git/ref-tree.ts and `resolveGitCommonDir` is in lib/git/exec.ts. `applyAndPublish` (lib/errand/identity-transaction.ts:167) is `isCasRejectionError`'s caller outside notes code."
+  - "D8 refs and config: origin holds only `refs/arc/user/andrew/errands` under refs/notes and refs/arc. Locally the clone holds every listed notes and residue ref plus `refs/arc/user/andrew/sync-state`, with `arc.notespush manual`."
+  - "D9 and session-init: `handleCompositeStatus` calls `runUserStatus` on both arms. The handoff probes' `user` slot returns null when the capability is on. `getStoreUser()` resolves null when the capability is off. The partial-push-marker and compaction-advisory slots are already empty on the store arm."
+  - "The `arc user` partition: 15 registered subcommands, which is 9 removed, 3 kept, and 3 owned by tracked-state removal."
+  - "The five notes-only `PublishOutcomeSchema` statuses are produced only by `notesPublish`. The ref store reports divergence as `failed`."
+  - "The size figures reproduce at the flip head: 12,709 lines for lib/user-sync and commands/user, and 885 for the other three files. Every caller of `resolveCurrentWuName` (#17) is a notes command or handler."
+  - "Proportionality: the design adds no mechanism. Its one move (D4) repoints two callers. Deleting the dormant notes legs early (D1) is justified by the product-renames sweep's timing."
+
+verdict: >-
+  Not formalization-ready as written. Three major collisions between settled rules (the Errand marker writer versus
+  deleting .sync-state.json, two dormant callers into save-load.ts that no unit owns, and the retired-subdirs exception
+  versus the retired key and command) leave decisions that competent engineers would make differently. One major
+  propagation gap remains in D8's cleanup list. The remaining findings are minor needs-detail items.
+  Scope: artifact; runner: independent. Beyond the supplied paths, I read
+  cutover-tracked-state-removal's untracked tasks-cutover-tracked-state-removal.md, which D2 cites. I also listed file
+  names, without reading contents, under .arc/user/andrew/.internal/ in the primary and in the sibling worktrees, and
+  under .git/arc/user/andrew/.internal/, to check D8 and D4. I loaded no session files.
+```

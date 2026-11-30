@@ -1,0 +1,58 @@
+findings:
+  - title: A pending refresh can let retirement publish an unopened archive edit
+    severity: major
+    locus: "packages/arc-framework/src/lib/store/projection/archive-inspection.ts:28 (`canRecoverArchiveEntry`)"
+    evidence: >-
+      At 7c45da428ea6f836b471a691f5956d36ab6867fb, `replace-guard.ts:69–75` marks a closed archive entry
+      pending when a directory occupies its path. If the owner replaces that directory with a valid edited copy
+      and retirement runs from another checkout before the target refreshes again, `index-file.ts:77–79`
+      treats the entry as unsettled and `archive-inspection.ts:28–44` skips forced-edit inspection.
+      `removal-files.ts:65–71,99–119` falls through to ordinary write-back feasibility.
+      `removal-persist.ts:118–124,163–165` both selects the file and exempts its captured edit from the
+      retirement guard. Release uses the same persistence path at `removal-release.ts:30–37`.
+      The linked-checkout cases in `removal-archive-persist.test.ts` cover settled forced edits and late edits
+      after file selection, but do not exercise a fresh edit against an independently pending entry.
+    rationale: >-
+      An unrelated refresh hold can make the removal check pass and let unattended persist or release publish
+      a correction the owner never opened. Require evidence that the input belongs to an existing recovery
+      operation before exempting it. A regression probe can create the pending mark through a refresh that
+      encounters a directory, replace it with a valid edited copy, and assert that check, persist, and release
+      hold the bytes and stored version until the named edit-and-save repair.
+    fails: >-
+      5. A forced edit makes the removal check answer `persist-would-refuse` and the persist and release steps
+      refuse, naming `arc edit` then `arc save` run in that checkout, including when removal runs from another
+      checkout. Once those commands run there, retirement succeeds.
+
+withstood:
+  - >-
+    `archive-rebuild.test.ts:39–56` checks that refresh lands an owner's forced correction and restores
+    read-only mode, while a foreign correction stays local with the owner's remedy.
+    `sync-archive-report.test.ts:26–63,125–141` checks reporting of settled forced edits, an indexed edit
+    omitted from the restoration inventory, and unindexed archive files, with local bytes preserved and
+    backend records unchanged.
+  - >-
+    `archive-retirement-worktrees.test.ts:24–61` composes native removal slots with physical Git worktree
+    removal. It checks refusal and repair for a settled forced edit and an unopened new file, and proves
+    that an opened edit first reaches the store during removal. The tracked notes record scenario runs
+    `18e2c642770b42a491b793ba3b18585b` and `d5531db7ef4a479fb0ef5a44155290f5` before the later boundary fixes.
+  - >-
+    Criterion 7 withstands source and repair assertions. Removal check, persist, and release read every
+    partition and use the validated header to name target-local sync. Sync rebuilds immediately.
+    `removal-check.test.ts:761–802` exercises refusal and recovery for all three operations,
+    `retirement-store.test.ts:650–674` checks physical removal after repair, and `sync-rebuild.test.ts:20–31,61–87`
+    checks that recovery does not delete the still-referenced partition before publishing a usable index.
+  - >-
+    Criterion 10 withstands the exact diff. ADR-035 § Amending This Document appends the dated item 6
+    amendment at lines 255–258, preserving the decision and earlier amendments.
+  - >-
+    Criterion 12's condition is false in this exact tree. `store/create.ts:14–23` selects the in-repo store
+    for normal commands and both exact-head `archive-work-unit.md` copies still name Git history as the
+    lock at line 121. The observed state calls for the pre-flip convention under § 10.4.
+
+verdict: "Sync reporting and retirement has one material criterion 5 failure. Criteria 7 and 10 withstood review, and criterion 12's rewrite condition is false in the exact tree."
+
+coverage: >-
+  Reviewed criteria 5, 7, 10, and 12 against chunk 2's complete exact diff and reachable source and tests.
+  The pending-entry retirement path is a source-grounded finding with no matching regression assertion.
+  This read-only pass ran no probes. Tracked evidence records earlier broad runs and later focused Linux
+  and Windows runs, with no complete portability result for the exact reviewed head established here.

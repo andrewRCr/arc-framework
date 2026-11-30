@@ -1,0 +1,152 @@
+```yaml
+findings:
+  - title: The lay mode is injected at stageRecordFile, but on the base branch full materialization stages without going through it
+    severity: major
+    locus: spec § 2.1 ("Today one place decides a staged file's mode. `stageRecordFile` …"), § 2.3 ("The lay mode reaches only `stageRecordFile`'s mode"), with § 1.4 and § 7.1 depending on it; Success Criteria
+    evidence: >
+      On feat/projection-worktrees, `prepareMaterializationFile` (packages/arc-framework/src/lib/store/projection/materialization-file.ts:62-68)
+      does its own rendering and then calls `stageRenderedRecordFile(... readOnly: entry.protected ...)` directly, where
+      `entry.protected = rendered.result.protected ?? entry.protected`. It never calls `stageRecordFile`. Its callers are
+      `materializeProjectionRoot` (materialization.ts:83), which serves spawn (spawn-materialization.ts:51) and the start's rebuild
+      when no usable index exists (engine-start.ts:62-64). Only the guard's restage inside it goes through `stageRecordFile`
+      (replace-guard.ts:129). On HEAD, `stageRecordFile` is the only caller of `stageRenderedRecordFile`, so the claim holds on main
+      but not on the branch this spec states it builds on. No success criterion checks that a spawn, a full materialization, the
+      rebuild, or a fan-out lays the owner's archived files read-only. SC2–SC4 cover only read-back, a refresh's pickup, and
+      another person's work.
+    rationale: >
+      A builder who follows § 2.3 and puts the lay mode into `stageRecordFile`'s `readOnly` computation leaves the materialization
+      path laying an owner's archive by protection alone, which means writable. That breaks § 1.4 ("The flip's first full
+      materialization lays the archive read-only") and § 7.1's rebuild ("an unedited one is refreshed and laid read-only again"),
+      and the criteria would not catch it. The refresh and fan-out are still unbuilt there; A2 says "the same rules govern refresh,
+      full materialization, and reprojection", so they will probably reuse the same function. The design does not need to reopen.
+      The injection point should be `stageRenderedRecordFile`'s `readOnly` (the one chmod site), or the spec should name every
+      caller. A criterion should cover each staging path in § 2.3.
+    fails: source-grounding Behavior-grade (false claim about code the spec builds on, which would mislead implementation → major); spec-review Binding completeness (criteria do not distinguish correct behavior for § 2.3's staging paths)
+
+  - title: Re-locking an unchanged opened file (re-check, then chmod in place) has an unguarded window, and § 9.1 states neither its invariant nor its test
+    severity: major
+    locus: § 6.2 ("Where the file is unchanged, `arc save` re-checks it against its entry and lays it read-only"); § 2.2 (re-lock "change[s] only its mode … neither rewrites the file"); § 9.1 `arc save` pair; § 9.2 tests 2–3
+    evidence: >
+      The unchanged path is a mode change in place with no swap (§ 2.2), done in the order re-check then lay. The draft says the
+      same: "a file found unchanged is re-checked against its entry, then laid read-only". If a save lands after the re-check and
+      before the chmod, it goes into the still-writable file. The file then becomes read-only, the mark clears, and the edit is now
+      a forced edit nobody saw. This is the exact hazard § 9.1 names ("a lay without the guard's re-check would lock in a save made
+      between the two"), but § 9.1 protects only the landing path, where the guard plus the swap's aside copy (replace-guard.ts,
+      swap.ts) catch such a save. Test 3 also covers only the landing path. Separately, § 9.1's stop state "A stop after the
+      landing, before the lay … which the next `arc save` finds unchanged" contradicts § 6.2 ("the landing's read-back is the
+      lay"). On the landing path there is no separate lay step. A stop between the store accepting the write and the read-back
+      swap (read-back.ts:41-62) leaves the user's edited bytes in place, so the next command finds the file changed and finishes
+      the recording. It does not find it unchanged.
+    rationale: >
+      The spec puts its rigor on the re-lock, yet the unchanged path leaves a save it locks in unseen until a refresh, `arc sync`,
+      or removal finds it. Laying read-only first, then re-checking, and clearing the mark only if the file is still unchanged
+      (otherwise land it or restore the write bit) closes the window. It also catches an editor's rename-save, because the inode
+      changes. The pair needs its own perturbation test, and test 2's expected state should be restated for the landing path.
+    fails: design-audit Efficacy — Failure modes (unhandled failure mode, short of breaking a goal → major); spec-review Coherence (§ 9.1 vs § 6.2)
+
+  - title: Definitions and expected contracts are borrowed by citation from an unshipped sibling spec, unpinned, and the copy in this checkout lacks the cited sections
+    severity: major
+    locus: Terms ("uses the projection's terms as `spec-projection-worktrees.md` § Introduction / Context defines them …"); § 4, § 5, § 8 and § 12 (contracts "as its specification states them"); § 10.2
+    evidence: >
+      The only `spec-projection-worktrees.md` in this checkout is
+      .arc/backlog/planned/state-storage/storage-projection/projection-worktrees/spec-projection-worktrees.md (1,132 lines). Its
+      § 3.1 is 11 lines and has no header, partitions, or unsettled marking. Its § 16 has only § 16.1, so there is no § 16.2 or
+      § 16.3, both of which the spec cites and amends. The version the spec relies on exists only on feat/projection-worktrees
+      (1,942 lines), and no commit is pinned. The draft cites `f2812900fb`; the spec cites nothing. Which states count as
+      "unsettled" (§ 4, § 6.1) and the withheld and full-materialization behaviors (§ 7.1, § 7.2) are defined only by reference.
+      The sibling spec copies the passages it builds against ("this specification copies the sibling passages it builds
+      against"); this spec does not. The draft plans task generation during projection-worktrees' build, before that spec ships.
+    rationale: >
+      Task generation, run from this checkout, would resolve these citations to text that does not contain them. spec-review says
+      another work unit's specification cannot supply missing meaning, and an unshipped prerequisite is stated as an expected
+      contract, not borrowed. One fix is to state locally what each consumed contract says: the unsettled states, the start's
+      partition read, mismatch handling, the withheld rebuild, and § 12.2's answers. Another is to pin the exact source commit and
+      say where the text lives until it ships.
+    fails: spec-review Reader independence; spec-review Reference boundaries ("Define an unshipped prerequisite as an expected contract … rather than … borrowing its definition from a sibling plan")
+
+  - title: The forward amendments leave intact the worktrees § 3.1 and § 16.2 clauses that have arc sync's materialization delete a mismatched partition
+    severity: minor
+    locus: § 7.2 first bullet; § 10.2 (§ 3.1 and § 16.2 bullets); § 5 and § 6.1 ("reads no unmarked archive partition")
+    evidence: >
+      feat spec-projection-worktrees.md § 3.1 (lines 563-568) lists "in `arc sync`'s materialization (§ 2.4)" among the places
+      where a mismatch "deletes that partition". § 16.2 (lines 1249-1251) says the same. § 7.2 here reverses this ("It does not
+      delete the partition, as a command that finds a mismatch after its start's read does (§ 3.1)"). § 10.2 states the reversal
+      only under § 2.4. Its § 3.1 and § 16.2 bullets amend only `arc save`'s reads and the remedy sentence. Separately, § 5 and
+      § 6.1 say the start "reads no unmarked archive partition", while § 10.2's § 16.3 bullet correctly keeps "any other partition
+      holding a path its sweep or refresh touches".
+    rationale: >
+      The behavior is clear from § 7.2, but once this ships the amended sibling text contradicts itself. Add the § 3.1 and § 16.2
+      clause changes to § 10.2, and qualify § 5 and § 6.1.
+    fails: source-grounding Propagation (true in substance but mis-stated, and the governing sites are not cross-amended → minor); spec-review Coherence
+
+  - title: Some motivating and cost figures cannot be traced or do not match their stated constants
+    severity: minor
+    locus: Introduction (~210 ms `arc save` at three years, 23 work units/month); § 4 ("about 8–12 µs on Windows", "about 15–30 ms on Windows for ten people's")
+    evidence: >
+      notes § Spike 4's growth table (feat notes lines 167-177) has no k=23 row. The narrowed-views draft's § Evidence re-run table
+      (lines 351-358) has no `arc save` column, so no committed artifact contains the 210 ms. The constants give roughly 210–250 ms,
+      so the figure is plausible. The notes list the plain codec on Windows as "not measured" (line 139), yet § 4 states 8–12 µs as
+      a constant. 10 × 255 entries × 8–12 µs is about 20–31 ms, not 15–30 ms. The 765 ms (T=50, k=2, split), ~230 ms and
+      100–140 ms figures do check out.
+    rationale: No decision or criterion depends on these figures. Cite the re-run's source, mark the Windows codec value as modelled, and correct the range.
+    fails: source-grounding Behavior-grade / Reach (unsupported or mis-stated external-fact claims that no decision depends on → minor)
+
+  - title: '"Adoption refuses there" is false for an archived Errand description in a quarter folder'
+    severity: minor
+    locus: § 3.3 ("A new path outside an archived work unit's folder — a new file directly in `completed/` or in a quarter folder … since adoption refuses there"); § 8 fourth bullet
+    evidence: >
+      An archived Errand's description lives directly in a quarter folder at `.arc/completed/<quarter>/errand-<slug>.md`
+      (lib/layout/projection.ts:81-84). `resolveErrandAdoption` (feat errand-adoption.ts) binds it to `work-item/description`
+      when exactly one archived Errand record matches. `adoptProjectionFile` refuses not-found only for `cohort/document` and
+      `work-item/meta`, so it would adopt that path for the owner.
+    rationale: >
+      Where an archived Errand has no description record, `arc edit` refuses a path that adoption takes, and the refusal points
+      to a remedy that doesn't exist. Meanwhile § 8's removal answer ("as § 12.2 answers a file adoption would refuse") would
+      adopt the file rather than refuse. Either name this case or let `arc edit` open it.
+    fails: source-grounding Propagation (a rule claim that one path class breaks; true for the listed cases → minor)
+
+  - title: § 6.2's list of outcomes that skip the re-lock leaves out an opened file deleted from disk
+    severity: minor
+    locus: § 6.2 ("Anything else leaves the file writable and opened, its report naming the remedy:" followed by three cases)
+    evidence: >
+      `checkFileAtPath` (feat engine-files.ts) returns `edited: false` for an absent file. That is neither a landing nor
+      "unchanged", and it is not among the listed cases. Under § 3.3 the remedy for a deleted record path is `arc sync`.
+    rationale: The mark would stay, and the partition would be read on every command, with no remedy stated. Say whether `arc save` clears the mark (there is nothing to lose) or reports `arc sync`.
+    fails: spec-review Binding completeness (an enumerated failure case is missing)
+
+  - title: arc sync's report could name unindexed archived files at almost no extra cost, closing residual 3's no-signal gap
+    severity: minor
+    locus: § 7.2 ("`arc sync` reports forced edits"); § 11 item 3; Alternatives ("`arc save` walking the archive's folders for new files — rejected")
+    evidence: >
+      The rejection argues from `arc save`'s cost. `materializeProjectionRoot` on feat walks every lifecycle root, `completed/`
+      included (materialization.ts, `walkProjectionRoots(... PROJECTED_LIFECYCLE_ROOTS ...)`), and § 7.2's report already reads
+      every archive partition.
+    rationale: If `arc sync`'s materialization walks `completed/` anyway, comparing walked files with index entries would also name new archived files made without `arc edit`. Two engineers could reasonably differ here, and the choice deserves an argued line.
+    fails: design-audit Fit — Optimality (residue)
+
+  - title: Refusing removal or release over a forced edit, rather than persisting it, is not argued, including on the primary's release where nothing is at risk
+    severity: minor
+    locus: § 8 third bullet; Alternatives (the `arc sync` take-in rejection, "a refresh takes one in only because it cannot write over it")
+    evidence: >
+      Shipped write-back § 8.4 and worktrees § 12.2 persist an owner's archived edit at removal. The spec reverses this but records
+      no alternative for it. Worktrees § 12.3 runs the same refusal conditions on the primary's release (for example, an Errand
+      ending on the primary), and that release keeps its projection, so the forced edit is not at risk there.
+    rationale: >
+      By the spec's own rule a refresh takes the edit in because it cannot write over it, and removal is in the same position. The
+      choice is defensible, since the refusal also acts as a signal residual 2 otherwise lacks, but it should be recorded,
+      including whether the primary's release needs it.
+    fails: design-audit Fit — Optimality (a defensible but unargued choice)
+
+withstood:
+  - The opened mark as a per-entry unsettled state, chosen over a header field. In `unsettled()` (feat index-file.ts:75-78) and `loadProjectionGroups(..."walked")` (index-memory.ts:91-97), marked groups load at every start, sweep, end, and status read, so opened entries are found without changing the header. The rejected alternative's cost argument holds.
+  - The format version bump is required. Partitions are plain JSON that no schema checks on read (index-memory.ts), so an older build would carry or drop the field and recompute `unsettled` without it, leaving an opened edit's partition unmarked.
+  - Making read-only a lay mode rather than an edit right. `workUnitRights` (rights.ts) answers the owner check before placement and returns `editable` for a completed placement, so take-in at an opened file, a refresh, or the persist step is never refused for being archived. `FileStatSchema` (type, size, mtimeNs, ino) excludes the mode, so `arc edit`'s chmod is not an edit. `protectRenderedContent` adds notices only to stamped files.
+  - § 6.1's narrowed reads still finish every remedy that names `arc save`. Refusals, recordings, adoptions, and ownerless entries are all unsettled, so their partitions are marked. `adoptionRetries` already selects read-back adoptions anywhere, and `clearAcceptedMarks`'s narrower clearing does not matter because the selection never lists `completed/`.
+  - Carrying the opened mark through adoption. Write-back results spread `...request.entry` (write-back.ts), and swap's `renderedEntry` and `yielded` spread the original, so the two fresh-entry sites named (`recordAdoptionAcceptance`, `attachExistingProjectionFile`) are the ones that matter. `refuse` spreads the ownerless entry. The only readers of an ownerless `refused` are status.ts (which § 4 changes) and minted-stub reconciliation.
+  - Code anchors cited and checked at source: the `mode === "save"` walk and recovery filters (engine-start.ts), `sendFile`'s no-read-back branch, `TakeInResult`'s answers, `unlockFirst`, `manualHuskCleanup`, `removeWorktreeCheckout`, and the ADR-035 item 6/7 quotations.
+  - The ADR handling. A Tier 2 dated amendment matches ADR-035's own 2026-09-29 amendments that refine items 4, 7 and 10, and the dispositions cover each settled decision.
+  - The expected-contract risk for `arc sync`. On feat, `prepareMaterializationFile` runs the replace guard on every desired file that is present, which would take forced edits in, but worktrees § 2.4 as specified leaves present files to the refresh, and § 12's amend-forward clause covers any divergence. Watch for this when that contract lands.
+  - Proportionality overall. The read-only lay, `arc edit`, and the mark are chartered by the Purpose. Dropping the lay loses the speed bump that editors which honor the mode enforce. The `arc sync` report's cost (one partition read per sync, about 15 ms here) is proportionate to the no-signal gap it narrows. § 9's ordering and perturbation tests match the data-loss stakes.
+
+verdict: Not finalizable as written. There is no critical finding and no finding that reopens the design, but there are three major ones. The lay-mode injection point is false against the feat/projection-worktrees base. The re-lock of an unchanged opened file has no stated invariant or test for its unguarded window. The spec borrows definitions and contracts from an unpinned, unshipped sibling spec whose copy in this checkout lacks the cited sections. Six minor findings follow. Runner: independent (this pass did not author the artifact, the caller's inputs carried no author conclusions, and no session files under .arc/user/ were loaded).
+```

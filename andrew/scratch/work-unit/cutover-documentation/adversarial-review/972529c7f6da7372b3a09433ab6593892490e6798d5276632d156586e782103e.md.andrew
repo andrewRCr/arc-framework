@@ -1,0 +1,221 @@
+You are performing one fresh adversarial-review pass.
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` carry that context; read them only at paths this prompt names.
+
+Rubric:
+Gate question: do the approved fixes to this specification hold? Attack only what the fixes changed, on four axes:
+- closure: does each fix resolve its finding?
+- behavioral grounding: `.arc/system/methods/source-grounding.md` at `fold` scope, probe-backed
+- propagation and completeness: the same method's sweep
+- new failure: did a fix introduce a defect?
+
+Artifacts (paths — read them directly before forming any finding):
+- The artifact, two kept versions: before, `git show 61d3a4917c:.arc/active/spec-cutover-documentation.md`; after, the settled
+  artifact at `3bfdeee40d`, `.arc/active/spec-cutover-documentation.md`. Compare with
+  `git diff --word-diff 61d3a4917c 3bfdeee40d -- .arc/active/spec-cutover-documentation.md`.
+- Upstream chain: `.arc/active/draft-cutover-documentation.md`, which the specification crystallizes;
+  `.arc/backlog/planned/state-storage/storage-cutover/cohort-storage-cutover.md`; and
+  `.arc/backlog/planned/state-storage/cohort-state-storage.md`, whose storage-coupling register has a documentation row
+  for doctrine and one for Accepted ADRs
+- Key files, not necessarily complete:
+  - `.arc/reference/adr/` and `.arc/reference/strategies/` (shipped strategies also live under
+    `packages/arc-framework/arc/reference/strategies/arc/`)
+  - `.arc/reference/strategies/arc/strategy-adr-methodology.md`
+  - `.arc/reference/strategies/project/strategy-storage-evolution.md`
+  - `.arc/reference/PROJECT-PRD.md`, `.arc/reference/TECHNICAL-OVERVIEW.md`, `README.md`
+  - `.arc/reference/templates/arc/work-unit/spec/template-spec-detailed-rfc.md`
+  - `packages/arc-framework/init-recipe.json`, `packages/arc-framework/src/commands/join.ts`,
+    `packages/arc-framework/arc/system/arc-config.yml`
+
+The checkout is this repository before the cutover. The work under design builds after the cutover lands, and the
+specification calls that change "the cutover". The cutover and the other branches it meets are present as
+remote-tracking refs; read them with Git (`git show <ref>:<path>`, `git grep <pattern> <ref> -- <paths>`):
+- `origin/feat/cutover-flip` at `39fc82b396` (the cutover; its specification is `.arc/active/spec-cutover-flip.md`)
+- `origin/feat/projection-team-scale` (the change that lays the archive read-only;
+  `.arc/active/spec-projection-team-scale.md`)
+- `origin/plan/cutover-tracked-state-removal` (`.arc/active/spec-cutover-tracked-state-removal.md`)
+- `origin/plan/cutover-notes-removal` (`.arc/active/spec-cutover-notes-removal.md`)
+- `origin/plan/cutover-decompose-removal`
+
+A claim marked ‡ in the specification depends on the cutover's landed head. Check it at the cutover's ref above. The
+specification records decisions the Owner has approved. Judge whether they hold; do not treat an Owner approval as
+evidence that they do. Nothing in `docs/` is in scope, and it is deliberately stale.
+
+Orientation (paths — read them directly before forming any finding):
+- `.arc/reference/briefs/AGENT-BRIEF.ARC.md`
+- `.arc/reference/briefs/AGENT-BRIEF.PROJECT.md`
+
+Read the complete current artifacts, their upstream chain, and the four-axis rubric.
+Derive the change from both kept versions of each touched artifact, then check the
+findings' approved actions and the listed corrections and other approved changes
+against that diff. Attack the change in its whole-artifact context for closure,
+grounding, propagation, completeness, and new failure. The change, not the account,
+is the search frontier. If kept versions are unavailable, scope from the account
+alone and state that limitation in the report.
+
+Prior findings and fixes:
+The previous round's findings as reported:
+
+findings:
+  - title: A successful second sync can leave the new owner unpublished
+    severity: major
+    locus: "§ 6, Locus and handover, publication before release"
+    evidence: >-
+      At `39fc82b396`, `runHandover` writes `Owner` locally and `handleHandover` reports success
+      (`lib/work-unit/verbs/pause-handover.ts:103–117`, `handlers/lifecycle-collaboration.ts:75–82`).
+      The ref backend can return `no-remote` with an empty publication list
+      (`lib/store/ref/designation-first.ts:41–45`, `lib/store/ref/push.ts:104–109,149–156`).
+      `runStateLeg` maps that to a non-failing push `noop` (`handlers/sync-state-leg.ts:53–83`).
+      A probe of those paths with `origin` designated `off` and the branch leg skipped returned
+      exit code 0 for both syncs. The sender had the new owner and the recipient still had the old one.
+    rationale: >-
+      A sender can satisfy the specified sync check, release the checkout, and confirm a transfer
+      the recipient cannot start. The sender's release condition needs evidence that the owner
+      change reached the shared state store.
+    fails: "Closure and behavioral grounding."
+
+  - title: Both handoff workflows still direct release before ownership publication
+    severity: major
+    locus: "§ 6, Locus and handover, and Non-Goals"
+    evidence: >-
+      At `39fc82b396`, `.arc/system/workflows/arc/session-lifecycle/session-handoff.md:88–91`
+      and `packages/arc-framework/arc/system/workflows/arc/session-lifecycle/session-handoff.template.md:88–91`
+      tell readers to sync the handoff, run `arc handover`, and free the checkout. They link to the
+      strategy, but neither includes its new publication step. The RFC assigns that step to the
+      strategy and limits workflow edits to three unrelated phrases.
+    rationale: >-
+      A reader following the workflow can still release with the owner change local. Both installed
+      instructions need to require the same publication check before release.
+    fails: "Propagation and completeness."
+
+  - title: The partial Errand failure text overstates what remains in the queue
+    severity: minor
+    locus: "§ 3, Starting from an inbox"
+    evidence: >-
+      At `39fc82b396`, `prepareErrandAdoption` prepares a queue write only for an observed matching
+      reference (`lib/inbox/errand-adoption.ts:31–44`). `setErrandQueue` can replace the whole queue
+      (`lib/inbox/queue.ts:31–46`). `completePartialQueueDrop` returns an error on refusal without
+      rereading the queue (`handlers/errand-entry-storage.ts:42–46`). A probe with an intervening
+      queue replacement and the ref backend's `lock-held` refusal (`lib/store/ref/write.ts:75–81`)
+      returned `error` after provisioning while the reference was already absent.
+    rationale: >-
+      The refusal leaves the Errand open and establishes that its queue write failed. The reference's
+      presence depends on the queue's current state. An entry that was never queued needs no drop.
+    fails: "Behavioral grounding of the revised partial-start outcome."
+
+  - title: The notes-removal capture is checked after its amendment deadline
+    severity: major
+    locus: "§ 5, final paragraph, and § 8, conditional ownership"
+    evidence: >-
+      At `39fc82b396`, `activate-work-unit.md:19,29–57` checks targeted captures after task generation
+      and can fold them into an existing task list. Both copies of `generate-tasks.md` lack that inbox
+      check at entry and finalization. On `origin/plan/cutover-notes-removal`,
+      `meta-cutover-notes-removal.md:15–20` points to task generation once the named flip tasks close,
+      and `spec-cutover-notes-removal.md` D6 still assigns the strategy rewrite to documentation.
+    rationale: >-
+      The notes-removal unit can write and finalize its task list under its current plan before the
+      capture reaches an Owner pass. The transfer needs a decision at that unit's task-generation
+      entry to meet the stated deadline.
+    fails: "Closure and propagation of the pre-task-generation ownership transfer."
+
+  - title: The closing read omits the required cohort record for shared contract changes
+    severity: major
+    locus: "§ 4, first closing-read bullet"
+    evidence: >-
+      `.arc/backlog/planned/state-storage/cohort-state-storage.md:114–126` requires a later member
+      changing the shared contract to describe the change in its spec and record it as a dated change
+      in the cohort. The RFC's own example exercises the distinction. `spec-storage-contract.md` D10
+      excludes abandoned items from the archive, `spec-seam-locus.md` § 8 explicitly places abandoned
+      Errands at `completed`, and a probe of `prepareMutation` at `39fc82b396` returned that placement.
+      `archiveWrites` includes it in the quarter archive (`lib/store/ref/write-archive.ts:65–68,168–170`).
+      The parent's Shared contracts section has no dated entry for that change.
+    rationale: >-
+      One reader can treat the shipped spec and matching code as resolving the conflict, while
+      another must ask the Owner how to settle the unrecorded contract change. The closing read needs
+      to check the cohort record before treating the later decision as controlling.
+    fails: "Closure and propagation of the shared-contract amendment rule."
+
+  - title: The archive prerequisite is checked against a head that can precede it
+    severity: major
+    locus: "§ 2, archive prerequisite, and § 9, landed-head checks"
+    evidence: >-
+      The fold adds the ‡ marker to read-only archive and `arc edit`, so § 9 checks both against the
+      cutover's landed head. `spec-cutover-flip.md` § 1.3 and `spec-projection-team-scale.md` § 1.4
+      explicitly allow the archive change to land after the flip. At `39fc82b396` there is no `arc edit`
+      registration, and a staging probe left an unprotected archive file at `0644`. The archive ref
+      registers the command and the same probe produced `0444`. The documentation meta and the
+      cutover cohort's documentation member still list only `cutover-flip` as the dependency.
+    rationale: >-
+      In the allowed flip → archive → documentation order, the archive can already be live on `main`
+      when the documentation build starts, yet the prescribed check still fails at the historical
+      flip head. Record the prerequisite in the plan and check the combined build base that contains it.
+    fails: "Behavioral grounding and propagation of the revised rollout."
+
+withstood:
+  - The owner-only explanation was removed. At the flip ref, `releaseAuthority` permits the outgoing developer to release a valid work-unit checkout once the recorded owner has changed.
+  - Success Criterion 6 now tracks the notes capability at landing. The flip still guards notes push and load through `refuseWriteIfStoreImported`, and the notes-removal design deletes those commands while retaining the lock.
+
+verdict: "No. At fold scope, the fixes leave gaps in handover publication, partial Errand failure wording, removal timing, ADR authority, and archive verification. Runner independent. No session files loaded."
+
+The approved actions, in the report's order (grades are the primary's):
+1. (minor) fix: § 6 requires the second sync to report its state pushed before the checkout is freed, and says a checkout
+   with no push destination cannot hand a unit over this way.
+2. (minor) fix: § 9 compares the handover order with the one the installed workflow and its template give; a difference
+   comes to the Owner. The workflow files themselves stay out of scope.
+3. (minor) fix: "Starting from an inbox" says the drop is not made and the Errand is open, and that only a queued entry
+   has a reference to drop.
+4. (minor) fix: § 5 drops both dates and keeps the entry check at activation.
+5. (minor) fix: the closing read's rule for settling a conflict is removed. A disagreement on something § 3 does not state
+   comes to the Owner. § 8 records in the storage cohort's § Shared contracts the abandonment change it lacks.
+6. (major) fix: the landed head is defined once, as `main` where this unit's build starts; the archive change is a
+   prerequisite beside the cutover; § 9 and its heading follow. No `Depends On` edge is added, since the recorded landing
+   order already puts the archive change first.
+
+Corrections made while grounding the fixes:
+- § 6: `runStateLeg` is named as the code by which a sync succeeds and publishes nothing.
+- § 8: the change is named as `seam-locus`'s to contract D10, with `prepareMutation` as the code.
+
+Other changes approved between these versions:
+- The § 8 line recording the abandonment change, approved as its own item.
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings:
+if the artifact holds up, say that plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the
+artifact is correct, complete, or cleared. Include it only where the absence of a finding
+is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result.
+Do not decide loop state, continuation, or authorization.
+
+You run read-only, headless and alone: no repository file outside `review-probes/` is yours to write, and no network access
+is needed. Do not run the test suite. Do not stop to ask a question.
+
+Return exactly this report shape:
+findings:
+  - title:      # one line
+    severity:   # critical | major | minor
+    locus:      # the specific passage, file, symbol, or diff region at issue
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently
+    fails:      # supplied rubric item it fails, in the review's terms; none with its reason
+
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+
+verdict:        # one line keyed to the gate question, naming the scope, the runner (author | separation-failure |
+                # independent) by source-grounding's rule, and any session files it loaded
+
+For each finding, include source-grounded evidence. The primary will verify every
+finding against source before acting on it.

@@ -1,0 +1,199 @@
+```yaml
+findings:
+  - title: S2R1-2's re-application routes are split by the wrong axis, so "editing and saving" a projected record is refused for verb-owned changes such as a task close
+    severity: major
+    locus: >
+      § 10.6, after-version lines 1283-1286 ("their changes to the work unit's records are re-applied through the store
+      … a projected record by editing and saving it there, and a record the projection never lays, a Candidate or
+      transition record, by re-running there the verb that writes it"); § 9.3 perturbation 6, lines 1034-1038 ("commits
+      a change to a live work unit's meta … the moved change is re-applied in the claiming checkout").
+    evidence: >
+      - The route doesn't work for verb-owned fields.
+        - `checkTaskListClose` (`lib/store/kinds/task-list/authority-rules.ts:10-27`) refuses any write by a non-verb
+          writer that closes, defers or reopens a task marker (`task-list.close`). Its remedy names
+          `arc release commit --close`, `arc task close` or `arc task defer`.
+        - `checkMetaVerbOwnedField` (`lib/store/kinds/meta/authority-rules.ts:11-29`) refuses a hand edit that changes
+          State, Class, Current Workflow, Owner or the pause section.
+      - The commit most likely in a late pre-flip range carries exactly such a change.
+        - The pre-flip task loop marks `[x]` and commits the task list with each task. The spec states this at § 8.16,
+          lines 943-945 ("marks the parent `[x]` and stages the task list"), and says the flip's loop "writes no `[x]`"
+          (§ 8.4, line 763).
+        - So a late implementation commit on a held branch carries a task close that this route cannot re-apply.
+      - Scope is narrower than the step it repairs.
+        - The text covers only "the work unit's records" (line 1283).
+        - The branch step deletes every tracked file under the five paths, shared ones included (lines 1286-1290).
+        - § 10.7 (line 1327) requires each whole moved range to be re-applied.
+        - A late change to a cohort document or the project inbox therefore has no named route, though write-back § 8.1
+          lets anyone edit both.
+      - No actor is named.
+        - "The verb that writes it" is unnamed.
+        - At source: the Candidate (and its boundary) record comes from attest publication
+          (`prepareSubmissionBoundaryPut`, `lib/store/attest-publication.ts`). Transition records come from rename and
+          abandon (`terminalTransitionWriter`, `handlers/lifecycle.ts:694`, `:1621`).
+      - Withstood:
+        - The claiming-checkout requirement does match `checkoutRights` (`lib/store/projection/rights.ts:66-70, 94-110`).
+    rationale: >
+      The working split is hand-editable versus verb-owned, not projected versus never-projected. As written, the
+      runbook and perturbation 6 tell the operator to hand-edit a change that the write check refuses. The refusal is
+      loud and names the verb, so nothing is lost silently. Still, the stated repair is false for the most likely class
+      of late change. That is the same defect class S2R1-2 was raised for, rated major.
+
+      Correction:
+      - re-apply a verb-owned field change (task close or defer, State, Class, Current Workflow, Owner, pause) and a
+        never-projected record by running its owning verb, naming each verb;
+      - re-apply other projected content by editing and saving;
+      - name the route for a moved change to a shared record.
+    fails: "behavioral grounding (repair contradicts the shipped write checks; unnamed actor); closure (S2R1-2's repair is incomplete for verb-owned and shared-record changes)"
+
+  - title: Nothing decides "re-applied" at § 10.7, and perturbation 6 asserts no refusal, so it cannot meet § 9.3, § 13 or Success Criterion 1
+    severity: major
+    locus: >
+      § 10.7, lines 1326-1327 ("each moved range a branch's comparison recorded has been re-applied (§ 10.6)"); § 13.1
+      Enforced by, lines 1391-1394 ("a branch's moved range recorded and re-applied through the store"); § 9.3
+      perturbation 6, lines 1034-1038; § 9.3 preamble, lines 1011-1012; § 13 preamble, lines 1370-1371; Success
+      Criterion 1, line 1778; § 1.3, lines 147-149.
+    evidence: >
+      - The tooling contract stops at recording.
+        - § 1.3 gives the window tooling only "recording a branch's moved range under the hold" (line 149).
+        - No passage names who or what marks a range re-applied, or what refuses the close while one is not.
+      - Closing destroys the record.
+        - The close deletes the hold under `refs/arc-window/` (line 1325), and the ranges were recorded there.
+        - The moved commits then survive only in branch history, with nothing pointing at them.
+      - § 13.1 lists re-application under "Enforced by". It is a manual act, and the same bullet list calls the override
+        "procedure, not enforcement" (line 1396).
+      - Three passages require each perturbation to show a refusal, then a repair, then a continuation:
+        - § 9.3's preamble ("Each perturbation asserts a refusal … a normal-path pass alone discharges none of them");
+        - § 13's preamble ("each check a refusal followed by a legitimate repair and continuation");
+        - Success Criterion 1 ("each § 9.3 perturbation shows its refusal, repair, and continuation").
+      - Perturbation 6 asserts no refusal. "The branch's comparison records the moved range and its step goes on," then
+        re-application and close: it is a normal-path pass of the new branch.
+    rationale: >
+      The fix makes a post-merge late change survive only through a close condition that no tool observes and no check
+      exercises. An operator can close the window with a range never re-applied, losing the change from the store
+      without notice — the loss Goal 2 rules out — while § 13.1 reports it as enforced. Two engineers would build
+      different tooling: one blocks deletion of the hold until each range is marked re-applied; the other only records.
+
+      Correction:
+      - give the tooling (or the Owner's confirmation, stated as such) the decision that each range is re-applied,
+        and have the close refuse until it is;
+      - make perturbation 6 assert that refusal, and the withheld-file refusal of the close or persist step, before
+        the repair;
+      - move re-application out of § 13.1's "Enforced by", or name its enforcement.
+    fails: "new failure (unenforced invariant; check contradicts § 9.3, § 13 and Success Criterion 1); propagation (the perturbation rule never reached perturbation 6)"
+
+  - title: Two passages still state the post-merge rule the fixes changed
+    severity: minor
+    locus: >
+      § 11, line 1332 ("Any refusal, mismatch, or failed check stops the window at that step."), against § 10.6, line
+      1281 ("a difference does not stop the step"). § 15, lines 1521-1522 ("Each checkout takes these removals only where
+      its personal digest still equals the one the check recorded, so a late edit is withheld rather than lost").
+    evidence: >
+      - § 11's lead was not carved out for § 10.6's comparisons. A branch-tip or digest difference is a "mismatch",
+        which § 11 says stops the window and § 10.6 says does not.
+      - In § 15, "these removals" follows lines 1515-1521's four steps, which include the branch step's deletion of
+        tracked files. That deletion is not digest-gated (§ 10.6 gates only steps 3, 4 and 6).
+      - § 15's "withheld rather than lost" is unconditional. § 13.1's residual (lines 1400-1403) and § 17.3 (lines
+        1666-1668) limit the catch to edits made before that checkout's own steps run.
+    rationale: >
+      The sweep stopped short. A reader of § 11 would stop the window on a recorded range. A reader of § 15 would gate the
+      branch deletion on a personal digest, and would expect any late edit to be withheld.
+
+      Correction:
+      - exempt § 10.6's comparisons in § 11's lead;
+      - restrict § 15's sentence to the personal removals, with the residual's "made before its steps" limit.
+    fails: "propagation (sweep incomplete for S2R1-1 and S2R1-2)"
+
+  - title: "§ 12 counts `load` among what the guard refuses after the import, but only the flip build seals it, and a pre-flip load from an unstepped linked checkout writes into the primary's projected files"
+    severity: minor
+    locus: >
+      § 12, lines 1357-1362 ("the sealing guard then refuses every notes command that writes — `arc user save`, `load`,
+      … The flip adds the guard to `arc user load` … after a checkout's first materialization a load would write old
+      notes content into projected files"); § 10.6, line 1295 ("Then each checkout, in turn").
+    evidence: >
+      - The seal arrives late.
+        - The guard goes into `runUserLoad` in the flip build only.
+        - Every other checkout runs `main`'s pre-flip build until its own § 10.6 step 2 (§ 10, lines 1166-1167), and
+          that build's `runUserLoad` (`save-load.ts:288`) has no guard.
+      - Pre-flip writes of identity-global files land in the primary.
+        - `runUserLoad` writes identity-global files to `resolver.identityGlobalRoot` (`deserializeSplitUserManifest`,
+          `save-load.ts:566-600`).
+        - That root is the primary worktree's (`resolveUserSurfaceResolver`, `lib/user-surfaces.ts:110-122`: "The
+          primary worktree is the zero-config identity-global backing store").
+      - § 10.6 gives no order across checkouts, so the primary can materialize while linked checkouts still run the
+        pre-flip build.
+      - § 13.1's residual (lines 1400-1403) does cover this case generically: an unsealed writer, a missed session, and
+        the primary's digest changing after its steps.
+      - Yet § 12 lists `load` among what the guard "then" refuses. A reader therefore excludes it from "a writer the
+        guard does not seal".
+    rationale: >
+      The hazard § 12 gives as the reason to seal `load` stays open: old notes content written into the primary's
+      projected inbox and working memory, which write-back takes as edits. It stays open through the build every
+      unstepped checkout runs, and § 12 reads as if it were closed.
+
+      Correction, any one of:
+      - say the seal is the flip build's and the pre-flip `load` stays open until a checkout's step 2, naming this case
+        under the residual;
+      - order the primary's § 10.6 steps after every linked checkout's step 2;
+      - seal `load` on `main` ahead of the window, as the guard itself landed.
+    fails: "behavioral grounding (seal's reach overstated against `resolveUserSurfaceResolver`); propagation (§ 12 vs § 13.1 residual)"
+
+withstood:
+  - "S2R1-5 closes on all three loci:"
+  - "- `runUserRenameWorkspace` is in `save-load.ts`, sealed at :250. It is reached only through `arc rename`'s in-repo arm (`commands/rename.ts:315`), since the store arm returns first at :101."
+  - "- `importQueue` strips each `_Disposition:_ execute-bound` line and pushes a `personal/errand-queue` record of the IDs (`pending-entries.ts:25-55`)."
+  - "- `importInboundEntries` moves held captures."
+  - "- `readImportParkedSources` is at `parked-source.ts:24`."
+  - "S2R1-3 holds:"
+  - "- `reconcileLinkedIdentityGlobalUserSurfaces` carries only flat cross-WU files (`user-surface-migration.ts:157-215`)."
+  - "- \"Disk-only\" reaches all of an ended holder's workspace. `readImportWorkspaces` fills `savedPaths` for live workspaces only, so `comparePersonalFile` classifies every nested file of a non-live workspace as disk-only (`personal.ts:25, 61-65`)."
+  - "S2R1-4 closes for `load`:"
+  - "- With the guard in `runUserLoad`, these refuse in the flip build: `arc user load`, `arc user pull` (already sealed at fetch), and `arc user sync`'s load direction (`handlers/user-sync.ts:365`)."
+  - "- § 2.3 holds. `arc user status` stays a reader, as § 2.3 already says."
+  - "The prior round's other unsealed writer is in fact sealed:"
+  - "- `runUserInboxMutation` writes through `createPersonalCommandStore` to `createStore`."
+  - "- In the pre-flip build, the in-repo backend's `write` and `batch` call `refuseIfImported` (`lib/store/in-repo/backend.ts:33-34, 45-47`)."
+  - "- In the flip build it writes the ref store."
+  - "`arc user close` deletes only `.arc/user/<id>/<wu>/`, where no record lays after the import folds session context. There is no hazard of § 12's class there."
+  - "Sealing `load` breaks no window step:"
+  - "- Its other callers are sealed upstream: the in-repo pull (`backend.ts:40`) and `runUserFetch` (`push-fetch.ts:163`)."
+  - "- The import's remedy naming `arc user load` (`personal.ts` `disagreementRemedy`) runs from the pre-flip build before any registry exists."
+  - "The digest-gated skip does yield withholding (`spec-projection-worktrees.md` § 2.5):"
+  - "- The workspace folder and identity-root files outside `scratch/` map to no record (write-back § 9)."
+  - "- The inbox and working memory differ after the import's rewrite."
+  - "- Deleting a withheld file releases it."
+  - "- § 13.1's \"before anything is deleted\" fixes the comparison's timing before step 1, so steps 4 and 6 are not re-gated after earlier steps change the digest."
+  - "Fan-out cannot materialize an unstepped checkout early: it skips a worktree with no reference stamp (projection-worktrees § 2.2)."
+  - "\"One spawned for it\" is grounded: `arc materialize` gives a checkout to a paused in-flight unit and leaves the pause in place (write-back § 8.3)."
+  - "§ 7.6's suite path exists, and its \"refuses every other notes writer\" case is the natural home for the `load` test."
+
+verdict: >
+  Fix check, fold scope.
+  - S2R1-3, S2R1-4 and S2R1-5 close.
+  - S2R1-1 closes for the removals it gates. Its § 12 sealing rationale overstates the seal's reach (minor), and its
+    § 15 restatement is unconditional (minor, merged with the § 11 propagation gap).
+  - S2R1-2 closes only in part. The re-application route is false for verb-owned and shared-record changes (major), and
+    the new close condition has neither enforcement nor a refusal-shaped check (major).
+  Runner: independent. The prompt carried the change account that fold scope prescribes. That account includes the
+  S2R1-4 disposition's stated basis, "sealing `load` makes § 2.3 and User-facing impact hold", and the routing note. I
+  treated both as claims and checked them at source rather than accepting them; the Owner may judge the S2R1-4 basis an
+  author conclusion. No author-side session files were loaded (no SESSION-NOTES or WORKING-MEMORY).
+  Files under `.arc/user/` touched:
+  - read in full: the prior report a80a9e7e…;
+  - the after version 42324fdb…, through the byte-identical `.arc/active/spec-cutover-flip.md` (`diff -q`);
+  - the before version be2e488c…, through its diff against the after version only;
+  - line counts only (`wc -l`) of the five other kept versions (527ee0f9…, 645a3f24…, 6e7272ea…, 70b5145c…, ee89854b…);
+  - listings: the reviewed-versions folder, `ls -la .arc/user/`, `git ls-files .arc/user`, and `git check-ignore` on
+    two paths.
+  Coverage:
+  - read in full: the after specification, the window-tooling draft, source-grounding, and both briefs;
+  - searched rather than read: the design draft (read lines 540-575 and 625-700); `cohort-storage-cutover.md` (read
+    lines 50-62 and 215-262); the in-repo-removal draft (read lines 55-72 and 183-190);
+  - not read beyond a line count: `cohort-state-storage.md`;
+  - read in part: projection-worktrees (lines 329-438 and 616-680) and write-back (lines 1198-1381).
+  Limitations, not findings:
+  - I could not read the pre-routed capture.
+  - At HEAD, the window-tooling draft's Scope and the cohort's `_Exposes:_` for `cutover-window-tooling` still lack the
+    post-merge comparisons. § 1.2 and the Introduction still describe that unit as pre-flip machinery.
+  - The guard's "predates the storage cutover" message is wrong in the flip build. The `load` seal inherits that from
+    the existing notes arms.
+```

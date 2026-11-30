@@ -1,0 +1,128 @@
+You are performing one fresh adversarial-review pass.
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` carry that context; read them only at paths this prompt names.
+
+Working directory: /home/andrew/dev/repos/github.com/andrewRCr/arc-framework.cutover-flip (a git worktree on branch
+`plan/cutover-flip`, which has merged the current `origin/main`). All repository paths below are relative to it unless
+absolute.
+
+Constraints: this pass is read-only. Do not edit, create, or delete any file, and do not run any command that writes
+(no `git` writes, no `npx arc` commands that change state, no builds, no test runs). Reading files, `git show`,
+`git log`, `git ls-tree`, `git ls-remote`, `git for-each-ref`, `git config --get`, `grep`/`rg`, `diff`, and `gh` read
+commands are fine.
+
+Rubric:
+This is a fix check — an independent review of the changes folded into `spec-cutover-flip.md` after a review pass —
+not a full pass. Attack the change on four axes:
+
+1. **closure** — does each fix resolve its finding?
+2. **behavioral grounding** — `source-grounding` at `fold` scope (`.arc/system/methods/source-grounding.md`),
+   probe-backed: every claim the change makes about shipped code, an upstream specification or decision, or the
+   repository is true at the source it cites or implies.
+3. **propagation and completeness** — `source-grounding`'s sweep: every other passage of the specification that states
+   a rule a fix changed now agrees with it, and every governed site the change names or implies is reached.
+4. **new failure** — did a fix introduce a defect: a contradiction, a broken mechanism, an unenforced invariant, a
+   lost obligation, or scope beyond its finding?
+
+Artifacts (paths — read them directly before forming any finding):
+
+- The two kept versions of the specification under check:
+    - before the change: `.arc/user/andrew/.internal/reviewed-versions/cutover-flip/645a3f2462f8f749ea47bc2777739f053ed79dc9549391f5aba6d0fb9285e8f3.md`;
+    - after the change (identical to `.arc/active/spec-cutover-flip.md`):
+      `.arc/user/andrew/.internal/reviewed-versions/cutover-flip/70b5145cb1a6d3c296a4d24b254464d1e9d14be963d15653bc6372c7bb9fc81c.md`.
+- Upstream chain:
+    - the settled design: `.arc/active/draft-cutover-flip.md`;
+    - cohort records: `.arc/backlog/planned/state-storage/storage-cutover/cohort-storage-cutover.md` and
+      `.arc/backlog/planned/state-storage/cohort-state-storage.md`;
+    - unlanded members' designs the specification states contracts for:
+      `.arc/backlog/planned/state-storage/storage-cutover/cutover-window-tooling/draft-cutover-window-tooling.md`,
+      `.arc/backlog/planned/state-storage/storage-projection/projection-worktrees/spec-projection-worktrees.md`,
+      `.arc/backlog/planned/state-storage/storage-projection/projection-team-scale/draft-projection-team-scale.md`
+      (its current text on `origin/plan/projection-team-scale` may be newer: `git show
+      origin/plan/projection-team-scale:<path>`; read it with `git show` to standard output, never into a file);
+    - shipped specifications the change cites, under `.arc/completed/` (find each by `git ls-files | grep <name>`),
+      among them `32_projection-write-back/spec-projection-write-back.md`.
+- Key files, not necessarily complete: `packages/arc-framework/src/` (in particular `lib/git/in-flight-derivation.ts`,
+  `lib/store/store-imported.ts`, `lib/store/ref/import/`), `.github/workflows/ci.yml`.
+
+Orientation (paths — read them directly before forming any finding):
+
+- `.arc/reference/briefs/AGENT-BRIEF.ARC.md`
+- `.arc/reference/briefs/AGENT-BRIEF.PROJECT.md`
+
+Read the complete current artifacts, their upstream chain, and the four-axis rubric.
+Derive the change from both kept versions of each touched artifact, then check the
+findings' approved actions and the listed corrections and other approved changes
+against that diff. Attack the change in its whole-artifact context for closure,
+grounding, propagation, completeness, and new failure. The change, not the account,
+is the search frontier. If kept versions are unavailable, scope from the account
+alone and state that limitation in the report.
+
+Prior findings and fixes:
+The checked findings, as reported, are the previous fix-check round's eight, R1 to R8 in that report's order:
+`.arc/user/andrew/cutover-flip/adversarial-review/a9e47846d4f009356492e8d56ae8589e2da071e8fc3d3355cde4f075f878dd37.md`.
+
+Approved actions (all eight fixed), each with its locus and what changed:
+
+- R1 — § 13.4: the selection's ordering and its provenance stated, with the `candidate-shadowed` warning's gaps for
+  stale copies and a branch's local and fetched copies, and the tie decided by listing position; the check's refusal is
+  read from the provenance: a live work unit with a copy, other than a stale one, whose commit is not an ancestor of the
+  selected copy's. § 1.3's check contract restated to match. § 9.3's perturbation 4 plants a branch moved both locally
+  and in its fetched copy. § 7.6's permuted-listing test runs over copies the check admits.
+- R2 — § 10.6's branch step excludes `main`; § 10.1's other-machine requirement names live branches other than `main`,
+  and re-entry takes § 10.6's checkout steps in each kept `main` checkout.
+- R3 — § 10.6's branch step deletes every tracked file under the five paths § 3.2's refusal reads; § 5.1's sentence on
+  other branches points to that step.
+- R4 — § 3.2: where the registry ref is absent locally, the remedy names pulling the store where `origin` holds one,
+  and otherwise importing from the pre-flip build.
+- R5 — § 7.6: the landing-race test refuses with nothing landed and a fresh run succeeds; the retirement-race test
+  refuses after landing and publication with the kept tips preserved, and succeeds once the named ref is reconciled and
+  the import re-run.
+- R6 — § 10.1: one ordered requirement per other machine (hand off; land, or push and remove checkouts; bundle notes;
+  copy disk-only files; then no ARC until re-entry); § 10.2 stops the importing machine's sessions and confirms the
+  others finished; Compatibility, § 13.1's residual, and § 17.3 aligned.
+- R7 — no specification change; a pre-routed capture outside the paths this check may read carries it.
+- R8 — § 1.3 cites write-back § 8.1 and § 8.4 for edit rights.
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings:
+if the artifact holds up, say that plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the
+artifact is correct, complete, or cleared. Include it only where the absence of a finding
+is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result.
+Do not decide loop state, continuation, or authorization.
+
+Return exactly this report shape:
+
+```yaml
+findings:
+  - title:      # one line
+    severity:   # critical | major | minor
+    locus:      # the specific passage, file, symbol, or diff region at issue
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently
+    fails:      # supplied rubric item it fails, in the review's terms; none with its reason
+
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+
+verdict:        # one line keyed to the fix check's question, naming the runner (author | separation-failure |
+                # independent) by source-grounding's § Runner rule and each author-side session file you loaded
+```
+
+For each finding, include source-grounded evidence. The primary will verify every
+finding against source before acting on it. Cite specification loci by section number, line number in the after
+version, and a short quoted phrase.

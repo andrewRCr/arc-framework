@@ -1,0 +1,255 @@
+```yaml
+findings:
+  - title: Modules this unit deletes are still imported by in-repo arms the split hands to the collapse share
+    severity: major
+    locus: >-
+      § Scope "The lifecycle hook checks" (draft L85-86, `lib/status/roadmap-regeneration-assert.ts`); § Scope "Verbs that
+      only refuse" (L79-81, `park-resume.ts`, `pointer-record.ts`) and the `--regenerate-roadmap` item (L101-103); § The
+      per-check sort, Ordering hazards (L173); § The collapse share, "#26's in-repo arms" (L212); § Success signal (L314-315, L323-324)
+    evidence: >-
+      At {BASE} (6a8ba934cf): `renderRoadmapFromIndexViewResult` from `lib/status/roadmap-regeneration-assert.ts` is
+      imported and called by `commands/rename.ts:21/251` (the in-repo rename's `regenerateReadiness`, which runs after
+      the store branch at :101) and by `lib/work-unit/executor-context-status.ts:17/64` (the executor's `reconcile-roadmap`
+      side effect). Both are in-repo ROADMAP arms, which the draft puts in the collapse share (L212). The draft's own
+      ordering hazard (L173) says the module "goes with #26's in-repo arms, which import it", but § Scope deletes it in this
+      unit. `lib/work-unit/verbs/park-resume.ts` is not reached only by `arc park`. `runResume` is called by `arc resume`'s
+      in-repo arm (`handlers/lifecycle.ts:1137,1162`, after the `usesOffBranchState` branch at :1121), by `arc start`'s
+      in-repo resume arm (`handlers/start.ts:77,840,886`), and `lib/work-unit/direct-retirement-driver.ts:32` imports
+      `ParkPlanningRetirementContext`. `pointer-record.ts` lives at `lib/work-unit/pointer-record.ts` and only
+      `park-resume.ts` imports it. The `--regenerate-roadmap` flag is emitted by `scripts/integration/checkpoint.ts:1396`
+      (`reconcile-regenerable`) and `scripts/integration/errand-merge.ts:472`. Those are the regenerable arms the
+      collapse share takes (L200), so removing the flag here leaves them emitting a command that no longer parses.
+    rationale: >-
+      The 2026-11-03 scope held both halves together, so these hazards were internal to one unit. The split moved the
+      importers into the collapse share without re-deriving the seam. As written, this unit's change does not compile
+      (assert module), or it silently pulls dormant in-repo arms forward (resume, start, rename, executor), or it leaves
+      the modules in place, which breaks the success signal's "search finds only the changelog entry". Two engineers
+      would build different things here. One deletes the in-repo resume, rename and executor arms now. The other leaves
+      `park-resume.ts` and the assert module for the collapse unit.
+    fails: >-
+      design-audit efficacy (mechanism validity: the scoped deletion cannot land as bounded); source-grounding
+      propagation (importers of removed symbols not swept); assess-draft-readiness criterion 1 (a seam decision left open)
+
+  - title: The "reads as live" rule misses visible verbs that go vacuous after the flip, and the success signal cannot detect them
+    severity: major
+    locus: Purpose (L4-7); § Scope "Verbs that only refuse after the flip" (L79-84); § Success signal first bullet (L314-315)
+    evidence: >-
+      `arc plan check` (`cli.ts:1040-1056`, help text "Classify the planning-entry route — committable (proceed) or not
+      (redirect …)") always returns `proceed` under the store (`handlers/plan.ts:99-104`). It is listed in the shipped verb
+      index (`arc/reference/QUICK-REFERENCE.template.md:263`). Its only workflow caller is `draft-design.md:49`'s preflight,
+      and the flip's rewrite drops `draft-design.md`'s grooming-branch redirect (flip draft L1098-1107). The draft hands
+      `lib/git/write-context.ts` to the collapse share (L217) but places the verb nowhere. `arc user close <wu-name>`
+      (`cli.ts:1403`, "Close per-WU user workspace subdir") targets the per-work-unit workspace that retires at the flip
+      (register row "The per-work-unit user workspace…", `cohort-state-storage.md`). The flip drops integrate's
+      `arc user close` backstop (flip draft L1029), and teardown gates its call on the capability
+      (`spec-seam-locus.md` L734-736). No member's draft names either verb.
+    rationale: >-
+      The unit is a Gate B Must because what it removes "would read as live and mislead". These two verbs stay in
+      `arc --help` and describe behavior that no longer exists. The success signal checks only for verbs that "only
+      refuse", so it would pass with both still present. The scope list was not derived from a sweep of `--help` and the
+      shipped verb index against the flip's end state.
+    fails: >-
+      design-audit efficacy (goal coverage); source-grounding propagation (a list read as complete that misses governed
+      sites); assess-draft-readiness criterion 2 (the success signal does not observe the Purpose)
+
+  - title: The merge-gate recipe's fate after its classify step and CODEOWNERS block go is unsettled, and no member owns it
+    severity: major
+    locus: § Scope "The CI planning classifier" (L91-99); D7 (L299-300); § Scope boundary (L365-372)
+    evidence: >-
+      `init-recipe.json:18-19,130` installs `reference/templates/arc/merge-gate/README.md`, `CODEOWNERS` and
+      `system/workflows/arc/supplemental/setup-merge-gate.md`. The whole README is framed as "the auto-merge lane: planning
+      and backlog grooming auto-merges once checks pass". Its `ci-ok` snippet gates heavy jobs on
+      `needs.classify.outputs.lane == 'reviewed'`, and it says ARC re-runs the classifier before arming auto-merge.
+      `setup-merge-gate.md`'s purpose line is "Set up the planning-path auto-merge lane". Its doctrine is
+      `strategy-work-organization.md` § Auto-Merge Lane (L1133ff). The draft removes only "the merge-gate recipe's
+      classify step" and "the shipped merge-gate CODEOWNERS template" (it is unclear whether that means the file or its
+      block). The flip takes only the arming steps (flip draft L1115-1121). `cutover-documentation`'s scope lists the
+      register's doctrine rows, and § Auto-Merge Lane is not among them.
+    rationale: >-
+      With planning state untracked, the lane has nothing to classify. The recipe either retires whole (README,
+      CODEOWNERS template, `setup-merge-gate.md`, the doctrine section) or shrinks to a plain `ci-ok` roll-up. Those are
+      different user-facing outcomes, and the D7 notice depends on which one is chosen. Left as written, an adopter
+      following the installed recipe sets up a lane that can never fire. That is the misleading-surface problem this unit
+      exists to remove.
+    fails: >-
+      design-audit efficacy (goal coverage; a load-bearing decision left as "figure out later"); assess-draft-readiness
+      criterion 1 (an unsettled design decision)
+
+  - title: D3, D6 and the split override the cohort record and the flip draft, and the draft names no reconciliation
+    severity: major
+    locus: D3 (L274-277); D6 (L291-298); ADR dispositions "The boundary split…" (L331-332); Planning state "Resolved in draft-design" (L21-30)
+    evidence: >-
+      `{BASE}/…/cohort-storage-cutover.md` L47-48 says "The ROADMAP conflict remedy … goes only after every live branch's
+      tracked pre-commit hook has been refreshed". The flip draft at 3a1b8d605c L870-871 says the same, citing the cohort
+      record. D6 reverses this. The same record's Exposes line for this member (L92-94) lists "the in-repo store
+      implementation and every in-repo arm … removed" and "the retired `archive.cadence` … keys gone". D3 rejects the key's
+      retirement and the split moves the in-repo store out. The Coordination tree (L20-21) still assigns this member "the
+      in-repo store and its arms". `git log --all` shows no change to the cohort record since `66a32c4e37`. The
+      dispositions call the split "recorded in the cohort record and `RELEASE-GATES`", which is true only of
+      `RELEASE-GATES` (L178-185, L237-238, L288-291). The six entries routed to the flip on 2026-11-10 cover the moved
+      flip pieces, but none covers D6 or D3.
+    rationale: >-
+      The cohort record is the subcohort's shared coordination authority, and its closeout criterion reads member
+      Exposes. The flip session plans against it. If D6's landing rule and D3's key decision are not reconciled upstream,
+      siblings keep a stale constraint and a stale retirement. The draft's claim that the split is "recorded in the
+      cohort record" is false at base.
+    fails: >-
+      source-grounding reach (an upstream-record claim that does not hold); design-audit system coherence (adjacent
+      designs left contradicting the settled decisions)
+
+  - title: The Planning state's Open list omits several unsettled or conditional items the body holds
+    severity: major
+    locus: Planning state "Open" (L34-35) against § Scope L89, L104-108, L117-122, L140-141
+    evidence: >-
+      Open lists only D9 and two answers owed by the flip. The body holds these further open items.
+      (1) `verify-integrity.sh` § 7 "goes, or points at the store's listing if a whole-tree check is still wanted"
+      (L105-106). After the flip, § 7 still finds projected metas under `.arc/active` and the other roots
+      (`verify-integrity.sh:421-433`), so it does not go vacuous.
+      (2) The `Context:` footer kinds "if `cutover-flip` leaves them" (L107-108). The flip's inbound buffer (L1497-1502)
+      marks them contested, together with the interim `personal/session-context` kind (`lib/store/registry.ts:117`,
+      `interim: true`), and this draft never names that kind. The grammar also lives in `lib/commit-check/policy.ts`, not
+      only `artifact-resolver.ts`.
+      (3) `CHECK[task-numbering]` "once the task-list kind carries its rule" (L89) has no owner and no grounding.
+      `ParentTaskIdSchema` (`lib/task-list/scanner.ts:10-14`) already refuses numeric third segments, so the condition
+      may already hold.
+      (4) `git-retirement-authorization-context.ts` is "to be checked at the spec" (L140-141).
+      (5) The mechanism for removing the `.git/arc/review-gate/` folders and the leftover `STATUS.USER.md` files is
+      unstated (L117-122). D5 makes the refs an Owner-present step, but nothing says whether these are a one-time step on
+      this machine or shipped code. `spec-seam-delivery-review.md` L757 says the folders stay inert "on every clone".
+    rationale: >-
+      Each item would lead two engineers to build different things: deleting versus rewriting a check, a manual step
+      versus shipped cleanup, taking a contested kind or not. The readiness report presents a nearly closed draft
+      while these remain open, so a create-spec reader inherits masked decisions.
+    fails: >-
+      assess-draft-readiness criterion 1 and readiness divergence (open items not named as open)
+
+  - title: Unknowns claims the flip's four pieces "exist only on `cutover-flip`'s branch", but the guard is on main and the rest exist nowhere
+    severity: minor
+    locus: § Unknowns and Assumptions, "The flip's four pieces" (L357-358); § The collapse share, sealing guard (L184-187)
+    evidence: >-
+      `lib/store/store-imported.ts` (`refuseWriteIfStoreImported`, `storeImported`, `storeImportedHere`) is on main via
+      `a61e24716a` (PR #1287). Its callers include `lib/store/in-repo/backend.ts:16`,
+      `lib/errand/identity-transaction.ts:26`, `lib/errand/merge.ts:35`, `handlers/sync.ts:82-83`,
+      `handlers/errand.ts:27-28`, `handlers/pre-cutover-seal.ts` and `commands/user/{compact,push-fetch,save-load}.ts`.
+      The `store-imported` code also appears in `lib/store/refusal.ts:62` and `lib/errand/result-common.ts:37`.
+      `git diff origin/main...origin/plan/cutover-flip -- packages/` is empty, so the override, refusal and quiesce check
+      exist only as design.
+    rationale: >-
+      The named assumption is false. The guard's footprint goes well beyond the "notes-write arm" the collapse share
+      mentions: it also covers the Errand identity, sync, the in-repo backend and the refusal enums. The collapse unit's
+      planner would start from an understated inventory.
+    fails: source-grounding reach (a false external-fact claim; low consequence for this unit's own scope)
+
+  - title: remote-ref-reader.ts survivors are mis-attributed to the ref backend
+    severity: minor
+    locus: § The moves that remain, "Mixed modules" (L135-137)
+    evidence: >-
+      The ref backend imports `classifyRemoteFailure`, `DEFAULT_NETWORK_TIMEOUT_MS` and `PASSIVE_REMOTE_INTERACTION`
+      (`lib/store/ref/remote-listing.ts:5`, `fetch.ts:12`, `designation-project.ts:6`, `migrate-remote-fetch.ts:5`).
+      `fetchRefsBounded` is imported only by `lib/git/in-flight-expansion.ts:6`, which is in-flight derivation in the
+      collapse share. `readLiveRemoteHeads` is imported only by `lib/user-sync/notes-publication-proof.ts:9`, which is
+      notes removal, plus the `lib/git/index.ts:164` re-export.
+    rationale: Two of the three named "survivors" would be kept for the wrong reason when the module is split.
+    fails: source-grounding (wrong symbol attribution; true in substance that the module is mixed)
+
+  - title: Size table test-line ranges are internally inconsistent
+    severity: minor
+    locus: § The size table (L58-62); § Alternatives (L254)
+    evidence: >-
+      The unit as cut is given ~10,000–45,000 test lines. This unit's share alone is ~12,000–15,000, and the collapse
+      share adds ~5,000–35,000, a sum of 17,000–50,000. The whole's lower bound sits below one part's lower bound.
+      Alternatives' "30,000–70,000" inherits the error.
+    rationale: Low materiality, but D1 and D2 rest on these figures, and RELEASE-GATES quotes them.
+    fails: source-grounding (counts mis-stated)
+
+  - title: Several `none` ADR dispositions name no "Don't write an ADR for" category
+    severity: minor
+    locus: § ADR dispositions, D3 (L338), D1 and D9 (L339), D4 (L340-341)
+    evidence: >-
+      `assess-draft-readiness.md` criterion 4 requires `none` to name the strategy's category (tactical, obvious from code,
+      temporary) or to state that the decision meets none of the five criteria. D3 says "keeps existing behavior". D1/D9
+      say "Planning placement and naming". D4 says "A narrow path rule". D4 is a documented exception to storage-contract
+      D5, which plausibly meets the strategy's criterion 4 ("future developers will ask why").
+    rationale: This is a needs-detail gap and can be closed in place.
+    fails: assess-draft-readiness criterion 4
+
+  - title: Some Scope items fail the Scope's own criterion, and D3's locus is imprecise
+    severity: minor
+    locus: § Scope intro (L77); `arc view`'s pre-flip arm (L109-110); #24 and D3 (L115, L274-277); #20 and D4 (L116)
+    evidence: >-
+      `arc view`'s pre-flip refusal never fires after the flip. D3's readers are dormant capability arms. For example,
+      the cited `merge-composition.ts:341-347` follows `if (input.store.capabilities.stateOffBranch)` at :336, and the
+      boundary assigns such arms to the collapse share (L189). D4 is a behavior change, not a visible leftover. None of
+      them "reads as live after the flip". `wrong-cadence` is emitted at `scripts/review-gate/readiness.ts:469` and `:770`;
+      `:846-864` is the cadence dispatch. The store path's `wrong-cadence` (`readiness-store.ts:49`) survives, and the
+      draft does not say so.
+    rationale: >-
+      Coherence residue. The boundary rule and the item list disagree, which invites the seam confusion in the first
+      finding. The D3 locus could lead to deleting the surviving store refusal.
+    fails: design-audit system coherence (minor optimality residue)
+
+  - title: The ROADMAP merge driver's installed residue is not named
+    severity: minor
+    locus: § Scope, "The ROADMAP's remaining visible paths" (L100-103); "What the window leaves" (L117-122)
+    evidence: >-
+      `configureRoadmapConflictRemedy` (`lib/setup.ts:89-115`) writes local `merge.arc-roadmap.*` config into every clone
+      (present in this repository; its message names `arc hook-remedy-roadmap-conflict`). It also writes the tracked
+      `.gitattributes` ARC block `.arc/backlog/ROADMAP.md merge=arc-roadmap` (root `.gitattributes:12-14`). Removing the
+      installer leaves both behind, and neither the draft nor the flip names them.
+    rationale: The leftover is inert but names a removed command and a removed path, and it sits in a tracked file.
+    fails: source-grounding propagation (a residue of a removed contract left unnamed)
+
+  - title: The "builds first among the follow-ons" rationale is stale after the split
+    severity: minor
+    locus: Planning posture (L9-10)
+    evidence: >-
+      Upstream justifies "builds first" by the moves onto store reads before deletion (`cohort-storage-cutover.md` L43-44;
+      RELEASE-GATES L242-243: "carries more risk than its line count"). § The moves that remain (L126-143) says most of
+      those moves are already in place. The rest are offered to the flip or held as collapse-share splits.
+    rationale: >-
+      The rationale now describes the collapse unit. This unit's only ordering constraint left is landing before the
+      collapse share (L175-176). Scheduling in the tight Gate B window rests on a reason that no longer applies.
+    fails: design-audit system coherence
+
+withstood:
+  - >-
+    D5 holds. `git for-each-ref refs/arc/` shows exactly the six named residue refs (plus the live `errands` and
+    `sync-state` refs). `git ls-remote origin 'refs/arc/*'` returns only `refs/arc/user/andrew/errands`, and the
+    `delivery-candidates` namespace is live in `lib/delivery/{git-materialization,residue-reaping}.ts`.
+  - >-
+    D6's mechanics hold. The pre-commit remedy block runs on every commit under `arc-in-git` (`pre-commit:148-162`) and
+    falls back to `run_arc_cli` (:46-52, :153). `.husky/pre-commit` runs the branch's own tracked hook. Both hook copies
+    are identical. CineXplorer's `core.hooksPath` is `.githooks`, and nothing there calls `arc` or the remedy.
+  - >-
+    #35's "about 26 MB" matches on-disk block usage of `.git/arc/review-gate/` (26.0 MB; 17.6 MB apparent, 3,540 files),
+    and `identity/` is present for the retention capture.
+  - >-
+    The import-before-in-repo ordering holds: `runStoreMigrate` builds the import source through `createStore`
+    (`lib/store/create.ts:58-66`). The two capability-false import arms (`readRepositoryIdentity` through
+    `import/entry.ts:6,25`; `readRepositoryCandidateSupersessionChain` through `import/review.ts:6,15`) are as stated.
+  - >-
+    The per-check sort holds at source. `check-foreign-writes.ts:241` returns on the capability. Every lifecycle hook
+    check selects with `--diff-filter=ACMR` and is either `-f`-guarded or `|| true`. The rule IDs `meta.field-block`,
+    `meta.stage`, `cohort.purpose`, `cohort.parent` and `task-list.segmentation` exist where cited.
+    `classifyPlanningPaths` returns `reviewed` for any ineligible path. `lint:md:descriptors` lints the canonical fixture.
+  - >-
+    The collapse-share inventory checks out where tested: `lib/store/in-repo/` has 32 files and 2,782 lines; there are
+    exactly seven `lifecycle-contribution` importers as named; `git-retirement-authorization-context.ts` has one
+    importer (`teardown-retirement-driver.ts`); `IDENTITY_STATUS_FILENAME` is imported by the projection and the ref
+    backend; `branchToWorkUnitSlug` is in `work-unit-slug.ts`; `completed-index.ts` types are used by
+    `lifecycle-completed.ts`.
+  - >-
+    D1's claim about `RELEASE-GATES` holds: the Must line, the Should paragraph and Stage 3's Boundary all record the
+    split as stated. The inbound buffer is drained (14 entries, 14 disposition rows), and D2's hold-whole carries the
+    Owner decision and reason that the `assess-boundary-fit` override requires.
+  - >-
+    The import transform is about 2,445 source lines in 36 files, with 36 `store-ref-import*` integration suites plus
+    helpers (about 43 files). That supports D2's "most of the excess" claim. It is almost self-contained:
+    `migrate-layout-build.ts:14-15` imports two of its constants.
+
+verdict: >-
+  Not ready (artifact scope): the draft's "maturing" self-report is honest about D9 but omits five open items, and the
+  split's seam has build-breaking and coverage gaps (five major, seven minor findings). Runner: independent. No session
+  files were loaded. Directory listings under `.arc/user/andrew/` showed file names only, and `git show HEAD:` was read
+  for the draft's committed prior version.
+```

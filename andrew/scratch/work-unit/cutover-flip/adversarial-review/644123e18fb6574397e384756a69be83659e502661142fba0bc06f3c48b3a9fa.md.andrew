@@ -1,0 +1,198 @@
+```yaml
+findings:
+  - title: Phase 3's closing sites still name only the spawn helpers' default, so the phase can close with the ledger still in place
+    severity: major
+    locus: /home/andrew/dev/repos/github.com/andrewRCr/arc-framework.cutover-flip/.arc/active/tasks-cutover-flip.md Phase 3 preamble (_Purpose:_ L408-411, _Mode:_ L413-414, _Exit criterion:_ L416-420), Task 3.3.a ledger bullet (L494-496), Task 3.6 _Goal:_ (L609-610); /home/andrew/dev/repos/github.com/andrewRCr/arc-framework.cutover-flip/.arc/active/spec-cutover-flip.md § 7.7 (L783-790); A12 row `_Revalidated:_ pending → 3.7`
+    evidence: >-
+      The amended § 7.3 ¶2 says "Both defaults go, the ledger empty, before the switch's slice closes". Five closing sites
+      were not updated to match:
+      (1) Phase 3's _Exit criterion_ ends "...under the override the probe reports `disabled`; the spawn helpers set no
+      override by default; and CI passes on this branch".
+      (2) _Mode_ closes "with no spawned test resting on the temporary override".
+      (3) _Purpose_ says "a temporary override in the spawn helpers carries the spawned tests across the switch".
+      (4) § 7.7 ends "...and the spawn helpers set no override by default".
+      (5) Task 3.6's Goal is the same.
+      Task 3.2.b's temporary spawn override carries `_Retired in:_ Phase 3` (L480), and the exit criterion's clause
+      matches it. The ledger, also scaffolding the slice creates and removes, carries no `_Retired in:_` bullet and
+      appears in no exit criterion. That stub rule comes from
+      /home/andrew/dev/repos/github.com/andrewRCr/arc-framework.cutover-flip/.arc/system/workflows/arc/generate-tasks.md
+      L490 ("Every stub a `slice` creates carries a `_Retired in:_ Phase N` detail bullet naming the phase whose exit
+      criterion replaces or removes it"). That file is outside the brief's named set; I read it only to source the
+      convention 3.2.b already follows. The named strategy file says only that such bullets are preserved.
+      § 7.7's search does not catch a non-empty ledger either. Listed files reach the default through handlers that
+      are not on its entry-point list: `handleSetClass` in integration/set-class.test.ts, and
+      `createIntegrationCheckpointDependencies` → `bindReviewFamilyPorts` in
+      integration/store-lifecycle-storage.test.ts (stack in switch-test-integration.txt).
+      The ledger's removal is therefore stated only in § 7.3 ¶2, two Task 3.6 bullets, and a Success Criterion checked
+      at 7.1.
+    rationale: >-
+      The gate asks whether the phase closes at the end state that § 7.7 and the exit criterion require. Both require
+      less than A12's own end state. Task 3.7, the row's closing check, validates an exit criterion that a surviving or
+      non-empty ledger passes, and § 7.7's closure reads as complete with it. The A9 pattern (revalidate at 3.7 through
+      an appended criterion) is different: here the exit criterion and § 7.7 already speak to this exact subject (the
+      temporary default override) and now state half of it. The work is planned (3.6), so this is a propagation gap,
+      not a missing task.
+    fails: >-
+      spec-review coherence (§ 7.3 ¶2 vs § 7.7); amend-design § The propagation sweep (forward: later exit criteria and
+      other record sections) and § Closure (the covering verifier does not cover the amended outcome); task-list
+      `_Retired in:_` convention for slice scaffolding.
+
+  - title: The spec's other statements about the override's reach in tests were not swept, and they diverge from 3.R's in-process route
+    severity: minor
+    locus: spec § 3.1 ¶3 (L348-350); § 3.2 ¶4 first sentence (L403-405); § 7 lead (L666-667); § 7.2 "Through handlers and scripts" (L695-701); § 7.6 first bullet (L760); Alternatives & Rationale "Explicit in-repo construction in tests, not a suite-wide override" (L2070-2071); tasks 3.R _Goal:_ (L518-520), 3.R.b (L536-539), new Success Criterion (L1329-1330)
+    evidence: >-
+      § 3.1 says "The override reaches no test ... the test setup clears the override, and no test, nor any CLI a test
+      spawns, sees it". Under A12 the test setup itself sets the override for 141 files.
+      § 3.2 ¶4 now flatly says "no suite-wide override is set"; the earlier "apart from the spawn helpers' default"
+      qualifier became a separate sentence that renames both as "defaults". The superseded § 7.3 had called that same
+      default "the one suite-wide override". The § 7 lead still says "none sets the override suite-wide".
+      § 7.2 says in-process tests whose subject is the in-repo arm "build it explicitly and pass it in". But 3.R's Goal
+      and the new criterion say such a test "sets the override itself", and 3.R.b says the in-process
+      integration/cutover-window-* cases "keep the override themselves". The window check's path takes no store:
+      packages/arc-framework/src/scripts/cutover-window/checkout-holders.ts:45 calls
+      `readStatusCheckoutRoster({ cwd: primary.path, exec }, identity)`, which passes no store to
+      `runDerivedLocusStateProbe` (src/handlers/status/checkout-roster.ts:9-12). Under § 7.2's reading that would need a
+      production change; under 3.R.b's it is test-only. Precedent makes the environment route inferable: § 7.2's Helpers
+      bullet runs `import-fixture`'s production-command path "under the override", and Task 1.3.c's `migrateCommand`
+      sets it around an in-process call.
+      Why the ledger was chosen over a blanket default or one commit is argued only in notes § A12. The decision entry
+      is not cross-referenced, and a per-file-marker alternative is not recorded anywhere.
+    rationale: >-
+      A12 superseded § 3.2 ¶4 and § 7.3 ¶2 only. The other statements now read as contradicting a test setup that
+      sets the override, and § 7.2's rule no longer matches the task list's in-process route. A reader of the spec
+      alone (reader independence) cannot reconcile them. The task list is explicit, so execution is unlikely to go
+      wrong, which is why this is minor.
+    fails: spec-review coherence and binding completeness (decisive rationale lives only in notes); amend-design § The propagation sweep (forward).
+
+  - title: "\"An unlisted test sees the flipped default from the switch on\" is false for spawned tests"
+    severity: minor
+    locus: spec § 7.3 ¶2 ("an unlisted test sees the flipped default from the switch on (A12)"); notes § A12 ("The ledger lists only the measured files, so an unlisted test sees the flipped default from the switch on")
+    evidence: >-
+      /home/andrew/dev/repos/github.com/andrewRCr/arc-framework.cutover-flip/packages/arc-framework/__tests__/helpers/run-cli.ts:63
+      builds `{ ...process.env, FORCE_COLOR: undefined, [IN_REPO_STORE_OVERRIDE]: "1", ...(options.env ?? {}) }`.
+      `builtCliEnvironment` in __tests__/e2e/helpers.ts (L28-33) sets `[IN_REPO_STORE_OVERRIDE]: "1"`. An unlisted test
+      that spawns through either helper still runs the CLI in-repo until its family moves (Task 3.4).
+    rationale: >-
+      The claim is true only in process. It is also part of the notes' case against a blanket default. The same
+      paragraph states the spawn helpers' default, so the error is a mis-scoping rather than a wrong design.
+    fails: source-grounding behavior check (claim true in substance only for in-process composition).
+
+  - title: Task 3.3.b's scope contradicts itself, and the ledger's contents depend on which reading wins
+    severity: minor
+    locus: tasks 3.3.b (L501-506); 3.3.a ledger bullet ("less those Tasks 3.3.b and 3.3.c move")
+    evidence: >-
+      The first sentence assigns 3.3.b "the tests that dispatch the CLI in process (`dispatchRegisteredCli`)". The
+      appended sentence says "Only the callers Task 1.4 recorded move here". Five failing files dispatch in process:
+      - integration/view-store-cli is in Task 1.4's "Expect the ref backend" list (notes L179-189).
+      - integration/handoff-write-store belongs to 3.3.c.
+      - integration/status-conflicts-cli, status-store-refresh-cli and store/projection/cli-hooks are not in Task 1.4's
+        list.
+      3.R.d names cli-hooks explicitly, so the intended reading is recoverable.
+    rationale: Two readings give different ledgers and different scopes for the switch commit; a one-line reconciliation would remove the ambiguity.
+    fails: coherence of the capture across the task list (the gate question); not a grounding-floor failure.
+
+  - title: "\"The test setup\" that reads the ledger per file does not exist for the e2e and integration tiers, which hold 104 of the 141 listed files"
+    severity: minor
+    locus: spec § 7.3 ¶2 ("the test setup sets the override in the process running each listed file"); tasks 3.3.a ledger bullet
+    evidence: >-
+      /home/andrew/dev/repos/github.com/andrewRCr/arc-framework.cutover-flip/packages/arc-framework/vitest.config.ts:
+      the `e2e` project has no `setupFiles`, only `globalSetup: ["__tests__/e2e/global-setup.ts"]`. The `integration`
+      project's only setup file is `__tests__/helpers/store/projection/index-schema-guard.ts`. The "test setup" that
+      § 7.6 and Task 1.2 name for these tiers is the pair of global setups, which run once in the controller process.
+      They cannot act per file, and setting the variable there would reach every worker in the tier. Only the unit tiers
+      (37 listed files) have a per-file setup today (`__tests__/helpers/unit-setup.ts`).
+    rationale: >-
+      The outcome is stated precisely and is feasible (see withstood). The actor named does not exist for two tiers,
+      though, and neither the spec nor 3.3.a says a per-file setup file is added to those projects.
+    fails: task-audit grounding floor via source-grounding (a mis-stated actor whose claim holds once the actor is supplied).
+
+  - title: The backward sweep and task-list projection skip Task 3.2 and § Test callers, and treat 3.3 and 3.6 differently
+    severity: minor
+    locus: tasks 3.2 _Goal:_ (L463-465, completed), 3.6 _Goal:_ (L609-610); "(A12)" tags in 3.3.a, 3.3.b, the 3.4 note, 3.5 and 3.6 bodies; notes § Test callers (L109-111)
+    evidence: >-
+      Task 3.2's preserved Goal says "the spawn helpers carry every spawned test across the switch on the in-repo
+      implementation". The measured run refutes it:
+      - e2e/config-validate.e2e.test.ts:28 calls `spawnSync` with no `env`, so the spawn inherits the process
+        environment rather than the helpers' default.
+      - e2e/check-pre-commit-hook.e2e.test.ts runs the installed hook through its own `git commit` with
+        `{ ...process.env, ... }`.
+      - e2e/user and e2e/delivery-position fail on `git add` after a projection ignores `.arc/active` and
+        `.arc/completed` (switch-test-e2e.txt L1052-1058, L1286-1291).
+      A12's ledger now carries these cases, yet 3.2 has no `_Amended in:_ 3.R (A12)` line; amend-design § Placement
+      says "A corrected task points forward". Notes § Test callers still says validate-cohort-consistency is "the only
+      one a test spawns" among processes outside the helpers that compose the default, with no pointer to § A12, which
+      records the config-validate miss.
+      3.3 received an `_Amended in:_` line. Task 3.6, whose outcome A12 also widens (ledger removal and the guard test),
+      did not.
+      The "(A12)" suffixes in task bodies conflict with amend-design § Notes and task-list projections ("no provenance in
+      task bodies"), although 3.3.a already carries "(A9)" as precedent.
+    rationale: These are record-honesty and conformance residue with no execution consequence. Completed and open tasks are treated inconsistently.
+    fails: amend-design § Placement of revision work and § The propagation sweep (backward); strategy-task-list-formatting `_Amended in:_` rule.
+
+  - title: The window tooling's actor and its "pre-flip build" premise are stated more broadly than their grounding
+    severity: minor
+    locus: notes § A12, In-process bullet ("the window tooling's check composes the default ... (`runWindow`)"); tasks 3.R.b
+    evidence: >-
+      `runWindow` (src/scripts/cutover-window/main.ts:31) only dispatches. The default is reached through
+      `readStatusCheckoutRoster` from checkout-holders.ts:45 (check) and through `createStore` in import-context.ts:16.
+      3.R.b says "The window tooling runs on `main`'s pre-flip build". Spec § 10 ¶1 (L1409-1410) grounds that only for
+      the quiesce check, the designation, and the import. Compare, confirm, and close run after the merge (§ 10.6,
+      § 10.7), and no build is named for them.
+      In the measured run, the first failure in every failing close, compare, and confirm case is the
+      `checkFixture(h)` call (20 stack frames; for example cutover-window-close.test.ts:12, -compare.test.ts:15,
+      -confirm.test.ts:9), so those operations never ran under the ref default. A grep shows only check.ts uses
+      checkout-holders, so this is probably harmless.
+    rationale: >-
+      A blanket "keep the override" for these cases would leave the post-merge operations unmeasured on the backend
+      they will run on. Scoping the override to the pre-flip check step would close that gap.
+    fails: source-grounding (mis-named actor; premise wider than its ground).
+
+withstood:
+  - >-
+    The evidence reconciles exactly. The FAIL file names across the four outputs equal switch-failing-files.txt (141
+    files): unit 37 files / 514 tests; integration 87 files across four shards (31+21+14+21); e2e 16 / 61; and
+    store-ref-init-designation with 2 tests. The 773 skipped tests are store-in-repo-conformance's 772 plus one `gh`
+    test, not a cancellation. Five burst and timing suites were left out under ARC_STORE_BURSTS. Traced, not run: four
+    reference no default-composing entry point, and the projection-burst writer passes its own store; CI runs them only
+    on dispatch or schedule.
+  - >-
+    The mechanism is feasible. Traced, not run with a ledger in place:
+    - `selectStore` reads `process.env` once per composition. Under the override, `createStore` is
+      `withFanOut(lazyStore(root, false, in-repo))`, identical to the pre-switch composition.
+    - Vitest 4.1.12 sets `workerState.filepath` and `current` before `runSetupFiles`, and re-imports setup modules for
+      every file even with `isolate: false`. A per-file setup can therefore resolve the running file and set and restore
+      the override before collection.
+    - The out-of-helper spawns in listed files inherit `process.env`: config-validate's `spawnSync`, check-pre-commit-hook's
+      commit environment, commit-message-consumers' `runProcess`, cutover-window's `execa`, and `runCli` and
+      `builtCliEnvironment`.
+    - Sampled failures are all effects of the ref default that the override removes: multi-clone,
+      history-shape-ambiguity, exact-target-read-isolation, store-imported-seal, store-lifecycle-storage, and the unit
+      process-guard blocks.
+  - >-
+    Proportionality holds. One commit would put about 140 files into one review. A blanket in-process default would
+    move unlisted in-process tests off the ref default and break Task 1.2's worker assertion in
+    test-setup-store-override.test.ts. Per-file `useInRepoStoreForEach` would cover 136 of 141 files (only 5 use
+    `beforeAll`). But at 3.6 those temporary calls could not be told apart from Task 1.5's permanent ones without a new,
+    distinct helper, and it touches 141 files twice. Lifecycle cost is comparable and nothing is materially cheaper, so
+    the ledger is not unsupported machinery. The guard test is cheap and checks the end state.
+  - >-
+    Row and loci: A12 follows the row grammar (two lines; arm; § 3.2 ¶4 and § 7.3 ¶2 exist and carry "(A12)").
+    Trigger, Work and Revalidated follow the must-stop closure row. The notes quote the superseded text as it reads at
+    HEAD. The criterion is appended at the end of its group. Owner direction is recorded. 3.R sits ahead of Phase 3's
+    verifier.
+  - >-
+    3.R.a's suspected defects are grounded in the outputs: set-class reads Light after setting Heavy;
+    install-symlink-refusal no longer gets a `UserFacingError`; init through the default designates and mints, and the
+    join case inherits the mint; config-validate prints "The worktree's Git directory is missing". The notes' three
+    failure paths are also grounded: `requireReviewWorkItem` via `bindReviewFamilyPorts` (family-ports.ts:36), the unit
+    process guard blocking the tree read, and `git add` refusals after the projection's ignore.
+
+verdict: >-
+  A12 is sound and proportionate, its evidence reconciles, and the switch commit can plausibly land green (traced, not
+  run). But the capture is not yet coherent: Phase 3's exit criterion, Mode, Purpose, and § 7.7 still name only the
+  spawn helpers' default, so the phase can close at its stated end state with the ledger still present (1 major,
+  6 minor). Runner: independent. Loaded /home/andrew/dev/repos/github.com/andrewRCr/arc-framework.cutover-flip/.arc/user/andrew/cutover-flip/ADVERSARIAL-PASSES.md
+  (named context) and, outside the named set,
+  /home/andrew/dev/repos/github.com/andrewRCr/arc-framework.cutover-flip/.arc/system/workflows/arc/generate-tasks.md L490
+  for the stub rule.
+```

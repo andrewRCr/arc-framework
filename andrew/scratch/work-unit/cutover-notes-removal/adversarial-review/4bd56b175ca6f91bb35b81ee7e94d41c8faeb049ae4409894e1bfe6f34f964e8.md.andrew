@@ -1,0 +1,100 @@
+You are performing one fresh adversarial-review pass.
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` carry that context; read them only at paths this prompt names.
+
+Rubric:
+Gate question: is this draft formalization-ready, so that it can be captured and advance to `create-spec`?
+Attack it with these rubric methods (read each before forming findings; paths are relative to the worktree root
+`/home/andrew/dev/repos/github.com/andrewRCr/arc-framework.cutover-notes-removal`):
+- `.arc/system/methods/assess-draft-readiness.md`: the four-criterion bar, especially the divergence test (where two
+  competent engineers handed this draft would build materially different things) and the ADR-disposition criterion
+  (ADR methodology: `.arc/reference/strategies/arc/strategy-adr-methodology.md` § When to Write an ADR).
+- `.arc/system/methods/assess-design-proportionality.md`.
+- `.arc/system/methods/design-audit.md`.
+- `.arc/system/methods/source-grounding.md` at `artifact` scope: behavior-grade checks of every claim about what
+  code does, propagation sweeps of complete-list and rule claims (reach comes from source callers and importers, never
+  from the draft's own lists), and the name-the-actor rule. Severity per that method's interpretation.
+
+Artifacts (paths — read them directly before forming any finding):
+- The artifact under audit: `.arc/active/draft-cutover-notes-removal.md` (uncommitted working copy on branch
+  `plan/cutover-notes-removal` at `7d4fd84a4c`).
+- Upstream chain:
+    - `.arc/backlog/planned/state-storage/storage-cutover/cohort-storage-cutover.md` (the cohort record: members,
+      shares of inbound items #1 and #10, register shares).
+    - `.arc/backlog/planned/state-storage/cohort-state-storage.md` (the program's storage-coupling register).
+    - The project manager's planning brief for the follow-ons:
+      `/home/andrew/dev/agents/arc-framework/pm/pm-briefs/cutover-follow-ons-planning.md`.
+    - `.arc/active/meta-cutover-notes-removal.md`.
+- Key files, not necessarily complete:
+    - Source and tests as they stand at the `cutover-flip` branch's head `2cd07bb283` (the base this unit's design is
+      grounded against; the flip is not yet merged). Read them without checking anything out, for example
+      `git -C /home/andrew/dev/repos/github.com/andrewRCr/arc-framework.cutover-flip show 2cd07bb283:<path>` and
+      `git -C /home/andrew/dev/repos/github.com/andrewRCr/arc-framework.cutover-flip grep <pattern> 2cd07bb283 -- <path>`.
+      The package is `packages/arc-framework/` (`src/`, `__tests__/`, `arc/` for shipped content).
+    - The flip's spec and task list at that head: `.arc/active/spec-cutover-flip.md` and
+      `.arc/active/tasks-cutover-flip.md` (read through `git show 2cd07bb283:<path>` in the flip's worktree).
+    - `cutover-tracked-state-removal`'s spec, including uncommitted amendments in its working copy:
+      `/home/andrew/dev/repos/github.com/andrewRCr/arc-framework.cutover-tracked-state-removal/.arc/active/spec-cutover-tracked-state-removal.md`
+      (its committed version: `git -C <that worktree> show HEAD:.arc/active/spec-cutover-tracked-state-removal.md`).
+    - Sibling drafts: `.arc/backlog/planned/state-storage/storage-cutover/cutover-in-repo-removal/draft-cutover-in-repo-removal.md`
+      and `.arc/backlog/planned/state-storage/storage-cutover/cutover-documentation/draft-cutover-documentation.md`.
+    - Shipped specs the draft departs from or cites: `.arc/completed/2026-q4/04_storage-contract/spec-storage-contract.md`,
+      `.arc/completed/2026-q4/22_storage-ref-backend/spec-storage-ref-backend.md`,
+      `.arc/completed/2026-q4/18_seam-locus/spec-seam-locus.md`.
+    - ADRs: `.arc/reference/adr/` (ADR-035 as on `origin/main`, `git show origin/main:<path>`).
+    - Project rules: `.arc/system/rules/DEV-RULES.PROJECT.md` (pre-public-release posture), `.arc/system/rules/DEV-RULES.ARC.md`.
+    - Live refs and configuration, read-only: `git -C /home/andrew/dev/repos/github.com/andrewRCr/arc-framework
+      for-each-ref refs/notes refs/arc`, `git ls-remote origin`, `git config --get-regexp '^arc\.'`.
+- Probes must not mutate anything: never write to any checkout, its refs or notes, a remote, or shared user state.
+
+Orientation (paths — read them directly before forming any finding):
+- `.arc/reference/briefs/AGENT-BRIEF.ARC.md`
+- `.arc/reference/briefs/AGENT-BRIEF.PROJECT.md`
+
+Read the complete current artifact and its governing rubric before using prior
+findings. On later passes, re-attack repairs after that read while checking the
+entire artifact for new failures.
+
+Prior findings and fixes:
+None. This is pass one.
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings:
+if the artifact holds up, say that plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the
+artifact is correct, complete, or cleared. Include it only where the absence of a finding
+is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result.
+Do not decide loop state, continuation, or authorization.
+
+Return exactly this report shape:
+
+```yaml
+findings:
+  - title:      # one line
+    severity:   # critical | major | minor
+    locus:      # the specific passage, file, symbol, or diff region at issue
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently
+    fails:      # supplied rubric item it fails, in the review's terms; none with its reason
+
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+
+verdict:        # one line keyed to the fire-point's gate question
+```
+
+For each finding, include source-grounded evidence. The primary will verify every
+finding against source before acting on it.

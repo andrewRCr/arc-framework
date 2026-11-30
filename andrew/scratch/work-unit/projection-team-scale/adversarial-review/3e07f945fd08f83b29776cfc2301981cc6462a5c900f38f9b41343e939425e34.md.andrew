@@ -1,0 +1,36 @@
+findings:
+  - title: "An accepted archive edit has no durable recording before the swap journal"
+    severity: major
+    locus: "packages/arc-framework/src/lib/store/projection/read-back.ts:60, installWriteBack"
+    evidence: |
+      `write-back.ts:427–461` submits the store write and returns its accepted recording in memory. `taken-in.ts:204–222` constructs that entry without publishing it. `read-back.ts:30–35,60–63` carries the entry into the guarded swap. A stop at `afterSaveGuard` leaves the previous index entry on disk. The test labeled “before swap” in `save-relock.test.ts:249–281` stops at `afterRecheck`, which `swap.ts:102–111,211–216` calls after publishing the swap journal.
+    rationale: |
+      A stop after acceptance but before journal publication leaves the edited file and its opening without the recording needed to recognize the accepted input. The next command can submit the same edit again against the previous basis. The current test only proves recovery once the journal exists. Verify the earlier boundary by stopping before journal publication and asserting durable acceptance and recovery without resubmission.
+    fails: "6, The steps’ order holds. Under §9.1 and §9.2 item 2, a stop after acceptance and before the read-back swap must leave the edited file and the write’s recording, then recover through another command and save."
+
+  - title: "The retained benchmark does not establish the growth limits on the reviewed source"
+    severity: major
+    locus: ".arc/active/notes-projection-team-scale.md:306, The scale benchmark’s results"
+    evidence: |
+      Windows job `134228887339` reports +0.674 ms archive save growth and +1.414 ms opened-start cost on `24d91d6636`. macOS job `134278343343` reports +1.858 ms and +1.470 ms with production source matching that revision. The later `5397c3c40b` adds archive path validation to command start and changes file checks in re-lock. `df1406656e` subsequently changes the save send path. The later Linux reference run `c53d15a89f94479b92e6cae64e7a1e78` reports +0.085 ms and +2.492 ms with all eleven pairs, without an input tree or blob binding in the tracked note at lines 490–504.
+    rationale: |
+      The recorded values meet the paired limits for the runs described. The evidence leaves the changed timing paths unmeasured on Windows and macOS and the latest Linux input unbound to the reviewed tree. The exact-target result remains unestablished. Bind the retained raw pairs to the reviewed timing inputs on each reference.
+    fails: "1, Cost follows what is opened, not what is archived. Show the prescribed paired save-growth and opened-start results on each named reference, with every raw sample and paired difference kept."
+
+  - title: "The save perturbations leave required take-in answers unexercised"
+    severity: minor
+    locus: "packages/arc-framework/__tests__/integration/store/projection/save-relock.test.ts:146, 330"
+    evidence: |
+      The refused-edit case injects `lock-held`, which `write-back.ts:391–395` maps to `pending`. The young-empty case also produces `pending` through `write-back.ts:255–259`. `take-in-port.ts:40–49` declares distinct `refused` and `deferred` answers, and `save-relock.ts:123–125` explicitly handles a deferred empty file. The reachable tests that inject `deferred` exercise the replace guard, aside settlement, or the removal check.
+    rationale: |
+      The pending tests prove their repairs. They leave a gap in the required save-level assertions for a typed refusal and a deferred answer. The reviewed production write-back path has no literal `deferred` producer, so that case requires an injected outcome or an explicit clarification of the requirement.
+    fails: "6, The steps’ order holds. §9.2 item 5 requires each take-in answer other than no-edit and taken-in to leave the file writable and opened with its remedy, then re-lock after repair."
+
+withstood:
+  - "Criterion 1’s selection and measurement design. `start-observations.ts:38–42` skips archive discovery, `index-memory.ts:100–108` loads walked and marked partitions, and `save-archive-selection.test.ts:60–74` checks both boundaries using a damaged cold partition. The timing harness alternates the fixtures and retains each sample and paired difference."
+  - "Criterion 2’s normal path. `archive-correction-worktrees.test.ts:137–171` checks two ordinary pickups of the archived meta, writable state after each pickup, save’s re-lock report, adoption of a new companion and Errand description, and corrections to a shared cohort and an existing owned Errand description. The tracked notes record routed run `49fa6de37e7f4edb92ae516960d804ee` for the linked-worktree scenario."
+  - "Criterion 6’s other interruption and repair paths. The reviewed tests cover interrupted opening, post-swap and post-lay recovery, write and rename saves during re-lock, guarded late edits, competing checkouts, forced edits, adoption, disappearance, link-only rebuilds, and lost-index withholding. The linked removal, persist, and release cases assert that the lost-index hold clears after deletion, reprojection, reopening, reapplication, and save."
+  - "Criterion 8’s two conflict forms. `save-resolution.ts:31–50` retains all-partition token lookup. `removal-archive.test.ts:106–137` drives native notice and marker conflicts from a closed archive file through each named repair, checks that stored conflicts clear, and verifies `removable` after each. The notes record repair run `512d86da2f1a4d2692b346bfb135d0a9`."
+
+verdict: "Archive pickup and re-lock has source and repair-test support for criteria 2 and 8, with an interruption defect and verification gaps in criteria 1 and 6."
+coverage: "Reviewed chunk 1 and criteria 1, 2, 6, and 8 for 2a3cbc2cffa755bada5e9b16ba38c48261e96f79..7c45da428ea6f836b471a691f5956d36ab6867fb. This read-only pass inspected the exact source and retained run records. Execution on the exact target and raw timing artifact contents remain independently unverified."

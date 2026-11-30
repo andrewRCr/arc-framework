@@ -1,0 +1,125 @@
+```yaml
+findings:
+  - title: Task 3.R.d's "scripts the read" remedy cannot get a unit test past the process guard, because the ref backend's own Git reads cannot be scripted
+    severity: major
+    locus: >-
+      /home/andrew/dev/repos/github.com/andrewRCr/arc-framework.cutover-flip/.arc/active/tasks-cutover-flip.md,
+      Task 3.R.d's second bullet (lines 562-565), the phrase "binds a store, scripts the read, or moves to the
+      integration tier" (the F2 fold).
+    evidence: >-
+      (1) `selectStore` (packages/arc-framework/src/lib/store/create.ts, as switched in the working tree) runs without the override.
+      At the first operation it calls `findTrackedStateRefusal(ports.exec)`. When no root is tracked it then builds
+      `createRefBackend(await composeRefStorePorts(ports))`.
+      (2) `composeRefStorePorts` (src/lib/store/selection.ts) passes only `exec` and `execInput` to `createDefaultRefStorePorts`
+      (src/lib/store/default-ports.ts). That function always binds `rawExec: createExecaRawGitExec(input.checkoutRoot)`,
+      and its input type has no `rawExec` parameter. `StorePorts` (src/lib/store/ports.ts) has no `rawExec` field either.
+      (3) The ref backend reads through `context.rawExec`: `for-each-ref` at src/lib/store/ref/batch-read.ts:27 and
+      `cat-file --batch` at :76. Both sit behind the floor gate's `rawExec(["--version"])` (`gateGitExecutors`,
+      src/lib/git/version-floor.ts).
+      (4) Probe, run in the scratchpad and removed afterwards; checkout unchanged. The default `createStore` ran over a temporary
+      repository. Its `exec` was scripted to answer only `--version`, `rev-parse --verify --quiet HEAD^{tree}` and an empty
+      `ls-tree` (no tracked roots). The `child_process` launch functions were wrapped to block launches the way
+      `UnitProcessGuard` does. `store.version()` threw `GitProcessError: git --no-lazy-fetch: spawn-failure`. The blocked
+      launches were `git --version` and `git --no-lazy-fetch for-each-ref --exclude=refs/arc/history/ ... refs/arc/`.
+      (5) The other branch: a scripted read that reports a tracked root yields `refusingStore`, so no backend is built and
+      `rawExec` never runs. Scripting therefore helps only a case whose expected outcome is the tracked-state refusal.
+    rationale: >-
+      In the 16 files the cases need the store to answer. For example, `resolveCurrentWorkUnit`'s `list` is reached from
+      `unit/scripts/check-foreign-writes` and `unit/release/wu-resolution`. Scripting the predicate's read only moves the
+      blocked launch from `rev-parse` to the ref backend's `rawExec`, and `assertNoBlockedSince` still fails the case.
+      A unit case can reach the outcome 3.R's Goal asks for in three ways only: a bound store, the integration tier, or, for
+      an in-repo-arm case, selecting the in-repo implementation itself. An implementer who takes the middle option writes a
+      test that still fails.
+      The same mechanism means no unit test can reach the ref backend through the default composition at all. That also
+      applies to the preceding bullet's class of tests with a scripted `exec`.
+      The fix is to drop the option, or limit it to cases that expect the tracked-state refusal.
+    fails: behavioral grounding — the fold adds a remedy whose implied behavior (a scripted predicate read lets the case run under the guard) is false at source and by probe.
+
+  - title: The F1 exception still lets a surviving operation keep the override: the designation the window runs on the pre-flip build
+    severity: minor
+    locus: >-
+      tasks-cutover-flip.md, the (A12) Success Criterion (lines 1344-1346) and Task 3.R's Goal (lines 522-526);
+      spec-cutover-flip.md § 7.2, the "Through handlers and scripts" bullet (lines 700-704). Each reads
+      "an operation the window runs on `main`'s pre-flip build".
+    evidence: >-
+      F1's diagnosis keyed the exception to "an operation that runs only from the pre-flip build". The landed text drops
+      "only".
+      Spec § 10 (spec-cutover-flip.md:1415-1416): "The importing checkout runs the quiesce check, the designation, and the
+      import on `main`'s pre-flip build". § 10.3 names the designation as `arc store remote origin push`.
+      The designation survives the flip. `runStoreRemote` (src/lib/store/create.ts) runs on the ref backend
+      (`runRefBackendRemote`), and notes § Undesignated remotes in tests (notes-cutover-flip.md:96-103) has flip-build
+      families run `arc store remote origin push`. By contrast, the import runs only from the pre-flip build
+      (tasks-cutover-flip.md:686, "the flip build refuses it").
+      No file now on the ledger is exposed. Of the 55 test files that name `store remote` or `runStoreRemote`, only
+      `integration/command-surface-documentation.test.ts` is on the failing list, and Task 3.3.b moves that case to the ref
+      backend.
+    rationale: >-
+      The criterion is the verification gate. As worded, a test of `arc store remote`, whose subject survives the flip, meets
+      the exception and may keep the override. That hides the flipped default from the root hook path the test runs through.
+      F1's hole is narrowed to this one command but not closed. Keying the exception as F1's diagnosis did would close it:
+      add "only", or say "that the flip build refuses", as the import's wording does.
+    fails: closure — the exception as landed admits a test whose subject survives the flip, which is what F1 asked to exclude.
+
+  - title: § 7.3's rule for spawned scripts does not carry the window-operation class that the criterion applies to spawned tests
+    severity: minor
+    locus: spec-cutover-flip.md § 7.3 ¶1 (lines 713-723), the sentence "A test that spawns a script composing the default store, outside the spawn helpers, takes the same rule and sets the override itself until it moves".
+    evidence: >-
+      `e2e/cutover-window.e2e.test.ts` (lines 16-22 and 45) and `e2e/cutover-window-after-merge.e2e.test.ts` (lines 11-13)
+      spawn `src/scripts/cutover-window/main.ts` through `execa` and `tsx`, outside the spawn helpers. The window's `check`
+      composes the default store (`createWindowImportContext` calls `createStore(sourcePorts)`).
+      § 7.3's rule has two arms: a test whose subject survives seeds through the store, and one whose subject is the in-repo
+      arm sets the override and leaves with that arm. The spawned import is added to the second arm. The rule also treats
+      the override as temporary ("until it moves").
+      By contrast, the criterion says "in process and spawned". Task 3.R.b keeps the override permanently around the
+      operations before the merge for `e2e/cutover-window*`. § 7.2's new sentence is general.
+    rationale: >-
+      § 7.3 is the section that governs spawned scripts outside the helpers. A reader of it would class a spawned
+      window-tooling test as a surviving subject and drop the override, while Task 3.R.b and the criterion keep it. The spec
+      now routes these tests two ways. The class the fold named reached § 7.2 but not this governed site. The task body is
+      explicit, so exposure is low.
+    fails: propagation and completeness — a site governed by the newly keyed exception (spawned tests) was not updated.
+
+withstood:
+  - >-
+    The pass2 → p2fold1 diff of each artifact holds nothing outside the stated account: § 7.2's sentence, 3.R's Goal,
+    3.R.d's new bullet, the criterion, the new last item in § Test callers' explicit-build list, and § A12's second
+    paragraph and its In-process bullet. The rewraps dropped no content (only "instead" went). The live files are
+    byte-identical to p2fold1, and markdownlint reports no error in the three files.
+  - >-
+    F1's own example closes. `handleSetClass` is neither the in-repo arm nor a window operation, so the test must reach the
+    ref backend. The criterion, the Goal and § 7.2 match the approved text verbatim.
+    The claims re-anchored in § 7.2 hold. `readWindowEndedCheckoutFindings` passes `{ cwd, exec }` to
+    `readStatusCheckoutRoster` and no store. `createWindowImportContext` composes `createStore(sourcePorts)` itself.
+    Every window operation's entry point builds its own ports from `request.repo`, so 3.R.b's choice of the override fits
+    the Goal's "where its path takes no store".
+  - >-
+    Every site where a test keeps the override fits one of the two subjects: the spawned import, `import-fixture`'s
+    production path, `movementPaths`' regenerable and evidence-neutral kinds, and every entry in the notes' "Set the
+    override now" list. `validate-cohort-consistency`'s override is temporary.
+    § 7.7's and Task 3.6's two outcomes ("building explicitly or expecting the ref backend") were already read loosely for
+    § 7.3's spawned in-repo-arm tests. The fold adds no new outcome there.
+  - >-
+    F2's account holds. 16 unit files show blocked launches, and all 16 are on the failing list. In 14 of them the printed
+    command is `git rev-parse --verify --quiet HEAD^{tree}`, the first read of `findTrackedStateRoots`. `sync.test`
+    reports "git rev-parse: spawn-failure". In `status/run` the launch was caught and the run does not print its command.
+    None of the 16 falls in 3.R.c's scope, so 3.R.d is the right home.
+    "The allowlist only shrinks" is grounded three ways: the comment in `unit-process-allowlist.ts`, the idle check in
+    `checkVitestUnitLaunchFloor`, and the project rule's "explicit legacy floor".
+  - >-
+    F3's "five" is exact. The five files named in § Test callers' explicit-build list are the only files from that list on
+    the failing list. They are also exactly the failing importers of `inRepoStore` (`helpers/store/in-repo-ports`).
+    The failing cases split as § A12 says. `projected-selection` fails on its in-repo empty-selection case, while
+    `handlers/review` fails on `handleReviewPrePublication` cases.
+    Some failing files import other in-repo helpers, such as `store-in-repo-fixture-sync` and
+    `locus-sibling-delivery-in-repo`. They fail through handler paths that compose the default internally (for example
+    `writeSubmissionBoundary` reaching `selectReviewRecordOwner`), which § 7.2's handler bullet governs, so they do not
+    widen the five.
+
+verdict: >-
+  Fix check at fold scope, not clean: F3 closes. F1 closes for its example, but its exception still admits the designation,
+  a surviving operation (minor). F2's account holds, but its new 3.R.d remedy "scripts the read" cannot reach the ref
+  backend under the unit guard (major). Runner: independent, with no session files loaded. Markdownlint's configured globs
+  also printed lint lines from files under .arc/user/andrew/cutover-flip/adversarial-review/, which I did not open or use.
+  I read the spec and task list at § 7, § 10, Phase 3 and the Success Criteria, plus the full amendment diff; I did not
+  read either end to end.
+```

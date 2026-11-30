@@ -1,0 +1,154 @@
+```yaml
+findings:
+  - title: "§ 2.7's contingency keeps the import transform for a later migration, but no build from the flip onward can run that transform, and keeping it would block the collapse without the spec saying so"
+    severity: major
+    locus: "§ 2.7 ('If an existing project's migration comes to use the import, the transform stays until that migration has run'); the conditional clauses in Goal 5 and SC2; § 3's in-repo-removal ordering bullet; D2 ('Moving the import to the collapse would also leave arc store migrate --import visible')"
+    evidence: >-
+      The spec contradicts itself here. The Introduction says that from the flip `createStore` builds the ref backend. § 3
+      says `runStoreMigrate` builds the import's source through `createStore`. `lib/store/create.ts:58-65` confirms it:
+      `--import` binds `importSource: { store: createStore(sourcePorts), ... }`. The import source is also tied to the
+      in-repo implementation. `lib/store/ref/import/source.ts` describes itself as "Read live tracked records through
+      the in-repository store". It imports `InRepoContext`, `composedMetas` (`in-repo/meta.js`) and `internalReferences`
+      (`in-repo/paths.js`), and lists metas through `source.store.list(...)`. Seven files under `lib/store/ref/import/`
+      import `lib/store/in-repo/`. The flip draft at 9a806f48a6 (§ The flip change) says "no flip build imports", since
+      the import runs on main's pre-flip build. The flip build refuses an unimported tracked repository and names the
+      remedy "import from the pre-flip build, or set the override". The override and that refusal leave with the in-repo
+      implementation in the collapse. The in-repo-removal draft (§ Ordering, lines 179-181) orders itself on this change
+      having deleted "the transform and the window's tooling". The parent cohort's Import scope (Owner, 2026-10-10)
+      says: "The import serves this repository alone; CineXplorer is installed fresh and migrated by hand." Caveat: the
+      post-flip behavior comes from the flip's expected contract, not from shipped code.
+    rationale: >-
+      If the condition ever fires, keeping only the transform and `--import` gives no usable migration. A later
+      migration would also need the in-repo implementation and its environment override. The collapse deletes both, and
+      it is ordered on the transform already being gone. Without the override, the registered `--import` either refuses
+      or reports the store as occupied. That cuts against Goal 1 and against D2's own reason for keeping the import here.
+      The resulting obligation has no owner. Two engineers would diverge: one keeps `lib/store/ref/import/` and the
+      option, while the other also holds the in-repo implementation and the override and re-orders the collapse. The
+      hedge also covers a case the Owner's import-scope decision already rules out. The least elaborate credible design
+      drops the contingency and makes Goal 5, § 2.7 and SC2 unconditional. Otherwise the spec must state everything the
+      contingency would hold and the collapse's dependency on it. I have not verified that importing from a pre-flip
+      build works as an alternative. New evidence beyond F6, which only aligned SC2's wording: the import source is
+      bound to in-repo modules, the flip's no-flip-build-imports rule and its refusal remedy, and the collapse's
+      ordering assumption.
+    fails: "design-audit efficacy (the hedge's mechanism does not produce its outcome; its failure mode is unaddressed) and fit (forward compatibility with the collapse's ordering); assess-design-proportionality speculative-capability"
+
+  - title: "§ 2.2's 'No result was assurance' and § 2.6's rationale say the removed checks' rules run at every store write; two of them do not"
+    severity: minor
+    locus: "§ 2.2 ('the meta, cohort, and task-list rules run as record-kind write checks at every store write'); § 2.6 ('whose records the meta kind's write check has already validated at every write and save')"
+    evidence: >-
+      The cohort-consistency check's condition (c), orphan member sections, has no store rule. `reportOrphanCohortMemberSections`
+      is used only by `lib/active/cohort-consistency.ts:268`. That module is reached only by the hook script and by the
+      dormant `git-retirement-authorization-context.ts`. `lib/store/kinds/cohort/check.ts` runs the parent, open-members,
+      remove-holdings and archive-closeout rules, and none checks orphan sections. `checkMetaFieldBlock`/`blockProblems`
+      (`lib/store/kinds/meta/shape-rules.ts:24-48`) refuses only defects that the prior version did not already have.
+      Every tracked `meta-*.md` under active/, backlog/ and completed/ passes § 7's shape check today.
+    rationale: >-
+      The removal decisions still hold, because the hook checks pass vacuously from the flip whatever happens. The
+      sentences still claim more than the code does: the orphan-section rule loses its only enforcement at the flip, and
+      the field-block rule checks only what each write changes, not every stored record.
+    fails: "source-grounding behavior check (true in substance for the decision, mis-stated for these two rules)"
+
+  - title: "§ 2.6 states no rule and its member is not inert; the census walk cannot reach that class or some other § 2 members, though § 1 says the census makes the inventory complete"
+    severity: minor
+    locus: "§ 1 ('Each inventory in § 2 states its rule … § 2.11 makes the census complete'); § 2.6; § 2.8 ('the census (§ 2.11) takes it from the merged source'); § 2.11's walk"
+    evidence: >-
+      § 2.6 names one member and no rule. § 7 (`verify-integrity.sh:397-438`) runs `find` over the projected meta files on
+      disk, so after the flip it checks real files. It is neither refusal-only, inert nor vacuous, only redundant, and no
+      Goal names it. § 2.11 walks command paths and options, hook checks, configuration keys, CI steps and
+      `init-recipe.json` entries. It does not walk sections inside shipped scripts, this repository's
+      `.github/CODEOWNERS` (§ 2.3) or `.gitattributes` (§ 2.5), or source outside those surfaces, yet § 2.8 says the
+      census takes the window tooling "from the merged source". I found no concrete missed member: the other sections of
+      `verify-integrity.sh` and `validate-links.sh`'s movable-artifact rule stay live.
+    rationale: >-
+      The approved direction rests completeness on the census, but the census as defined cannot confirm the classes that
+      § 2.3's CODEOWNERS block, § 2.5's attribute line, § 2.6 and § 2.8 belong to. § 2.6 also falls outside § 1's boundary
+      and traces to no goal. Either give § 2.6 a rule (for example, shipped-script sections that only re-check what a
+      record kind's write check enforces) and widen the walk, or narrow the completeness claim.
+    fails: "spec-review coherence (a design item with no rule and no supporting goal) and binding completeness (the completeness mechanism does not reach every rule's class)"
+
+  - title: "§ 2.1 says `arc user close` acts on nothing from the flip; on a store-backed checkout it can recursively delete the person's scratch space"
+    severity: minor
+    locus: "§ 2.1, `arc user close` bullet ('removes a per-work-unit workspace the window has already removed')"
+    evidence: >-
+      `handleUserClose` (`handlers/user.ts:350-384`) has no capability branch. It validates its operand only against
+      `SlugSchema` and then calls `runUserClose`. `runUserClose` (`commands/user/close.ts`) runs
+      `rm(dirname(materializeWorkUnitSessionNotesPath(...)), { recursive: true, force: true })`, and that path is
+      `.arc/user/<id>/<workUnit>/SESSION-NOTES.md` (`lib/layout/projection.ts:157-161`). So `arc user close scratch`
+      removes `.arc/user/<id>/scratch/` recursively. After the flip, the identity root holds the person's stored scratch
+      (`spec-storage-contract.md` § Personal files).
+    rationale: >-
+      Removing the verb is still right, and this is a stronger reason for it. The stated behavior is still false, and
+      § 2.1's rule ('accepts the input and writes or reads nothing it governs') misdescribes it, so the census would
+      classify it on a wrong premise.
+    fails: "source-grounding behavior check (the decision holds, so minor)"
+
+  - title: "Non-Goals hand the decompose option residue to `cutover-decompose-removal`, but those symbols live in modules shared with the live CLI and store arm, and the receiver's own scope keeps those modules"
+    severity: minor
+    locus: "§ Non-Goals, old decomposition machine bullet ('That includes the repository arm's handling … the renderer's --advance-base argv …, the mode keys …, and the shared input schema's fields and their option mapping')"
+    evidence: >-
+      `DECOMPOSE_MODE_KEYS`, which includes `advanceBase`, is in `lib/work-unit/decompose-command-routing.ts`, and
+      `cli.ts:27` imports it for live routing. `DecomposeCommandInputSchema` (`handlers/decompose.ts:70-79`, with
+      `advanceBase` and a string `finish`) is the type `handlers/decompose-store.ts:4` uses. 27 `lib/decompose` modules
+      import `decompose-command-renderer.ts`, and only `decompose-v3-refusal.ts`, an old-machine module, calls
+      `v3DecomposeAdvanceBaseArgv`. `draft-cutover-decompose-removal.md` § Scope deletes "every module the store version
+      does not import" and says the renderer survives. No item there names the argv, the mode key or the schema field,
+      and nothing in the supplied chain records the hand-off (grep over `.arc/backlog/planned/state-storage/`). The
+      project has no unused-export check.
+    rationale: >-
+      These are not 'the repository arm's handling': they sit in code that survives both changes, so the residue would
+      name a removed option indefinitely. New evidence beyond T1: this is a different receiver, and that receiver's own
+      stated scope keeps these modules. Either record the hand-off with the receiver, or state the behavior here (they
+      stay) without the ownership claim.
+    fails: "source-grounding (a claim about upstream work not grounded); spec-review reader independence (exclusions should state behavior, not another change's ownership)"
+
+  - title: "Goal 5 says only clones that predate the flip hold the `merge.arc-roadmap.*` config, but `arc join` and `arc update` install it in any clone until this change lands"
+    severity: minor
+    locus: "Goal 5 ('the only clones that hold them (D5)'); § 2.10, last bullet; SC8"
+    evidence: >-
+      `commands/update.ts:472-477` calls `configureRoadmapConflictRemedy` with no guard ("Refresh merge-driver wiring
+      added after the original installation"). `commands/join.ts:111` reaches it through `configureGitIntegration`.
+      Every call sets `merge.arc-roadmap.name` and `merge.arc-roadmap.driver` (`lib/setup.ts:89-104`). § 2.10's step runs
+      at verification, before the merge.
+    rationale: >-
+      A clone joined or updated after the flip holds the config. Any `arc update` on a pre-change build after the hand
+      step brings it back, so SC8 can be falsified after it has been witnessed. The config is inert once the tracked
+      attribute line is gone, which is its only consumer, so materiality is low. Scope the item to every clone where an
+      ARC install ran before this change, or accept the inert leftover.
+    fails: "source-grounding propagation (a complete-list claim about which clones hold the leftovers)"
+
+  - title: "The spec omits the template's `## Amendments` section"
+    severity: minor
+    locus: "End of the spec (after Open Questions)"
+    evidence: >-
+      `template-spec-detailed-rfc.md` carries `## Amendments`. Recently created RFC specs have `## Amendments` / `[none]`
+      at the commit that added them (`spec-test-typecheck-heap.md` at 3b5679a10b, line 594; `spec-adr-accept-timing.md`
+      at fbbcc332e6, line 657). `amend-design.md` lets the first amendment add the section only "when the record's
+      template predates it", which is not the case here.
+    rationale: "A section the form carries is missing, against the project's convention for finalized specs."
+    fails: "spec-review coherence (every section the form requires is present)"
+
+withstood:
+  - "D6's premise holds through data, not a capability gate. The `reconcile-regenerable` emitters can be reached on the store path: `checkpoint-composition.ts:765-772` passes `classifyPathTreatment` with no capability check. Only the `roadmap` document is regenerable (`path-treatment.ts:23-25`), and with ROADMAP deleted on main and every branch taking that deletion in the window (the flip draft's claim), no regenerable conflict arises. The merge driver only runs `git merge-file` and prints a message."
+  - "The `--local`/`--no-fetch` removals hold. The store branch of `runActiveInFlightExpansion` (`commands/active/in-flight.ts:153-156`) ignores `localOnly`. `runStoreErrandOverlap` always returns `reachable: true` (`store-overlap.ts:42`), so the warning gate `!reachable && !localOnly` (`handlers/errand.ts:441`) never fires."
+  - "The ruleset, probed read-only with `gh api`: `main-protection` requires only `ci-ok`, sets `require_code_owner_review` to false, and has no bypass actors. This grounds Security and § 2.3."
+  - "Goal 4 for installed projects: `arc update` removes framework-dropped files (`lib/manifest/update-files.ts:46`) or keeps edited ones for review. The recipe's `init-recipe.json` entries (lines 18-19 and 130) and manifest entries (80, 85, 575) are as stated, and the live-pair script's are at 100 and 430."
+  - "No machine-emitted argv on a store path names a removed option. `LAST_COMPLETED_REMEDY` (`publish.ts:207-211`) is reached only from `runRepositoryPublish`. Archive's `arc user close` continuation sits behind the `runStoreArchive` dispatch (`archive.ts:133`). `queue.ts:78`'s remedy is on the capability-false arm. Nothing outside their own handlers emits `arc plan check` or `arc housekeep check`."
+  - "§ 2.9: no `.internal` folder below an identity root exists on disk in any arc-framework checkout. Read-time enforcement is the existing shared admission rule (`checkRefKey`/`storedKeyProblem`); splitting out a write-only variant would add an asymmetric rule rather than simplify. T3's accepted gap stands."
+  - "§ 2.5's named references exist: `integrate-work-unit.md:594-596`, `strategy-concurrent-work.md:517`, and the `markdown.derived-readiness` remedy in `lib/markdown/contracts.ts`. The remedy library is imported only by the remedy script and `merge-composition.ts`."
+  - "§ 2.1 park: `pointer-record.ts` is imported only by `park-resume.ts` and used by `runPark`, which only `handlePark` calls. The store arm refuses (`handlers/lifecycle.ts:987`)."
+  - "The § Auto-Merge Lane hand-off is held in `draft-cutover-documentation.md:147-160`. `pm.mode` and the remaining `hooks.*` keys keep readers. A retired key left in an existing config only produces a warning (`commands/config/validate.ts:371`)."
+  - "The six residue refs in § 2.10 all exist locally as named. `refs/arc/user/andrew/sync-state` also exists; it belongs to notes removal."
+
+verdict: >-
+  Artifact scope: not clean. There is one major finding (§ 2.7's contingency cannot serve a migration from any build from
+  the flip onward and silently conflicts with the collapse's ordering) and six minor ones. The rest of the inventory
+  checked here grounds at source. Runner: independent. The supplied prior findings carried approved dispositions with
+  their rationales, one of them an author statement ('Goal 1's reach … matches the census'). I treated them as context
+  and relied on none; if the Owner reads that rationale as an author conclusion, the label is separation-failure. The
+  flip prerequisite was checked against its draft at 9a806f48a6 only. Exposure: I read the four named prior reports. A
+  directory listing exposed the filenames of unnamed reports in the same adversarial-review folder, none opened. I
+  listed the reviewed-versions folder and diffed only the two named versions. A `wc -l` over the scratchpad
+  review-inputs exposed the names of `prompt-spec-pass*.md`, none opened. Other commands: a read-only `gh api` probe of
+  the ruleset; `ls`, `head`, `tail`, `cut`, `awk` and `xargs`, all read-only, outside the enumerated list. No files
+  were written.
+```

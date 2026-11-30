@@ -1,0 +1,93 @@
+```yaml
+findings:
+  - title: The R1-1 unit-tier rule sits only under 3.R.d, but 3.R.c's group holds unit tests in the same scripted-exec class
+    severity: minor
+    locus: tasks-cutover-flip.md, Task 3.R.c (lines 550-555) against Task 3.R.d's second bullet (lines 562-567) and its first bullet's "Among them are the unit tests whose scripted `exec` meets the tracked-state predicate's tree read" (lines 559-561)
+    evidence: >
+      In the switched run, two files in 3.R.c's group fail because a scripted `exec` meets the tracked-state predicate's read
+      (/tmp/claude-1001/-home-andrew-dev-repos-github-com-andrewRCr-arc-framework-cutover-flip/85578b9f-65b1-46ba-9599-1ed512fb9098/scratchpad/switch-test-unit.txt).
+      `unit/scripts/integration/merge.test.ts` fails 3 cases, e.g. around lines 12660-12680:
+      `"detail": "Unscripted Git invocation: git [\"rev-parse\",\"--verify\",\"--quiet\",\"HEAD^{tree}\"]"`.
+      `unit/handlers/errand-check.test.ts` fails 1 case (lines 14032-14043) with
+      `"reason": "Unscripted Git invocation: git [\"rev-parse\",\"--verify\",\"--quiet\",\"HEAD^{tree}\"]"`.
+      I matched each error to its test by the nearest preceding ` FAIL   <project>  __tests__/...` header, across both
+      the `unit` and `unit-mocks` projects. 3.R.c owns both files by path: `unit/scripts/integration/` and `errand-check`.
+      3.R.c's only guidance is "Most bind stored review ports without the invocation's exact work item". The corrected
+      rule ("A unit test that reaches the default store cannot reach the ref backend through it ... only a case expecting
+      the tracked-state refusal scripts the predicate's read") appears only in 3.R.d. 3.R.d's first bullet also places
+      "the unit tests whose scripted `exec` meets the tracked-state predicate's tree read" among "the rest".
+    rationale: >
+      The rule is written to cover every unit test, but its placement and 3.R.d's "Among them" make the scripted-exec
+      class look like 3.R.d's alone. 3.R.c comes first and is its own review increment. An engineer there who meets
+      "Unscripted Git invocation ... HEAD^{tree}" in merge.test.ts would naturally script the predicate's read to return no
+      tracked state. That is the remedy R1-1 found unworkable: the next call goes through the ref backend's own Git
+      executor (`rawExec`), which the guard blocks. Another engineer who reads 3.R.d first would bind a store. The
+      placement predates this fold, and the repair changed only the rule's content, not where it applies. It is graded
+      minor because the rule is written for every unit test, sits in the same parent the executor loads, and is
+      restated in notes § A12's "In process" bullet.
+    fails: propagation and completeness. The corrected rule reaches its governed sites in 3.R.d but not the two in 3.R.c.
+
+  - title: § 7.3 ¶1's new class literally includes the spawned import, which the same paragraph already sends out with the in-repo arm
+    severity: minor
+    locus: spec-cutover-flip.md § 7.3 ¶1, new sentence (lines 723-725) against the paragraph's earlier "as does a spawned import (`store migrate --import`)" (lines 715-717)
+    evidence: >
+      The import runs only on `main`'s pre-flip build, by the artifacts' own statements. § 2.1 (spec lines 263-266) says
+      "a flip build never imports ... The window imports from `main`'s pre-flip build". Task 4.2.a (tasks lines 687-688)
+      says "only the window's pre-flip build runs it while the flip build refuses it". § 7.3 ¶1 says a spawned import
+      "sets the override in its spawn environment and leaves with that arm" (the in-repo arm). The new sentence says a
+      spawned test of "an operation that runs only on `main`'s pre-flip build ... leaves with the window tooling". The two
+      exits are different units. The in-repo store and override leave in `cutover-in-repo-removal` (spec lines 79-82).
+      The window tooling's scripts and tests leave in `cutover-tracked-state-removal` (spec-cutover-window-tooling.md
+      § 13; spec lines 83-84). Spawned import tests exist both through the spawn helpers
+      (`e2e/store-import-errands.e2e.test.ts`, `runArcNoTty(["store","migrate","--import",...])`) and outside them
+      (`integration/store-ref-import-personal-batch.test.ts`, `execFile`). Unlike § 7.2's use of the same class, the new
+      sentence does not cite `spec-cutover-window-tooling.md` § 1.4.
+    rationale: >
+      Both routes set the override, so this unit's work is the same either way. That keeps the defect at wording grade.
+      The paragraph still gives one test class two different removal units, which later removal units read. Scoping the
+      new sentence to the window tooling's operations would remove the overlap.
+    fails: new failure. The R1-3 repair's sentence overlaps a route already in the same paragraph.
+
+withstood:
+  - >
+    R1-1 closure and grounding, probe-backed. I ran `selectStore` from the working tree under tsx outside the checkout,
+    with the child_process launch functions patched to throw as the guard's do. With a scripted `exec` that reports no
+    tracked state, the store launched `git --version` and `git --no-lazy-fetch for-each-ref ... refs/arc/` through its own
+    raw executor and threw. The reason: `composeRefStorePorts` (`lib/store/selection.ts`) passes on only the caller's
+    `exec` and `execInput`, `StorePorts` has no `rawExec` field, and `createDefaultRefStorePorts` binds
+    `createExecaRawGitExec`. With a scripted tracked tree, the store returned the `tracked-state` refusal with no launch,
+    since `storeImportedHere` reads only `exec` and `lstat`. The remedy the fix keeps also holds: `ReferenceBackend`
+    (`__tests__/helpers/store/reference-backend.ts`) is Git-free, reports `stateOffBranch` true, and is used by about 200
+    unit files; merge.test.ts already binds one through `createLifecycleHarness`. No failing unit file is on
+    `UNIT_PROCESS_ALLOWLIST`, so the universal "cannot" holds for every file it governs. No site keeps the old
+    "binds a store, scripts the read, or moves" remedy. The bullet names `rawExec` and its file but not
+    `createDefaultRefStorePorts`; § 2.1 names it, so I raise no finding.
+  - >
+    R1-2 closure. All three sites read "runs only on" and the old phrase is gone. The designation is not stranded by the
+    narrowing: `invokeStoreRemote` calls `handleStoreRemote`, which calls `runStoreRemote` on the ref backend, never
+    `createStore`. The narrowed class now agrees with 3.R.b running compare, confirm, and close without the override.
+    compare's `createWindowImportContext` composes `createStore` lazily, and `readImportPersonalDisk` reads only ports, so
+    compare never meets the refusal even over a tracked fixture.
+  - >
+    R1-3 closure. The sentence matches the approved text verbatim. The row reads "§ 7.3 ¶1–2". The notes quote matches
+    HEAD's § 7.3 ¶1 verbatim. § 13's row confirms the script family and its tests leave in
+    `cutover-tracked-state-removal`. The `e2e/cutover-window*` spawns inherit `process.env`: execa's default extendEnv, and
+    the rehearsal launcher (`rehearse-launch.ts`) strips only Git repository variables. An override set around an
+    operation therefore reaches the spawned tooling and the rehearsal's built CLIs.
+  - >
+    Diff against account. p2fold1 to p2fold2 has exactly eight hunks, all named in the account. Live equals p2fold2.
+    `lint:md:file` and `lint:md:underwrap --worktree` are clean on all three files. The 121-column line at tasks 563 passes
+    MD013 in non-strict mode.
+  - >
+    § 7.7's and Task 3.6's two-way closure ("building the in-repo backend explicitly or expecting the ref backend") is
+    still loose for spawned tests that set the override. That looseness predates this fold (store-command-dormancy), so I
+    raise no finding.
+
+verdict: >
+  Fold-scope fix check: R1-1, R1-2 and R1-3 are each closed and grounded (R1-1 probe-backed), with two minor findings
+  (the rule's reach into 3.R.c, and § 7.3 ¶1's overlap with the spawned import) and nothing critical or major. Runner:
+  separation-failure. The brief's first "correction" names no changed text and states what a phrase rests on
+  ("'Leaves with the window tooling' rests on § 13, which removes ..."). That is a self-verification claim and a
+  direction on where to look, which fold verification says to omit. I loaded no session files and did not read the
+  scratchpad's earlier prompts or reports.
+```

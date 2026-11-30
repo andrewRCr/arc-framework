@@ -1,0 +1,144 @@
+You are performing one fresh adversarial-review pass.
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` carry that context; read them only at paths this prompt names.
+
+Work read-only. Do not edit, create, move, or delete any file, and run only read-only commands (`cat`, `sed -n`,
+`grep`/`rg`, `find`, `wc`, `diff`, `git show`, `git log`, `git grep`, `git for-each-ref`). Do not run `npx arc`, `npm`,
+builds, or tests.
+
+This is a fix check (round 2 since pass 1) of a design review of a planning `draft`, not a complete pass.
+
+Rubric — the four fix-check axes:
+
+- **closure** — does each approved fix resolve its finding?
+- **behavioral grounding** — `source-grounding` at `fold` scope, probe-backed where a behavior claim can be probed:
+  `/home/andrew/dev/repos/github.com/andrewRCr/arc-framework.cutover-tracked-state-removal/.arc/system/methods/source-grounding.md`
+- **propagation and completeness** — `source-grounding`'s sweep: does each changed rule or claim hold everywhere the
+  draft states or depends on it, including sections the fix did not touch?
+- **new failure** — did a fix introduce a defect (a contradiction, a false claim, a broken seam, an unsettled decision
+  presented as settled)?
+
+Artifacts (paths — read them directly before forming any finding):
+
+- The two kept versions of the one planning artifact the change touched,
+  `draft-cutover-tracked-state-removal.md`:
+  - as fix check round 1 reviewed it:
+    `/home/andrew/dev/repos/github.com/andrewRCr/arc-framework.cutover-tracked-state-removal/.arc/user/andrew/.internal/reviewed-versions/cutover-tracked-state-removal/41f72cbccb219353d47b203de8630b8662411aebb220c78aee225755e9bbc4f5.md`
+  - settled, after round 1's repairs (identical to the working copy at
+    `/home/andrew/dev/repos/github.com/andrewRCr/arc-framework.cutover-tracked-state-removal/.arc/active/draft-cutover-tracked-state-removal.md`):
+    `/home/andrew/dev/repos/github.com/andrewRCr/arc-framework.cutover-tracked-state-removal/.arc/user/andrew/.internal/reviewed-versions/cutover-tracked-state-removal/c5f1122f79ca0c8698678600b467c35a3141c0903dd76949723938683e628122.md`
+
+- Upstream chain. `{BASE}` below is a read-only export of `origin/main` at commit `6a8ba934cf`:
+  `/tmp/claude-1001/-home-andrew-dev-repos-github-com-andrewRCr-arc-framework-cutover-tracked-state-removal/7afae381-8d90-4656-9d38-4e92987984f2/scratchpad/base-6a8ba934cf`
+  - The cutover cohort record: `{BASE}/.arc/backlog/planned/state-storage/storage-cutover/cohort-storage-cutover.md`
+  - The parent storage cohort record (with the coupling register's rows):
+    `{BASE}/.arc/backlog/planned/state-storage/cohort-state-storage.md`
+  - The sibling member `cutover-flip`'s captured draft at its planning branch head `3a1b8d605c`:
+    `/tmp/claude-1001/-home-andrew-dev-repos-github-com-andrewRCr-arc-framework-cutover-tracked-state-removal/7afae381-8d90-4656-9d38-4e92987984f2/scratchpad/review-inputs/draft-cutover-flip.at-3a1b8d605c.md`
+  - The planning brief: `/home/andrew/dev/agents/arc-framework/pm/pm-briefs/cutover-tracked-state-removal-planning.md`
+  - The release-gate record the draft cites as `RELEASE-GATES`: `/home/andrew/dev/agents/arc-framework/pm/RELEASE-GATES.md`
+  - Sibling member drafts: `{BASE}/.arc/backlog/planned/state-storage/storage-cutover/*/draft-*.md`
+  - Key files (not necessarily complete): CLI source `{BASE}/packages/arc-framework/src/` (`cli.ts` registers every
+    command); shipped content `{BASE}/packages/arc-framework/arc/`; the install recipe
+    `{BASE}/packages/arc-framework/init-recipe.json`; hooks `{BASE}/.arc/system/.internal/githooks/`; shipped specs
+    under `{BASE}/.arc/completed/*/`. The draft's line citations were measured at `9c63a803ae`; between it and
+    `6a8ba934cf` the only changed files under `packages/arc-framework/src/` are `lib/work-unit/completed-index.ts` and
+    five files under `scripts/review-gate/`.
+
+Orientation (paths — read them directly before forming any finding):
+
+- `/home/andrew/dev/repos/github.com/andrewRCr/arc-framework.cutover-tracked-state-removal/.arc/reference/briefs/AGENT-BRIEF.ARC.md`
+- `/home/andrew/dev/repos/github.com/andrewRCr/arc-framework.cutover-tracked-state-removal/.arc/reference/briefs/AGENT-BRIEF.PROJECT.md`
+
+Read the complete current artifacts, their upstream chain, and the four-axis rubric.
+Derive the change from both kept versions of each touched artifact, then check the
+findings' approved actions and the listed corrections and other approved changes
+against that diff. Attack the change in its whole-artifact context for closure,
+grounding, propagation, completeness, and new failure. The change, not the account,
+is the search frontier. If kept versions are unavailable, scope from the account
+alone and state that limitation in the report.
+
+Prior findings and fixes (the account):
+
+Fix check round 1's findings as reported, each with its approved action (all FIX, Owner-approved 2026-11-10):
+
+- F1 (major) D10 deletes the merge-gate recipe while shipped files owned by other members still link to it, and no
+  landing order covers this (`strategy-work-organization.md`, `draft-design.md`, `01_verify-and-configure.md`; CI's
+  `lint:arc:links`). Action: a corollary to § Scope's boundary rule — removing a surface also removes every reference
+  to it that remains when this unit lands (links, remedy and help strings, examples, prose mentions) in source, the
+  shipped `arc/` tree, and this repository's `.arc/` copies; where a reference sits in doctrine another member
+  rewrites, this unit removes only the reference. Applied to the recipe's references (D10 bullet); the ordering
+  hazard names the link audit; the success signal's search widens to `.arc/`, file paths, and the link audit; the
+  Scope boundary's documentation line says this unit removes only the recipe's link there.
+- F2 (major) Items the fold made conditional on `cutover-flip` are missing from Open and Unknowns, including a likely
+  flip defect (`arc archive --pr-url` / `--completed` dropped by the store archive). Action: an Open bullet naming
+  the flip's leftovers that set parts of § Scope (the classifiers' callers, the recipe's onboarding offer and links,
+  the workspace side effect and scaffold, and whether the store archive should record `PR URL` and `Completed`, asked
+  of the flip); `--pr-url` / `--completed` made conditional on that answer in § Scope; a conditional § Scope item for
+  help text the flip declines; a success-signal line for help text this unit rewrites.
+- F3 (minor) Shipped prose and source that name the removed ROADMAP options and `arc housekeep check` missing from
+  § Scope. Action: the ROADMAP item names its remaining references (`integrate-work-unit.md`,
+  `strategy-concurrent-work.md`, `lib/markdown/contracts.ts`); the classifiers' callers list `drain-inbox.md`'s
+  precondition for `arc housekeep check` and the quick-reference line for `arc plan check`.
+- F4 (minor) Planning-grooming crossings partly named; a surviving input schema's refusal points at the removed
+  command. Action: name the crossing set; rewrite `routing-schema.ts`'s refusal remedy; leave to the spec whether
+  `planning-grooming` stays in `SurfaceAuthoritySchema` (strict-current `review-routing-facts` v1) or leaves with a
+  version bump, with `routing.ts`'s `auto-eligible-planning` arm following.
+- F5 (minor) The sealing guard's caller list omits `arc sync`'s seal. Action: add `handlers/sync.ts`.
+- F6 (minor) Refusing `arc decompose` options placed with a Gate B Should, against D1's Must criterion. Action: this
+  unit removes `--advance-base` and `--finish` given a map with the store arm's refusals; the repository arm's handling
+  stays for `cutover-decompose-removal`; the option text joins the help-text list placed with the flip.
+- F7 (minor) D10's file list drops "both copies" and the recipe's footprint outside its folder. Action: both copies
+  named; `reference/templates/arc/README.md`'s entry and the coupling audit's path entry named.
+- F8 (minor) `arc errand check --local` / `--no-fetch` said unread by the store arm, which reads it. Action: the list
+  reads "ignore or cannot honor", stating what the store arm does with it.
+- F9 (minor) "three to seven times the mark" stale. Action: "about four to seven and a half times".
+
+Author grounding corrections while performing the actions: none beyond line rewraps.
+
+Other changes approved with the set: none in the draft.
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings:
+if the artifact holds up, say that plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the
+artifact is correct, complete, or cleared. Include it only where the absence of a finding
+is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result.
+Do not decide loop state, continuation, or authorization.
+
+Return exactly this report shape:
+
+```yaml
+findings:
+  - title:      # one line
+    severity:   # critical | major | minor
+    locus:      # the specific passage, file, symbol, or diff region at issue
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently
+    fails:      # rubric axis it fails (closure | behavioral grounding | propagation and completeness | new failure); none with its reason
+
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+
+verdict:        # one line naming the scope (fold), the runner (author | separation-failure | independent, by
+                # source-grounding § Runner), and any session files you loaded beyond the paths this prompt names
+```
+
+Severity: `critical` — a real correctness defect or gate-breaking gap; `major` — a substantive design, grounding, or
+conformance problem that should resolve; `minor` — coherence residue, wording, or another low-materiality finding.
+
+For each finding, include source-grounded evidence. The primary will verify every
+finding against source before acting on it.

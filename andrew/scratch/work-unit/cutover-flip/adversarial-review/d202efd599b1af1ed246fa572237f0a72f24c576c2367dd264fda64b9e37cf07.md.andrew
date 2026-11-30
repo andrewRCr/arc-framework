@@ -1,0 +1,146 @@
+```yaml
+findings:
+  - title: The (A12) criterion, 3.R's Goal, and § 7.2's A12 sentence let any test whose path takes no store keep the override, whatever its subject
+    severity: major
+    locus: >
+      tasks-cutover-flip.md § Success Criteria, the criterion ending "(A12)" (lines 1339-1341); Task 3.R's _Goal:_
+      (lines 522-525); spec-cutover-flip.md § 7.2, the "Through handlers and scripts" bullet's A12 sentence (lines 700-702).
+    evidence: >
+      The criterion reads "a test reaches the ref backend unless it sets the override itself, its subject being the
+      in-repo arm or its path one that takes no store". That makes "path takes no store" an exception of its own. It
+      comes from the change approved after round 3, which replaced "unless its subject is the in-repo arm and it sets
+      the override itself". 3.R's Goal gives three parallel alternatives: "expects the ref backend or, where its subject
+      is the in-repo arm, builds that arm explicitly or, where its path takes no store, sets the override itself".
+      § 7.2's bullet opens "Tests that reach the default through a handler or script change their expectation from the
+      in-repo arm to the store arm". It then says "A test whose path takes no store ... sets the override itself
+      instead" with "A test" as its subject.
+      In the source, the handler paths these ledgered tests use mostly take no store:
+      - `handleSetClass(workClass, slug?, context?)` (src/handlers/lifecycle.ts:1949) opens the default itself through
+        `resolveVerbBase` → `openDefaultStore` (src/handlers/lifecycle-shared.ts:126-131).
+      - `readStatusCheckoutRoster`'s `store` is optional, and `runDerivedLocusStateProbe` then calls `createStore`
+        (src/handlers/derived-locus-state-probe.ts:105).
+      Ledgered files whose subject survives the flip and whose path takes no store include
+      integration/set-class.test.ts, which 3.R.a itself moves to the ref backend if its expectation is stale. They also
+      include the lifecycle-verb, release commit/push, `user`, and `sync` handler tests that 3.R.d groups.
+    rationale: >
+      Under the criterion as written, a validator at 7.1 would accept a handler test whose subject survives the flip
+      but that still runs on the override. The criterion therefore cannot tell § 7.2's required end state ("change
+      their expectation ... to the store arm") apart from the outcome the new decisions entry says the ledger avoids:
+      the flipped default hidden from tests.
+      Two engineers working 3.R.c/d would diverge. One moves release commit's unit tests to the ref backend. The other
+      sets the override because `handleRelease*` takes no store. Both satisfy the Goal and the criterion.
+      The window tooling's pre-merge cases are what prompted the extra clause. They need the override because those
+      operations run only from `main`'s pre-flip build (3.R.b; spec-cutover-window-tooling.md § 1.4). Their path
+      taking no store is not the reason.
+      The exception should be keyed to the subject: the in-repo arm, or an operation that runs only from the pre-flip
+      build. "Path takes no store" should only choose how such a test selects in-repo: the override instead of passing
+      a store in. That is the nesting pass one's alignment of 3.R's Goal described.
+      This is the final fold, which no fix check has attacked.
+    fails: >
+      spec-review: binding completeness (the criterion does not distinguish correct behavior) and coherence (the
+      criterion and 3.R's Goal against § 7.2's first sentence for tests reached through handlers and scripts).
+
+  - title: The in-process failure account omits the unit files whose default store launches real Git, which the unit tier's process guard blocks
+    severity: minor
+    locus: >
+      notes-cutover-flip.md § A12, the "In process" bullet ("unit tests with a scripted `exec` meet the tracked-state
+      predicate's tree read"); Task 3.R.d ("Among them are the unit tests whose scripted `exec` meets ..."); Task
+      3.3.b's second bullet.
+    evidence: >
+      In switch-test-unit.txt, 16 of the 37 failing unit files fail with "Unit process launch blocked": meta-reader,
+      meta-reader-store, commands/start, release commit/commit-close/push, current-work-unit, wu-resolution,
+      save-load, check-foreign-writes, status/run, sync, sync-orchestrator, user-handlers, user-status, and
+      user-sync-current-wu.
+      The blocked command is the tracked-state predicate's `git rev-parse --verify --quiet HEAD^{tree}`, run through
+      the real executor (e.g. the save-load and user-status entries near lines 4256 and 4806). It is refused by
+      `UnitProcessGuard` (__tests__/helpers/unit-process-guard-core.ts:54), which unit-setup.ts installs through
+      `installUnitProcessGuard(UNIT_PROCESS_ALLOWLIST)`.
+      The scripted-exec class ("Unscripted Git invocation: git [\"rev-parse\",...,\"HEAD^{tree}\"]") is a separate,
+      smaller set.
+    rationale: >
+      These files cannot reach the ref backend inside the unit tier at all, because every Git launch the ref path makes
+      is blocked unless the file is allowlisted. Moving them therefore needs a choice that 3.R.d does not show: script
+      Git, inject a store, allowlist the file, or move it to the integration tier. This is also where finding 1's
+      loophole is cheapest to take. The ledger still covers them at the switch, and 3.R.d's "Among them" is not stated
+      as complete, so the materiality is low.
+    fails: >
+      source-grounding, within spec-review grounding and task-audit's grounding floor: the account of how failures
+      reach the default is incomplete, and the actor that refuses (`UnitProcessGuard`) is not named.
+
+  - title: Files that Task 1.4 recorded as building the in-repo store explicitly still fail under the switched default, and the notes still record them as settled
+    severity: minor
+    locus: >
+      notes-cutover-flip.md § A12 ¶2 ("Task 1.4's classification covered the tests that call `createStore` or stub it;
+      most failures instead reach the default through handlers and scripts"); notes § Test callers, the "Build the
+      in-repo store explicitly" list (lines 147-168); Task 1.4's _Outcome:_.
+    evidence: >
+      switch-failing-files.txt lists five files that § Test callers names as building in-repo explicitly:
+      - unit/lib/store/current-work-unit.test.ts: blocked Git launch in "resolves a real flat meta by identity outside
+        Git".
+      - unit/lib/checks/projected-selection.test.ts: "returns the in-repo script capability's empty selection without
+        a subprocess" now gets `unavailable`. This case's subject is the in-repo arm.
+      - integration/store-lifecycle-storage.test.ts: `requireReviewWorkItem` refusal.
+      - integration/store-imported-seal.test.ts
+      - unit/handlers/review.test.ts
+    rationale: >
+      The record that 3.R's implementer reads says these files' in-repo subjects are already handled, but some of their
+      cases still reach the default. Some of those cases have an in-repo subject and need explicit construction or
+      the override. Some files mix subjects, which 3.R's per-file "its subject" Goal does not anticipate.
+      The backward sweep reached § Test callers only through the "spawned outside" pointer. Task 3.6 re-records the
+      classification later, so the materiality is low.
+    fails: >
+      amend-design § The propagation sweep (backward: recorded evidence the amendment's own run contradicts), and
+      spec-review grounding.
+
+withstood:
+  - >
+    The evidence: 141 files = 37 unit (514 tests) + 87 integration (the four shards' 31+21+14+21) + 16 end-to-end
+    (61 tests) + store-ref-init-designation (2 tests). I recounted these from the raw outputs, and they match
+    switch-failing-files.txt exactly. The five burst and timing suites left out of the store run need
+    ARC_STORE_BURSTS=1 and are outside the routine tiers.
+  - >
+    The per-file setup is feasible and can make the switch commit green. In Vitest 4.1.12, `collectTests` runs
+    setupFiles for each spec after `onCollectStart` and before importing the file (@vitest/runner
+    chunk-artifact.js ~2440-2455). The unit tier already keys per-file policy to the current file (the
+    `UnitProcessGuard` allowlist, and unit-setup's per-file capability reset), so the ledger reuses an existing
+    pattern. Listed files' children inherit the override: the spawn helpers spread `process.env`, config-validate's
+    spawns inherit it, and delivery-position's suite drives handlers in process through `runHandlerAt`. Under the
+    override the root hook skips the tracked-state check (`registerProjectionHooks` checks `stateOffBranch` first).
+  - >
+    3.R.b's split matches the source and tooling spec § 1.4:
+    - `compare`, `confirm`, and `close` read only Git and disk. compare-checkout's `createWindowImportContext` store is
+      composed lazily and never used by `readImportPersonalDisk`, and `readWindowCloseCheckoutFindings` reads tree
+      paths only.
+    - `check` reaches the default through `readWindowEndedCheckoutFindings` → `readStatusCheckoutRoster` →
+      `runDerivedLocusStateProbe`'s `createStore` fallback.
+    - The rehearse end-to-end cases stop before the merge.
+  - >
+    Phase closure: § 7.7, 3.6's body, 3.7's body, 3.3.d's `_Retired in:_ Phase 3`, and the (A12) criterion all require
+    the ledger and its setup to be gone. Leaving the exit criterion and Mode unchanged, per pass one's F1
+    disposition, does not let the phase close with the ledger in place.
+  - >
+    Proportionality: the ledger is the least elaborate credible design.
+    - One commit was measured at about 140 files across every subsystem.
+    - A blanket in-repo default would break test-setup-store-override.test.ts's nested-worker assertion and hide the
+      default from unlisted tests.
+    - Per-file markers would put a diff in every listed file at the switch.
+    The decisions entry's "could not be told from the permanent ones" holds for the existing `useInRepoStore*`
+    helpers, though not for a dedicated marker; that does not change the choice.
+  - >
+    3.R.a's four defect descriptions match the run: store-ref-init-designation's two cases that run `runInit`
+    through the default; set-class reading Light after setting Heavy; install-symlink-refusal's
+    non-`UserFacingError`; and config-validate's "The worktree's Git directory is missing".
+  - >
+    Form: the row's grammar and `_Supersedes:_` loci; the `_Amended in:_` lines on 3.2 and 3.3; "(A12)" appearing
+    only in 3.R's Goal, the `_Amended in:_` lines, and the criterion; and the notes' quotations of the superseded
+    § 3.2 ¶4, § 7.2, § 7.3 ¶2, and § 7.7 text, which match HEAD.
+
+verdict: >
+  Not yet. The ledger is sound, proportionate, and grounded. The switch commit can land green, and the phase closes
+  only once the ledger is gone, as § 7.7 and Phase 3's verifier require. However, the final wording of the (A12)
+  criterion, 3.R's Goal, and § 7.2's A12 sentence allows the override for any test whose path takes no store, so the
+  phase could close with tests whose subject survives the flip still hidden from the ref default (1 major, 2 minor).
+  Runner: independent. I loaded `.arc/user/andrew/cutover-flip/ADVERSARIAL-PASSES.md` through its A11 entry, as the
+  brief directed. I listed the session scratchpad, which showed the a12-* prompt and report files' names, but did not
+  open them.
+```

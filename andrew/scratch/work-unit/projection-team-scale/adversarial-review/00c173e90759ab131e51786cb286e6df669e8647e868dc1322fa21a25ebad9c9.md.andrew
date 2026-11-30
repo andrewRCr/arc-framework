@@ -1,0 +1,53 @@
+# Proposed folds for adversarial pass 1 on A2
+
+## R1 (critical) — refresh admits only a forced edit; a held edit stays held at every refresh
+
+E1 becomes:
+
+- **Only an opening admits an archived edit (A2).** One rule, applied where an edit reaches the take-in, decides from
+  the entry and the route alone whether an edit to an archived file lands. It lands where its entry is opened in this
+  worktree, where `arc save --resolve` sends it as its subject (§ 6.1), or where a refresh's replace guard meets a
+  forced edit, whose entry is settled (§ 7.1). Any other edit to an archived file is a held edit: plain `arc save`,
+  `arc sync`'s restoration, a refresh over an unsettled entry, a later command's settlement of an aside copy, and the
+  persist and release steps each leave it where it lies, at its path or in its copy, its entry otherwise unchanged,
+  and name `arc edit` then `arc save` where the edit rights allow the edit, and otherwise the rights' remedy naming the
+  owner. No index field records a requirement to open, so no route writes, carries, or clears one. A held edit's
+  entry stays unsettled, so each command's refresh stages, guards, and reports its path again until it is opened, at
+  a cost like a file left open (§ 11 item 4).
+
+Terms gains: **Held edit** — an edit to an archived file, at its path or in an aside copy, whose entry is a record
+entry neither opened nor settled; only an opening admits it (§ 4, A2).
+
+SC 16's refresh clause becomes: "a refresh's replace guard that meets a forced edit takes it in (§ 7.1), and one that
+meets a held edit holds it again".
+
+## R2 (minor) — the remedy carries the rights qualifier
+
+E2, E3, E4 and SC 16 name "§ 4's remedy" / "`arc edit` then `arc save` where the edit rights allow the edit, and
+otherwise the rights' remedy naming the owner", as § 7.2 and § 8 already do.
+
+## R3 (minor) — a refusal at a change stops that path, not the command
+
+E5's sentence becomes: "A refusal there stops the work on that path: the path is left as a command stopped at that
+step leaves it, which the next command settles (`spec-projection-substrate.md` § 5.4), and is reported with its remedy
+and held for the rest of the command, which goes on with its other paths, as `arc save`'s re-lock and a fan-out's visit
+report each file they cannot finish (§ 6.3); the next command's selection holds it."
+
+## R4 (minor) — remedies, report term, and the selection's members
+
+- `arc edit` asks the same function for its target and refuses a nested checkout's path with § 3.3's own remedy.
+- The function's answer covers a symbolic link at the file itself as well as at a folder.
+- A refused path is "reported with the function's reason and remedy, and the removal check answers it
+  `unobservable`" (the term stays the removal check's own).
+- Retirement's one selection is "the walk joined with every opened or unsettled archive entry", the index header's own
+  predicate, replacing the undefined "receipt" list; SC 15's cases become an opened path, an opened new path awaiting
+  adoption, an unfinished recording, and an entry naming an aside copy.
+
+## R5 (minor) — text A2 leaves stale
+
+- § 8's last bullet ("An unsettled entry ... the persist step still finishes it") gains: "save a held edit, which the
+  removal check answers `persist-would-refuse` and the persist and release steps refuse over, naming § 4's remedy
+  (A2)".
+- E2's "a refusal a refresh left over a forced edit" becomes "over the edit it met", which is a held edit once refused.
+- Task 2.3 gains `_Amended in:_ review-fix (A2)` beneath its Goal; task 4.1 gains an A2 review follow-up note; the notes
+  companion gains an A2 section quoting the superseded A1 text, § 8 ¶2, and Success Criterion 14.

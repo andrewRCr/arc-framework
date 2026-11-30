@@ -1,0 +1,128 @@
+You are performing one fresh adversarial-review pass.
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` carry that context; read them only at paths this prompt names.
+
+You are working in a Git worktree of the `arc-framework` repository at
+/home/andrew/dev/repos/github.com/andrewRCr/arc-framework.projection-team-scale, on branch
+`plan/projection-team-scale`. Run every command from that directory. This review is read-only: do not edit, create,
+stage, or commit any file, and run no command that writes. Several artifacts below live on other branches or commits;
+read them with `git show <ref>:<path>` from this worktree. The worktree's own checkout of `packages/` and `.arc/`
+(other than the draft) trails `origin/main`, so read shipped code and shipped specifications at the refs given.
+
+Rubric:
+
+The gate question: is this draft formalization-ready — ready to capture and to advance to specification? Attack it
+with these four rubrics together, reading each method file before you begin:
+
+1. `assess-draft-readiness` (`.arc/system/methods/assess-draft-readiness.md`), its divergence test above all: where
+   would two competent engineers handed this draft build materially different things? Also its success-signal and
+   ADR-disposition criteria.
+2. `assess-design-proportionality` (`.arc/system/methods/assess-design-proportionality.md`): does each material
+   mechanism trace to a goal, constraint, failure mode, or trust boundary, and does it compose existing substrate where
+   it can?
+3. `design-audit` (`.arc/system/methods/design-audit.md`) at its draft point: efficacy (goal coverage, mechanism
+   validity, load-bearing assumptions, failure modes) and fit (optimality, forward compatibility).
+4. `source-grounding` (`.arc/system/methods/source-grounding.md`) at artifact scope: behavior-grade, propagation, and
+   reach checks of every claim the draft makes about shipped code, shipped or sibling specifications, workflows, and
+   ADRs.
+
+Map findings into `critical | major | minor` as the adversarial-review method's severity model defines them
+(`.arc/system/methods/adversarial-review.md` § Severity model).
+
+Artifacts (read them directly before forming any finding):
+
+- Under audit: `.arc/active/draft-projection-team-scale.md` in this worktree (committed at `5555d023f4`).
+- Upstream chain:
+    - The cohort record: `git show origin/main:.arc/backlog/planned/state-storage/storage-projection/cohort-storage-projection.md`
+      (`origin/main` is `4ff0c8f0a7`).
+    - The sibling member that took the narrowed view in the split:
+      `git show origin/main:.arc/backlog/planned/state-storage/storage-projection/projection-narrowed-views/draft-projection-narrowed-views.md`.
+    - The member this one builds on, in execution:
+      `git show origin/feat/projection-worktrees:.arc/active/spec-projection-worktrees.md` and
+      `git show origin/feat/projection-worktrees:.arc/active/notes-projection-worktrees.md` (the branch is at
+      `f2812900fb`).
+    - Shipped specifications: `git show origin/main:.arc/completed/2026-q4/32_projection-write-back/spec-projection-write-back.md`,
+      `git show origin/main:.arc/completed/2026-q4/27_projection-substrate/spec-projection-substrate.md`, and
+      `git show origin/main:.arc/completed/2026-q4/15_seam-lifecycle/spec-seam-lifecycle.md`.
+    - The flip's draft, which writes the archive's errata convention:
+      `git show d547658a84:.arc/active/draft-cutover-flip.md`.
+    - ADR-035: `git show origin/main:.arc/reference/adr/adr-035-keep-operational-state-in-repository-refs.md`.
+- Key files, not necessarily complete:
+    - `packages/arc-framework/src/lib/store/projection/` at `origin/main` and at `origin/feat/projection-worktrees`
+      (for example `engine-start.ts`, `engine-walk.ts`, `engine-files.ts`, `index-schema.ts`, `index-file.ts`,
+      `rights.ts`, `protection.ts`, `staging.ts`, `record-render.ts`, `save.ts`, `write-back.ts`, `read-back.ts`,
+      `replace-guard.ts`, `checkout-drawing.ts`, `swap.ts`, `take-in-port.ts`, `status.ts`, `adoption.ts`,
+      `adoption-target.ts`, `adoption-read-back.ts`, `adoption-existing.ts`, `change-detection.ts`);
+    - `packages/arc-framework/src/lib/session-init/missing-worktree-folders.ts`,
+      `packages/arc-framework/src/commands/agenda/cleanup.ts`, and
+      `packages/arc-framework/src/lib/git/worktree-removal.ts` at `origin/main`;
+    - `.arc/system/workflows/arc/work-unit-lifecycle/archive-work-unit.md`,
+      `.arc/system/workflows/arc/work-unit-lifecycle/reopen-work-unit.md`, and
+      `.arc/system/workflows/arc/supplemental/amend-design.md` at `origin/main`;
+    - `.arc/system/workflows/arc/session-lifecycle/session-handoff.md` at `origin/main`;
+    - `.arc/reference/strategies/arc/strategy-adr-methodology.md`.
+
+Orientation (read them directly before forming any finding):
+
+- `.arc/reference/briefs/AGENT-BRIEF.ARC.md`
+- `.arc/reference/briefs/AGENT-BRIEF.PROJECT.md`
+
+Read the complete current artifact and its governing rubric before using prior
+findings. On later passes, re-attack repairs after that read while checking the
+entire artifact for new failures.
+
+Prior findings and fixes:
+
+This is pass two of two. Pass one's findings, as reported, are in
+`.arc/user/andrew/projection-team-scale/adversarial-review/566378a5cbbf493248c57fb3cd5f10eb59ba6d583ec8ba98cb3fe4d158b02879.md`,
+numbered F1 to F13 in their order there. Approved actions: F1–F9 and F11–F13 fix; F10 (the criterion's Linux N) is
+carried to the specification. Two fix-check rounds then reviewed the repairs:
+
+- round 1, findings FC1 to FC8, every one fixed:
+  `.arc/user/andrew/projection-team-scale/adversarial-review/cfa74182eb9d8c87a9d10be146d7a6c9df5565d7925e8082cf8add046ec8bddb.md`;
+- round 2, four findings in report order, every one fixed:
+  `.arc/user/andrew/projection-team-scale/adversarial-review/e2ff48f38bf22497df59e42a4e75240288a30350756edb1e6702296979b33f2b.md`.
+
+Round 1's FC7 was fixed by a message to `cutover-flip`'s session correcting the archive's read-only wording that
+`draft-cutover-flip.md` quotes; that message is held in no artifact this review can read.
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings:
+if the artifact holds up, say that plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the
+artifact is correct, complete, or cleared. Include it only where the absence of a finding
+is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result.
+Do not decide loop state, continuation, or authorization.
+
+Return exactly this report shape:
+
+```yaml
+findings:
+  - title:      # one line
+    severity:   # critical | major | minor
+    locus:      # the specific passage, file, symbol, or diff region at issue
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently
+    fails:      # supplied rubric item it fails, in the review's terms; none with its reason
+
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+
+verdict:        # one line keyed to the fire-point's gate question
+```
+
+For each finding, include source-grounded evidence. The primary will verify every
+finding against source before acting on it.

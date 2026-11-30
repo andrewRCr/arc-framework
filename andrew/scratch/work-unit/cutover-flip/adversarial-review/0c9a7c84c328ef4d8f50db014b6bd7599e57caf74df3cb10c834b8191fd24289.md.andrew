@@ -1,0 +1,154 @@
+```yaml
+findings:
+  - title: "An abort after § 10.5's draft release leaves the flip's pull request unlocked, and § 11 never re-locks it"
+    severity: minor
+    locus: >
+      § 10.5, lines 1326-1334: "then releases the flip's pull request from its draft on the host (`gh pr ready <number>`)
+      … The window tooling then reads the host's tip of `main` once more". § 11, lines 1424 and 1427-1436: "Any
+      refusal, mismatch, or failed check stops the window" and "Before the merge, abort … the flip's head is fixed again
+      as § 10.1 fixes it". The diff region is S3-1's insertion.
+    evidence: >
+      - Where the release now sits: after it come the last read and the head-matched merge, and either can refuse. The
+        last read refuses in perturbation 1's second run and perturbation 2's second run (§ 9.3, lines 1075-1076 and
+        1081-1082). `--match-head-commit` refuses a moved head (line 1334). § 11 turns each refusal into an abort.
+      - What the abort does: § 11 restores, reverts the deletion commit, fixes the head again and re-runs Stage 2. No
+        step returns the pull request to draft.
+      - The window tooling's restore does not cover it either. It "resets no branch and no worktree" and refuses only
+        while auto-merge is armed (cutover-window-tooling spec, § 6.1 and § 6.3). Its check refuses auto-merge (C11),
+        not a released pull request, so a re-run does not re-lock it.
+      - What the lock is for. `.arc/system/arc-config.yml:105-111` says pull requests "stay unmergeable until they are
+        released, so no one can land the work early — including you". ARC's own lanes re-lock on every exit that is not
+        a merge: `drain-inbox.md:259-263`, "Every way out of the released window that is not armed auto-merge re-locks
+        first".
+      - Re-locking is ungated and already exists:
+        - `transitionMergeLock`, `src/scripts/review-gate/merge-lock.ts:229`: "locking is always safe" (`hold` skips
+          the readiness gate).
+        - The host adapter's `hold` runs `gh pr ready --undo` (`hosts/github/merge-lock.ts:98-101`).
+        - Reopen re-drafts the same way (`lib/work-unit/side-effects/withdraw-pr.ts:59,77`).
+    rationale: >
+      - After such an abort the reverted head is pushed. CI sets the override there, since the tree tracks state (§ 3.1),
+        so `ci-ok` can pass.
+      - The flip's pull request then stays released and mergeable through the re-fix, the re-review and the Stage 2
+        re-run.
+      - A merge from the host's interface in that period, or auto-merge armed after the restore, lands the flip build on
+        `main` over tracked state with no store, since the restore unset the designation. That is the outcome the window
+        exists to prevent.
+      - Correction boundary: when an abort follows the release, § 11's abort re-locks the pull request
+        (`arc merge lock hold` at the reverted head, or `gh pr ready --undo`), and § 10.5's release runs again on the
+        re-run. Otherwise, name the released state as a residual in § 13.2 and § 17.3.
+    fails: "new failure — a lost obligation: the merge lock's hold, which S3-1's fix lifts before steps that can still abort, and which ARC's own lanes restore on every exit that is not a merge"
+
+  - title: "§ 10.6 now compares each branch on the host, but its branch step still deletes on the local tip and pushes, and still says the moved commits stay in the branch's history"
+    severity: minor
+    locus: >
+      § 10.6, line 1356 (fold insertion): "on the host as well as locally". Lines 1357-1358: "the moved commits stay in the
+      branch's history beneath its deletion". Line 1381: "takes it from a temporary checkout on the importing machine,
+      and the commit is pushed".
+    evidence: >
+      - The window tooling's `compare` reads each live branch's host tip with `git ls-remote`. It fetches a host tip that
+        is not local only so that its mark holds it, under `refs/arc-window/compared/origin/<branch>`
+        (cutover-window-tooling spec § 5.3). A host-only move therefore lives under the hold, not in the local branch.
+      - § 10.6's step makes its deletion commit on the local branch and pushes it. A host-side moved range makes that
+        push non-fast-forward.
+      - For a branch a checkout holds, the later push is rejected the same way.
+      - The gap was latent before the fold for fetched tips. The fold's explicit host read widened what a moved range
+        can be, but not the step that follows the comparison.
+    rationale: >
+      - For a host-side range, "stay in the branch's history beneath its deletion" is false.
+      - Two engineers would diverge: one merges or fast-forwards to the host tip before deleting; the other force-pushes,
+        which drops the host's commits from the branch and leaves them only under the hold, which the close deletes.
+      - Correction boundary: the branch step first takes in the host side's mark before its deletion commit, or states
+        that a host-side range is re-applied from the mark alone. Narrow the history claim to match.
+    fails: "propagation and completeness — the fold changed what the comparison reads without reaching the governed branch step"
+
+  - title: "§ 13.2 gained an enforcement and a residual, but its Checks line is unchanged and § 17.3 does not list the residual"
+    severity: minor
+    locus: >
+      § 13.2, line 1527 (Checks, identical to the before version): "perturbation 2 (§ 9.3), both runs; the fence harness".
+      Lines 1521-1522 (new enforcement): "the window tooling's refusal, at the check, the last read, and the restore,
+      while the flip's pull request has auto-merge armed". Lines 1525-1526 (new residual). § 17.3, lines 1784-1793.
+    evidence: >
+      - § 13's preamble (lines 1468-1469) requires "the check that proves it" for each enforcement.
+      - No stage reaches the auto-merge refusal, since the copies have no pull request (§ 9.11 line 1214; § 13.2's own
+        residual).
+      - The window tooling's tests cover it: Success Criteria 1-3, lines 955-956, 963-964 and 974-975 of its spec.
+        § 13.2 does not cite them, whereas this same fold added the analogous citation to § 13.3 (lines 1541-1542).
+      - § 17.3 repeats each § 13.1 residual. Before the fold it also carried § 13.3's, and the fold edited § 17.3 to drop
+        that one. It did not add § 13.2's new residual, the unexercised draft release and head-matched merge.
+    rationale: >
+      - The mapping of each enforcement to a check, which the prior pass found complete apart from this clause, again has
+        an enforcement with no named check.
+      - The named-residual register no longer carries every residual the window discloses.
+      - Correction boundary: cite the window tooling's auto-merge refusal tests in § 13.2's Checks, and add the § 13.2
+        residual to § 17.3.
+    fails: "propagation and completeness — a rule the fold added was not carried to its governed check and residual sites"
+
+  - title: "Gone ranges were added to § 1.3, § 10.6 and § 10.7, but § 13.1 and § 17.3 still describe the close over moved ranges only"
+    severity: minor
+    locus: >
+      § 13.1, line 1491: "a branch's moved range recorded under the hold, which the window tooling's close keeps until the
+      Owner confirms each range re-applied". § 17.3, line 1786: "the window tooling's close refuses until each moved range
+      is confirmed".
+    evidence: >
+      - § 1.3 (lines 156 and 159), § 10.6 (lines 1358-1360) and § 10.7 (line 1415) now say "moved or gone range".
+      - The window tooling's close requires a confirmation on every moved, gone or unrecorded range (its spec, § 5.4).
+    rationale: >
+      - True in substance but incomplete. A reader of § 13.1's enforcement or § 17.3's residual would not learn that a
+        branch deleted since the check also holds the close.
+      - Correction boundary: say "moved or gone range" at both sites.
+    fails: "propagation and completeness — a changed rule left stale at two sites that restate it"
+
+withstood:
+  - "S3-1's grounding holds at source:
+    - `merge.lock: draft` is at `arc-config.yml:111`.
+    - The only production `gh pr ready` is the GitHub adapter at `hosts/github/merge-lock.ts:99`, reached only through
+      `transitionMergeLock`. `releaseMergeLock` calls it from the CLI, `merge-composition.ts:392` and
+      `errand-merge-composition.ts:303`, so the claim that ARC releases the lock only through its own gate holds.
+    - Readiness refuses at a flip head: `readiness.ts:768-772` in-repo, `readiness-store.ts:48-50` in the store.
+    - `ci.yml:6-16` deliberately omits `ready_for_review`, and the lane workflow's types lack it.
+    - CodeRabbit's `auto_review` is disabled (`drafts: false`), so the release starts no hosted review."
+  - "Ordering of the release against auto-merge. `drain-inbox.md:254-255` states that auto-merge cannot be armed on a
+    locked pull request. The release is therefore the first moment auto-merge becomes armable, and the last read's
+    refusal follows it. The refusal at the check is vacuous for the flip's draft pull request but harmless. Keeping
+    `--match-head-commit` after the release matches 'A released PR is not a head-authorized PR' (`drain-inbox.md:259`).
+    GitHub's own draft and auto-merge behaviour is unprobed: one generic web search was inconclusive."
+  - "§ 9.11's added release is conditional ('where the merge lock's own gate refuses too'), and § 11's fix-forward
+    inherits it through 'as a canary's does', so the prior finding's § 9.11 and § 11 correction is reached."
+  - "S3-2 closes, and the CI CLI list is now complete:
+    - `ci.yml`'s only CLI invocations are at lines 291 and 444.
+    - `scripts/run-ci-checks.mjs` runs declared npm scripts. None of them calls `cli.ts` or builds a store directly.
+    - `docs.yml` runs no CLI.
+    - The lane workflow runs `dist/cli.js review planning-lane` from the trusted checkout at `github.workflow_sha`.
+    - The projection root hook builds its store at `process.cwd()` (`command-hooks.ts:39-43`), which is that trusted
+      checkout. The classifier reads `--repository` through raw Git only (`handlers/review.ts:1442-1446`).
+    - So a pull-request head that tracks state never reaches the tracked-state refusal, and 'needs no override' holds."
+  - "S3-3 closes:
+    - `runPause` refuses before the flip with the `arc park` remedy (`pause-handover.ts:30-31`).
+    - `readImportParkedSources` writes a pause section from the parked pointer (`pausedMeta` / `writeMetaPause`).
+    - `runPark` refuses on the store (`park-resume.ts:288`), consistent with § 8.5.
+    - An Active park tears down the worktree, so § 10.6's 'paused work unit's preserved branch' path fits."
+  - "The Errand-interval change is grounded. The import re-homes a remaining identity record as `work-item/record`
+    (`transient.ts:74-79`, `transientKind`). That kind is Errand-only (`registry.ts:93`, `errand-<uid>.json`), so work
+    units cannot trip the recompute's refusal, and replacing § 13.3's residual holds. The abort's restore does reset the
+    identity ref to its tip at the check, which drops that Errand's record. The re-run check's C4 ('An Errand marker must
+    name an identity that some record holds') then names its checkout, so the loss is not silent."
+  - "The restore's lease and `--accept`, the auto-merge refusal at the check, the last read and the restore, the gone
+    range, and the host-side comparison each match the window tooling's specification in progress (§ 4.3, § 5.1-§ 5.4,
+    § 6.1, § 6.3, and Success Criteria 1-3). The 'among them' wording keeps every condition the flip names as a floor and
+    drops none."
+
+verdict: >
+  Fix check: S3-1, S3-2 and S3-3 each close at source, and the other approved changes are grounded against code and the
+  window tooling's specification. There are four minor findings:
+  - one new failure from S3-1's placement: an abort after the draft release leaves the flip's pull request unlocked;
+  - three propagation gaps: the host-side comparison against the branch step; § 13.2's Checks and § 17.3 against the new
+    enforcement and residual; gone ranges at § 13.1 and § 17.3.
+  Runner and what I loaded:
+  - Runner: independent.
+  - Files read under `.arc/user/`: the two kept versions (196ec766…, ca28197f…) and the prior report (6d59e668…). No
+    session files (SESSION-NOTES or WORKING-MEMORY) were loaded.
+  - Also read, read-only: the window tooling's specification in its own checkout; one generic WebSearch (inconclusive).
+  Limitations: the specification's lines 420-856 and 902-1017 were read in part (§ 4.8, § 7.6, § 8.5, § 8.7, § 8.13)
+  and otherwise swept for the fold's terms. `spec-projection-worktrees.md` and the sibling drafts were swept by grep,
+  not read in full. No source file I grounded on appears in the `9187e643ad..origin/main` diff. Nothing was written.
+```

@@ -1,0 +1,145 @@
+```yaml
+findings:
+  - title: "§ 2.6's new rule ('goes when, from the flip, it can no longer fail') is false for its only member: § 7 reads on-disk projected files, which can hold hand edits that have not been sent or that write-back refused"
+    severity: major
+    locus: "§ 2.6 (whole paragraph, new in this fold); § 2.11's last sentence and Open Questions (the stored-meta confirmation)"
+    evidence: >-
+      `verify-integrity.sh` § 7 (`packages/arc-framework/arc/system/.internal/scripts/verify-integrity.sh:398-438`; the
+      `.arc/` copy is identical) runs `find` over `meta-*.md` on disk under active/, backlog/planned, backlog/provisional
+      and completed/, and checks only the first `# ` line and a closing `---` after it. It is run directly as a shell
+      script (`verify-arc-integrity.md:24`), not through an `arc` command, so write-back does not run first. After the
+      flip those paths are the projection, which the person edits in place.
+
+      Write-back runs the kind's parser and write checks on a hand edit (`checkParsedHandEdit`,
+      `lib/store/projection/check-edit.ts:56-66`, `writer: { kind: "hand-edit" }`). A violation becomes a `held` result
+      whose answer is `refused` or `unparseable` (`write-back.ts:166-177`, `refusedPreparation` at :286). Per
+      `write-refusal.ts:1`, a refused hand edit "remains safely at its path", and `aside-copies.ts:175` says a held edit
+      "is never deleted while it stands".
+
+      So a meta whose H1 or closing `---` has been removed sits on disk until it is sent, and keeps sitting there after
+      `meta.field-block` refuses it, and § 7 errors on it. The census confirmation in § 2.6, § 2.11 and Open Questions
+      covers only stored metas ("no stored meta lacks …"), never on-disk content. Separately, § 2.6 does not say what
+      happens if the landing census does find a defective stored meta. § 2.9's parallel confirmation says such a find
+      "is a design question routed back to this specification".
+    rationale: >-
+      The fix gave § 2.6 a rule that excludes the one member it lists. That rule is now the census's test for a whole
+      class it walks ("every check in the shipped scripts", § 2.11). An engineer who applies the rule as written keeps
+      § 7, because it can fail on a projected file. Another engineer removes § 7 because it is the named member.
+
+      The removal itself is still defensible on a different ground: write-back already refuses the same defect and
+      reports it at the next command. That is why this is not critical. Either state that redundancy rule (the
+      direction the prior P3 suggested) and check § 7 against it, or keep § 7. Also give the stored-meta confirmation
+      a failure path.
+    fails: "behavioral grounding (a false behavior claim about what § 7 can observe after the flip); new failure (the rule contradicts its member); closure of P3 incomplete"
+
+  - title: "SC2 still says the removed checks' rules all 'survive in their homes', which § 2.2's new orphan-section exception contradicts"
+    severity: minor
+    locus: "Success Criterion 2 ('and the rules the removed checks carried survive in their homes: …') against § 2.2's new last three sentences"
+    evidence: >-
+      § 2.2 now says that `CHECK[cohort-consistency]`'s orphan member-section rule has no write check and that its
+      enforcement ends at the flip. Source agrees. `reportOrphanCohortMemberSections` is called only at
+      `lib/active/cohort-consistency.ts:268`. `checkCohortConsistency` is called only by
+      `src/scripts/validate-cohort-consistency.ts`, which only the hook runs (pre-commit:578-582). No cohort-kind or
+      meta-kind rule checks orphan sections.
+
+      SC2 was not changed. Its general clause asserts survival for every rule the removed checks carried, and the colon
+      list then names only `task-list.segmentation` and `lint:md:descriptors`.
+    rationale: >-
+      Read literally, SC2 cannot be met: one rule the removed checks carried has no home. A verifier then has to guess
+      whether the colon list is exhaustive. Narrow SC2 to the listed rules, or name the orphan rule as the stated
+      exception.
+    fails: "propagation and completeness (P2's change not carried to SC2)"
+
+  - title: "The widened census walk is not carried to SC1, the Goals, or § 1's surface list; § 2.6's removal and the `.gitattributes` line have no success criterion"
+    severity: minor
+    locus: "§ 2.11's walk (now including shipped-script checks, CODEOWNERS, `.gitattributes` and the window's tooling) against SC1, Goals 1–7, and § 1's 'exposed surface' list"
+    evidence: >-
+      § 2.11 says the census's last run on the merged head is "a success criterion". SC1, which is that criterion,
+      still covers only "registered verb or option[s]".
+
+      Some newly walked classes are covered by other criteria: SC2 covers the window's tooling and SC3 covers
+      CODEOWNERS. Nothing observes § 2.6's removal of § 7 or § 2.5's `.gitattributes` line
+      (`.arc/backlog/ROADMAP.md merge=arc-roadmap`, present at `{WT}/.gitattributes`).
+
+      § 1's surface list ("a command or option registration, a hook block, a configuration key, a CI step, or a shipped
+      file") has no entry for a check inside a shipped script, and no Goal names one. The prior P3 raised this goal
+      trace; the fold did not touch it.
+    rationale: >-
+      The fold widened the completeness mechanism but not the criteria that test it, so two inventory items can land
+      or not with every Success Criterion still passing. Either widen SC1 to the classes § 2.11 walks, or add the two
+      items to an existing criterion. Add the class to § 1's list.
+    fails: "propagation and completeness (P3's walk change not carried to SC1, the Goals, or § 1)"
+
+  - title: "§ 2.10's last bullet accepts the merge-driver config coming back for a reason that is false in the checkout it describes, and SC8 remains unconditional"
+    severity: minor
+    locus: "§ 2.10, last bullet ('which `arc join` and `arc update` write in any clone … with the tracked attribute line gone, nothing reads it'); SC8; Goal 5/D5 scope"
+    evidence: >-
+      A checkout on a pre-change build has not merged base, so its tree still carries the `.gitattributes` line. Its
+      `arc update` also rewrites that attribute block for `arc-in-git` (`commands/update.ts:472-477` →
+      `configureRoadmapConflictRemedy(…, ic.pm_mode === "arc-in-git")`, `lib/setup.ts:89-117`). This repository's config
+      sets `pm.mode: arc-in-git`.
+
+      The config really is inert, but for a different reason: no merge touches `.arc/backlog/ROADMAP.md` once the flip
+      has untracked it.
+
+      `merge.arc-roadmap.*` is set with `git config --local`, which is shared by every worktree of the clone (14 here,
+      `git worktree list`). An `arc update` in any pre-change worktree after the hand step therefore restores the config
+      for the whole clone. SC8 ("are gone from each of the owner's clones that held them", "on this change's merged
+      head") does not mention the rewrite § 2.10 accepts.
+
+      The bullet names `arc join` and `arc update`; § 2.5 also names `arc init`. `arc init` writes the config, and for
+      `arc-in-git` the tracked attribute line too (`commands/init.ts:294-296`).
+
+      Under the fix's own "any clone" premise, a project installed from a post-flip, pre-change build would also get
+      both, and no step here removes them. `RELEASE-GATES` § `cinexplorer-adoption` (amended 2026-11-10) allows
+      CineXplorer to install "from a tarball packed after the flip" once the flip and `adopter-install-authority` have
+      landed, which may be before this change. Goal 5 is scoped to the owner's clones of this repository.
+    rationale: >-
+      The substance holds (the config is inert), but the stated reason is wrong, and SC8 can be falsified after it has
+      been witnessed with nothing saying that is accepted. State the actual reason (ROADMAP.md is untracked from the
+      flip), make SC8 a point-in-time check at the hand step or exempt the accepted rewrite, and either state that a
+      project installed between the flip and this change keeps the inert config and attribute line, or rule that case
+      out.
+    fails: "behavioral grounding (the stated cause of inertness is mis-stated); propagation (the acceptance in § 2.10 is not reflected in SC8)"
+
+  - title: "The routing record for `cutover-in-repo-removal` still calls this spec's import removal conditional"
+    severity: minor
+    locus: "Routing record `capture-review-gate-records.md` (the identity-global USER-INBOX entry targeting `cutover-in-repo-removal`), _Observation_, last sentence. Not the spec."
+    evidence: >-
+      The record reads: "`cutover-tracked-state-removal`'s import removal (its § 2.7, conditional on no existing
+      project's migration still needing the import)". After P1, § 2.7, Goal 5 and SC2 are unconditional. The spec's own
+      Non-Goals bullet on the review gate's records already reads unconditionally.
+    rationale: >-
+      This record is copied into `cutover-in-repo-removal`'s draft when the inbox is drained. It would tell that unit
+      that the removal its own ordering depends on might not happen. The P1 decision has to reach the hand-off that
+      depends on it.
+    fails: "propagation and completeness (the P1 decision is not carried to a dependent hand-off record in the supplied chain)"
+
+withstood:
+  - "P1 closure and grounding: Goal 5, § 2.7 and SC2 carry no remaining condition. § 2.7's new reason holds at source. `import/source.ts:1` says it reads 'through the in-repository store'. It imports `in-repo/meta.js` and `in-repo/paths.js` and reads through `source.store`, which `runStoreMigrate` builds with `createStore(sourcePorts)` (`lib/store/create.ts:58-65`). The flip draft at 9a806f48a6 says 'no flip build imports', and its refusal's remedy names 'import from the pre-flip build'. `cohort-state-storage.md` § Import scope and `RELEASE-GATES` agree that CineXplorer is migrated by hand. D2, § 3 and Alternatives stay consistent with the change."
+  - "P2's complete-list claim ('One rule the hook checked has no write check') holds after mapping each hook condition to a store rule. Cohort condition (a), field/dir match, and condition (b), cohort doc and Purpose, are already skipped under `stateOffBranch` (`cohort-consistency.ts:209,233`). Their store counterparts are `meta.cohort` ('cohort document is absent', one-or-two-slug cap) and `cohort.purpose`. Only condition (c) runs regardless. `validate-meta-spec.ts` checks field block, State, Design shape, Cohort cap, and Current Workflow with the cursor. These map to `meta.field-block`, its State check, `meta.design-entry` (stricter than the hook), `meta.cohort`, `meta.stage` (`checkCurrentWorkflowConsistency`), and `meta.prepare-tasks`."
+  - "§ 2.6's description of both sides is accurate. § 7 checks exactly the first `# ` line and a later standalone `---`. `blockFacts` and `blockProblems` (`lib/store/kinds/meta/shape-rules.ts:9-48`) refuse a write only when that anchor defect is new relative to the prior version, which matches 'refuses any store write that introduces either defect'."
+  - "P4 closure: the corrected `arc user close` bullet holds at source. `handleUserClose` (`handlers/user.ts:350-384`) has no capability branch and gates only on `SlugSchema`, which accepts `scratch`. `runUserClose` removes `.arc/user/<id>/<name>/` recursively (`lib/layout/projection.ts:157-161`). No live store path re-creates per-work-unit workspaces: every `fromFlip` transition form lists `sideEffects: []` except one `[\"withdraw-pr\"]` (`lib/work-unit/lifecycle-transitions.ts`), and `prepareStoreSideEffects` refuses any other side effect. § 2.1's rule ('writes or reads nothing it governs') covers the member, because per-work-unit workspaces are what it governs."
+  - "P6 scope edits are consistent across Goal 5, § 2.10's lead, D5 and SC8. D5's 'no other project holds them' refers to the residue refs and still holds."
+  - "P7: `## Amendments` / `[none]` sits after Open Questions and before the closing `---`, as the template's order requires. The rewrapped lines are all ≤120 columns, and none falls under ARC001's 75-column minimum while the next word would fit."
+
+verdict: >-
+  Fix check, scope fold: not clean. One major finding: § 2.6's new rule excludes its only member, because § 7 reads
+  on-disk projected files that can hold unsent or refused hand edits. Four minor findings: SC2 not updated for the
+  orphan-rule exception; the widened census walk not carried to SC1, the Goals or § 1; § 2.10's reasoning and SC8's
+  unconditional wording; and a stale 'conditional' claim in the routing record.
+
+  Runner: independent. The account carried disposition reasons (P5's 'the supplied capture records it') and author
+  grounding corrections. I treated these as claims to check and checked them at source and in the capture. If the Owner
+  reads them as author conclusions, the label is separation-failure.
+
+  No session files were loaded. Beyond the named paths I read
+  `.arc/completed/2026-q4/32_projection-write-back/spec-projection-write-back.md` and source under
+  `lib/store/projection/`.
+
+  Exposure: `wc -l` globs over the reviewed-versions folder and the scratchpad `review-inputs/capture-*.md` showed the
+  names of other kept versions and of `capture-adr-021-record.md`. None of them was opened.
+
+  Commands outside the enumerated list, all read-only: `cmp`, `awk`, `ls`, `head`, `sort`/`uniq`,
+  `git diff --no-index`, `git config --get-regexp`, `git worktree list`, `git ls-files`. No files were written.
+```

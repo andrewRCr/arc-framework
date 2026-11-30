@@ -1,0 +1,70 @@
+You are performing one fresh adversarial-review pass.
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` carry that context; read them only at paths this prompt names.
+
+Rubric:
+- Closure: does each fix resolve its corresponding finding?
+- Behavioral grounding: source-ground the change and its executable evidence at the scope of the fix.
+- Propagation and completeness: check applicable callers, evidence, and affected surfaces for the same repair.
+- New failure: did a fix introduce a defect?
+
+Artifacts (paths — read them directly before forming any finding):
+- Workdir /home/andrew/dev/repos/github.com/andrewRCr/arc-framework.projection-team-scale.
+- Compare db32bc500f7b62d9dc6cc04db673662530c975d6 to 517371761211fe76f6efeae168a0badb733fca6f. Read every change in this exact span. Inspect the complete current changed artifacts and relevant upstream/caller context before making claims. The full work unit is already covered by a separate pass; the change in this span is the search frontier here.
+- .arc/active/spec-projection-team-scale.md and node_modules/.projection-team-scale-criteria-review/task-list.md (digest loci and criteria with no final markings). Follow spec references to the inherited write-back and worktree contracts where they govern acceptance or recovery.
+- Previous check report .arc/user/andrew/projection-team-scale/adversarial-review/c06c780adf6fc4ebaaa2f5e55cb5113906fe5e47fa96ad88fbd8a4ba75a10637.md. Timing evidence on the prior exact commit was documented in the working .arc/active/notes-projection-team-scale.md under Verification evidence on db32bc500f. The fresh run on the new commit is separate, so report its open status without treating it as a code fix-check failure.
+
+Orientation (paths — read them directly before forming any finding):
+.arc/reference/briefs/AGENT-BRIEF.ARC.md
+.arc/reference/briefs/AGENT-BRIEF.PROJECT.md
+
+Read the complete current artifacts, their upstream chain, and the four-axis rubric.
+Derive the change from both kept versions of each touched artifact, then check the
+findings' approved actions and the listed corrections and other approved changes
+against that diff. Attack the change in its whole-artifact context for closure,
+grounding, propagation, completeness, and new failure. The change, not the account,
+is the search frontier. If kept versions are unavailable, scope from the account
+alone and state that limitation in the report.
+
+Prior findings and fixes:
+- Acceptance can be interrupted before the first local recording: fix. Persist the captured input and unique save identity before submitting, carry identity to the native receipt in the accepted record's history, use exact version receipt lookup before reclassifying live bytes, and keep unresolved history from turning into a new send.
+- An accepted non-Markdown companion can be resubmitted: fix. Preserve the accepted input blob in the recording and use it for unchanged comparison during text recovery. Exercise the interrupted operation, an ordinary command then save, and direct retry.
+- Timing record omitted prior exact head's evidence: fix. Documented the previous run and repeat. Current exact-head timing is pending separately.
+- Author grounding correction: the pre-submit marker does not set the pending read-back flag on a live send. The restarted acceptance path sets the read-back pending flag when it reconstructs the recording.
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings:
+if the artifact holds up, say that plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the
+artifact is correct, complete, or cleared. Include it only where the absence of a finding
+is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result.
+Do not decide loop state, continuation, or authorization. Do not use live offload or push;
+read source or use bounded read-only checks.
+
+Return exactly this report shape:
+findings:
+  - title:
+    severity: # critical | major | minor
+    locus:
+    evidence:
+    rationale:
+    fails:
+withstood:
+  - # region examined with no finding
+verdict: # one line beginning independent and describing the checked repairs and any timing limitation
+
+For each finding, include source-grounded evidence. The primary will verify every
+finding against source before acting on it.

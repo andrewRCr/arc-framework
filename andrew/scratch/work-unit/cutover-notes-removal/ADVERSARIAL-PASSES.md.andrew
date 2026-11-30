@@ -1,0 +1,377 @@
+# Adversarial passes: `cutover-notes-removal`
+
+Planning review of `draft-cutover-notes-removal.md` at draft-design's capture, `Class: Heavy` (cap 2), fold
+verification on. The independent pass was recommended at the offer and accepted (Owner, 2026-11-17).
+
+## Pass 1 of 2 (2026-11-17)
+
+- **Artifact reviewed:** `draft-cutover-notes-removal.md`, the staged working copy on `plan/cutover-notes-removal` at
+  `7d4fd84a4c`.
+- **Rubric:** `assess-draft-readiness` (the four-criterion bar, divergence and ADR dispositions especially),
+  `assess-design-proportionality`, `design-audit`, and `source-grounding` at artifact scope. Gate question: is the
+  draft formalization-ready, to capture and advance to `create-spec`?
+- **Upstream chain supplied:** `cohort-storage-cutover.md` and `cohort-state-storage.md` at `7d4fd84a4c`; the PM's
+  follow-ons planning brief; the meta. Neutral key-file pointers: source and tests at `cutover-flip`'s head
+  `2cd07bb283`, the flip's spec and task list there, `cutover-tracked-state-removal`'s spec (working copy and
+  committed), the sibling drafts, the shipped storage specs, the ADRs, the project rules, and live refs and
+  configuration (read-only).
+- **Reviewer:** one fresh whole-target reviewer, no authored partition.
+- **Kept looks** (`adversarial-review/`):
+    - `4bd56b175ca6f91bb35b81ee7e94d41c8faeb049ae4409894e1bfe6f34f964e8.md`: prompt, pass 1, saved before sending.
+- **Kept reviewed versions** (`.arc/user/andrew/.internal/reviewed-versions/cutover-notes-removal/`):
+    - `7c7b1c4ba06971944d3b710d7764dd2c209234ae4314bf351295af08db45197f.md`: the draft as pass 1 reviewed it.
+    - `5aa3219c46a2b2d27c6b06ee9b0e258565b2dd5a5bf25f1654e55f67e6f26cd6.md`: report, pass 1.
+    - `7d1a3adba71193693c6eb4c8ba43737dba5028bf02eb56bdb9c0fe3ecfac6e95.md`: prompt, fix check round 1 since pass 1,
+      saved before sending.
+- **Kept reviewed versions, fix check round 1:** `7c7b1c4ba06971944d3b710d7764dd2c209234ae4314bf351295af08db45197f.md`
+  (as pass 1 reviewed it) and `d8d1fdb5fd21ef12e5be2ed2258e91ca3b1ab6e1e37512f43b1e3e4f1ae84c5c.md` (settled after the
+  folds and author grounding).
+- **Reviewer's verdict:** not formalization-ready; three major rule collisions (the Errand marker writer, two unowned
+  dormant callers into `save-load.ts`, the retired-subdirs exception) and one major propagation gap (D8's list).
+  Runner: independent. Beyond the supplied paths it read `cutover-tracked-state-removal`'s untracked task list and
+  listed file names under the identity `.internal/` directories; it loaded no session files.
+
+### Findings and actions (design review, pass 1 of 2)
+
+Verified at source at `cutover-flip`'s head `2cd07bb283` and in the live checkouts. Labels follow the disposition
+report; the report's own order is given in brackets. Every finding's origin is the original artifact. Approved as a
+complete set (Owner, 2026-11-17).
+
+| #   | Grade    | Finding                                                                               | Action                 |
+| --- | -------- | ------------------------------------------------------------------------------------- | ---------------------- |
+| F1  | 🟠 major | \[1] The Errand leg D1 keeps writes the `.sync-state.json` the draft deletes          | FIX (new design)       |
+| F2  | 🟠 major | \[2] Two dormant callers into `save-load.ts` are missing from D1                      | FIX (new design)       |
+| F3  | 🟠 major | \[3] D1's retired-subdirs exception needs the key and command this unit deletes       | FIX (new design)       |
+| F4  | 🟠 major | \[5] The hand step's list of leftover machine-local files is incomplete               | FIX (local correction) |
+| F5  | 🟡 minor | \[8] `arc sync` surfaces left once the notes leg goes are unsettled                   | FIX (new design)       |
+| F6  | 🟡 minor | \[6] The Problem section and D9 misstate which notes readers are live after the flip  | FIX (local correction) |
+| F7  | 🟡 minor | \[7] The survivor list names an unused type and places `matchInboxEntryTitle` wrongly | FIX (local correction) |
+| F8  | 🟡 minor | \[4] `RefTreeWriteIO` "goes", but it types a surviving function's parameter           | FIX (local correction) |
+| F9  | 🟡 minor | \[9] The strategy handoff isn't in the receiving draft                                | FIX (local correction) |
+| F10 | 🟡 minor | \[10] ADR dispositions name no category; the notes-ref deletion isn't covered on base | FIX (local correction) |
+| F11 | 🟡 minor | \[11] The named lists of notes modules omit members                                   | FIX (local correction) |
+
+Shared cause of F1, F2, F3, F11 and part of F4: the deletion set was drawn from known hosts, with no sweep of the code
+outside it that calls in. Fixed at the cause by § Scope's new rule "Every outside caller is classified".
+
+Actions as folded:
+
+- **F1:** the Errand leg stops recording its partial-push marker; its failure detail loses `:marker-not-recorded`. The
+  pure-deletion rule admits behavior changes in D1's dormant arms and the named user-visible removals.
+- **F2:** D1 gains `arc rename`'s in-repo arm (refusal, lock, and directory move kept; the notes save goes) and
+  `arc user open`'s capability-off reconcile.
+- **F3:** the retired-subdirs exception is dropped; the slot, `inferRetiredSubdirs`, `retired-subdir-detection.ts`, and
+  both reconciles go here. Revises a decision approved at draft-design (Owner, at these dispositions).
+- **F4:** D8's step is a rule over every notes-era machine-local file, per checkout plus the common Git directory.
+- **F5:** `-y` and its input-policy site go; `notesPush` leaves the interlock schema on both arms; the cell is `noop`.
+- **F6:** the Problem section and D9 reworded.
+- **F7:** `CrossWuShape` moves to the until-last-caller list; `matchInboxEntryTitle` named at its store home.
+- **F8:** `RefTreeWriteIO` survives with `writeTreeCommit`; D7 records the ref-backend spec departure for all four.
+- **F9:** D6 records the capture and that the strategy still governs D3's lock.
+- **F10:** D5 tactical, D8 temporary, D9 covered by ADR-035; the notes-ref deletion rests on the flip's item-8
+  amendment.
+- **F11:** the `commands/user/` family stated as a rule; the drift verdict and `orientation.ts` added.
+
+Author fold-grounding corrections (each carries out an approved action as approved):
+
+- **a (F2):** the directory move needs `nodeRenameUserWorkspaceFs`, defined in `save-load.ts`, so
+  `runUserRenameWorkspace` without its save and that adapter move beside `reconcileRenameUserWorkspaceDirectory`. D3's
+  in-repo caller list, D4's "only survivor", and D7's "Nothing moves except" name it.
+- **b (F5):** `-y` is also echoed in the worktree inspection's retry remedy (`handlers/sync-worktree-inspection.ts`),
+  and that shared failure path emits a skipped `notes` record on the live arm; both go, and D5's changelog names the
+  output's `notes`.
+- **c (F8):** the departure cites § 13.2 for all four symbols and § 11.1 for `isCasRejectionError`.
+- **d (F11):** the notes exports of `commands/user.ts` and the user summaries in `commands/status/format.ts` added.
+- **e (F3):** the § 17.2 bullet says this unit takes that register row's remaining share.
+- **f (F9):** D6's wording of `cutover-documentation`'s scope and of the capture's ask.
+
+Other changes approved between reviews: none.
+
+### Fix check, round 1 since pass 1
+
+- **Kept looks:** `7d1a3adba71193693c6eb4c8ba43737dba5028bf02eb56bdb9c0fe3ecfac6e95.md` (prompt) and
+  `a364028140d200ce521718753cad6d5c538cbe71f087ca8d611d38af8768ed97.md` (report).
+- **Reviewer's verdict:** the folds close all eleven pass-1 findings with no critical or major failure; three minor
+  needs-detail items. Runner: independent; beyond the named paths it listed each checkout's identity `.internal/`, and
+  it loaded no session files. Limitation it stated: D6's capture was outside the named paths and was not verified.
+
+Verified at source at `2cd07bb283`. Approved as a complete set (Owner, 2026-11-17).
+
+| #  | Grade    | Finding                                                                                 | Action                 | Origin                       |
+| -- | -------- | --------------------------------------------------------------------------------------- | ---------------------- | ---------------------------- |
+| F1 | 🟡 minor | The Boundary bullet and the Tests rule still count one move after the rename correction | FIX (local correction) | pass 1 F2, correction a      |
+| F2 | 🟡 minor | The caller-classification rule has no class for live hosts that lose a notes part       | FIX (local correction) | pass 1's classification rule |
+| F3 | 🟡 minor | D1 and D5 name the wrong `arc sync` output surface for `notes`, and miss `save`         | FIX (local correction) | pass 1 F5, correction b      |
+
+Actions as folded:
+
+- **F1:** the Boundary bullet names both moves; the Tests rule names the rename move and its user-suite case.
+- **F2:** the rule gains a fourth class (a surviving live host whose notes part § What goes, D5, or D9 removes); § What
+  goes adds the three slots' entries in `commands/status/schema.ts`, two of them from its presence rule, and their
+  registrations in `lib/session-envelope/registry.ts`.
+- **F3:** D1's outcome bullet names the `save` and `notes` leg records, and says the shared failure path's `notes`
+  record reaches only the audit entry; D5's changelog line is back to `-y` and `notesPush`.
+
+Other changes approved with the set, from the report's withstood notes (origin: pass 1 folds):
+
+- D7: `writeTreeCommit`, `RefTreeWriteIO`, and `MAX_RECONCILE_ATTEMPTS` stay for the Errand paths and the window's
+  tooling, no longer "and the import".
+- Problem section: only `arc user status` still reads notes state.
+
+Author fold-grounding correction: F2's presence-rule wording narrowed to the two slots the rule covers
+(`retiredSubdirs`, `partialPushMarker`), noting the rule stays for `pausedWork`.
+
+**Trend:** discovering (pass 1 found many, from a shared cause); design pass 1: 4 → 0.
+
+**Response performance:** folds landed and author-grounded. A second fix-check round was not run: the round's fixes are
+minor local corrections, and the Owner chose pass 2 instead (2026-11-17). The § 17.2 register row's remaining share
+(this unit's) was routed through the PM: a `USER-INBOX § Errand` capture edits the cohort record on `main`, and the
+flip names this unit in its § 17.2.
+
+**Stop reason / next:** pass 2 approved (Owner, 2026-11-17), the last pass the cap allows.
+
+## Pass 2 of 2 (2026-11-17)
+
+- **Artifact reviewed:** `draft-cutover-notes-removal.md`, the staged working copy on `plan/cutover-notes-removal` at
+  `7d4fd84a4c`.
+- **Rubric:** as pass 1.
+- **Prior findings supplied:** pass 1's set and fix check round 1's, with their actions, as context.
+- **Reviewer:** one fresh whole-target reviewer, no authored partition.
+- **Kept reviewed versions:** `ca56b29b96eba014a9651aafd1e05e41fa57b8b2f2fc05e74bd80ddc1a170e59.md`: the draft as
+  pass 2 reviews it.
+- **Kept looks:** `425d9627e18f81749f0638162efa81e6e9de2fc930a7af8061e72942cbbfcf22.md`: prompt, pass 2, saved before
+  sending.
+    - `43da01caa7373c53aee405da341d428932e2f6f4f68dc30b798eee285c023baa.md`: report, pass 2.
+- **Reviewer's verdict:** formalization-ready against the gate; no critical or major finding, five minor needs-detail
+  items. Runner: independent; it read the two prior reports and the two named `USER-INBOX` entries, listed each
+  checkout's identity `.internal/`, and loaded no session files. Not verified: `cutover-tracked-state-removal`'s Task
+  2.2.a and `sync-primitive-discipline`'s draft.
+
+### Findings and actions (design review, pass 2 of 2, limit reached)
+
+Verified at source at `2cd07bb283` and in the upstream chain. Approved as a complete set (Owner, 2026-11-17).
+
+| #  | Grade    | Finding                                                                                         | Action                 | Origin                                     |
+| -- | -------- | ----------------------------------------------------------------------------------------------- | ---------------------- | ------------------------------------------ |
+| F1 | 🟡 minor | D6 says the strategy capture asks for a cut, but the capture offers retiring it too             | FIX (local correction) | pass 1 F9 fold                             |
+| F2 | 🟡 minor | D3 calls the notes-lock move homeless, but the register gives it to `sync-primitive-discipline` | FIX (local correction) | original artifact                          |
+| F3 | 🟡 minor | Departures from the register's named survivors aren't recorded or written back                  | FIX (local correction) | original artifact (#17), pass 1 F7 fold    |
+| F4 | 🟡 minor | Deleting `composeCombinedPrompt` leaves the envelope's `recommendedCombinedPrompt` undecided    | FIX (local correction) | original artifact                          |
+| F5 | 🟡 minor | The pure-deletion rule's exceptions leave out D4, which changes a live survivor                 | FIX (local correction) | pass 1 F1 fold (the rule's exception list) |
+
+Actions as folded:
+
+- **F1:** the strategy capture's Observation names the lock disciplines; its Approach asks for a cut, retiring it only
+  once the lock leaves; D6 matches.
+- **F2:** D3 cites the register row and `sync-primitive-discipline`; the notes-lock capture's `WU_Target` is that unit,
+  with `_Shapes:_` the row's fate; the inbound row drops "no home yet".
+- **F3:** D7 records the departure from the register's notes-specific sync row. The write-back rides the PM's Errand
+  capture ("Reconcile the storage cohorts' registers with `cutover-notes-removal`'s approved departures"), which runs
+  once the spec is created; the PM folded it in on request (no separate capture). Further register departures this
+  unit's planning finds are appended there as numbered items.
+- **F4:** `recommendedCombinedPrompt` goes with its producer (view schema entry and refinement, types, `run.ts`,
+  `recommended-action.ts`); the agenda's `combineSyncOffers` and `reads.ts`'s `compileNotesSync` call join the Task 3.3
+  assumption.
+- **F5:** the rule's exceptions name D4's ID adoption and the live removals § What goes, D5, and D9 name; D4's posture
+  wording says the posture lets development-only state change in place with no migration reader.
+
+**Trend:** converging; design pass 1: 4 → 0, design pass 2: 0.
+
+**Response performance:** folds landed and author-grounded. The fix check after pass 2 was declined (Owner,
+2026-11-17): the fixes are minor local corrections.
+
+**Stop reason:** pass cap reached (2 of 2) with no critical or major finding; the post-settle reread follows.
+
+### Post-settle reread (2026-11-17)
+
+Reread the settled draft against the readiness bar's coherence check: ready on all four criteria. Corrections, none
+changing a decision: D1's `retiredSubdirs` paragraph restated as what is (it goes here, not with
+`cutover-in-repo-removal`); D5's `-y` bullet no longer cites D5 itself; D4 rewrapped. `arc check increment` selected no
+files for the draft; markdownlint and the underwrap check pass on it directly.
+
+Kept reviewed versions removed after the capture commit `8683de537f` (2026-11-17); kept looks stay until archive.
+
+---
+
+# Spec review: `spec-cutover-notes-removal.md` (create-spec, fresh loop)
+
+Planning review of `spec-cutover-notes-removal.md` at create-spec's finalization, `detailed` · RFC, `Class: Heavy`
+(cap 2), fold verification on. The independent pass was recommended at the offer and accepted (Owner, 2026-11-17),
+after the Owner settled D2's test-caller fork (tests whose subject survives count as callers) and approved register
+items 3 and 4 for the PM's capture.
+
+Author checks before the offer (author-run; session files loaded: SESSION-NOTES, WORKING-MEMORY, this record): the
+proportionality rerun returned `proportionate`; spec-review's common reader checks, coherence, and grounding ran with
+facts gathered at the flip's `8dcf8562e3` by five read-only scouts and every discrepancy verified at source by the
+author; `arc check increment` reported 4 passed (`format:tables`, `lint:md:staged`, `lint:md:underwrap`,
+`lint:arc:links`), 16 not selected.
+
+## Pass 1 of 2 (2026-11-17)
+
+- **Artifact reviewed:** `spec-cutover-notes-removal.md`, the staged working copy on `plan/cutover-notes-removal` at
+  `8683de537f`, with `draft-cutover-notes-removal.md` as its upstream.
+- **Rubric:** `assess-design-proportionality`, `design-audit` (goal referents PROJECT-PRD and TECHNICAL-OVERVIEW), and
+  `spec-review` at `detailed` with `source-grounding` at artifact scope. Gate question: is the specification correct,
+  complete, and ready to approve as the design its task list is built from?
+- **Prior findings supplied:** the ended draft-design loop's findings (pass 1, fix check round 1, pass 2), titles and
+  grades only, labeled as that loop's and given as context.
+- **Reviewer:** one fresh whole-target reviewer (`reviewer` agent), no authored partition.
+- **Kept reviewed versions** (`.arc/user/andrew/.internal/reviewed-versions/cutover-notes-removal/`):
+    - `d94a2361a10123859a6ab8ff7ec6f5eede0e3270b8bdc33190952b74d0c36ce8.md`: the spec as pass 1 reviews it.
+    - `515d754499f5dea4ab5a9142d2feb992e40838b8e89ccfce743332d03f914af7.md`: the draft as pass 1 reviews it.
+- **Kept looks** (`adversarial-review/`):
+    - `41e9cacb6cd55a206026aba560af886168ceb899c486f6fd6e2a707f5c8f4272.md`: prompt, pass 1, saved before sending.
+    - `3eeca739a699c67fd724240862aff92e0f03ff4b5482cccf1fe7fc33f9fbe900.md`: report, pass 1, saved on receipt.
+- **Runner:** `independent`; the reviewer loaded no session files. It disclosed two reads outside its brief: file names
+  only (no contents) under `.arc/user/*/.internal/` in the primary and its worktrees, to ground § 5's counts; and a grep
+  of the sibling's untracked `tasks-cutover-tracked-state-removal.md`, on which no finding relies.
+- **Returned:** 3 major, 4 minor. Verdict: not yet ready to approve.
+- **Source verification** (author, at the flip's `8dcf8562e3`; every finding confirmed at its reviewer's grade):
+    - F1 (major): `-y` resolves the interaction context to `forbidden` (`resolveInteractionContext`,
+      `lib/command-input/interaction-context.ts`), so `offerStoreDesignation` returns `unanswered` and branch-leg Git
+      runs without terminal prompts; its only effect beyond `--no-input` is `confirmation: "accept"`, read only by the
+      notes push question (`handlers/sync.ts:769`). No shipped or repository surface passes `arc sync -y`.
+    - F2 (major): `SyncChannels`' `"notes"` value selects a narrow entry scope (`compileSyncPrefix`,
+      `compileSyncState`, `resetPending` in `superseded.ts`, `compileCheckoutSessionOrientation`), passed by
+      `signal-start.ts`, `signal-plan.ts`, and `signal-errand.ts`; the flip's Task 3.3.c deletes `notes.ts` without
+      settling the value.
+    - F3 (major): `runUserSave` writes through `io.writeNote` (`save-load.ts:168`) and reads back through
+      `io.readNote` (`:842`); `UserSaveOptions.io` is `UserIOContext` with both required (`commands/user/types.ts`).
+      Two import suites write notes directly through `makeUserIO(...).writeNote`, typed `UserIOContext`
+      (`store-ref-import-notes.test.ts`, and `store-ref-import-annotated-commit-loss.test.ts`, which § 4 omits). Land
+      first, either order keeps § 3's removed note fields or needs a narrowed IO type, and keeps `runUserSave`'s direct
+      callees § 2.1, § 2.3, and § 2.7 delete unconditionally. A file-level reach count was attempted and abandoned:
+      surviving modules import the `commands/user.ts` barrel, so file reach is no measure.
+    - F4 (minor): `ConfigSessionInitSettingsSchema` (strict) requires the three keys and types the `config` slot of
+      both envelopes (`commands/status/schema.ts:324,698`); all seven goldens pin them.
+    - F5 (minor): `spec-cutover-flip.md` § 4.2 names `arc inbox <list>` as `arc user inbox-list`'s replacement, inert
+      from the flip; the spec gives neither.
+    - F6 (minor): `NOTES_COMPACTION_NUDGE_MARKER_RELATIVE` (`handlers/status/session-evidence.ts:62`), read only by the
+      compaction-advisory slot; `SyncOutcome.retryOffer`, set only by `executePaired`; `marker-clear-failed`, set only
+      around the cleared Errand marker. No `notes-compaction-last-nudge.txt` exists on this machine.
+    - F7 (minor): `lib/user-sync/` holds 33 files (5,816 lines); `arc sync --json`'s `notesPush` comes from
+      `InterlockState` (`handlers/sync.ts`), with `SyncInterlockStateSchema` the audit snapshot.
+- **Fold tags proposed:** F2 new design (proportionality: `proportionate`); F3 new design under either option; F1, F4,
+  F5, F6, F7 local correction.
+- **Dispositions:** pending the Owner's approval of the complete set and the D2 decision (F3).
+- **Dispositions approved** (Owner, 2026-11-17; F3's landing order settled with the PM, who found no sequencing
+  reason against it): F1 FIX (local correction); F2 FIX (new design); F3 FIX (new design): this change lands after
+  the tracked-state removal (`Depends On`), with a recorded condition under which the Owner may drop the edge at the
+  flip's landing; F4, F5, F6, F7 FIX (local correction). All seven landed in the spec.
+- **Author fold grounding:** one correction, carried out within the approved action: the new § 2.9 paragraph now
+  names the settings schema (`ConfigSessionInitSettingsSchema`) and the registered result schema that carries it
+  (`ConfigSessionInitResultSchema`, `config-session-init`) separately.
+- **Coordination done with the response:** the PM's capture gains item 5 (the cohort's Coordination tree and Purpose
+  line); `generate-tasks.CTSR` was told the order and that its § 2.7 wording now serves only as the dropped-edge
+  fallback; a message telling `process-task-loop.CF` about the agenda channel (F2) was blocked by the permission
+  classifier and is with the Owner.
+- **Fix check, round 1 since pass 1** (Owner-approved with the set):
+    - Kept versions: `d94a2361a10123859a6ab8ff7ec6f5eede0e3270b8bdc33190952b74d0c36ce8.md` (reviewed) →
+      `a5fa1bb448dd6da1adf9d858ab5b0fbcfa714d8dc24b237638411ce8bd3d1f75.md` (settled); the draft is unchanged.
+    - Prompt: `376cf03313e6b1770d73cdf469cc34ff7f6ce59e3dfb8f622ff418df3c45df3a.md`, saved before sending.
+    - Report: `2f1a0fb141d76357884c2d68be51b2561a05013038f357033a0913683090b2e7.md`, saved on receipt. Runner
+      `independent`, no session files loaded; it disclosed opening the sibling's meta file, on which no finding relies.
+    - Returned: 1 major, 5 minor; verified at source, every finding confirmed at its reviewer's grade:
+        - FC1 (major, origin: F3's fix): the meta's `Depends On` still reads `cutover-flip`; no verb writes the field
+          and create-spec's finalize step never touches it; the stored `.arc/backlog/ROADMAP.md` row and the cohort
+          record's Coordination tree and Purpose line still show no edge.
+        - FC2 (minor, origin: F3's fix): § 7's ordering bullet says only a merge and a check rerun remain, while the
+          deletions held for the import, its suites, the window tooling, and `arc user open`'s call also remain.
+        - FC3 (minor, origin: F3's fix): the dropped-edge amendment list omits Goal 2, Success Criterion 5, § 1's new
+          class, § 2.3's `arc user open` bullet, and § Security; the sibling-spec sentence exists only in its
+          uncommitted working copy (absent at its `HEAD` `4b5c07eb5e`).
+        - FC4 (minor, origin: F4's fix): `SessionInitAgendaSchema`'s `residual.config` (`session-init-agenda`) also
+          carries the strict config result.
+        - FC5 (minor, origin: F2's fix): `compileCheckoutEntry` (`signal-checkout.ts`) passes `"notes"` for the
+          housekeep and context entries; `compileSyncPrefix`'s early return, not `resetPending`, skips the reset.
+        - FC6 (minor, origin: F3's fix): D2's activation claim names no actor; `runStoreActivate` refuses on no
+          unlanded edge and `planStoreDependencyReconcile` keeps it live.
+    - Author correction noted from the report's `withstood`: `resolveNudgeState` also serves the staleness nudge, so
+      § 2.5's reason for keeping it is incomplete (folds inline under F6's approved action).
+    - Dispositions approved (Owner, 2026-11-17): FC1 FIX at Gate 2, adding `cutover-tracked-state-removal` to the
+      meta's `Depends On` as a plain field edit and the stored ROADMAP row by hand, both in the create-spec commit;
+      its cohort-record part DEFER, carried by the PM capture's item 5. FC2 to FC6 FIX (local correction), with the
+      `resolveNudgeState` correction. Landed in the spec:
+      `d414e967cca38c1192edccd0dfa660a4fd6ae3f07e24bc2d997964a85e50553d.md` (settled); lint and underwrap pass.
+    - Rounds stopped at the Owner's approval: the round's one material fix is the meta and ROADMAP edit at Gate 2,
+      outside the spec, and the spec repairs are minor. Pass 2, the limit, follows.
+
+## Pass 2 of 2 (2026-11-17, limit)
+
+- **Artifact reviewed:** `spec-cutover-notes-removal.md`, the staged working copy on `plan/cutover-notes-removal` at
+  `8683de537f`, with `draft-cutover-notes-removal.md` (unchanged) as its upstream.
+- **Rubric:** as pass 1. Gate question unchanged.
+- **Prior findings supplied:** this loop's pass 1 and fix check round 1, titles, grades, and approved actions, with
+  FC1's meta and ROADMAP edit named as pending at the finalize step.
+- **Reviewer:** one fresh whole-target reviewer (`reviewer` agent), no authored partition.
+- **Kept reviewed version:** `d414e967cca38c1192edccd0dfa660a4fd6ae3f07e24bc2d997964a85e50553d.md`, with
+  `d94a2361a10123859a6ab8ff7ec6f5eede0e3270b8bdc33190952b74d0c36ce8.md` supplied for the diff.
+- **Kept looks:** `dae5a12d3480833fa099c7d59c5826b22e7be958aa9bceea80dee898bcc00da5.md`: prompt, pass 2, saved before
+  sending.
+- **Kept looks (cont.):** `8440583d6b180058fb5b4d26aa83104c019b58329694b663039307c82366e3d9.md`: report, pass 2, saved
+  on receipt.
+- **Runner:** `independent`; the reviewer loaded no session files. It disclosed reads outside its brief: the archived
+  `notes-finalize-parallelism.md` on `main`, `notes-cutover-flip.md` at the flip's commit (grep), `assess-boundary-fit`
+  (grep), `strategy-user-notes-concurrency.md`, the sibling's meta, and the host conventions file.
+- **Returned:** 1 major, 3 minor. Verdict: not ready to approve as written; the pass-1 and fix-check repairs stand.
+- **Source verification** (author; every finding confirmed at its reviewer's grade):
+    - P2-F1 (major): the primary clone holds `refs/arc-backup/notes-pre-retirement` (`1f1d8f1a76`, a notes commit),
+      `refs/arc-backup/sync-state-pre-retirement` (`22024b68ac`), and `refs/backup/notes-arc-user-andrew-2026-07-06`
+      (`81b4b7c045`, a notes commit); the archived record names the first two as undo anchors. The notes code writes
+      compaction backups under `refs/backup/` (`backupRefFor`, `lib/user-sync/compaction.ts:426`), pruned only by
+      `arc user compact` (`pruneExpiredBackupRefs`), and best-effort temporary refs (`TEMP_SYNC_REF_PREFIX`,
+      `sync-status.ts:71`; the sync-state merge's per-reconcile tracking ref, `sync-state-merge.ts:147`). § 5 names
+      refs only by list. The report's ADR-035 "only copy" context did not ground (no such phrase at the flip's commit);
+      no part of the finding rests on it.
+    - P2-F2 (minor): `packages/arc-framework/eslint-suppressions.json` at the flip's commit holds entries for deleted
+      files (`commands/user/save-load.ts`, `push-fetch.ts`, `sync-status.ts`, `handlers/user-sync.ts`, the
+      `lib/user-sync/` sync-state and notes modules, `partial-push-marker-surface.ts`, `save-load.test.ts`); § 1's
+      reference scope and § 6's census reach omit it, while SC9 searches every tracked file outside `docs/`.
+    - P2-F3 (minor): before the sibling lands, the import still reads `refs/notes/arc/user/` and § 4 holds the
+      save/load core, so SC5 and Goals 2 and 4 cannot pass; § 7 calls the change "verified and ready" at that point.
+    - P2-F4 (minor): "the window" first appears in § Introduction's prerequisite list undefined; ADR-035 names the
+      "quiesce → import → flip window".
+- **Author item from the report's `withstood`:** A1 (minor): § 4's list of the sealing guard's remaining callers omits
+  `trackedStateRefusal` (`lib/store/selection.ts:61`, dynamic import of `storeImportedHere`), a live caller.
+- **Dispositions approved** (Owner, 2026-11-19), all local correction: P2-F1 FIX, with the Owner's decision that the
+  notes-era backups are deleted, not kept (§ 5's general rule with known members, its observation paragraph, Goal 7,
+  Success Criterion 10, D8); P2-F2 FIX (§ 1's reference rule and § 6's census reach every tracked file outside
+  `docs/`, and the census finds references); P2-F3 FIX (§ 7's ordering bullet); P2-F4 FIX (§ Introduction defines the
+  window); A1 FIX (§ 4's sealing-guard bullet). Landed in the spec:
+  `5178328b25bdee9d4802307dabb2856a44d07e0fca99361782d08db5398ff3b7.md` (settled); lint and underwrap pass.
+- **Author fold grounding** (2026-11-19): the compaction backups' name is
+  `refs/backup/arc-user-<id>-compaction-g<N>-created-…` (`backupRefFor` strips `refs/notes/` and dashes the rest;
+  `arc user compact` prunes that prefix, `commands/user/compact.ts:353`); the temporary refs are
+  `refs/arc-sync-temp/<id>_…` (`commands/user/sync-status.ts:1515`) and `refs/arc/user/<id>/sync-state__incoming__…`
+  (`incomingSyncStateRef`, `sync-state-ref.ts:36`); the primary's four notes-load backup files are
+  `.pre-load-backup*.json` under its identity `.internal/`. `trackedStateRefusal` survives the tracked-state removal,
+  whose specification keeps it with a rewritten remedy.
+- **Coordination:** the message for `process-task-loop.CF` about the agenda channel (pass 1's F2), approved for direct
+  send, was not sent: the flip's branch had already settled it (`091f72c039`, 2026-11-18: `SyncChannels` is
+  `"all" | "none"`, the narrow entries pass `"none"`, and `compileSyncPrefix` returns no step for it).
+- **Fix check, round 1 since pass 2** (Owner-approved with the set; outside the cap):
+    - Kept versions: `d414e967cca38c1192edccd0dfa660a4fd6ae3f07e24bc2d997964a85e50553d.md` (reviewed) →
+      `5178328b25bdee9d4802307dabb2856a44d07e0fca99361782d08db5398ff3b7.md` (settled).
+    - Prompt: `0150c0fe7fe7a7ae6597fea2cbc6e8fac94114f25c3b36719577723dfc1274b6.md`, saved before sending.
+    - Report: `f389359831dc05532c172fd80c2a2ed126cce1504e501a9627890e7b7167866b.md`, saved on receipt. Runner
+      `independent`, no session files loaded; it disclosed listing (not reading) notes-era file names under the
+      primary's identity `.internal/` and `.git/arc/`, and a read-only `git ls-remote origin`.
+    - Returned: 0 major, 2 minor; all five repairs close their findings. Verified at source, both confirmed at the
+      reviewer's grade:
+        - FC2-1 (minor, origin: P2-F1's fix): the compaction backup is created only on `origin`
+          (`git push origin <tip>:<backupRef>`, `compaction.ts:135`; no local write of it in source), and the pruner
+          deletes it on `origin` then locally (`compact.ts:346-381`); § 5's remote sentence and D8's "local only" still
+          rest on a check of notes and sync-state refs only. `git ls-remote origin` (author, 2026-11-19): HEAD,
+          branches, tags, pull refs, and `refs/arc/user/andrew/errands` only.
+        - FC2-2 (minor, origin: P2-F1's fix): `refs/arc-sync-temp/<id>_…` is the status inspection's
+          (`inspectUserSyncRefsDetailed`, `sync-status.ts:1509-1515`), not a fetch's; four more temp families sit
+          beside the notes ref: `__fetch_` (`push-fetch.ts:165`), `__incoming_` (`notes-merge.ts:19`),
+          `__publication_` (`branch-bounded-notes-export.ts:86`), and `__compact_adopt_` (`compaction.ts:208`). The
+          general rule already covers all six.
+    - Dispositions approved (Owner, 2026-11-19), both FIX (local correction): FC2-1 (§ 5's compaction-backup member
+      says the backups live on `origin`; the remote paragraph covers every notes-era ref, and the step repeats the
+      check and removes any found there with the owner approving the push; Goal 7, Success Criterion 10, and D8);
+      FC2-2 (the temporary-ref member names all six families, with the status inspection's corrected). Landed:
+      `dd420c3141dfdc6ce44bb69e33fbcfdcd8e56e2a0d3cc6a290a48ba181bcc84a.md` (settled); lint and underwrap pass.
+    - Loop ended at the limit (2 of 2 passes plus their fix checks), converged: critical and major findings per full
+      pass then its fix checks, pass 1: 3 → 1; pass 2: 1 → 0. No further round: both repairs are minor.

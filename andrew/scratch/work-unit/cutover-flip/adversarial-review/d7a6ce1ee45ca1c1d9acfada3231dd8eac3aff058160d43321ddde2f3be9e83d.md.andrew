@@ -1,0 +1,127 @@
+You are performing one fresh adversarial-review pass.
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` carry that context; read them only at paths this prompt names.
+
+Work in the repository checkout at `/home/andrew/dev/repos/github.com/andrewRCr/arc-framework.cutover-flip` (all paths below are relative to it). This is a read-only review: do not modify any file, branch, or ref, and do not fetch. Use `git show <ref>:<path>` to read other branches.
+
+Rubric:
+A fix check over the change made to a planning suite (a task list, its governing specification, and its companion
+notes) in response to a review pass. Four axes:
+- closure — does each fix resolve its finding?
+- behavioral grounding — `source-grounding` (`.arc/system/methods/source-grounding.md`) at `fold` scope,
+  probe-backed: every claim the change makes about what code, tools, configuration, or shipped rules do holds at source;
+- propagation and completeness — that method's propagation sweep: every other place in the suite stating the corrected
+  rule or depending on it agrees with the change;
+- new failure — did a fix introduce a defect, contradiction, or ordering problem?
+Severity: `critical`, `major`, or `minor`, where `major` means a task or rule that would mislead implementation or
+break the window, the import, or a quality gate, and `minor` means wording or low-materiality residue.
+
+Artifacts (paths — read them directly before forming any finding):
+- Two kept versions of each touched artifact; the later one is the settled artifact:
+    - Task list: `.arc/user/andrew/.internal/reviewed-versions/cutover-flip/b327582a5f1d56b3f3f0d2fc980ecea5f6bc8792338d50877adc04683cdb6169.md`
+      (before) and `.arc/active/tasks-cutover-flip.md` (settled).
+    - Specification: `.arc/user/andrew/.internal/reviewed-versions/cutover-flip/1f1c9dd9ed4d4a5f287fa31745e8f97479f9688792637b80344071c265a369fa.md`
+      (before) and `.arc/active/spec-cutover-flip.md` (settled).
+    - Notes: `.arc/user/andrew/.internal/reviewed-versions/cutover-flip/afd0f29930ff6b24c0c24ac2dada355b2931af007dae283a401d1099c9f095c3.md`
+      (before) and `.arc/active/notes-cutover-flip.md` (settled).
+- Upstream chain and key files, not necessarily complete: the settled specification governs the task list; CLI source
+  under `packages/arc-framework/src/`, tests under `packages/arc-framework/__tests__/`, shipped workflows under
+  `.arc/system/workflows/arc/` (among them `work-unit-lifecycle/integrate-work-unit.md` and
+  `work-unit-lifecycle/prepare-work-unit.md`), `.github/workflows/ci.yml`, and `.arc/system/arc-checks.yml`. The window
+  tooling's specification is on its branch: `git show origin/feat/cutover-window-tooling:.arc/active/spec-cutover-window-tooling.md`.
+  Task-list conventions: `.arc/reference/strategies/arc/strategy-task-list-formatting.md`.
+
+Orientation (paths — read them directly before forming any finding):
+- `.arc/reference/briefs/AGENT-BRIEF.ARC.md`
+- `.arc/reference/briefs/AGENT-BRIEF.PROJECT.md`
+
+Read the complete current artifacts, their upstream chain, and the four-axis rubric.
+Derive the change from both kept versions of each touched artifact, then check the
+findings' approved actions and the listed corrections and other approved changes
+against that diff. Attack the change in its whole-artifact context for closure,
+grounding, propagation, completeness, and new failure. The change, not the account,
+is the search frontier. If kept versions are unavailable, scope from the account
+alone and state that limitation in the report.
+
+Prior findings and fixes:
+The pass's findings as reported, each with its approved action:
+- F1 (major) — The override is set for the whole session, but Task 3.7 and Stage 2 need flip-build commands run
+  without it. Action, fix: `notes-cutover-flip.md` § The flip's checkout gains the rule that a command the session runs
+  outside the flip's checkout, in a scratch repository or on the rehearsal copy, drops the override
+  (`env -u ARC_IN_REPO_STORE`), save the copied flip checkout's steps before the copy's merge, which set it; Tasks 3.7
+  and 6.4.a cite the rule.
+- F2 (major) — No task carries the flip's landing after verification, Task 6.8 includes a step after Task 7.1, and the
+  default next workflow would archive the flip in the wrong store. Action, fix: Task 6.8 holds at the verified head, its
+  re-confirmation at the head § 10.1 fixes stated as the window's step in a note and in the Success Criteria note; a new
+  `notes-cutover-flip.md` § The landing after verification orders what follows Task 7.1 from spec § 10.1 to § 10.7 and
+  § 12, cited from Task 6.8 and the Success Criteria note; Task 5.6.b's reason for removing `archive.cadence: manual`
+  becomes spec § 8.7's.
+- F3 (minor) — Task 1.1.c does not say what the tracked-state check does outside a Git repository. Action, fix: it finds
+  nothing tracked there, so the command's own message stands, with a test-first case.
+- F4 (minor) — Task 1.6's list omits `arc release commit --close`, which refuses before it commits. Action, fix: its
+  remedy names the commit without `--close`, then the hand mark, with a test-first case.
+- F5 (minor) — Task 2.5's "callers pass the store they hold" misses the default-constructed source inside
+  `RepositoryDeliveryMemberLookup`. Action, fix: the source requires the capability; the lookup's default and the four
+  direct constructions build it through one constructor reading the default store's capability for that checkout.
+- F6 (minor) — Task 2.9 places designation and minting in an arm that runs only when init has an identity. Action,
+  fix: designation runs whatever the identity; with no identity, init designates, mints nothing, and reports the
+  project ID unminted, with a test.
+- F7 (minor) — Task 2.10's dual-form schema leaves § 13.3's "suffixed-branch check" enforcement unbuilt. Action, fix:
+  spec § 13.3 drops the schema-check clause, and § 10.1's reason is reworded.
+- F8 (minor) — Task 3.5 relies on Task 2.1 to confirm something Task 2.1 never checks, and leaves the expected result
+  open. Action, fix: the dependency goes; done when the test keeps its per-file assertions and asserts the reader
+  returned an empty selection rather than `unavailable`.
+- F9 (minor) — Task 4.2.a says `migrate --import` "stays hidden", but today only its hidden parent hides it. Action,
+  fix: `--import` is hidden explicitly, and every other subcommand shows with its description.
+- F10 (minor) — Task 6.4.a's operation list contradicts the order it says it follows. Action, fix: each operation runs
+  where § 10 places it, `restore` only within § 11's abort.
+- F11 (minor) — The late-run perturbation aborts omit § 11's revert of the copy's deletion commit. Action, fix: Tasks
+  6.5.b and 6.5.c abort by § 11's steps, the revert included where the run reached the deletion commit.
+
+Corrections made while grounding the fixes:
+- F2: the runbook keeps `integrate-work-unit.md`'s Steps 1 to 7 and Step 9's push, the window replacing Steps 8, 10,
+  and 11.
+- F3: the test-first case names `arc update`'s not-a-repository message (`e2e/update.e2e.test.ts`).
+- F5: a test-first case for the member lookup's default source.
+- F6: spec § 4.7 states the no-identity outcome.
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings:
+if the artifact holds up, say that plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the
+artifact is correct, complete, or cleared. Include it only where the absence of a finding
+is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result.
+Do not decide loop state, continuation, or authorization.
+
+Return exactly this report shape:
+```yaml
+findings:
+  - title:      # one line
+    severity:   # critical | major | minor
+    locus:      # the specific passage, file, symbol, or diff region at issue
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently
+    fails:      # supplied rubric item it fails, in the review's terms; none with its reason
+
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+
+verdict:        # one line naming the scope and the runner (author | separation-failure | independent) by
+                # source-grounding's rule, and any session files you loaded yourself
+```
+
+For each finding, include source-grounded evidence. The primary will verify every
+finding against source before acting on it.

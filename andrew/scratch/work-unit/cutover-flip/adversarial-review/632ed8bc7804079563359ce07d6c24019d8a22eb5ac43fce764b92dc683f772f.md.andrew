@@ -1,0 +1,167 @@
+```yaml
+findings:
+  - title: Tasks 5.1 and 5.6.c pick the errata fallback by whether projection-team-scale has landed at Phase 5, but spec § 1.3 keys it to the window, and no task covers that unit landing in between
+    severity: major
+    locus: /home/andrew/dev/repos/github.com/andrewRCr/arc-framework.cutover-flip/.arc/active/tasks-cutover-flip.md Task 5.1 (lines 800-804) and Task 5.6.c (lines 931-934)
+    evidence: >-
+      Spec /home/andrew/dev/repos/github.com/andrewRCr/arc-framework.cutover-flip/.arc/active/spec-cutover-flip.md:207-209
+      says the in-place fallback applies "If the unit has not landed by the window", and is then "amended when it lands".
+      § 8.12 (lines 1056-1057) makes `arc edit` the default. The projection-team-scale spec
+      (`git show origin/plan/projection-team-scale:.arc/active/spec-projection-team-scale.md`) says at lines 8 and 163
+      that it lands before the flip. Line 106 makes rewriting the errata convention onto `arc edit` a non-goal that "the
+      flip's workflow rewrite does". That branch holds only its spec commit (9d1ad8b437). The task list names
+      team-scale only at lines 800, 802 and 934; the notes name it only at line 77, for marking criteria. Task 6.1
+      re-checks only the window tooling. Landing-notes step 3 re-runs Stage 2 only "where ... the rewritten workflows
+      changed", and nothing changes them. strategy-task-list-formatting.md § Revision Numbering makes `[x]` terminal,
+      with execution resuming at the first open parent.
+    rationale: >-
+      If team-scale lands after Phase 5 but before the window, which both specs expect, three things follow. The flip
+      lands errata text for editing archived files in place, while its first materialization lays the archive
+      read-only. The § 1.3 re-check never runs. No Stage 2 re-run is triggered. Implementers will also split on Task
+      5.1: one leaves it open and blocks Phase 5 until team-scale lands; another closes it on the "until it lands"
+      branch, after which no task carries the amendment.
+    fails: >-
+      task-audit ordering/dependency risk and missing acceptance criteria (Task 5.1); gate question: the § 1.3 / § 8.12
+      design element is not carried for a landing between Phase 5 and the window.
+
+  - title: Task 1.6's list of remedies to rewrite leaves out `arc review adversarial record`, whose in-repo remedy points to a pass-record binding the rewrite removes
+    severity: minor
+    locus: /home/andrew/dev/repos/github.com/andrewRCr/arc-framework.cutover-flip/.arc/active/tasks-cutover-flip.md Task 1.6, second bullet (lines 172-189)
+    evidence: >-
+      /home/andrew/dev/repos/github.com/andrewRCr/arc-framework.cutover-flip/packages/arc-framework/src/scripts/review-gate/runtime/adversarial-record-command.ts:23-30:
+      on the in-repo store `recordApprovedAdversarialPass` refuses `unsupported`, with the remedy "Keep this approved
+      pass in ... work unit `X`'s ADVERSARIAL-PASSES.md until off-branch state is enabled." Tasks 5.3.c and 5.6.d
+      rewrite the text that defines that file (planning-review's pass record and adversarial-review § Pass record) onto
+      `arc review adversarial record`. The list does include `route`, whose remedy points to a method binding in the
+      same way ('Use route-discovered-work, "Binding: carrying out outcomes"...',
+      /home/andrew/dev/repos/github.com/andrewRCr/arc-framework.cutover-flip/packages/arc-framework/src/commands/store-command-support.ts:31).
+      By its own criteria ("to a method's binding the rewrite changes") this remedy belongs on the list.
+    rationale: >-
+      After Phase 5, a flip session that records a pass is told to keep it in a file whose location and format the
+      rewritten shipped text no longer describes. Graded minor because Task 1.6's inventory step is general and never
+      calls its list complete, and Task 5.12 re-runs the inventory.
+    fails: source-grounding propagation (the enumerated list misses a governed site); task-audit scope ambiguity.
+
+  - title: A spawned e2e case runs the CLI over the live checkout, but neither § 7.2's list nor Task 3.6's search covers it
+    severity: minor
+    locus: spec § 7.2 "Tests run over this checkout" (spec line 684-685); Task 3.3.c (tasks line 627); Task 3.6 search terms (tasks lines 684-687)
+    evidence: >-
+      /home/andrew/dev/repos/github.com/andrewRCr/arc-framework.cutover-flip/packages/arc-framework/__tests__/e2e/run-cli.e2e.test.ts:166-173
+      calls `runCli(["integrate"])` with no cwd. helpers/run-cli.ts:26 says the cwd "Defaults to the parent's cwd",
+      which is the package directory inside this checkout. Bare `integrate` has its own action (cli.ts:603-607), so the
+      root preAction hook runs and composes the default over process.cwd()
+      (/home/andrew/dev/repos/github.com/andrewRCr/arc-framework.cutover-flip/packages/arc-framework/src/lib/store/projection/command-hooks.ts:22-30,
+      40-45). A scan of the `runCli` calls found no other non-help spawn without a cwd. This was traced, not run;
+      there is at least this one.
+    rationale: >-
+      Once Task 3.6 removes the spawn helpers' default override, this spawn on the flip branch meets Task 2.2's
+      tracked-state refusal, since `integrate` is not a hook command, and its stderr assertions fail. After the flip it
+      starts the projection in the live checkout of whoever runs the suite. § 7.2 handles exactly this case for
+      handoff-write-store by binding a temporary repository. Task 3.6 searches for "spawned commands over a
+      tracked-state fixture", which a spawn over the live checkout is not. Not critical: CI at Task 3.7 surfaces the
+      failure, and no repository state is damaged.
+    fails: source-grounding propagation (incomplete list of tests run over this checkout); task-audit test strategy gap.
+
+  - title: Task 2.9 says designation comes before init's "first store read", but the root hook reads the store before init's action runs
+    severity: minor
+    locus: /home/andrew/dev/repos/github.com/andrewRCr/arc-framework.cutover-flip/.arc/active/tasks-cutover-flip.md Task 2.9 third bullet (lines 387-391); spec § 4.7 (lines 486-490)
+    evidence: >-
+      Every command's preAction hook (`registerProjectionHooks`, command-hooks.ts:22-30) runs `startProjection`, then
+      `startUnderLease`. That calls `input.store.version()` before the command's action
+      (/home/andrew/dev/repos/github.com/andrewRCr/arc-framework.cutover-flip/packages/arc-framework/src/lib/store/projection/engine-start.ts:39).
+      At HEAD the early read does no harm. `readRefRepository` "never create[s] a repository" (lib/store/ref/repository.ts:13-19).
+      `writeRefRepository` re-reads the designation at write time (repository.ts:56-75). So the test "a designated
+      init ... creates no `<commonDir>/arc/store`" can pass.
+    rationale: >-
+      Read literally, "before init's first store read" cannot hold, and an implementer may try to move designation
+      ahead of the root hook. It should say "first store write", or the first read inside init's own action. This
+      holds at HEAD only: projection-worktrees rewrites that start path (Task 2.1 re-reads it).
+    fails: source-grounding behavior check (claim mis-stated); task-audit scope ambiguity.
+
+  - title: Spec § 7.1 says verify-integrity's real-installed-tree case changes, but Task 3.1.b keeps it, as the source supports, without amending the spec
+    severity: minor
+    locus: Task 3.1.b (tasks lines 570-574) against spec § 7.1 third bullet (spec lines 656-657); Success Criteria "Each § 7 entry is changed" (tasks line 1264)
+    evidence: >-
+      /home/andrew/dev/repos/github.com/andrewRCr/arc-framework.cutover-flip/packages/arc-framework/__tests__/integration/scripts/verify-integrity.test.ts:355-366
+      checks only the File Structure section: "PASS  Process task loop" is present and there is no "ERROR". The ROADMAP
+      presence check is
+      /home/andrew/dev/repos/github.com/andrewRCr/arc-framework.cutover-flip/.arc/system/.internal/scripts/verify-integrity.sh:118,
+      which Task 3.1.b removes. The case therefore passes unchanged.
+    rationale: >-
+      The task corrects toward the code, but spec § 7.1 still says the case changes. Verification then meets "Each § 7
+      entry is changed" for an entry the plan deliberately leaves alone. Amend § 7.1, or record the case as kept.
+    fails: source-grounding (upstream claim false at source; the correction toward the code never reaches the spec).
+
+  - title: Nothing tells a flip session that meets the tracked-state refusal in its own checkout to restore the override rather than follow the remedy
+    severity: minor
+    locus: /home/andrew/dev/repos/github.com/andrewRCr/arc-framework.cutover-flip/.arc/active/notes-cutover-flip.md § The flip's checkout (lines 39-53); Task 3.3.a (tasks lines 616-617); Phase 5 design decision (tasks lines 793-796)
+    evidence: >-
+      Notes lines 45-47 call the refusal "the backstop when a command runs without it ... its remedy never names the
+      override." Task 1.1.c's remedy (tasks lines 65-67) depends on the registry. With it absent, the remedy gives both
+      routes and the deciding fact; before the window, `origin`'s `main` still tracks state, so it resolves to "an
+      import from the pre-flip build". With it present (after the import, before the deletion commit), it says to
+      delete tracked state and merge `main`. Phase 5's design decision tells flip sessions to take "the pre-flip step a
+      refusal names". The override's only mechanism is an `env` entry in the untracked `.claude/settings.local.json`,
+      which today holds no `env` key.
+    rationale: >-
+      A flip session whose override lapsed, or whose settings change has not taken effect, would be steered toward an
+      irreversible public import or an early deletion and merge. One sentence in the notes, cited from Task 3.3.a,
+      fixes it: in the flip's checkout, restore the override and retry, and never take that remedy there.
+    fails: task-audit unexposed assumption (that a flip session recognizes the refusal as a lapsed override).
+
+  - title: The spec intro names the hidden store subcommand `review-root-repair`; the CLI registers it as `repair-review-roots`
+    severity: minor
+    locus: /home/andrew/dev/repos/github.com/andrewRCr/arc-framework.cutover-flip/.arc/active/spec-cutover-flip.md lines 25-26
+    evidence: >-
+      /home/andrew/dev/repos/github.com/andrewRCr/arc-framework.cutover-flip/packages/arc-framework/src/cli.ts:271
+      registers `storeCmd.command("repair-review-roots")`. The only production `createRefStore` caller is
+      commands/store-review-root-repair.ts:49. Task 4.2.a uses the correct name.
+    rationale: Wrong symbol name in the upstream chain; true in substance.
+    fails: source-grounding (mis-stated symbol in the upstream chain).
+
+withstood:
+  - >-
+    Task 1.2.b / spec § 3.1, "two in-checkout CLI steps": a full scan of ci.yml (every job, e2e, portability and
+    git-floor included) finds cli.ts run only at lines 291 and 444. run-ci-checks.mjs runs only the declared check
+    commands. `run-build.ts prepare` and `npm run setup` (check:install, esbuild rebuild, husky,
+    prepare-check-outputs) run no CLI. classify's `lane` is path-only, and `ARC_PLANNING_CLI` is unset there.
+  - >-
+    Task 2.2, hook commands under the skip: `mode: selection` checks cannot declare a gate (lib/checks/declaration.ts:39),
+    so no gate reads the selection. The commit-msg and check handlers compose no store. The reporter reads only
+    capabilities. check-foreign-writes.ts runs only over staged ACMR paths. `endProjection` returns early for a skip
+    (engine.ts:96-98).
+  - >-
+    Task 6.7's pass rule: a dispatched run has an empty `github.event.before`, so classify-change.sh `decide` falls
+    back to heavy, and every tier job admits `workflow_dispatch`. The forecast base is the merge-base with local
+    `main` (resolve-request.ts `automaticBase`, after CI's "Resolve local base branch" step), so the test tiers are
+    selected over the whole flip change. `ci-ok` runs only on `pull_request` (ci.yml:1290).
+  - >-
+    F4/R1-7/R2-4 (Task 1.6): the remedies are grounded. task-close.ts:99-100 holds the hand-mark remedy, and
+    `createTaskCloseOperations` (handlers/release/task-close.ts:20-27) refuses before committing through
+    `prepareTaskClose(..., { precommit: true })`. `runHandover`'s remedy ("edit Owner in the work unit's meta") names
+    a concrete step, and the later save remedy carries its commit.
+  - >-
+    F5/R1-8 (Task 2.5): the construction list is complete. It covers four production sites, the member lookup's
+    default (delivery-member-lookup.ts:123), and two test sites (delivery-linked-worktree.test.ts:219, 244).
+  - >-
+    R2-3 (landing-notes step 6): marking criteria by hand passes. `checkTaskListClose` pairs only parent and subtask
+    lines (line-pairing.ts), and `.arc/completed` is walked only in save mode (engine-start.ts:40), so `arc save`
+    persists the edit.
+  - >-
+    R1-1 (Task 2.9): `refWriteIdentityRefusal` refuses only person-owned writes (write-resolution.ts:186-195), and the
+    ref writers pass `actor` undefined when there is no identity.
+  - >-
+    F10 (Task 6.4.a): the operation names and `rehearse` match the window tooling spec's table
+    (origin/feat/cutover-window-tooling spec-cutover-window-tooling.md:184-195).
+  - Task 1.4's "about 85" against the notes' 93 is 85 test files plus 8 helpers, so the counts agree.
+
+verdict: >-
+  Gate: not yet ready to save as the plan. One major (Tasks 5.1 and 5.6.c key projection-team-scale's errata fallback
+  to Phase 5 rather than the window, leaving § 1.3 uncarried for a landing in between) needs a fix. Otherwise every
+  spec design element and success criterion is carried and the tasks are grounded and executable, with six minors to
+  carry. Scope: artifact (task list, spec, notes). Runner: independent. The brief's "Prior findings and fixes" block is
+  the loop's reviewer findings with their approved, applied actions. Source-grounding admits such a change account at
+  fold scope and requires the fix check to be independent, so the block is not author reasoning; the Owner may rule
+  otherwise. Session files loaded: none. I read only ~/.codex/AGENTS.md, per process rules, and the checkout's
+  untracked .claude/settings.json and settings.local.json, to ground the notes' override mechanism.
+```

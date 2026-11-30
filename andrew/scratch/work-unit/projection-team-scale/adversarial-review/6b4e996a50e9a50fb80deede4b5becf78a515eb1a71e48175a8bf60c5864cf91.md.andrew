@@ -1,0 +1,167 @@
+```yaml
+findings:
+  - title: The arc edit notice has no stated actor or key, so an opened file's notice and a mode-only re-lock can leave a corrected archived file without one
+    severity: minor
+    locus: >
+      Draft § An archived entry's states, "Read-only is a lay mode" (l.346–356: "Any other file under `completed/` is
+      laid read-only, its notice naming `arc edit`, unless the target worktree's entry for it is opened, when it is laid
+      writable"; "the callers pass the lay mode"); "The re-lock" (l.401–402: "Where the file is unchanged, `arc save`
+      re-checks it against its entry and lays it read-only"); settled item 2 (l.186–187, `arc edit` "changing no
+      content"); § D's amendments § 8.4, bullet 1 (l.257–259).
+    evidence: >
+      At 4ff0c8f0a7, the stamp notice comes only from `protectRenderedContent` (record-render.ts:65–70), which reads the
+      protection mark and nothing else. It runs inside the renderer before staging. The caller's mode reaches only
+      `stageRecordFile`'s `readOnly` (staging.ts:48) and the chmod (staging.ts:66–68), never the renderer. The draft's
+      mechanism has "the callers pass the lay mode" into that `readOnly`, which cannot produce a notice. The draft also
+      relies on the notice: Claude Code's Edit and Write write through 0444, so "of § 8.2's three layers only the notice
+      line reaches them before removal" (l.320–322). Every archived file at 4ff0c8f0a7 is Markdown (594 of 594), so every
+      one carries a stamp notice.
+    rationale: >
+      The draft never says where the `arc edit` notice is rendered, or whether it depends on the lay mode or on the edit
+      rights allowing the edit. Two builders split here. Builder A renders it for any archived record the rights allow, so
+      an opened file still carries it, and `arc edit` and an unchanged-file re-lock can just change the mode. Builder B
+      threads the lay mode into the renderer, so an ordinary command's read-back of an opened file restages it without
+      the notice. In B, if `arc save`'s unchanged-file re-lock only sets the mode, the file stays without a notice. That
+      is the usual path: settled item 2 has ordinary commands land the edit, so `arc save` usually finds the file
+      unchanged. The corrected files then lose the one layer that reaches agents, until a refresh happens to touch them.
+      No edit is lost, which keeps this minor.
+    fails: >
+      assess-draft-readiness divergence (the notice's key and the unchanged-file re-lock's method are unsettled);
+      source-grounding name-the-actor (no code is named for the notice the lay mode claims).
+
+  - title: The re-lock at a workflow-run arc save turns an agent's later edit to the same file into a silent forced edit, an unstated residual
+    severity: minor
+    locus: >
+      Settled item 2 (l.186–191, re-lock at `arc save`, chosen because "a re-lock between two saves of one correction
+      would turn the second into a forced edit"); § What `arc sync` takes over (l.322–323, "the `arc save` the flip's
+      workflows run at each increment and at handoff"); § The re-lock (l.395–406).
+    evidence: >
+      The flip draft at d547658a84, l.864–868 (H5), turns each state-only commit step into "a save per review increment,
+      at each approval gate's commit". Write-back § 8.2 (4ff0c8f0a7, l.1232–1234) records that Claude Code's Edit and
+      Write write through 0444 and leave the mode in place. A re-lock that only changes the mode leaves the content and
+      mtime as they were, so nothing prompts the agent to re-read the file.
+    rationale: >
+      Under D the re-lock comes at every increment's `arc save`, not only at the end of a correction. A correction that
+      runs past one approval gate has its next agent edit written through the read-only mode. That edit becomes a forced
+      edit that no `arc save` picks up. It surfaces only through the sync report (none under `manual`), a refresh, or a
+      removal, and the primary is never removed. Item 2 rejected this same failure for the first-command re-lock. At the
+      chosen point the draft neither handles it nor records it as accepted.
+    fails: design-audit failure modes (an edge the design creates is neither addressed nor recorded as accepted).
+
+  - title: D's criterion reads Windows medians by the superseded form of Success Criterion 4, dropping the clause that covers work run beneath the Git calls
+    severity: minor
+    locus: >
+      § The growth-relative scale criterion, l.442–444 ("Success criterion 4 reads each Windows median with its Git calls'
+      host time replaced by 42 ms a call") and l.451–452 (D's N "each Windows median with its Git calls' host time
+      replaced by 42 ms a call, as `projection-worktrees`' Success Criterion 4 reads").
+    evidence: >
+      At f2812900fb, spec-projection-worktrees.md SC 4 (l.1559–1563) subtracts "the amount by which its Git calls' time on
+      that host exceeds the longer of 42 ms a call ... and the projection's own work run beneath them, and never above its
+      measurement". The 2026-11-07 amendment (l.1775–1778) replaced the earlier reading, "exceeds 42 ms a call", with this
+      text. The start runs its walk beneath its Git calls (`Promise.allSettled([configuration, version, shared,
+      personal])`, engine-start.ts:43; spec § 15.3).
+    rationale: >
+      The draft's paraphrase is the reading SC 4 dropped. When the 60,000-file run's own work outlasts the Git calls, that
+      paraphrase subtracts host Git time that was not on the critical path. It under-counts that run by the host's Git
+      time less 42 ms, about 28 ms on the runner, which exceeds D's N of about 10 ms. An archive-proportional regression of
+      that size would pass. A spec writer who follows the draft's wording rather than SC 4 would build this weaker check.
+    fails: source-grounding behavior-grade (a sibling specification's rule is mis-stated; the stated reading is stale).
+
+  - title: The reason given for arc sync materializing in full misstates worktrees § 3.1, under which the next start rebuilds after a delete
+    severity: minor
+    locus: >
+      § What `arc sync` takes over, first bullet (l.312–319: an ordinary start "never notices an unmarked archive
+      partition gone"; the amendment acts "rather than deleting the partition and leaving the rebuild to a start that
+      would not read it").
+    evidence: >
+      spec-projection-worktrees.md at f2812900fb, l.562–564: after deleting a mismatched partition, "the header goes on
+      naming a missing partition: the next start rebuilds, the removal check answers `unobservable`". Task 1.2
+      (tasks-projection-worktrees.md at f2812900fb, l.91) has every read check that each partition the header names is
+      present. A start therefore detects a deleted partition without reading it. Only a mismatched partition goes unseen
+      when it is unmarked.
+    rationale: >
+      The decision still works, and it has a real benefit the draft does not name. Once the partition is deleted, a
+      start's presence check would rebuild without reading it, but the removal check answers `unobservable` until some
+      command in that checkout rebuilds. Materializing in full makes `arc sync` alone enough for the remedy it prints. The
+      spec's Alternatives would carry the false premise instead, along with "gone" where the case is a mismatch.
+    fails: source-grounding behavior-grade (a false claim about a sibling specification; the decision does not depend on it).
+
+  - title: The ADR-035 amendment says an archived correction "persists at arc save", but under D ordinary commands take an opened file's edit in
+    severity: minor
+    locus: >
+      § D and ADR-035, proposed text (l.470–473: "...which makes it writable in that worktree under the same edit rights,
+      and persists at `arc save`, which lays it read-only again").
+    evidence: >
+      Settled item 2 (l.187–188): "Ordinary commands take an opened file's edit in without re-locking it". § An archived
+      entry's states (l.383): every command's start "checks each opened entry and takes its edit in". Shipped § 8.4
+      (spec-projection-write-back.md at 4ff0c8f0a7, l.1261–1262) uses "persists" for the take-in. ADR-035 item 6 (l.113–114)
+      says "edits persist at firing points".
+    rationale: >
+      The amendment is the durable record of D's contract, and the draft says it should read independently of any work
+      unit. As written, it tells a reader that an opened correction reaches the store only at `arc save`. That was the
+      pre-D behaviour, which D changes. The accurate reading is that the correction persists at the next command and
+      `arc save` lays the file read-only again.
+    fails: source-grounding propagation (a settled rule restated wrongly in a delivered artifact); coherence.
+
+withstood:
+  - >
+    The lay mode is separate from rights, as the draft says. `stageRecordFile` takes `rendered.result.protected ??
+    input.readOnly` (staging.ts:48). Its three callers pass `entry.protected` (read-back.ts:42, checkout-drawing.ts:27,
+    replace-guard.ts:131), which `renderedEntry` copies from the rendering (swap.ts:171–176). The only other reader of
+    `entry.protected` is selection.ts:19, which already excludes `completed/` (selection.ts:20). Keeping
+    `workUnitRights`' `completed` → `editable` (rights.ts:58) keeps the refresh and opened-file take-ins unrefused.
+  - >
+    The opened mark survives adoption. `recordAdoptionAcceptance` (adoption-read-back.ts:18) and
+    `attachExistingProjectionFile` (adoption-existing.ts:12) build fresh entries and are named as carriers. `refuse`
+    spreads the prior ownerless entry (adoption.ts:123), and `OwnerlessEntrySchema.refused` is required today
+    (index-schema.ts:108), which the draft names.
+  - >
+    Save-only sites in source: engine-start.ts:40 (walk), :79 (swept recoveries), engine-files.ts:43 (adoption retries),
+    save-changed.ts `clearAcceptedMarks`, refusal-mark.ts:7 (its `state-unresolvable` remedy names `arc save`, which still
+    writes back opened and refused entries over the history retry, engine.ts:89–91). Each is addressed. A grep of
+    `.arc/completed` across src found no other special case bearing on D.
+  - >
+    The re-lock's outcome set matches `TakeInResult` (take-in-port.ts:41–48) and the guard's `unreplaced` causes
+    (replace-guard.ts:43–58). The `sendFile` branch for a root that is not writable (engine-files.ts:115–121) is named.
+    The clash drawing at `arc save` follows the mode, and the outcome set keeps the file writable while opened.
+  - >
+    D's criterion isolates D. A no-change `arc save` is the start, `saveProjectionChanges` and `store.version()`
+    (save.ts, save-changed.ts). Archived records live under the single `refs/arc/archive` ref (manifest.ts:48), so
+    `version()`'s ref listing does not grow with the archive.
+  - >
+    The workflow hand-edit claim holds in practice. A sweep of `.arc/system` workflows, methods, skills, rules and
+    templates at 4ff0c8f0a7 found archive-work-unit's errata convention. It also found references in integrate, deactivate,
+    park and promote, all driven by verbs. The one other conditional remediation is verify-arc-integrity § Meta Files: an
+    added H1 or closing `---`, offered as a fix by its Agent Role step 4, which asks before changing anything. All 152
+    archived metas at 4ff0c8f0a7 carry both anchors, so that remediation does not fire under `completed/`.
+  - >
+    The naming rationale holds (`unlockFirst`, missing-worktree-folders.ts:41–43; `manualHuskCleanup`, cleanup.ts:145–149;
+    the unlock step, worktree-removal.ts:91–96; `arc editor`, cli.ts:1849). So do the corrections to the held text
+    (seam-lifecycle § 8.7, l.1166–1173; reopen refusing a merged PR; amend-design not touching `completed/`). So does
+    handoff's `manual` skip of `arc sync` (session-handoff.md l.38, 560).
+  - >
+    The seams and the cohort record match. The worktrees § 3.1, § 15.3, § 15.5, § 16.2 and § 16.3 summaries and the
+    quoted seams statement match f2812900fb. Task 1.2 currently has `arc save` load every `completed/` group, which the
+    § 3.1 amendment in the carry list undoes. The cohort record's exposure for this member and the flip's edge agree with
+    the draft.
+  - >
+    The cost figures are consistent. About 255 entries a quarter at 8–12 µs gives 2–3 ms for one person and 3–5 ms at
+    fifty with a thirtieth in view. The 210 ms one-person `arc save` is consistent with Spike 4's model (about 50 µs per
+    archived file, from the T=50 narrow row's 122 ms against 56 ms).
+  - >
+    Readiness criteria 3 and 4 clear. There is no Inbound Buffer section. Every settled decision carries an allowed
+    disposition. ADR-035 is Accepted, and its four "refines item N" amendments are precedent for a Tier 2 amendment.
+    F10 is carried to the spec as approved. FC7's relay and the USER-INBOX routings cannot be read here; that limits
+    this check and is not a finding.
+
+verdict: >
+  Formalization-ready. There is no critical or major finding: the read-only lay, `arc edit`'s reach, the opened mark's
+  read, `arc save`'s walk and re-lock, what `arc sync` takes over, and the removal paths each hold at source, with no
+  material divergence left. Five minor findings remain: the notice's key and the method of the unchanged-file re-lock,
+  the re-lock residual at a workflow-run save, a stale reading of SC 4 in the criterion, a misstated reason for the sync
+  remedy, and the ADR text's "persists at arc save". Scope: artifact. Runner: independent. Session files loaded: only
+  the three review reports the prompt names (566378a5…, cfa74182…, e2ff48f3…). Code and shipped specifications were read
+  at 4ff0c8f0a7 (origin/main now resolves to d1bbe62842, with no diff in the paths read), and worktrees artifacts at
+  f2812900fb. Sources were extracted to the session scratchpad with git archive and git show; nothing in the checkout
+  was written.
+```

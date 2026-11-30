@@ -1,0 +1,114 @@
+```yaml
+findings:
+  - title: D6 says the strategy capture asks for a cut rather than retirement, but the capture offers either
+    severity: minor
+    locus: draft-cutover-notes-removal.md D6 (lines 231-234, "so the capture asks that it be cut to what survives rather than retired whole"); the capture "Retire or rewrite `strategy-user-notes-concurrency.md` once notes sync is gone" (primary checkout, .arc/user/andrew/USER-INBOX.md:2288-2303)
+    evidence: >-
+      The capture's _Approach_ reads "retire it with its index entry, or cut it to what survives the notes removal".
+      Its _Observation_ says the notes removal deletes everything the strategy governs "except the notes lock". It
+      never says the strategy governs that lock, and it does not prefer a cut. The strategy
+      (.arc/reference/strategies/project/strategy-user-notes-concurrency.md) is `[invariant]` (line 5). Its Shared
+      State and Lock-Serialized rules (lines 21 and 25-46, including the stale-lock break at 44) govern `.notes.lock`.
+      D3 keeps that lock live for `runStoreUserReferenceReconcileCommand` (src/handlers/user-reference-store.ts:22 at
+      2cd07bb283).
+    rationale: >-
+      The pass-1 repair rests on something the capture does not say. `cutover-documentation` acts on the capture, and
+      the capture lets it retire the strategy whole. That would leave the live lock D3 keeps with no written
+      discipline. The draft's account and the capture it routed disagree.
+    fails: source-grounding reach (a claim about another artifact that the artifact does not support); design-audit system coherence (minor)
+
+  - title: D3 sends the notes-lock replacement to a capture "with no home yet", but the program register already gives that move to `sync-primitive-discipline`
+    severity: minor
+    locus: D3 (lines 179-181, "nothing else retires it, so the move and the lock's misleading name go to a capture with no home yet"); Inbound row "Move the notes lock's callers, then delete it" (line 530); the capture "Replace or rename the notes lock the personal-reference reconcile still takes" (USER-INBOX.md:2263-2286, _Sequencing_)
+    evidence: >-
+      The register's preamble says each row names "the member or stub whose draft holds it"
+      (.arc/backlog/planned/state-storage/cohort-state-storage.md:273). Row 318, "The notes lock serializes one machine
+      only…", has the holder `sync-primitive-discipline`. Its fate: "the lock also serializes the inbox verbs, Errand
+      origin-entry edits, and reference reconcile; that role moves to the contract's per-ref write serialization".
+      Line 423 lists "All surviving inbox, origin-entry, and reference-reconcile writers on per-ref serialization" as
+      unproved in its owning draft. `.arc/backlog/planned/sync-primitive-discipline/` exists (I found it but did not
+      read it; it is not a named path). At 2cd07bb283, no flip spec or task moves `user-reference-store.ts` off
+      `getNotesLockPath`. Spec line 260 only records that the override goes inert. So the gap is not an unrecorded
+      flip assumption.
+    rationale: >-
+      D3's decision to keep the lock in place still stands. Its reason ("nothing else retires it") and its routing ("no
+      home yet") contradict the upstream register, which names a holder for exactly this move: putting the reference
+      reconcile on per-ref serialization. Treating the capture as homeless invites a second home for an obligation the
+      register has already placed. D3's `temporary` ADR disposition also depends on that successor.
+    fails: source-grounding propagation (an upstream-chain register row the claim governs was not reached)
+
+  - title: Departures from the register's named survivors, and the open row this unit takes over, are not written back to the register records
+    severity: minor
+    locus: § Scope What goes (line 343, `resolveCurrentWuName`); § Survivors (lines 421-423, `CrossWuShape` stays only until its last caller); Inbound #17 row (line 527); Unknowns § 17.2 bullet (lines 488-490, "it takes that row's remaining share")
+    evidence: >-
+      cohort-state-storage.md:303 (Notes-specific sync) says the entry parser "with its supporting contracts
+      (`CrossWuShape` in `lib/user-sync/types.ts`; …), the inbox writer and execution offers, and
+      `resolveCurrentWuName` survive". The share at cohort-storage-cutover.md:127 reads "while preserving the named
+      survivors", and :98 says "The register's fates and both cohorts' closeout criteria are unchanged". Row :135
+      (current-work-unit reconciliation and stale-worktree sweep slots) still says "None in this row's fate; proposed
+      flip closure", yet the draft takes over that row's remaining share. The draft never cites cohort-state-storage.md.
+      The decisions themselves hold at source. Every caller of `resolveCurrentWuName` is notes code
+      (src/handlers/user.ts:625,680,1055; handlers/user-sync.ts:333,369; commands/user/save-load.ts:121,293;
+      sync-status.ts:83,135,310).
+    rationale: >-
+      At closeout, row 303 is checked against a fate that says both symbols survive, and row 135 records no later share
+      at all. Without a recorded register amendment, the delivered tree contradicts those records. The fix is
+      bookkeeping, not design.
+    fails: source-grounding propagation (upstream register rows that the decisions change are not reached)
+
+  - title: Deleting `composeCombinedPrompt` leaves the session-init envelope's `recommendedCombinedPrompt` field undecided
+    severity: minor
+    locus: § Scope What goes, session-init bullet (lines 362-363); § Scope Rules "A pure deletion" (lines 301-303); Unknowns Task 3.3 bullet (the named callers of `compileNotesSync`)
+    evidence: >-
+      At 2cd07bb283, `composeCombinedPrompt` (src/lib/session-init/recommended-action.ts:660) is the field's only
+      producer: it is assigned at :704 and passed through at commands/status/run.ts:557, and run.ts:716 sets it to null.
+      The session-init view schema requires the field as `z.string().nullable()` (commands/status/schema.ts:352) and
+      refines it (:382-384). Its one reader is the agenda's `combineSyncOffers` (commands/agenda/combine.ts:20, called
+      from prefix.ts:58). The Unknowns name `prefix.ts` and `sync-state.ts` as callers of `compileNotesSync`, but not
+      `reads.ts:103` or `combine.ts`. The draft settles the handoff `user` slot explicitly (kept, always null), but
+      says nothing about this field.
+    rationale: >-
+      After this unit the field is always null. Under "pure deletion", one engineer removes it from the envelope
+      schema, its refinement and the agenda reader. Another keeps a required, permanently null field, because the Rules
+      allow only the removals D1, D5 and D9 name. The difference is small but visible in the envelope's shape.
+    fails: assess-draft-readiness criterion 1 (a needs-detail particular left open); source-grounding propagation
+
+  - title: The pure-deletion rule's exceptions leave out D4, which changes how live survivors behave
+    severity: minor
+    locus: § Scope Rules "A pure deletion" (lines 301-303, "apart from the dormant arms D1 cuts and the user-visible removals D1, D5, and D9 name"); D4 (lines 187-195)
+    evidence: >-
+      The live store's default ports (src/lib/store/default-ports.ts:11,38) and the projection engine ports
+      (src/lib/store/projection/engine-ports.ts:6,40) call the wrappers (src/lib/user-sync/sync-state.ts:133-146). The
+      wrappers adopt a checkout-local `.machine-id` or `.sync-state.json` ID before minting a new one. After D4, a clone
+      that has only a legacy ID mints a new ID; D4's own assumption (lines 496-497) says as much. D4 also says the
+      pre-public posture "removes" the reader. DEV-RULES.PROJECT.md:124-127 forbids adding readers and allows changing
+      them in place. It permits the removal; it does not require it.
+    rationale: >-
+      This is a coherence problem only. D4 is explicit and grounded, so the build would not diverge. But the rule reads
+      as exhaustive and, taken literally, forbids a change the draft makes elsewhere, and a spec copying it would carry
+      the contradiction.
+    fails: design-audit system coherence (minor rationale residue); source-grounding (true in substance, misstated)
+
+withstood:
+  - "D1's list of dormant hosts is complete at source. Every outside caller of the notes runners (`runUserSave`, `runUserLoad`, `runUserFetch`, `pushNotesWithReconcile`, `reconcileNotesPush`, `runUserSessionInitStatus`, `runUserStatus`, `runUserRenameWorkspace`, `reconcileRetiredSubdirsStandalone`) is one of the hosts D1 names, D9's `handleCompositeStatus`, or a removed `arc user` handler. Nothing on the import path calls the in-repo `pull` or `push`, and once the store is imported the in-repo backend refuses both (src/lib/store/in-repo/backend.ts:39-40)."
+  - "`-y` is inert outside the notes leg. Its only reader is the notes push question (src/handlers/sync.ts:769). The state leg's designation site declares no `--yes` (src/prompts/sync-store-designation.ts). No shipped workflow, hook or script runs `arc sync -y`. The test invocations (for example __tests__/e2e/materializing-fetch.e2e.test.ts:108) fall under the Tests rule."
+  - "D1's rename move needs no design. The ratchet suppressions in save-load.ts come from line 46 (the `completed-index.js` import) and lines 1151-1152 (a `meta-` literal), outside the moved lines 227-275. `reconcileRenameUserWorkspaceDirectory`'s module has no other importer."
+  - "D3's caller list matches source. `composeRefStorePorts` drops `locks` (src/lib/store/selection.ts:27-35), and flip spec line 260 says the override goes inert. The storage-contract D15 citation (spec-storage-contract.md:1783) is accurate."
+  - "D5's failure mode is benign. `readConfigSettings` iterates only known fields. `arc config validate` warns `Unknown key … (possible typo?)` and exits 1, which `verify-integrity.sh` reports as a warning, not an error."
+  - "D2's list of what the import reaches matches the import's notes imports at 2cd07bb283 exactly. The tracked-state spec's working copy carries the § Non-Goals and § 2.7 amendments and its HEAD does not, which the draft records with its fallback."
+  - "D7 and the ADR basis hold. The § 11.1 and § 13.2 rows of the ref-backend spec are cited accurately. At the flip's head, ADR-035's item-8 amendment deletes the moved ref after the window, together with the other notes leftovers; `origin/main` still reads \"archive tag\"."
+  - "D8 matches the live state: the local refs, `arc.notespush manual`, and origin holding only `refs/arc/user/andrew/errands`. Twelve checkouts hold `.sync-state.json`, the primary holds four backups, and the common directory holds `materialized-baseline.json`. The file list omits `.internal/notes-compaction-last-nudge.txt` (src/handlers/status/session-evidence.ts:62), `.sync-state.lock` and a checkout-local `.machine-id` (src/lib/user-sync/sync-state.ts:47-50), but no checkout holds any of them. Step 6 of flip § 10.6 does not touch `.internal/`, so the hand step is still needed. The store pushes and fetches only `personal` and `claims` under `refs/arc/user/<id>/` (src/lib/store/ref/push-listing.ts:80-81, fetch.ts:37), so the sync-state ref cannot reach origin after the flip."
+  - "D9 holds. `handleCompositeStatus` calls `runUserStatus` without `remoteSyncEnabled`, so the section carries no worktree probe and every field in it is notes state. No `arc status` option reads only that section."
+  - "The shipped `arc/` tree at 2cd07bb283 has no workflow, hook or skill that runs a removed subcommand or reads a removed slot, key, `recommendedCombinedPrompt` or `arc sync -y`. The only hits are comments in the template and shipped strategy prose (strategy-session-operations.md, strategy-team-coordination.md, strategy-configurability-architecture.md), which D6's doctrine exemption leaves to `cutover-documentation`."
+  - "Proportionality: the design adds no mechanism. Deleting the dormant legs early (D1) is justified by when the renames sweep runs, and dropping the section (D9) is the least elaborate credible option."
+
+verdict: >-
+  Formalization-ready against the gate. There is no critical or major finding, and none of the five minor needs-detail
+  items reopens design: D6's account of the capture, D3's routing against register row 318, the departures not written
+  back to the register, the `recommendedCombinedPrompt` field, and the pure-deletion rule's omission of D4. Runner:
+  independent. The brief supplied the prior findings and the account of applied fixes. I read the two prior reports it
+  names and the two USER-INBOX entries it names, and I listed each checkout's `.arc/user/andrew/.internal/` and
+  `.git/arc/user/andrew/.internal/`. I read the flip's head through a read-only `git archive` extraction in my session
+  scratchpad. I loaded no session files. Not verified: `cutover-tracked-state-removal`'s Task 2.2.a (its untracked
+  task list is not a named path) and `sync-primitive-discipline`'s draft (found, not read).
+```

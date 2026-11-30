@@ -1,0 +1,84 @@
+findings:
+  - title: The proposed Errand ADR misses two observable outcomes under partial protection
+    severity: major
+    locus: "§3, statement 6 and “Starting from an inbox”"
+    evidence: "At 39fc82b396, `prepareErrandAdoption` in `packages/arc-framework/src/lib/inbox/errand-adoption.ts:35–44` skips moving the entry under partial protection but still prepares deletion of its queue reference. `handleErrandOpen`’s path in `src/handlers/errand.ts:675` calls `completePartialQueueDrop` after provisioning. On close, `removeInboxEntry` in `src/lib/inbox/removal.ts:22–35` reports an absent entry or retains one whose version changed. The shipped `run-errand.md:572–574` explicitly promises to preserve and report that edit."
+    rationale: "A reader could expect a queued entry to remain queued after starting it, or expect a successful close to empty the inbox. The ADR needs separate outcomes for the queue reference and the inbox entry, including what survives an intervening edit."
+    fails: "Spec-review binding completeness and source-grounding of the two-mode behavior required by Goal 4."
+
+  - title: Matching branch tips do not by themselves determine whether a close records a landing commit
+    severity: major
+    locus: "§3, “Closing and abandoning,” lines 149–153"
+    evidence: "At 39fc82b396, `resolveCloseChangeRequest` in `packages/arc-framework/src/lib/errand/close-runtime.ts:290–311` takes the retained change-request path first for an `awaiting-merge` Errand. Only the later path at lines 322–329 uses equality with the local and remote base. `readCloseLandingCommit` in `close-store-landing.ts:12–20` omits the capture for an `unchanged-base` target and uses the host’s merge commit for a merged target."
+    rationale: "A retained PR can have merged and all three tips can subsequently agree. The proposed sentence says that close records no commit. The ADR should distinguish the two proofs the close accepted so readers can interpret the archive correctly."
+    fails: "Source-grounding of a behavior the new ADR must record."
+
+  - title: The ADR table treats a change in who may write as a mechanism clarification
+    severity: major
+    locus: "§4, rule 2 and the ADR-035 item 7 row at line 221"
+    evidence: "ADR-035’s 2026-09-29 amendment at lines 227–233 reserves meta and task-list writes to the unit’s checkout and inbound removals to the owner’s sessions. At 39fc82b396, `workUnitRights` in `packages/arc-framework/src/lib/store/projection/rights.ts:57–63` grants edits to regular backlog Planning files before testing the owner. `mayRemoveEntry` in `src/lib/inbox/admission.ts:36–40` exempts backlog placement from the owner restriction. ADR-040 and `strategy-adr-methodology.md` § Tier 3 require supersession when the decision itself changes."
+    rationale: "Whether another person may edit a stub or remove its routed entry is an authority decision. Rule 2 would leave the original restriction Accepted with no superseding decision named. Separate that change from the row’s factual corrections and identify the record that decides the new boundary, or use §4’s Owner route."
+    fails: "Design-audit system coherence and Goal 3’s requirement to identify what decides in place of a contradicted Accepted decision."
+
+  - title: Deferring the notes strategy leaves an unusable recovery instruction live after cutover
+    severity: major
+    locus: "§5, the deferral of `strategy-user-notes-concurrency.md` until notes removal"
+    evidence: "The project strategy at lines 65–72 presents `arc user push --force` as an available recovery action. At 39fc82b396, `runUserPush` in `packages/arc-framework/src/commands/user/push-fetch.ts:68–85` calls `refuseWriteIfStoreImported` before testing `force`. The guard in `src/lib/store/store-imported.ts:101–108` refuses the operation on the imported repository. The notes-removal specification’s D3 separately identifies the live notes-lock caller that survives removal."
+    rationale: "An operator following the strategy between the two landings gets a refusal. Keeping the lock discipline has a source-backed purpose. Instructions for publishing retired notes already need correction at the flip, regardless of when their implementation is deleted."
+    fails: "Design-audit mechanism validity and Goal 5’s requirement that the documentation hold on either side of removal."
+
+  - title: The blanket exclusion of briefs and templates rests on a false cutover premise
+    severity: major
+    locus: "Introduction lines 13–17, Non-Goals lines 45–46, and §1’s inventory boundary"
+    evidence: "At 39fc82b396, the shipped `AGENT-BRIEF.ARC.md:36` still defines every work unit as having one branch and one PR. The same ref’s `planning/init-work-unit.md:48` starts a spawned unit detached, and `abandonmentSubject` in `packages/arc-framework/src/lib/work-unit/verbs/abandon-store.ts:64–68` permits abandonment during Planning. The RFC itself corrects this definition in ADR-019 and ADR-024. The shipped `template-contributing.md:54–69` likewise describes planning records as Git-ignored projections and then calls the contributor boundary ownership of tracked state."
+    rationale: "The final inventory can pass while the always-loaded vocabulary contradicts the amended ADRs and the contributor template contradicts itself. Name the affected passages or give them an explicit outstanding owner. The exclusion of ADR-014 does not resolve either passage."
+    fails: "Source-grounding propagation and spec-review coherence of the scope boundary."
+
+  - title: Substituting the handover command preserves the wrong order of operations
+    severity: major
+    locus: "§6, “Locus and handover,” lines 279–281"
+    evidence: "At 39fc82b396, `strategy-team-coordination.md:104–112` tells the outgoing developer to reassign ownership first and write the incoming developer’s context second. The shipped `session-handoff.md:79–91` writes the context into the work-unit meta, syncs it, then runs `arc handover` and `arc locus release`. `runHandover` in `packages/arc-framework/src/lib/work-unit/verbs/pause-handover.ts:103–117` changes the stored owner."
+    rationale: "Replacing the hand edit at step 1 still directs the outgoing developer to transfer ownership before recording the handoff. Bind the strategy rewrite to the sequence the workflow requires, including release of the outgoing checkout."
+    fails: "Spec-review binding completeness and design-audit system coherence."
+
+  - title: Flat layout also moves the checkout’s cohort-document copies
+    severity: major
+    locus: "§6, Per-Worktree Isolation, lines 253–259"
+    evidence: "At 39fc82b396, `addCurrentCohortCopies` in `packages/arc-framework/src/lib/store/projection/desired-cohorts.ts:36` passes `layoutActive` for each copy. `projectOwnActive` and the `cohort-copy` case in `src/lib/layout/projection.ts:47–49,88–89` therefore place it directly under `.arc/active/` in flat mode. `refresh-placement-availability.test.ts:56–79` checks that `cohort-group.md` reaches the new folder and disappears from the old one."
+    rationale: "The RFC distinguishes the work item’s files from the cohort copies, then says only the item moves. A flat-layout acceptance test built from that sentence would expect the wrong paths. Both the item and its cohort copies move together. The canonical cohort documents and the in-flight views keep their locations."
+    fails: "Source-grounding of the isolation acceptance condition used to close the register row."
+
+  - title: The rollout rules disagree about which work unit exercises the landing canary
+    severity: major
+    locus: "§2 lines 108–112 and Migration and rollout lines 374–378"
+    evidence: "§2 permits documentation to build before the archive change. The rollout section declares that the archive change lands first and rules documentation out as canary. The upstream documentation draft D5 retains the first-ready rule. At 39fc82b396, `spec-cutover-flip.md:1532–1536` makes the first post-window work unit the canary, whichever is ready first. `origin/feat/projection-team-scale`’s specification §1.4 also permits that change to land before the flip."
+    rationale: "If the archive change lands before the flip and documentation is the first work unit ready afterward, the archive is already read-only and documentation is still the canary. Archive behavior should depend on the installed capability. Canary duties should depend on actual post-window landing order."
+    fails: "Design-audit forward compatibility and spec-review coherence of the rollout contract."
+
+  - title: The removal handoffs lose the deadlines that make their ownership checkable
+    severity: major
+    locus: "§5 lines 239–247 and §8 lines 321–326"
+    evidence: "The upstream documentation draft D5 places the ADR-021 amendment before tracked-state-removal activation and the notes-strategy amendment before notes-removal task generation. The sibling specs still assign the work back to documentation. `origin/plan/cutover-tracked-state-removal`’s specification D10 does so for the recipe consequence, and `origin/plan/cutover-notes-removal`’s specification lines 95–98 and D6 do so for the strategy rewrite. The RFC says only to return an item to the Owner if its sibling does not take it."
+    rationale: "Both task lists can be generated against the current exclusions. Updating the cohort’s share afterward does not put the work into either list. Preserve the two decision points and distinguish a proposed transfer from an accepted amendment when recording what remains outstanding."
+    fails: "Spec-review binding completeness against the upstream chain and design-audit failure handling."
+
+  - title: The closing ADR read drops the shipped specifications as a check on implementation
+    severity: major
+    locus: "§4 lines 182 and 224–232"
+    evidence: "Upstream draft D4 requires both readers to judge each marked claim against landed code and shipped specifications. RFC §4 directs both to the landed code and §1’s concepts. The distinction matters in this artifact itself. Draft D3 records that the storage contract and the later seam-locus specification differ on abandoned Errands and identifies which design the implementation realizes."
+    rationale: "Two readers following the RFC can agree on what a function does while missing a discrepancy with the governing design. Restore the shipped-spec comparison and state how to surface a conflict before turning implementation behavior into an ADR."
+    fails: "Spec-review binding completeness and source-grounding’s requirement to check the general rule before adopting a code special case."
+
+  - title: Cancelling the check-document rename leaves a live instruction to perform it
+    severity: minor
+    locus: "§7, “The pending rename goes,” lines 299–305"
+    evidence: "The strategy itself carries a pending-rename notice. At 39fc82b396, `.arc/backlog/planned/knowledge-architecture/draft-knowledge-architecture.md:95–98` independently directs that same file to be renamed once the document-family decision settles. It cites the filename and the future action, without citing a removed principle or section."
+    rationale: "Removing the notice and redirecting section citations can satisfy the specified checks while leaving a later implementer instructed to rename the file. Include cancellation of that direction in the stored draft while preserving its separate family-design question."
+    fails: "Spec-review propagation of §7’s settled no-rename decision."
+
+withstood:
+  - "One shared store strategy is proportionate to the five consumers. The recipe and manifest can establish installation, and `framework-sync.test.ts:306–325` checks the installed-file total and recipe-derived membership. The RFC correctly calls for separately counting Framework-classified paths."
+  - "Promotion recovery is grounded in a specific write and recovery path. At 39fc82b396, `promote-store.ts` writes the expected-version role change before cutting the branch, then checks the receipt, history, created branch link, owner, and recorded cut on retry."
+  - "The backing-repository comment correctly distinguishes setting a pointer from moving existing state. `composeRefStorePorts` supplies the pointer reader at destination selection, while `handleStoreMigrate` invokes the explicit migration operation."
+
+verdict: "No. At artifact scope, the complete detailed RFC still needs corrections to Errand behavior, ADR authority, doctrine coverage, and landing order before it can support a complete and verifiable task list. Runner independent. No session files loaded."

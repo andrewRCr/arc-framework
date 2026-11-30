@@ -1,0 +1,71 @@
+You are performing one fresh adversarial-review pass.
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` carry that context; read them only at paths this prompt names.
+
+Rubric:
+- Closure: does each fix resolve its corresponding finding?
+- Behavioral grounding: source-ground the repair and its proof.
+- Propagation and completeness: check applicable callers, affected cases and test evidence.
+- New failure: did a repair introduce a defect?
+
+Artifacts (paths — read them directly before forming any finding):
+- Workdir /home/andrew/dev/repos/github.com/andrewRCr/arc-framework.projection-team-scale.
+- Compare 517371761211fe76f6efeae168a0badb733fca6f to e8b422a1771800153806520d896ffae991db0288. Read all changes between these exact Git commits and their complete affected artifacts. Review the changed behavior in its whole-artifact context. Limit the search frontier to this correction set.
+- Read .arc/active/spec-projection-team-scale.md and the unmarked task list at node_modules/.projection-team-scale-criteria-review/task-list.md. Follow inherited write-back and worktree references where they govern recovery.
+- Previous independent fix check with both approved findings: .arc/user/andrew/projection-team-scale/adversarial-review/685b7d12b1eeed7c056c68bf3a27202c01b9f6956b8d1ab39209926592c54992.md.
+- .arc/active/notes-projection-team-scale.md, sections Store-backed save recovery on 5173717612 and Late edits, archive adoption, and the Windows notice test. Use the scope of those measurements to judge the case-specific test budget. Exact new hosted CI and timing acceptance are tracked separately.
+
+Orientation (paths — read them directly before forming any finding):
+.arc/reference/briefs/AGENT-BRIEF.ARC.md
+.arc/reference/briefs/AGENT-BRIEF.PROJECT.md
+
+Read the complete current artifacts, their upstream chain, and the four-axis rubric.
+Derive the change from both kept versions of each touched artifact, then check the
+findings' approved actions and the listed corrections and other approved changes
+against that diff. Attack the change in its whole-artifact context for closure,
+grounding, propagation, completeness, and new failure. The change, not the account,
+is the search frontier. If kept versions are unavailable, scope from the account
+alone and state that limitation in the report.
+
+Prior findings and fixes:
+- Text recovery could treat a late revert after installation as already accepted: fix. Bind the accepted-input shortcut to the captured file observation and check interrupted installations on both sides of the link.
+- Archive adoption could resend accepted content after interruption: fix. Retain an opened adoption with its exact submission identity and original observation before submitting, recover its store receipt before attempting another adoption, and carry the original observation into guarded read-back.
+- Local observation is kept in the projection index outside the backend admission basis.
+- Windows hosted notice-case timeout: retain the existing repository setup, reconciliation, and assertions. Give just the Windows notice case a 60-second limit. Keep the other timeout values.
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings:
+if the artifact holds up, say that plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the
+artifact is correct, complete, or cleared. Include it only where the absence of a finding
+is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result.
+Do not decide loop state, continuation, or authorization. Do not use live offload or push;
+read source or use bounded read-only checks.
+
+Return exactly this report shape:
+findings:
+  - title:
+    severity: # critical | major | minor
+    locus:
+    evidence:
+    rationale:
+    fails:
+withstood:
+  - # region examined with no finding
+verdict: # one line beginning independent and describing the checked repairs and any timing limitation
+
+For each finding, include source-grounded evidence. The primary will verify every
+finding against source before acting on it.

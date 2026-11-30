@@ -1,0 +1,146 @@
+You are performing one fresh adversarial-review pass.
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` carry that context; read them only at paths this prompt names.
+
+Rubric:
+
+This is a fix check: an independent review of the changes landed in a `detailed` · RFC specification after its second
+and last review pass, at the create-spec finalization of a `Class: Heavy` work unit. Attack only what the changes
+altered, while reading the whole specification and its upstream chain for context. Four axes:
+
+- **Closure** — does each change resolve the finding it answers?
+- **Behavioral grounding** — `source-grounding` at `fold` scope (`.arc/system/methods/source-grounding.md`),
+  probe-backed: every claim the changes make about shipped code, tools, configuration, refs, or shipped rules holds at
+  the cited source.
+- **Propagation and completeness** — `source-grounding`'s sweep: every other place in the specification that states
+  a rule or list a change touched now agrees with it, and every reader, caller, or ref the change implies is covered.
+- **New failure** — did a change introduce a defect: a contradiction, a broken cross-reference, a lost commitment, an
+  over-broad rule that would sweep in something that must survive, or a dependence on planning history?
+
+The specification must stay readable on its own (spec-review's reader-independence check,
+`.arc/system/methods/spec-review.md`): it does not depend on planning history, register rows, or another work unit's
+numbered decisions, and an unshipped prerequisite is stated as an expected contract with its availability condition.
+
+Artifacts (paths — read them directly before forming any finding):
+
+Checkout root for this work unit: `/home/andrew/dev/repos/github.com/andrewRCr/arc-framework.cutover-notes-removal`
+
+- Kept versions of the one planning artifact the changes touched, under
+  `.arc/user/andrew/.internal/reviewed-versions/cutover-notes-removal/`:
+    - `d414e967cca38c1192edccd0dfa660a4fd6ae3f07e24bc2d997964a85e50553d.md` — the specification as the second pass
+      reviewed it;
+    - `5178328b25bdee9d4802307dabb2856a44d07e0fca99361782d08db5398ff3b7.md` — the specification after the changes,
+      identical to `.arc/active/spec-cutover-notes-removal.md`.
+- Upstream chain:
+    - `.arc/active/draft-cutover-notes-removal.md` (unchanged);
+    - `.arc/active/meta-cutover-notes-removal.md`;
+    - `.arc/backlog/planned/state-storage/storage-cutover/cohort-storage-cutover.md`;
+    - `.arc/backlog/planned/state-storage/cohort-state-storage.md`.
+- The prerequisite change (`cutover-flip`), not yet on `main`. Its checkout is
+  `/home/andrew/dev/repos/github.com/andrewRCr/arc-framework.cutover-flip`. The specification grounds its source claims
+  at that checkout's commit `8dcf8562e3`; the branch has moved on since, so read it only through Git at that commit,
+  for example `git -C <that checkout> show 8dcf8562e3:<path>` and
+  `git -C <that checkout> grep -n <pattern> 8dcf8562e3 -- <path>`. Its specification is `.arc/active/spec-cutover-flip.md`
+  at that commit. ADR-035 is `.arc/reference/adr/adr-035-keep-operational-state-in-repository-refs.md`, on `main` and at
+  that commit.
+- The sibling change `cutover-tracked-state-removal`: its checkout is
+  `/home/andrew/dev/repos/github.com/andrewRCr/arc-framework.cutover-tracked-state-removal`. Its specification is
+  `.arc/active/spec-cutover-tracked-state-removal.md`, both as committed at that checkout's `HEAD` and as its working
+  copy, which carries uncommitted edits.
+- Live refs and configuration of the primary clone `/home/andrew/dev/repos/github.com/andrewRCr/arc-framework`, read
+  only (for example `git for-each-ref`, `git cat-file -p <ref>`, `git log -1 <ref>`, `git config --get`). Do not
+  modify any ref, configuration, file, or remote.
+
+Key files (orientation, not necessarily complete), under `packages/arc-framework/` at the flip's commit:
+`src/lib/user-sync/compaction.ts`, `src/lib/user-sync/sync-state-merge.ts`, `src/lib/user-sync/sync-state-ref.ts`,
+`src/commands/user/sync-status.ts`, `src/commands/user/compact.ts`, `src/lib/store/selection.ts`,
+`src/lib/store/store-imported.ts`, `src/handlers/pre-cutover-seal.ts`, `src/lib/errand/`, `src/lib/store/ref/import/`,
+and `eslint-suppressions.json`. Project rules: `.arc/system/rules/DEV-RULES.ARC.md` and
+`.arc/system/rules/DEV-RULES.PROJECT.md` (its § Size and complexity baseline governs the size gate's record).
+
+Orientation (paths — read them directly before forming any finding):
+
+- `.arc/reference/briefs/AGENT-BRIEF.ARC.md`
+- `.arc/reference/briefs/AGENT-BRIEF.PROJECT.md`
+
+Read the complete current artifacts, their upstream chain, and the four-axis rubric.
+Derive the change from both kept versions of each touched artifact, then check the
+findings' approved actions and the listed corrections and other approved changes
+against that diff. Attack the change in its whole-artifact context for closure,
+grounding, propagation, completeness, and new failure. The change, not the account,
+is the search frontier. If kept versions are unavailable, scope from the account
+alone and state that limitation in the report.
+
+Prior findings and fixes:
+
+The second pass's findings, as reported, and their approved actions:
+
+- P2-F1 (major) — "§ 5 lists the residue refs by name and misses notes-era backup refs the primary clone holds, so
+  Goal 7 and SC10 can pass while a full copy of the old personal notes remains." Action, by the Owner's decision that
+  the backups are deleted, not kept: § 5's named ref bullets become one general rule, every notes-era ref in any
+  namespace, with its known members listed under it (the moved-aside notes ref, the four residue refs, the sync-state
+  ref, the hand-made backups, the compaction's backups, and the temporary refs the notes code leaves); § 5's
+  observation paragraph names the backups; Goal 7 and Success Criterion 10 test for a notes-era ref in any namespace;
+  D8 records the decision and its reason.
+- P2-F2 (minor) — "SC9 searches every tracked file outside docs/, but the census and the reference rule reach a
+  narrower set that omits eslint-suppressions.json, which names about two dozen deleted files." Action: § 1's
+  reference rule and § 6's census reach cover every tracked file outside `docs/`, naming the size gate's record; § 6's
+  census also finds the references § 1's rule removes.
+- P2-F3 (minor) — "§ 7 says the change is 'verified and ready' before the tracked-state removal lands, which SC5 and
+  the SC preamble make impossible." Action: § 7's ordering bullet says "implemented and checked", and states that
+  verification, § 5's step among it, runs only after the held deletions.
+- P2-F4 (minor) — "'The window' is never defined, though § 5's precondition and the sibling's deletion timing rest on
+  it." Action: § Introduction's prerequisite list defines it at its first use as the flip's cutover window, ADR-035's
+  quiesce → import → flip sequence.
+
+Author item, approved with the set:
+
+- A1 (minor) — "§ 4's list of the sealing guard's remaining callers omits the live `trackedStateRefusal`." Action:
+  § 4's sealing-guard bullet names it.
+
+Other changes since the second pass's version: none beyond those listed. The earlier looks of this loop (pass 1 and
+its fix check) found and repaired other issues; their repairs were re-attacked by pass 2 and stood, so they are not
+this check's frontier.
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings:
+if the artifact holds up, say that plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the
+artifact is correct, complete, or cleared. Include it only where the absence of a finding
+is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result.
+Do not decide loop state, continuation, or authorization.
+
+Return exactly this report shape:
+
+```yaml
+findings:
+  - title:      # one line
+    severity:   # critical | major | minor
+    locus:      # the specific passage, file, symbol, or diff region at issue
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently
+    fails:      # supplied rubric item it fails, in the review's terms; none with its reason
+
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+
+verdict:        # one line keyed to whether the changes close their findings without new failure, naming the runner
+                #   (author | separation-failure | independent, by source-grounding's rule) and any session files you
+                #   loaded
+```
+
+For each finding, include source-grounded evidence. The primary will verify every
+finding against source before acting on it.

@@ -1,0 +1,83 @@
+You are performing one fresh adversarial-review fix check.
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under .arc/user/ carry that context; read them only at paths this prompt names.
+
+Rubric:
+- Closure: does the approved correction resolve its reported finding?
+- Behavioral grounding: .arc/system/methods/source-grounding.md at fold scope.
+- Propagation and completeness: the same method's sweep.
+- New failure: did the correction introduce a defect?
+Retain .arc/system/methods/spec-review.md's reader-independence and binding-completeness checks in the changed footprint and surrounding contract.
+
+Artifacts (paths — read directly before forming findings):
+The two kept versions of each touched artifact:
+- Draft before: .arc/user/andrew/.internal/reviewed-versions/cutover-decompose-removal/5716dfbda57d4c3b11c815bdfcbe7b0dc522d752330433e66dc880d3be9bf364.md
+- Draft after: .arc/user/andrew/.internal/reviewed-versions/cutover-decompose-removal/e73341ea535a32278db784e38941370b318c4d307dc8c7296828e37119e162b4.md
+- Spec before: .arc/user/andrew/.internal/reviewed-versions/cutover-decompose-removal/6112f7c3e1d5d6718dc927c3a69f8f966015706d567b2f348b29ac23e1e75d45.md
+- Spec after: .arc/user/andrew/.internal/reviewed-versions/cutover-decompose-removal/1e229b725ee53bd615cbcfa894cf2c68eeb1ecaae0c502237efe6603232a1e76.md
+Current paths:
+- .arc/active/draft-cutover-decompose-removal.md
+- .arc/active/spec-cutover-decompose-removal.md
+Upstream/reference pointers, not necessarily complete:
+- /home/andrew/dev/repos/github.com/andrewRCr/arc-framework.cutover-tracked-state-removal/.arc/active/spec-cutover-tracked-state-removal.md
+- .arc/backlog/planned/state-storage/storage-cutover/cohort-storage-cutover.md
+- packages/arc-framework/src/handlers/decompose.ts
+- packages/arc-framework/src/handlers/decompose-store.ts
+- packages/arc-framework/src/lib/work-unit/decompose-command-routing.ts
+- packages/arc-framework/src/lib/work-unit/decompose-command-renderer.ts
+- packages/arc-framework/src/lib/command-input/
+- packages/arc-framework/__tests__/unit/command-input/repository-inventory.test.ts
+
+Orientation (paths — read directly before forming findings):
+- .arc/reference/briefs/AGENT-BRIEF.ARC.md
+- .arc/reference/briefs/AGENT-BRIEF.PROJECT.md
+
+Read the complete current artifacts, their upstream chain, and the four-axis rubric.
+Derive the change from both kept versions of each touched artifact, then check the findings' approved actions and the listed corrections and other approved changes against that diff.
+Attack the change in its whole-artifact context for closure, grounding, propagation, completeness, and new failure.
+The change, not the account, is the search frontier.
+
+Prior findings and approved actions:
+Read the original complete spec-pass report:
+.arc/user/andrew/cutover-decompose-removal/adversarial-review/f479823801cfe3834b18390bf47ab398b45158ec8aaf951db1d143caef1b553c.md
+F1 approved action (local correction): reserve obsolete command-input fields and mappings, and handler branches reached only through that input, for exposed-option removal; retain old renderer/routing residue and remaining repository-backed machinery in this work unit. Correct both the draft and spec.
+
+Change account:
+- Draft Planning state adds a dated boundary-correction entry.
+- Draft Scope's obsolete-option paragraph assigns command-input fields/mappings and exclusive handler branches to tracked-state removal.
+- Draft assumptions table and inbound disposition row carry the corrected ownership.
+- Draft tables were mechanically aligned by the formatter.
+- Spec Decision 1 says remaining repository-backed arm.
+- Spec Decision 3 assigns the input-schema/mapping and exclusive-handler boundary to exposed-option removal, retaining remaining old-library residue here.
+- Spec scope exclusions carry that same command-input boundary.
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Attack the change against the rubric. Do not manufacture findings.
+withstood records decision-relevant attention without a finding; it does not mean the artifact is correct, complete, or cleared.
+Do not edit the target, assign dispositions, close conversations, or attest the result.
+Do not decide loop state, continuation, or authorization.
+Do not run mutating operations against live state.
+
+Return exactly this report shape:
+findings:
+  - title: one line
+    severity: critical | major | minor
+    locus: specific passage, file, symbol, or diff region
+    evidence: paths plus source-grounded observations
+    rationale: why the changed contract breaks
+    fails: supplied rubric item it fails, or none with its reason
+withstood:
+  - decision-relevant change examined without a finding
+verdict: one line on closure, grounding, propagation, and new failure, naming the runner under source-grounding's rules and any author-side session files loaded.
+
+For each finding, include source-grounded evidence. The primary will verify every finding before acting.

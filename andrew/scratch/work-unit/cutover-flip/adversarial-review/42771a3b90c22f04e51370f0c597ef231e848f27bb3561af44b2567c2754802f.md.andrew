@@ -1,0 +1,86 @@
+```yaml
+findings: []
+
+withstood:
+  - >-
+    Closure. Across the kept versions, only one region changed: tasks lines 543-547 (Task 3.R.b), between
+    a12-reviewed/tasks-fold2.md and tasks-fold3.md. spec-fold2 matches spec-fold3 byte for byte, and so do the two notes
+    versions. All three fold3 files are identical to the live files under
+    /home/andrew/dev/repos/github.com/andrewRCr/arc-framework.cutover-flip/.arc/active/. The new 3.R.b text carries out
+    R2-1's approved action almost word for word. The false claim is gone: it said the tooling runs "every operation on
+    main's pre-flip build, the comparisons after the merge and the close included (Purpose)". The replacement matches
+    § 1.4 of
+    /home/andrew/dev/repos/github.com/andrewRCr/arc-framework.cutover-flip/.arc/completed/2026-q4/34_cutover-window-tooling/spec-cutover-window-tooling.md
+    (lines 245-246): pre-flip source at the window, and after the merge `compare`, `confirm`, and `close` run from either
+    build.
+  - >-
+    Behavioral grounding of "compare, confirm, and close read only Git and disk", trace. All under
+    packages/arc-framework/src/scripts/cutover-window/:
+    (1) `confirmWindow` (confirm.ts) and `closeWindow` (close.ts) use `createDefaultStorePorts` only for
+    `exec`/`execInput`.
+    (2) close's tracked-state condition reads Git through `readWindowTrackedPaths` (close-checkouts.ts).
+    (3) `compare --branch` uses Git refs only.
+    (4) `compare --checkout` goes `compareWindowCheckout` → `createWindowImportContext`, which does call `createStore`
+    (import-context.ts:16). The path then reads only through `readWindowPersonalState` → `readImportPersonalDisk`
+    (lib/store/ref/import/personal-disk.ts), which uses `importSource.ports` (exec, fs) and never
+    `importSource.store`. The default is composed but never used.
+  - >-
+    Behavioral grounding, probes. Both ran outside the repository and have been removed.
+    (a) A tsx script over a temp repo whose `HEAD` tracks `.arc/active/meta-x.md`, with
+    `.arc/user/andrew/WORKING-MEMORY.md` on disk. It ran `createWindowImportContext` and `readWindowPersonalState`
+    with the override unset, then set, then unset again, all in one process. The personal digest was identical all
+    three times. The composed store's `list` returned the tracked-state refusal when the override was unset and in-repo
+    results when it was set, so the composed store matters only if something uses it.
+    (b) A scratch vitest file run against the switched working tree (`createStore` → `selectStore`,
+    lib/store/create.ts), using the real helpers:
+      - Control: `checkFixture` without the override exits 1.
+      - Before any merge: `windowFixture` plus `checkFixture` under the override exits 0. Then, without the override,
+        `compare --branch feat/alpha` exits 0, and `compare --checkout <root>` exits 0 with `changed: false` (the digest
+        the check recorded under the override equals the one observed without it). `confirm` at the moved tip exits 0.
+        `close` refuses with `merged: false`.
+      - After the merge: `importWindowFixture(h, true)` under the override, then `finishFixtureFlip`. Then, without the
+        override, compare (both forms) exits 0 and `close` passes.
+    Limits: (b) ran in process only. Two paths rest on the trace above: the spawned e2e path (execa inherits
+    `process.env`, so a case drops the override there through the spawn env), and confirm-then-close after a merge
+    with a moved range.
+  - >-
+    The run A12 rests on does not ground the after-merge claim by itself. Every failing case in
+    integration/cutover-window-close, -compare, and -confirm stops at `checkFixture` (close lines 12-170, compare
+    15-109, confirm 9/29/41 in switch-test-integration.txt). e2e/cutover-window-after-merge stops at `checkFixture` or
+    `importWindowFixture`. Those failures therefore show only that the pre-merge operations need the override. The
+    "without it" half rests on § 1.4 and the probes above.
+  - >-
+    Applicability across both globs.
+    (1) Rehearse cases: the e2e/cutover-window-rehearse cases pass default, `prepared`, `plants`, or `account` plans,
+    and those runs end at `recompute`. No test runs `mergeRehearsalPlan`: nothing under __tests__ imports
+    rehearse-plan-merge or `windowRehearsalPlans`. Wrapping the whole `rehearse` call in the override therefore follows
+    the rule without ambiguity. `runWindowRehearsalCommand`'s `sanitizeGitRepositoryEnvironment` keeps
+    `ARC_IN_REPO_STORE`, so the built CLI it spawns inherits the override.
+    (2) Restore after a flip merge (integration/cutover-window-restore-admission.test.ts:33): no restore*.ts module
+    composes a store, so reading "before the merge" by operation or by time gives the same outcome.
+    (3) The merges in the seals and decomposition tests are branch merges, not the flip's, and no listed file runs a
+    pre-merge operation after a flip merge.
+  - >-
+    Propagation sweep.
+    (1) Spec § 7.2 "Through handlers and scripts" (spec lines 700-702) names only the check as setting the override
+    itself, which is consistent.
+    (2) Notes § A12 "In process" (notes lines 598-600) is consistent.
+    (3) The 3.R Goal's "where its path takes no store, sets the override itself" still describes these files, since
+    they set it around the pre-merge operations.
+    (4) Task 6.4.a and spec § 10 / Stage 2 do not conflict.
+    (5) One gap predates this change: the closing criterion at tasks lines 1339-1340 allows only two outcomes ("unless
+    its subject is the in-repo arm and it sets the override itself"), where the 3.R Goal allows three. Fold2's 3.R.b
+    also had the window cases setting the override, so this is not a defect of this repair.
+  - >-
+    Form.
+    (1) The edit rewrites an unchecked subtask body under A12's corrective parent 3.R. It adds no provenance and cites
+    only the upstream spec section, as amend-design § Notes and task-list projections requires.
+    (2) No `_Amended in:_` or Goal rule applies (strategy-task-list-formatting § Goal/Note Lines, § Revision
+    Numbering).
+    (3) `npm run -s lint:md:file` on the task list reports 0 issues, and `lint:md:underwrap --worktree` is clean.
+
+verdict: >-
+  Fix check of the R2-1 repair (Task 3.R.b). The repair closes R2-1, and it held under attack on closure, probe-backed
+  grounding, propagation, and new failure. No findings. Runner: independent. No session files loaded; only the host
+  process rules (~/.codex/AGENTS.md, ~/.codex/host/processes.md) were read.
+```

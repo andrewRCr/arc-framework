@@ -1,0 +1,90 @@
+```yaml
+findings:
+  - title: The rewritten "It is gone" case also covers the landing's guard re-check, where § 6.2's landing case clears the mark, so the two bullets give opposite outcomes
+    severity: minor
+    locus: >
+      spec § 6.2 "It is gone" (lines 344-349: "whether it finds the path absent at its check or at the re-check after its
+      lay") against "Its edit lands" (334-338: "The landing's read-back is the lay … the replace guard … re-checks the file
+      … Then the mark clears"); § 9.2 tests 3 and 9 (466-467, 481-485)
+    evidence: >
+      The landing case names a lay (the read-back's staging) and a re-check after it (the guard's). The new "It is gone"
+      rule keeps the mark wherever "the re-check after its lay" finds the path absent, and that rule is not limited to the
+      unchanged case. Here is what the shipped code does in that state at 9444325fe8.
+      `recheck` (replace-guard.ts) returns `replace(entry)` for every verdict except `changed`, so `absent` included.
+      `installWriteBack` (read-back.ts:51-59) then calls `swapBatch`. In swap.ts, `plan` treats an absent path as a
+      rebuild, `commitProjectionIndex` runs, and then `rebuild` links the staged file. That file is read-only inside
+      `arc save` (§ 2.1).
+      If the path came back before the link, the swap yields. `readBackSwapResult` (read-back-outcome.ts:28-33) then
+      answers `pending`, which "Its edit does not land" already covers, so that branch is harmless.
+      If the link wins, the answer is `taken-in`, and "Then the mark clears" applies, against "It is gone".
+      The draft's "The re-lock" ("clears its mark only where its edit landed or the file is unchanged") supports clearing
+      here. The fold's text supports keeping the mark.
+      No test covers it. Test 3 puts a save, not an absence, at the guard. Test 9 uses the unchanged case's wording
+      ("absent at `arc save`'s check and again at its re-check after the lay"). Read as one scenario, that wording cannot
+      be built, because a path absent at the check gets no lay.
+    rationale: >
+      An implementer has to pick one of the two bullets. The fold's own premise is that one absent look can be an editor
+      mid-save, and that premise applies here.
+      Suppose an editor's rename-then-create save leaves the path absent across the guard and the index commit, and the link
+      wins. The read-only landed file then sits under the editor's save, and the mark has already cleared. Vim and Emacs
+      then either fail to create the file, or restore their backup writable. Either way the person's next save is a forced
+      edit. That is the outcome F1 closed for the unchanged case.
+      The window is narrow, since the absence has to outlast an index commit, and the yield branch is harmless. That is
+      why this is graded minor.
+      Fix: limit "It is gone" to the check and the unchanged case's re-check. Then state the landing's answer for an absent
+      guard read: either keep the mark, or accept it as a residual. Split test 9's two absence points explicitly.
+    fails: new failure (two § 6.2 bullets contradict each other for the same observation) and propagation and completeness (the fold's absence rule is not reconciled at the landing's re-check)
+
+  - title: The rewrite drops the case for an opened Markdown file emptied past the settle window, which take-in answers `no-edit`, so § 6.2 has no outcome for it
+    severity: minor
+    locus: >
+      § 6.2's four cases (331-359); § 9.2 test 5 ("each take-in answer but `no-edit` and `taken-in`", 471-473); "deleted"
+      as used in § 6.2 (347-348, "which rebuilds a deleted file"), § 11 item 4 (583), and test 9 (481-483)
+    evidence: >
+      The reviewed version's "It is gone" read: "A stored record's file deleted from disk holds no edit
+      (`spec-projection-substrate.md` § 4)". Substrate § 4 calls an empty projected Markdown file 50 ms old a deleted file.
+      At source (9444325fe8), `checkChange` hashes the emptied file and returns `changed`. In write-back, `gateRead` →
+      `settledVerdict` (read-gate.ts) returns `{kind: "no-edit", deleted: "emptied"}`, and write-back.ts:239-242 answers
+      `no-edit` with the entry unchanged.
+      The new "It is gone" covers only "A path found absent". A symbolic link is covered, because `checkChange` returns
+      `absent` for it.
+      § 6.2 has no case for `no-edit` on a file that is present and changed:
+      - It does not land.
+      - It is not "unchanged": its stat differs from the entry, so that case's re-check finds a change and "settles it as
+        an edit", which answers `no-edit` again.
+      - It is not gone.
+      - Test 5 excludes `no-edit` from "does not land".
+      The cited sources also use "deleted" differently. `spec-projection-worktrees.md` § 2.4 writes an absent file "by the
+      link alone" and swaps "each deleted one — an emptied Markdown file … or a symbolic link". The spec's "rebuilds a
+      deleted file", § 11 item 4, and test 9 use "deleted" to mean absent.
+    rationale: >
+      No content is at risk, since the store holds the record. But the re-lock has no stated outcome for this file, and the
+      natural fallback loops. Two engineers will build it differently: one clears the mark as the reviewed text did, the
+      other keeps it opened and names `arc sync`, which swaps the file writable.
+      Fix: place an emptied file's `no-edit` explicitly, and say "absent" where absent is meant.
+    fails: propagation and completeness (a case the reviewed text covered through its substrate § 4 citation was lost in the rewrite)
+
+withstood:
+  - "F1 closes as approved, and its grounding holds. `checkChange` returns `absent` on the first `lstat` miss. `adoptProjectionFile` sends a `gateRead` absent result to `reconcileAbsentAdoption`, which drops a non-minted ownerless entry and reports nothing. Substrate § 5.5 has Vim, Neovim and Emacs leave the path 'absent or empty mid-save'. Keeping a record file opened when its path is absent now matches the draft's rule: clear the mark 'only where its edit landed or the file is unchanged'. Residual 6 honestly accepts the one-look drop of an opened new path, which follows the approved action."
+  - "The `arc sync` remedy in 'It is gone' holds. `prepareMaterializationFile` keeps the prior record entry (`entry = prior?.kind === 'record' ? prior : …`), so an opened mark survives. With a usable index, `spec-projection-worktrees.md` § 2.4 writes an absent file by the link alone. The swap's planned entry records the staged file's stat, so the next `arc save` finds the file clean by stat and re-locks it. The sync path itself is not wired at 9444325fe8 (only the start's rebuild and spawn call `materializeProjectionRoot`), so this rests on § 2.4 as an expected contract, which § 12 states."
+  - "§ 8's new 'opened entry whose file is gone' bullet holds. For an absent record file, `checkFileAtPath` returns `edited: false`. `spec-projection-worktrees.md` § 12.2 says 'A write-back's recording whose file is gone holds nothing'. That an absent file proceeds at removal matches how shipped removal treats every projected root, so it is not specific to the archive."
+  - "The author's correction to 'It is unchanged' holds. `isStatClean` compares type, size, `mtimeNs` and `ino`, plus `mtimeNs < reference`. `FileStatSchema` carries those fields. `chmod` changes none of them. The racy reference covers a save in the same tick."
+  - "F2 closes. § 2.1's exception, § 6.2's landing sentence and SC3 now agree on arc save's own worktree and a writable fan-out elsewhere. SC3's nine stagings match § 2.3's list one for one. The guard's restage in a fan-out target is no longer caught by the exception."
+  - "F3 closes. The Terms pin both files at 9444325fe8, and § Spike 4 exists in the notes there. Every `.ts` file the spec cites exists at 9444325fe8, and `ownership-install.ts` is gone from § 12. § 12's reused-path handoff matches worktrees § 15.2 (A2)."
+  - "F4 closes. The `split` row at T=50, k=2 reads command 112 and `arc save` 765, a difference of 653 ms. 50 × 2 × 36 × 3.7 = 13,320 files, giving about 49 µs a file, which matches the notes' 'walk 34 µs and stat 16 µs a file on Windows'. 3,100 × 49 µs ≈ 152 ms, and the This repo `split` command is 70 ms, so about 220 ms. The draft still says 'about 210 ms'. The 10 ms difference is within 'about' and changes nothing."
+  - "F5 closes and reaches every site. § 7.2's new-files remedy, § 8's new-file bullet, and § 10.1's § 8.4 amendment all name the owner where the edit rights refuse."
+  - "The diff between the kept versions holds only the hunks the account lists, and no line exceeds 120 columns."
+
+verdict: >
+  Fold scope, not clean. F1–F5 and the author's correction close as approved, with two minor new findings. Both sit in
+  § 6.2's case list after the "It is gone" rewrite: its absence rule overlaps the landing case, and the emptied-file
+  `no-edit` case is no longer placed. Runner: independent.
+  Loaded from .arc/user/: the prior report
+  .arc/user/andrew/projection-team-scale/adversarial-review/12111387ca8a20e33b20debc5ab5c3ee5cb4189001b36659cf8524263b433c0e.md
+  (read), and both kept versions,
+  .arc/user/andrew/.internal/reviewed-versions/projection-team-scale/74c4c722456730b90f450db5b5e16da9e4ec7303f47d3f38eb60766a0555c0b0.md
+  and …/7db9e478c6eb3759ba02274c942e2102bf724e48aaff15b97d78da4f34497b8c.md. Both were diffed; the second was
+  hash-matched to the working-tree spec, which was read in full.
+  The other files in that folder were only listed by name. The session scratchpad held files from earlier runs
+  (prompt-*, report-*, spec-prereflow); they were line-counted but not opened.
+```

@@ -1,0 +1,180 @@
+```yaml
+findings:
+  - title: The fix's new deletion steps cancel the late-write catch that § 13.1, § 12 and § 17.3 now promise for personal files
+    severity: major
+    locus: >
+      § 13.1 Residuals, after-version lines 1380-1382 ("after the last read only at the branch's step (§ 10.6) or, for a
+      personal file, at its checkout's first materialization, which withholds it"); § 12, lines 1340-1341 ("a load's
+      rewrite of the disk is caught by the recompute's digests before the merge and withheld at a checkout's first
+      materialization after it"); § 17.3, lines 1644-1646. These are read against § 10.6 steps 3, 4 and 6, lines 1287-1300.
+    evidence: >
+      - Step 3 (lines 1287-1288) removes the workspace folder. New step 4 (lines 1289-1295) removes `USER-INBOX.md` and
+        `WORKING-MEMORY.md`. Both run before step 5's first materialization, and neither compares the files with what
+        the import took.
+      - Step 6 (lines 1297-1300) deletes the identity-root files the import moved to `scratch/`, also without comparing.
+      - The digest recompute runs only up to the last read before the merge (§ 1.3, lines 145-147).
+      - Withholding happens only during a full materialization into a worktree with no usable index
+        (`spec-projection-worktrees.md` § 2.5, lines 409-418). A file already deleted is never withheld.
+      - Unsealed writers of exactly these files:
+        - `runUserInboxMutation` (`commands/user/inbox-mutation.ts`) never calls `refuseWriteIfStoreImported`.
+        - `runUserLoad` (`save-load.ts:288`) rewrites the identity-global and current-workspace files from notes, and
+          § 12 keeps it open.
+        - A hand edit by any session the quiesce missed.
+      - `handleUserLoad` and `cli.ts:1457` have no gate for the flip build. A load after a checkout's first
+        materialization therefore lands in a worktree that has an index, so it is read as an edit, not withheld.
+      - The catch still holds for one narrow class: a file newly created at the identity root, outside the workspace
+        folder. Steps 3, 4 and 6 don't remove it, so first materialization withholds it.
+    rationale: >
+      Before this change, a stale or late-edited inbox or working memory was withheld: reported, and blocking the
+      window's close. Step 4 now deletes them silently. Meanwhile the S2-3 and S2-7 text claims a catch that does not
+      exist for the workspace folder, the inbox, the working memory, or the files moved to `scratch/`. One engineer
+      following § 13.1 would expect such a write to be caught. Another following § 10.6 deletes it. Correction, either
+      of:
+      - make steps 3, 4 and 6 compare each file with what the import took (for example, the notes snapshot or the
+        check's per-file digest) and stop on a difference, or copy each file out before deleting it;
+      - or restate § 12, § 13.1 and § 17.3 to name the post-last-read loss as the residual.
+      The rating matches the prior pass's S2-3, which was a residual-interval silent loss.
+    fails: "new failure (contradiction between § 10.6 and § 13.1/§ 12/§ 17.3; lost catch); behavioral grounding (claimed catch false at the steps that would enforce it); propagation (S2-1's step not reconciled with the S2-3/S2-7 residual text)"
+
+  - title: S2-3's post-merge repair ("editing and saving them in a checkout that has taken its first materialization") cannot be carried out, and nothing exercises it
+    severity: major
+    locus: >
+      § 10.6, after-version lines 1268-1271 ("the moved commits' changes to the branch's own records are written to
+      their store records, by editing and saving them in a checkout that has taken its first materialization, before
+      the step goes on"); § 13.1 Enforced by, lines 1371-1373; § 13.1 Checks, lines 1388-1389; § 1.3, lines 145-147.
+    evidence: >
+      - Metas and task lists. Edit rights for an active work unit's meta or task list are checked by
+        `readProjectionEditRights` → `workUnitRights` → `checkoutRights` (`lib/store/projection/rights.ts:58-62,
+        86-104`). Such a file is editable only from a checkout whose own claimed current work unit is that unit.
+        Otherwise it is `protected` ("checkout"), and an `unbound` claim refuses `checkout-not-writable`.
+        - For a held branch, the only claiming checkout is the one taking the branch step. At step 1 it has not merged
+          `main`: it runs the pre-flip build and has no projection.
+        - Its pre-flip marker is also unbound from the flip until step 7 (§ 9.6, lines 1069-1073).
+        - For a branch no checkout holds, nothing claims the unit, and a checkout made on that branch would meet
+          § 3.2's refusal.
+      - Candidate and transition records. `review/candidate` and `lineage/transition` are `machine(...)` kinds with
+        `projection: "never"` (`lib/store/registry.ts:67-69, 103, 112`), so there is no projected file to edit.
+        - § 15 (lines 1504-1505) counts the Candidate record a verification commit adds as a branch's own record.
+        - The prior finding named `writeTransitionRecord` as the unsealed writer.
+      - No checkout available. At the first branch step, the flip's checkout has already left by `arc locus release`
+        (§ 10.5), which drops its projection (`spec-projection-worktrees.md` § 2.5, lines 421-422). § 10.6 does not
+        order the primary first.
+      - No check and no owner.
+        - § 13.1's Checks name perturbation 1's three runs and perturbation 2 (§ 9.3, lines 1010-1019). None moves a
+          branch after the last read.
+        - § 13's preamble (lines 1350-1351) requires a check for each enforcement.
+        - The comparison is not in § 1.3's window-tooling contract, whose recompute ends at the merge.
+    rationale: >
+      The stop fires in exactly the interval S2-3 was raised for, and past the merge no abort remains (§ 11). A stop
+      whose stated repair cannot be done either leaves the window stuck or invites an improvised deletion that drops the
+      moved changes, which is the loss Goal 2 rules out. Correction:
+      - Reorder the repair: record the moved commits, take the branch step, then re-apply the changes in the owning
+        checkout once it is materialized and its marker is bound.
+      - Name the verb path for kinds that are never projected, or state that they stop the window as fix-forward.
+      - Give the comparison an owner.
+      - Add a Stage 2 run that moves a branch after the last read.
+    fails: "closure (S2-3 closes before the merge only); new failure (broken mechanism; unenforced invariant); behavioral grounding (repair contradicts shipped edit rights and kind mechanisms)"
+
+  - title: S2-5's rewrite of § 10.1 dropped the copy-before-teardown obligation, which also covered the importing machine's teardowns
+    severity: minor
+    locus: >
+      § 10.1, after-version lines 1175-1180 (the rewritten other-machine bullet); § 10.2 step 2, lines 1203-1205.
+      Before-version lines 1160-1161: "A checkout's disk-only files are copied before it is removed or torn down, since
+      removal deletes its ignored files."
+    evidence: >
+      - The after-version has no copy obligation: a grep for "disk-only", "copied" and "torn down" finds only § 10.2
+        step 2, which still tears down ended holders' checkouts before the check and the import.
+      - The import reads only registered checkouts whose folder is present (`readImportPersonalDisk` filters
+        `folderPresent`, `personal-disk.ts`).
+      - It takes workspaces that are not live only from disk:
+        - `readImportWorkspaces` (`personal-notes.ts`) returns live workspaces only;
+        - `comparePersonalFile` (`personal.ts`) treats a nested path that is not in `savedPaths` as disk-only.
+      - Teardown merges only the identity-global files into the primary (`reconcileLinkedIdentityGlobalUserSurfaces`,
+        `user-surface-migration.ts:157-187`). It then runs `git worktree remove` (`worktree-removal.ts:104`), which
+        deletes ignored files.
+      - Basis for the sentence's reach to § 10.2 step 2: its own words "or torn down". I could not open the report that
+        produced it.
+    rationale: >
+      The fix was scoped to other machines but deleted an obligation that also governed teardown on the importing
+      machine. An ended holder's workspace and `scratch/` files are now neither imported nor flagged. Copies saved to
+      notes survive only in the old notes ref until it is deleted after the window. The other machine's personal files
+      "stay off the store" by being destroyed with the clone. That matches the approved action, but nothing now says
+      they are lost.
+    fails: "new failure (lost obligation; scope beyond its finding)"
+
+  - title: Two passages still say the notes commands refuse, while § 12 now keeps `arc user load` open
+    severity: minor
+    locus: >
+      § 2.3, after-version lines 247-250 ("the notes commands' read of `.arc/completed/` at the base tip
+      (`commands/user/save-load.ts`, …), which the sealing guard refuses or which report on notes the flip retires");
+      User-facing impact, line 1744 ("`arc user` notes commands refuse once the registry exists").
+    evidence: >
+      `runUserLoad` calls `resolveReconcilableSubdirs`, which calls `readShippedWorkUnitsFromRef(origin/<base>)`
+      (`save-load.ts:1101-1116`). Load calls no `refuseWriteIfStoreImported`. After the flip it reads an empty archive
+      and reconciles no retired subdirectory, which is harmless.
+    rationale: >
+      S2-7's change reached § 12 but not these two passages. § 2.3's list of readers misdescribes load, and line 1744
+      states a refusal load does not make.
+    fails: "propagation (sweep incomplete for S2-7)"
+
+  - title: Three of the fixes name the wrong actor or misstate behavior that is true in substance
+    severity: minor
+    locus: >
+      § 12, line 1338 ("`arc user save`, `rename-workspace`, …"); § 10.6 step 4, lines 1292-1293 ("moving held
+      captures and execute-bound entries into their own records"); § 13.4, line 1425 ("`readImportParkedSources`,
+      `lib/store/ref/import/source.ts`").
+    evidence: >
+      - There is no `arc user rename-workspace` command. `runUserRenameWorkspace` is reached only through `arc rename`'s
+        workspace leg (`commands/rename.ts:315`).
+      - `importQueue` (`pending-entries.ts:25-55`) leaves execute-bound entries in the inbox. It strips their
+        `_Disposition:_` line and adds a `personal/errand-queue` record of their IDs. Only held captures move, through
+        `importInboundEntries`.
+      - `readImportParkedSources` is defined at `parked-source.ts:24` and called at `source.ts:39`.
+    rationale: >
+      Each claim holds in substance; the step-4 conclusion still stands because the rewrite still differs from disk.
+      But each names the wrong actor or behavior at source.
+    fails: "behavioral grounding (name-the-actor)"
+
+withstood:
+  - "S2-2 grounding holds:"
+  - "- The hooks call `arc check pre-commit`/`commit-msg`/`pre-push` (githooks pre-commit:653-654, commit-msg:28-34, pre-push:101-110)."
+  - "- Nothing in `handlers/check/` builds a store."
+  - "- No `gate:` names a `selection` check (`arc-checks.yml`), and the shipped `spec-projected-markdown-checks.md` (lines 132, 450-455) bars any gate or hook from selecting one, so run.ts:230's selection request cannot fail the remedy's commit."
+  - "- The pre-commit hook's tsx scripts select only ACMR-staged files, so a commit that only deletes skips them."
+  - "- In this repository the hook prefers tsx scripts to `hook-*`; this is not material."
+  - "- In § 9.2's slipped-checkout run, the remedy's push takes the first materialization in pre-push. Any pre-flip identity-root file is then withheld, and § 10.7's closing condition catches it; nothing is lost."
+  - "S2-4 closes:"
+  - "- ci.yml runs on `pull_request` and `push: main`, and the merge-ref tree of the head carrying the deletion commit tracks nothing."
+  - "- That run now matches the ahead-of-window branch-of-its-own run, so no untested combination remains."
+  - "S2-6: `gh pr merge --match-head-commit SHA` exists (`gh pr merge --help`). `merge.lock: draft` (arc-config.yml:111) means a draft pull request must be marked ready first, but the host interface required that too, so the gap predates this change."
+  - "S2-8 holds at source: `readImportParkedSources` withholds parked names, `resolveImportBranchTip` returns `diverged`, and `reportBranchRefusal` refuses it. Perturbation 4 now reaches the composition path."
+  - "S2-7's sealed list matches the call sites: save :120, rename :250, push-fetch :110/:163, compact :83. Pull is sealed through `runUserFetch` (push-fetch.ts:213)."
+  - "S2-1 closes on its own terms:"
+  - "- `personalFileReference` maps both files."
+  - "- `prepareRefPut` stamps entry IDs through `stampEntryIds`."
+  - "- Every worktree gets its own copies (projection-worktrees § 12.8)."
+  - "- The import compares every present checkout's copy, so removing linked copies loses nothing it took."
+  - "- `run-build.ts` runs no `arc`, so steps 3 and 4 can precede materialization."
+  - "S2-5's clone-removal rule is consistent across § 10.2, § 10.4, § 12, § 13.1, § 17.3 and Compatibility. It departs from the settled design's notes-bundle step (draft-cutover-flip.md:508-512), as the approved action does."
+  - "Limitations:"
+  - "- I could not read the pre-routed captures."
+  - "- At HEAD, the window-tooling draft (§ What the check records) still re-reads only `origin/main` before the merge."
+  - "- At HEAD, the in-repo-removal draft lists neither the CI condition nor the hook exemption. Neither do Non-Goals (lines 78-79) or § 16 (lines 1546-1547), which is not material because the exemption is part of the refusal."
+
+verdict: >
+  Fix check, fold scope.
+  - Closed: S2-2, S2-4, S2-6 and S2-8.
+  - S2-1 closes, but its step 4 helps falsify the new personal-file catch (major).
+  - S2-3 closes only before the merge; its post-merge repair cannot be carried out and has no check (major).
+  - S2-5 dropped the copy-before-teardown obligation (minor).
+  - S2-7 is not propagated to § 2.3 or line 1744 (minor), plus three actor misstatements (minor).
+  Runner: independent. The prompt carried only the change account that fold scope includes, no author conclusions or
+  suspected weak spots. Files under `.arc/user/` touched:
+  - read in full: the b237db63… report, and the two named kept versions (527ee0f9…, be2e488c…);
+  - line counts only (`wc -l`) of the four other kept versions;
+  - file-name listings of `adversarial-review/`, `.arc/user/` and `.arc/user/andrew/` in this worktree.
+  No other contents were read and no files were written.
+  Coverage: I searched rather than read, with clean term greps, after-version lines ~421-477 and ~620-939 (untouched by
+  the diff), the design draft outside lines 215-230, 495-525 and 655-665, both cohort records, the window-tooling draft
+  outside lines 60-180, and the in-repo-removal draft outside lines 55-66.
+```

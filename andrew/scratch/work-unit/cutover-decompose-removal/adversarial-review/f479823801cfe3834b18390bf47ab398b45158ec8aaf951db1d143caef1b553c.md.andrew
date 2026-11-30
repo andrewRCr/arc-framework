@@ -1,0 +1,47 @@
+findings:
+  - title: Input-schema cleanup has conflicting ownership across the removal specifications
+    severity: major
+    locus: .arc/active/spec-cutover-decompose-removal.md, Decision 3, lines 40–46
+    evidence: >-
+      Decision 3 assigns the advanceBase field in DecomposeCommandInputSchema and its
+      decomposeCommandInputRegistration mapping to this removal, and applies the same
+      treatment to map-valued --finish. However,
+      /home/andrew/dev/repos/github.com/andrewRCr/arc-framework.cutover-tracked-state-removal/.arc/active/spec-cutover-tracked-state-removal.md,
+      Non-Goals lines 79–84, boundary rule lines 125–128, and § 2.1 lines 174–176 explicitly
+      assign these same input-schema fields and mappings to tracked-state removal,
+      together with the option registrations and store refusals. In
+      packages/arc-framework/src/handlers/decompose.ts, these fields form the validated
+      command input; packages/arc-framework/src/handlers/decompose-store.ts currently
+      consumes them to produce the obsolete-option refusals.
+    rationale: >-
+      The two specifications prescribe different owners for the same command-input
+      changes. Following this specification requires classifying them as internal
+      leftovers; following the sibling specification removes them with the exposed
+      options. The last-caller safeguard prevents premature deletion but does not settle
+      this known ownership conflict. Reconcile the schema-field and mapping boundary
+      explicitly before deriving tasks, while preserving the distinction between command
+      input removal and old-machine renderer/routing residue.
+    fails: >-
+      design-audit system coherence and spec-review coherence: the settled deletion
+      boundary does not agree with the accessible adjacent removal contract.
+withstood:
+  - >-
+    The prerequisite contract is stated locally as expected behavior with an availability
+    condition. The flip's pending switch, test migration, help rewrite, and representative
+    cut support those dependencies without being presented as completed evidence.
+  - >-
+    Store preservation claims hold in the inspected source: additive scaffolding uses one
+    checked batch; finish compares preview authority before application; retirement removes
+    the origin through lifecycle execution, while extraction preserves it.
+  - >-
+    The caller-based deletion rule protects shared content scanning and command rendering,
+    and the test boundary correctly accommodates old-machine tests inside otherwise
+    surviving directories. Existing finish tests cover stale authority and conflicting writes.
+  - >-
+    The bounded inventory, deletion ordering, existing-suite verification, and disposable
+    built-CLI exercises are proportionate to removing this subsystem.
+verdict: >-
+  Not fully: the outline preserves the upstream deletion design and supplies independent,
+  falsifiable behavior, but its command-input ownership conflicts with the adjacent removal
+  specification. Source-grounding scope: artifact; runner: independent; no author-side
+  session files loaded.

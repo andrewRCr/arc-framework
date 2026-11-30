@@ -1,0 +1,58 @@
+findings:
+  - title: "A stop after store acceptance can still leave the archive edit unrecorded"
+    severity: major
+    locus: "packages/arc-framework/src/lib/store/projection/write-back.ts:433"
+    evidence: >-
+      `submission.ts:78–86` awaits a lease checkpoint after the store accepts the batch.
+      The retained input and index entry are written later at `write-back.ts:445–448`.
+      `taken-in.ts:123–134` and `index-file.ts:39–59` add further work before the index
+      header publishes the recording. The earliest new test stops during the store read
+      at `save-relock.test.ts:262–268`, after the recording has been published.
+    rationale: >-
+      A stop in the remaining interval leaves the edited file against its old basis, so
+      the next command can submit it again. Make acceptance recoverable across that
+      interval and test interruption after the real batch lands but before the index
+      publishes, with a submission count across the retry.
+    fails: "Closure and behavioral grounding for criterion 6, §9.1 and §9.2 item 2."
+
+  - title: "A recorded archive text companion can still be submitted again on retry"
+    severity: major
+    locus: "packages/arc-framework/src/lib/store/projection/read-back-recovery.ts:31"
+    evidence: >-
+      `unchanged-file.ts:17–20` checks non-Markdown files through `readStamplessFile`.
+      Its unedited verdicts at `stampless.ts:54–59` compare with the old rendered bytes
+      or the replacement basis. For a first correction to an existing text companion,
+      the unchanged accepted input differs from the old rendering and no replacement
+      exists yet. `read-back-recovery.ts:31–33` therefore requeues it as an edit.
+      The old and accepted bases can both yield the current accepted text, allowing
+      `stampless-base.ts:23–40,83–103` to proceed to another submission. The new
+      interruption tests use a stamped Markdown fixture.
+    rationale: >-
+      A plain save retry can send the same text again despite a durable acceptance
+      record. Use the accepted input to recognize unchanged companion bytes, and
+      cover this path with a real submission count and a successful re-lock assertion.
+    fails: "Propagation and completeness for criterion 6, §9.2 item 2."
+
+  - title: "The tracked timing record omits the run bound to the repaired source"
+    severity: minor
+    locus: ".arc/active/notes-projection-team-scale.md:503"
+    evidence: >-
+      The pinned notes still name `54790e0d0f3446158da7d3a0f1f2b041` as accepted Linux
+      evidence at line 306 and report `c53d15a89f94479b92e6cae64e7a1e78` at lines
+      503–504. The supplied run `6967a303e1db487d9f5740a5f5e4f2e6` matches the pushed
+      input tree, which differs from the pinned review tree only in the notes.
+      Recomputing both medians from eleven alternating raw pairs gives −0.256 ms
+      for save growth and +2.486 ms for opened start, within the Linux limits.
+    rationale: >-
+      The retained evidence establishes the repaired Linux results. Record its source
+      and raw evidence coordinates in the tracked notes so the task list’s timing
+      reference leads to the applicable run.
+    fails: "Propagation of the Linux timing evidence for criterion 1 and task 2.6."
+
+withstood:
+  - "The checked opening races bind chmod to the inspected file identity and recheck checkout ownership. The foreign replacement case also verifies rollback of the new opening and a successful retry."
+  - "The refusal tests exercise sync restoration of the same missing file and relocation from each invalid archive location. The archive notice names the writable step and the reader’s editor."
+  - "The lost-index check proves that matching settled empty archive text is rebuilt closed and read-only while preserving its stored version."
+  - "The typed refusal and deferred re-lock tests check the remedy, retained opening, writable mode, and successful re-lock after repair."
+
+verdict: independent review of all 13 changed paths found two remaining accepted-save recovery gaps and a tracked evidence gap for the verified Linux run. Hosted Windows and macOS timing values remain open.

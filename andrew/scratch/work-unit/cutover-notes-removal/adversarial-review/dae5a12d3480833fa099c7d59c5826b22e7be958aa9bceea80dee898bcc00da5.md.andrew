@@ -1,0 +1,173 @@
+You are performing one fresh adversarial-review pass.
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` carry that context; read them only at paths this prompt names.
+
+Rubric:
+
+This is the create-spec finalization review of a `detailed` · RFC specification for a work unit of `Class: Heavy`.
+Gate question: is the specification correct, complete, and ready to be approved as the design its task list is built
+from and validated against?
+
+Apply these rubric methods in full (read each method file; paths are relative to the checkout root named below):
+
+- `assess-design-proportionality` — `.arc/system/methods/assess-design-proportionality.md`: is the specified design the
+  least elaborate credible design that satisfies the chartered problem and its real constraints?
+- `design-audit` — `.arc/system/methods/design-audit.md`: efficacy (does the design solve the goal) and fit (optimal
+  and forward-compatible). Goal referents: `.arc/reference/PROJECT-PRD.md` and `.arc/reference/TECHNICAL-OVERVIEW.md`.
+- `spec-review` at the `detailed` form — `.arc/system/methods/spec-review.md`: the common reader checks (reader
+  independence, binding completeness), coherence, and grounding. Its grounding slice runs `source-grounding` at
+  `artifact` scope (`.arc/system/methods/source-grounding.md`): behavior-grade checks of every claim about shipped
+  code, tools, configuration, and shipped rules, and the propagation sweep for every rule and list claim, reaching
+  into source by importers and callers rather than by the specification's own file lists.
+
+The form's template is `.arc/reference/templates/arc/work-unit/spec/template-spec-detailed-rfc.md`. The draft feeds
+the specification: a specification must carry every binding commitment the draft recorded (scope boundary, decisions,
+exclusions, success signal), restated without dependence on planning history; it may sharpen them.
+
+Artifacts (paths — read them directly before forming any finding):
+
+Checkout root for this work unit: `/home/andrew/dev/repos/github.com/andrewRCr/arc-framework.cutover-notes-removal`
+
+- Artifact under audit: `.arc/active/spec-cutover-notes-removal.md`
+- Kept versions of it, under `.arc/user/andrew/.internal/reviewed-versions/cutover-notes-removal/`:
+  `d94a2361a10123859a6ab8ff7ec6f5eede0e3270b8bdc33190952b74d0c36ce8.md` (as pass 1 reviewed it) and
+  `d414e967cca38c1192edccd0dfa660a4fd6ae3f07e24bc2d997964a85e50553d.md` (identical to the artifact under audit). Diff
+  them to locate the repairs.
+- Upstream chain:
+    - `.arc/active/draft-cutover-notes-removal.md` (the settled draft that feeds the specification)
+    - `.arc/active/meta-cutover-notes-removal.md`
+    - `.arc/backlog/planned/state-storage/storage-cutover/cohort-storage-cutover.md`
+    - `.arc/backlog/planned/state-storage/cohort-state-storage.md`
+- The prerequisite change (`cutover-flip`), not yet on `main`. Its checkout is
+  `/home/andrew/dev/repos/github.com/andrewRCr/arc-framework.cutover-flip`, at commit `8dcf8562e3`. That checkout's
+  working tree has uncommitted edits: read it only through Git at that commit, for example
+  `git -C <that checkout> show 8dcf8562e3:<path>` and `git -C <that checkout> grep -n <pattern> 8dcf8562e3 -- <path>`.
+  Its specification and task list are `.arc/active/spec-cutover-flip.md` and `.arc/active/tasks-cutover-flip.md` at
+  that commit. The specification under audit grounds its source claims at that commit.
+- The sibling change `cutover-tracked-state-removal`: its checkout is
+  `/home/andrew/dev/repos/github.com/andrewRCr/arc-framework.cutover-tracked-state-removal`. Its specification is
+  `.arc/active/spec-cutover-tracked-state-removal.md`, both as committed at that checkout's `HEAD` and as its working
+  copy, which carries uncommitted edits.
+
+Key files (orientation, not necessarily complete):
+
+- Source under `packages/arc-framework/src/` at the flip's commit: `lib/user-sync/`, `commands/user/`, `commands/user.ts`,
+  `handlers/user.ts`, `handlers/user-sync.ts`, `handlers/push-recovery.ts`, `handlers/user-inbox-list.ts`,
+  `handlers/sync.ts`, `handlers/sync-worktree-inspection.ts`, `handlers/sync-audit.ts`, `handlers/status.ts`,
+  `handlers/status/session.ts`, `commands/status/`, `lib/session-init/`, `lib/session-envelope/registry.ts`,
+  `commands/agenda/`, `lib/config/`, `commands/config/`, `commands/update.ts`, `lib/release/schema.ts`,
+  `lib/release/audit-log.ts`, `lib/store/in-repo/`, `lib/store/ref/import/`, `lib/store/machine-id.ts`,
+  `lib/store/default-ports.ts`, `lib/store/projection/engine-ports.ts`, `lib/store/sync.ts`, `lib/git/user-sync.ts`,
+  `lib/git/ref-tree.ts`, `lib/git/pushability.ts`, `lib/errand/`, `lib/io-context.ts`, `commands/rename.ts`,
+  `lib/work-unit/verbs/rename.ts`, `lib/validation-surfaces/registry.ts`, `cli.ts`, `command-input-registrations.ts`.
+- Tests under `packages/arc-framework/__tests__/` at the flip's commit.
+- The shipped template `packages/arc-framework/arc/system/arc-config.yml` and this repository's
+  `.arc/system/arc-config.yml`; `packages/arc-framework/changelog/versions.json`.
+- Shipped specifications the specification cites: `.arc/completed/2026-q4/04_storage-contract/spec-storage-contract.md`
+  and `.arc/completed/2026-q4/22_storage-ref-backend/spec-storage-ref-backend.md` (in the work unit's checkout).
+- `.arc/reference/adr/adr-035-keep-operational-state-in-repository-refs.md`, on `main` and at the flip's commit.
+- Project rules: `.arc/system/rules/DEV-RULES.ARC.md` and `.arc/system/rules/DEV-RULES.PROJECT.md`.
+- Live refs and configuration of the primary clone `/home/andrew/dev/repos/github.com/andrewRCr/arc-framework`, read
+  only (for example `git for-each-ref`, `git config --get`, `git ls-remote origin`). Do not modify any ref,
+  configuration, file, or remote.
+
+Orientation (paths — read them directly before forming any finding):
+
+- `.arc/reference/briefs/AGENT-BRIEF.ARC.md`
+- `.arc/reference/briefs/AGENT-BRIEF.PROJECT.md`
+
+Read the complete current artifact and its governing rubric before using prior
+findings. On later passes, re-attack repairs after that read while checking the
+entire artifact for new failures.
+
+Prior findings and fixes:
+
+This is the second and last pass of the specification-stage review loop. The findings below are this loop's earlier
+looks with their approved actions. Read the complete current specification first, then re-attack these repairs while
+checking the whole specification for new failures. Findings are context, not the search frontier.
+
+Pass 1 (2026-11-17), each approved as FIX:
+
+- F1 (major) — "The stated reason for removing `arc sync -y` is false, because `-y` also affects the live store arm."
+  Action: § 2.4's `-y` bullet restates the option's effects and names `--no-input` as its replacement; D5's list and
+  Cross-cutting § User-facing impact name the replacement.
+- F2 (major) — "Removing the agenda's `notes` sync channel silently changes the start, plan, and Errand signals on the
+  live path." Action: § 2.5's agenda sub-bullet removes only the notes steps of the narrow entry channel; a paragraph
+  after that list states the behavior the entries that pass the value keep, and that the value is renamed once it
+  selects no notes step; § 1's list of exceptions gains that channel.
+- F3 (major) — "If this change lands first, § 4 contradicts Goal 4, § 2.1, § 2.2, § 2.7, and § 3." Action, by the
+  Owner's decision: this change lands after the tracked-state removal (`Depends On`), with a recorded condition under
+  which the Owner may drop that edge. Loci: § Non-Goals, Goal 2, § 1's caller classes, § 2.3, § 4, § 6, § 7, D2, D7,
+  § Alternatives, Cross-cutting § Security and § Rollout, Success Criterion 5, § Open Questions.
+- F4 (minor) — "Wire and user-facing impact list misses the config slot's three keys and the recover envelope."
+  Action: § 1's exceptions and test rule, a § 2.9 paragraph, D5, Cross-cutting § User-facing impact and § Testing,
+  Success Criterion 3.
+- F5 (minor) — "`arc user inbox-list` is called notes-era, with no reason given for removing it and no replacement
+  named." Action: a § 2.2 paragraph, D5, the ADR-035 coverage paragraph after D9, § User-facing impact, Success
+  Criterion 2.
+- F6 (minor) — "Code left without callers outside the deletion set is never removed: the census only runs from callers
+  into the set." Action: a § 1 rule paragraph; § 2.4, § 2.5, § 5, and § 6 members and wording.
+- F7 (minor) — "Two smaller misstatements: the file count and the `notesPush` locus." Action: § 2's count; § 2.4's
+  `notesPush` bullet.
+
+Fix check, round 1 since pass 1 (2026-11-17), each approved:
+
+- FC1 (major) — "The new landing edge on the tracked-state removal is not in the meta's `Depends On` field, and the
+  cohort record still contradicts it." Action: FIX at the finalize step, outside the specification: the meta's
+  `Depends On` gains `cutover-tracked-state-removal`, and the stored `.arc/backlog/ROADMAP.md` row is updated, in the
+  commit that finalizes the specification. The cohort record's Coordination tree and Purpose line are deferred to a
+  recorded reconciliation of the cohort's registers. Neither edit has landed yet; do not re-raise their absence alone.
+- FC2 (minor) — "§ 7 says only a merge and a check rerun remain once the tracked-state removal lands, but held
+  deletions remain too." Action: § 7's ordering bullet and its within-change bullet.
+- FC3 (minor) — "The dropped-edge fallback names Goal 4, § 2, and § 3 but leaves out Goal 2 and Success Criterion 5,
+  whose import exceptions the change removed." Action: § 7's dropped-edge bullet lists every statement taking the
+  exception and states the sibling's contract as expected; D2 and § Alternatives read "Goals 2 and 4 and § 3".
+- FC4 (minor) — "The F4 fix lists the carriers of the config settings but misses the session-init agenda document's
+  `residual.config`." Action: § 1, § 2.9, D5, § User-facing impact, Success Criterion 3.
+- FC5 (minor) — "The narrow-channel paragraph names the start, plan, and Errand entries, but the housekeep and context
+  entries pass the value too." Action: § 2.5's paragraph, with `compileSyncPrefix`'s early return named as the actor.
+- FC6 (minor) — "'A `Depends On` edge does not block activation' names no actor." Action: D2 names the actors.
+
+Also corrected: § 2.5's reason for keeping `resolveNudgeState`.
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings:
+if the artifact holds up, say that plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the
+artifact is correct, complete, or cleared. Include it only where the absence of a finding
+is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result.
+Do not decide loop state, continuation, or authorization.
+
+Return exactly this report shape:
+
+```yaml
+findings:
+  - title:      # one line
+    severity:   # critical | major | minor
+    locus:      # the specific passage, file, symbol, or diff region at issue
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently
+    fails:      # supplied rubric item it fails, in the review's terms; none with its reason
+
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+
+verdict:        # one line keyed to the fire-point's gate question, naming the runner (author |
+                #   separation-failure | independent, by source-grounding's rule) and any session files you loaded
+```
+
+For each finding, include source-grounded evidence. The primary will verify every
+finding against source before acting on it.

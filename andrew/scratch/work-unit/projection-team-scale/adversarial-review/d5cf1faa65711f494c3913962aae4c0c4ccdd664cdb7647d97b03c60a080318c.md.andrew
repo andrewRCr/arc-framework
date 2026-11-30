@@ -1,0 +1,44 @@
+```yaml
+findings:
+  - title: Fold Q4 keeps a held copy whose path has moved on, but still gives it § 4's remedy, and SC 16 says that remedy lands it, which cannot happen
+    severity: minor
+    locus: E1 ("keeping and reporting the copy where its path has moved on as § 5.2 keeps one. Each marks the entry pending … and names `arc edit` then `arc save`"); E8 SC 16 ("named with § 4's remedy … and once `arc edit` opens the file, `arc save` lands the held edit")
+    evidence: |
+      - A copy whose path has moved on is never sent, whether or not its entry is opened: `checkAsideCopy` returns `moved-on` before any take-in (aside-copies.ts:127); `putBack` returns `held-aside` and moves nothing (aside-copies.ts:258).
+      - `hasPathMovedOn` is true once any write-back of the path has been sent (aside-copies.ts:53-56). `markOtherCopies` records that on every send of the path (write-back.ts:431, 535-544). So once § 4's remedy runs, the copy stays moved on and its bytes never land.
+      - The shipped remedy for such a copy: "Recover anything wanted from this aside copy, then remove the copy explicitly" (report.ts:37-41); at removal, `recoverCopy` gives the same remedy (removal-persist-asides.ts:94, 102-104). Substrate § 5.2 keeps the copy "until the person deletes it" (spec-projection-substrate.md:762-768).
+    rationale: Q4 closes the put-back case but not the moved-on case it names. An implementation following E1 tells the person to run `arc edit` then `arc save`, which re-locks the path and leaves the copy's correction unlanded with no instruction to recover it; SC 16's last clause claims a landing that cannot occur. No data is lost. Repair: give a moved-on copy the shipped recover-then-delete remedy, and scope SC 16's last clause to a held edit at its path, including one put back there.
+    fails: spec-review coherence and binding completeness (SC 16 against E1 and substrate § 5.2); source-grounding propagation of fold Q4
+  - title: Fold Q2's leaf-link sentence says a refresh replaces a leaf link, which no refresh does, and names a function whose default still refuses a leaf link
+    severity: minor
+    locus: E5, second and third sentences
+    evidence: |
+      - A refresh never writes a path that is a symbolic link: `prepareIndexedFile` returns early through `leftToLaterPass` (refresh.ts:176, 201-202), which calls `readProjectionLinkBoundary` over every prefix, the leaf included (discovery-links.ts:33-35). Fan-out visits run the same refresh. Shipped since 5fb9516735.
+      - Only `arc sync`'s restoration replaces a leaf link (materialization-selection.ts:44-48, 61-65; swap.ts:190, 266 with `allowLeafLink` true).
+      - `archiveDestinationRefusal(checkout, path, allowLeafLink = false)` refuses a leaf link by default (archive-file.ts:58, 65, 69).
+    rationale: The refresh clause comes from write-back § 9 but does not hold in the code, and calling the named function with its default reintroduces the contradiction Q2 closed. Repair: say `arc sync` rebuilds it while a refresh leaves a linked path alone, and that the selection asks with the leaf excluded.
+    fails: source-grounding behavior check
+  - title: Fold Q6's cost bound ("one record's refresh per held edit per command") leaves out fan-out visits from other worktrees
+    severity: minor
+    locus: E1 last sentence; E7 § 11 item 10
+    evidence: |
+      - A fan-out round refreshes each target whose state lags the round's version (fan-out.ts:145, 172-179); `refreshHeldProjectionRoot` loads the walked groups (held-refresh.ts:40), including every partition the header marks unsettled (index-memory.ts:108-109); `planProjectionRefresh` plans every pending record entry (refresh-plan.ts:39-41).
+      - Inside `arc save`, write-back holds the path and the refresh skips it as unsent (refresh.ts:186, 195).
+    rationale: The bound counts only commands in the held edit's own worktree; it should add each fan-out visit into that worktree, which grows with the number of worktrees.
+    fails: source-grounding behavior check
+  - title: A2 uses "held" in two new senses, but the spec already defines "held" and states that "a held file is a withheld file in every rule here"
+    severity: minor
+    locus: E0 "Held edit"; E5 ("A path it refuses is held for that command"); SC 16 ("is held"); spec Terms "Withheld, held", § 3.3, § 12
+    evidence: spec-projection-team-scale.md:70-72 defines "held" as the evidence-held mark a rebuild sets; line 283 (§ 3.3) has `arc edit` refuse "a held one"; lines 775-776 (§ 12) state "a held file is a withheld file in every rule here".
+    rationale: Read against § 12, a held edit or a held path could get withheld treatment; read against § 3.3, `arc edit` would refuse the held edit's only remedy. Low risk given the compound term, but imprecise. Repair: rename A2's terms or state they are distinct.
+    fails: spec-review reference boundaries and coherence
+withstood:
+  - Q1 closes pass 2's finding 1. Completing a recording reads only the retained input copy (write-back-recording.ts:18-51; taken-in.ts:194-198). Implementation note: `readUnchangedProjectionFile` (unchanged-file.ts:10-31) does not recognize accepted bytes for an unopened non-Markdown file (`matchesAcceptedText` requires `opened`, unchanged-file.ts:35; `inputBlob` recorded only when opened, taken-in.ts:223) or for a kind with an entry grammar whose IDs the store stamped; reusing it unchanged would wrongly hold such landings.
+  - E3's "store refuses or defers" does not cover an acceptance whose read-back failed, but E0's "other than bytes the store has already accepted" keeps it an accepted landing; E3's list is not exhaustive (read-gate deferral, guard third-pass `unsettled`, replace-guard.ts:117) but E0 decides either way.
+  - Q2 closes pass 2's finding 2; leaf reads use O_NOFOLLOW or lstat (archive-file.ts:95, 129, 151).
+  - Q3 closes pass 2's finding 3; every holding route marks pending (rights-binding.ts:16-18; replace-guard.ts:183-186; aside-copies.ts:251-253; swap.ts:345-348).
+  - Q4 closes the not-moved-on case (aside-copies.ts:224-229; swap.ts:253-257).
+  - Q5 closes pass 2's finding 5; tasks 1.2, 2.1, 2.4, 3.1, 2.7, 3.5 record nothing A2 falsifies.
+  - No route found by which an unopened held edit reaches the store.
+verdict: The pass-2 folds close Q1–Q6 and open no critical or major gap; four minor residues remain.
+```

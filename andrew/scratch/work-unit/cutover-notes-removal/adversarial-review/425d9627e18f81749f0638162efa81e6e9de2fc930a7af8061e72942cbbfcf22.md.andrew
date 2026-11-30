@@ -1,0 +1,137 @@
+You are performing one fresh adversarial-review pass.
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` carry that context; read them only at paths this prompt names.
+
+Rubric:
+Gate question: is this draft formalization-ready, so that it can be captured and advance to `create-spec`?
+Attack it with these rubric methods (read each before forming findings; paths are relative to the worktree root
+`/home/andrew/dev/repos/github.com/andrewRCr/arc-framework.cutover-notes-removal`):
+- `.arc/system/methods/assess-draft-readiness.md`: the four-criterion bar, especially the divergence test (where two
+  competent engineers handed this draft would build materially different things) and the ADR-disposition criterion
+  (ADR methodology: `.arc/reference/strategies/arc/strategy-adr-methodology.md` § When to Write an ADR).
+- `.arc/system/methods/assess-design-proportionality.md`.
+- `.arc/system/methods/design-audit.md`.
+- `.arc/system/methods/source-grounding.md` at `artifact` scope: behavior-grade checks of every claim about what
+  code does, propagation sweeps of complete-list and rule claims (reach comes from source callers and importers, never
+  from the draft's own lists), and the name-the-actor rule. Severity per that method's interpretation.
+
+Artifacts (paths — read them directly before forming any finding):
+- The artifact under audit: `.arc/active/draft-cutover-notes-removal.md` (staged working copy on branch
+  `plan/cutover-notes-removal` at `7d4fd84a4c`).
+- Upstream chain:
+    - `.arc/backlog/planned/state-storage/storage-cutover/cohort-storage-cutover.md` (the cohort record: members,
+      shares of inbound items #1 and #10, register shares).
+    - `.arc/backlog/planned/state-storage/cohort-state-storage.md` (the program's storage-coupling register).
+    - The project manager's planning brief for the follow-ons:
+      `/home/andrew/dev/agents/arc-framework/pm/pm-briefs/cutover-follow-ons-planning.md`.
+    - `.arc/active/meta-cutover-notes-removal.md`.
+- Key files, not necessarily complete:
+    - Source and tests as they stand at the `cutover-flip` branch's head `2cd07bb283` (the base this unit's design is
+      grounded against; the flip is not yet merged). Read them without checking anything out, for example
+      `git -C /home/andrew/dev/repos/github.com/andrewRCr/arc-framework.cutover-flip show 2cd07bb283:<path>` and
+      `git -C /home/andrew/dev/repos/github.com/andrewRCr/arc-framework.cutover-flip grep <pattern> 2cd07bb283 -- <path>`.
+      The package is `packages/arc-framework/` (`src/`, `__tests__/`, `arc/` for shipped content).
+    - The flip's spec and task list at that head: `.arc/active/spec-cutover-flip.md` and
+      `.arc/active/tasks-cutover-flip.md` (read through `git show 2cd07bb283:<path>` in the flip's worktree).
+    - `cutover-tracked-state-removal`'s spec, including uncommitted amendments in its working copy:
+      `/home/andrew/dev/repos/github.com/andrewRCr/arc-framework.cutover-tracked-state-removal/.arc/active/spec-cutover-tracked-state-removal.md`
+      (its committed version: `git -C <that worktree> show HEAD:.arc/active/spec-cutover-tracked-state-removal.md`).
+    - Sibling drafts: `.arc/backlog/planned/state-storage/storage-cutover/cutover-in-repo-removal/draft-cutover-in-repo-removal.md`
+      and `.arc/backlog/planned/state-storage/storage-cutover/cutover-documentation/draft-cutover-documentation.md`.
+    - Shipped specs the draft departs from or cites: `.arc/completed/2026-q4/04_storage-contract/spec-storage-contract.md`,
+      `.arc/completed/2026-q4/22_storage-ref-backend/spec-storage-ref-backend.md`,
+      `.arc/completed/2026-q4/18_seam-locus/spec-seam-locus.md`.
+    - ADRs: `.arc/reference/adr/` (ADR-035 as on `origin/main`, `git show origin/main:<path>`, and as amended at the
+      flip's head, `git show 2cd07bb283:<path>` in the flip's worktree).
+    - Project strategy: `.arc/reference/strategies/project/strategy-user-notes-concurrency.md`.
+    - Two captures the draft cites (D3, D6), in
+      `/home/andrew/dev/repos/github.com/andrewRCr/arc-framework/.arc/user/andrew/USER-INBOX.md` § Work Unit; read only
+      the entries titled "Replace or rename the notes lock the personal-reference reconcile still takes" and "Retire or
+      rewrite `strategy-user-notes-concurrency.md` once notes sync is gone".
+    - Project rules: `.arc/system/rules/DEV-RULES.PROJECT.md` (pre-public-release posture), `.arc/system/rules/DEV-RULES.ARC.md`.
+    - Live refs, configuration, and machine-local files, read-only: `git -C /home/andrew/dev/repos/github.com/andrewRCr/arc-framework
+      for-each-ref refs/notes refs/arc`, `git ls-remote origin`, `git config --get-regexp '^arc\.'`, and directory
+      listings of each checkout's `.arc/user/andrew/.internal/` (`git worktree list` in the primary names them).
+- Probes must not mutate anything: never write to any checkout, its refs or notes, a remote, or shared user state.
+
+Orientation (paths — read them directly before forming any finding):
+- `.arc/reference/briefs/AGENT-BRIEF.ARC.md`
+- `.arc/reference/briefs/AGENT-BRIEF.PROJECT.md`
+
+Read the complete current artifact and its governing rubric before using prior
+findings. On later passes, re-attack repairs after that read while checking the
+entire artifact for new failures.
+
+Prior findings and fixes:
+This is pass two of two. The findings below are context, not the search frontier: attack the whole artifact.
+
+Pass 1's report: `.arc/user/andrew/cutover-notes-removal/adversarial-review/5aa3219c46a2b2d27c6b06ee9b0e258565b2dd5a5bf25f1654e55f67e6f26cd6.md`.
+Each finding's action was fix:
+1. Errand leg wrote `.sync-state.json` — the Errand leg stops recording its partial-push marker.
+2. Two dormant callers into `save-load.ts` — D1 gains `arc rename`'s in-repo arm (refusal, notes lock, and workspace
+   move kept; the notes save goes; the move and its file-system adapter relocate beside
+   `reconcileRenameUserWorkspaceDirectory`) and `arc user open`'s capability-off reconcile.
+3. Retired-subdirs exception — dropped; the slot and both reconciles go in this unit.
+4. `RefTreeWriteIO` — survives with `writeTreeCommit`; D7 records the `spec-storage-ref-backend.md` departure.
+5. D8's leftover files — stated as a rule over every notes-era machine-local file.
+6. Live readers misstated — the Problem section and D9 reworded.
+7. Survivor list — `CrossWuShape` moved to the until-last-caller list; `matchInboxEntryTitle` named at its store home.
+8. `arc sync` leftovers — `-y` and its input-policy site go; `notesPush` leaves the interlock schema; the cell is
+   `noop`.
+9. Strategy handoff — D6 records the capture to `cutover-documentation`.
+10. ADR dispositions — categories named; the notes-ref deletion rests on the flip's item-8 amendment.
+11. Named module lists — the `commands/user/` family stated as a rule; the drift verdict and `orientation.ts` added.
+Also added with that set: § Scope's rule "Every outside caller is classified".
+
+Fix check round 1 since pass 1, report:
+`.arc/user/andrew/cutover-notes-removal/adversarial-review/a364028140d200ce521718753cad6d5c538cbe71f087ca8d611d38af8768ed97.md`.
+Each finding's action was fix:
+1. The Boundary bullet and Tests rule counted one move — both now name the rename move.
+2. The classification rule lacked a class — a fourth class added (a surviving live host whose notes part § What goes,
+   D5, or D9 removes); the session-init view schema's slot entries and the session-envelope registrations added.
+3. `arc sync` output surface — D1 names the `save` and `notes` leg records and the audit-only failure record; D5's
+   changelog line names `-y` and `notesPush` only.
+Also changed with that set: D7 no longer says the import calls `writeTreeCommit` or `MAX_RECONCILE_ATTEMPTS`; the
+Problem section names only `arc user status` as still reading notes state.
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings:
+if the artifact holds up, say that plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the
+artifact is correct, complete, or cleared. Include it only where the absence of a finding
+is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result.
+Do not decide loop state, continuation, or authorization.
+
+Return exactly this report shape:
+
+```yaml
+findings:
+  - title:      # one line
+    severity:   # critical | major | minor
+    locus:      # the specific passage, file, symbol, or diff region at issue
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently
+    fails:      # supplied rubric item it fails, in the review's terms; none with its reason
+
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+
+verdict:        # one line keyed to the gate question, naming the runner (author | separation-failure |
+                #   independent) and any session files it loaded
+```
+
+For each finding, include source-grounded evidence. The primary will verify every
+finding against source before acting on it.

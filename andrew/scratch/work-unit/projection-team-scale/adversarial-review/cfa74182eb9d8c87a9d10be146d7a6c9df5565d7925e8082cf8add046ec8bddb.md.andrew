@@ -1,0 +1,195 @@
+```yaml
+findings:
+  - title: The opened mark is lost when the shipped adoption route rebuilds the entry, so the new file is laid read-only at the first command
+    severity: major
+    locus: >
+      § An archived entry's states, "What `arc edit` opens" ("its entry is an ownerless entry carrying the opened mark,
+      which the start's adoption retry hands to the shipped route (`adoptProjectionFile` ...)") and "Read-only is a lay
+      mode" ("the read-back after a landing — reads the target worktree's own entry for the mode"); amended item 3; the
+      transition case "a new file opened, then adopted by the next command".
+    evidence: >
+      At 8cab050808 (no projection code diff on origin/main or origin/feat/projection-worktrees), `adoptProjectionFile`
+      (adoption.ts) ends in `recordAdoptionAcceptance` (adoption-read-back.ts). That function builds a fresh `RecordEntry`
+      literal (`protected: false`, `adoption: { kind: "read-back" }`) and writes it over the path without spreading the
+      prior ownerless entry. It then calls `resumeAdoptionReadBack` → `installWriteBack` (read-back.ts:37–42), which
+      stages the rendered record with `readOnly: sent.result.entry.protected`, rewriting a Markdown file to carry its new
+      `<!-- arc-base -->` stamp. The other exit, `attachExistingProjectionFile` (adoption-existing.ts), also builds a fresh
+      literal. Nothing in the shipped route carries over a field of the ownerless entry. Amendment 1 to item 3 says that
+      after adoption "`arc save` lays it read-only", and the removal bullet has the persist step "adopt an opened new
+      file".
+    rationale: >
+      If the shipped route is used as the fold says, the adopted record entry has no opened mark. The fold's own lay-mode
+      rule then has the adoption's read-back lay the file read-only at the first ordinary command. The next edit to the
+      new file (create it, run any command, keep editing) becomes a forced edit: no command takes it in, the sync report
+      names it, and the removal refuses it. Settled item 2 was adopted to prevent exactly that. The contract lists each
+      path's treatment of each state but never says that the ownerless-to-record transition keeps the mark. One builder
+      would carry the mark through `recordAdoptionAcceptance`. Another would reuse the route unchanged, as "the shipped
+      route" invites, and re-lock at the first command. F1's closure is therefore incomplete.
+    fails: >
+      closure (F1) and propagation and completeness: an invariant the design depends on (the mark persisting until
+      `arc save`) is not carried through the shipped constructor that rebuilds the entry; source-grounding major
+      (propagation gap at a governed site).
+
+  - title: An ownerless entry must carry a refusal, so the opened new file's pre-adoption entry needs a schema change the draft does not name
+    severity: minor
+    locus: >
+      § An archived entry's states, "What `arc edit` opens"; § The opened set's read ("A new file opened takes an ownerless
+      entry carrying the mark ... the entry gains the mark").
+    evidence: >
+      `OwnerlessEntrySchema` (index-schema.ts) requires `refused: RefusedMarkSchema`, which is non-nullable. Every shipped
+      ownerless entry is created by `refuse()` (adoption.ts) or the stub mint (stub-mint.ts:43), each with a refusal.
+      `snapshot`/`renderFile` (status.ts:78–79, 111–114) render every ownerless entry as "ownerless, refused" with that
+      refusal's reason and remedy.
+    rationale: >
+      The format version already moves (§ An archived entry's states), so making `refused` optional costs little. As
+      written, though, one builder fabricates a placeholder refusal, which `arc status` and reports then show as a refusal,
+      and another relaxes the schema. "The entry gains the mark" undersells the change.
+    fails: propagation and completeness (the readers of a required field were not inventoried); behavioral grounding.
+
+  - title: The re-lock's re-check baseline and the lay-mode rule disagree for a landing made at arc save
+    severity: minor
+    locus: >
+      § Transition invariants, the `arc save` step pair ("re-checked unchanged since the landing read it"); § An archived
+      entry's states, "The re-lock" ("The lay re-checks the file against what the landing read") versus "Read-only is a
+      lay mode" (the read-back reads the target entry for the mode).
+    evidence: >
+      In shipped vocabulary, "what the landing read" is the `TakeInRead` that `taken-in` returns (take-in-port.ts:43–47).
+      `guardReplacement` already uses it as the read-back's baseline (read-back.ts:51). The read-back then swaps in the
+      rendering with a new base stamp (stamp.ts `renderStampedFile`), so a landed Markdown file no longer matches what the
+      landing read. While the mark is still set, the lay-mode rule has that read-back lay the file writable.
+    rationale: >
+      Read literally, every Markdown correction that lands at `arc save` itself counts as "changed between the two" and is
+      left writable and opened until a second save, against item 2 ("`arc save` lands it ... and lays it read-only
+      again"). Builders would diverge three ways: re-check against the post-read-back entry; stage the save's read-back
+      read-only under the existing guard, which contradicts the lay-mode bullet; or follow the text. The cost is an extra
+      save, not a lost edit. The same bullet also cites `state-unresolvable` to `TakeInResult`, which has no such answer.
+      It is a store refusal code (`retryEndedItemHistory`, lib/store/history-retry.ts).
+    fails: new failure (wording introduced by F4's fix) and behavioral grounding (mis-cited symbol).
+
+  - title: '"Leaves an unsettled entry that is not opened to arc save, as today" is false for accepted adoptions awaiting read-back'
+    severity: minor
+    locus: >
+      § An archived entry's states, "Every command's start" ("It leaves an unsettled entry that is not opened to
+      `arc save`, as today") and the `arc save` bullet's list ("an accepted adoption whose read-back has not installed").
+    evidence: >
+      `adoptionRetries` (engine-files.ts:41–47) returns `entry.kind === "record" && entry.adoption?.kind === "read-back" ||
+      selected && (...)`. The read-back clause is not gated by `selected`, so every verb retries it in `completed/`. Under
+      worktrees § 3.1 at f2812900fb, the start's adoption-retry pass reads every marked partition, and an entry carrying an
+      adoption is unsettled, so its partition is marked.
+    rationale: >
+      The statement holds for ownerless entries, write-back adoptions and swept copies (engine-start.ts:79), but not for
+      read-back adoptions. A spec writer who takes "as today" at its word would gate read-back retries to `arc save`, a
+      regression the draft does not intend. The fix is wording only.
+    fails: behavioral grounding (inherited "unchanged" premise, wrong for one class of entry).
+
+  - title: The lay mode's notice and writer list collide with shipped protection and miss two writers
+    severity: minor
+    locus: >
+      § An archived entry's states, "Read-only is a lay mode" ("A file under `completed/` is laid read-only, its notice
+      naming `arc edit`"; "Every path that writes such a file — a refresh, a fan-out's visit, a materialization, and the
+      read-back after a landing"); the carry list.
+    evidence: >
+      Write-back § 8.2 (spec at origin/main, line ~1224) has the notice for "archived work another person owns" name "its
+      owner (§ 8.4)". `protectRenderedContent` (record-render.ts:65–70) adds that owner notice whenever rights protect the
+      record, and `workUnitRights`/`errandRights` protect another person's archived files by identity. § 8.2 is not in the
+      carry list. Two writers outside the listed four also take the mode from `entry.protected`: the clash drawing
+      (`checkout-drawing.ts:27`) and the guard's re-stage (`replace-guard.ts:131`).
+    rationale: >
+      For another person's archived file the draft gives no precedence. Two notices would conflict, or an `arc edit`
+      notice would point the reader to a command that refuses naming the owner. A refresh pickup that clashes is drawn
+      writable under shipped code. The draft's unconditional "then lays it read-only" leaves open which applies. Neither
+      case loses an edit.
+    fails: propagation and completeness (a governed site, § 8.2, and two writers the rule did not reach).
+
+  - title: The removal names arc edit for every new archived file, but arc edit opens a new path only in a work unit's folder
+    severity: minor
+    locus: >
+      § An archived entry's states, the removal bullet ("refuse ... over a new file with no entry, naming `arc edit` then
+      `arc save`") versus "What `arc edit` opens" ("A new path opens only inside an archived work unit's folder").
+    evidence: >
+      New files can appear elsewhere under `completed/`: a cohort folder (`projectCohort`, lib/layout/projection.ts), beside
+      an archived Errand description (`errand-description` case), or loose in a quarter. For those, adoption refuses with
+      its own remedy (`resolveLocatedAdoption` → `misplaced`, adoption-target.ts; a new `cohort/document` refused in
+      `adoptProjectionFile`). Worktrees § 12.2 today answers `would-refuse` with adoption's verdict.
+    rationale: >
+      The printed remedy loops: `arc edit` refuses the path the removal told the user to open. The remedy should be
+      adoption's own outside a work unit's folder.
+    fails: new failure (the fold restates the remedy uniformly while narrowing what `arc edit` opens).
+
+  - title: The flip's draft still describes the archive as protected with reason archive, and no relay is recorded under guard 3
+    severity: minor
+    locus: >
+      § Sequencing and guards, guard 3 ("a later change to any of them goes too"); § D's amendments § 8.4, bullet 1 (now
+      "by a lay mode rather than an edit right"); § An archived entry's states (what `arc edit` opens; the new path opens
+      only once its file exists).
+    evidence: >
+      `git show d547658a84:.arc/active/draft-cutover-flip.md` lines 1033–1037 read "archived files lay read-only, protected
+      with reason `archive` and a notice naming `arc edit`". The later local `plan/cutover-flip` (9a806f48a6) keeps it at
+      line 1085. The fold names a routing only for the sibling (`projection-narrowed-views`). Drafting status still records
+      only the earlier send.
+    rationale: >
+      The errata flow H4 writes (`arc edit`, then edit, then `arc save`) is unchanged, so the impact is low. Still, the
+      rights description the flip quotes is now the one this draft rejects, and guard 3 obliges the relay. The routing may
+      exist in `USER-INBOX`, which this pass could not read under the prompt's file restriction.
+    fails: propagation and completeness (upstream/peer artifact the changed rule governs).
+
+  - title: Settled items 2 and 3 and the § 8.4 list keep text that the amendments override
+    severity: minor
+    locus: >
+      Settled item 2 ("reading the open entries the header lists"); item 3 ("a path the index does not hold ... `arc save`
+      adopts it there"); § D's amendments § 8.4, bullet 2 ("opens ... a new path ... with `arc edit <path>`, which makes it
+      writable", i.e. before the file exists).
+    evidence: >
+      The diff leaves all three passages as they were. The F11 fix added only the sibling routing sentence. The F13 fix
+      added a dated amendment. The new section claims precedence ("where the sections above differ, it governs").
+    rationale: >
+      F11's first locus (item 2) is closed only by override, as it was before the pass. The new-path sequence in the § 8.4
+      list, which the specification is to be written from, now contradicts "only once its file exists". This is coherence
+      residue, possibly deliberate record-keeping of Owner-settled text, but F11's approved action was fix.
+    fails: closure (F11, item-2 half) and coherence.
+
+withstood:
+  - >
+    F6's actor. In `workUnitRights` (rights.ts) a `completed` placement returns `editable` right after the owner check
+    (and the inbound check), before `checkoutRights`/`frozenCheckoutRights` could run. The corrected citation holds, and
+    cohort and Errand rights read no checkout either.
+  - >
+    F5's reach. `readProjectionEditRights` makes `cohort/document` editable by anyone, and `errandRights` makes
+    `work-item/description` editable by its owner in any placement. The archived paths are `projectCohort` and the
+    `errand-description` case in lib/layout/projection.ts. `arc edit`'s scope now matches what shipped rights grant.
+  - >
+    F2's core. The rejected `archive` rights reason would refuse every archived take-in, through `bindProjectionRights` →
+    `refuseProjectionEdit` (rights-binding.ts) and adoption's `readProjectionProtection`. A per-entry mode has a home:
+    `installWriteBack` stages with `readOnly: entry.protected` (read-back.ts:42), and a fan-out visit reads the partitions
+    holding each path it lays (worktrees § 15.5 @ f2812900fb).
+  - >
+    F3's sites. The ownerless/write-back clause of `adoptionRetries` is gated to `save` in `completed/`. `engine-start.ts:79`
+    filters swept recoveries to save. `clearAcceptedMarks` reads every entry. `entry.changed` is read only by
+    `selection.ts:19`, which excludes `completed/` at line 20, and by save-changed.ts, so "no archived changed mark matters"
+    holds. The widened carry list covers write-back § 2.4/§ 9/§ 11.7 and worktrees § 12.2/§ 12.3/SC2, whose texts were
+    checked at source.
+  - >
+    F12. Worktrees § 3.1 "An index a command cannot use" has a start rebuild an index of another format version and has
+    fan-out and the end skip it. § 16.2 sets the precedent of moving the version. A pre-D build therefore never rewrites a
+    D partition's mark.
+  - >
+    F1's routing core. `checkFileAtPath` sends any non-record entry to `adoptProjectionFile`. Since the file must exist,
+    `reconcileAbsentAdoption`'s deletion fires only on a real delete. `resolveEstablishedContainer` handles `completed`
+    placements (container-ownership.ts:83). Only the mark's survival and the entry's shape fail (findings 1–2).
+  - >
+    F4's answer set. `TakeInResult` (take-in-port.ts:41–48) holds `no-edit`, `deferred`, `pending`, `clashed`, `taken-in`,
+    `refused` and `unparseable`. The fold's list of non-landing answers matches, `taken-in` carries `read` for a later
+    check, and § 12.2's "whose walk finishes it" is correctly rewritten.
+  - >
+    F7, F8 and F9 close. The idempotent `arc edit` sets the write bit again. The sync rationale now rests on "publish edits
+    no one opened". The sync visits record paths only, so the residual for new files is accurate. The scale anchor's
+    `none` now states that it meets none of the five criteria. F10 is in the carry list as approved.
+
+verdict: >
+  Do the folds hold? Mostly: F2–F10, F12 and F13 close at source, but F1's closure is incomplete. The shipped adoption
+  route rebuilds the entry and drops the opened mark, which re-locks a new file at the first command (one major).
+  Seven minors follow: residue from the folds and a guard-3 relay that is not recorded. Scope: fold. Runner: independent.
+  Files loaded under .arc/user/andrew were only those the prompt names: the two reviewed versions and pass report
+  566378a5…; no session notes or working memory. USER-INBOX routing claims were not verified. Three `git show` outputs were
+  written to the session scratchpad, outside the repository; nothing in the checkout was written.
+```

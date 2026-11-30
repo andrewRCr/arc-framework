@@ -1,0 +1,79 @@
+```yaml
+findings:
+  - title: E1 and SC 16 let any refresh admit a held edit, so the next ordinary command publishes edits that E3 and E4 say only an opening admits
+    severity: critical
+    locus: amendment-A2.md E1 ("It lands ... where a refresh's replace guard meets it at its path"), E3 ("since only an opening admits it after that refresh"), E4 ("it lands only after an opening"), E7 SC 16 ("a refresh's replace guard that meets the edit takes it in")
+    evidence: |
+      - The shipped substrate spec retries every pending file at the next command. spec-projection-substrate.md § 5.1 (lines 675-682): when the guard's take-in is deferred, pending, or refused, "the file stays unreplaced and pending", and "A refused refresh marks the file pending in the index, and the next command retries it". § 3.1 (lines 424-428): a deleted file that a record still projects at keeps its pending mark, "so the next refresh writes it fresh".
+      - The code does the same.
+        - refresh-plan.ts:39-41 plans every pending record entry, and refresh.ts:57-60 runs that plan even when nothing changed in the store.
+        - For ordinary verbs, engine-files.ts:76-79 (`retriesIndexedEntry`) never selects an unopened archive entry. So the `root.unsent` skip in refresh.ts:186/195 does not apply, and the refresh lays the path through `guardReplacement` (materialization-file.ts:109-114). The guard then hands the edit to the take-in (replace-guard.ts:113).
+      - Every hold route leaves the entry pending:
+        - `refuseProjectionEdit` sets `pending: true` (rights-binding.ts:18).
+        - A yielded restoration does too (`yielded`, swap.ts:345-348).
+        - The swap commits its pending plan before it acts (swap.ts:111), so E5's command-ending refusal in the middle of a swap leaves that pending entry on disk.
+      - A1 stopped the guard only because the shared take-in checked the durable hold on every route (engine-binding.ts:85). A2 removes that hold.
+      - Earlier reviews named exactly this continuation: sync-link-only-restoration-loses-opening-hold (round 2), sync-displaced-restoration-yields-without-opening-hold, and refresh-overwrites-archive-opening-hold (round 6).
+    rationale: |
+      As written, E1 decides the refresh route without looking at the entry, and SC 16 makes "the edit" that plain save or sync's restoration held subject to a refresh's guard.
+      - Example: sync yields to an editor's late write, which leaves the entry pending. The next command of any kind (say `arc status`) re-lays that pending path, and its guard takes the bytes in and publishes them without `arc edit`. This is the outcome rounds 1-7 kept flagging, now one command later.
+      - It contradicts E3, E4, and E1's own heading ("Only an opening admits an archived edit").
+      - E3 only holds if the refresh admits just a forced edit: under the Terms definition, a settled record entry that is neither opened nor unsettled. A2 never states that qualifier.
+      Two competent engineers would build different things, and the one SC 16 verifies reopens the trigger class.
+      Repair: qualify E1 and SC 16 so the refresh's guard admits only a forced edit (a settled entry). Also state that a held pending entry is re-staged, guarded, and reported at every command until it is opened, which is a cost like § 11 item 4's.
+    fails: design-audit efficacy (the mechanism does not produce the stated outcome); spec-review coherence (E1 and SC 16 contradict E3 and E4); source-grounding (E3's claim is false against substrate § 5.1 and refresh-plan.ts)
+  - title: The held-edit remedy always names `arc edit` then `arc save`, even where edit rights refuse the edit
+    severity: minor
+    locus: E1 ("the report names `arc edit` then `arc save`"), E2, E3 ("its remedy names `arc edit` then `arc save`"), E4, SC 16
+    evidence: |
+      - § 7.1 says an edit its maker may not make "is refused there and stays in its file".
+      - § 7.2 and § 8 name "the rights' remedy naming the owner" where rights refuse.
+      - § 3.3 has `arc edit` refuse another person's archived work.
+      - Fix b3b007df14 approved sync-link-only-restoration-masks-owner-remedy by deriving the remedy from the owner's current rights (archive-report.ts:18, `archiveProtection`).
+    rationale: |
+      Take a refresh that meets a non-owner's forced edit, which the store then refuses on rights. E3 makes its remedy `arc edit` then `arc save`, and `arc edit` then refuses. That brings back the approved remedy defect. E1-E4 should carry § 7.2's qualifier: "where the edit rights allow the edit, and otherwise the rights' remedy naming the owner".
+    fails: spec-review coherence (conflicts with § 3.3, § 7.1, § 7.2, § 8, which stay in force)
+  - title: E5's "a refusal there ends the command" conflicts with save's per-file re-lock and report, and is unclear for fan-out visits
+    severity: minor
+    locus: E5 ("A refusal there ends the command with that refusal")
+    evidence: |
+      - E5 lists a mode change as a change, and `archiveDestinationRefusal` returns a refusal on EACCES, EPERM, and EROFS (`archivePermissionMark`, archive-file.ts).
+      - Today the re-lock keeps going past a blocked file (`retain`, save-relock.ts:36-48).
+      - § 6.3 has `arc save` report "each opened file it leaves opened, with that file's remedy".
+      - Approved dispositions save-mode-permission-failure and save-relock-path-validation-permission-failure (8ba492a0e7, 01cca6676a) required "report the refusal per file" rather than leaving the re-lock loop.
+      - Fan-out visits catch and report per target (fan-out.ts:147-150, `reportProjectionFanOutFailure`).
+    rationale: |
+      If `arc save` ends at the first re-lock whose check refuses, later opened files are neither re-locked nor reported. That contradicts § 6.3 and reverses two approved fixes without saying so. It is also unclear whether "the command" means the visit or the originating command that triggered the fan-out. Either scope E5 to the change's own path and visit, or record the reversal.
+    fails: spec-review coherence (§ 6.2-§ 6.3 left in force)
+  - title: E5 makes `arc edit` use the shared check, whose remedy for a nested checkout differs from § 3.3's; its report term and work list are not defined
+    severity: minor
+    locus: E5 ("`arc edit`'s refusal of a nested checkout's path (§ 3.3) reads the same answer"; "names the path `unobservable` with the function's remedy"; "an adoption, a receipt"); SC 15
+    evidence: |
+      - The `.git` remedy of `archiveDestinationRefusal` is "Restore access and ownership of the archive destination in the outer checkout, then retry." (archive-file.ts:72). § 3.3 and today's `archiveCheckoutRefusal` (archive-file.ts:42, edit-path.ts:87) name "Run arc edit from the checkout that holds this file."
+      - The function also refuses a symbolic link at the file itself (archive-file.ts:65-69), not only at "a folder".
+      - `unobservable` is defined only for the removal check's answers (§ 12). Neither the start, refresh, fan-out, save, nor sync reports use it.
+      - "receipt" is defined nowhere in the specification.
+    rationale: |
+      An implementer has to pick between § 3.3's remedy and E5's remedy for `arc edit`, and has to invent a report label for SC 15. "Receipt" could mean `archiveSubmission`, `minted`, or an unfinished recording, which changes what the join selects.
+    fails: spec-review reader independence and coherence (internal contradiction with § 3.3 and SC 4; undefined terms)
+  - title: Text A2 leaves unamended still states the superseded meaning
+    severity: minor
+    locus: spec § 8 last bullet; Terms "Forced edit"; tasks 2.3 _Goal_ and 4.1 _Review follow-up_; notes § Archive boundary corrections
+    evidence: |
+      - § 8 (lines 538-540) still says of an unsettled entry "its remedies naming `arc save` still work, and the persist step still finishes it". E1 holds an unopened edit at persist, and E2 changes that entry's remedy to `arc edit` then `arc save`.
+      - Terms define a forced edit as one whose entry is "neither opened nor unsettled", yet E2 speaks of "a refusal a refresh left over a forced edit".
+      - Task 2.3's goal says "a held entry ... still finishes" at `arc save`.
+      - Task 4.1 records "retain the requirement to open an edit".
+      - The notes' A1 paragraph describes the durable requirement. amend-design.md § Notes says a design-arm amendment quotes the superseded text there.
+    rationale: Readers of § 8 and the task list meet statements that A2 falsifies, and the forced-edit term no longer covers the edits A2 holds. Amend § 8's bullet and the term, and update or annotate the task and notes records.
+    fails: spec-review coherence; task-audit grounding floor (task claims that will no longer hold at source)
+withstood:
+  - `archiveDestinationRefusal` exists (archive-file.ts:58) and is one synchronous ancestor walk. It refuses a symbolic link, or a folder holding a `.git` entry, below the checkout root. Re-asking just before every change makes E6's claim hold that a write can land outside the checkout only between a change's own check and the change.
+  - E5's join plus "no step drops the path or its entry" settles the trigger retirement-drops-linked-ownerless-archive-opening. `reconcileProjectionLinks` (discovery-links.ts:73-79) is the step that drops an unminted ownerless entry. Leaving pending, withheld, or conflicted entries out of the join matches how a settled forced edit under a link is already treated, so I do not count that as a gap.
+  - Proportionality holds. Dropping `openingHold`, the legacy refusal-as-hold reader (`restoreLegacyOpeningHolds`, which pre-release posture forbids), the per-read checks, and the per-site blocked catches simplifies the design. Residual 9 records the return of reads to the shipped trust baseline.
+  - Within a single plain `arc save`, the hold works: write-back adds the path to `root.unsent`, and the refresh skips unsent paths (refresh.ts:186/195). The gap is the next ordinary command (finding 1).
+  - The exact trigger path is closed. Materialization commits its index only after installation (materialization.ts:124), so a refusal during preparation leaves the entry settled and the late file becomes a forced edit. Only the paths where the swap has already committed its pending plan, or yielded, stay open.
+  - The E8 row follows the grammar. Its supersession loci (§ 4 ¶5, § 7.2 ¶4, § 8 ¶2) match the A1 text, and leaving SC 14 to be marked `[~]` follows amend-design.md.
+  - E1's `--resolve` admission matches today's take-in, which bypasses the hold when `request.resolution` is set (engine-binding.ts:85).
+verdict: Not ready to record (independent run; no session files loaded beyond the supplied paths). E1 and SC 16's unqualified refresh admission, combined with the shipped retry of pending files, publishes held unopened edits at the next ordinary command. That contradicts E3 and E4 and reopens the sync-restoration finding class, and four smaller coherence repairs are also outstanding.
+```

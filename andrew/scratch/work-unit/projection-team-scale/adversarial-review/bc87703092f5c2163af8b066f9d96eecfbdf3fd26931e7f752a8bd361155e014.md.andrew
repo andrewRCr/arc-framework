@@ -1,0 +1,102 @@
+```yaml
+findings:
+  - title: The spec narrows arc save's reads but leaves out `arc save --resolve`'s token lookup, which reads every partition and is the only way to find a conflict shown in an unopened archived file
+    severity: major
+    locus: >
+      Introduction ("Two things rest on `arc save` reading the whole archive"); Goal 1 ("never the rest of the archive");
+      Goal 4; § 6.1 ("reads an unmarked archive partition only where its sweep or refresh touches a path there");
+      § 10.2's § 3.1 and § 16.3 bullets; § 8's per-state list. Affected code: `selectProjectionResolution` (save-resolution.ts).
+    evidence: >
+      At 9444325fe8, a grep of `loadProjectionGroups(` finds four readers in arc save's path that load every partition.
+      The spec addresses three of them: the start's `readProjectionIndex(..., { groups: mode === "save" ? "all" : "walked" })`
+      in engine-start.ts, `adoptionRetries` in engine-files.ts, and `clearAcceptedMarks` in save-changed.ts. It never
+      mentions the fourth, `selectProjectionResolution` (save-resolution.ts:31-32). That function calls
+      `loadProjectionGroups(index, "all")` and searches each record entry's `notices`, `unshown` and stored marker sets for
+      the token. `bindResolution` (engine-start.ts:96-98) runs it for `arc save --resolve`.
+      A conflict shown in a file does not make its entry unsettled. `unsettled()` (index-file.ts:75-78) counts ownerless
+      entries, copies, a persisted copy, an adoption, and the pending, withheld, refused and `unshown` states. It does not
+      count `markers` or `notices`. Worktrees § 3.1 at 9444325fe8 agrees: only "a conflict notice it has not shown" is
+      unsettled. So a stored conflict shown by a notice line or by markers in an archived file leaves its partition
+      unmarked.
+      Write-back § 6.5 has `--resolve` find the conflict "in the index's mappings". For a token the index does not map, it
+      refuses as "one whose subject has no projected file in this checkout". Write-back § 6.4 ("Held at removal") makes a
+      file with a stored conflict open, shown by markers or a notice line, hold the removal, with resolving it as the
+      remedy.
+      The spec itself expects conflicts on archived records (§ 9.2 test 6: "files a conflict"). A whole-record conflict, for
+      example concurrent corrections to an archived meta, or one whose placement fails, is shown only by a notice line,
+      which `--resolve` resolves. The spec mentions neither `--resolve` nor a conflict-held archived file outside test 6
+      and § 2.3's checkout clash.
+    rationale: >
+      An implementer who follows § 6.1 and § 10.2 narrows the lookup. `arc save --resolve <token>` then refuses for a
+      notice-shown conflict in an unopened archived file and falsely names the subject as unprojected, which breaks the
+      remedy the removal check prints for a conflict-held archived file. That is Goal 4. An implementer who keeps the
+      lookup breaks Goal 1 and § 6.1 as written. Success Criterion 1 benchmarks a no-change save without `--resolve`, so it
+      catches neither.
+      Markers in an unopened archived file are also read-only now, so resolving them needs `arc edit` first. § 8 places no
+      conflict-held archived file, and no remedy text says this.
+      Correction boundary:
+      - State the `--resolve` lookup's read: either every partition under `--resolve` as a stated exception with its cost,
+        or another way to reach the partitions holding shown conflicts.
+      - Add it to the Introduction's list and to Goal 4.
+      - Place a conflict-held archived file in § 8, with a remedy naming `arc edit` where markers must be edited.
+    fails: >
+      source-grounding Propagation: a complete-list claim that is incomplete, and a governed site
+      (`selectProjectionResolution`) the read rule never reached, which maps to major. Also spec-review Binding completeness,
+      and design-audit Efficacy — Failure modes (an unhandled failure mode short of breaking a goal).
+
+  - title: § 3.3 gives `arc edit` no refusal for an unmarked archive partition that does not hash to its name, though `arc edit` is a new reader that reaches one
+    severity: minor
+    locus: § 3.1 ("Then, under the worktree's projection lock, it sets the opened mark on the file's entry"); § 3.3 ("Each refusal names why and its remedy"); § 7.2; § 9.2
+    evidence: >
+      At 9444325fe8, the start loads only walked and marked partitions (`loadProjectionGroups(..., "walked")`,
+      index-memory.ts). Any later path lookup reads its partition through `loadGroup`, which throws
+      `ProjectionPartitionMismatch` when the bytes do not match the partition's name. Worktrees § 3.1 at 9444325fe8 says a
+      mismatch found after the start's read "ends that command's use of that index ... and deletes that partition".
+      `arc edit` reads its target's entry after its start, in an archive partition that is usually unmarked. § 3.3 lists the
+      start's lock, lease and Git-directory failures but not this one. The Introduction and § 7.2 say an ordinary start
+      never notices such a partition and name `arc sync` as the remedy.
+    rationale: >
+      Two builds would differ here. One refuses with a retry: the next start rebuilds, withholding any edited file. The
+      other names `arc sync`. The refusal's text and remedy, and a test for it, are unbound for the one new command whose
+      ordinary use reads unmarked archive partitions.
+    fails: spec-review Binding completeness (a failure case missing from an enumerated refusal list)
+
+  - title: The removal's remedy for a forced edit or an unadopted new archived file does not say which checkout to run `arc edit` and `arc save` in
+    severity: minor
+    locus: § 8 ("A forced edit refuses, naming `arc edit` then `arc save`"; "A new file with no entry refuses ... naming `arc edit` then `arc save`"); Success Criterion 5; § 3.1 ("opens one archived file in this worktree"; "The path resolves against the current directory")
+    evidence: >
+      The removal check and the persist and release steps act on a target checkout, often run from another one (worktrees
+      § 12.2 and § 2.5 at 9444325fe8). Where a remedy must run in the target, worktrees § 12.2 says so: held entries name
+      "`arc save` run there", and an identity mismatch names "the removal or release run from that checkout". This spec
+      does the same for its partition remedy ("`arc sync` run from that checkout", § 7.2, Success Criterion 7), but not for
+      forced edits or new files. § 3.3 does not say what `arc edit` does with a path that resolves into another checkout.
+    rationale: >
+      Run from the removing checkout, the printed remedy opens and saves that checkout's copy. The target's forced edit
+      stays, and the refusal persists.
+    fails: spec-review Binding completeness (a remedy's required precondition is unstated)
+
+withstood:
+  - "The repaired § 6.2 and § 9.1 hold against source at 9444325fe8. For an unchanged file, the order lay, re-check, then clear works: `isStatClean` compares type, size, `mtimeNs` and `ino`, plus `mtimeNs < reference`, and `chmod` changes none of them. On a landing, `installWriteBack` stages through `stageRecordFile`, then runs `guardReplacement` with `baseline: sent.result.read`, then `swapBatch`. A save made after the guard lands in the swap's aside copy, which the swap's own checks take in. The guard's `recheck` replaces on `absent`, so the guard-absent branch is the link-alone `rebuild`. The lead ('after the file's read-only lay', where the lay is the read-only staging) no longer contradicts the landing case."
+  - "The lay-mode injection point holds. `stageRenderedRecordFile` is the only `chmod` site. Its callers are `stageRecordFile` (read-back, `drawCheckoutClash`, the guard's restage) and `prepareMaterializationFile`, which passes `readOnly: entry.protected`. `protectRenderedContent`, `rendered.result.protected ?? input.readOnly`, and `renderedEntry` behave as § 2.1 says."
+  - "Making the refusal optional on an ownerless entry is safe. Its readers at 9444325fe8 are `status.ts`'s snapshot, which § 4 changes, and `reconcileAbsentAdoption`'s minted branch, which an archive path never reaches. `refuse` spreads the previous ownerless entry. `withheld.ts` and `discovery-links.ts` do not read `refused`."
+  - "The other code claims check out: `adoptionRetries` selects `completed/` only under `save`, apart from read-back adoptions; `checkFileAtPath` sends any non-record entry to `adoptProjectionFile`; `reconcileAbsentAdoption` drops an absent ownerless entry that was not minted; `recordAdoptionAcceptance` and `attachExistingProjectionFile` build fresh entries; `sendFile`'s branch for an unwritable root leaves the entry pending; `workUnitRights` answers the owner check before placement and returns editable for completed work; `errandRights` makes the description editable for its owner; `settledVerdict` reads an emptied Markdown file as deleted."
+  - "The record-keyed `arc edit` notice never lands outside `completed/`. `addCurrentCohortCopies` skips any cohort that has a placement, so an archived cohort document projects only into `completed/`."
+  - "Narrowing where arc save clears changed marks is safe. Outside `clearAcceptedMarks`, the only reader of the changed mark is the selection, which loads the non-completed partitions; `edit-observation.ts` only sets the mark."
+  - "The name `arc edit` is free. There is no `edit` command in cli.ts at HEAD or at 9444325fe8, and `editor` is a separate command."
+  - "The figures re-derive. 23 × 36 × 3.7 ≈ 3,063 files; 765 − 112 = 653 ms over 13,320 files is about 49 µs a file; 255 × 3.8 µs ≈ 1 ms; 60,000 × 3.8 µs ≈ 228 ms; 60,000 × 1.7–2.3 µs ≈ 102–138 ms."
+  - "Proportionality holds. I weighed letting `arc edit` adopt a new path inline instead of carrying the mark on an ownerless entry. That would add a store write to `arc edit` and still need the mark on refused ownerless entries, so it is not materially cheaper. The `arc sync` reports reuse a walk `materializeProjectionRoot` already makes, and the ten perturbation tests match the data-loss stakes."
+  - "Leaving an opened file's cost unstated at team scale is not a finding. Its partition read grows with a quarter's size (about 12,750 entries, or roughly 100–150 ms a command on Windows, at fifty people at this repository's rate). That cost lasts only while the file is open, and the narrowed views take on quarter size; § 4 and residual 4 name the mechanism."
+  - "Forward compatibility with the narrowed views holds. A recency window that keeps opened files laid can find them through the marked partitions, and its 'arc edit on an older file lays it' is excluded here in Non-Goals, to be amended forward."
+
+verdict: >
+  Not finalizable as written. There is one major finding: the read narrowing and the list of what rests on the
+  whole-archive read omit `arc save --resolve`'s token lookup, which conflicts shown in archived files depend on. There
+  are two minor findings, no critical one, and the repaired § 6.2 and § 9 loci hold. Runner: independent (I did not author
+  or work on the artifact; the prior findings and fix accounts were taken as context, and every claim was checked at
+  source). Loaded from .arc/user/:
+  .arc/user/andrew/projection-team-scale/adversarial-review/bec6cf2f0f4625f739e9b8e88ea75fdcfe061d2d4292a7c8bf592dcc8ba085fc.md,
+  .arc/user/andrew/projection-team-scale/adversarial-review/12111387ca8a20e33b20debc5ab5c3ee5cb4189001b36659cf8524263b433c0e.md,
+  and .arc/user/andrew/projection-team-scale/adversarial-review/aa083535bb6cae3f2739ade75a867b871d91772b82faaa1f81b84d146b6dc10a.md
+  (all read). Other files in that folder were only listed by name. Source at 9444325fe8 was extracted with `git archive`
+  into the session scratchpad, outside the checkout.
+```

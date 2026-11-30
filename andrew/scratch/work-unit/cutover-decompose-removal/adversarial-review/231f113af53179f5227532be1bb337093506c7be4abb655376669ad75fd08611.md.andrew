@@ -1,0 +1,33 @@
+findings: []
+withstood:
+  - >-
+    F1's ownership conflict is resolved. Draft Scope, its assumptions and inbound row,
+    and Spec Decisions 1 and 3 and scope exclusions consistently reserve obsolete
+    input fields, mappings, and exclusive handler branches for exposed-option removal.
+    This agrees with the sibling tracked-state-removal specification's Non-Goals,
+    boundary rule, and § 2.1.
+  - >-
+    The correction follows source behavior: handlers/decompose.ts defines advanceBase
+    and map-valued finish inputs, their registration mappings, and their exclusive
+    repository-handler branches; handlers/decompose-store.ts refuses those forms.
+    The separate renderer/routing residue remains explicitly assigned here.
+  - >-
+    The command-input inventory supports removing input fields with exposed options:
+    repository-inventory.ts derives syntax entries from discovered options, and
+    repository-inventory.test.ts requires every command-schema field to appear in
+    that inventory.
+  - >-
+    The retained boundary preserves bare --finish and --apply. The store dispatcher
+    sends bare finish to runStoreDecomposeFinish, while the renderer's map-valued
+    finish helpers and advance-base helpers remain distinguishable obsolete residue
+    governed by the last-caller rule.
+  - >-
+    Both current artifacts match their kept after versions. The complete diffs contain
+    the approved boundary correction and table alignment; surrounding deletion,
+    survivor-protection, prerequisite, and verification obligations remain coherent.
+    The specification states the exclusion's substance locally without requiring
+    planning history to supply its meaning.
+verdict: >-
+  At fold scope, the correction closes F1, is grounded in the inspected source,
+  propagates across both artifacts, and introduces no identified new failure;
+  runner: independent; no author-side session files loaded.

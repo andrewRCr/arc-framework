@@ -1,0 +1,132 @@
+You are performing one fresh adversarial-review pass.
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` carry that context; read them only at paths this prompt names.
+
+You are working in a Git worktree of the `arc-framework` repository at
+/home/andrew/dev/repos/github.com/andrewRCr/arc-framework.projection-team-scale, on branch
+`plan/projection-team-scale`. Run every command from that directory. This review is read-only: do not edit, create,
+stage, or commit any file, and run no command that writes. Several artifacts below live on other branches or commits;
+read them with `git show <ref>:<path>` from this worktree. The worktree's own checkout of `packages/` and `.arc/`
+(other than the draft) trails `origin/main`, so read shipped code and shipped specifications at the refs given.
+
+This is round 2 of a fix check of one planning review pass's folds, not a complete pass. It checks the repairs round 1's
+findings led to.
+
+Rubric:
+
+Attack the change between the two kept versions of the draft on four axes:
+
+- **closure** — does each fix resolve its finding?
+- **behavioral grounding** — `source-grounding` (`.arc/system/methods/source-grounding.md`) at `fold` scope,
+  probe-backed: every claim the change makes about shipped code, specifications, or workflows holds at source;
+- **propagation and completeness** — `source-grounding`'s sweep: every site a changed rule governs, in the draft, its
+  upstream chain, and source, agrees with the change;
+- **new failure** — did a fix introduce a defect?
+
+Map findings into `critical | major | minor` as `.arc/system/methods/adversarial-review.md` § Severity model defines
+them.
+
+Artifacts (read them directly before forming any finding):
+
+- The two kept versions of the draft:
+    - as round 1 reviewed it:
+      `.arc/user/andrew/.internal/reviewed-versions/projection-team-scale/82427f13b0eab2a46a118cd4167b2be6c6976045ee389786bdebd874200e9433.md`;
+    - as round 1's repairs left it (identical to `.arc/active/draft-projection-team-scale.md` at `920384dbd2`):
+      `.arc/user/andrew/.internal/reviewed-versions/projection-team-scale/4de991e05212127ad855d1a29e0a6a2a45f98b3fdf5d425a2cd07807e05b7341.md`.
+- Upstream chain:
+    - `git show origin/main:.arc/backlog/planned/state-storage/storage-projection/cohort-storage-projection.md`
+      (`origin/main` is `4ff0c8f0a7`);
+    - `git show origin/main:.arc/backlog/planned/state-storage/storage-projection/projection-narrowed-views/draft-projection-narrowed-views.md`;
+    - `git show origin/feat/projection-worktrees:.arc/active/spec-projection-worktrees.md` and
+      `git show origin/feat/projection-worktrees:.arc/active/notes-projection-worktrees.md` (`f2812900fb`);
+    - `git show origin/main:.arc/completed/2026-q4/32_projection-write-back/spec-projection-write-back.md`,
+      `git show origin/main:.arc/completed/2026-q4/27_projection-substrate/spec-projection-substrate.md`, and
+      `git show origin/main:.arc/completed/2026-q4/15_seam-lifecycle/spec-seam-lifecycle.md`;
+    - `git show d547658a84:.arc/active/draft-cutover-flip.md`;
+    - `git show origin/main:.arc/reference/adr/adr-035-keep-operational-state-in-repository-refs.md`.
+- Key files, not necessarily complete: `packages/arc-framework/src/lib/store/projection/` at `origin/main` and at
+  `origin/feat/projection-worktrees`, and `packages/arc-framework/src/lib/layout/` at `origin/main`.
+
+Orientation (read them directly before forming any finding):
+
+- `.arc/reference/briefs/AGENT-BRIEF.ARC.md`
+- `.arc/reference/briefs/AGENT-BRIEF.PROJECT.md`
+
+Read the complete current artifacts, their upstream chain, and the four-axis rubric.
+Derive the change from both kept versions of each touched artifact, then check the
+findings' approved actions and the listed corrections and other approved changes
+against that diff. Attack the change in its whole-artifact context for closure,
+grounding, propagation, completeness, and new failure. The change, not the account,
+is the search frontier. If kept versions are unavailable, scope from the account
+alone and state that limitation in the report.
+
+Prior findings and fixes:
+
+Round 1's findings, as reported, are in
+`.arc/user/andrew/projection-team-scale/adversarial-review/cfa74182eb9d8c87a9d10be146d7a6c9df5565d7925e8082cf8add046ec8bddb.md`,
+numbered FC1 to FC8 in their order there. Approved action for every one: fix. At FC3 the approved repair has the
+`arc save` read-back stage the file read-only under the shipped replace guard's re-check. At FC5 a clash drawn into an
+archived file that is not opened is laid read-only, and its resolution opens the file with `arc edit`. The pass the
+fix check follows is described by pass 1's report,
+`.arc/user/andrew/projection-team-scale/adversarial-review/566378a5cbbf493248c57fb3cd5f10eb59ba6d583ec8ba98cb3fe4d158b02879.md`,
+for context only. The repairs, each with its locus and what changed:
+
+- § An archived entry's states, "Read-only is a lay mode": the mode placed in `stageRecordFile` beneath the rendering's
+  protection mark; a file the rights protect keeps the owner's notice; the exception for `arc save`'s read-back; every
+  staging named, the clash drawing and the guard's restage among them; the clash case (FC5).
+- § An archived entry's states, "What `arc edit` opens": the opened ownerless entry carrying the mark in place of a
+  refusal, shown as opened by `arc status`; the record entry an adoption writes keeping the mark; a refused adoption
+  keeping it (FC1, FC2).
+- § An archived entry's states, "Every command's start": the read-back adoption retries at every command (FC4).
+- § An archived entry's states, "The re-lock": the landing's read-back as the lay under the replace guard; the
+  unchanged file's lay; `state-unresolvable` placed under `refused` (FC3).
+- § An archived entry's states, the removal bullet: the new-file remedy scoped to a work unit's folder (FC6).
+- § Transition invariants: the new-file case extended; the `arc save` step pair rewritten (FC1, FC3).
+- § The opened set's read: the mark's carriers and the format version (FC1, FC2).
+- § D's amendments § 8.4 list: the lay mode's notice; the new-file sequence (FC5, FC8).
+- § Settled at drafting's lead: the dated amendments govern items 2 and 3, which keep their settled wording (FC8).
+- Guard 3, § Drafting status, and § Scope: the relay to `cutover-flip`'s session recorded; write-back § 8.2 added to
+  the carried amendments (FC5, FC7). The relay itself is a message to that session, held in no artifact this review
+  can read.
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings:
+if the artifact holds up, say that plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the
+artifact is correct, complete, or cleared. Include it only where the absence of a finding
+is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result.
+Do not decide loop state, continuation, or authorization.
+
+Return exactly this report shape:
+
+```yaml
+findings:
+  - title:      # one line
+    severity:   # critical | major | minor
+    locus:      # the specific passage, file, symbol, or diff region at issue
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently
+    fails:      # supplied rubric item it fails, in the review's terms; none with its reason
+
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+
+verdict:        # one line keyed to the fix check's question — do the repairs hold? — naming the runner
+                #   (author | separation-failure | independent) and any session files it loaded
+```
+
+For each finding, include source-grounded evidence. The primary will verify every
+finding against source before acting on it.

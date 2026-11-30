@@ -1,0 +1,26 @@
+You are performing one fresh independent criteria verification pass, as a scoped evaluator.
+
+Worktree: /home/andrew/dev/repos/github.com/andrewRCr/arc-framework.projection-team-scale
+Exact target: 2a3cbc2cffa755bada5e9b16ba38c48261e96f79..7c45da428ea6f836b471a691f5956d36ab6867fb
+Scope: sync reporting and retirement. You own chunk 2 (zero-based) and success criteria 5, 7, 10, 12 numbered from 1. Check the selected requirements and required failure/repair behavior against implementation and evidence in that exact tree.
+
+Read these before making findings:
+- Orientation: .arc/reference/briefs/AGENT-BRIEF.ARC.md and .arc/reference/briefs/AGENT-BRIEF.PROJECT.md.
+- Governing spec: git show 7c45da428ea6f836b471a691f5956d36ab6867fb:.arc/active/spec-projection-team-scale.md.
+- Task list with markings withheld: node_modules/.projection-team-scale-criteria-review/task-list.md. Do not read the original task list or any personal files except this exact prompt. The checkboxes are not proof.
+- Neutral scope map and imports across scope boundaries: node_modules/.projection-team-scale-criteria-review/scopes.json. Read your owned paths' complete diff against the exact base; follow reachable source, relevant changed tests attached to the behavior, and dependency pointers even if owned by another scope. Use git show 7c45da428ea6f836b471a691f5956d36ab6867fb:<path> for the reachable tree. The snapshot includes tracked evidence notes; distinguish what they demonstrate by run and head. No implementer criteria conclusions or preferred fixes are supplied.
+
+Try to falsify each assigned criterion. Trust source-grounded behavior and repair assertions. Report any real evidence gap and distinguish it from circumstances that cannot yet be established. Full merge checks and integration readiness are outside this requested independent pass. Substantive out-of-scope findings may name their boundary. Keep this a read-only pass and leave any additional verification probe for the primary to run. Never edit, assign a disposition, or attest the outcome.
+
+Return a YAML report of:
+findings:
+  - title: one line
+    severity: critical | major | minor
+    locus: file plus a stable line, symbol, or heading
+    evidence: exact observed source and evidence coordinates
+    rationale: consequence
+    fails: exact criterion ordinal and requirement in its own terms, or none with reason
+withstood:
+  - decision-relevant evidence examined without finding
+verdict: one line keyed to your scope
+coverage: assigned criterion ordinals checked and any explicit gaps

@@ -1,0 +1,52 @@
+# Proposed folds for adversarial pass 2 on A2
+
+## Q1 (major) — an accepted landing is not a held edit
+
+E1 gains, after "No index field records a requirement to open, so no route writes, carries, or clears one.":
+
+  An accepted landing is not an edit: where the store has accepted an archived edit whose recording, read-back, or
+  lay has not finished, such as an unfinished recording from its retained input copy, an archived save's submission,
+  or an edit landed but not yet laid, plain `arc save`, the persist step, and any command that finishes such work
+  finish it from what the store accepted, without an opening, and take in nothing more. Bytes the file holds beyond
+  what the store accepted are a held edit.
+
+E0 becomes: an edit to an archived file, at its path or in an aside copy, whose entry is a record entry neither opened
+nor settled, other than bytes the store has already accepted for it; only an opening, or `arc save --resolve` sending
+it as its subject, admits it (§ 4, A2).
+
+E2's "finishes only work that takes in no edit, such as a lay a refusal left" becomes "finishes only work that takes in
+no new edit, such as a lay a refusal left or an accepted landing (§ 4)".
+
+## Q2 (major) — a link at the file itself stays a deleted file
+
+E5's first sentences become: "An archive path is this checkout's to read or change only while no folder between the
+file and the checkout's root is a symbolic link or holds a `.git` entry. A symbolic link at the file itself is not
+this question: it reads as a deleted file, is never followed, and is replaced when a refresh writes the path or
+`arc sync` rebuilds it (`spec-projection-write-back.md` § 9)."
+
+E7 and SC 15 read "a folder above the path" for "at or above the path".
+
+## Q3 (minor) — a holding route marks the entry unsettled
+
+E1's "its entry otherwise unchanged" becomes "its entry marked pending, so it stays unsettled". E0 names `--resolve`
+beside the opening (Q1).
+
+## Q4 (minor) — put-back stays
+
+E1's "leave it where it lies, at its path or in its copy" becomes "leave it at its path, or put an aside copy holding
+it back at its path, as `spec-projection-substrate.md` § 5.2 puts back a refused copy, keeping and reporting the copy
+where its path has moved on, as § 5.2 keeps one". E4 and SC 16 follow.
+
+## Q5 (minor) — every changed task is annotated
+
+The companion records add `_Amended in:_ review-fix (A2)` beneath Tasks 2.3, 2.5, and 3.2 and Phase 3's design
+decisions, and Task 4.1's A2 follow-up note.
+
+## Q6 (minor) — a held edit's cost is stated and bounded
+
+E1's last sentence becomes: "A held edit's entry stays unsettled, so each command's refresh reads its record, renders,
+stages, and guards its file, holds it again, and reports it, until it is opened (§ 11 item 10)." § 11 gains:
+
+10. **A held edit left unopened (A2).** Each command in its worktree refreshes the held edit's record, rendering,
+    staging, and guarding its file, and reports the edit again, until `arc edit` and `arc save` land it or the file is
+    restored to its recorded bytes: one record's refresh per held edit per command, named in every report.

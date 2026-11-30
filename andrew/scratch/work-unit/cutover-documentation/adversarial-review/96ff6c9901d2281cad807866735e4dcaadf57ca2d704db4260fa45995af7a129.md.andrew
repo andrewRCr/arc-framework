@@ -1,0 +1,98 @@
+You are performing one fresh adversarial-review pass.
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` carry that context; read them only at paths this prompt names.
+
+Rubric:
+Gate question: is this task list grounded in source and executable as written, so that carrying it out produces what its
+specification requires? Run `.arc/system/methods/task-audit.md` at `full` depth over the whole task list, reading it in
+full with the methods it names (its grounding floor is `.arc/system/methods/source-grounding.md` at artifact scope).
+Judge executability as well: whether each task can be carried out from its text and the documents it points to, whether
+every element of the specification's Proposed Design, its Success Criteria, and its cross-cutting sections is covered by
+some task or criterion, and whether the list's ordering, stops, and success criteria hold together. The list's format
+rules are `.arc/reference/strategies/arc/strategy-task-list-formatting.md` and the pre-save checklist in
+`.arc/system/workflows/arc/generate-tasks.md` § Finalize the task list.
+
+Artifacts (paths — read them directly before forming any finding):
+- The artifact: `.arc/active/tasks-cutover-documentation.md` (committed in this checkout, at `320bafc8b7`)
+- Upstream chain: `.arc/active/spec-cutover-documentation.md`, the specification the list is built from, and its
+  companion `.arc/active/notes-cutover-documentation.md`, which the list points to;
+  `.arc/backlog/planned/state-storage/storage-cutover/cohort-storage-cutover.md`; and
+  `.arc/backlog/planned/state-storage/cohort-state-storage.md`, whose storage-coupling register the list's landing saves
+  edit
+- Key files, not necessarily complete:
+  - `.arc/reference/adr/` and `.arc/reference/strategies/` (shipped strategies also live under
+    `packages/arc-framework/arc/reference/strategies/arc/`)
+  - `.arc/reference/strategies/arc/strategy-adr-methodology.md`
+  - `.arc/reference/strategies/project/strategy-package-project-sync.md`
+  - `packages/arc-framework/init-recipe.json`, `.arc/system/.internal/manifest.json`, `.arc/system/arc-checks.yml`
+  - `packages/arc-framework/__tests__/integration/` (tests that read strategy and workflow text)
+
+The checkout is this repository before the cutover. The list executes after the cutover lands, on the cutover's
+rewritten workflows (in its tree: `process-task-loop.md`, `verify-work-unit.md`, `integrate-work-unit.md`,
+`archive-work-unit.md`), and the specification calls that change "the cutover". The cutover and the other branches it
+meets are present as remote-tracking refs; read them with Git (`git show <ref>:<path>`, `git grep <pattern> <ref> --
+<paths>`):
+- `origin/feat/cutover-flip` at `459eaedcb5` (the cutover; its specification is `.arc/active/spec-cutover-flip.md`)
+- `origin/feat/projection-team-scale` (the change that lays the archive read-only;
+  `.arc/active/spec-projection-team-scale.md`)
+- `origin/plan/cutover-tracked-state-removal` (`.arc/active/spec-cutover-tracked-state-removal.md`)
+- `origin/plan/cutover-notes-removal` (`.arc/active/spec-cutover-notes-removal.md`)
+- `origin/plan/cutover-decompose-removal`
+
+The cutover's branch is still changing. By the Owner's direction, the list rests on no line number or count from it: its
+first task re-checks the specification's ‡ claims and takes the inventory at the head the build starts from. Judge claims
+about the cutover at the ref above, and judge whether a claim the list makes would survive that re-check. The list and
+the specification record decisions the Owner has approved, among them when the saves the specification's § 8 describes
+are made; judge whether they hold, and do not treat an approval as evidence that they do. Nothing in `docs/` is in scope,
+and it is deliberately stale.
+
+Orientation (paths — read them directly before forming any finding):
+- `.arc/reference/briefs/AGENT-BRIEF.ARC.md`
+- `.arc/reference/briefs/AGENT-BRIEF.PROJECT.md`
+
+Read the complete current artifact and its governing rubric before using prior
+findings. On later passes, re-attack repairs after that read while checking the
+entire artifact for new failures.
+
+Prior findings and fixes:
+None. This is pass one.
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings:
+if the artifact holds up, say that plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the
+artifact is correct, complete, or cleared. Include it only where the absence of a finding
+is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result.
+Do not decide loop state, continuation, or authorization.
+
+You may write probe files only under `review-probes/`.
+
+Return exactly this report shape:
+findings:
+  - title:      # one line
+    severity:   # critical | major | minor
+    locus:      # the specific passage, file, symbol, or diff region at issue
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently
+    fails:      # supplied rubric item it fails, in the review's terms; none with its reason
+
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+
+verdict:        # one line keyed to the fire-point's gate question
+
+For each finding, include source-grounded evidence. The primary will verify every
+finding against source before acting on it.

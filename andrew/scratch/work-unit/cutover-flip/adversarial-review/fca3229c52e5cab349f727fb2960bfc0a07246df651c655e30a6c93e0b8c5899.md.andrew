@@ -1,0 +1,138 @@
+You are performing one fresh adversarial-review pass.
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` carry that context; read them only at paths this prompt names.
+
+Work in the repository checkout at `/home/andrew/dev/repos/github.com/andrewRCr/arc-framework.cutover-flip` (all paths below are relative to it). This is a read-only review: do not modify any file, branch, or ref, and do not fetch. Use `git show <ref>:<path>` to read other branches.
+
+Rubric:
+A fix check over the change made to a planning suite (a task list, its governing specification, and its companion
+notes) in response to a review pass and the fix check that followed it. Four axes:
+- closure — does each fix resolve its finding?
+- behavioral grounding — `source-grounding` (`.arc/system/methods/source-grounding.md`) at `fold` scope,
+  probe-backed: every claim the change makes about what code, tools, configuration, or shipped rules do holds at source;
+- propagation and completeness — that method's propagation sweep: every other place in the suite stating the corrected
+  rule or depending on it agrees with the change;
+- new failure — did a fix introduce a defect, contradiction, or ordering problem?
+Severity: `critical`, `major`, or `minor`, where `major` means a task or rule that would mislead implementation or
+break the window, the import, or a quality gate, and `minor` means wording or low-materiality residue.
+
+Artifacts (paths — read them directly before forming any finding):
+- Two kept versions of each touched artifact; the later one is the settled artifact:
+    - Task list: `.arc/user/andrew/.internal/reviewed-versions/cutover-flip/5e9ccec9b1351c346331e8dc3dc1eb4ef6172f144639dc480b152c8da14d8735.md`
+      (before) and `.arc/active/tasks-cutover-flip.md` (settled).
+    - Specification: `.arc/user/andrew/.internal/reviewed-versions/cutover-flip/e812cca97987917e81941e6748940e0a640d567a21847bce13adc2e087988d25.md`
+      (before) and `.arc/active/spec-cutover-flip.md` (settled).
+    - Notes: `.arc/user/andrew/.internal/reviewed-versions/cutover-flip/860b0e5b8f14d69edbde6f541d924b51773694772955bdd622e9bb609d99f038.md`
+      (before) and `.arc/active/notes-cutover-flip.md` (settled).
+- Upstream chain and key files, not necessarily complete: the settled specification governs the task list; CLI source
+  under `packages/arc-framework/src/`, tests under `packages/arc-framework/__tests__/`, shipped workflows under
+  `.arc/system/workflows/arc/`, the ref backend's specification
+  (`.arc/completed/2026-q4/22_storage-ref-backend/spec-storage-ref-backend.md`), the window tooling's specification
+  on its branch (`git show origin/feat/cutover-window-tooling:.arc/active/spec-cutover-window-tooling.md`), and
+  `projection-team-scale`'s on its branch
+  (`git show origin/plan/projection-team-scale:.arc/active/spec-projection-team-scale.md`).
+  Task-list conventions: `.arc/reference/strategies/arc/strategy-task-list-formatting.md`.
+
+Orientation (paths — read them directly before forming any finding):
+- `.arc/reference/briefs/AGENT-BRIEF.ARC.md`
+- `.arc/reference/briefs/AGENT-BRIEF.PROJECT.md`
+
+Read the complete current artifacts, their upstream chain, and the four-axis rubric.
+Derive the change from both kept versions of each touched artifact, then check the
+findings' approved actions and the listed corrections and other approved changes
+against that diff. Attack the change in its whole-artifact context for closure,
+grounding, propagation, completeness, and new failure. The change, not the account,
+is the search frontier. If kept versions are unavailable, scope from the account
+alone and state that limitation in the report.
+
+Prior findings and fixes:
+The change covers two rounds of folds since pass 2's kept versions: pass 2's findings and the first fix check's
+findings, each as reported with its approved action as finally carried out.
+- Pass 2:
+    - F1 (major) — Tasks 5.1 and 5.6.c fix the errata convention's form at Phase 5, but spec § 1.3 keys the fallback to
+      the window, and no task covers `projection-team-scale` landing between Phase 5 and the window. Action, fix (as
+      revised by R1-1): Task 5.1 closes in Phase 5 either way, writing the convention around `arc edit` (contract
+      re-checked) where the unit has landed, else around write-back's in-place archived edit; a new landing-runbook step
+      before the head is fixed handles a landing since Task 5.1 and the case where the unit has not landed then.
+    - F2 (minor) — Task 1.6's list omits `arc review adversarial record`, whose in-repo remedy points to a pass record
+      the rewritten text no longer describes. Action, fix: added to the list, its remedy naming the pre-flip record
+      concretely and the entry it holds, with a test case.
+    - F3 (minor) — `e2e/run-cli.e2e.test.ts`'s bare `integrate` case spawns the CLI with no `cwd`, over the live
+      checkout, outside § 7.2's list and Task 3.6's search. Action, fix: § 7.2 adds the case, run from a temporary
+      directory; Task 3.6's search adds spawned commands given no `cwd`, and the case is fixed there.
+    - F4 (minor) — Task 2.9 and § 4.7 say designation precedes init's "first store read", but the root hook reads the
+      store's version before init's action. Action, fix: designation comes before the first store read or write in
+      init's own action; the hook's earlier read creates no repository.
+    - F5 (minor) — Spec § 7.1 says verify-integrity's real-installed-tree case changes, but it passes unchanged.
+      Action, fix: the § 7.1 bullet goes; § 5.3 states the case's outcome.
+    - F6 (minor) — Nothing tells a flip session that meets the tracked-state refusal in its own checkout to restore the
+      override rather than follow the remedy. Action, fix: the notes' § The flip's checkout says what that refusal
+      means there and what to do; Task 3.3.a cites it.
+    - F7 (minor) — The spec intro names `arc store review-root-repair`; the CLI registers `repair-review-roots`.
+      Action, fix: corrected.
+- Fix check, round 1 since pass 2:
+    - R1-1 (major) — F1's fallback handed the errata rewrite to `projection-team-scale`, whose spec disowned it, and
+      nothing confirmed the hand-off before the window committed to the fallback. Action, fix, after an Owner decision
+      (2026-11-13) that the flip does not wait for `projection-team-scale`: § 1.3 keeps three cases (landed by Task 5.1;
+      landed before the head is fixed; not landed then) and stops calling that unit a dependency; runbook step 3
+      requires, before the window runs on the in-place form, that unit's specification or task list to carry the
+      convention's rewrite and the read-only lay over a writable archive at its own landing; § 17.3 names the in-place
+      form as a residual disclosed at the window.
+    - R1-2 (minor) — F1's fallback did not reach Task 5.6.c's citation or § 8.12. Action, fix: Task 5.6.c cites § 1.3
+      and runbook step 3 and says the in-place form ships where the unit has not landed when the head is fixed; § 8.12
+      points to § 1.3 for that form.
+    - R1-3 (minor) — § 7.4 and Task 3.1.c said `verify-integrity.test.ts` changes, but its fresh install cases pass
+      unchanged. Action, fix: the file leaves § 7.4's list and Task 3.1.c's; § 5.3 and Task 3.1.c state that it does
+      not change, and why.
+    - R1-4 (minor) — § 7.7's closure search lacked Task 3.6's no-`cwd` clause. Action, fix: § 7.7 adds it; the notes'
+      § Test callers records the case found.
+
+Corrections made while grounding the fixes and other approved changes:
+- F1: the new runbook step is step 3, and the later steps are renumbered.
+- F5: the case's outcome is stated in § 5.3 rather than § 7.1.
+- Owner decision (2026-11-13), outside this change: the flip's meta drops its Depends On edge on
+  `projection-team-scale` at the task list's save commit, and the cohort record's lines naming that edge change on
+  `main` by their own pull request. `projection-team-scale`'s planning session reported the same day, through the
+  project manager, uncommitted changes in its own tree that let it land before or after the flip; its branch at
+  `origin/plan/projection-team-scale` does not yet show them.
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings:
+if the artifact holds up, say that plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the
+artifact is correct, complete, or cleared. Include it only where the absence of a finding
+is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result.
+Do not decide loop state, continuation, or authorization.
+
+Return exactly this report shape:
+```yaml
+findings:
+  - title:      # one line
+    severity:   # critical | major | minor
+    locus:      # the specific passage, file, symbol, or diff region at issue
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently
+    fails:      # supplied rubric item it fails, in the review's terms; none with its reason
+
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+
+verdict:        # one line naming the scope and the runner (author | separation-failure | independent) by
+                # source-grounding's rule, and any session files you loaded yourself
+```
+
+For each finding, include source-grounded evidence. The primary will verify every
+finding against source before acting on it.

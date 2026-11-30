@@ -1,0 +1,197 @@
+```yaml
+findings:
+  - title: The primary's USER-INBOX.md and WORKING-MEMORY.md are withheld at its first materialization, and no window step handles them
+    severity: major
+    locus: >
+      § 10.6 step 5, lines 1271-1274 ("removes from its identity root each pre-flip file and folder the import moved to
+      `scratch/` … so the root holds only ARC's surfaces and `scratch/`"); § 15, lines 1453-1460 ("Three window steps
+      follow"); § 1.3, lines 155-156 (the withholding contract); § 9.2, line 973; § 17.1 row 10, line 1545.
+    evidence: >
+      1. How the import treats them. `personalFileReference` (lib/store/in-repo/personal-paths.ts) maps `USER-INBOX.md` to
+         `personal/inbox` and `WORKING-MEMORY.md` to `personal/working-memory`. `appendPersonalRecord` (personal.ts) sends
+         only `personal/document` and `personal/session-context` through `importPersonalPath`, so these two files never
+         go to `scratch/`. The registry projects them back at the same paths (registry.ts:113-114;
+         lib/layout/projection.ts:154,159).
+      2. The import rewrites both:
+         - `prepareImportContent` calls `prepareRefPut`, which runs `stampEntryIds` (prepare-content.ts:27). That inserts
+           an `_Id:_` line into every entry that lacks one, and both are entry kinds (`ENTRY_CONFIGS`).
+         - `importInboundEntries` moves held captures out of the personal inbox (inbound-entries.ts).
+         - `importQueue` strips the execute-bound dispositions (pending-entries.ts).
+      3. No pre-flip writer stamps IDs. inbox-writer.ts writes none, and `arc route`, the only stamping path, is dormant
+         before the flip (`DormantStoreCommand` "route"; lib/inbox/route.ts:25).
+      4. Why they are withheld. The spec's own contract (§ 1.3) withholds a pre-flip file whose content differs from the
+         record laid there. projection-worktrees § 2.5 compares an unstamped file to the stored content, and its § 17
+         item 8 keeps such a file withheld until someone deletes it.
+      5. Both files exist in the primary (existence check only; contents not read).
+      6. After the flip, session-init's load set reads WORKING-MEMORY.md by path (commands/agenda/reads.ts:63).
+    rationale: >
+      After the window the primary keeps stale pre-flip copies at the familiar paths:
+      - they have no IDs, and the inbox still lists captures the import moved into inbound lists;
+      - write-back skips withheld files, so agents read these copies and their edits never persist;
+      - the persist and release steps refuse over them.
+      § 15 lists the steps that follow the withholding rule, and this file class (a record is laid at the path but the
+      content differs) is missing from that list. Stage 2's identity-root check (§ 9.2) passes anyway. Row 10's witness
+      ("identity root ARC surfaces plus scratch") holds by path while the content is not what the store holds. Needed: a
+      § 10.6 step that copies out and deletes each pre-flip identity-global file after the import has taken it, plus a
+      Stage 2 assertion that the stored inbox and working memory are what is laid.
+    fails: "source-grounding propagation (an incomplete list stated as the complete set of window steps); design-audit efficacy (Goal 2 carry of personal records); spec-review binding completeness"
+
+  - title: § 3.2 says its remedy runs without opening a store, but every commit and push runs ARC's hooks, and the spec never says which tree the refusal reads
+    severity: major
+    locus: >
+      § 3.2, lines 295-297 ("Each step it names runs without opening a store: the deletion and the merge are Git
+      operations"); line 302 ("A checkout that merges `main` while its branch still tracks its own records refuses until
+      it deletes them"); § 15, lines 1466-1467; Success Criterion 3.
+    evidence: >
+      1. The hook chain. `core.hooksPath` is `.husky/_`. `.husky/pre-commit`, `commit-msg` and `pre-push` delegate to
+         `.arc/system/.internal/githooks/`, which run `node_modules/.bin/arc check pre-commit` (pre-commit:653-654),
+         `check commit-msg` (commit-msg:28-34) and `check pre-push` (pre-push:101-110).
+      2. Every command builds a store. `registerProjectionHooks`' preAction (command-hooks.ts:22-30, 38-43; cli.ts:2588)
+         calls `createStore` and then `startProjection`, which opens the store whenever `stateOffBranch` is true
+         (engine.ts:57-61).
+      3. § 3.2 defines the condition as "a checkout whose tree still tracks ARC state". It never says whether that means
+         `HEAD`'s tree or the index at hook time.
+      4. Scope. In § 10.6's own order the deletion commit precedes "merges `main` and rebuilds", so the pre-flip build runs
+         that hook and is unaffected. A temporary `git worktree add` checkout lacks the gitignored `.husky/_` and runs no
+         hook. The affected cases are the ones the refusal exists for: a checkout that merged first (line 302), § 15's
+         slipped branch, and a re-entering machine.
+    rationale: >
+      In those cases the flip build runs the remedy's own `git rm` + `git commit`, and the outcome depends on what the
+      refusal reads:
+      - If it reads `HEAD`'s tree, the pre-commit hook meets the refusal and blocks the commit that would clear it. The
+        hook header forbids `--no-verify`, so the remedy cannot complete.
+      - If it reads the index, the hooks open the ref store and project mid-commit, before the workspace-folder removal,
+        so they write exclude entries and withhold files.
+      Either way the stated grounding is false, and two builders would diverge. The spec should name the tree the refusal
+      reads, and state either that the remedy's commit carries the override or `--skip-projection`, or that the hooks
+      exempt it.
+    fails: "source-grounding behavior grade (false claim about what the remedy's steps do); spec-review binding completeness (the refusal's input is unspecified)"
+
+  - title: The single recompute covers only part of the import-to-merge interval, and § 13.1 never names the rest
+    severity: major
+    locus: >
+      § 13.1 Preserved, lines 1327-1328 ("nothing writes tracked state, notes, or the store between the import and the
+      merge except the flip's deletion commit and the window's own steps"); Enforced by, line 1341; residuals, lines
+      1347-1348; § 1.3, lines 145-146; § 10.4, lines 1215-1216; § 10.5, lines 1230-1233; § 9.3 item 1.
+    evidence: >
+      - The recompute of worktree heads and personal digests runs once, right after the import, the accounting case and
+        the chain comparison (§ 10.4).
+      - The window-tooling draft (§ What the check records) re-reads only `origin/main`'s tip as the last act before the
+        merge, "since by then the flip's own checkout has made its deletion commit".
+      - Between those two reads come the deletion commit, host CI on that head, and the Owner's independent checks. This
+        is the longest stretch of the window.
+      - Perturbation 1 commits its change before the recompute.
+      - Writers the guard does not seal still run in pre-flip checkouts: `writeTransitionRecord` via
+        `terminalTransitionWriter`, and a plain `git commit` of a tracked meta.
+      - § 10.6's branch step later deletes every tracked file under the five paths.
+    rationale: >
+      A change to a live branch's own records after the recompute is never compared. It is never imported, and the branch
+      step deletes it after the merge. This is the silent loss Goal 2 rules out. The settled reason for a tip-only last
+      read (the flip checkout's `HEAD` has moved) does not stop the last act from recomputing every other worktree's
+      `HEAD` and digest, or checking the flip's `HEAD` as the recorded head plus one deletion commit. Either add that, or
+      name the [recompute, merge] interval as a residual. The residual as written implies a worktree-head change is caught
+      throughout the interval.
+    fails: "design-audit efficacy (an unhandled failure mode on the Owner-emphasized interval); spec-review coherence (enforcement claimed for an interval the named mechanism does not cover)"
+
+  - title: The CI condition puts the override on the head that merges, so the required `ci-ok` there runs an untested configuration
+    severity: minor
+    locus: "§ 3.1, lines 282-284 (\"so it is absent at the merged head\"); § 10.1, lines 1169-1171; § 13.1, lines 1344-1345"
+    evidence: >
+      - ci.yml runs on `pull_request` into `main`. The flip's in-window head is its deletion commit on the flip's own
+        branch, so the run's head branch is the flip's, and both `arc` steps (ci.yml:291, 444) set the override.
+      - § 10.5 and § 13.1 use "merged head" for exactly that head.
+      - The runs ahead of the window cover two other combinations: the override over the pre-deletion tree (the flip
+        branch), and no override over the post-deletion tree (a branch of its own).
+    rationale: >
+      § 3.1's "absent at the merged head" is false under the spec's own usage. The required check § 13.1 cites as
+      enforcement runs the in-repo arms over a stateless tree, a combination never exercised before the window. A failure
+      there would surface only after publication and force an abort. Either key the condition so that head runs without
+      the override, or state that this run is expected and covered.
+    fails: "spec-review coherence (§ 3.1 against § 10.5 and § 13.1)"
+
+  - title: Another machine's notes are brought to the importing machine with no merge path or load, so the import predictably refuses or never reads them
+    severity: minor
+    locus: "§ 10.1, lines 1157-1158 (\"its notes are brought to the importing machine by `git bundle` or a fetch between machines\"); § 10.2 step 6, lines 1195-1196"
+    evidence: >
+      - The import reads only `refs/notes/arc/user/<person>` (`readImportNotesTip`) and merges identity-global files
+        entry by entry across the recent notes (`mergeCrossWuFromNotes`, save-load.ts:656).
+      - `comparePersonalFile` refuses `differs` when that merged snapshot differs from the importing machine's disk
+        (personal.ts:62-70).
+      - `arc user fetch` fetches from `origin` only, and `origin` holds no notes refs.
+      - Step 6's `arc user save` writes disk as a new note. Its tombstones cover only entries this machine materialized,
+        so the other machine's entries survive the merge.
+    rationale: >
+      If the other machine's notes land in some other ref, they are silently unread. If they join the ref the import
+      reads, the importing machine's disk lacks their entries and the import refuses `differs`. That stop is safe but
+      predictable, and it forces an abort and re-run. The spec should name how the notes join that ref and add an
+      `arc user load` on the importing machine before step 6.
+    fails: "spec-review binding completeness (procedure step missing); design-audit failure modes (predictable stop not addressed)"
+
+  - title: § 13's Preserved clauses claim more than their enforcement and named checks cover
+    severity: minor
+    locus: "§ 13.1 Preserved, lines 1326-1327; § 13.1 Checks, lines 1354-1355; § 13.2 Preserved, lines 1359-1360, and Enforced by, lines 1362-1365"
+    evidence: >
+      - "every record the import took equals what … notes … held when the check recorded" is contradicted by the window's
+        own order: § 10.2 step 6 saves notes after the check, and the check records disk digests, not notes.
+      - No named check perturbs personal state. The import's notes-versus-disk refusal and the recompute's digest
+        comparison are never exercised. Perturbation 1 moves only a worktree `HEAD`.
+      - § 13.2's "the merge is of the exact head authorized" has no listed enforcement. The Owner merges in the host's
+        interface, and nothing like `gh pr merge --match-head-commit` binds the merge to the authorized SHA.
+    rationale: >
+      The Owner's charter asks that each transition invariant be enforced where stated and proven by its named check.
+      Three clauses are not. Restate notes equality against the recorded personal digest, add a personal-file
+      perturbation, and bind the merge to the authorized SHA or name it as procedure.
+    fails: "spec-review coherence; binding completeness (checks named do not prove the stated invariant)"
+
+  - title: § 12 lists `arc user load` among the notes writers the sealing guard refuses, but it is not sealed
+    severity: minor
+    locus: "§ 12, lines 1310-1312 (\"`arc user save`, `load`, `push`, `fetch`, and `compact`\"); Success Criterion 10"
+    evidence: >
+      - `runUserLoad` (save-load.ts:288) calls no `refuseWriteIfStoreImported`. Only save (:120), rename-workspace (:250),
+        push, fetch and compact call it.
+      - `store-imported-seal.test.ts`'s case "refuses every other notes writer" covers rename-workspace, push, fetch, pull
+        and compact, but not load.
+      - Load writes the personal files on disk from notes, a backup under the identity's `.internal/`, the baseline
+        stamp, and the local sync-state record.
+    rationale: >
+      After the import, a pre-flip `arc user load` still rewrites personal files on disk. Before the recompute this trips
+      the digest comparison; after it, the files are withheld at first materialization. The impact is small, but the
+      list is false at source. Drop `load` from the list, or seal it.
+    fails: "source-grounding behavior grade (false actor list)"
+
+  - title: § 13.4 says the import reads every live work unit through the lifecycle composition, but parked units take another path
+    severity: minor
+    locus: "§ 13.4, lines 1387-1389 and 1391-1393; § 9.3 item 4, lines 1003-1007 (\"such as a paused unit's preserved branch\")"
+    evidence: >
+      `readImportSource` withholds parked names from ordinary acquisition (source.ts:39-54). It reads them through
+      `readImportParkedSources`, which picks the tip with `resolveImportBranchTip`. That function refuses a `diverged`
+      local and fetched pair by itself (branch-tip.ts).
+    rationale: >
+      The claim holds in substance: order independence holds, and divergence refuses. But § 13.4 names the wrong actor
+      and omits a second enforcement. Perturbation 4's own example is a parked unit, so its refusal can come from either
+      the check or the import. § 7.6's permuted-listing test, scoped to the composition, does not reach that path. Name
+      both readers.
+    fails: "source-grounding name-the-actor (true in substance, mis-stated)"
+
+withstood:
+  - "Prior repairs hold. F2-1: § 15 now matches § 10.6 (main excluded, five-path selector). F2-3: § 10.1 copies each checkout's disk-only files before removal. F2-5: perturbation 4 plants an unheld branch, which the off-upstream refusal cannot catch. F2-2: § 3.2 now reads no remote; the remaining defect is the hook interaction above."
+  - "§ 1.1 holds at source: a `git grep` over `origin/main` finds no Markdown link into `.arc/active|backlog|completed` from outside the state roots, `docs/`, and the tests."
+  - "§ 17.1's 27 rows match `cohort-storage-cutover.md`'s proposed flip-closure list. The one exception is the current-work-unit reconciliation row, which § 17.2 keeps open with its reason."
+  - "§ 16's item-8 amendment matches ADR-035 item 8 (\"kept as an archive tag\")."
+  - "§ 10.5's archive runs despite the unbound marker. `resolveVerbTargetOrReport` reads the current work unit only when no slug is given. `runStoreArchive` reads no claim, and the archive transition is admitted from Active or Integrating (lifecycle-transitions.ts)."
+  - "Groom and housekeep claims crossing (§ 13.3): no store writer exists for `claims/*`, so a crossed claim could never be finished after the flip. There is no exposure today: no production caller invokes the groom or housekeep claim transforms, and the live `refs/arc/user/andrew/errands` holds only two Errand records."
+  - "§ 12: `git ls-remote origin` shows no `refs/notes/*`; the only `refs/arc/*` there is `refs/arc/user/andrew/errands`."
+  - "§ 4.8: `validateOrdinaryNamespace` still requires exactly `<type>/<slug>`, so the record schema is the named suffix site."
+
+verdict: >
+  Not approvable at `detailed` as written: three major findings, all in how records and checkouts carry through the
+  window.
+  - The primary's identity-global personal files are withheld, with no step.
+  - The tracked-state refusal's remedy runs ARC's hooks, so it blocks itself or projects mid-commit.
+  - The import-to-merge invariant goes unobserved after the single recompute.
+  There are also five minor findings.
+  Runner: independent. The prompt carried prior approved dispositions as context. Author-side session files loaded: the
+  three reports the prompt named (280ef956….md, a9e47846….md, 9f68df58….md). The draft-loop report b15e5d9f….md was not
+  opened. Under `.arc/user/andrew/` I listed the adversarial-review folder's file names and ran existence-only checks of
+  USER-INBOX.md and WORKING-MEMORY.md in this worktree and in the primary; no contents were read. No files were written.
+```

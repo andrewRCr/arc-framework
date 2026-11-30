@@ -1,0 +1,157 @@
+You are performing one fresh adversarial-review pass.
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` carry that context; read them only at paths this prompt names.
+
+Repository: the checkout at /home/andrew/dev/repos/github.com/andrewRCr/arc-framework.projection-team-scale (branch
+`plan/projection-team-scale`). Read only: do not edit, create, stage, or delete files, and do not run commands that
+write to the checkout, its refs or notes, a remote, or shared user state. Commands that only read (`git show`,
+`git log`, `grep`, reading files) are fine.
+
+Rubric:
+Gate question: is `spec-projection-team-scale.md` correct and complete enough to finalize as the contract its task
+list is built from and validated against? This is a create-spec finalization review of a `detailed` · RFC
+specification for a work unit of Class `Heavy`. Apply all three rubric methods below in full, reading each method file
+before you begin:
+
+1. `assess-design-proportionality` — `.arc/system/methods/assess-design-proportionality.md`. Is every material
+   mechanism in the spec the least elaborate credible design that satisfies its chartered goals and real constraints?
+   Map findings to severity as that method's § Severity interpretation states.
+2. `design-audit` at the spec audit point — `.arc/system/methods/design-audit.md`: does the formalized design still
+   hold as written? Efficacy (goal coverage, mechanism validity, load-bearing assumptions, failure modes) and fit
+   (optimality, system coherence, forward compatibility). Goal referents: the spec's own Goals and Purpose, and its
+   upstream draft. Map findings to severity as that method's § Severity interpretation states.
+3. `spec-review` at the `detailed` form — `.arc/system/methods/spec-review.md`: the common reader checks (reader
+   independence, binding completeness), the reference boundaries, coherence, and grounding, which runs
+   `source-grounding` (`.arc/system/methods/source-grounding.md`) at `artifact` scope over the spec and its upstream
+   chain: every claim about what shipped code, tools, configuration, or shipped specifications do is checked at
+   source (behavior-grade, with propagation sweeps of every rule or complete-list claim). Map grounding findings to
+   severity as `source-grounding`'s § Severity interpretation states.
+
+In your report's `verdict`, name the runner by `source-grounding`'s § Runner rule, and name each file under `.arc/user/`
+you loaded. In each finding's `fails`, name the rubric item it fails in that
+method's own terms.
+
+Artifacts (paths — read them directly before forming any finding):
+
+- Artifact under review: `.arc/active/spec-projection-team-scale.md` (read the working-tree file).
+- Upstream chain:
+    - `.arc/active/draft-projection-team-scale.md` — the settled design the spec crystallizes.
+    - `.arc/backlog/planned/state-storage/storage-projection/cohort-storage-projection.md` — the cohort record for the
+      projection's members.
+    - `spec-projection-worktrees.md` and `notes-projection-worktrees.md` as committed at `9444325fe8` on branch
+      `feat/projection-worktrees`, the version this spec pins, builds on, and amends — read with
+      `git show 9444325fe8:.arc/active/spec-projection-worktrees.md` and
+      `git show 9444325fe8:.arc/active/notes-projection-worktrees.md`. The copies under `.arc/backlog/planned/` in this
+      checkout are older.
+    - `.arc/completed/2026-q4/32_projection-write-back/spec-projection-write-back.md` — shipped.
+    - `.arc/completed/2026-q4/27_projection-substrate/spec-projection-substrate.md` — shipped.
+    - `.arc/reference/adr/adr-035-keep-operational-state-in-repository-refs.md`.
+    - `.arc/backlog/planned/state-storage/storage-projection/projection-narrowed-views/draft-projection-narrowed-views.md`
+      — the sibling work unit's draft.
+- Key files, not necessarily complete:
+    - Projection code on this checkout's base: `packages/arc-framework/src/lib/store/projection/` (among them
+      `staging.ts`, `record-render.ts`, `rights.ts`, `protection.ts`, `index-schema.ts`, `index-file.ts`,
+      `engine-start.ts`, `engine-files.ts`, `adoption.ts`, `adoption-read-back.ts`, `adoption-existing.ts`,
+      `adoption-target.ts`, `save.ts`, `save-changed.ts`, `read-back.ts`, `replace-guard.ts`, `checkout-drawing.ts`,
+      `swap.ts`, `take-in-port.ts`, `status.ts`), `packages/arc-framework/src/cli.ts`,
+      `packages/arc-framework/src/lib/git/worktree-removal.ts`, and
+      `packages/arc-framework/src/lib/store/lifecycle-rename.ts`.
+    - Projection code at `9444325fe8` on branch `feat/projection-worktrees`, which is building the index's header and
+      partitions, the refresh and fan-out, `arc sync`'s full materialization, and the removal slots (`git show
+      9444325fe8:<path>`, `git diff main...9444325fe8 --stat`).
+    - `.arc/reference/strategies/arc/strategy-adr-methodology.md`, `.arc/system/methods/assess-draft-readiness.md`
+      (ADR dispositions), and the RFC template `.arc/reference/templates/arc/work-unit/spec/template-spec-detailed-rfc.md`.
+
+Orientation (paths — read them directly before forming any finding):
+
+- `.arc/reference/briefs/AGENT-BRIEF.ARC.md`
+- `.arc/reference/briefs/AGENT-BRIEF.PROJECT.md`
+
+Read the complete current artifact and its governing rubric before using prior
+findings. On later passes, re-attack repairs after that read while checking the
+entire artifact for new failures.
+
+Prior findings and fixes:
+
+These are context, not the search frontier: re-attack the repaired loci, and check the whole current artifact.
+
+- Pass 1's findings, as reported:
+  `.arc/user/andrew/projection-team-scale/adversarial-review/bec6cf2f0f4625f739e9b8e88ea75fdcfe061d2d4292a7c8bf592dcc8ba085fc.md`
+  (labels F1–F9 follow the report's order). Each was fixed:
+    - F1 (the lay-mode injection point): § 2.1 and § 2.3 place the rule at `stageRenderedRecordFile` and list the
+      staging paths that reach it; Success Criterion 3 added.
+    - F2 (the unchanged re-lock's window and § 9.1's stop state): § 6.2 rewritten by the opened file's state; § 9.1's
+      `arc save` pair split into a landing pair and an unchanged-file pair; § 9.2 tests 2 and 4.
+    - F3 (borrowed definitions and unpinned contracts): Terms cite the shipped `spec-projection-write-back.md`;
+      `spec-projection-worktrees.md` pinned at `9444325fe8`; § 12 states each consumed contract locally.
+    - F4 (worktrees § 3.1 and § 16.2's deletion clauses): § 10.2's bullets amend them; § 5, § 6.1, and Goal 1
+      qualified.
+    - F5 (cost figures): the Introduction's figure and § 4's Windows codec figure and range.
+    - F6 (archived Errand descriptions): the New archived path term widened; § 3.2, § 3.3, § 8, § 10.1, and Success
+      Criteria 2 and 4 follow.
+    - F7 (an opened file deleted from disk): § 6.2's case for it; § 9.2 test 9.
+    - F8 (`arc sync` naming unindexed archived files): a § 7.2 bullet; § 10.1, § 10.2, § 11, § 13, Alternatives, the
+      user-facing line, and Success Criterion 5 follow.
+    - F9 (refusing rather than persisting at removal): an Alternatives entry.
+- Fix-check round 1's findings over those fixes, as reported:
+  `.arc/user/andrew/projection-team-scale/adversarial-review/12111387ca8a20e33b20debc5ab5c3ee5cb4189001b36659cf8524263b433c0e.md`
+  (labels F1–F5). Each was fixed:
+    - F1 (the deleted-file case clearing the mark on one absent look): no command clears an opened mark on an absent
+      path; `arc save` leaves a stored record's file opened, naming `arc sync`; an opened new path's absent entry drops
+      as shipped, named in the command's report; § 5, § 8, § 9.2 test 9, and § 11 items 4 and 6 follow.
+    - F2 (Success Criterion 3's coverage, § 2.1's unscoped exception): the exception and § 6.2's landing list scoped to
+      `arc save`'s own worktree; Success Criterion 3 names all nine stagings.
+    - F3 (the notes' pin, `ownership-install.ts`): the Terms pin `notes-projection-worktrees.md` at `9444325fe8`; § 12
+      drops the file citation.
+    - F4 (the Introduction's figure): restated as a derivation from the notes' § Spike 4.
+    - F5 (the rights-refused new file): § 7.2 and § 8 name the owner.
+  A correction made alongside: § 6.2's unchanged case says a rename-save changes the file's modification time, citing
+  `isStatClean`, in place of its inode.
+- Fix-check round 2's findings over those fixes, as reported:
+  `.arc/user/andrew/projection-team-scale/adversarial-review/aa083535bb6cae3f2739ade75a867b871d91772b82faaa1f81b84d146b6dc10a.md`
+  (labels F1–F2). Each was fixed:
+    - F1 (the absence rule against the landing's guard re-check): § 6.2's lead states when the mark clears; the landing
+      case keeps the mark where the guard finds the path absent; the deleted-file case limited to `arc save`'s check
+      and the unchanged case's re-check; § 9.2 test 9 restated.
+    - F2 (an emptied opened Markdown file): the case becomes "It is gone or emptied"; § 8 and § 11 item 4 follow.
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings:
+if the artifact holds up, say that plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the
+artifact is correct, complete, or cleared. Include it only where the absence of a finding
+is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result.
+Do not decide loop state, continuation, or authorization.
+
+Return exactly this report shape:
+
+```yaml
+findings:
+  - title:      # one line
+    severity:   # critical | major | minor
+    locus:      # the specific passage, file, symbol, or diff region at issue
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently
+    fails:      # supplied rubric item it fails, in the review's terms; none with its reason
+
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+
+verdict:        # one line keyed to the fire-point's gate question, naming the runner
+```
+
+For each finding, include source-grounded evidence. The primary will verify every
+finding against source before acting on it.

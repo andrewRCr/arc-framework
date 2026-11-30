@@ -1,0 +1,131 @@
+```yaml
+findings:
+  - title: The P2R-2 fix makes the recorded `origin/main` baseline a host read, but nothing ties it to the `main` the import reads, so a host merge between the fetch and the check passes every comparison
+    severity: minor
+    locus: >
+      Draft L648-652 ("Each worktree's `HEAD`, a digest of its personal files, and `origin/main`'s tip ... Each read of
+      that tip asks the host (`git ls-remote origin refs/heads/main`) rather than the fetched ref"); against L604-605 ("so
+      the check compares each checkout's branch with its upstream as `origin` holds it"), L610-611 ("its branch matches
+      its upstream"), L627 ("`main`'s `HEAD` is an ancestor of the flip's branch"), and L630-635 (the PR leg)
+    evidence: >
+      - The import's source is the importing checkout's own `HEAD`: `codeHead = git rev-parse HEAD` in
+        `origin/main:packages/arc-framework/src/lib/store/ref/import/entry.ts:30`, passed to `readImportSource`
+        (`source.ts:31,55`). So the import reads the primary's local `main`, which equals the fetched `origin/main` only
+        because L610-611 compares the branch with its fetched upstream.
+      - "Each read of that tip" includes the record itself, so the baseline is the host's tip at check time, not the tip
+        the import reads. No leg of the check (L607-635) requires the host tip to equal the fetched `origin/main` or the
+        primary's `HEAD`.
+      - Suppose a merge lands on the host after the fetch (L516-520, L604) and before the check:
+        - the PR leg passes, because that PR is now merged, not open;
+        - the upstream and ancestry legs pass against the stale fetched or local `main`;
+        - the import reads the old `main`;
+        - both recomputes compare host to host and see no change.
+      - Ruleset 13591109 (`gh api`) has `strict_required_status_checks_policy: false`, so the host will still merge the
+        flip branch onto the moved `main`. That is P2-1's harm.
+      - Before this fix, "`origin/main`'s tip" was one ref throughout. The fix split it into a host-read baseline and a
+        fetched ref used by the other legs.
+      - No stage exercises the recompute's stop, for example by planting a commit on the mirror's `main` (L285-299,
+        L309-328). Yet L682-684 says the check is "exercised by the rehearsal, since it gates an irreversible step", and
+        the P2R-3 fix rehearses the PR leg's refusal.
+    rationale: >
+      Competent implementers would build different gates:
+      - one would record `git rev-parse origin/main` after the fetch and compare later host reads against it, which is
+        robust;
+      - one would record the `ls-remote` result as the text reads, which leaves the gap described above.
+      The fix is one leg or one sentence: the check refuses unless the host tip it records equals the fetched
+      `origin/main`, or equivalently the primary's `HEAD`. The exposure is narrow: every PR is closed ahead of the
+      window, and nothing in `.github/` arms auto-merge, though the gate exists for exactly that residual.
+    fails: new failure (the P2R-2 fix opened a decision on which tip is the baseline); closure of P2R-2 is otherwise sound
+
+  - title: The before-merge stop the P2R-1 fix names falls after the flip checkout's deletion commit and override drop, and the abort's restore list does not cover that checkout
+    severity: minor
+    locus: >
+      Draft L649-651 ("a change there stopping the merge, since by then the flip's own checkout has made its deletion
+      commit"); § Abort and recovery L695-702 (restore list); L569-570 ("its checkout drops the override and one commit
+      deletes the tracked state"); L749-751 (the flip build's refusal); L734-742
+    evidence: >
+      - The fix places an explicit stop after the flip checkout has dropped the override and committed the deletion
+        (L569-570). That head is pushed, because the Owner merges it in the host's interface "every independent check run
+        there first" (L572), and the ruleset requires `ci-ok` on the PR head.
+      - An abort here is the only option, since the import read a stale `main`. Its restore list (L695-702) covers
+        `refs/arc/*`, the tracking refs, `<commonDir>/arc/store`, `remote.origin.arc-state`, and now the hold.
+      - The list does not cover worktree `HEAD`s or the override. "restores what the check recorded" could be read as
+        resetting each recorded `HEAD`, but the colon list after it names only refs, so the reading is ambiguous.
+      - After that abort, the repository holds no registry ref, and the flip checkout sits on a tree that no longer tracks
+        ARC state, with no override set.
+      - The flip build's refusal fires only "in a repository whose tree still tracks ARC state and which holds no registry
+        ref" (L749-751), so in this state it does not guard that checkout.
+      - L734-742 describes what follows from that state: a write creates `<commonDir>/arc/store`, a lifecycle write
+        creates the registry ref that seals every pre-flip checkout, and the re-run's import refuses as occupied.
+      - L485-487 defers the exact abort points to the spec, which answers this only in part, because the draft commits to
+        an explicit restore list.
+    rationale: >
+      The fix names a stop without saying what the stop returns the flip's checkout to. One implementer would reset the
+      flip branch, locally and on the host, to its recorded `HEAD` and set the override again before any further `arc`
+      command. Another would restore refs only, as the list reads, and leave the checkout able to recreate a store. One
+      sentence closes it: an abort after the deletion commit resets the flip branch to its recorded `HEAD` and puts the
+      checkout back under the override.
+    fails: new failure (a decision the draft now leaves open at the stop the fix introduced); propagation (the abort rule was not extended to that stop)
+
+  - title: The before-merge host read appears only in "What the check records", not in the step list, and its timing relative to the deletion head's checks is unstated
+    severity: minor
+    locus: >
+      Draft L648-651 (the read); § The order's "The flip lands" bullet L535-543 ("the Owner merges that exact head in the
+      host's interface"); § The flip's own landing L571-573 ("The Owner authorizes that exact head, every independent
+      check run there first, and merges it"); L485-487 ("The window runs as ordered steps"); L309-310 (Stage 2 runs "the
+      whole window in the order § The order sets")
+    evidence: >
+      - `grep` over the draft finds the `ls-remote` read and "stopping the merge" only at L648-652.
+      - § The order lists the after-import recompute (L534) but has no step for the before-merge read.
+      - § The flip's own landing names the checks run on the deletion head and then the merge, with no host read between
+        them.
+      - The read is useful only if it comes after CI on the deletion head and immediately before the merge. The ruleset is
+        non-strict, so any host merge during that CI run, which takes minutes, lands under the flip's merge. Yet the draft
+        says only "once more before the flip's merge".
+    rationale: >
+      Whoever writes the runbook or Stage 2's driver from § The order, which the draft names as the step sequence, would
+      omit the read. One reading only "What the check records" could run the read before CI, where it misses a merge
+      during CI. The fix should be carried into § The order's flip-lands bullet and § The flip's own landing as the last
+      act before the Owner's merge.
+    fails: propagation and completeness (the rule added by the P2R-1 fix is not carried to the draft's step list)
+
+  - title: "The window's run never takes a supplied one" states the P2R-3 exclusion as a rule with no means of enforcing it
+    severity: minor
+    locus: >
+      Draft L634-635 ("the rehearsal, whose copies reach no host, supplies the listing instead, and the window's run
+      never takes a supplied one"); copy safety L336-341 ("`gh` finding none in the copy")
+    evidence: >
+      - The prior finding (P2R-3 rationale) required the rehearsal's bypass to be kept out of the window.
+      - The fix asserts that rule but names no way to enforce it, such as a flag, environment variable, or condition.
+      - The copy-safety assertion already establishes the condition that separates the two cases: a copy is where `gh`
+        finds no repository.
+    rationale: >
+      Competent implementers would build different gates:
+      - a `--pr-listing` input that the window's runbook simply omits, so the exclusion depends on discipline at the step
+        before an irreversible import;
+      - a script that takes a supplied listing only when `gh` finds no repository, and otherwise refuses it, so the
+        exclusion enforces itself.
+      Naming the second costs one clause. Otherwise P2R-3's fail-closed closure holds.
+    fails: closure (P2R-3's "kept out of the window" leg is asserted but has no stated mechanism)
+
+withstood:
+  - "P2R-1's contradiction is closed. The before-merge read now covers `origin/main` alone (L649-651), so the flip checkout's deletion commit and any first materialization there no longer trip it. L534 ('The check then recomputes what it recorded') still reads as the full after-import recompute and agrees with L648-649. Other checkouts make no change between import and merge (§ The order puts their steps after the merge, and the sealing guard covers stray writers), so dropping their `HEAD`s and digests from the second read is sound, even though the stated reason names only the flip's own checkout."
+  - "P2R-2 is grounded. `git ls-remote origin refs/heads/main` works against the copies' local bare mirrors, so neither stage needs a substitute for that read. The ruleset's `strict_required_status_checks_policy: false` and absent bypass actors make the host read load-bearing. 'which moves only on a fetch' is slightly loose, since a push of `main` also moves it, but nothing in the window pushes `main`."
+  - "P2R-3's fail-closed half holds. 'refuses when it cannot' matches copy safety (L336-341). Stage 1's refuse-then-pass (L289-291) plants both a branch change and a PR together. That proves the PR leg only if the refusal names each failure. The check's 'refuses with each failing checkout named' (L607-608) points that way, so this is not raised."
+  - "P2R-4 is closed. `cat -A` shows 'takes its first materialization' at four spaces (L554), and the stray blank line is gone."
+  - "P2R-5 is closed for the abort path. 'Once restored' (L701-702) leaves the hold in place when a restore fails part-way, which is correct. § Notes retirement no longer calls the notes move 'the window's last step'. L711's 'Notes retire last' matches L561, which pairs the same phrase with the hold's deletion. One residual: the draft does not say the check writes its record and hold only when every leg passes. Stage 1's refuse-then-pass re-runs the check with no abort in between. I did not raise it, because the hold is described as the abort's restore point, which reads as the product of a passing check, and a record-first build would fail Stage 1 itself."
+  - "Planning state: the stop-rule extension (L104-107) and Next (L131-132) agree with this fix check's position. Resolved has no bullet for the fix checks over the second pass. That follows precedent: the bullet for the first pass's fix checks was added at the second fix check's fold (`bdf82d679c`), not the first (`510bb7945c`)."
+  - "Upstream chain: no cohort record or sibling draft states the check's record, the `refs/arc-window/` hold, the PR leg, or the notes step's position, so the change leaves nothing stale upstream."
+
+verdict: >
+  Not clean, with minor findings only. All five fixes close their findings as worded: the P2R-1 contradiction, the
+  P2R-2 stale ref, the P2R-4 indentation, and the P2R-5 abort path are resolved, and P2R-3 fails closed. The findings
+  concern what the closures left open beside them:
+  - the host-read baseline is not tied to the `main` the import reads;
+  - the abort rule does not say how the flip checkout returns from the new post-deletion stop;
+  - the before-merge read is missing from the step list and has no stated timing;
+  - the supplied-listing exclusion names no way of enforcing it.
+  Kept versions were available, and the review was scoped from their diff. Session files read: the named prior report
+  and the named kept version. One broad `grep` over `.arc/user/andrew/` returned a single line from
+  `ADVERSARIAL-PASSES.md`, which this prompt does not name. I did not use it.
+```

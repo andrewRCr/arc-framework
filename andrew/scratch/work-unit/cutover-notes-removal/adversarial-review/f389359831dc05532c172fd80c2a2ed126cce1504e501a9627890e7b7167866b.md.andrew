@@ -1,0 +1,59 @@
+```yaml
+findings:
+  - title: § 5 now names the compaction's backups as refs the owner's clones hold, but the code creates them only on origin; § 5's remote sentence and D8's "local only" still rest on a check that covered only notes and sync-state refs
+    severity: minor
+    locus: "§ 5 known member \"the notes compaction's backups, refs/backup/arc-user-<id>-compaction-g<N>-created-… (backupRefFor …)\", read against § 5's unchanged \"`origin` holds no notes ref and no sync-state ref (`git ls-remote`, 2026-11-17), so nothing is removed remotely\" and D8's \"The refs are local only\""
+    evidence: >
+      At the flip's commit 8dcf8562e3, `packages/arc-framework/src/lib/user-sync/compaction.ts:135` creates the backup with
+      `git push origin ${preCompactionTip}:${backupRef}`. No local `update-ref` of `backupRef` exists anywhere in src
+      (grep of `backupRef|refs/backup`). The pruner (`pruneExpiredBackupRefs`, `commands/user/compact.ts:346-381`)
+      deletes the backup on origin, then locally. So the backup's home is origin, and a clone holds one only if someone
+      fetched it by hand. The step's scope is clones only ("removes the following from each of the owner's clones"), and
+      Goal 7 and SC10 test clones only. The remote sentence and D8 come from the draft's D8, which reads "The refs are
+      local only: `origin` holds no notes ref and no sync-state ref". That premise was not widened when the rule became
+      "every notes-era ref, in any namespace". The fact holds today: `git ls-remote origin` (2026-11-19) shows only
+      branches, tags, pull refs, HEAD and `refs/arc/user/andrew/errands`, so there is no `refs/backup/*`. While origin
+      holds no notes ref, compaction cannot create one: `readRemoteRefTip` (`compaction.ts:312-327`) returns
+      `tip: null`, and `compaction.ts:108` returns `conflict` before the backup push.
+    rationale: >
+      This is the gap P2-F1 closed for clones, left open on the remote. The rule now covers backups in any namespace,
+      and one listed member class is created only on origin. Yet the spec's only statement about origin checks notes
+      refs and the sync-state ref, and D8 calls the whole set local. The conclusion ("nothing is removed remotely") is
+      true today. It holds because origin is clean and compaction refuses without a remote notes ref, not because of
+      the stated evidence. One path breaks it: someone pushes notes to origin and then compacts before the window. That
+      leaves a full copy of the notes under `refs/backup/` on the public origin. Nothing in this spec would remove it,
+      and the flip's "no notes ref remains on origin" would not see it either. Two engineers running the step could
+      differ on whether to check origin for `refs/backup/*`.
+    fails: "Propagation and completeness: the remote statement and D8's \"local only\" were not widened with the rule. Behavioral grounding: the compaction backups are presented as clone-held refs, but `backupRefFor`'s caller creates them on origin only. True in substance today, hence minor."
+
+  - title: The temporary-ref member lists two of the notes code's six temp-ref families, and labels the status probe's ref as "the notes fetch's"
+    severity: minor
+    locus: "§ 5 known member \"the temporary refs the notes code leaves when its cleanup fails: the notes fetch's refs/arc-sync-temp/<id>_… (TEMP_SYNC_REF_PREFIX, commands/user/sync-status.ts) and the sync-state merge's tracking refs …\""
+    evidence: >
+      At 8dcf8562e3, `refs/arc-sync-temp/<id>_<token>` is created by `inspectUserSyncRefsDetailed`
+      (`commands/user/sync-status.ts:1509-1515`, fetched by `boundedNotesRefFetch`). That is the status inspection
+      behind `arc user status`, `runUserStatus` and session-init (callers at lines 85, 147 and 318). It is not
+      `arc user fetch`. `runUserFetch` (`commands/user/push-fetch.ts:160-199`) uses `refs/notes/arc/user/<id>__fetch_<token>`.
+      Four temp families with the same best-effort cleanup (`tryExec` or a swallowed `deleteRef`) are missing from the list:
+      `…__fetch_<token>` (`runUserFetch`), `…__incoming_<token>` (`incomingNotesRef`, `lib/user-sync/notes-merge.ts:18-19`,
+      used by `mergeNotesUnderLock`, `push-fetch.ts:439-470`), `…__publication_<token>` (`planBranchBoundedNotesExport`,
+      `lib/user-sync/branch-bounded-notes-export.ts:85-91`), and `…__compact_adopt_<token>` (`compaction.ts:208-220`, 286).
+      All four sit under `refs/notes/arc/user/<id>`. The primary clone holds none today (`git for-each-ref`).
+    rationale: >
+      The sub-bullet reads as the full set of temp refs the notes code leaves, and it misattributes one of the two it
+      names. The general rule still catches all six: each tip is a commit made on a notes ref, and the four omitted
+      families sit under `refs/notes/`. The step also "works from the rules above". So the step's outcome is unaffected.
+      A reader checking the list against source would still find it incomplete and one label wrong.
+    fails: "Behavioral grounding: the attribution of `refs/arc-sync-temp/` to \"the notes fetch\" is wrong at source. Propagation and completeness: the known-member list omits four families. Minor, because the operative rule covers them."
+
+withstood:
+  - "P2-F1 closure on clones. Each named member matches the primary clone's refs. Each tip is a notes commit (\"Notes added by 'git notes add'\") or a sync-state commit (\"sync-state: write …\"). A scan of every local ref's tip subject found exactly those nine, and no compaction backup or temp ref, so the observation paragraph is accurate. The definition goes by where a commit was made, not by ancestry. That matters: `refs/backup/notes-arc-user-andrew-2026-07-06` is not an ancestor of the live `refs/notes/arc/user/andrew`, so a reading by ancestry would miss it. The `refs/tags/archive/session-locus-model-*` tags, locally and on origin, peel to code commits and fall outside the rule. `backupRefFor`'s name format, `TEMP_SYNC_REF_PREFIX`, and `incomingSyncStateRef` plus `__<token>` (`sync-state-ref.ts:36-37`, `sync-state-merge.ts:147`) all match the spec's patterns."
+  - "Over-breadth of \"every notes-era ref, in any namespace\". The window hold writes `refs/arc-window/local/refs/arc/user/<id>/sync-state` at the sync-state tip (`scripts/cutover-window/hold.ts:68-74`), a ref the rule would catch. But `closeWindow` (`close.ts:42-44`, `discardUnfinishedWindowHold`) deletes every `refs/arc-window/*` ref, and § 5 runs only after the window has closed. The sibling's § 2.10 step, which runs earlier, also deletes any leftover hold. The import's kept tips (`refs/arc/tmp/migrate/import/kept/`, `transient-cleanup.ts`) are Errand identity refs only (`import/transient.ts:46,68`), so nothing that must survive is swept in."
+  - "D8's reason is grounded. ADR-035's 2026-11-14 amendment at 8dcf8562e3 deletes the moved-aside ref, \"the only copy\", after the window, so keeping older copies would contradict it. The provenance \"(Owner, 2026-11-19)\" sits next to the stated substance, so it carries no planning-history dependence."
+  - "P2-F2 closure. DEV-RULES.PROJECT.md § Size and complexity baseline names `packages/arc-framework/eslint-suppressions.json` as the size gate's record. At the flip's commit it has 29 entries for notes-area files, most of them in the deletion set. Widening § 1 and § 6 to every tracked file outside `docs/` takes in nothing that must survive. Outside the old reach, only that file and a survivor entry (`lib/user-sync/inbox-writer.ts`) in `eslint/architecture-imports.ts` match notes-surface patterns. § 1, § 6 and SC9 now agree on reach."
+  - "P2-F3 closure. § 7's 'implemented and checked' plus 'verification … only after those deletions' agrees with the Success Criteria preamble, § 6's fourth run, Rollout and D2. The stated reason is grounded: `runUserSave`/`save-load.ts` reads and writes `.sync-state.json` (`readLocalSyncState`/`writeLocalSyncState`, lines 36-37, 192, 406, 917), so Goal 4 truly depends on the held deletions, as do Goal 2 and SC5."
+  - "P2-F4 closure. 'The window' is now defined at its first use (Introduction, line 39), and no earlier use exists. The definition matches ADR-035 at 8dcf8562e3 (line 143: 'a quiesce → import → flip window'; 'a single cutover per repository')."
+  - "A1 closure. `trackedStateRefusal` (`lib/store/selection.ts:61-65`) calls `storeImportedHere` through a dynamic import on the live ref-store path (`findTrackedStateRefusal`, line 80). The sibling spec keeps it (`spec-cutover-tracked-state-removal.md` line 337, at HEAD 7c41b4da53), so 'still call it' after this change holds. § 4 says only that the module goes with its last caller and does not claim the in-repo removal deletes it, so naming a live caller introduces no contradiction."
+
+verdict: "Fold-scope fix check. All five changes close their findings, P2-F1 for the owner's clones. No new contradiction, broken cross-reference, or lost commitment. Two minor gaps remain in § 5's widened rule: the remote premise and D8's 'local only' were not widened to the new ref class, and the temp-ref list is incomplete with one misattribution. Runner: independent. No session files (SESSION-NOTES, WORKING-MEMORY) were loaded. I read only the two kept spec versions the brief named, not the three other files in that directory. To check § 5's counts I listed (did not read) notes-era filenames under the primary clone's `.arc/user/andrew/.internal/` and `.git/arc/`. I probed origin read-only with `git ls-remote`. The sibling checkout's working copy showed no diff from its HEAD when inspected."
+```

@@ -1,0 +1,70 @@
+findings:
+  - title: A planning work unit can finish without ever acquiring a branch or PR
+    severity: major
+    locus: D4, lines 193–195, the exclusion of the work-unit definitions in ADR-019 and ADR-024
+    evidence: >-
+      ADR-019's Decision defines a work unit by its branch, status, and PR. ADR-024's Decision defines the leaf deliverable as having one branch and one PR. On origin/feat/cutover-flip, `runStoreStub` in `src/lib/work-unit/verbs/stub.ts` creates a Planning work unit without a branch. The shipped `decompose-work-unit.md` admits that stub as a retirement origin from any checkout. `applyDecomposeRetirement` in `src/lib/decompose/retirement.ts` records its lineage and explicitly completes the cleanup step when both the checkout and branch links are absent.
+    rationale: >-
+      Decomposition is a successful outcome for the origin. Its children may later open PRs, but the origin never acquires what D4 says every work unit “comes to have.” The two Accepted definitions and the flip brief that repeats them need the same qualification as the ADR-021 branch rule.
+    fails: Source-grounding propagation and design-audit system coherence.
+
+  - title: ADR-035 describes detached planning as universal
+    severity: major
+    locus: D4, lines 172, 175–176 and 190, which use amended item 10 as the replacement authority and assign this unit only item 9
+    evidence: >-
+      The September 29 amendment to item 10 in `.arc/reference/adr/adr-035-keep-operational-state-in-repository-refs.md` says a Planning work unit keeps a worktree detached at base and activation creates its branch. On the flip ref, `promotionMeta` and `replace` in `src/lib/errand/promote-store.ts` put a derivation-floor promotion in Planning and switch it onto its work branch. `runStoreDeactivate` in `src/lib/work-unit/verbs/activate-deactivate-store.ts` also returns a unit to Planning with its branch retained. `planActivationBranch` in `activation-branch-plan.ts` can reuse that linked branch.
+    rationale: >-
+      An engineer following D4's replacement authority would expect a new branch at activation for a unit already on its work branch. The annotation needs to distinguish ordinary spawned planning from promotion and re-entry into Planning.
+    fails: Source-grounding behavior-grade and propagation.
+
+  - title: ADR-035 would still give the wrong permissions for backlog work
+    severity: major
+    locus: D2's “who may edit what” and D4's treatment of ADR-035 at lines 190–191
+    evidence: >-
+      ADR-035's September 29 item 7 amendment says meta and task-list writes require the work unit's own checkout and only the owner's sessions can remove inbound entries. On the flip ref, `workUnitRights` in `src/lib/store/projection/rights.ts` admits edits to a Planning backlog stub's non-inbound files before checking owner or checkout. `mayRemoveEntry` in `src/lib/inbox/admission.ts`, called by `route-prepare.ts`, admits moving an entry out of another owner's backlog stub. The shipped `route-discovered-work.md` explicitly distinguishes that move from editing the inbound file.
+    rationale: >-
+      The new strategy can accurately explain how a teammate grooms a stub while its named architectural authority forbids the same operation. Item 7 needs the lifecycle and operation boundaries that govern these writes.
+    fails: Source-grounding propagation and design-audit system coherence.
+
+  - title: ADR-035 assigns a generated UID to every record
+    severity: major
+    locus: D4's ADR-035 inventory and D7's retained Principle 12
+    evidence: >-
+      ADR-035's September 29 item 7 amendment says “Every record's identity is now a generated UID.” Principle 12 in `strategy-storage-evolution.md` and D2 of `spec-storage-contract.md` put the UID on the owner. On the flip ref, `RecordReferenceSchema` and `sameReference` in `src/lib/store/identity.ts` distinguish records by owner, kind, and any kind-specific key. A work unit's draft and task list share the owner's UID. `OwnerIdentitySchema` gives a person a name with no UID.
+    rationale: >-
+      A reader using the Accepted ADR to key records could collapse a draft and task list onto one key or require an identifier a personal record never receives. D4 leaves this sentence operative while D7 preserves the contrary identity rule.
+    fails: Source-grounding behavior-grade and propagation.
+
+  - title: ADR-033's retained transaction is still specified over the complete identity ref
+    severity: major
+    locus: D3 statement 1 and D4's ADR-033 rows, lines 186–188
+    evidence: >-
+      The retained-set clause in `.arc/reference/adr/adr-033-retire-locus-records-derive-roles.md` explicitly retains both the identity ref and its “complete-basis version-checked transaction.” D4 accounts for the two destinations of the ref. On the flip ref, `transitionRuntimeErrand` in `src/lib/store/errand-runtime-transactions.ts` selects `transitionStoreErrand`. Its `readBasis` reads the selected Errand, and `applyTransform` supplies at most that one record to the transition before batching the versioned mutation with its companion writes.
+    rationale: >-
+      Relocating the records answers where they live. It leaves an independent instruction to reconstruct the entire identity set before changing one Errand. The annotation needs to identify the changed transaction boundary and preserve the version checks on the records involved.
+    fails: Source-grounding propagation of a complete clause inventory.
+
+  - title: The flip's initialization workflow still gives the old primary-checkout and promotion-replay instructions
+    severity: major
+    locus: D3 statement 5, D4's ADR-033 rows, D6's locus rewrite, and the workflow handoff at line 332
+    evidence: >-
+      On origin/feat/cutover-flip, `packages/arc-framework/arc/system/workflows/arc/work-unit-lifecycle/planning/init-work-unit.md` lines 262–268 distinguish removal of primary transient occupancy from conversion of spawned occupancy and name the receipt as replay authority. `settlePromotedOccupancy` in `src/lib/errand/promote-runtime.ts` converts the primary marker to work-unit ownership. `recover` in `src/lib/errand/promote-store.ts` requires the exact cut from the role-write history. The same workflow's lines 51–54 say only teardown frees the in-place primary, although `runLocusRelease` in `src/lib/locus/release.ts` can remove an eligible paused unit's anchored marker.
+    rationale: >-
+      An operator recovering a lost promotion response is sent to the wrong evidence. An operator deciding whether the primary is available gets different answers from the workflow and the proposed doctrine. The flip-owned handoff needs to cover these specific instructions at the landing head.
+    fails: Source-grounding propagation into shipped workflow consumers and design-audit system coherence.
+
+  - title: D3 cites the landing-link helper for archive placement
+    severity: minor
+    locus: D3, lines 126–131, the source attribution for close and abandon placing the record at completed
+    evidence: >-
+      In `src/lib/errand/store-runtime.ts` on the flip ref, `prepareMutation` sets placement to `completed` for retirement and puts it on the mutation. `retirementLinks` only clears or supplies `landingCommit`.
+    rationale: >-
+      The placement claim holds. Citing `prepareMutation` for placement and `retirementLinks` for the optional commit would let the specification verify each independently.
+    fails: Source-grounding name-the-actor criterion.
+
+withstood:
+  - D2's shipment plan matches the self-hosting checks. `framework-sync.test.ts` compares manifest membership and classification with the resolved recipe and checks the documented installed-files total. D2 separately requires the Framework count to be derived from that recipe.
+  - D3's distinction between a merged full-protection close and an unchanged-base close holds. `resolveCloseChangeRequest` checks the Errand head against both local and freshly pinned remote base, and `readCloseLandingCommit` omits the capture on that path. An absent landing link alone cannot identify abandonment.
+  - D5's canary preference agrees with the flip's §9.11 ready-first rule. D7's separate retirement Errand also avoids making cohort closure depend on the three named follow-ons.
+
+verdict: The cutover-documentation draft is not ready to formalize because its ADR inventory and flip-workflow handoff leave conflicting operating rules. Scope was artifact, the runner was independent, and no session files were loaded.

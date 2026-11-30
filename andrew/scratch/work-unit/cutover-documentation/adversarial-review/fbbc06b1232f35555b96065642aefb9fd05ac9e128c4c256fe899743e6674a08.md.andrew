@@ -1,0 +1,56 @@
+findings:
+  - title: The cohort closeout rules still exclude a spec-only transfer
+    severity: major
+    locus: "D6, Success signal, and Cohort-record edits, lines 254–257, 341–344, and 368–375"
+    evidence: >
+      The draft closes the append-only row when `history-policy` owns it and its current design holds the work.
+      `cohort-state-storage.md:268–269` allows early closure when the follow-on's draft holds the item.
+      `cohort-storage-cutover.md:102–105,118` keeps rows with later obligations open until their last obligation
+      lands. The planned exception changes the Owner cell rule alone. On `origin/feat/cutover-flip`, a read-only
+      probe of `repointThroughStore` in `repoint-design.ts:106–125` confirmed that finalization installs the
+      spec pointer and removes the draft in one batch. A probe of `prepareObservedCohorts` in
+      `archive-store.ts:230–253` completed cohort placement with an open prose row.
+    rationale: >
+      If the obligation first reaches `history-policy` through an amendment to its finalized spec, the draft's
+      success signal says to close the row while the parent register still requires a different witness.
+      The planned cohort edits need to carry the same transfer rule into both records.
+    fails: "Closure, propagation, and completeness."
+
+  - title: The append-only handoff has no live receiver after a code-only landing
+    severity: major
+    locus: "D6 and Success signal, lines 252–257 and 341–344"
+    evidence: >
+      `meta-history-policy.md:7–8` depends only on `cutover-flip`.
+      `draft-history-policy.md:179–194,206–214` gives the code to `history-policy` and assigns the prose
+      elsewhere, so that unit can ship its recorded scope before the documentation unit lands. On
+      `origin/feat/cutover-flip`, `archive-work-unit.md:88–93` directs substantial post-shipment changes to
+      a new origin-linked work unit. A read-only probe of `workUnitRights` in `rights.ts:53–64` confirmed
+      that the owner can still edit a completed record.
+    rationale: >
+      If the policy code lands first and the prose is missing, D6 tells the owner to correct the design.
+      An archive edit can record the omission, but leaves the shipped rule unchanged and creates no live
+      work to deliver the correction. This case needs a landed-text witness or an explicit transfer to a
+      live receiving artifact.
+    fails: "Closure and completeness."
+
+  - title: Ending the PM research can still remove Principle 4 without settling its replacement
+    severity: major
+    locus: "D7, retirement Errand, lines 289–296"
+    evidence: >
+      `strategy-storage-evolution.md:162–167` keeps ARC canonical for work-unit artifacts.
+      `strategy-pm-composition-evolution.md:151–162,178–182` bars a provider from being their sole durable
+      home and leaves canonical authority open. `meta-external-pm-composition.md:3–11` records a standalone
+      Planning stub. A read-only probe of the flip's `runStoreAbandon` and `prepareWrites` produced a
+      primary removal and successor-free lineage for confirmed abandonment of a Planning stub.
+    rationale: >
+      If the research is dropped before the retirement Errand, D7 no longer requires the move even though
+      no decision has replaced the rule. The remaining PM check-doc still governs future designs and permits
+      a provider to be canonical if ARC holds a durable copy. The retirement condition needs evidence that
+      the authority rule was carried forward or expressly replaced.
+    fails: "Propagation and completeness."
+
+withstood:
+  - D4 now applies Rule 1 consistently to the branch requirement in ADR-019 and ADR-024. ADR-035's item 10 amendment establishes branchless planning, and the flip's start and retirement paths support ending before activation without a branch or PR.
+  - D6 now reaches the live finalized spec after the draft is retired. That resolves the original missing-artifact case for an in-flight follow-on.
+
+verdict: "The approved fixes do not fully hold at fold scope. Runner independent. No session files loaded."

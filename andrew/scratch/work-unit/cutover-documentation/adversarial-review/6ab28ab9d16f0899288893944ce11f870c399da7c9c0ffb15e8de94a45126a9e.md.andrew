@@ -1,0 +1,183 @@
+You are performing one fresh adversarial-review pass.
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` carry that context; read them only at paths this prompt names.
+
+Rubric:
+Gate question: do the approved fixes to this planning draft hold? Attack only what the fixes changed, on four axes:
+- closure: does each fix resolve its finding?
+- behavioral grounding: `.arc/system/methods/source-grounding.md` at `fold` scope, probe-backed
+- propagation and completeness: the same method's sweep
+- new failure: did a fix introduce a defect?
+
+Artifacts (paths — read them directly before forming any finding):
+- The artifact, two kept versions: before, `git show e81a56fcf6:.arc/active/draft-cutover-documentation.md`; after, the
+  settled artifact at `087c949e04`, `.arc/active/draft-cutover-documentation.md`. Compare with
+  `git diff --word-diff e81a56fcf6 087c949e04 -- .arc/active/draft-cutover-documentation.md`.
+- Upstream chain: `.arc/backlog/planned/state-storage/storage-cutover/cohort-storage-cutover.md` and
+  `.arc/backlog/planned/state-storage/cohort-state-storage.md`; the latter's storage-coupling register has a documentation
+  row for doctrine and one for Accepted ADRs.
+- Key files, not necessarily complete:
+  - `.arc/reference/adr/` and `.arc/reference/strategies/` (shipped strategies also live under
+    `packages/arc-framework/arc/reference/strategies/arc/`)
+  - `.arc/reference/strategies/project/strategy-storage-evolution.md`
+  - `.arc/reference/PROJECT-PRD.md`, `.arc/reference/TECHNICAL-OVERVIEW.md`, `README.md`
+  - `.arc/completed/2026-q4/04_storage-contract/spec-storage-contract.md` and
+    `.arc/completed/2026-q4/35_projection-worktrees/spec-projection-worktrees.md`
+  - `packages/arc-framework/init-recipe.json`, `packages/arc-framework/src/commands/join.ts`,
+    `packages/arc-framework/arc/system/arc-config.yml`
+
+The checkout is this repository before the flip. The unit under design builds after `cutover-flip` lands. The flip and its
+siblings are present as remote-tracking refs; read them with Git (`git show <ref>:<path>`, `git grep <pattern> <ref> -- <paths>`):
+- `origin/feat/cutover-flip` (its spec: `.arc/active/spec-cutover-flip.md`)
+- `origin/plan/cutover-tracked-state-removal` (`.arc/active/spec-cutover-tracked-state-removal.md`)
+- `origin/plan/cutover-notes-removal` (`.arc/active/spec-cutover-notes-removal.md`)
+- `origin/plan/cutover-decompose-removal`
+
+The draft records decisions the Owner has approved. Judge whether they hold; do not treat an Owner approval as evidence
+that they do. Nothing in `docs/` is in scope, and it is deliberately stale.
+
+Orientation (paths — read them directly before forming any finding):
+- `.arc/reference/briefs/AGENT-BRIEF.ARC.md`
+- `.arc/reference/briefs/AGENT-BRIEF.PROJECT.md`
+
+Read the complete current artifacts, their upstream chain, and the four-axis rubric.
+Derive the change from both kept versions of each touched artifact, then check the
+findings' approved actions and the listed corrections and other approved changes
+against that diff. Attack the change in its whole-artifact context for closure,
+grounding, propagation, completeness, and new failure. The change, not the account,
+is the search frontier. If kept versions are unavailable, scope from the account
+alone and state that limitation in the report.
+
+Prior findings and fixes:
+The previous fix-check round's findings as reported:
+
+findings:
+  - title: "First backing designation is described as publication"
+    severity: major
+    locus: "Draft D1, `storage.backing_repository` comment"
+    evidence: >-
+      On `origin/feat/cutover-flip`, `packages/arc-framework/src/lib/store/ref/remote-backing.ts`
+      runs `setRefBacking` to check the remote and set its role. A source probe of the first-designation path
+      recorded the project check and the `push` role assignment with no state push.
+      `packages/arc-framework/src/handlers/sync-state-leg.ts` calls `store.push()` during `arc sync`.
+    rationale: >-
+      A local-only user could run `arc store remote backing push` and believe their records are available
+      on the remote. The comment needs to identify designation and the subsequent publication step.
+    fails: "Behavioral grounding and new failure."
+
+  - title: "The no-commit close explanation includes Errands behind base"
+    severity: major
+    locus: "Draft D3, explanation below statement 6"
+    evidence: >-
+      On `origin/feat/cutover-flip`, `resolveCloseChangeRequest` in
+      `packages/arc-framework/src/lib/errand/close-runtime.ts` requires the Errand head to equal both
+      local base and pinned remote base. A source probe returned `unchanged-base` with both tips equal
+      and fell through to merged pull-request proof when either base tip differed.
+      `readCloseLandingCommit` in `close-store-landing.ts` omits the capture for `unchanged-base`.
+    rationale: >-
+      An untouched Errand can hold nothing beyond base after someone else advances it and still be refused
+      without a merged pull request. The draft should name the exact unchanged-base condition.
+    fails: "Behavioral grounding and new failure."
+
+  - title: "ADR-021's supersession instructions leave the partial-protection exception behind"
+    severity: major
+    locus: "Draft D4, ADR-021 row, and Cohort-record edits"
+    evidence: >-
+      D3 statement 6 limits the description rule to full protection. D4 attaches its partial-protection
+      caveat to ADR-021's earlier lifecycle decision and assigns the May 31 no-file and retained-origin
+      clauses to New 1–4. The Accepted ADRs row in
+      `.arc/backlog/planned/state-storage/cohort-state-storage.md` also describes those clauses as superseded
+      because the entry becomes the description. A probe of `prepareErrandAdoption` on the flip ref
+      produced only a queue removal for a partial start and also produced a description move for a full start.
+    rationale: >-
+      The planned Status amendment and register update can mark the no-description and inbox-retention
+      clauses superseded across both modes. Both records need the same protection boundary as D3.
+      The no-queue clause is superseded in both modes.
+    fails: "Closure and propagation."
+
+  - title: "The cohort amendment overstates path agreement and leaves the old nesting authority in the briefs"
+    severity: major
+    locus: "Draft D4, ADR-024 row"
+    evidence: >-
+      On `origin/feat/cutover-flip`, `checkCohortParent` in
+      `packages/arc-framework/src/lib/store/kinds/cohort/rules.ts` uses `observeOpenMembers`.
+      A source probe found that a stale open member path blocks the Parent change while a completed
+      member's path is excluded. Both copies of `reference/briefs/AGENT-BRIEF.ARC.md` still locate
+      nesting in the work unit's `Cohort` field, and the draft assigns briefs to the flip.
+    rationale: >-
+      The amendment's unqualified agreement rule implies an archived member must be reconciled on a
+      Parent change. The installed brief also leaves readers without the stored source of nesting for
+      a subcohort with no members. Qualify the Parent check and carry the authority distinction into
+      the governing prose.
+    fails: "Behavioral grounding and propagation."
+
+  - title: "The revised Errand statements omit their source actors"
+    severity: minor
+    locus: "Draft D3, statements 3–5"
+    evidence: >-
+      The flip ref implements these behaviors through `prepareErrandAdoption` in `lib/inbox/errand-adoption.ts`,
+      `setErrandQueue` and `listErrandQueue` in `lib/inbox/queue.ts`, and `createStorePromotionSteps` and
+      `settlePromotedOccupancy` in `lib/errand/`. D3 names none of those symbols.
+    rationale: >-
+      The behavior holds at those source loci. Naming them in the draft makes the claims traceable when
+      the spec checks the final flip head.
+    fails: "Behavioral grounding under source-grounding's Name the actor rule."
+
+Approved actions, every one a fix, in the order above:
+1. D1's backing-repository comment says `arc store remote backing push` designates the repository for a local-only clone,
+   and its next `arc sync` publishes to it.
+2. D3 names the unchanged-base close and its condition (the branch still equals the local and remote base).
+3. D3 states once that statements 1-3 and 5 supersede their clauses for full protection only, that those clauses stand under
+   partial protection, and that statement 4 supersedes ADR-021's "no queue" in both modes. ADR-021's row drops its own
+   parenthetical. The Cohort-record edits limit the register's ADR-021 clauses on the inbox-held goal and the description
+   file to full protection.
+4. D4's ADR-024 row says "open members' paths". The sentence in `AGENT-BRIEF.ARC.md` belongs to the flip, and its session
+   was sent it; no draft edit.
+5. D3 names `prepareErrandAdoption`, `setErrandQueue`, `listErrandQueue`, `createStorePromotionSteps`, and
+   `settlePromotedOccupancy` beside the statements they implement.
+
+Corrections made after those fixes landed: none.
+
+Other changes the Owner approved: none.
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings:
+if the artifact holds up, say that plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the
+artifact is correct, complete, or cleared. Include it only where the absence of a finding
+is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result.
+Do not decide loop state, continuation, or authorization.
+
+You run read-only, headless and alone: no repository file outside `review-probes/` is yours to write, and no network access
+is needed. Do not run the test suite. Do not stop to ask a question.
+
+Return exactly this report shape:
+findings:
+  - title:      # one line
+    severity:   # critical | major | minor
+    locus:      # the specific passage, file, symbol, or diff region at issue
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently
+    fails:      # supplied rubric item it fails, in the review's terms; none with its reason
+
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+
+verdict:        # one line keyed to the gate question, naming the scope, the runner (author | separation-failure |
+                # independent) by source-grounding's rule, and any session files it loaded
+
+For each finding, include source-grounded evidence. The primary will verify every
+finding against source before acting on it.

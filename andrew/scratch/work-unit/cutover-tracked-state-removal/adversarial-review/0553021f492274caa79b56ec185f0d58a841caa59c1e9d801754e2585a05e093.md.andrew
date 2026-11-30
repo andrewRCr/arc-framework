@@ -1,0 +1,95 @@
+findings:
+  - title: Once 3.2.b unregisters `arc user close`, three kept dormant sites that name it fail the surviving check that every emitted command is registered
+    severity: major
+    locus: task 3.2.b ("so do the mentions of `arc user close` in dormant code", and its Tests bullet); notes § Removal rules, "Dormant code keeps its text" (`handleArchive`, `closeWorkspaceAfterRecords`, the archive continuation argv); notes § Removal mechanics (the registries a name search misses, and the per-task test search)
+    evidence: |
+      - `__tests__/integration/command-surface-documentation.test.ts`, case "registers emitted corrective commands", builds `sourceFiles` from every `.ts` under `src/`, not only CLI-reachable files (`loadTypescriptSources`/`typescriptFiles`, `lib/command-input/source-scanner.ts:517-571`). `emittedInvocations` then collects two forms:
+          - a quoted or backticked `arc <path>` literal followed by a quote, an option, `${`, `<`, `[` or `{`;
+          - any array literal whose first element is `"arc"`.
+        Each path must resolve through `resolveCommandPath` against the registered tree, and the case ends with `expect(unregistered).toEqual([])`.
+      - At both 9d7f885774 and 8dcf8562e3, three kept sites emit `arc user close`, and the notes name all three as dormant text to keep:
+          - `handlers/lifecycle.ts:1714`: handleArchive's `` run \`arc user close ${target}\` ``;
+          - `lib/work-unit/lifecycle-executor.ts:778`: `` Run \`arc user close ${slug}\` ``;
+          - `lib/work-unit/verbs/archive.ts:242`: `argv: ["arc", "user", "close", name]`.
+      - The `user` group takes no operands (`cli.ts:1377-1381`), so once 3.2.b removes the `user close` registration, `resolveCommandPath(["user","close"])` returns null. That gives three unregistered entries.
+      - No other removed command path matches the scan's pattern in kept code:
+          - the `arc park` remedies (`store-command-support.ts:33`, `locus/release.ts:30`, `pause-handover.ts:32`) and `arc user inbox-mark-execute-bound` in `pre-flip-steps.ts:78` are not preceded by a quote;
+          - `setup.ts:37` puts an escaped quote after `arc hook-remedy-roadmap-conflict`.
+      - The suite runs in the integration tier. It is not in `ARC_CONTRACT_SUITES` (`lib/local-vitest-runner.ts:18-36`), and `test:integration` is `gate: merge`, `ci_only` (`arc-checks.yml`).
+      - 3.2.b's Tests bullet does not name it. A test-tree search for "user close" or "arc user close" finds `e2e/user.e2e`, `integration/user.test.ts`, `repository-inventory.test.ts`, `archive.test.ts` and three absence assertions, but not this file, which takes its subjects from source. So the notes' per-task integration run never selects it.
+      - Pass 2 checked this scan only for 5.1 ("Committing 5.1.a before 5.1.b passes …").
+    rationale: |
+      As written, 3.2.b's commit leaves the integration tier red, against notes § Removal order ("its commit passes the commit gate and leaves the test tiers green"). The failure surfaces only at 5.6's `arc check gate merge --ci` or in CI.
+      The repair needs a decision the plan has not made:
+        - exempt the dormant emitters in the scan, for example an allowlist that leaves with `cutover-in-repo-removal` (this fits spec § 1's dormant-code exemption);
+        - reword the dormant text so the scan cannot see it, which contradicts "Dormant code keeps its text";
+        - or drop the archive continuation's argv.
+      Two executors would build different things.
+      Fix:
+        - name the test and the chosen handling in 3.2.b;
+        - add the emitted-command scan, `command-surface-documentation.test.ts`'s "registers emitted corrective commands", to notes § Removal mechanics' list of path-keyed registries a command-string search misses.
+    fails: source-grounding propagation (a surviving reader of the invariant "every emitted `arc` command is registered" was not inventoried against the kept dormant text); task-audit ordering and dependency (the subtask's commit leaves a tier red); masked design decision (exempt in the scan, or reword the dormant text)
+
+  - title: In the branch where notes sync lands first, 2.2's removal of `runUserSave`/`runUserLoad` cannot fire while 2.2 keeps the seal suite that calls both, and the seal's fate is left unplaced
+    severity: minor
+    locus: task 2.2, the bullet on the notes writers ("when those suites are their last callers") and the "What stays" bullet (the store-imported seal with `store-imported-seal.test.ts`); task 2.1.b ("What stays, while the notes commands are registered")
+    evidence: |
+      - `integration/store-imported-seal.test.ts:9` imports both writers.
+      - Lines 88-118 call `runUserSave` and `runUserLoad`: the save seal, the load seal the window tooling's merge added, and the other-writers case. 2.2 keeps this file whole.
+      - Spec § 2.8 says that once the notes commands are deleted, the seal's reach to `arc user load` "goes with `runUserLoad` under § 2.7".
+      - 2.1.b only says what stays while the notes commands are registered. No task removes the seal's call in `runUserLoad`, or its cases in `store-imported-seal.test.ts`, `unit/sync.test.ts` and `e2e/user.e2e.test.ts`, when they are not.
+    rationale: |
+      In that branch the plan supports two readings:
+        - one executor keeps the seal suite, so the writers and the seal reach stay, against § 2.8;
+        - another drops the seal's load cases so the writers can go, against 2.2's "What stays".
+      Materiality is low: the branch depends on landing order, and how the seal suite looks after notes removal cannot be seen at this basis.
+      Fix: say that in this branch the seal's call and its load cases leave with `runUserLoad`, and that the seal suite does not count as a caller.
+    fails: scope ambiguity; propagation of spec § 2.8 into tasks 2.1.b and 2.2
+
+  - title: Two QUICK-REFERENCE comment lines that describe removed surfaces sit outside the lines tasks 3.4 and 3.6.a name
+    severity: minor
+    locus: task 3.6.a, Shipped text ("`QUICK-REFERENCE`'s `arc activate`, `arc publish`, and `arc teardown` lines"); task 3.4 ("`QUICK-REFERENCE`'s `arc plan check` line")
+    evidence: |
+      In both copies at 9d7f885774 (`arc/reference/QUICK-REFERENCE.template.md` and `.arc/reference/QUICK-REFERENCE.md`):
+        - `:255` and `:373`: "# --last-completed / --action override the task-list and boundary reads the verb makes on its own", above the `arc publish` line;
+        - `:283` and `:401`: "# Classify the planning-entry route — proceed, or route an unstarted idea to start / stub / errand", above `arc plan check`.
+    rationale: |
+      This is residue. 5.6's reference search would find `--last-completed`. The plan-check comment names no removed command, so no name search finds it, and it would survive as a caption with nothing under it.
+    fails: completeness of a named edit list (wording)
+
+withstood:
+  - |
+    1.2's reader inventory holds.
+      - Every reader of `MACHINE_LOCAL_PATHS` goes through `discovery-exclusions.ts`, except the memory double's `machineLocalPersonalPath`.
+      - No `.gitignore` or template rule names `<identity>/*/.internal`.
+      - `projection/selection.ts:24` checks only the identity root.
+      - `discovery-exclusions.test.ts` pins no deeper `.internal` folder.
+      - The import's own rule (`personal-disk.ts:24`) and the in-repo listing (`store-personal-read.test.ts:56`) do not read the pattern.
+  - |
+    2.1 matches the tooling's footprint outside its folder.
+      - Merge `9d5c680661` touched only: the root `package.json`, `eslint.config.js` and its test, `command-boundary.test.ts`, the seal call with its three tests, and the provenance field with its test.
+      - 2.1.a's globs cover all 94 tooling files and test files.
+  - |
+    2.2:
+      - Only `ref/commands.ts:32` and `migrate-layout-build.ts:14-15` import the transform in production.
+      - Outside the import's own suites, `helpers/store/import-*.ts` is used only by the import cases of the kept suites and by `e2e/store-import-errands`. Their other cases use `refSyncFixture`.
+  - 2.3.a's count holds: exactly 21 test files, plus the fixture, import a mapping module that only the import reaches.
+  - 3.5 compiles as described. `DECOMPOSE_MODE_KEYS` and `decomposeOptionSelected` take a `Partial<Record<…>>`, so a schema without `advanceBase` still type-checks against the kept routing keys.
+  - 4.2's key readers are complete: schema, validator, both config copies, both README rows, and the four tests. `arc_config_get` reads the file in shell, so a branch cut earlier never fails on a removed key.
+  - |
+    4.1, 4.3 and 4.4 hold in order.
+      - After 4.1.a, `pm_mode` keeps one reader (`pre-commit:148`).
+      - `tsx_loader` and `run_arc_cli` keep readers.
+      - `ROADMAP_RERENDER_*` is read only inside the assert module and its tests.
+      - The dormant `reconcile-regenerable` emitters never consume `regenerable-refused`.
+  - |
+    Every non-source file that names a removed command or option is covered by a task: QUICK-REFERENCE, strategy-file-classification, draft-design, the hooks, the recipe, `arc-lane-attestation.yml` and `classify-change.sh`. The `--local` / `--no-fetch` passage in strategy-work-organization.md describes `arc status --user`, which stays.
+  - |
+    Path-keyed registries beyond the notes' list:
+      - the tsconfig shards are glob-based;
+      - `test-cost-budgets.json` is per tier;
+      - `vitest.config.ts` and `reach/store-suites.json` name no deleted file beyond 4.3.b's entries;
+      - `.github/check-plumbing.yml` has no lane coupling, so 5.3.a's ci.yml edit leaves `ci-check-plumbing` (an ARC contract suite) passing.
+  - Format conforms. Phase 1 is a `layer` segment carrying both structural lines. Phase 2's `replication` runs through Phase 5, with 5.6 as the last parent and carrying the exact segment suffix. The test-first markers follow their detail bullets. The Success Criteria include both standard items.
+
+verdict: Not ready to execute against its specification. There is one major finding (3.2.b's kept `arc user close` text fails the surviving check that every emitted command is registered, with no planned handling) and two minors; the earlier repairs I re-attacked hold. Scope: task-audit at depth full, with source-grounding at artifact scope over the whole task list, header, Phase 6 and Success Criteria. Source was read at 9d7f885774, with drift checked to 8dcf8562e3. Runner: independent. No session files were loaded; from `.arc/user/` I read only the five prior reports the brief names.

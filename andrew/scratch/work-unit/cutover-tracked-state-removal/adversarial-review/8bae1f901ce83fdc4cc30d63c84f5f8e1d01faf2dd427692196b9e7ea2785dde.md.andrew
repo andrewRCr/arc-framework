@@ -1,0 +1,351 @@
+You are performing one fresh adversarial-review pass.
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` carry that context; read them only at paths this prompt names.
+
+Rubric:
+The task-list rubric at task generation's finalization: `task-audit` at depth `full`
+(/home/andrew/dev/repos/github.com/andrewRCr/arc-framework.cutover-tracked-state-removal/.arc/system/methods/task-audit.md), which runs `source-grounding` at `artifact` scope
+(/home/andrew/dev/repos/github.com/andrewRCr/arc-framework.cutover-tracked-state-removal/.arc/system/methods/source-grounding.md) and adds its eight analysis categories. Read both methods and apply them
+as written. Task-list format rules: /home/andrew/dev/repos/github.com/andrewRCr/arc-framework.cutover-tracked-state-removal/.arc/reference/strategies/arc/strategy-task-list-formatting.md.
+
+Gate question: is the task list ready to execute against its specification? Every claim it makes about code is
+grounded at source (the symbol exists where named, does what the task says, has the callers and importers the task
+implies, a list presented as complete is complete, and what is said to stay still compiles and is reached once the
+named parts go); the specification's enumerable design is covered; ordering and dependencies are safe, so each task's
+commit can pass the type checks and test tiers; and each task is executable as written.
+
+Severity: critical — a defect that would make execution produce a wrong result or break a gate; major — a grounding,
+coverage, ordering, or executability problem that should be fixed before execution starts; minor — coherence residue,
+wording, or a low-materiality gap.
+
+Artifacts (paths — read them directly before forming any finding):
+- Task list under audit: /home/andrew/dev/repos/github.com/andrewRCr/arc-framework.cutover-tracked-state-removal/.arc/active/tasks-cutover-tracked-state-removal.md
+- Its specification (the design it executes): /home/andrew/dev/repos/github.com/andrewRCr/arc-framework.cutover-tracked-state-removal/.arc/active/spec-cutover-tracked-state-removal.md
+- Its notes companion, which the task list cites for rules, order, mechanics, and decisions:
+  /home/andrew/dev/repos/github.com/andrewRCr/arc-framework.cutover-tracked-state-removal/.arc/active/notes-cutover-tracked-state-removal.md
+- The cohort record that places this work unit among its siblings:
+  /home/andrew/dev/repos/github.com/andrewRCr/arc-framework.cutover-tracked-state-removal/.arc/backlog/planned/state-storage/storage-cutover/cohort-storage-cutover.md
+
+Where the code is: the task list states its code basis as commit `9d7f885774`, the head of the `cutover-flip` branch
+this change builds on. Read source there with read-only Git commands from /home/andrew/dev/repos/github.com/andrewRCr/arc-framework.cutover-tracked-state-removal:
+`git show 9d7f885774:<path>`, `git grep -n <pattern> 9d7f885774 -- <paths>`, `git ls-tree -r --name-only 9d7f885774 --
+<dir>`. That branch has since advanced; its current head is `8dcf8562e3`, and drift between the two is in scope for the
+codebase-drift category. The checkout's own working tree is `main` plus planning files, not the flip.
+
+Key files, not necessarily complete: CLI source `packages/arc-framework/src/` (the task list abbreviates paths relative
+to it); tests `packages/arc-framework/__tests__/` (test paths relative to it); lint rules `packages/arc-framework/eslint/`
+and `packages/arc-framework/eslint.config.js`; shipped content `packages/arc-framework/arc/` and this repository's
+instance `.arc/`; `packages/arc-framework/init-recipe.json`; `.github/`; root `scripts/` and `package.json`;
+`.arc/system/arc-checks.yml`; the window tooling's completed records
+`.arc/completed/2026-q4/34_cutover-window-tooling/`.
+
+Orientation (paths — read them directly before forming any finding):
+- /home/andrew/dev/repos/github.com/andrewRCr/arc-framework.cutover-tracked-state-removal/.arc/reference/briefs/AGENT-BRIEF.ARC.md
+- /home/andrew/dev/repos/github.com/andrewRCr/arc-framework.cutover-tracked-state-removal/.arc/reference/briefs/AGENT-BRIEF.PROJECT.md
+
+Read the complete current artifact and its governing rubric before using prior
+findings. On later passes, re-attack repairs after that read while checking the
+entire artifact for new failures.
+
+Prior findings and fixes:
+None. This is pass one.
+
+Authored partition:
+The task list's phases form three contract-closed groups:
+- Group A: Phase 1 (tasks 1.1–1.2) and Phase 2 (tasks 2.1–2.3).
+- Group B: Phase 3 (tasks 3.1–3.6).
+- Group C: Phases 4 and 5 (tasks 4.1–4.4 and 5.1–5.6), Phase 6, and the Success Criteria.
+
+This is the seam-and-aggregate call over the complete union. Your mandate: verify from the coverage facts that the
+scoped reviews together covered the whole task list, and review anything they left uncovered (the header) under the
+complete rubric; review the cross-group seams under the complete rubric: ordering and dependencies between phases,
+shared test files and registries that several tasks edit, and the notes' rules as each group applies them; and emit
+the whole-target result. The scoped reports are this pass's evidence, not settled findings: confirm, correct, or drop
+what they report where your own source reading shows otherwise, and include in your findings every scoped finding you
+judge to stand, with its severity as you grade it. Do not re-read every file the scoped reviewers read; consult source
+where a seam question or a scoped finding requires it.
+
+Aggregate evidence:
+Every scoped report of this pass, verbatim, followed by the partition's coverage facts.
+
+--- Scoped report, Group A (Phases 1–2) ---
+findings:
+  - title: Task 2.2.a hands a finding to task 1.1 that task 1.1 never produces
+    severity: minor
+    locus: tasks 2.2.a ("If the notes-specific sync was removed first … task 1.1 finds which remain") and 1.1.b
+    evidence: 1.1.b's census walks only § 2.11's classes (commands, options, hook checks, keys, CI steps, shipped-script checks, CODEOWNERS/.gitattributes, init-recipe entries, the tooling). It never checks whether `cutover-notes-removal` has landed, and it never checks which notes helpers only the transform still reaches. At 9d7f885774 the transform (`lib/store/ref/import/`) imports `mergeCrossWuFromNotes` (commands/user/save-load.ts), `projectManifest`, `notePathToCommit`/`NOTES_COMPACTION_SNAPSHOT_MESSAGE`/`CROSS_WU_NOTE_WINDOW*` (user-sync/notes-ref.ts), and `isAllowedFile`/`MAX_FILE_SIZE`/`isSafeManifestPath` (git/user-sync.ts). Today each of these has other notes-sync users. No unused-export gate exists (no knip or ts-prune in either package.json), and the § 1 reference search hunts removed names, not orphaned survivors.
+    rationale: If notes removal lands first, it keeps these helpers because the import still uses them. The 2.2.a executor then consults 1.1's record, finds nothing, and the helpers stay as dead code that no check will ever flag. Fix: add a 1.1.b bullet (has `cutover-notes-removal` landed, and what is left importer-only behind the transform), or have 2.2.a sweep importers itself.
+    fails: interface contracts / ordering and dependency (a later task consumes an output the earlier task never specifies); low materiality because no gate breaks
+
+  - title: Task 1.1.c's on-disk `.internal` check covers depth 2 only, but the claim it verifies covers any depth
+    severity: minor
+    locus: task 1.1.c ("List `.arc/user/*/*/.internal/` on each of the owner's checkouts") vs the Phase 1 exit criterion and spec § 2.9/§ 2.11 ("no checkout … holds a `.internal` folder below the identity root's own")
+    evidence: The glob matches only `<identity>/<x>/.internal/`. After task 1.2, `isMachineLocalProjectionPath` (lib/store/projection/discovery-exclusions.ts) also walks a deeper folder such as `scratch/a/.internal/`. `observeUnprojectedPersonalFiles` (removal-residual.ts) then counts its files as unindexed, which holds up retirement the same way a depth-2 folder does.
+    rationale: The command proves less than the criterion it is recorded against. Pre-1.2 write-back would usually have published deeper files, so the ref scan catches most cases; a file that write-back never took in would still escape. Use `find .arc/user -mindepth 3 -type d -name .internal`.
+    fails: source-grounding propagation (the check's reach is narrower than the claim it grounds)
+
+  - title: Task 1.1.c cites the wrong file for "a fetch takes only the configured identity's refs"
+    severity: minor
+    locus: task 1.1.c, "(`lib/store/ref/fetch-target.ts`)"
+    evidence: In fetch-target.ts, `refFetchNegotiation` restricts only the `--negotiation-tip` patterns. The identity-scoped refspecs a fetch actually takes are built by `fetchRefRemote` in lib/store/ref/fetch.ts:33-39 (`refs/arc/user/${identity}/personal*`). Read-role remotes fetch no personal refs at all (`identity = remote.role === "read" ? null`).
+    rationale: The claim holds, but the cited file is wrong, so a reader verifying it lands on the negotiation code.
+    fails: source-grounding name-the-actor / stale locus (true in substance)
+
+  - title: Task 1.1.c's confirming hand edit targets the live store with no disposable copy
+    severity: minor
+    locus: task 1.1.c ("one hand edit taken in by write-back")
+    evidence: The confirmation edits a real cohort record so that `## Members` names an orphan slug, then relies on `cohort.member-sections` (lib/store/kinds/cohort/member-section-rule.ts) to refuse it. In the failure case the confirmation exists to detect, write-back stores the bad section, and the next sync or push publishes it.
+    rationale: The step can corrupt shared state exactly when the confirmation fails. Name a disposable clone, or name the revert step.
+    fails: executability (a probe mutates shared state)
+
+  - title: Task 2.3.a names the five writers but not where the record values come from
+    severity: minor
+    locus: task 2.3.a, "write each record kind the mapping wrote … The shape they return stays"
+    evidence:
+      - `storedLocalApproval` and `storedCandidateApproval` (fixtures/review-family-access.ts) currently get every record's content from `mapReviewRecords(fixture.input())`.
+      - The notes give a kept builder only for outcomes (`mapReviewAttempt`, mapping-outcomes.ts, precedent in-flight-state-store.test.ts). Evidence, decision, Candidate, and v2 boundary contents come from mapping-evidence, mapping-decisions, mapping-candidates, and mapping-boundary, all deleted in 2.3.b.
+      - Live alternatives exist, such as `createNativeReviewApprovalEvidence` (scripts/review-gate/runtime/native-review-approval.ts).
+      - Readers still destructure `fixture` (composed-record, family-ports, invocation, stored-result-reader tests), so `createLocalMappingFixture` must stay.
+      - Two `writeCandidateRecord`/`writeSubmissionBoundary` pairs exist: lib/store/kinds/review/{candidate,integration-boundary}/access.ts and lib/work-unit/{candidate-record-store,submission-boundary-store}.ts. Only the notes say which one to use.
+    rationale: Two competent engineers would diverge: literal digested JSON, live runtime builders, or copying the deleted converters into test code. The last quietly keeps the mapping alive in tests. Name the value source per kind and the writer modules in the task.
+    fails: masked design decision
+
+  - title: A surviving suite keeps an import-ref assertion that task 2.2 neither lists nor removes
+    severity: minor
+    locus: task 2.2.a ("Five surviving suites carry import cases … only those cases go")
+    evidence: integration/store-ref-remote-restart.test.ts:148-161 plants `refs/arc/tmp/migrate/import/kept/project/registry` (the value of `IMPORT_KEPT_PREFIX`, import/transient-cleanup.ts:17) and asserts that a no-target reconcile keeps it. Traced: that flow reaches only `clearLayoutGathering(code, true)` and `clearRemoteGathering`, so the case still passes after 2.2.b. It then asserts preservation of a namespace nothing writes. A search for `IMPORT_KEPT_PREFIX` misses it, because the test uses the literal string.
+    rationale: The case becomes residue: its assertion becomes vacuous rather than failing. It is outside the list the task presents as the five-suite set.
+    fails: source-grounding propagation (a list stated as complete; low materiality)
+
+  - title: Task 1.2 wording misattributes `storedKeyProblem` and blurs which readers need edits
+    severity: minor
+    locus: task 1.2 bullets "The rule's other readers follow the pattern …" and "(`storedKeyProblem`, `lib/store/ref/codec.ts`)"
+    evidence:
+      - `storedKeyProblem` is defined in lib/store/ref/path-admission.ts:139; codec.ts's `decodeReference` calls it.
+      - The walk, retirement check, desired paths, and admission check all reach `MACHINE_LOCAL_PATHS` only through `isMachineLocalProjectionPath`/`isExcludedProjectionPath`, so they change with no edit. `laidProjectionPaths` (materialization.ts, refresh.ts) does the same and is unlisted.
+      - Only the memory double (`machineLocalPersonalPath`, helpers/store/refusals.ts) needs code.
+      - Two implementation-detail bullets follow the `test-first` marker; the formatting strategy places detail bullets before it.
+    rationale: An executor may go looking for edits in walk/admission code that need none.
+    fails: coherence / wording
+
+withstood:
+  - Task 2.3.b's module partition is exact. Of 23 mapping modules, 16 go and 7 stay, and the kept seven are precisely the import closure of the only live importer (scripts/review-gate/lane-progress-outcomes.ts → mapping-outcomes → hosted, frontline, sources → error, listing → types). The README, fixture, and helper retentions hold; mapping-types.ts does not depend on ports.ts, so 2.2.b's type removal leaves it compiling.
+  - Task 2.3.a's "fixture and 21 test files" is complete. 13 tests read the two seeding helpers, 9 surviving tests import a removable module directly, and candidate-review-fix-continuation overlaps: 13 + 9 − 1 = 21, in exactly the four named directories. The converter call sites (`mapReviewReplayDecisions`, `mapReviewBoundaryAction`) match the named files.
+  - Task 2.2.b's wiring loci all verified:
+      - cli.ts:288; `option.import` in store-input.ts:31; the `import` field and `MigrateReportSchema` in lib/store/commands.ts.
+      - Validation messages and dispatch in ref/commands.ts:29-33; `runStoreMigrate`'s branch in create.ts:84-89; `migratePorts` in store-migrate.ts:23.
+      - `RefStorePorts.importSource`/`reviewMapping` in ports.ts; the two constants at migrate-layout-build.ts:14-15,85.
+      - `import-refused` handling in store-remote.ts:53 and ref/commands.ts:118/175/183; the `trackedStateRefusal` remedy in selection.ts:71; both QUICK-REFERENCE copies.
+      - Only the import fills `refused`, `brokenChains`, `reviewMapping`, and `differingNotes`; migrate-layout.ts, migrate-report.ts, and the store-migrate fallback write them empty.
+  - Task 2.2.a's five surviving suites are the complete set of non-import tests that import `helpers/store/import-*`, and each holds exactly one importFixture case. migrate-command.ts and the command-line-capacity test drive no import.
+  - Task 2.1 is complete and safe to run first:
+      - Nothing outside the tooling imports it; the only external references are package.json:11, eslint.config.js:58/67/68/69, eslint-architecture-config.test.ts (two cases), and command-boundary.test.ts:10.
+      - No suppressions reference it, and no commits after merge 9d5c680661 touch it.
+      - In src, the merge landed only the save-load.ts seal call and `provenanceBySlug`, both kept, with the named tests.
+      - The `closeWindow` cleanup-only claim matches close.ts:22-25.
+  - Task 1.2's grounding holds:
+      - `MACHINE_LOCAL_PATHS`'s only src importer is discovery-exclusions.ts.
+      - `checkRefKey` attaches one remedy to every malformed condition, and `storedKeyProblem` returns only a string.
+      - Each listed pinning test fails under narrowing (engine-walk's fs double throws on any `.internal` probe; removal-residual.test.ts:35; materialization.test.ts:721; registry.test.ts:186), and no test pins the refusal texts outside the double.
+      - No tooling or import test depends on the old projection pattern; the import excludes `.internal` by its own rule in personal-disk.ts. So 1.2 landing before Phase 2 breaks no tier.
+  - Drift 9d7f885774..8dcf8562e3 (4 commits: sync fan-out, projection skip for Git hook commands, an ADR-035 amendment, a test pin) touches no Group A referent.
+
+verdict: Group A (tasks 1.1–1.2, 2.1–2.3) is ready to execute against its specification. task-audit at full depth with source-grounding at artifact scope, over source at 9d7f885774 with drift to 8dcf8562e3, found seven minor findings and nothing critical or major. Runner: independent; no session files loaded.
+
+--- Scoped report, Group B (Phase 3) ---
+findings:
+  - title: 3.1.c deletes the only resolver-level tests of live shared target resolution instead of retargeting them
+    severity: major
+    locus: Task 3.1.c Tests bullet, "the `resolveVerbTargetOrReport("park")` cases in `unit/handlers/lifecycle.test.ts` and `unit/work-unit/store-read-consumers.test.ts`", and "park's cases in ... `unit/work-unit/verbs/dispatch.test.ts`"
+    evidence: |
+      At 9d7f885774, `resolveVerbTargetOrReport` (src/handlers/lifecycle.ts:184-221) is shared by publish, archive, activate, deactivate, and reopen. It calls `resolveCurrentWuSlug`, `selectVerbTarget`, `canonicalVerbTarget` (:223, store lineage) and the store-view candidate listing. The tests the task removes use "park" only as the stand-in context-defaulting verb:
+      - store-read-consumers.test.ts:44-52 covers "context-defaulting resolves a held store identity without a local meta" and "explicit former slug resolves to the selected work-unit identity" (the lineage canonicalization). :86-92 covers the in-repo bound-store read.
+      - lifecycle.test.ts:59-85 covers the explicit-slug short-circuit with no index read, the current-worktree fallback, and the store-view candidate list.
+      - dispatch.test.ts:53-71 covers `selectVerbTarget`. Its context-defaulting fallback ("falls back to the current worktree's WU") is asserted only through "park".
+      The only other direct resolver test is unit/handlers/lifecycle-store-refusal.test.ts. It covers activate's unbound/bound claim and clash cases, but not lineage or candidate listing.
+    rationale: As written, "Remove park's references and tests" reads as deletion. That loses coverage of live behavior that surviving verbs depend on. One engineer would delete these cases; another would move them to `publish` or `archive`. The task should say to move each case to a surviving context-defaulting verb and keep its assertions.
+    fails: task-audit test strategy gaps (shared code); scope ambiguity
+
+  - title: 3.3.b leaves `runUserInboxRemove` unaddressed after removing its only caller
+    severity: major
+    locus: Task 3.3.b, "the in-repo arm's title read in `handleUserInboxRemove`; that arm then refuses every input"
+    evidence: |
+      `runUserInboxRemove` (src/commands/user/inbox-remove.ts:25, re-exported at commands/user.ts:15) has one production caller, handlers/user.ts:434. That is the in-repo title arm this task removes. The `--id` path refuses in-repo through `rejectLegacyIdOptions` (handlers/user-inbox-remove-store.ts) and never reaches it.
+      integration/user-inbox-remove.test.ts:89-150 has four `runUserInboxRemove` cases. The dormant errand arms use `removeCurrentInboxEntry` directly (handlers/errand.ts:1356,1408), not this wrapper.
+    rationale: |
+      Spec § 1 says the code reachable only through a removed field goes. The notes keep only library code "a dormant arm still reaches through other inputs", and this wrapper is reached through no other input. The task never says whether the wrapper, its re-export, and its integration cases go.
+      The Tests bullet "the title cases in the ... `user-inbox-remove` ... tests" can be read either way. Leaving it ships dead exported code the rule says to remove.
+    fails: source-grounding propagation (a governed site the rule never reached); task-audit masked design decision
+
+  - title: Phase 3 test lists miss direct importers and asserted text that existed at the code basis
+    severity: minor
+    locus: Tests bullets of 3.1.c, 3.2.a, 3.3.a, 3.3.b, and 3.5; 3.6.a has no Tests bullet; notes § Removal mechanics ("found by sweeping importers and asserted text at `9d7f885774`")
+    evidence: |
+      All at 9d7f885774:
+      - 3.3.a: unit/handlers/store-inbox.test.ts:8,109 imports `handleUserInboxMarkExecuteBound`. integration/user-inbox-remove.test.ts:16,199-247 imports `markCurrentInboxEntriesExecuteBound`, including "serializes concurrent mark and remove writers". Both break 3.3.a's own commit.
+      - 3.5: unit/handlers/lifecycle-verbs.test.ts:735-1068 has about ten `handleDecompose` cases using `advanceBase` or a map `finish`. unit/decompose-command-mode.test.ts:28-50 accepts `{finish:"map.json"}` and `{advanceBase}`. e2e/decompose-dormant.e2e.test.ts:33-37 asserts that help shows "--finish [cut-map]" and "--advance-base <cut-map>".
+      - 3.6.a: lifecycle-verbs.test.ts:1315 calls `handleActivate` with `task`; :1390, 1507, 1563, and 1616 pass `lastCompleted`. Store-arm CLI tests pass `--task` outside the override, so the 3.6 Note does not cover them: store-clash-scenarios.test.ts:18,58,76; store-current-claim-cli.test.ts:46; store-dependency-lineage.test.ts:22; store-dependency-tie.test.ts:28; store-lifecycle-reuse.test.ts:32.
+      - 3.2.a: lifecycle-verbs.test.ts "dispatches an in-place runResume under `--here`" (~:1199).
+      - 3.1.c: park-resume-roundtrip.test.ts:243, the "park@Active preserves the branch..." case.
+      - 3.3.b: command-surface-documentation.test.ts:331 has a sample string naming `--inbox-title-file`, which the § 1 reference search will flag.
+    rationale: The type checks and test tiers will catch these, and task 1.1.b re-measures tests, so execution can still converge. But the notes' sweep claim does not hold. Several misses fail only at runtime (schema accept cases, help listing, store-arm argv), and 3.3.a's commit fails type checks unless the implementer goes beyond the list.
+    fails: source-grounding propagation (sweep claim); task-audit test strategy gaps (minor)
+
+  - title: 3.2.b omits the `user open`/`user close` input-schema registrations
+    severity: minor
+    locus: Task 3.2.b first bullet ("... and its policy entry")
+    evidence: In handlers/user.ts, `userCommandInputRegistrations` at :887-896 holds entries for "user open" and "user close" with `wuName` schemas. Those differ from the policy declaration at :940-943, which is the only entry the task names.
+    rationale: Both registrations must go with the commands. The inventory tests would surface them, but the task names only the policy entry.
+    fails: grounding (incomplete enumeration, low materiality)
+
+  - title: 3.6 live-text and option-mapping loci are incomplete or misstated
+    severity: minor
+    locus: Task 3.6.a "Live text that names `--force`"; Task 3.6.b "their option mapping (`handlers/active.ts`, ...)"
+    evidence: |
+      - src/lib/work-unit/lifecycle-transitions.ts:674-676 names "post-action `arc teardown --force`" in its comments, and :634-636 does too. The table is live: lifecycle-store-executor.ts imports it.
+      - handleActivate's doc comment (lifecycle.ts:827-829) names `--task`, and `TeardownOptions.force` is documented at :1725. Neither is listed.
+      - handlers/active.ts has no option mapping for `active in-flight`, only `ActiveInFlightCliOptions.local`/`fetch` (:53-59). The command's only declaration is the json policy at :69.
+    rationale: The notes say "a comment in code that stays live and names a removed check or option is a reference, and goes". The final reference search will flag these, so the list should name them.
+    fails: grounding (minor mis-statement / incomplete list)
+
+  - title: 3.3.b leaves conditional a no-input matrix decision the source already settles
+    severity: minor
+    locus: Task 3.3.b, "rewritten to reach no standard input only if another `errand open` interaction site keeps the command in the inventory"
+    evidence: |
+      `errand open` keeps the `interaction.lib-dev-check.ts-subprocess-execfile-1` site. repository-inventory.test.ts pins it in "assigns the post-action development build refresh..." alongside "base merge", "errand close", and "errand open".
+      "retains one matrix entry for every non-prompt interaction command" (:524-535) then requires a plain matrix row.
+    rationale: The row must be rewritten. The task should say so and give the new args and expected exit/output, rather than leaving the implementer to work out what `errand open matrix` does under unavailable interaction.
+    fails: task-audit executability / missing acceptance criteria (minor)
+
+  - title: 3.1.a misdescribes where runResume's parked state comes from and gives no fixture shape
+    severity: minor
+    locus: Task 3.1.a
+    evidence: |
+      The unit test's runResume cases (park-resume.test.ts:565-720) already seed directly through the in-memory `PARKED` MetaSpec and `buildCtx`; they never call runPark or composePointerRecord.
+      Only integration/park-resume-roundtrip.test.ts seeds through `runPark` (`parkAndShip`, :204-213). That helper also tears down the WU worktree and commits the pointer meta. Resume later respawns at the same location (:336-370).
+      The roundtrip's in-place library cases (:297, :444) and runResume's `ResumeInPlaceParams` arm are not addressed by 3.2.a's "under the override" wording.
+    rationale: A replacement fixture must reproduce the worktree teardown and a committed pointer meta that parses as State Active. The task names neither. Whether the in-place library cases stay is left implicit.
+    fails: task-audit unexposed assumptions / scope ambiguity (minor)
+
+withstood:
+  - Removing "park" from VERBS breaks no stored data. No parse schema reads VERBS, and store provenance `verb` is a free string. `DISPATCH_MODE` is a `Record<TransitionVerb,…>`, which forces its own edit. The three `inverse:"park"` rows are confirmed (lifecycle-transitions.ts:475, 554, 568).
+  - Ordering: every importer of `composePointerRecord` outside the park code (cutover-window helpers, store-ref-import-* tests) leaves in 2.1/2.2 before 3.1. `validateCommittedParkPlanningTransitionStrict` keeps its reader, git-retirement-authorization-context.ts.
+  - 3.6.a removing `--force` keeps `runUserClose` reached. With no mode, runTeardown infers "abandoned" for an unshipped unit (teardown.ts:1361), so lifecycle.ts:1918-1919 still runs. This supports the spec's keep claim.
+  - 3.6.b: the store arm ignores localOnly (in-flight.ts:152-155), and handleErrandCheck uses it only for the unreachable-remote warning.
+  - 3.5: keeping "advanceBase" in `DECOMPOSE_MODE_KEYS` still compiles after the schema field goes, because `decomposeOptionSelected` takes a Partial<Record>.
+  - 3.4: plan.ts and housekeep.ts are imported only by cli.ts, command-input-registrations.ts, cli-loading-boundary.test.ts, and the listed tests. The flip already removed drain-inbox.md's housekeep precondition and activate-work-unit.md's `--task`, so omitting both is correct.
+  - Codebase drift 9d7f885774..8dcf8562e3 touches sync, join, and projection only. No Phase 3 referent changed, and every cited Phase 3 path exists at the basis.
+
+verdict: Group B (Phase 3, tasks 3.1–3.6) is not yet ready to execute. One major test-strategy gap (3.1.c) and one major propagation gap (3.3.b) should be fixed first; the rest are minor. Scope artifact (Phase 3 plus the spec, notes, and cohort chain); runner independent; no session files loaded.
+
+--- Scoped report, Group C (Phases 4–6 and the Success Criteria) ---
+findings:
+  - title: 4.3.b leaves an e2e case that runs the checkpoint's `--regenerate-roadmap` continuation, and no Group C step runs the e2e tier
+    severity: major
+    locus: Task 4.3.b "Tests:" list; Task 5.6's gate list; Success Criteria "All quality gates pass"
+    evidence: At both 9d7f885774 and 8dcf8562e3, `scripts/integration/checkpoint.ts` (around L1396) still emits remedy argv `arc base merge --expected-base … --expected-head … --regenerate-roadmap` for `reconcile-regenerable`, and 4.3.b keeps that emitter as dormant code. In `__tests__/e2e/integrate-base-movement.e2e.test.ts`, the case "offers a reconcile for an advance over the regenerable projection alone" (the first of the two cases with that name, ~L449–481) calls `takeContinuation` → `runArc(argv)`. It expects `{ state: "merged", nextAction: "run-quality-gates" }` and a `ROADMAP.md` with no conflict markers. `builtCliEnvironment` (`__tests__/e2e/helpers.ts`) sets `ARC_IN_REPO_STORE=1` by default, so the dormant checkpoint does run. The file contains only `reconcile-regenerable`, not `regenerate-roadmap` or `regenerable-refused`. In `.arc/system/arc-checks.yml`, `test:e2e` is `gate: merge, ci_only: true`, and `test:e2e:local` selects only e2e files that changed.
+    rationale: Once 4.3.b removes the option and the remedy application, Commander rejects the argv. The case then fails in CI's E2E job (which `ci-ok` counts) from 4.3's commit onward. Type checks won't catch it, and neither will the notes' search for removed names. 5.6 runs the integration tier but not e2e, and the quality-gates criterion names no e2e tier. Notes § Removal rules ("a CLI test that drove a removed option under the in-repo override loses that case") say the continuation step and its merged/ROADMAP assertions go in 4.3.b. 5.6 should name the e2e tier, or say explicitly that CI is its only e2e check.
+    fails: grounding propagation (the test list for a removed option is incomplete); test-strategy gap; ordering (4.3's commit cannot pass the e2e tier)
+
+  - title: 5.2.a misses the coupling-audit manifest entry for the deleted lane-attestation workflow
+    severity: major
+    locus: Task 5.2.a "`.github/workflows/arc-lane-attestation.yml` and what only it runs"; notes § Removal mechanics, the list of path-keyed registries
+    evidence: In `packages/arc-framework/audits/coupling-blast-radius/manifest.json`, `corpus.repoRootDelta` lists `.github/workflows/arc-lane-attestation.yml`. `collectCorpus` → `selectCorpusPaths` (`src/lib/coupling-audit/corpus.ts`) throws `Missing tracked corpus path: <path>` for any exact-delta path that `git ls-files` doesn't return. `integration/audit-coupling-blast-radius.test.ts` "keeps the checked-in tooling corpus runnable" runs `collectCorpus` on that manifest against the repository.
+    rationale: Deleting the workflow fails that integration case and `npm run audit:coupling`. The manifest is named neither in 5.2.a nor in the notes' registry list. `test:changed` selects by import graph and the integration tier is `ci_only`, so the break first shows at 5.6 or in CI. (5.2.b does name the coupling audit's `surface-classifier.ts` entry, but not this manifest.)
+    fails: propagation — a governed path registry the removal never reaches
+
+  - title: The planning-lane script tests are not in 5.2.a, so 5.2's commit can fail the integration tier
+    severity: major
+    locus: Task 5.2.a "Tests:" vs Task 5.3.a "the lane cases in `classify-change.test.ts`"
+    evidence: 5.2.a removes `classify-change.sh`'s `planning-lane` command and `arc review planning-lane`. Two tests still drive them. First, `integration/classify-change.test.ts` `describe("classify-change.sh planning-lane")`: three cases using `ARC_PLANNING_CLI` / `npx arc review planning-lane`. Second, `integration/decompose-v3-repository-plan.test.ts` "keeps local and hosted exact-ref verdicts aligned for generic transition records", which spawns both `arc review planning-lane` and `classify-change.sh planning-lane` under `useInRepoStore()`. 5.2.a lists neither. 5.3.a's "lane cases" can be read to cover the planning-lane describe, which would defer it past 5.2.
+    rationale: As written, 5.2's commit leaves four integration cases failing. The decompose case sits in the old decomposition machine's suite, and § 1 exempts that machine's references, so an implementer could keep a case that drives removed surfaces. Naming both in 5.2.a fixes the order.
+    fails: ordering and dependency; test-strategy gap
+
+  - title: Two tests added on cutover-flip after the basis commit break under 4.1 and 4.3 and are not in the lists
+    severity: minor
+    locus: Task 4.1.b's shared tests; Task 4.3.b's "entries in …" list (codebase drift 9d7f885774..8dcf8562e3)
+    evidence: Both files exist at 8dcf8562e3 but not at 9d7f885774. `integration/pre-commit-state-deletion.test.ts` "selects the cohort check for a staged planned meta" expects the shipped hook to print "Cohort-consistency validation", so it fails after 4.1.a. `integration/store/projection/tracked-state-hooks.test.ts`'s `HOOK_COMMANDS` includes `{ path: ["hook-remedy-roadmap-conflict"] }`; its `recordAction` throws "No registered command for …", so it fails after 4.3.b.
+    rationale: Task 1.1 re-measures at the flip's landing, and a search for removed names finds both files, so this is minor. However, 1.1.b's re-measure only names CLI-spawning tests and tests that pass removed options, not tests that run the hook or list registered commands. Recording both now in 4.1.b and 4.3.b avoids depending on that reading.
+    fails: codebase drift
+
+  - title: 4.1.b leaves `buildCohortMembership` reachable only from its own tests
+    severity: minor
+    locus: Task 4.1.b "with `lib/active/cohort-live-context.ts` and the parts of `lib/active/cohort-consistency.ts` only it reaches"
+    evidence: `buildCohortMembership` (`lib/work-unit/lifecycle-membership.ts`) has one production caller, `cohort-live-context.ts` L46, which 4.1.b deletes. Its doc comment says "the cohort-consistency live context consumes". 4.1.b edits that file's comments but keeps the function. `noUnusedLocals` does not flag exported symbols.
+    rationale: § 1 removes "the code reachable only through it". Two engineers could reasonably differ on whether this function and its `lifecycle-membership.test.ts` block go.
+    fails: propagation (the "only it reaches" set is incomplete)
+
+  - title: The hooks README keeps descriptions of task-list and meta co-staging checks that 4.1.a does not reach
+    severity: minor
+    locus: Task 4.1.a "The hooks `README.md`, both copies: the removed checks' text"
+    evidence: The `githooks/README.md` pre-commit warnings list "Task list staged with completions but sibling meta file not co-staged (maintainer only)". The commit-msg warnings list "Meta file not advanced when committing a completed parent task (derived from the staged task list's directory)". No hook or `lib/commit-check` code implements either (searched for "co-staged", "not advanced", "sibling meta").
+    rationale: These lines describe checks over staged state paths that the change claims are gone. 4.1.a's scope ("the removed checks' text") won't remove them, which leaves residue against Goal 6.
+    fails: none of the grounding claims; it is a coherence and propagation residue
+
+  - title: Test-list residue in 4.4.b and 5.3.a
+    severity: minor
+    locus: Task 4.4.b "Tests:"; Task 5.3.a "Tests:"
+    evidence: In `unit/status/roadmap-regeneration-assert.test.ts`, the `resolveStagedTransitionOverlays` cases are not listed in 4.4.b; type checks will catch them. In `review-gate-workflows.test.ts`, "pins the focused ARC contract slice and light-only CI invocation" pins exact job `if` strings containing `needs.classify.outputs.lane == 'reviewed'` for the e2e, portability, integration, and store jobs. 5.3.a names only "the assertion of the lane call" (L57).
+    rationale: A search finds both and they are in files the list already touches, but each will fail at its task's commit until updated.
+    fails: test-strategy gap (low materiality)
+
+  - title: Success criterion on the window's tooling omits the provenance field that task 2.1 keeps
+    severity: minor
+    locus: Success Criteria, "Nothing of the window's tooling remains … but the sealing guard's reach to `arc user load`"
+    evidence: Task 2.1's goal and spec § 2.8 keep `ComposedLifecycleIndexResult.provenanceBySlug` (`lib/work-unit/composed-lifecycle-index.ts`). The criterion names only the sealing guard.
+    rationale: Read literally, the criterion fails at verification. It should name the kept field, as 2.1 does.
+    fails: missing acceptance-criteria precision
+
+withstood:
+  - The one-commit set in 4.3.b (D6) is complete for the type checks. It covers the hook block; `hook-remedy-roadmap-conflict` in `cli.ts`, `command-input-registrations.ts`, and the script; the library; base merge's `conflictRemedy`, `baseRegenerateRoadmapPolicy`, and the `regenerable-refused` arm; and both `satisfies Record<BaseMergeResult["state"],…>` maps. After 4.1, `pm_mode`'s last reader is the remedy block. `run_arc_cli` and `tsx_loader` still serve frontmatter and neutrality.
+  - 4.1.a's claims about hook variables hold: `arc_role` is read only by the contributor notice and the three removed checks, and `skip_source_only_check` only by the three removed script checks. The two hook copies are identical at the basis.
+  - 4.4.c's claims about sole users hold. Every other `ROADMAP_PATH` is a module-local constant. `renderRoadmapFromIndexViewResult` keeps `commands/rename.ts` and `executor-context-status.ts`. The order 4.1 → 4.3 → 4.4 keeps type checks passing.
+  - 4.2's list of key sites is complete. A configuration that still holds a removed key draws the "Unknown key" warning in `validate.ts`.
+  - 4.4.a: `writeArcGitattributesBlock`'s only caller is `lib/setup.ts`. `arc join` reaches the installer through `configureGitIntegration`, and `arc update` calls it directly.
+  - Phase 5 order is safe: `classifyPlanningLane`'s only callers (`handlers/review.ts` and `planning-grooming-command.ts`) leave in 5.1 and 5.2, before 5.3 removes it.
+  - The segment structure follows the formatting strategy: Phase 2 opens with `replication through Phase 5`, Phase 5 carries the exit criterion, 5.6 is the closing verifier, and Phase 6 is the single terminal task. The task criteria map onto the spec's criteria 1–8.
+
+verdict: Not ready. In Group C (Phases 4, 5, 6 and the Success Criteria), checked by source-grounding at artifact scope against 9d7f885774 with drift to 8dcf8562e3, three major gaps (the 4.3.b e2e continuation, the 5.2.a coupling-audit manifest entry, and the 5.2.a planning-lane script tests) break the e2e or integration tier at their task commits. Runner: independent; no session files loaded.
+
+--- Coverage facts ---
+- Group A's mandate covered tasks 1.1, 1.2, 2.1, 2.2, and 2.3 with the Phase 1 and Phase 2 preambles; group B's tasks
+  3.1–3.6 with the Phase 3 preamble; group C's tasks 4.1–4.4 and 5.1–5.6 with the Phase 4 and Phase 5 preambles, Phase
+  6, and the Success Criteria. Each scoped reviewer read the rest of the task list, the specification, and the notes
+  for context.
+- The task list's header (above Phase 1) lies in no group's mandate.
+- The three groups together hold every task of the list; no task lies in two groups.
+
+Partition map:
+None. No partition map applies to this call.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings:
+if the artifact holds up, say that plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the
+artifact is correct, complete, or cleared. Include it only where the absence of a finding
+is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result.
+Do not decide loop state, continuation, or authorization.
+
+Work read-only: run only read-only commands (git show, grep, ls-tree, log; grep; sed -n; wc), write no files anywhere,
+and run no npm, npx, build, or test command. Keep the report under 220 lines.
+
+Return exactly this report shape:
+findings:
+  - title:      # one line
+    severity:   # critical | major | minor
+    locus:      # the specific passage, file, symbol, or diff region at issue
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently
+    fails:      # supplied rubric item it fails, in the review's terms; none with its reason
+
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+
+verdict:        # one line keyed to the gate question; name the scope and the runner label by source-grounding's rule
+
+For each finding, include source-grounded evidence. The primary will verify every
+finding against source before acting on it.
