@@ -9,14 +9,13 @@
 
 - **Origin:** [internal] — the `storage-cutover` cut (2026-11-03)
 - **Design:** `spec-cutover-documentation.md`
-- **Task List:** [none]
+- **Task List:** `tasks-cutover-documentation.md`
 - **Review Rubric:** [none]
 
 - **Current Workflow:** `generate-tasks`
 - **Blockers:** `cutover-flip`'s window, until it closes; the task list review's round 3 dispositions await approval
 
-- **Next Action:** generate-tasks, Finalize the task list — apply round 3's approved fixes, then the post-settle reread,
-  `arc check increment`, and the finalize commit
+- **Next Action:** Task list finalized — ready to activate
 
 - **Commit at Handoff:** `94d471c071`
 
