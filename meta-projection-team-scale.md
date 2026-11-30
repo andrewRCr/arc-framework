@@ -16,8 +16,7 @@
 - **Current Workflow:** `prepare-work-unit`
 - **Blockers:** Waiting for the storage cutover's window to close; this unit lands second after it, the Owner present.
 
-- **Next Action:** prepare-work-unit Step 2 — after the window, merge the flipped `main`, verify at that head, and
-  take the Owner's review terminus before publishing.
+- **Next Action:** Candidate review pending — run pre-publication review
 
 - **Commit at Handoff:** `51d84cee97`
 
