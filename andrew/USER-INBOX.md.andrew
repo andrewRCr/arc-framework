@@ -2859,6 +2859,20 @@
 - _Captured during:_ `projection-team-scale`'s merge of the flipped `main` (`0c179de643`); the Owner deferred it to an
   Errand after that unit lands (2026-11-30, 2:46 pm CT: "2 b - agreed as recommended").
 
+### `[ ]` **Test the shared progress helper's spinner branch**
+- _Created:_ `2026-11-30`
+- _Id:_ `09ec150d`
+
+- _Observation:_ `runWithInteractionProgress` (`packages/arc-framework/src/handlers/shared.ts`) shows a spinner when
+  presenters are allowed and a stable line otherwise. Every progress test runs a start with `--no-input`, so the
+  spinner branch, its completion label and its failure label have no test, for the in-repo start and the store start
+  alike.
+
+- _Approach:_ a unit test of the helper with presenters allowed and with them forbidden, covering the start and
+  completion labels and the failure label when the operation's result is rejected or it throws.
+
+- _Captured during:_ the Errand `store-start-progress` (#1411), from a deferred CodeRabbit finding, 2026-11-30.
+
 ## Work Unit
 
 ### `[ ]` **Start the right-sizing design from what verification through integration must keep**
