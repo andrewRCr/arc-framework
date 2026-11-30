@@ -228,6 +228,13 @@ remote base all name the same exact head. Any tracked change continues through t
 
    Findings rounds use `arc check increment` for this Errand and `standalone (code review)` as their commit context.
 
+   **Author check.** Before resolving either lane, invoke `arc review frontline resolve -` with the composed facts as
+   `changeSet`, `invocation: { "mode": "inherit" }`, and the target's `{ kind, baseRef, diffBaseSha, headSha }`
+   projection, and read `payload.routing.decision.authorSelfReview`, which every result state carries. When it is
+   `required`, apply [code-review's author check][code-author-check] over the aggregate diff against the base branch
+   with this Errand's verification and `standalone (code review)` context, and push its approved fixes before either
+   lane resolves.
+
    Resolve frontline, then the pre-PR standard lane. Follow only the driver's typed `state` / `nextAction`:
 
    - `skipped | no-op | pass-complete / none` — complete the lane at this boundary.
@@ -612,6 +619,7 @@ idempotent and may return the queue's next offer.
 [classify-work-unit]: ../../../methods/classify-work-unit.md
 [pull-request-format]: ../../../methods/pull-request-format.md
 
+[code-author-check]: ../../../methods/code-review.md#author-check
 [code-convergence]: ../../../methods/code-review.md#convergence
 [code-successor-decision]: ../../../methods/code-review.md#successor-decision
 [code-coverage-selection]: ../../../methods/code-review.md#coverage-selection
