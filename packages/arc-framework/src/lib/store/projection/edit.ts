@@ -56,6 +56,8 @@ function editLockRefusal(result: Exclude<ProjectionLockResult<never>, { status: 
     case "lost": return { reason: `Projection lease lost: ${result.report}`, remedy: { text: "Retry arc edit." } };
     case "mismatch": return { reason: result.report,
       remedy: { text: "Retry arc edit; its command start rebuilds the projection index." } };
+    case "unwritable": return { reason: result.report,
+      remedy: { text: "Make that Git directory writable, then retry arc edit." } };
     case "gone": return { reason: "The worktree's Git directory is missing.",
       remedy: { text: "Restore the worktree's Git directory, then retry arc edit." } };
   }
