@@ -1,0 +1,96 @@
+# Inbound
+
+## Inbound
+
+### `[ ]` **Preserve cold-readable intent when minting planned stubs**
+
+- _Hold:_ `true`
+- _Created:_ `2026-09-14`
+- _Id:_ `5a062531`
+- _Hold rationale:_ `stub-mint-to-launch` is in flight; its owning planning session should assess this creation-side
+  contract against its planned-set mint and publication design.
+
+- `WU_Target: stub-mint-to-launch`
+
+- _Observation:_ A planned stub may have only structural meta, `Origin: [internal]`, and `Design: [none]`. A
+  conversation-only problem statement then disappears; `arc start` also replaces `Next Action`, so that mutable
+  field is not a durable substitute. Someone returning weeks later may know the WU exists but not what concern it
+  was meant to address.
+
+- _Approach:_ at stub capture/publication, apply a judgment-based cold-reader check: can a fresh session recover
+  the exact problem, its motivation, and currently known considerations from a durable draft, note, spec, or useful
+  origin reference? Preserve the substance in the fitting home and make it discoverable at planning entry. Do not
+  equate document presence, length, or format with meaningful capture.
+
+- _Boundary:_ creation-side continuity, not a mechanical `start` prerequisite. Keep meta-only planned stubs
+  startable and let planning elicit missing context; do not turn the checklist into semantic lint.
+
+- _Captured during:_ `concurrent-integration-characterization` launch and stub-contract discussion, 2026-09-14.
+
+### `[ ]` **Expose a read-only planned startability audit**
+
+- _Hold:_ `true`
+- _Created:_ `2026-09-16`
+- _Id:_ `22fcb84a`
+- _Hold rationale:_ owner adoption — `stub-mint-to-launch` is in flight; its planning session owns whether and how
+  this read-only projection fits the launch contract.
+
+- `WU_Target: stub-mint-to-launch`
+
+- _Observation:_ ARC has no non-mutating command that proves whether one planned work unit—or the complete planned
+  set—will pass start graduation. `arc status` reports lifecycle state without validating the planning artifact
+  tuple, while `arc start --no-input` may execute the full start ceremony. Auditing 96 planned records therefore
+  required an ad hoc import of the internal tuple validator; that sweep found both stale design fields and a
+  companion-artifact rejection before `integration-lane` could launch safely.
+
+- _Approach:_ expose the shared start preflight through a typed read-only projection for one slug and the planned
+  set. Return exact refusal loci without allocating a branch, worktree, claim, or start transaction, and reuse the
+  graduation validator rather than duplicating its artifact grammar.
+
+- _Captured during:_ `repair-planned-start-tuples` Errand, 2026-09-09.
+
+### `[ ]` **If stub-mint-to-launch resumes before the flip, design its flow for route-now's `new-stub` too**
+
+- _Hold:_ `true`
+- _Created:_ `2026-10-09`
+- _Hold rationale:_ owner adoption at housekeep drain (2026-10-09) — `stub-mint-to-launch` is in flight; its owning
+  session absorbs this. The anchors cited predate its worktree draft (D1, D6, D8); re-anchor there.
+
+- `WU_Target: stub-mint-to-launch`
+
+- _Shapes:_ its Candidate Shape's first bullet (one flow that mints on an isolated grooming branch and publishes the
+  lean planning PR) and its Design Question "a composed CLI verb, a workflow/skill orchestration, or a thin verb plus
+  workflow wrapper".
+- _Id:_ `d20d8fb4`
+
+- _Observation:_ before the flip, `inbound-routing-method`'s route-now runs a `new-stub` as a route-only Errand whose
+  mint and publish legs match that first bullet, ending before launch (`spec-inbound-routing-method.md` D7). At the
+  flip this work unit's register row re-scopes the round trip away and route-now mints by a direct `arc stub` write,
+  so the two meet only if it resumes before the flip. Then route-now's `new-stub` uses its flow once that ships, a
+  second caller that stops before launch.
+
+- _Approach:_ if it resumes pre-flip, settle the Design Question with both callers in view; otherwise nothing.
+
+- _Captured during:_ `inbound-routing-method` draft close, 2026-10-07.
+
+### `[ ]` **Replace stub-mint-to-launch's DTI blocker with its storage-cohort pause**
+
+- _Hold:_ `true`
+- _Created:_ `2026-10-09`
+- _Hold rationale:_ owner adoption at housekeep drain (2026-10-09) — `stub-mint-to-launch` is in flight; its owning
+  session absorbs this. The `session-locus-model` blocker it also names has shipped.
+
+- `WU_Target: stub-mint-to-launch`
+
+- _Shapes:_ its meta's Blockers and Next Action (`plan/stub-mint-to-launch`).
+- _Id:_ `c556cf30`
+
+- _Observation:_ the meta reads "Awaiting DTI core" and "Once `decompose-transform-integrity` lands…", but that work
+  unit has shipped (archived under `completed/2026-q3/`). The live blocker is unrecorded: it is paused until the
+  storage cohort ships (Owner, 2026-10-07), and `cohort-state-storage.md` § Cross-cohort keeps it from running
+  alongside the seam.
+
+- _Approach:_ restate the blocker and Next Action as the pause at its next session.
+
+- _Captured during:_ `inbound-routing-method` draft close, 2026-10-07.
+
