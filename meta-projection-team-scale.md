@@ -1,8 +1,8 @@
 # Metadata: projection-team-scale
 
-| **State** | **Owner** | **Branch**                   | **Class** | **Priority** |
-| --------- | --------- | ---------------------------- | --------- | ------------ |
-| `Active`  | `andrew`  | `feat/projection-team-scale` | `Heavy`   | `P1`         |
+| **State**     | **Owner** | **Branch**                   | **Class** | **Priority** |
+| ------------- | --------- | ---------------------------- | --------- | ------------ |
+| `Integrating` | `andrew`  | `feat/projection-team-scale` | `Heavy`   | `P1`         |
 
 - **Cohort:** `state-storage/storage-projection`
 - **Depends On:** [none]
@@ -13,10 +13,10 @@
 - **Review Rubric:** [none]
 - **Candidate:** `sha256:ee58bfbe450544275cb7a548c8691bb1bde66db9363e3058f594a0886d4ca21d`
 
-- **Current Workflow:** `prepare-work-unit`
+- **Current Workflow:** `integrate-work-unit`
 - **Blockers:** Waiting for the storage cutover's window to close; this unit lands second after it, the Owner present.
 
-- **Next Action:** Candidate review pending — run pre-publication review
+- **Next Action:** Resume publication at the idempotent push, then resolve or open the change request.
 
 - **Commit at Handoff:** `51d84cee97`
 
