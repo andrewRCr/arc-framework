@@ -49,7 +49,10 @@
   files, headings, symbols, and the specification's sections, and carries no line number or count from that branch.
 - Every symbol the specification's § 3 and § 4 cite exists there in the file the specification names. Their behavior
   was not traced again, which task 1.1 does at the landed head.
-- Before activation, the list's claims about the flip are audited against the flip's fixed head.
+- The list and the specification were audited before activation against `main` at `62ebc321b8`, the flip's merge. Every
+  symbol, test and test name, heading, workflow step, configuration comment, and lane link or phrase they cite holds
+  there, each specification symbol in the file it names. `arc edit` is not in the CLI at that head: the change that lays
+  the archive read-only brings it, which tasks 1.1.a and 2.1 wait on.
 - Two files the list edits take corrections from an Errand series that lands after the flip and before the follow-ons
   build: `integrate-work-unit.md`'s last step under manual archive, and `session-handoff.template.md`'s handoff for a
   completed unit awaiting merge. Audit both against `main` once that series lands, not only at the flip's fixed head.
