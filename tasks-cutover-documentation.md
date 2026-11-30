@@ -555,12 +555,13 @@ text points at exists, and both totals match the recipe.
   shipped text points at, and both totals hold, against the head verification attests.
 
     - Re-run the term search and the concept read over the scope at this head, including documents other branches
-      changed since task 1.2.
+      changed since task 1.2, and record the commit searched in the notes under § Inventory at the landed head.
     - Confirm each closing-read row has its record or its reason, and search for links and `§` references into the
       in-scope documents from shipped text, its hooks and skills included, each resolving. Run `lint:arc:links`.
     - Recompute both totals from the recipe at this head, and run `arc check segment`.
-    - Before the merge approval, the re-run in `notes-cutover-documentation.md` § At landing covers what differs
-      between this head and the tree that merges.
+    - Before the merge approval, the re-run in `notes-cutover-documentation.md` § At landing starts from that recorded
+      commit, covers what differs between it and the tree that merges, and runs tasks 4.2.b's and 5.3.a's ownership
+      checks again there.
 
 ## **Phase 6:** Verification
 
