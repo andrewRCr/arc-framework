@@ -356,10 +356,10 @@ selector. `canonicalize-provisional` resumes the matching delivery-entry route. 
      deferrals or state-only closes. Put the flag on a split's last commit when using default capture. Default capture
      records every commit on the branch that no task has captured yet, so use it only when those are exactly this
      increment's commits; when an earlier commit, such as an incidental one, is still uncaptured, commit without the
-     flag and run `arc task close <ids> --commit <sha>` for each commit the tasks own. On the raw route, run
-     `arc task close <ids>` right after the commit. Follow the complex path's capture instructions when it applies. When
-     the wrapper's commit lands and its close fails, retry only the `arc task close <ids>` it names. Then save the
-     increment's state:
+     flag and run `arc task close <ids> --commit <sha>` for each commit the tasks own. On the raw route, close right
+     after the commit the same way: `arc task close <ids>` when default capture fits, `--commit <sha>` otherwise. Follow
+     the complex path's capture instructions when it applies. When the wrapper's commit lands and its close fails, retry
+     only the `arc task close <ids>` it names. Then save the increment's state:
 
      ```bash
      arc save
