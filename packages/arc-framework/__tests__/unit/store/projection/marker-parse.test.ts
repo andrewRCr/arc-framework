@@ -1,7 +1,8 @@
 /** Marker parse-back preserves open conflicts and sends only the person's resolved content. */
 import { afterEach, describe, expect, it } from "vitest";
 import { createMarkerFixture } from "../../../helpers/store/projection/marker-fixture.js";
-import { createWriteBackPort } from "../../../../src/lib/store/projection/write-back.js";
+import { captureWriteBackFile, createWriteBackPort, prepareCapturedWriteBack } from "../../../../src/lib/store/projection/write-back.js";
+import type { TakeInRequest } from "../../../../src/lib/store/projection/take-in-port.js";
 import { writeBackFile } from "../../../../src/lib/store/projection/read-back.js";
 import { formatConflictToken } from "../../../../src/lib/status/conflict-token.js";
 import type { RecordReference } from "../../../../src/lib/store/identity.js";
@@ -25,10 +26,28 @@ const fixtures: Awaited<ReturnType<typeof createMarkerFixture>>[] = [];
 afterEach(async () => { await Promise.all(fixtures.splice(0).map(fixture => fixture.dispose())); });
 
 describe("marker parse-back", () => {
+  it.each(["edited-side", "missing-end"])("names opening a closed archived file before repairing %s markers", async damage => {
+    const fixture = await createMarkerFixture({ kind: "work-item/companion" });
+    fixtures.push(fixture);
+    if (fixture.entry.markers === null) throw new Error("No marker origins");
+    const path = ".arc/completed/2026-q4/01_alpha/correction.md";
+    const content = damage === "edited-side" ? fixture.content.replace("stored side", "edited side")
+      : fixture.content.replace(/^>>>>>>>[^\n]*\n?/mu, "");
+    const checkout = join(process.cwd(), "checkout");
+    const input = { content, markers: fixture.entry.markers, conflicts: fixture.conflicts,
+      open: fixture.record.conflicts, site: { path, checkout }, opened: false };
+    expect(parseMarkerContent(input)).toMatchObject({ kind: "held", mark: {
+      remedy: { text: expect.stringContaining(`Run arc edit ${path} from ${checkout} first.`) },
+    } });
+    expect(parseMarkerContent({ ...input, opened: true })).toMatchObject({ kind: "held", mark: {
+      remedy: { text: expect.not.stringContaining("arc edit") },
+    } });
+  });
+
   it.each([false, true])("preserves an unchanged EOF conflict with stamped=%s through an independent edit", async stamped => {
     const fixture = await createMarkerFixture({ base: "heading\nbase", current: "heading\nstored", incoming: "heading\nincoming" });
     fixtures.push(fixture);
-    const rendered = await fixture.context.renderer({ record: fixture.record, content: fixture.record.content, stamped });
+    const rendered = await fixture.context.renderer({ path: fixture.path, record: fixture.record, content: fixture.record.content, stamped });
     if (rendered.status !== "ok" || rendered.result.state.markers === null) throw new Error("No rendered EOF conflict");
     const { content, state } = rendered.result;
     expect(content.endsWith("\n")).toBe(false);
@@ -236,6 +255,28 @@ describe("marker parse-back", () => {
     expect(await fixture.store.read({ reference: fixture.entry.reference })).toMatchObject({ status: "ok", result: {
       content: newer.replace("base second", "edited second"), conflicts: [],
     } });
+  });
+
+  it("names the archive opening in a partial repair's remedy only from a checkout that has not opened the file", async () => {
+    const input = entryCases[0], archived = ".arc/completed/2026-q4/errand-entries.md";
+    if (input === undefined) throw new Error("Entry fixture missing");
+    const fixture = await createMarkerFixture({ ...input, current: input.base.replace("base first", "stored first"),
+      incoming: input.base.replace("base first", "incoming first") });
+    fixtures.push(fixture);
+    await fixture.edit(fixture.content.replace(/^>>>>>>>[^\n]*\n?/mu, "").replace("base second", "edited second"));
+    const captured = await captureWriteBackFile(fixture.context, fixture.request);
+    if (captured.kind !== "read") throw new Error("The edited file was not read");
+    const retained = async (request: TakeInRequest) => {
+      const prepared = await prepareCapturedWriteBack(fixture.context, request, captured);
+      if (prepared.kind !== "ready" || prepared.retained === undefined) throw new Error(`No retained mark: ${prepared.kind}`);
+      return prepared.retained.remedy.text;
+    };
+    // The same entry-list file, addressed where an archived Errand's description lies.
+    const unopened: TakeInRequest = { ...fixture.request, path: archived };
+    expect(await retained(unopened)).toContain(`Run arc edit ${archived} from ${fixture.checkout} first.`);
+    expect(await retained({ ...unopened, entry: { ...fixture.entry, opened: true } })).not.toContain("arc edit");
+    // The store's planner replays the preparation without a worktree, so its mark can name no checkout.
+    expect(await retained({ ...unopened, checkout: "." })).not.toContain("arc edit");
   });
 
   it.each(entryCases)("lands independent entries beside a missing end marker in $kind and holds the original file", async input => {

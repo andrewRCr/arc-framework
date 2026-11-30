@@ -95,10 +95,10 @@ It preserves completion-order browsing while the cohort doc's `Parent` field rec
 
 ## Post-`Shipped` errata convention
 
-Release Notes Entry edits after `**State:** Shipped` are errata only, matching keep-a-changelog norms: edit the
-archived meta's Release Notes Entry in place, then save it with `arc save`; the store's history of the archived meta
-records each correction. A substantial change is a new, origin-linked work unit, since no verb reopens archived work.
-No mechanical enforcement; convention only.
+Release Notes Entry edits after `**State:** Shipped` are errata only, matching keep-a-changelog norms: open the
+archived meta with `arc edit <path>`, edit its Release Notes Entry, then save it with `arc save`, which lays the file
+read-only again; the store's history of the archived meta records each correction. A substantial change is a new,
+origin-linked work unit, since no verb reopens archived work. No mechanical enforcement; convention only.
 
 ---
 

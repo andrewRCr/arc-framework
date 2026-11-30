@@ -1,6 +1,7 @@
 /** Anchored releases retain the Git checkout after persisting its projection. */
+import { openArchivedProjectionFile } from "../helpers/store/projection/open-file.js";
 import { afterEach, describe, expect, it } from "vitest";
-import { lstat, mkdir, readFile, readdir, readlink, rename, rm, symlink, writeFile } from "node:fs/promises";
+import { chmod, lstat, mkdir, readFile, readdir, readlink, rename, rm, symlink, writeFile } from "node:fs/promises";
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import { cleanupTempDir } from "../helpers/integration.js";
@@ -317,7 +318,7 @@ describe("projected checkout release", () => {
     const disk = await readProjectionIndex(h.location, true, { groups: "all" });
     if (disk.kind !== "index") throw new Error("No projection index");
     await writeProjectionIndex(h.location, { ...disk.index, entries: { ...disk.index.entries,
-      [path]: { ...entry, withheld: true, refused: withheldProjectionMark() } } });
+      [path]: { ...entry, withheld: true, refused: withheldProjectionMark(path) } } });
     await rm(join(h.checkout, path));
     expect(await checkProjectionRemoval(h.checkout, { store: h.store, identity: SlugSchema.parse("test-user") }, "release")).toEqual({ kind: "passes" });
     expect(await h.release()).toEqual({ kind: "released" });
@@ -329,7 +330,7 @@ describe("projected checkout release", () => {
     const disk = await readProjectionIndex(h.location, true, { groups: "all" });
     if (disk.kind !== "index") throw new Error("No projection index");
     await writeProjectionIndex(h.location, { ...disk.index, entries: { ...disk.index.entries,
-      [h.path]: { ...h.entry, withheld: true, refused: withheldProjectionMark() } } });
+      [h.path]: { ...h.entry, withheld: true, refused: withheldProjectionMark(h.path) } } });
     await rm(join(h.checkout, h.path));
     const excludes = join(h.root, ".git/info/exclude"), original = await readFile(excludes);
     await writeFile(excludes, ".arc/\n");
@@ -347,7 +348,7 @@ describe("projected checkout release", () => {
     const disk = await readProjectionIndex(h.location, true, { groups: "all" });
     if (disk.kind !== "index") throw new Error("No projection index");
     await writeProjectionIndex(h.location, { ...disk.index, entries: { ...disk.index.entries,
-      [h.path]: { ...h.entry, withheld: true, refused: withheldProjectionMark() } } });
+      [h.path]: { ...h.entry, withheld: true, refused: withheldProjectionMark(h.path) } } });
     await rm(join(h.checkout, h.path));
     const excludes = join(h.root, ".git/info/exclude"), original = await readFile(excludes);
     await writeFile(excludes, ".arc/\n");
@@ -441,10 +442,12 @@ describe("projected checkout release", () => {
       files: [{ path, reference: record.reference }, { path: h.path, reference: h.record.reference }] });
     const entry = seeded.index.entries[path];
     if (entry?.kind !== "record") throw new Error("No metadata entry");
+    await openArchivedProjectionFile(h, path);
     let saved = false;
     h.configure({ ports: checkout => ({ ...createProjectionEnginePorts(checkout), hooks: { afterMove: async moved => {
       if (saved || moved !== path) return;
       const copy = await removalCopy(h, path);
+      await chmod(join(checkout, copy), 0o644);
       await writeFile(join(checkout, copy), renderStampedFile({ content: "No metadata heading or table.\n", stamp: entry.base.blob })); saved = true;
     } } }) });
     expect(await h.remove()).toMatchObject({ status: "rejected", reason: expect.stringContaining("parser accepts") });

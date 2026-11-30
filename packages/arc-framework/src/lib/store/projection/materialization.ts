@@ -35,9 +35,11 @@ import { sameReference } from "../identity.js";
 import type { ProjectionRootState } from "./process-state.js";
 import type { ProjectionSource } from "./record-source.js";
 import type { ProjectionConfiguration } from "./configuration.js";
-import type { ProjectionIndex, RefusedMark } from "./index-schema.js";
+import { PROJECTION_INDEX_FORMAT, type ProjectionIndex, type RefusedMark } from "./index-schema.js";
 import type { StateVersion } from "../identity.js";
 import { ensureProjectionScratch } from "./scratch-folder.js";
+import { reportUnknownArchivedFiles } from "./archive-report.js";
+import type { TakeInPort } from "./take-in-port.js";
 
 /** Inputs observed by the lease-owning caller. */
 interface ProjectionMaterializationBasis {
@@ -47,6 +49,8 @@ interface ProjectionMaterializationBasis {
   readonly version: StateVersion;
   readonly startTiming?: number;
   readonly recovered?: Pick<ProjectionIndex, "withheldCopies">;
+  /** The replacement port for a caller with narrower take-in authority. */
+  readonly takeIn?: TakeInPort;
   /** Links this command's start already reported, which the lay leaves unreported so each is reported once. */
   readonly reportedLinks?: readonly string[];
 }
@@ -73,10 +77,11 @@ function excludeRefusedMark(failure: Extract<GitExcludeResult, { ok: false }>): 
 /** Lay the complete visible inventory while preserving every file without a trustworthy basis. */
 export async function materializeProjectionRoot(input: ProjectionMaterializationInput): Promise<ProjectionMaterializationResult> {
   const { root } = input;
+  const takeIn = input.takeIn ?? root.takeIn;
   const startedAt = projectionTimingNow(root.ports);
   await root.context.checkpoint?.();
   const excluded = await ensureGitExcludePatterns(root.checkout, projectionExcludePatterns(), root.ports.exec, nodeWorktreeMarkerIgnoreFs);
-  let index: ProjectionIndex = input.index ?? { format: 2, state: null, entries: {}, withheldCopies: [], tripwires: {},
+  let index: ProjectionIndex = input.index ?? { format: PROJECTION_INDEX_FORMAT, state: null, entries: {}, withheldCopies: [], tripwires: {},
     ignoreFiles: null, ignoreGuard: null, projectedUnder: projectionSettings(root) };
   if (!excluded.ok) return { kind: "refused", index, mark: excludeRefusedMark(excluded) };
   const swept = await observeMaterialization(input);
@@ -106,6 +111,7 @@ export async function materializeProjectionRoot(input: ProjectionMaterialization
   if (input.index === null) index = await recordUnknownFiles(root, index, walked.files, desired.files, whole);
   const files: SwapFile[] = [];
   const reference = await readReference(root.checkout);
+  if (input.onlyDeleted) await reportUnknownArchivedFiles(root, index, walked.files, desired.files, reference);
   const paths = new Map([...selected].map(([path, record]) => [path, record.reference]));
   const collisions = new Set([...paths].filter(([path, reference]) => {
     const previous = index.entries[path];
@@ -114,19 +120,19 @@ export async function materializeProjectionRoot(input: ProjectionMaterialization
   retainUncertainProjectionPaths(index, desired, { paths, removals: collisions });
   const laid = laidProjectionPaths(paths);
   const arrivals = findProjectionArrivals(index, laid);
-  index = await removeObsoleteProjectionPaths({ root, index, plan: { paths, removals: collisions, unresolved: false }, renderer, reference });
+  index = await removeObsoleteProjectionPaths({ root, index, plan: { paths, removals: collisions, unresolved: false }, renderer, reference, takeIn });
   let unlaid = false;
   for (const [path, record] of selected) {
     if (!laid.has(path) || !root.writable(path)) continue;
     const prepared = await prepareMaterializationFile({ root, index, path, record, renderer, rebuilding: input.index === null,
-      reference, blocked: selection.boundary(path) !== null });
+      reference, blocked: selection.boundary(path) !== null, takeIn });
     index = prepared.index;
     unlaid ||= prepared.unresolved === true;
     if (prepared.file !== undefined) files.push(prepared.file);
   }
   if (files.length > 0) {
     const swapped = await swapBatch({ location: root.location, checkout: root.checkout, index, files, readBack: false,
-      writer: root.context.writer, format: root.context.format, checkpoint: root.context.checkpoint, takeIn: root.takeIn, hooks: root.context.hooks });
+      writer: root.context.writer, format: root.context.format, checkpoint: root.context.checkpoint, takeIn, hooks: root.context.hooks });
     root.context.recordBatch?.(swapped);
     index = swapped.index;
   }
@@ -154,7 +160,7 @@ async function recordUnknownFiles(root: ProjectionRootState, initial: Projection
   let index = initial;
   for (const path of paths) {
     if (desired.has(path)) continue;
-    const refused = whole ? withheldProjectionMark() : evidenceHeldProjectionMark();
+    const refused = whole ? withheldProjectionMark(path, root.checkout) : evidenceHeldProjectionMark(path);
     index = withProjectionEntry(index, path, { kind: "ownerless", withheld: true, stat: await readStat(join(root.checkout, path)), refused });
     root.context.report?.({ path, copy: null, mark: refused });
   }

@@ -1,4 +1,5 @@
 /** Retain an accepted creation's exact basis until guarded read-back installs its projected file. */
+import type { ProjectionFileWriteObservation } from "./file-write-observation.js";
 import { withProjectionEntry } from "./index-memory.js";
 import { join } from "node:path";
 import type { WriteResult } from "../write.js";
@@ -16,9 +17,9 @@ import { heldConflictMarks, unshownConflicts } from "./held-conflicts.js";
 
 /** Record the returned creation basis with prepared content before attempting read-back. */
 export async function recordAdoptionAcceptance(root: ProjectionRootState, index: ProjectionIndex, path: string,
-  accepted: WriteResult, content: string, read: TakeInRead): Promise<ProjectionIndex> {
+  accepted: WriteResult, content: string, read: TakeInRead, onFile?: (observation: ProjectionFileWriteObservation) => void): Promise<ProjectionIndex> {
   if (accepted.version === undefined) throw new Error("An accepted content creation returned no version");
-  const entry: RecordEntry = { kind: "record", reference: accepted.reference, stat: read.stat, written: read.blob,
+  const entry: RecordEntry = { ...(index.entries[path]?.opened === true ? { opened: true as const } : {}), kind: "record", reference: accepted.reference, stat: read.stat, written: read.blob,
     base: { blob: gitBlobId(content, root.context.format), version: accepted.version }, markers: null, notices: [],
     unshown: accepted.conflicts, protected: false, changed: true, pending: true, withheld: false, refused: null,
     persisted: null, inProgress: null, copies: [], adoption: { kind: "read-back", read } };
@@ -26,7 +27,7 @@ export async function recordAdoptionAcceptance(root: ProjectionRootState, index:
     takenIn: content, version: accepted.version });
   const recorded = await commitProjectionIndex({ location: root.location, checkout: root.checkout,
     index: withProjectionEntry(index, path, pending), checkpoint: root.context.checkpoint });
-  return (await resumeAdoptionReadBack(root, recorded, path, pending)).index;
+  return (await resumeAdoptionReadBack(root, recorded, path, pending, onFile)).index;
 }
 
 /** The index a resumed read-back left, and whether the path holds an edit of its installed file, its adoption over. */
@@ -34,7 +35,7 @@ export interface ResumedAdoptionReadBack { readonly index: ProjectionIndex; read
 
 /** Finish an accepted creation without sending another expected-absent write or rebinding its owner by name. */
 export async function resumeAdoptionReadBack(root: ProjectionRootState, index: ProjectionIndex, path: string,
-  entry: RecordEntry): Promise<ResumedAdoptionReadBack> {
+  entry: RecordEntry, onFile?: (observation: ProjectionFileWriteObservation) => void): Promise<ResumedAdoptionReadBack> {
   const adoption = entry.adoption;
   if (adoption?.kind !== "read-back") throw new Error("Read-back requires an accepted adoption");
   root.unsent.add(path);
@@ -57,8 +58,10 @@ export async function resumeAdoptionReadBack(root: ProjectionRootState, index: P
   const installed = await installWriteBack(root.context, index, request, { kind: "landed", record: read.result,
     result: { answer: "taken-in", entry: request.entry, read: baseline } });
   if (installed.result.answer === "taken-in") root.unsent.delete(path);
-  return { edited: false, index: await commitProjectionIndex({ location: root.location, checkout: root.checkout,
-    index: completeReadBack(installed.index, path), checkpoint: root.context.checkpoint }) };
+  const completed = await commitProjectionIndex({ location: root.location, checkout: root.checkout,
+    index: completeReadBack(installed.index, path), checkpoint: root.context.checkpoint });
+  onFile?.({ path, result: installed.result, installation: "attempted", rebuilt: installed.rebuilt });
+  return { edited: false, index: completed };
 }
 
 /**
