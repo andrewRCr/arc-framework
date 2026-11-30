@@ -102,8 +102,8 @@ no review pass, fix check, or code fix unless the Owner asks.
    11-27, 4:57 pm CT).
 3. **Merge the flipped `main`** with `git merge --no-commit`, never a rebase. Six code paths conflict; their
    resolutions are below. A hand-resolved merge is an ordinary change: stop at a structured approval gate before
-   committing it (`WORKING-MEMORY`, the base-conflict entry), then run
-   `npx arc check new-head --from <pre-merge head>` and push.
+   committing it (`WORKING-MEMORY`, the base-conflict entry), then run `npx arc check new-head --from <pre-merge
+   head>` and push.
 4. **Verify at the merged head:** mark Success Criteria 14 to 29 `[~]` as superseded by A17 where verification asks,
    run `. ~/.memcap.sh && nicecap npx arc check gate merge --force`, then dispatch hosted CI with no diagnostic inputs
    (`gh workflow run ci.yml --ref feat/projection-team-scale`).
