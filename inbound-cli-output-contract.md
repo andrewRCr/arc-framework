@@ -1,0 +1,178 @@
+# Inbound
+
+## Inbound
+
+### `[ ]` **Assess an explicit agent invocation preset for the CLI output contract**
+- _Shapes:_ `` § Concern 2 — the `--json` boolean hides two output conventions: whether the declared output mode ``
+- _Created:_ `2026-10-09`
+- _Id:_ `d60b9102`
+
+- _Routed from:_ `USER-INBOX § Work Unit`, housekeep drain (2026-10-09).
+
+  carries an agent invocation preset.
+
+- _Observation:_ ARC is primarily agent-operated while human UX/DX remains a requirement. A runtime invocation
+  preset could spare callers repeatedly selecting compatible output and interaction options. This is distinct
+  from help grouping: an agent can invoke human-facing presentation, and humans can consume structured output.
+
+- _Approach:_ Assess whether an explicit `--agent` preset provides enough benefit over the underlying output and
+  interaction controls. Candidate semantics include noninteractive execution, a declared machine-readable output
+  format, presentation suitable for captured output, and structured results when further input or authorization
+  is required. Specify success and failure behavior together, keep the underlying choices independently usable,
+  and preserve the distinction between suppressing prompts and granting approval.
+
+- _Reference:_ CodeRabbit's current `--agent` mode selects NDJSON review output; headless or agent mode returns a
+  structured action-required result when confirmation is needed. See its [review
+  modes](https://docs.coderabbit.ai/cli#review-modes) and [consent
+  behavior](https://docs.coderabbit.ai/cli#usage-based-reviews-and-consent) for the concrete precedent.
+
+- _Scope:_ An open design question for `cli-output-contract`, not a commitment to add a flag. Preserve human UX/DX;
+  a runtime preset does not itself require separate agent help, a caller-based command partition, or changes in
+  the `cli-help-discovery` work unit.
+
+- _Captured during:_ `cli-help-discovery` draft-design, shared human/agent ergonomics discussion, 2026-10-03.
+
+### `[ ]` **Separate what a command's output says to the Owner from what is record or agent-only**
+- _Shapes:_ `§ Concern 2 (the output conventions), and the inbound entry "Assess an explicit agent invocation preset`
+- _Created:_ `2026-10-13`
+- _Id:_ `c5cc6b5c`
+
+- _Routed from:_ `USER-INBOX § Work Unit` (`WU_Target: cli-output-contract`), housekeep drain (2026-10-13).
+
+  for the CLI output contract".
+
+- _Observation:_ literal models (GPT, Grok) relay command results verbatim, pasting dense JSON or check listings into
+  the conversation; even in human mode, `arc check increment` lists every not-selected check and then repeats them in
+  a summary line. ARC already separates the Owner-facing part in places — `recommendedPromptText`,
+  `dispositionReportText`, `locusGuidance` ("render verbatim") — but ad hoc, with no common rule, so each agent must
+  judge what to say and literal ones say everything.
+
+- _Approach:_ make audience separation part of the output contract: each result carries one precomposed Owner-facing
+  field (empty when there is nothing to say), and labels everything else as agent continuation or record; workflows
+  then dispatch "relay the report verbatim; never echo the rest". Keep human-mode output to what needs attention —
+  failures and decisions first, clean results collapsed to a count. `autonomy-levels` applies this to its own
+  boundary results (§ What a stop hands the Owner); this entry is the general contract.
+
+- _Captured during:_ `autonomy-levels` grooming (2026-10-13), from the Owner's cross-model observation.
+
+- _Drain note:_ this widens § Purpose from machine-readable shape and announced mode to audience;
+  `draft-autonomy-levels.md` defers the general output contract here. The `arc check` human-output duplication split
+  off as an Errand at the drain.
+
+### `[ ]` **Cut restated procedure from session output; keep state, next step, and recommendations**
+- _Shapes:_ `§ Purpose's audience widening from the entry above — what the Owner-facing field carries, and what an`
+- _Created:_ `2026-10-20`
+- _Id:_ `f178c9c0`
+
+- _Routed from:_ `documentation-surface-routing`'s inbound buffer, re-triaged by Errand `session-output-rehome`
+  (2026-10-20); first routed there from `USER-INBOX § Work Unit` at the 2026-10-03 housekeep drain.
+
+  agent may say beside it.
+
+- _Observation:_ ARC workflows and CLI-composed texts have the agent restate policy to the Owner at nearly every
+  gate: "approval is not merge authority", "this does not establish convergence", "a disposition approval grants no
+  next pass", residual-race disclaimers, "completed responses are not re-approved at this gate". Useful on someone's
+  first day, noise ever after. It buries the state and the decision the Owner needs and lengthens every gate. This
+  session's integration interlock, review-stop offer, and disposition reports were each mostly restated policy.
+
+- _Principle (Owner, 2026-10-01):_ session output earns its lines by anchoring current state, naming what is next,
+  or carrying a decision with the agent's recommendation. Restating ARC policy to the user does none of these.
+  Every decision point comes with a recommendation.
+
+- _Approach:_ a pass over the user-facing texts — workflow interlock and offer text (integration interlock,
+  Owner-directed review stop, commit gates) and CLI-composed texts (`dispositionReportText`,
+  `provisionalPassAssessment`, `recommendedPromptText`) — separating what the agent must do or check (stays in the
+  workflow) from what it must say (cut to state, next step, decision, recommendation). The mirror of
+  `agent-context-optimization`'s reading test: every line the agent says should change what the Owner knows or
+  decides. Decide per item whether a disclosure must reach the Owner or only the agent; some, like checks bound to
+  the approved head, may need to stay.
+
+- _Captured during:_ Errand `review-evidence-record`, 2026-10-01.
+
+- _Progress (2026-10-20):_ the `dispositionReportText` slice landed with Errand `disposition-report-trim`. The report
+  now carries the lane position and grade counts, exception-only status lines, a Trend only from the second look,
+  Decisions for real choices, and one CLI-composed approval question naming what approval releases; the advisory
+  disclaimers and provisional and converged markers are gone. Still open: interlock and offer text,
+  `recommendedPromptText`, and `provisionalPassAssessment.summaryText`.
+
+- _Candidate (2026-10-20, Errand `integration-friction-evidence`):_ the Errand integration interlock is the next slice
+  of the same shape. `run-errand`'s interlock lists everything the agent must state, restated policy included, and
+  nearly every fact is deterministic: head, lane, merge method, each lane's review state, required checks, host
+  review, and base movement with its overlap. A CLI-composed report could carry only those, conditional blocks
+  only when they apply, and one closing question naming what approval releases:
+
+  ```text
+  **PR #1069 → main** · eb0dec8 · reviewed lane · merge
+  - Review: frontline clean (CodeRabbit) · standard clean (Codex, pass 1 of 2)
+  - Checks: ci-ok pending
+  - Base: moved to 0bcdbd8 (#1068), no overlapping paths
+
+  Approve: wait for checks → merge eb0dec8?   Redirect: release only
+  ```
+
+  Two constraints shape it. `review-request-contracts` defers any surface over `errandMergeRequest` until its
+  redundant fields are derived. And the report's facts come from several commands, so one field per result cannot
+  carry it: one command has to gather them, as the work-unit integration checkpoint already does. A preview mode of
+  `arc errand merge` that derives the whole request would meet both. The Owner-directed review-stop offer is the third
+  surface this entry names and could ride with it.
+
+### `[ ]` **Return an argv array beside every command string the CLI hands an agent to run**
+
+- _Hold:_ `true`
+- _Created:_ `2026-10-29`
+- _Hold rationale:_ `cli-output-contract` is paused in planning until after the cutover, with no session in its
+  checkout; its owner takes this at resume, at the ready-making pass.
+
+- `WU_Target: cli-output-contract`
+
+- _Shapes:_ § Direction › Result shape — the one `Remedy` with optional `argv` — and § Audience fields today's "command
+  to run" inventory (`remedy.argv`, `retryCommand`, `recommendedCommand`, session-init `actions[].argv`), extended to
+  typed continuations.
+- _Id:_ `18ba28cd`
+
+- _Observation:_ typed continuations carry bare `arc …` strings, such as `nextAction.command`, pre-publication's opaque
+  resume and frontline's `resumeCommand`. That form is right where the CLI is installed globally, but in this
+  self-hosting repository each one is rewritten by hand to `npx arc …`, string surgery repeated on every resume of a
+  long review. One slip dropped `arc` and ran an unrelated npm package; making npx refuse packages the repository does
+  not provide is handled separately. `attestArgv` already returns an argv array.
+
+- _Approach:_ beside each agent-run command string, return an argv array whose first element is `arc`, so an agent
+  prefixes its own invocation (`npx --no`) without editing a string, and have workflows run the argv when present.
+  Inventory the emitters first; check overlap with `review-request-contracts`, whose review verbs emit several of these
+  continuations.
+
+- _Files:_ the review and lifecycle envelope builders under `packages/arc-framework/src/`; the workflows that run
+  `nextAction.command`.
+- _Captured during:_ `storage-ref-backend` prepublication, 2026-10-29; re-routed from `§ Errand` the same day.
+
+### `[ ]` **Keep a command's typed result when command-entry projection fails**
+
+- _Hold:_ `true`
+- _Created:_ `2026-11-10`
+- _Hold rationale:_ owner adoption: `cli-output-contract` is started with no session; its owning session settles the
+  contract question below.
+- _WU_Target:_ `cli-output-contract`
+
+- _Shapes:_ its Concern 1, "machine-mode failures are prose", and that concern's "Where failures go today": the
+  `preAction` hook and `cli.ts`'s `parseAsync().catch` boundary, where this failure now escapes. Whether the failure
+  joins a command's typed result or is fatal by design is the contract's question. `projection-worktrees`' task list
+  also edits `command-hooks.ts`, binding a new worktree's root hook beside `mint`: a neighbor, not the home (PM,
+  2026-11-10).
+- _Id:_ `c2ceca31`
+
+- _Observation:_ the projection hooks run before every command (`registerProjectionHooks`,
+  `lib/store/projection/command-hooks.ts`): `startProjection` and the reporter read the store before the command's
+  handler starts. When that read throws (a raw Git failure, for example), the rejection never reaches the handler's own
+  error boundary. It surfaces at `cli.ts`'s top-level `parseAsync().catch`, which prints `formatUnexpectedError` to
+  stderr and exits 1. A caller using `--json` therefore gets no typed result at all, where before the hook the same
+  failure surfaced as the command's typed error (for `arc errand close <uid> --json`, `locus.errand-close.identity-read`
+  with the Git message). This applies to every command, not only Errands; `store-ref-errand-uid-cli.test.ts` now passes
+  `--skip-projection` to keep testing the Errand's own boundary.
+
+- _Approach:_ open question for the owner: carry a projection-entry failure into each command's typed result envelope
+  (or one shared machine-mode failure shape), or treat entry failures as fatal by design and say so. Check coupling with
+  the projection work that added the hooks (`projection-write-back`, PR #1305) and with machine-readable failure work.
+
+- _Captured during:_ `cohort-identity-verbs` integration, base merge of `main` at `2538476f80`, 2026-11-10
+  (Owner-approved capture).
+
