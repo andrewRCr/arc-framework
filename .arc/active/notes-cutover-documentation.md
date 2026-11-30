@@ -50,6 +50,9 @@
 - Every symbol the specification's § 3 and § 4 cite exists there in the file the specification names. Their behavior
   was not traced again, which task 1.1 does at the landed head.
 - Before activation, the list's claims about the flip are audited against the flip's fixed head.
+- Two files the list edits take corrections from an Errand series that lands after the flip and before the follow-ons
+  build: `integrate-work-unit.md`'s last step under manual archive, and `session-handoff.template.md`'s handoff for a
+  completed unit awaiting merge. Audit both against `main` once that series lands, not only at the flip's fixed head.
 
 ## Writing the shipped text
 

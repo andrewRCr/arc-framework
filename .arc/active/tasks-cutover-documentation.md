@@ -322,7 +322,8 @@ _Design decisions:_ The rules every rewrite follows are in `notes-cutover-docume
 
 - _Goal:_ `strategy-planning-module.md` describes the backlog, the inboxes, and commitment as stored records whose
   placement is projected, needing no external tracker for a live backlog, and `strategy-team-coordination.md` describes
-  ownership and session state as the store holds them; both point to `strategy-state-storage.md`.
+  ownership, session state, and a sibling's planning state as the store holds them; both point to
+  `strategy-state-storage.md`.
 
     - `[ ]` **3.5.a The planning-module strategy**
         - § What It Installs, § Inbox Family, § Shared-Inbox Write Discipline, § State-Dir Promotion, § Cohort Wrapper
@@ -330,9 +331,10 @@ _Design decisions:_ The rules every rewrite follows are in `notes-cutover-docume
           § Relationship to Core ARC.
 
     - `[ ]` **3.5.b The team-coordination strategy**
-        - § Workflow Adaptations, § Interlock-Release Coordination, § Session State Merge Behavior, § ARC as Execution
-          Layer, and § Related Documentation. § Person-to-Person Task Handoff stays as it is, which
-          `session-authority-docs.test.ts` pins.
+        - The overview before § Contents, § Workflow Adaptations, § Ownership, § Interlock-Release Coordination with its
+          manual-commit paragraph, § Session State Merge Behavior, § Concurrent Sessions, § Cross-WU Planning
+          Dependencies, § ARC as Execution Layer, and § Related Documentation. § Person-to-Person Task Handoff stays as
+          it is, which `session-authority-docs.test.ts` pins.
 
 ### `[ ]` **3.6 The remaining shipped passages, comments, and project documents — § 1**
 
