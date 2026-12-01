@@ -25,6 +25,18 @@ Superseded text of D6:
 the store is imported, and that the lock's disciplines still hold. If that change lands first, the cut takes the note
 with the rest: Success Criterion 11 leaves nothing in the strategy that names a removed writer.
 
+## Delegated implementation
+
+On 2026-12-01 (3:35 pm CT) the Owner approved a project-wide execution relaxation under `DEV-RULES.ARC` § Sub-agent
+scope: the implementation work of a work unit's or Errand's task list (code, tests, and the documentation that lands
+with them) may be built by a delegated agent of another model. Planning artifacts (drafts, specs, task lists) and every
+judgment step stay with the primary. It ends at the prerelease, when the Owner re-reads it, or sooner if the Owner
+revokes it. Errand `aa0b9e4e` writes it into `DEV-RULES.PROJECT.md`; until that lands, this note carries it for this
+unit.
+
+Under it, the host's build selection (`agent-run --which build`) picks the model. The primary reviews each diff against
+its task and the spec, runs the checks itself, and keeps the gates and the commit.
+
 ## Census at task generation
 
 Run on 2026-12-01 at `2cbfb446f3`, the planning branch with `main` merged in after the flip (#1410), the projection
