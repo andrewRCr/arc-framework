@@ -29,9 +29,10 @@ once that change has landed on `main`. From its landing:
 - `createStore` (`lib/store/create.ts`) builds the ref backend, so every store a command opens reports `stateOffBranch`
   true. The in-repo store runs only under an explicit override;
 - the one-time import (`lib/store/ref/import/`) reads each person's notes ref into the store, and deletes no notes ref;
-- the sealing guard (`refuseWriteIfStoreImported`, `lib/store/store-imported.ts`) refuses every notes command that
-  writes once the store is imported: `arc user save`, `load`, `push`, `fetch`, `pull`, and `compact`, and `arc rename`'s
-  workspace leg (`runUserRenameWorkspace`);
+- the sealing guard (`refuseWriteIfStoreImported`, `lib/store/store-imported.ts`) refuses every notes operation it
+  guards: by default at once, with `store.notes-retired` and guidance naming the store step that replaces it, and under
+  the in-repo override once the store is imported. It guards `arc user save`, `load`, `push`, `fetch`, `pull`, and
+  `compact`, and `arc rename`'s workspace leg (`runUserRenameWorkspace`);
 - `arc sync` off the branch runs no notes leg (`finishStoreSync`, `handlers/sync.ts`), and its help no longer names the
   notes leg or `notes_push`;
 - the agenda's notes module (`commands/agenda/notes.ts`) and its in-place materialize
@@ -41,15 +42,15 @@ once that change has landed on `main`. From its landing:
   pushed. ADR-035's item 8, as the flip amends it, keeps that ref there and deletes it with the notes residue refs
   after the window. `origin` holds no notes ref.
 
-None of this holds on `main` before the flip lands, and on `main` item 8 still keeps the old ref as an archive tag.
-This change's inventory is therefore measured against the flip's implementation and again once the flip has landed
-(§ 6).
+The flip landed on `main` on 2026-11-30, so all of this holds on the base this change builds on, and its inventory is
+measured there (§ 6).
 
 **What the flip leaves.** The notes machinery stays in the tree. Almost all of it is dead on the live path, but it is
 still reachable:
 
 - from the notes-era `arc user` commands. The sealing guard refuses their writes, but `arc user status` still reads
-  notes state, unsealed (`handleUserStatus`);
+  notes state, unsealed (`handleUserStatus`), and `arc user sync`'s pull direction reads it before the guard refuses
+  (`hasLocalNotes`, `handlers/user-sync.ts`);
 - from arms that run only with the capability false, under the in-repo store;
 - from the one-time import;
 - live, from `arc status`'s user section (D9).
@@ -218,8 +219,9 @@ With them go:
 
 `arc user inbox-list` reads no notes ref. It lists the personal-inbox captures whose `WU_Target` line names a work
 unit (`listInboxEntriesNamingTarget`, which § 3 keeps for `arc inbox`). The flip replaces it with `arc inbox <list>`,
-whose `--target <slug>` keeps its `clear`, `named`, or `refused` result, and leaves it inert. So it goes with the
-others, and D5's notice names `arc inbox` as its replacement.
+whose `--target <slug>` keeps its `clear`, `named`, or `refused` result. On the ref store it now refuses as
+`unsupported`, naming `arc inbox personal --target <slug>` (`resolveUserInboxList`). So it goes with the others, and
+D5's notice names `arc inbox` as its replacement.
 
 The sealing guard's calls go with them: `refuseWriteIfStoreImported` in `push-fetch.ts`, `compact.ts`, and
 `handleUserPull` (`handlers/user.ts`), and in `save-load.ts` with the save/load core (§ 4). So does the guard's reach to
@@ -255,7 +257,8 @@ keeps the rest of its behavior for the in-repo implementation's removal, and cha
 - **`arc rename`'s in-repo arm.** `runRename` (`lib/work-unit/verbs/rename.ts`) sends an off-branch store to
   `runStoreRename`, so the `renameUserWorkspace` port (`commands/rename.ts`) runs only with the capability false. It
   runs `runUserRenameWorkspace` (`commands/user/save-load.ts`), which:
-    1. refuses once the store is imported;
+    1. refuses through the sealing guard: by default with `store.notes-retired`, and under the in-repo override once
+       the store is imported;
     2. takes the notes lock;
     3. moves the workspace directory through `reconcileRenameUserWorkspaceDirectory`
        (`lib/work-unit/rename-user-workspace.ts`), over a Node file-system adapter defined in `save-load.ts`
@@ -510,9 +513,11 @@ manifest it reads), `projectManifest`, the local sync-state file (§ 2.7), the m
 (`lib/user-sync/retired-subdir.ts`), the notes ref's name (`notesRef`, `commands/user/shared.ts`), and the manifest
 serializer, allowlist, and size cap in `lib/git/user-sync.ts`.
 
-A surviving suite keeps a notes helper alive while it calls it: the store entry-stamping and in-repo personal-read
-suites call `parseCrossWuEntries`, the in-repo personal-write suite calls `removeInboxEntry`, the entry-schema suite
-asserts `CrossWuShape`, and the Git CAS suite calls `isCasRejectionError`. Each helper leaves with that suite's subject.
+Surviving suites also call notes-module helpers, and none of those suites changes here. `parseCrossWuEntries` (the store
+entry-stamping and in-repo personal-read suites) and `CrossWuShape` (the entry-schema suite) stay for
+`mergeCrossWuFile`, which the user-surface migration keeps; `isCasRejectionError` (the Git CAS suite) stays for the
+Errand identity transaction (D7); and the inbox writer's title-keyed `removeInboxEntry`, which no production code calls,
+stays under the rule above while the inbox writer's suite and the in-repo personal-write suite call it.
 
 **The in-repo implementation.** The same rule holds with the in-repo implementation's removal, and both can land in
 either order. Its pieces are:
@@ -564,7 +569,7 @@ following from each of the owner's clones that holds them, after the window has 
     - the notes load's backups (`.pre-load-backup.json`, `.pre-load-backup-<timestamp>.json`), in the identity roots and
       their `.internal/` folders, the identity-global root's among them (`listBackupFiles`);
     - the compaction advisory's nudge marker, `.internal/notes-compaction-last-nudge.txt` under the identity-global
-      root;
+      root, which the workflow surfacing the advisory writes and only the advisory's probe reads;
     - the legacy checkout-local machine ID, `.arc/user/<id>/.internal/.machine-id`, which only D4's removed adoption
       reads;
     - under the common Git directory: the materialized-baseline stamp (`materialized-baseline.json`);
@@ -719,7 +724,8 @@ Settled 2026-11-17 unless marked otherwise.
       type of its parameter, and `MAX_RECONCILE_ATTEMPTS` stay for the Errand paths, and leave with their last caller
       (§ 4). This departs from `spec-storage-ref-backend.md`, which retires all four with notes (§ 13.2) and
       `isCasRejectionError` at the cutover (§ 11.1).
-    - **`resolveCurrentWuName`** goes, since every caller is a notes command or handler (§ 2.1).
+    - **`resolveCurrentWuName`** goes, since every caller is a notes command, a notes handler, or the save/load core
+      (§ 2.1).
     - **`CrossWuShape`** stays only until its last caller leaves (§ 4).
 
   _ADR:_ `none`, tactical.
@@ -739,9 +745,8 @@ Settled 2026-11-17 unless marked otherwise.
 Every removal in § 2 except `arc user inbox-list` is covered by ADR-035, Accepted, which retires Git notes through a
 one-time import (item 8): once the flip runs that import, this machinery has nothing to act on. `arc user inbox-list`
 reads no notes ref; it goes because the flip replaced it with `arc inbox` (§ 2.2). Deleting the old notes ref rests on
-item 8 as the flip amends it. On `main`, item 8 keeps that ref as an archive tag. The flip amends item 8 to keep it
-unpushed and delete it after the window. This change depends on the flip, so the amendment is on the base before this
-work starts.
+item 8 as the flip amended it: before the flip it kept that ref as an archive tag, and the amendment keeps it unpushed
+and deletes it after the window. The amendment is on the base this change builds on.
 
 ## Alternatives & Rationale
 
@@ -779,9 +784,10 @@ work starts.
   loads, and `arc config validate` names it as unknown.
 - **Persisted records.** The audit entry schema (`AuditEntrySchema`) is registered `strict-current` at version 2
   (`lib/validation-surfaces/registry.ts`), and it narrows in place when `notes` and `notesPush` leave it. Production
-  code parses an entry only before appending it (`parseAuditEntry`, `lib/release/audit-log.ts`) and never reads the log
-  back. So existing `.audit-log.jsonl` lines that carry either field stay as written. The `local-sync-state` validation
-  surface leaves the same registry with its schema (§ 2.7).
+  code parses an entry only while writing it (`AuditEntrySchema.parse` in `writeSyncAuditEntry` and the release commit
+  and push, then `parseAuditEntry` before appending, `lib/release/audit-log.ts`) and never reads the log back. So
+  existing `.audit-log.jsonl` lines that carry either field stay as written. The `local-sync-state` validation surface
+  leaves the same registry with its schema (§ 2.7).
 - **User-facing impact.** The visible changes are these:
     - `arc user --help` lists none of the nine removed subcommands, and `arc inbox` replaces `inbox-list`;
     - `arc status` and `arc status --json` carry no user section;
@@ -846,8 +852,8 @@ landed, settled the conditional ones:
   rule (§ 2.10).
 
 Which of § 4's shared pieces remain still depends on the order this change and the in-repo implementation's removal
-land in. The run at activation confirms that every clone holds its machine ID under the common Git directory (D4), and
-the Owner reads whether the edge to the tracked-state removal holds (§ 7).
+land in. The run when implementation begins confirms that every clone holds its machine ID under the common Git
+directory (D4), and the Owner reads whether the edge to the tracked-state removal holds when both builds start (§ 7).
 
 ## Amendments
 
