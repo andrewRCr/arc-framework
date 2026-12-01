@@ -476,8 +476,12 @@ caller outside § 1's classes, and no clone of the owner's or `origin` holds a n
           `MAX_FILE_SIZE`, `isSafeManifestPath`, `serialize`, `deserialize`), and the sealing guard's `save` guidance.
           What `lib/user-surface-migration.ts` imports stays for the in-repo removal, and so does the guard's
           `projected-files` guidance, which `arc rename`'s moved workspace move passes.
-        - The suites whose subject goes: `unit/save-load.test.ts`, the notes-writer refusal suites
-          (`integration/notes-writer-refusal.test.ts`, `e2e/notes-writer-refusal.e2e.test.ts`), and the cases left that
+        - The suites whose subject goes: `unit/save-load.test.ts`; the held modules' unit suites
+          (`unit/user-sync-notes-ref.test.ts`, `unit/user-sync-compaction-manifest.test.ts`,
+          `unit/user-sync-orphan-classification.test.ts`, `unit/user-sync-retired-subdir.test.ts`,
+          `unit/user-sync-current-wu.test.ts`) and `unit/user-sync-projection.test.ts`'s `projectManifest` cases, since
+          `projection.ts` stays for `stripTombstoneSections`; the notes-writer refusal suites
+          (`integration/notes-writer-refusal.test.ts`, `e2e/notes-writer-refusal.e2e.test.ts`); and the cases left that
           drive the writers' own seal (`integration/store-imported-seal.test.ts`, `unit/sync.test.ts`,
           `e2e/user.e2e.test.ts`).
 
