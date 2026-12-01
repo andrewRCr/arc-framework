@@ -53,16 +53,16 @@ rest are context only.
 Routing test (2026-10-23): an item CineXplorer's install or ordinary use would hit before its receiver can land stays
 here or ships as a bounded interim; otherwise it routes.
 
-| Flaw                                                                         | Home                                                                                                   |
-| ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| Flaw                                                                         | Home                                                                                                       |
+| ---------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
 | Configurable merge baseline is machine-local (`pristine.json` is gitignored) | Interim landed (baseline recovery, `manifest.baseline-missing`); redesign in `framework-core-from-package` |
-| `arc update` had no dirty-tree guard                                         | Landed: update and reconfigure refuse uncommitted changes to the files they write                     |
-| Inline config migrations in `update.ts`                                      | `config-migration-registry` (P1)                                                                       |
-| `arc init` and `arc update` additions wrote over existing files              | Landed: occupied-path refusals in init, update, and reconfigure                                        |
-| Deliberate takeover of a file the project edited                             | `config-migration-registry` (install migration)                                                        |
-| Self-hosting manifest and pristine freshness                                 | `self-hosting-manifest-freshness`                                                                      |
-| `prepack` so `npm publish` cannot ship a stale `dist/`                       | CineXplorer migration prep list (prerelease item)                                                      |
-| Managed `.gitignore` entry-list consolidation                                | `framework-core-from-package`                                                                          |
+| `arc update` had no dirty-tree guard                                         | Landed: update and reconfigure refuse uncommitted changes to the files they write                          |
+| Inline config migrations in `update.ts`                                      | `config-migration-registry` (P1)                                                                           |
+| `arc init` and `arc update` additions wrote over existing files              | Landed: occupied-path refusals in init, update, and reconfigure                                            |
+| Deliberate takeover of a file the project edited                             | `config-migration-registry` (install migration)                                                            |
+| Self-hosting manifest and pristine freshness                                 | `self-hosting-manifest-freshness`                                                                          |
+| `prepack` so `npm publish` cannot ship a stale `dist/`                       | CineXplorer migration prep list (prerelease item)                                                          |
+| Managed `.gitignore` entry-list consolidation                                | `framework-core-from-package`                                                                              |
 
 The reclassification guard stays in this unit because `composable-workflows` can make methods fixed after CineXplorer's
 migration and before `framework-core-from-package`, which waits on the cutover, lands.
