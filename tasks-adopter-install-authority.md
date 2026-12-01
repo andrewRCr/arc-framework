@@ -107,7 +107,7 @@ shipped text that matches them.
 
 ### `[ ]` **2.1 Retire the manifest's `layer` field — D2**
 
-- _Goal:_ No plan or manifest entry ARC builds carries `layer`, and a manifest written before this change still
+- _Goal:_ No plan or manifest entry ARC writes carries `layer`, and a manifest written before this change still
   validates with its leftover `layer` values ignored.
 
 - _Rationale:_ `layer` only feeds itself — `applyChangePlan` rebuilds the arc-in-git set to recompute it — so it leaves
@@ -118,10 +118,13 @@ shipped text that matches them.
       `applyChangePlan` rebuilds from the plan for `buildEntry`, `fileLayer` (`lib/classification.ts`), the arc-in-git
       set built in `runInit`, `update.ts`, and `reconfigure.ts`, `validateManifest` (`lib/manifest/store.ts`), and the
       tests asserting it, among them the manifest entries `framework-sync.test.ts` expects with `layer: "core"`.
+    - `applyChangePlan` rebuilds a carried-forward Scaffolded entry and a conflicted merge's kept entry from their class
+      and `pristine_hash`, rather than spreading or reusing the old entry, so it writes only the fields it knows.
     - Drop the leftover `layer` values from this repository's `.arc/system/.internal/manifest.json`.
     - Build `test-first` (one behavior at a time):
         - `validateManifest` accepts an entry carrying a leftover `layer`
-        - plan and apply produce entries without `layer`
+        - plan and apply produce entries without `layer`, including a legacy entry carried forward as Scaffolded and
+          one kept by a conflicted merge
         - `buildManifestFiles` writes entries without `layer`
 
 ### `[ ]` **2.2 Derive hook install mode from its path — D2**
@@ -204,7 +207,8 @@ shipped text that matches them.
           which use the planning-module strategy as their `pm.mode` signal, switch to
           `03_configure-external-integration.md`, toggling `pm.mode` to and from `external`; `verify-integrity.test.ts`
           "requires newly enabled mode strategies even when the manifest excludes them" retires, since both strategies
-          now install.
+          now install; `__tests__/e2e/init.e2e.test.ts` "init with --pm-mode arc-in-git installs arc-in-git files"
+          drops its planning-module assertion and keeps its `pm.mode` and projected-root assertions.
 
     - `[ ]` **2.4.e Self-hosting manifest entries**
         - `.arc/system/.internal/manifest.json` gains an entry for each file this repository's install now resolves —
@@ -232,10 +236,11 @@ shipped text that matches them.
 _Purpose:_ Make the shipped content describe and link to what installs now that both strategies are unconditional,
 so every configuration's install is closed before the check that proves it lands.
 
-_Exit criterion:_ A fresh `arc init` for each `pm.mode` installs exactly the resolved claim set — the eleven newly
-claimed files with their classes, both strategies, all fourteen skill sources and their harness copies, hooks
-executable — `arc init --reconfigure` between `pm.mode` values adds or removes only the external-integration step, and no
-shipped text describes a strategy as present only in one mode.
+_Exit criterion:_ A fresh `arc init` for each `pm.mode` installs exactly the resolved claim set besides the installer's
+generated state (the manifest, the pristine store, the editor schemas under `system/.internal/schemas/`, and per-user
+directories) — the eleven newly claimed files with their classes, both strategies, all fourteen skill sources and their
+harness copies, hooks executable — `arc init --reconfigure` between `pm.mode` values adds or removes only the
+external-integration step, and no shipped text describes a strategy as present only in one mode.
 
 ### `[ ]` **3.1 Name `.arc/` paths in skill sources from the repository root — D2**
 
@@ -295,8 +300,9 @@ closed under its own links, as the shipped hook would judge it.
 _Mode:_ `slice` — closes on a declared commit-gate check that refuses each defect with its remedy and passes the tree.
 
 _Exit criterion:_ The declared check passes with zero diagnostics over every derived configuration, refuses each defect
-class and then passes once its remedy is applied, is selected when one of its declared inputs changes or a global input
-widens selection and not otherwise, and costs about one configuration's audit as a cold process.
+class and then passes once its remedy is applied, is selected when one of its declared inputs changes or the gate widens
+selection and not on a change only other checks' inputs cover, and costs about one configuration's audit as a cold
+process.
 
 ### `[ ]` **4.1 Coverage check over the tracked listing — D4, D9**
 
@@ -340,17 +346,18 @@ widens selection and not otherwise, and costs about one configuration's audit as
       text. A `select` prompt's values are its `options`, a `confirm` prompt's are `true` and `false`, keyed by its
       `config_key`; take the cross product. Answers outside it are fixed: a fixed `project_name`, whose free text is the
       project's own and outside the closure guarantee, and `tools`.
-    - The CLI never reads the table's prompts, so a parity test holds them to the answers it accepts: the table's
-      `select` and `confirm` prompts name exactly the config keys `buildConfigMap` sets other than `tools`, and the
-      `pm.mode` prompt's options equal `ProjectManagementModeSchema.options` (`commands/init-input.ts`).
+    - The CLI never reads the table's prompts, so a parity test holds them to the answers it accepts. It enumerates
+      every `ProjectManagementModeSchema.options` value (`commands/init-input.ts`) with each `teamMode` value through
+      `buildConfigMap`; the table's `select` and `confirm` prompts name exactly the keys it sets other than `tools`, and
+      each prompt offers exactly the values its key takes across those answers.
     - Build `test-first` (one behavior at a time):
         - a `select` key and a `confirm` key each contribute their values
         - a key set by a multi-select prompt (`tools`) fails with its remedy
         - a key no prompt sets fails with its remedy
         - an `==` and a `!=` test on a value outside its key's set each fail with their remedy
         - the package's current tree derives exactly `none`, `arc-in-git`, and `external`
-        - the table's prompts and the CLI's accepted answers agree, and a prompt option the CLI rejects fails the parity
-          test
+        - the table's prompts and the CLI's accepted answers agree; a prompt option the CLI rejects, and a prompt
+          missing a value its key takes (a `team.mode` select offering only `false`), each fail the parity test
 
 ### `[ ]` **4.3 Render and audit each configuration's install in memory — D5**
 
@@ -374,17 +381,19 @@ widens selection and not otherwise, and costs about one configuration's audit as
 ### `[ ]` **4.4 Hook-pattern pass and the skill relative-target rule — D5, D9**
 
 - _Goal:_ The check refuses every link the shipped hook would refuse, any relative target in a skill source, and any
-  same-file anchor whose heading is missing, so a tree that passes it cannot fail a project's first commit and keeps
-  every installed anchor resolving.
+  same-file anchor whose heading is missing, so a tree that passes it cannot fail a project's first commit on a link the
+  package's content carries, and every installed anchor resolves.
 
     - Beside `auditLinks`, not inside it, a pass over each audited output's source text sanitized as
       `arc/system/.internal/scripts/validate-links.sh` sanitizes it, extracting inline links, definitions, and full
       references with the hook's patterns; existence accepts a file or a directory holding one.
     - A full reference's label holding a regular-expression metacharacter is refused, since the hook inserts the label
-      unescaped into `grep -qiE`; any other label is matched case-insensitively as literal text against the file's
-      definitions.
+      unescaped into `grep -qiE`; any other label is matched against the file's definitions as literal text with only
+      ASCII letters folded, as `grep -i` folds them in every locale.
     - Same-file anchors: each target that is only a `#fragment` in an audited output, which `auditLinks` and the hook
-      both skip, is checked against that output's heading anchors (`headingAnchors`, `src/scripts/audit-links.ts`).
+      both skip, is checked against that output's heading anchors (`headingAnchors`, `src/scripts/audit-links.ts`),
+      taking targets from both the Markdown parse's links, images, and definitions and this pass's extraction. An empty
+      fragment, `#` alone, passes, as the hook passes it.
     - Skill sources: any relative target the parse or the hook-pattern pass finds, except a `#fragment`-only one.
     - Build `test-first` (one behavior at a time):
         - a broken link inside an HTML comment, a `~~~` fence, an indented code block, a fence nested in a list, and
@@ -392,7 +401,9 @@ widens selection and not otherwise, and costs about one configuration's audit as
         - an undefined reference left by an `arc:if` block is refused, including one whose link text carries inline
           markup
         - a reference label holding `(` is refused with its rename remedy, even with a matching definition
-        - a same-file link whose heading an `arc:if` block removes is refused; one whose heading stays passes
+        - a label differing from its definition only by a non-ASCII letter's case is refused
+        - a same-file link whose heading an `arc:if` block removes is refused, including one whose link text spans a
+          line; one whose heading stays passes, as does a bare `#` definition
         - a link to an installed directory passes both this pass and `auditLinks`
         - a relative target in a skill source is refused when found by each source; a `#fragment` target passes
 
@@ -419,9 +430,10 @@ widens selection and not otherwise, and costs about one configuration's audit as
 
     - A script under `src/scripts/` with a root `npm` script, in the shape of `lint:arc:links`; read the listing with
       `git ls-files` and content from the index, honoring `GIT_INDEX_FILE` as `lint-markdown-underwrap.ts` does.
-    - Before reading, refuse when the executing code differs from the index, as `lint-markdown-underwrap.ts` does:
-      `assertIndexedMarkdownCheckerAlignment` over `resolveIndexedMarkdownCheckerPaths` with the new script as its
-      entry path (`lib/markdown/checker-alignment.ts`).
+    - Before reading, refuse when the script or its relative source imports differ from the index, as
+      `lint-markdown-underwrap.ts` does for its own: `assertIndexedMarkdownCheckerAlignment` over
+      `resolveIndexedMarkdownCheckerPaths` with the new script as its entry path (`lib/markdown/checker-alignment.ts`).
+      The npm launcher and the parser packages load from the working tree, as for the other code checks at the gate.
     - Build `test-first` (one behavior at a time):
         - a defect staged but absent from the working tree is reported
         - a defect in the working tree but not staged is not
@@ -430,18 +442,20 @@ widens selection and not otherwise, and costs about one configuration's audit as
 
 ### `[ ]` **4.7 Declare the check at the commit gate — D6**
 
-- _Goal:_ The commit gate runs the check whenever the package tree, the claims table, or CLI source changes, or a global
-  input widens selection, and not otherwise.
+- _Goal:_ The commit gate runs the check whenever the package tree, the claims table, or CLI source changes, or the gate
+  widens selection, and not on a change only other checks' inputs cover.
 
     - Run the command over the head first and fix any remaining diagnostic at its source by its remedy.
     - Declare it in `.arc/system/arc-checks.yml` at `gate: commit` with `reads_index: true` and `inputs` of
       `packages/arc-framework/arc/**`, `packages/arc-framework/init-recipe.json`, and `packages/arc-framework/src/**`,
-      keeping the default `widen`: a global input such as the lockfile can change the parser the check runs.
+      keeping the default `widen`: the gate then also selects it on a global input such as the lockfile, which can
+      change the parser the check runs, on the check declaration, on a path no check's inputs cover, and on a change it
+      cannot resolve (`resolveCheckSelection`, `lib/checks/selection.ts`).
 
 ### `[ ]` **4.8 Gate the commit on a closed install** — validate exit criterion at segment scope
 
-- _Goal:_ The exit criterion holds through `arc check`, including selection on and off its inputs, on a global-input
-  change, and the measured cold cost.
+- _Goal:_ The exit criterion holds through `arc check`, including selection on a change to its inputs and on a
+  global-input change, no selection on a change only another check's inputs cover, and the measured cold cost.
 
 ## **Phase 5:** Reclassification guard
 
@@ -479,15 +493,18 @@ changed so it plans, behaves the same.
 
     - `buildEntry` takes the planned class instead of re-deriving it from the claim.
     - An unedited file raised to Configurable goes through the existing merge path: base and current match, so
-      `mergeFileContents` returns the new render, which is written, hashed, and stored as the baseline. Under
-      Framework the ordinary overwrite does this.
+      `mergeFileContents` returns the new render, which is written, hashed, and stored as the baseline; an edit made
+      after planning survives the merge. Under Framework the ordinary overwrite does this, after re-checking the copy
+      just before writing: a copy whose CRLF-normalized hash no longer matches `pristine_hash` is held under its
+      recorded class and returned for the report like a planned hold.
     - Build `test-first` (one behavior at a time):
-        - a held Scaffolded file is carried forward as Scaffolded with its entry unchanged
+        - a held Scaffolded file is carried forward as Scaffolded with its class and hash unchanged
         - a held Configurable merge records Configurable and refreshes `pristine_hash`; a conflicted one keeps the old
           entry
         - an unedited file raised to Configurable ends with the new bytes, a matching `pristine_hash`, and the new
           render in the pristine store
         - an unedited file raised to Framework is overwritten with a matching `pristine_hash`
+        - a file raised to Framework whose copy changes between planning and the write is held, not overwritten
 
 ### `[ ]` **5.3 Read raised copies in update and reconfigure and report held files — D8**
 
@@ -566,15 +583,17 @@ and the printed manifest entry is added, while a new file of another kind is ref
     - Loaded by `render:framework` (`prepareFrameworkProjection`, `lib/markdown/format-plan.ts`), the authority records
       a selected Framework Markdown source with no copy as pending instead of refusing `markdown.output-missing`, and
       `render:framework` writes its copy.
-    - `prepareFrameworkProjection` validates a pending copy's write path through its nearest existing ancestor rather
-      than the absent file (`validateExplicitMarkdownPaths`, `lib/markdown/selection.ts`), keeping the containment and
-      symbolic-link refusals, and `planFrameworkProjection` plans an absent original as changed.
+    - `prepareFrameworkProjection` validates a pending copy's write path without the listing check, since Git has no
+      file to list (`assertMarkdownPathSelected`, `lib/markdown/selection.ts`), refusing it when Git would ignore it
+      (`git check-ignore`), and walks it through its nearest existing ancestor rather than the absent file
+      (`validateExplicitMarkdownPaths`), keeping the containment and symbolic-link refusals; `planFrameworkProjection`
+      plans an absent original as changed.
     - Every other consumer, `format:tables` among them, keeps the refusal, naming `render:framework
       <package-source.md>` for Framework Markdown and a hand-placed copy for any other class or file type.
     - Build `test-first` (one behavior at a time):
         - `render:framework` writes the copy of a pending Framework Markdown source, including a new skill whose
           `.arc/` skill directory does not exist yet
-        - a pending copy whose nearest existing ancestor is a symbolic link is refused
+        - a pending copy whose nearest existing ancestor is a symbolic link is refused, as is one at a path Git ignores
         - `format:tables` refuses the same pending source with the `render:framework` remedy, and passes once the
           copy exists
         - a missing copy of a Configurable source is refused with the hand-placed-copy remedy, and passes once placed
@@ -617,9 +636,9 @@ and the printed manifest entry is added, while a new file of another kind is ref
 - `[ ]` A new Framework Markdown source commits after `render:framework` writes its copy and the printed manifest entry
   is added; another kind of new file is refused with the hand-placed-copy remedy; the alignment test prints a missing
   manifest entry; the `format:tables` assertion passes with every missing copy added.
-- `[ ]` The commit-gate check declares the § 6.1 inputs, is selected when one changes or a global input widens
-  selection and not otherwise, refuses a partially staged change to its own source, and as a cold process over every
-  derived configuration costs about one configuration's audit.
+- `[ ]` The commit-gate check declares the § 6.1 inputs, is selected when one changes or the gate widens selection and
+  not on a change only other checks' inputs cover, refuses a partially staged change to its own source, and as a cold
+  process over every derived configuration costs about one configuration's audit.
 - `[ ]` `run-shellcheck.sh` lives at `packages/arc-framework/scripts/run-shellcheck.sh`, its `.arc/` copy is gone, and
   `lint:sh` passes from the new path.
 - `[ ]` All quality gates pass (tests, linting, type checking)
