@@ -1,0 +1,80 @@
+```yaml
+findings:
+  - title: A token can change the anchor produced by a static heading
+    severity: major
+    locus: Spec § 5.3 and § 9, and Task 4.4's name-dependent anchor rule and test
+    evidence: >-
+      `headingAnchors` assigns duplicate suffixes in document order, and
+      `checkTarget` decodes the fragment before looking it up
+      (`packages/arc-framework/src/scripts/audit-links.ts:74–95,111–125`).
+      In `review-probes/fold-r5/links.mjs`, `# {{PROJECT_NAME}}` followed by
+      `# Arcfoldprobe` made `Guide.md#%61rcfoldprobe-1` resolve for the allowed
+      sample `ArcFold(Probe)`. The static second heading produced the matching
+      anchor. With the accepted name `Beta`, `auditLinks` reported a missing
+      anchor.
+    rationale: >-
+      The repaired rule can be implemented by checking whether the heading
+      that produced the matching anchor contains a token. That implementation
+      would accept this link. The tested remedy also permits linking to a
+      static heading, even when its suffix depends on a preceding token.
+    fails: Closure and behavioral grounding of the name-dependent anchor repair.
+
+  - title: A tag split across lines can still swallow a linked heading
+    severity: major
+    locus: Spec § 5.3 and Task 4.4's same-line angle-bracket refusal
+    evidence: >-
+      In `review-probes/fold-r5/links.mjs`, the probe placed `<{{PROJECT_NAME}}`,
+      `>`, and `# Install` on consecutive lines. The shipped `renderTemplate`
+      substituted the name, and `headingAnchors` found `install` with
+      `ArcFold(Probe)` but returned no anchors with the accepted plain name
+      `div`. `auditLinks` passed the literal link `Guide.md#install` for the
+      sample and reported it missing for `div`
+      (`packages/arc-framework/src/lib/manifest/apply.ts:81–99` and
+      `packages/arc-framework/src/scripts/audit-links.ts:51–53,74–95,111–125`).
+    rationale: >-
+      The closing bracket is on another line, so the new refusal misses the
+      token. The destination heading and the link are both static. All the
+      specified checks can pass on the sample while a normal project name
+      makes the heading part of an HTML block.
+    fails: Closure and completeness of the HTML-block repair.
+
+  - title: The Git status limit is missing from the existing-refusal summaries
+    severity: major
+    locus: Spec Non-Goals, “Existing update and init refusals unchanged,” and Notes “Neighboring flaws and their homes”
+    evidence: >-
+      Both summaries still say update and reconfigure refuse uncommitted
+      changes to the files they write. The repaired § 8.2 and Task 5.3 limit
+      that claim to changes Git reports. `refuseUnsafePlanWrites` delegates
+      detection to `findUncommittedPaths`, which reads porcelain status
+      (`packages/arc-framework/src/lib/manifest/preflight.ts:50–62` and
+      `packages/arc-framework/src/lib/manifest/uncommitted.ts:40–60`).
+      In `review-probes/fold-r5/git-checks.mjs`, `runReconfigure` refused an
+      ordinary edit made during the prompt. It overwrote the same edit when
+      either `assume-unchanged` or `skip-worktree` hid it from status.
+    rationale: >-
+      The mechanics and trust section now document the boundary. The Non-Goals
+      summary and the upstream notes still describe a broader safeguard, and
+      the notes describe the dirty-tree gap as already closed.
+    fails: Propagation of the Git-status qualification.
+
+withstood:
+  - >-
+    The decoded-fragment rule covers the original direct collision with a
+    token-bearing heading, including a percent-encoded fragment. The new
+    angle-bracket rule covers the original single-line tag fixture.
+  - >-
+    Both completion lists and Task 4.4 now include unknown target tokens. The
+    probe confirmed that a link, image, and definition using an unknown token
+    can otherwise pass when a file with that literal name is installed.
+  - >-
+    The selection probe confirmed the corrected division between
+    `resolveCheckSelection` and `selectCheckInputs`. An own-input change and
+    a lockfile change selected the check, while a covered README-only change
+    left it unselected.
+  - >-
+    Task 5.3 accurately describes the existing `handleReconfigure` output.
+    Its success branch prints conflicted paths, paths kept for review, and
+    paths kept by user choice alongside its counts.
+
+verdict: "Andrew, this independent source-grounding fold fix check found three issues in the settled repairs against both kept versions and source at ad454f95b3cb02c83942576669e7c87b3cfe2f62. No author-side session files were loaded."
+```
