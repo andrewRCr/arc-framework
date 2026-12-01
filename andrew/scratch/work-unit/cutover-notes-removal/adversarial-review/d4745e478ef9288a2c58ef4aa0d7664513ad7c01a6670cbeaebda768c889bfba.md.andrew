@@ -1,0 +1,323 @@
+```yaml
+findings:
+  - title: "The cutover rehearsal still needs the registered `arc user save` command"
+    severity: critical
+    locus: "Tasks 3.1, 5.5 and 6.1; spec §4 and §7, D2"
+    evidence: >-
+      `src/scripts/cutover-window/rehearse-window.ts:61` invokes `--no-input user save` and treats
+      an unknown command as failure. `__tests__/helpers/cutover-window/rehearse.ts:16` launches
+      the current built CLI. `__tests__/e2e/cutover-window-rehearse.e2e.test.ts:85` requires the
+      save step and subsequent import to pass.
+    rationale: >-
+      Before the tracked-state merge, Task 3.1 requires the same invocation to fail that Task 5.5
+      requires to succeed. Holding `runUserSave` cannot satisfy both. Hold the registration,
+      handler, help and associated assertions until the rehearsal leaves, or move the prerequisite
+      merge ahead of their removal.
+    fails: "Unexposed assumption invalidating the pre-merge decomposition; parent-task executability."
+
+  - title: "Phase 5 lists compaction as removable while three import suites still execute it"
+    severity: major
+    locus: "Task 5.1.a and the held inventory for Task 6.2"
+    evidence: >-
+      `__tests__/integration/store-ref-import-notes.test.ts:185`,
+      `store-ref-import-recent-notes.test.ts:145` and `store-ref-import-annotated-commit-loss.test.ts:27`
+      call `compactNotesRefSnapshot` from `src/lib/user-sync/compaction.ts` to build real import histories.
+    rationale: >-
+      Deleting the module breaks the import tier. Following the census proviso leaves a module
+      outside the stated Phase 5 inventory. Assign the fixture-used compaction code to the
+      tracked-state hold and remove it after its callers leave.
+    fails: "Source grounding of the removal and hold lists; ordering."
+
+  - title: "The rename move strands two refusal suites in Task 1.3"
+    severity: major
+    locus: "Tasks 1.3.a–b and 6.2.a"
+    evidence: >-
+      `__tests__/integration/notes-writer-refusal.test.ts:7` and
+      `__tests__/integration/store-imported-seal.test.ts:9` import `runUserRenameWorkspace`
+      directly from `commands/user/save-load.ts` and invoke it with the old I/O options.
+      `src/lib/store/store-imported.ts` distinguishes default `store.notes-retired` from
+      imported-override `store.imported`.
+    rationale: >-
+      Updating only `integration/user.test.ts` leaves unresolved imports. Adapt both refusal cases
+      in 1.3, preserving the distinct refusal codes and the save/load cases still needed afterward.
+    fails: "Importer propagation; test type-check executability."
+
+  - title: "Task 2.1 deletes drift and formatting code still serving `arc user status`"
+    severity: major
+    locus: "Task 2.1.c, “its one caller”; Task 3.2"
+    evidence: >-
+      `src/commands/user/sync-status.ts:123` calls `inspectDiskVsLocalSnapshot`, whose path uses
+      `listMissingFiles`, `listExtraFiles`, `listModifiedFiles` and `computeUnsavedDirection` from
+      `drift.ts`. `src/handlers/user.ts:1230` calls `runUserSessionInitStatus` and then
+      `buildUserSessionInitStatusSummary` for the standalone command.
+    rationale: >-
+      Remove the composite envelope's drift verdict and formatter call in 2.1. Keep the helpers,
+      exports and tests used by standalone status until 3.2. Deleting `drift.ts` in 2.1 breaks
+      the source build.
+    fails: "False sole-caller claim; ordering and dependency risk."
+
+  - title: "Session-envelope fixtures still construct slots deleted in Task 2.1"
+    severity: major
+    locus: "Tasks 2.1.a–b and 5.1.b"
+    evidence: >-
+      `__tests__/helpers/session-init-fixtures.ts` imports the marker and retired-subdirectory
+      types and constructs both probes. `__tests__/integration/status.test.ts:418` supplies
+      `retiredSubdirs`. `__tests__/integration/user.test.ts:1069` calls `runRetiredSubdirDetection`
+      and then `inferRetiredSubdirs`. It also tests the held standalone reconcile.
+    rationale: >-
+      Updating the named schema cases and wire goldens leaves shared fixtures and mixed suites
+      referencing deleted modules. Migrate those fixtures and split the affected cases in 2.1,
+      preserving standalone reconcile coverage.
+    fails: "Propagation of removed fields; test strategy and parent-task executability."
+
+  - title: "The transient publisher also uses `notesIO`"
+    severity: major
+    locus: "Task 2.2.b, removal of `lib/store/in-repo/sync-io.ts`"
+    evidence: >-
+      `src/lib/store/in-repo/sync.ts` passes `notesIO(context, identity).exec` and `.execInput` to
+      `reconcileErrandPush`. `src/lib/store/in-repo/sync-io.ts` binds the checkout working directory
+      for both calls and implements Git note reads and writes in the same adapter.
+    rationale: >-
+      Deleting the adapter breaks transient publication. Retaining it intact leaves Git note access
+      in production. Specify how the Errand call receives checkout-bound executors and cover it
+      from a different process working directory.
+    fails: "Unsupported caller claim; unspecified interface for surviving behavior."
+
+  - title: "Removing shared conformance cases can drop ref-store personal sync coverage"
+    severity: major
+    locus: "Task 2.2.a, “the lane that runs both backends drop the cases”"
+    evidence: >-
+      `__tests__/helpers/store/suite-sync.ts` registers pull and publication assertions for
+      multiple backends. `in-repo-declarations.ts:130` advertises `personal` in both sync-family
+      lists, while `ref-fixture.ts` includes it independently. `in-repo-remote.ts:50` calls
+      `runUserPull` before remote personal reads.
+    rationale: >-
+      Narrow the in-repo declarations, exclusions and remote fixture. Keep personal synchronization
+      exercised on the ref store and pin the configured in-repo pull's empty `pulls` array.
+      Deleting common assertions would hide a regression on the live backend.
+    fails: "Scope ambiguity and test-strategy gap on shared code; D1."
+
+  - title: "Command removals leave positive assertions and imports in mixed suites"
+    severity: major
+    locus: "Tasks 3.1 and 3.3; refusal suites deferred to 6.2.a"
+    evidence: >-
+      `src/commands/user/format.ts:3` imports `UserCompactResult` for the compact formatter.
+      `__tests__/unit/command-input/repository-inventory.test.ts:97` requires the user-sync
+      conflict prompt. `__tests__/e2e/notes-writer-refusal.e2e.test.ts` expects fetch and pull
+      to reach the old refusal. `src/handlers/user.ts:388` re-exports the inbox-list handler,
+      which `__tests__/unit/handlers/store-inbox.test.ts` calls alongside the still-held mark writer.
+    rationale: >-
+      Remove the compact formatter, old prompt expectation and CLI refusal assertions with their
+      registrations. In 3.3 remove the handler re-export and split the inbox test so the mark writer
+      retains coverage. Deferral leaves the build or tests failing at the command-removal commit.
+    fails: "Incomplete importer and assertion sweep; green-between-tasks requirement."
+
+  - title: "Plain status has a required user field below the handler"
+    severity: major
+    locus: "Task 3.2, removal of the composite status section"
+    evidence: >-
+      `src/commands/status/run.ts:107` calls `probes.user` and returns `user: toProbe(user)` at
+      line 122. `StatusProbes` and `StatusResult` in `src/commands/status/types.ts` require the
+      function and field. `__tests__/unit/status/run.test.ts` exercises the contract directly,
+      including the missing-identity path.
+    rationale: >-
+      Removing the handler probe and text renderer alone fails type checking and leaves the JSON
+      producer intact. Assign the plain-status orchestrator, both types and their fixtures to 3.2.
+      Session-init and handoff have separate user slots.
+    fails: "Source grounding and propagation of a removed interface."
+
+  - title: "The sync tasks omit surviving pushability, release-audit and fetch-retry tests"
+    severity: major
+    locus: "Tasks 4.1.a–b and 4.2"
+    evidence: >-
+      `__tests__/unit/git/pushability.test.ts` passes `target: "both"` even for rebase detection
+      and also passes `"notes"`. `__tests__/unit/release/schema.test.ts:49` and
+      `release/audit-log.test.ts:258` use positive `outcome.notes` fixtures.
+      `__tests__/e2e/materializing-fetch.e2e.test.ts:27` and line 161 use `sync --json --dry-run
+      --yes` and assert retry argv.
+    rationale: >-
+      Retarget the worktree checks and update valid audit outcomes in 4.1. Update the long-option
+      invocations and retry expectations in 4.2. Otherwise surviving tests fail before reaching
+      the failure and recovery behavior they protect.
+    fails: "Test strategy on shared interfaces; ordering."
+
+  - title: "Task 4.3 leaves a compaction-marker writer importing the deleted ref module"
+    severity: major
+    locus: "Tasks 4.3.a and 5.1.a–b"
+    evidence: >-
+      `src/lib/user-sync/compaction-marker.ts:85` exports `writeNotesCompactionSyncMarker`, which
+      uses `writeEntry` and `SyncStateRefIO` from the module 4.3 deletes.
+      `src/lib/user-sync/index.ts:93` re-exports the writer.
+      `__tests__/integration/user-notes-compaction.test.ts:717` still calls the marker reader.
+    rationale: >-
+      Removing only the named reader and publisher cannot close 4.3. Remove the marker module,
+      its exports and dependent marker cases at that boundary. The snapshot compactor used by the
+      import fixtures has a different removal boundary.
+    fails: "Incomplete deletion list; ordering and test executability."
+
+  - title: "Deleting the machine-ID wrappers breaks the shared process-race worker"
+    severity: major
+    locus: "Tasks 4.3.b and 6.2.b"
+    evidence: >-
+      `__tests__/e2e/race-worker.ts:45` imports `writeEntry` and the legacy `getOrCreateMachineId`
+      at module load. `state-ref-race.e2e.test.ts:204` and line 230 verify first-writer and
+      sibling-worktree convergence. The same worker exercises Errand CAS.
+      `__tests__/unit/save-load.test.ts:2049` and `unit/user-sync/sync-state-read.test.ts:102`
+      also call wrappers in suites held until 6.2.
+    rationale: >-
+      Port the machine-ID worker to the store API in 4.3, retire the sync-state worker arm and
+      prune wrapper-only cases in the held suites. Otherwise even the Errand worker cannot start.
+      Deleting the whole E2E suite would discard coverage of survivors.
+    fails: "Incomplete caller sweep; test-strategy gap on shared code."
+
+  - title: "Task 4.3's no-marker criterion cannot hold while save/load carries old markers"
+    severity: major
+    locus: "Task 4.3 goal versus Tasks 4.1.c and 6.2.b"
+    evidence: >-
+      `normalizeLocalSyncState` in `src/lib/user-sync/schema.ts` reads `persisted.partialPush`
+      and `persisted.partialPushErrand`. `src/lib/user-sync/sync-state.ts:259` writes the prior
+      Errand marker back during save/load. Task 4.1.c retains its field until 6.2.
+    rationale: >-
+      An existing local record exercises a marker read and write after the dedicated marker APIs
+      leave. Limit 4.3 acceptance to the retired operations and ref, and check the absence of all
+      local marker I/O in 6.2.
+    fails: "Contradictory intermediate acceptance criteria; persisted-data behavior."
+
+  - title: "Only the directory-entry type has a surviving caller in the Git serializer module"
+    severity: major
+    locus: "Task 5.1.a, final sentence on `lib/git/user-sync.ts`; spec §3 and census notes"
+    evidence: >-
+      `src/lib/git/index.ts:306` re-exports `DirEntry`. Its exports omit `ReadDirFn`, `ReadFileFn`
+      and `WriteFileFn`. Those types serve `serialize`, `deserialize` and the removed
+      `lib/session-init/retired-subdir-detection.ts`. `UserIOContext.readDir` uses `DirEntry[]`
+      directly. `CoreIO` gets its file function types from `lib/template/index.ts`.
+    rationale: >-
+      Retaining all three function types permanently leaves dead exports and contradicts §1's
+      last-caller rule. Carry them while the serializer needs them and remove them in 6.2.
+      Retain `DirEntry` for the surviving readers.
+    fails: "False survivor and re-export claims in the upstream chain."
+
+  - title: "Narrowing local state and user I/O requires editing surviving test fixtures"
+    severity: major
+    locus: "Task 5.1's unchanged-suite instruction and Tasks 6.2.b–c"
+    evidence: >-
+      `__tests__/unit/user-sync/schema.test.ts` tests surviving entry contracts alongside
+      `PersistedLocalSyncStateSchema`, `LocalSyncStateSchema` and `normalizeLocalSyncState`.
+      `__tests__/unit/user-inbox-store.test.ts:12`, `unit/identity-setup-store.test.ts:12` and
+      `unit/work-unit/store-withdrawal-recovery.test.ts:31` construct explicitly typed
+      `UserIOContext` literals containing `readNote` and `writeNote`.
+    rationale: >-
+      The schema suite cannot stay byte-for-byte unchanged. Updating `makeUserIO` cannot fix excess
+      properties in independent fixtures. Keep the entry and inbox behavior assertions, remove the
+      retired schema cases and update the typed I/O literals with the interface.
+    fails: "Scope contradiction; incomplete propagation into the test type check."
+
+  - title: "The lint baseline first gets pruned after earlier parents invalidate it"
+    severity: major
+    locus: "Task 5.1.c relative to Phases 2–4"
+    evidence: >-
+      `packages/arc-framework/eslint-suppressions.json` records violations for
+      `commands/user/compact.ts`, `commands/user/sync-status.ts` and `handlers/user-sync.ts`,
+      plus a `max-lines` suppression for `handlers/user.ts`. Task 3.1 deletes whole files and
+      hundreds of lines from that surviving handler. `.arc/system/rules/DEV-RULES.PROJECT.md`
+      specifies that full lint exits 2 for unused suppressions.
+    rationale: >-
+      Make each affected parent prune and commit its own baseline reduction. A first prune in
+      5.1 cannot make the earlier parents' full lint pass.
+    fails: "Ordering and parent-task executability."
+
+  - title: "Task 5.2 requires a clean reference sweep before the strategy cut"
+    severity: major
+    locus: "Tasks 5.2 and 5.3; amendment A1"
+    evidence: >-
+      `.arc/reference/strategies/project/strategy-user-notes-concurrency.md` still names
+      `arc user compact`, `arc user push --force`, `.sync-state.json` and removed marker surfaces.
+      A1 assigns that active strategy to 5.3 and removes its earlier documentation-rewrite exemption.
+    rationale: >-
+      Enforcing 5.2's goal requires performing part of 5.3. Leaving the strategy for 5.3 makes
+      the 5.2 sweep fail. Put the strategy cut first or name the outstanding file explicitly and
+      enforce the complete sweep in 5.5.
+    fails: "Ordering; incompatible task acceptance boundaries."
+
+  - title: "The Phase 5 check request cannot establish the stated exit criterion"
+    severity: major
+    locus: "Phase 5 exit criterion and Task 5.5"
+    evidence: >-
+      `src/lib/checks/gates.ts` maps `segment` to the cumulative commit and push gates.
+      `.arc/system/arc-checks.yml` assigns `build`, `test:integration` and `test:e2e` to merge
+      and marks the latter two `ci_only`. Task 5.2's content-tier run precedes the strategy and
+      changelog edits.
+    rationale: >-
+      Specify how to obtain passing build, full integration and full E2E evidence for the Phase 5
+      head. A passing `arc check segment` plus a source search cannot establish those results.
+    fails: "Missing verification procedure for an explicit acceptance criterion."
+
+  - title: "The notice can be keyed to a version an upgrading project already has"
+    severity: major
+    locus: "Task 5.4's landing-time re-key versus D5's first-shipping-release rule"
+    evidence: >-
+      `packages/arc-framework/package.json` names `0.1.0`. `src/lib/changelog.ts:64` includes
+      only versions strictly greater than the installed version and at most the new version.
+      `src/handlers/installation.ts:76` uses that range for `arc update`.
+    rationale: >-
+      If the change lands at 0.1.0 and first ships at 0.1.1, an adopter updating from 0.1.0
+      misses a notice left under 0.1.0. Carry D5's re-key requirement to the first shipping
+      release even when the version was unchanged at landing.
+    fails: "Incomplete coverage of D5 and the user-visible notice."
+
+  - title: "Clone cleanup misses files left by interrupted notes writers"
+    severity: major
+    locus: "Task 6.3.a–b; spec §5 and Success Criterion 10"
+    evidence: >-
+      `src/lib/user-sync/sync-state.ts:291` acquires `.sync-state.lock` through
+      `acquireAdvisoryLock`, which creates a sibling `.break` lock in `src/lib/advisory-lock.ts`.
+      The sync-state and materialized-baseline writers call `atomicWriteJson`. `src/lib/fs.ts`
+      stages `.<basename>.<random hex>.tmp` beside each target before renaming it.
+    rationale: >-
+      `.sync-state.lock.break`, `..sync-state.json.<hex>.tmp` and
+      `.materialized-baseline.json.<hex>.tmp` can survive after every named file is gone.
+      Add those target-specific patterns to both inventories while preserving `.notes.lock`
+      and its break lock.
+    fails: "Incomplete cleanup inventory and acceptance evidence."
+
+  - title: "The remote listing does not establish the provenance required for cleanup"
+    severity: major
+    locus: "Task 6.3.a, applying the same ref rule to `git ls-remote origin`"
+    evidence: >-
+      The rule covers older backups under arbitrary names. The remote reader in
+      `src/scripts/cutover-window/native-host.ts` obtains ref names and object IDs from
+      `ls-remote`. `writeTreeCommit` in `src/lib/git/ref-tree.ts:217` creates a commit before
+      separately updating the named ref. The commit does not record that destination.
+    rationale: >-
+      An unfamiliar remote name and tip alone cannot establish whether it is a notes backup.
+      Specify how to compare tips with known notes and sync-state histories, inspect unmatched
+      candidates and record unresolved provenance before declaring the inventory empty or
+      approving deletion.
+    fails: "Unexposed assumption in a destructive hand step; missing evidence for Success Criterion 10."
+
+  - title: "Task 6.1 refers to help goldens that have no regeneration path"
+    severity: minor
+    locus: "Task 6.1, merge conflict instructions"
+    evidence: >-
+      `__tests__/e2e/session-envelope-compat.e2e.test.ts` honors `UPDATE_SESSION_ENVELOPE_GOLDENS`.
+      `__tests__/e2e/cli-help.e2e.test.ts:30` compares live help with `HELP_GROUPS` and registered
+      children. The tracked tree contains no corresponding help golden.
+    rationale: >-
+      Specify regeneration for the session-envelope fixtures and reconcile the authored help
+      registrations and expectations against the merged command tree.
+    fails: "Stale locus in the merge procedure."
+
+withstood:
+  - >-
+    `createDefaultRefStorePorts` and `createProjectionEnginePorts` both have the common Git
+    directory and exclusive-create boundary needed for D4's direct store machine-ID call.
+  - >-
+    D3 has a surviving live lock holder. `runStoreUserReferenceReconcileCommand` takes the lock
+    located by `getNotesLockPath` for apply, and `writeAll` uses `locks.notes` in the in-repo backend.
+  - >-
+    The agenda synchronization channel was already removed. `commands/agenda/compile-input.ts`
+    and `commands/agenda/sync-state.ts` leave no notes pull/load channel to delete. The agenda's
+    configuration projection still falls under Task 4.4.
+
+verdict: "Not ready for implementation at 2cbfb446f3. Removing the CLI before the tracked-state merge breaks the rehearsal, and several parent tasks cannot finish green. Scope artifact, runner independent, no author-side session files loaded. Source inspection only. Report saved to review-probes/task-audit.yaml."
+```
