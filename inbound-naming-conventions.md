@@ -2,18 +2,6 @@
 
 ## Inbound
 
-### `[ ]` **Evaluate a `housekeep` → `housekeeping` prose-form sweep**
-- _Created:_ `2026-06-01`
-- _Id:_ `0e05ebda`
-
-- _Routed from:_ `USER-INBOX § Atomic`, work-routing-discipline housekeep drain (2026-06-01).
-- _Concern:_ `arc-housekeep` is the command/skill name (imperative, like `arc-commit`), but as a bare prose
-  modifier the doctrine uniformly uses "housekeep drain / flow" (DEV-RULES.ARC § Discovered Work Routing + the
-  strategies, ~8 usages). "Housekeeping" reads more naturally as an English adjective; the question is whether to
-  standardize the prose form to "housekeeping" (keeping the command `arc-housekeep`) in a deliberate cross-surface
-  sweep, or leave the established compound. Held during work-routing-discipline (Auto-Merge Lane work — decided to
-  keep "housekeep drain" for consistency then). Low priority; a vocabulary/doc-convention sweep, dual-copy.
-
 ### `[ ]` **Italic conventions: narrative-preamble blockquotes + underscore-over-asterisk emphasis**
 - _Created:_ `2026-06-01`
 - _Id:_ `367c9188`
