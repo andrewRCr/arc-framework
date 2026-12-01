@@ -1628,32 +1628,6 @@
 - _Created:_ `2026-11-19`
 - _Id:_ `bf8ed2e5`
 
-### `[ ]` **Find why a projected checkout's command start exceeds its Linux notice bound on this repository's store**
-
-- _Observation:_ in the flip's Stage 2 rehearsal, every command in a projected checkout of the flipped copy printed
-  "projection: <checkout>: command start median 43 ms exceeds 25 ms." (nine-sample median, 42 to 44 ms over dozens of
-  commands, box load average about 2), against the Linux bound in `lib/store/projection/timings.ts`. The copy's store
-  holds about 170 archived and 165 live work items. The reading is from runs 4 and 5 at `0fea09892a`, before
-  `2ffd4c69f3` stopped each design-record decode parsing the whole document, so it may not hold on a newer build.
-
-- _Approach:_ first re-read the median on the flip's next clean Stage 2 run. If it still exceeds the bound, find where
-  the time goes at this store's size, then either remove the cost or recalibrate the bound: the notice bound's own
-  reference fixture is 800 projected files, or 60,320, not this store. The sibling question for hosted macOS is "Settle
-  the hosted macOS absolute start budget inherited from the worktree projection".
-
-- _Re-read:_ Stage 2 run 14 (2026-11-26 to 11-27, flip head `6ce9ca565c`, after `2ffd4c69f3`) read 42 to 47 ms in
-  every checkout, so the newer build does not clear it.
-
-- _Sequencing:_ met: `projection-team-scale` landed 2026-11-30 (#1413); its checkout read 47 to 54 ms at the landing
-  head.
-
-- _Captured during:_ `cutover-flip`'s Stage 2 rehearsal (Owner, 1:50 pm, "let's capture all 3 of those observations -
-  the PM can triage"). Evidence: `notes-cutover-flip.md` § Stage 2, "Runs 4 and 5", on `feat/cutover-flip` at
-  `64c7b65820`.
-
-- _Created:_ `2026-11-24`
-- _Id:_ `3a84a576`
-
 ### `[ ]` **Let ARC's pre-commit hook start under the pre-commit framework on Windows**
 
 - _Observation:_ under the pre-commit framework on Windows, ARC's pre-commit hook fails before it runs: the framework
