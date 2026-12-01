@@ -1,0 +1,131 @@
+You are performing one fresh adversarial-review pass.
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` and a meta's session context carry that context; read them only where this prompt
+names them.
+
+Rubric (a fix check over the folds landed since the reviewed versions; four axes):
+- closure — does each fix resolve its finding?
+- behavioral grounding — `source-grounding` (`.arc/system/methods/source-grounding.md`) at `fold` scope,
+  probe-backed: each changed claim about shipped code or Git behavior holds at this head.
+- propagation and completeness — `source-grounding`'s sweep: every place in the three records, and in source they
+  cite, that states or depends on a changed rule agrees with it.
+- new failure — did a fix introduce a defect: a contradiction with the spec or between records, a task that can no
+  longer execute as written in the order given, a commit that can no longer pass the gates it names, or a lost
+  obligation.
+- Severity: map findings into `critical` / `major` / `minor` as `.arc/system/methods/task-audit.md` § Severity
+  interpretation and `.arc/system/methods/adversarial-review.md` § Severity model define them.
+- Gate question: do the folds close the findings they answer, hold at this head, reach everywhere they must, and
+  leave the task list, with its spec and notes, ready to save and activate?
+
+Artifacts (paths relative to the clone root — read them directly before forming any finding):
+- Settled versions, the work unit's stored records copied into this clone (Git does not track them):
+    - `.arc/active/current/spec-cutover-tracked-state-removal.md` — the spec, the upstream authority.
+    - `.arc/active/current/tasks-cutover-tracked-state-removal.md` — the task list.
+    - `.arc/active/current/notes-cutover-tracked-state-removal.md` — the notes companion the tasks cite.
+- Reviewed versions, as the loop's pass 1 read them:
+    - `review-kept/pass1-reviewed-spec-cutover-tracked-state-removal.md`
+    - `review-kept/pass1-reviewed-tasks-cutover-tracked-state-removal.md`
+    - `review-kept/pass1-reviewed-notes-cutover-tracked-state-removal.md`
+- The findings the folds answer, as reported (context, not targets):
+    - `review-kept/pass1-report.md` — the loop's pass 1, nine findings.
+    - `review-kept/adhoc-recovery-review.md` — a separate review of a recovery proposal that was not adopted
+      (`review-kept/adhoc-recovery-proposal.md`), sixteen findings; several concern only that proposal.
+
+The clone is detached at `37a9701d4f`, the head both the reviewed and the settled versions were written against.
+It has the repository's branches but not its `refs/arc/*` store refs, and no ARC build: judge ARC's behavior from
+source. In the three records, a source path without a repository-root prefix is relative to
+`packages/arc-framework/src/`, and a test path to `packages/arc-framework/__tests__/`.
+
+Key files, not necessarily complete: `packages/arc-framework/src/cli.ts`, `packages/arc-framework/src/handlers/`,
+`packages/arc-framework/src/lib/`, `packages/arc-framework/src/scripts/`, `packages/arc-framework/__tests__/`,
+`packages/arc-framework/arc/` (shipped content, mirrored under `.arc/`), `packages/arc-framework/init-recipe.json`,
+`.arc/system/workflows/arc/process-task-loop.md`, `.arc/system/rules/DEV-RULES.PROJECT.md`,
+`.arc/system/arc-checks.yml`, `.arc/reference/strategies/arc/strategy-task-list-formatting.md`,
+`.github/workflows/ci.yml`, and `.github/CODEOWNERS`.
+
+Orientation (paths — read them directly before forming any finding):
+- `.arc/reference/briefs/AGENT-BRIEF.ARC.md`
+- `.arc/reference/briefs/AGENT-BRIEF.PROJECT.md`
+
+Read the complete current artifacts, their upstream chain, and the four-axis rubric.
+Derive the change from both kept versions of each touched artifact, then check the
+findings' approved actions and the listed corrections and other approved changes
+against that diff. Attack the change in its whole-artifact context for closure,
+grounding, propagation, completeness, and new failure. The change, not the account,
+is the search frontier. If kept versions are unavailable, scope from the account
+alone and state that limitation in the report.
+
+Prior findings and fixes:
+
+Approved actions, pass 1's findings (numbered as in `review-kept/pass1-report.md`, in its order):
+- 1 (a host-only state addition survives the merges), 2 (staged content lost under diff attributes), 3 (merges
+  overwrite ignored files outside the roots), 5 (sparse removal), and 6 (the base assumed to be `main`): answered by
+  the recovery change below rather than one by one.
+- 4 (history hidden from the census): the census walks the parent lines of raw commit objects with replacement
+  objects ignored, reads each commit's tree from its own `tree` line, and treats an unreadable parent as an incomplete
+  census.
+- 7 (park tests covering the surviving validator): fix in part. The committed-park validation cases stay and call
+  the strict validator; the end-to-end park round trip goes with the verbs it drives.
+- 8 (the held-work check): it reads each record with `arc view … --path`, which fails for a missing record.
+- 9 (the checkout census descending into the identity root's `.internal/`): the census skips that folder.
+
+Approved action, the recovery (spec § 2.7, tasks 2.1.b and 2.2, Success Criterion 9 and its task-list mirror): the
+remedy for the base branch and any other live branch changes nothing in the refused checkout and publishes nothing;
+the work moves to a new worktree, with pinned tips, a removal of tracked state before the base's merge, the base's
+content for `.arc/` and `.arc-legacy/` on a project migrated by hand, three checks, and a store pull that publishes
+nothing. Within it, from the separate review's findings: the store is pulled with `arc status --fetch
+--skip-projection` instead of `arc sync` (its 11 and 16); committed changes are listed by commit range (12); the base
+is a placeholder the user fills in (6); the hand migration runs on the base branch and moves personal files out of
+the repository before moving `.arc/` (15); the base branch also continues in a new worktree (4); tips are pinned and
+a missing host tip skips its merge (7); the ancestry and match checks (8, 9); the new worktree is a full checkout
+(13). Its findings 1–3, 5, 10, and 14 concern only the proposal's in-place steps, which were not adopted.
+
+Author's corrections while grounding the fixes:
+- Spec § 2.7: the paragraph saying who migrates by hand adds the personal-file move; step 2 starts the base branch's
+  worktree at the base's tip.
+- Spec § 2.9 and task 1.1.c: the tree read names `git --no-replace-objects ls-tree`.
+- Line reflows with no change of wording in the spec's § 2.7 and § 2.9 paragraphs, tasks 1.1.c and 2.1.b, and the
+  notes' records of this pass.
+
+Other changes approved since the reviewed versions: none.
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings:
+if the artifact holds up, say that plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the
+artifact is correct, complete, or cleared. Include it only where the absence of a finding
+is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result.
+Do not decide loop state, continuation, or authorization. You may write scratch files only under `review-probes/`.
+
+Return exactly this report shape:
+
+```yaml
+findings:
+  - title:      # one line
+    severity:   # critical | major | minor
+    locus:      # the specific passage, file, symbol, or diff region at issue
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently
+    fails:      # supplied rubric item it fails, in the review's terms; none with its reason
+
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+
+verdict:        # one line keyed to the fire-point's gate question
+```
+
+For each finding, include source-grounded evidence. The primary will verify every
+finding against source before acting on it.
