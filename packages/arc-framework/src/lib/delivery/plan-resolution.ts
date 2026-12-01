@@ -6,7 +6,7 @@ import { createStore } from "../store/create.js";
 import { createDefaultStorePorts } from "../store/default-ports.js";
 import type { Store } from "../store/contract.js";
 import type { StoreCapabilities } from "../store/read.js";
-import type { Remedy } from "../store/refusal.js";
+import type { Remedy, StoreRefusal } from "../store/refusal.js";
 import { readStoreUserReferenceTransitions } from "../store/user-reference-authority.js";
 import {
   enumerateGitTransitionRecords, hasGitTransitionNamespace, TRANSITION_RECORD_NAMESPACE,
@@ -30,12 +30,19 @@ export type DeliveryRenameTransitionResult =
       readonly reason: "ambiguous-subject" | "namespace-corrupt" | "substrate-unreachable";
       readonly condition?: string;
       readonly remedy?: Remedy;
+      /** The store's own refusal, whole, when the store refused the read. */
+      readonly refusal?: StoreRefusal;
     };
 
 /** What a refused rename read observed and how to repair it, carried to the command that reports it. */
 export interface DeliveryRenameRefusalDetail {
   readonly condition?: string;
   readonly remedy?: Remedy;
+}
+
+/** The store's own refusal behind an indeterminate resolution, for a caller that reports native refusals whole. */
+export interface DeliveryRenameStoreRefusal {
+  readonly refusal?: StoreRefusal;
 }
 
 /** Keep a refusal's condition and remedy, and nothing else, when a result passes it on. */
@@ -62,7 +69,7 @@ export type ExistingDeliveryPlanResolution<TPlan> =
       | "namespace-corrupt"
       | "reachability-unestablished"
       | "substrate-unreachable";
-  } & DeliveryRenameRefusalDetail;
+  } & DeliveryRenameRefusalDetail & DeliveryRenameStoreRefusal;
 
 /** Payload-neutral lookup result for any delivery record keyed by an original work-unit identity. */
 export type ForwardDeliverySubjectResolution<TRecord> =
@@ -75,7 +82,7 @@ export type ForwardDeliverySubjectResolution<TRecord> =
       | "namespace-corrupt"
       | "reachability-unestablished"
       | "substrate-unreachable";
-  } & DeliveryRenameRefusalDetail;
+  } & DeliveryRenameRefusalDetail & DeliveryRenameStoreRefusal;
 
 /** Plural rename-aware selection for closeout namespaces that may retain orphan plans. */
 export type ForwardDeliverySubjectsResolution<TRecord> =
@@ -87,7 +94,7 @@ export type ForwardDeliverySubjectsResolution<TRecord> =
         | "namespace-corrupt"
         | "reachability-unestablished"
         | "substrate-unreachable";
-    } & DeliveryRenameRefusalDetail;
+    } & DeliveryRenameRefusalDetail & DeliveryRenameStoreRefusal;
 
 /** Resolution after transition authority has already been established and loaded. */
 export type ForwardDeliverySubjectTransitionResolution<TRecord> =
@@ -162,6 +169,7 @@ export class StoreDeliveryRenameTransitionSource implements DeliveryRenameTransi
         reason: code === "namespace-corrupt" || code === "record-malformed" ? "namespace-corrupt" : "substrate-unreachable",
         condition,
         remedy,
+        refusal: read.refusal,
       };
     } catch (error) {
       return {
@@ -252,7 +260,8 @@ export async function resolveForwardDeliverySubject<TRecord>(input: {
 
   const transitions = await input.transitionSource.enumerate(input.authority.ref);
   if (transitions.status === "refused") {
-    return { status: "indeterminate", reason: transitions.reason, ...deliveryRenameRefusalDetail(transitions) };
+    return { status: "indeterminate", reason: transitions.reason, ...deliveryRenameRefusalDetail(transitions),
+      ...(transitions.refusal === undefined ? {} : { refusal: transitions.refusal }) };
   }
   return resolveForwardDeliverySubjectFromTransitions({
     records: input.records,
@@ -276,7 +285,8 @@ export async function resolveForwardDeliverySubjects<TRecord>(input: {
   }
   const transitions = await input.transitionSource.enumerate(input.authority.ref);
   if (transitions.status === "refused") {
-    return { status: "indeterminate", reason: transitions.reason, ...deliveryRenameRefusalDetail(transitions) };
+    return { status: "indeterminate", reason: transitions.reason, ...deliveryRenameRefusalDetail(transitions),
+      ...(transitions.refusal === undefined ? {} : { refusal: transitions.refusal }) };
   }
   const records: TRecord[] = [];
   for (const record of input.records) {

@@ -50,6 +50,7 @@ import {
   resolveExistingDeliveryPlan,
 } from "./plan-resolution.js";
 import { StoreRefusalError } from "../store/refusal-error.js";
+import type { StoreRefusal } from "../store/refusal.js";
 import { nativeRefusalText, rethrowNativeRefusal } from "../store/native-refusal.js";
 export interface RepositoryDeliveryInspectionInput extends ReviewInvocationOptions {
   readonly cwd: string;
@@ -72,6 +73,12 @@ export async function readInspectionTaskList(input: Pick<RepositoryDeliveryInspe
   return read.result.content;
 }
 
+/** Raise the store's refusal of rename history whole, as the task-list read raises its own; else return the result. */
+function raiseRenameStoreRefusal<T extends { readonly status: string; readonly refusal?: StoreRefusal }>(result: T): T {
+  if (result.status === "indeterminate" && result.refusal !== undefined) throw new StoreRefusalError(result.refusal, true);
+  return result;
+}
+
 function createRepositoryDeliveryInspectionDependencies(
   options: RepositoryDeliveryInspectionInput,
 ): DeliveryEntryInspectionDependencies {
@@ -90,22 +97,22 @@ function createRepositoryDeliveryInspectionDependencies(
   return {
     readTaskList: () => readInspectionTaskList(input, reviewRecordStore),
     resolvePlan: async () => {
-      const result = await resolveExistingDeliveryPlan({
+      const result = raiseRenameStoreRefusal(await resolveExistingDeliveryPlan({
         planStore: { enumerateCurrent: () => planStore.enumerateCurrentReadOnly() },
         currentWorkUnitId: workUnitId,
         planWorkUnitId: (plan) => plan.workUnitId,
         authority,
         transitionSource,
-      });
+      }));
       return result.status === "match" ? result : { status: result.status };
     },
     resolveAuthoring: async () => {
-      const result = await resolveExistingDeliveryAuthoringMap({
+      const result = raiseRenameStoreRefusal(await resolveExistingDeliveryAuthoringMap({
         store: { enumerate: () => authoringStore.enumerateReadOnly() },
         currentWorkUnitId: workUnitId,
         authority,
         transitionSource,
-      });
+      }));
       return result.status === "match"
         ? {
             status: "match",
