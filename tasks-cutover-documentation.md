@@ -105,16 +105,10 @@ Errand ADR holds its six statements and four behaviors, each checked at the land
 - _Goal:_ One ADR, reading `Proposed`, decides the Errand as a stored work item in six statements, each naming the
   clauses it replaces, and states the four behaviors from the code that does them, as task 1.1 confirmed it.
 
-- **Additional Context:** `notes-cutover-documentation.md` § Sources for the Errand ADR.
-
-    - Number it as the next free number at this head (ADR-042 at planning), with an imperative title, in
-      `.arc/reference/adr/`.
-    - The Decision carries § 3's six statements with what each replaces, which protection mode each supersedes in
-      (1–3 full, 6 partial, 4 both, 5 promotion only), and the four behaviors with their symbols. Context names the
-      ADRs it supersedes in part. It leaves the work classes, the record test (ADR-037), and the review path untouched.
-    - Context, Decision, and Consequences stand without planning history (`strategy-adr-methodology.md` § Reader
-      independence). Task 4.4 accepts it: `lint:adr:status` refuses at the merge gate a change that adds an ADR
-      reading `Proposed`.
+- _Outcome:_ ADR-042, "Store the Errand as a Work Item", reads `Proposed` and holds § 3's six statements with what
+  each replaces and its protection mode, and the four behaviors with their symbols, each checked at the landed head.
+  It also records what the code adds: partial close reports `removed`, `retained`, or `absent` in its JSON result,
+  closes an Errand that made no commit, and promotion's receipt still names the originating generation.
 
 ## **Phase 3:** The shipped strategies and the rest of the in-scope text
 
