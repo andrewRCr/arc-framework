@@ -339,8 +339,8 @@ identity's exact form.
 
 About 4,900–5,800 edited lines (roughly 10,000–11,500 changed), most of them tests and shipped prose; counts at
 `c2d3569eb3`. Keeping the inbox section and `extend` shrinks the sweep slightly, and the layout identity adds a few
-dozen lines with its tests. `Class` stays `Heavy`: the derivation is settled, but the sweep spans the CLI, both copies, and the
-store-backed records.
+dozen lines with its tests. `Class` stays `Heavy`: the derivation is settled, but the sweep spans the CLI, both copies,
+and the store-backed records.
 
 ## Dispositions
 
