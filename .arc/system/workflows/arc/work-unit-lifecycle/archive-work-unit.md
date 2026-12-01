@@ -107,7 +107,7 @@ origin-linked work unit, since no verb reopens archived work. No mechanical enfo
 - **Initial pre-merge archive under `with-integration`:** Return to [`integrate-work-unit.md`][integrate-work-unit]
   Step 9 — the final integration push covers the candidate tail.
 - **Integration recovery:** Return to the integration resume point that invoked archival.
-- **Post-merge archive under `manual`:** Resume integration Step 11 at teardown when invoked from integration.
+- **Post-merge archive under `manual`:** Resume integration Step 11 at teardown.
 
 ## Related workflows
 

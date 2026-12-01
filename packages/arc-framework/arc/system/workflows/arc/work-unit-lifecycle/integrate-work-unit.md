@@ -73,7 +73,7 @@ rendering `recommendedActionText`; any other route also stops as an integration-
 this entry dispatch on the `shipped` tail, which has already crossed initial publication.
 
 Set `{branch}` to the work branch `arc locus --json` reports on this checkout's row (`context.branch`); activation can
-keep a linked branch whose name is not `{branch}`. Resolve the branch head, then invoke
+keep a linked branch whose name is not `{type}/{name}`. Resolve the branch head, then invoke
 `arc review change-request resolve --head-ref {branch} --head-sha {head-sha}`. Follow its typed state:
 
 | Resolver and change-request state              | Demonstrably already ran     | Resume at                                                      |
