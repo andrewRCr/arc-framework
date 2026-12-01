@@ -64,12 +64,10 @@ which every later rewrite and amendment points to.
           the tree, and nothing else; the notes' § Closing read records them.
 
     - `[ ]` **1.3.b A row or a reason for each mark**
-        - A marked sentence the table already holds keeps its row. Any other gets a row in the table's form (ADR,
-          passage, rule, superseding record) or a stated reason to leave it, by § 4's rules, in the notes under
-          § Closing read.
-        - Stop for the Owner where the code and a shipped specification disagree on something § 3 does not state,
-          before any ADR is written from either, and where a marked sentence is decided by no Accepted ADR and none of
-          § 3's statements. § 3 gains no statement here.
+        - All 1,487 marks are accounted for in the notes' § Closing read: 77 in 29 new rows, 332 under the
+          specification's rows, and 1,078 left alone with reasons. Four code departures from standing decisions take a
+          defect reason, not an amendment; three clauses made false by ADR-024, 027, or 037 are outside this change.
+          ADR-019's archive timing waits on the Owner.
 
     - `[ ]` **1.3.c A third reader accounts for every mark**
         - A third independent reader, launched the same way, compares the rows and reasons with both readers' marks.
