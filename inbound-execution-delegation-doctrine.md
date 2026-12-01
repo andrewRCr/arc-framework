@@ -215,3 +215,21 @@
 
 - _Captured during:_ `project-manager.ARC`, relayed from `dotfiles-ai-7e`, 2026-11-12 (corrected the same day).
 
+### `[ ]` **Plan the delegation posture against the standing-relaxation rule now in DEV-RULES.ARC**
+- _Shapes:_ `` § General-execution delegation: the posture knob (`off / propose / standing-consent-within-conditions`) ``
+- _Created:_ `2026-12-01`
+- _Id:_ `0cc1cb8e`
+
+- _Concern:_ `DEV-RULES.ARC` § Sub-agent scope now states how an execution relaxation may stand. It may cover one
+  change, a work unit or the whole project. One that outlasts a change names the kinds of work it covers and when it
+  ends, and is written in the unit's notes or `DEV-RULES.PROJECT`; it is never assumed or self-granted. Under any
+  relaxation the primary reviews the delegated diff against the task and spec, runs the checks and tests itself, and
+  keeps the gates and the commit; the builder's report is never evidence. Its harness clause counts a harness
+  subagent, a separate session of any harness, or a manual fresh-session pass as fresh context (ADR-036 carries a
+  matching amendment).
+
+  and the per-task grain should start from the standing relaxation the rule already allows, rather than from a rule
+  that admits only per-change consent; any configuration, roles or profiles stay this unit's to design.
+
+  answers of 2026-11-24 (1 to 3 at 11:02 am, 4 at 3:21 pm); routed 2026-12-01 with the Owner's approval.
+
