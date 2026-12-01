@@ -187,8 +187,8 @@ writes or reads nothing it governs. Known members:
   store arm's refusals, and the mention of `--advance-base` in the shared input schema's error message
   (`handlers/decompose.ts`).
 - **Options the store arm ignores:**
-    - `arc activate --task`, which its help calls required though the store arm ignores it and writes only
-      `Next Action` (`runStoreActivate`, `lib/work-unit/verbs/activate-deactivate-store.ts`), with the shipped lines
+    - `arc activate --task`, which its help calls required though the store arm never reads it
+      (`runStoreActivate`, `lib/work-unit/verbs/activate-deactivate-store.ts`), with the shipped lines
       that tell agents to pass it: `activate-work-unit.md`'s first-task input and command, and the quick-reference
       template's `arc activate` line;
     - `arc publish --last-completed`, which the store arm never reads, since it derives no retired task field
