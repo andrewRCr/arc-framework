@@ -10,13 +10,15 @@ import type { InboxContext } from "./types.js";
 import { errandQueueStep } from "../store/pre-flip-steps.js";
 /** One queue reference; identity is unique throughout the queue regardless of inbox. */
 export const QueueReferenceSchema = z.strictObject({ inbox: z.enum(["personal", "project"]), id: z.string().regex(/^[0-9a-f]{8}$/u) });
-/** Versioned JSON input to the whole-queue setter. */
-export const ErrandQueueSetRequestSchema = z.strictObject({ schemaVersion: z.literal(1), members: z.array(QueueReferenceSchema) });
+/** Versioned JSON input to the whole-queue setter; `expectedVersion` is the listing's `version` the members came from. */
+export const ErrandQueueSetRequestSchema = z.strictObject({ schemaVersion: z.literal(1), members: z.array(QueueReferenceSchema),
+  expectedVersion: z.string().min(1).nullable().optional() });
 /** A displayed queue reference and its rank key. */
 export const QueueMemberSchema = QueueReferenceSchema.extend({ title: z.string(), rank: z.string().min(1) });
 /** Queue listing and setter share one complete result schema. */
 export const ErrandQueueResultSchema = z.discriminatedUnion("state", [
-  z.strictObject({ schemaVersion: z.literal(1), mode: z.literal("errand-queue"), state: z.enum(["listed", "set"]), members: z.array(QueueMemberSchema) }),
+  z.strictObject({ schemaVersion: z.literal(1), mode: z.literal("errand-queue"), state: z.enum(["listed", "set"]), members: z.array(QueueMemberSchema),
+    version: z.string().min(1).nullable() }),
   z.strictObject({ schemaVersion: z.literal(1), mode: z.literal("errand-queue"), state: z.literal("refused"), code: z.string(), reason: z.string(), remedy: RemedySchema }),
 ]);
 /** One displayed list-qualified queue member. */
@@ -36,6 +38,8 @@ export async function setErrandQueue(request: unknown, context: InboxContext): P
   if (duplicate !== null) return refused(duplicate);
   const state = await readQueueState(context, "replace");
   if (state.status === "refused") return refused(state.refusal);
+  const stale = staleExpectation(parsed.data.expectedVersion, state.result.saved?.version ?? null);
+  if (stale !== null) return refused(stale);
   const titles = await referenceTitles(context);
   if (titles.status === "refused") return refused(titles.refusal);
   const rendered = renderQueueSet(state.result, parsed.data.members, titles.result);
@@ -43,7 +47,7 @@ export async function setErrandQueue(request: unknown, context: InboxContext): P
     ...(state.result.saved?.conflicts.length ? { resolves: state.result.saved.conflicts } : {}),
     expected: state.result.saved?.version ?? null, provenance: { verb: "errand-queue-set", lifecycleAction: "set" } });
   if (written.status === "refused") return refused(written.refusal);
-  return { schemaVersion: 1, mode: "errand-queue", state: "set", members: rendered.members.map(publicMember) };
+  return { schemaVersion: 1, mode: "errand-queue", state: "set", members: rendered.members.map(publicMember), version: written.result.version ?? null };
 }
 /** List the queue in rank order without changing its document.
  * @param context - Identity-bound store.
@@ -52,7 +56,8 @@ export async function setErrandQueue(request: unknown, context: InboxContext): P
 export async function listErrandQueue(context: InboxContext): Promise<ErrandQueueResult> {
   if (!context.store.capabilities.stateOffBranch) return unavailable("read");
   const state = await readQueueState(context);
-  return state.status === "refused" ? refused(state.refusal) : { schemaVersion: 1, mode: "errand-queue", state: "listed", members: state.result.members.map(publicMember) };
+  return state.status === "refused" ? refused(state.refusal) : { schemaVersion: 1, mode: "errand-queue", state: "listed",
+    members: state.result.members.map(publicMember), version: state.result.saved?.version ?? null };
 }
 
 async function referenceTitles(context: InboxContext): Promise<InboxOutcome<Map<string, string>>> {
@@ -65,6 +70,15 @@ async function referenceTitles(context: InboxContext): Promise<InboxOutcome<Map<
     for (const row of rows.result) titles.set(`${selector}:${row.id}`, row.title);
   }
   return { status: "ok", result: titles };
+}
+
+/** Refuse a replacement built from a listing another writer has since superseded, so its members are not silently lost. */
+function staleExpectation(expected: string | null | undefined, current: string | null): InboxRefusal | null {
+  if (expected === undefined || expected === current) return null;
+  return { code: "queue-changed",
+    condition: `The queue changed after the listing at version ${expected ?? "none"} was read; it is now at version ${current ?? "none"}.`,
+    remedy: { text: "Read the queue again with `arc errand queue --json`, rebuild the members from that listing, and set them with its `version` as `expectedVersion`.",
+      argv: ["arc", "errand", "queue", "--json"] } };
 }
 
 function duplicateMember(members: readonly { inbox: string; id: string }[]): InboxRefusal | null {

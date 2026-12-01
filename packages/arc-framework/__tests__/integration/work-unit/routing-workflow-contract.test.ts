@@ -240,10 +240,11 @@ describe("routing workflow contract", () => {
     expect(split).toMatch(softWrappedPattern(/remedy\s+that\s+changes\s+it[^.]*`arc reopen`[^.]*own\s+decision/u));
   });
 
-  it("builds a queue set from a fresh read and checks it afterwards", async () => {
-    const dispatch = section(await shipped(drain), "### 5. Execution transition", "```json");
-    expect(dispatch).toMatch(softWrappedPattern(/queue\s+read\s+taken\s+just\s+before\s+the\s+set[^.]*re-read\s+the\s+queue\s+after\s+it/u));
-    expect(dispatch).toMatch(softWrappedPattern(/another\s+session\s+changed\s+the\s+queue[^.]*set\s+the\s+intended\s+members\s+again/u));
+  it("guards a queue set with the version of the listing its members came from", async () => {
+    const dispatch = section(await shipped(drain), "### 5. Execution transition", "For a refused read");
+    expect(dispatch).toMatch(softWrappedPattern(/queue\s+read\s+taken\s+just\s+before\s+the\s+set[^.]*`version`\s+as\s+`expectedVersion`/u));
+    expect(dispatch).toMatch(softWrappedPattern(/`queue-changed`[^.]*another\s+session[^:]*:\s+read\s+it\s+again[^.]*keeping\s+that\s+session's\s+changes/u));
+    expect(dispatch).toContain('"expectedVersion":"<listed-version>"');
   });
 
   it("dispatches a repaired project member by its own selector and resumes the queue at its head", async () => {

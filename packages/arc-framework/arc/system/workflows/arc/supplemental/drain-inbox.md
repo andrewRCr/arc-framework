@@ -191,18 +191,18 @@ Resume from the remaining listed parts after the remedy completes the move or ma
 
 ### 5. Execution transition — committed atomics → `run-errand`
 
-Before dispatch, re-read `arc errand queue --json` and verify the affected entries when the confirmed plan changes
-the queue. Remove or update a queue reference once its confirmed change of disposition lands, including an
-interrupted change that landed before this drain and was confirmed in § 3. Drop an unverified missing reference
-only if the Owner explicitly confirms dropping it and it is still missing. Use the resulting inbox and ID if the
-entry remains queued. Write the changed queue with `arc errand queue set <file | ->`, keeping its members in order and
-appending each newly approved Errand's entry once. Build the members from a queue read taken just before the set, never
-from an earlier snapshot, and re-read the queue after it: if a member that read held is gone without an approved
-removal, or a reference the plan dropped is back, another session changed the queue in between, so set the intended
-members again and report it:
+Before dispatch, re-read `arc errand queue --json` and verify the affected entries when the confirmed plan changes the
+queue. Remove or update a queue reference once its confirmed change of disposition lands, including an interrupted
+change that landed before this drain and was confirmed in § 3. Drop an unverified missing reference only if the Owner
+explicitly confirms dropping it and it is still missing. Use the resulting inbox and ID if the entry remains queued.
+Write the changed queue with `arc errand queue set <file | ->`, keeping its members in order and appending each newly
+approved Errand's entry once. Build the members from a queue read taken just before the set and pass that listing's
+`version` as `expectedVersion`. A `queue-changed` refusal means another session changed the queue after that read: read
+it again, rebuild the members from the new listing, keeping that session's changes, and set again:
 
 ```json
-{"schemaVersion":1,"members":[{"inbox":"personal","id":"<queued-id>"},{"inbox":"personal","id":"<new-id>"}]}
+{"schemaVersion":1,"expectedVersion":"<listed-version>",
+ "members":[{"inbox":"personal","id":"<queued-id>"},{"inbox":"personal","id":"<new-id>"}]}
 ```
 
 For a refused read, follow § 1. For a refused write, surface the condition and apply the reported remedy.

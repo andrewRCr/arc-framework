@@ -110,3 +110,33 @@ it("merges independent whole-queue moves and conflicts only when both writers ch
     content: conflicted.content, resolves: conflicted.conflicts, provenance: { verb: "resolve", lifecycleAction: "edit" } }));
   expect(await resolveQueueExecutionOffer(h.context)).toMatchObject({ result: { nextOffer: { key: "personal:44444444" } } });
 });
+
+describe("Errand queue replacement against a listed version", () => {
+  it("refuses members built from a superseded listing, then accepts them rebuilt from the current one", async () => {
+    const h = createInboxHarness();
+    await h.inbox("personal", [entry("11111111", "One"), entry("22222222", "Two"), entry("33333333", "Three")].join("\n\n"));
+    const empty = await listErrandQueue(h.context);
+    expect(empty).toMatchObject({ state: "listed", members: [], version: null });
+    const first = await setErrandQueue({ ...request("11111111"), expectedVersion: null }, h.context);
+    if (first.state === "refused") throw new Error(first.reason);
+    const read = await listErrandQueue(h.context);
+    expect(read).toMatchObject({ state: "listed", version: first.version });
+    if (read.state === "refused" || read.version === null) throw new Error("Expected a listed queue version.");
+
+    const other = await setErrandQueue(request("11111111", "22222222"), h.context);
+    expect(other).toMatchObject({ state: "set", members: [{ id: "11111111" }, { id: "22222222" }] });
+    const stale = await setErrandQueue({ ...request("11111111", "33333333"), expectedVersion: read.version }, h.context);
+    expect(stale).toMatchObject({ state: "refused", code: "queue-changed",
+      remedy: { argv: ["arc", "errand", "queue", "--json"], text: expect.stringContaining("expectedVersion") } });
+    expect(await listErrandQueue(h.context)).toMatchObject({ members: [{ id: "11111111" }, { id: "22222222" }] });
+    expect(await setErrandQueue({ ...request("11111111"), expectedVersion: null }, h.context))
+      .toMatchObject({ state: "refused", code: "queue-changed" });
+
+    const reread = await listErrandQueue(h.context);
+    if (reread.state === "refused") throw new Error(reread.reason);
+    const rebuilt = [...reread.members.map(({ id }) => id), "33333333"];
+    const accepted = await setErrandQueue({ ...request(...rebuilt), expectedVersion: reread.version }, h.context);
+    expect(accepted).toMatchObject({ state: "set", members: [{ id: "11111111" }, { id: "22222222" }, { id: "33333333" }] });
+    expect(accepted.state === "set" && accepted.version !== reread.version).toBe(true);
+  });
+});
