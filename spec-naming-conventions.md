@@ -1,0 +1,649 @@
+# Spec (`detailed` · `RFC`): Naming Conventions
+
+- **Origin:** [internal]
+
+- **Purpose:** Apply ARC's decided visible terms in one behavior-preserving rename sweep. "Design unit" and "work item"
+  replace "work unit", the inboxes are laid as `INBOX.USER.md` and `INBOX.PROJECT.md`, `reference/briefs/` becomes
+  `reference/agent-briefs/`, and the `test-first` method becomes `test-sequencing`. The sweep covers the CLI, shipped
+  file and folder names, and shipped prose, and it codifies the `{TYPE}.{QUALIFIER}` file-name convention.
+
+---
+
+## Introduction / Context
+
+ARC has decided product terms it has not applied. The most visible of them should read as ARC means them by the
+portfolio deadline at the end of January 2027. Counts below are at `main` `8e7757afc8`.
+
+- **The work-item vocabulary.** The family of tracked work is the **work item**. Its two types are the **design
+  unit**, the name for what ARC now calls a "work unit", and the **errand**, which keeps its name. Today the CLI
+  carries about 730 source lines of visible text with "work unit", "work-unit" or "WU". Shipped prose carries about
+  1,100 lines per copy, and 14 shipped files are named `*-work-unit.md`.
+- **The paired-file convention.** `DEV-RULES.{ARC,PROJECT}` and `AGENT-BRIEF.{ARC,PROJECT}` already follow
+  `{TYPE}.{QUALIFIER}`. The two inboxes, laid as `USER-INBOX.md` and `ATOMIC-INBOX.md`, do not.
+- **Two smaller renames:** `reference/briefs/` → `reference/agent-briefs/`, and the `test-first` method →
+  `test-sequencing`.
+
+The timing matters. The root README, the documentation site and the prerelease are written after this sweep, so they
+are written once, in the new names. The sweep lands after four removals that delete or rewrite surfaces it would
+otherwise touch (§ Cross-cutting Considerations, Dependencies).
+
+## Goals
+
+1. Every visible term in scope reads as decided. That covers CLI help and output, shipped file and folder names,
+   shipped prose in both copies, and the root `README.md`. Names that are stored or machine-read are the exception.
+2. The inboxes are laid under the convention's names, and every existing checkout re-lays itself on its first
+   projecting command after it updates, with no manual move.
+3. The convention is codified where file naming is taught, and the vocabulary decision is recorded in ADRs.
+4. Behavior is unchanged. The full test suite passes, and no stored data is migrated.
+5. Completeness is shown. A leftover-term check over every surface class returns nothing outside a reviewed
+   allow-list.
+
+## Non-Goals
+
+_Editable in place until activation, then frozen; changes after that append: `Amended YYYY-MM-DD — <delta> — <prompt>`_
+
+- **Internal identifiers.** Code identifiers, module paths (`lib/work-unit/`), JSON keys, store kind IDs
+  (`personal/inbox`, `project-inbox/inbox`) and stored ref paths (`<person>/USER-INBOX.md.<person>`,
+  `ATOMIC-INBOX.md` in `lib/store/registry.ts`) keep their names. They rename together after the deadline.
+- **Code comments, TSDoc and test titles.** They describe identifiers and behavior that keep their names, so they keep
+  their wording until the identifiers rename. The bundle carries the comments, but no one reads it as product text.
+- **Stored and machine-read names**, even where a person can see them. A name that a stored record carries or that code
+  parses keeps its spelling until the identifier rename:
+    - the stored `Current Workflow` values `prepare-work-unit` and `integrate-work-unit`;
+    - `verify-work-unit`, which `workflowFor` in `lib/locus/subject-meta.ts` derives and recovery seeds record;
+    - the personal inbox's `## Work Unit` section, its `arc route --section "Work Unit"` operand, and the section names
+      routing receipts store;
+    - the `WU_Target` field;
+    - the schema IDs `current-wu-reconcile` and `session-work-unit-state`, and JSON values such as `release-work-unit`;
+    - `arc review status --work-unit`, whose exact command text stored integration boundaries validate
+      (`ContinueHostedReviewActionSchema` in `scripts/review-gate/policy/integration-boundary-locus-shared.ts`);
+    - every literal with no whitespace that code compares: kind discriminants such as `work-unit-artifact`, refusal
+      and error codes such as `work-unit-name-taken`, and flags.
+- **Why they wait.** Renaming those names would need a rewrite of open records that no verb performs. A hand edit of
+  `Current Workflow` is refused (`checkMetaVerbOwnedField`), and this unit is itself at `integrate-work-unit` when it
+  lands. The inbox section has a second reason. Every checkout's build writes the one shared personal inbox record, so
+  a checkout on an older build would keep filing captures under `## Work Unit` after landing. The renamed parsers
+  (`destinationSection`, `appendEntry`, `splitEntryList`) would not list those captures, and a past version read under
+  the new grammar would lose its entries.
+- **Internal-dev prose:**
+    - ADR bodies, project strategies, this repository's own filled-in configurable files, and backlog and active
+      records keep their wording. Only a renamed path or name they cite is updated, so it still resolves (§ 7).
+    - Archived records under `.arc/completed/` and the dated analyses and research under `reference/supplemental/`
+      keep their text, citations included. They record what was true when they were written.
+    - ADR file names stay.
+- **`docs/`**, which stays stale until its own rewrite before 1.0 and is then written in the new names.
+- **Style conventions:**
+    - italics;
+    - H1 policy beyond the renamed files;
+    - lowercase defined terms;
+    - commit-message and footer conventions;
+    - the evaluate-only renames `Owner` → `DRI`, `housekeep` → `housekeeping` and "specification".
+- **The frontmatter `type` and file-name-prefix question.**
+- **Names that stay:**
+    - `WORKING-MEMORY.md`;
+    - `override-mode: extend`;
+    - the `arc user open|close <wu-name>` verbs, which are removed before this lands;
+    - `ROADMAP` and `STATUS.USER`, which are not renamed.
+- **New mechanism.** There are no aliases, no migration readers, and no shipped guard against the old terms. The one
+  addition is the layout version (§ 6).
+
+## Proposed Design
+
+### 1. The vocabulary and its per-occurrence rule
+
+**Terms.** "Work unit" → **"design unit"**. The family is **"work item"**, user-facing as well as internal.
+**"Errand"** stays and names both the thing and the process ("run it as an errand"). `DU`, like `WU`, is internal
+shorthand only; user-facing surfaces spell "design unit" out. The sweep adds that rule to `DEV-RULES.PROJECT`
+§ Documentation Standards.
+
+**The rule, applied occurrence by occurrence:**
+
+- "work unit" meaning the heavier type → "design unit"; meaning either type → "work item".
+- `WU` on a user-facing surface → "design unit", or "work item" where it means either type. Shipped prose and CLI
+  output are user-facing.
+- A file or folder name follows its own rename, as in `integrate-design-unit.md`.
+- A stored or machine-read name stays (§ Non-Goals).
+
+**Definitions** in `AGENT-BRIEF.ARC` § Vocabulary:
+
+- the "Work unit (WU)" entry becomes "Design unit";
+- a "Work item" entry names the family;
+- the errand entry reads "An errand is a standalone task: one self-evident concern that needs no written design".
+  "Written" keeps the definition from implying that any design discussion makes a concern a design unit.
+
+**Existing uses of the new terms come first.** In shipped prose (package copy) "work item" appears on 19 lines in 11
+files. Most uses already mean the family and stay. These generic uses are reworded so they do not read as the new
+term:
+
+- `DEV-RULES.ARC` § Context quality, "Complete the current work item";
+- `session-loop.md`, "current work item";
+- `02_define-project.template.md`, "dependencies between work items";
+- `deactivate-work-unit.md`, "move the work item back" (a tracker's entry);
+- `strategy-planning-module.md`, the "New work item" diagram label, which means a discovered concern not yet routed.
+
+"Azure DevOps Work Items" in `03_configure-external-integration.md` is a product name and stays. "Design units" occurs
+once, in `decompose-work-unit.md`, for the parts of a source document a decomposition cut allocates; it is reworded.
+The CLI's existing "work item" text (69 source lines) already means the family.
+
+### 2. What renames
+
+**2.1 CLI help and output.** Every string or template literal in `packages/arc-framework/src/` (outside
+`__tests__/`) that contains whitespace and an old term is visible text. That is 746 literals on about 730 lines in
+255 files. They cover help and option text, log and prompt output, error and refusal messages, remedy text, and schema
+descriptions. Each follows § 1, except the stored command text and section names § Non-Goals keeps. A literal with no
+whitespace is a code, kind, flag, key or path: it stays unless it is a laid path or file name § 2.4 renames. The
+leftover-term check scans literals the same way (§ 10).
+
+**2.2 CLI group.**
+
+- **The rename:** `arc wu reconcile [slug]` → `arc design-unit reconcile [slug]`, described as "Current design-unit
+  operations". It sits beside `arc cohort` and reads without ARC knowledge. Its command-input schema ID derives from the
+  command path (`commandInputSchemaId` in `lib/command-input/registry.ts`), becomes
+  `command-design-unit-reconcile-input`, and nothing stores it.
+- **Sites:**
+    - the command and help: `cli.ts`, `lib/cli-help-summaries.ts`, `lib/cli-help-content.ts`,
+      `command-input-infrastructure-policies.ts`, and `handlers/reconcile.ts`;
+    - the argv and text that emit it: `lib/session-init/current-wu-reconcile.ts`, `handlers/lifecycle.ts`,
+      `handlers/start.ts` and `lib/decompose/check-written-edges.ts`;
+    - `integrate-work-unit.md` and `resume-work-unit.md` in both copies;
+    - 29 test files.
+- **Machine-read names stay:** the session-envelope slot `current-wu-reconcile` and its schema. No stored schema pins
+  the `wu` argv.
+
+**2.3 Files and folders.** Each rename applies in both copies.
+
+| Current                                                            | Renamed                                                  |
+| ------------------------------------------------------------------ | -------------------------------------------------------- |
+| `reference/templates/arc/work-unit/` (7 files)                     | `reference/templates/arc/design-unit/`                   |
+| `system/workflows/arc/work-unit-lifecycle/` (13 files)             | `system/workflows/arc/design-unit-lifecycle/`            |
+| The 12 lifecycle workflows `*-work-unit.md` in that folder¹        | `*-design-unit.md`                                       |
+| `system/methods/classify-work-unit.md`                             | `system/methods/classify-design-unit.md`                 |
+| `system/workflows/arc/supplemental/clean-work-unit.md`             | `…/clean-design-unit.md`                                 |
+| `reference/briefs/` (4 files)                                      | `reference/agent-briefs/`                                |
+| `system/methods/test-first.md`                                     | `system/methods/test-sequencing.md`                      |
+| `templates/user/USER-INBOX.md` (package only)                      | `templates/user/INBOX.USER.md`                           |
+
+¹ `activate`, `archive`, `deactivate`, `decompose`, `integrate`, `park`, `prepare`, `promote`, `reopen`, `resume`,
+`verify`, and `planning/init`.
+
+`in-flight-scope-check.md` moves with its folder and keeps its name. `init-recipe.json` holds 23 entries naming these
+paths; each is rewritten to the new path. Four moved files have no recipe entry and gain none, since the sweep leaves
+what ARC installs unchanged: `park-`, `promote-` and `reopen-work-unit.md`, and `template-cohort.md`. Moved methods
+take their new basename as `name:`, and their `## <name>.override` and `## <name>.default` headings follow it.
+
+**2.4 Path and name literals in source.**
+
+- **Load a renamed workflow by path:** `lib/load-set/projection.ts`, `lib/recover/audit.ts`,
+  `lib/recover/integration-correction.ts` and `commands/agenda/cold-start.ts`.
+- **Name a moved template:**
+    - `handlers/decompose-store.ts` reads `template-cohort.md` by path when decomposition scaffolds a cohort;
+    - `lib/markdown/descriptor-worktree.ts` names `template-tasks.md`.
+- **Name the briefs folder:** `lib/load-set/projection.ts`, `commands/agenda/reads.ts`, `commands/init.ts` and
+  `lib/classification.ts`.
+- **`test-first`:** `lib/classification.ts` (`CONFIGURABLE_FILES`).
+- **Stay:** the stored `Current Workflow` values and the comparisons that read them (`commands/status/schema.ts`,
+  `commands/active/status.ts`, `lib/active/current-workflow-consistency.ts`).
+
+The sweep finds every site by the patterns in § 10, not by this list.
+
+### 3. The inbox files
+
+The rename changes laid names only.
+
+| Laid path (current)                  | Renamed                              | H1                                   |
+| ------------------------------------ | ------------------------------------ | ------------------------------------ |
+| `.arc/user/<identity>/USER-INBOX.md` | `.arc/user/<identity>/INBOX.USER.md` | `# User Inbox` (unchanged)           |
+| `.arc/backlog/ATOMIC-INBOX.md`       | `.arc/backlog/INBOX.PROJECT.md`      | `# Atomic Inbox` → `# Project Inbox` |
+
+**Where a laid name lives.** A laid inbox name resolves in one place, `projectInbox` in `lib/layout/projection.ts`.
+The reverse lookup is `identifyArcFileAddress` and `userFiles` in `lib/layout/file-identification.ts`. The other
+literals that name a laid file change with them:
+
+- seeding in `lib/setup.ts`;
+- `lib/view-artifact.ts`;
+- the display path in `handlers/status.ts`;
+- the selection glob in `lib/markdown/selection.ts`;
+- `isMarkdownPathExcluded` in `lib/markdown/authority.ts`;
+- the base-name check in `lib/user-sync/parser.ts` and `commands/user/drift.ts`, where they survive the notes
+  removal.
+
+The stored ref paths in `lib/store/registry.ts` keep their spelling, so each rename changes atomically with its
+literals and needs no resolver indirection.
+
+**Configuration that excludes the personal inbox** must exclude `INBOX.USER.md` instead:
+
+- `.markdownlint-cli2.jsonc`;
+- the six exclusions in `.arc/system/arc-checks.yml`;
+- `isMarkdownPathExcluded`.
+
+The `surface-names` lint ratchet keeps laid surface names inside the layout resolver (`SURFACE_NAME` in
+`packages/arc-framework/eslint/architecture-imports.ts`). It gains `INBOX\.USER` and `INBOX\.PROJECT`. It keeps the old
+spellings while the stored ref paths carry them, so per-file suppression counts hold where a literal is renamed in
+place.
+
+**Visible text** that names the inbox by file name follows the rename. Examples are the `USER-INBOX` error and help
+text in `lib/user-sync/inbox-writer.ts`, `commands/user/inbox-mutation.ts`, `handlers/user.ts`, `handlers/errand.ts`
+and `cli.ts`, and the tree in `user/README.md`.
+
+**The seed template and the strategy heading.** The seed template keeps `# User Inbox`. Its opening note's pointer,
+`strategy-session-operations.md` § USER-INBOX, follows that heading's rename to § INBOX.USER, as does the same pointer
+in the `arc-inbox` skill.
+
+**The project inbox H1.** The project inbox has no seed template; `# Atomic Inbox` is the H1 of this repository's
+stored project inbox and of the store tests' fixtures. The H1 is replaced where one exists. A project inbox created by
+its first route starts at its section heading (`appendEntry` in `lib/inbox/entry-text.ts`), as now. H1s stay Title
+Case: filename-style capitals would depart from standard heading style for no reader gain.
+
+### 4. The small renames
+
+**`reference/briefs/` → `reference/agent-briefs/`**, in both copies, the recipe, the source literals in § 2.4, the
+`arc-setup` skill, `verify-integrity.sh` in both copies (four paths each), and the briefs selector in
+`.arc/system/arc-checks.yml`.
+
+**`test-first` method → `test-sequencing`.** Only the method's own name changes. The testing approach and the
+task-list marker keep the word. `` Build `test-first` (one behavior at a time): ``, "If unsure, default to
+test-first", "Test-First Task Structure" and the "Test-first assessment" heading all stay.
+
+Package-copy occurrences that name the method, each mirrored, total 21 lines:
+
+- `test-first.md`: its `name:`, H1, `.override` and `.default` headings;
+- `testing-standards.md`: its method list and link;
+- `methods/README.md`: two table rows;
+- `DEV-RULES.ARC`: the § Test-first assessment link, the two method-name examples in § No meta-project references, and
+  its link definition;
+- `generate-tasks.template.md`: its `arc.methods` entry, the method-name pointer, the link and its definition;
+- `strategy-task-list-formatting.md`: the method link, "overridden test-first to test-after" (the method's override)
+  and the link definition;
+- `strategy-session-operations.md` and `strategy-configurability-architecture.md`: one method-name mention each.
+
+The other 22 occurrences name the approach or the marker. Beyond prose, `CONFIGURABLE_FILES`, the recipe, the install
+manifest and the `arc-checks.yml` selector follow.
+
+**`override-mode: extend` stays.** The rename's one reason was a collision with ARC's Extensions, which have been
+retired while method overrides stay. Renaming it would make the method parser (`lib/frontmatter/method.ts`) refuse
+every installation's existing `extend` overrides, for no reader gain.
+
+### 5. The convention
+
+`strategy-file-classification.md` § ALL-CAPS vs. lowercase codifies the convention:
+
+- **The rule.** A file that belongs to a family is named `{TYPE}.{QUALIFIER}`. Members share a TYPE because they serve
+  the same role, such as rules, a brief or an inbox, and differ in what they cover, which the qualifier names.
+- **The qualifier** is one of three:
+    - a scope from the ladder `ARC` ⊃ `PROJECT` ⊃ `USER` ⊃ `SESSION`;
+    - an audience, as in `AGENT-BRIEF.CONTRIBUTOR`;
+    - a subject domain, as in `DEV-RULES.FRONTEND`, which the strategy's `DEV-RULES.{DOMAIN}.md` rule already
+      prescribes and `classifyPath` in `scripts/validate-frontmatter.ts` recognizes.
+- **No qualifier:**
+    - for a file with no sibling, such as `QUICK-REFERENCE.md` and `WORKING-MEMORY.md`;
+    - for a file whose folder names its subject: a folder's `README.md`, or a skill's `SKILL.md`, which `generateSkills`
+      in `lib/skills/generation.ts` emits under each skill's folder.
+- **How a file is updated is not part of its name.** `AGENT-BRIEF.ARC` is framework-managed and `AGENT-BRIEF.PROJECT`
+  configurable under one TYPE (`lib/classification.ts`).
+- **The sibling names the axis.** `.PROJECT` contrasts with `ARC` in `DEV-RULES.PROJECT` and with `USER` in
+  `INBOX.PROJECT`.
+- **Explorer sort is a naming criterion.** Choose a new TYPE with its sort position in mind, so that, for example, the
+  two inboxes sort together, inbox first.
+
+### 6. The layout version
+
+The projection removes a record's old laid file only when that record changes (`removeRelocatedEntries` in
+`lib/store/projection/refresh-plan.ts`). A settled checkout would therefore keep `USER-INBOX.md`, and edits to it would
+no longer be recognized as the inbox. Reprojection already performs the whole move:
+
+- it lays each record at its desired path;
+- it retires indexed paths no longer desired;
+- it holds back any file with unsaved edits.
+
+Those steps are `reprojectProjectionRoot`, `planProjectionSelection` and `removeObsoleteProjectionPaths`. Reprojection
+runs when the settings an index was projected under differ from the checkout's (`needsProjectionReprojection` in
+`lib/store/projection/settings.ts`, a deep comparison).
+
+**The form:**
+
+- `lib/layout/projection.ts` exports `ARC_LAYOUT_VERSION`, a positive integer, set to `1` by this change.
+- `projectionSettings` always emits it as `layoutVersion`.
+- `ProjectedUnderSchema` in `lib/store/projection/index-schema.ts` declares
+  `layoutVersion: z.number().int().positive().optional()`.
+- Any later change to a laid path increments the constant in the same change, and every checkout re-lays itself the
+  same way.
+
+**Why optional, and how an index is read.** Indexes written before this change have no `layoutVersion`, and the type
+must say so. The persisted header is not schema-checked on read: `decodeHeader` in
+`lib/store/projection/index-file.ts` checks only that `projectedUnder` is an object (`headerFields`). An index without
+the field therefore stays usable. Its settings differ from the checkout's, so the first command that runs projection
+reprojects the checkout under the new names.
+
+The index format (`PROJECTION_INDEX_FORMAT`) is not changed. A header with another format reads as unusable
+(`other-format`), which rebuilds the checkout from no index (`materializeProjectionRoot` with `index: null`). That path
+holds every old file back as ownerless and withheld until someone deletes it.
+
+**Checkouts on different builds:**
+
+- **An older build in a checkout whose index has `layoutVersion`** sees different settings and re-lays that checkout
+  under its own names. This is correct for that build, and the new build re-lays it again after the update.
+- **Fan-out between checkouts on different builds skips the mismatched checkout.** `eligibleTarget` in
+  `lib/store/projection/fan-out.ts` refuses a checkout that was not spawned and whose recorded settings differ from the
+  expected ones. That checkout refreshes itself on its own next command, so no checkout is rebuilt from no index or has
+  files withheld for this reason.
+
+**What reprojection reaches:**
+
+- existing active records and the current identity's personal files;
+- not completed records, which are not selected;
+- not another identity's files, which wait until that identity runs a command.
+
+A command run with `--skip-projection` starts no projection (`engine.ts`). An index unusable for another reason takes
+the existing rebuild path, and its old inbox file is deleted by hand once saved. Re-laying adds one landing step: save
+before updating, so no unsaved edit is held back at the old path.
+
+### 7. Records outside the source
+
+**Edit rights decide what the sweep can change.**
+
+- **Writable from any checkout:** a backlog design unit in Planning, its task list included (`workUnitRights` in
+  `lib/store/projection/rights.ts`).
+- **Writable only from the unit's own checkout:** an active design unit's meta and task list (`checkoutRights`).
+
+**Records rewritten at landing.** This repository has two shared records that carry a renamed value:
+
+- the project inbox's H1;
+- the personal inbox's opening-note pointer to § INBOX.USER.
+
+The entry parser keeps that note verbatim without reading it (`parseEntryList` decodes only entries), so capture and
+listing on an older build are unaffected. A reader there briefly sees a pointer to § INBOX.USER while that checkout's
+strategy copy still says § USER-INBOX; this was accepted. Open metas need nothing, and the personal inbox's sections
+keep their names.
+
+**References in internal-dev records.** A renamed path or name is updated wherever the sweep can edit it, so it still
+resolves:
+
+- the ADRs (44 lines in 11 files at `8e7757afc8`);
+- the project strategies;
+- `QUICK-REFERENCE.md`, `TECHNICAL-OVERVIEW.md`, `PROJECT-PRD.md`, and this repository's `AGENT-BRIEF.PROJECT` and
+  `DEV-RULES.PROJECT`;
+- backlog records and the active records the sweep can write.
+
+**ADR-022.** Its § Coordination names this unit by its earlier slug, `doc-naming-convention`, and assigns it
+`WORKING-MEMORY → MEMORY.USER`. The sweep corrects the slug as an editorial fix. It adds a dated amendment recording
+that `WORKING-MEMORY.md` kept its name, pointing to the new ADR.
+
+**This repository's install manifest.** In `.arc/system/.internal/manifest.json`, the 23 keys naming moved files take
+their new paths. `framework-sync.test.ts` holds those keys to the recipe's output paths. If a key were left at its old
+path, a later `arc update` would treat a moved, customized file as an addition onto an occupied path
+(`findOccupiedPaths` in `lib/manifest/occupied.ts`).
+
+### 8. Existing installations and sessions across the update
+
+**`arc update`** treats a renamed file as a removal and an addition (`buildChangePlan` in `lib/manifest/plan.ts`). It
+keeps a customized Configurable file at its old path for review and installs the default at the new one
+(`lib/manifest/apply.ts`). Three renamed files are Configurable: `AGENT-BRIEF.PROJECT`, `classify-work-unit.md` and
+`test-first.md` (`CONFIGURABLE_FILES`).
+
+Another installation, when it updates, makes these changes by hand, and as development state:
+
+- it moves its customized content to the new paths;
+- it sets the moved methods' `name:` to their new basenames;
+- it updates every reference in its own content to a renamed path or method, in files that move and files that do not:
+    - `arc.methods` entries, `related:` lists and links;
+    - documents copied from a starter template, such as `template-contributing.md`, which names the contributor
+      brief's path;
+    - check selectors in its `arc-checks.yml`;
+    - the pointer in its personal inbox's opening note.
+
+**Sessions across the update.** A compaction seed records the session's load set, including brief and workflow paths
+the sweep renames (`lib/compaction-seed/emitter.ts`). Recovery stops on load-set drift against it
+(`lib/recover/audit.ts`). Checkouts update between sessions. A session whose seed predates the update starts fresh
+rather than recovering.
+
+**Task lists' verification pointer.** Every task list ends with a task naming `verify-work-unit.md` (`generate-tasks`
+and `template-tasks.md`). The sweep updates that line in every list it can edit. An active unit's list it cannot edit
+(§ 7), so the landing notice names each active unit whose list still points at `verify-work-unit.md`. Each owning
+session updates that line in its first session after updating. The leftover-term check produces that list (§ 10), and
+the landing notice is written from it at integration.
+
+### 9. Segments and order
+
+Three replication segments. Each closes when its enumerated surface is exhausted and batch-verified with its own
+feedback passing. Each changes the tests that pin its surface, so no segment waits on another for green checks.
+
+1. **The CLI:**
+    - visible text (§ 2.1);
+    - the CLI group (§ 2.2);
+    - the inbox's visible text (§ 3);
+    - the tests that pin them, such as the session probe's `arc wu reconcile` argv.
+2. **File and folder names:**
+    - the renames in § 2.3;
+    - their source literals (§ 2.4) and laid inbox names (§ 3);
+    - recipe and manifest entries, lint and check configuration, skills and scripts;
+    - every reference to a renamed path in shipped and internal-dev records (§ 7);
+    - the layout version (§ 6);
+    - the tests that pin them, such as the end-to-end test that opens `USER-INBOX.md`.
+3. **Shipped prose in both copies:**
+    - the vocabulary substitutions (§ 1);
+    - the `test-first` method references (§ 4);
+    - the convention codification (§ 5);
+    - `DEV-RULES.PROJECT`'s spelled-out rule;
+    - the two root `README.md` occurrences;
+    - the ADR deliverables (§ 11).
+
+Task generation re-enumerates each segment's surface from the § 10 patterns once the four removals have landed. The
+counts here are at `8e7757afc8`, before those removals.
+
+### 10. Verification: the leftover-term check
+
+The check is a one-off script kept with this unit's records and run at verification. It does not ship and is not
+committed. Its output is recorded in the verification commit body. Its terms, surfaces and allow-list are fixed here.
+
+**Old terms.**
+
+- **Vocabulary:** `work unit(s)` and `work-unit(s)` in any case, and `WU(s)` as a word.
+- **Paths and names:**
+    - `USER-INBOX`, `ATOMIC-INBOX`;
+    - `reference/briefs`;
+    - `work-unit-lifecycle`, `templates/arc/work-unit`;
+    - `*-work-unit.md`, `classify-work-unit`, `clean-work-unit`;
+    - `test-first` in its method sense;
+    - `arc wu`.
+
+**Surfaces and method.**
+
+- **Source** (`packages/arc-framework/src/`, outside `__tests__/`): string and template literals found through the
+  TypeScript compiler API, import specifiers excluded. Literals containing whitespace are checked for every old term.
+  Literals without whitespace are checked for the path and name terms only. Comments are not scanned.
+- **Shipped files** in both copies:
+    - prose and templates: `packages/arc-framework/arc/`, `packages/arc-framework/templates/`, and their `.arc/`
+      mirror;
+    - skills under `system/.internal/skills/`;
+    - scripts;
+    - `init-recipe.json`;
+    - the root `README.md`.
+
+  These are scanned as lines for every old term.
+- **Configuration:** `.markdownlint-cli2.jsonc`, `.arc/system/arc-checks.yml`, `eslint/architecture-imports.ts` and the
+  install manifest, scanned for the path and name terms.
+- **Tests and internal-dev records:** `__tests__/` and the records § 7 lists, scanned for the path and name terms only.
+  The suite proves that tests pinning visible text were updated. Test titles and comments keep their wording.
+
+**The allow-list.** Each entry names its sense, and the whole list is reviewed with the change.
+
+- Internal identifiers and module paths (§ Non-Goals).
+- The stored and machine-read names § Non-Goals lists, including whitespace-free codes and kinds, the stored ref paths
+  in `lib/store/registry.ts`, and the old spellings `SURFACE_NAME` keeps.
+- `test-first` where it names the approach or the task-list marker (§ 4).
+- Tests that deliberately use an old name, such as a fixture asserting that `USER-INBOX.md` is no longer recognized.
+- Dormant code that a later removal deletes and that the sweep leaves unrenamed: the `ROADMAP` render arms and the
+  migration removing leftover `STATUS.USER.md` files, if still present. The store's live refusal of a personal record
+  named `STATUS.USER.md` (`path-admission.ts`) and the projection's exclusion of that derived file stay unchanged.
+- `packages/arc-framework/audits/`, whose manifest names old spellings as search patterns.
+
+**Separate output.** The check lists the active units whose task lists still point at `verify-work-unit.md` (§ 8).
+
+### 11. ADR dispositions and deliverables
+
+The work delivers three ADR changes:
+
+- a **new ADR** for the `{TYPE}.{QUALIFIER}` convention, taking the next free number at activation;
+- an **amendment to ADR-021**;
+- a Tier 1 correction and a Tier 2 amendment to **ADR-022** (§ 7).
+
+Each decision's disposition:
+
+- **The work-item vocabulary and its reach** (terms, CLI group, file and folder names, and the stored names that
+  wait): **amendment** to ADR-021, which chose "errand" and deferred the wrapper rename to a clearly superior,
+  collision-free term.
+- **The `{TYPE}.{QUALIFIER}` convention**, with the inbox renames, the kept `WORKING-MEMORY.md` and explorer sort:
+  **new ADR**. Alternatives were weighed, and a later reader will ask why `WORKING-MEMORY.md` sits outside the pattern.
+- **ADR-022's earlier slug and its `MEMORY.USER` assignment:** a Tier 1 correction plus a Tier 2 amendment to
+  ADR-022, which stays rename-agnostic.
+- **The small renames, and keeping `extend`:** **none**. They are tactical naming choices, and no contract changes.
+- **No stored-data migration, the in-place record rewrites, the hand move for installations, and the owning sessions'
+  task-list update:** **none**. They apply the pre-release compatibility posture in `DEV-RULES.PROJECT` and meet none
+  of the five criteria.
+- **Stored and machine-read names wait for the identifier rename:** **none**. The choice is temporary, and the ADR-021
+  amendment states the reach it bounds.
+- **The leftover-term check as unshipped evidence, Title Case H1s, and comments and test titles keeping their
+  wording:** **none**. They are tactical choices.
+- **The layout version in the projection settings:** **none**. It is obvious from the code: one more setting the
+  existing reprojection compares.
+- **One unit, the deferred style entries, and identifiers after the deadline:** **none**. They are planning and
+  sequencing decisions that change no system structure.
+
+**The ADR-021 amendment** records "design unit", the rejected alternatives and the reach. The rejected alternatives
+are:
+
+- reach (a), prose only;
+- a top-level `arc reconcile`;
+- migrating stored names now.
+
+### 12. Boundary decision
+
+**Stays one design unit.** This was decided by the Owner when the draft was settled, and re-confirmed when this spec's
+inventory raised the counts.
+
+The forecast change set is about 10,600–12,600 changed lines (5,300–6,300 edited). That is past this project's
+10,000-line review mark, so holding it whole needs a recorded reason that one review can hold it:
+
+- **It is one concern, the visible names.** Its parts often touch the same files: the file renames move the prose the
+  vocabulary sweep edits. A split would repeat planning, review and landing over those files. Between landings, `main`
+  would say "design unit" on one surface and "work unit" on the next.
+- **The mechanical renames are shown complete by the leftover-term check and the tests.** They are the paths, file
+  names and literals.
+- **The judgment substitutions are a bounded read.** They are about 1,800 lines: about 730 CLI lines and about 1,100
+  shipped-prose lines per copy, where "work unit" or `WU` becomes "design unit" or "work item". No check can tell a
+  wrong choice from a right one, so they are reviewed occurrence by occurrence. The CLI and prose segments review as
+  separate chunks.
+
+The decision returns to the Owner if this spec reaches about 1,500 lines of its own text, or the task list about
+1,000 lines or more than six phases.
+
+## Alternatives & Rationale
+
+- **Reach (a), prose only.** Rejected. It would leave `arc --help` printing "work unit" beside workflow files named
+  `integrate-work-unit.md`.
+- **A top-level `arc reconcile`.** Rejected. Beside `arc delivery reconcile` it no longer says what it reconciles.
+- **Renaming stored and machine-read names now.** Rejected. Open records would need a rewrite no verb performs, and
+  checkouts on older builds would file captures where the renamed parsers cannot list them (§ Non-Goals).
+- **`MEMORY.USER` or a bare `MEMORY.md` for working memory.** Rejected:
+    - the convention covers paired files, and no `MEMORY.PROJECT` exists;
+    - matching `INBOX.USER`, or "working" reading as transient, does not pay for about 550 edited lines;
+    - Claude Code names its own memory index `MEMORY.md`.
+- **`NOTES.SESSION`, `STATUS.PROJECT`, `STATUS.USER`.** Dropped:
+    - session notes now live in each meta's `## Session Context`;
+    - the derived views are never stored; they are `arc status --project` and `--user`.
+- **`override-mode: augment`.** Dropped. Its only reason went with the retired Extensions (§ 4).
+- **Splitting the vocabulary, or the CLI text, into its own unit.** Rejected (§ 12).
+- **Folding in the deferred style entries.** Rejected. It would roughly double the sweep, add undecided items, and
+  remove the reason one review can hold the change.
+- **Re-laying checkouts:**
+    - **A manual move at landing.** Replaced by the layout version, which needs no step from each checkout's owner.
+    - **A required settings field or a new index format.** Rejected. A new format sends every checkout through the
+      rebuild that withholds old files (§ 6). A required field would misstate the type of every index written before
+      this change.
+    - **Restoring deleted files.** Rejected, since it leaves the old ones live.
+    - **Discarding the index.** Rejected, since it loses what the index records.
+- **Resolver indirection for the inbox names.** Not needed. The stored ref paths do not change, so each laid name
+  changes atomically with its literals.
+- **The repository's coupling audit (`npm run audit:coupling`) as the leftover-term check.** Rejected. It classifies a
+  whole-repository corpus for a different question, at far greater cost. A literal scan plus a line scan with a
+  reviewed allow-list gives the evidence verification needs.
+- **Filename-style H1s (`# INBOX.USER`).** Rejected. They depart from standard heading style for no reader gain.
+
+## Cross-cutting Considerations
+
+### Testing
+
+Each segment changes the tests that pin its surface and keeps the suite green at its close. The full suite passing
+with behavior unchanged is part of the success signal. The layout version gets its own unit tests:
+
+- an index without `layoutVersion` reprojects;
+- an index with the current version does not;
+- a reprojection under the new version lays `INBOX.USER.md` and retires `USER-INBOX.md`, holding back a file with
+  unsaved edits;
+- fan-out skips a checkout whose recorded `layoutVersion` differs.
+
+`framework-sync.test.ts` holds the manifest to the recipe. Platform-sensitive surfaces (paths, file renames) take the
+project's phase-close portability runs.
+
+### Migration and rollout
+
+There is no stored-data migration. Rollout:
+
+- **At landing:**
+    - the two shared records are rewritten in place (§ 7);
+    - the landing notice names the active units whose task list still points at `verify-work-unit.md` (§ 8);
+    - each checkout's owner saves before updating.
+- **After updating:** each checkout re-lays its inbox records on its first projecting command (§ 6).
+- **Other installations:** they follow § 8 by hand. Today only this repository's checkouts are on the store;
+  CineXplorer's move onto it is sequenced against this landing.
+
+### User-facing impact
+
+People see new words, a renamed CLI group and renamed files. Their behavior does not change:
+
+- `arc wu reconcile` is gone, with no alias;
+- `arc design-unit reconcile` replaces it with identical options and output;
+- people and scripts that open `USER-INBOX.md` or `ATOMIC-INBOX.md` by path must use the new names after updating.
+
+### Dependencies
+
+The sweep lands after four removals. Each is an expected contract with an availability condition: when its change has
+landed on `main`.
+
+- **Tracked-state removal:** removes surfaces that read as live once state left the branch, including the
+  `arc user open|close` verbs.
+- **Notes removal:** removes the Git-notes layer for personal state, including `commands/user/drift.ts` and part of
+  `lib/user-sync/parser.ts`. It keeps the inbox writer and mutation commands.
+- **Decompose removal:** removes repository-backed decomposition and keeps store decomposition, its workflow and
+  `handlers/decompose-store.ts`.
+- **Documentation update:** rewrites the strategies and ADRs that still teach tracked state.
+
+The README and documentation-site work follows this sweep. The projected-inbox posture and the inbox's shared model
+stay as they are; only the inbox's surface name changes here.
+
+### Security and privacy
+
+None. No trust boundary, permission or data flow changes.
+
+## Success Criteria
+
+1. `arc --help` and every in-scope command's help and output read "design unit" or "work item" where they read "work
+   unit". The exceptions are the stored and machine-read names § Non-Goals keeps. `arc design-unit reconcile` exists,
+   and `arc wu` does not.
+2. Every file and folder in § 2.3 exists at its new path in both copies, and none exists at its old path.
+   `init-recipe.json` and the install manifest name only the new paths, and `framework-sync.test.ts` passes.
+3. After updating, the first command that runs projection in a checkout with a usable index lays the current identity's
+   personal inbox as `INBOX.USER.md` and the project inbox as `INBOX.PROJECT.md`, and retires their old files.
+4. An index whose `layoutVersion` differs from the build's is never rebuilt from no index on that account.
+5. `strategy-file-classification.md` states the `{TYPE}.{QUALIFIER}` rule with its no-qualifier cases and explorer
+   sort. The new ADR, the ADR-021 amendment and the ADR-022 correction and amendment are present.
+6. The leftover-term check returns nothing outside its allow-list, and its output is recorded with verification.
+7. The full test suite passes with behavior unchanged, and the declared quality gates pass.
+
+## Open Questions
+
+None.
+
+## Amendments
+
+None yet.
