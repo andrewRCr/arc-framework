@@ -332,10 +332,9 @@ whose value is not one of its key's values fails too: an `==` test on it never h
 matrix take fixed values: a fixed `project_name`, and `tools`, which changes nothing under `.arc/`. A free-text answer
 such as the project name is substituted as given, so Markdown syntax a project writes into it, such as a link, a code
 span, or a line break, is the project's own text, which its own commit checks judge like any other edit; the guarantee
-covers the links the package's content carries. The fixed `project_name` is a sample that no package Markdown source
-contains, verbatim or as a heading anchor, in any letter case; it holds `(`, a regular-expression metacharacter the
-hook's `grep -E` cannot match literally, and no space, and the check asserts its absence. A package link whose
-resolution depends on the name therefore fails the audit (§ 5.3).
+covers the links the package's content carries. The fixed `project_name` is a sample holding `(`, a regular-expression
+metacharacter the hook's `grep -E` cannot match literally, and no space; § 5.3 lists what the check refuses where the
+name could decide whether a package link resolves.
 
 The CLI does not read the table's prompts: it accepts answers through its own input schema (`InitCommandInputSchema`,
 `commands/init-input.ts`) and maps them to config keys with `buildConfigMap`. A parity test holds the two together. It
@@ -374,10 +373,11 @@ therefore runs a pass of its own beside `auditLinks`, outside it, so the reposit
   pass refuses such a label, and requires every other label to equal its definition's label byte for byte: case folding
   depends on the hook's locale (a Turkish locale does not pair `I` with `i`), while identical text matches in every
   locale.
-- **Name-dependent links.** A `{{TOKEN}}` placeholder inside a link, image, or definition target in a package Markdown
-  source is refused. Under § 5.1's sample, a token in a reference label renders a metacharacter and is refused, and a
-  fragment written for a heading or HTML anchor that carries a token matches nothing, since that anchor renders from the
-  sample. A refusal whose label or anchor holds the sample names the token and its remedy.
+- **Name-dependent links.** In a package Markdown source, the check refuses a `{{TOKEN}}` placeholder inside a link,
+  image, or definition target, and one between `<` and the next `>` on its line, where a name could form an HTML tag
+  or open an HTML block that swallows the Markdown after it. Under § 5.1's sample, a token in a reference label renders
+  a metacharacter and is refused. A link whose fragment, decoded as `auditLinks` decodes it, resolves to an anchor that
+  a heading or HTML anchor carrying a token produces is refused. Each refusal names the token and its remedy.
 - **Same-file anchors.** A target that is only a `#fragment` names a heading in its own file. `auditLinks` and the hook
   both skip it, yet an `arc:if` block can drop the heading it names. The pass checks each such target against that
   output's own heading anchors, taking targets from both the Markdown parse's links, images, and definitions and the
@@ -421,10 +421,11 @@ for the repository's other code checks at the commit gate. Its inputs are the pa
 and the CLI's source (`packages/arc-framework/src/**`), since the check runs resolution, rendering, layout,
 configuration, schema, and audit code from across it; `lint:arc:triggers` declares CLI source the same way. It
 therefore also runs on commits that change CLI source, which already run heavier checks. It keeps the gate's default
-widening, so `arc check` selects it by `resolveCheckSelection`'s rules as it does every widening check, and a global
-input such as the lockfile, which can change the Markdown parser it runs, selects it too. The integration tier is the
-wrong home: `test:integration` runs at the merge gate and holds the shared test slot for
-minutes. Both are this repository's checks and do not ship; a project's own guard stays its hook over what it received.
+widening, so `arc check` selects it as it does every widening check (`resolveCheckSelection` and `selectCheckInputs`,
+`lib/checks/selection.ts`), and a global input such as the lockfile, which can change the Markdown parser it runs,
+selects it too. The integration tier is the wrong home: `test:integration` runs at the merge gate and holds the shared
+test slot for minutes. Both are this repository's checks and do not ship; a project's own guard stays its hook over
+what it received.
 
 #### 6.2 `init.test.ts`
 
@@ -496,9 +497,9 @@ Scaffolded entries without one (`buildEntry` in `applyChangePlan`).
   write checks, and pass the same copies to both of their `buildChangePlan` calls, before and after baseline recovery,
   so the write checks cover the plan that is applied. `buildChangePlan` stays pure and makes the comparison in § 8.1.
 - A takeover is a planned write: a raised file planned as Configurable or Framework is a merge, so
-  `refuseUnsafePlanWrites` refuses an uncommitted change to its copy as it does for every file the plan writes — in
-  `arc update` after its first plan, and in `arc reconfigure` before its removal prompt and again after it. Trust and
-  safety (Cross-cutting Considerations) names the changes those checks cannot see.
+  `refuseUnsafePlanWrites` refuses an uncommitted change `git status` reports to its copy, as it does for every file
+  the plan writes — in `arc update` after its first plan, and in `arc reconfigure` before its removal prompt and again
+  after it. Trust and safety (Cross-cutting Considerations) names the changes those checks cannot see.
 - `buildChangePlan` lists as reclassified only the files it plans under a class other than the recorded one; a held
   file is listed as held instead.
 - `buildChangePlan` plans a held file under its recorded class: merged as Configurable, or carried forward as
@@ -553,6 +554,7 @@ Every failure names the offending file and what fixes it:
 - a token in a link target: write the target without the token;
 - a link that depends on the project name through a label or an anchor holding the token: write the label without the
   token, or link to a heading or anchor that carries none;
+- a token inside angle brackets: write it outside them;
 - a same-file anchor with no heading: fix the link, or keep it inside the same `arc:if` block as its heading;
 - an executing check whose source differs from the index: stage or revert the printed files;
 - a relative target in a skill: name the `.arc/` path from the repository root in a code span;
@@ -610,9 +612,9 @@ Every failure names the offending file and what fixes it:
   although nobody edited it — the safe direction: the file is reported, never overwritten. A raised file's takeover
   rests on its copy as the command reads it, and the write checks refuse an uncommitted change after that (§ 8.2). A
   change they cannot see — made in the seconds between the last check and the write, committed while `arc reconfigure`
-  waits on its removal prompt, or made to a file Git ignores — is overwritten under a Framework claim, as any planned
-  Framework write would be, or merged under a Configurable one; a committed edit stays in history, and the report
-  names the class change.
+  waits on its removal prompt, or hidden from `git status` in a file Git ignores or one whose index entry is marked
+  `assume-unchanged` or `skip-worktree` — is overwritten under a Framework claim, as any planned Framework write would
+  be, or merged under a Configurable one; a committed edit stays in history, and the report names the class change.
 - **Performance.** The integration tier gets faster: about eleven fewer real installs at about 110–135 ms each — six
   per-file tests in the default block, two arc-in-git tests, and three of the six recipe arms — and only byte
   comparisons added. The commit gate gains one check, which `arc check` selects by its inputs — the package `arc/`
@@ -621,18 +623,18 @@ Every failure names the offending file and what fixes it:
 - **Testing.**
     - Unit: the schema; resolution precedence, ambiguity, and conditions; the shared evaluator's `==` and `!=`; each
       coverage refusal with its remedy text; configuration derivation over `select`, `confirm`, a multi-select key, an
-      unprompted key, and a condition value its key never takes; the sample name's absence from package sources,
-      verbatim and as a heading anchor in any case; the parity of the table's prompts with the CLI's
+      unprompted key, and a condition value its key never takes; the parity of the table's prompts with the CLI's
       accepted answers; the schema's prompt rules; the hook-pattern pass; the `auditLinks` cost changes; the
       executable-path rule; the guard in plan and apply.
     - The hook-pattern cases include a broken link inside an HTML comment, a `~~~` fence, an indented code block, a
       fence nested in a list, and escaped brackets; an undefined reference left by an `arc:if` block, including one
       whose link text carries inline markup; a reference label holding a regular-expression metacharacter, and one
-      differing from its definition only by case; a token in a link target; a link depending on the project name
-      through a reference label or through a heading that carries a token, each refused and passing once its remedy is
-      applied; a same-file anchor whose heading an `arc:if` block removes, including one whose link text spans a line,
-      one whose heading stays, and a bare `#` definition; a link to an installed directory, which passes both this pass
-      and `auditLinks`; and a relative target in a skill found by each source.
+      differing from its definition only by case; a known and an unknown token in a link target; a token inside angle
+      brackets; a link depending on the project name through a reference label or through a heading that carries a
+      token, including a percent-encoded fragment, each refused and passing once its remedy is applied; a same-file
+      anchor whose heading an `arc:if` block removes, including one whose link text spans a line, one whose heading
+      stays, and a bare `#` definition; a link to an installed directory, which passes both this pass and `auditLinks`;
+      and a relative target in a skill found by each source.
     - The `auditLinks` cases include the skip test, cache sharing across calls, and one parse serving anchors.
     - The declared check refuses a partially staged change to its own source; on a changed-scope request it runs on a
       change to one of its inputs and on a global-input change, and not on a change another check's inputs cover with no
@@ -660,10 +662,10 @@ Every failure names the offending file and what fixes it:
 2. The closure check passes with zero diagnostics for every derived configuration, and tests show it fails on a broken
    link, on an undefined reference left by an `arc:if` block, including one whose link text carries inline markup, on a
    broken link the hook extracts but the parser treats as text, such as one inside an HTML comment, on a reference label
-   the hook would read as a pattern or that differs from its definition's, on a link that depends on the project name
-   through its target, a reference label, or a heading anchor, on a same-file anchor whose heading an `arc:if` block
-   removes, on a relative target in a skill source, on a referenced key no `select` or `confirm` prompt sets, and on a
-   condition value its key never takes.
+   the hook would read as a pattern or that differs from its definition's, on any `{{TOKEN}}` in a link target, on a
+   token inside angle brackets, on a link that depends on the project name through a reference label or a heading
+   anchor, on a same-file anchor whose heading an `arc:if` block removes, on a relative target in a skill source, on a
+   referenced key no `select` or `confirm` prompt sets, and on a condition value its key never takes.
 3. At completion, a fresh install for each `pm.mode` value passes the shipped hook's link check (`validate-links.sh`)
    over its rendered tree, run once as completion evidence.
 4. Each derived-configuration install in `init.test.ts` asserts whole-tree equality and Markdown byte identity with the
