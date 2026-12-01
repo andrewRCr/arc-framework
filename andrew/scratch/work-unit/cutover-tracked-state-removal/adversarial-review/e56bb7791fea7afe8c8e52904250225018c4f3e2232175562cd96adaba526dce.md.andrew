@@ -1,0 +1,81 @@
+findings:
+  - title: The stale-branch recovery procedure requires a hold that task 1.1.a requires to be gone
+    severity: critical
+    locus: Tasks 1.1.a, 2.1.b, and 2.2; spec §§ 2.7–2.8
+    evidence: >-
+      In `packages/arc-framework/src/scripts/cutover-window/compare.ts`, `compareWindow` calls `readWindowHold` before either the branch or checkout comparison. In `hold.ts`, that read refuses when no hold exists and requires matching `record` and `complete` refs. In `close.ts`, `closeWindow` deletes `complete` and discards the remaining hold. Task 1.1.a requires that close to have succeeded. The live-branch cases in `__tests__/integration/store-selection-tracked-state.test.ts` check the remedy text without executing the comparison.
+    rationale: >-
+      Running the branch’s pre-flip build restores the comparison code but cannot restore the recorded tips and checkout observations it needs. A live branch that reaches `trackedStateRefusal` after close therefore stops before it can establish which edits need replay. The design needs a recovery route that works with the evidence available after close. Its acceptance case should exercise that route with tracked edits and no window refs.
+    fails: Source-grounding behavior check, executability, and the branch-safety contract in §§ 2.7–2.8.
+
+  - title: The personal-history census can miss a key that the new rule makes unreadable
+    severity: major
+    locus: Tasks 1.1.c, 1.2, and 5.6
+    evidence: >-
+      `packages/arc-framework/src/lib/store/registry.ts` stores a personal document at `<person>/<key>.<person>`. The currently admissible key `scratch/a/.internal` therefore appears in a Git tree as `andrew/scratch/a/.internal.andrew`. Its physical path has no `.internal` segment. Its logical key does, and widening `malformedKeyProblem` in `ref/path-admission.ts` to every segment rejects it. `ref/codec.ts` also makes `decodeReference` return null for a rejected stored key.
+    rationale: >-
+      Scanning every commit still gives a false clean result if the scan compares physical path segments. A normal listing after the rule changes can hide the same record. Both censuses need to recover logical personal-document keys independently of the new admission check. A fixture with this terminal key present only in an older commit would distinguish a complete scan from a tip-only or physical-path scan.
+    fails: Source-grounding, test strategy, and D4’s success criterion over tips and history.
+
+  - title: The remote census assumes filesystem access that a state remote need not provide
+    severity: major
+    locus: Task 1.1.c, instruction to read the state remote’s refs “there, not through a fetch”
+    evidence: >-
+      `packages/arc-framework/src/lib/store/ref/designation.ts` represents a remote by name, role, and URL. The Git directories it opens are local to the clone. `ref/fetch.ts` supplies identity- and role-dependent refspecs to `fetchRefRemote`. Those filters explain why an ordinary ARC fetch is insufficient, but they impose no such limit on an explicit Git fetch into a disposable repository.
+    rationale: >-
+      With a transport-only remote, the task gives the implementer no way to inspect the remote’s historical trees. Allow enumerating the advertised personal refs, fetching those exact refs and their history into a disposable repository, and verifying coverage against the advertised tips. An inaccessible ref or missing object must leave the census incomplete.
+    fails: Executability and the task-audit check for unexposed environmental assumptions.
+
+  - title: Task 3.5 removes a mode key the spec explicitly reserves
+    severity: major
+    locus: Task 3.5, `advanceBase` in `DECOMPOSE_MODE_KEYS`; spec Non-Goals
+    evidence: >-
+      The spec explicitly includes the mode keys in `lib/work-unit/decompose-command-routing.ts` among the old decomposition machinery that stays. Task 3.5 directs removal of `advanceBase` from that exact array and from its pin in `__tests__/unit/decompose-command-mode.test.ts`. At this head the array contains `advanceBase`, feeds `DECOMPOSE_MACHINE_READABLE_KEYS`, and is read by the input schema in `src/handlers/decompose.ts`.
+    rationale: >-
+      An implementer following the task changes the reserved array. An implementer following the spec can remove the public registration, schema field, and mapping while preserving the array. Reconcile the named ownership boundary so both instructions lead to the same diff.
+    fails: Coverage of the spec’s exclusions and the task-audit scope-ambiguity check.
+
+  - title: The planning-grooming command disappears one commit before its live remedy
+    severity: major
+    locus: Tasks 5.1.a and 5.1.b; notes § Removal order
+    evidence: >-
+      Task 5.1.a unregisters the command. Task 5.1.b later changes `LocalReviewRoutingInputSchema` in `src/scripts/review-gate/policy/routing-schema.ts`, whose refusal directs the caller to `arc review planning-grooming resolve`. `runtime/local-prepare.ts` consumes that schema, and `__tests__/unit/handlers/review-local-store.test.ts` asserts the command appears in the error. The notes assign these subtasks separate commits and require dependents to change with the deletion.
+    rationale: >-
+      At the first commit, a caller who follows the corrective instruction gets an unknown command. The existing test can pass while pinning that broken remedy. Land the routing-input change with the command removal, or give the first commit a usable refusal while retaining its authority check.
+    fails: Source-grounding propagation and executability at each prescribed commit boundary.
+
+  - title: The content-tier check comes after phase pushes that already carry shipped Markdown
+    severity: major
+    locus: Task 5.6 and notes § Removal mechanics; spec Cross-cutting concerns, Testing
+    evidence: >-
+      The spec requires the integration content tier before the push. Task 3.4 changes shipped `draft-design.md`, and Phase 4 changes shipped workflows. `.arc/system/rules/DEV-RULES.PROJECT.md` directs a phase-close push for phases changing tests or platform-sensitive code. The notes prescribe targeted test files during implementation. Task 5.6 is the first instruction to run `test:integration:content --range`, and `.arc/system/arc-checks.yml` assigns it to no automatic gate.
+    rationale: >-
+      Following the task order permits the Phase 3 and 4 pushes before the required content check. Put the range check before a push carrying affected shipped Markdown, while retaining the segment-end verification.
+    fails: Gate executability and coverage of the spec’s testing requirement.
+
+  - title: The one-commit-per-subtask rule includes work with no tracked change
+    severity: major
+    locus: Notes § Removal order; tasks 4.1.c and 5.1.c
+    evidence: >-
+      The notes say each subtask commits independently except for explicitly joined subtasks. Task 4.1.c says its existing tests pass unchanged. Task 5.1.c specifies an uncommitted script and records its results in the untracked notes companion. `.arc/system/workflows/arc/process-task-loop.md` step 5 directs approved completions with no tracked change through `arc task close <ids> --state-only` and excludes them from every commit’s close.
+    rationale: >-
+      These tasks can produce all requested evidence with nothing to commit. Qualify the commit rule to apply to tracked changes and give evidence-only completions the state-only close already prescribed by the workflow.
+    fails: Executability under the governing task-close workflow.
+
+  - title: Destructive cleanup runs before the verification point specified for it
+    severity: major
+    locus: Tasks 5.5, 5.6, and 6.1; spec § 2.10 and Rollout
+    evidence: >-
+      Both § 2.10 and Rollout place the owner-present deletion at verification. Task 5.5 deletes the residue refs, files, and local configuration during implementation. Task 5.6 subsequently merges `main`, runs the census and gates, and checks the earlier cleanup record. Task 6.1 then starts `verify-work-unit.md`.
+    rationale: >-
+      The implementation order permits irreversible cleanup before the final merge or census reveals a reason to stop. Keep the inventory and prerequisites in Phase 5, and place the approved deletion and its evidence at the verification point named by the spec.
+    fails: Ordering and coverage of the § 2.10 rollout boundary.
+
+withstood:
+  - >-
+    The D6 grouping matches the call chain. `src/scripts/cutover-window/rehearse-merge.ts` calls `applyRoadmapConflictAutoRemedy`, and both pre-commit hook copies fall back to `hook-remedy-roadmap-conflict`. Removing the window tooling first and grouping the hook, fallback command, and remedy in task 4.3.b preserves those dependencies.
+  - >-
+    The review-mapping removal preserves a live consumer. `src/scripts/review-gate/lane-progress-outcomes.ts` calls `mapReviewAttempt`, and `src/lib/store/kinds/review/mapping-outcomes.ts` imports `mapping-sources.ts`. The task list retains both modules when the import-only mapping goes.
+
+verdict: >-
+  Not ready to save and activate at `0a8fa1efac`. The required stale-branch recovery cannot execute after window close, and the personal-history scan can certify a key the change makes unreadable. Full task-list and upstream artifact review, independent runner, no session files loaded.
