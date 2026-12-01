@@ -3366,3 +3366,25 @@
 - _Captured during:_ `cutover-flip`'s formal review dispositions (Owner, 2026-11-27 4:57 pm; flip spec A40), placed by
   `project-manager.ARC` from the flip's held captures (entry 51).
 
+### `[ ]` **Address the person by name in what ARC shows them, and keep "the Owner" as the role term in the method**
+- _WU_Target:_ `cli-output-contract`
+- _Created:_ `2026-12-01`
+- _Id:_ `a859a0d2`
+
+- _Observation:_ ARC's shipped text says "the Owner" about 90 times under `arc/system`, and `init-work-unit.md` fills a
+  unit's Owner from `arc.identity`. The term is right where it names the role whose word counts as approval, but in
+  prompts, approval asks and reports addressed to the person it reads as impersonal. The Owner (2026-11-30, 7:37 pm
+  CT): "my name is Andrew … if it is related to arc-framework (which has an owner convention), it might matter there in
+  a product sense - using the user's name would probably 'feel' better".
+
+- _Approach:_ keep "the Owner" as the role term in workflows, methods and rules; address the person by a display name
+  in prompts, approval asks and reports (from `git config user.name` or a setting, falling back to "you"). Decide which
+  surfaces are addressed to the person and which describe the role, and where the display name comes from.
+
+- _Sequencing:_ non-urgent (Owner, 7:40 pm). The host is trialling the convention outside ARC first (its sessions
+  address the Owner by name; rules and notes keep "the Owner"); wait for `project-manager.AO`'s report on how it goes,
+  which informs the product decision. `naming-conventions` may take the vocabulary half if its plan reaches it.
+
+- _Captured during:_ the Owner's question to `project-manager.AO`, 2026-11-30 7:37–7:40 pm CT; placed by
+  `project-manager.ARC`.
+
