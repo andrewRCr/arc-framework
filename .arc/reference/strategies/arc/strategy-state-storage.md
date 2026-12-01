@@ -8,8 +8,9 @@ its designated remote. Code and project documentation follow the repository's br
 
 ## What the Store Holds
 
-The store is the authority for work-item state. It keeps work units and Errands, including their lifecycle placement,
-metas, task lists, drafts, specs, notes, companion documents, and inbound entries. It also keeps cohorts and the
+The store is the authority for work-item state. It keeps work units and, under full protection, Errands, including
+their lifecycle placement, metas, task lists, drafts, specs, notes, companion documents, and inbound entries. Under
+partial protection an Errand has no stored record; its checkout's marker holds it. It also keeps cohorts and the
 project inbox, review records and evidence, the project registry and lineage, and personal records and claims.
 Personal records include the personal inbox, working memory, and personal documents. Some records, such as review
 evidence and claims, are maintained by ARC verbs and have no editable file. Status and archive listings are derived

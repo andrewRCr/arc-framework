@@ -167,7 +167,7 @@ permanent records.
 
 ### Convention
 
-**Naming:** `draft-[descriptor].md` — category conveyed by directory placement.
+**Naming:** `draft-{name}.md`, where `{name}` is the work unit's slug — category conveyed by directory placement.
 
 **Location.** The draft is a work-unit record. A backlog stub projects its draft beside its meta under
 `.arc/backlog/{provisional,planned}/`, following any cohort path. Starting the work unit claims it for a checkout
@@ -288,7 +288,8 @@ authors genuinely own the two halves.
 
 **Convention when layering:**
 
-- **Two files, slug-paired:** `spec-{name}-prd.md` + `spec-{name}-rfc.md`. The meta `**Design:**` field
+- **Two files, slug-paired:** the PRD in the work unit's `spec-{name}.md`, which spec finalization reads, and the
+  RFC in `spec-{name}-rfc.md`, stored beside it as a part of the same spec. The meta `**Design:**` field
   references both (one bullet, comma-separated, each backticked — the same multi-value shape as
   `**Depends On:**`).
 - **No overlap:** the PRD owns the shared context spine (Introduction / Goals / Non-Goals); the RFC goes

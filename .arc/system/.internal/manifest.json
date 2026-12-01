@@ -165,7 +165,7 @@
     "reference/strategies/arc/strategy-state-storage.md": {
       "classification": "Framework",
       "layer": "core",
-      "pristine_hash": "faed99c7ce8e249ae8f145cf44de20665b0c762a6bce949ac46e841f70b1d200"
+      "pristine_hash": "e630ada256285741fe0607754b8c3de77d352e580e65cdb937e59c1709d9be5e"
     },
     "reference/strategies/arc/strategy-task-list-formatting.md": {
       "classification": "Framework",

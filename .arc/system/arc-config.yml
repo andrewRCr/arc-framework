@@ -16,7 +16,7 @@
 # --- Branch Model ---
 
 # The primary integration branch.
-# All planned work branches are created from and merged back to this branch.
+# ARC cuts new work branches from it, and work merges back to it. Activation can also adopt an existing branch.
 branch.base: main
 
 # Branch protection for code. ARC writes state to its store, with no branch or PR review, in either mode.
@@ -264,8 +264,8 @@ pm.mode: arc-in-git
 #   - user.notes_push default (solo: on-sync, team: prompt), where operational
 #     state is kept in the repository
 #   - Team coordination guidance (task ownership, handoff conventions)
-#   false - Solo mode. Single developer, auto-sync session context. (default)
-#   true  - Team mode. Multiple developers, conscious sync decisions.
+#   false - Solo mode. Single developer. (default)
+#   true  - Team mode. Multiple developers.
 # See strategy-team-coordination.md for the full coordination protocol.
 team.mode: false
 
