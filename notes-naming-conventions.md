@@ -66,4 +66,3 @@ pass is recorded with `arc review adversarial record`; the record carries the fu
   (F3); a reference-only leftover check over internal-dev records (F4); files whose folder names their subject (F5).
 - **Kept files:** `draft-review-loop2-pass2-prompt.md`, `draft-review-loop2-pass2.md`,
   `draft-loop2-pass2-reviewed.md`, `draft-loop2-pass2-folded.md`.
-
