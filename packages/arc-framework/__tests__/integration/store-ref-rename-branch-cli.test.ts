@@ -122,12 +122,16 @@ it.each(["detached", "unrelated"] as const)("does not authorize catch-up from a 
   expect((await f.cli.exec("git", ["ls-remote", "origin", "refs/heads/feat/renamed"])).stdout).toBe("");
 }, 60_000);
 
-it("keeps an unpublished branch unpublished while catching up its local name and link", async () => {
+it("keeps an unpublished branch unpublished while catching up its local name, link and Branch cell", async () => {
   const f = await remoteHolderFixture(false), marker = await readWorktreeMarker(f.peer);
+  const seeded = success(await f.store.read({ reference: f.source }));
+  success(await f.store.write({ ...recordPut(seeded, { content: writeMetaBranch(seeded.content, workBranchName(f.link.ref)) }),
+    provenance: { verb: "fixture", lifecycleAction: "edit" } }));
   const result = await f.invoke(["rename", f.uid, "renamed", "--json"], undefined, f.peer);
   expect(result.exitCode ?? 0, result.stdout + result.stderr).toBe(0);
   expect(result.result).toMatchObject({ status: "renamed", recordBatch: "applied", remote: { status: "unpublished" } });
   expect(success(await f.store.read({ reference: f.source })).links?.branches).toEqual([{ ...f.link, ref: "feat/renamed" }]);
+  expect(parseMetaRecord(success(await f.store.read({ reference: f.source })).content).branch).toBe("feat/renamed");
   expect((await f.cli.exec("git", ["branch", "--show-current"], { cwd: f.peer })).stdout.trim()).toBe("feat/renamed");
   for (const name of ["shared", "renamed"]) expect((await f.cli.exec("git", ["ls-remote", "origin", `refs/heads/feat/${name}`])).stdout).toBe("");
   expect(await readWorktreeMarker(f.peer)).toEqual(marker);
