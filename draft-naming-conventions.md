@@ -324,8 +324,8 @@ which would roughly double the sweep, add undecided items, and remove the reason
 - **Stored and machine-read names wait for the identifier rename:** **none** — a temporary choice, ending when the
   internal identifiers rename after the deadline; the ADR-021 amendment states the reach it bounds.
 - **The leftover-term check as unshipped evidence, and Title Case H1s:** **none** — tactical choices.
-- **The layout identity in the projection settings:** **none** — a tactical choice obvious from the code: one more
-  setting the existing reprojection compares.
+- **The layout identity in the projection settings, read as a different layout when an index lacks it:** **none** —
+  a tactical choice obvious from the code: one more setting the existing reprojection compares.
 - **One unit, the deferred style entries, and internal identifiers after the deadline:** **none** — planning and
   sequencing decisions that change no system structure.
 
