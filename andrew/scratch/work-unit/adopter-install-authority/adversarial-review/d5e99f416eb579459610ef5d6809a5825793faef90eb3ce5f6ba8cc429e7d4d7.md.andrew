@@ -1,0 +1,101 @@
+```yaml
+findings:
+  - title: The adopter hook accepts the anchor failures excluded by the repair
+    severity: major
+    locus: Spec § 5.1, the final sentence of the project-name boundary
+    evidence: >-
+      `validate_target` skips same-file fragments and strips fragments
+      from cross-file targets before checking existence
+      (`packages/arc-framework/arc/system/.internal/scripts/validate-links.sh:54–58,132–143,184–197`).
+      The shipped pre-commit hook invokes that validator with `--staged`
+      (`packages/arc-framework/arc/system/.internal/githooks/pre-commit:454–469`).
+      In `review-probes/fold-r7/check.mts`, the staged validator exited 0
+      for `Guide.md#install` after the accepted name `Beta` caused an
+      HTML block to consume the heading. `auditLinks` reported the
+      missing anchor. The staged validator also exited 0 when the
+      accepted name `Install` made the same fragment point to the
+      project-title heading instead of the intended section.
+    rationale: >-
+      The fixed-sample boundary leaves these cases outside the package
+      check. The added sentence promises a first-commit error even
+      though the adopter's validator cannot inspect the affected
+      fragments.
+    fails: Behavioral grounding and new failure in the stated fallback.
+
+  - title: Hook sanitization can hide the sample's metacharacter in a reference label
+    severity: major
+    locus: Spec § 5.3 name-dependent links and Task 4.4 reference-label refusal
+    evidence: >-
+      `sanitize` masks single-backtick spans before `validate_file`
+      extracts definition and usage labels
+      (`packages/arc-framework/arc/system/.internal/scripts/validate-links.sh:98–112,224–271`).
+      In `review-probes/fold-r7/check.mts`, a full reference and definition
+      with the label written as a backtick-delimited `{{PROJECT_NAME}}`
+      rendered with `ArcFold(Probe)`. The Markdown parser recognized the
+      reference and definition. The hook matched their sanitized
+      `CODESPAN` labels, and `auditLinks` accepted the existing target.
+      The unmasked control produced an undefined-reference error.
+    rationale: >-
+      The prescribed metacharacter check cannot see the `(` in this
+      valid reference label. The stated refusal and its token-specific
+      remedy require examining the source label before masking.
+    fails: Behavioral grounding and completeness of the sample-based label refusal.
+
+  - title: The remaining fragment tests omit token-bearing HTML anchors
+    severity: major
+    locus: Spec § 5.3 and Testing, and Task 4.4's fragment refusal and test cases
+    evidence: >-
+      `headingAnchors` computes heading slugs and extracts explicit HTML
+      anchors in separate branches, then returns a `Set<string>` with
+      no record of which heading or tag supplied each value
+      (`packages/arc-framework/src/scripts/audit-links.ts:74–95`).
+      In `review-probes/fold-r7/check.mts`, a single parsed HTML block
+      contained both a fixed `<a>` and a second `<a>` whose `id` came
+      from `{{PROJECT_NAME}}`. Both `auditLinks` and the staged validator
+      accepted the percent-encoded link to the token-derived anchor.
+      The remaining fragment fixtures exercise only Markdown headings.
+    rationale: >-
+      Under the fixed sample, the rule requires refusing the link to the
+      token-derived HTML anchor while accepting the link to its fixed
+      neighbor. Tracking only headings misses the refusal. Tracking
+      tokens per HTML block can reject both links. The acceptance cases
+      allow either implementation.
+    fails: Propagation and completeness of the retained HTML-anchor refusal.
+
+  - title: The dirty-tree summaries omit the separately guarded manifest
+    severity: minor
+    locus: Spec Non-Goals, “Existing update and init refusals unchanged,” and the notes' dirty-tree row
+    evidence: >-
+      `refuseUnsafePlanWrites` adds `manifestPath` to the plan paths
+      before calling `findUncommittedPaths`
+      (`packages/arc-framework/src/lib/manifest/preflight.ts:50–62`).
+      Both `runUpdate` and `runReconfigure` pass that path
+      (`packages/arc-framework/src/commands/update.ts:391–394` and
+      `packages/arc-framework/src/commands/reconfigure.ts:197–201`).
+      In `review-probes/fold-r7/check.mts`, shared preflight returned
+      `manifest.uncommitted-changes` for each command with an empty
+      plan and a Git-visible edit to the manifest.
+    rationale: >-
+      The change-plan wording correctly narrows the guard for installed
+      content. It leaves out the tracked state file that can trigger
+      the same refusal independently of the plan.
+    fails: Completeness of the repaired dirty-tree summary.
+
+withstood:
+  - >-
+    The removed angle-bracket and heading-shift refusals are gone from
+    the rules, remedies, and rejection tests. In the four shipped
+    rendered Markdown templates using `{{PROJECT_NAME}}`, the token
+    sits outside HTML tags, and each name-bearing heading has fixed
+    text that distinguishes its slug from the other headings in its file.
+  - >-
+    The shared dirty-tree preflight ignored a Git-visible harness skill
+    edit outside the plan and refused a Git-visible edit to a planned
+    Framework removal.
+
+verdict: >-
+  Andrew, this independent source-grounding fold fix check found four
+  issues in the settled repairs against both kept versions and source
+  at ad454f95b3cb02c83942576669e7c87b3cfe2f62. I loaded no author-side
+  session files.
+```
