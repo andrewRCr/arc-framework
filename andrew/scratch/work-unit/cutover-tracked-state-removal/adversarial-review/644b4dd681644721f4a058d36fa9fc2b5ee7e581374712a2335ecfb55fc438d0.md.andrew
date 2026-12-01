@@ -1,0 +1,82 @@
+# Proposal: the tracked-state refusal's recovery steps (spec § 2.7)
+
+This proposal replaces part of § 2.7 of `.arc/active/current/spec-cutover-tracked-state-removal.md`:
+
+- the bullet for **the base branch** in the list of the refusal's three kinds of checkout;
+- the paragraph "This section fixes what the live-branch steps guarantee…" and its four numbered guarantees;
+- the three tests that follow ("Its tests, none of which has a `refs/arc-window/` ref:");
+- Success Criterion 9.
+
+The rest of § 2.7 stands: who meets the refusal (a checkout whose `HEAD` tracks a file under the state roots), how the
+refusal tells the three kinds of checkout apart, the hand-migration remedy for a project whose base still tracks
+state, and why the window's branch comparison and checkout steps leave the remedy.
+
+The state roots are `TRACKED_STATE_ROOTS` (`lib/store/selection.ts`): `.arc/active/`, `.arc/backlog/`,
+`.arc/completed/`, `.arc/system/.internal/candidates/`, and `.arc/system/.internal/transitions/`.
+
+---
+
+## Proposed text
+
+**The base the steps name.** The remedy resolves the base branch and prints its name in every step that names it: the
+`branch.base` the checkout's ARC configuration sets; where the checkout holds no ARC configuration, as on a branch
+cut before a hand migration, the remote's default branch (`refs/remotes/origin/HEAD`); otherwise `main`.
+
+- **The base branch** takes the snapshot below first, brings itself to the updated base, deletes every file left on
+  disk under the state roots and the legacy personal files under `.arc/user/`, and finishes as step 6 says.
+
+This section fixes what the live-branch steps guarantee, not their command lines, which run in a POSIX shell, Git Bash
+on Windows included, without GNU-only options, on Git 2.53 or later (ARC's floor), and which task 2.1.b's tests
+prove. In order:
+
+1. **Snapshot once, first.** Before any Git command that changes the index, the working tree, or `HEAD`, copy the
+   checkout's working tree, all of it but its `.git` entry, into a new folder outside the repository that no earlier
+   attempt used. Into the same folder, write the staged version of each path whose index entry differs from `HEAD`
+   (`git checkout-index` with a prefix), since a diff drops the content of a path whose attributes mark it binary or
+   turn its diff off, and record the local tip, the host tip, and each one's merge base with the base. The snapshot
+   then holds every byte the checkout held, whatever index flag, ignore rule, or attribute covers it, and history
+   holds every committed version; a repeat of any later step never replaces the snapshot. Its cost is the working
+   tree's size.
+2. **Commit pending work**, since a merge refuses over staged changes and over edits to the files it changes.
+3. **Remove.** Remove every tracked path under the state roots from the index and the disk, entries outside a sparse
+   checkout's cone included (`git rm --sparse`). Delete every file left on disk under the state roots, and the legacy
+   personal files the branch's checkout keeps untracked under `.arc/user/`, at the paths where the store lays its
+   personal records; a file left at a stored record's path binds to that record as a hand edit
+   (`attachExistingProjectionFile`), and one at a path no record lays is withheld (`withheldProjectionMark`). Commit
+   the removal.
+4. **Merge the host branch, then the base.** An unmerged path under the state roots resolves by deletion, since its
+   content is in the snapshot or in history. Every other conflict is an ordinary one, among them the rename/delete a
+   hand migration leaves for each state file its base moved out of the roots (`.arc/` to `.arc-legacy/`), which keeps
+   the base's file. A merge may write over an ignored file anywhere in the checkout that a merged branch tracks; the
+   snapshot holds the bytes it replaced.
+5. **Converge.** Repeat steps 3 and 4 until `HEAD` tracks nothing under the state roots: a state file the host branch
+   added after the fork merges in cleanly. A repeat takes no new snapshot.
+6. **Finish.** With the build that printed the refusal or a later one, acquire the project's state with `arc sync`
+   where the checkout holds none, since `git fetch` does not bring the store's refs (`pullRefStore` runs from
+   `handlers/sync.ts` and session start); run the refused command again, following the remedy any further refusal
+   names; and carry the wanted changes into the store's records from the snapshot and from history, listing the
+   branch's own committed state changes and those the host held that the local branch lacked with `git diff` over
+   the state roots from each recorded merge base to its recorded tip.
+
+Its tests, none of which has a `refs/arc-window/` ref:
+
+- a live branch holding each hazard the reviews found: an edit the assume-unchanged flag hides, one the skip-worktree
+  flag hides, a staged edit that differs from the working tree on a path whose attributes mark it binary, an untracked
+  and an ignored file under the roots, a host-only commit that edits a state file and one that adds one, an ignored
+  file outside the roots at a path the host branch tracks, a legacy personal file under `.arc/user/`, a path outside a
+  sparse checkout's cone, a pending edit outside the roots, a base branch other than `main`, and no local store.
+  Following the steps, the snapshot holds every one of those bytes, `HEAD` tracks no state, the host and base branches
+  are merged, the pending edit is committed, the store's personal records are unchanged, and the refused command,
+  `arc status`, succeeds; a second run of the steps leaves the first snapshot as it was;
+- a live branch of a project migrated by hand, whose base moved `.arc/` aside and installed ARC fresh, holding edits to
+  several state files and one state file the branch added. Following the steps keeps every moved file at its new path,
+  leaves the snapshot holding the branch's edits and its added file, and `arc status` succeeds;
+- a base branch behind the updated base, holding an edit the skip-worktree flag hides and an ignored file under the
+  roots: following its steps, the snapshot holds both, no file is left under the roots, and `arc status` succeeds;
+- a project whose base branch still tracks state, whose remedy names the hand migration and not the import; following
+  it, `arc init` and then `arc status` succeed.
+
+**Success Criterion 9 (replacement).** The tracked-state refusal names the hand migration, not the import, where the
+base branch still tracks state, and on the base branch and any other live branch gives steps that need none of the
+window's tooling and leave every file the checkout held in a snapshot; § 2.7's tests pass, the refused command
+succeeding after those steps on a branch with no `refs/arc-window/` refs among them.
