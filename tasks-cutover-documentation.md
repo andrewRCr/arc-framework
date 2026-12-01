@@ -383,24 +383,22 @@ text points at exists, and both totals match the recipe.
   § Interim Boundaries.
 
     - `[ ]` **5.1.a Cut and reword the check-doc**
-        - Out: "The Storage Model", "The Contract, Settled", "Sequencing", and Principles 1–3 and 15. Kept, reworded
-          from what the cutover must undo to what the store is: the Self-Check and Principles 5–14, numbers unchanged.
-        - Its rename notice goes; the file is not renamed. Its header, scope, and § Relationship to Other Documents
-          match what remains, and its `STRATEGY-INDEX.md` row matches the cut.
+        - The Self-Check and Principles 5–14 keep their headings and numbers and say what the store holds now and what
+          each still guards; the rest, the rename notice, and the old Relationship entries are gone. The header, scope,
+          and `STRATEGY-INDEX.md` row name the three pieces of open work it retires on.
 
     - `[ ]` **5.1.b Move Principle 4**
-        - External tools own no work-unit artifact: into `strategy-pm-composition-evolution.md` § Interim Boundaries,
-          until external PM composition settles the question.
+        - One bullet in § Interim Boundaries keeps integration read-side or in the PM pipeline and the store's authority
+          over every work-unit artifact, and takes in the bullet on provider data it covered.
 
 ### `[ ]` **5.2 The tracked citations of removed and moved text re-pointed — § 7**
 
 - _Goal:_ No tracked document cites check-doc text that task 5.1 removed or moved.
 
-    - Search the repository for the check-doc's name and its removed sections and principles. Known: the procedure,
-      knowledge, and PM-composition check-docs, ADR-020 and ADR-025, and `research-local-mode.md`.
-    - An Accepted ADR's citation follows § 4's rules; a historical citation names the file at a commit that holds the
-      cited version, the citing words unchanged. The stored records' citations, archived records' among them, are
-      prepared in task 5.4.
+- _Outcome:_ The other check-docs and `PROJECT-PRD.md` cite `strategy-state-storage.md` for the storage model and the
+  check-doc for what it keeps; the PM-composition check-doc's citations went with task 5.1.b's commit. ADR-020, ADR-025,
+  ADR-035, two analyses, two research documents, and the coupling-audit manifest name the file at `c2d3569eb3`, their
+  words unchanged. Citations of § Holistic Design predate that version and stand; stored records' citations go to 5.4.
 
 ### `[ ]` **5.3 The notes strategy's head note and the other project strategies — § 1, § 5**
 
