@@ -119,3 +119,25 @@
 
 - _Captured during:_ `delivery-rename-store`'s landing report, 2026-12-01 11:16 am CT; placed by `project-manager.ARC`.
 
+### `[ ]` **Remove ROADMAP's regenerable treatment, the `reconcile-regenerable` action and the workflows' dispatch of it**
+- _Created:_ `2026-12-01`
+- _Id:_ `f5a1db39`
+
+- _Observation:_ `cutover-tracked-state-removal` (CTSR) removes `arc base merge --regenerate-roadmap`, but the
+  `--regenerate-roadmap` continuations that `scripts/integration/checkpoint.ts` and `errand-merge.ts` emit for
+  `reconcile-regenerable` are not dormant capability arms, as CTSR's spec § 2.5 assumed: `classifyPathTreatment`
+  (`lib/evidence-applicability/path-treatment.ts`) still marks ROADMAP `regenerable` for both backends, and merge
+  feasibility, base overlap and delivery eligibility read that marking. Nothing produces them in practice: after the
+  flip no revision pair carries a tracked ROADMAP, and no local or `origin` branch tracks state (CTSR's re-audit at
+  `0a8fa1efac`, 2026-12-01). CTSR keeps the emitters under a named exemption, so until this lands they name a removed
+  flag.
+
+- _Approach:_ remove the regenerable treatment of ROADMAP from `classifyPathTreatment` for both backends, the
+  `reconcile-regenerable` action and its continuations in `checkpoint.ts` and `errand-merge.ts`, and the workflows'
+  dispatch of it, beside the ROADMAP render arms this unit already deletes and the in-repo backend whose layout is the
+  last place a tracked ROADMAP could appear. Check merge feasibility, base overlap and delivery eligibility once the
+  marking is gone, and drop CTSR's named exemption.
+
+- _Captured during:_ CTSR's pre-activation re-audit; the Owner agreed at 11:42 am CT 2026-12-01 to ask the PM for an
+  owner; placed here by `project-manager.ARC`.
+
