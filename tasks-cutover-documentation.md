@@ -392,7 +392,7 @@ table settles which record replaces which clause; the notes' § Closing read add
 - _Goal:_ Every row of the closing read has its record, and the Errand ADR reads `Accepted`, every Status line that
   cites it naming its number.
 
-    - `[ ]` **4.4.a The rows outside the table**
+    - `[x]` **4.4.a The rows outside the table**
         - ADR-001's P6 and ADR-005's Parts 1 and 2 are amended to the close verb's store write, the task list's
           write-time check, and the handoff verb; the rows on other ADRs went with tasks 4.1–4.3.
 
