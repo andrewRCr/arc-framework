@@ -1,0 +1,23 @@
+# Notes: Naming Conventions
+
+## Design review
+
+The draft's adversarial review loop: design review (`draft-readiness`), cap 2 at `Heavy`, fold verification on. Each
+pass is recorded with `arc review adversarial record`; the record carries the full disposition set and accounts.
+
+### Pass 1 — 2026-12-01
+
+- **Evaluator:** headless Codex `gpt-6.2-astra` at `xhigh`, fresh context on a disposable clone at `c2d3569eb3`.
+- **Result:** 1 critical, 9 major, 4 minor after source verification; the reviewer graded F2 and F3 critical and F11
+  major. All fourteen fixed: seven new-design folds (F1, F3, F4, F6, F7, F8, F10) and seven local corrections.
+- **Shared causes:** stored and machine-read names (F1, F3, F4, F6); hand-listed surfaces (F2, F5, F9, F11, F12,
+  F14); prior meanings of the new terms (F2, F10).
+- **Owner decisions:** option (a) — stored and machine-read names keep their spelling until the identifier rename, and
+  `## Work Unit` renames behind a landing check; the re-lay landing step, with project-manager.ARC's read that the
+  manual step stands and the code trigger is captured (`849c6482`).
+- **Outside the draft:** the sequencing constraint in `cohort-doc-conventions.md`; inbound entry `c2bc1569` to
+  `goal-aware-direction`; capture `277c8de7` for the three workflows with no install entry.
+- **Author fold grounding:** one correction (the generic "work item" citation's section).
+- **Stop reason:** none; the Owner approved pass 2 with the recommendations.
+- **Kept files** (evaluator run folder): `draft-review-pass1-prompt.md`, `draft-review-pass1.md`,
+  `draft-pass1-reviewed.md`, `draft-pass1-folded.md`.
