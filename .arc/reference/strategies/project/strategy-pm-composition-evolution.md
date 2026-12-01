@@ -154,8 +154,10 @@ Until `external-pm-composition` settles the target:
 
 - Treat `Origin` as provenance/linkage only.
 - Keep external coordination probes read-side and advisory.
+- Keep external-tool integration read-side or limited to the PM pipeline. `pm.mode: external` can omit ARC's PM
+  pipeline. ARC's store retains authority over every ARC work-unit artifact, including when a future adapter
+  exchanges data both ways.
 - Do not add a generic bidirectional sync engine.
-- Do not make provider data the sole durable home of ARC's agent-native WU artifacts.
 - Do not add a new provider or storage mode merely to express tracker choice.
 - Preserve provider-neutral lifecycle-event intent and contracts as design inputs; do not preserve inactive
   extension fire points or claim a supported notification/synchronization mechanism until one is implemented.
@@ -177,9 +179,9 @@ The owning WU must:
 
 ## Known Tensions
 
-- Accepted architecture permits external trackers to be status-of-record, while storage evolution currently says ARC
-  remains canonical and external tools do not own WU artifacts. The target must distinguish portfolio-fact authority
-  from ARC-artifact authority or revise one of those positions.
+- Accepted architecture permits external trackers to be status-of-record. Under the [interim boundaries](#interim-boundaries),
+  ARC's store owns its work-unit artifacts. The target must distinguish portfolio-fact authority from ARC-artifact
+  authority or revise one of those positions.
 - Current `pm.mode: external` names where PM lives but has little typed behavior. Proposed scalable-core direction
   removes that enum value and makes tracker integration orthogonal; it is not yet accepted.
 - `Origin` is an unstructured semantic value. It cannot by itself express provider identity, workspace, item key,
@@ -191,12 +193,13 @@ The owning WU must:
 
 ## Relationship to the Evolution Checkdocs
 
-- [Storage evolution](strategy-storage-evolution.md) constrains canonical storage, version-checked writes, WU identity,
-  and service-optional operation. This checkdoc must sharpen its whole-WU external-authority boundary.
+- [State Storage](../arc/strategy-state-storage.md) defines canonical storage and
+  [how edits are checked and merged](../arc/strategy-state-storage.md#conflicts-and-resolution).
+- [Storage evolution](strategy-storage-evolution.md) constrains WU identity and service-optional operation.
 - [Procedure evolution](strategy-procedure-evolution.md) requires deterministic provider behavior and emitted remedies
   to live in typed CLI surfaces rather than workflow prose.
 - [Knowledge evolution](strategy-knowledge-evolution.md) requires authored-once, audience-aware projections and
   operation-triggered guidance rather than a provider-specific loading tier.
 
-This checkdoc owns the semantic boundary—what composes and who owns which fact. The sibling checkdocs own where state
-lives, how procedure executes, and how knowledge is projected and loaded.
+This checkdoc owns what composes and who owns each fact. The sibling checkdocs govern storage forward compatibility,
+how procedure executes, and how knowledge is projected and loaded.
