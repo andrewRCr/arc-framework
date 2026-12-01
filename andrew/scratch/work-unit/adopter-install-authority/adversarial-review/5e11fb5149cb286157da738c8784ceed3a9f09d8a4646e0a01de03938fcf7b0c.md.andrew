@@ -1,0 +1,288 @@
+findings:
+  - title: The recipe’s prompts do not define the configurations the CLI can produce
+    severity: critical
+    locus: Tasks 1.2.a, 4.2, 4.3, and 6.1.a, implementing spec §5.1
+    evidence: >-
+      In `packages/arc-framework/src/handlers/init.ts`, `handleInit` resolves the answers before loading the recipe.
+      `runInitPrompts` uses its own `PM_MODE_OPTIONS`, `InitCommandInputSchema` admits three fixed PM modes, and
+      `buildConfigMap` emits only `pm.mode`, `team.mode`, and `tools`. Adding a select prompt and a `config_key` to
+      `init-recipe.json` changes none of those paths.
+    rationale: >-
+      fix-before-starting. A new recipe option can pass the proposed matrix check while the CLI rejects it. A new
+      key can also produce distinct audit configurations that collapse to the same installer configuration. Decide
+      which source owns the supported answer domain and how the other readers verify or consume it. Exercise a new
+      key or value through command input, resolution, and rendering.
+    fails: Source-grounding behavior check and masked design decisions. The matrix depends on a prompt-to-runtime contract that does not exist.
+
+  - title: A fixed project name cannot prove every supported install passes the link hook
+    severity: critical
+    locus: Tasks 4.2–4.4 and the Phase 4 closure guarantee
+    evidence: >-
+      `packages/arc-framework/src/commands/init-input.ts` accepts any nonempty trimmed project name.
+      `buildTokenMap` and `renderTokens` substitute it verbatim into the heading in
+      `arc/reference/PROJECT-PRD.template.md`. In a disposable probe, the shipped `validate-links.sh` accepted that
+      template with the name `Alpha` and rejected it with the accepted name `Alpha [guide](overview.md)`, reporting
+      the missing `overview.md`.
+    rationale: >-
+      fix-before-starting. The same claims and PM mode produce different link graphs. Settle how display names are
+      rendered as literal text, or define precisely which part of the rendered content the closure guarantee covers.
+      One more fixed sample cannot establish the current guarantee.
+    fails: Source-grounding behavior check. A counterexample invalidates the settled decision to hold this answer fixed.
+
+  - title: A deliberately held class is rejected as a corrupt self-hosting manifest
+    severity: major
+    locus: Tasks 2.4.c, 5.1–5.3, and 6.2
+    evidence: >-
+      `packages/arc-framework/src/lib/markdown/authority.ts` checks every selected source in
+      `createMarkdownAuthority`. If its manifest class differs from its claimed class, it throws
+      `markdown.manifest-contradiction` before classifying the requested Markdown path. The alignment test in
+      `__tests__/integration/framework-sync.test.ts` also requires exact class equality. Phase 5 deliberately persists
+      this mismatch for an edited file.
+    rationale: >-
+      fix-before-starting. After a legitimate hold in the self-hosting installation, even formatting an unrelated
+      file can fail. Define how the authority and alignment check distinguish an intentional hold from accidental
+      drift, and which class governs edits to the held copy. Test loading the authority after a real hold.
+    fails: Source-grounding propagation sweep and interface contracts. Two consumers reject a state another task must persist.
+
+  - title: The takeover decision can outlive the copy and plan that passed preflight
+    severity: major
+    locus: Tasks 5.1–5.3, particularly the claim that existing preflight covers a takeover
+    evidence: >-
+      `packages/arc-framework/src/commands/update.ts` and `src/commands/reconfigure.ts` preflight the first plan and
+      apply the second. `plannedWritePaths` omits Scaffolded skips. Reconfigure can also wait for removal decisions
+      after planning. In `src/lib/manifest/apply.ts`, the Framework branch rereads the current copy and overwrites it
+      whenever it differs from the new render. It does not verify that it still matches the copy that authorized the
+      raise.
+    rationale: >-
+      fix-before-starting. Reading fresh copies for both plans can turn a preflighted skip into an unchecked write.
+      Reusing a snapshot alone leaves an edit made before apply exposed to overwrite. Specify when the final write
+      set is checked and how a changed takeover candidate is held or refused. Test a copy changing between planning
+      and application.
+    fails: Ordering and dependency risks. The stated write guarantee applies to a different observation from the one used to write.
+
+  - title: Reading indexed Markdown does not ensure the indexed checker is running
+    severity: major
+    locus: Tasks 4.6–4.8 and spec §6.1
+    evidence: >-
+      The root `lint:arc:links` script starts TypeScript from the worktree. In
+      `packages/arc-framework/src/handlers/check/run.ts`, `checksStagedContent` trusts `reads_index` and the executor
+      passes `GIT_INDEX_FILE` to the command. That selects Git data, not Node imports. The cited
+      `src/scripts/lint-markdown-underwrap.ts` independently calls `assertIndexedMarkdownCheckerAlignment` on its
+      runtime dependency closure.
+    rationale: >-
+      fix-before-starting. A staged resolver or renderer defect can be masked by an unstaged correction even when
+      every template comes from the right blob. Require execution of the indexed implementation or an alignment
+      check covering the executable entry and its dependencies. Test partial staging of checker code as well as
+      package content.
+    fails: Source-grounding behavior check and test strategy gaps at the commit gate.
+
+  - title: The declared check widens beyond the three named inputs by default
+    severity: major
+    locus: Tasks 4.7–4.8 and Success Criteria for check selection
+    evidence: >-
+      `packages/arc-framework/src/lib/checks/declaration.ts` defaults `widen` to true. In
+      `src/lib/checks/selection.ts`, `resolveCheckSelection` widens on global inputs, declaration changes, or
+      uncovered changes, and `selectCheckInputs` selects an ordinary widening check. Root `package.json` is a
+      global input in `.arc/system/arc-checks.yml`.
+    rationale: >-
+      fix-before-starting. A commit changing only root `package.json` contradicts “never otherwise” with the
+      declaration as written. Specify `widen: false` for changed-input gate selection and test that global-only
+      case. Scope the acceptance criterion to that invocation since explicit and all-scope runs select checks by
+      different rules.
+    fails: Source-grounding behavior check and missing acceptance criteria for actual gate selection.
+
+  - title: The planned closure check accepts broken links to headings in the same file
+    severity: major
+    locus: Tasks 4.3–4.5 and spec Goal 2
+    evidence: >-
+      `linkTarget` in `packages/arc-framework/src/scripts/audit-links.ts` returns null for every URL starting with
+      `#`, so `checkTarget` never looks up that anchor. The unit test “skips external links, in-file fragments, and
+      code” explicitly expects `#nowhere` to pass. The shell hook skips these targets too.
+    rationale: >-
+      fix-before-starting. Rendering can remove a heading and leave its local link behind with zero diagnostics.
+      Exempt fragment-only skill links from the relocation rule while checking their anchors against the rendered
+      file. Add a conditional-heading case and a valid fragment case without changing the shared repository audit’s
+      existing contract.
+    fails: Source-grounding behavior check and spec coverage. The promised anchor check has an uncovered target class.
+
+  - title: Case-insensitive label equality does not reproduce the shipped hook’s reference check
+    severity: major
+    locus: Task 4.4, hook-pattern pass
+    evidence: >-
+      `packages/arc-framework/arc/system/.internal/scripts/validate-links.sh` inserts the extracted label directly
+      into `grep -qiE`. A disposable Markdown file containing `[Read][qa(1)]` and a matching `[qa(1)]: fixture.md`
+      definition pointing to itself made the shipped hook exit 1 with `undefined reference -> [qa(1)]`.
+    rationale: >-
+      fix-before-starting. The specified case-insensitive lookup accepts this file and the first-commit hook refuses
+      it. Establish literal case-insensitive label matching in both consumers and retain this punctuation case as a
+      parity regression.
+    fails: Source-grounding behavior check. The specified algorithm and the shipped hook give different verdicts on the same file.
+
+  - title: The parity test requires two different classes for branch-format
+    severity: major
+    locus: Task 2.4.a, lines 161–169
+    evidence: >-
+      `packages/arc-framework/src/lib/classification.ts` omits `system/methods/branch-format.md` from
+      `CONFIGURABLE_FILES`, so `classifyFile` returns Framework. The method declares `override-active` and Task
+      2.4.a explicitly requires its new claim to be Configurable. The same task then requires every file’s class
+      to equal `classifyFile`’s result.
+    rationale: >-
+      fix-before-starting. The prescribed comparison fails on the intended implementation. Compare legacy classes
+      for previously claimed files, then assert the expected classes of the eleven additions separately.
+    fails: Executability and source-grounding behavior check. The task’s own oracle rejects its required result.
+
+  - title: Existing integration and end-to-end tests still require the old mode-dependent membership
+    severity: major
+    locus: Tasks 2.4.d, 3.3, and 6.1.b
+    evidence: >-
+      `packages/arc-framework/__tests__/integration/init.test.ts:539` requires the planning strategy to be absent
+      in `none`. `__tests__/e2e/reconfigure.e2e.test.ts` uses that absence for dirty-tree and dry-run tests and
+      requires its removal at line 248. `__tests__/integration/scripts/verify-integrity.test.ts:293` expects two
+      missing strategies after changing settings, and its malformed-manifest cases require the diagnostic produced
+      by the manifest read Task 3.3 deletes. These assertions do not depend on retired recipe type names.
+    rationale: >-
+      fix-before-starting. Searching only for the retired names misses behavioral consumers. Move the affected
+      expectations into the increments that change membership and integrity checking. Use the external-integration
+      step to preserve actual addition, preview, refusal, and removal coverage.
+    fails: Source-grounding propagation sweep and ordering. Correct production changes leave existing regression suites red.
+
+  - title: Removing layer validation leaves legacy fields in rewritten manifests
+    severity: major
+    locus: Task 2.1 and Task 2.4.e
+    evidence: >-
+      All 148 entries in `.arc/system/.internal/manifest.json` currently carry `layer`. `readManifest` in
+      `packages/arc-framework/src/lib/manifest/store.ts` returns the parsed object and `writeManifest` serializes its
+      entries. `applyChangePlan` spreads the old entry for a Scaffolded skip and reuses the old entry on conflict.
+      Removing the TypeScript field and its validator strips neither copy.
+    rationale: >-
+      fix-before-starting. Specify where legacy entries are normalized, update the tracked self-hosting manifest
+      in the layer-retirement increment, and test a legacy manifest through read, skip or conflict, and write.
+      A validation-only compatibility test cannot establish that the rewritten manifest has no `layer`.
+    fails: Source-grounding propagation sweep over persisted data and carry-forward writers.
+
+  - title: Reconfiguration can install a newly claimed hook without executable permission
+    severity: major
+    locus: Tasks 2.2, 2.4.b, and 3.5
+    evidence: >-
+      `runInit` and `runUpdate` call `applyExecutableInstallPermissions`. In
+      `packages/arc-framework/src/commands/reconfigure.ts`, `runReconfigure` calls `applyChangePlan` and proceeds
+      directly to skill generation. The additions branch in `src/lib/manifest/apply.ts` writes content without
+      setting its mode.
+    rationale: >-
+      fix-before-starting. Updating `isExecutableInstallPath` alone cannot affect this caller. Cover a project whose
+      first operation against the new package is reconfiguration, and verify the installed hook’s executable bit
+      through that entry point.
+    fails: Source-grounding propagation sweep. One writer of install additions never invokes the proposed mode policy.
+
+  - title: Pending Framework output is refused again after the authority accepts it
+    severity: major
+    locus: Task 6.3, `prepareFrameworkProjection` and `planFrameworkProjection`
+    evidence: >-
+      In `packages/arc-framework/src/lib/markdown/format-plan.ts:347`, `prepareFrameworkProjection` validates both
+      source and counterpart as existing mutation paths. `validateExplicitMarkdownPaths` checks selection, calls
+      `lstat` on each component, and resolves the final file. `planFrameworkProjection` then unconditionally reads
+      the old counterpart bytes at line 315.
+    rationale: >-
+      fix-before-starting. Recording a pending relationship removes only the first refusal. Specify validation for a
+      new output and its existing ancestors, preserve containment and symlink checks, and let the planner represent
+      absent original bytes. Exercise the public writer with a new skill whose counterpart directory is also absent.
+    fails: Ordering and interface contracts. The downstream validator and planner both require the file the task is supposed to create.
+
+  - title: The whole-tree comparison uses a different filesystem contract from production init
+    severity: major
+    locus: Tasks 3.5 and 6.1.a
+    evidence: >-
+      `packages/arc-framework/__tests__/helpers/integration.ts:154` stubs `writeEditorDocuments` to produce no
+      documents. Production `writeInitState` calls `writeEditorDocumentsOrThrow`, which writes under
+      `.arc/system/.internal/schemas`. The helper’s `listFiles` excludes only the manifest, pristine store, and
+      per-identity paths. It also compares and returns native `path.relative` results using slash-only filters,
+      while Task 1.3 specifies POSIX paths.
+    rationale: >-
+      fix-before-starting. The fixture can pass while the same comparison over a CLI install fails on generated
+      schema files. Windows paths also defeat the exclusions and equality check. Define package-owned outputs and
+      generated state explicitly, normalize before filtering, and verify the inventory against a production install.
+    fails: Test strategy and source-grounding behavior check for the claimed whole-tree oracle.
+
+  - title: The two-update guard tests cover only one of the three required raises
+    severity: major
+    locus: Tasks 5.1–5.4 and the guard success criterion at lines 564–566
+    evidence: >-
+      Task 5.1 covers all directions in the pure planner. Task 5.3’s second-update and reporting case refers only
+      to the edited Scaffolded-to-Configurable file. In `packages/arc-framework/src/lib/manifest/apply.ts`, a held
+      Scaffolded entry takes the skip branch, while a held Configurable entry takes the merge branch, which writes
+      a new hash on success and retains the prior entry on conflict.
+    rationale: >-
+      fix-before-starting. The single repeat-update case never exercises the branch most likely to release a hold
+      through a rewritten manifest. Parameterize the command-level cases over all three raises, commit intervening
+      changes as the real preflight requires, and assert the recorded class and report on both runs.
+    fails: Test strategy gaps. The task body does not produce the evidence required by spec success criterion 6.
+
+  - title: The replacement prompt schema can drop existing validation
+    severity: major
+    locus: Task 1.2.a, “prompts in today’s RecipePrompt shape”
+    evidence: >-
+      `RecipePrompt` in `packages/arc-framework/src/lib/types.ts` makes `options` optional.
+      `validateRecipe` in `src/lib/template/recipe.ts:108` additionally rejects duplicate prompt IDs and requires
+      an options array for select and multiselect prompts. Task 1.2.a specifies the type shape and tests malformed
+      claims, but does not carry those prompt-level rules.
+    rationale: >-
+      fix-before-starting. A literal translation of the interface accepts a formerly invalid table, including a
+      select prompt for which Task 4.2 cannot enumerate a domain. Preserve those validation rules and their
+      negative tests in the schema that replaces `validateRecipe`.
+    fails: Source-grounding propagation sweep and interface contracts at the schema-to-matrix boundary.
+
+  - title: The placement check permits claims on outputs the installer itself replaces
+    severity: major
+    locus: Tasks 1.3.b, 4.1.b, and 6.1.a
+    evidence: >-
+      `resolveTemplateOutputBindings` in `packages/arc-framework/src/lib/layout/template-output.ts` checks
+      collisions among template outputs. `isProjectedPath` covers lifecycle and personal roots. Neither covers
+      the manifest, pristine store, or editor-schema directory. `writeInitState` rewrites the two state files, and
+      `writeEditorDocuments` replaces the schema directory after template files have been written.
+    rationale: >-
+      fix-before-starting. A claim in one of those locations can pass coverage and appear in the resolved set
+      while its bytes do not survive init. Include installer-owned destinations in placement validation and test
+      that the diagnostic identifies where to move the source.
+    fails: Unexposed assumptions about output ownership and missing coverage of installer writers.
+
+  - title: The real reconfiguration verifier names an unavailable CLI command
+    severity: minor
+    locus: Tasks 3.5, 5.3, and 5.4
+    evidence: >-
+      `packages/arc-framework/src/cli.ts:354` registers `init` with `--reconfigure`. It registers no top-level
+      `reconfigure` command. `handleReconfigure` in `src/handlers/init.ts:267` also exits before loading the
+      recipe if the proposed settings are unchanged.
+    rationale: >-
+      carry-as-context. Use `arc init --reconfigure` and supply an actual settings change in the fixture so the
+      verifier reaches planning and reporting.
+    fails: Source-grounding actor and invocation accuracy. The intended orchestrator exists under a different public entry point.
+
+  - title: The shipped planning strategy still describes an obsolete install boundary
+    severity: minor
+    locus: Task 3.2 and the Phase 3 shipped-text exit criterion
+    evidence: >-
+      `packages/arc-framework/arc/reference/strategies/arc/strategy-planning-module.md:10` says everything it
+      describes installs only in arc-in-git mode. Its “What It Installs” table includes `USER-INBOX.md`.
+      `runPostInitSetup` in `src/lib/setup.ts` seeds personal records by identity across PM modes, and Task 6.1.b
+      itself relies on that behavior.
+    rationale: >-
+      carry-as-context. Include the strategy’s own introduction and inventory in the Task 3.2 prose sweep.
+      Describe mode-specific use separately from when files or records are created.
+    fails: Source-grounding propagation sweep for the shipped-text change.
+
+withstood:
+  - >-
+    Comparing the Git listing with `init-recipe.json` reproduced 162 tracked package files, 150 distinct recipe
+    members, and exactly the twelve named omissions. All twelve package files match their self-hosting copies
+    byte-for-byte. Moving the shellcheck driver leaves the eleven intended additions.
+  - >-
+    The shared evaluator can preserve current shipped rendering. The rendered package directives are confined
+    to `02_define-project.template.md`, use `pm.mode`, and exercise both equality and inequality. The seven
+    relative skill definitions are present in the three skill sources named by Task 3.1.
+  - >-
+    For a stable, verified copy raised to Configurable, supplying the original copy as the merge baseline works.
+    `resolveMissingBaselines` skips a merge that already has a baseline, and `mergeFileContents` returns the new
+    render when base and current match. This also works for a CRLF checkout when normalization is used only for
+    the hash comparison and the original bytes are retained as the baseline.
+
+verdict: "Not ready for implementation. Full task-audit of the whole task list and upstream chain, source-grounding scope artifact, runner independent, no author-side session files loaded."
