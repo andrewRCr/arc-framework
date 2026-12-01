@@ -3238,6 +3238,24 @@
 - _Captured during:_ the projection-timing-bounds Errand (`0b78b84a`); evidence in
   `runs/projection-timing-bounds/FINDINGS.md`, 2:55 pm and 3:14 pm entries.
 
+### `[ ]` **Stop a no-index rebuild from marking unedited files changed**
+- _Created:_ `2026-12-01`
+- _Id:_ `befcc1c3`
+
+- _Observation:_ After a no-index rebuild, such as the one the index format change brought, a checkout marks every
+  projected file changed since the last save, so `arc selection --changed` lists files nobody edited: 448 in the
+  projection-timing-bounds Errand checkout (one checked byte-identical to the store), about 1,390 in
+  cutover-tracked-state-removal and cutover-notes-removal, and 12 at home. `lint:md:selection` and
+  `lint:md:underwrap:selection` lint that list, so every commit there fails them on other records' existing
+  formatting. Fan-out visits are unaffected.
+
+- _Approach:_ Clear the mark for a file whose bytes match its stored record while keeping the rebuild's withholding
+  of real differences, or settle such marks at the next save or start. Check the projection design's rebuild rules
+  before changing what a rebuild records.
+
+- _Captured during:_ the projection-timing-bounds Errand (`0b78b84a`), whose commits carried the two lint failures
+  with the Owner's yes.
+
 ## Work Unit
 
 ### `[ ]` **Start the right-sizing design from what verification through integration must keep**
