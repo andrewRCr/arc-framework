@@ -344,27 +344,27 @@ table settles which record replaces which clause; the notes' § Closing read add
           ADR-018 are amended to the store's separate sync outcomes and lifecycle writes, the sync audit's defect left
           out.
 
-### `[ ]` **4.2 The work-unit, Errand, and lifecycle records — § 4**
+### `[x]` **4.2 The work-unit, Errand, and lifecycle records — § 4**
 
 - _Goal:_ ADR-019, 021, 022, 024, 026, and 027 each say which of their clauses the store or the Errand ADR replaced and
   what decides in their place.
 
-    - `[ ]` **4.2.a ADR-019**
+    - `[x]` **4.2.a ADR-019**
         - Status names ADR-035 for Surfaces 1–3, the definition's branch and pull request, capture tracking, and the
           ROADMAP file; the amendment adds the inbound list and Errand description to the capture surfaces, direct
           routing, and archive timing as it ships: before the merge under `with-integration`, after landing under
           `manual`.
 
-    - `[ ]` **4.2.b ADR-021**
+    - `[x]` **4.2.b ADR-021**
         - Status names ADR-042 for Errand tracking and lifecycle and ADR-035 for the 1:1 branch requirement and the
           concurrency oracle; the lane half, session start, and launch and capture are amended. The recipe consequence
           is left for the recipe's removal, which has not landed.
 
-    - `[ ]` **4.2.c ADR-022 and ADR-024**
+    - `[x]` **4.2.c ADR-022 and ADR-024**
         - ADR-022's § 1, § 3, and member list are amended, § 6 left undelivered; ADR-024's Status names ADR-035 for the
           leaf's branch and pull request, and its nesting is amended to the stored parent and membership checks.
 
-    - `[ ]` **4.2.d ADR-026 and ADR-027**
+    - `[x]` **4.2.d ADR-026 and ADR-027**
         - ADR-026's Status names ADR-035 for items 2–4; ADR-027's names ADR-042 for Errand tracking, context, and
           lifecycle and ADR-035 for the same-slug rule, its repair by holder type recorded and the projection defect
           left out.
