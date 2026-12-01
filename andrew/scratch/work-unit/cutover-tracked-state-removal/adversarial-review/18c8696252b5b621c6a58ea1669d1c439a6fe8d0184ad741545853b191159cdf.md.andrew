@@ -1,0 +1,40 @@
+You are an independent reviewer. Review one design proposal adversarially, at its source, and report what is wrong with it.
+
+## What to review
+
+`RECOVERY-PROPOSAL.md` (at the clone's top level, copied in; it is not part of the repository's history). It proposes the
+steps a command-line refusal gives a user whose Git checkout still tracks files under ARC's former state folders, and
+the tests that prove those steps. Review this proposal alone: the rest of the specification it would amend is context,
+not a review target.
+
+Context, read as needed:
+
+- `.arc/active/current/spec-cutover-tracked-state-removal.md` § 2.7 (the section the proposal amends; the proposal says
+  which parts it replaces) and the specification's introduction for terms.
+- The source under `packages/arc-framework/src/`, among them `lib/store/selection.ts` (the refusal as it stands),
+  `lib/store/store-imported.ts`, `lib/store/projection/`, `lib/config/schema.ts`, and `lib/git/version-floor.ts`.
+- No ARC build is present in this clone; judge ARC's behavior from source.
+
+## What to look for
+
+Find every way that following the proposed steps, as a careful user on a supported shell would, can:
+
+- lose or silently replace a byte the checkout held, committed or not, whatever Git configuration covers it;
+- end somewhere the refused command still refuses, or at a step the user cannot carry out (a dead end);
+- write something into the project's store or history that the user did not intend;
+- fail to hold on a supported platform (a POSIX shell, Git Bash on Windows, macOS's BSD tools) or on Git 2.53;
+- be disproportionate to its users, or more complex than a simpler sound alternative you can name.
+
+Also check that each proposed test would catch the failure it is there for, and name any failure no test would catch.
+
+Probe behavior instead of reasoning about it wherever Git or a shell decides the outcome: build throwaway
+repositories under `review-probes/` and run the steps. Do not push, and do not change the repository's code, its Git
+configuration, or any other repository.
+
+## Report
+
+For each finding: a severity (`critical`, a correctness defect or data loss; `major`, a substantive design or
+conformance problem that should resolve; `minor`, residue or wording), the proposal step or test it concerns, the
+concrete failure scenario, the evidence (a probe under `review-probes/` with what it printed, or a source citation with
+file and line), and the boundary of a correction. Then list what you attacked that held. End with a one-line verdict:
+whether the proposal is sound to adopt as written.
