@@ -1,0 +1,128 @@
+You are performing one fresh adversarial-review pass.
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` and a meta's session context carry that context; read them only where this prompt
+names them.
+
+Rubric:
+- `task-audit` at `full` depth (`.arc/system/methods/task-audit.md`) over the whole task list: its grounding floor,
+  which runs `source-grounding` (`.arc/system/methods/source-grounding.md`) at `artifact` scope over the task list
+  and its upstream chain, and its eight-category analysis.
+- Executability at full depth: each task can be carried out as written at this head, in the order given, and each
+  commit it describes can pass the gates it names.
+- Coverage: the task list, with the notes it cites, covers the spec's design (§ 1, § 2, § 3, the decisions) and its
+  Success Criteria, and adds nothing the spec excludes.
+- Severity: map findings into `critical` / `major` / `minor` as `task-audit.md` § Severity interpretation and
+  `.arc/system/methods/adversarial-review.md` § Severity model define them.
+- Gate question: is this task list ready to save and activate — does every task hold against the code at this head,
+  execute as written, and, with the others, cover the spec?
+
+Artifacts (paths relative to the clone root — read them directly before forming any finding):
+- `.arc/active/current/spec-cutover-tracked-state-removal.md` — the spec, the upstream authority.
+- `.arc/active/current/tasks-cutover-tracked-state-removal.md` — the task list under audit.
+- `.arc/active/current/notes-cutover-tracked-state-removal.md` — the notes companion the tasks cite.
+
+These three files are the work unit's stored records, copied into this clone; Git does not track them. The clone is
+detached at the head they were written against and has the repository's branches but not its `refs/arc/*` store refs.
+In the three records, a source path without a repository-root prefix is relative to `packages/arc-framework/src/`,
+and a test path to `packages/arc-framework/__tests__/`.
+
+Key files, not necessarily complete: `packages/arc-framework/src/cli.ts`, `packages/arc-framework/src/handlers/`,
+`packages/arc-framework/src/lib/`, `packages/arc-framework/__tests__/`, `packages/arc-framework/arc/` (shipped
+content, mirrored under `.arc/`), `packages/arc-framework/init-recipe.json`, `.arc/system/.internal/githooks/pre-commit`,
+`.github/workflows/ci.yml`, `.github/CODEOWNERS`, and `.arc/reference/adr/adr-021-introduce-errand-work-class.md`.
+
+Orientation (paths — read them directly before forming any finding):
+- `.arc/reference/briefs/AGENT-BRIEF.ARC.md`
+- `.arc/reference/briefs/AGENT-BRIEF.PROJECT.md`
+
+Read the complete current artifact and its governing rubric before using prior
+findings. On later passes, re-attack repairs after that read while checking the
+entire artifact for new failures.
+
+Prior findings and fixes:
+This is the first pass of a fresh review loop. An earlier loop over this task list ended when the specification's
+recovery steps for the tracked-state refusal (§ 2.7) were returned to specification authoring and rewritten. That
+loop's findings are listed below, labeled as the ended loop's, as context only: they are not your search frontier, and
+their presence says nothing about whether, or how, the current artifacts address them. Read the complete current
+artifacts and the rubric first, attack the whole artifact, and treat each of these only as a place a defect once was.
+
+Ended loop, pass 1:
+- F1 (critical): The stale-branch recovery procedure requires a hold that task 1.1.a requires to be gone. Locus: tasks
+  1.1.a, 2.1.b, and 2.2; spec §§ 2.7–2.8.
+- F2 (major): The personal-history census can miss a key that the new rule makes unreadable. Locus: tasks 1.1.c, 1.2,
+  and 5.6.
+- F3 (major): The remote census assumes filesystem access that a state remote need not provide. Locus: task 1.1.c.
+- F4 (major): Task 3.5 removes a mode key the spec explicitly reserves. Locus: task 3.5, `advanceBase` in
+  `DECOMPOSE_MODE_KEYS`; spec Non-Goals.
+- F5 (major): The planning-grooming command disappears one commit before its live remedy. Locus: tasks 5.1.a and
+  5.1.b; notes § Removal order.
+- F6 (major): The content-tier check comes after phase pushes that already carry shipped Markdown. Locus: task 5.6 and
+  notes § Removal mechanics; spec Cross-cutting Considerations, Testing.
+- F7 (major): The one-commit-per-subtask rule includes work with no tracked change. Locus: notes § Removal order; tasks
+  4.1.c and 5.1.c.
+- F8 (major): Destructive cleanup runs before the verification point specified for it. Locus: tasks 5.5, 5.6, and 6.1;
+  spec § 2.10 and Rollout.
+
+Ended loop, fix-check round 1:
+- R1 (critical): The Git-only recovery can silently delete an unsaved tracked edit. Locus: spec §§ 2.7–2.8, task 2.1.b.
+- R2 (major): The recovery can pass its test while the original command still refuses. Locus: spec § 2.7 and task
+  2.1.b's acceptance case.
+- R3 (major): The window tooling disappears one commit before its replacement remedy. Locus: tasks 2.1.a–b and notes
+  § Removal order.
+- R4 (major): A shallow personal-ref walk can certify an incomplete history. Locus: tasks 1.1.c and 5.6, spec § 2.9
+  and Success Criterion 6.
+- R5 (major): Cleanup uses an inventory that can change while the gates run. Locus: tasks 5.5–5.6 and spec § 2.10.
+- R6 (minor): The activation option row still points to instructions already removed. Locus: spec § 2.1,
+  `arc activate --task`.
+
+Ended loop, fix-check round 2:
+- RF1 (critical): The prescribed flag command leaves skip-worktree set. Locus: spec § 2.7 and task 2.1.b.
+- RF2 (critical): The first merge can overwrite an ignored file before the recovery saves it. Locus: spec § 2.7 and
+  task 2.1.b's live-branch recovery order.
+- RF3 (major): The recovery can reach marker binding without acquiring the stored work unit. Locus: spec § 2.7 and
+  task 2.1.b.
+- RF4 (major): A non-shallow census can still omit the original parent history. Locus: spec § 2.9 and Success
+  Criterion 6, tasks 1.1.c and 5.6.
+- RF5 (minor): Task 5.5 still describes its preliminary inventory as the deletion list. Locus: tasks 5.5 and 5.6.
+- RF6 (minor): The fix-check notes point to the wrong activation section. Locus: notes § Task generation.
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings:
+if the artifact holds up, say that plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the
+artifact is correct, complete, or cleared. Include it only where the absence of a finding
+is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result.
+Do not decide loop state, continuation, or authorization. You may write scratch files only under `review-probes/`.
+
+Return exactly this report shape:
+
+```yaml
+findings:
+  - title:      # one line
+    severity:   # critical | major | minor
+    locus:      # the specific passage, file, symbol, or diff region at issue
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently
+    fails:      # supplied rubric item it fails, in the review's terms; none with its reason
+
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+
+verdict:        # one line keyed to the fire-point's gate question
+```
+
+For each finding, include source-grounded evidence. The primary will verify every
+finding against source before acting on it.
