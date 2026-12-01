@@ -994,11 +994,11 @@ An exact paused WIP head or awaiting-merge change request can outlast local occu
 the store, and a later session re-enters the same generation. The saved tail supports operational re-entry for the
 same atomic concern.
 
-**Close.** Under full protection, close places the Errand at `completed` and archives its description with the
-record. An awaiting-merge Errand takes the merged-PR proof path, even if its branch tip equals base. Otherwise close
-accepts unchanged-base proof when the Errand branch, local base, and remote base have the same tip, or requires a
-verified merged PR. The merged-PR path records the actual landing commit. An unchanged-base close has no landing
-commit. Closing leaves the inbox untouched.
+**Close.** Under full protection, close places the Errand at `completed` and archives its description with the record.
+An awaiting-merge Errand takes the merged-PR proof path, even if its branch tip equals base. An open Errand closes on
+unchanged-base proof when the Errand branch, local base, and remote base have the same tip, or otherwise on a verified
+merged PR. A paused Errand resumes before it closes. The merged-PR path records the actual landing commit. An
+unchanged-base close has no landing commit. Closing leaves the inbox untouched.
 
 **Abandon.** Under full protection, abandon also completes the record's placement. It returns each description
 entry to its original list when that list is the project inbox or the abandoner's own personal inbox. Other entries

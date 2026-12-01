@@ -517,7 +517,7 @@ to manual-with-prompt.
 Contributor-role commit-on-task-approval stages the approved code or documentation change. Project work-unit
 records stay under maintainer control, and personal captures and scratch documents are saved in the store.
 A contributor without a held work unit uses the between-work-units handoff path. The applicable handoff path
-follows the resolved checkout and stored work-unit claim. See the [Contributor Brief][contributor-brief].
+follows the checkout's marker and the work unit's stored record. See the [Contributor Brief][contributor-brief].
 
 ### Deferred-Review × Commit-Interlock Release
 
@@ -768,18 +768,19 @@ personal-`USER-INBOX`-only — the shared `ATOMIC-INBOX` permits the same field 
 singular owner). How `arc-inbox` constructs the field and stamps the date lives with that skill; this surface documents
 the grammar and the behavior.
 
-**Retain flag.** The between-WUs drain normally clears every entry, but a developer may, per entry,
-**retain** a `## Errand` capture in place rather than route or flush it — to hold it privately until
-vetted, or because they intend to execute it themselves soon. Retention is **never the default and never
-agent-suggested** · `[invariant]`: it is an explicit per-entry choice at the drain's confirmation gate, set by a
-managed `_Hold:_` field (boolean, default `false`, value backtick-delimited and rendered only when `true`, the
-same render rule `_Remind:_` follows). It is set by the drain, not by `arc-inbox` at capture. A `_Hold:_`
-entry is **triaged, not un-triaged**: it is excluded from the `inboxState.housekeepNeeded` count — so
-session-init does not re-offer housekeep for a deliberately-kept capture — while the reminder sweep still
-surfaces it (the sweep reads `_Remind:_` _or_ `_Hold:_`), so a retained capture cannot rot. `_Remind:_`
-alone cannot serve this role: it means _nudge-until-drained_, the opposite of exempt-from-drain.
-Retaining re-stamps `_Created:_` to the retain date, so the never-same-day reminder floor applies from
-the retention. The drain therefore closes on **no un-triaged entries**, not necessarily an empty file.
+**Retain flag.** The between-WUs drain normally clears every entry, but a developer may, per entry, **retain** a `##
+Errand` capture in place rather than route or flush it — to keep it in their own inbox, out of the shared queue, until
+vetted, or because they intend to execute it themselves soon. A retained entry is as visible as the rest of the personal
+inbox: once `arc sync` publishes it, anyone who can read the state remote can read it. Retention is **never the default
+and never agent-suggested** · `[invariant]`: it is an explicit per-entry choice at the drain's confirmation gate, set by
+a managed `_Hold:_` field (boolean, default `false`, value backtick-delimited and rendered only when `true`, the same
+render rule `_Remind:_` follows). It is set by the drain, not by `arc-inbox` at capture. A `_Hold:_` entry is **triaged,
+not un-triaged**: it is excluded from the `inboxState.housekeepNeeded` count — so session-init does not re-offer
+housekeep for a deliberately-kept capture — while the reminder sweep still surfaces it (the sweep reads `_Remind:_` _or_
+`_Hold:_`), so a retained capture cannot rot. `_Remind:_` alone cannot serve this role: it means _nudge-until-drained_,
+the opposite of exempt-from-drain. Retaining re-stamps `_Created:_` to the retain date, so the never-same-day reminder
+floor applies from the retention. The drain therefore closes on **no un-triaged entries**, not necessarily an empty
+file.
 
 **Lifecycle.** Writes accepted any time (the live-capture role). The drain fires at the
 between-WUs housekeep flow — _not_ at the integration ceremony; destinations vary by PM mode:

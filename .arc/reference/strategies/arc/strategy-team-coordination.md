@@ -52,9 +52,10 @@ Solo and team workflows use the same record layout. Team workflows coordinate th
 
 Atomic tasks as a concept (task list sections for off-plan work) are Core and always available.
 
-The active work unit's owner edits the meta and task list from the checkout that holds it. `Next Task` points to the
-work unit's next incomplete task. The personal inbox and working memory follow their identity across work units.
-ARC applies record write checks to changes from every checkout and reconciles saved state on synchronization.
+The active work unit's owner edits the meta and task list from the checkout that holds it. The task list's first open
+task is the work unit's next task, and session entry derives its cursor from it. The personal inbox and working memory
+follow their identity across work units. ARC applies record write checks to changes from every checkout and reconciles
+saved state on synchronization.
 
 ---
 

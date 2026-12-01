@@ -83,9 +83,10 @@ complete structure and what each component does.
   showing LLM performance degrades significantly as context accumulates; focused sessions
   produce better work than marathon ones.
 - **A planning pipeline.** PRDs, task generation, and structured execution workflows are
-  part of the core methodology. An optional project management layer adds backlogs,
-  roadmap, and status tracking in-repo alongside your code. `Origin` links work to external
-  trackers; ARC supplies no lifecycle notification or synchronization mechanism.
+  part of the core methodology. Work-unit records and the project status view are core in
+  every mode; an optional project management layer adds conventions for the backlog's tiers
+  and the project inbox. `Origin` links work to external trackers; ARC supplies no lifecycle
+  notification or synchronization mechanism.
 
 ![Task execution — bounded increments with you in the loop](docs/img/task-execution-readme.gif)
 
