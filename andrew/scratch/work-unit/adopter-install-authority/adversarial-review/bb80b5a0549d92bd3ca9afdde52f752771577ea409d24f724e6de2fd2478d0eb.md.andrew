@@ -1,0 +1,176 @@
+```yaml
+findings:
+  - title: A late Scaffolded edit can still be taken over as Configurable
+    severity: major
+    locus: Spec § 8.3 and Task 5.2
+    evidence: >-
+      `packages/arc-framework/src/lib/manifest/apply.ts:209` rereads the copy
+      for the Configurable merge. `applyChangePlan` writes changed merge
+      output and records the new entry on a clean result at lines 231–246.
+      `review-probes/fold-pass-source.mjs` ran `mergeFileContents` with
+      `git merge-file`. A late non-overlapping edit survived in a clean merge.
+      An overlapping edit produced conflict markers.
+    rationale: >-
+      The repair treats preservation of the edited text as sufficient.
+      A clean merge still records Configurable under Task 5.2, although
+      § 8.1 requires a copy that no longer matches its recorded hash to
+      remain Scaffolded. The late ownership decision needs to occur
+      before the merge can write or change the class.
+    fails: Closure and new failure in the Configurable takeover path.
+
+  - title: A Framework takeover can change ownership without writing the file
+    severity: major
+    locus: Spec § 8.3 and Tasks 5.2–5.3
+    evidence: >-
+      `applyChangePlan` at `packages/arc-framework/src/lib/manifest/apply.ts:194`
+      records the new manifest entry when the current copy already equals the
+      new render. The probe exercised that branch with a recorded Configurable
+      entry and observed a Framework entry with zero writes. Separately,
+      `packages/arc-framework/src/commands/update.ts:507` returns the plan's
+      `reclassified` list, and `formatUpdateReport` prints it as a completed
+      class change at lines 618–624.
+    rationale: >-
+      A project can replace its copy with bytes that happen to match the new
+      render after planning. Those bytes still differ from the old
+      `pristine_hash`. A check placed only before the overwrite misses the
+      manifest-only takeover. When a check does hold the file, an unchanged
+      planning result can also report a class change that never happened.
+      The final validation must govern both apply branches and the actual
+      reclassification report.
+    fails: Closure and propagation to the persisted class and report.
+
+  - title: A late Framework hold has no rule for carrying forward the Configurable baseline
+    severity: major
+    locus: Spec §§ 8.2–8.3 and Tasks 5.2–5.3
+    evidence: >-
+      `applyChangePlan` initializes `newPristineStore` empty at
+      `packages/arc-framework/src/lib/manifest/apply.ts:146`. `runUpdate` and
+      `runReconfigure` replace the stored baseline map with the apply result.
+      The probe ran `resolveMissingBaselines` for the next Configurable hold.
+      With the old baseline omitted and both the edited copy and the new render
+      differing from the old hash, it returned the file in `edits`. With the
+      old baseline carried forward, it did not.
+    rationale: >-
+      The repaired late hold specifies the recorded class and report but leaves
+      the baseline unspecified. Keeping the manifest entry and skipping the
+      Framework write can discard a valid baseline and make the next update
+      fail with `manifest.baseline-missing`. The late-hold test needs to check
+      what the next update can read as well as what the first update writes.
+    fails: Propagation and completeness of the late hold across consecutive updates.
+
+  - title: ASCII case folding can still accept a reference the hook rejects
+    severity: major
+    locus: Spec § 5.3 and Task 4.4
+    evidence: >-
+      `packages/arc-framework/arc/system/.internal/scripts/validate-links.sh:268`
+      uses `grep -qiE` with the inherited locale. The probe ran the shipped
+      hook on `[Read][Install]` with `[install]: #`. It passed under `C` and
+      `C.utf8` and failed with an undefined reference under `tr_TR.utf8`.
+      Both labels are ASCII and contain no regular-expression metacharacters.
+    rationale: >-
+      The proposed comparison accepts the pair even though a supported
+      environment's hook rejects it. The added non-ASCII regression would
+      pass without catching this case. The portable comparison rule must
+      account for locale differences in ASCII letters too.
+    fails: Closure and behavioral grounding of hook parity.
+
+  - title: Plain project names can change a package-authored link target
+    severity: major
+    locus: Spec §§ 3.1 and 5.1 and User-facing impact, plus Tasks 4.2 and 4.4
+    evidence: >-
+      `InitCommandInputSchema` at
+      `packages/arc-framework/src/commands/init-input.ts:28` accepts ordinary
+      nonempty names. `runInit` passes tokens through `renderTokens` before
+      `renderConditionals` at `commands/init.ts:254–255`. The probe rendered
+      a fixture containing `[Guide]({{PROJECT_NAME}}.md)` beside `Alpha.md`.
+      The shipped hook passed for `Alpha` and failed for `Beta`. Neither name
+      supplied Markdown link syntax.
+    rationale: >-
+      The narrowed guarantee excludes links supplied in project text, but
+      this link comes from the package. Nothing in the repaired rules excludes
+      tokens from authored link targets. A fixed-name audit can pass a valid
+      package template that fails the adopter's first commit for another
+      accepted name. The guarantee and the rule for token-dependent links
+      need the same boundary.
+    fails: Completeness and behavioral grounding of the narrowed guarantee.
+
+  - title: Legacy layer data still reaches the Scaffolded skip plan
+    severity: major
+    locus: Spec § 2.6 and Task 2.1
+    evidence: >-
+      `readManifest` returns the parsed object in
+      `packages/arc-framework/src/lib/manifest/store.ts:157–167`.
+      `buildChangePlan` passes that object's file entry directly into
+      `PlannedSkip.existingEntry` at `lib/manifest/plan.ts:103–114`.
+      The probe confirmed that the skip retains the original entry and its
+      `layer` value. `runReconfigure` exposes `plan.skipped` as `wouldSkip`
+      before apply in `commands/reconfigure.ts:211–221`.
+    rationale: >-
+      Rebuilding entries in apply cleans the written manifest, but the new
+      Task 2.1 test also requires plan entries to omit `layer`. Removing the
+      field from the TypeScript type does not change the forwarded object.
+      The retirement rule must reach that plan boundary or narrow its stated
+      guarantee to manifest serialization.
+    fails: Propagation and completeness of the layer retirement.
+
+  - title: The editor schema exclusion leaves claim collisions with generated state
+    severity: major
+    locus: Spec §§ 4 and 6.2, Phase 3 exit criterion, and Task 6.1.a
+    evidence: >-
+      `runInit` copies claimed files before `writeInitState` in
+      `packages/arc-framework/src/commands/init.ts:282–310`.
+      `writeEditorDocuments` then recursively removes the entire schema root
+      in `src/lib/schema-command/editor-documents.ts:43–71`. The probe
+      confirmed that the writer removes an existing README under that root.
+      `isProjectedPath` in `src/lib/layout/projected-roots.ts:37` does not
+      reserve the schema root, and the integration fixture stubs the writer.
+    rationale: >-
+      A claim under `system/.internal/schemas/` can satisfy coverage and be
+      present in the stubbed install, then disappear during production init.
+      The inventory exclusion needs a corresponding rule that disallows
+      claims under the generated schema root, or the two writers need
+      distinct paths.
+    fails: Propagation and completeness of the production inventory boundary.
+
+  - title: The off-input selection criterion omits the widening exception
+    severity: minor
+    locus: Spec § 6.1 and Success Criterion 11, plus Phase 4 exit criterion and Tasks 4.7–4.8
+    evidence: >-
+      `resolveCheckSelection` at
+      `packages/arc-framework/src/lib/checks/selection.ts:41–45` widens on a
+      declaration change even when another check covers the path. The
+      declaration is outside the proposed check's own and global inputs,
+      and `test:arc-contracts` covers it via `**` in
+      `.arc/system/arc-checks.yml:540–553`. The probe selected the proposed
+      check on a covered declaration-only change and skipped it on an
+      ordinary covered off-input change.
+    rationale: >-
+      Both cases match the unqualified wording about changes covered only
+      by other checks' inputs, but the required outcomes differ. The
+      negative criterion should apply when no widening trigger fires.
+    fails: Behavioral grounding of the negative selection criterion.
+
+withstood:
+  - >-
+    The parity repair covers both current discrete CLI domains. The probe
+    derived all three `pm.mode` values and both `team.mode` values through
+    `buildConfigMap`, so a `team.mode` prompt offering only `false` fails
+    the required value-set comparison.
+  - >-
+    The same-file anchor repair gives wrapped links a validation path
+    through the parse and gives a bare `#` an explicit passing result.
+    The shipped hook probe confirmed the extraction gap and the bare
+    definition behavior.
+  - >-
+    The alignment repair accurately scopes the helper to relative source
+    imports. The probe ran it over the named source modules and confirmed
+    that it refused a divergent relative import.
+  - >-
+    The pending-copy repair distinguishes an absent path from an ignored
+    one before the physical walk. Git returned no listing for the absent
+    copy and distinguished it from an ignored path with `check-ignore`.
+    The fresh-init E2E repair also targets the assertion that lost its
+    mode-specific signal.
+
+verdict: "Andrew, the independent source-grounding fold fix check found unresolved issues in the repaired task list and spec against both saved reviewed versions and source at ad454f95b3cb02c83942576669e7c87b3cfe2f62. No author-side session files were loaded."
+```
