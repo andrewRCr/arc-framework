@@ -85,18 +85,18 @@ _Exit criterion:_ The inventory and the closing read's rows are recorded with no
 `strategy-state-storage.md` ships in both copies with its recipe entry, index rows, manifest entry, and totals, and the
 Errand ADR holds its six statements and four behaviors, each checked at the landed head.
 
-### `[ ]` **2.1 `strategy-state-storage.md` written and shipped — § 2**
+### `[x]` **2.1 `strategy-state-storage.md` written and shipped — § 2**
 
 - _Goal:_ One shipped strategy says what is stored and what stays tracked, where the store lives, how it is projected,
   saved, and synced, and what a conflict or a removal outside ARC does to unsaved work, and a project installed from the
   recipe receives it.
 
-    - `[ ]` **2.1.a Write the strategy**
+    - `[x]` **2.1.a Write the strategy**
         - `strategy-state-storage.md` covers what the store holds, where it lives, what a checkout projects, saving and
           synchronizing, conflicts, and what cleaning or removing a checkout does to unsaved work, each claim checked
           in source; the archive is laid read-only and opened with `arc edit`, as task 1.1 confirmed.
 
-    - `[ ]` **2.1.b Ship it**
+    - `[x]` **2.1.b Ship it**
         - `framework-sync.test.ts`'s "ships the state storage strategy as a Framework core file" failed on recipe
           membership first; the recipe entry, both index rows, the `.arc/` copy, and the manifest entry followed.
         - The totals, computed from the recipe with `resolveFileList` and `classifyFile` under the manifest's install
