@@ -42,10 +42,14 @@ place of both the run against the flip's branch head and the settling run the sp
   `legacy-materialize.ts` are gone (`091f72c039`), `SyncChannels` is `"all" | "none"`, and `CHANNEL_POLICIES` holds no
   `notes:pull` or `notes:load` entry. No agenda task remains.
 - `lib/git/user-sync.ts` keeps what code outside the notes code uses: `DirEntry` and the I/O function types
-  (`ReadDirFn` and its siblings), read by `lib/io-context.ts` (`readUserDir`), `lib/status/project-view.ts`, and
-  `commands/user/open.ts`. The notes manifest, allowlist, size cap, and secret exclusions go (§ 2.1, § 4).
+  (`ReadDirFn` and its siblings), read by `lib/io-context.ts` (`readUserDir`), `lib/status/project-view.ts`, the
+  handoff session-notes path resolver (`lib/handoff/session-notes-path.ts`), and `commands/user/open.ts`. The notes
+  manifest, allowlist, size cap, and secret exclusions go (§ 2.1, § 4).
 - `MachineIdOptions.candidate` (`lib/store/machine-id.ts`) has one caller, the legacy adoption in the machine-ID
-  wrappers, so it goes with them (§ 1, Task 4.3).
+  wrappers, so it goes with them (§ 1, Task 4.2).
+
+- The in-repo-targeting suites: the flip kept them under an explicit in-repo override (`ARC_IN_REPO_STORE`), among them
+  the notes-writer refusal suites and the reconcile E2E's in-repo group, so they stay here under § 1's test rule.
 
 **Outside callers by class (source).**
 
@@ -74,5 +78,24 @@ place of both the run against the flip's branch head and the settling run the sp
 `UserIOContext` and are unaffected. The suites whose subject goes are named under the task that removes the subject.
 `UserIOContext.readNote` has a case in `integration/git-executor.test.ts`, and `makeUserIO`
 (`__tests__/helpers/integration.ts`) builds the note writer and reader both; they change with Task 6.2.
+
+## Spec grounding at task generation
+
+An independent source-grounding run over the whole spec, at `2cbfb446f3` against the flip's `8dcf8562e3`, found no
+claim a settled decision depends on to be false. Its corrections went into the spec in place:
+
+- the sealing guard refuses guarded notes operations at once by default (`store.notes-retired`), and on import only
+  under the in-repo override (§ Introduction, § 2.3);
+- `push-fetch.ts` calls the guard directly, and `handleUserPull` has its own call (§ 2.2);
+- the audit schema requires one of the `notes` and `state` tokens, so the capability-false arm's inspection failure
+  records the worktree leg alone (§ 2.4);
+- the agenda's notes channel was gone already (§ 2.5), and only `arc status`'s long help still names the notes ref
+  (§ 2.6);
+- `buildConfigKeyOverrides` writes `user.notes_push` for init, update, reconfigure, and the template-format plan, and
+  `resolveAllSettings` returns the policy to every caller (§ 2.9);
+- `DirEntry` survives in `lib/git/user-sync.ts` (§ 3); the held save/load core reaches more notes code than listed
+  (§ 4); the surviving suites' notes helpers stay with their production callers (§ 4);
+- the native ref actor suite asserts the legacy machine-ID adoption D4 removes (D4); `--all` is `arc user status`'s
+  alone (D9); `runStoreActivate` refuses on more than a reconcile conflict, never on a live edge (D2).
 
 ---
