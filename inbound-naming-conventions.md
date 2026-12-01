@@ -2,40 +2,6 @@
 
 ## Inbound
 
-### `[ ]` **Lowercase ARC's defined terms in prose, keeping an enumerated capitalized list**
-- _Shapes:_ `` the casing convention in `DEV-RULES.PROJECT` § Documentation Standards that the design-unit cascade ``
-- _Created:_ `2026-10-09`
-- _Id:_ `c9d595ec`
-
-- _Routed from:_ `USER-INBOX § Work Unit`, housekeep drain (2026-10-09).
-
-  sweeps, beside the buffer's vocabulary-budget pass.
-
-- _Observation:_ shipped prose capitalizes "Errand" mid-sentence about as often as not (121 against 130 in
-  `packages/arc-framework/arc/`), while "work unit" is mostly lowercase (303 against 29). The capital reads as a
-  proper noun and gives the light type a branded, ceremonial register the heavy type lacks.
-
-- _Decision (Owner, 2026-10-06):_ defined terms are lowercase in running prose — "run it as an errand" — and
-  capitalized only at sentence start, in headings, and as a glossary entry's bold label. A short, **enumerated**
-  list keeps a capital where it separates the term from a generic sense in the same prose: `Owner`, the role, beside
-  "the owner of the governed surface"; and `Candidate`, the integration record, beside generic "candidates". Errand,
-  work unit, and design unit are not on it. Enumerate rather than judge: a "where it reads naturally" rule drifts.
-
-- _Exceptions:_ literal names are quoted as written — the inbox heading `## Errand`, `USER-INBOX § Errand`. Code
-  identifiers, CLI verbs (`arc errand`), and enum values in code spans follow their own conventions.
-
-- _Precedent:_ developer tools lowercase their core nouns — GitHub's "pull request", GitLab's "merge request" and
-  "epic", git's "commit" — and the Microsoft and Google developer-documentation style guides capitalize only proper
-  nouns and product names. Methodology frameworks capitalize defined terms (the Scrum Guide, SAFe), the ceremonial
-  register ARC avoids.
-
-- _Approach:_ codify in DEV-RULES.PROJECT § Documentation Standards and sweep with the design-unit cascade. Guard it
-  mechanically: flag an unlisted term capitalized mid-sentence outside headings and code spans, as a Vale-style term
-  rule or a small markdownlint custom rule — beside the buffer's glossary-membership check if that lands in
-  `knowledge-lint`.
-
-- _Captured during:_ a read-only naming discussion session, 2026-10-06.
-
 ### `[ ]` **Re-evaluate the `standalone` context-footer anchor and its parenthetical set**
 - _WU_Target:_ `naming-conventions`
 - _Created:_ `2026-09-19`
