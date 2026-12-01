@@ -86,7 +86,7 @@
     - At its fix check: the new steps first clear the index flags that hide an edit from `git status` and commit
       any pending change, save untracked and ignored files under the state roots, and bind an unbound checkout, and
       the test reruns the refused command (§ 2.7, task 2.1.b); the census reads only repositories holding full history
-      (§ 2.9, task 1.1.c); § 1's `arc activate --task` row no longer names workflow text already without the
+      (§ 2.9, task 1.1.c); § 2.1's `arc activate --task` row no longer names workflow text already without the
       option.
 
 ## Census before task generation
