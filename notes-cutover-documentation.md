@@ -1180,7 +1180,9 @@ Code paths beginning with `lib/`, `commands/`, or `handlers/` are relative to `p
 - **Decided (Owner, 10:58 am CT 2026-12-01):** ADR-019's amendment says what ships: integration writes the archive to
   the store before the merge under `archive.cadence: with-integration`, and the archive runs after landing under
   `manual`. The register row's at-or-after-merge fate stays open at the cohort; a later change to it takes another
-  amendment. The five code departures are captured in `USER-INBOX` as defects, with no ADR text written from them.
+  amendment. The five code departures are captured in `USER-INBOX § Errand` as defects, with no ADR text written from
+  them: the sync audit (`244bbca9`), checkout containment (`e0cafe2a`), the slug clash's path (`dfa2f066`),
+  source-grounding independence (`029e4e5a`), and task close's retry (`74f76517`).
 - **ADR-019, archive timing.** The marked sentence says, “_Sweep-as-you-go default._ `archive.cadence: with-integration`
   (default — sweep in integration PR); `archive.cadence: deferred` (sweep at next-WU planning batch — pre-WOR pattern);
   `archive.cadence: manual` (explicit invocation).” `runStoreArchive` in
