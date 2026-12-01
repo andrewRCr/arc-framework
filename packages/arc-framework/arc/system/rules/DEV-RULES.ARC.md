@@ -273,9 +273,10 @@ Under any relaxation the primary reviews the delegated diff against the task and
 itself, and keeps the gates and the commit; the builder's report is never evidence.
 
 **Harness-conditional clause** (stated once here; callsites reference it, never restate it): run a fresh subagent —
-fresh, independent context holding only the artifacts, upstream chain, and orientation the workflow supplies, at the
+fresh, independent context given only the artifacts, upstream chain, and orientation the workflow supplies, at the
 primary's own capability by default. A subagent of the harness, a separate session of any harness, or a manual
-fresh-session pass meets it. When none can run, skip with a note (delegated review is advisory); never present a
+fresh-session pass meets it; one that loads author-side session files itself takes its runner label by
+`source-grounding`'s rule. When none can run, skip with a note (delegated review is advisory); never present a
 primary-context self-pass as independent.
 
 ### Review finding mutation guard
