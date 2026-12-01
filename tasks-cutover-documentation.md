@@ -246,27 +246,25 @@ _Design decisions:_ The rules every rewrite follows are in `notes-cutover-docume
   smaller shipped strategies, `TECHNICAL-OVERVIEW.md`, the root `README.md`, and two configuration comments.
 
     - `[ ]` **3.6.a The smaller shipped strategies**
-        - `strategy-task-list-formatting.md`'s tracked artifacts, and each passage the inventory lists in
-          `strategy-file-classification.md`, `strategy-configurability-architecture.md`,
-          `strategy-workflow-authoring.md`, or another shipped strategy.
-        - `pr-lifecycle.test.ts` reads `strategy-configurability-architecture.md`, and `review-fix-release.test.ts`
-          reads `strategy-workflow-authoring.md`: each assertion moves with its text.
+        - `strategy-configurability-architecture.md`, `strategy-file-classification.md`,
+          `strategy-interlock-release-wrappers.md`, `strategy-task-list-formatting.md`, `strategy-work-planning.md`, and
+          `strategy-workflow-authoring.md` describe stored task lists, metas, and drafts, detached planning, the store's
+          sync, and the wrapper's refusal of every off-branch amend (`handlers/release/commit.ts`); the pinned
+          assertions hold unchanged.
 
     - `[ ]` **3.6.b `TECHNICAL-OVERVIEW.md` and the root `README.md`**
-        - `TECHNICAL-OVERVIEW.md` § Cross-Machine User State, and the root `README.md`'s Git-notes portability, say
-          where personal state is kept and how it syncs. `pr-lifecycle.test.ts` reads `TECHNICAL-OVERVIEW.md`.
+        - § Cross-Machine User State names the identity's ref, its projection, `arc save`, and `arc sync`, with handoff
+          in the meta. The README's overview keeps its text but for the notes clause, and its tree shows the projected
+          `active/`, `completed/`, and personal records.
 
     - `[ ]` **3.6.c The two configuration comments, in both copies of `arc-config.yml`**
-        - `storage.backing_repository`: the key names a separate repository to keep ARC state in, empty names none, and
-          it is read when a destination is chosen (`composeRefStorePorts`), so setting or clearing it moves nothing. It
-          names no command and points to `strategy-state-storage.md` for how a clone publishes or moves what it has.
-        - `branch.protection`: drop backlog capture committing to the base branch.
-        - Targeted edits: afterwards, `diff` of the two copies shows only this project's overrides.
+        - `storage.backing_repository` says what the key names, when it is read, and that changing it moves nothing,
+          pointing to `strategy-state-storage.md`. `branch.protection` describes code only: state goes to the store in
+          either mode. The copies differ only in this project's existing overrides.
 
     - `[ ]` **3.6.d The cross-cutting dependency map**
-        - Task 1.2 found `analysis-cross-cutting-dependencies.md`, a maintained reference map, false in its
-          § 4 Session State Model, § 5 PM Mode Conditionals, and § 6 Branch Protection Mode, which no task named. Each
-          row the inventory lists names the store's authority and consumers.
+        - § 4, § 5, and § 6 name the store as authority for session state, placement, and archive settlement, with the
+          verbs and workflows that consume it.
 
 ### `[ ]` **3.7 `arc join`'s message says where personal context lives — § 1**
 
