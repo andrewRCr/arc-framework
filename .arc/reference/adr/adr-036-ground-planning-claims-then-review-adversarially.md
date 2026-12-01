@@ -117,9 +117,10 @@ We will review planning artifacts adversarially, after the author has grounded t
 
 ### Amendments
 
-**Amendment (2026-12-01):** Point 1's subagent is fresh, independent context holding only the artifacts, their
+**Amendment (2026-12-01):** Point 1's subagent is fresh, independent context given only the artifacts, their
 upstream chain, and orientation, with no author reasoning. A subagent of the harness, a separate session of any
-harness, or a manual fresh-session pass meets it, whether or not the harness offers subagents; a primary-context
+harness, or a manual fresh-session pass meets it, whether or not the harness offers subagents; one that loads
+author-side session files itself takes its runner label by `source-grounding`'s rule, and a primary-context
 self-pass is still never presented as independent. `DEV-RULES.ARC` § Sub-agent scope states the same clause.
 
 ## Amending This Document
