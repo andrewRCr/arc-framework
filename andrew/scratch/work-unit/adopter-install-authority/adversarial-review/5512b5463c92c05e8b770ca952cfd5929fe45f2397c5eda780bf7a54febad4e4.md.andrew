@@ -1,0 +1,215 @@
+```yaml
+findings:
+  - title: A raised file can change after the snapshot and still be overwritten
+    severity: critical
+    locus: Spec § 8.2 first bullet and Task 5.3
+    evidence: >-
+      `runUpdate` and `runReconfigure` preflight before applying. In
+      `packages/arc-framework/src/lib/manifest/apply.ts:183`, `applyChangePlan`
+      rereads a Framework file and overwrites it if it differs from the new render.
+      `review-probes/adopter-install-authority-fix-check.mjs` confirmed that
+      `findUncommittedPaths` accepts a new committed edit made after the snapshot,
+      even when the preflight runs again.
+    rationale: >-
+      Passing the same snapshot to both plans stabilizes the write set. It leaves
+      the takeover authorized by stale bytes. A candidate changed after comparison
+      must be held or refused before the overwrite. The two-update regression
+      cases do not exercise a change between planning and application.
+    fails: Closure, behavioral grounding, and completeness of the takeover repair.
+
+  - title: Prompt parity checks the answer domain for only one key
+    severity: major
+    locus: Spec §§ 5.1 and 9 and Task 4.2
+    evidence: >-
+      `InitCommandInputSchema` in `packages/arc-framework/src/commands/init-input.ts:28`
+      accepts both boolean values for `teamMode`. `buildConfigMap` in
+      `src/lib/config/index.ts:58` emits them as strings. A probe changed the
+      `team.mode` prompt to a select offering only `false`. Shipped `validateRecipe`
+      accepted it, the proposed key comparison still matched, and the proposed
+      `pm.mode` option comparison was unaffected.
+    rationale: >-
+      When a predicate references `team.mode`, this table can omit a real install
+      configuration while passing both parity assertions. Parity needs to compare
+      the domain for every matrix key. The § 9 remedy that says to add a prompt
+      also needs to account for the corresponding CLI answer.
+    fails: Closure, behavioral grounding, and propagation to diagnostics.
+
+  - title: The free-text exception leaves an unconditional first-commit guarantee
+    severity: major
+    locus: Task 4.4 Goal and spec § 3.1 and User-facing impact
+    evidence: >-
+      Spec Goal 2, § 5.1, and Task 4.2 narrow the guarantee to package-authored
+      links. Task 4.4 still says a passing tree cannot fail the project's first
+      commit, and the spec still promises that a fresh install passes its first
+      commit's link check in every PM mode. Using `renderTokens` and
+      `renderConditionals` on the shipped `PROJECT-PRD.template.md`, the probe
+      changed only the project name. `validate-links.sh` passed for `Alpha` and
+      failed for `Alpha [guide](overview.md)`. `InitCommandInputSchema` accepts both.
+    rationale: >-
+      The narrowed guarantee and the downstream acceptance language describe
+      different outcomes. A fixed project name can support the package-content
+      claim, while the broader promise would require coverage of project text.
+    fails: Propagation and completeness.
+
+  - title: The alignment assertion leaves the launcher and parser outside its check
+    severity: major
+    locus: Spec § 6.1 and Task 4.6
+    evidence: >-
+      `importedSpecifiers` in
+      `packages/arc-framework/src/lib/markdown/checker-alignment.ts` follows
+      relative source imports. Task 4.6 gives it the script as its entry, while
+      `executeNativeSelectedCheck` in `src/handlers/check/run.ts:637` runs the
+      declared command from the working directory and passes `GIT_INDEX_FILE`.
+      The proposed npm launcher reads the worktree package manifest, and
+      `audit-links.ts` imports its parser by package name. The probe confirmed
+      that a Node process given the candidate index still loads its installed
+      dependency. The cited `lint-markdown-underwrap.ts` separately checks its
+      runtime parser against indexed dependency inputs.
+    rationale: >-
+      The assertion detects differing bytes in the relative source graph once
+      its entry runs. The repair leaves the selection of that entry and the
+      version of its parser unchecked. Testing a partial edit to an imported
+      source file alone cannot establish the stated execution guarantee.
+    fails: Closure and behavioral grounding.
+
+  - title: Default widening still selects changes outside the stated inputs
+    severity: major
+    locus: Spec Goal 5, § 6.1, Performance, Alternatives, and Success Criterion 11, plus Tasks 4.7–4.8 and the Phase 4 exit criterion
+    evidence: >-
+      `resolveCheckSelection` in
+      `packages/arc-framework/src/lib/checks/selection.ts:24` widens on a
+      declaration change, an uncovered path, or unresolved change evidence as
+      well as on global inputs. The probe ran that function and
+      `selectCheckInputs` against Git trees. A declaration-only change and an
+      uncovered-path change both selected the check with no own or global input
+      changes. The spec's `test:arc-contracts` alternative still says selection
+      is limited to the check's own inputs.
+    rationale: >-
+      The repaired selection rule still understates when the check runs, and
+      the requested global-input test would pass despite that gap. The off-input
+      verifier needs to distinguish a change covered by another check from an
+      uncovered change that widens selection.
+    fails: Closure, behavioral grounding, and propagation.
+
+  - title: The same-file anchor rule leaves parsed targets without a validation path
+    severity: major
+    locus: Spec § 5.3 and Tasks 4.3–4.4
+    evidence: >-
+      `linkTarget` in `packages/arc-framework/src/scripts/audit-links.ts:104`
+      discards all URLs beginning with `#`. The separate Task 4.4 pass is specified
+      around the line-oriented extraction in `validate-links.sh`. The probe
+      confirmed that the hook pattern misses a link whose label crosses a line.
+      The spec explicitly recognizes that extraction gap for skill links and
+      specifies both sources there. The shipped `AGENT-BRIEF.CONTRIBUTOR.md`
+      and `strategy-session-operations.md` also use bare `#` definition targets,
+      which the hook accepts.
+    rationale: >-
+      The repair assigns no explicit check for parsed-only fragments, so an
+      implementation following the hook extraction can pass the documented
+      single-line tests while leaving broken multiline links. The rule also
+      needs to distinguish a bare `#` from a named heading fragment to give the
+      existing placeholders a defined result.
+    fails: Closure, completeness, and new failure.
+
+  - title: Metacharacter-free labels can still disagree with the hook
+    severity: major
+    locus: Spec § 5.3 hook-pattern pass and Task 4.4
+    evidence: >-
+      `validate-links.sh:268` uses `grep -qiE` with the inherited locale.
+      The probe ran the shipped hook on `[Read][Équipe]` with a definition
+      for `équipe`. It reported an undefined reference under `LC_ALL=C` and
+      passed under `LC_ALL=C.UTF-8`. Neither label contains an extended
+      regular-expression metacharacter.
+    rationale: >-
+      The restriction closes the unescaped-parentheses case. Its remaining
+      literal case-insensitive comparison has no specified case-folding
+      contract and can accept a package reference the adopter's hook refuses.
+    fails: Closure and behavioral grounding.
+
+  - title: A pending projection still fails Git selection before ancestor validation
+    severity: major
+    locus: Spec § 7.2 and Task 6.3
+    evidence: >-
+      `prepareFrameworkProjection` in
+      `packages/arc-framework/src/lib/markdown/format-plan.ts:330` validates both
+      source and counterpart as explicit paths. `validateExplicitMarkdownPaths`
+      calls `assertMarkdownPathSelected` before the physical path walk.
+      `selection.ts:130` checks the index, then the tracked and untracked
+      worktree listing. The probe confirmed that a new skill counterpart absent
+      from disk is in neither listing. The production atomic writer can create
+      its parent directory once reached.
+    rationale: >-
+      Making the physical walk accept an absent leaf and letting the planner
+      represent absent bytes still leaves the public writer blocked by
+      `markdown.ignored`. The task needs a selection rule for the pending
+      counterpart derived from the validated source, while preserving
+      selection checks on existing paths.
+    fails: Closure and executability.
+
+  - title: The layer retirement leaves carry-forward entries under conflicting requirements
+    severity: major
+    locus: Spec § 2.6 and Success Criterion 5, plus Tasks 2.1 and 5.2 and task Success Criteria
+    evidence: >-
+      `readManifest` returns the parsed object and `writeManifest` serializes
+      its entries in `packages/arc-framework/src/lib/manifest/store.ts:119`.
+      `applyChangePlan` spreads the previous entry for Scaffolded skips and
+      reuses it on conflicts. The probe round-tripped a legacy Scaffolded entry
+      through the shipped reader and writer and retained `layer`.
+    rationale: >-
+      The repair scopes cleanup to this repository and allows legacy values to
+      be ignored. The success criteria still say the manifest field is gone,
+      Task 2.1 says apply produces entries without it, and Task 5.2 preserves a
+      held Scaffolded entry unchanged. State whether carry-forward entries may
+      retain the ignored field and make the test and acceptance criteria reflect
+      that choice.
+    fails: Propagation and completeness.
+
+  - title: The inventory comparison still covers only the stubbed install tree
+    severity: major
+    locus: Spec § 6.2 and Success Criterion 4, plus Tasks 3.5 and 6.1 and the Phase 6 exit criterion
+    evidence: >-
+      `makeIOContext` in
+      `packages/arc-framework/__tests__/helpers/integration.ts:152` returns no
+      editor documents. Production `writeInitState` in `src/commands/init.ts:387`
+      calls `writeEditorDocumentsOrThrow`. The production `writeEditorDocuments`
+      creates files under the editor-document root, which `listFiles` would
+      include with the planned exclusions.
+    rationale: >-
+      The repair makes the fixture comparison portable and documents the stub.
+      The same comparison over a production CLI install still fails on generated
+      schema paths. The real-install verifier has no explicit production
+      inventory rule to support the whole-tree claim.
+    fails: Closure and propagation to verification.
+
+  - title: The membership sweep leaves a stale fresh-init E2E assertion
+    severity: minor
+    locus: Task 2.4.d behavioral test migration
+    evidence: >-
+      `packages/arc-framework/__tests__/e2e/init.e2e.test.ts:198` still treats
+      `strategy-planning-module.md` as evidence that `--pm-mode arc-in-git`
+      selected mode-specific content. The repair redirects that signal in the
+      init integration test and reconfigure E2E tests. Task 2.4.a makes the
+      strategy unconditional.
+    rationale: >-
+      This E2E assertion continues to pass after losing its membership signal.
+      The same test still independently verifies the written PM mode and
+      projected-root behavior.
+    fails: Propagation.
+
+withstood:
+  - >-
+    The branch-format scratch comparison now separates previously claimed files
+    from new claims. It permits the required Configurable claim without asking
+    the legacy `classifyFile` default to return it.
+  - >-
+    The reconfiguration verifier now names the registered CLI entry point and
+    changes an actual setting, which reaches planning past `handleReconfigure`'s
+    no-change return. The executable-permission repair identifies the missing
+    caller and exercises the new-hook addition through that entry point.
+  - >-
+    The Phase 5 two-update cases now cover all three raises and commit between
+    runs. That exercises both the Scaffolded carry-forward and Configurable merge
+    branches under the shipped dirty-write preflight.
+
+verdict: "Andrew, this independent fix check found unresolved repairs at source-grounding fold scope across both settled artifacts and both kept reviewed versions. No author-side session files loaded."
+```
