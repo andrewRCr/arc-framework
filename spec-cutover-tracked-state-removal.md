@@ -188,9 +188,8 @@ writes or reads nothing it governs. Known members:
   (`handlers/decompose.ts`).
 - **Options the store arm ignores:**
     - `arc activate --task`, which its help calls required though the store arm never reads it
-      (`runStoreActivate`, `lib/work-unit/verbs/activate-deactivate-store.ts`), with the shipped lines
-      that tell agents to pass it: `activate-work-unit.md`'s first-task input and command, and the quick-reference
-      template's `arc activate` line;
+      (`runStoreActivate`, `lib/work-unit/verbs/activate-deactivate-store.ts`), with the shipped line that tells
+      agents to pass it, the quick-reference template's `arc activate` line;
     - `arc publish --last-completed`, which the store arm never reads, since it derives no retired task field
       (`runStorePublish`, `lib/work-unit/verbs/publish-store.ts`);
     - `arc teardown --force`, which the store teardown never reads: `runStoreTeardown`
@@ -349,14 +348,18 @@ two capability-false arms live, `readRepositoryIdentity` (through `lib/store/ref
 `readRepositoryCandidateSupersessionChain` (through `import/review.ts`); they stay for the dormant machinery's removal.
 The refusal that meets a checkout still tracking its state (`trackedStateRefusal`, `lib/store/selection.ts`) keeps its
 remedy, running the import with the build of ARC that wrote that state, and stops naming the option. Its steps for a
-live branch other than `main` name the window's branch comparison and checkout steps, which read the window's hold
-under `refs/arc-window/` (`readWindowHold`) and so refuse on any build once the window's close has removed it
-(`closeWindow`). They give way to steps that need only Git: merge any host-only commits into the local branch, save a
-copy of the branch's own changes to tracked state since its merge base with `origin/main`, remove tracked state from
-disk and the index, check for and remove copies of the removed files left on disk, commit the deletion, merge the
-updated base, rebuild ARC, reapply the wanted changes through the store, and run the command again. Its tests cover
-the refusal on a branch with tracked changes and no `refs/arc-window/` refs, and the command running once those steps
-are followed.
+live branch other than `main` name the window's branch comparison and checkout steps, which read the window's hold under
+`refs/arc-window/` (`readWindowHold`) and so refuse on any build once the window's close has removed it (`closeWindow`).
+They give way to steps that need none of the window's tooling: merge any host-only commits into the local branch; clear
+any skip-worktree or assume-unchanged flag on a tracked-state path, which hides its edits from `git status` and from the
+saved copy, and commit any pending change to tracked state the status then shows; save a copy of the branch's own
+changes to tracked state since its merge base with `origin/main`, and of any untracked or ignored file under the state
+roots; remove tracked state from disk and the index; check for and remove copies of the removed files left on disk;
+commit the deletion, merge the updated base, and rebuild ARC; bind the checkout with `arc materialize <slug> --here` if
+a command refuses it as unbound, as that refusal names; reapply the wanted changes through the store; and run the
+command again. Its tests cover the refusal on a branch with tracked changes, among them a pending edit the
+assume-unchanged flag hides, and no `refs/arc-window/` refs; the saved copy holding that edit; and the refused command
+succeeding once those steps are followed.
 
 The review mapping goes with the import, as far as only the import reaches it. `mapReviewRecords`
 (`lib/store/kinds/review/mapping.ts`) has one production importer, `arc store migrate --import`
@@ -380,7 +383,7 @@ abort's restore; the worktree lock step; and Stage 1, the rehearsal of the windo
 repository, with its copy driver, accounting case, and chain comparison. The chain comparison reads Candidate chains
 through `readRepositoryCandidateSupersessionChain`'s in-repo arm, so it goes here, before the dormant machinery's
 removal. The tracked-state refusal stops naming the window's branch comparison and checkout steps, which need the hold
-the window's close removed, and gives steps that need only Git (§ 2.7). The sealing guard's reach to `arc user load`
+the window's close removed, and gives steps that need none of it (§ 2.7). The sealing guard's reach to `arc user load`
 (`runUserLoad`), which the window's tooling adds, is not one-time: it refuses every load until the notes commands are
 deleted (§ Non-Goals), so it stays while they are registered; once they are deleted, it goes with `runUserLoad` under §
 2.7. The provenance field the tooling added to the in-repo composition's result (`ComposedLifecycleIndexResult`,
@@ -401,7 +404,8 @@ over its history: the census at the flip's landing and this change's verificatio
 such a key, at its tip or in its history, and one found is a design question routed back to this specification. The
 census reads each commit's tree with Git rather than through a store listing, which skips a key the widened check
 refuses, and decodes each personal document's stored path to its key, whose last segment carries the owner's suffix
-(`<person>/<key>.<person>`, `lib/store/registry.ts`), before checking every segment. A
+(`<person>/<key>.<person>`, `lib/store/registry.ts`), before checking every segment. It reads only repositories that
+hold full history (`git rev-parse --is-shallow-repository`), since a shallow copy omits older commits. A
 checkout still on a build from before this change can store such a key until it merges base; no store-arm writer
 places a `.internal` folder below the identity root's own, so that gap is accepted. Before the flip, though, the
 integration checkpoint's workspace arm kept its records in `<identity>/<work-unit>/.internal/`
