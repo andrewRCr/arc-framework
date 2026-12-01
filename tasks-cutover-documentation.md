@@ -18,47 +18,16 @@ which every later rewrite and amendment points to.
 - _Goal:_ The build starts only on a head where the cutover and `projection-team-scale` have landed, and every claim the
   specification marks ‡ is confirmed there or corrected by amendment before any text relies on it.
 
-- **Additional Context:** `notes-cutover-documentation.md` § Grounding basis.
-
     - `[ ]` **1.1.a Confirm the prerequisites**
-        - `arc status cutover-flip` and `arc status projection-team-scale` show both shipped, and this work unit's branch
-          starts from `main` with both merges in it. Record that commit in the notes as the landed head.
-        - If `projection-team-scale` has not landed, the order the rollout states has changed: stop for the Owner, who
-          also decides the archive text of task 2.1 (spec § 2, § Migration and rollout).
+        - Both shipped; the landed head is `c2d3569eb3`, recorded in `notes-cutover-documentation.md` § The landed head.
 
     - `[ ]` **1.1.b Record which removals have landed**
-        - For each of the cutover's other follow-ons (`arc status` for the tracked-state, notes, in-repo, and
-          decomposition removals), record in the notes whether it has landed at this head, and list what its landing
-          removed among the surfaces task 1.1.c checks: the notes commands, the merge-gate recipe's README and setup
-          workflow with their links, the branch-kept arm of `arc join`'s message.
-        - A surface a landed removal took is recorded as absent, and the task that edits it records the same. Spec § 5
-          allows either landing order, so an absence it explains is not a failed claim.
+        - None has landed at this head, so every surface task 1.1.c checks is present (the notes' § The landed head).
 
     - `[ ]` **1.1.c Check each ‡ claim by § 9's list**
-        - § 1: `buildPostJoinMessage` (`src/commands/join.ts`) still has the two messages § 1 describes, the one where
-          state is kept off the branch naming the store, session-init, and the meta.
-        - § 2: `.arc/system/.internal/manifest.json` is still tracked (`git ls-files`), and the archive is laid
-          read-only and opened one file at a time with `arc edit` (its help, and `archive-work-unit.md`).
-        - § 3: each symbol the six statements and four behaviors cite still does what the statement says, read in
-          source, and `promoteOrdinaryErrand` (`lib/errand/promote.ts`) refuses outside full protection.
-        - § 4: ADR-035 carries the cutover's amendments to items 2 and 8. For each row of § 4's table, the passage it
-          names still reads as the row says, the rule it applies still fits by § 4's rules, and the record it names in
-          place of the passage decides that matter in the landed code: an ADR-035 item as amended, or one of § 3's
-          statements. Read each symbol a row cites in source (`FAMILY_REGISTRY`, `readBasis`, `prepareMutation`,
-          `workUnitRights`, `mayRemoveEntry`, `clashRepair`, `occupyStoreGraduation`, `promotionMeta`,
-          `runStoreDeactivate`, and any other).
-        - § 5: `refuseWriteIfStoreImported` (`lib/store/store-imported.ts`) refuses notes writes, loads, and
-          publication, a forced push among them, once the store is imported, unless the notes removal has landed.
-        - § 6: the integration test "isolates a spawned worktree's current files and exact %s in-flight view"
-          (`integration/store/projection/materialization.test.ts`) asserts what § 6's isolation bullet says;
-          `readActiveLayout` (`lib/store/checkout-layout.ts`) and `projectOwnActive` (`lib/layout/projection.ts`) place
-          the flat layout as § 6 says; the cutover's text holds `strategy-team-coordination.md` § Person-to-Person Task
-          Handoff; and the lane's links and phrases, the three `strategy-session-operations.md` headings, and the two
-          lock links in `01_verify-and-configure.md` stand where § 6 names them, apart from what task 1.1.b recorded as
-          removed.
-        - Record each check, the symbol or passage read, and its result in the notes. A claim that fails for any reason
-          task 1.1.b did not record is a stop: enter `amend-design` over it, and write no text that relies on it until
-          the amendment settles.
+        - Every ‡ claim holds at `c2d3569eb3`, and no amendment was needed. Each check, the code or passage read, and
+          its result are in the notes' § Claims checked at the landed head. One wording point carries forward: the
+          checkout rule task 4.3.c amends binds a unit in active placement, whatever its State.
 
 ### `[ ]` **1.2 The inventory taken at the landed head — § 1**
 
