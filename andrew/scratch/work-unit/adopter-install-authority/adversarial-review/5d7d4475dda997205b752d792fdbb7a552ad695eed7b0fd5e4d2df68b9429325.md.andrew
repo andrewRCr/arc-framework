@@ -1,0 +1,92 @@
+```yaml
+findings:
+  - title: A quoted greater-than sign bypasses the repaired HTML refusal
+    severity: major
+    locus: Spec § 5.3 and Task 4.4, name-dependent links
+    evidence: >-
+      In `review-probes/fold-r6/links.mjs`, `renderTemplate` rendered
+      `<x-panel title=">" {{PROJECT_NAME}}>` immediately above `# Install`.
+      `auditLinks` accepted `Guide.md#install` with `ArcFold(Probe)`. With the
+      accepted plain name `Beta`, `headingAnchors` found no headings and
+      `auditLinks` reported the missing anchor.
+      `packages/arc-framework/src/lib/manifest/apply.ts:81–99` and
+      `packages/arc-framework/src/scripts/audit-links.ts:74–95,111–125`.
+    rationale: >-
+      The `>` inside the quoted attribute satisfies the rule's stopping
+      condition while the tag is still open. The literal link and heading
+      carry no tokens, so the other refusals leave this case undetected.
+    fails: Closure and behavioral grounding of the HTML-block repair.
+
+  - title: The fixed sample misses a heading shift under an accepted project name
+    severity: major
+    locus: Spec § 5.1 and § 5.3, and Task 4.4's sample-based heading test
+    evidence: >-
+      In `review-probes/fold-r6/links.mjs`, a project-title heading
+      `# {{PROJECT_NAME}}` preceded a separate `# Install` section. The
+      static section retained `install` with and without the token heading
+      under the sample `ArcFold(Probe)`. With the accepted name `Install`,
+      `headingAnchors` assigned `install` to the project title and
+      `install-1` to the static section. `auditLinks` still accepted
+      `Guide.md#install`.
+      `packages/arc-framework/src/commands/init-input.ts:27–36` and
+      `packages/arc-framework/src/scripts/audit-links.ts:74–95,111–125`.
+    rationale: >-
+      A comparison that tracks each heading can still pass both sample
+      renders while an ordinary project name redirects the package's link
+      to another section. The test only forces a collision with the sample.
+    fails: Closure and completeness of the static-heading repair.
+
+  - title: The prescribed anchor comparison loses heading identity
+    severity: major
+    locus: Spec § 5.3 and Task 4.4's comparison with and without token-bearing headings
+    evidence: >-
+      `headingAnchors` returns a `Set<string>` containing both heading slugs
+      and explicit HTML anchors, with no record of which node provided each
+      value (`packages/arc-framework/src/scripts/audit-links.ts:74–95`).
+      In `review-probes/fold-r6/links.mjs`, the sample assigned
+      `arcfoldprobe-1` to a static `# Arcfoldprobe` after the token heading.
+      Removing the token heading changed the static slug to `arcfoldprobe`,
+      but an explicit HTML anchor preserved `arcfoldprobe-1` in the set.
+      A control with an unchanged static heading yielded the same two sets.
+    rationale: >-
+      Comparing the shipped function's return values cannot distinguish
+      the shift from the control. Detecting the stated refusal requires
+      preserving the slug assignment for each retained heading.
+    fails: Behavioral grounding and new failure in the prescribed comparison.
+
+  - title: The Git-status summary still overstates which writes are guarded
+    severity: major
+    locus: Spec Non-Goals, “Existing update and init refusals unchanged,” and the notes' dirty-tree row
+    evidence: >-
+      `refuseUnsafePlanWrites` sends `plannedWritePaths` and the manifest
+      to `findUncommittedPaths`. Both `runUpdate` and `runReconfigure`
+      later call `writeSkillOutputs` for paths outside that set.
+      `packages/arc-framework/src/lib/manifest/preflight.ts:50–62`,
+      `packages/arc-framework/src/lib/manifest/uncommitted.ts:24–29,40–60`,
+      `packages/arc-framework/src/commands/update.ts:459–468`, and
+      `packages/arc-framework/src/commands/reconfigure.ts:256–265`.
+      In `review-probes/fold-r6/git-status.mjs`, porcelain status reported
+      a tracked edit to `.claude/skills/arc-session/SKILL.md`, and both
+      commands overwrote it without a refusal.
+    rationale: >-
+      The revised summary still covers all files the commands write.
+      The Git-status qualification describes visibility, while the plan
+      and manifest define which paths the guard examines.
+    fails: Closure and behavioral grounding of the existing-refusal summaries.
+
+withstood:
+  - >-
+    The widened angle-bracket rule catches the previous fixture with `<`
+    and the token on one line and `>` on the next. The previous
+    percent-encoded suffix fixture also shows the expected static slug
+    change when the token-bearing heading is removed.
+  - >-
+    Both commands refused a reported edit to a planned Framework write
+    and proceeded when either `assume-unchanged` or `skip-worktree` hid
+    the same edit.
+
+verdict: >-
+  Andrew, this independent source-grounding fold fix check found four
+  issues in the settled repairs against both kept versions and source at
+  ad454f95b3cb02c83942576669e7c87b3cfe2f62. I loaded no author-side session files.
+```
