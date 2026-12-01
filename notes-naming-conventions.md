@@ -66,3 +66,26 @@ pass is recorded with `arc review adversarial record`; the record carries the fu
   (F3); a reference-only leftover check over internal-dev records (F4); files whose folder names their subject (F5).
 - **Kept files:** `draft-review-loop2-pass2-prompt.md`, `draft-review-loop2-pass2.md`,
   `draft-loop2-pass2-reviewed.md`, `draft-loop2-pass2-folded.md`.
+
+## Spec review
+
+The spec's adversarial review loop: `spec-finalization`, cap 2 at `Heavy`, fold verification on, rubric `spec-review`
+with `assess-design-proportionality`, `design-audit` and `source-grounding` at `8e7757afc8`.
+
+### Pass 1 — 2026-12-01
+
+- **Evaluator:** headless Codex `gpt-6.2-astra` at `xhigh`, fresh context on a disposable clone at `8e7757afc8`, prior
+  findings omitted.
+- **Result:** 1 critical, 11 major, 5 minor after source verification; F13 graded minor (reviewer: major). All
+  seventeen fixed: two new-design folds and fifteen local corrections.
+- **New design (Owner):** the in-repo backend and `shapeForFile` keep the pre-flip inbox names, since they read only
+  pre-flip trees (F6); every stored-record rewrite moves to one re-runnable landing step after the merge, so the
+  branch changes tracked files only (F8).
+- **Shared causes:** commitments the draft recorded that the spec dropped or narrowed (F2, F3, F5, F11, F12); a check
+  and site lists narrower than the surface (F1, F7, F16).
+- **Author fold grounding:** the pending removal named (`removeObsoleteProjectionPaths`); the load-set stop narrowed to
+  unexplained divergence; activation's base-tip claim narrowed to detached or on-base checkouts; the test folder
+  corrected to `packages/arc-framework/__tests__/`; the ADR-021 alternatives worded from capture `7ee7c50c`.
+- **Stop reason:** none; the Owner approved pass 2.
+- **Kept files** (evaluator run folder): `spec-review-pass1-prompt.md`, `spec-review-pass1.md`,
+  `spec-pass1-reviewed.md`, `spec-pass1-folded.md`.
