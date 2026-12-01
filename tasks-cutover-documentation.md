@@ -479,14 +479,10 @@ text points at exists, and both totals match the recipe.
 - _Goal:_ At the final head, both parts of the inventory, every closing-read row, every check-doc citation, the headings
   shipped text points at, and both totals hold, against the head verification attests.
 
-    - Re-run the term search and the concept read over the scope at this head, including documents other branches
-      changed since task 1.2, and record the commit searched in the notes under § Inventory at the landed head.
-    - Confirm each closing-read row has its record or its reason, and search for links and `§` references into the
-      in-scope documents from shipped text, its hooks and skills included, each resolving. Run `lint:arc:links`.
-    - Recompute both totals from the recipe at this head, and run `arc check segment`.
-    - Before the merge approval, the re-run in `notes-cutover-documentation.md` § At landing starts from that recorded
-      commit, covers what differs between it and the tree that merges, and runs task 4.2.b's and task 5.3.a's
-      ownership checks again there.
+- _Outcome:_ Both parts of the inventory, run by three readers at `7bbf48f627`, left nine findings that held, corrected
+  in task 3.R (A1) and re-checked at `8ad206cecf`, and eleven explained by the recorded reasons. All 56 ADR rows hold
+  their records, every `§` reference and anchor into the in-scope documents resolves, and the recipe gives 104
+  Framework files and 149 installed. The landing re-run starts from `8ad206cecf` (the notes' § At the final head).
 
 ## **Phase 6:** Verification
 
