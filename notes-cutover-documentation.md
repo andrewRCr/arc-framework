@@ -1348,7 +1348,9 @@ both decided.
 
   Session-init reads that cohort record for every active member (`resolveActiveCohortDocPath`,
   `lib/session-init/cohort-doc.ts`), this unit's own resumes included, so a sibling's integration and a resume of this
-  one each meet the line at their start, whatever the capture's age. The saves run from these markers. The line stays
+  one each meet the line at their start, whatever the capture's age. A session already running read the record when it
+  began, so verification publishes the line with `arc sync`, confirmed as under Publication below, and messages the PM,
+  who tells the active members' sessions. The saves run from these markers. The line stays
   until the saves' publication confirms, and the capture until the remote holds the saves (Publication, below).
   Integration's merged-PR tail reads neither marker, so a session that enters it directly, as a same-session finalize
   pass does, can tear its checkout down first; the saves then run from the primary checkout.
@@ -1370,12 +1372,16 @@ both decided.
   run `arc save`; then read the record back and confirm the replacement text stands. A closure names this change's
   merge commit as its witness. A save already read back is not made again, so a resumed session continues from the
   first save that does not read back.
-- **Publication:** after the last save reads back, run `arc sync` from the same checkout and confirm that the state
-  push reports "State pushed." or "State already current on its remote." (`handlers/sync-state-leg.ts`); either means
-  the remote holds the saves, the second after a retry whose earlier push the remote accepted. After a failed or blocked
-  push, retry `arc sync` alone, never the saves. A skipped push means no state remote is designated, and stops for the
-  Owner. Once the push confirms, one more save removes the cohort line, and `arc sync` publishes that removal, confirmed
-  the same way. The capture stays until the remote holds the saves.
+- **Publication:** after the last save reads back, run `arc sync` from the same checkout and confirm that the state push
+  reports "State pushed." or "State already current on its remote." (`handlers/sync-state-leg.ts`); either means the
+  remote holds the saves, the second after a retry whose earlier push the remote accepted. The pull before the push can
+  merge a concurrent edit and still report success (`runStateLeg`; `reconcileSyncRecords`,
+  `lib/store/ref/sync-records.ts`), so then read each saved record back again and check `arc status --json`: a
+  replacement that no longer reads back, or an ARC conflict block in a saved record, stops for the Owner. After a failed
+  or blocked push, retry `arc sync` alone, never the saves. A skipped push means no state remote is designated, and
+  stops for the Owner. Once the push confirms and the records read back clean, one more save removes the cohort line,
+  and `arc sync` publishes that removal, confirmed and read back the same way. The capture stays until the remote holds
+  the saves.
 - **Conditions:** a save whose condition fails is not made, and the session stops for the Owner. An item § 5 names
   that its unit's plan has not taken comes back to the Owner, and so does the append-only transfer while
   `history-policy`'s draft still assigns the change elsewhere or that unit has moved past its draft; the row stays as
@@ -1414,10 +1420,10 @@ column widths, and a record with a table is checked with `npm run -s lint:md:fil
     - **ADR-021's recipe consequence** is taken by `cutover-tracked-state-removal`'s plan (its spec's D10 and § 2.4, and
       its task 5.2.b, read on 2026-12-01). While that amendment is unmerged, use the outstanding alternative; once it is
       in the merged tree, the fulfilled one. If the plan no longer takes it, stop for the Owner.
-    - **The notes strategy's cut** is not taken by `cutover-notes-removal`'s plan today: its spec's § Non-Goals and D6
-      leave the strategy's rewrite to this unit, though the capture routed to it (`790237ed`) asks for the cut. Use the
-      outstanding alternative only once its plan takes the cut and the matching index change; the fulfilled one once
-      both are in the merged tree; otherwise stop for the Owner.
+    - **The notes strategy's cut** is taken by `cutover-notes-removal`'s plan: amendment A1 of its spec, approved by the
+      Owner and saved at 1:45 pm CT on 2026-12-01 (`f2f90f3985`), cuts the strategy and its index entry to the notes
+      lock's rules (its D6 and § 2.12). While that cut is unmerged, use the outstanding alternative; once the cut and
+      its index change are in the merged tree, the fulfilled one. If the plan no longer takes it, stop for the Owner.
 
     **Passage**
 
@@ -1578,7 +1584,7 @@ column widths, and a record with a table is checked with `npm run -s lint:md:fil
     **Replacement**
 
     ~~~text
-    | `archive-work-unit`'s errata convention: "git history is the lock" on a shipped Release Notes Entry                                                                                                                                                                                                                                                                                                   | `storage-cutover`                                              | Rewritten: the cutover's workflow rewrite moved the convention onto the store's history of the archived meta                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | closed |
+    | `archive-work-unit`'s errata convention: "git history is the lock" on a shipped Release Notes Entry                                                                                                                                                                                                                                                                                                   | `storage-cutover`                                              | Rewritten: the cutover's workflow rewrite moved the convention onto the store's history of the archived meta; closed at the documentation pass (<merge commit>)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | closed |
     ~~~
 
     **Passage**
@@ -1590,13 +1596,13 @@ column widths, and a record with a table is checked with `npm run -s lint:md:fil
     **Replacement, the notes cut outstanding**
 
     ~~~text
-    | No owner for the doctrine rewrite: per-worktree isolation, `strategy-work-organization.md` § Errand Work Class and its work-unit criteria, append-only and Git-framed concurrency doctrine, notes prose, the contributor tracked-versus-gitignored split, footer vocabulary, and `arc join`'s notes message                                                                                           | `storage-cutover`                                              | Rewritten at the documentation pass (<merge commit>): § Errand Work Class gives a full-protection Errand a stored lifecycle and a partial-protection Errand its base-branch commit (ADR-042 items 1–3 and 6), and criterion 3 is met by ADR-037; outstanding: cutting `strategy-user-notes-concurrency.md` and its index row to the notes lock's disciplines, with `cutover-notes-removal`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | open   |
+    | No owner for the doctrine rewrite: per-worktree isolation, `strategy-work-organization.md` § Errand Work Class and its work-unit criteria, append-only and Git-framed concurrency doctrine, notes prose, the contributor tracked-versus-gitignored split, footer vocabulary, and `arc join`'s notes message                                                                                           | `storage-cutover`                                              | Rewritten at the documentation pass (<merge commit>): § Errand Work Class gives a full-protection Errand a stored lifecycle and a partial-protection Errand its base-branch commit (ADR-042 items 1–3 and 6), and criterion 3 is met by ADR-037; outstanding: cutting `strategy-user-notes-concurrency.md` and its index row to the notes lock's disciplines, with `cutover-notes-removal`, and footer vocabulary, with `ghost-mode`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | open   |
     ~~~
 
     **Replacement, the notes cut fulfilled**
 
     ~~~text
-    | No owner for the doctrine rewrite: per-worktree isolation, `strategy-work-organization.md` § Errand Work Class and its work-unit criteria, append-only and Git-framed concurrency doctrine, notes prose, the contributor tracked-versus-gitignored split, footer vocabulary, and `arc join`'s notes message                                                                                           | `storage-cutover`                                              | Rewritten at the documentation pass (<merge commit>): § Errand Work Class gives a full-protection Errand a stored lifecycle and a partial-protection Errand its base-branch commit (ADR-042 items 1–3 and 6), and criterion 3 is met by ADR-037                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | closed |
+    | No owner for the doctrine rewrite: per-worktree isolation, `strategy-work-organization.md` § Errand Work Class and its work-unit criteria, append-only and Git-framed concurrency doctrine, notes prose, the contributor tracked-versus-gitignored split, footer vocabulary, and `arc join`'s notes message                                                                                           | `storage-cutover`                                              | Rewritten at the documentation pass (<merge commit>): § Errand Work Class gives a full-protection Errand a stored lifecycle and a partial-protection Errand its base-branch commit (ADR-042 items 1–3 and 6), and criterion 3 is met by ADR-037; outstanding: footer vocabulary, with `ghost-mode`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | open   |
     ~~~
 
     **Passage**
