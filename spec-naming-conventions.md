@@ -129,7 +129,11 @@ term:
 
 "Azure DevOps Work Items" in `03_configure-external-integration.md` is a product name and stays. "Design units" occurs
 once, in `decompose-work-unit.md`, for the parts of a source document a decomposition cut allocates; it is reworded.
-The CLI's existing "work item" text (69 source lines) already means the family.
+
+The CLI's existing "work item" text (69 source lines with whitespace) takes the same sense review at the CLI segment's
+head. Where only a design unit is admissible, it becomes "design unit". For example, `checkDecomposeHomes` in
+`lib/decompose/check-homes.ts` tells people to allocate content to "a work item or member", while its `resolveHome`
+refuses an Errand, so that remedy becomes "a design unit or member".
 
 ### 2. What renames
 
@@ -157,7 +161,10 @@ The leftover-term check scans literals the same way (§ 10).
     - the command and help: `cli.ts`, `lib/cli-help-summaries.ts`, `lib/cli-help-content.ts`,
       `command-input-infrastructure-policies.ts`, and `handlers/reconcile.ts`;
     - the argv and text that emit it: `lib/session-init/current-wu-reconcile.ts`, `handlers/lifecycle.ts`,
-      `handlers/start.ts` and `lib/decompose/check-written-edges.ts`;
+      `handlers/start.ts`, `lib/work-unit/verbs/publish-store.ts` and `lib/decompose/check-written-edges.ts`;
+    - the argv a consumer compares: `withPausedCurrentWuActions` in `lib/session-init/paused-current-wu-actions.ts`
+      matches the full reconcile argv before swapping in resume guidance, so it changes with the producer, and a test
+      covers the paused case;
     - `integrate-work-unit.md` and `resume-work-unit.md` in both copies;
     - 29 test files.
 - **Machine-read names stay:** the session-envelope slot `current-wu-reconcile` and its schema. No stored schema pins
@@ -216,12 +223,26 @@ literals that name a laid file change with them:
 - `lib/view-artifact.ts`;
 - the display path in `handlers/status.ts`;
 - the selection glob in `lib/markdown/selection.ts`;
-- `isMarkdownPathExcluded` in `lib/markdown/authority.ts`;
-- the base-name check in `lib/user-sync/parser.ts` and `commands/user/drift.ts`, where they survive the notes
-  removal.
+- `isMarkdownPathExcluded` in `lib/markdown/authority.ts`.
 
 The stored ref paths in `lib/store/registry.ts` keep their spelling, so each rename changes atomically with its
 literals and needs no resolver indirection.
+
+**The pre-flip tracked layout keeps the old names.** A pre-flip installation moves onto the store with
+`arc store migrate --import`, which reads its tracked records through the in-repo backend
+(`lib/store/ref/import/source.ts`). That backend finds the inboxes by asking the layout resolver:
+
+- `recordPath` in `lib/store/in-repo/paths.ts` resolves the project inbox;
+- `personalSingletonKey` in `lib/store/in-repo/personal-paths.ts` takes the personal inbox's file name, and
+  `personalFileReference`, which the import's personal pass calls, matches against it.
+
+A pre-flip tree can only ever carry `ATOMIC-INBOX.md` and `USER-INBOX.md`. If those lookups followed the rename, an
+import would miss the project inbox and store the personal inbox as a generic personal document. So both helpers name
+the historical files directly instead of asking the current resolver. The in-repo backend is otherwise reached only
+under the `ARC_IN_REPO_STORE` override (`selectStore` in `lib/store/create.ts`), so no live checkout is affected.
+`shapeForFile` in `lib/user-sync/parser.ts` also keeps `USER-INBOX.md`. After the notes removal its only caller is
+the surface migration of pre-flip personal files (`lib/user-surface-migration.ts`). A test imports a pre-flip tree with
+old-named inboxes and finds both stored as the inboxes.
 
 **Configuration that excludes the personal inbox** must exclude `INBOX.USER.md` instead:
 
@@ -280,8 +301,10 @@ every installation's existing `extend` overrides, for no reader gain.
 
 `strategy-file-classification.md` § ALL-CAPS vs. lowercase codifies the convention:
 
-- **The rule.** A file that belongs to a family is named `{TYPE}.{QUALIFIER}`. Members share a TYPE because they serve
-  the same role, such as rules, a brief or an inbox, and differ in what they cover, which the qualifier names.
+- **The rule.** It governs the ALL-CAPS project files that section describes. Such a file that belongs to a family is
+  named `{TYPE}.{QUALIFIER}`. Members share a TYPE because they serve the same role, such as rules, a brief or an
+  inbox, and differ in what they cover, which the qualifier names. Lowercase repeatable files keep the prefix rule of
+  § Prefix patterns, such as `spec-{name}.md` and `tasks-{name}.md`.
 - **The qualifier** is one of three:
     - a scope from the ladder `ARC` ⊃ `PROJECT` ⊃ `USER` ⊃ `SESSION`;
     - an audience, as in `AGENT-BRIEF.CONTRIBUTOR`;
@@ -328,8 +351,10 @@ the field therefore stays usable. Its settings differ from the checkout's, so th
 reprojects the checkout under the new names.
 
 The index format (`PROJECTION_INDEX_FORMAT`) is not changed. A header with another format reads as unusable
-(`other-format`), which rebuilds the checkout from no index (`materializeProjectionRoot` with `index: null`). That path
-holds every old file back as ownerless and withheld until someone deletes it.
+(`other-format`), which rebuilds the checkout from no index (`materializeProjectionRoot` with `index: null`). That
+rebuild relays an unchanged file at a desired path and keeps an edited one there as a withheld record. A file it no
+longer recognizes, such as the old inbox at a retired path, it holds back as ownerless and withheld until someone
+deletes it.
 
 **Checkouts on different builds:**
 
@@ -350,6 +375,14 @@ added field changes none of them.
 - not completed records, which are not selected;
 - not another identity's files, which wait until that identity runs a command.
 
+**What the first command does to each inbox:**
+
+- **An existing inbox record** is laid at its new path and its old file retired.
+- **An absent project inbox** stays absent; a project inbox is still created by its first route, as now.
+- **An old file with unsaved edits** is held back at its old path. The reprojection stays pending, and the old file
+  retires on a later command once its edit is saved. Removals that cannot complete stay pending in the same way
+  (`lib/store/projection/refresh-removals.ts`).
+
 A command run with `--skip-projection` starts no projection (`engine.ts`). An index unusable for another reason takes
 the existing rebuild path, and its old inbox file is deleted by hand once saved. Re-laying adds one landing step: save
 before updating, so no unsaved edit is held back at the old path.
@@ -362,24 +395,35 @@ before updating, so no unsaved edit is held back at the old path.
   `lib/store/projection/rights.ts`).
 - **Writable only from the unit's own checkout:** an active design unit's meta and task list (`checkoutRights`).
 
-**Records rewritten at landing.** This repository has two shared records that carry a renamed value:
+**Tracked files change on the branch; stored records change at landing.** A save to the store is visible to every
+checkout at once, while renamed tracked files reach a checkout only when it updates past the merge. If a stored record
+named `verify-design-unit.md` before the merge, a checkout still on the old build would read a pointer to a file it
+lacks. So the segments change tracked files only. Every edit to a stored record is one landing step after the merge:
 
 - the project inbox's H1;
-- the personal inbox's opening-note pointer to § INBOX.USER.
+- the personal inbox's opening-note pointer to § INBOX.USER;
+- renamed references in the backlog records and active records the sweep can write.
 
-The entry parser keeps that note verbatim without reading it (`parseEntryList` decodes only entries), so capture and
-listing on an older build are unaffected. A reader there briefly sees a pointer to § INBOX.USER while that checkout's
-strategy copy still says § USER-INBOX; this was accepted. Open metas need nothing, and the personal inbox's sections
-keep their names.
+A planned unit runs only after activation, which puts its checkout on the base's tip, so no older build executes a
+rewritten pointer. The entry parser keeps the personal inbox's note verbatim without reading it (`parseEntryList`
+decodes only entries), so capture and listing on an older build are unaffected. A reader there briefly sees a pointer
+to § INBOX.USER while that checkout's strategy copy still says § USER-INBOX; this was accepted. Open metas need
+nothing, and the personal inbox's sections keep their names.
 
-**References in internal-dev records.** A renamed path or name is updated wherever the sweep can edit it, so it still
-resolves:
+**References in internal-dev records.** A renamed path or name that is meant to resolve today is updated wherever the
+sweep can edit it: a link, an instruction, or a statement of how things are now. A name inside a dated statement of
+what was true then stays, since rewriting it would change the fact. For example, ADR-012 records that a personal
+`user/{identity}/ATOMIC-INBOX.md` was introduced, which is not today's project inbox. The records covered:
 
 - the ADRs (44 lines in 11 files at `8e7757afc8`);
 - the project strategies;
 - `QUICK-REFERENCE.md`, `TECHNICAL-OVERVIEW.md`, `PROJECT-PRD.md`, and this repository's `AGENT-BRIEF.PROJECT` and
   `DEV-RULES.PROJECT`;
-- backlog records and the active records the sweep can write.
+- backlog records and the active records the sweep can write, at landing (above).
+
+**Protected records.** An active design unit's meta and task list, which only its own checkout can write, keep their
+references until the owning session updates them. That session updates every renamed path or name in them in its
+first session after updating, not only the verification pointer (§ 8).
 
 **ADR-022.** Its § Coordination names this unit by its earlier slug, `doc-naming-convention`, and assigns it
 `WORKING-MEMORY → MEMORY.USER`. The sweep corrects the slug as an editorial fix. It adds a dated amendment recording
@@ -397,10 +441,14 @@ keeps a customized Configurable file at its old path for review and installs the
 (`lib/manifest/apply.ts`). Three renamed files are Configurable: `AGENT-BRIEF.PROJECT`, `classify-work-unit.md` and
 `test-first.md` (`CONFIGURABLE_FILES`).
 
+`arc update` keeps every removed Configurable path for review without comparing it to the old default, so even an
+installation that never customized these files keeps the old brief and both old method files.
+
 Another installation, when it updates, makes these changes by hand, and as development state:
 
-- it moves its customized content to the new paths;
-- it sets the moved methods' `name:` to their new basenames;
+- for each old path kept for review, it compares the file with that path's old default and deletes it if unchanged;
+- otherwise it moves the content to the new path, and for a method sets `name:` to the new basename and renames the
+  `## <name>.override` and `## <name>.default` headings to match;
 - it updates every reference in its own content to a renamed path or method, in files that move and files that do not:
     - `arc.methods` entries, `related:` lists and links;
     - documents copied from a starter template, such as `template-contributing.md`, which names the contributor
@@ -408,16 +456,21 @@ Another installation, when it updates, makes these changes by hand, and as devel
     - check selectors in its `arc-checks.yml`;
     - the pointer in its personal inbox's opening note.
 
-**Sessions across the update.** A compaction seed records the session's load set, including brief and workflow paths
-the sweep renames (`lib/compaction-seed/emitter.ts`). Recovery stops on load-set drift against it
-(`lib/recover/audit.ts`). Checkouts update between sessions. A session whose seed predates the update starts fresh
-rather than recovering.
+**Sessions across the update.** `emitCompactionSeed` in `lib/compaction-seed/emitter.ts` records the session's load
+set, including brief and workflow paths the sweep renames. On recovery, `auditRecoveryState` in `lib/recover/audit.ts`
+calls `auditLoadSet`, which reports `load-set-drift` when the fresh load set differs outside the relocations it
+accepts. Checkouts update between sessions. A session whose seed predates the update starts fresh rather than
+recovering.
 
-**Task lists' verification pointer.** Every task list ends with a task naming `verify-work-unit.md` (`generate-tasks`
-and `template-tasks.md`). The sweep updates that line in every list it can edit. An active unit's list it cannot edit
-(§ 7), so the landing notice names each active unit whose list still points at `verify-work-unit.md`. Each owning
-session updates that line in its first session after updating. The leftover-term check produces that list (§ 10), and
-the landing notice is written from it at integration.
+**The landing notice.** Every task list ends with a task naming `verify-work-unit.md` (`generate-tasks` and
+`template-tasks.md`), and an active unit's meta or task list may cite other renamed paths. The sweep rewrites those
+it can edit at landing (§ 7). For the protected records it cannot edit, the landing notice names each affected active
+unit and the renamed references its records hold. The owning session updates them in its first session after
+updating.
+
+The notice's list is taken at landing, after the merge, from the store's active records for every owner, not from a
+checkout's laid files: a checkout's view (`mine` by default, `view-settings.ts`) lays only some units' records. A
+record that cannot be read is reported as unreadable, not counted as clean.
 
 ### 9. Segments and order
 
@@ -425,24 +478,29 @@ Three replication segments. Each closes when its enumerated surface is exhausted
 feedback passing. Each changes the tests that pin its surface, so no segment waits on another for green checks.
 
 1. **The CLI:**
-    - visible text (§ 2.1);
+    - visible text (§ 2.1), including the existing "work item" sense review (§ 1);
     - the CLI group (§ 2.2);
     - the inbox's visible text (§ 3);
     - the tests that pin them, such as the session probe's `arc wu reconcile` argv.
 2. **File and folder names:**
     - the renames in § 2.3;
-    - their source literals (§ 2.4) and laid inbox names (§ 3);
+    - their source literals (§ 2.4), laid inbox names and the pre-flip layout's fixed names (§ 3);
+    - every method ID, `arc.methods` and `related:` entry, `name:` field, method heading and link that names a moved
+      method or workflow, so that checks such as `lint:arc:triggers` (`enumerateMethods` in
+      `scripts/audit-method-triggers.ts` takes method IDs from file names) pass at the segment's close;
     - recipe and manifest entries, lint and check configuration, skills and scripts;
-    - every reference to a renamed path in shipped and internal-dev records (§ 7);
+    - every reference to a renamed path in tracked shipped and internal-dev files (§ 7);
     - the layout version (§ 6);
     - the tests that pin them, such as the end-to-end test that opens `USER-INBOX.md`.
 3. **Shipped prose in both copies:**
     - the vocabulary substitutions (§ 1);
-    - the `test-first` method references (§ 4);
+    - prose about the testing approach left after segment 2's method references (§ 4);
     - the convention codification (§ 5);
     - `DEV-RULES.PROJECT`'s spelled-out rule;
     - the two root `README.md` occurrences;
     - the ADR deliverables (§ 11).
+
+Edits to stored records are not part of any segment; they are one landing step after the merge (§ 7).
 
 **Enumeration.** The counts in this spec are at `8e7757afc8`, before the four removals land. The task list may be
 generated before they land, so it names each segment's surface by its § 10 patterns rather than by a frozen list of
