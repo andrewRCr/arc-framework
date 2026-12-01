@@ -165,6 +165,9 @@ tracked-state removal, and batch-verified.
           (`helpers/store/in-repo-declarations.ts`), and the remote fixture stops pulling notes before its personal
           reads (`runUserPull`, `helpers/store/in-repo-remote.ts`). The shared pull and publish assertions
           (`helpers/store/suite-sync.ts`) keep exercising the ref store's personal family.
+        - The in-repo suites lose the cases that pin the personal family's pull and publish, among them
+          `integration/store-pull.test.ts`'s notes cases; its configuration-state and interim-backend maintenance cases
+          stay.
         - The in-repo store's suites and the differential harnesses keep the cases for the configuration states and the
           transient publish (`reconcileErrandPush`, `transientPublish`), its `conflict` outcome among them; a configured
           in-repo pull reports an empty `pulls`.
@@ -223,10 +226,19 @@ and handlers, so the user-visible surface goes and the machinery behind it loses
       exports of what goes. The sealing guard's calls go with the modules that hold them (§ 2.2).
     - Their suites: the handlers' cases in `unit/user-handlers.test.ts`, `e2e/user.e2e.test.ts`'s cases for them, and
       the suites whose only subject is a command removed here.
-    - What else still names them: `commands/user/format.ts`'s compact formatter, which imports `UserCompactResult`;
-      the command-input inventory's expectation of the `user sync` conflict prompt
-      (`unit/command-input/repository-inventory.test.ts`); and `e2e/notes-writer-refusal.e2e.test.ts`'s `fetch` and
-      `pull` cases, whose `save` case stays until Task 6.2.
+    - What else still reaches them, in the same commit:
+        - `integration/user-notes-compaction.test.ts`, whose subject is the notes compaction `arc user compact` drives
+          (`runUserCompact`), and `integration/notes-export-state-coherence.test.ts`, which drives `decideSyncAction`
+          (`handlers/user-sync.ts`), both whole; and `e2e/notes-writer-refusal.e2e.test.ts` whole, whose only cases
+          are `fetch` and `pull`.
+        - The `arc user sync` cases in `unit/sync.test.ts` (`handleUserSync`, `decideSyncAction`) and
+          `integration/user.test.ts` (`decideSyncAction`), and the `runUserCompact` cases in
+          `integration/notes-writer-refusal.test.ts` and `integration/store-imported-seal.test.ts`.
+        - `commands/user/format.ts`'s compact formatter, which imports `UserCompactResult`, with its cases in
+          `unit/user-format.test.ts`.
+        - The command-input inventory's expectation of the `user sync` conflict prompt
+          (`unit/command-input/repository-inventory.test.ts`), and the `user` help groups
+          `unit/lib/cli-help-coverage.test.ts` pins.
     - Prune what this task left unused in the size gate's record: `lint:ts` names it, `lint:ts --prune-suppressions`
       removes it, and the shrunk `eslint-suppressions.json` lands in the task's commit.
 
@@ -252,6 +264,9 @@ and handlers, so the user-visible surface goes and the machinery behind it loses
     - `runUserStatus`, `runUserSessionInitStatus`, and the rest of `commands/user/sync-status.ts` go, with
       `commands/user/drift.ts` and `commands/user/format.ts`'s `buildUserStatusSummary` and
       `buildUserSessionInitStatusSummary`, `unit/user-status.test.ts`, and the drift cases.
+    - `integration/user.test.ts` and `integration/multi-clone.test.ts` stop calling `runUserSessionInitStatus`, with the
+      assertions it fed; `unit/user-format.test.ts` loses the two summaries' cases; and
+      `unit/lib/cli-help-coverage.test.ts`'s `user` groups drop `status`.
     - Prune what this task left unused in the size gate's record: `lint:ts` names it, `lint:ts --prune-suppressions`
       removes it, and the shrunk `eslint-suppressions.json` lands in the task's commit.
 
@@ -264,8 +279,12 @@ and handlers, so the user-visible surface goes and the machinery behind it loses
         - `arc user inbox-list` reports an unknown command; `arc inbox`'s target listing cases pass unchanged.
     - `handlers/user-inbox-list.ts` whole, its registration and help, its input registration and policy declarations
       in `command-input-registrations.ts`, and `commands/user/inbox-list.ts` with its barrel export.
-    - `handlers/user.ts`'s re-export of `handleUserInboxList`; `unit/handlers/store-inbox.test.ts` loses its
-      inbox-list cases and keeps the mark writer's.
+    - `handlers/user.ts`'s re-export of `handleUserInboxList`, and the suites that still reach the command:
+      `e2e/user-inbox-list.e2e.test.ts` goes; `unit/handlers/store-inbox.test.ts`'s retired-commands case loses its
+      listing half and keeps the mark writer's; the in-repo case in
+      `integration/work-unit/activation-capture-order.test.ts` checks its capture in the inbox file it wrote instead of
+      listing it through `arc user inbox-list`; and `unit/lib/cli-help-coverage.test.ts`'s `user` groups drop
+      `inbox-list`.
     - Prune what this task left unused in the size gate's record: `lint:ts` names it, `lint:ts --prune-suppressions`
       removes it, and the shrunk `eslint-suppressions.json` lands in the task's commit.
 
@@ -319,6 +338,13 @@ dormant path reads or writes notes state except through the pieces held for the 
       with the notes result types in `commands/user/types.ts` that import from them, `unit/paired-push.test.ts`,
       `unit/push-recovery.test.ts`, `unit/notes-push-retry.test.ts`, `unit/push-fetch.test.ts`,
       `unit/notes-reconcile-push.test.ts`, and `integration/branch-bounded-notes-export.test.ts`.
+    - What else still reaches them, in the same commit: `integration/user-notes-interleaving.test.ts` and
+      `integration/store-notes-merge-lock-release.test.ts` whole, which drive `reconcileNotesPush`;
+      `integration/multi-clone.test.ts`'s two user-notes describes, whose harness and Errand describes stay;
+      `integration/user.test.ts`'s `pushNotesWithReconcile` cases; the `runUserFetch`, `runUserPull`, and `runUserPush`
+      cases in `integration/notes-writer-refusal.test.ts` and `integration/store-imported-seal.test.ts`; and the
+      `handlers/push-recovery.ts` mocks in `unit/sync.test.ts`, `unit/user-handlers.test.ts`, and
+      `unit/sync-store-leg.test.ts`, with the assertions they feed.
     - Prune what this task left unused in the size gate's record: `lint:ts` names it, `lint:ts --prune-suppressions`
       removes it, and the shrunk `eslint-suppressions.json` lands in the task's commit.
 
@@ -355,8 +381,7 @@ dormant path reads or writes notes state except through the pieces held for the 
           their one reader in Task 2.1.
         - `integration/sync-state-ref.test.ts`, `integration/sync-state-ref-reconcile.test.ts`,
           `integration/sync-state-marker-publish.test.ts`, `unit/sync-state-marker.test.ts`,
-          `unit/sync-state-merge.test.ts`, `unit/user-sync-compaction-marker.test.ts`, and the marker cases of
-          `integration/user-notes-compaction.test.ts`, whose other cases stay with the held compaction until Task 6.2.
+          `unit/sync-state-merge.test.ts`, and `unit/user-sync-compaction-marker.test.ts`.
         - `e2e/race-worker.ts` retires its `sync-state` arm, with `e2e/state-ref-race.e2e.test.ts`'s sync-state case.
 
     - `[ ]` **4.3.b Remove the partial-push markers and the wrappers**
@@ -457,11 +482,11 @@ every module left in `lib/user-sync/` and `commands/user/` is a survivor (§ 3) 
           sealing guard's `sync` and `compact` guidance (`NOTES_GUIDANCE`, `lib/store/store-imported.ts`).
 
     - `[ ]` **5.1.b Remove the suites whose subject went**
-        - Each test whose subject this phase or an earlier one removed: among them the notes interleaving,
-          export-coherence, and publication suites (`integration/user-notes-interleaving.test.ts`,
-          `integration/notes-export-state-coherence.test.ts`,
-          `integration/notes-publication-proof.test.ts`, `integration/notes-publication-history.test.ts`) and the
-          `unit/user-sync-*.test.ts` files of removed modules. Survivors' suites stay unchanged.
+        - Each test whose subject this phase or an earlier one removed: among them the publication suites
+          (`integration/notes-publication-proof.test.ts`, `integration/notes-publication-history.test.ts`),
+          `integration/ref-tree-cas-retry.test.ts`, `unit/relative-time.test.ts`, what remains of
+          `unit/user-format.test.ts`, and the `unit/user-sync-*.test.ts` files of removed modules. Survivors' suites
+          stay unchanged.
 
     - `[ ]` **5.1.c Prune the size gate's record for the sweep**
         - Run `lint:ts`, which names each suppression whose file or violation went, then `lint:ts --prune-suppressions`,
@@ -550,8 +575,8 @@ caller outside § 1's classes, and no clone of the owner's or `origin` holds a n
 
     - `[ ]` **6.2.a The save/load core**
         - `arc user save`: its registration, input declaration, help, and `handleUserSave`, with its cases in
-          `unit/user-handlers.test.ts`, `e2e/user.e2e.test.ts`, and `e2e/notes-writer-refusal.e2e.test.ts`;
-          `arc user --help` then lists none of the nine.
+          `unit/user-handlers.test.ts` and `e2e/user.e2e.test.ts` and its place in
+          `unit/lib/cli-help-coverage.test.ts`'s `user` groups; `arc user --help` then lists none of the nine.
         - `commands/user/save-load.ts` whole, with the sealing guard's calls in `runUserSave` and `runUserLoad`, and the
           notes code only they reach, which Task 5.1's note lists: the notes-ref readers with the compaction manifest,
           `projectManifest`, orphan classification, the retired-subdirectory reconcile, the materialized-baseline stamp,
@@ -564,12 +589,14 @@ caller outside § 1's classes, and no clone of the owner's or `origin` holds a n
         - The suites whose subject goes: `unit/save-load.test.ts`; the held modules' unit suites
           (`unit/user-sync-notes-ref.test.ts`, `unit/user-sync-compaction-manifest.test.ts`,
           `unit/user-sync-orphan-classification.test.ts`, `unit/user-sync-retired-subdir.test.ts`,
-          `unit/user-sync-current-wu.test.ts`, `unit/user-sync-compaction.test.ts`), the rest of
-          `integration/user-notes-compaction.test.ts`, and `unit/user-sync-projection.test.ts`'s `projectManifest`
-          cases, since `projection.ts` stays for `stripTombstoneSections`; the notes-writer refusal suites
-          (`integration/notes-writer-refusal.test.ts`, `e2e/notes-writer-refusal.e2e.test.ts`); and the cases left that
-          drive the writers' own seal (`integration/store-imported-seal.test.ts`, `unit/sync.test.ts`,
-          `e2e/user.e2e.test.ts`).
+          `unit/user-sync-current-wu.test.ts`, `unit/user-sync-compaction.test.ts`) and
+          `unit/user-sync-projection.test.ts`'s `projectManifest` cases, since `projection.ts` stays for
+          `stripTombstoneSections`; `integration/notes-writer-refusal.test.ts`; the cases left that drive the writers'
+          own seal (`integration/store-imported-seal.test.ts`, `unit/sync.test.ts`, `e2e/user.e2e.test.ts`); and
+          `integration/user.test.ts`'s remaining notes cases, the manifest helpers' (`hashSyncManifest`,
+          `serializeSplitUserManifest`) and the retired-subdirectory reconcile's among them.
+        - `e2e/race-worker.ts`'s `notes` arm and its `notesRef` import, with `e2e/state-ref-race.e2e.test.ts`'s two
+          notes-write cases; the notes lock keeps its own suite (`unit/user-sync-notes-lock.test.ts`).
 
     - `[ ]` **6.2.b The local sync-state file**
         - What remains of `lib/user-sync/sync-state.ts`: `LOCAL_SYNC_STATE_FILENAME`, `readLocalSyncState`,
