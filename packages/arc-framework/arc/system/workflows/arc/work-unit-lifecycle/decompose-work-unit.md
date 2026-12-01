@@ -169,8 +169,10 @@ Branch on the result's `kind`:
 - **`landed`** reports an already landed cut. Skip preview approval and terminal apply. For a retirement of a started
   origin, the result does not say whether the earlier apply finished removing or releasing the origin's checkout and its
   work branch: run `arc teardown <uid>` with the reported origin's `uid`, the cleanup an `applied` result's
-  `continuation` names, which finishes without removing anything when none remains. Continue with any outstanding
-  extraction reconciliation and applicable cohort upkeep in step 6, then check readiness in step 7.
+  `continuation` names, which finishes without removing anything when none remains. When it removes the checkout this
+  session ran in, run every later step from a surviving checkout of the same repository, such as the primary checkout.
+  Continue with any outstanding extraction reconciliation and applicable cohort upkeep in step 6, then check readiness
+  in step 7.
 - **`preview`** writes nothing. It reports the terminal batch with its `applyAuthority`, the `lineage` record and
   `removals` for retirement or each thinned artifact's `retainedContent` for extraction (`null` where the file goes),
   and each record in `writes`. Continue to the review and approval below.

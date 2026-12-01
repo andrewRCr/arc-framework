@@ -444,6 +444,7 @@ describe("decompose workflow contract", () => {
     const landed = beforeApproval.match(/- \*\*`landed`\*\*[\s\S]*?(?=\n- )/u)?.[0];
     expect(landed).toMatch(softWrappedPattern(/retirement[^.]*checkout[^.]*work\s+branch/u));
     expect(landed).toMatch(softWrappedProse("run `arc teardown <uid>` with the reported origin's `uid`"));
+    expect(landed).toMatch(softWrappedPattern(/removes\s+the\s+checkout\s+this\s+session\s+ran\s+in[^.]*surviving\s+checkout/u));
   });
 
   it("continues from a surviving checkout after retirement removes the session's checkout", () => {
