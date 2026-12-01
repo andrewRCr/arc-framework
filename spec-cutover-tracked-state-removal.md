@@ -451,9 +451,9 @@ refuses, and decodes each personal document's stored path to its key, whose last
 through the parent lines of the raw commit objects (`git --no-replace-objects cat-file commit`) and reads each
 commit's tree from its own `tree` line, since a graft file or a replacement ref rewrites the history Git's own walk
 reports while the repository still reports full history; a parent it cannot read, as in a shallow copy, leaves the
-census incomplete. A checkout still on a build from before this change can store such a key until it merges base; no store-arm writer
-places a `.internal` folder below the identity root's own, so that gap is accepted. Before the flip, though, the
-integration checkpoint's workspace arm kept its records in `<identity>/<work-unit>/.internal/`
+census incomplete. A checkout still on a build from before this change can store such a key until it merges base; no
+store-arm writer places a `.internal` folder below the identity root's own, so that gap is accepted. Before the flip,
+though, the integration checkpoint's workspace arm kept its records in `<identity>/<work-unit>/.internal/`
 (`integrationCheckpointLocation`, `scripts/integration/checkpoint-store.ts`). Once the pattern narrows, such a folder
 left on disk is projected like any personal file and holds up its checkout's retirement
 (`observeUnprojectedPersonalFiles`, `lib/store/projection/removal-residual.ts`), so the census at the flip's landing
