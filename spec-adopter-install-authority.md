@@ -24,7 +24,7 @@ files are written once and then belong to the project.
 
 What installs, and as what, comes from hand-kept lists:
 
-- `include_files` and `conditions` in `packages/arc-framework/init-recipe.json` — a base list of 144 template paths and
+- `include_files` and `conditions` in `packages/arc-framework/init-recipe.json` — a base list of 147 template paths and
   three conditional arms keyed `pm.mode == external`, `pm.mode == arc-in-git`, and `team.mode == true` — resolved by
   `resolveFileList` (`lib/classification.ts`) for `arc init`, `arc update`, `arc reconfigure`, and this repository's
   self-hosting Markdown authority (`loadMarkdownAuthorityContext`, `lib/markdown/authority.ts`);
@@ -43,15 +43,15 @@ Markdown copy one by one.
 
 ### What is wrong
 
-- **Fourteen package files carry no disposition:** the `park-work-unit`, `promote-work-unit`, and `reopen-work-unit`
-  workflows, `in-flight-scope-check.md`, `setup-release-wrapper.md`, the `assess-parallel-fit` and `branch-format`
-  methods, `template-workflow.md`, `template-cohort.md`, the templates README, the `arc-errand`, `arc-housekeep`, and
-  `arc-inbox` skill sources, and `run-shellcheck.sh`. All fourteen are byte-identical to their `.arc/` copies, so this
-  repository's own checks pass. Thirteen are installable content; `run-shellcheck.sh` is a build script the package's
-  `lint:sh` runs.
-- **Membership and class drift separately.** Both unclaimed methods declare `override-active` in their frontmatter, so
-  projects may override them. Added to `include_files` alone, `classifyFile` would install them as Framework, and the
-  next update would overwrite a project's populated override.
+- **Twelve package files carry no disposition:** the `park-work-unit`, `promote-work-unit`, and `reopen-work-unit`
+  workflows, `setup-release-wrapper.md`, the `branch-format` method, `template-workflow.md`, `template-cohort.md`, the
+  templates README, the `arc-errand`, `arc-housekeep`, and `arc-inbox` skill sources, and `run-shellcheck.sh`. All
+  twelve are byte-identical to their `.arc/` copies, so this repository's own checks pass. Eleven are installable
+  content; `run-shellcheck.sh` is a build script the package's `lint:sh` runs.
+- **Membership and class drift separately.** The unclaimed method `branch-format` declares `override-active` in its
+  frontmatter, so projects may override it. Added to `include_files` alone, `classifyFile` would install it as
+  Framework, and the next update would overwrite a project's populated override; claiming a method takes an entry in
+  both `include_files` and `CONFIGURABLE_FILES`.
 - **Skills are incoherent.** The installed copies under `.arc/system/.internal/skills/` cover 11 of 14 skills, nothing
   in `src/` reads them, and their README calls that directory the source of truth. `generateSkills` writes each
   `SKILL.md` unchanged into `<harness>/skills/<name>/`, so seven relative reference definitions in `arc-task-audit`,
@@ -67,8 +67,12 @@ Markdown copy one by one.
 - **A reclassification can discard project content.** `buildChangePlan` (`lib/manifest/plan.ts`) reports a class change
   and then routes the file by its new class. Under Framework, `applyChangePlan` (`lib/manifest/apply.ts`) overwrites it,
   discarding a Scaffolded file's content or a Configurable file's override. Under Configurable, a formerly Scaffolded
-  file has no stored baseline, so its first merge keeps the project's content (`mergeFileContents` returns the current
-  side when base and update match) and every later update merges upstream changes into a file the project owns. Only a
+  file has no stored baseline, since Scaffolded content never enters the pristine store. Baseline recovery
+  (`resolveMissingBaselines`, `lib/manifest/baseline.ts`) rebuilds one only when the copy or the new render still
+  hashes to the recorded `pristine_hash`, so an edited file stops the update with `manifest.baseline-missing`, whose
+  remedy — copying the pristine store from another checkout — cannot apply. Under `--keep-local-without-baseline`, its
+  first merge keeps the project's content (`mergeFileContents` returns the current side when base and update match),
+  records the file as Configurable, and every later update merges upstream changes into a file the project owns. Only a
   comment above `SCAFFOLDED_FILES` warns against it.
 - **Nothing verifies an installed result.** `init.test.ts` runs real installs — the default configuration with one test
   per named file, all six `pm.mode` × `team.mode` combinations asserting only that retired files stay out, three
@@ -78,8 +82,8 @@ Markdown copy one by one.
 
 ### When it is needed
 
-Needed by the first migration of an adopting project, CineXplorer, onto a prerelease. That migration runs right after
-the storage cutover lands (§ 1.3), and implementation of this design starts the day the cutover lands.
+Needed by the first migration of an adopting project, CineXplorer, onto a prerelease. That migration waits on this
+change, which builds on the landed storage cutover (§ 1.3).
 
 ### Practice elsewhere
 
@@ -117,9 +121,11 @@ _Editable in place until activation, then frozen; changes after that append: `Am
   unedited takes the new version outright.
 - **No install migrations.** Config-key migrations are not added, and no reclassification takes over a file the project
   edited; a held file is reported with a migration remedy instead.
-- **No new update or init guards.** Refusing `arc update` on a dirty tree, refusing it when a Configurable baseline is
-  missing, refusing `arc init` over existing files at install paths, and stopping an `arc update` addition from writing
-  over a file already at its path are out of scope.
+- **Existing update and init refusals unchanged.** `arc update` and `arc reconfigure` refuse uncommitted changes to
+  the files they write, a write through a link, an addition over a file ARC did not put at its path
+  (`refuseUnsafePlanWrites`, `lib/manifest/preflight.ts`), and a customized Configurable file with no merge baseline
+  (`missingBaselineError`, `lib/manifest/baseline.ts`); `arc init` refuses an install path already holding other
+  content (`findOccupiedPaths`). This design adds no such refusal and changes none.
 - **Projected-root entries are not removed here.** The storage cutover removes them (§ 1.3); this design only refuses
   new ones.
 - **No self-hosting freshness work** beyond keeping this change's own claims consistent with this repository's manifest.
@@ -157,9 +163,8 @@ of it: once it lands, no install entry writes into a projected lifecycle root (`
 `SCAFFOLDED_FILES`, `CONFIGURABLE_FILES`, this repository's `manifest.json`, and `verify-integrity.sh`, and leave
 `arc/`.
 
-Availability: implementation does not start until the cutover lands. If one of those files remains under `arc/`, the
-coverage check refuses it as unclaimed or as targeting a projected root (§ 4), and finishing this change means moving it
-out of `arc/`.
+Availability: met. The cutover has landed (`cutover-flip`), and none of the three files remains under `arc/`, in the
+recipe, in the class lists, in `verify-integrity.sh`, or in this repository's manifest.
 
 ### 2. The claims table
 
@@ -208,8 +213,8 @@ retires.
 - Every file `include_files` and the conditional arms claim today keeps its class: Scaffolded for
   `reference/PROJECT-PRD.template.md` and `reference/TECHNICAL-OVERVIEW.template.md`, Configurable for the files
   `CONFIGURABLE_FILES` lists, Framework otherwise.
-- The thirteen unclaimed installable files gain claims: `assess-parallel-fit` and `branch-format` Configurable, as is
-  every method but the methods README; the other eleven Framework.
+- The eleven unclaimed installable files gain claims: `branch-format` Configurable, as is every method but the methods
+  README; the other ten Framework.
 - `strategy-team-coordination.md` and `strategy-planning-module.md` install in every configuration, and the
   `team.mode == true` arm is removed (Alternatives & Rationale).
 - With the cutover's removals (§ 1.3) and the planning-module move, one conditional claim remains:
@@ -300,7 +305,8 @@ the skills README. It fails on:
    rule admits a Framework method once that schema accepts one without the key. A Configurable file that is not a
    method, such as `arc-config.yml`, has no override contract and is unchecked. Only frontmatter is read, never body
    text;
-6. a claim whose output path is in a projected lifecycle root (`isProjectedPath`);
+6. a claim whose output path is in a projected root (`isProjectedPath`: the lifecycle roots and each identity's
+   personal root under `.arc/user/`);
 7. a skill claim — any claim matching a `system/.internal/skills/*/SKILL.md` file — that carries a condition (§ 2.8);
 8. a skills README "Default skill set" that differs from the claimed skills.
 
@@ -358,7 +364,7 @@ gains them too:
 
 - `auditLinks` accepts a parse cache keyed by content and shared across calls, so each distinct rendered file parses
   once across the matrix. Only files with `arc:if` blocks render differently by configuration:
-  `02_define-project.template.md` and `session-init.template.md` today.
+  `02_define-project.template.md` alone today.
 - One parse per file serves both its links and its heading anchors, where `headingAnchors` parses each link target again
   today.
 - A file containing none of `](`, `]:`, or `][` skips the link parse. Every relative link, definition, and full
@@ -393,8 +399,8 @@ project's own guard stays its hook over what it received.
   comparison against the internal templates that the arc-in-git block's seed test makes, and the arc-in-git seed test
   retires: `runPostInitSetup` writes those files the same way under every `pm.mode`.
 - The team-mode block, which asserts configuration values, stays. In the arc-in-git block, the `pm.mode` configuration
-  assertion stays, the `ROADMAP.md` assertion leaves with the cutover's removal of that file, and the whole-tree
-  assertion subsumes the no-completed-atomic test.
+  assertion stays, and the whole-tree assertion subsumes its planning-module and projected-root assertions and the
+  no-completed-atomic test.
 
 #### 6.3 `framework-sync.test.ts`
 
@@ -405,9 +411,9 @@ project's own guard stays its hook over what it received.
 - The assertions pinning § File Inventory's counts retire.
 - A new assertion checks the `format:tables` inputs: they select every `.arc/` copy with a package counterpart that
   `routeMarkdownFormatting` (`lib/markdown/authority.ts`) routes `format-direct`, and every literal `.arc/` entry in
-  them is such a copy. A failure prints the line to add or remove. The inputs gain the four methods they miss:
-  `disposition-report` and `pull-request-format`, installed today, and `assess-parallel-fit` and `branch-format`,
-  claimed by § 2.5.
+  them is such a copy. A failure prints the line to add or remove. The inputs gain every such copy they miss — at
+  this writing seven methods: `disposition-report`, `pull-request-format`, `read-load-set`, `assess-start-readiness`,
+  `discover-next-work`, and `assess-parallel-fit`, installed today, and `branch-format`, claimed by § 2.5.
 
 #### 6.4 Release time
 
@@ -444,10 +450,11 @@ is held: `arc init` hashes every class (`buildManifestFiles`), but the updater w
 
 #### 8.2 Mechanics
 
-- `arc update` and `arc reconfigure` hash the current copy of each file whose claim raises ownership and pass those
-  hashes to `buildChangePlan`, which stays pure.
+- `arc update` and `arc reconfigure` read the current copy of each file whose claim raises ownership and pass those
+  copies to `buildChangePlan`, which stays pure and makes the comparison in § 8.1.
 - `buildChangePlan` plans a held file under its recorded class: merged as Configurable, or carried forward as
-  Scaffolded.
+  Scaffolded. A held Scaffolded file is never a merge, so baseline recovery (`resolveMissingBaselines`) never refuses
+  it.
 - `applyChangePlan` records the class the plan used. Today `buildEntry` re-derives it from the claim through
   `classifyFile`, which would release the hold at the next update.
 - A held Configurable merge refreshes `pristine_hash` to the version just installed, as every Configurable merge does; a
@@ -457,11 +464,14 @@ is held: `arc init` hashes every class (`buildManifestFiles`), but the updater w
 
 A file whose bytes match takes its claimed class and the new version outright, since nothing remains to preserve: the
 new render is written and its hash recorded, and under a Configurable claim the new render also becomes the file's
-baseline in the pristine store. A merge would not do that for a Scaffolded file claimed Configurable — with no stored
-baseline, `mergeFileContents` keeps the old bytes, and the manifest would record a hash that no longer describes the
-disk. So a method ARC makes Framework still reaches every project that never changed it, apart from a file an update
-without the pristine store left with a stale hash (Cross-cutting Considerations, Trust and safety), which is held and
-reported.
+baseline in the pristine store. Under a Framework claim the ordinary overwrite does this. Under a Configurable claim
+the plan gives the merge the verified copy as its baseline, so `mergeFileContents` returns the new render — base and
+current match — and the existing merge path writes it, records its hash, and stores it as the baseline. The plan's
+write checks (`refuseUnsafePlanWrites`) cover it as they cover every merge. Without that baseline a formerly Scaffolded
+file has none, and baseline recovery hashes the copy without normalizing line endings, so a checkout that converts
+them would refuse the update with a remedy that cannot apply. So a method ARC makes Framework still reaches every
+project that never changed it, apart from a file whose recorded hash is stale (Cross-cutting Considerations, Trust and
+safety), which is held and reported.
 
 #### 8.4 Report and scope
 
@@ -480,8 +490,8 @@ Every failure names the offending file and what fixes it:
 - two claims with the same target: merge them into one;
 - a method carrying `override-active` under another class: claim it Configurable;
 - a method claimed Configurable without `override-active`: declare the key, or claim the method otherwise;
-- a claim into a projected root: target a path outside `.arc/active`, `.arc/backlog`, and `.arc/completed`, or drop the
-  claim;
+- a claim into a projected root: target a path outside `.arc/active`, `.arc/backlog`, `.arc/completed`, and every
+  `.arc/user/<identity>/`, or drop the claim;
 - a conditioned skill claim: drop the condition;
 - a skills README mismatch: add or remove the printed skill line;
 - a referenced key no `select` or `confirm` prompt sets: condition on a key one does, or add such a prompt;
@@ -529,17 +539,18 @@ Every failure names the offending file and what fixes it:
   declared check runs only when its inputs change.
 - **Always hold a raised file, or never hold one.** Always holding stops a method ARC makes Framework from reaching
   projects that never changed it; never holding discards their edits. A hash comparison against the tracked manifest
-  tells the two apart in every checkout, with no machine-local state, apart from a file an update without the pristine
-  store left with a stale hash, which is held although nobody edited it — the safe direction.
+  tells the two apart in every checkout, with no machine-local state, apart from a file whose recorded hash is stale,
+  which is held although nobody edited it — the safe direction.
 
 ## Cross-cutting Considerations
 
 - **Trust and safety.** Both checks are repository-local and read only package source. What changes for projects is
   corrected content, two strategies in every configuration, hooks executable by path, harness skill copies without dead
   links, and the guard. The guard compares against the tracked manifest, so it holds in worktrees, clones, and other
-  machines, where the gitignored pristine store may be absent. Where an earlier update ran without that store, a
-  Configurable merge kept the project's bytes but recorded the new render's hash (`applyChangePlan`), so a later
-  takeover holds that file although nobody edited it — the safe direction: the file is reported, never overwritten.
+  machines, where the gitignored pristine store may be absent. Where an update kept a customized file local without its
+  baseline — under `--keep-local-without-baseline`, or in an ARC version that did not yet refuse that case — the merge
+  kept the project's bytes but recorded the new render's hash (`applyChangePlan`), so a later takeover holds that file
+  although nobody edited it — the safe direction: the file is reported, never overwritten.
 - **Performance.** The integration tier gets faster: about eleven fewer real installs at about 110–135 ms each — six
   per-file tests in the default block, two arc-in-git tests, and three of the six recipe arms — and only byte
   comparisons added. The commit gate gains one check that runs only when its inputs change — the package `arc/` tree,
@@ -556,7 +567,8 @@ Every failure names the offending file and what fixes it:
       `auditLinks`; and a relative target in a skill found by each source.
     - The `auditLinks` cases include the skip test, cache sharing across calls, and one parse serving anchors.
     - The guard cases include each raise direction, an edited file held across two consecutive updates, an unedited file
-      taking the new version with a matching hash, a held entry with no hash, a conflicted merge, and `arc reconfigure`.
+      taking the new version with a matching hash — including a copy whose line endings the checkout converted, with no
+      pristine store — a held entry with no hash, a conflicted merge, and `arc reconfigure`.
     - Integration: the § 6.2 changes.
     - Each refusal is tested both refusing and succeeding once its remedy is applied (`DEV-RULES.PROJECT.md` §
       Engineering Standards, recovery-complete refusals).
@@ -592,7 +604,7 @@ Every failure names the offending file and what fixes it:
 9. The shipped-text changes in § 2.8 and § 3.3 are made, and `verify-integrity.sh` contains no install-condition logic.
 10. Self-hosting: a new Framework Markdown source commits once `render:framework` has written its copy and the printed
     manifest entry is added; a new file of any other kind is refused with the hand-placed-copy remedy; the alignment
-    test prints a missing manifest entry; the `format:tables` assertion passes with the four methods added.
+    test prints a missing manifest entry; the `format:tables` assertion passes with every missing copy added.
 11. The commit-gate check declares the inputs in § 6.1 and is selected only when one of them changes; run as a cold
     process over all derived configurations, it costs about one configuration's audit.
 12. `run-shellcheck.sh` lives at `packages/arc-framework/scripts/run-shellcheck.sh`, its `.arc/` copy is gone, and
