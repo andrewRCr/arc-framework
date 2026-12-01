@@ -8,7 +8,7 @@
 
 - **Readiness:** formalization-ready. The landing design was reshaped after design review's second pass (Owner,
   2026-12-01): stored and parsed names, the inbox section among them, wait for the identifier rename, and a layout
-  identity re-lays every checkout. In a fresh review loop: pass 1's fixes are folded (Owner, 2026-12-01).
+  identity re-lays every checkout. The fresh review loop's two passes are folded (Owner, 2026-12-01).
 - **Created:** 2026-05-24 · **Re-grounded:** 2026-12-01, against `main` at `c2d3569eb3`, after the flip (#1410).
 
 ---
@@ -57,10 +57,11 @@ renamed inbox files itself (§ How the renames land).
   list them (`destinationSection`, `appendEntry`, `splitEntryList`), and a past version read under the new grammar
   would lose its entries.
 - **Internal-dev prose:** ADR bodies, project strategies, backlog and active records keep their wording; only their
-  references to a renamed path or name are updated so they still resolve, in the records this checkout can write. An
-  open unit's meta and task list are written only from that unit's checkout (`checkoutRights` in
-  `lib/store/projection/rights.ts`), so they keep their references until its own session updates them (§ How the
-  renames land). ADR file names stay.
+  references to a renamed path or name are updated so they still resolve, in every record the sweep can edit,
+  including a planned unit's task list (`workUnitRights` in `lib/store/projection/rights.ts` lets anyone edit a backlog
+  unit in Planning). An active unit's meta and task list are written only from that unit's checkout
+  (`checkoutRights`), so they keep their references until its own session updates them (§ How the renames land). ADR
+  file names stay.
 - **`docs/`:** stays deliberately stale until its own pre-1.0 rewrite, which is written in the new names.
 - **Style conventions:** italics, H1 policy beyond the renamed files, lowercase defined terms, commit-message and
   footer conventions, and the evaluate-only renames (`Owner` → `DRI`, `housekeep` → `housekeeping`, "specification")
@@ -175,9 +176,10 @@ share a TYPE because they serve the same role — rules, a brief, an inbox — a
 qualifier names: a scope from the ladder `ARC` ⊃ `PROJECT` ⊃ `USER` ⊃ `SESSION`; an audience, as in
 `AGENT-BRIEF.CONTRIBUTOR`, the contributor's addendum; or a subject domain, as in `DEV-RULES.FRONTEND`, which the
 strategy's `DEV-RULES.{DOMAIN}.md` rule already prescribes and `classifyPath` in `scripts/validate-frontmatter.ts`
-recognizes. A file with no sibling takes no qualifier (`QUICK-REFERENCE.md`, `WORKING-MEMORY.md`), and a folder's
-`README.md` takes none either: its folder already names what it covers, as the hub rule in
-`strategy-file-classification.md` has it (`templates/arc/README.md`, `templates/project/README.md`). How a file is
+recognizes. A file with no sibling takes no qualifier (`QUICK-REFERENCE.md`, `WORKING-MEMORY.md`), and neither does a
+file whose folder names its subject: a folder's `README.md` (`templates/arc/README.md`, `templates/project/README.md`)
+or a skill's `SKILL.md`, a name `generateSkills` in `lib/skills/generation.ts` emits under each skill's folder. The rule
+governs the ALL-CAPS project files `strategy-file-classification.md` § ALL-CAPS vs. lowercase describes. How a file is
 updated is not part of its name: `AGENT-BRIEF.ARC` is framework-managed and `AGENT-BRIEF.PROJECT` configurable under one
 TYPE (`lib/classification.ts`). `.PROJECT` contrasts with `ARC` in `DEV-RULES.PROJECT` and with `USER` in
 `INBOX.PROJECT`; the sibling names the axis.
@@ -202,9 +204,10 @@ TYPE (`lib/classification.ts`). `.PROJECT` contrasts with `ARC` in `DEV-RULES.PR
   (§ Scope). The sites named in this draft are examples; the spec's inventory enumerates each class.
 - **Pre-release posture** (`DEV-RULES.PROJECT` § Engineering Standards): no aliases or readers for old names. This
   repository's two shared records that carry a renamed value are rewritten in place at landing: the project inbox's
-  H1, and the personal inbox's opening-note pointer, which the entry parser keeps verbatim without reading
-  (`parseEntryList` decodes only entries), so a checkout on an older build is unaffected. Open metas need nothing, and
-  the personal inbox's sections keep their names (§ Scope).
+  H1, and the personal inbox's opening-note pointer. The entry parser keeps that note verbatim without reading it
+  (`parseEntryList` decodes only entries), so capture and listing on an older build are unaffected; a reader there sees
+  a pointer to § INBOX.USER, which that checkout's strategy copy still names § USER-INBOX until it updates (Owner,
+  2026-12-01). Open metas need nothing, and the personal inbox's sections keep their names (§ Scope).
 - **Existing installations:** `arc update` treats a renamed file as a removal and an addition (`buildChangePlan` in
   `lib/manifest/plan.ts`): it keeps a customized Configurable file at its old path for review and installs the default
   at the new one (`lib/manifest/apply.ts`). Three renamed files are Configurable — `AGENT-BRIEF.PROJECT`,
@@ -213,25 +216,34 @@ TYPE (`lib/classification.ts`). `.PROJECT` contrasts with `ARC` in `DEV-RULES.PR
   keys `framework-sync.test.ts` holds to the recipe's output paths; left at the old keys, a later `arc update` would
   treat a moved, customized file as an addition onto an occupied path (`findOccupiedPaths` in
   `lib/manifest/occupied.ts`). Another installation, by hand when it updates and as development state, moves its
-  customized content to the new paths, sets the moved methods' `name:` to their new basenames, updates every
-  reference to a renamed method in its own content — `arc.methods` entries, `related:` lists, and links, in files that
-  move and files that do not — and updates the pointer in its personal inbox's opening note.
+  customized content to the new paths, sets the moved methods' `name:` to their new basenames, and updates every
+  reference in its own content to a renamed path or method, in files that move and files that do not: `arc.methods`
+  entries, `related:` lists and links; documents copied from a starter template, such as `template-contributing.md`,
+  which names the contributor brief's path; check selectors in its `arc-checks.yml`; and the pointer in its personal
+  inbox's opening note.
 - **Sessions across the update:** a compaction seed records the session's load set, including the brief and workflow
   paths the sweep renames (`compaction-seed/emitter.ts`), and recovery stops on load-set drift against it
   (`recover/audit.ts`). Checkouts update between sessions; a session whose seed predates the update starts fresh
   rather than recovering. Every task list ends with a task naming `verify-work-unit.md` (`generate-tasks` and
-  `template-tasks.md`), which another checkout cannot rewrite (§ Scope): the landing notice names the open units
-  holding one, and each owning session updates that line in its first session after updating.
+  `template-tasks.md`). The sweep updates it wherever it can edit the list; an active unit's list it cannot (§ Scope),
+  so the landing notice names the active units holding one, and each owning session updates that line in its first
+  session after updating.
 - **Re-laying existing checkouts** (Owner, 2026-12-01): the projection removes a record's old laid file only when that
   record changes (`removeRelocatedEntries` in `refresh-plan.ts`), so a settled checkout would keep the old name, and
   edits to it would no longer be recognized as the inbox. Reprojection already does the whole move: it lays each record
   at its desired path and retires indexed paths no longer desired, holding back any with unsaved edits
   (`reprojectProjectionRoot`, `planProjectionSelection`, `removeObsoleteProjectionPaths`). It runs when the settings the
   index was projected under differ from the checkout's (`needsProjectionReprojection` in `settings.ts`). This unit adds
-  a layout identity to `projectionSettings`, so the first command after an update reprojects every checkout under the
-  new names, and every later laid-path change does the same by changing the identity. That covers what reprojection
-  governs: existing active records and the current identity's personal files; completed records are not selected, and
-  another identity's files wait until that identity returns (`planProjectionSelection`,
+  a layout identity to `projectionSettings`, so the first command that runs projection after an update reprojects the
+  checkout under the new names, and every later laid-path change does the same by changing the identity. The identity is
+  optional when an index is read, and an index without it counts as a different layout (Owner, 2026-12-01): the settings
+  schema is strict (`ProjectedUnderSchema`), and an index that fails it is unusable, which rebuilds the checkout from no
+  index (`materializeProjectionRoot` with `index: null`) and holds an old file back as ownerless and withheld until
+  someone deletes it (`materialization.test.ts`), so a required field or a new index format would send every checkout
+  down that path. An index unusable for another reason takes that existing path, and its old inbox file is deleted by
+  hand once saved. A command run with `--skip-projection` does not start projection (`engine.ts`). That covers what
+  reprojection governs: existing active records and the current identity's personal files; completed records are not
+  selected, and another identity's files wait until that identity returns (`planProjectionSelection`,
   `reprojection-settings.test.ts`). That is the smallest composition of the existing path; restoring deleted files
   leaves the old ones live, and discarding the index loses what it records. The only landing step is to save before
   updating. Today only this repository's checkouts are on the store; CineXplorer's move onto it is sequenced against
@@ -243,14 +255,17 @@ TYPE (`lib/classification.ts`). `.PROJECT` contrasts with `ARC` in `DEV-RULES.PR
   for green checks.
 - **Verification:** a leftover-term check over every surface class returns no old term outside a short, reviewed
   allow-list (internal identifiers, stored and machine-read names, quoted history, `test-first` where it names the
-  approach or the task-list marker rather than the method, and what `cutover-in-repo-removal` has not yet removed). It
-  runs as verification evidence and does not ship. The judgment substitutions are reviewed occurrence by occurrence
-  (§ Boundary decision).
+  approach or the task-list marker rather than the method, and what `cutover-in-repo-removal` has not yet removed). In
+  internal-dev records (ADRs, project strategies, backlog and active records), whose prose keeps its wording, it looks
+  only for renamed paths and names, not the terms. It lists the verification pointers left to active units separately,
+  the same units the landing notice names. It runs as verification evidence and does not ship. The judgment
+  substitutions are reviewed occurrence by occurrence (§ Boundary decision).
 
 **Success signal:** `arc --help` and every in-scope shipped file read "design unit" or "work item" where they read
-"work unit", apart from stored and machine-read names; after updating, each checkout's first command lays its existing
-inbox records as `INBOX.USER.md`, for the current identity, and `INBOX.PROJECT.md`, and retires their old files; the
-leftover-term check comes back clean outside its allow-list; and the full test suite passes with behavior unchanged.
+"work unit", apart from stored and machine-read names; after updating, the first command that runs projection in a
+checkout with a usable index lays its existing inbox records as `INBOX.USER.md`, for the current identity, and
+`INBOX.PROJECT.md`, and retires their old files; the leftover-term check comes back clean outside its allow-list; and
+the full test suite passes with behavior unchanged.
 
 ## Boundary decision
 
@@ -318,7 +333,7 @@ which would roughly double the sweep, add undecided items, and remove the reason
 
 Enumeration and exact form only: the inventory of each surface class, the existing uses of "work item" and "design
 unit" to reword, the `test-first` occurrences by sense, the allow-list for the leftover-term check, and the layout
-identity's form, including how an index recorded without it reads.
+identity's exact form.
 
 ## Scope estimate
 
