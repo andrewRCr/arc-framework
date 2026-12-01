@@ -1,0 +1,301 @@
+```yaml
+findings:
+  - title: "Task 5.1 deletes the formatter required by the held save command"
+    severity: critical
+    locus: "Tasks 3.1, 5.1.a–b, 5.5, and 6.2.a; spec § 4"
+    evidence: >-
+      packages/arc-framework/src/handlers/user.ts:611–637 calls buildSaveSummary and
+      hasSaveWarnings after runUserSave. Both functions are exported from
+      src/commands/user/format.ts:19,44 through src/commands/user.ts:88–92. Task
+      5.1.a names format.ts for deletion, while the 5.1 note holds arc user save and
+      Task 6.2.a drops its handler. The rehearsal still runs the registered command
+      in src/scripts/cutover-window/rehearse-window.ts:57–64.
+    rationale: >-
+      The named Phase 5 deletion breaks the build and the rehearsal before the
+      tracked-state merge. Reading the caller proviso as overriding the named
+      deletion instead leaves a file outside the stated hold. Assign the save
+      formatter exports and their barrel entries to the same removal boundary as
+      handleUserSave and narrow the rest of the file at its earlier boundaries.
+    fails: "F1 closure; propagation and parent-task executability."
+
+  - title: "Task 2.1's session-envelope sweep misses consumers of the retired fields and user shape"
+    severity: major
+    locus: "Task 2.1.b–c, shared fixtures and mixed suites"
+    evidence: >-
+      packages/arc-framework/__tests__/unit/status/run-recommendations.test.ts:45–54
+      constructs a notes-shaped user and two retired probes, and lines 77–124
+      assert the combined prompt and old user requirements.
+      __tests__/unit/status/run-dormant-slots.test.ts:22–24 and
+      __tests__/unit/status/store-user-slot.test.ts:13–23 build retired slots.
+      __tests__/unit/agenda/diagnostics.test.ts:50–52 and
+      __tests__/unit/agenda/resume.test.ts:88,253–259 supply retired probes, and
+      __tests__/unit/status-format.test.ts:216 still builds recommendedCombinedPrompt.
+      Agenda suites including __tests__/unit/agenda/reads.test.ts and
+      __tests__/unit/agenda/recovery-held.test.ts import the shared userSessionInit
+      fixture directly.
+    rationale: >-
+      Updating the named suites and fixture declarations alone leaves obsolete
+      object literals and assertions at the first session-envelope commit. Sweep
+      the fixture's callers as well as direct constructors. Keep the agenda,
+      worktree-recommendation, and store-user assertions that exercise surviving behavior.
+    fails: "F5 closure; propagation into the test type check and unit tier."
+
+  - title: "The in-repo fixture still registers personal publication cases after its sync lists shrink"
+    severity: major
+    locus: "Task 2.2.a; spec § 1 Tests and § 2.3"
+    evidence: >-
+      packages/arc-framework/__tests__/helpers/store/suite-sync.ts:23–57 keys
+      family pulls on syncFamilies, but at lines 60–83 registers publication,
+      remote-movement and concurrent-sync checks through everyKind.
+      __tests__/helpers/store/suite-tools.ts:118–138 bases everyKind on served
+      families and assertion exclusions. __tests__/helpers/store/in-repo-declarations.ts:23,51–68
+      retains personal as a locally served family and uses explicit publication
+      exclusions for it. __tests__/helpers/store/in-repo-remote.ts:47–54 supplies
+      the notes fetch that made those remote personal reads possible. The
+      independent no-identity assertion at suite-sync.ts:137–148 also runs
+      from the served family and expects a project publish, so its current
+      in-repo exclusion at in-repo-declarations.ts:111–114 still has a job.
+    rationale: >-
+      Removing personal from the two sync lists and dropping its existing
+      exclusions still registers personal publish cases against a backend that
+      no longer publishes personal files. A remote read after local seeding can
+      then return no record. Define which in-repo sync cases cease to register
+      or receive named exclusions while retaining the local personal cases and
+      the ref store's remote personal coverage.
+    fails: "F7 closure; behavioral grounding of shared registration and test coverage."
+
+  - title: "Task 3.1 leaves positive user pull and user sync cases in shared E2E suites"
+    severity: major
+    locus: "Task 3.1, same-commit callers and command-input inventory"
+    evidence: >-
+      packages/arc-framework/__tests__/e2e/materializing-fetch.e2e.test.ts:13,164–168
+      runs user sync against the built CLI and requires a successful slow fetch
+      and a successful retry. __tests__/fixtures/command-input/no-input-matrix.ts:122
+      keeps a user pull overwrite-prompt row, and
+      __tests__/e2e/command-input-no-input.e2e.test.ts:171–173,193–205
+      seeds its local notes via user save and verifies the old command result.
+      Task 4.2 still edits the shared materializing-fetch suite.
+    rationale: >-
+      These suites survive Task 3.1's whole-file removal rule. After the commands
+      are unregistered the old rows exercise Commander rejection instead of
+      fetch and overwrite behavior. Split both mixed suites at 3.1 while
+      retaining materializing-fetch's sync and release coverage and the other
+      no-input rows.
+    fails: "F8 closure; propagation through CLI argv and fixtures."
+
+  - title: "Removing user load breaks remedies in the import that the plan holds"
+    severity: major
+    locus: "Task 3.1, Task 5.3, and spec § 4"
+    evidence: >-
+      packages/arc-framework/src/lib/store/ref/import/personal.ts:61–73 adds
+      notices for snapshot-only files and differing copies and withholds the
+      corresponding records. Its disagreementRemedy at lines 84–87 directs an
+      operator to arc user load to restore a missing file and to arc user save
+      and arc user load to reconcile divergent copies. The held save/load core
+      also emits an arc user load recovery instruction in
+      src/commands/user/save-load.ts:619–631.
+    rationale: >-
+      The pre-merge import has a reachable repair path whose command Task 3.1
+      requires to fail. Removing its text in the later reference sweep cannot
+      restore that repair. Set the removal boundary or a working recovery
+      instruction for the held import and load core at the command deletion.
+    fails: "F1 propagation; behavioral grounding of the held caller's failure paths."
+
+  - title: "Task 3.2 misses surviving plain-status and standalone-status consumers"
+    severity: major
+    locus: "Task 3.2, removal of the two status surfaces"
+    evidence: >-
+      packages/arc-framework/__tests__/unit/status-format.test.ts:122–124,308–313
+      supplies StatusResult.user and requires the User section.
+      __tests__/integration/status.test.ts:589–598,871–914 still asserts
+      the full-mode user result and its missing-identity path.
+      __tests__/integration/user.test.ts:2445–2446,2785–2802 calls
+      runUserStatus and uses its summary after the task's explicit amendment
+      removes only runUserSessionInitStatus calls. The positive built-CLI help
+      case at __tests__/e2e/cli-help-examples.e2e.test.ts:14,30–34 also invokes
+      user status. The in-repo reconcile E2E ends with another invocation
+      at __tests__/e2e/wu-reconcile.e2e.test.ts:405–407 after exercising
+      the surviving reference reconcile. The two summaries' test cases are in
+      __tests__/unit/user-status.test.ts, including line 2982, while
+      __tests__/unit/user-format.test.ts:28,76,138 covers load and compact.
+    rationale: >-
+      The remaining full-mode fixtures, direct imports and executable help
+      examples fail at 3.2. Assign these edits to the same parent and preserve
+      unrelated formatter, CLI help, and reference reconcile assertions.
+    fails: "F4 and F9 propagation; parent-task type-check and test executability."
+
+  - title: "The paired-push producer E2E depends on the leg Task 4.1 removes"
+    severity: major
+    locus: "Tasks 4.1.b and 4.3.a, producer and ref removal boundaries"
+    evidence: >-
+      packages/arc-framework/__tests__/e2e/sync-state-producer.e2e.test.ts:138–165
+      drives arc sync through the built CLI, then requires a notes-push failure,
+      a local notes marker and a live origin sync-state entry. Lines 173–195
+      exercise recovery and lines 198–227 require a second producer and union
+      merge. Task 4.1.b removes executePaired and publishMarkerAdapter from
+      src/handlers/sync.ts, and neither that task nor Task 4.3.a assigns this E2E suite.
+    rationale: >-
+      The E2E's subject disappears with the producer in 4.1. Leaving the case
+      until the ref helpers go in 4.3 or the general sweep in 5.1 leaves a red
+      E2E tier at an intermediate head.
+    fails: "F11/F12 propagation; parent-task test executability."
+
+  - title: "Task 4.2 updates the test argv without naming the actual Commander option"
+    severity: major
+    locus: "Task 4.2; spec § 2.4"
+    evidence: >-
+      packages/arc-framework/src/cli.ts:1914–1926 registers -y and --yes on
+      the same Commander option and passes yes authority into the action.
+      src/handlers/sync.ts:129–146 separately declares the policy site.
+      __tests__/e2e/materializing-fetch.e2e.test.ts:143–147,160–162,201–207
+      derives expected retry argv from the same args that it passes to the CLI.
+    rationale: >-
+      Removing the policy entry and remedy echo leaves both spellings accepted
+      by Commander and leaves the registered option without its declaration.
+      Name the CLI and interaction-context changes explicitly. Clarify that the
+      materializing-fetch retry expectation drops --yes with the invoked args.
+    fails: "F10 propagation across option registration, policy and tests."
+
+  - title: "Task 4.3's wrapper edits leave removed marker mutators in held tests"
+    severity: major
+    locus: "Tasks 4.1.c, 4.3.b, and 6.2.b"
+    evidence: >-
+      packages/arc-framework/__tests__/unit/save-load.test.ts:21–31,1746–1807,1862–1863,2202
+      imports and invokes clearPartialPushMarker, recordPartialPushMarker and
+      recordErrandPartialPushMarker, independently of the machine-ID wrapper
+      cases. __tests__/integration/local-sync-state.test.ts:88–101 invokes both
+      recorders in a concurrent case. Task 4.3.b explicitly assigns only wrapper
+      cases in the held suites and Task 6.2.b retires local-sync-state.test.ts.
+    rationale: >-
+      Removing the Errand recorders at 4.1.c and the notes recorders at 4.3.b
+      strands these cases at their respective boundaries. Split the marker
+      cases and imports there, retaining tests of the save/load state that
+      the later task still holds.
+    fails: "F12 propagation; test type-check executability at Tasks 4.1 and 4.3."
+
+  - title: "Held save and load still clear a local partial-push marker"
+    severity: major
+    locus: "Task 4.3 goal and note, relative to Task 6.2.b"
+    evidence: >-
+      packages/arc-framework/src/lib/user-sync/sync-state.ts:240–263 makes
+      writeLocalSyncState replace the record, intentionally omits prior
+      partialPush to resolve the notes condition, and carries partialPushErrand
+      forward. src/commands/user/save-load.ts retains calls through the held
+      save/load core. Task 4.3's new goal states that no operation records or
+      clears a partial-push marker.
+    rationale: >-
+      Execute a held save or load with a preexisting partialPush and it clears
+      the marker without calling a dedicated clear helper. Bound 4.3 to
+      removing dedicated marker operations and all sync-state ref access.
+      Leave the disappearance of local marker behavior to 6.2.
+    fails: "F13 closure; behavioral grounding of persisted-state acceptance."
+
+  - title: "The tracked-state merge needs an explicit hold on a helper owned by user open"
+    severity: major
+    locus: "Task 6.1 and the early-merge path in Task 3.1; spec § 4"
+    evidence: >-
+      packages/arc-framework/src/commands/user/save-load.ts:60 imports
+      removeStaleUserWuSubdir from open.ts and calls it at line 1162 from
+      the retired-subdirectory reconcile. src/commands/user/open.ts:103
+      owns the helper. Task 6.1 expects arc user open's reconcile call to
+      leave and checks what still calls the held pieces, while Task 6.2
+      separately removes the save/load core.
+    rationale: >-
+      The held core itself imports into the tracked-state removal's command
+      module. A merge that removes open.ts or its helper breaks the 6.1
+      build, while a merge that retains it needs a last-caller removal
+      assignment. State which implementation the core still calls between
+      the merge and 6.2 and where the helper is removed.
+    fails: "F1/F2 hold propagation across the merge boundary; unspecified surviving dependency."
+
+  - title: "Task 6.2 omits the serializer suite and fixed validation registry inventory"
+    severity: major
+    locus: "Task 6.2.a–b; spec § 3–4 and Task 5.1.b"
+    evidence: >-
+      packages/arc-framework/__tests__/unit/git/user-sync.test.ts:2–9 directly
+      imports isAllowedFile, serialize, deserialize, MAX_FILE_SIZE and
+      SyncManifest from the module whose DirEntry survives. The mixed
+      __tests__/unit/validation-surfaces/registry.test.ts:20,42–56,116–129
+      imports PersistedLocalSyncStateSchema, asserts its registry binding,
+      and requires local-sync-state in both fixed schema inventories.
+      src/lib/git/index.ts:299–310 and src/lib/user-sync/index.ts:144–156
+      also re-export APIs that Task 5.1.a explicitly retains while held.
+    rationale: >-
+      The serializer file stays, but the suite's subject leaves in 6.2.a.
+      The registry suite still has surviving audit and config contracts, so
+      remove its local-state import, assertions and two inventory entries in
+      6.2.b and prune the held barrel exports with their definitions.
+      The blanket unchanged-suite text in spec § 4 and Task 5.1.b
+      also needs to distinguish keeping surviving coverage from keeping the
+      fixtures unchanged.
+    fails: "F14/F15 propagation; test type-check and unit-tier executability."
+
+  - title: "The remote cleanup excludes namespaces that can contain notes-era commits"
+    severity: major
+    locus: "Task 6.3.a and 6.4; spec § 5 and Success Criterion 10"
+    evidence: >-
+      Spec § 5 defines residue by tip provenance in any namespace. Task
+      6.3.a excludes all heads and tags before examining their tips.
+      .arc/reference/adr/adr-035-keep-operational-state-in-repository-refs.md:134,255–260
+      specifically records the earlier archive-tag design and its publication
+      risk. packages/arc-framework/src/lib/user-sync/compaction.ts:126–135,290–309
+      backs up the pre-compaction tip and builds a parentless replacement,
+      so an older backup is also not necessarily an ancestor of the current
+      local notes tip.
+    rationale: >-
+      A lightweight tag or branch pointing to a known notes tip is excluded
+      and never reported as unresolved. Compacted lineages make a single
+      negative ancestry test inconclusive. Compare advertised tips, including
+      peeled tag tips, against known notes and sync-state histories before
+      excluding candidates, and carry unresolved candidates into the exit
+      criterion instead of treating the inventory as empty.
+    fails: "F21 closure; completeness of the provenance procedure against the any-namespace rule."
+
+  - title: "The discovery fetch can write refs before the owner approves cleanup"
+    severity: major
+    locus: "Task 6.3.a, the claim that git fetch origin <ref> updates only FETCH_HEAD"
+    evidence: >-
+      An explicit fetch source without a destination still allows Git to
+      apply the configured remote fetch mapping and auto-follow tags.
+      packages/arc-framework/src/scripts/cutover-window/merged-flip.ts:36
+      supplies --refmap= and --no-tags when fetching to its owned scratch
+      destination. src/lib/store/ref/fetch-target.ts:26–28 and
+      src/lib/store/ref/migrate-layout-build.ts:69 likewise control mappings,
+      tags and pruning explicitly.
+    rationale: >-
+      The proposed discovery command can update a configured tracking ref or
+      create a tag, including a tag on the object under investigation.
+      Specify an inspection fetch that suppresses those ref effects, or do
+      the fetch in isolated scratch storage before comparing provenance.
+    fails: "F21 behavioral grounding; new side effect in the manual inventory."
+
+withstood:
+  - >-
+    The amended § 4 and Task 6.2 hold compactNotesRefSnapshot for the three
+    import suites that call it. The compactor imports the held notes-ref and
+    manifest modules and can remain after the separate compaction-marker
+    module and its ref writer leave.
+  - >-
+    The renamed workspace operation can keep the two distinct guard outcomes
+    through the same checkout-bound executor. The newly named refusal suites
+    and the work-unit rename adapter reach that guarded workspace operation.
+  - >-
+    notesIO binds both Git executor forms to the checkout root. Task 2.2.b
+    preserves that boundary for reconcileErrandPush while dropping the
+    personal adapter and its note I/O.
+  - >-
+    Moving the strategy cut before the reference sweep removes its active
+    references before Task 5.3 checks them. The dispatched CI workflow
+    includes integration and E2E shards, and the named build request
+    supplies the build evidence outside the segment gate.
+  - >-
+    The added local cleanup patterns match the sync-state advisory lock's
+    break file and the atomic writer's sibling staging files. The retained
+    store-side reference reconcile still uses the separate notes lock.
+  - >-
+    The merge instructions distinguish the session-envelope golden update
+    switch from the help tests, which read the authored HELP_GROUPS and the
+    registered children.
+
+verdict: "The revised task list is not ready for implementation at 2cbfb446f3. The held save path breaks in Phase 5, earlier task boundaries leave failing callers, and remote cleanup cannot establish the required inventory. Scope fold, runner independent, no author-side session files loaded. Read-only source probes. Report saved to review-probes/task-audit-fold.yaml."
+```
