@@ -1204,6 +1204,7 @@ Code paths beginning with `lib/`, `commands/`, or `handlers/` are relative to `p
   `arc task close <ids> --commit <sha>` from the map below, which keeps `22100e17d1` out of any capture.
 - **Commits by task:**
     - 2.1: `fa8b454105`
+    - 2.2: `ad8292592c`
     - 3.1: `2e8fc22a12`
     - 3.2: `ffb50e85a8`
     - 3.3: `af8d2a0d78`
