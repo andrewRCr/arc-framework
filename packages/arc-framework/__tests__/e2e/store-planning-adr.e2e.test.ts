@@ -141,8 +141,8 @@ async function publishAfterResume(checkout: string, workflow: string, action: st
   const [beforePush = "", afterPush = ""] = pushStep.split("`workflowPush`");
   expect(beforePush).toMatch(/`git branch --show-current`[^.]*`\{branch\}`/u);
   const branch = await git(checkout, ["branch", "--show-current"]);
-  if (oldTip !== undefined && beforePush.includes("git merge --ff --no-edit <old-tip>")) {
-    await git(checkout, ["merge", "--ff", "--no-edit", oldTip]);
+  if (oldTip !== undefined && beforePush.includes("git --no-replace-objects merge --ff --no-edit <old-tip>")) {
+    await git(checkout, ["--no-replace-objects", "merge", "--ff", "--no-edit", oldTip]);
   }
   await git(checkout, ["push", "-u", "origin", branch]);
   if (oldBranch !== undefined && oldTip !== undefined && afterPush.includes("--force-with-lease=refs/heads/<old-branch>:<old-tip>")) {

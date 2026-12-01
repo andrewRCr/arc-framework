@@ -172,4 +172,26 @@ describe("delivery authoring map resolution", () => {
       authority,
     })).resolves.toEqual({ status: "ok", value: { removed: false } });
   });
+  it("carries the rename source's condition and remedy into the manager's refusal", async () => {
+    const remedy = { text: "Pull state, then retry." };
+    const source: DeliveryRenameTransitionSource = {
+      enumerate: async () => ({
+        status: "refused", reason: "substrate-unreachable", condition: "The store's lineage could not be read.", remedy,
+      }),
+    };
+    const authority = { status: "established", ref: "refs/heads/main" } as const;
+    const expected = {
+      status: "refused", reason: "substrate-unreachable", condition: "The store's lineage could not be read.", remedy,
+    };
+
+    await expect(new DeliveryAuthoringManager(store([]), source).create({
+      pair: pair("current-unit"),
+      currentWorkUnitId: "current-unit",
+      authority,
+    })).resolves.toEqual(expected);
+    await expect(new DeliveryAuthoringManager(store([pair()]), source).abandon({
+      currentWorkUnitId: "current-unit",
+      authority,
+    })).resolves.toEqual(expected);
+  });
 });

@@ -31,7 +31,9 @@ Verify the activation context is well-formed:
 
 - `arc locus` resolves this checkout to the `{name}` work unit
 - `arc view meta` shows `**State:** Planning`
-- `arc view spec` and `arc view tasks` find the spec and the task list
+- `arc view design` finds the design the meta's Design field names, a single spec or a PRD and RFC pair, and every
+  design the field names is present beside the meta (`arc view meta --path` gives its folder); `arc view tasks` finds
+  the task list
 - `arc inbox personal --target {name} --json` reports `clear` — no capture, held or not, still names this work unit —
   and `arc inbox {name} --json` reports no pending inbound entry
 
@@ -154,20 +156,27 @@ Context: spec-{name}.md (planning)
 
 ### 4) Push the work branch
 
-In the activated checkout, use `git branch --show-current` to set `{branch}`.
-Read Next Action with `arc view meta`. If it records an old origin branch and tip, complete the merge with
-`git merge --ff --no-edit <old-tip>` before pushing, unless the work branch already contains that tip.
+In the activated checkout, set `{branch}` to the work branch `arc locus --json` reports on this checkout's row
+(`context.branch`). Stop and report when that row has no resolved context or its branch is null, never falling back to a
+constructed name, and stop if `git branch --show-current` names a branch other than `{branch}`. Read Next Action with
+`arc view meta`. If it records an old origin branch and tip, complete the merge with
+`git --no-replace-objects merge --ff --no-edit <old-tip>` before pushing, unless
+`git --no-replace-objects merge-base --is-ancestor <old-tip> HEAD` shows the work branch already contains that tip.
 
 > [!CAUTION]
 > `push-interlock` release — `workflowPush`: `-u origin {branch}`.
 
 Only after the push succeeds, run the recorded old branch's deletion as raw Git with
 `git push --force-with-lease=refs/heads/<old-branch>:<old-tip> origin --delete <old-branch>`.
-If Git refuses because the lease is stale, report that the old remote tip changed and surface Git's refusal. Fetch
-the old branch with `git fetch origin refs/heads/<old-branch>`, read the new tip with `git rev-parse FETCH_HEAD`, and
-merge that exact tip into the work branch with `git merge --ff --no-edit <new-tip>`. Repeat the routed push. When it
-succeeds, retry the deletion with the lease set to the merged tip. If the old branch is confirmed gone, deletion is
-complete. See [Work Organization Strategy § Branching][work-org-branching] for the work branch's lifecycle.
+If Git refuses because the lease is stale, report that the old remote tip changed and surface Git's refusal. Fetch the
+old branch into its remote-tracking ref with
+`git fetch origin +refs/heads/<old-branch>:refs/remotes/origin/<old-branch>` and read the new tip with
+`git rev-parse refs/remotes/origin/<old-branch>`. Continue only when
+`git --no-replace-objects merge-base --is-ancestor <old-tip> <new-tip>` shows the new tip descends from the recorded
+one; otherwise the name now holds other work, so stop and leave the old branch in place. Merge that exact tip into the
+work branch with `git --no-replace-objects merge --ff --no-edit <new-tip>`. Repeat the routed push. When it succeeds,
+retry the deletion with the lease set to the merged tip. If the old branch is confirmed gone, deletion is complete. See
+[Work Organization Strategy § Branching][work-org-branching] for the work branch's lifecycle.
 
 ### 5) Absorption-source cleanup · `arc-in-git` only
 

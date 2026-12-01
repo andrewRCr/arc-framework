@@ -6,6 +6,7 @@ import { dirname, isAbsolute, relative, resolve } from "node:path";
 
 import { z } from "zod";
 
+import type { Remedy } from "../lib/store/refusal.js";
 import { parseMetaFile, parseMetaRecord } from "../lib/active/meta-reader.js";
 import { readConfigSettings } from "../lib/config/status-reader.js";
 import { declareCliOptionSite, type CommandInputDeclaration } from "../lib/command-input/declaration.js";
@@ -39,6 +40,7 @@ import {
 } from "../lib/delivery/local-stores.js";
 import {
   createCheckoutDeliveryRenameTransitionSource,
+  deliveryRenameRefusalDetail,
   resolveExistingDeliveryPlan,
 } from "../lib/delivery/plan-resolution.js";
 import {
@@ -295,7 +297,7 @@ function deliveryJsonPolicy(commandPath: string): CommandInputDeclaration {
 
 type DeliveryCommandResult =
   | { readonly status: "ok"; readonly value: unknown }
-  | { readonly status: "refused"; readonly reason: string }
+  | { readonly status: "refused"; readonly reason: string; readonly condition?: string; readonly remedy?: Remedy }
   | {
     readonly status: "replacement-required";
     readonly affectedDeliverableIds: readonly CanonicalDigest[];
@@ -483,6 +485,7 @@ export async function handleDeliveryCompose(
     emit("delivery compose", parsed.data.json === true, {
       status: "refused",
       reason: resolution.reason,
+      ...deliveryRenameRefusalDetail(resolution),
     });
     return;
   }
@@ -879,6 +882,8 @@ function emit(command: string, json: boolean, result: DeliveryCommandResult): vo
     );
   } else {
     process.stderr.write(`${command} refused: ${result.reason}\n`);
+    if (result.condition !== undefined) process.stderr.write(`${result.condition}\n`);
+    if (result.remedy !== undefined) process.stderr.write(`Remedy: ${result.remedy.text}\n`);
   }
   if (result.status !== "ok") process.exitCode = 1;
 }

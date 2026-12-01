@@ -228,6 +228,12 @@ remote base all name the same exact head. Any tracked change continues through t
 
    Findings rounds use `arc check increment` for this Errand and `standalone (code review)` as their commit context.
 
+   **Author check.** The composed facts make the author self-review required for an `unknown`, `sensitive`, or
+   `code-bearing` change set. Then, before resolving either lane, apply [code-review's author check][code-author-check]
+   over the aggregate diff against the base branch with this Errand's verification and `standalone (code review)`
+   context, and push its approved fixes. After any fix, compose the facts again over the pushed head, so both lanes
+   resolve on the final change set.
+
    Resolve frontline, then the pre-PR standard lane. Follow only the driver's typed `state` / `nextAction`:
 
    - `skipped | no-op | pass-complete / none` — complete the lane at this boundary.
@@ -612,6 +618,7 @@ idempotent and may return the queue's next offer.
 [classify-work-unit]: ../../../methods/classify-work-unit.md
 [pull-request-format]: ../../../methods/pull-request-format.md
 
+[code-author-check]: ../../../methods/code-review.md#author-check
 [code-convergence]: ../../../methods/code-review.md#convergence
 [code-successor-decision]: ../../../methods/code-review.md#successor-decision
 [code-coverage-selection]: ../../../methods/code-review.md#coverage-selection

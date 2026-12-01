@@ -36,6 +36,8 @@ export interface SweepInput extends SwapMoves {
   readonly index: ProjectionIndex | null;
   /** Recovery metadata from a valid header whose partitions cannot be used. */
   readonly withheldCopies?: readonly string[];
+  /** Copies this command made before rebuilding, eligible for recovery even while their writer is live. */
+  readonly commandCopies?: ReadonlySet<string>;
   readonly format: ObjectFormat;
   readonly takeIn: TakeInPort;
   /** The sweeping process: it judges each writer's liveness and names any copy it makes in turn. */
@@ -233,6 +235,7 @@ async function sweepWithoutIndex(
   input: SweepInput, found: readonly string[], judges: SweepJudges,
 ): Promise<Omit<SweepResult, "ignores">> {
   const { writerOf } = judges;
+  const canRecover = (location: string, writer: WriterState) => writer === "exited" || input.commandCopies?.has(location) === true;
   const left: LeftCopy[] = [];
   const withheld: string[] = [];
   for (const location of found) {
@@ -251,7 +254,7 @@ async function sweepWithoutIndex(
     }
     const writer = writerOf(location);
     if (writer === "other-scope") left.push({ path: named.path, copy: location, reason: "other-scope" });
-    if (writer !== "exited" || await returnWithoutIndex(input, location, named)) continue;
+    if (!canRecover(location, writer) || await returnWithoutIndex(input, location, named)) continue;
     withheld.push(location);
     left.push(await retainedCopy(input.checkout, named.path, location, "withheld"));
   }

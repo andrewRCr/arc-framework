@@ -21,6 +21,7 @@ import type { InteractionContext } from "../lib/command-input/interaction-contex
 import type { StartOptions } from "./start.js";
 import { quoteShellArgument } from "../lib/release/commit-message-retry.js";
 import { warnSpawnLock } from "./spawn-lock.js";
+import { runWithInteractionProgress } from "./shared.js";
 
 type Input = StartOptions & { name?: string };
 /** Locus may supply cold-start admission independently of backlog graduation. */
@@ -109,8 +110,10 @@ async function create(input: Input, ctx: StoreStartContext): Promise<void> {
   const { settings } = await readConfigSettings(ctx.cwd);
   const baseRef = await resolveLifecycleBase(ctx.io.exec, ctx.cwd, settings["branch.base"]);
   if (baseRef === null) { refuse(`No base ref resolves; run git branch ${settings["branch.base"]} <commit> or fetch the configured base, then retry start.`); return; }
-  const result = await runCreateNew({ store: ctx.executor.store, locusPorts: ctx.executor.locusPorts, io: ctx.io, internalTemplateDir: getInternalTemplatePath() },
-    { name: input.name, worktreePath: ctx.cwd, identity: ctx.identity, baseRef });
+  const result = await runWithInteractionProgress(ctx.interaction, "Spawning worktree...", "Worktree ready.",
+    () => runCreateNew({ store: ctx.executor.store, locusPorts: ctx.executor.locusPorts, io: ctx.io, internalTemplateDir: getInternalTemplatePath() },
+      { name: input.name, worktreePath: ctx.cwd, identity: ctx.identity, baseRef }),
+    (r) => r.ok, "Spawn failed.");
   if (!result.ok) { warnSpawnLock(result.worktreePath, result.spawnLock); refuse(result.reason); return; }
   p.note(`Work unit: ${input.name}\nCheckout: detached\nWorktree: ${result.value.worktreePath}`, "Started");
   if (result.value.postCreateNotice !== undefined) p.log.info(result.value.postCreateNotice);
@@ -119,7 +122,8 @@ async function create(input: Input, ctx: StoreStartContext): Promise<void> {
 }
 async function graduate(input: Input, ctx: StoreStartContext): Promise<void> {
   if (input.from !== undefined) { refuse("--from is only valid when starting a new work unit."); return; }
-  if (input.name === undefined) throw new Error("Graduation requires its dispatched name");
+  const { name } = input;
+  if (name === undefined) throw new Error("Graduation requires its dispatched name");
   const { settings } = await readConfigSettings(ctx.cwd);
   const primaryWorktreePath = input.here ? null : await resolvePrimaryWorktreePath(ctx.io.exec);
   if (!input.here && primaryWorktreePath === null) { refuse("Could not resolve the primary checkout for detached graduation."); return; }
@@ -128,7 +132,10 @@ async function graduate(input: Input, ctx: StoreStartContext): Promise<void> {
   const params = input.here ? { inPlace: true as const } : { baseBranch: base ?? settings["branch.base"], locationTemplate: settings["worktree.location_template"],
     repo: basename(primaryWorktreePath ?? ctx.cwd), primaryWorktreePath: primaryWorktreePath ?? undefined,
     postCreateScript: settings["worktree.post_create"], registeredHarnessDirs: settings["worktree.harness_dirs"] };
-  const result = await runGraduate(ctx.executor, { name: input.name, cls: input.class, spawningIdentity: ctx.identity, ...params });
+  const [label, doneLabel] = input.here ? ["Graduating onto plan branch...", "Graduation complete."] : ["Spawning graduated worktree...", "Worktree ready."];
+  const result = await runWithInteractionProgress(ctx.interaction, label, doneLabel,
+    () => runGraduate(ctx.executor, { name, cls: input.class, spawningIdentity: ctx.identity, ...params }),
+    (r) => r.status === "graduated", "Graduation failed.");
   if (result.status !== "graduated") { refuse(result.reason, result.status === "rejected" ? result.refusal : undefined); return; }
   p.note(`Work unit: ${input.name}\nPrevious Owner: ${result.previousOwner ?? "[none]"}\nOwner: ${ctx.identity}\nWorktree: ${result.worktreePath ?? ctx.cwd}`, "Started in Planning");
   if (result.postCreateNotice !== undefined) p.log.info(result.postCreateNotice);
