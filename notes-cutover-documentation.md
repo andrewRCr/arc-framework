@@ -1,5 +1,21 @@
 # Notes: Cutover Documentation
 
+## Contents
+
+- [Sources for the Errand ADR](#sources-for-the-errand-adr)
+- [ADR passages left alone](#adr-passages-left-alone)
+- [The check-doc](#the-check-doc)
+- [The doctrine rewrites](#the-doctrine-rewrites)
+- [Captures in `USER-INBOX`](#captures-in-user-inbox)
+- [Grounding basis](#grounding-basis)
+- [The landed head](#the-landed-head)
+- [Claims checked at the landed head](#claims-checked-at-the-landed-head)
+- [Inventory at the landed head](#inventory-at-the-landed-head)
+- [Closing read](#closing-read)
+- [Build progress](#build-progress)
+- [Writing the shipped text](#writing-the-shipped-text)
+- [At landing](#at-landing)
+
 ## Sources for the Errand ADR
 
 - The shipped design is `spec-storage-contract.md` D5, D10, D11, and D13, with its A5 for promotion, as
@@ -1250,8 +1266,8 @@ Code paths beginning with `lib/`, `commands/`, or `handlers/` are relative to `p
   integration workflow's Step 8 calls it before merge under `with-integration`. `readStoredLifecycleSummary` in
   `packages/arc-framework/src/scripts/integration/lifecycle-record.ts` requires `Shipped` and `completed` for that
   cadence at the pre-merge check. `spec-cutover-flip.md` § 17.2 quotes the register's fate as “at or after merge” and
-  records that the flip keeps pre-merge archival for `with-integration` and post-merge archival for `manual`. The open
-  timing decision is separate from the settled move of the archive write out of the PR. The marks for the
+  records that the flip keeps pre-merge archival for `with-integration` and post-merge archival for `manual`. The timing
+  decision is separate from the settled move of the archive write out of the PR. The marks for the
   archive-cadence sentence are counted once under ADR-019’s specification row “Surface 1: one branch from planning”.
 - **ADR-035, fetch timing (decided, Owner, 12:27 pm CT 2026-12-01: amend to what ships).** A-035.50, B-035.57. The
   marked sentence says, “ARC fetches state explicitly into a remote-tracking namespace — at session start, at every
@@ -1262,19 +1278,22 @@ Code paths beginning with `lib/`, `commands/`, or `handlers/` are relative to `p
   ADR-035's 2026-12-01 amendment now lists where ARC fetches: session-init under remote sync, `arc sync`, `arc init` and
   `arc join`, Errand open and promotion, and a history read missing its objects.
 
-1,487 marks accounted for · 60 in new rows · 325 under the specification’s rows · 1,100 left alone · 2 for the Owner.
+1,487 marks accounted for · 60 in new rows · 325 under the specification’s rows · 1,100 left alone · 2 for the Owner,
+both decided.
 
 ## Build progress
 
 - **Approved for the build (2026-12-01):** Phases 1–5 under deferred review; the building delegated through the agent
   registry to gpt-6.2-sol (9:41 am CT); an atomic commit per task as the build goes, without holding them (9:41 am CT);
-  a push at each phase close (9:56 am CT). Tasks stay open until the batch is approved, then close with
+  a push at each phase close (9:56 am CT). The batch was approved at 1:05 pm CT, and its tasks closed with
   `arc task close <ids> --commit <sha>` from the map below, which keeps `22100e17d1` out of any capture.
 - **Phase 2 closed (11:20 am CT):** pushed at `ad8292592c`; the portability run for its changed test,
   `framework-sync.test.ts`, is `46701458866`.
 - **Phase 3 closed (11:58 am CT):** pushed at `a3ffa1f552`; its portability run, `46708435350`, covers the 95 test
   files the phase changed or that import `join.ts`. Phase 2's run, `46701458866`, passed on Windows and macOS; its full
   run failed only `lint:adr:status` on ADR-042 reading `Proposed`, which task 4.4.b's acceptance clears.
+- **Phases 4 and 5 closed:** pushed at `01f9b2c952` and `8ad206cecf`. Neither changed a test, so neither has platform
+  evidence.
 - **Phase 4's records:** each of tasks 4.1–4.3 also wrote the closing read's added rows for its own ADRs, one dated
   amendment per ADR, so task 4.4.a took only ADR-001 and ADR-005. Twenty-two ADRs changed; only Status lines were
   edited, and everything else was added.
