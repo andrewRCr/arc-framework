@@ -424,7 +424,7 @@ text points at exists, and both totals match the recipe.
         - One bullet in § Interim Boundaries keeps integration read-side or in the PM pipeline and the store's authority
           over every work-unit artifact, and takes in the bullet on provider data it covered.
 
-### `[ ]` **5.2 The tracked citations of removed and moved text re-pointed — § 7**
+### `[x]` **5.2 The tracked citations of removed and moved text re-pointed — § 7**
 
 - _Goal:_ No tracked document cites check-doc text that task 5.1 removed or moved.
 
