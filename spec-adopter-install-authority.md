@@ -123,11 +123,11 @@ _Editable in place until activation, then frozen; changes after that append: `Am
 - **No install migrations.** Config-key migrations are not added, and no reclassification takes over a file the project
   had edited when the command read it; a held file is reported with a migration remedy instead.
 - **Existing update and init refusals unchanged.** `arc update` and `arc reconfigure` refuse uncommitted changes
-  `git status` reports in the files their change plan writes, a write through a link, an addition over a file ARC did not put at its path
-  (`refuseUnsafePlanWrites`, `lib/manifest/preflight.ts`), and a customized Configurable file with no merge baseline
-  (`missingBaselineError`, `lib/manifest/baseline.ts`); `arc init` refuses an install path already holding other
-  content (`findOccupiedPaths`). This design changes none of them, and they cover a raised file's takeover as they cover
-  every write (§ 8.2).
+  `git status` reports in the files their change plan writes and in the manifest, a write through a link, an addition
+  over a file ARC did not put at its path (`refuseUnsafePlanWrites`, `lib/manifest/preflight.ts`), and a customized
+  Configurable file with no merge baseline (`missingBaselineError`, `lib/manifest/baseline.ts`); `arc init` refuses an
+  install path already holding other content (`findOccupiedPaths`). This design changes none of them, and they cover a
+  raised file's takeover as they cover every write in the plan (§ 8.2).
 - **Projected-root entries are not removed here.** The storage cutover removes them (§ 1.3); this design only refuses
   new ones.
 - **No self-hosting freshness work** beyond keeping this change's own claims consistent with this repository's manifest.
@@ -337,8 +337,9 @@ covers the links the package's content carries. The fixed `project_name` is a sa
 metacharacter the hook's `grep -E` cannot match literally, and no space. The check proves closure under that sample and
 refuses the name-dependent links § 5.3 lists. It does not prove closure under every name where package Markdown puts
 the token inside HTML tag syntax, or in a heading whose anchor another name could make collide with another heading's:
-there a name can change how the surrounding Markdown parses. The package has neither, and one added later would show
-as a link error at the first commit of projects whose names trigger it.
+there a name can change how the surrounding Markdown parses. The package has neither. One added later could leave a
+link's anchor missing, or pointing to another heading, for some names, and the hook would not report it, since it
+checks no anchors (`validate_target` skips a fragment-only target and strips the fragment from any other).
 
 The CLI does not read the table's prompts: it accepts answers through its own input schema (`InitCommandInputSchema`,
 `commands/init-input.ts`) and maps them to config keys with `buildConfigMap`. A parity test holds the two together. It
@@ -378,9 +379,11 @@ therefore runs a pass of its own beside `auditLinks`, outside it, so the reposit
   depends on the hook's locale (a Turkish locale does not pair `I` with `i`), while identical text matches in every
   locale.
 - **Name-dependent links.** In a package Markdown source, the check refuses a `{{TOKEN}}` placeholder inside a link,
-  image, or definition target. Under § 5.1's sample, a token in a reference label renders a metacharacter and is
-  refused. A link whose fragment, decoded as `auditLinks` decodes it, resolves to an anchor that a heading or HTML
-  anchor carrying a token produces is refused. Each refusal names the token and its remedy.
+  image, or definition target. Under § 5.1's sample, a token in a reference label the hook reads renders a
+  metacharacter and is refused; a label inside a code span is one the hook masks to the same placeholder on both sides
+  (`sanitize`), so it does not depend on the name. A link whose fragment, decoded as `auditLinks` decodes it, resolves
+  to an anchor that a heading or HTML anchor carrying a token produces is refused. Each refusal names the token and its
+  remedy.
 - **Same-file anchors.** A target that is only a `#fragment` names a heading in its own file. `auditLinks` and the hook
   both skip it, yet an `arc:if` block can drop the heading it names. The pass checks each such target against that
   output's own heading anchors, taking targets from both the Markdown parse's links, images, and definitions and the
@@ -632,10 +635,11 @@ Every failure names the offending file and what fixes it:
       fence nested in a list, and escaped brackets; an undefined reference left by an `arc:if` block, including one
       whose link text carries inline markup; a reference label holding a regular-expression metacharacter, and one
       differing from its definition only by case; a known and an unknown token in a link target; a link depending on
-      the project name through a reference label or through a heading that carries a token, including a
-      percent-encoded fragment, each refused and passing once its remedy is applied; a same-file anchor whose heading an `arc:if` block removes, including one whose link text spans a line, one whose heading
-      stays, and a bare `#` definition; a link to an installed directory, which passes both this pass and `auditLinks`;
-      and a relative target in a skill found by each source.
+      the project name through a reference label or through a heading or HTML anchor that carries a token, including
+      a percent-encoded fragment, each refused and passing once its remedy is applied; a same-file anchor whose heading
+      an `arc:if` block removes, including one whose link text spans a line, one whose heading stays, and a bare `#`
+      definition; a link to an installed directory, which passes both this pass and `auditLinks`; and a relative target
+      in a skill found by each source.
     - The `auditLinks` cases include the skip test, cache sharing across calls, and one parse serving anchors.
     - The declared check refuses a partially staged change to its own source; on a changed-scope request it runs on a
       change to one of its inputs and on a global-input change, and not on a change another check's inputs cover with no
@@ -654,7 +658,8 @@ Every failure names the offending file and what fixes it:
   change see the two strategies arrive, the arc-in-git and team-mode arms vanish, and any held file reported. The change
   lands after the storage cutover and before CineXplorer's migration onto a prerelease.
 - **User-facing impact.** A fresh install passes its first commit's link check on the package's own content in every
-  `pm.mode`, within § 5.1's boundary for the project name; harness skill copies stop carrying dead links; update reports name held files.
+  `pm.mode`, within § 5.1's boundary for the project name; harness skill copies stop carrying dead links; update
+  reports name held files.
 
 ## Success Criteria
 
@@ -664,9 +669,9 @@ Every failure names the offending file and what fixes it:
    link, on an undefined reference left by an `arc:if` block, including one whose link text carries inline markup, on a
    broken link the hook extracts but the parser treats as text, such as one inside an HTML comment, on a reference label
    the hook would read as a pattern or that differs from its definition's, on any `{{TOKEN}}` in a link target, on a
-   link that depends on the project name through a reference label or a heading anchor, on a same-file anchor whose heading an
-   `arc:if` block removes, on a relative target in a skill source, on a referenced key no `select` or `confirm` prompt
-   sets, and on a condition value its key never takes.
+   link that depends on the project name through a reference label or a heading anchor, on a same-file anchor whose
+   heading an `arc:if` block removes, on a relative target in a skill source, on a referenced key no `select` or
+   `confirm` prompt sets, and on a condition value its key never takes.
 3. At completion, a fresh install for each `pm.mode` value passes the shipped hook's link check (`validate-links.sh`)
    over its rendered tree, run once as completion evidence.
 4. Each derived-configuration install in `init.test.ts` asserts whole-tree equality and Markdown byte identity with the
