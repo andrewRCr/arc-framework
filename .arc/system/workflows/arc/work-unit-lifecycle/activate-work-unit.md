@@ -158,8 +158,8 @@ Context: spec-{name}.md (planning)
 
 In the activated checkout, set `{branch}` to the work branch `arc locus --json` reports on this checkout's row
 (`context.branch`). Stop and report when that row has no resolved context or its branch is null, never falling back to a
-constructed name, and stop if `git branch --show-current` names another branch. Read Next Action with `arc view meta`.
-If it records an old origin branch and tip, complete the merge with
+constructed name, and stop if `git branch --show-current` names a branch other than `{branch}`. Read Next Action with
+`arc view meta`. If it records an old origin branch and tip, complete the merge with
 `git --no-replace-objects merge --ff --no-edit <old-tip>` before pushing, unless
 `git --no-replace-objects merge-base --is-ancestor <old-tip> HEAD` shows the work branch already contains that tip.
 
