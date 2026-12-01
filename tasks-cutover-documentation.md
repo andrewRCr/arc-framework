@@ -327,6 +327,11 @@ _Design decisions:_ The rules every rewrite follows are in `notes-cutover-docume
         - `branch.protection`: drop backlog capture committing to the base branch.
         - Targeted edits: afterwards, `diff` of the two copies shows only this project's overrides.
 
+    - `[ ]` **3.6.d The cross-cutting dependency map**
+        - Task 1.2 found `analysis-cross-cutting-dependencies.md`, a maintained reference map, false in its
+          § 4 Session State Model, § 5 PM Mode Conditionals, and § 6 Branch Protection Mode, which no task named. Each
+          row the inventory lists names the store's authority and consumers.
+
 ### `[ ]` **3.7 `arc join`'s message says where personal context lives — § 1**
 
 - _Goal:_ After `arc join` where state is kept off the branch, the message says personal context lives under the
