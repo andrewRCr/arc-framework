@@ -345,9 +345,8 @@ and costs about one configuration's audit as a cold process.
       selects, recognized as `renderConditionals` recognizes them; a file installed verbatim carries any directive as
       text. A `select` prompt's values are its `options`, a `confirm` prompt's are `true` and `false`, keyed by its
       `config_key`; take the cross product. Answers outside it are fixed: `tools`, and a fixed `project_name`, a sample
-      that no package Markdown source contains verbatim or as a heading anchor in any letter case, holding `(` and no
-      space, and accepted by `arc init` as a project name. Derivation asserts that absence, so a link depending on the
-      name fails the audit (Task 4.4); Markdown syntax a project writes into its own name stays outside the guarantee.
+      holding `(` and no space that `arc init` accepts as a project name, under which Task 4.4 refuses a link depending
+      on the name; Markdown syntax a project writes into its own name stays outside the guarantee.
     - The CLI never reads the table's prompts, so a parity test holds them to the answers it accepts. It enumerates
       every `ProjectManagementModeSchema.options` value (`commands/init-input.ts`) with each `teamMode` value through
       `buildConfigMap`; the table's `select` and `confirm` prompts name exactly the keys it sets other than `tools`, and
@@ -358,8 +357,6 @@ and costs about one configuration's audit as a cold process.
         - a key no prompt sets fails with its remedy
         - an `==` and a `!=` test on a value outside its key's set each fail with their remedy
         - the package's current tree derives exactly `none`, `arc-in-git`, and `external`
-        - a package source containing the sample, verbatim or as its heading anchor in another case, fails the
-          assertion
         - the table's prompts and the CLI's accepted answers agree; a prompt option the CLI rejects, and a prompt
           missing a value its key takes (a `team.mode` select offering only `false`), each fail the parity test
 
@@ -395,10 +392,11 @@ and costs about one configuration's audit as a cold process.
       unescaped into `grep -qiE`; any other label must equal its definition's label byte for byte, since the hook's case
       folding depends on its locale (a Turkish locale does not pair `I` with `i`) while identical text matches in every
       locale.
-    - Name-dependent links: a `{{TOKEN}}` placeholder inside a link, image, or definition target in a package Markdown
-      source is refused. Under Task 4.2's sample, a token in a reference label renders `(` and is refused, and a
-      fragment written for a heading or HTML anchor carrying a token matches nothing; a refusal whose label or anchor
-      holds the sample names the token and its remedy.
+    - Name-dependent links: in a package Markdown source, a `{{TOKEN}}` placeholder inside a link, image, or definition
+      target is refused, as is one between `<` and the next `>` on its line, where a name could form an HTML tag or
+      block. Under Task 4.2's sample, a token in a reference label renders `(` and is refused. A link whose fragment,
+      decoded as `checkTarget` decodes it, resolves to an anchor that a heading or HTML anchor carrying a token
+      produces (`headingAnchors`) is refused. Each refusal names the token and its remedy.
     - Same-file anchors: each target that is only a `#fragment` in an audited output, which `auditLinks` and the hook
       both skip, is checked against that output's heading anchors (`headingAnchors`, `src/scripts/audit-links.ts`),
       taking targets from both the Markdown parse's links, images, and definitions and this pass's extraction. An empty
@@ -412,11 +410,12 @@ and costs about one configuration's audit as a cold process.
         - a reference label holding `(` is refused with its rename remedy, even with a matching definition
         - a label differing from its definition only by case (`[Install]` against `[install]:`) is refused with its
           remedy, and passes once written as the definition is
-        - a `{{PROJECT_NAME}}` token inside a link target is refused with its remedy
+        - a `{{PROJECT_NAME}}` token inside a link target is refused with its remedy, as is an unknown `{{TOKEN}}`
+        - a token between `<` and `>` on its line is refused with its remedy, and passes once written outside them
         - a token in a reference label, on one side or both, is refused naming the token, and passes once the label
           carries none
-        - a fragment written for a heading carrying a token is refused naming the token, and passes once it names a
-          heading without one
+        - a fragment resolving to a heading carrying a token, written plainly or percent-encoded, is refused naming the
+          token, and passes once it names a heading without one
         - a same-file link whose heading an `arc:if` block removes is refused, including one whose link text spans a
           line; one whose heading stays passes, as does a bare `#` definition
         - a link to an installed directory passes both this pass and `auditLinks`
@@ -463,8 +462,9 @@ and costs about one configuration's audit as a cold process.
     - Run the command over the head first and fix any remaining diagnostic at its source by its remedy.
     - Declare it in `.arc/system/arc-checks.yml` at `gate: commit` with `reads_index: true` and `inputs` of
       `packages/arc-framework/arc/**`, `packages/arc-framework/init-recipe.json`, and `packages/arc-framework/src/**`,
-      keeping the default `widen`, so `resolveCheckSelection` (`lib/checks/selection.ts`) selects it as it does every
-      widening check, a global input such as the lockfile, which can change the parser the check runs, included.
+      keeping the default `widen`, so `arc check` selects it as it does every widening check (`resolveCheckSelection`
+      and `selectCheckInputs`, `lib/checks/selection.ts`), a global input such as the lockfile, which can change the
+      parser the check runs, included.
 
 ### `[ ]` **4.8 Gate the commit on a closed install** — validate exit criterion at segment scope
 
@@ -530,12 +530,13 @@ changed so it plans, behaves the same.
       calls (`update.ts` and `reconfigure.ts` plan once, recover baselines, and plan again), so the write preflight
       checks the plan that is applied.
     - A held Scaffolded file is never a merge, so `resolveMissingBaselines` never refuses it; a takeover is a merge
-      with its baseline, so the write preflight (`refuseUnsafePlanWrites`) refuses an uncommitted change to its copy as
-      it does for every merge: in `runUpdate` after its first plan, and in `runReconfigure` before its removal prompt
-      and again after it.
+      with its baseline, so the write preflight (`refuseUnsafePlanWrites`) refuses an uncommitted change `git status`
+      reports to its copy, as it does for every merge: in `runUpdate` after its first plan, and in `runReconfigure`
+      before its removal prompt and again after it.
     - The reports name each held file with its recorded and claimed classes and the migration remedy, and list the
       plan's `reclassified` files: `buildUpdateSummary` (`commands/update.ts`) for `arc update`, and `handleReconfigure`
-      (`handlers/init.ts`), which today prints only counts, for `arc init --reconfigure`.
+      (`handlers/init.ts`), which today lists conflicted and kept files beside its counts, for
+      `arc init --reconfigure`.
     - Build `test-first` (one behavior at a time):
         - an edited Scaffolded file raised to Configurable is held and reported, with no `manifest.baseline-missing`
           refusal and no pristine store
@@ -638,9 +639,9 @@ and the printed manifest entry is added, while a new file of another kind is ref
 - `[ ]` The closure check passes with zero diagnostics for every derived configuration, and its tests refuse a broken
   link, an undefined reference left by an `arc:if` block (inline-markup text included), a hook-only broken link such as
   one inside an HTML comment, a reference label the hook would read as a pattern or that differs from its definition's,
-  a link that depends on the project name through its target, a reference label, or a heading anchor, a same-file anchor
-  whose heading an `arc:if` block removes, a relative skill target, a key no `select` or `confirm` prompt sets, and a
-  condition value its key never takes.
+  any `{{TOKEN}}` in a link target, a token inside angle brackets, a link that depends on the project name through a
+  reference label or a heading anchor, a same-file anchor whose heading an `arc:if` block removes, a relative skill
+  target, a key no `select` or `confirm` prompt sets, and a condition value its key never takes.
 - `[ ]` A fresh install for each `pm.mode` passes `validate-links.sh` over its rendered tree, run once as completion
   evidence.
 - `[ ]` The derived-configuration block in `init.test.ts` runs three installs, each asserting whole-tree equality and
