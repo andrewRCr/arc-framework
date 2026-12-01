@@ -73,16 +73,17 @@ The work classes, [ADR-037][adr-037]'s record test for choosing between them, an
   Errand opens. If that write is refused, start reports an error with the Errand open and the reference still
   queued. `setErrandQueue` and `listErrandQueue` in `lib/inbox/queue.ts` replace the whole queue and list it in
   rank order, respectively.
-- **Close or abandon under full protection.** `prepareMutation` in `lib/errand/store-runtime.ts` places both
-  records at `completed`, which includes them in the quarterly archive. A close proves either a merged pull
-  request or an unchanged base. `resolveCloseChangeRequest` in `lib/errand/close-runtime.ts` uses pull-request
-  proof for an Errand awaiting merge even when its branch equals the base. For other Errands it uses unchanged-base
-  proof when the Errand branch equals both the local and remote base, and otherwise looks for a merged pull request.
+- **Close or abandon under full protection.** `prepareMutation` in `lib/errand/store-runtime.ts` places both records at
+  `completed`, which includes them in the quarterly archive. A close proves either a merged pull request or an unchanged
+  base. `resolveCloseChangeRequest` in `lib/errand/close-runtime.ts` uses pull-request proof for an Errand awaiting
+  merge even when its branch equals the base. For an open Errand it uses unchanged-base proof when the Errand branch
+  equals both the local and remote base, and otherwise looks for a merged pull request. `isCloseableOrdinary` in
+  `lib/errand/close-locus.ts` admits only those two states, so a paused Errand resumes before it closes.
   `readCloseLandingCommit` in `lib/errand/close-store-landing.ts` supplies a landing commit only for the merged case.
   `retirementLinks` in `lib/errand/store-runtime.ts` stores it when supplied. An unchanged-base close has no landing
-  commit, so an absent link alone cannot identify an abandonment. `copyArchiveEntries` in `lib/store/ref/write-archive.ts`
-  archives the description with the closed record, and `runErrandCloseHandler` in `handlers/errand.ts` leaves the
-  inbox untouched.
+  commit, so an absent link alone cannot identify an abandonment. `copyArchiveEntries` in
+  `lib/store/ref/write-archive.ts` archives the description with the closed record, and `runErrandCloseHandler` in
+  `handlers/errand.ts` leaves the inbox untouched.
 - **Return entries on full-protection abandon.** `prepareErrandReturn` in `lib/inbox/errand-return.ts` returns each
   entry to its previous list if that list is the project inbox or the abandoner's own inbox. All other entries go
   to the abandoner's personal inbox. An entry another open Errand holds stays with that Errand. A destination ID

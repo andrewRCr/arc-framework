@@ -291,12 +291,14 @@ a fixed "core-6"; the corrected "inspired-by, not aligned-with" framing lives in
 preamble, with `strategy-work-organization.md` § Branching treating `branch-format` and `commit-format` as
 independent axes. The branch-prefix decision itself is unchanged — only its rationale is corrected.
 
-**Amendment (2026-12-01):** [ADR-035][adr-035] items 3, 6, 7, and 10 as amended govern work-unit state,
-placement, and branch timing. For Surfaces 1 and 2, `arc start` creates a new planning worktree detached at the
-configured base or graduates a backlog record into planning (`runCreateNew` in `commands/start.ts` and
-`runStoreGraduate` in `commands/start-store.ts`). `arc activate` creates the work branch from detached planning
-and records its link through `runStoreActivate` in `lib/work-unit/verbs/activate-deactivate-store.ts`. The work
-unit's artifacts live in the store and project into ignored working copies in the checkout.
+**Amendment (2026-12-01):** [ADR-035][adr-035] items 3, 6, 7, and 10 as amended govern work-unit state, placement, and
+branch timing. For Surfaces 1 and 2, `arc start` creates a new planning worktree detached at the configured base, starts
+planning in the current checkout on its HEAD when given `--here`, or graduates a backlog record into planning
+(`runCreateNew` in `commands/start.ts`, `runStoreColdStart` in `commands/start-cold-store.ts`, and `runStoreGraduate` in
+`commands/start-store.ts`). `arc activate` creates the work branch from a detached or base checkout and adopts any other
+branch an in-place start kept (`planActivationBranch` in `lib/work-unit/verbs/activation-branch-plan.ts`), recording its
+link through `runStoreActivate` in `lib/work-unit/verbs/activate-deactivate-store.ts`. The work unit's artifacts live in
+the store and project into ignored working copies in the checkout.
 
 The integration workflow invokes `arc archive` inline before merge under `archive.cadence: with-integration`, the
 default. Under `manual`, the archive runs by explicit invocation after landing. These are the two accepted values

@@ -286,15 +286,22 @@ installed location, and `arc store migrate --to <remote-or-url>` moves existing 
 `handlers/sync-state-leg.ts` publishes personal state with project state on `arc sync` when a state push remote is
 designated. A local-only store skips the state push.
 
-ARC fetches state at fewer points than the September 29 amendment to item 2 lists. Session-init fetches when
-`session.remote_sync` is on (`probeStoreUserPull` in `lib/session-init/store-user-pull.ts`), and `arc sync` fetches
-before it publishes (`runStateLeg`). Handoff fetches only through `arc sync`, which the handoff workflow runs under its
-sync interlock; `arc handoff write` maintains the local store and fetches nothing. `arc init` fetches a designated state
-remote, `arc join` fetches the joining person's state (`pullJoinStore` in `handlers/join.ts`), and opening an Errand
-from an inbox entry or promoting one fetches first (`prepareHandlerErrandAdoption` in
-`handlers/errand-entry-storage.ts`, `promoteStoreErrandAtRuntime` in `lib/errand/promote-store-runtime.ts`). A history
-read that lacks a ref's objects fetches that ref alone (`readStateHistory` in `lib/handoff/state-history.ts`). Lifecycle
-transitions fetch nothing. The code remote's configuration still carries no state refspec.
+ARC fetches state at fewer points than the September 29 amendment to item 2 lists. A fetch is always a whole pull: it
+fetches every state family the clone may read from the designated remote, adds any history the caller names, and merges
+what arrives (`fetchRefRemote` in `lib/store/ref/fetch.ts`, `pullRefStore` in `lib/store/ref/pull.ts`). Session-init
+pulls when `session.remote_sync` is on (`probeStoreUserPull` in `lib/session-init/store-user-pull.ts`). Every state push
+pulls first, so `arc sync` pulls before it publishes (`runStateLeg`), and `arc archive` pulls as it publishes the
+archive (`publishArchive` in `lib/work-unit/verbs/archive-store.ts`, `pullPushBasis` in `lib/store/ref/push.ts`). Every
+Errand verb pulls before it reads its Errand (`readBasis` in `lib/errand/store-runtime.ts`), and so do opening an Errand
+from an inbox entry and promoting one (`prepareHandlerErrandAdoption` in `handlers/errand-entry-storage.ts`,
+`promoteStoreErrandAtRuntime` in `lib/errand/promote-store-runtime.ts`). `arc init` pulls a designated state remote,
+`arc join` pulls the joining person's state (`pullJoinStore` in `handlers/join.ts`), and a status view asked to fetch
+pulls first (`pullStoreStatus` in `handlers/status/store-locus.ts`). A read that lacks a history's objects pulls once
+more with that history added (`readStateHistory` in `lib/handoff/state-history.ts`, `pullHistoryForRetry` in
+`lib/store/pull-consumption.ts`). `arc handoff write` maintains the local store and fetches nothing: a work unit's
+handoff fetches only through `arc sync`, which the handoff workflow runs under its sync interlock, and an Errand
+session's handoff also through the Errand verb that leaves it. The other work-unit lifecycle transitions fetch nothing.
+The code remote's configuration still carries no state refspec.
 
 Item 3's split leaves integration checkpoints machine-local. `integrationCheckpointLocation` in
 `scripts/integration/checkpoint-store.ts` keeps integration checkpoints in the primary checkout's identity directory,
