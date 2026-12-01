@@ -227,9 +227,9 @@ retires.
 
 `layer` derives only from the arc-in-git arm (`fileLayer`), and its only behavioral reader rebuilds that same set inside
 `applyChangePlan`. With the arm empty, `layer` leaves `FileEntry` (`lib/types.ts`), the plan types, the `arcInGitFiles`
-parameter of `buildChangePlan` and `applyChangePlan`, `fileLayer`, `validateManifest` (`lib/manifest/store.ts`), and the
-tests that assert it. `validateManifest` checks only the fields it knows, so a manifest written before this change still
-validates and its leftover `layer` values are ignored.
+parameter of `buildChangePlan` and `buildManifestFiles`, the set `applyChangePlan` rebuilds, `fileLayer`,
+`validateManifest` (`lib/manifest/store.ts`), and the tests that assert it. `validateManifest` checks only the fields it
+knows, so a manifest written before this change still validates and its leftover `layer` values are ignored.
 
 #### 2.7 Install mode derives from path
 
