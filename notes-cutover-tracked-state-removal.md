@@ -116,6 +116,18 @@
     - The binding step and its test case left the steps: the unbound refusal names its own remedy and has its own test
       (`store-unbound-entry.test.ts`), and no checkout that meets this refusal has a stored work unit to bind. Criterion
       9 covers the refusal.
+- Changes at the fresh loop's pass 1 (Owner, 4:16 pm CT), made before activation:
+    - § 2.9: the census walks history through the parent lines of raw commit objects
+      (`git --no-replace-objects cat-file commit`), since a graft file hides older commits even with replacement refs
+      ignored; in a scratch repository the walk read all four commits under a graft file and a replacement graft, where
+      `git rev-list` counted one, and stopped at the missing parent of a shallow clone. Shallow copies, replacement refs,
+      and graft files had each surfaced at a separate look, so the walk replaces checks for each (task 1.1.c).
+    - Task 1.1.a reads the held work's records with `arc view … --path`, which exits 1 for a missing record, where
+      plain `arc view` prints "is not present." and exits 0.
+    - Task 3.1.b keeps the committed-park validation cases, calling the strict validator that teardown's retirement
+      authority keeps, since they are its only direct tests; the end-to-end park round trip goes with `arc park` and
+      `arc teardown --force`.
+    - Task 1.1.c's checkout census skips the identity root's own `.internal/`, which stays machine-local.
 
 ## Census before task generation
 
