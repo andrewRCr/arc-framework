@@ -106,6 +106,7 @@ Errand ADR holds its six statements and four behaviors, each checked at the land
 
 - _Goal:_ One ADR, reading `Proposed`, decides the Errand as a stored work item in six statements, each naming the
   clauses it replaces, and states the four behaviors from the code that does them, as task 1.1 confirmed it.
+    - _Amended in:_ 4.R (A3)
 
 - _Outcome:_ ADR-042, "Store the Errand as a Work Item", reads `Proposed` and holds § 3's six statements with what
   each replaces and its protection mode, and the four behaviors with their symbols, each checked at the landed head.
@@ -128,6 +129,7 @@ _Design decisions:_ The rules every rewrite follows are in `notes-cutover-docume
   the store, with planning needing no branch and activation establishing the work branch, and points to
   `strategy-state-storage.md` for the model.
     - _Amended in:_ 3.R (A1)
+    - _Amended in:_ 3.R2 (A2)
 
     - `[x]` **3.1.a Branches and planning**
         - § Planning and activation (formerly § Planning branches: `plan/<name>`) gives the spawned, `--here`, and
@@ -206,6 +208,7 @@ _Design decisions:_ The rules every rewrite follows are in `notes-cutover-docume
   shipped verbs, and keeps § Session State Portability, § Remote access boundary, and § USER-INBOX, which shipped text
   points at.
     - _Amended in:_ 3.R (A1)
+    - _Amended in:_ 3.R2 (A2)
 
     - `[x]` **3.4.a Loading and probes**
         - § Context Loading Model loads the projected meta and the task list by cursor; § Probe pattern names the shipped
@@ -232,6 +235,7 @@ _Design decisions:_ The rules every rewrite follows are in `notes-cutover-docume
   ownership, session state, and a sibling's planning state as the store holds them; both point to
   `strategy-state-storage.md`.
     - _Amended in:_ 3.R (A1)
+    - _Amended in:_ 3.R2 (A2)
 
     - `[x]` **3.5.a The planning-module strategy**
         - The inboxes, backlog stubs, promotion, and cohort placement are stored records whose directories are projected;
@@ -262,6 +266,7 @@ _Design decisions:_ The rules every rewrite follows are in `notes-cutover-docume
         - § Cross-Machine User State names the identity's ref, its projection, `arc save`, and `arc sync`, with handoff
           in the meta. The README's overview keeps its text but for the notes clause, and its tree shows the projected
           `active/`, `completed/`, and personal records.
+        - _Amended in:_ 3.R2 (A2)
 
     - `[x]` **3.6.c The two configuration comments, in both copies of `arc-config.yml`**
         - `storage.backing_repository` says what the key names, when it is read, and that changing it moves nothing,
@@ -311,6 +316,25 @@ _Design decisions:_ The rules every rewrite follows are in `notes-cutover-docume
     - `[x]` **3.R.f The storage analysis's lane citation**
         - Its citation of § Auto-Merge Lane names the strategy at `c2d3569eb3`, its words unchanged.
 
+### `[ ]` **3.R2 The shipped passages the verification review found — § 1, § 6**
+
+- _Goal:_ Six shipped passages the work unit's verification review found false, or pointing at a heading that does not
+  exist, read true (A2).
+
+    - `[ ]` **3.R2.a The session-operations strategy**
+        - A retained inbox entry stays in its owner's inbox, which anyone who can read the state remote can read once
+          `arc sync` publishes it; the handoff path follows the checkout's marker and the work unit's stored record.
+
+    - `[ ]` **3.R2.b The team-coordination strategy**
+        - The task list's first open task is the work unit's next task, and session entry derives the cursor from it.
+
+    - `[ ]` **3.R2.c The work-organization strategy**
+        - An open Errand closes on unchanged-base proof, and a paused one resumes before it closes.
+
+    - `[ ]` **3.R2.d The root README and the configuration comment**
+        - The README names work-unit records and the status view as core in every mode, and the `pm.mode` comment in
+          both copies of `arc-config.yml` points at § Structural vs. runtime settings.
+
 ## **Phase 4:** The ADR records
 
 _Purpose:_ Give every row of the specification's table, and every row the closing read added, its record, then accept
@@ -348,6 +372,7 @@ table settles which record replaces which clause; the notes' § Closing read add
 
 - _Goal:_ ADR-019, 021, 022, 024, 026, and 027 each say which of their clauses the store or the Errand ADR replaced and
   what decides in their place.
+    - _Amended in:_ 4.R (A3)
 
     - `[x]` **4.2.a ADR-019**
         - Status names ADR-035 for Surfaces 1–3, the definition's branch and pull request, capture tracking, and the
@@ -386,6 +411,7 @@ table settles which record replaces which clause; the notes' § Closing read add
         - One dated amendment covers items 2, 3, 4, 6, 7, 9, and 10, including the seven rows the closing read added.
           The fetch timing follows the Owner's decision, amended to where ARC fetches; the slug clash's projection path
           and base retention stay defects.
+        - _Amended in:_ 4.R (A3)
 
 ### `[x]` **4.4 The closing read's other rows recorded and the Errand ADR accepted — § 3, § 4**
 
@@ -399,6 +425,22 @@ table settles which record replaces which clause; the notes' § Closing read add
     - `[x]` **4.4.b Accept the Errand ADR**
         - ADR-042 reads `Accepted (2026-12-01)`. Its number is free on `main`, and no source it cites has changed since
           its statements were checked; ADR-012, 021, 027, and 033 name it in their Status lines.
+
+### `[ ]` **4.R The ADR records the verification review found — § 3, § 4**
+
+- _Goal:_ ADR-035's fetch timing, ADR-042's close eligibility, and ADR-019's planning start and activation read true
+  of the code (A3).
+
+    - `[ ]` **4.R.a ADR-035's fetch timing**
+        - The 2026-12-01 amendment lists every point where ARC pulls state, and that a pull fetches every state family
+          the clone may read.
+
+    - `[ ]` **4.R.b ADR-042's close**
+        - Unchanged-base proof applies to an open Errand, and a paused Errand resumes before it closes.
+
+    - `[ ]` **4.R.c ADR-019's planning start**
+        - The 2026-12-01 amendment adds the in-place start on the checkout's current HEAD and activation's adoption of a
+          branch other than base.
 
 ## **Phase 5:** The project's own strategies, the citations, and the saves at landing
 
@@ -427,6 +469,7 @@ text points at exists, and both totals match the recipe.
 ### `[x]` **5.2 The tracked citations of removed and moved text re-pointed — § 7**
 
 - _Goal:_ No tracked document cites check-doc text that task 5.1 removed or moved.
+    - _Amended in:_ 5.R (A4)
 
 - _Outcome:_ The other check-docs and `PROJECT-PRD.md` cite `strategy-state-storage.md` for the storage model and the
   check-doc for what it keeps; the PM-composition check-doc's citations went with task 5.1.b's commit. ADR-020, ADR-025,
@@ -452,6 +495,7 @@ text points at exists, and both totals match the recipe.
 - _Goal:_ Every store save this change makes after it merges is written out in the notes with its record, its passage,
   its replacement text, how the record is opened, and the condition it waits on, so the saves after the merge need no
   judgment.
+    - _Amended in:_ 5.R (A4)
 
 - **Additional Context:** `notes-cutover-documentation.md` § At landing.
 
@@ -474,10 +518,32 @@ text points at exists, and both totals match the recipe.
     - `[x]` **5.4.d The held captures**
         - All five stand: three in `USER-INBOX`, and the recipe and notes-strategy captures routed to their removal units.
 
+### `[ ]` **5.R The citations and the landing saves the verification review found — § 7, § 8**
+
+- _Goal:_ Each historical citation of the check-doc's removed or moved text links to a revision that holds the cited
+  text, and the landing saves check their records after publication, reach running sessions, name the footer share,
+  and witness each closure (A4).
+
+    - `[ ]` **5.R.a The tracked historical citations**
+        - The ADR, research, and analysis citations and the coupling manifest's evidence labels link the revision that
+          holds the cited text, their citing words unchanged, and the analysis's unlinked Principle 4 citation gains
+          that link.
+
+    - `[ ]` **5.R.b The archived records' citations at landing**
+        - Each entry in the notes' § The archived records' citations links the revision that holds its cited text.
+
+    - `[ ]` **5.R.c The landing procedure and the cohort records**
+        - After publication, each saved record is read back again and checked for conflicts; the cohort line is
+          published and the PM told; the doctrine row names footer vocabulary outstanding with `ghost-mode`; and the
+          errata closure names the merge commit.
+
 ### `[x]` **5.5 The inventory, the rows, and the citations exhausted** — validate exit criterion at segment scope
 
 - _Goal:_ At the final head, both parts of the inventory, every closing-read row, every check-doc citation, the headings
   shipped text points at, and both totals hold, against the head verification attests.
+    - _Amended in:_ 3.R2 (A2)
+    - _Amended in:_ 4.R (A3)
+    - _Amended in:_ 5.R (A4)
 
 - _Outcome:_ Both parts of the inventory, run by three readers at `7bbf48f627`, left nine findings that held, corrected
   in task 3.R (A1) and re-checked at `8ad206cecf`, and eleven explained by the recorded reasons. All 56 ADR rows hold
