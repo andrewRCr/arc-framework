@@ -24,7 +24,7 @@ folder at every segment, with the remedy named.
   or another change's share, the list is amended in place to match, and the store facts the design rests on hold.
 
 - **Additional Context:** `notes-cutover-tracked-state-removal.md` § Census before task generation, the baseline, and
-  § Census at the flip's landing, which the pre-activation census filled at `0a8fa1efac` with `main` merged in. This
+  § Census at the flip's landing, which the pre-activation census filled at `37a9701d4f` with `main` merged in. This
   task re-runs the census from that head and records what changed since in the same section.
 
     - `[ ]` **1.1.a Confirm the window has closed**
