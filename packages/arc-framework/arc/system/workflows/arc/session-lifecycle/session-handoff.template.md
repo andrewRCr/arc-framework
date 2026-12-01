@@ -87,15 +87,16 @@ default — if your project overrides session-state, follow the override instead
 > [Finalize Handoff State](#finalize-handoff-state), ensure the work branch is shared when the unit has one (a Planning
 > unit has none), and run `arc handover <slug> --to <identity>`. If handover refuses, show its remedy and retry after
 > resolving the condition. After `handed-over`, publish the change with `arc sync --json` under the sync interlock. If
-> `state.push.result` is `success` or `noop`, or `skipped` with detail `no-remote` because state is local-only, as when
-> both identities share one clone, run `arc status <slug> --json --skip-projection` to read the store after the pull.
-> Confirm transfer only if the JSON `owner` names the recipient and there is no conflict for this work unit's meta.
-> Status refuses a work unit whose meta has unresolved conflicts. After confirming transfer, free this checkout with
-> `arc locus release`. If the manual interlock skips sync, or the state push is `blocked`, `failed`, or `skipped` for
-> any other reason, report the transfer as pending. Also report it as pending if status fails, `owner` differs from the
-> recipient, or sync reports a conflict for that meta. Give the observed reason and any reported remedy. Resolve the
-> condition, retry handover if the Owner change needs to be reapplied, then run or retry `arc sync --json` and repeat
-> the check. See the [Team Coordination Strategy][team-coordination] § Person-to-Person Task Handoff.
+> `state.push.result` is `success` or `noop`, or `skipped` with detail `no-remote` while the recipient works in this
+> same clone, where the local state is the state they read, run `arc status <slug> --json --skip-projection` to read the
+> store after the pull. Confirm transfer only if the JSON `owner` names the recipient and there is no conflict for this
+> work unit's meta. Status refuses a work unit whose meta has unresolved conflicts. After confirming transfer, free this
+> checkout with `arc locus release`. If the manual interlock skips sync, or the state push is `blocked`, `failed`, or
+> `skipped` for any other reason, report the transfer as pending. Also report it as pending if status fails, `owner`
+> differs from the recipient, or sync reports a conflict for that meta. Give the observed reason and any reported
+> remedy. Resolve the condition, retry handover if the Owner change needs to be reapplied, then run or retry
+> `arc sync --json` and repeat the check. See the [Team Coordination Strategy][team-coordination] § Person-to-Person
+> Task Handoff.
 
 **Active-WU handoff** — the work unit's handoff, written with `arc handoff write`. Use
 [Active-WU Handoff Format](#active-wu-handoff-format).
@@ -424,16 +425,17 @@ writes no meta: review `WORKING-MEMORY.md` and check and save as steps 1 and 2 o
 Format](#active-wu-handoff-format) describe, skip the handoff write and its lint check, and continue through
 [Sync](#sync), [Finalize Handoff State](#finalize-handoff-state), and [Confirm Handoff](#confirm-handoff), where it
 counts as an active-WU handoff. Its **Next session** line names the pending integration step:
-`integrate-work-unit Step 1 — push the branch and open the PR` when the archive ran before any pull request existed,
 `integrate-work-unit Step 10 — behind-base reconcile gate and merge` while the pull request is open, or
-`integrate-work-unit Step 11 — post-merge worktree cleanup` once it has merged.
+`integrate-work-unit Step 11 — post-merge worktree cleanup` once it has merged. When the archive ran before any pull
+request existed, the line says that none exists yet, and the next session asks the Owner how to open one.
 
 ## Sync
 
 First, run the [Same-session finalize pass](#same-session-finalize-pass) — a no-op unless this session opened an
 unfinalized PR.
 
-For active-WU and between-WUs handoff, sync is gated on the mode at `syncInterlock.value.value`. `arc sync` pulls state,
+For active-WU and between-WUs handoff, sync is gated on the mode at `syncInterlock.value.value`. When `syncInterlock.ok`
+is false, surface its error, do not invoke sync, and report Sync as not run with that error. `arc sync` pulls state,
 publishes it first and alone, then pushes the branch, and reports each separately; the ordering, the pull's handling,
 and push recovery live in the CLI, not in workflow prose. See [Session Operations Strategy][session-ops] § Push Toggles
 for the underlying model.
