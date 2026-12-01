@@ -406,16 +406,13 @@ text points at exists, and both totals match the recipe.
   imported and that the lock's disciplines still hold, and every other project strategy the inventory lists reads true.
 
     - `[ ]` **5.3.a The head note**
-        - At the head of `strategy-user-notes-concurrency.md`: notes writes, loads, and publication, a forced push among
-          them, refuse once the store is imported, and the lock's disciplines still hold, as task 1.1 confirmed.
-        - Where the notes removal has landed first, check whether it cut the file, with its index row, to the lock's
-          disciplines. If it did, add no note and record that it did. If it did not, stop for the Owner, as spec § 5
-          says of an item no removal has taken, and add no note in its place.
+        - The notes removal is in planning, so `strategy-user-notes-concurrency.md` opens with the note: notes writes,
+          loads, and publication, a forced push among them, refuse once the store is imported, and the lock's disciplines
+          still hold.
 
     - `[ ]` **5.3.b The other project strategies**
-        - Each passage the inventory lists in `strategy-testing-methodology.md`, `strategy-procedure-evolution.md`,
-          `strategy-knowledge-evolution.md`, `strategy-package-project-sync.md`, or another project strategy, and its
-          `STRATEGY-INDEX.md` row where the row describes the old substrate.
+        - `strategy-review-projection.md` keeps the chunk file in the work unit's scratch folder and says in-flight
+          discovery reads work units from the store; its index row and the other project strategies read true.
 
 ### `[ ]` **5.4 The saves at landing prepared — § 5, § 6, § 7, § 8**
 
