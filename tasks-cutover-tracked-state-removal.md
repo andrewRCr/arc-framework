@@ -66,6 +66,9 @@ folder at every segment, with the remedy named.
           (`git ls-remote <remote> 'refs/arc/user/*/personal*'`), fetch exactly those refs with their history into a
           disposable repository by explicit refspec, and confirm each fetched tip matches the advertised one before
           scanning. A ref or object that cannot be fetched leaves the census incomplete, which is a stop.
+        - Before scanning, confirm that each repository read holds full history, each store Git directory and the
+          disposable repository alike (`git rev-parse --is-shallow-repository` prints `false`); a shallow copy omits
+          older commits and leaves the census incomplete, which is a stop.
         - On each of the owner's checkouts, list every `.internal` folder below the identity root's own
           (`find .arc/user -mindepth 3 -type d -name .internal`), among them any the integration checkpoint left under
           `<identity>/<work-unit>/.internal/` before the flip (§ 2.9).
@@ -137,6 +140,9 @@ _Design decisions:_ `notes-cutover-tracked-state-removal.md` § Removal rules, �
   other changes, the sealing guard's reach to `arc user load` and the provenance field on the in-repo composition's
   result, and the build, both type checks, and the test tiers pass without it.
 
+- _Note:_ Tasks 2.1.a and 2.1.b land in one commit: the tracked-state refusal names the window's `compare --branch`
+  step, which task 2.1.a deletes.
+
     - `[ ]` **2.1.a Delete the tooling and its tests**
         - `src/scripts/cutover-window/`, `__tests__/helpers/cutover-window/`, and the window's tests:
           `e2e/cutover-window*.e2e.test.ts`, `integration/cutover-window-*.test.ts`, `unit/scripts/cutover-window/`, and
@@ -159,15 +165,21 @@ _Design decisions:_ `notes-cutover-tracked-state-removal.md` § Removal rules, �
           merge (`9d5c680661^1..9d5c680661`) for what it landed outside its folder.
         - The tracked-state refusal (`trackedStateRefusal`, `lib/store/selection.ts`) sends a live branch other than
           `main` to the window's `compare --branch` step and its checkout steps, which read the window's hold
-          (`readWindowHold`) that its close removed. Its live-branch steps become ones that need only Git (§ 2.7):
-          merge any host-only commits into the local branch; save a copy of the branch's own changes to tracked state
-          since its merge base with `origin/main` (`git diff $(git merge-base HEAD origin/main) HEAD -- <state roots>`);
-          remove tracked state from disk and the index; check for and remove copies of the removed files left on disk;
-          commit the deletion; merge the updated base; rebuild ARC; reapply the wanted changes through the store; and
-          run the command again. The route for a stale `main` stays.
+          (`readWindowHold`) that its close removed. Its live-branch steps become ones that need none of the window's
+          tooling (§ 2.7): merge any host-only commits into the local branch; clear any skip-worktree or
+          assume-unchanged flag on a tracked-state path (`git ls-files -v -- <state roots>` names them,
+          `git update-index --no-skip-worktree --no-assume-unchanged -- <path>` clears them), then commit any pending
+          change to tracked state that `git status` shows; save a copy of the branch's own changes to tracked state
+          since its merge base with `origin/main` (`git diff $(git merge-base HEAD origin/main) HEAD -- <state roots>`)
+          and of any untracked or ignored file under those roots (`git ls-files --others -- <state roots>`, and again
+          with `--ignored --exclude-standard`); remove tracked state from disk and the index; check for and remove
+          copies of the removed files left on disk; commit the deletion; merge the updated base; rebuild ARC; bind the
+          checkout with `arc materialize <slug> --here` if a command refuses it as unbound; reapply the wanted changes
+          through the store; and run the command again. The route for a stale `main` stays.
         - In `integration/store-selection-tracked-state.test.ts`, both remedy cases follow the new text, and a case on a
-          branch with tracked changes and no `refs/arc-window/` refs meets the refusal, takes the Git steps, and then
-          passes the tracked-state check (`findTrackedStateRefusal` returns null).
+          branch with tracked changes, among them a pending edit the assume-unchanged flag hides, and no
+          `refs/arc-window/` refs meets the refusal, takes the Git steps with the saved copy holding that edit, and
+          then reruns the refused command, which succeeds.
         - What stays, while the notes commands are registered (§ 2.8): the sealing guard's call in `runUserLoad`
           (`commands/user/save-load.ts`), which refuses as `store.notes-retired` on the default backend and through the
           imported-store registry under the in-repo override (`lib/store/store-imported.ts`), with its cases in
@@ -1019,9 +1031,11 @@ where § 1 exempts it; and § 2.10's leftovers are gone from each of the owner's
       the checks actually selected, the store suites as reach-selected or full; the hosted run at the verified head that
       attests verification is task 6.1's.
     - Run the § 1 reference search over tracked files outside `docs/`, placing every hit under an exemption.
-    - With the owner present and approving, delete on each clone what task 5.5 listed, list again to confirm it is
-      gone, and record what was deleted; for a clone this session cannot reach, the evidence is the owner's
-      confirmation, recorded as such.
+    - On each clone, list again at the approval point, since any build from before this change, `main`'s among them,
+      reinstalls the driver's configuration when setup or `arc update` runs (`configureRoadmapConflictRemedy`,
+      `lib/setup.ts`). With the owner present and approving, delete what that listing shows, list the whole set again
+      to confirm none of it remains, and record what was deleted; for a clone this session cannot reach, the evidence
+      is the owner's confirmation, recorded as such.
 
 ## **Phase 6:** Verification
 
