@@ -83,7 +83,7 @@ Key per-tool findings:
 
 - **[verified]** Unguarded shared-mutable state silently loses concurrent writes: 4 Letta agents
   appending to one shared memory block lost 18/24 appends to last-writer-wins across six rounds. The
-  loss is _silent_ — no writer learns it happened. Direct empirical support for [storage Principle 3][storage-principle-3-c2d3569]
+  loss is _silent_ — no writer learns it happened. Direct empirical support for [storage Principle 3][storage-principle-3-eefabd3]
   (version-checked writes; a stale read only causes harm via a later unchecked write).
 - Production, not theory: LangGraph-style shared-state channels produce lost-update bugs in deployed
   apps (ByteDance deer-flow reproduced case; ≥34 third-party repos with concurrent-update error issues).
@@ -189,4 +189,4 @@ precedents from its manual:
 
 ---
 
-[storage-principle-3-c2d3569]: https://github.com/andrewRCr/arc-framework/blob/c2d3569eb32d2acf857a6b8be6eb9b9a052fed65/.arc/reference/strategies/project/strategy-storage-evolution.md#3-mutating-state-uses-version-checked-writes
+[storage-principle-3-eefabd3]: https://github.com/andrewRCr/arc-framework/blob/eefabd310dc4420950c8d5585f60582102ea2002/.arc/reference/strategies/project/strategy-storage-evolution.md#3-mutating-state-uses-version-checked-writes

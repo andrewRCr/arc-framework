@@ -618,10 +618,10 @@ driver can place member refs at segment boundaries and refuse, with a reorder re
 - **It matches the owner's agent argument where that argument is strongest.** Agents run Git and provider CLIs well;
   what they cannot do reliably is decide whether a result is correct and which evidence still applies. The inversion
   gives ARC exactly that job.
-- **It honors the check-docs.** Procedure evolution: deterministic verdicts and remedies in the CLI. Storage
-  evolution Principle 4: external integration stays read-side. PM composition, in spirit: one authority per fact —
-  plan and evidence are ARC's, refs and pull requests are Git's and the host's. PROJECT-PRD: agnostic to adjacent
-  tools — a team already on Graphite or Jujutsu keeps it.
+- **It honors the check-docs.** Procedure evolution: deterministic verdicts and remedies in the CLI. [Storage
+  evolution][storage-evolution] Principle 4: external integration stays read-side. PM composition, in spirit: one
+  authority per fact — plan and evidence are ARC's, refs and pull requests are Git's and the host's. PROJECT-PRD:
+  agnostic to adjacent tools — a team already on Graphite or Jujutsu keeps it.
 - **Provider plurality becomes nearly free**, because ARC reads branches rather than driving each tool.
 - **Self-hosting gets easier.** A smaller, less stateful attestor is less exposed to the bootstrap problem of
   delivery machinery delivering its own changes.
@@ -767,7 +767,7 @@ them. The decision is about marginal spend: this work unit and the four queued b
 [dev-rules-project]: ../../../system/rules/DEV-RULES.PROJECT.md
 [integration]: ../../strategies/arc/strategy-integration.md
 [concurrent-work]: ../../strategies/arc/strategy-concurrent-work.md
-[storage-evolution]: https://github.com/andrewRCr/arc-framework/blob/c2d3569eb32d2acf857a6b8be6eb9b9a052fed65/.arc/reference/strategies/project/strategy-storage-evolution.md
+[storage-evolution]: https://github.com/andrewRCr/arc-framework/blob/3e405898ff5f167bfdead99728fb9faeb4603bf3/.arc/reference/strategies/project/strategy-storage-evolution.md
 [procedure-evolution]: ../../strategies/project/strategy-procedure-evolution.md
 [knowledge-evolution]: ../../strategies/project/strategy-knowledge-evolution.md
 [pm-composition]: ../../strategies/project/strategy-pm-composition-evolution.md

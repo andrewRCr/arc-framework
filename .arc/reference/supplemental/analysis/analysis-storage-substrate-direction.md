@@ -291,7 +291,7 @@ notes (`draft-arc-backend.md`, lines 422–424). What was missing was separating
   Python PEPs, React and Ember RFCs).
 - **In-code-repository PR review** of design documents is common mainly for ADRs, not full specs.
 - ARC already treats most planning edits as needing no human review: the auto-merge lane
-  ([work organization][work-org-c2d3569] § Auto-Merge Lane) merges `draft-*`, `tasks-*`, `meta-*`, `notes-*`, and `cohort-*`
+  ([work organization][work-org-ccd29b4] § Auto-Merge Lane) merges `draft-*`, `tasks-*`, `meta-*`, `notes-*`, and `cohort-*`
   grooming; only `spec-*`, `prd-*`, and constitutional surfaces are reviewed-lane, and a work unit's spec is approved
   in session at Gate 1.
 
@@ -1021,10 +1021,10 @@ commits.
 [adr-035]: ../../adr/adr-035-keep-operational-state-in-repository-refs.md
 [dev-rules-arc]: ../../../system/rules/DEV-RULES.ARC.md
 [dev-rules-project]: ../../../system/rules/DEV-RULES.PROJECT.md
-[storage-evolution]: https://github.com/andrewRCr/arc-framework/blob/c2d3569eb32d2acf857a6b8be6eb9b9a052fed65/.arc/reference/strategies/project/strategy-storage-evolution.md
+[storage-evolution]: https://github.com/andrewRCr/arc-framework/blob/3e405898ff5f167bfdead99728fb9faeb4603bf3/.arc/reference/strategies/project/strategy-storage-evolution.md
 [concurrent-work]: ../../strategies/arc/strategy-concurrent-work.md
 [work-org]: ../../strategies/arc/strategy-work-organization.md
-[work-org-c2d3569]: https://github.com/andrewRCr/arc-framework/blob/c2d3569eb32d2acf857a6b8be6eb9b9a052fed65/packages/arc-framework/arc/reference/strategies/arc/strategy-work-organization.md#auto-merge-lane
+[work-org-ccd29b4]: https://github.com/andrewRCr/arc-framework/blob/ccd29b4488e877f83b868a0472bc2adf1025a710/packages/arc-framework/arc/reference/strategies/arc/strategy-work-organization.md#auto-merge-lane
 [delivery-analysis]: analysis-stacked-delivery-build-vs-compose.md
 [storage-landscape]: ../research/research-storage-landscape-2026-07.md
 [pe-rfcs]: https://blog.pragmaticengineer.com/rfcs-and-design-docs/
