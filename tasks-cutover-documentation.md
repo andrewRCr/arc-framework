@@ -105,34 +105,16 @@ Errand ADR holds its six statements and four behaviors, each checked at the land
   saved, and synced, and what a conflict or a removal outside ARC does to unsaved work, and a project installed from the
   recipe receives it.
 
-- **Additional Context:** `notes-cutover-documentation.md` § Writing the shipped text.
-
     - `[ ]` **2.1.a Write the strategy**
-        - In the package copy, `packages/arc-framework/arc/reference/strategies/arc/strategy-state-storage.md`, cover
-          § 2's six subjects, naming verbs as the shipped workflows name them, and each claim about shipped behavior
-          naming the code that does it: what is stored (`FAMILY_REGISTRY`, `lib/store/registry.ts`) and why nothing
-          reads state through Git; where the store lives, its backends, the `storage.*` keys, when the backing
-          repository is read (`composeRefStorePorts`, `lib/store/selection.ts`), how a clone designates where it
-          publishes (`handleStoreRemote`, `commands/store-remote.ts`, and `applyRefRemoteSetting`,
-          `lib/store/ref/remote-setting.ts`), and that the default gives clean history and not privacy; the projection,
-          `active/current/`, `active/in-flight/<slug>/`, the view settings, `layout.active` (`readActiveLayout`), who may
-          edit what (`workUnitRights`), and how to find projected files; saving, syncing, and what pushes when;
-          conflicts; and what `git clean -x` and a plain worktree removal do.
-        - The archive is laid read-only and opened one file at a time with `arc edit`, as task 1.1 confirmed.
-        - Leave ceremony steps to the workflows, verb syntax to help text, and record formats to the schemas. Describe
-          the store alone, never the machinery it replaced.
+        - `strategy-state-storage.md` covers what the store holds, where it lives, what a checkout projects, saving and
+          synchronizing, conflicts, and what cleaning or removing a checkout does to unsaved work, each claim checked
+          in source; the archive is laid read-only and opened with `arc edit`, as task 1.1 confirmed.
 
     - `[ ]` **2.1.b Ship it**
-        - First, in `framework-sync.test.ts`, add a case naming `strategy-state-storage.md` that fails until the recipe
-          installs it and its manifest entry reads `Framework` and `core`, beside the cases that pin other single
-          shipped files the same way.
-        - Add its `init-recipe.json` entry, an `ALWAYS load …` row in both `STRATEGY-INDEX.md` copies by targeted edits,
-          the `.arc/` copy, and its entry in `.arc/system/.internal/manifest.json` (`Framework`, `core`, the package
-          copy's SHA-256 as `pristine_hash`).
-        - Compute the Framework total and the installed-files total from the recipe at this head and set them in
-          `strategy-package-project-sync.md`: the Framework total in § Framework files and in § Summary, the
-          installed-files total in § Summary. `framework-sync.test.ts` checks the manifest and the installed-files
-          total; nothing checks the Framework total, so report the count and how it was computed.
+        - `framework-sync.test.ts`'s "ships the state storage strategy as a Framework core file" failed on recipe
+          membership first; the recipe entry, both index rows, the `.arc/` copy, and the manifest entry followed.
+        - The totals, computed from the recipe with `resolveFileList` and `classifyFile` under the manifest's install
+          configuration: 104 Framework files and 149 installed, set in § Framework files and § Summary.
 
 ### `[ ]` **2.2 The Errand ADR written — § 3**
 
