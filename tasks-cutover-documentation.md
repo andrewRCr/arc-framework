@@ -660,11 +660,11 @@ text points at exists, and both totals match the recipe.
     - `[x]` **5.R3.c The archived records' saves**
         - The notes' § At landing no longer saves archived records' citations, and its procedure and conditions agree.
 
-### `[ ]` **5.R4 The landing procedure the first fix check found — § 7, § 8**
+### `[x]` **5.R4 The landing procedure the first fix check found — § 7, § 8**
 
 - _Goal:_ The landing search covers every live record, and each conflict check requires a complete listing (A11).
 
-    - `[ ]` **5.R4.a The landing procedure**
+    - `[x]` **5.R4.a The landing procedure**
         - Before the search, `arc status --project --json` shows no active unit outside this identity, or the search runs
           under the `all` view; each conflict check also requires an empty `warnings` list. A citation saved after the
           search can still merge with the final sync, a residual accepted with the dispositions.
