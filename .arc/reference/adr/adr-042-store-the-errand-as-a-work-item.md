@@ -70,7 +70,7 @@ The work classes, [ADR-037][adr-037]'s record test for choosing between them, an
 - **Start from an inbox.** `prepareErrandAdoption` in `lib/inbox/errand-adoption.ts` prepares removal of the
   starter's own queue reference to the named entry when present. In full protection, one batch opens the stored
   Errand, moves the entry into its description, and drops the reference, removing both at the versions start read.
-  When the entry or the reference changed meanwhile, the inbox's entry merge keeps the changed version
+  When the entry changed meanwhile, the inbox's entry merge keeps the changed version
   (`chooseEntries` in `lib/store/concurrency/entry-merge.ts`): the Errand holds the version start read, and abandon
   refuses the resulting ID collision with the `arc route` repair it names. In partial protection, the entry stays in
   the inbox and `completePartialQueueDrop` in `handlers/errand-entry-storage.ts` writes the queue change after the

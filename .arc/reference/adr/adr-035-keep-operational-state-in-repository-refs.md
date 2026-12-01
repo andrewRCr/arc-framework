@@ -287,16 +287,14 @@ installed location, and `arc store migrate --to <remote-or-url>` moves existing 
 designated. A local-only store skips the state push.
 
 ARC fetches state at fewer points than the September 29 amendment to item 2 lists. A pull fetches the state families the
-clone may read and any history the caller names, and merges what the publishing remote returns; a read-only remote's
-state stays in that remote's tracking refs, and a pull can also fetch the histories its merge discovers (`pullRefStore`
-in `lib/store/ref/pull.ts`, `fetchRefRemote` and `fetchRefHistories` in `lib/store/ref/fetch.ts`). Checking a candidate
-remote's identity fetches only its registry, into temporary refs (`fetchProjectCheck` in
-`lib/store/ref/designation-project.ts`). Session-init pulls when `session.remote_sync` is on (`probeStoreUserPull` in
+clone may read and any history the caller names, and merges what the publishing remote returns; a pull can also fetch
+the histories its merge discovers (`pullRefStore` in `lib/store/ref/pull.ts`, `fetchRefRemote` and `fetchRefHistories`
+in `lib/store/ref/fetch.ts`). Session-init pulls when `session.remote_sync` is on (`probeStoreUserPull` in
 `lib/session-init/store-user-pull.ts`). Every state push pulls first, so `arc sync` pulls before it publishes
 (`runStateLeg`), and `arc archive` pulls as it publishes the archive (`publishArchive` in
-`lib/work-unit/verbs/archive-store.ts`, `pullPushBasis` in `lib/store/ref/push.ts`). Once an Errand verb has resolved
-its subject, it pulls before it reads the Errand (`readBasis` in `lib/errand/store-runtime.ts`), and so do opening an
-Errand from an inbox entry and promoting one (`prepareHandlerErrandAdoption` in `handlers/errand-entry-storage.ts`,
+`lib/work-unit/verbs/archive-store.ts`, `pullPushBasis` in `lib/store/ref/push.ts`). The full-protection Errand runtime
+pulls before it reads its basis (`readBasis` in `lib/errand/store-runtime.ts`), and so do opening an Errand from an
+inbox entry and promoting one (`prepareHandlerErrandAdoption` in `handlers/errand-entry-storage.ts`,
 `promoteStoreErrandAtRuntime` in `lib/errand/promote-store-runtime.ts`); a UID operand resolves against local records
 first, so a UID no pull has brought yet is refused with a pull-and-retry remedy (`resolveSubjectOperand` in
 `lib/store/subject-operand.ts`). `arc init` pulls a designated state remote, `arc join` pulls the joining person's state
@@ -306,9 +304,8 @@ first, so a UID no pull has brought yet is refused with a pull-and-retry remedy 
 handoff's opening status probe can take that retry (`deriveStoreRestateCandidates` in `lib/handoff/restate-store.ts`),
 and so can a rename (`runStoreRename` in `lib/work-unit/verbs/rename-store.ts`). Apart from that retry, `arc handoff
 write` maintains the local store and fetches nothing, a work unit's handoff fetches through `arc sync`, which the
-handoff workflow runs under its sync interlock, an Errand session's handoff also through the Errand verb that leaves it,
-and the other work-unit lifecycle transitions fetch nothing. The code remote's configuration still carries no state
-refspec.
+handoff workflow runs under its sync interlock, and the other work-unit lifecycle transitions fetch nothing. The code
+remote's configuration still carries no state refspec.
 
 Item 3's split leaves integration checkpoints machine-local. `integrationCheckpointLocation` in
 `scripts/integration/checkpoint-store.ts` keeps integration checkpoints in the primary checkout's identity directory,

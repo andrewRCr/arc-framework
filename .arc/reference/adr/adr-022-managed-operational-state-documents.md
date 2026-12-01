@@ -300,9 +300,9 @@ The meta kind checks who is writing and reserves `State`, `Class`, `Current Work
 reserves meta creation and removal for verbs. The owner or agent supplies the values that require judgment to
 the appropriate verb, such as `arc handover` for an ownership change.
 
-Decision §8's rule against baking a "git-tracked" assumption into records is Principle 1 of
-`strategy-storage-evolution.md` at commit `9e8be890da`, as this ADR cited it. The store now enforces that rule, and the
-strategy no longer states it.
+Decision §8 cites `strategy-storage-evolution.md` as it stood at this ADR's commit, `67904787ca`, where Principle 1
+kept "git-tracked" assumptions out of workflow logic. The strategy later stated the rule for records, as Principle 2 at
+commit `c2d3569eb3`. The store now enforces that rule, and the strategy no longer states it.
 
 ---
 
