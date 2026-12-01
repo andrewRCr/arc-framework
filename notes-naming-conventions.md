@@ -54,3 +54,16 @@ pass is recorded with `arc review adversarial record`; the record carries the fu
 - **Kept files:** `draft-review-loop2-pass1-prompt.md`, `draft-review-loop2-pass1.md`,
   `draft-loop2-pass1-reviewed.md`, `draft-loop2-pass1-folded.md`.
 - **Stop reason:** none; the Owner approved pass 2.
+
+### Fresh loop, pass 2 — 2026-12-01 (limit reached; loop ended as cap-exhausted)
+
+- **Result:** 4 major and 2 minor, each confirmed at the reviewer's grade, all from earlier fixes; only F2's fix is new
+  design. Material findings across the four looks: 10, 7, 7, 4, with no critical since the re-entry.
+- **Owner decisions:** an index recorded without the layout identity reads as a different layout, so existing indexes
+  stay usable and reproject (F2); the inbox note's short-lived pointer mismatch on an older checkout is accepted (F6);
+  stop at the limit rather than run an over-limit pass, since `create-spec` reviews the design again.
+- **Local corrections:** the edit-rights boundary for task lists (F1); every project-owned reference in the hand update
+  (F3); a reference-only leftover check over internal-dev records (F4); files whose folder names their subject (F5).
+- **Kept files:** `draft-review-loop2-pass2-prompt.md`, `draft-review-loop2-pass2.md`,
+  `draft-loop2-pass2-reviewed.md`, `draft-loop2-pass2-folded.md`.
+
