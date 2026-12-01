@@ -1,8 +1,8 @@
 # Metadata: Cutover Documentation
 
-| **State** | **Owner** | **Branch**                   | **Class** | **Priority** |
-| --------- | --------- | ---------------------------- | --------- | ------------ |
-| `Active`  | `andrew`  | `plan/cutover-documentation` | `Heavy`   | `P1`         |
+| **State** | **Owner** | **Branch**                    | **Class** | **Priority** |
+| --------- | --------- | ----------------------------- | --------- | ------------ |
+| `Active`  | `andrew`  | `chore/cutover-documentation` | `Heavy`   | `P1`         |
 
 - **Cohort:** `state-storage/storage-cutover`
 - **Depends On:** [none]
@@ -15,8 +15,7 @@
 - **Current Workflow:** `process-task-loop`
 - **Blockers:** `cutover-flip`'s window, until it closes; the task list review's round 3 dispositions await approval
 
-- **Next Action:** activate-work-unit Step 4 — Publish the work branch
-  Complete activate-work-unit Step 4 for origin branch plan/cutover-documentation at 22100e17d1ff6e11efe2117f7075f3087797c6ab.
+- **Next Action:** Task 1.1.a — Confirm the prerequisites
 
 - **Commit at Handoff:** `94d471c071`
 
