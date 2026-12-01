@@ -599,7 +599,14 @@
   (two), which match the verbs' help.
 - **References and totals.** All 68 `§` references and 22 anchor links from tracked text into the in-scope documents
   resolve, and `lint:arc:links` passes. The recipe gives 104 Framework files and 149 installed, as stated.
-- **Closing check:** PENDING.
+- **Closing check.** At `1181dab86e` a reader re-ran both passes over the six corrected documents: seven corrections
+  read true. Teardown still overclaimed, and the same sections' spawn and activation sentences fell short; all three
+  were stated exactly at `8ad206cecf`, checked against `returnRetiringCheckout`, `activation-branch-plan.ts`, and an
+  Errand's materialization from its recorded branch (`lib/errand/open.ts`). Two passages stand as explained: the
+  primary's resting state, a rule that predates this branch and that the teardown sentence completes, and the
+  configuration paragraph's resolution sentence, true of `lib/config/resolved-settings.ts`. ADR-035's fetch-timing
+  paragraph (`2262258cdf`) was checked symbol by symbol in the code.
+- **The landing re-run starts from `8ad206cecf`.**
 
 ### Tests that pin the text
 
@@ -1281,7 +1288,8 @@ Code paths beginning with `lib/`, `commands/`, or `handlers/` are relative to `p
     - 3.5: `f71a8baecf`
     - 3.6.a: `26b74bd70d`; 3.6.b: `7920974e20`; 3.6.c: `a9ab38a7df`; 3.6.d: `a3ffa1f552`
     - 3.7: `270f982db3`
-    - 4.1: `3d55ffa955`; 4.2: `83d33b5d1b`; 4.3: `19822a40c8`; 4.4.a: `eedfb15857`; 4.4.b: `01f9b2c952`
+    - 3.R: `1181dab86e`, `8ad206cecf`
+    - 4.1: `3d55ffa955`; 4.2: `83d33b5d1b`; 4.3: `19822a40c8`, `2262258cdf`; 4.4.a: `eedfb15857`; 4.4.b: `01f9b2c952`
     - 5.1: `6f7f4da5a1`; 5.2: `b540b20f07`; 5.3: `7bbf48f627`; 5.4: no tracked change (§ At landing)
 
 ## Writing the shipped text
