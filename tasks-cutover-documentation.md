@@ -505,20 +505,20 @@ table settles which record replaces which clause; the notes' § Closing read add
         - Its 2026-12-01 amendment points Decision 8's storage-agnostic rule to the check-doc's Principle 1 as cited.
         - _Amended in:_ 4.R3 (A10)
 
-### `[ ]` **4.R3 The ADR records the first fix check found — § 3, § 4**
+### `[x]` **4.R3 The ADR records the first fix check found — § 3, § 4**
 
 - _Goal:_ ADR-035's fetch paragraph claims only the pulls that hold, ADR-042 and ADR-021 tie the abandon collision to
   an edited entry, ADR-022 names the principles its decision drew on, and the notes' records agree (A10).
 
-    - `[ ]` **4.R3.a ADR-035's fetch points**
+    - `[x]` **4.R3.a ADR-035's fetch points**
         - The amendment keeps the pull points that hold, the full-protection Errand runtime pulling before it reads its
           basis; the identity-check, read-only-remote, and Errand-handoff claims are gone, and the notes' entry follows.
 
-    - `[ ]` **4.R3.b ADR-042 and ADR-021**
+    - `[x]` **4.R3.b ADR-042 and ADR-021**
         - Both tie the abandon collision to an entry edited during the start, with no re-ranked reference, and the
           notes' record of an inbox start names the surviving edit.
 
-    - `[ ]` **4.R3.c ADR-022**
+    - `[x]` **4.R3.c ADR-022**
         - The amendment cites the file at `67904787ca`, whose Principle 1 kept Git-tracked assumptions out of workflow
           logic, and the later Principle 2 at `c2d3569eb3`, which states the rule for records.
 
