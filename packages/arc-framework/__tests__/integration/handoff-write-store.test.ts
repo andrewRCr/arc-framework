@@ -10,11 +10,15 @@ import { createLifecycleHarness, lifecycleSuccess } from "../helpers/store/lifec
 import { writeWorktreeMarker } from "../../src/lib/git/worktree-marker.js";
 import { createGitExec } from "../../src/lib/io-context.js";
 import { runHandoffWrite } from "../../src/lib/handoff/write.js";
+import { runDerivedLocusStateProbe } from "../../src/handlers/derived-locus-state-probe.js";
+import { deriveHandoffLocusPlan } from "../../src/lib/handoff/locus-plan.js";
+import { runArchive } from "../../src/lib/work-unit/verbs/archive.js";
+import { storeOnlyTransition } from "../helpers/store/fence-repository.js";
 import { runActiveSessionInitStatus } from "../../src/commands/active/status.js";
 import { HandoffWriteRequestSchema } from "../../src/lib/handoff/write-schema.js";
 import { createStoreSyncPort } from "../../src/lib/store/operational-sync.js";
 import { ParsedMetaRecordSchema } from "../../src/lib/active/meta-schema.js";
-import { renderMetaFile, writeMetaNextAction } from "../../src/lib/store/kinds/meta/writers.js";
+import { renderMetaFile, writeMetaNextAction, type MetaRenderOverrides } from "../../src/lib/store/kinds/meta/writers.js";
 import { createMemoryRemote } from "../helpers/store/sync.js";
 import { ReferenceBackend } from "../helpers/store/reference-backend.js";
 import { handleHandoffWrite } from "../../src/handlers/handoff-write.js";
@@ -29,14 +33,14 @@ vi.mock("../../src/lib/store/create.js", async importOriginal => {
 
 const roots: string[] = [];
 afterEach(async () => { await Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true, force: true }))); });
-async function fixture(mark = true) {
+async function fixture(mark = true, fields: MetaRenderOverrides = {}) {
   const cwd = await mkdtemp(join(tmpdir(), "arc-handoff-write-")); roots.push(cwd);
   const git = createGitExec();
   const exec: typeof git = (command, args, options) => git(command, args, { ...options, cwd });
   await exec("git", ["init", "--initial-branch=main"]);
   await exec("git", ["-c", "user.name=Test", "-c", "user.email=test@example.com", "commit", "--allow-empty", "-m", "Initial"]);
   const h = createLifecycleHarness();
-  const meta = await h.seedMeta("subject");
+  const meta = await h.seedMeta("subject", fields);
   if (mark) await writeWorktreeMarker(cwd, { createdFor: boundWorkUnitSubject(meta), spawningIdentity: "test-user", spawnedByArc: false, createdAt: "2026-10-16T00:00:00Z" });
   return { ...h, cwd, exec, meta };
 }
@@ -130,6 +134,40 @@ it("names the work-unit checkout when no current work unit is held, then succeed
   expect((await runHandoffWrite({ ...h, request })).status).toBe("written");
 });
 const workspaceCopies = ["../../arc", "../../../../.arc"];
+it("routes a held, archived work unit awaiting merge through handoff without rewriting its meta", async () => {
+  const h = await fixture(true, { state: "Integrating", currentWorkflow: "integrate-work-unit" });
+  await h.exec("git", ["switch", "-c", "work/subject"]);
+  await writeFile(join(h.cwd, "subject.txt"), "Change awaiting merge\n");
+  await h.exec("git", ["add", "subject.txt"]);
+  await h.exec("git", ["-c", "user.name=Test", "-c", "user.email=test@example.com", "commit", "-m", "Subject change"]);
+  const prUrl = "https://github.com/example/project/pull/12";
+  const archive = await runArchive({
+    executor: storeOnlyTransition(h.store, h.cwd), fs: { readdir: async () => [] }, clock: () => new Date(2026, 9, 14),
+  }, { name: "subject", prUrl });
+  expect(archive).toMatchObject({ status: "archived" });
+  const archived = lifecycleSuccess(await h.store.read({ reference: h.meta.reference }));
+  expect(archived).toMatchObject({ placement: { kind: "completed" }, fields: { state: "Shipped", prUrl } });
+
+  const frame = await runDerivedLocusStateProbe({
+    ...h, identity: "test-user", baseBranch: "main", projectId: async () => "project-1",
+  });
+  expect(frame.entering).toMatchObject({ kind: "selected", row: { lifecycleLocation: "completed" } });
+  const plan = deriveHandoffLocusPlan(frame);
+  expect(plan).toMatchObject({ kind: "release-work-unit", checkoutPath: h.cwd, sessionType: "integration" });
+  const write = await runHandoffWrite({ ...h, request: {
+    schemaVersion: 1, sessionContext: "Awaiting merge.", nextAction: "integrate-work-unit Step 10 — resume the merge gate",
+  } });
+  expect(write).toMatchObject({ status: "refused", refusal: { code: "no-current-work-unit" } });
+  expect(lifecycleSuccess(await h.store.read({ reference: h.meta.reference }))).toEqual(archived);
+
+  const workflow = await readFile(join(import.meta.dirname,
+    "../../arc/system/workflows/arc/session-lifecycle/session-handoff.template.md"), "utf8");
+  const archivedRoutes = workflow.split(/(?=^## )/mu)
+    .filter(section => /\b(?:archived|shipped|lifecycleLocation)\b|`completed`/iu.test(section));
+  expect(archivedRoutes.some(route => /\bsync\b/iu.test(route) && /\b(?:pending|resume|next session)\b/iu.test(route)),
+    "The selected archived checkout gets no-current-work-unit. Its handoff needs a route to Sync that carries the pending integration step.")
+    .toBe(true);
+});
 it("routes a contributor with a local-only contribution through between-work-units handoff", async () => {
   const h = await fixture(false);
   const active = ".arc/user/test-user/active";
