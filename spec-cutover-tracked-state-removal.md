@@ -305,12 +305,12 @@ The ROADMAP conflict remedy and every surface that installs or invokes it go in 
 - the merge driver that `arc init`, `arc join`, and `arc update` install (`ROADMAP_MERGE_DRIVER_COMMAND`,
   `lib/setup.ts`) with its attribute writer, and this repository's `.gitattributes` line
   `.arc/backlog/ROADMAP.md merge=arc-roadmap`;
-- `arc status --project --staged` and its `--write`, which refuse on every input from the flip
-  (`handlers/status/views.ts`), with the staged render only they reached (`handleStagedProjectStatus`, and
-  `resolveStagedTransitionOverlays` once the assert check is gone);
 - the hooks `README.md`'s remedy text, both copies.
 
-The references that remain go with them, among them the `regenerable-refused` stop in `integrate-work-unit.md` and
+`arc status --project --staged` and its `--write`, which refuse on every input from the flip
+(`handlers/status/views.ts`), go too, with the staged render only they reached (`handleStagedProjectStatus`, and
+`resolveStagedTransitionOverlays` once the assert check is gone). Neither installs or invokes the remedy, so they need
+not share its change. The references that remain go with them, among them the `regenerable-refused` stop in `integrate-work-unit.md` and
 `run-errand.md`, the rerender command in `strategy-concurrent-work.md`, and the markdown contract's ROADMAP remedy
 (`lib/markdown/contracts.ts`), which leaves its derived-readiness diagnostic with no remedy.
 
@@ -371,9 +371,10 @@ through `readRepositoryCandidateSupersessionChain`'s in-repo arm, so it goes her
 removal. The tracked-state refusal, which names the window's branch comparison and checkout steps, sends a branch to
 its own pre-flip build for them (§ 2.7). The sealing guard's reach to `arc user load` (`runUserLoad`), which the
 window's tooling adds, is not one-time: it refuses every load until the notes commands are deleted (§ Non-Goals), so
-it stays while they are registered; once they are deleted, it goes with `runUserLoad` under § 2.7. The provenance field the tooling added to the in-repo
-composition's result (`ComposedLifecycleIndexResult`, `lib/work-unit/composed-lifecycle-index.ts`) stays: it belongs to
-that composition, which the dormant machinery's removal deletes.
+it stays while they are registered; once they are deleted, it goes with `runUserLoad` under § 2.7. The provenance
+field the tooling added to the in-repo composition's result (`ComposedLifecycleIndexResult`,
+`lib/work-unit/composed-lifecycle-index.ts`) stays: it belongs to that composition, which the dormant machinery's
+removal deletes.
 
 #### 2.9 The machine-local pattern for `.internal/` (D4)
 
