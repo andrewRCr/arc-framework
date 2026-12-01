@@ -1118,3 +1118,124 @@ emitters. Lint, underwrap, and the segmentation scan pass.
   `arc check increment`: 4 passed, 16 not selected (the planning files are not staged, so the Markdown selections
   found no files).
 - **Kept reviewed versions removed** after the loop's end was recorded; the kept prompts and reports stay until archive.
+
+## Pass 1 of 2, pre-activation re-audit (2026-12-01)
+
+A fresh loop over the task list after its re-audit against the merged flip; the 2026-11-17 loop ended
+`cap-exhausted`, and its findings are context, not this loop's.
+
+- **Authorization:** the Owner's acceptance of the independent offer at generate-tasks' finalization (2026-12-01).
+- **Artifact reviewed:** `tasks-cutover-tracked-state-removal.md`, with the spec and notes, as stored, on
+  `plan/cutover-tracked-state-removal` at `0a8fa1efac` (this branch with `origin/main` merged in).
+- **Rubric:** `task-audit` at `full` depth with its `source-grounding` floor at artifact scope, executability at full
+  depth, and coverage of the spec; gate question: is this task list ready to save and activate?
+- **Upstream chain supplied:** the spec and the notes; neutral key-file pointers: source, handlers, lib, tests, shipped
+  content and its mirror, `init-recipe.json`, the pre-commit hook, `ci.yml`, CODEOWNERS, and ADR-021.
+- **Reviewer:** one fresh whole-target reviewer, headless Codex (gpt-6.2-astra, xhigh) on a disposable clone, no
+  authored partition.
+- **Kept reviewed versions** (`.arc/user/andrew/.internal/reviewed-versions/cutover-tracked-state-removal/`):
+    - `d205cc3a5bc9e7b97936f2ae4be6d84da9bf0870e6b645b84d011c8cc80e9707.md`: the task list as pass 1 reviewed it.
+    - `1698a4e1b1cb66c3c5c002a804a56505abb9d9829d142e548577e04dc249f769.md`: the spec as pass 1 reviewed it.
+    - `423ee4d19fe15ffc1b59752cec1ebc3aa148a3a27b4b3167d988b3ea35baede2.md`: the notes as pass 1 reviewed them.
+- **Kept looks** (`adversarial-review/`):
+    - `2c46a2cb397a141c1617c8e7828352ab93d7c7a23c3d77368f25f6937d873dd0.md`: prompt, pass 1, as sent.
+    - `e56bb7791fea7afe8c8e52904250225018c4f3e2232175562cd96adaba526dce.md`: report, pass 1, the run's report file.
+- **Verdict:** not ready; 1 critical, 7 major. Verified 1 critical, 7 major at the reviewer's grades. Runner:
+  independent; no session files loaded.
+
+### Findings, actions, and folds
+
+| #   | Grade    | Finding                                                                                    | Action | Tag              |
+| --- | -------- | ------------------------------------------------------------------------------------------ | ------ | ---------------- |
+| F1  | critical | The tracked-state refusal's live-branch steps need the window hold its close removed       | FIX    | new design       |
+| F2  | major    | The history census reads physical paths, so the owner's suffix hides a final `.internal`   | FIX    | local correction |
+| F3  | major    | The remote census assumes the state remote can be read in place                            | FIX    | local correction |
+| F4  | major    | Task 3.5 removes `advanceBase` from mode keys the spec's Non-Goals reserve                 | FIX    | local correction |
+| F5  | major    | 5.1.a removes the command the routing input's refusal still names until 5.1.b              | FIX    | local correction |
+| F6  | major    | The content tier first runs at 5.6, after phase pushes carrying shipped Markdown           | FIX    | local correction |
+| F7  | major    | The one-commit-per-subtask rule covers subtasks with no tracked change                     | FIX    | local correction |
+| F8  | major    | 5.5's hand-run deletion runs before the verification point the spec sets for it            | FIX    | local correction |
+
+Verification at source: `compareWindow` reads `readWindowHold`, which refuses with no hold, and `closeWindow` deletes
+it; `personal/document` is stored at `<person>/<key>.<person>` and `decodeReference` returns null on a stored-key
+problem; `DECOMPOSE_MODE_KEYS` lives in a module only `cli.ts` and `handlers/decompose.ts` import in production;
+`LocalReviewRoutingInputSchema`'s refusal names `arc review planning-grooming resolve` and
+`review-local-store.test.ts` asserts it; no gate runs `test:integration:content`; `process-task-loop.md` closes
+no-change tasks with `--state-only`; the segment verifier is the closing phase's last parent.
+
+Shared causes: F2 and F3, the census written against the store's own readers and fetch rather than raw Git; F5 and F7,
+the commit rule stated without checking each subtask's commit against the gates; F1 stands alone, a refusal's remedy
+kept through the re-audit without running it after the window's close.
+
+Owner dispositions (2026-12-01, 12:49 pm CT, as recommended): F1–F8 FIX. F1 takes Git-only live-branch steps with a
+test on a branch with tracked changes and no window refs; F8 keeps the listing in 5.5 and moves the deletion into
+5.6 after its census and gates, with § 2.10 and Rollout amended to the end of implementation. Proportionality (F1, the
+one new-design fold): remedy text and one test case, no mechanism; `proportionate`.
+
+- F1: spec § 2.7 and § 2.8; task 2.1.b's refusal steps and its new test case.
+- F2: spec § 2.9's census sentence; task 1.1.c reads trees with `git ls-tree -r` and decodes keys; task 1.2's list
+  gains `scratch/a/.internal`.
+- F3: task 1.1.c lists the remote's personal refs, fetches them by explicit refspec into a disposable repository, and
+  matches the advertised tips.
+- F4: spec § Non-Goals, the old decomposition machine bullet.
+- F5: a `_Note:_` on task 5.1 and a § Removal order bullet.
+- F6: a § Removal mechanics rule.
+- F7: § Removal order's commit rule.
+- F8: tasks 5.5 and 5.6 restructured; task 2.2's pointer and the window-leftovers criterion follow; spec § 2.10 and
+  Rollout.
+
+Grounding corrections while performing (author, fold scope): F4's import sentence names the module as imported only
+by `cli.ts` and `handlers/decompose.ts` in production; line reflows only elsewhere. Spec-review over the changed
+footprint, author-run: clean.
+
+Other changes the Owner approved after the folds (2026-12-01, 1:17 pm CT): this branch merged `origin/main` again
+(#1418), moving the head to `37a9701d4f`; spec § 1's `arc activate --task` row reads "never reads it"; the notes'
+census section carries to `37a9701d4f`, and task 1.1's Additional Context names it.
+
+### Fix check, round 1 since pass 1 (2026-12-01)
+
+- **Authorization:** the Owner's approval of the fix check with merging `origin/main` first (1:17 pm CT).
+- **Target:** the reviewed versions above against the settled ones at `37a9701d4f`, with the pass's findings,
+  actions, grounding corrections, and the changes approved after them as the account. Reviewer: headless Codex
+  (gpt-6.2-sol, xhigh) on the disposable clone.
+- **Kept reviewed versions** (settled, round 1 reads them):
+    - `1ff06cb4f51e564e83b7e422a20683974f612302cad5771d3fa146e0bb8bec3f.md`: the task list.
+    - `342d59bd526d5a2a2deaac5775c495e9d0641884b951995948f728f9e4a612bc.md`: the spec.
+    - `dd5b3db6c290ed02534cf2a710a869ca3b28fd69fa333942dabc95aeb14aa836.md`: the notes.
+- **Kept looks:**
+    - `419359a9804ac08c154f117870b1cc7718214c8d1e22fc372852621628880185.md`: prompt, round 1, as sent.
+    - `6deacf0fe03cf6eefa2bfeb9159d1e7ce790b5cfbf557e12208aae96c9e2092d.md`: report, round 1, the run's report file.
+- **Verdict:** not ready; 1 critical, 4 major, 1 minor, all confirmed at the reviewer's grades. Runner: independent.
+
+| #   | Grade    | Finding                                                                          | Origin       | Action | Tag              |
+| --- | -------- | -------------------------------------------------------------------------------- | ------------ | ------ | ---------------- |
+| R1  | critical | The new recovery steps can silently delete an edit a hidden index flag conceals  | pass 1's F1  | FIX    | local correction |
+| R2  | major    | The steps drop the checkout's binding; the test stops at the tree check          | pass 1's F1  | FIX    | local correction |
+| R3  | major    | 2.1.a deletes the tooling a commit before 2.1.b's refusal stops naming it        | pass 1's F1  | FIX    | local correction |
+| R4  | major    | A shallow copy can pass the history census while missing older commits           | pass 1's F2  | FIX    | local correction |
+| R5  | major    | An older build can reinstall the driver keys between 5.5's listing and 5.6       | pass 1's F8  | FIX    | local correction |
+| R6  | minor    | § 1's `arc activate --task` row names workflow text already without the option   | original     | FIX    | local correction |
+
+Verification at source: `hiddenStateFindings` (`checkout-cleanliness.ts`) refuses on these flags, and a scratch probe
+showed `git rm -r` delete an assume-unchanged edit and leave a skip-worktree file on disk, with `git status` empty;
+`store-unbound-entry.test.ts` refuses an unbound checkout with `arc materialize example --here`; task 2.1's two
+subtasks commit apart; `readHistoryCompleteness` checks shallowness; `configureRoadmapConflictRemedy` is called from
+`lib/setup.ts` and `commands/update.ts`; neither copy of `activate-work-unit.md` names `--task`.
+
+Shared cause: R1–R3, the replacement steps written from the old remedy's text rather than from what the window's
+checkout steps guarded (hidden flags, untracked and ignored files, the checkout's binding) and from 2.1's commit
+boundary. Each repair completes an earlier fold where it stands; no re-entry offered.
+
+Owner dispositions (2026-12-01, 1:36 pm CT, as recommended): R1–R6 FIX; fix check round 2 approved, pass 2 after the
+rounds settle.
+
+- R1 and R2: spec § 2.7's steps and test obligation; task 2.1.b's refusal steps and test case.
+- R3: a `_Note:_` on task 2.1 and a § Removal order bullet.
+- R4: task 1.1.c's full-history check; spec § 2.9's census sentence.
+- R5: task 5.6's deletion bullet.
+- R6: spec § 1's row.
+
+Grounding corrections while performing (author, fold scope): the flag clause says the flag hides edits from
+`git status` and the saved copy (the probe showed `git rm` keeps a skip-worktree file); the steps are described as
+needing none of the window's tooling, since they include `arc materialize` and the store. Spec-review over the changed
+footprint, author-run: clean.
