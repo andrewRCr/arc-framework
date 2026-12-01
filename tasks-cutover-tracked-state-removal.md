@@ -35,7 +35,8 @@ folder at every segment, with the remedy named.
         - The window imported the planning artifacts of the delivery work held at planning
           (`delivery-rebuild-continuity`): `arc status delivery-rebuild-continuity` resolves the work unit from the
           store, and each planning record it held reads from the store by kind
-          (`arc view <kind> --for delivery-rebuild-continuity`). Record the window's close separately from both.
+          (`arc view <kind> --for delivery-rebuild-continuity --path` exits 0; without `--path`, `arc view` prints
+          "is not present." and exits 0 for a missing record). Record the window's close separately from both.
         - Otherwise stop: the removals wait for the window, and tasks 3.1 and 4.3 need task 2.1's removal of the tooling
           first.
 
@@ -66,14 +67,17 @@ folder at every segment, with the remedy named.
           (`git ls-remote <remote> 'refs/arc/user/*/personal*'`), fetch exactly those refs with their history into a
           disposable repository by explicit refspec, and confirm each fetched tip matches the advertised one before
           scanning. A ref or object that cannot be fetched leaves the census incomplete, which is a stop.
-        - Before scanning, confirm that each repository read holds full history, each store Git directory and the
-          disposable repository alike (`git rev-parse --is-shallow-repository` prints `false`); a shallow copy omits
-          older commits and leaves the census incomplete, which is a stop. Run every history read with replacement
-          refs ignored (`git --no-replace-objects`), since a local graft hides older commits from a repository that
-          still reports full history.
-        - On each of the owner's checkouts, list every `.internal` folder below the identity root's own
-          (`find .arc/user -mindepth 3 -type d -name .internal`), among them any the integration checkpoint left under
-          `<identity>/<work-unit>/.internal/` before the flip (§ 2.9).
+        - Walk each ref's history through the parent lines of its raw commit objects
+          (`git --no-replace-objects cat-file commit <oid>`), in each store Git directory and the disposable repository
+          alike, and read each commit's tree from its own `tree` line, not through `git rev-list` or `git log`, whose
+          walk a graft file (`.git/info/grafts`) or a replacement ref rewrites while the repository still reports full
+          history. A parent object that cannot be read, as in a shallow copy, leaves the census incomplete, which is a
+          stop.
+        - On each of the owner's checkouts, list every `.internal` folder below an identity root, skipping the identity
+          root's own, which stays machine-local
+          (`for d in .arc/user/*; do [ -d "$d" ] && find "$d" -path "$d/.internal" -prune -o -type d -name .internal -print; done`),
+          among them any the integration checkpoint left under `<identity>/<work-unit>/.internal/` before the flip
+          (§ 2.9).
         - Confirm that `cohort.member-sections` (`checkCohortMemberSections`, which resolves names through
           `observeDirectMemberNames`) refuses a hand edit whose `## Members` names a slug that is not a member of the
           cohort and passes a verb's write (§ 2.2), by its unit test (`unit/lib/store/kinds/cohort/member-sections.test.ts`)
