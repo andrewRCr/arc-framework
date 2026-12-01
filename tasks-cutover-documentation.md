@@ -593,13 +593,13 @@ text points at exists, and both totals match the recipe.
   refusal, and record the notes cut's owner and save 22's pin consistently (A7).
 
     - `[ ]` **5.R2.a The landing procedure**
-        - Before the cohort line is removed, the synced store's live and archived records are searched for the
-          check-doc's removed and moved names; each save is confirmed stored and each published record free of listed
-          conflicts; a terminal push refusal stops for the Owner.
+        - Before the cohort line is removed, the synced store's live records are searched for the check-doc's removed
+          and moved names; each save is confirmed stored and each published record free of listed conflicts; a
+          terminal push refusal stops for the Owner.
 
     - `[ ]` **5.R2.b The landing records**
-        - Archived save 22's second link pins the revision that holds its endpoint, and the held capture `790237ed`
-          records the notes cut's owner.
+        - The held capture `790237ed` records the notes cut's owner; save 22's re-pin is moot, since A8 drops the
+          archived records' saves.
 
 ### `[ ]` **5.R3 Historical citations as plain commit references, archived records as written — § 7, § 8**
 
