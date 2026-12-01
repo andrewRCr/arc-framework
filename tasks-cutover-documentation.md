@@ -509,6 +509,7 @@ text points at exists, and both totals match the recipe.
 
 - _Goal:_ No tracked document cites check-doc text that task 5.1 removed or moved.
     - _Amended in:_ 5.R (A4)
+    - _Amended in:_ 5.R3 (A8)
 
 - _Outcome:_ The other check-docs and `PROJECT-PRD.md` cite `strategy-state-storage.md` for the storage model and the
   check-doc for what it keeps; the PM-composition check-doc's citations went with task 5.1.b's commit. ADR-020, ADR-025,
@@ -550,6 +551,7 @@ text points at exists, and both totals match the recipe.
         - Nineteen live drafts and inbound records re-point to the text's home, the rename direction leaving
           `inbound-knowledge-architecture.md` with its family question; 32 archived records pin their citations to
           `c2d3569eb3`. References naming only the file take no save.
+        - _Amended in:_ 5.R3 (A8)
 
     - `[x]` **5.4.c How each record is opened**
         - Each entry gives the checkout-relative path, the same in both checkouts, and `arc edit` for archived records;
@@ -568,10 +570,12 @@ text points at exists, and both totals match the recipe.
         - The ADR, research, and analysis citations and the coupling manifest's evidence labels link the revision that
           holds the cited text, their citing words unchanged, and the analysis's unlinked Principle 4 citation gains
           that link.
+        - _Amended in:_ 5.R3 (A8)
 
     - `[x]` **5.R.b The archived records' citations at landing**
         - Each entry in the notes' § The archived records' citations links the revision that holds its cited text.
         - _Amended in:_ 5.R2 (A7)
+        - _Amended in:_ 5.R3 (A8)
 
     - `[x]` **5.R.c The landing procedure and the cohort records**
         - After publication, each saved record is read back again and checked for conflicts; the cohort line is
@@ -597,6 +601,22 @@ text points at exists, and both totals match the recipe.
         - Archived save 22's second link pins the revision that holds its endpoint, and the held capture `790237ed`
           records the notes cut's owner.
 
+### `[ ]` **5.R3 Historical citations as plain commit references, archived records as written — § 7, § 8**
+
+- _Goal:_ Each tracked historical citation of the check-doc's removed or moved text names, in plain text, the file at a
+  commit that holds the cited version; archived records keep their citations as written; and the check-doc names the
+  commit that holds what it cut (A8).
+
+    - `[ ]` **5.R3.a The tracked historical citations**
+        - The ADR, analysis, and research citations and the coupling manifest name the file at its commit in text, with
+          no hosted link; an Accepted ADR's words stay, and its dated amendment names the commit.
+
+    - `[ ]` **5.R3.b The check-doc's pointer**
+        - `strategy-storage-evolution.md` says which commit holds the sections and principles it cut.
+
+    - `[ ]` **5.R3.c The archived records' saves**
+        - The notes' § At landing no longer saves archived records' citations, and its procedure and conditions agree.
+
 ### `[x]` **5.5 The inventory, the rows, and the citations exhausted** — validate exit criterion at segment scope
 
 - _Goal:_ At the final head, both parts of the inventory, every closing-read row, every check-doc citation, the headings
@@ -607,6 +627,7 @@ text points at exists, and both totals match the recipe.
     - _Amended in:_ 3.R3 (A5)
     - _Amended in:_ 4.R2 (A6)
     - _Amended in:_ 5.R2 (A7)
+    - _Amended in:_ 5.R3 (A8)
 
 - _Outcome:_ Both parts of the inventory, run by three readers at `7bbf48f627`, left nine findings that held, corrected
   in task 3.R (A1) and re-checked at `8ad206cecf`, and eleven explained by the recorded reasons. All 56 ADR rows hold
@@ -656,6 +677,10 @@ merge commit, and their publication are its evidence.
 - `[ ]` At landing, the isolation row and the append-only row of the storage-coupling register are closed, the second
   by its transfer to `history-policy`, the doctrine and ADR rows name only what is outstanding, every stored record's
   citation of removed or moved check-doc text is re-pointed, and the saves are published to the state remote.
+
+- `[ ]` At landing, the isolation row and the append-only row of the storage-coupling register are closed, the second
+  by its transfer to `history-policy`, the doctrine and ADR rows name only what is outstanding, every live stored
+  record's citation of removed or moved check-doc text is re-pointed, and the saves are published to the state remote.
 
 - `[ ]` All quality gates pass (tests, linting, type checking)
 
