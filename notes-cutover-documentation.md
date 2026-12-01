@@ -150,9 +150,10 @@
       `promoteOrdinaryErrand` refuses outside full protection (`lib/errand/promote.ts` 82–83). Holds.
 - **§ 3, the four behaviors.**
     - Starting from an inbox: either mode drops the starter's own queue reference; a full start moves the entry in the
-      same batch as the Errand's creation (`lib/errand/store-runtime.ts` 116); a partial start leaves it, and
-      `completePartialQueueDrop` (`handlers/errand-entry-storage.ts` 44–49) writes the drop after the open and, refused,
-      reports `locus.errand-open.inbox` with the Errand open. Holds.
+      same batch as the Errand's creation (`lib/errand/store-runtime.ts` 116), and an entry edited while it runs keeps
+      its edited version in its inbox (`chooseEntries`, `lib/store/concurrency/entry-merge.ts`); a partial start leaves
+      it, and `completePartialQueueDrop` (`handlers/errand-entry-storage.ts` 44–49) writes the drop after the open and,
+      refused, reports `locus.errand-open.inbox` with the Errand open. Holds.
     - Close and abandon under full protection: both at `completed`; an `awaiting-merge` Errand takes the change-request
       proof with no base comparison, and an `open` one takes the unchanged-base proof when its branch equals the local
       base and the fetched remote base, else a merged change request (`resolveCloseChangeRequest`,
@@ -1281,10 +1282,9 @@ Code paths beginning with `lib/`, `commands/`, or `handlers/` are relative to `p
   and may carry one.” The storage contract and the ref backend’s specification call for a fetch or push at every firing
   point, while the shipped handoff syncs only under its sync interlock and `arc handoff write` runs local maintenance.
   ADR-035's 2026-12-01 amendment now lists where ARC pulls state: session-init under remote sync, every state push (`arc
-  sync`'s and the archive's publication), every Errand verb once its subject resolves, `arc init` and `arc join`, a
-  status view asked to fetch, and a read missing a history's objects, which the handoff's opening probe and a rename can
-  take; a pull merges what the publishing remote returns, a read-only remote's state stays in its tracking refs, and a
-  remote's identity check fetches only its registry.
+  sync`'s and the archive's publication), the full-protection Errand runtime, `arc init` and `arc join`, a status view
+  asked to fetch, and a read missing a history's objects, which the handoff's opening probe and a rename can take, and a
+  pull merges what the publishing remote returns.
 
 1,487 marks accounted for · 60 in new rows · 325 under the specification’s rows · 1,100 left alone · 2 for the Owner,
 both decided.
