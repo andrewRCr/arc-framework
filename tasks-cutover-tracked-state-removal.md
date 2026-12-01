@@ -58,8 +58,9 @@ folder at every segment, with the remedy named.
           its history (§ 2.9): `refs/arc/user/<identity>/personal*` and their copies under `refs/arc-remotes/<remote>/`,
           read in the store's Git directory for each layout (`<commonDir>/arc/store` under the separate layout,
           `lib/store/ref/designation.ts`), on the state remote and in each of the owner's clones. Read each tree with
-          Git (`git ls-tree -r`), not through a store listing, which skips a key the widened check refuses, and decode
-          each personal document's stored path to its key (`<person>/<key>.<person>`, `lib/store/registry.ts`) before
+          Git (`git --no-replace-objects ls-tree -r <tree>`), not through a store listing, which skips a key the
+          widened check refuses, and decode each personal document's stored path to its key
+          (`<person>/<key>.<person>`, `lib/store/registry.ts`) before
           checking every segment, the last included, since the owner's suffix hides a final `.internal`.
         - An ARC fetch does not cover every personal ref (`fetchRefRemote`, `lib/store/ref/fetch.ts`): an ordinary
           fetch takes only the configured identity's, a `read`-role fetch takes no personal refs, and only an explicit
@@ -75,7 +76,7 @@ folder at every segment, with the remedy named.
           stop.
         - On each of the owner's checkouts, list every `.internal` folder below an identity root, skipping the identity
           root's own, which stays machine-local
-          (`for d in .arc/user/*; do [ -d "$d" ] && find "$d" -path "$d/.internal" -prune -o -type d -name .internal -print; done`),
+          (`for d in .arc/user/*; do find "$d" -path "$d/.internal" -prune -o -type d -name .internal -print; done`),
           among them any the integration checkpoint left under `<identity>/<work-unit>/.internal/` before the flip
           (§ 2.9).
         - Confirm that `cohort.member-sections` (`checkCohortMemberSections`, which resolves names through
@@ -376,11 +377,13 @@ reaches and every reference to it.
           the `runResume` member of the shared mock in `unit/handlers/lifecycle-verbs.test.ts` stays.
         - `lib/work-unit/pointer-record.ts`, and the landing half of `lib/work-unit/park-planning-landing.ts`
           (`landParkPlanningTransition`, `createInRepoParkPlanningLandingContext`, and their landing-only helpers and
-          types), with `validateCommittedParkPlanningTransition`, which only tests call, and its cases in
-          `integration/work-unit/park-planning-landing.test.ts`, whose row in the portability list
-          (`lib/local-vitest-runner.ts`) follows the suite. Its strict form stays for
+          types), with `validateCommittedParkPlanningTransition`, which only tests call. Its strict form stays for
           `git-retirement-authorization-context.ts`, with `lib/change-facts.ts`'s classification of the module and the
-          historical `park-planning` evidence teardown still reads.
+          historical `park-planning` evidence teardown still reads. In `integration/work-unit/park-planning-landing.test.ts`,
+          the landing cases (`describe("landParkPlanningTransition", …)`) go, and the "committed park transition
+          validation" cases stay, calling the strict form with the same expectations, since they are its only direct
+          tests and their fixture (`committedPark`) builds the commit with Git alone; the suite's row in the portability
+          list (`lib/local-vitest-runner.ts`) stays with it.
         - `prepareGitRefVerification` (`lib/io-context.ts`), whose only production caller is `handlePark`, with its two
           cases in `integration/git-executor.test.ts` and its mock in `unit/handlers/lifecycle-verbs.test.ts`.
         - The lifecycle table (`lib/work-unit/lifecycle-transitions.ts`): `"park"` leaves `VERBS` with its `TRANSITIONS`
