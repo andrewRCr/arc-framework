@@ -12,7 +12,7 @@
 - **Design:** `draft-naming-conventions.md`
 - **Task List:** [none]
 
-- **Current Workflow:** `draft-design`
+- **Current Workflow:** `create-spec`
 - **Last Completed:** Provisional stub captured from Worktree Foundation planning (2026-05-24): the
   `TYPE.QUALIFIER` convention + scope ladder, inbox collapse, and the `STATUS` / `MEMORY` / `NOTES`
   renames.
