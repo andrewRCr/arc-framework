@@ -2874,6 +2874,18 @@
 
 - _Captured during:_ the closing read of `cutover-documentation` (Owner-approved capture, 2026-12-01).
 
+### `[ ]` **Reconcile source-grounding's independence rule with ADR-036**
+- _Created:_ `2026-12-01`
+- _Id:_ `029e4e5a`
+
+- _Observation:_ the `source-grounding` method lets a runner report `independent` after disclosing incidental exposure to
+  author-side session files, keeping `separation-failure` for supplied author reasoning. ADR-036 Decision item 10 and
+  `spec-grounded-planning-review.md` D1 make any exposure to the author's reasoning or session context ineligible.
+
+- _Approach:_ decide which rule holds; then amend ADR-036 or tighten the method, so the two agree.
+
+- _Captured during:_ the closing read of `cutover-documentation` (Owner-approved capture, 2026-12-01).
+
 ## Work Unit
 
 ### `[ ]` **Start the right-sizing design from what verification through integration must keep**
