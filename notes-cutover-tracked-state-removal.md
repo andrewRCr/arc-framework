@@ -106,8 +106,10 @@ list names. What it settled beyond the spec's lists:
 
 Run 2026-12-01 before activation, at `0a8fa1efac`: this branch with `origin/main` merged in (the flip merged as
 `62ebc321b8`, followed by #1411–#1417). Classes were walked by their diff from the earlier census head (`9d7f885774`),
-each surface judged at the head, with per-phase grounding of the task list's claims run from a disposable clone. Task 1.1
-re-runs it from this head and records what changed since.
+each surface judged at the head, with per-phase grounding of the task list's claims run from a disposable clone. The
+census carries to `37a9701d4f`, which merges #1418: that change has activation and rename keep the meta's Branch cell
+on the work branch (`workBranchName` and `followRenamedBranch`, `lib/store/lifecycle-branch.ts`) and touches no
+surface in the inventory. Task 1.1 re-runs the census from `37a9701d4f` and records what changed since.
 
 - **Every member held.** All are still registered. The flip relabeled several "Unsupported by the ref store"
   (`arc resume --here`, the inbox title operands, `arc user open`, `arc status --staged` and `--write`,
