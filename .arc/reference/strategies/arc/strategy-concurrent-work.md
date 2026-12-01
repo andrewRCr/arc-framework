@@ -44,18 +44,14 @@ and the `Integrating` state. This strategy layers concurrency conventions on tha
 
 ## Worktrees by default
 
-Running more than one work unit at a time means keeping more than one branch checked out at a time. ARC's default
-mechanism for that is the **git worktree**: each concurrently in-flight work unit gets its own working directory,
-its own checked-out branch, and its own `meta-{name}.md` and SESSION-NOTES. This departs from the long-standing
-solo-developer norm of one clone and one branch with `git checkout` to switch between them — deliberately, and
-primarily for the sake of agent isolation rather than developer convenience.
+Under full protection, ARC gives each work unit its own **Git worktree** by default. Planning can run in worktrees with
+detached HEAD at the configured base. Activation establishes the work branch for a unit that needs one. Each occupied
+checkout projects its current item and any selected in-flight views as ignored, untracked files from the local store.
+For projection, saving, and synchronization, see [State Storage][state-storage].
 
-- **Isolation is the primary justification.** When a coding agent drives the work, a single shared working
-  directory is a correctness hazard: an agent mid-task on one branch cannot safely switch to another without
-  disturbing uncommitted state, build artifacts, and its own orientation. A worktree gives each work unit a
-  stable, WU-owned directory that no concurrent session mutates underneath it. The per-work-unit `meta-{name}.md`
-  and the worktree-local, gitignored SESSION-NOTES ride that isolation — each worktree carries exactly the
-  context its work unit needs, and nothing from a sibling's.
+- **Isolation is the primary justification.** A dedicated checkout gives the agent a stable working directory, index,
+  and build artifacts while other sessions work in their own checkouts. Session context lives in the work unit's stored
+  meta. The checkout that holds the work unit projects that meta, and saving or syncing state follows the store's rules.
 
 - **Frictionless parallelism is the secondary benefit.** Worktrees also make moving between in-flight work units
   cheap: no stash dance, no rebuild from a fresh checkout, no losing your place. You move between directories
@@ -71,9 +67,9 @@ primarily for the sake of agent isolation rather than developer convenience.
 
 ### What each checkout needs its own of
 
-A worktree starts with only what Git tracks, and work units running side by side each run their checks from their
-own. Anything a check or service reads or writes outside Git is either the checkout's own or shared on purpose. ARC
-provisions the first two; the rest are the project's to arrange:
+An ARC-spawned worktree receives the files Git checks out, the eligible store projection, and the provisioning described
+above. Work units running side by side each run their checks from their own checkout. Give each check or service its own
+resources or share them deliberately. ARC provisions dependencies and ignored configuration as described below.
 
 - **Dependencies** — installed by `worktree.post_create`, for example `npm ci` or creating a virtual environment.
 - **Gitignored configuration and secrets** — `.env` files, local certificates, and other gitignored files a run reads,
@@ -183,11 +179,10 @@ below.
 
 **How: the mechanism depends on whether the branch is shared.** Rebasing onto the base rewrites the branch's
 commits; merging the base in preserves them. Before a branch is pushed — a brief private window — rebase onto the
-base freely; there's no shared history to disturb. Once it's pushed and shared (the norm here, since worktrees and
-cross-machine resume share a branch early), keep it current by **merging the base in**, never by rebasing onto it —
-a platform **"Update branch"** action is exactly that merge. So "periodic rebase" is a private-window tool; on a
-shared branch the same job is a merge. There is no contradiction with append-only: append-only is precisely what
-forbids the rewrite that rebasing a pushed branch would require, and it points you at the merge instead.
+base freely; there's no shared history to disturb. Once it's pushed and shared, keep it current by **merging the base
+in**, never by rebasing onto it — a platform **"Update branch"** action is exactly that merge. So "periodic rebase" is a
+private-window tool; on a shared branch the same job is a merge. There is no contradiction with append-only: append-only
+is precisely what forbids the rewrite that rebasing a pushed branch would require, and it points you at the merge instead.
 
 **How often: actual drift, not calendar age.** The default is to leave the branch alone and reconcile once at
 integration — don't bring the base in unless you need to. Short-lived branches and frequent integration reduce
@@ -231,17 +226,19 @@ holding the old history. Append-only keeps a pushed branch a safe, shared base. 
   rewrites the pushed commits and breaks the invariant. First refresh the base with an explicit refspec:
   `git fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main`, then run
   `git -c merge.directoryRenames=false merge refs/remotes/origin/main`, as `arc base merge` does. Substitute the
-  configured base branch for `main` in both commands. Disabling directory-rename inference for that invocation keeps
-  a branch's new active artifacts in place when base archives the last active work unit, while preserving individual
-  file renames. The repository's Git configuration stays unchanged. A merge that applies cleanly can still break the
+  configured base branch for `main` in both commands. This invocation disables directory-rename inference for the merge.
+  Individual file renames follow the repository's Git settings. A merge that applies cleanly can still break the
   branch, where base code assumes the old shape of something the branch changed. Before building on the merge, run
   `arc check new-head --from <pre-merge head>`, the check integration runs after its own base merge, and fix what it
   finds.
 - **Integration is the single sanctioned rewrite point.** Any history cleanup — squash, reorder, final rebase —
   happens at integration, after review, when the branch stops being a shared working base and becomes a merge
   candidate.
-- **Cross-machine resume is always `pull --ff-only`** (or `arc sync`). A failing fast-forward pull is the detector
-  telling you the branch's history moved; stop and reconcile deliberately, never force.
+- **Resume across machines from synchronized state.** `arc sync` exchanges saved state before its independent branch leg.
+  Planning can resume from the stored work unit without a branch. Once work has a branch, publish the commits the other
+  machine needs and use `arc materialize` when it needs a local checkout. For a shared branch already checked out, use
+  `git pull --ff-only` or the fast-forward branch leg of `arc sync` when policy allows it. If fast-forwarding fails,
+  stop and reconcile the branch history deliberately, never force.
 
 Frame the branch as a **shared working history**, not as a machine's permanent state store: its job is to carry
 the work unit's commits safely between machines and into review, not to be the durable home of your work. That
@@ -263,8 +260,9 @@ the protected base and applies the shared integration policy:
 - **Merge queues are host-side options.** A team may enable a host queue for ordering and test-merge behavior. ARC
   builds no queue mechanism and adds no review pass merely because a request reaches the queue head.
 
-**Errand branches use the same content rule.** A `chore/<slug>` Errand does not wait for another landing window.
-Disjoint movement invalidates nothing; overlapping or unknown movement reconciles or stops only at its own terminal
+**Errand branches use the same content rule.** Use the branch named by the Errand's record. A new ordinary Errand under
+full protection uses `<type>/<slug>-<suffix>`, with `chore` as the default type and a suffix from its stored identity.
+Disjoint movement invalidates nothing. Overlapping or unknown movement reconciles or stops at the Errand's own terminal
 boundary, while any explicit "merge after #X" constraint still governs order.
 
 ---
@@ -280,8 +278,9 @@ live branches:
   `arc errand close`, `abandon`, or `leave` for an Errand — and Git refuses a plain `git worktree remove` of it,
   printing that reason. The exit first persists what ARC holds in the checkout, then unlocks its own lock and removes
   it; forcing past the lock (`git worktree remove -f -f`) skips that persist. A move keeps the lock and needs the
-  same double force (`git worktree move -f -f`). A worktree no ARC verb spawned is removed with `git worktree remove`,
-  which also clears git's record under `.git/worktrees`; `rm -rf` strands that record.
+  same double force (`git worktree move -f -f`). Use `git worktree remove` for an unoccupied worktree created outside
+  ARC once its projection is safe to discard. Git removal clears the registration under `.git/worktrees`, which
+  `rm -rf` would strand.
 - **Clear a deleted folder's registration by its path.** When a folder was deleted out from under git, its
   registration stays, and `git worktree prune` passes over it while it is locked. Session initialization reports it
   with its remedy: `arc teardown <name>` where the work unit's teardown removes it, otherwise
@@ -305,20 +304,17 @@ unit, however it was spawned. Let the tool own placement and naming; ARC owns th
 
 ## Async-merge: working through awaiting-review latency
 
-A work unit doesn't always merge the moment it's done. Review can take days, sometimes a week, and through that
-window the work unit sits in an **`Integrating`** state — shipped from your side, not yet merged. Concurrency
-makes this routine: you advance other work while one waits. Soft conventions for that window:
+Review can take days. You can advance other in-flight work while the pull request waits for review.
 
-- **`Integrating` is a real state, not limbo.** The work unit has left active development but hasn't merged — it
-  still has a branch, a PR, and a worktree, but it's no longer where your attention goes. Treat it as
-  parked-awaiting-external and put your active focus on other in-flight work.
-- **Handing off across the wait is normal.** A session can end with a work unit in `Integrating`; session-handoff
-  records that state so the next session or machine resumes it correctly. You don't hold a session open waiting
-  for review.
-- **Archival and worktree cleanup wait for the merge.** Don't archive a work unit or remove its worktree while
-  it's still `Integrating` — the branch and PR are live, and a reviewer may ask for changes that need the
-  worktree. Both are post-merge steps; the stale-worktree sweep at session start flags only worktrees whose work
-  units have actually merged.
+- **`Integrating` marks the wait before archival.** The work unit has left active development. Its branch, pull request,
+  and checkout remain available for review and integration while you focus on other work.
+- **Handing off across the wait is normal.** [Session Handoff][session-handoff] records the resume point in the stored
+  meta for an `Integrating` work unit. For an archived unit awaiting merge, the workflow uses the saved lifecycle state
+  and names the pending integration step in the handoff summary. It uses working memory for needed context the store's
+  work-unit records do not already hold.
+- **Archive timing follows `archive.cadence`.** With `with-integration` (the default), integration archives the work unit
+  before merge and records it as `Shipped`. With `manual`, the archive runs separately after landing. Under both settings,
+  terminal branch and worktree cleanup follow landing, archival, and delivery closeout.
 - **Answer review feedback on the branch, append-only.** Changes a reviewer asks for land as new commits on the
   still-shared branch — append-only still holds, since the branch is still pushed — not as a rewrite. The single
   sanctioned history cleanup still waits for the actual merge.
@@ -332,10 +328,10 @@ absent, it is clean, and it rests on the configured base ([Work Organization Str
 Pattern). In that free state it supplies the stable reference for spawned worktrees and the first allocation for
 base ceremonies, grooming, inbox drains, and Errands.
 
-- **Spawn WUs by default under full protection.** Each WU normally owns a dedicated worktree from start through
-  teardown. `--here` is the explicit single-checkout escape hatch: it converts the physical primary into that WU's
-  occupied locus. While the WU role exists, the checkout is not also a launchpad and cannot host transient work or
-  another WU. Only exact WU teardown removes the marker and restores the configured base.
+- **Spawn WUs by default under full protection.** Each WU normally owns a dedicated worktree. `--here` lets a work unit
+  occupy the physical primary. The work unit's locus ends at exact teardown or when its checkout's occupancy is released.
+  In-place teardown restores the configured base. The primary can serve as the launchpad once it meets the free-primary
+  conditions above.
 - **Transient work allocates; it never displaces.** An Errand, grooming pass, or housekeep drain uses the free
   primary when the allocation verb proves it safe. Under full protection, occupied-primary or requested-isolation
   cases spawn a transient worktree; under partial protection, an unavailable primary refuses. No operation switches
@@ -438,58 +434,46 @@ unit (reorder it freely) or with someone else's (coordinate with them) — see
 When you pick the next work to run alongside what's in flight, read the candidates for concurrency-safety — but
 read them **by hand, on contact, and conservatively.** This is a convention, not a computed field.
 
-ROADMAP is a _derived_ artifact: it isn't hand-maintained, and it carries no "safe to parallelize" column. There
-is good reason not to add one — meta files don't declare which files a work unit will touch, and a predicted
-file-scope isn't the actual one, so a computed safety flag would be false precision. The real safety net is the
-behind-base check at integration, not a pre-emptive prediction. So the pick-time read stays deliberately coarse:
-prefer disjoint-domain candidates, don't stack two that touch the same surface, and sequence rather than stack
-when in doubt. [`assess-parallel-fit`][assess-parallel-fit] carries the actual rubric for that read.
+ROADMAP is the readiness and dependency view rendered from stored work-unit records by `arc status --project`. A work
+unit's readiness tells you whether its prerequisites are satisfied. Assess overlap separately because a candidate's
+predicted file scope can change. The behind-base check evaluates actual movement at integration. At pick time, prefer
+disjoint domains and sequence the candidates when they may touch the same surface. The
+[`assess-parallel-fit`][assess-parallel-fit] method carries the rubric for that read.
 
-If you want a curated view of what's safe to parallelize, keep it as a **separate sibling artifact** — never bake
-it into the derived ROADMAP, which stays hand-maintenance-free.
+If you want a curated view of what's safe to parallelize, keep it as a **separate sibling artifact**. ARC derives ROADMAP
+from the store on each request.
 
 ---
 
 ## Shared files under concurrency
 
-Some files are shared across work units and written from more than one branch. They split into two kinds with
-different answers:
+Checkouts can project the same stored records. When you run `arc save`, ARC compares each edit with its projected base
+and the current record. The store applies the record's merge rules and checks the proposed write.
 
-- **Derived shared state — solvable in git.** A file _regenerated_ from authoritative inputs (ROADMAP, from
-  work-unit metadata) needs no manual merge: regenerate it deterministically at a **single serialization point** —
-  post-merge on the integration branch, never hand-edited on feature branches. Two work units that both "change"
-  it on their branches don't conflict, because neither hand-edits it; the merge to the base regenerates it once.
-  [Work Organization Strategy][work-org] owns the regeneration model.
-- **Mutated shared state — serialize it; the residual exposure is narrow and known.** A file _edited in place_
-  by people — inbox drains, human-curated ordering, cross-work-unit personal notes — has no deterministic
-  regeneration, so concurrent edits genuinely contend. The entry-merged personal surfaces converge cleanly when
-  concurrent sessions touch _different_ entries, removals included. The known limitation is the **same entry
-  edited — or removed — concurrently from two checkouts**: resolution takes the most recent write, so one edit
-  can silently lose, and a removal pushed from a stale copy can resurrect the entry it removed. The exposure is
-  narrow and the state recoverable (personal notes keep a pre-load backup); the operative discipline prevents it
-  structurally: **pull before writing, and serialize entry-level edits through one allocated drain locus** — the
-  free primary when available, otherwise the full-mode spawned fallback (§ The primary worktree rests on the base)
-  — rather than editing the same entry from parallel worktrees.
+- **Derived readiness.** `arc status --project` renders ROADMAP from stored work-unit metadata and dependency evidence.
+  Saved changes to those records feed the next render independently of code merges. [Work Organization Strategy][work-org]
+  defines the readiness tiers and ordering.
+- **Shared entry lists.** Inbox and working-memory entries merge by ID. Different entries can change independently, and
+  an edit made concurrently with a removal survives that removal. Incompatible edits to the same entry surface a conflict
+  with both versions. Pull before writing and coordinate edits to a contested entry through one allocated drain locus.
+  Use the free primary when available or the full-protection spawned fallback described in § The primary worktree rests
+  on the base.
 
-**Cohort files ride a partition.** A `cohort-{name}.md` shared by sibling work units stays conflict-free through
-**per-member partition** — each member writes its own section — backed by the behind-base check as the net.
-Partition is the first line; if a write genuinely needs to touch shared cohort state, handle it as a small errand
-from the primary worktree rather than racing it from a feature branch. [Work Organization Strategy][work-org] owns
-the cohort model; this is only how it behaves under concurrent writes.
+**Cohort documents are shared store records.** Keep the **per-member partition** by writing your own section. The store
+merges independent text edits and surfaces overlapping changes that need resolution. Coordinate edits to shared sections
+before saving so the sessions agree on the result. [Work Organization Strategy][work-org] defines the cohort model.
 
 ---
 
 ## Foreign-owned work and the all-owner gate
 
-When work surfaces that belongs to a _different_ owner's work unit, you don't silently fold it into yours. ARC
-already gates this at the **file level** — writing into another owner's artifact is surfaced for coordination
-rather than done unilaterally. Under concurrency that gate extends to the **entry level**: re-homing a
-foreign-owned atomic item — moving an inbox entry that belongs to someone else's work unit — passes through the
-same all-owner gate.
+**Coordinate with the owner when work overlaps another work unit.** ARC checks write authority when it saves projected
+edits. The owner edits a started work unit's active artifacts, with active meta and task-list edits confined to the
+checkout that holds it. Other identities can edit a backlog stub's planning artifacts while it is in `Planning`.
 
-The rule is identical at both granularities: **reorder and re-home your own work freely; foreign-owned work you
-coordinate, not appropriate.** This strategy states the gate; the mechanism that _detects_ a foreign-owned write
-and surfaces it is a backstop owned elsewhere — the convention here is the discipline, not the detector.
+Use `arc route` to hold a new concern in the receiving work unit's inbound list when its lifecycle admits entries. The
+owner edits that list and controls removal or re-homing of entries from a started work unit. The
+[route-discovered-work][route-work] method governs coordination and how a held concern becomes part of the work.
 
 ---
 
@@ -504,49 +488,43 @@ conventions above (append-only, primary-on-base, one session per checkout).
   remote was legitimately rebased elsewhere and your local commits are contained in it, reset to the remote;
   otherwise reconcile by merge. Never force-push a shared branch to "win."
 
-- **Session start (or integration) reports the branch behind the base.** Siblings integrated while you worked —
-  the steady state under parallelism, and raw commit counts inflate with ceremony commits. Merge the base in at a
-  clean point (required before integrating); never rebase the pushed branch onto it.
+- **Session start or integration reports the branch behind the base.** Compare the actual base changes with the work in
+  flight. Raw Git distance counts commits and does not establish content overlap. Catch up when the branch needs the base
+  changes or integration calls for a reconcile. Merge the base into a pushed branch.
 
-- **The merge conflicts on the derived readiness view (ROADMAP).** Two branches carried renders derived from
-  different base states — a non-event, not real contention. Finish the merge, regenerate the view, and commit;
-  the pre-commit regen check refuses a stale render, so a forgotten regen fails loud.
+- **Two sessions disagree about readiness.** Check the stored meta, placement, and dependency evidence behind the row.
+  Resolve any conflicts in those records, then rerun `arc status --project` to see how the settled records render.
 
-- **A commit is blocked because the readiness view "wants" a row for a work unit you never touched.** In-flight
-  rows derive from remote refs, so a branch appearing (or vanishing) on the remote changes every worktree's
-  expected render. Re-render against the staged tree — `arc status --project --staged --write` — stage the result, and
-  commit. (Known limitation.)
+- **The readiness view is missing a work unit or shows an old row.** The view reads the local store by default. Use
+  `arc status --project --fetch` to pull state before rendering. If the expected edit is still absent, check the source
+  checkout's save and state publication results.
 
-- **A personal-notes push is refused: the same file diverged at the same commit.** Two machines saved divergent
-  notes onto the same base commit; there is no automatic union. Choose one machine, manually combine the
-  contested file there, save, and force-publish that chosen result; before adopting it on another machine,
-  preserve that machine's local-only content.
+- **Personal state reports a store conflict.** Inspect the alternatives in the projected file or with
+  `arc status --conflicts`. Resolve the edit in the file or follow the reported conflict remedy. Run `arc save`,
+  confirm ARC accepted the resolution, and exchange the saved state with `arc sync`.
 
-- **A personal-notes entry lost your edit, or a removed entry reappeared.** Concurrent same-entry edits resolve
-  by recency: the newer write wins silently, and a removal pushed from a stale copy can resurrect the entry.
-  Restore what was lost from the pre-load backups kept beside the user files; going forward, pull before writing
-  and serialize entry edits through one allocated drain locus.
+- **A removed entry still appears after sync.** A concurrent edit can survive the removal. Inspect the entry as it
+  stands and make any further edit or removal from that version. For conflicting edits to the same entry, reconcile
+  the two versions ARC reports before saving a resolution.
 
-- **An Errand identity push reports a same-slug conflict.** The same slug was claimed on two machines, so the shared
-  identity basis is incomplete and later identity mutations fail closed. Preserve the discarded work, choose the
-  surviving generation, and resolve the conflict before retrying; no terminal confirmation option bypasses it.
+- **An Errand slug matches multiple generations.** Independent creations can share a slug. Inspect the reported
+  candidates and use the intended generation's UID for operations that accept it. Use the branch recorded for that
+  generation when inspecting its code.
 
-- **Session start shows a "notes lag" line for a sibling machine.** A sibling's paired push didn't finish its
-  notes leg — lag, not loss: the work is safe on its own machine. Proceed with context; let the owning machine
-  re-push. Never force-push notes to clear the line.
+- **Another machine is missing saved state.** Check the state pull and publication results from `arc sync` separately
+  from the branch result. On the source checkout, verify the edits are saved and follow the state leg's remedy for any
+  blocked or failed publication. Refresh the receiving clone after publication succeeds.
 
-- **Worktree removal is refused (uncommitted changes, unmerged work, or a lock).** Git is protecting state that
-  would be lost. Inspect the worktree; commit, stash, or hand the work off, then remove it with the exit verb the lock
-  reason names. Don't `rm -rf` — it strands git's registration, which then needs `git worktree unlock <path>` and
-  `git worktree remove <path>` to clear.
+- **Worktree removal is refused.** Git can refuse removal for uncommitted changes or a lock. ARC also checks branch
+  preservation and whether projected edits can be persisted safely. Inspect the worktree, resolve any pending edits or
+  conflicts, and follow the exit verb's remedy. If the lock names an exit, use that verb so ARC checks the projection.
 
-- **Teardown leaves the session in a detached worktree husk.** A worktree cannot safely remove the directory the
-  current session is standing in. Self-teardown therefore verifies preservation and user-surface reconciliation,
-  detaches the worktree, and reaps the branch while leaving the directory as a disposable terminal husk. Finish
-  the session there, then re-run teardown from the primary to remove the husk; never reuse it for new work.
+- **Teardown leaves the session in a detached worktree husk.** The default self-teardown mode checks preservation and
+  persists the projection before detaching and retiring the checkout. Finish the session there and use the reported
+  teardown command from the primary to remove the stamped husk. Keep the husk reserved for terminal cleanup.
 
-- **Two shipped work units carry the same completion sequence number.** Concurrent archives numbered against the
-  same snapshot. Cosmetic only — renumber one directory in a small errand when convenient.
+- **Concurrent archives have the same local sequence.** On a divergent archive pull, the store keeps the published
+  sequences and places unpublished local archives after them. Let `arc sync` reconcile the store's archive placement.
 
 - **Post-compaction recovery refuses its seed (state drift).** Another session sharing the checkout overwrote
   the per-checkout seed — the refusal is the guard working. Re-orient fresh instead of forcing the recovery, and
@@ -571,9 +549,8 @@ where it strains one, it says so plainly.
   what it reserves is the developer's _own attention_ — one primary line at a time. Concurrent-work doctrine lives
   precisely in the space P3 carves out: parallel branches are fine, attention stays single-threaded, and worktrees
   with clean review-increment swaps are how you keep both true at once.
-- **P5 — Context preservation.** Each worktree carries its own gitignored SESSION-NOTES and its own
-  `meta-{name}.md`. That worktree-local context is **correct WU-scoped state, not degradation** — exactly the
-  focused, recoverable context P5 asks for, kept per work unit instead of smeared across one shared workspace.
+- **P5 — Context preservation.** The stored work-unit meta carries the session context. Each checkout projects the meta
+  for the work unit it holds, and state synchronization carries the saved context between machines.
 
 **The honest stance.** ARC will not _block_ you from running two — or ten — simultaneous sessions; nothing in the
 mechanism enforces the modest-concurrency posture. But heavy concurrency can violate P2 in practice by thinning
@@ -593,3 +570,6 @@ it does not enforce.
 [team-coordination]: strategy-team-coordination.md
 [work-org]: strategy-work-organization.md
 [assess-parallel-fit]: ../../../system/methods/assess-parallel-fit.md
+[route-work]: ../../../system/methods/route-discovered-work.md
+[session-handoff]: ../../../system/workflows/arc/session-lifecycle/session-handoff.md
+[state-storage]: strategy-state-storage.md
