@@ -1,9 +1,10 @@
 # Cohort: `doc-conventions`
 
 > Cohort-level record for the doc-conventions theme — a backlog grouping of independent documentation-convention
-> work units. Unlike a coordinating cohort, these members share a theme, not a single design, shared contracts, or
-> cross-member sequencing. Internal-dev-facing; not shipped. Each member's design lives in its own draft; this
-> record exists to satisfy the grouping-dir cohort-doc convention and to state that the members are independent.
+> work units. Unlike a coordinating cohort, these members share a theme, not a single design or shared contracts,
+> and only one sequencing constraint (§ Coordination). Internal-dev-facing; not shipped. Each member's design lives in
+> its own draft; this record exists to satisfy the grouping-dir cohort-doc convention and to state that the members
+> are otherwise independent.
 
 **Parent:** [none]
 
