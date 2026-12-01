@@ -145,7 +145,7 @@ a configurability path (how teams adapt it).
 
 The agenda's residual `config` slot carries resolved session-entry settings. Resolution merges project YAML
 (`arc-config.yml`) with the current developer's local git-config; per-developer keys (`arc.commitInterlock`,
-`arc.pushInterlock`, `arc.syncInterlock`, `arc.releaseOptedIn`, `arc.frontlineSources`) take precedence where applicable.
+`arc.pushInterlock`, `arc.syncInterlock`, `arc.releaseOptedIn`) take precedence where applicable.
 Downstream consumers use the resolved view rather than interpreting raw YAML.
 
 Settings outside that entry subset are read by the operation that needs them:

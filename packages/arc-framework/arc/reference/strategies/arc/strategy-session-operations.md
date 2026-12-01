@@ -654,8 +654,9 @@ Planning, Current Workflow. The stored Session Type can override discretionary p
 Typed prepublication and integration phases keep their authority.
 
 Lifecycle verbs write managed state. For permitted Markdown edits, `arc save` checks the record version, edit
-rights, and record rules. At delivery closeout, `arc archive` saves the completed placement and the unit's records,
-including its meta. See [Integrate Work Unit][integrate-plan] for archive timing.
+rights, and record rules. `arc archive` saves the completed placement and the unit's records, including its meta.
+Under the default `archive.cadence: with-integration`, integration runs it before the merge; under `manual`, it runs
+after landing. See [Integrate Work Unit][integrate-plan].
 
 ---
 

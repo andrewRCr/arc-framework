@@ -330,8 +330,9 @@ base ceremonies, grooming, inbox drains, and Errands.
 
 - **Spawn WUs by default under full protection.** Each WU normally owns a dedicated worktree. `--here` lets a work unit
   occupy the physical primary. The work unit's locus ends at exact teardown or when its checkout's occupancy is released.
-  In-place teardown restores the configured base. The primary can serve as the launchpad once it meets the free-primary
-  conditions above.
+  In-place teardown returns the primary to the configured base when ARC created the work branch, and leaves a branch
+  adopted at activation checked out for its owner. The primary can serve as the launchpad once it meets the
+  free-primary conditions above.
 - **Transient work allocates; it never displaces.** An Errand, grooming pass, or housekeep drain uses the free
   primary when the allocation verb proves it safe. Under full protection, occupied-primary or requested-isolation
   cases spawn a transient worktree; under partial protection, an unavailable primary refuses. No operation switches

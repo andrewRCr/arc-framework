@@ -658,8 +658,9 @@ the configured setting and pins, and the top level of `active/` has no other ent
 
 The **physical primary** — the checkout the repository was cloned into — rests on the configured base while its
 marker is absent. In that state it is the free launchpad for planning entry, cleanup, grooming, housekeeping, and
-Errand allocation (see [§ Errand Work Class](#errand-work-class)). A spawned worktree starts from the configured base
-and holds its own current projection (see [§ Per-Worktree Isolation](#per-worktree-isolation)).
+Errand allocation (see [§ Errand Work Class](#errand-work-class)). A spawned worktree starts from the configured base,
+or from its work unit's branch when it materializes a unit that has one, and holds its own current projection (see
+[§ Per-Worktree Isolation](#per-worktree-isolation)).
 
 ARC defines no permanent administrative worktree. Allocation uses the free primary first and, under full
 protection, may provision a transient worktree when the primary is occupied or isolation is requested. The pattern
@@ -670,8 +671,9 @@ Two disciplines keep the launchpad dependable. **Base with no marker is the rest
 occupy the primary as a bounded excursion, and its close returns the checkout to base before removing its marker.
 **WU ownership is exclusive.** Full protection spawns WUs by default. An explicit in-place start in the physical
 primary gives the work unit that checkout's locus until exact teardown or release of the checkout's occupancy.
-Teardown restores the configured base. While the work unit occupies the primary, allocation refuses any other work
-there.
+Teardown returns the checkout to the configured base when ARC created the work branch; a branch adopted at activation
+stays checked out for its owner to switch away from. While the work unit occupies the primary, allocation refuses any
+other work there.
 
 ### Operational constraint
 
@@ -868,8 +870,8 @@ fetch option pulls remote store state before rendering. Address any diagnostic a
 ### `STATUS.USER` view
 
 `arc status --user` renders **In Flight** and **Ready** for the current identity's work balance. Ready uses the shared
-project readiness rules and selects work owned by the current identity. In Flight uses active work-unit records and
-includes started Planning work and paused work. Solo mode includes the project's in-flight work. Team mode scopes
+project readiness rules and selects work owned by the current identity or by no one. In Flight uses active work-unit
+records and includes started Planning work and paused work. Solo mode includes the project's in-flight work. Team mode scopes
 that slice to the current identity and unowned work. Its dependency column shows edges to units in that slice.
 Local checkout and ref evidence describes where work can be found, including work whose record is available locally
 while its checkout is elsewhere.
@@ -1069,9 +1071,9 @@ Completed date.
 
 ### Alignment
 
-The stored work item supplies the slug for its projected files. Its archive placement supplies the quarter and
-sequence for `.arc/completed/<quarter>/<sequence>_<slug>/`. A branch link identifies the code branch independently
-of those paths.
+The stored work item supplies the slug for its projected files. A work unit's archive placement supplies the quarter
+and sequence for `.arc/completed/<quarter>/<sequence>_<slug>/`; an archived Errand's description sits directly under
+its quarter as `errand-<slug>.md`. A branch link identifies the code branch independently of those paths.
 
 ---
 

@@ -178,8 +178,9 @@ project-specific tooling.
 ## Relationship to Core ARC
 
 Core ARC provides work-unit records, the personal inbox, Errands, and the project status view in every PM mode.
-The work-unit workflow uses the same store for planning and execution. ARC starts ordinary planning detached at base
-and creates the work branch at activation. The work unit projects into the active layout for its checkout.
+The work-unit workflow uses the same store for planning and execution. A spawned start plans detached at base, an
+in-place start on the checkout's current HEAD, and activation creates the work branch. The work unit projects into
+the active layout for its checkout.
 
 The planning module adds conventions for using the project inbox for deferred atomics and the backlog tiers for
 spec-worthy work. In `none` or `external` mode, deferred routing follows the project's convention or tracker
