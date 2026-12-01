@@ -1,0 +1,113 @@
+```yaml
+findings:
+  - title: The pack exclusion rule still lets the commit check count files npm omits
+    severity: major
+    locus: Spec §§ 2.3 and 4 item 9, Tasks 4.1.b, 4.1.d and 4.6
+    evidence: >-
+      With the shipped `packages/arc-framework/package.json`, `npm pack --dry-run` omitted the indexed
+      `arc/a/literal*.md` and `arc/a/symlink.md` in `review-probes/fold-r2/probe.mts`. npm's `PackWalker.stat`
+      excludes names containing `*`, and `PackWalker.onstat` excludes symlinks. ARC's
+      `resolveTemplateOutputPath` accepted both paths. The same pack included an ordinary file named
+      `arc/a/node_modules` and a file below `arc/b/node_modules/`. The pack comparison is assigned to
+      `test:integration`, which runs at merge in `.arc/system/arc-checks.yml:458`.
+    rationale: >-
+      A glob can claim a tracked file the package omits, allowing the commit check to accept links to a target
+      adopters never receive. The named `node_modules` example can also lead an implementation to reject files
+      npm does ship. The commit check needs rules that account for package-relative paths and indexed entry types.
+    fails: Closure and behavioral grounding of packed-inventory agreement at commit.
+
+  - title: The placement rule misses ARC's projection-local exclude and rendered ignore files
+    severity: major
+    locus: Spec § 4 item 6 and § 9, Tasks 4.1.b and 4.3
+    evidence: >-
+      `materializeProjectionRoot` in `src/lib/store/projection/materialization.ts:78` registers
+      `projectionExcludePatterns`, which includes `.arc/system/.local/` alongside the lifecycle roots.
+      That path is outside `ARC_GITIGNORE_ENTRIES`. Separately, npm packed `.template.gitignore` in the probe,
+      and `resolveTemplateOutputPath` mapped it to `.gitignore`. In the disposable install,
+      existence-only `auditLinks` accepted links to `.arc/system/.local/guide.md` and to a file ignored by the
+      rendered `.arc/.gitignore`. The shipped `validate-links.sh --staged` refused both as ignored ARC paths.
+    rationale: >-
+      The placement rule covers the reported state files, but the install model still admits outputs that
+      ARC's own behavior or package content makes untrackable by default. The closed-install check can pass
+      links that the adopter hook refuses.
+    fails: Closure and completeness of the ignore-rule sweep.
+
+  - title: Prepending definitions can turn fenced code into a reference
+    severity: major
+    locus: Spec § 5.3 Undefined references, Task 4.4
+    evidence: >-
+      `renderConditionals` in `src/lib/template/render.ts:38` preserves a leading UTF-8 BOM.
+      The probe rendered a BOM-prefixed opening fence whose closing line and reference definition were conditional.
+      The GFM parser used by `src/scripts/audit-links.ts:51` read the rendered output as one code block and the
+      shipped hook passed. Prepending the synthetic definition displaced the BOM from the start of the document.
+      The new parse produced a `linkReference` from text inside the fence. Inserting the definition after the BOM
+      preserved the fence.
+    rationale: >-
+      The second parse can create a reference that the actual installed Markdown never renders. The placement
+      rule needs to preserve the leading BOM when injecting definitions.
+    fails: Behavioral grounding and new failure in placeholder placement.
+
+  - title: The code-span acceptance test still allows a repair that leaves two different labels
+    severity: major
+    locus: Task 4.4 code-span acceptance case at lines 452–453, Spec § 9
+    evidence: >-
+      The spec now requires identical plain labels, and Task 4.4 applies that rule to its token fixture.
+      The separate code-span fixture still says different labels pass once written without backticks.
+      The probe showed that `sanitize` and `validate_file` in `validate-links.sh:98` and `:262` accepted
+      the code-span labels `setup` and `guide`. Removing the backticks left an undefined reference in the hook
+      and plain text in the GFM parse. Matching plain labels passed both.
+    rationale: >-
+      The acceptance case still prescribes a change that can leave the original reference broken.
+      It needs the same matching-label condition as the diagnostic and token fixture.
+    fails: Closure and propagation to the executable acceptance case.
+
+  - title: The hash variants still miss a checkout that normalizes a mixed-ending render
+    severity: major
+    locus: Spec § 8.1 and Testing, Task 5.1
+    evidence: >-
+      The probe passed a project name containing an internal CRLF through `InitCommandInputSchema` and
+      `buildTokenMap`, then rendered the shipped `reference/PROJECT-PRD.template.md`. The rendered Markdown
+      contained both LF and CRLF. After `buildManifestFiles` recorded the render hash, Git checked out the
+      committed copy as LF under `text=auto` and `core.autocrlf=input`. None of the three proposed hashes
+      matched. The probe also reproduced mixed endings with `renderConfigOverrides` on a CRLF YAML fixture.
+    rationale: >-
+      The reverse conversion works for a uniformly CRLF render. The revised contract also promises takeover
+      after checkout conversion generally, but a normalized copy cannot recover the original mix from its hash.
+      The rule and its tests need to state which legacy conversions can be verified.
+    fails: Behavioral grounding and compatibility completeness.
+
+  - title: The hold reports still prescribe migration for cases with different outcomes
+    severity: major
+    locus: Spec Non-Goals, §§ 8.1 and 8.4, Task 5.3 goal and report bullet
+    evidence: >-
+      The task goal and spec Non-Goals still prescribe a migration for held files generally, while the revised
+      report has a convergence exception. The report also says every other hold is because the copy differs.
+      Task 5.1 holds missing copies and entries with no hash. The probe used `applyChangePlan` to install a
+      Scaffolded file with no `pristine_hash` and verified that its copy exactly matched the render.
+      For a converging Configurable merge, the probe confirmed that `findUncommittedPaths` sees the rewritten
+      manifest until the update is committed. `refuseUnsafePlanWrites` always checks that manifest.
+    rationale: >-
+      A missing hash does not establish an edit, and a missing copy has no bytes to compare. The report needs
+      to describe the actual reason for the hold, carry the convergence exception into the goal and Non-Goals,
+      and make the next takeover conditional on clearing the existing write preflight.
+    fails: Closure, propagation, and behavioral grounding of the report.
+
+  - title: Moving a source out of the package can leave its literal claim failing coverage
+    severity: minor
+    locus: Spec § 9 placement, unprefixed-skill and npm-omission remedies, Tasks 4.1.a and 4.1.b
+    evidence: >-
+      The revised diagnostics tell the reader to move the source out of `arc/`. With a dedicated literal claim,
+      this leaves a target with no matching source, which § 4 item 4 and Task 4.1.a expressly refuse. Renaming
+      the file or skill directory likewise leaves the old literal target unmatched unless the claim is updated.
+    rationale: >-
+      The recovery instructions need to include removing or retargeting the affected claim when the source moves.
+    fails: Closure and completeness of the advertised passing remedy.
+
+withstood:
+  - Prepending the placeholder recovered the wrapped reference above an ordinary unclosed fence, where appending it left the reference unresolved.
+  - The permission probe used the additions and skips from `applyChangePlan`. The newly added `.sh` reached mode `0755`, and the carried-forward `.sh` retained `0644`.
+  - Spec § 2.3 now states both resolver decisions from the tasks. The shipped Markdown authority classified the currently unclaimed `branch-format.md` as Framework and routed it as `format-direct`.
+  - The notes now name the package neutrality gate. The shipped pre-commit hook invokes it, and `validateFiles` refused a schema-valid method missing its `.override` section.
+
+verdict: "Andrew, the fold-scope fix check of the kept task list, spec, and notes against ad454f95b3cb02c83942576669e7c87b3cfe2f62 found six major findings and one minor finding. Independent runner. No author-side session files loaded."
+```
