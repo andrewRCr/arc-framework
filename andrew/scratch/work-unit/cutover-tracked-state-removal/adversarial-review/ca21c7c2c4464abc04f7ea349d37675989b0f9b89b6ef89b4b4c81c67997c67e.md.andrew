@@ -1,0 +1,96 @@
+findings:
+  - title: The prescribed flag command leaves skip-worktree set
+    severity: critical
+    locus: Spec § 2.7, task 2.1.b, and notes § Task generation
+    evidence: >-
+      In a disposable Git repository, task 2.1.b's exact `git update-index --no-skip-worktree
+      --no-assume-unchanged -- <path>` command cleared assume-unchanged and left skip-worktree set.
+      `git ls-files -v` still showed `S`, and the pending edit appeared in neither `git status` nor
+      the saved patch. `git rm -r --ignore-unmatch` skipped the file. Keeping it blocked the base
+      merge. Removing it during the residual-file cleanup let the merge succeed with the edit
+      absent from both the worktree and the backup. Separate flag-clear commands exposed the edit.
+    rationale: >-
+      The recovery can still lose unsaved bytes. The assume-unchanged-only acceptance case can pass
+      while skip-worktree remains broken. Verify that both flags are clear before saving and exercise
+      both flags in the recovery test.
+    fails: Closure, behavioral grounding, and new failure.
+
+  - title: The first merge can overwrite an ignored file before the recovery saves it
+    severity: critical
+    locus: Spec § 2.7 and task 2.1.b live-branch recovery order
+    evidence: >-
+      Both records merge host-only commits before copying ignored files. In a disposable repository,
+      `.arc/active/local-note.md` held an ignored local edit and the host-only commit tracked a
+      different version at the same path. Plain `git merge origin/work` fast-forwarded, overwrote the
+      local file, and made it disappear from the ignored-file listing. The prescribed patch contained
+      only the host version. In a second fixture, a staged state edit blocked a divergent host merge
+      even though the host commit changed a different path.
+    rationale: >-
+      The save runs after an operation that can destroy the bytes it promises to preserve or refuse
+      until the pending edit is handled. Preserve pending tracked state and ignored or untracked
+      files before integrating host commits, then save the committed branch delta for replay.
+    fails: Closure, behavioral grounding, and new failure.
+
+  - title: The recovery can reach marker binding without acquiring the stored work unit
+    severity: major
+    locus: Spec § 2.7 and task 2.1.b unbound-checkout recovery and acceptance case
+    evidence: >-
+      `trackedStateRefusal` in `packages/arc-framework/src/lib/store/selection.ts` sends the
+      no-local-import route through `git fetch origin` and the shared recovery steps once the base
+      tree is clear. In a disposable ordinary clone, that fetch acquired code refs and left the
+      published `refs/arc/*` absent locally. `runStoreMaterialize` calls `readWorkUnit` before it
+      binds a marker, and `readRefTips` in `lib/store/ref/batch-read.ts` lists state refs locally.
+      The existing `store-unbound-entry.test.ts` binding case supplies an already-populated store.
+      Task 2.1.b's new case can use that same starting condition and pass.
+    rationale: >-
+      A stale clone can clear the tracked-tree guard and still have no work unit to bind or replay
+      into. Include state acquisition when the store is absent locally, and make the acceptance case
+      exercise an unbound marker and verify the wanted edit in the store before the successful retry.
+    fails: Closure, propagation and completeness, and new failure.
+
+  - title: A non-shallow census can still omit the original parent history
+    severity: major
+    locus: Spec § 2.9 and Success Criterion 6, tasks 1.1.c and 5.6
+    evidence: >-
+      A disposable full exact-ref fetch held two commits, with
+      `example/scratch/a/.internal.example` present only in the older tree. After adding a local
+      `git replace --graft` for the tip, the ref still resolved to the advertised object ID and
+      `git rev-parse --is-shallow-repository` still printed `false`. The ordinary history and tree
+      commands succeeded and omitted the older key. Running with `--no-replace-objects` exposed it.
+      The existing exact-object read in `packages/arc-framework/src/scripts/cutover-window/read-rule.ts`
+      already passes that option to `ls-tree`.
+    rationale: >-
+      The new check catches shallow history, while the census still accepts a locally rewritten
+      view of the parent graph. Walk the original objects with replacement and graft overlays
+      excluded, or report the scan as incomplete.
+    fails: Behavioral grounding and propagation and completeness.
+
+  - title: Task 5.5 still describes its preliminary inventory as the deletion list
+    severity: minor
+    locus: Tasks 5.5 and 5.6
+    evidence: >-
+      Task 5.5 says task 5.6 removes exactly the items it listed. Task 5.6 now deletes from the
+      refreshed approval-time list. A disposable linked worktree reproduced the difference by
+      writing the two repository-local keys used by `configureRoadmapConflictRemedy` in
+      `packages/arc-framework/src/lib/setup.ts` after the initial inventory.
+    rationale: >-
+      The tasks name different inventories as the basis for deletion when the residue changes.
+      Describe 5.5's list as preliminary and make the approval-time list authoritative in both tasks.
+    fails: Propagation and completeness.
+
+  - title: The fix-check notes point to the wrong activation section
+    severity: minor
+    locus: Notes § Task generation, fix-check entry
+    evidence: >-
+      The added note points to § 1 for the `arc activate --task` row. The row is in spec § 2.1,
+      and task 3.6.a also points to § 2.1.
+    rationale: >-
+      The wrong section reference obscures where the activation correction landed.
+    fails: Propagation and completeness.
+
+withstood:
+  - The shared 2.1.a–b commit places the window script deletion, the refusal rewrite, and the affected assertions together. The task loop supports reviewing the pair as one atomic batch.
+  - The approval-time inventory and the full post-removal inventory exposed driver keys written by a linked worktree after an earlier empty listing.
+  - The activation workflow in both copies already omits the first-task input. The two quick references still carry it, matching the corrected spec row and task 3.6.a.
+
+verdict: Independent fold check at 37a9701d4f. The recovery and census defects leave the task list, spec, and notes unready to save and activate.
