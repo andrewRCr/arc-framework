@@ -29,7 +29,6 @@ documentation.
 - [ROADMAP](#roadmap)
 - [Discovered Work During a WU](#discovered-work-during-a-wu)
 - [Branch Protection Modes](#branch-protection-modes)
-- [Auto-Merge Lane](#auto-merge-lane)
 - [Errand Work Class](#errand-work-class)
 - [Directory Structure](#directory-structure)
 - [Team Coordination](#team-coordination) _(→ dedicated strategy)_
@@ -1085,11 +1084,9 @@ read for a fast offline view; the ready slice is unaffected.
 
 ## Discovered Work During a WU
 
-Unplanned work that surfaces during a WU — inline fixes, atomic tasks, larger out-of-WU concerns —
-routes per [DEV-RULES.ARC][dev-rules-arc] § Discovered Work Routing (inline / errand / capture). The
-concern-identity (not file-identity) anti-rider test and the cheapness of deferring a capture to
-`USER-INBOX` both live there; see [§ Auto-Merge Lane](#auto-merge-lane) below for how a housekeep
-drain packages the resulting PRs.
+Unplanned work that surfaces during a WU — inline fixes, atomic tasks, larger out-of-WU concerns — routes per
+[DEV-RULES.ARC][dev-rules-arc] § Discovered Work Routing (inline / errand / capture). That section defines the
+concern-identity anti-rider test and explains how to defer a concern by capturing it in the personal inbox.
 
 ---
 
@@ -1127,134 +1124,6 @@ go directly to the base branch as documented exceptions:
 ### Fully Protected
 
 All changes require branches and PR review. No direct base branch commits.
-
----
-
-## Auto-Merge Lane
-
-Under full protection every change ships through a branch and PR — including the planning-path Errands that
-groom `backlog/` and `active/` artifacts. Most of that grooming is low-risk and high-frequency, so the
-mandatory merge-wait is pure friction. The auto-merge lane removes it for a classified set of low-risk paths
-while holding every higher-stakes change in the reviewed lane. It is meaningful only under
-`branch.protection: full`; under partial protection a planning-path Errand is already a direct base-branch
-commit with no merge-wait (see [§ Branch Protection Modes](#branch-protection-modes)).
-
-ARC owns the **classification and a recommended recipe, not enforcement** — the host (GitHub branch
-protection, GitLab merge-request approvals, …) applies the gate. The classification is host-agnostic; a
-concrete GitHub-flavored recipe ships in [`reference/templates/arc/merge-gate/`][merge-gate-templates].
-
-### Path classification
-
-Two lanes, by what the PR touches — classified by artifact **prefix**, not by directory:
-
-- **Auto-merge lane** — per-WU and per-cohort planning content: the movable artifacts `draft-*`, `tasks-*`,
-  `meta-*`, `notes-*`, `research-*`, and `analysis-*`, and the `cohort-*` coordination record, under `active/` or
-  `backlog/`, plus the generated `backlog/ROADMAP.md`, so regenerating readiness does not force a planning change
-  onto the reviewed lane. Merges automatically once required checks pass; no human review required.
-- **Reviewed lane** — everything else. Explicitly: **design-authority** artifacts (`spec-*`, `prd-*`); the
-  **constitutional** surfaces — rules (`DEV-RULES.*`), ADRs (`reference/adr/**`), strategies
-  (`reference/strategies/**`); the **shared project surfaces** — the shared backlog inboxes (a hand-edit to one is
-  reviewed; the between-WUs drain's own disciplined flush is the carve-out below) and a work unit's transition
-  record, which classifies as planning for CI job selection but stays owner-reviewed as authoritative history; any
-  other artifact kind; and all code. Always requires owner review before merge.
-
-**A PR that touches any reviewed-lane path is reviewed-lane as a whole** · `[invariant]` — the lanes never split a
-single PR. Keep grooming PRs path-pure to stay on the auto-merge lane.
-
-The lane classifies by **content type, not concurrency**: it decides whether a change needs a human to read it,
-not whether two branches edit the same artifact at once. Concurrent edits to a shared record — a multi-owner
-coordination doc, say — are a separate axis; gate those with the project's concurrent-work discipline, not this
-lane.
-
-**Orthogonal to the wrapper.** This lane is a **blast-radius** axis — durable surfaces (code, rules, strategies,
-methods, workflows) vs. movable planning artifacts (`draft-*`, `meta-*`, `tasks-*`, stubs, buffers, `ROADMAP`, the
-inboxes) — entirely **independent of the Errand-vs-WU wrapper** ([§ Class Model](#class-model) boundary test #1).
-The wrapper gate (spec-worthiness) does not carry review eligibility; the two axes cross. A determinate dev-rule
-correction is an _Errand_ (below both intrinsic floors) that nonetheless **rides the reviewed lane** because it
-touches a constitutional surface; a `tasks-*` grooming pass is auto-merge-lane whether it is an Errand or a WU's
-own planning increment. Under partial protection there is no review lane for Errands at all — the axis is a
-full-protection concern (see [§ Branch Protection Modes](#branch-protection-modes)).
-
-### The housekeep drain
-
-A between-WUs `arc-housekeep` drain flushes captured work to its homes — routing inbox entries to their stubs,
-scaffolding provisional stubs, flushing homeless items to the shared inbox. Under full protection each such
-write ships as a PR, so the drain follows a packaging discipline.
-
-The drain is **gated and phased** — it classifies with no writes, **stops at a confirmation interlock** for the
-full routing plan, then routes — so the packaging below is decided against a confirmed plan, never mid-write. It
-closes on **no un-triaged entries**: every entry routed, dismissed, flushed, dispatched as an errand, or
-explicitly _retained_ (a per-entry escape-hatch, never the default). The phased steps live in `drain-inbox.md`.
-
-**One PR per lane.** A drain produces _one PR per lane_ — not one per sweep, nor one per destination; lanes
-never mix in a single PR. What bounds a PR is _concern-coherence_, not file or destination count. A
-planning-artifact routing sweep is one coherent concern — "route these entries to their homes," certifiable by
-a reviewer of uniform competence — so it batches into one auto-merge PR. A code-execution errand is one concern
-and takes its own PR (1:1; "one concern" may still span many files). Distinct concerns never share a PR: two
-that happen to touch the same file are still two PRs, sequenced (rebase the second on the first), not merged —
-batching them to dodge a rebase is the rider anti-pattern. This is the concern-identity-not-file-identity rule
-of [DEV-RULES.ARC][dev-rules-arc] § Discovered Work Routing applied to packaging; see it for the rule itself. A freshly
-scaffolded _provisional_ stub auto-merges — it is `meta-*`/`draft-*` under `backlog/` with no design authority.
-When a routing sweep is large enough that one auto-merge PR would exceed a reviewer's reach, split it by
-concern-coherence into multiple same-lane PRs — the split plan surfaces at the drain's confirmation interlock.
-Under partial protection, where routing writes are direct base commits rather than PRs, the split becomes
-coherent commit boundaries.
-
-**The review threshold.** The prefix split above is the fast path; the principle beneath it is a four-condition
-threshold. A planning-artifact change needs review iff it (1) touches a **foreign owner's** artifact, in any
-state; (2) carries **design authority** (`spec-*`/`prd-*`); (3) hits a **constitutional** surface (rules, ADRs,
-strategies); or (4) is an **unverifiable hand-edit of a derived surface**. Otherwise it auto-merges. Conditions
-2–4 are why the reviewed-lane prefixes are what they are; condition 1 is the one a prefix can't see — a `draft-*`
-or `tasks-*` that would auto-merge by prefix is reviewed-lane when its owner is not the author. Condition 4 is a
-_sunset_ trigger: a hand-edit of a rendered surface (`ROADMAP`, and any other source-derived doc) is
-unverifiable only while that surface is hand-maintained; once a renderer produces it with a verify-against-source
-check, the derivation is verifiable and the change auto-merges. The same sunset applies to every derived surface
-as its renderer lands.
-
-**Carve-out.** The drain's own mechanical writes — flushing homeless items to the shared inbox, and a
-disciplined `ROADMAP` regen — auto-merge despite touching shared or derived surfaces: they trip none of the four
-conditions (no foreign owner, no design authority, not constitutional; the ceremony's own discipline and a
-regen-matches-source check stand in for condition 4).
-
-**Foreign edits beyond the in-flight gate.** Condition 1 classifies a foreign-owned artifact as reviewed in any
-state, but the mechanism below catches a foreign edit only while its PR is _in flight_ — the code-owners gate and
-the advisory bot both key on an open PR. Gating a _dormant_ foreign edit — one already merged, or written
-directly to the base branch — is a stewardship question for the project's concurrent-work discipline, not this
-lane: whether it warrants a hard gate or only a notification, and at what granularity, is settled there.
-
-### The mechanism (host-agnostic)
-
-Three conditions compose the lane on any host:
-
-1. A **stable required status check present on every PR** — call it `ci-ok`, since it asserts only that required
-   CI passed, not that the PR may merge. It runs unconditionally, so branch protection always has a check to wait
-   on. This is why the recipe uses a conditional status job and **not** a path-ignored CI workflow: a required
-   check that is path-filtered away never reports, stays _Pending_, and blocks the merge indefinitely.
-2. **Owner review required for reviewed-lane paths only** — a code-owners mapping that names owners for the
-   constitutional surfaces and leaves auto-merge-lane paths unowned, so only reviewed-lane PRs require approval.
-3. **Native auto-merge enabled** — the PR merges itself the moment its required conditions are satisfied
-   (checks green, plus owner review where the lane demands it).
-
-On an armed auto-merge-lane PR, condition 1 reports green and condition 2 demands nothing, so it merges
-unattended; a reviewed-lane PR additionally waits on owner approval. Hosts without these primitives fall back to
-the classification as doctrine plus manual review discipline.
-
-Code-owners patterns are a path-ownership approximation: they cannot express the canonical filename grammar,
-rename/copy identity, or Git type/mode changes. ARC-managed workflows therefore rerun the canonical exact-base/head
-classifier immediately before arming native auto-merge and permit arming only on literal `planning`.
-**Escalation is one-directional** · `[invariant]` — a confidently recognized human-only review condition may move
-that result to reviewed, never the reverse. That classifier gate plus the integration interlock is procedural
-enforcement — never infer merge safety from agent-layer discipline alone. Optional draft-state lock
-(`merge.lock: draft`) is a separate per-PR structural hold on host mergeability; the classifier decision and the
-integration interlock remain the arming and merge authorities.
-
-**Solo repositories.** Condition 2 is a two-party primitive — a sole maintainer cannot approve their own PR, so
-requiring code-owner review would block every reviewed-lane PR. A solo repo instead requires only the stable
-check (condition 1) plus pull requests, and enforces the reviewed lane by _not_ arming auto-merge on those PRs
-— a deliberate manual merge rather than a review gate. CODEOWNERS still documents the boundary and becomes a
-live gate the moment a second contributor can review. An agent code-review bot (CodeRabbit, etc.) composes as
-an advisory reviewer on the reviewed lane — keep its check non-required so it doesn't gate the auto-merge lane;
-for a solo maintainer it stands in for the missing second pair of eyes.
 
 ---
 
@@ -1439,5 +1308,4 @@ installs, routing and promotion flow, inbox routing, and scaling guidance.
 [commit-footer-method]: ../../../system/methods/commit-footer.md
 [commit-format-method]: ../../../system/methods/commit-format.md
 [cb-spec]: https://conventional-branch.github.io/
-[merge-gate-templates]: ../../templates/arc/merge-gate/README.md
 [route-discovered-work]: ../../../system/methods/route-discovered-work.md

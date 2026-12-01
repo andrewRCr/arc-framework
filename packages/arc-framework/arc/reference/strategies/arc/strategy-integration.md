@@ -111,6 +111,16 @@ evidence is head-bound unless the host proves stronger currency: before merge, t
 the integration evidence; after merge, base CI is the backstop and should run the same legs that gate a change request.
 A project that omits those base legs knowingly accepts the resulting coverage gap.
 
+## Draft-State Merge Lock
+
+Set `merge.lock: draft` in project config to enable the lock. The default is `none`. With the lock enabled, the
+creation procedure opens work-unit pull requests locked (draft), installing a per-pull-request structural hold on host
+mergeability. The lock releases only at the lifecycle-ready exact-head interlock.
+
+Use `arc merge lock resolve` to determine how a pull request should open, `arc merge lock hold` to lock an open pull
+request at its exact head, and `arc merge lock release` to unlock it after the lifecycle-readiness check at that head.
+The integration interlock remains the merge authority. Never infer merge safety from agent-layer discipline alone.
+
 ## Post-Landing Hand-Back
 
 After the terminal merge, integration hands control back in a fixed order:

@@ -11,8 +11,7 @@ audience: collaborative (human and agent)
 - Onboarding — offered from `01_verify-and-configure.md` § Optional, surfaced only under `branch.protection: full`.
 
 The lane lets planning/backlog grooming PRs merge unattended while constitutional docs and code stay reviewed.
-See [strategy-work-organization § Auto-Merge Lane][doctrine] for the doctrine and
-[`reference/templates/arc/merge-gate/`][templates] for the recipe this workflow applies.
+See [`reference/templates/arc/merge-gate/`][templates] for the recipe this workflow applies.
 
 **GitHub-flavored.** The doctrine is host-agnostic, but this workflow drives GitHub via `gh`. On other hosts,
 apply the three conditions by hand — see [§ Other Hosts](#other-hosts).
@@ -146,8 +145,6 @@ conditions with that host's primitives:
 2. owner review required for reviewed-lane paths only (the host's code-owners equivalent);
 3. native auto-merge (the host's merge-when-ready setting).
 
-See [strategy-work-organization § Auto-Merge Lane][doctrine] for the host-agnostic framing.
-
 ## Next Step
 
 - **Standalone:** open a test PR per [§ Step 5](#step-5-verify) to confirm the lane.
@@ -155,5 +152,4 @@ See [strategy-work-organization § Auto-Merge Lane][doctrine] for the host-agnos
 
 ---
 
-[doctrine]: ../../../../reference/strategies/arc/strategy-work-organization.md#auto-merge-lane
 [templates]: ../../../../reference/templates/arc/merge-gate/README.md

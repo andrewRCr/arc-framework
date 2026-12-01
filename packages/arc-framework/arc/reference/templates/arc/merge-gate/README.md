@@ -1,8 +1,7 @@
 # Merge-Gate Recipe (GitHub)
 
 Copy-ready recipe for the **auto-merge lane**: planning and backlog grooming auto-merges once checks pass,
-while constitutional docs (rules, ADRs, strategies) and all code stay in the reviewed lane. See
-[strategy-work-organization.md § Auto-Merge Lane][doctrine] for the doctrine these files implement.
+while constitutional docs (rules, ADRs, strategies) and all code stay in the reviewed lane.
 
 This recipe is **GitHub-flavored**. The doctrine is host-agnostic — other hosts adapt the same three
 conditions (a stable required check, owner review on reviewed-lane paths only, and native auto-merge) using
@@ -134,5 +133,4 @@ four steps.
 
 ---
 
-[doctrine]: ../../../strategies/arc/strategy-work-organization.md#auto-merge-lane
 [setup-workflow]: ../../../../system/workflows/arc/supplemental/setup-merge-gate.md

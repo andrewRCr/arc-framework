@@ -713,9 +713,8 @@ Interpret a self-teardown result explicitly:
 An outside re-run may physically remove only a clean stamped husk whose live `HEAD` still equals its stamp. A dirty
 or moved-`HEAD` husk is refused. The no-argument sweep refuses to run from inside a husk.
 
-Then run the [same-session finalize pass][session-handoff-finalize] as an opportunistic early catch — a no-op
-unless this session opened another PR that has merged outside an attended ceremony (a concurrent WU, or this one
-on the auto-merge lane).
+Then run the [same-session finalize pass][session-handoff-finalize] to catch any other PR this session opened that
+merged outside an attended ceremony. The pass is a no-op when there are no candidates.
 
 ---
 
