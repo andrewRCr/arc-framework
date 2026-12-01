@@ -79,9 +79,9 @@ as well as internal; **"errand"** stays and names both the thing and the process
 
 **Existing uses of the new terms come first.** "Work item" already appears about 1,000 times in source and shipped
 prose, sometimes in a generic sense ("wrap up the current work item" in `session-loop.md`, "Complete the current work
-item" in `DEV-RULES.ARC` § Context quality), and "design units" once, for the pieces of a source document a decomposition cut allocates
-(`decompose-work-unit.md`). The sweep inventories both before substituting and rewords each use that would otherwise
-read as the new term.
+item" in `DEV-RULES.ARC` § Context quality), and "design units" once, for the pieces of a source document a
+decomposition cut allocates (`decompose-work-unit.md`). The sweep inventories both before substituting and rewords
+each use that would otherwise read as the new term.
 
 **Reach** (Owner, 2026-12-01: option (b), beyond prose):
 
