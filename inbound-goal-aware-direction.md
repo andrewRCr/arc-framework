@@ -139,3 +139,19 @@
 
 - _Captured during:_ `seam-status-roadmap` draft-design close, 2026-10-16.
 
+### `[ ]` **Re-point two coordination notes from `naming-conventions` to their new owners**
+- _Shapes:_ `` § Dependencies / Coordination's `naming-conventions` bullet, and the target Owner field note. ``
+- _Created:_ `2026-12-01`
+- _Id:_ `c2bc1569`
+
+- _Observation:_ `naming-conventions`' draft-design pass (2026-12-01) moved two concerns this draft still assigns to it.
+  The standardized short-name field, with its collision guard and resolver, now belongs to `roadmap-tooling` (its
+  inbound entry `1fbdde6f`). The `Owner` → `DRI` evaluation now belongs to `prose-conventions` (its inbound entry
+  `5ca48309`). `VECTOR.{PROJECT,USER}` joining the `TYPE.QUALIFIER` family and explorer sort as a naming criterion stay
+  with `naming-conventions`.
+
+- _Approach:_ update the `naming-conventions` bullet in § Dependencies / Coordination and the note on the target's
+  `Owner` field (§ `VECTOR.PROJECT`) at this unit's next planning pass.
+
+- _Captured during:_ `naming-conventions` draft-design, design review pass 1.
+
