@@ -286,6 +286,16 @@ installed location, and `arc store migrate --to <remote-or-url>` moves existing 
 `handlers/sync-state-leg.ts` publishes personal state with project state on `arc sync` when a state push remote is
 designated. A local-only store skips the state push.
 
+ARC fetches state at fewer points than the September 29 amendment to item 2 lists. Session-init fetches when
+`session.remote_sync` is on (`probeStoreUserPull` in `lib/session-init/store-user-pull.ts`), and `arc sync` fetches
+before it publishes (`runStateLeg`). Handoff fetches only through `arc sync`, which the handoff workflow runs under its
+sync interlock; `arc handoff write` maintains the local store and fetches nothing. `arc init` fetches a designated state
+remote, `arc join` fetches the joining person's state (`pullJoinStore` in `handlers/join.ts`), and opening an Errand
+from an inbox entry or promoting one fetches first (`prepareHandlerErrandAdoption` in
+`handlers/errand-entry-storage.ts`, `promoteStoreErrandAtRuntime` in `lib/errand/promote-store-runtime.ts`). A history
+read that lacks a ref's objects fetches that ref alone (`readStateHistory` in `lib/handoff/state-history.ts`). Lifecycle
+transitions fetch nothing. The code remote's configuration still carries no state refspec.
+
 Item 3's split leaves integration checkpoints machine-local. `integrationCheckpointLocation` in
 `scripts/integration/checkpoint-store.ts` keeps integration checkpoints in the primary checkout's identity directory,
 under `.internal/integration-checkpoints/<work-item-uid>/`. Work-unit artifacts follow their stored placement through
