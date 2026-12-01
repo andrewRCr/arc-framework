@@ -443,3 +443,9 @@ None. What the landed head changes is settled by § 9, and a marked sentence tha
 
 - **A1** — 2026-12-01 — task: eight rewritten passages and one lane citation the inventory re-run found read true.
   _Supersedes:_ none. _Trigger:_ 5.5 segment. _Work:_ 3.R. _Revalidated:_ 5.5.
+- **A2** — 2026-12-01 — task: six shipped passages the verification review found false or pointing nowhere read true.
+  _Supersedes:_ none. _Trigger:_ 6.1 terminal. _Work:_ 3.R2. _Revalidated:_ pending → 6.1.
+- **A3** — 2026-12-01 — task: the ADR records of fetch timing, Errand close, and planning start read true of the code.
+  _Supersedes:_ none. _Trigger:_ 6.1 terminal. _Work:_ 4.R. _Revalidated:_ pending → 6.1.
+- **A4** — 2026-12-01 — task: historical citations pin the cited version, and the landing saves re-check and witness.
+  _Supersedes:_ none. _Trigger:_ 6.1 terminal. _Work:_ 5.R. _Revalidated:_ pending → 6.1.
