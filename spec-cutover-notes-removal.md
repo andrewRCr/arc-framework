@@ -94,8 +94,8 @@ _Editable in place until activation, then frozen; changes after that append: `Am
   `readLiveRemoteHeads`. A separate change, `cutover-in-repo-removal`, removes them with the in-repo implementation.
 - **Strategy and ADR rewrites** stay with the change that rewrites ARC's documentation to the store model,
   `cutover-documentation`. That covers the notes prose in the shipped strategies and the ADRs, `arc join`'s notes
-  message, `strategy-user-notes-concurrency.md`, and `TECHNICAL-OVERVIEW.md` § Cross-Machine User State. This change
-  removes only the references to the surfaces it removes (§ 1).
+  message, and `TECHNICAL-OVERVIEW.md` § Cross-Machine User State. This change removes only the references to the
+  surfaces it removes (§ 1), and cuts the project-internal notes-concurrency strategy to the notes lock (D6). (A1)
 - **Replacing or renaming the notes lock, and renaming `lib/user-sync/`** (D3, D7).
 - **What the flip itself changes** (§ Introduction) is not redone here: the notes ref's move aside, the agenda's notes
   module and in-place materialize, and `arc sync`'s help.
@@ -441,6 +441,11 @@ The references to each removed surface go, under § 1's rule. Known members:
 
 D5's changelog entry carries the notice.
 
+#### 2.12 The notes-concurrency strategy (D6)
+
+`strategy-user-notes-concurrency.md` keeps only the notes lock's disciplines: when a mutator takes the lock, how a stale
+holder is broken, and that break's residual. Its `STRATEGY-INDEX.md` entry names only the notes lock. (A1)
+
 ### 3. Survivors
 
 These stay, with their behavior unchanged:
@@ -687,10 +692,13 @@ Settled 2026-11-17 unless marked otherwise.
   "Unknown key: '<key>' (possible typo?)" (`commands/config/validate.ts`). So `migrateUserSyncPush` and
   `translateLegacyNotesPushValue` go, with no stripping step to replace them. _ADR:_ `none`, tactical: a release-note
   convention.
-- **D6. References follow § 1's rule.** The strategy that governs user-notes concurrency
-  (`strategy-user-notes-concurrency.md`) is project-internal. It still governs the notes lock D3 keeps, through its lock
-  and stale-break disciplines, so it stays live doctrine. This change edits only the references in it to the surfaces it
-  removes, and leaves its rewrite to the documentation rewrite (§ Non-Goals). _ADR:_ `none`, tactical.
+- **D6. References follow § 1's rule, and this change cuts the notes-concurrency strategy to the notes lock (A1).** The
+  strategy that governs user-notes concurrency (`strategy-user-notes-concurrency.md`) is project-internal. After this
+  change nothing writes the notes ref, the sync-state file or ref, the partial-push markers, or the temporary refs it
+  governs. What remains is the notes lock D3 keeps: the file `getNotesLockPath` (`lib/user-sync/notes-lock.ts`) locates,
+  taken through `acquireAdvisoryLock` or `withAdvisoryLock` (`lib/advisory-lock.ts`) with its stale-break lock, and the
+  mutators that take it. So this change cuts the strategy, with its `STRATEGY-INDEX.md` entry, to that lock's
+  disciplines (§ 2.12). The strategy retires only when the lock leaves (D3). _ADR:_ `none`, tactical.
 - **D7. Survivors stay where they are.**
     - **Nothing moves** except D4's callers and `arc rename`'s workspace move (D1). The survivors keep their modules,
       and `lib/user-sync/` keeps its name. The Git failure-text predicates and `resolveGitCommonDir` already sit outside
@@ -812,6 +820,8 @@ At this change's verified head, with `main` merged in:
    the dormant code § Non-Goals keeps, and the shared pieces § 4 keeps for their last caller.
 10. Once § 5's step has run, no clone of the owner's holds a notes-era ref in any namespace, a notes-era machine-local
     file, or the `arc.notesPush` setting, and `git ls-remote origin` lists no notes-era ref (§ 5).
+11. `strategy-user-notes-concurrency.md` and its `STRATEGY-INDEX.md` entry govern only the notes lock, and the strategy
+    names no surface this change removes (A1).
 
 ## Open Questions
 
@@ -827,6 +837,7 @@ At the same point the Owner reads whether the edge to the tracked-state removal 
 
 ## Amendments
 
-[none]
+- **A1** — 2026-12-01 — design: this change cuts `strategy-user-notes-concurrency.md` and its index row to the lock.
+  _Supersedes:_ § Non-Goals ¶4, § 8 D6. _Trigger:_ door. _Work:_ none. _Revalidated:_ pending → verify-work-unit.
 
 ---
