@@ -57,17 +57,23 @@ _Editable in place until activation, then frozen; changes after that append: `Am
     - the schema IDs `current-wu-reconcile` and `session-work-unit-state`, and JSON values such as `release-work-unit`;
     - `arc review status --work-unit`, whose exact command text stored integration boundaries validate
       (`ContinueHostedReviewActionSchema` in `scripts/review-gate/policy/integration-boundary-locus-shared.ts`);
+    - the stored personal-layout key `scratch/work-unit/<slug>/`, and so the laid scratch folder of that name;
+    - the verb label `wu-reconcile` that lifecycle writes record in store history;
     - every literal with no whitespace that code compares: kind discriminants such as `work-unit-artifact`, refusal
-      and error codes such as `work-unit-name-taken`, and flags.
+      and error codes such as `work-unit-name-taken`, command-input schema keys such as `option.work-unit`, and
+      flags.
 - **Why they wait.** Renaming those names would need a rewrite of open records that no verb performs. A hand edit of
   `Current Workflow` is refused (`checkMetaVerbOwnedField`), and this unit is itself at `integrate-work-unit` when it
   lands. The inbox section has a second reason. Every checkout's build writes the one shared personal inbox record, so
   a checkout on an older build would keep filing captures under `## Work Unit` after landing. The renamed parsers
   (`destinationSection`, `appendEntry`, `splitEntryList`) would not list those captures, and a past version read under
   the new grammar would lose its entries.
-- **Internal-dev prose:**
+- **Internal-dev prose and tooling:**
     - ADR bodies, project strategies, this repository's own filled-in configurable files, and backlog and active
       records keep their wording. Only a renamed path or name they cite is updated, so it still resolves (§ 7).
+    - Unshipped tooling and its documentation keep their wording on the same terms: `scripts/`,
+      `packages/arc-framework/eslint/`, `eslint.config.js`, `eslint-suppressions.json`, the `tsconfig.shard-*.json`
+      files, `.github/CODEOWNERS`, and the READMEs under `packages/arc-framework/src/`.
     - Archived records under `.arc/completed/` and the dated analyses and research under `reference/supplemental/`
       keep their text, citations included. They record what was true when they were written.
     - ADR file names stay.
@@ -128,11 +134,18 @@ The CLI's existing "work item" text (69 source lines) already means the family.
 ### 2. What renames
 
 **2.1 CLI help and output.** Every string or template literal in `packages/arc-framework/src/` (outside
-`__tests__/`) that contains whitespace and an old term is visible text. That is 746 literals on about 730 lines in
-255 files. They cover help and option text, log and prompt output, error and refusal messages, remedy text, and schema
-descriptions. Each follows § 1, except the stored command text and section names § Non-Goals keeps. A literal with no
-whitespace is a code, kind, flag, key or path: it stays unless it is a laid path or file name § 2.4 renames. The
-leftover-term check scans literals the same way (§ 10).
+`__tests__/`) that contains whitespace and an old term is visible text. A template literal is judged on its whole
+text. That is 738 literals on 729 lines in 254 files. They cover help and option text, log and prompt output, error and
+refusal messages, remedy text, and schema descriptions. Each follows § 1, except the stored command text and section
+names § Non-Goals keeps.
+
+A literal with no whitespace (712 of them) is a kind, code, schema key, flag, stored key, module path or file path.
+It stays, with two exceptions:
+
+- a shipped or laid path or file name that § 2.3, § 2.4 or § 3 renames;
+- the CLI group's command token `wu` (§ 2.2).
+
+The leftover-term check scans literals the same way (§ 10).
 
 **2.2 CLI group.**
 
@@ -327,6 +340,10 @@ holds every old file back as ownerless and withheld until someone deletes it.
   expected ones. That checkout refreshes itself on its own next command, so no checkout is rebuilt from no index or has
   files withheld for this reason.
 
+The other readers of `projectedUnder` read only its view, identity, claim or layout mode (`engine-start.ts`,
+`placement-evidence.ts`, `refresh-owners.ts`), or pass the settings through unchanged (`local-capture.ts`), so the
+added field changes none of them.
+
 **What reprojection reaches:**
 
 - existing active records and the current identity's personal files;
@@ -427,13 +444,17 @@ feedback passing. Each changes the tests that pin its surface, so no segment wai
     - the two root `README.md` occurrences;
     - the ADR deliverables (§ 11).
 
-Task generation re-enumerates each segment's surface from the § 10 patterns once the four removals have landed. The
-counts here are at `8e7757afc8`, before those removals.
+**Enumeration.** The counts in this spec are at `8e7757afc8`, before the four removals land. The task list may be
+generated before they land, so it names each segment's surface by its § 10 patterns rather than by a frozen list of
+sites. Each segment's first task re-runs those patterns at that segment's head and enumerates its sites from the
+result. The removals must have landed by then (§ Cross-cutting Considerations, Dependencies).
 
 ### 10. Verification: the leftover-term check
 
-The check is a one-off script kept with this unit's records and run at verification. It does not ship and is not
-committed. Its output is recorded in the verification commit body. Its terms, surfaces and allow-list are fixed here.
+The check is a one-off script run at verification. It does not ship and is not committed. Its text is kept in this
+unit's notes record, so anyone with the repository's state can rerun it, and its output is recorded in the
+verification commit body. Its terms, surfaces and allow-list are fixed here, and each segment's re-enumeration uses
+the same patterns (§ 9).
 
 **Old terms.**
 
@@ -444,13 +465,17 @@ committed. Its output is recorded in the verification commit body. Its terms, su
     - `work-unit-lifecycle`, `templates/arc/work-unit`;
     - `*-work-unit.md`, `classify-work-unit`, `clean-work-unit`;
     - `test-first` in its method sense;
-    - `arc wu`.
+    - `arc wu`, and `wu` as a whole literal.
 
 **Surfaces and method.**
 
-- **Source** (`packages/arc-framework/src/`, outside `__tests__/`): string and template literals found through the
-  TypeScript compiler API, import specifiers excluded. Literals containing whitespace are checked for every old term.
-  Literals without whitespace are checked for the path and name terms only. Comments are not scanned.
+- **Source** (`packages/arc-framework/src/`, outside `__tests__/`, TypeScript files):
+    - string, template and regular-expression literals found through the TypeScript compiler API, import specifiers
+      excluded;
+    - a template literal is judged on its whole text;
+    - literals containing whitespace are checked for every old term;
+    - literals without whitespace, and regular expressions, are checked for the path and name terms only;
+    - comments are not scanned.
 - **Shipped files** in both copies:
     - prose and templates: `packages/arc-framework/arc/`, `packages/arc-framework/templates/`, and their `.arc/`
       mirror;
@@ -462,14 +487,18 @@ committed. Its output is recorded in the verification commit body. Its terms, su
   These are scanned as lines for every old term.
 - **Configuration:** `.markdownlint-cli2.jsonc`, `.arc/system/arc-checks.yml`, `eslint/architecture-imports.ts` and the
   install manifest, scanned for the path and name terms.
-- **Tests and internal-dev records:** `__tests__/` and the records § 7 lists, scanned for the path and name terms only.
-  The suite proves that tests pinning visible text were updated. Test titles and comments keep their wording.
+- **Tests, internal-dev records and tooling:** `__tests__/`, the records § 7 lists, and the unshipped tooling
+  § Non-Goals names, scanned for the path and name terms only. The suite proves that tests pinning visible text were
+  updated. Test titles and comments keep their wording.
+- **Coverage.** A whole-repository search for the old terms, minus the surfaces above and the paths § Non-Goals
+  excludes, must come back empty, so no file escapes a class.
 
 **The allow-list.** Each entry names its sense, and the whole list is reviewed with the change.
 
 - Internal identifiers and module paths (§ Non-Goals).
-- The stored and machine-read names § Non-Goals lists, including whitespace-free codes and kinds, the stored ref paths
-  in `lib/store/registry.ts`, and the old spellings `SURFACE_NAME` keeps.
+- The stored and machine-read names § Non-Goals lists. These include whitespace-free codes, kinds and schema keys, the
+  stored ref paths in `lib/store/registry.ts`, the `scratch/work-unit/` personal-layout key, the `wu-reconcile` verb
+  label, and the old spellings `SURFACE_NAME` keeps.
 - `test-first` where it names the approach or the task-list marker (§ 4).
 - Tests that deliberately use an old name, such as a fixture asserting that `USER-INBOX.md` is no longer recognized.
 - Dormant code that a later removal deletes and that the sweep leaves unrenamed: the `ROADMAP` render arms and the
