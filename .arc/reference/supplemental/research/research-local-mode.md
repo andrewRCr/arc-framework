@@ -6,7 +6,7 @@
 
 **Purpose:** Enable ARC in repositories where the developer doesn't control the tracked space — with `.arc/`
 living untracked in the working tree, backed by a private per-project git store. Local mode is **tier-2 of the
-git-backing-store substrate** ([`strategy-storage-evolution.md` § The Storage Model][storage-model-eefabd3]): the same
+git-backing-store substrate** (`strategy-storage-evolution.md` § The Storage Model, at `eefabd310d`): the same
 canonical-store-materialized-locally shape the ARC backend (`draft-storage-contract.md`) hosts and shares at tier-3.
 Local landing first is structurally important — the backend is mostly "Local, hosted."
 
@@ -447,4 +447,3 @@ detail above is the PRD seed; the revalidation register is the PRD's first work 
 [aws-7369]: https://github.com/aws/aws-cli/issues/7369
 [git-crypt]: https://github.com/AGWA/git-crypt
 [chezmoi-encryption]: https://www.chezmoi.io/user-guide/encryption/
-[storage-model-eefabd3]: https://github.com/andrewRCr/arc-framework/blob/eefabd310dc4420950c8d5585f60582102ea2002/.arc/reference/strategies/project/strategy-storage-evolution.md#the-storage-model

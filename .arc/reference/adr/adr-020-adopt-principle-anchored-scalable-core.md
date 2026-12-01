@@ -187,12 +187,14 @@ appended as dated annotations below; supersession via a new ADR + a Status updat
 **2026-07-03 — arc-modes disposition executed.** The § Coordination steer to `plan-arc-modes.md` landed at
 that WU's re-scope groom (earlier than its PRD): Lite content cut wholesale; the WU renamed to `local-mode`
 (design now `draft-local-mode.md`), scoped to the Local storage axis and reframed as tier-2 of the
-git-backing-store substrate per [`strategy-storage-evolution.md` § The Storage Model][storage-model-eefabd3]. The
+git-backing-store substrate per `strategy-storage-evolution.md` § The Storage Model. The
 `team.mode → team.enabled` rename disposition rides `local-mode`'s grooming (ownership vs. scalable-core's
 config-schema reform to be settled there).
+
+**Amendment (2026-12-01):** The 2026-07-03 note's citation of `strategy-storage-evolution.md` § The Storage Model refers
+to that file at commit `eefabd310d`; the section has since been removed from it.
 
 ---
 
 [adr-009]: adr-009-simplify-pm-layers-to-mode-based-selection.md
 [adr-019]: adr-019-work-unit-lifecycle-reform.md
-[storage-model-eefabd3]: https://github.com/andrewRCr/arc-framework/blob/eefabd310dc4420950c8d5585f60582102ea2002/.arc/reference/strategies/project/strategy-storage-evolution.md#the-storage-model

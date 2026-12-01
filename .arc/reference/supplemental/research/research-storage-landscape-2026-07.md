@@ -81,9 +81,9 @@ Key per-tool findings:
 
 ## 2. Multi-writer concurrency evidence
 
-- **[verified]** Unguarded shared-mutable state silently loses concurrent writes: 4 Letta agents
-  appending to one shared memory block lost 18/24 appends to last-writer-wins across six rounds. The
-  loss is _silent_ — no writer learns it happened. Direct empirical support for [storage Principle 3][storage-principle-3-eefabd3]
+- **[verified]** Unguarded shared-mutable state silently loses concurrent writes: 4 Letta agents appending to one
+  shared memory block lost 18/24 appends to last-writer-wins across six rounds. The loss is _silent_ — no writer learns
+  it happened. Direct empirical support for storage Principle 3 (`strategy-storage-evolution.md` at `eefabd310d`)
   (version-checked writes; a stale read only causes harm via a later unchecked write).
 - Production, not theory: LangGraph-style shared-state channels produce lost-update bugs in deployed
   apps (ByteDance deer-flow reproduced case; ≥34 third-party repos with concurrent-update error issues).
@@ -186,7 +186,3 @@ precedents from its manual:
 - Swamp: swamp-club.com/manual/explanation/how-swamp-works, /giga-swamp
 - CRDT semantic conflicts: CodeCRDT study (600 trials); MCP incidents: Asana MCP cross-tenant leak,
   Salesforce ForcedLeak (secondary coverage) — all unvetted leads from the heavy-research journal
-
----
-
-[storage-principle-3-eefabd3]: https://github.com/andrewRCr/arc-framework/blob/eefabd310dc4420950c8d5585f60582102ea2002/.arc/reference/strategies/project/strategy-storage-evolution.md#3-mutating-state-uses-version-checked-writes

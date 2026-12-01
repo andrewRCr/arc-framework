@@ -44,7 +44,7 @@ is measured in the [storage substrate analysis][storage-analysis] § 2:
   already lives in `refs/arc/*` — land routinely;
 - keying user state to commits is the recorded reason pushed work-unit branches may not be rewritten.
 
-The recorded direction as of 2026-09-24 — [storage evolution][storage-evolution] and the target it names,
+The recorded direction as of 2026-09-24 — storage evolution and the target it names,
 `draft-arc-backend.md` — had already settled that operational state is materialized rather than tracked, that Git
 stays canonical without a required service, that records are storage-agnostic, and that notes retire. It left the
 store's shape open, assumed a separate private repository as the canonical store, kept the in-repo layout as a tier
@@ -390,10 +390,12 @@ the checkout's existing HEAD and branch. `arc activate` creates the work branch 
 checks out a work branch at the Errand tip. `runStoreDeactivate` in `lib/work-unit/verbs/activate-deactivate-store.ts`
 returns a unit to Planning while retaining the existing branch and its store link.
 
+The Context's "storage evolution" is `strategy-storage-evolution.md` at commit `3e405898ff`, as the direction stood
+when this ADR was proposed.
+
 ---
 
 [storage-analysis]: ../supplemental/analysis/analysis-storage-substrate-direction.md
-[storage-evolution]: https://github.com/andrewRCr/arc-framework/blob/3e405898ff5f167bfdead99728fb9faeb4603bf3/.arc/reference/strategies/project/strategy-storage-evolution.md
 [adr-012]: adr-012-adopt-unified-user-directory-model.md
 [adr-025]: adr-025-concurrent-work-by-convention.md
 [adr-042]: adr-042-store-the-errand-as-a-work-item.md

@@ -112,14 +112,13 @@ records only the durable concurrency _posture_ and its rejections. The internal 
 (research citations, the focus-role ledger, the incident, the forward-compat reasoning below) is this ADR's sole
 home.
 
-**Forward-compatibility (storage).** Framing the pushed branch as the cross-machine sync substrate is **tier-1
-(in-repo) truth, not permanent.** Under the materialized-git-backing-store direction, operational work-unit state
-syncs via the backing store while the code branch carries code; the append-only _discipline_ composes forward at
-every tier (you never rewrite shared code history). This is precisely why the doctrine frames append-only as
-git-branch-safety rather than branch-as-state-store — checked against
-[`strategy-storage-evolution`][storage-principles-b3e87f7] Principles 2 (records storage-agnostic) and 5 (work-unit
-identity decoupled from branch identity). This reasoning stays internal to this ADR, invisible to the shipping
-doctrine.
+**Forward-compatibility (storage).** Framing the pushed branch as the cross-machine sync substrate is **tier-1 (in-repo)
+truth, not permanent.** Under the materialized-git-backing-store direction, operational work-unit state syncs via the
+backing store while the code branch carries code; the append-only _discipline_ composes forward at every tier (you never
+rewrite shared code history). This is precisely why the doctrine frames append-only as git-branch-safety rather than
+branch-as-state-store — checked against `strategy-storage-evolution` Principles 2 (records storage-agnostic) and 5
+(work-unit identity decoupled from branch identity). This reasoning stays internal to this ADR, invisible to the
+shipping doctrine.
 
 ## Consequences
 
@@ -169,7 +168,8 @@ doctrine.
 **Amendment (2026-12-01):** Pushed work-unit branches remain append-only until integration, including after Git notes
 retire. `selectStore` in `lib/store/create.ts` now selects the ref-backed store for operational state. The branch rule
 continues to protect shared code history. The change described in the Status note depends on `history.policy` becoming
-configurable under [ADR-035] item 9.
+configurable under [ADR-035] item 9. The citation of `strategy-storage-evolution` Principles 2 and 5 refers to that file
+at commit `b3e87f7cb3`; both principles have since changed or been removed.
 
 ---
 
@@ -180,4 +180,3 @@ configurable under [ADR-035] item 9.
 [ADR-023]: adr-023-class-model-scaled-ceremony.md
 [ADR-024]: adr-024-cohort-decomposition-model.md
 [ADR-035]: adr-035-keep-operational-state-in-repository-refs.md
-[storage-principles-b3e87f7]: https://github.com/andrewRCr/arc-framework/blob/b3e87f7cb349a99ec55f03c9dafbd3bf3f9e33c2/.arc/reference/strategies/project/strategy-storage-evolution.md#forward-compat-principles

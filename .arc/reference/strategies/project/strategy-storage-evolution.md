@@ -10,6 +10,9 @@ repositories that cannot hold ARC's files, and reads framework files from the in
 This check-doc retires once `history-policy`, `ghost-mode`, and `framework-core-from-package` have each landed
 or been dropped.
 
+**History.** Sections and principles cut on 2026-12-01 are at `c2d3569eb3`; earlier versions are in this file's Git
+history.
+
 ---
 
 ## Self-Check: run this before building
