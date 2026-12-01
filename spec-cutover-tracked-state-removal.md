@@ -28,12 +28,12 @@ once that change has landed on `main`. From its landing:
   longer stored, so no commit carries a planning artifact;
 - every shipped workflow is rewritten onto the store, including the steps that armed the planning auto-merge lane;
 - help text that the new backend makes false on commands that keep working is rewritten, base drift names
-  integrations from the store's completed records, the store archive records `PR URL` and `Completed`, and delivery's
-  rename source refuses when its transitions folder is missing at the ref;
+  integrations from the store's completed records, the store archive records `PR URL` and `Completed`, and delivery no
+  longer reads rename transitions from a transitions folder on the branch;
 - the cohort kind's write check (`checkCohortDocument`, `lib/store/kinds/cohort/check.ts`) carries
-  `cohort.member-sections`: a hand edit, a write by write-back or `arc save`, refuses when the cohort record's
-  `## Members` names a slug that is not the current name of a member of the cohort, live or completed, through
-  `reportOrphanCohortMemberSections`, and a verb's write passes;
+  `cohort.member-sections` (`checkCohortMemberSections`, `lib/store/kinds/cohort/member-section-rule.ts`): a hand
+  edit, a write by write-back or `arc save`, refuses when the cohort record's `## Members` names a slug that is not the
+  current name of a member of the cohort, live or completed, and a verb's write passes;
 - Git notes are retired.
 
 Before the flip lands, `createStore` builds the in-repo implementation alone, so none of this holds yet. This
@@ -88,7 +88,8 @@ _Editable in place until activation, then frozen; changes after that append: `Am
   is not among them, and goes with them (§ 2.7).
 - **Strategy and ADR rewrites** stay with `cutover-documentation`, among them retiring
   `strategy-work-organization.md` § Auto-Merge Lane and moving the draft-lock model it holds. This change removes only
-  that section's mentions of the merge-gate recipe and its link definition (§ 2.4).
+  that section's mentions of the merge-gate recipe and its link definition (§ 2.4), and records in ADR-021 that its
+  recommended-recipe consequence is retired (D10).
 - **The `Context:` footer grammar** and its state-only commit kinds (`lib/commit-check/artifact-resolver.ts`,
   `lib/commit-check/policy.ts`) keep their current behavior.
 - **The review gate's local records** under `.git/arc/review-gate/` stay untouched. Which files nothing reads is exact
@@ -102,14 +103,11 @@ _Editable in place until activation, then frozen; changes after that append: `Am
   the two retired hook keys.
 - **What the flip itself changes** (§ Introduction) is not redone here: the help text it rewrites, the workflow
   rewrite, the ROADMAP template's install entries, `verify-integrity.sh`'s ROADMAP presence test, the base-drift
-  resolver, and the delivery rename source's refusal. Moving delivery's rename source onto store reads is not this
-  change's either.
+  resolver, and delivery's rename source, which reads the store once state is off the branch
+  (`createDeliveryRenameTransitionSource`, `lib/delivery/plan-resolution.ts`).
 - **Delivery's commands** stay, with what only they reach: the `arc delivery` group, `arc review status
-  --work-unit`, and `arc review terminus accept`. From the flip no path can write a delivery plan, since delivery's
-  plan resolution refuses when the transitions folder is missing at the base branch
-  (`GitDeliveryRenameTransitionSource`, `lib/delivery/plan-resolution.ts`), so the commands that author a plan refuse
-  and the rest act only on a plan written before the flip. Delivery is paused, and its rebuild
-  (`delivery-rebuild-continuity`) decides what becomes of them.
+  --work-unit`, and `arc review terminus accept`. Delivery is paused, and its rebuild (`delivery-rebuild-continuity`)
+  decides what becomes of them; this change does not judge them under § 2.1.
 - **`archive.cadence`** stays, with both supported arms (D3).
 - **`arc merge lock`**, the draft-pull-request hold, stays.
 - **`lint:md:descriptors`** stays: it still lints the task-list template, and only its task-list path selector goes
@@ -141,6 +139,9 @@ root `scripts/`. Exempt from this:
   records, and the package changelog, D7's entry among it;
 - tests that assert a removed surface is absent, such as a check that a command is no longer registered;
 - the dormant code § Non-Goals keeps, and the old decomposition machine, whose references leave with them;
+- the `reconcile-regenerable` next action, the `--regenerate-roadmap` argument it emits, and the workflows' dispatch of
+  it, which nothing produces after the flip and `cutover-in-repo-removal` removes with ROADMAP's regenerable marking
+  (§ 2.5);
 - doctrine another change rewrites (§ Non-Goals), where this change removes only the reference and leaves the
   rewrite, so no landing order binds the two.
 
@@ -198,8 +199,7 @@ writes or reads nothing it governs. Known members:
       nothing (`lib/git/in-flight-store.ts`), so there is no network read to skip.
 
   `arc archive --pr-url` and `--completed` stay: from the flip the store archive writes both fields, `--completed`
-  defaulting to the ship day. Delivery's commands stay too, though from the flip none can write a plan
-  (§ Non-Goals).
+  defaulting to the ship day. Delivery's commands stay too (§ Non-Goals).
 
 #### 2.2 The lifecycle hook checks
 
@@ -232,10 +232,11 @@ No result was assurance: the meta, cohort, and task-list rules run as record-kin
 segmentation check refuses the numeric third segment `CHECK[task-numbering]` looked for, which the scanner's
 `ParentTaskIdSchema` marks malformed, and the hook's pattern no longer matches today's backticked task markers. The
 cohort check's orphan member-section rule moves to the cohort kind at the flip as `cohort.member-sections`
-(`checkCohortDocument`, `lib/store/kinds/cohort/check.ts`), which refuses a hand edit whose `## Members` names a slug
-that is not the current name of a member of the cohort, live or completed, through `reportOrphanCohortMemberSections`
-(`lib/store/kinds/cohort/member-section-report.ts`); that function stays, with its unit test, when the hook's script
-goes.
+(`checkCohortMemberSections`, `lib/store/kinds/cohort/member-section-rule.ts`, which `checkCohortDocument` runs), and
+refuses a hand edit whose `## Members` names a slug that is not the current name of a member of the cohort, live or
+completed. The advisory reporter the hook's script calls, `reportOrphanCohortMemberSections`
+(`lib/store/kinds/cohort/member-section-report.ts`), has no other caller, so it goes with the script, with its unit
+test; the module's heading parsers stay for the rule and the member-heading writer (`member-heading-writer.ts`).
 
 #### 2.3 The CI planning classifier and the review gate's planning routing
 
@@ -264,7 +265,7 @@ lane attestation's `arc-lane` status. Known members:
   (`scripts/review-gate/policy/routing.ts`), the only producer of the `auto-eligible-planning` reason, and
   `LocalReviewRoutingInputSchema`'s refusal of a `planning-grooming` surface authority, whose remedy names the removed
   command. `auto-eligible-planning` stays in `CoreRoutingReasonSchema`, with its entry in
-  `scripts/review-gate/policy/routing-reason-facts.ts`, as a reason stored review requirements carry;
+  `scripts/review-gate/policy/routing-reason-facts.ts`, as a reason a legacy local review requirement carries (D11);
 - this repository's CODEOWNERS auto-merge block (`.github/CODEOWNERS`, "Auto-merge lane: per-WU / per-cohort planning
   artifacts (UNOWNED)"), which matches nothing once planning artifacts are untracked, with the file's header comment,
   which describes the auto-merge lane, rewritten to describe the ownership that remains.
@@ -287,7 +288,8 @@ every installer, manifest, and test entry that names a recipe file, among them t
 § Auto-Merge Lane's mentions of the recipe in `strategy-work-organization.md` and its link definition, the recipe's
 entry in `reference/templates/arc/README.md`, the links in `draft-design.md`'s "Ship instead of pause" and in
 `initial-setup/01_verify-and-configure.md` where the flip's rewrite leaves them, and the coupling audit's path entry
-(`lib/coupling-audit/surface-classifier.ts`). The shipped recipe calls `arc review planning-lane` in a project's CI
+(`lib/coupling-audit/surface-classifier.ts`). ADR-021's Consequences, which name the recipe ARC owns, take a dated
+amendment recording its retirement (D10). The shipped recipe calls `arc review planning-lane` in a project's CI
 classify job, so the command (§ 2.3) and the recipe go together, with D7's notice.
 
 #### 2.5 The ROADMAP's remaining visible paths (D6)
@@ -310,9 +312,15 @@ The ROADMAP conflict remedy and every surface that installs or invokes it go in 
 
 The references that remain go with them, among them the `regenerable-refused` stop in `integrate-work-unit.md` and
 `run-errand.md`, the rerender command in `strategy-concurrent-work.md`, and the markdown contract's ROADMAP remedy
-(`lib/markdown/contracts.ts`), which leaves its derived-readiness diagnostic with no remedy. The dormant
-`reconcile-regenerable` next action and the `--regenerate-roadmap` argument its dormant arms still emit
-(`scripts/integration/checkpoint.ts`, `scripts/integration/errand-merge.ts`) stay for the dormant machinery's removal.
+(`lib/markdown/contracts.ts`), which leaves its derived-readiness diagnostic with no remedy.
+
+The `reconcile-regenerable` next action, the `--regenerate-roadmap` argument it emits
+(`scripts/integration/checkpoint.ts`, `scripts/integration/errand-merge.ts`), and the workflows' dispatch of it stay
+under § 1's exemption. No capability arm guards them: `classifyPathTreatment`
+(`lib/evidence-applicability/path-treatment.ts`) marks ROADMAP `regenerable` for both backends, and merge feasibility,
+base overlap, and delivery eligibility read that marking. Nothing produces them, though, since no revision pair a
+checkpoint or Errand merge reads carries a tracked ROADMAP after the flip (D6). `cutover-in-repo-removal` removes the
+marking, the action, its continuations, and the dispatch.
 
 #### 2.6 Shipped scripts
 
@@ -335,7 +343,9 @@ a pre-flip build, as the window does, since the import reads tracked records thr
 two capability-false arms live, `readRepositoryIdentity` (through `lib/store/ref/import/entry.ts`) and
 `readRepositoryCandidateSupersessionChain` (through `import/review.ts`); they stay for the dormant machinery's removal.
 The refusal that meets a checkout still tracking its state (`trackedStateRefusal`, `lib/store/selection.ts`) keeps its
-remedy, running the import with the build of ARC that wrote that state, and stops naming the option.
+remedy, running the import with the build of ARC that wrote that state, and stops naming the option. Its steps for a
+live branch other than `main`, the window's branch comparison and checkout steps, likewise run with that branch's own
+pre-flip build, since this build no longer carries the window's tooling (§ 2.8).
 
 The review mapping goes with the import, as far as only the import reaches it. `mapReviewRecords`
 (`lib/store/kinds/review/mapping.ts`) has one production importer, `arc store migrate --import`
@@ -358,9 +368,10 @@ record and hold under `refs/arc-window/`, its recompute after the import, and it
 abort's restore; the worktree lock step; and Stage 1, the rehearsal of the window's mechanics on full copies of the
 repository, with its copy driver, accounting case, and chain comparison. The chain comparison reads Candidate chains
 through `readRepositoryCandidateSupersessionChain`'s in-repo arm, so it goes here, before the dormant machinery's
-removal. The sealing guard's reach to `arc user load` (`runUserLoad`), which the window's tooling adds, is not one-time:
-it refuses every load until the notes commands are deleted (§ Non-Goals), so it stays while they are registered; once
-they are deleted, it goes with `runUserLoad` under § 2.7. The provenance field the tooling added to the in-repo
+removal. The tracked-state refusal, which names the window's branch comparison and checkout steps, sends a branch to
+its own pre-flip build for them (§ 2.7). The sealing guard's reach to `arc user load` (`runUserLoad`), which the
+window's tooling adds, is not one-time: it refuses every load until the notes commands are deleted (§ Non-Goals), so
+it stays while they are registered; once they are deleted, it goes with `runUserLoad` under § 2.7. The provenance field the tooling added to the in-repo
 composition's result (`ComposedLifecycleIndexResult`, `lib/work-unit/composed-lifecycle-index.ts`) stays: it belongs to
 that composition, which the dormant machinery's removal deletes.
 
@@ -441,7 +452,7 @@ member section (§ 2.2); a finding otherwise is a design question routed back to
 - **This change lands before the in-repo implementation's removal,** since `runStoreMigrate` (`lib/store/create.ts`)
   builds the import's source through `createStore`, and the import and the window's tooling reach the in-repo arms.
 - **It builds after the flip lands** and needs no store-read move of its own first: the flip moves base drift onto
-  the store and guards delivery's rename source.
+  the store, and delivery's rename source reads the store.
 - **It lands before the product-renames sweep starts,** which waits on it: the rename of ARC's user-visible terms
   (work unit to design unit, among others) across CLI verbs, output and help, file names, documentation, and shipped
   prose.
@@ -465,7 +476,7 @@ that change; D8, the stop rule for this specification's planning review, governs
   reference search check mechanically; the rest, about 15,000 lines, is reviewed a phase at a time. A change of its
   own would cost another planning pass, a second review, and a landing order, and would not shrink the subsystem a
   reviewer must check, the reason the Owner accepted for keeping the notes-sync and old-decomposition deletions whole.
-  A delivery plan is not available: delivery is paused, and from the flip no path writes a plan (§ Non-Goals). Moving
+  A delivery plan is not available: delivery is paused (§ Non-Goals). Moving
   the import to the collapse would also leave `arc store migrate --import` visible until then. The census re-measures
   at the flip's landing (§ 2.11). _ADR:_ `none`, temporary: the split holds until both changes land.
 - **D3. `archive.cadence` stays.** `spec-seam-locus.md` A26 reads both arms, and the flip keeps integrate's dispatch.
@@ -505,24 +516,27 @@ that change; D8, the stop rule for this specification's planning review, governs
   planning state is untracked, and nothing in ARC depends on what it installs. `arc merge lock` stays. _ADR:_ covered
   by ADR-035, under which the classifiers that exist only because state rides code history can be deleted; the
   recipe is the planning lane's, so retiring it carries the lane's retirement through rather than changing what
-  ADR-021 decided. ADR-021's passages on its lighter merge gate and its recipe consequence are amended or superseded
-  in the strategy and ADR rewrite.
+  ADR-021 decided. Its Consequences say ARC owns "a recommended recipe", which stops being true when this change
+  removes the recipe, so this change records that in ADR-021 as a dated amendment citing ADR-035. ADR-021's passages
+  on its lighter merge gate are amended or superseded in the strategy and ADR rewrite.
 - **D11. The planning lane's routing input leaves; its stored reason stays** (§ 2.3). `planning-grooming` exists only
   as the input a caller asserts for the planning lane, and no stored record carries it, so it leaves
   `SurfaceAuthoritySchema` in place, with no alias, under the pre-public-release posture; every schema that embeds
   the enum changes with it, among them `ReviewRoutingFactsSchema`. `auto-eligible-planning` is different: it is
-  stored evidence. A project routing promotion (`applyProjectPromotion`, `scripts/review-gate/policy/routing.ts`) can
-  lift the exempt planning decision to a `recommended` obligation while keeping its reasons, and a stored
-  standard-review requirement (`ReviewRequirementV2Schema`, `scripts/review-gate/core/gate-contract-v2-schema.ts`)
-  then carries the reason inside the content its `requirementId` digests. This repository holds one such requirement,
-  the hosted review of pull request #932 (2026-10-13), in `.git/arc/review-gate/operations/`, which the import's review
-  mapping indexes into the store (`lib/store/kinds/review/mapping-sources.ts`). Removing the value would leave that
-  evidence unparseable, and content-addressed evidence cannot be regenerated, so the value stays in
-  `CoreRoutingReasonSchema` with nothing left to emit it. _ADR:_ `none`, obvious from code once the lane is gone.
+  recorded evidence. A project routing promotion (`applyProjectPromotion`, `scripts/review-gate/policy/routing.ts`)
+  can lift the exempt planning decision to a `recommended` obligation while keeping its reasons, and a standard-review
+  requirement (`ReviewRequirementV2Schema`, `scripts/review-gate/core/gate-contract-v2-schema.ts`) then carries the
+  reason inside the content its `requirementId` digests. This repository holds one such requirement, the hosted
+  review of pull request #932 (2026-10-13), in a legacy local record under `.git/arc/review-gate/operations/`. The
+  import indexed it (`lib/store/kinds/review/mapping-sources.ts`) but stored no record from it, so no record in the
+  store carries the reason. The legacy records stay until `cutover-in-repo-removal` removes them (§ Non-Goals), and
+  content-addressed evidence cannot be regenerated, so removing the value first would leave that record unparseable.
+  The value stays in `CoreRoutingReasonSchema` with nothing left to emit it, and `cutover-in-repo-removal` drops it
+  with the legacy records. _ADR:_ `none`, obvious from code once the lane is gone.
 
 Every removal in § 2 is covered by ADR-035, whose decision moves state off the branch and leaves these surfaces
-nothing to act on. The planning lane's note-level passages in ADR-021, ADR-029, and ADR-031 are superseded or amended
-in the strategy and ADR rewrite.
+nothing to act on. Apart from ADR-021's recipe consequence (D10), the planning lane's note-level passages in ADR-021,
+ADR-029, and ADR-031 are superseded or amended in the strategy and ADR rewrite.
 
 ## Alternatives & Rationale
 
@@ -550,8 +564,9 @@ in the strategy and ADR rewrite.
   privacy, and the import already keeps one off the store.
 - **Keeping `planning-grooming` as an unused input value** (D11) — rejected: it would let a caller assert a lane that
   no longer exists in every strict-current schema that embeds it, and no stored record needs it.
-- **Removing `auto-eligible-planning` too** (D11) — rejected: stored review requirements carry it inside digested
-  content, so removing it would break the evidence they record, and rewriting them would change their identities.
+- **Removing `auto-eligible-planning` too** (D11) — rejected: the legacy local requirement for pull request #932
+  carries it inside digested content until `cutover-in-repo-removal` removes the legacy records, so removing it first
+  would break that record, and rewriting it would change its identity.
 - **Removing the ROADMAP remedy in two steps**, the command after every branch's hook refreshes — rejected (D6): no
   live caller reaches the hook's fallback, so the staged order buys nothing.
 
@@ -598,16 +613,17 @@ At this change's verified head, with `main` merged in:
 4. `init-recipe.json` installs no merge-gate file and no script only the lane attestation ran; nothing it installs
    names a removed command, option, check, or key; and the configuration schema has no
    `hooks.contributor_protected_paths` or `hooks.task_numbering`.
-5. `SurfaceAuthoritySchema` has no `planning-grooming`, no routing path produces `auto-eligible-planning`, and every
-   review record in this repository's store, the requirement for pull request #932 among them, parses under the
-   changed schemas.
+5. `SurfaceAuthoritySchema` has no `planning-grooming`, no routing path produces `auto-eligible-planning`, every
+   review record in this repository's store parses under the changed schemas, and so does the legacy local
+   requirement for pull request #932 (D11).
 6. `MACHINE_LOCAL_PATHS` holds the identity root's `.internal/` and no `<identity>/*/.internal/**`, and a personal
    key with a `.internal` segment at any depth, `scratch/.internal/x` and `scratch/a/.internal/x` among them, is
    refused with the remedy named, and no personal ref holds such a key, at its tip or in its history.
 7. The build, both type checks, the unit, integration, and E2E tiers, and the link audit pass, and a search of the
    repository's tracked files outside `docs/` finds a removed command, option, key, exported symbol, or file path only
    in D7's changelog entry, in the point-in-time records § 1 exempts, in tests that assert a removed surface is
-   absent, in the dormant code § Non-Goals keeps, and in the old decomposition machine.
+   absent, in the dormant code § Non-Goals keeps, in the old decomposition machine, and in the regenerable reconcile
+   § 2.5 keeps.
 8. The six residue refs, any `refs/arc-window/` hold, leftover `STATUS.USER.md` files, and the local
    `merge.arc-roadmap.*` configuration are gone from each of the owner's clones that held them when § 2.10's step has
    run.
