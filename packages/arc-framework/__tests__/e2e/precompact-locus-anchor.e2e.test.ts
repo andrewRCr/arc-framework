@@ -465,4 +465,40 @@ describe("PreCompact locus anchor", () => {
       }
     },
   );
+
+  it.runIf(process.platform === "linux")("writes the seed without taking in a pending edit to a projected record", async () => {
+    const branch = "feat/pending-edit";
+    await git(repository, ["switch", "-c", branch]);
+    await seedWorkUnit(repository, "pending-edit", { identity: "test-user", branch, bind: repository,
+      meta: { state: "Active", owner: "test-user", branch, workClass: "Light" },
+      taskList: "# Task List: Pending\n\n### `[ ]` **1.1 Work**\n\n- _Goal:_ Implement.\n" });
+    const projected = await runArc(["status", "--json"], repository);
+    expect(projected.exitCode, projected.stderr || projected.stdout).toBe(0);
+    const taskList = join(repository, ".arc", "active", "current", "tasks-pending-edit.md");
+    const edited = `${await readFile(taskList, "utf8")}\nA half-finished edit.\n`;
+    await writeFile(taskList, edited);
+    const storeBefore = await git(repository, ["for-each-ref", "refs/arc/"]);
+    const hookPath = join(repository, ".arc", "system", ".internal", "harness-hooks", "common", "pre-compact-seed.mjs");
+    const hookCommand = [
+      "ARC_HOOK_HARNESS=claude-code",
+      `CLAUDE_PROJECT_DIR=${shellQuote(repository)}`,
+      `ARC_HOOK_ARC_COMMAND=${shellQuote(`${process.execPath} ${CLI_PATH}`)}`,
+      shellQuote(process.execPath),
+      shellQuote(hookPath),
+      "< /dev/null",
+    ].join(" ");
+
+    await execFileAsync("bash", ["-lc", hookCommand], { cwd: repository, timeout: 60_000 });
+
+    const seed = JSON.parse(await readFile(
+      join(repository, ".arc", "user", "test-user", ".internal", "compaction-seed.json"),
+      "utf8",
+    )) as Record<string, unknown>;
+    expect(seed).toMatchObject({ locus: { checkoutPath: repository } });
+    expect(await git(repository, ["for-each-ref", "refs/arc/"])).toBe(storeBefore);
+    expect(await readFile(taskList, "utf8")).toBe(edited);
+    const audited = await runArc(["recover", "audit", "--json"], repository);
+    expect(audited.exitCode, audited.stderr || audited.stdout).toBe(0);
+    expect(JSON.parse(audited.stdout)).toMatchObject({ verdict: { status: "ready", taskCursor: { match: true } } });
+  });
 });
