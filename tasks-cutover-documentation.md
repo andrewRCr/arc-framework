@@ -519,7 +519,7 @@ text points at exists, and both totals match the recipe.
     - `[x]` **5.4.d The held captures**
         - All five stand: three in `USER-INBOX`, and the recipe and notes-strategy captures routed to their removal units.
 
-### `[ ]` **5.R The citations and the landing saves the verification review found — § 7, § 8**
+### `[x]` **5.R The citations and the landing saves the verification review found — § 7, § 8**
 
 - _Goal:_ Each historical citation of the check-doc's removed or moved text links to a revision that holds the cited
   text, and the landing saves check their records after publication, reach running sessions, name the footer share,
@@ -530,10 +530,10 @@ text points at exists, and both totals match the recipe.
           holds the cited text, their citing words unchanged, and the analysis's unlinked Principle 4 citation gains
           that link.
 
-    - `[ ]` **5.R.b The archived records' citations at landing**
+    - `[x]` **5.R.b The archived records' citations at landing**
         - Each entry in the notes' § The archived records' citations links the revision that holds its cited text.
 
-    - `[ ]` **5.R.c The landing procedure and the cohort records**
+    - `[x]` **5.R.c The landing procedure and the cohort records**
         - After publication, each saved record is read back again and checked for conflicts; the cohort line is
           published and the PM told; the doctrine row names footer vocabulary outstanding with `ghost-mode`; and the
           errata closure names the merge commit.
