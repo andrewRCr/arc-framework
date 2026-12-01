@@ -366,12 +366,12 @@ _Design decisions:_ The rules every rewrite follows are in `notes-cutover-docume
   comment covers Errand promotion (A9).
 
     - `[ ]` **3.R4.a The work-planning strategy**
-        - The layered-spec bullet names `spec-{name}-prd.md` and `spec-{name}-rfc.md` again, in both copies, and spec
-          finalization's missing paired-spec arm is captured.
+        - The layered-spec bullet names `spec-{name}-prd.md` and `spec-{name}-rfc.md` again, in both copies, as at
+          `f0391f7241`; spec finalization's missing paired-spec arm is captured as `29b60419`.
 
     - `[ ]` **3.R4.b The work-organization and planning-module strategies**
-        - An item has an owner once assigned, and an entry edited while an Errand's start runs stays in its inbox, in
-          both copies.
+        - The work-organization strategy gives an item an owner once assigned and keeps an entry edited during an
+          Errand's start in its inbox, and the planning-module strategy says the same of the start, in both copies.
 
     - `[ ]` **3.R4.c The base-branch comment**
         - Both copies of `arc-config.yml` say that promoting an Errand branches from the Errand's tip.
