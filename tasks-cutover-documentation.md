@@ -258,7 +258,7 @@ _Design decisions:_ The rules every rewrite follows are in `notes-cutover-docume
           assertions hold unchanged.
         - _Amended in:_ 3.R (A1)
 
-    - `[ ]` **3.6.b `TECHNICAL-OVERVIEW.md` and the root `README.md`**
+    - `[x]` **3.6.b `TECHNICAL-OVERVIEW.md` and the root `README.md`**
         - § Cross-Machine User State names the identity's ref, its projection, `arc save`, and `arc sync`, with handoff
           in the meta. The README's overview keeps its text but for the notes clause, and its tree shows the projected
           `active/`, `completed/`, and personal records.
