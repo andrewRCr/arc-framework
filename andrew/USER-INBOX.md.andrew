@@ -1527,10 +1527,10 @@
   place, a move aside, a folder created, and a mode changed do not check again just before they change the path, so a
   link made at or above a projected path during a command can redirect that write outside the checkout.
 
-- _Approach:_ `projection-team-scale`'s amendment A2 adds that just-before-change check for archive paths only (Owner,
-  2026-11-19 6:48 pm). Decide whether the same check belongs in the shared change primitives for every projected root,
-  and if so add it there, a refusal stopping the work on that path, reported, while the command finishes its other
-  paths.
+- _Approach:_ `projection-team-scale`'s amendment A2 added that just-before-change check for archive paths only (Owner,
+  2026-11-19 6:48 pm), and its amendment A17 withdrew it, so no projected root has it now. Decide whether the check
+  belongs in the shared change primitives for every projected root, and if so add it there, a refusal stopping the work
+  on that path, reported, while the command finishes its other paths.
 
 - _Scope cut:_ after its review fix check 8, `projection-team-scale` defers here any later finding about a folder link
   or nested checkout inside the archive, unless it loses an edit or writes outside the checkout (Owner, 2026-11-20
@@ -1543,83 +1543,24 @@
   error and loses nothing. Decide them here with the link-ancestor question (evidence folder
   `projection-inherited-hazards-2026-11-24`, § Also inherited).
 
+- _Case to decide:_ a refresh's store-read refusal at a moved archive record (`refresh.ts`): whether the old path stays
+  in place until the record can be laid at its destination.
+
 - _Captured during:_ `projection-team-scale`'s design amendment A2 (prepublication review).
 
 - _Created:_ `2026-11-19`
 - _Id:_ `4e331186`
 
-### `[ ]` **Keep a change-time archive refusal as the command's one answer at the clash drawing and the command's end**
+### `[ ]` **Clear a store-read refusal mark once a lay installs at the path**
 
-- _Observation:_ Two routes miss the one-answer rule for an archive path the change-time path check refuses. The clash
-  drawing's swap passes no `refuseChange` (`checkout-drawing.ts`), so a folder link or nested checkout met there is
-  reported but not kept, and the re-lock reads the path and reports it again. The command end's second check settles
-  aside copies without reading the command's archive selection and reports a blocked destination as a raw diagnostic
-  (`engine-end.ts` `runSecondCheck`, `report.ts` `reportProjectionCopy`, `second-check.ts`), so a refused path can be
-  reported twice and an opened path's edited copy sent after the refusal. No edit is lost and nothing is written outside
-  the checkout.
+- _Observation:_ A store-read refusal that a refresh (`refresh.ts`) writes onto a record entry is not cleared when a
+  later lay installs: `renderedEntry` (`swap.ts`) carries `refused` through the lay, and the replace guard clears only a
+  not-a-file hold. After the repair the entry stays unsettled until an `arc save` clears it; nothing is lost. The
+  change-time path-check refusal the review first reported this for was withdrawn by `projection-team-scale`'s amendment
+  A17.
 
-- _Approach:_ Pass `refuseChange` to the clash swap and add the clash case to the blocker-after-selection test; have the
-  second check leave refused paths' copies and report through the refusal store. Do it within the refused-path design of
-  "Decide whether every projected root re-checks a symbolic-link ancestor just before a write".
-
-- _Findings:_ `projection-team-scale` review, deferred under the Owner's scope cut (2026-11-20 10:51 am):
-  `clash-drawing-swap-refusal-not-kept-for-command` and `command-end-copy-settlement-ignores-archive-selection`
-  (complete pass 2), repeated as `archive-change-refusal-skips-command-answer` (complete pass 3).
-
-- _Captured during:_ `projection-team-scale`'s prepublication review, at its handoff to the final complete pass.
-
-- _Created:_ `2026-11-20`
-- _Id:_ `01412248`
-
-### `[ ]` **Leave a moved archive record's old path in place while its destination is refused**
-
-- _Observation:_ When a refresh moves an opened archive record and its destination is refused while another record's
-  entry still occupies it, the arriving mark is parked before the destination's path check (`refresh.ts`), so
-  `settleMovedPaths` removes the old path though nothing is laid at the destination until the repair. The removal takes
-  in the old path's edit and the refresh stays incomplete, so the first command after the repair lays the record:
-  nothing is lost, but the file is absent meanwhile.
-
-- _Approach:_ Ask the destination's path check before parking the mark, so a refused destination leaves the old path
-  pending and in place, within the refused-path design of "Decide whether every projected root re-checks a symbolic-link
-  ancestor just before a write".
-
-- _Findings:_ `projection-team-scale` review, deferred under the Owner's scope cut (2026-11-20 10:51 am):
-  `refused-move-destination-still-removes-old-path` (complete pass 3).
-
-- _Captured during:_ `projection-team-scale`'s prepublication review, at its handoff to the final complete pass.
-
-- _Created:_ `2026-11-20`
-- _Id:_ `e1adc8b0`
-
-### `[ ]` **Answer an archived operand inside a nested checkout without sending it to that checkout's `arc edit`**
-
-- _Observation:_ For a path inside this checkout's archive that crosses a nested Git checkout, `arc edit` names the
-  nested checkout for any path below it (`archiveEditDestinationRefusal`, `archive-file.ts`), so a file outside that
-  checkout's own `.arc/completed/` is sent to a checkout whose `arc edit` refuses it as outside its archive. The answer
-  for an operand outside the archive already applies that test (`walkOutsideArchive`).
-
-- _Approach:_ Apply `walkOutsideArchive`'s remainder test in `archiveEditDestinationRefusal`, answering a path outside
-  the nested checkout's own archive without retrying `arc edit` there, and test it beside the nested-archive case in
-  `edit.test.ts`; within the refused-path design of "Decide whether every projected root re-checks a symbolic-link
-  ancestor just before a write".
-
-- _Findings:_ `projection-team-scale` review, deferred under the Owner's scope cut (2026-11-20 10:51 am):
-  `edit-foreign-checkout-remedy-for-archived-operand` (fix check 14).
-
-- _Captured during:_ `projection-team-scale`'s prepublication review, at its handoff to the final complete pass.
-
-- _Created:_ `2026-11-20`
-- _Id:_ `41626ebd`
-
-### `[ ]` **Clear a change-time refusal mark once a lay installs at the repaired path**
-
-- _Observation:_ A path-check or read refusal written onto a record entry is not cleared when a later lay installs
-  (`renderedEntry` in `swap.ts` keeps the entry's refusal, and the replace guard clears only a not-a-file hold), so
-  after the repair the entry stays unsettled: its partition stays marked, status lists the old cause, and a forced edit
-  there is held as waiting. An `arc save` clears it; nothing is lost.
-
-- _Approach:_ Clear a path-check or read refusal once a lay at that path installs, within the refused-path design of
-  "Decide whether every projected root re-checks a symbolic-link ancestor just before a write".
+- _Approach:_ First confirm on `main` that a refresh still writes the refusal and a lay carries it through. Then clear a
+  store-read refusal once a lay at that path installs, in the shared projection code.
 
 - _Findings:_ `projection-team-scale` review, deferred under the Owner's scope cut (2026-11-20 10:51 am):
   `path-refusal-mark-survives-repaired-lay` (complete pass 2).
@@ -1635,8 +1576,8 @@
   `.git`, and the retirement selection sorts `.git` paths first), so its refusal names a path such as
   `<folder>/.git/HEAD` (`removal-files.ts`, `removal-persist.ts`).
 
-- _Approach:_ Name the refused folder, within the refused-path design of "Decide whether every projected root re-checks
-  a symbolic-link ancestor just before a write".
+- _Approach:_ Confirm it with a reproduction first, then name the refused folder, within the refused-path design of
+  "Decide whether every projected root re-checks a symbolic-link ancestor just before a write".
 
 - _Findings:_ `projection-team-scale` review, deferred under the Owner's scope cut (2026-11-20 10:51 am):
   `retirement-names-nested-checkout-git-internals` (complete pass 2, nit).
@@ -1646,38 +1587,6 @@
 - _Created:_ `2026-11-20`
 - _Id:_ `d9d0ffea`
 
-### `[ ]` **Make the sweep's archive selection required instead of a fallback only tests reach**
-
-- _Observation:_ Production always passes `selectArchivePath` to the sweep (`sweep.ts`,
-  `materialization-observation.ts`), so the archive cases in `sweep.test.ts` exercise a fallback production never takes.
-
-- _Approach:_ Make the selection a required argument and move the tests onto it, within the work of "Decide whether
-  every projected root re-checks a symbolic-link ancestor just before a write".
-
-- _Findings:_ `projection-team-scale` review, deferred under the Owner's scope cut (2026-11-20 10:51 am):
-  `sweep-fallback-selection-test-only` (complete pass 2, nit).
-
-- _Captured during:_ `projection-team-scale`'s prepublication review, at its handoff to the final complete pass.
-
-- _Created:_ `2026-11-20`
-- _Id:_ `b05dd480`
-
-### `[ ]` **Give the archive's change-time refusal one name**
-
-- _Observation:_ `ArchiveDestinationBlocked`, `blocked-destination` and `destination-blocked` name one concept; the
-  class also carries read races and permission errors; and `archiveDestinationRefusal` shares its name with the store
-  layer's admission (`archive-file.ts`, `aside-copies.ts`, `sweep.ts`, `ref/archive-destination-admission.ts`).
-
-- _Approach:_ Settle the names with the shared change primitives' design in "Decide whether every projected root
-  re-checks a symbolic-link ancestor just before a write".
-
-- _Findings:_ `projection-team-scale` review, deferred under the Owner's scope cut (2026-11-20 10:51 am):
-  `archive-refusal-naming-conflation` (complete pass 2, nit).
-
-- _Captured during:_ `projection-team-scale`'s prepublication review, at its handoff to the final complete pass.
-
-- _Created:_ `2026-11-20`
-- _Id:_ `c2b7f7dd`
 ### `[ ]` **Let the CLI print the stack behind a command's error result**
 
 - _Observation:_ a command's error result keeps only the error's message, as the Errand terminal verbs shape it
@@ -1706,9 +1615,9 @@
 - _Approach:_ decide what the hosted macOS start limit should be, given that Git process cost on the hosted VM, rather
   than the code, sets most of it: a limit relative to a measured Git-call baseline, a hosted-macOS-specific absolute
   limit, or acceptance on native macOS. `projection-team-scale` deferred the miss here (Owner, 2026-11-19 8:00 pm), and
-  its own paired archive-growth criterion passed. Raw runs: `~/dev/agents/arc-framework/runs/projection-team-scale/`
-  under run IDs 44636797674 and 44551744263, with the matched run 44555432767 in
-  `b4fd993f92-hosted-verification.json`.
+  its own paired archive-growth criterion passed. Raw runs:
+  `~/dev/agents/arc-framework/runs/inbox/macos-start-budget-2026-11-19/` under run IDs 44636797674 and 44551744263, with
+  the matched run 44555432767 in `b4fd993f92-hosted-verification.json`.
 
 - _Files:_ the projection timing tripwire's budgets in `packages/arc-framework/__tests__/` and the timing job in
   `.github/workflows/ci.yml`.
@@ -1735,8 +1644,8 @@
 - _Re-read:_ Stage 2 run 14 (2026-11-26 to 11-27, flip head `6ce9ca565c`, after `2ffd4c69f3`) read 42 to 47 ms in
   every checkout, so the newer build does not clear it.
 
-- _Sequencing:_ after the flip's window, and after `projection-team-scale` lands, which changes what a start reads. The
-  notice is advisory and blocks nothing, so it holds nothing before the window (`project-manager.ARC`, 2026-11-24).
+- _Sequencing:_ met: `projection-team-scale` landed 2026-11-30 (#1413); its checkout read 47 to 54 ms at the landing
+  head.
 
 - _Captured during:_ `cutover-flip`'s Stage 2 rehearsal (Owner, 1:50 pm, "let's capture all 3 of those observations -
   the PM can triage"). Evidence: `notes-cutover-flip.md` § Stage 2, "Runs 4 and 5", on `feat/cutover-flip` at
