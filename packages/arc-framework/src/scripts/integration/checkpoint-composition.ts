@@ -12,6 +12,7 @@ import {
 import type { RawGitExec } from "../../lib/git/exec.js";
 import { createReviewCompositionContext } from "../review-gate/runtime/composition-context.js";
 import type { ReviewInvocationInput, ReviewInvocationContext } from "../review-gate/runtime/invocation.js";
+import type { Store } from "../../lib/store/contract.js";
 import { createStoreLifecycleStorage } from "../../lib/store/lifecycle-storage.js";
 import { readConfigSettings } from "../../lib/config/status-reader.js";
 import { runBaseDrift } from "../../lib/git/base-distance.js";
@@ -398,10 +399,10 @@ async function readGitPaths(exec: GitExec, cwd: string, args: string[]): Promise
     .sort();
 }
 
-async function resolveOpenChangeRequest(exec: GitExec, cwd: string) {
+async function resolveOpenChangeRequest(exec: GitExec, cwd: string, store: Store) {
   const target = await currentHead(exec, cwd);
   const baseRef = (await readConfigSettings(cwd)).settings["branch.base"];
-  const memberLookup = new RepositoryDeliveryMemberLookup({ exec, cwd });
+  const memberLookup = new RepositoryDeliveryMemberLookup({ exec, cwd, store });
   const acceptableBaseRefs = await resolveAcceptableDeliveryBaseRefs(memberLookup, target.head);
   const result = await resolveChangeRequest(
     {
@@ -525,7 +526,7 @@ export function createIntegrationCheckpointDependencies(options: ReviewInvocatio
     return identityPromise;
   };
   const composeLineageReview = createLineageReviewComposer({ ...input, store: reviewRecordStore });
-  const deliveryLookup = new RepositoryDeliveryMemberLookup({ exec: input.exec, cwd: input.cwd });
+  const deliveryLookup = new RepositoryDeliveryMemberLookup({ exec: input.exec, cwd: input.cwd, store: reviewRecordStore });
   const deliveryHost = new GhDeliveryHostPort(hostedGhRunner);
   const readHostedReservationDischarge = createHostedReservationDischargeReader({
     ...input,
@@ -536,7 +537,7 @@ export function createIntegrationCheckpointDependencies(options: ReviewInvocatio
   const mergeObservationPort = createGhChangeRequestMergeObservationPort(hostedGhRunner);
   let openChangeRequestPromise: ReturnType<typeof resolveOpenChangeRequest> | null = null;
   const openChangeRequest = () => {
-    openChangeRequestPromise ??= resolveOpenChangeRequest(input.exec, input.cwd);
+    openChangeRequestPromise ??= resolveOpenChangeRequest(input.exec, input.cwd, reviewRecordStore);
     return openChangeRequestPromise;
   };
   const lifecycleStorage = input.lifecycleStorage ?? createStoreLifecycleStorage({

@@ -46,7 +46,7 @@ import type { DeliveryTerminalDeltaClassification } from "./lifecycle-contributi
 import { projectGitDeliveryTerminalCoordinateAdvance } from
   "./public-review-continuation-git.js";
 import {
-  GitDeliveryRenameTransitionSource,
+  createDeliveryRenameTransitionSource,
   resolveExistingDeliveryPlan,
 } from "./plan-resolution.js";
 import { StoreRefusalError } from "../store/refusal-error.js";
@@ -81,7 +81,7 @@ function createRepositoryDeliveryInspectionDependencies(
   const planStore = new RepositoryDeliveryPlanStore(publisher, DeliveryPlanV1Codec);
   const stateStore = new RepositoryDeliveryStateStore(publisher);
   const authoringStore = new RepositoryDeliveryAuthoringStore(publisher);
-  const transitionSource = new GitDeliveryRenameTransitionSource(createRawGitExec(input.cwd), reviewRecordStore.capabilities);
+  const transitionSource = createDeliveryRenameTransitionSource(createRawGitExec(input.cwd), reviewRecordStore);
   const base = input.baseBranch.trim();
   const authority = base === ""
     ? { status: "unestablished" as const }
