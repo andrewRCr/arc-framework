@@ -2898,6 +2898,18 @@
 
 - _Captured during:_ `naming-conventions` draft-design, at the capture interlock.
 
+### `[ ]` **Add a verb that sets a work unit's priority**
+- _Created:_ `2026-12-01`
+- _Id:_ `62f1f57d`
+
+- _Observation:_ `arc set-class` and `arc set-stage` exist, but nothing sets `Priority` after `arc stub --priority`.
+  Changing it means editing the meta's table cell by hand and running `arc save`, as `naming-conventions`' move to P1
+  did on 2026-12-01.
+
+- _Approach:_ `arc set-priority <priority> [slug]`, mirroring `arc set-class`, with help text and tests.
+
+- _Captured during:_ `naming-conventions` draft-design.
+
 ## Work Unit
 
 ### `[ ]` **Start the right-sizing design from what verification through integration must keep**
