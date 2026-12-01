@@ -607,11 +607,11 @@ text points at exists, and both totals match the recipe.
   commit that holds the cited version; archived records keep their citations as written; and the check-doc names the
   commit that holds what it cut (A8).
 
-    - `[ ]` **5.R3.a The tracked historical citations**
+    - `[x]` **5.R3.a The tracked historical citations**
         - The ADR, analysis, and research citations and the coupling manifest name the file at its commit in text, with
           no hosted link; an Accepted ADR's words stay, and its dated amendment names the commit.
 
-    - `[ ]` **5.R3.b The check-doc's pointer**
+    - `[x]` **5.R3.b The check-doc's pointer**
         - `strategy-storage-evolution.md` says which commit holds the sections and principles it cut.
 
     - `[ ]` **5.R3.c The archived records' saves**
