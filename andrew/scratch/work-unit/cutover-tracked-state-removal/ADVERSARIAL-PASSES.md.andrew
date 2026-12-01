@@ -1389,3 +1389,23 @@ survive, and the census's history completeness at three (R4, RF4, N4).
   with no store pulled its refs and moved no remote ref. Evidence in the run folder's `worktree-route-probe/`.
 - **Signal:** the recovery has drawn material findings at five looks; in-place mutation of the refused checkout is the
   common locus.
+
+## Fresh loop, pass 1: fix check round 1
+
+- **Authorization:** Owner, 4:51 pm CT: option (a), the recovery in a new worktree, with the approved-text fixes, then
+  fix check round 1.
+- **Folds:** pass 1's N4, N7 (in part), N8, N9; § 2.7's recovery moved to a new worktree, answering N1–N3, N5, N6 and
+  the ad hoc review's findings 4, 6–9, 11–13, 15, 16 (1–3, 5, 10, 14 concern only the unadopted proposal); Criterion 9
+  and its task-list mirror.
+- **Prompt:** `14b8741b977478ad1840a6d24300c3ac621c87c0b7f83f3b665c4bac9233b632.md` (sent 4:56 pm CT); settled versions in the run folder's
+  `loop2-fixcheck1-settled-*.md`; runner headless Codex fix-check route (gpt-6.2-sol, xhigh) on the disposable clone.
+- **Result** (5:03 pm CT): 4 critical, 6 major, 2 minor at the reviewer's grades; verified 1 critical, 7 major, 4 minor,
+  every finding holding. Report kept as `686c6b432dbe849b489291bd0951514582c1f912becca51c7264b7d4b9371403.md`; probes in the run folder's `loop2-fixcheck1-probes/`. Verified by
+  probe (sparse checkout inherited by `git worktree add`, and `git sparse-checkout disable` there fixing removal;
+  a clean-merged edit carried into `.arc-legacy/`, and `git restore --source=<base>` over both trees fixing it;
+  `git log -p` omitting a merge-only change, and `--cc` showing it; the census loop failing on an empty
+  `.arc/user/`) and at source (`assertMatchingRelocation` and `assertAllowedTransitionPatch` throw under the strict
+  validator; `registerProjectionHooks` refuses every command, `arc sync` included, over tracked state; status exits
+  0 on an incomplete pull; `arc view --path` exits 1 for a stored record with no projection). Two are the author's
+  own: the strict-validator claim was not checked case by case, and the census guard was dropped for line length.
+  No finding concerns data loss in the refused checkout.
