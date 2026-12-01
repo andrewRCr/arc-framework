@@ -1,0 +1,112 @@
+```yaml
+findings:
+  - title: The fixed sample can pass a name-dependent anchor check
+    severity: major
+    locus: Spec §§ 5.1 and 5.3 and Tasks 4.2 and 4.4
+    evidence: >-
+      `headingAnchors` strips `(` from heading slugs, and `checkTarget`
+      decodes the fragment before looking it up
+      (`packages/arc-framework/src/scripts/audit-links.ts:74–95,111–125`).
+      `review-probes/fold-r4.mjs` verified that `ArcFold(Probe` meets the
+      source-absence rule. A template headed `# {{PROJECT_NAME}}` satisfied
+      the literal link `Guide.md#%61rcfoldprobe` for that sample, while
+      `auditLinks` reported a missing anchor for the accepted name `Beta`.
+      A second fixture used `<{{PROJECT_NAME}}>` above `# Install`. The
+      sample preserved the heading, while the accepted name `div` made it
+      part of an HTML block and broke a literal link to `#install`.
+    rationale: >-
+      The absence assertion permits a literal fragment to match an anchor
+      produced by the sample. Plain project names can also change how
+      package-authored markup is parsed. Both fixtures pass the prescribed
+      sample check and break for another accepted name.
+    fails: Closure and behavioral grounding of the name-independent link guarantee.
+
+  - title: Git status can miss an uncommitted edit made during the removal prompt
+    severity: major
+    locus: Spec § 8.2 and Trust and safety, and Task 5.3's preflight bullet
+    evidence: >-
+      `refuseUnsafePlanWrites` delegates dirty-path detection to
+      `findUncommittedPaths`, which reads Git porcelain status
+      (`packages/arc-framework/src/lib/manifest/preflight.ts:50–62`
+      and `uncommitted.ts:40–60`). In `review-probes/fold-r4.mjs`,
+      `runReconfigure` refused an ordinary uncommitted edit made inside
+      `resolveRemovals`. With the same tracked path marked
+      `assume-unchanged`, the second preflight passed, the Framework
+      write replaced the edit, and the manifest recorded Framework.
+      `git check-ignore` confirmed the path was outside the ignore rules.
+    rationale: >-
+      The revised text promises refusal for an uncommitted edit during
+      the prompt. This edit occurs before the last check, remains
+      uncommitted, and falls outside the documented ignore case. The
+      removed byte comparison would have detected it.
+    fails: Behavioral grounding and completeness of the replacement write check's documented limits.
+
+  - title: The completion criteria narrow the token-target refusal to project names
+    severity: major
+    locus: Spec Success Criterion 2 and task Success Criteria and Task 4.4's target-token test
+    evidence: >-
+      Spec § 5.3 and Task 4.4 require refusal of any `{{TOKEN}}` in a
+      link, image, or definition target. Both completion criteria now
+      describe targets that depend on the project name, and Task 4.4 tests
+      only `{{PROJECT_NAME}}` in a target. `renderTokens` preserves unknown
+      tokens (`packages/arc-framework/src/lib/template/render.ts:16–22`),
+      and `buildTokenMap` supplies only `PROJECT_NAME`
+      (`packages/arc-framework/src/lib/config/index.ts:72–84`).
+      The probe confirmed that `[Read]({{UNRECOGNIZED}}.md)` resolves when
+      that literal filename is installed.
+    rationale: >-
+      An implementation that refuses only `{{PROJECT_NAME}}` in a target
+      can satisfy both completion lists and every listed target-token
+      test while allowing a target that the broader rule requires it
+      to refuse.
+    fails: Propagation of the target-token refusal to verification and completion.
+
+  - title: Task 4.7 names the wrong function for per-check selection
+    severity: minor
+    locus: Task 4.7's declaration bullet
+    evidence: >-
+      `resolveCheckSelection` returns own-input observations and a shared
+      `widened` flag. `selectCheckInputs` applies the individual check's
+      `widen` setting and returns its selection outcome
+      (`packages/arc-framework/src/lib/checks/selection.ts:24–45,89–102`).
+      `runGitCheck` consumes that outcome
+      (`packages/arc-framework/src/handlers/check/run.ts:288–295`).
+    rationale: >-
+      The declared behavior holds through the two functions together.
+      Task 4.7 attributes the per-check decision to the function that
+      supplies its inputs.
+    fails: Behavioral grounding of the named actor.
+
+  - title: The reconfigure handler already prints file paths
+    severity: minor
+    locus: Task 5.3's report bullet
+    evidence: >-
+      The new parenthetical says `handleReconfigure` prints only counts.
+      Its successful branch also lists conflicted files, files kept for
+      review, and files kept on disk by the user's choice
+      (`packages/arc-framework/src/handlers/init.ts:299–350`).
+    rationale: >-
+      The handler is the correct place for the new output. The description
+      of its existing output is inaccurate.
+    fails: Behavioral grounding of the shipped report behavior.
+
+withstood:
+  - >-
+    The ordinary prompt-time edit reached the existing dirty-file refusal
+    before the manifest or planned removal changed.
+  - >-
+    The probe reproduced the legacy layer in a reconfigure dry-run skip.
+    Both production planners read the manifest through `readManifest`
+    before building their plans, so the proposed field projection reaches
+    the skip and the carried-forward and conflict entries.
+  - >-
+    The selection probe skipped a covered README-only change, selected
+    the check for its own input and for the lockfile, and selected it
+    without widening on the default whole-tree merge request.
+  - >-
+    The sample's opening parenthesis triggered the shipped hook's
+    reference-label refusal, and both completion criteria include the
+    case-mismatch refusal.
+
+verdict: "Andrew, this independent source-grounding fold fix check found five issues in the settled repairs against both kept versions and source at ad454f95b3cb02c83942576669e7c87b3cfe2f62. Author-side session files loaded: none."
+```
