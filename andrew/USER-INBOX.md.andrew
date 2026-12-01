@@ -3018,9 +3018,10 @@
 
 - _Approach:_ the PreCompact hook, and any other harness hook whose `arc` call has no reason to move projection state,
   passes `--skip-projection`, so a hook never saves an agent's in-progress edits. At 2026-12-01 only
-  `pre-compact-seed.mjs` spawns `arc`; the other hooks name it only in the recovery text they print. Verify the compaction seed still reads
-  correctly with projection skipped: pending edits show as dirty, which is right. Fix both copies of each hook
-  (`.arc/system/.internal/harness-hooks/` and `packages/arc-framework/arc/system/.internal/harness-hooks/`).
+  `pre-compact-seed.mjs` spawns `arc`; the other hooks name it only in the recovery text they print. Verify the
+  compaction seed still reads correctly with projection skipped: pending edits show as dirty, which is right. Fix both
+  copies of each hook (`.arc/system/.internal/harness-hooks/` and
+  `packages/arc-framework/arc/system/.internal/harness-hooks/`).
 
 - _Sequencing:_ in primary.ARC's batch after the increment's Markdown selection, ahead of the remaining correction
   families (project-manager.ARC, 2026-12-01); every session compacts.
