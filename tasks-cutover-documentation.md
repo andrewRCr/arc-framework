@@ -286,22 +286,24 @@ _Design decisions:_ The rules every rewrite follows are in `notes-cutover-docume
 
 ### `[ ]` **3.R The passages the inventory re-run found — § 1, § 6**
 
-- _Goal:_ The eight rewritten passages the segment's inventory re-run found false read true of the code (A1).
+- _Goal:_ The eight rewritten passages the segment's inventory re-run found false read true of the code, and a dated
+  citation of the removed lane section names the version that holds it (A1).
 
     - `[ ]` **3.R.a The work-organization strategy**
-        - A spawned worktree starts from base or, when materialized with one, its work unit's branch; teardown returns
-          the checkout to base only for a work branch ARC created; Ready includes unowned work; and the archive path
-          names a work unit's quarter and sequence and an archived Errand description's quarter alone.
+        - A spawned worktree starts from base or the materialized work unit's or Errand's branch; teardown returns a
+          clean checkout on an ARC-created branch to base and leaves a dirty or adopted one for its owner; Ready includes
+          unowned work; and an archived Errand's description sits under its quarter without a sequence.
 
     - `[ ]` **3.R.b The concurrent-work strategy**
-        - In-place teardown returns the primary to base for a work branch ARC created and leaves an adopted branch for
-          its owner.
+        - In-place teardown returns a clean primary on an ARC-created branch to base and leaves a dirty primary or an
+          adopted branch for its owner.
 
     - `[ ]` **3.R.c The session-operations strategy**
         - `arc archive` runs before the merge under `archive.cadence: with-integration` and after landing under `manual`.
 
     - `[ ]` **3.R.d The planning-module strategy**
-        - A spawned start plans detached at base and an in-place start on the checkout's current HEAD.
+        - A spawned start plans detached at base and an in-place start on the checkout's current HEAD; activation
+          creates the work branch from a detached or base checkout and adopts any other branch.
 
     - `[ ]` **3.R.e The configurability strategy**
         - The session-entry settings list only the per-developer keys the resolver reads.
