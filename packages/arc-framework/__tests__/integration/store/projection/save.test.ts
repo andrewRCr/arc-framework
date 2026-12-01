@@ -1,4 +1,7 @@
 /** Save runs through the registered CLI, its start hook, and a real reference backend. */
+import { projectionEditResult } from "../../../../src/lib/store/projection/edit.js";
+import { openArchivedProjectionFile } from "../../../helpers/store/projection/open-file.js";
+import { projectionLayMode } from "../../../../src/lib/store/projection/lay-mode.js";
 import { afterEach, expect, it, vi } from "vitest";
 import { Command } from "commander";
 import type { Store } from "../../../../src/lib/store/contract.js";
@@ -117,6 +120,7 @@ it("saves a completed-file edit and returns the version after that write", async
   const h = await createEngineFixture(directories, { kind: "work-item/notes",
       path: ".arc/completed/2026-q4/01_work-item-one/notes-work-item-one.md",
       placement: { kind: "completed", quarter: ArchiveQuarterSchema.parse("2026-q4") } });
+  await openArchivedProjectionFile(h, h.path);
   await h.edit("completed edit\n");
   const saved = await save(h);
   expect(saved.result).toMatchObject({ status: "ok", result: { version: success(await h.store.version()) } });
@@ -164,6 +168,7 @@ it("saves an archived meta's missing PR URL for completed-record readers", async
   const h = await archivedView();
   const prUrl = "https://github.com/o/r/pull/12";
   expect(h.record.fields).toMatchObject({ prUrl: null });
+  await openArchivedProjectionFile(h, h.path);
   await h.edit(writeMetaPrUrl(h.record.content, prUrl));
   expect(await save(h)).toMatchObject({ exitCode: 0, result: { status: "ok" } });
   const completed = await readStoreCompletedEvidence(h.store);
@@ -173,6 +178,7 @@ it("saves an archived meta's missing PR URL for completed-record readers", async
 
 it("pulls an archived owner's named history under the save lease and keeps its assigned archive number", async () => {
   const h = await archivedView();
+  await openArchivedProjectionFile(h, h.path);
   const content = `${h.record.content}\nOwner correction.\n`;
   await h.edit(content);
   const missing = lackingEndedHistory(h.store, h.record.reference.owner);
@@ -192,6 +198,7 @@ it("pulls an archived owner's named history under the save lease and keeps its a
 
 it("routes history-pull notices through the command reporter before output and flushes them once", async () => {
   const h = await archivedView();
+  await openArchivedProjectionFile(h, h.path);
   const content = `${h.record.content}\nReported correction.\n`;
   await h.edit(content);
   const missing = lackingEndedHistory(h.store, h.record.reference.owner);
@@ -220,10 +227,12 @@ it("routes history-pull notices through the command reporter before output and f
 
 async function staleArchivedView() {
   const h = await archivedView();
+  await openArchivedProjectionFile(h, h.path);
   const base = `${h.record.content}\nFirst note.\n\nSeparate note.\n\nSecond note.\n`;
   await h.edit(base);
   expect((await save(h)).errors).toBe("");
   const previous = await h.stored();
+  await openArchivedProjectionFile(h, h.path);
   const remote = base.replace("First note.", "Remote first note.");
   success(await h.store.write({ action: "put", reference: h.record.reference, expected: previous.version,
     content: remote, placement: { kind: "completed", quarter: h.placement.quarter },
@@ -269,6 +278,7 @@ function blockedHistoryPull(kind: BlockedHistoryPull): Awaited<ReturnType<Store[
 it.each<BlockedHistoryPull>(["lock-held", "state-failed", "candidate-failed", "designation-needed"])(
   "keeps an archived edit and its original remedy when its pull is %s, then saves after repair", async kind => {
     const h = await archivedView();
+    await openArchivedProjectionFile(h, h.path);
     const content = `${h.record.content}\nRetry this archived correction.\n`;
     const missing = lackingEndedHistory(h.store, h.record.reference.owner);
     const first = await missing.write({ action: "put", reference: h.record.reference, expected: h.record.version,
@@ -297,6 +307,7 @@ it.each<BlockedHistoryPull>(["lock-held", "state-failed", "candidate-failed", "d
 
 it.each(["history", "primary-read"] as const)("keeps a late archived aside edit offline at ordinary command start and names save as its repair (%s)", async fault => {
   const h = await archivedView();
+  await openArchivedProjectionFile(h, h.path);
   const stamp = parseStampedFile(await h.file()).stamp;
   if (stamp === null) throw new Error("The archived projection lost its stamp");
   const editor = await editors.open(join(h.checkout, h.path));
@@ -356,7 +367,7 @@ it("keeps an interrupted archived stampless edit offline and names save before a
   const current = await h.stored();
   const writer = { ...await createProjectionEnginePorts(h.checkout).writer(), processInstance: "interrupted-archive-writer" };
   const renderer = createRecordRenderer({ store: h.store });
-  const staged = success(await stageRecordFile({ checkout: h.checkout, path: h.path, record: current,
+  const staged = success(await stageRecordFile({ layMode: projectionLayMode(h.path, original), checkout: h.checkout, path: h.path, record: current,
     replacing: original.base.blob, writer, format: "sha1", readOnly: false, renderer }));
   const takeIn = async () => { throw new Error("The unedited original must not be sent"); };
   const replace = await guardReplacement({ checkout: h.checkout, path: h.path, entry: original, staged,
@@ -366,6 +377,7 @@ it("keeps an interrupted archived stampless edit offline and names save before a
     readBack: false, writer, format: "sha1", takeIn, hooks: { afterRecheck: async () => { throw new Error("interrupted before moving"); } },
   })).rejects.toThrow("interrupted before moving");
   const content = `${next}\nOwner correction after interruption.\n`;
+  await chmod(join(h.checkout, h.path), 0o644);
   await writeFile(join(h.checkout, h.path), content);
   const missing = lackingEndedHistory(h.store, h.owner);
   let pulls = 0;
@@ -404,22 +416,25 @@ it.each(["meta", "tasks"] as const)("protects another person's archived %s and l
   await chmod(join(h.checkout, h.path), 0o644);
   await h.edit(content);
   const bytes = await h.file();
-  const denied = await save(h);
-  expect(denied.errors).toContain("andrew");
+  await startProjection(h);
+  const denied = await projectionEditResult(h.store, h.checkout, join(h.checkout, h.path));
+  expect(denied).toMatchObject({ status: "refused", refusal: { condition: expect.stringContaining("andrew") } });
   expect((await h.stored()).content).toBe(h.record.content);
   expect(await h.file()).toBe(bytes);
   await h.exec("git", ["config", "arc.identity", "andrew"], { cwd: h.checkout });
   h.store.environment.identity = "andrew";
+  await openArchivedProjectionFile(h, h.path);
   expect((await save(h)).errors).toBe("");
   expect((await h.stored()).content).toBe(content);
   expect((await h.stored()).placement).toEqual(h.placement);
   const disk = await readProjectionIndex(h.location, true, { groups: "all" });
   expect(disk).toMatchObject({ kind: "index", index: { entries: { [h.path]: { protected: false, refused: null } } } });
-  expect((await lstat(join(h.checkout, h.path))).mode & 0o222).not.toBe(0);
+  expect((await lstat(join(h.checkout, h.path))).mode & 0o222).toBe(0);
 });
 
 it.each(["no-history-named", "namespace-corrupt"] as const)("does not pull an archived %s refusal and saves after local repair", async kind => {
   const h = await archivedView();
+  await openArchivedProjectionFile(h, h.path);
   const content = `${h.record.content}\nLocally repaired correction.\n`;
   await h.edit(content);
   const bytes = await h.file();
@@ -436,11 +451,18 @@ it.each(["no-history-named", "namespace-corrupt"] as const)("does not pull an ar
   const refused = await save({ store, checkout: h.checkout });
   expect(refused.errors).toContain(refusal.condition);
   expect(refused.errors).toContain(refusal.remedy.text);
+  const held = await readProjectionIndex(h.location, true, { groups: "all" });
+  expect(held).toMatchObject({ kind: "index", index: { entries: { [h.path]: { opened: true } } } });
+  expect((await lstat(join(h.checkout, h.path))).mode & 0o200).toBe(0o200);
   expect((await h.stored()).content).toBe(h.record.content);
   expect(await h.file()).toBe(bytes);
   expect(pulls).toBe(0);
   blocked = false;
   expect((await save({ store, checkout: h.checkout })).errors).toBe("");
+  const repaired = await readProjectionIndex(h.location, true, { groups: "all" });
+  if (repaired.kind !== "index") throw new Error("The archive index did not survive repair");
+  expect(repaired.index.entries[h.path]).not.toHaveProperty("opened");
+  expect((await lstat(join(h.checkout, h.path))).mode & 0o222).toBe(0);
   expect((await h.stored()).content).toBe(content);
   expect((await h.stored()).placement).toEqual(h.placement);
   expect(pulls).toBe(0);
@@ -775,12 +797,12 @@ it("does not bypass a withheld cohort alias and resolves after that alias is rel
   expect(success(await h.store.read({ reference: h.current.reference })).conflicts).toEqual([]);
 });
 
-async function wholeRecordProjection(change: "removal" | "placement" | "verb-owned" | "content" | "links") {
+async function wholeRecordProjection(change: "removal" | "placement" | "verb-owned" | "content" | "links", archived = false) {
   const fixture = createReferenceFixture({}, { "work-item/meta": { parser: META_REGISTRATION.parser } });
   fixture.identity("andrew");
   const content = makeMetaFixture("work-item-one", { owner: "andrew", workClass: "Light", priority: "P1",
-    currentWorkflow: "process-task-loop", design: ["spec-work-item-one.md"] });
-  const base = await seed(fixture, fixture.reference("work-item/meta"), content, { kind: "active" },
+    state: archived ? "Shipped" : "Active", currentWorkflow: archived ? null : "process-task-loop", design: ["spec-work-item-one.md"] });
+  const base = await seed(fixture, fixture.reference("work-item/meta"), content, archived ? { kind: "completed", quarter: ArchiveQuarterSchema.parse("2026-q4") } : { kind: "active" },
     { changeRequest: { repository: "project", number: 7 } });
   const remote = fixture.remote(true);
   if (remote === undefined) throw new Error("No reference remote");
@@ -797,7 +819,7 @@ async function wholeRecordProjection(change: "removal" | "placement" | "verb-own
   const current = success(await fixture.store.read({ reference: base.reference }));
   const conflict = current.conflicts[0];
   if (conflict === undefined) throw new Error("Sync produced no whole-record conflict");
-  const path = ".arc/active/current/meta-work-item-one.md";
+  const path = archived ? ".arc/completed/2026-q4/01_work-item-one/meta-work-item-one.md" : ".arc/active/current/meta-work-item-one.md";
   const projected = await seedProjection({ store: fixture.store, files: [{ reference: base.reference, path }] });
   directories.push(projected.checkout);
   await configureEngineCheckout(projected.checkout);
@@ -1084,6 +1106,7 @@ it("keeps a stopped archived swap outside a linked parent and recovers after dir
   const h = await archivedView("companion");
   const native = createProjectionEnginePorts(h.checkout);
   const ports = (instance: string) => ({ ...native, writer: async () => ({ ...await native.writer(), processInstance: instance }) });
+  await openArchivedProjectionFile(h, h.path);
   await writeFile(join(h.checkout, h.path), "archived hand edit\n");
   await expect(startProjection({ store: h.store, checkout: h.checkout, mode: "save", ports: () => ({
     ...ports("interrupted-archive-command"), hooks: { afterMove: async () => { throw new Error("stopped archive swap"); } },
@@ -1113,27 +1136,43 @@ it("keeps a stopped archived swap outside a linked parent and recovers after dir
   } });
 });
 
-it("leaves failed archived admission for explicit save after the condition is repaired", async () => {
+it("adopts an opened archived path at the next command after failed save admission is repaired", async () => {
   const h = await createAdoptionFixture({ placement: { kind: "completed", quarter: ArchiveQuarterSchema.parse("2026-q4") } });
   directories.push(h.f.root);
   const path = `${h.folder}/extra.txt`, reference = recordReferences["work-item/companion"](h.primary.reference.owner, "extra.txt");
   await writeFile(join(h.f.root, path), "archived new companion\n");
+  await openArchivedProjectionFile({ store: h.f.store, checkout: h.f.root }, path);
   let blocked = true;
   const refusal = StoreRefusalSchema.parse({ code: "lock-held", class: "recoverable", lock: "work-item",
     condition: "Archived admission is locked.", remedy: { text: "Release the lock and retry save." } });
   const store = overrideEngineStore(h.f.store, { batch: input => blocked && input.writes[0]?.reference.kind === "work-item/companion"
     ? Promise.resolve({ status: "refused", refusal }) : h.f.store.batch(input) });
-  expect((await save({ store, checkout: h.f.root })).errors).toContain(refusal.condition);
+  const refused = await save({ store, checkout: h.f.root });
+  expect(refused.errors).toContain(refusal.condition);
+  // The refused admission names the path; the re-lock that keeps its opening does not name it again.
+  expect(refused.errors.split("\n").filter(line => line.startsWith(`projection: ${path}: `))).toHaveLength(1);
   expect(await readProjectionIndex(h.projected.location, true, { groups: "all" })).toMatchObject({ kind: "index", index: {
-    entries: { [path]: { kind: "ownerless" } },
+    entries: { [path]: { kind: "ownerless", opened: true, refused: expect.any(Object) } },
   } });
   blocked = false;
-  expect(await startProjection({ store, checkout: h.f.root })).toMatchObject({ kind: "ready", discovered: [] });
-  expect(await h.f.store.read({ reference })).toMatchObject({ status: "refused", refusal: { code: "not-found" } });
+  expect(await startProjection({ store, checkout: h.f.root })).toMatchObject({ kind: "ready" });
+  await endProjection({ store, checkout: h.f.root });
+  expect(success(await h.f.store.read({ reference })).content).toBe("archived new companion\n");
   expect(await readProjectionIndex(h.projected.location, true, { groups: "all" })).toMatchObject({ kind: "index", index: {
-    entries: { [path]: { kind: "ownerless" } },
+    entries: { [path]: { kind: "record", opened: true, refused: null } },
   } });
   expect((await save({ store, checkout: h.f.root })).errors).toBe("");
   expect(success(await h.f.store.read({ reference })).content).toBe("archived new companion\n");
-  expect(success(await h.f.store.history({ reference }))[0]?.provenance).toMatchObject({ verb: "save", lifecycleAction: "edit" });
+  expect(success(await h.f.store.history({ reference }))[0]?.provenance).toMatchObject({ verb: "write-back", lifecycleAction: "edit" });
+});
+
+it("resolves an unopened archived whole-record conflict through its notice and lays its subject read-only", async () => {
+  const h = await wholeRecordProjection("links", true);
+  const entry = h.index.entries[h.path];
+  expect(entry).not.toHaveProperty("opened");
+  expect(entry).toMatchObject({ notices: [h.conflict] });
+  expect(await readFile(join(h.checkout, h.path), "utf8")).toContain(formatConflictToken(h.conflict));
+  expect((await save(h, ["--resolve", formatConflictToken(h.conflict)])).result.status).toBe("ok");
+  expect(success(await h.store.read({ reference: h.reference }))).toMatchObject({ content: h.current.content, conflicts: [] });
+  expect((await lstat(join(h.checkout, h.path))).mode & 0o222).toBe(0);
 });

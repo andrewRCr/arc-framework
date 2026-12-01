@@ -22,7 +22,7 @@ export interface SecondCheckInput extends SwapMoves {
   readonly checkout: string;
   readonly index: ProjectionIndex;
   /** The aside copies the command's batches made, by path. */
-  readonly copies: readonly { readonly path: string; readonly copy: string }[];
+  readonly copies: readonly { readonly path: string; readonly copy: string; readonly takeIn?: TakeInPort }[];
   /** The paths the command's batches removed a file from whose entry goes once the file and its last copy are gone. */
   readonly removals?: readonly string[];
   /** A linked original destination is left opaque while its saved copy remains recoverable. */
@@ -51,14 +51,14 @@ export async function runSecondCheck(input: SecondCheckInput): Promise<SecondChe
   const { checkout, format, takeIn, writer } = input;
   let { index } = input;
   const settled: { path: string; copy: string; settlement: CopySettlement }[] = [];
-  for (const { path, copy } of input.copies) {
+  for (const { path, copy, takeIn: copyTakeIn } of input.copies) {
     const entry = index.entries[path];
     const record = entry?.kind === "record" ? entry.copies.find((each) => each.name === copy) : undefined;
     // Only a copy the index still records is checked: one whose record a later step of the command cleared is settled.
     if (entry?.kind !== "record" || record === undefined) continue;
     const link = input.blockedByLink?.(path) ?? null;
     const settlement: CopySettlement = link === null ? await settleAsideCopy({
-      checkout, path, entry, copy: record, format, takeIn, writer, keepEmpty: true,
+      checkout, path, entry, copy: record, format, takeIn: copyTakeIn ?? takeIn, writer, keepEmpty: true,
       fs: input.fs, retrySleep: input.retrySleep, gate: input.gate, checkpoint: input.checkpoint,
     }) : { kind: "not-a-file", path, copy, entry, remedy: projectionLinkRemedy(link) };
     index = withProjectionEntry(index, path, settlement.entry);

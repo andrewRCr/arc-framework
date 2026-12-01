@@ -22,8 +22,10 @@ it.each(["authoring rematerialize", "authoring rebind", "review-fix publish", "o
       candidates: locators.map(locator => ({ deliverableId: locator.deliverableId, ref: locator.candidateRef })), lifecyclePaths: [] }
     : command === "review-fix-publish" ? { planId: h.plan.planId, selectedDeliverableId: h.plan.members[0]!.deliverableId,
       repository: "owner/repo", remote: "origin" } : { repository: "owner/repo", remote: "origin" };
+  // An authoring command's second work-unit listing reads rename history, so its active-owner read is the third.
   const fault = await refuseNativeListing(h.reference.store, { family: "work-item", kind: "work-item/meta" },
-    phase === "review-fix publish" || phase === "originating top" || phase === "eligibility lifecycle" ? 1 : 2);
+    phase === "review-fix publish" || phase === "originating top" || phase === "eligibility lifecycle" ? 1
+      : phase === "rematerialize lifecycle" ? 2 : 3);
   const run = () => invokeNativeDelivery(h, command, request, fault.store);
   const refused = await run();
   if (command === "rematerialize" || command === "eligibility-prepare") {
@@ -42,4 +44,18 @@ it.each(["authoring rematerialize", "authoring rebind", "review-fix publish", "o
     : phase === "authoring rebind" ? "verification-required" : phase === "review-fix publish" ? "published"
       : phase === "eligibility lifecycle" ? "prepared" : "rematerialized";
   expect(repaired.result, repaired.output).toMatchObject({ status: expectedStatus });
+}, 60_000);
+
+it("preserves the store's refusal of rename history in delivery entry and resumes after repair", async () => {
+  const h = await createNativePendingResponseFixture();
+  // After the locus resolves the active unit, the next work-unit listing is plan resolution's read of rename history.
+  const fault = await refuseNativeListing(h.reference.store, { family: "work-item", kind: "work-item/meta" }, 2);
+  const run = () => invokeNativeDelivery(h, "review-fix-continue", { repository: "owner/repo", remote: "origin" }, fault.store);
+  const refused = await run();
+  expect(refused.result, refused.output).toMatchObject({ status: "rejected", refusal: fault.refusal });
+  expect(fault.injected()).toBe(1);
+  fault.repair();
+  const repaired = await run();
+  expect(repaired.exits, repaired.output).toEqual([]);
+  expect(repaired.result, repaired.output).toMatchObject({ status: "authoring-required" });
 }, 60_000);

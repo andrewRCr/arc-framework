@@ -33,7 +33,7 @@ arc status --session-handoff --json
 | `branch`                 | Current branch name; `null` on detached HEAD. Resolved at handler boundary; canonical for the Confirm Handoff header |
 | `dirty`                  | `{state: clean / dirty, fileCount}`. Refresh for the session context's "Uncommitted Work" subsection                 |
 | `worktree`               | Worktree sync vs `origin/<branch>` — same state vocabulary as session-init. Refresh for unpushed counts              |
-| `syncInterlock`          | `{value, source}` — gates handoff auto-invoke of `arc sync` (`on-handoff`/`on-workflow` fire; `manual` skips)        |
+| `syncInterlock`          | `Probe<{value, source}>` — the mode at `syncInterlock.value.value` gates handoff auto-invoke of `arc sync`           |
 | `active`                 | Active meta file resolution + sessionType (same shape as session-init)                                               |
 | `head`                   | `{hash: string \| null}` — current HEAD short-hash. Refresh for the Errand checkpoint                                |
 | `pushability`            | Pushability pre-check matrix for the worktree push leg                                                               |
@@ -61,8 +61,10 @@ using its `kind`.
   incomplete partial Errands, ambiguous topology, and unproven preservation never fall through to another path.
 - **`leave-errand`** — follow [Errand-Session Handoff Path](#errand-session-handoff-path). Preserve the exact
   transient checkout and point the next session back to it.
-- **`release-work-unit`** — follow [Active-WU Handoff Format](#active-wu-handoff-format), requiring the active
-  artifact projection to match the selected WU role.
+- **`release-work-unit`** — when `arc status <slug> --json` for the selected unit reports
+  `position.location: completed`, the unit is already archived: follow [Handing Off an Archived Unit Awaiting
+  Merge](#handing-off-an-archived-unit-awaiting-merge). Otherwise follow [Active-WU Handoff
+  Format](#active-wu-handoff-format), requiring the active artifact projection to match the selected WU role.
 - **`between-work-units`** — follow [Between-WUs Handoff Path](#between-wus-handoff-path).
 
 Never select the handoff subject from a branch prefix, active-meta plurality, or session context.
@@ -81,18 +83,20 @@ default — if your project overrides session-state, follow the override instead
   Run the check and save steps for those edits from `pathSet.value.workingMemoryCheckout`. Review each entry's
   `_Remove when:_` trigger at each handoff (see WORKING-MEMORY entries guidance below).
 
-> **Person-to-person handoff:** Write the session context for someone new to the work. After the normal handoff sync
-> and [Finalize Handoff State](#finalize-handoff-state), ensure the work branch is shared and run
-> `arc handover <slug> --to <identity>`. If handover refuses, show its remedy and retry after resolving the condition.
-> After `handed-over`, publish the change with `arc sync --json` under the sync interlock. If `state.push.result`
-> is `success` or `noop`, run `arc status <slug> --json --skip-projection` to read the store after the pull.
-> Confirm transfer only if the JSON `owner` names the recipient and there is no conflict for this work unit's meta.
-> Status refuses a work unit whose meta has unresolved conflicts. After confirming transfer, free this checkout
-> with `arc locus release`. If the manual interlock skips sync or the state push is `blocked`, `failed`, or `skipped`,
-> report the transfer as pending. Also report it as pending if status fails, `owner` differs from the recipient, or
-> sync reports a conflict for that meta. Give the observed reason and any reported remedy. Resolve the condition,
-> retry handover if the Owner change needs to be reapplied, then run or retry `arc sync --json` and repeat the check.
-> See the [Team Coordination Strategy][team-coordination] § Person-to-Person Task Handoff.
+> **Person-to-person handoff:** Write the session context for someone new to the work. After the normal handoff sync and
+> [Finalize Handoff State](#finalize-handoff-state), ensure the work branch is shared when the unit has one (a Planning
+> unit has none), and run `arc handover <slug> --to <identity>`. If handover refuses, show its remedy and retry after
+> resolving the condition. After `handed-over`, publish the change with `arc sync --json` under the sync interlock. If
+> `state.push.result` is `success` or `noop`, or `skipped` with detail `no-remote` while the recipient works in this
+> same clone, where the local state is the state they read, run `arc status <slug> --json --skip-projection` to read the
+> store after the pull. Confirm transfer only if the JSON `owner` names the recipient and there is no conflict for this
+> work unit's meta. Status refuses a work unit whose meta has unresolved conflicts. After confirming transfer, free this
+> checkout with `arc locus release`. If the manual interlock skips sync, or the state push is `blocked`, `failed`, or
+> `skipped` for any other reason, report the transfer as pending. Also report it as pending if status fails, `owner`
+> differs from the recipient, or sync reports a conflict for that meta. Give the observed reason and any reported
+> remedy. Resolve the condition, retry handover if the Owner change needs to be reapplied, then run or retry
+> `arc sync --json` and repeat the check. See the [Team Coordination Strategy][team-coordination] § Person-to-Person
+> Task Handoff.
 
 **Active-WU handoff** — the work unit's handoff, written with `arc handoff write`. Use
 [Active-WU Handoff Format](#active-wu-handoff-format).
@@ -413,15 +417,31 @@ PR open and awaiting review across the wait: the work unit stays `Integrating` a
 resume step (`integrate-work-unit Step <N> — <description>`) — the next session resumes there. A PR that merged
 during this session is finalized by the § Sync finalize pass, not left here.
 
+## Handing Off an Archived Unit Awaiting Merge
+
+Archiving before the merge clears the unit's active meta while its checkout stays held, so `arc handoff write` refuses
+`no-current-work-unit`. For a unit whose `arc status <slug> --json` reports `position.location: completed`, the handoff
+writes no meta: review `WORKING-MEMORY.md` and check and save as steps 1 and 2 of the [Active-WU Handoff
+Format](#active-wu-handoff-format) describe, skip the handoff write and its lint check, and continue through
+[Sync](#sync), [Finalize Handoff State](#finalize-handoff-state), and [Confirm Handoff](#confirm-handoff), where it
+counts as an active-WU handoff. This path writes no session context, so for anything the next session needs that the
+stored state doesn't hold, such as an unresolved check failure or a blocker, propose a `WORKING-MEMORY.md` entry removed
+once that context is resolved. Its **Next session** line names the pending integration step:
+`integrate-work-unit Step 8 — persisted archive recovery`, then Step 10's behind-base reconcile gate and merge, while
+the pull request is open, or `integrate-work-unit Step 11 — post-merge worktree cleanup` once it has merged. When the
+archive ran before any pull request existed, the line says that none exists yet, and the next session asks the Owner how
+to open one.
+
 ## Sync
 
 First, run the [Same-session finalize pass](#same-session-finalize-pass) — a no-op unless this session opened an
 unfinalized PR.
 
-For active-WU and between-WUs handoff, sync is gated on `syncInterlock.value`. `arc sync` pulls state, publishes it
-first and alone, then pushes the branch, and reports each separately; the ordering, the pull's handling, and push
-recovery live in the CLI, not in workflow prose. See [Session Operations Strategy][session-ops] § Push Toggles for the
-underlying model.
+For active-WU and between-WUs handoff, sync is gated on the mode at `syncInterlock.value.value`. When `syncInterlock.ok`
+is false, surface its error, do not invoke sync, and report Sync as not run with that error. `arc sync` pulls state,
+publishes it first and alone, then pushes the branch, and reports each separately; the ordering, the pull's handling,
+and push recovery live in the CLI, not in workflow prose. See [Session Operations Strategy][session-ops] § Push Toggles
+for the underlying model.
 
 - **`on-handoff`** (default) / **`on-workflow`** — auto-invoke and consume the structured
   output. Both values fire sync at handoff.
@@ -462,7 +482,9 @@ a quick confirmation for the human — the stored handoff and routed captures ar
 When `worktree.value.identity.kind === "linked"`, insert `` · `worktree: {identity.path}` `` into the header
 after the branch — naming the non-primary worktree the session occupies. Omit entirely in the primary worktree.
 
-For active-WU and between-WUs handoff, render **Sync:** from each actual `arc sync --json` envelope.
+For active-WU and between-WUs handoff, render **Sync:** from each actual `arc sync --json` envelope. An envelope without
+`state` and `worktree` legs means the first fetch failed before any leg ran: report its `reason` and `detail` and give
+its `remedy`.
 
 - **State pull** (`state.pull`) — report the result and relevant detail, including a stopped pull or failed read source.
 - **State push** (`state.push`) — say whether state reached the remote, was already current, or was blocked or failed.

@@ -1827,7 +1827,9 @@ function readinessBoundTo(
   exec: GitExec,
   invocation: ReviewInvocationOptions = {},
 ): (request: ReviewReadinessRequest) => Promise<ReviewReadinessEnvelope> {
-  const deliveryMemberLookup = new RepositoryDeliveryMemberLookup({ exec, cwd: root });
+  const deliveryMemberLookup = new RepositoryDeliveryMemberLookup({
+    exec, cwd: root, ...(invocation.store === undefined ? {} : { store: invocation.store }),
+  });
   // Pinned to the resolved root for the same reason the lookup is: the ancestry
   // answer must come from the repository this composition root bound, never from
   // whatever directory the process happens to be running in.
@@ -3558,7 +3560,7 @@ async function executeDefaultHostedRequest(
         return retainHostedRequestReference({ ...bound, cwd: root, exec }, result);
       }
       const deliveryVehicle = request.vehicle?.kind === "delivery-member" ? request.vehicle : null;
-      const deliveryMemberLookup = new RepositoryDeliveryMemberLookup({ exec, cwd: root });
+      const deliveryMemberLookup = new RepositoryDeliveryMemberLookup({ exec, cwd: root, store: bound.store });
       const settings = (await readConfigSettings(root)).settings;
       const context = await resolveHostedProgressContext({
         ...bound,

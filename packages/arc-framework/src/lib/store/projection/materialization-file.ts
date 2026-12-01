@@ -1,4 +1,5 @@
 /** Prepare one materialized file, trusting existing index evidence or a checked rebuild baseline. */
+import { renderRemedyArgument } from "../../../scripts/integration/spine-refusal.js";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
@@ -12,6 +13,7 @@ import { gateRead } from "./read-gate.js";
 import { readStat } from "./change-detection.js";
 import { parseStampedFile, renderStampedFile } from "./stamp.js";
 import { gitBlobId, storedBlobId, type ObjectFormat } from "./blob-id.js";
+import { projectionLayMode, isOwnSaveLanding } from "./lay-mode.js";
 import { withProjectionEntry } from "./index-memory.js";
 import { guardReplacement, reportGuardHold } from "./replace-guard.js";
 import type { SwapFile } from "./swap.js";
@@ -19,6 +21,8 @@ import { markStoreRefusal } from "./refusal-mark.js";
 import { installProjectionHandoff } from "./ownership-install.js";
 import { keepSettledFileInPlace } from "./settled-in-place.js";
 import { ensureLayFolder, occupiedFolderMark } from "./lay-folder.js";
+import type { TakeInPort } from "./take-in-port.js";
+import { isArchivedPath } from "./paths.js";
 
 /** A caller's complete rendering and replacement context for one target path. */
 export interface MaterializationFileInput {
@@ -28,10 +32,14 @@ export interface MaterializationFileInput {
   readonly record: StoreRecord;
   readonly renderer: RecordRenderer;
   readonly rebuilding: boolean;
+  /** Opened state carried from the obsolete path of this same record. */
+  readonly opened?: true;
   /** A standing conflicted view; guard restaging still uses the live renderer. */
   readonly rendered?: RenderedRecord;
   readonly reference: bigint | null;
   readonly blocked: boolean;
+  /** A caller's take-in policy for this replacement, if narrower than the root's. */
+  readonly takeIn?: TakeInPort;
 }
 /**
  * A withheld or pending entry, or one guarded replacement ready for the batch. `unresolved` is set only where a regular
@@ -57,12 +65,15 @@ export async function prepareMaterializationFile(input: MaterializationFileInput
   if (prior?.withheld) return withhold(input, prior);
   let entry = prior?.kind === "record" ? prior : projectionEntryForRecord(record, path, root.context.format);
   if (prior?.kind === "record" && !sameReference(prior.reference, record.reference)) {
-    return { index: await installProjectionHandoff({ ...input, arriving: projectionEntryForRecord(record, path, root.context.format) }) };
+    const arriving = { ...projectionEntryForRecord(record, path, root.context.format),
+      ...(input.opened ? { opened: true as const } : {}) };
+    return { index: await installProjectionHandoff({ ...input, arriving }) };
   }
+  if (input.opened === true) entry = { ...entry, opened: true };
   // A path at or below a walked link waits for the link's own report and remedy; its file lives elsewhere.
   if (input.blocked) return { index: withProjectionEntry(input.index, path, { ...entry, pending: true }) };
   if (input.rebuilding) entry = await rebuildBasis(input, entry);
-  const rendered = input.rendered === undefined ? await renderer({ record, content: record.content, stamped: path.endsWith(".md") })
+  const rendered = input.rendered === undefined ? await renderer({ path, record, content: record.content, stamped: path.endsWith(".md") })
     : { status: "ok" as const, result: input.rendered };
   if (rendered.status === "refused") {
     const mark = markStoreRefusal(rendered.refusal);
@@ -87,10 +98,13 @@ async function layFile(input: MaterializationFileInput, entry: RecordEntry, rend
     return { index: withProjectionEntry(input.index, path, { ...entry, pending: true }), unresolved: true };
   }
   const staged = await stageRenderedRecordFile({ checkout: root.checkout, path, record, replacing: entry.base.blob,
-    content: rendered.content, notices: rendered.notices, rendering: { ...rendered.state, protected: entry.protected },
+    layMode: projectionLayMode(path, entry), content: rendered.content, notices: rendered.notices,
+    rendering: { ...rendered.state, protected: entry.protected },
     readOnly: entry.protected, writer: root.context.writer, format: root.context.format, checkpoint: root.context.checkpoint });
-  const guarded = await guardReplacement({ checkout: root.checkout, path, entry, staged, reference: input.reference,
-    format: root.context.format, store: root.store, writer: root.context.writer, checkpoint: root.context.checkpoint, takeIn: root.takeIn, renderer });
+  const guarded = await guardReplacement({ checkout: root.checkout, path, entry, staged,
+    saveLanding: isOwnSaveLanding(root.context.verb, root.checkout), reference: input.reference,
+    format: root.context.format, store: root.store, writer: root.context.writer, checkpoint: root.context.checkpoint,
+    takeIn: input.takeIn ?? root.takeIn, renderer });
   reportGuardHold(root.context.report, path, null, guarded);
   return { index: withProjectionEntry(input.index, path, guarded.entry), ...(guarded.kind === "replace" ? { file: { path, replace: guarded } } : {}) };
 }
@@ -105,14 +119,15 @@ async function rebuildBasis(input: MaterializationFileInput, entry: RecordEntry)
   const after = await readStat(absolute);
   const text = bytes.toString("utf8"), markdown = input.path.endsWith(".md");
   const stamp = markdown ? parseStampedFile(text).stamp : null;
-  const safe = bytes.length > 0 && isDeepStrictEqual(gate.stat, after)
+  const archiveCompanion = !markdown && isArchivedPath(input.path);
+  const safe = (bytes.length > 0 || archiveCompanion) && isDeepStrictEqual(gate.stat, after)
     && storedBlobId(text, { format: input.root.context.format, markdown }) === (stamp ?? entry.base.blob);
   return { ...entry, stat: gate.stat, written: gitBlobId(bytes, input.root.context.format), changed: true, withheld: !safe };
 }
 
 /** Keep a withheld file as it is, reporting its mark: the evidence-held one, or the ordinary withheld one. */
 function withhold(input: MaterializationFileInput, entry: ProjectionIndex["entries"][string]): MaterializationFileResult {
-  const mark = isEvidenceHeldEntry(entry) ? evidenceHeldProjectionMark() : withheldProjectionMark();
+  const mark = isEvidenceHeldEntry(entry) ? evidenceHeldProjectionMark(input.path) : withheldProjectionMark(input.path);
   input.root.context.report?.({ path: input.path, copy: null, mark });
   return { index: withProjectionEntry(input.index, input.path, { ...entry, refused: mark }) };
 }
@@ -121,30 +136,40 @@ function withhold(input: MaterializationFileInput, entry: ProjectionIndex["entri
 const EVIDENCE_HELD_CODE = "evidence-held:";
 
 /** A rebuild could not yet tell whether a stored record lays this path; a later rebuild with whole evidence settles it. */
-export function evidenceHeldProjectionMark(): RefusedMark {
+export function evidenceHeldProjectionMark(path: string): RefusedMark {
   return { reason: `${EVIDENCE_HELD_CODE} The projection could not yet tell whether a stored record lays this path.`,
     remedy: { text: "Resolve the condition reported with it, then run any arc command from the checkout holding this file; "
-      + "its rebuild settles the file, refreshing it where unedited. Or copy out anything wanted and delete the file." } };
+      + "its rebuild settles the file, refreshing it where unedited. Or copy out anything wanted and delete the file."
+      + archivedReapplyInstruction(path) } };
 }
 
 /** A file a rebuild withheld under the held mark, never one awaiting a minted stub; only this mark lets a rebuild settle it. */
 export function isEvidenceHeldEntry(entry: ProjectionIndex["entries"][string]): boolean {
   return entry.kind === "ownerless" && entry.withheld === true && entry.minted === undefined
-    && entry.refused.reason.startsWith(EVIDENCE_HELD_CODE);
+    && entry.refused?.reason.startsWith(EVIDENCE_HELD_CODE) === true;
 }
 
 /** Once evidence is whole, a file held for that evidence at a path no record lays takes the ordinary withheld mark. */
-export function settleHeldMarks(index: ProjectionIndex, laid: ReadonlyMap<string, unknown>): ProjectionIndex {
+export function settleHeldMarks(index: ProjectionIndex, laid: ReadonlyMap<string, unknown>, checkout: string): ProjectionIndex {
   let settled = index;
   for (const [path, entry] of Object.entries(index.entries)) {
     if (!isEvidenceHeldEntry(entry) || laid.has(path)) continue;
-    settled = withProjectionEntry(settled, path, { ...entry, refused: withheldProjectionMark() });
+    settled = withProjectionEntry(settled, path, { ...entry, refused: withheldProjectionMark(path, checkout) });
   }
   return settled;
 }
 
-/** A rebuild cannot establish that these bytes contain no hand edit. */
-export function withheldProjectionMark(): RefusedMark {
-  return { reason: "withheld: The projection has no trustworthy basis for this file.",
-    remedy: { text: "Copy out anything wanted, then delete the withheld file and reapply the edit after it is projected again." } };
+/** A rebuild cannot prove the file unedited. For a path no stored record lays, supply the checkout to name its creation route. */
+export function withheldProjectionMark(path: string, newFileCheckout?: string): RefusedMark {
+  const start = "Copy out anything wanted, then delete the withheld file";
+  const edit = `arc edit ${renderRemedyArgument(path)}`;
+  const remedy = !isArchivedPath(path) ? `${start} and reapply the edit after it is projected again.`
+    : newFileCheckout === undefined ? `${start}. Once it is projected again, run ${edit} from the checkout's root before reapplying the edit.`
+      : `${start}. Run any arc command from ${newFileCheckout} to clear the withheld mark. From that checkout's root, recreate the file, then run ${edit} and arc save.`;
+  return { reason: "withheld: The projection has no trustworthy basis for this file.", remedy: { text: remedy } };
+}
+
+function archivedReapplyInstruction(path: string): string {
+  return isArchivedPath(path)
+    ? ` Once projected again, run arc edit ${renderRemedyArgument(path)} from the checkout's root before reapplying any saved correction.` : "";
 }
