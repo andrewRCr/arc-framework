@@ -345,8 +345,9 @@ and costs about one configuration's audit as a cold process.
       selects, recognized as `renderConditionals` recognizes them; a file installed verbatim carries any directive as
       text. A `select` prompt's values are its `options`, a `confirm` prompt's are `true` and `false`, keyed by its
       `config_key`; take the cross product. Answers outside it are fixed: `tools`, and a fixed `project_name`, a sample
-      holding `(` and no space that `arc init` accepts as a project name, under which Task 4.4 refuses a link depending
-      on the name; Markdown syntax a project writes into its own name stays outside the guarantee.
+      holding `(` and no space that `arc init` accepts as a project name, under which Task 4.4 refuses the
+      name-dependent links spec § 5.1 and § 5.3 list; Markdown syntax a project writes into its own name, and the
+      constructions spec § 5.1 names as outside the check, stay outside the guarantee.
     - The CLI never reads the table's prompts, so a parity test holds them to the answers it accepts. It enumerates
       every `ProjectManagementModeSchema.options` value (`commands/init-input.ts`) with each `teamMode` value through
       `buildConfigMap`; the table's `select` and `confirm` prompts name exactly the keys it sets other than `tools`, and
@@ -383,7 +384,8 @@ and costs about one configuration's audit as a cold process.
 
 - _Goal:_ The check refuses every link the shipped hook would refuse, any relative target in a skill source, and any
   same-file anchor whose heading is missing, so a tree that passes it cannot fail a project's first commit on a link the
-  package's content carries, and every installed anchor resolves.
+  package's content carries, within the boundary for the project name that spec § 5.1 states, and every installed
+  anchor resolves.
 
     - Beside `auditLinks`, not inside it, a pass over each audited output's source text sanitized as
       `arc/system/.internal/scripts/validate-links.sh` sanitizes it, extracting inline links, definitions, and full
@@ -393,10 +395,9 @@ and costs about one configuration's audit as a cold process.
       folding depends on its locale (a Turkish locale does not pair `I` with `i`) while identical text matches in every
       locale.
     - Name-dependent links: in a package Markdown source, a `{{TOKEN}}` placeholder inside a link, image, or definition
-      target is refused, as is one between `<` and the next `>` on its line, where a name could form an HTML tag or
-      block. Under Task 4.2's sample, a token in a reference label renders `(` and is refused. A link whose fragment,
-      decoded as `checkTarget` decodes it, resolves to an anchor that a heading or HTML anchor carrying a token
-      produces (`headingAnchors`) is refused. Each refusal names the token and its remedy.
+      target is refused. Under Task 4.2's sample, a token in a reference label renders `(` and is refused. A link whose
+      fragment, decoded as `checkTarget` decodes it, resolves to an anchor that a heading or HTML anchor carrying a
+      token produces (`headingAnchors`) is refused. Each refusal names the token and its remedy.
     - Same-file anchors: each target that is only a `#fragment` in an audited output, which `auditLinks` and the hook
       both skip, is checked against that output's heading anchors (`headingAnchors`, `src/scripts/audit-links.ts`),
       taking targets from both the Markdown parse's links, images, and definitions and this pass's extraction. An empty
@@ -411,12 +412,10 @@ and costs about one configuration's audit as a cold process.
         - a label differing from its definition only by case (`[Install]` against `[install]:`) is refused with its
           remedy, and passes once written as the definition is
         - a `{{PROJECT_NAME}}` token inside a link target is refused with its remedy, as is an unknown `{{TOKEN}}`
-        - a token between `<` and `>` on its line is refused with its remedy, and passes once written outside them
         - a token in a reference label, on one side or both, is refused naming the token, and passes once the label
           carries none
         - a fragment resolving to a heading carrying a token, written plainly or percent-encoded, is refused naming the
-          token, and passes once it names a heading without one
-        - a same-file link whose heading an `arc:if` block removes is refused, including one whose link text spans a
+          token, and passes once it names a heading without one        - a same-file link whose heading an `arc:if` block removes is refused, including one whose link text spans a
           line; one whose heading stays passes, as does a bare `#` definition
         - a link to an installed directory passes both this pass and `auditLinks`
         - a relative target in a skill source is refused when found by each source; a `#fragment` target passes
@@ -639,9 +638,9 @@ and the printed manifest entry is added, while a new file of another kind is ref
 - `[ ]` The closure check passes with zero diagnostics for every derived configuration, and its tests refuse a broken
   link, an undefined reference left by an `arc:if` block (inline-markup text included), a hook-only broken link such as
   one inside an HTML comment, a reference label the hook would read as a pattern or that differs from its definition's,
-  any `{{TOKEN}}` in a link target, a token inside angle brackets, a link that depends on the project name through a
-  reference label or a heading anchor, a same-file anchor whose heading an `arc:if` block removes, a relative skill
-  target, a key no `select` or `confirm` prompt sets, and a condition value its key never takes.
+  any `{{TOKEN}}` in a link target, a link that depends on the project name through a reference label or a heading
+  anchor, a same-file anchor whose heading an `arc:if` block removes, a relative skill target, a key no `select` or `confirm` prompt sets,
+  and a condition value its key never takes.
 - `[ ]` A fresh install for each `pm.mode` passes `validate-links.sh` over its rendered tree, run once as completion
   evidence.
 - `[ ]` The derived-configuration block in `init.test.ts` runs three installs, each asserting whole-tree equality and
