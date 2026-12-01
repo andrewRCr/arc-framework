@@ -351,8 +351,8 @@ table settles which record replaces which clause; the notes' § Closing read add
 
     - `[ ]` **4.3.c ADR-035 items 7 and 10**
         - One dated amendment covers items 2, 3, 4, 6, 7, 9, and 10, including the seven rows the closing read added.
-          The fetch-timing sentence waits on the Owner, and the slug clash's projection path and base retention stay
-          defects.
+          The fetch timing follows the Owner's decision, amended to where ARC fetches; the slug clash's projection path
+          and base retention stay defects.
 
 ### `[ ]` **4.4 The closing read's other rows recorded and the Errand ADR accepted — § 3, § 4**
 
