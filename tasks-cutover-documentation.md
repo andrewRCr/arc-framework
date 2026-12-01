@@ -182,20 +182,20 @@ _Design decisions:_ The rules every rewrite follows are in `notes-cutover-docume
           without its pointer. `auto-merge-lane` remains only in the recipe's own text and dated analysis records, and
           `lint:arc:links` passes.
 
-### `[ ]` **3.3 The concurrent-work and integration strategies describe the store — § 1, § 6**
+### `[x]` **3.3 The concurrent-work and integration strategies describe the store — § 1, § 6**
 
 - _Goal:_ `strategy-concurrent-work.md` describes concurrent work over the store, keeping the append-only rule without
   its notes rationale, and `strategy-integration.md`'s hand-back after the merge starts at delivery closeout.
     - _Amended in:_ 3.R (A1)
 
-    - `[ ]` **3.3.a The concurrent-work strategy**
+    - `[x]` **3.3.a The concurrent-work strategy**
         - Worktrees, checkout provisioning, cross-machine resume, async merge (archive before the merge under
           `with-integration`, after landing under `manual`), shared files, the incident playbook, and the philosophy
           checkpoints describe the store; § Append-only until integration keeps its rule and loses the notes rationale.
           Errand branches take `<type>/<slug>-<suffix>` from the record (`errandBranch`), and a work unit's locus ends at
           exact teardown or when its checkout's occupancy is released. It points to `strategy-state-storage.md`.
 
-    - `[ ]` **3.3.b The integration strategy's hand-back**
+    - `[x]` **3.3.b The integration strategy's hand-back**
         - § Post-Landing Hand-Back runs `arc delivery closeout`, then `arc teardown` after archival, for either cadence;
           the delivery-window paragraph says a work unit enters the window in `Integrating`, since the default archives
           before the terminal merge.
