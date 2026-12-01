@@ -109,8 +109,8 @@ DeliveryDischargeTargetLookup, DeliveryReservationRecordLookup, DeliveryTerminal
   private readonly transitionSource: DeliveryRenameTransitionSource;
 
   /**
-   * @param input - Git executor, the resolved repository root to bind against, and the store review holds, whose
-   *   rename transitions an explicit source would otherwise replace.
+   * @param input - Git executor, the resolved repository root to bind against, and the store review holds. Rename
+   *   transitions come from an explicit source when one is given, else from that store, else from the checkout's.
    */
   constructor(input: {
     readonly exec: GitExec;
