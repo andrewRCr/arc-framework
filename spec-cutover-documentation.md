@@ -317,10 +317,11 @@ cutover makes real, so it is cut to what still points forward.
   § Interim Boundaries and holds there until external PM composition settles the question.
 - **Kept, reworded from what the cutover must undo to what the store is:** the Self-Check, and Principles 5–14.
 - **Numbers stay,** since drafts cite them.
-- **Every citation of what it removes or moves is re-pointed,** found by searching the repository and the store: a
-  stored draft's by a save, an Accepted ADR's by § 4's rules, and a historical one by naming the file at a commit that
-  holds the cited version. Known ones are the procedure, knowledge, and PM-composition check-docs; ADR-020 and ADR-025;
-  the drafts `framework-core-from-package`, `delivery-observe-attest`, `projection-narrowed-views`,
+- **Every citation of what it removes or moves is re-pointed,** found by searching the repository and the store: a live
+  stored record's by a save, an Accepted ADR's by § 4's rules, and a tracked historical one by naming, in plain text,
+  the file at a commit that holds the cited version. An archived record keeps its citation as written, and the check-doc
+  names the commit that holds what it cut (A8). Known ones are the procedure, knowledge, and PM-composition check-docs;
+  ADR-020 and ADR-025; the drafts `framework-core-from-package`, `delivery-observe-attest`, `projection-narrowed-views`,
   `arc-coordination-service`, `external-coord-probe`, and `external-pm-composition`; and `research-local-mode.md`.
 - **The pending rename goes.** A file that will retire is not renamed: its own notice is removed, and so is the
   direction to rename it in the stored draft `knowledge-architecture`, whose separate question about the document family
@@ -455,3 +456,5 @@ None. What the landed head changes is settled by § 9, and a marked sentence tha
   _Supersedes:_ none. _Trigger:_ 6.1 terminal. _Work:_ 4.R2. _Revalidated:_ pending → 6.1.
 - **A7** — 2026-12-01 — task: the landing saves search the store, prove each save and publication, and pin save 22.
   _Supersedes:_ none. _Trigger:_ 6.1 terminal. _Work:_ 5.R2. _Revalidated:_ pending → 6.1.
+- **A8** — 2026-12-01 — spec-depth: archived records keep their citations as written; tracked ones name a commit in
+  text. _Supersedes:_ § 7, the re-pointing bullet. _Trigger:_ F14 review. _Work:_ 5.R3. _Revalidated:_ pending → 6.1.
