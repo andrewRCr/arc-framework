@@ -59,11 +59,9 @@ which every later rewrite and amendment points to.
 - **Additional Context:** `notes-cutover-documentation.md` § ADR passages left alone.
 
     - `[ ]` **1.3.a Two independent readers mark every ADR**
-        - Each reader takes every sentence of every ADR, ADR-035 included and every amendment under any heading, and
-          judges it against the landed code and the shipped specifications by § 1's concepts, taking no ADR as given.
-        - Launch each as the host's delegation rule directs for review work. The brief carries the ADRs, § 1's concepts,
-          § 4's four rules, and the landed tree; never the specification's table, the planning-time verdicts, or the
-          author's view.
+        - Readers A and B, through the review route, each in a push-disabled clone at `c2d3569eb3`, marked 692 and 795
+          sentences across the 41 ADRs and the README. Their brief carried the ADRs, § 1's concepts, § 4's rules, and
+          the tree, and nothing else; the notes' § Closing read records them.
 
     - `[ ]` **1.3.b A row or a reason for each mark**
         - A marked sentence the table already holds keeps its row. Any other gets a row in the table's form (ADR,
