@@ -617,6 +617,7 @@ Both rewrites describe work-unit checkout release without the command literal. T
   `arc task close <ids> --commit <sha>` from the map below, which keeps `22100e17d1` out of any capture.
 - **Commits by task:**
     - 2.1: `fa8b454105`
+    - 3.2: `ffb50e85a8`
 
 ## Writing the shipped text
 
