@@ -1,0 +1,190 @@
+```yaml
+findings:
+  - title: The repaired layered-spec pair fails the shipped integration check
+    severity: major
+    axis: propagation and completeness
+    locus: Both copies of strategy-work-planning.md § Layered Specs, and integrate-work-unit.md Step 4
+    evidence: >-
+      The strategy now prescribes spec-{name}.md plus spec-{name}-rfc.md. In
+      packages/arc-framework/src/lib/work-unit/verbs/repoint-design.ts, readStoredSpec requires the canonical spec.
+      checkMetaDesignEntry in lib/store/kinds/meta/reference-rules.ts admits that file with a saved RFC companion.
+      Both copies of integrate-work-unit.md:345 still require spec-{name}-prd.md plus spec-{name}-rfc.md for a
+      layered design and instruct the session to stop if a part is missing. Both RFC templates and both copies of
+      pull-request-format.md also name the old PRD filename.
+    rationale: >-
+      A team following the repaired convention can finalize its spec and then be stopped at integration for a file
+      the strategy never told it to create. The authoring, PR, and integration instructions need one filename contract.
+    fails: F01 and the final-head inventory criterion
+
+  - title: The base-branch comment still overstates how ARC creates work branches
+    severity: minor
+    axis: behavioral grounding
+    locus: Both copies of arc-config.yml at branch.base
+    evidence: >-
+      The comment says ARC cuts new work branches from base. planActivationBranch and createdBranchPlan in
+      packages/arc-framework/src/lib/work-unit/verbs/activation-branch-plan.ts do that for branchless activation.
+      replace in lib/errand/promote-store.ts:82–95 creates a new work branch at the Errand's tip. The registered
+      promotion cases in __tests__/integration/errand-promote-store-cli.test.ts exercise that path with an Errand commit.
+    rationale: The comment needs to scope its base-tip claim to activation, since promotion can carry off-base commits.
+    fails: F04 and the final-head inventory criterion
+
+  - title: A re-ranked queue reference alone does not cause an abandon collision
+    severity: minor
+    axis: behavioral grounding
+    locus: ADR-042 § Operational behavior, ADR-021's December 1 amendment, and task 4.R2.b
+    evidence: >-
+      prepareErrandAdoption in packages/arc-framework/src/lib/inbox/errand-adoption.ts makes separate mutations for
+      the source capture and its queue reference. chooseEntries in lib/store/concurrency/entry-merge.ts can retain an
+      edited queue member while the unchanged source capture is removed. returnToDestination in
+      lib/inbox/errand-return.ts looks for a duplicate ID in the destination inbox. A surviving queue member alone
+      supplies no duplicate. The passing collision test in __tests__/integration/inbox-cli-repair.test.ts:348 races
+      an edit to the source capture itself.
+    rationale: Tie the route repair to a surviving capture that collides at its return destination.
+    fails: F06 and the Errand ADR's six-statements-and-four-behaviors criterion
+
+  - title: The Errand corrections leave contradictory guidance in the strategies and planning records
+    severity: major
+    axis: propagation and completeness
+    locus: Both copies of strategy-work-organization.md:935–936 and :1023–1026, strategy-planning-module.md:62–65, spec § 3, and notes § Claims checked at the landed head
+    evidence: >-
+      The work-organization strategy still assigns an owner to every work item and describes unconditional inbox and
+      queue removal at full-protection start. The planning-module strategy still states the full-protection move
+      without the survivor case. Spec § 3 still gives every item an owner, and its inbox-start behavior and the notes'
+      grounding account still describe the drop without the concurrency qualification. ParsedMetaRecordSchema in
+      packages/arc-framework/src/lib/active/meta-schema.ts permits a null owner, as the passing store-user-ready test
+      exercises. chooseEntries in lib/store/concurrency/entry-merge.ts retains a changed member against deletion.
+    rationale: >-
+      The installed guidance can lead a reader to assume a capture or queue reference is gone after a successful open.
+      The spec and its grounding record also need to agree with the amended decision and distinguish an unassigned unit.
+    fails: F06, F07, and the final-head inventory criterion
+
+  - title: A resolved Errand subject can be read or refused before the runtime pull
+    severity: minor
+    axis: behavioral grounding
+    locus: ADR-035:297–302 and notes § For the Owner, fetch timing
+    evidence: >-
+      The local UID selection caveat is accurate. After selection, runErrandAbandonHandler in
+      packages/arc-framework/src/handlers/errand.ts:1592–1629 calls prepareHandlerErrandReturn before invoking the
+      runtime. That helper calls prepareErrandReturn, which reads the stored Errand description and can refuse a
+      destination collision before readBasis in lib/errand/store-runtime.ts reaches pull. Partial close and abandon
+      take settlePartialErrandAtRuntime, which reads the checkout marker and checks the code base without a state pull
+      in that path.
+    rationale: >-
+      The amendment should identify which runtime reads pull and which earlier reads or marker-based paths can decide
+      from local state.
+    fails: F09 and the closing-read criterion for marks A-035.50 and B-035.57
+
+  - title: The fetch amendment omits forwarding refs and identity adoption
+    severity: minor
+    axis: behavioral grounding
+    locus: ADR-035:289–294 and notes § For the Owner, fetch timing
+    evidence: >-
+      fetchProjectCheck in packages/arc-framework/src/lib/store/ref/designation-project.ts:110–128 fetches both
+      refs/arc/project/registry* and refs/arc/project/moved* into temporary refs. checkRefDesignationProject reads the
+      forwarding record before accepting the candidate. In lib/store/ref/pull.ts, pullRemote calls
+      adoptSourceProjectIdentity, which can copy a missing project identity from a read-only source into a store
+      without a publisher. The rest of the read source's state retains its separate tracking view.
+    rationale: The registry-only wording hides a fetch that can stop designation and misses the first-pull identity exception.
+    fails: F10 and the closing-read criterion for marks A-035.50 and B-035.57
+
+  - title: ADR-022 pins the workflow rule for a record-schema claim
+    severity: minor
+    axis: closure
+    locus: ADR-022:303–305 and task 4.R2.c
+    evidence: >-
+      Decision § 8 applies the storage abstraction to the record/schema layer. Principle 1 of
+      .arc/reference/strategies/project/strategy-storage-evolution.md at 9e8be890da, also present where ADR-022's
+      citation was introduced at 67904787ca, addresses assumptions in workflow logic. The explicit rule against
+      baking git-tracked assumptions into records is Principle 2 at b942de4cce and c2d3569eb3.
+    rationale: >-
+      The new attribution conflates the original source of the abstraction with the later text that states the record
+      rule. Identify both without rewriting the Accepted decision.
+    fails: F11 and the storage check-doc citation criterion
+
+  - title: The landing search can miss live citations before the reminder is removed
+    severity: major
+    axis: closure
+    locus: review-inputs/current/notes-cutover-documentation.md:1401–1406 and task 5.R2.a
+    evidence: >-
+      The procedure searches this checkout's .arc/backlog/ and .arc/active/. interpretProjectionView in
+      packages/arc-framework/src/lib/store/projection/view-settings.ts defaults to mine. matchesView in
+      lib/store/projection/view-selection.ts excludes another person's unpinned active unit in that view, and
+      visibleActiveOwner in lib/store/projection/desired-paths.ts excludes its files. A citation in that unit's draft
+      can survive the search. The final arc sync can also merge a citation added after the search, since
+      runStateLeg in handlers/sync-state-leg.ts pulls before publishing the reminder removal.
+    rationale: >-
+      The search needs complete live-record coverage and a check against the state published with the removal.
+      Reading back the saved records alone cannot detect a newly merged citation in a different record.
+    fails: F12 and the live stored citation and publication criterion
+
+  - title: Publication can accept an incomplete conflict inventory
+    severity: major
+    axis: closure
+    locus: review-inputs/current/notes-cutover-documentation.md:1394–1406 and task 5.R2.a
+    evidence: >-
+      The new stop condition checks for a listed conflict on a saved record. decodeListing in
+      packages/arc-framework/src/lib/status/store-conflicts.ts can omit a conflict and return warnings.
+      handleConflictStatus in handlers/status/conflicts.ts emits that partial result as JSON. The passing omission
+      cases in __tests__/integration/status-conflicts-cli.test.ts:77–96 assert exit 0 and a warning when the cohort
+      conflict inventory is incomplete. A saved cohort is one of the records the procedure must verify.
+    rationale: >-
+      Require a complete inventory for the saved records before treating the absence of a conflict entry as evidence,
+      including on the final sync that removes the reminder.
+    fails: F13 and the landing publication criterion
+
+  - title: Task 5.4.a still gives the notes cut to this work unit
+    severity: minor
+    axis: propagation and completeness
+    locus: review-inputs/current/tasks-cutover-documentation.md:546–549 and task 5.R2.b
+    evidence: >-
+      Task 5.4.a calls it a landing condition that the notes removal's spec leaves the cut here. The current notes
+      give the cut to cutover-notes-removal by its spec amendment A1, both in the cohort save condition at lines
+      1445–1448 and for capture 790237ed at lines 2113–2115. Task 5.R2.b reports the capture update without
+      explicitly superseding the opposite condition in 5.4.a.
+    rationale: The landing plan gives different conditions for selecting the doctrine row's outstanding-work wording.
+    fails: F15 and the landing criterion for the doctrine row
+
+  - title: A8 leaves the archived-citation requirement in the success criteria
+    severity: major
+    axis: new failure
+    locus: review-inputs/current/tasks-cutover-documentation.md:646–650 and :678–684
+    evidence: >-
+      The kept task-list diff preserves the requirement to repoint every stored record's citation and inserts a
+      second criterion limited to live records. Both remain unchecked. The deferral note addresses only the last
+      criterion before the quality gates. Spec § 7 and A8, task 5.R3.c, and the current notes remove all 32 archived
+      citation saves.
+    rationale: >-
+      The complete criteria still require work that A8 removed. The old criterion needs an explicit supersession
+      so the live-only criterion governs verification and landing.
+    fails: A8 and the landing criterion as retained at lines 678–680
+
+withstood:
+  - >-
+    F02, F03, and F05 reached both shipped copies. workItemFileCoordinates recognizes the slug-matched draft,
+    resolveSyncInterlock uses the same default for both team modes, and openOrdinaryErrand uses marker authority
+    for partial protection. Both strategy pairs match byte for byte. The new state-storage pristine hash matches
+    the package bytes, and framework-sync.test.ts passed.
+  - >-
+    F08's retry cases are grounded. deriveStoreRestateCandidates uses readStateHistory during the opening status
+    probe, and runStoreRename calls pullHistoryForRetry when required history is missing.
+  - >-
+    The per-save check in F13 now covers pending projection edits. F16's retry boundary preserves the saves and
+    reminder when publishRefAttempt returns the terminal diverged-history refusal and its reconciliation choices.
+  - >-
+    The A8 conversions for ADR-020, ADR-025, ADR-035, the supplemental documents, and the two audit citations
+    preserve their historical destinations. The check-doc's History commit contains the cut text. The removed
+    archive-save block makes F14 moot under A8. No added installed text points to an internal-only surface, and
+    the ADR citation conversions preserve the historical prose's meaning with dated annotations.
+
+verdict: "The repairs do not hold as a set. The layered-spec workflow, Errand guidance, fetch account, and landing procedure retain material gaps."
+```
+
+**coverage**
+
+- Read in full at `0a5cfb7dda` under `.arc/reference/adr/`: `adr-020-adopt-principle-anchored-scalable-core.md`, `adr-021-introduce-errand-work-class.md`, `adr-022-managed-operational-state-documents.md`, `adr-025-concurrent-work-by-convention.md`, `adr-035-keep-operational-state-in-repository-refs.md`, and `adr-042-store-the-errand-as-a-work-item.md`. Compared all changed passages to `f0391f7241`.
+- Read in full: `strategy-state-storage.md` and `strategy-work-planning.md` under both `.arc/reference/strategies/arc/` and `packages/arc-framework/arc/reference/strategies/arc/`, `.arc/reference/strategies/project/strategy-storage-evolution.md`, and both `.arc/system/arc-config.yml` and `packages/arc-framework/arc/system/arc-config.yml`.
+- Read in part under `.arc/reference/supplemental/`: `analysis/analysis-stacked-delivery-build-vs-compose.md`, `analysis/analysis-storage-substrate-direction.md`, `research/research-local-mode.md`, and `research/research-storage-landscape-2026-07.md`. Inspected all diff hunks, related storage and lane citations, references, and the changed EOF. Checked the historical passages in the cited Git objects.
+- Read in part: `.arc/system/.internal/manifest.json` and `packages/arc-framework/audits/coupling-blast-radius/manifest.json`. Parsed both files in full and inspected the changed entries, their consumers, and the related installation or audit fields.
+- Under `review-inputs/{pass2,current}/`, read the current `spec-cutover-documentation.md`, `tasks-cutover-documentation.md`, and `notes-cutover-documentation.md` in full. Read the pass 2 member of each pair in part through all diff hunks and their surrounding sections, including the removed archive-save block.
+- Read both orientation briefs, the account and both pass reports, the audience and ADR amendment rules, and the directly relevant upstream decisions, workflow passages, and historical Git versions. `git diff --check` was clean. Four routed runs passed 204 focused tests covering inbox repair, spec finalization, projection, conflict status, forwarding and designation, sync, promotion, Ready, and framework installation. The first local placement for one of those runs lacked `tsx`. The same tests passed on the routed retry.
+- The live store originals, post-merge saves and publication, full quality gates, and integration readiness were outside the available evidence.
