@@ -21,3 +21,21 @@ pass is recorded with `arc review adversarial record`; the record carries the fu
 - **Stop reason:** none; the Owner approved pass 2 with the recommendations.
 - **Kept files** (evaluator run folder): `draft-review-pass1-prompt.md`, `draft-review-pass1.md`,
   `draft-pass1-reviewed.md`, `draft-pass1-folded.md`.
+
+### Pass 2 — 2026-12-01 (limit reached; loop ended as re-entered)
+
+- **Evaluator:** as pass 1, with pass 1's findings and fixes as context.
+- **Result:** 1 critical, 6 major, 2 minor, each confirmed at the reviewer's grade. Four of the seven material findings
+  came from pass 1's new-design folds, three needing new design again, mostly at the landing: the sign the loop was
+  designing rather than reviewing. The Owner accepted the re-entry offer for the landing locus.
+- **Shaping decisions (Owner):** `## Work Unit` keeps its name with the other stored and parsed names, since every
+  checkout's build writes the one shared personal inbox record (F1, F3); a layout identity in the projection settings
+  re-lays every checkout through the existing reprojection, replacing the manual step and folding capture `849c6482`
+  (F5); a folder's `README.md` takes no qualifier (F7). project-manager.ARC informed of the re-lay change.
+- **Local corrections:** sessions update between sessions (F2); the manual update covers method-override values and
+  moved methods' fields (F4); each segment carries its pinning tests (F6); the live status-file admission rule named
+  (F8); the cohort summary (F9).
+- **Proportionality:** re-run over the layout identity; proportionate.
+- **Kept files:** `draft-review-pass2-prompt.md`, `draft-review-pass2.md`, `draft-pass2-reviewed.md`,
+  `draft-pass2-folded.md`.
+- **Next:** readiness again, then a fresh loop with a fresh cap, taking both passes' findings as context.
