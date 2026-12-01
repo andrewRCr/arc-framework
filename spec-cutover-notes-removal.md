@@ -514,7 +514,8 @@ the import's suites also write notes directly through `UserIOContext`'s note wri
 and `store-ref-import-recent-notes.test.ts`, also build compacted notes histories with `compactNotesRefSnapshot`
 (`lib/user-sync/compaction.ts`). And the window's rehearsal runs `arc user save` itself, through the built CLI
 (`saveRehearsalPersonalState`, `scripts/cutover-window/rehearse-window.ts`). So `arc user save`'s registration, input
-declaration, help, and handler (`handleUserSave`), `runUserSave`, `runUserLoad`, the notes code they reach, the snapshot
+declaration, help, and handler (`handleUserSave`), with the save summary it prints (`buildSaveSummary` and
+`hasSaveWarnings`, `commands/user/format.ts`), `runUserSave`, `runUserLoad`, the notes code they reach, the snapshot
 compactor, and `UserIOContext`'s note writer and reader go only once `main` carries the tracked-state removal (§ 7). The
 code they reach includes the notes-ref readers (`lib/user-sync/notes-ref.ts`, with the compaction manifest it reads),
 `projectManifest`, the local sync-state file (§ 2.7), the materialized-baseline stamp, `resolveCurrentWuName`, the
@@ -522,11 +523,12 @@ tombstone writers, orphan classification, the retired-subdirectory reconcile (`l
 notes ref's name (`notesRef`, `commands/user/shared.ts`), and the manifest serializer, allowlist, and size cap in
 `lib/git/user-sync.ts`.
 
-Surviving suites also call notes-module helpers, and none of those suites changes here. `parseCrossWuEntries` (the store
-entry-stamping and in-repo personal-read suites) and `CrossWuShape` (the entry-schema suite) stay for
-`mergeCrossWuFile`, which the user-surface migration keeps; `isCasRejectionError` (the Git CAS suite) stays for the
-Errand identity transaction (D7); and the inbox writer's title-keyed `removeInboxEntry`, which no production code calls,
-stays under the rule above while the inbox writer's suite and the in-repo personal-write suite call it.
+Surviving suites also call notes-module helpers; those calls stay, and so do the helpers they need.
+`parseCrossWuEntries` (the store entry-stamping and in-repo personal-read suites) and `CrossWuShape` (the entry-schema
+suite) stay for `mergeCrossWuFile`, which the user-surface migration keeps; `isCasRejectionError` (the Git CAS suite)
+stays for the Errand identity transaction (D7); and the inbox writer's title-keyed `removeInboxEntry`, which no
+production code calls, stays under the rule above while the inbox writer's suite and the in-repo personal-write suite
+call it.
 
 **The in-repo implementation.** The same rule holds with the in-repo implementation's removal, and both can land in
 either order. Its pieces are:
@@ -592,13 +594,14 @@ The notes lock's file and its break lock stay, since the lock survives (D3).
 `origin` holds no notes-era ref: on 2026-11-19 it held only `HEAD`, branches, tags, pull-request refs, and the Errand
 identity ref `refs/arc/user/<id>/errands` (`git ls-remote`). So nothing is expected to be removed remotely. The step
 repeats that check when it runs, and a notes-era ref it finds on `origin` goes there too, by the same rule, with the
-repository owner approving that push. A remote listing gives only names and tips, so the step tests each unfamiliar
-ref's tip against the local notes and sync-state histories, and shows the owner any whose provenance it cannot
-establish rather than deleting on inference. On 2026-11-17 the primary clone held the old notes ref, still at
-`refs/notes/arc/user/andrew`, the four residue refs, the sync-state ref, and the three hand-made backups, and no
-compaction backup or temporary ref. It also had `arc.notesPush` set to `manual`, 12 checkouts held a
-`.sync-state.json`, and the primary held four notes-load backup files. The step works from the rules above, not from
-these counts.
+repository owner approving that push. A remote listing gives only names and tips, so the step tests every advertised
+tip, branches and tags included, against every notes-era history the owner's clones keep, since a compaction starts a
+parentless lineage that no single history covers. It shows the owner any tip it can place neither there nor in the
+repository's own branch history, rather than deleting on inference, and the owner settles each before the step closes.
+On 2026-11-17 the primary clone held the old notes ref, still at `refs/notes/arc/user/andrew`, the four residue refs,
+the sync-state ref, and the three hand-made backups, and no compaction backup or temporary ref. It also had
+`arc.notesPush` set to `manual`, 12 checkouts held a `.sync-state.json`, and the primary held four notes-load backup
+files. The step works from the rules above, not from these counts.
 
 ### 6. The census
 
