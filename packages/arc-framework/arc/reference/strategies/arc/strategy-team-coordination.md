@@ -4,16 +4,14 @@
 > on the docs site covers branching pattern trade-offs, merge conflict expectations, and
 > tracker complementarity reasoning.
 
-Cross-person coordination conventions for ARC projects with more than one developer. Covers ownership,
-person-to-person handoff, interlock-release coordination, merge conflict expectations, and external
-tracker integration.
+Cross-person coordination conventions for ARC projects with more than one developer. Enable team conventions with
+`team.mode: true` in `arc-config.yml`. ARC gives each work unit its own stored meta and task list. It projects the
+personal inbox and working memory for the checkout's identity. [State Storage][state-storage] describes how these
+records are saved, projected, and exchanged. Use `arc status --project` to see project readiness and work in flight.
 
-These conventions activate when `team.mode: true` is set in `arc-config.yml`. Some structural
-foundations are always present regardless of team mode — per-identity `user/{identity}/` directories,
-per-WU `meta-{name}.md` files in `active/`. Team parallelism comes from **multiple single-owner work
-units across identities** (separate branches, separate worktrees), not from multiple developers driving
-one work unit; the per-WU concurrency mechanics live in [Concurrent Work][concurrent-work]. The
-conventions below add the cross-person layer on top.
+Team parallelism comes from multiple single-owner work units across identities. Each started unit has a checkout
+while it is held. Planning normally runs detached at base, and activation establishes the work branch.
+[Concurrent Work][concurrent-work] covers the per-work-unit mechanics.
 
 **Prerequisite:** [Work Organization Strategy][work-org] (branching model, work categories,
 protection modes). This strategy layers team-specific patterns on top of that foundation.
@@ -42,43 +40,38 @@ shapes the framework's evolution.
 
 ## Workflow Adaptations
 
-How standard ARC workflows adapt when team mode is active. Detailed conventions follow
-in subsequent sections and referenced documents.
+Solo and team workflows use the same record layout. Team workflows coordinate those records across identities.
 
-| Aspect              | Solo (default)           | Team mode                                       |
-| ------------------- | ------------------------ | ----------------------------------------------- |
-| Session notes       | `user/{identity}/`       | `user/{identity}/` (same structure)             |
-| Work status         | `active/meta-{name}.md`  | `active/meta-{name}.md` (one per WU)            |
-| ATOMIC-INBOX.md (1) | `user/{identity}/`       | `user/{identity}/` (same structure)             |
-| Branching           | One branch per work unit | One branch per WU; parallelism via multiple WUs |
+| Aspect          | Solo (default)                          | Team mode                                 |
+| --------------- | --------------------------------------- | ----------------------------------------- |
+| Session handoff | Session Context in the meta             | Context travels with the work unit        |
+| Work status     | Stored meta and task list               | Shared through the store                  |
+| Personal inbox  | `user/<identity>/USER-INBOX.md`         | One record per identity                   |
+| Project inbox   | `backlog/ATOMIC-INBOX.md` in arc-in-git | Same shared atomic queue                  |
+| Branching       | Work branch at activation               | Same lifecycle across parallel work units |
 
-(1) ATOMIC-INBOX.md requires `pm.mode: arc-in-git`. Atomic tasks as a concept (task list
-sections for off-plan work) are Core and always available.
+Atomic tasks as a concept (task list sections for off-plan work) are Core and always available.
 
-**Key distinction:** Each active work unit has its own `meta-{name}.md` in
-`active/`, tracked in git. It represents **WU-level state** owned by the WU's single
-owner — "Next Task" is the WU's next incomplete task. Personal files (SESSION-NOTES.md,
-ATOMIC-INBOX.md) live in `user/{identity}/` and are gitignored — no merge conflicts between
-developers. The `user/` directory structure is identical for solo and team; team scaling
-requires only adding identity directories. See `user/README.md` for the full directory structure.
+The active work unit's owner edits the meta and task list from the checkout that holds it. `Next Task` points to the
+work unit's next incomplete task. The personal inbox and working memory follow their identity across work units.
+ARC applies record write checks to changes from every checkout and reconciles saved state on synchronization.
 
 ---
 
 ## Ownership
 
-Every work unit has a **single owner** — one Directly Responsible Individual (DRI) accountable for the
-work unit end to end. The meta `**Owner:**` field in `active/meta-{name}.md` _is_ the assignment and the
-single source of assignment truth. Ownership is carried at work-unit granularity, not per task: a WU's
-tasks all belong to its one owner, so task lists carry no per-task ownership marker.
+Every work unit has a **single owner** — one Directly Responsible Individual (DRI) accountable for the work unit
+end to end. The stored meta's `Owner` field records that assignment throughout the work unit's lifecycle. Task
+lists carry the unit's execution detail under that one assignment.
 
 Non-owner contribution happens through three channels:
 
 - **PR review** — first-class and unchanged; anyone can review the owner's pull request.
 - **Pairing** — synchronous work with a single driver. Credit co-contributors with `Co-authored-by:`
   trailers on the relevant commits; this is an attribution convention, not a structural role.
-- **Handoff** — transferring a work unit to a new owner is a _sequential reassignment_ of the
-  `**Owner:**` field, never concurrent shared ownership. See [Person-to-Person
-  Task Handoff](#person-to-person-task-handoff).
+- **Handoff** — the current owner uses `arc handover` to change the stored `Owner` to the receiving identity.
+  The verb checks for unshared branch work before it writes. The ownership change reaches another clone after
+  publishing and pulling state. See [Person-to-Person Task Handoff](#person-to-person-task-handoff).
 
 Cross-person parallelism comes from running **multiple single-owner work units across identities**, not
 from multiple developers driving one WU's task list. When work surfaces that belongs to a _different_
@@ -152,11 +145,10 @@ Team mode does not change the interlock model: task approval, commit approval, p
 and integration approval keep the same meanings. It changes the coordination consequences because
 other developers may be waiting on the branch or task list state.
 
-**Manual commit mode.** With `arc.commitInterlock: manual`, task completion can leave code
-and task-list checkbox updates uncommitted until the user explicitly asks for a commit. In team
-mode, that state is local only. Handoffs should either commit the reviewed work first or describe
-the uncommitted state clearly in SESSION-NOTES so the next developer does not assume the branch
-already carries it.
+**Manual commit mode.** With `arc.commitInterlock: manual`, a code-bearing completion waits for the explicit
+commit and its task close. A completion with no tracked-file changes can close with `arc task close --state-only`.
+Task closure writes to the store, and `arc sync` exchanges that state. In a session handoff, record pending code
+work in the meta's Session Context. A transfer to another owner requires sharing the work branch when there is one.
 
 **Commit-on-task-approval mode.** With `arc.commitInterlock: on-task-approval` (or
 `on-workflow`, which adds release on workflow-ceremony commits), approved tasks usually land as
@@ -191,48 +183,42 @@ notes.
 
 ### Session State Merge Behavior
 
-Personal files in `user/{identity}/` (SESSION-NOTES.md and, with `pm.mode: arc-in-git`,
-ATOMIC-INBOX.md) are gitignored — no merge conflicts by design. Only one developer writes to
-each identity directory.
+Session Context is part of the work unit's stored meta. The inbox, working memory, and saved personal documents use
+identity-scoped records. Each identity edits its own personal records. Repository read access governs who can fetch
+published state, including personal records. Two sessions using the same identity can still edit the same record.
+ARC uses its store merge rules and write checks for concurrent edits to any shared record version.
 
 ### Concurrent Sessions
 
-Team parallelism runs as **multiple single-owner work units on independent branches** — each with its
-own `meta-{name}.md`, task list, and (typically) worktree. Independent WUs never collide at the
-meta-file layer: different files, different branches, merged to the base without touching each other's
-paths. The mechanics of running them concurrently — rebase cadence, append-only discipline, merge
-ordering, worktree operations — live in [Concurrent Work][concurrent-work]; team mode adds the
-cross-identity coordination layer on top.
+Each work unit has its own store records. Parallel work on distinct units keeps their metas and task lists
+independent. Checkouts in the same clone share stored state, and saved changes reach eligible projections as they
+refresh. Another clone sees project changes after state publication and pull. The work unit's checkout locus
+persists until exact teardown or `arc locus release`.
+
+The mechanics of running units concurrently, including rebase cadence, append-only discipline, merge ordering,
+and worktree operations, live in [Concurrent Work][concurrent-work].
 
 ### Cross-WU Planning Dependencies
 
-Parallel work units on independent branches don't coordinate at the meta-file layer (above), but
-**planning artifacts within those WUs can still create dependencies**: one developer's WU may
-reference design decisions, scope choices, or task structures in another's evolving draft-doc. Each
-WU's planning artifacts live on its branch — a developer's worktree holds a sibling WU's state as
-of her branch creation plus any explicit fetches, not the sibling's current state.
+A work unit can depend on decisions, scope, or task structure in a sibling's evolving plan. Discuss the dependency
+out of band during planning and use the stored planning artifacts to ground the discussion.
 
-Mechanisms:
-
-- **Out-of-band coordination (default):** Discuss the dependency at planning time — Slack, standup,
-  or direct conversation. This is the modal answer for inter-WU planning concurrency across
-  agentic-coding practice and remains the recommended default for ARC teams.
-- **Cross-branch reads:** `git show <branch>:<path>` retrieves a file from any branch without
-  checkout. Useful for ad-hoc reference but ergonomically rough as a steady-state pattern.
-- **Explicit sequencing:** If a WU pair's coupling is tight enough that planning-state drift would
-  cause real downstream rework, treat that as a signal to either (a) merge the WUs into one, or
-  (b) bring the coupling to the team for explicit sequencing decision (one WU advances to
-  execution before the other begins planning).
-
-For most teams, out-of-band coordination is sufficient. ARC codifies no inter-WU sync primitive;
-coordination needs that exceed Git's affordances are the team's to meet with the tooling it chooses.
+- **Read a sibling's plan.** Use `arc view draft --for <slug>`, `arc view spec --for <slug>`, or
+  `arc view design --for <slug>` for the artifact the meta names. `arc view` uses the invoking checkout's projection
+  when present and otherwise renders the stored artifact available to the clone. Use `arc status <slug>` to check
+  the sibling's state.
+- **Refresh a sibling's state.** In another clone, read after the sibling's owner has saved and published the
+  changes and your clone has pulled them. `arc sync` exchanges state, and `arc status <slug> --fetch` can pull
+  state before inspection. State refresh works while either unit is still planning.
+- **Sequence tightly coupled work.** If planning drift would cause real rework, combine the work into one unit or
+  agree on explicit sequencing, with one unit advancing to execution before the other begins planning.
 
 ### Configuration Notes
 
-**`user.notes_push` and team mode:** When `arc init` sets `team.mode: true`, it defaults
-`user.notes_push` to `prompt` (ask before pushing session notes). If you toggle `team.mode`
-after init by editing `arc-config.yml`, `user.notes_push` is not automatically updated — check
-and adjust it manually. Per-developer override: `git config arc.notesPush <manual|on-sync|prompt>`.
+`arc.inflightView` controls which other in-flight work units a checkout projects. The default, `mine`, shows other
+items owned by the current identity. `cohort` selects the current work unit's exact cohort, and `all` selects every
+other in-flight item. Set `arc.inflightPin` entries for specific slugs. These settings govern projected files.
+Use `arc view --for <slug>` to inspect an available record outside the projected selection.
 
 ---
 
@@ -240,15 +226,15 @@ and adjust it manually. Per-developer override: `git config arc.notesPush <manua
 
 ### ARC as Execution Layer
 
-Teams using external project trackers (Jira, Linear, GitHub Issues) treat them as the
-**assignment and status layer** while ARC task lists serve as the **execution layer**:
+Teams using external project trackers (Jira, Linear, GitHub Issues) use the tracker's assignment and status views.
+ARC's work-unit records carry execution detail and handoff context.
 
-| Concern               | External Tracker             | ARC Task List                        |
-| --------------------- | ---------------------------- | ------------------------------------ |
-| Task assignment       | Primary (who owns what)      | WU-level via meta `**Owner:**` field |
-| Status tracking       | Primary (board view, sprint) | Checkbox state for agent context     |
-| Implementation detail | Not tracked                  | Subtasks, acceptance criteria, notes |
-| Session context       | Not tracked                  | SESSION-NOTES.md, handoff state      |
+| Concern               | External Tracker                      | ARC Work Unit                                   |
+| --------------------- | ------------------------------------- | ----------------------------------------------- |
+| Assignment            | Tracker item assignee                 | Work-unit ownership in the meta's `Owner` field |
+| Status                | Issue, board, or sprint status        | Stored lifecycle status and task progress       |
+| Implementation detail | Issue scope and discussion            | Subtasks, acceptance criteria, and notes        |
+| Session context       | Any discussion the team records there | Session Context in the stored work-unit meta    |
 
 ### Integration Mechanism
 
@@ -263,10 +249,11 @@ These distinct assignment scopes do not require real-time synchronization.
 ## Related Documentation
 
 - [Work Organization Strategy][work-org] — Branching model, work categories, protection modes
-- [Concurrent Work][concurrent-work] — Multi-WU concurrency mechanics; the orthogonal sibling to team mode
+- [Concurrent Work][concurrent-work] — Checkout roles, in-flight views, and concurrent work
 - [DEV-RULES.ARC][dev-methodology] — Task management protocol, commit standards
 - [Process Task Loop][process-task-loop] — Task execution workflow
-- `user/README.md` — Per-developer workspace structure and session state
+- [Session Operations][session-operations] — Session Context, personal inbox, and state portability
+- [Personal Workspace][personal-workspace] — Per-identity records and checkout layout
 
 ---
 
@@ -277,3 +264,6 @@ These distinct assignment scopes do not require real-time synchronization.
 [process-task-loop]: ../../../system/workflows/arc/process-task-loop.md
 [session-handoff]: ../../../system/workflows/arc/session-lifecycle/session-handoff.md
 [session-init]: ../../../system/workflows/arc/session-lifecycle/session-init.md
+[state-storage]: strategy-state-storage.md
+[session-operations]: strategy-session-operations.md
+[personal-workspace]: ../../../user/README.md
