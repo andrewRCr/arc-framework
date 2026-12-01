@@ -1245,6 +1245,9 @@ Code paths beginning with `lib/`, `commands/`, or `handlers/` are relative to `p
   `arc task close <ids> --commit <sha>` from the map below, which keeps `22100e17d1` out of any capture.
 - **Phase 2 closed (11:20 am CT):** pushed at `ad8292592c`; the portability run for its changed test,
   `framework-sync.test.ts`, is `46701458866`.
+- **Phase 3 closed (11:58 am CT):** pushed at `a3ffa1f552`; its portability run, `46708435350`, covers the 95 test
+  files the phase changed or that import `join.ts`. Phase 2's run, `46701458866`, passed on Windows and macOS; its full
+  run failed only `lint:adr:status` on ADR-042 reading `Proposed`, which task 4.4.b's acceptance clears.
 - **Commits by task:**
     - 2.1: `fa8b454105`
     - 2.2: `ad8292592c`
@@ -1253,6 +1256,7 @@ Code paths beginning with `lib/`, `commands/`, or `handlers/` are relative to `p
     - 3.3: `af8d2a0d78`
     - 3.4: `1c0984f27c`
     - 3.5: `f71a8baecf`
+    - 3.6.a: `26b74bd70d`; 3.6.b: `7920974e20`; 3.6.c: `a9ab38a7df`; 3.6.d: `a3ffa1f552`
     - 3.7: `270f982db3`
 
 ## Writing the shipped text
