@@ -248,10 +248,9 @@ describe("arc delivery", () => {
 });
 
 describe("arc delivery over the in-repo store", () => {
-  // Authoring reads the meta and task list by path and resolves an existing plan through its rename records; entry
-  // inspection, closeout, and native landing readiness resolve the plan through those records too; and the
-  // lifecycle-path case commits the work unit's records to the branch. Only the in-repo store supports these while
-  // delivery is paused.
+  // These cases commit the work unit's meta, task list or rename record to the branch, which authoring, entry
+  // inspection, closeout and native landing readiness then read; the lifecycle-path case commits the unit's other
+  // records too. The store refuses that branch as tracked state.
   useInRepoStoreForEach();
 
   let repository: string;
