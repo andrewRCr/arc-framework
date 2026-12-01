@@ -30,3 +30,19 @@
   scope. Treat create-new start and graduation/start paths together so the CLI, method docs, commit-msg hook,
   workflow guidance, and tests stay aligned.
 
+### `[ ]` **Commit-message discipline (self-hosting): `(arc)` scope overuse + `docs` type misuse — adherence gap**
+- _Created:_ `2026-12-01`
+- _Id:_ `fbbf8b83`
+- _Routed from:_ 7aac8ba0-bfb2-4124-a5ba-7b9981c8597f § Inbound
+
+- _Concern:_ `commit-format` § Type selection + § Subject scope already codify both rules clearly — `docs` is
+  "external-facing prose only (`README.md`, docs-site, onboarding)"; `(arc)` is reserved for cross-cutting
+  concerns, "not a default-when-uncertain catch-all" — yet both are widely under-adhered in the self-hosting
+  repo (five PRs in one session all used `docs`/`chore(arc)` for bounded methodology-artifact edits that should
+  have been `fix(brief)` / `fix(hook)` / `fix(strategy)` / `chore(backlog)`). The rules are excellent; the gap
+  is **adherence, not authoring.**
+- _Shape:_ enforcement + salience, not new guidance. (1) A `commit-msg` hook check — `docs` misuse is
+  mechanically catchable (flag `type: docs` when no staged path is under an external-facing surface like
+  `README.md` / docs-site); `(arc)` scope can warn-to-confirm (a hook can't fully judge "cross-cutting"). (2)
+  Reinforcement/salience via `arc-reinforce`. Cross-ref `commit-format` § Type selection + § Subject scope.
+
