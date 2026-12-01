@@ -659,8 +659,8 @@ the configured setting and pins, and the top level of `active/` has no other ent
 The **physical primary** — the checkout the repository was cloned into — rests on the configured base while its
 marker is absent. In that state it is the free launchpad for planning entry, cleanup, grooming, housekeeping, and
 Errand allocation (see [§ Errand Work Class](#errand-work-class)). A spawned worktree starts from the configured base,
-or from its work unit's branch when it materializes a unit that has one, and holds its own current projection (see
-[§ Per-Worktree Isolation](#per-worktree-isolation)).
+or from the branch of the work unit or Errand it materializes when one exists, and holds its own current projection
+(see [§ Per-Worktree Isolation](#per-worktree-isolation)).
 
 ARC defines no permanent administrative worktree. Allocation uses the free primary first and, under full
 protection, may provision a transient worktree when the primary is occupied or isolation is requested. The pattern
@@ -671,8 +671,9 @@ Two disciplines keep the launchpad dependable. **Base with no marker is the rest
 occupy the primary as a bounded excursion, and its close returns the checkout to base before removing its marker.
 **WU ownership is exclusive.** Full protection spawns WUs by default. An explicit in-place start in the physical
 primary gives the work unit that checkout's locus until exact teardown or release of the checkout's occupancy.
-Teardown returns the checkout to the configured base when ARC created the work branch; a branch adopted at activation
-stays checked out for its owner to switch away from. While the work unit occupies the primary, allocation refuses any
+Teardown releases the checkout's claim and keeps its files. A clean checkout on a work branch ARC created returns to
+the configured base, detached at its tip when another checkout holds base; a dirty checkout, or one on a branch adopted
+at activation, stays as it is for its owner to switch. While the work unit occupies the primary, allocation refuses any
 other work there.
 
 ### Operational constraint
