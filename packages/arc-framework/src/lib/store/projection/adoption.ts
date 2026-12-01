@@ -1,5 +1,7 @@
 /** Adopt a discovered file through established ownership and the ordinary hand-edit checks. */
+import type { ProjectionFileWriteObservation } from "./file-write-observation.js";
 import { withProjectionEntry } from "./index-memory.js";
+import { renderRemedyArgument } from "../../../scripts/integration/spine-refusal.js";
 import { join } from "node:path";
 import type { RecordReference } from "../identity.js";
 import type { ProjectionRootState } from "./process-state.js";
@@ -15,7 +17,7 @@ import { inspectProjectionAdoption, missingMintedMetadataMark } from "./adoption
 import { resolveProjectionAdoptionIntent, resolveOwnedAdoptionReference } from "./adoption-intent.js";
 
 /** Take in one unindexed path, retaining bytes and a repairable ownerless entry when admission refuses. */
-export async function adoptProjectionFile(root: ProjectionRootState, index: ProjectionIndex, path: string): Promise<ProjectionIndex> {
+export async function adoptProjectionFile(root: ProjectionRootState, index: ProjectionIndex, path: string, onFile?: (observation: ProjectionFileWriteObservation) => void): Promise<ProjectionIndex> {
   root.unsent.add(path);
   await root.context.checkpoint?.();
   const gate = await gateRead({ path: join(root.checkout, path), markdown: false });
@@ -25,7 +27,7 @@ export async function adoptProjectionFile(root: ProjectionRootState, index: Proj
   }
   if (gate.kind === "no-edit") return index;
   const held = index.entries[path];
-  if (held?.withheld) return reportWithheld(root, index, path, held.refused);
+  if (held?.withheld) return reportWithheld(root, index, path, held.refused ?? null);
   root.discovered.push(path);
   if (gate.kind === "pending") return refuse(root, index, path, null, { reason: `pending: ${gate.reason}`,
     remedy: { text: "Let the editor finish saving, then retry adoption." } });
@@ -42,7 +44,7 @@ export async function adoptProjectionFile(root: ProjectionRootState, index: Proj
   const content = submission.result.plan.prepared.takenIn;
   const sent = await submitProjectionBatch(root.context, submission.result.batch);
   if (sent.status === "refused") return refuse(root, index, path, gate.stat, markStoreRefusal(sent.refusal, root.context.verb));
-  return recordAdoptionAcceptance(root, index, path, sent.result, content, verdict.read);
+  return recordAdoptionAcceptance(root, index, path, sent.result, content, verdict.read, onFile);
 }
 
 async function resolveAdoptionReference(root: ProjectionRootState, index: ProjectionIndex, path: string): Promise<
@@ -71,12 +73,17 @@ async function reconcileAbsentAdoption(root: ProjectionRootState, index: Project
     root.unsent.add(path);
     const mark = missingMintedMetadataMark();
     root.context.report?.({ path, copy: null, mark });
-    if (entry.stat === null && entry.refused.reason === mark.reason) return index;
+    if (entry.stat === null && entry.refused?.reason === mark.reason) return index;
     return commitProjectionIndex({ location: root.location, checkout: root.checkout, checkpoint: root.context.checkpoint,
       index: withProjectionEntry(index, path, { ...entry, stat: null, refused: mark }) });
   }
-  return commitProjectionIndex({ location: root.location, checkout: root.checkout, checkpoint: root.context.checkpoint,
+  const dropped = await commitProjectionIndex({ location: root.location, checkout: root.checkout, checkpoint: root.context.checkpoint,
     index: withProjectionEntry(index, path, undefined) });
+  if (entry.opened === true) root.context.report?.({ path, copy: null, mark: {
+    reason: "The opened new file is absent; its opening was removed.",
+    remedy: { text: `If the file returns, run arc edit ${renderRemedyArgument(path)} from ${root.checkout} to open it again.` },
+  } });
+  return dropped;
 }
 
 async function refuse(root: ProjectionRootState, index: ProjectionIndex, path: string, stat: FileStat | null, mark: RefusedMark): Promise<ProjectionIndex> {
