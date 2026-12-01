@@ -161,14 +161,14 @@ _Design decisions:_ The rules every rewrite follows are in `notes-cutover-docume
           follow the store; § Work Categories points to `strategy-state-storage.md`. The locus and decomposition assertions
           hold where they were.
 
-### `[ ]` **3.2 The auto-merge lane retired and the draft-state lock's model moved — § 6**
+### `[x]` **3.2 The auto-merge lane retired and the draft-state lock's model moved — § 6**
 
 - _Goal:_ No in-scope text describes or links to the auto-merge lane, and the draft-state lock's model lives in
   `strategy-integration.md` beside § Terminal Integration Authority, with each link to it resolving whether or not the
   merge-gate recipe remains.
     - _Amended in:_ 3.R (A1)
 
-    - `[ ]` **3.2.a Move the lock's model and the links into the lane, in both copies, each where its file remains**
+    - `[x]` **3.2.a Move the lock's model and the links into the lane, in both copies, each where its file remains**
         - `strategy-integration.md` § Draft-State Merge Lock, after § Terminal Integration Authority, states the lock from
           `arc merge lock`'s `resolve`, `hold`, and `release`; `review-gate-workflows.test.ts` reads its two assertions
           there. `01_verify-and-configure.md`'s lock links point to it by `[draft-state-merge-lock]`.
@@ -177,7 +177,7 @@ _Design decisions:_ The rules every rewrite follows are in `notes-cutover-docume
           keeps the lock sentences `pr-lifecycle.test.ts` pins. The handoff and integration finalize sentences dropped
           the lane and keep what they require.
 
-    - `[ ]` **3.2.b Retire the section**
+    - `[x]` **3.2.b Retire the section**
         - § Auto-Merge Lane left with its four subsections and § Contents entry; § Discovered Work During a WU stands
           without its pointer. `auto-merge-lane` remains only in the recipe's own text and dated analysis records, and
           `lint:arc:links` passes.
