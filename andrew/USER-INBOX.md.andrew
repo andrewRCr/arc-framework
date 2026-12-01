@@ -3055,6 +3055,19 @@
 - _Captured during:_ `primary.ARC`'s diagnosis of `cutover-tracked-state-removal`'s red increment checks, 2026-12-01;
   placed by `project-manager.ARC`. Drop `9ef41e47` at the next drain.
 
+### `[ ]` **Report a class change only when apply records it**
+- _Created:_ `2026-12-01`
+- _Id:_ `7777b14c`
+
+- _Observation:_ `runUpdate` returns the plan's `reclassified` list and `buildUpdateSummary` prints it as "File
+  classification changed" (`commands/update.ts`), but on a merge conflict `applyChangePlan` keeps the old manifest entry
+  (`lib/manifest/apply.ts`). A file lowered from Framework to Configurable whose merge conflicts is reported as
+  reclassified while the manifest keeps Framework.
+
+- _Approach:_ Print the class changes apply records, not the plan's list.
+
+- _Captured during:_ `adopter-install-authority` task-list review, fix check round 3.
+
 ## Work Unit
 
 ### `[ ]` **Start the right-sizing design from what verification through integration must keep**
