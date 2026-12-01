@@ -1300,6 +1300,10 @@ both decided.
   run failed only `lint:adr:status` on ADR-042 reading `Proposed`, which task 4.4.b's acceptance clears.
 - **Phases 4 and 5 closed:** pushed at `01f9b2c952` and `8ad206cecf`. Neither changed a test, so neither has platform
   evidence.
+- **Verification's fixes (A2–A4):** the Owner approved pass 1's dispositions at 1:44 pm CT; 3.R2, 4.R, and 5.R closed
+  on their commits, pushed at `f0391f7241`. Phase 3's portability run failed its first Windows shard on both attempts,
+  in 14 files no capture names; the Owner chose, at 2:26 pm CT, to test them at `main` first, and the PM pointed to a
+  hosted dispatch of the same files there, run `46738030263`.
 - **Phase 4's records:** each of tasks 4.1–4.3 also wrote the closing read's added rows for its own ADRs, one dated
   amendment per ADR, so task 4.4.a took only ADR-001 and ADR-005. Twenty-two ADRs changed; only Status lines were
   edited, and everything else was added.
@@ -1316,6 +1320,7 @@ both decided.
     - 3.R: `1181dab86e`, `8ad206cecf`
     - 4.1: `3d55ffa955`; 4.2: `83d33b5d1b`; 4.3: `19822a40c8`, `2262258cdf`; 4.4.a: `eedfb15857`; 4.4.b: `01f9b2c952`
     - 5.1: `6f7f4da5a1`; 5.2: `b540b20f07`; 5.3: `7bbf48f627`; 5.4: no tracked change (§ At landing)
+    - 3.R2: `5dc755bb3d`; 4.R: `a220be6fc0`; 5.R.a: `f0391f7241`; 5.R.b and 5.R.c: no tracked change
 
 ## Writing the shipped text
 
