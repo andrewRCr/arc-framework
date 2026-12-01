@@ -511,15 +511,16 @@ table settles which record replaces which clause; the notes' § Closing read add
   an edited entry, ADR-022 names the principles its decision drew on, and the notes' records agree (A10).
 
     - `[ ]` **4.R3.a ADR-035's fetch points**
-        - The full-protection Errand runtime pulls before it reads its basis; the identity-check, read-only-remote, and
-          Errand-handoff claims go, and the notes' fetch-timing entry follows.
+        - The amendment keeps the pull points that hold, the full-protection Errand runtime pulling before it reads its
+          basis; the identity-check, read-only-remote, and Errand-handoff claims are gone, and the notes' entry follows.
 
     - `[ ]` **4.R3.b ADR-042 and ADR-021**
-        - The abandon collision follows an entry edited during the start, without the re-ranked reference, and the
-          notes' record of an inbox start agrees.
+        - Both tie the abandon collision to an entry edited during the start, with no re-ranked reference, and the
+          notes' record of an inbox start names the surviving edit.
 
     - `[ ]` **4.R3.c ADR-022**
-        - The amendment cites the file at `67904787ca` and its Principle 1, and the later Principle 2 at `c2d3569eb3`.
+        - The amendment cites the file at `67904787ca`, whose Principle 1 kept Git-tracked assumptions out of workflow
+          logic, and the later Principle 2 at `c2d3569eb3`, which states the rule for records.
 
 ## **Phase 5:** The project's own strategies, the citations, and the saves at landing
 
