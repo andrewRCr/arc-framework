@@ -125,7 +125,8 @@ _Editable in place until activation, then frozen; changes after that append: `Am
   the files they write, a write through a link, an addition over a file ARC did not put at its path
   (`refuseUnsafePlanWrites`, `lib/manifest/preflight.ts`), and a customized Configurable file with no merge baseline
   (`missingBaselineError`, `lib/manifest/baseline.ts`); `arc init` refuses an install path already holding other
-  content (`findOccupiedPaths`). This design adds no such refusal and changes none.
+  content (`findOccupiedPaths`). This design changes none of them and adds one, in `arc reconfigure` only: a raised
+  file's copy that changed while the command waited on its removal prompt (§ 8.2).
 - **Projected-root entries are not removed here.** The storage cutover removes them (§ 1.3); this design only refuses
   new ones.
 - **No self-hosting freshness work** beyond keeping this change's own claims consistent with this repository's manifest.
@@ -264,8 +265,8 @@ never changes what the closure check must cover.
 #### 3.1 The closure rule
 
 A link the package's content carries into installed Markdown, apart from reference templates (`template-*`), resolves to
-an installed file, or to a directory holding one, in every supported configuration. The closure check (§ 5) gates it; § 2.5 makes the current
-content satisfy it.
+an installed file, or to a directory holding one, in every supported configuration. The closure check (§ 5) gates it;
+§ 2.5 makes the current content satisfy it.
 
 #### 3.2 `verify-integrity.sh`
 
@@ -332,6 +333,7 @@ whose value is not one of its key's values fails too: an `==` test on it never h
 matrix take fixed values: a fixed `project_name`, and `tools`, which changes nothing under `.arc/`. A free-text answer
 such as the project name is substituted as given, so link syntax a project writes into it is the project's own text,
 which its own commit checks judge like any other edit; the guarantee covers the links the package's content carries.
+The fixed name stands for every name because no package link's target carries a token (§ 5.3).
 
 The CLI does not read the table's prompts: it accepts answers through its own input schema (`InitCommandInputSchema`,
 `commands/init-input.ts`) and maps them to config keys with `buildConfigMap`. A parity test holds the two together. It
@@ -367,9 +369,12 @@ therefore runs a pass of its own beside `auditLinks`, outside it, so the reposit
   hook's existence test (`-e`) accepts either — and a full reference whose label has no definition in the file. The
   hook finds a definition by inserting the label unescaped into a case-insensitive extended regular expression
   (`grep -qiE`), so a label holding a regular-expression metacharacter can fail it although its definition exists. The
-  pass refuses such a label and matches every other label as literal text with only ASCII letters folded, as `grep -i`
-  folds them in every locale; under a UTF-8 locale the hook also folds other letters, so the pass is at most stricter
-  than the hook.
+  pass refuses such a label, and requires every other label to equal its definition's label byte for byte: case folding
+  depends on the hook's locale (a Turkish locale does not pair `I` with `i`), while identical text matches in every
+  locale.
+- **Tokens in link targets.** A `{{TOKEN}}` placeholder inside a link, image, or definition target in a package Markdown
+  source is refused, so a token value never decides where a package link points and the fixed answers of § 5.1 stand
+  for every answer.
 - **Same-file anchors.** A target that is only a `#fragment` names a heading in its own file. `auditLinks` and the hook
   both skip it, yet an `arc:if` block can drop the heading it names. The pass checks each such target against that
   output's own heading anchors, taking targets from both the Markdown parse's links, images, and definitions and the
@@ -415,7 +420,7 @@ configuration, schema, and audit code from across it; `lint:arc:triggers` declar
 therefore also runs on commits that change CLI source, which already run heavier checks. It keeps the gate's default
 widening: besides a change to its inputs, it is selected whenever the gate widens selection — a change to a global input
 such as the lockfile, which can change the Markdown parser it runs, to the check declaration, or to a path no check's
-inputs cover, or a change the gate cannot resolve — and not on a change only other checks' inputs cover. The
+inputs cover, or a change the gate cannot resolve — and otherwise not. The
 integration tier is the wrong home: `test:integration` runs at the merge gate and holds the shared test slot for
 minutes. Both are this repository's checks and do not ship; a project's own guard stays its hook over what it received.
 
@@ -488,6 +493,11 @@ is held: `arc init` hashes every class (`buildManifestFiles`), but the updater w
 - `arc update` and `arc reconfigure` read the current copy of each file whose claim raises ownership once, and pass the
   same copies to both of their `buildChangePlan` calls, before and after baseline recovery, so the write checks cover
   the plan that is applied. `buildChangePlan` stays pure and makes the comparison in § 8.1.
+- `arc update` writes straight after planning. `arc reconfigure` can wait on its removal prompt in between, so after
+  the prompt it reads the raised files' copies again and refuses when any differs from the copy its plan used, naming
+  the files; running it again plans from the current copies.
+- `buildChangePlan` lists as reclassified only the files it plans under a class other than the recorded one; a held
+  file is listed as held instead.
 - `buildChangePlan` plans a held file under its recorded class: merged as Configurable, or carried forward as
   Scaffolded. A held Scaffolded file is never a merge, so baseline recovery (`resolveMissingBaselines`) never refuses
   it.
@@ -500,25 +510,21 @@ is held: `arc init` hashes every class (`buildManifestFiles`), but the updater w
 
 A file whose bytes match takes its claimed class and the new version outright, since nothing remains to preserve: the
 new render is written and its hash recorded, and under a Configurable claim the new render also becomes the file's
-baseline in the pristine store. Under a Framework claim the ordinary overwrite does this, re-checking the copy just
-before it writes, since the decision rests on bytes read at planning and `arc reconfigure` can wait on its removal
-prompt in between: a copy whose normalized hash no longer matches `pristine_hash` is held under its recorded class and
-reported like a planned hold. Under a Configurable claim
+baseline in the pristine store. Under a Framework claim the ordinary overwrite does this. Under a Configurable claim
 the plan gives the merge the verified copy as its baseline, so `mergeFileContents` returns the new render — base and
-current match — and the existing merge path writes it, records its hash, and stores it as the baseline; an edit made
-after planning survives that merge. The plan's write checks (`refuseUnsafePlanWrites`) cover it as they cover every
-merge. Without that baseline a formerly Scaffolded
-file has none, and baseline recovery hashes the copy without normalizing line endings, so a checkout that converts
-them would refuse the update with a remedy that cannot apply. So a method ARC makes Framework still reaches every
-project that never changed it, apart from a file whose recorded hash is stale (Cross-cutting Considerations, Trust and
-safety), which is held and reported.
+current match — and the existing merge path writes it, records its hash, and stores it as the baseline. The plan's
+write checks (`refuseUnsafePlanWrites`) cover it as they cover every merge. Without that baseline a formerly Scaffolded
+file has none, and baseline recovery hashes the copy without normalizing line endings, so a checkout that converts them
+would refuse the update with a remedy that cannot apply. So a method ARC makes Framework still reaches every project
+that never changed it, apart from a file whose recorded hash is stale (Cross-cutting Considerations, Trust and safety),
+which is held and reported.
 
 #### 8.4 Report and scope
 
 The update and reconfigure reports name each held file with its recorded and claimed classes and say that taking it over
-needs a migration. The guard covers `arc update` and `arc reconfigure`, which both plan through `buildChangePlan`; a
-fresh `arc init` has no stored manifest and installs by its claims. The comment above `SCAFFOLDED_FILES` retires with
-the list.
+needs a migration; their reclassified list names only files whose class changed. The guard covers `arc update` and
+`arc reconfigure`, which both plan through `buildChangePlan`; a fresh `arc init` has no stored manifest and installs by
+its claims. The comment above `SCAFFOLDED_FILES` retires with the list.
 
 ### 9. Diagnostics
 
@@ -540,6 +546,8 @@ Every failure names the offending file and what fixes it:
 - a broken link: fix the link, or claim its target;
 - an undefined reference: add the definition, or keep the usage inside the same `arc:if` block as its definition;
 - a reference label holding a regular-expression metacharacter: rename the label and its definition;
+- a reference label that differs from its definition's: write it as the definition does;
+- a token in a link target: write the target without the token;
 - a same-file anchor with no heading: fix the link, or keep it inside the same `arc:if` block as its heading;
 - an executing check whose source differs from the index: stage or revert the printed files;
 - a relative target in a skill: name the `.arc/` path from the repository root in a code span;
@@ -609,17 +617,18 @@ Every failure names the offending file and what fixes it:
     - The hook-pattern cases include a broken link inside an HTML comment, a `~~~` fence, an indented code block, a
       fence nested in a list, and escaped brackets; an undefined reference left by an `arc:if` block, including one
       whose link text carries inline markup; a reference label holding a regular-expression metacharacter, and one
-      differing from its definition only by a non-ASCII letter's case; a same-file anchor whose heading an `arc:if`
+      differing from its definition only by case; a token in a link target; a same-file anchor whose heading an `arc:if`
       block removes, including one whose link text spans a line, one whose heading stays, and a bare `#` definition; a
       link to an installed directory, which passes both this pass and `auditLinks`; and a relative target in a skill
       found by each source.
     - The `auditLinks` cases include the skip test, cache sharing across calls, and one parse serving anchors.
     - The declared check refuses a partially staged change to its own source, runs on a global-input change, and does
-      not run on a change only another check's inputs cover.
+      not run on a change another check's inputs cover when no widening trigger fires.
     - The guard cases include each raise direction, with an edited file held across two consecutive updates in each, an
       unedited file taking the new version with a matching hash — including a copy whose line endings the checkout
-      converted, with no pristine store — a Framework takeover whose copy changes between planning and the write, a
-      held entry with no hash, a conflicted merge, and `arc reconfigure`.
+      converted, with no pristine store — a held entry with no hash, a conflicted merge, `arc reconfigure`, its refusal
+      when a raised copy changed while it waited and its success when run again, and a held file reported as held and
+      not as reclassified.
     - The executable-path rule holds through `arc reconfigure` as well as `arc init` and `arc update`.
     - Integration: the § 6.2 changes.
     - Each refusal is tested both refusing and succeeding once its remedy is applied (`DEV-RULES.PROJECT.md` §
@@ -629,8 +638,7 @@ Every failure names the offending file and what fixes it:
   change see the two strategies arrive, the arc-in-git and team-mode arms vanish, and any held file reported. The change
   lands after the storage cutover and before CineXplorer's migration onto a prerelease.
 - **User-facing impact.** A fresh install passes its first commit's link check on the package's own content in every
-  `pm.mode`; harness skill copies
-  stop carrying dead links; update reports name held files.
+  `pm.mode`; harness skill copies stop carrying dead links; update reports name held files.
 
 ## Success Criteria
 
@@ -639,9 +647,9 @@ Every failure names the offending file and what fixes it:
 2. The closure check passes with zero diagnostics for every derived configuration, and tests show it fails on a broken
    link, on an undefined reference left by an `arc:if` block, including one whose link text carries inline markup, on a
    broken link the hook extracts but the parser treats as text, such as one inside an HTML comment, on a reference label
-   the hook would read as a pattern, on a same-file anchor whose heading an `arc:if` block removes, on a relative target
-   in a skill source, on a referenced key no `select` or `confirm` prompt sets, and on a condition value its key never
-   takes.
+   the hook would read as a pattern or that differs from its definition's, on a token in a link target, on a same-file
+   anchor whose heading an `arc:if` block removes, on a relative target in a skill source, on a referenced key no
+   `select` or `confirm` prompt sets, and on a condition value its key never takes.
 3. At completion, a fresh install for each `pm.mode` value passes the shipped hook's link check (`validate-links.sh`)
    over its rendered tree, run once as completion evidence.
 4. Each derived-configuration install in `init.test.ts` asserts whole-tree equality and Markdown byte identity with the
@@ -660,8 +668,8 @@ Every failure names the offending file and what fixes it:
     manifest entry is added; a new file of any other kind is refused with the hand-placed-copy remedy; the alignment
     test prints a missing manifest entry; the `format:tables` assertion passes with every missing copy added.
 11. The commit-gate check declares the inputs in § 6.1 and is selected when one of them changes or the gate widens
-    selection, and not on a change only other checks' inputs cover; run as a cold process over all derived
-    configurations, it costs about one configuration's audit.
+    selection, and otherwise not; run as a cold process over all derived configurations, it costs about one
+    configuration's audit.
 12. `run-shellcheck.sh` lives at `packages/arc-framework/scripts/run-shellcheck.sh`, its `.arc/` copy is gone, and
     `lint:sh` passes from the new path.
 
