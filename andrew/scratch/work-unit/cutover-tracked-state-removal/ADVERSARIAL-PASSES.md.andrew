@@ -1189,7 +1189,7 @@ by `cli.ts` and `handlers/decompose.ts` in production; line reflows only elsewhe
 footprint, author-run: clean.
 
 Other changes the Owner approved after the folds (2026-12-01, 1:17 pm CT): this branch merged `origin/main` again
-(#1418), moving the head to `37a9701d4f`; spec § 1's `arc activate --task` row reads "never reads it"; the notes'
+(#1418), moving the head to `37a9701d4f`; spec § 2.1's `arc activate --task` row reads "never reads it"; the notes'
 census section carries to `37a9701d4f`, and task 1.1's Additional Context names it.
 
 ### Fix check, round 1 since pass 1 (2026-12-01)
@@ -1209,12 +1209,12 @@ census section carries to `37a9701d4f`, and task 1.1's Additional Context names 
 
 | #   | Grade    | Finding                                                                          | Origin       | Action | Tag              |
 | --- | -------- | -------------------------------------------------------------------------------- | ------------ | ------ | ---------------- |
-| R1  | critical | The new recovery steps can silently delete an edit a hidden index flag conceals  | pass 1's F1  | FIX    | local correction |
-| R2  | major    | The steps drop the checkout's binding; the test stops at the tree check          | pass 1's F1  | FIX    | local correction |
-| R3  | major    | 2.1.a deletes the tooling a commit before 2.1.b's refusal stops naming it        | pass 1's F1  | FIX    | local correction |
+| R1  | critical | The new recovery steps can silently delete an edit a hidden index flag conceals  | pass 1's F1  | FIX    | new design       |
+| R2  | major    | The steps drop the checkout's binding; the test stops at the tree check          | pass 1's F1  | FIX    | new design       |
+| R3  | major    | 2.1.a deletes the tooling a commit before 2.1.b's refusal stops naming it        | pass 1's F1  | FIX    | new design       |
 | R4  | major    | A shallow copy can pass the history census while missing older commits           | pass 1's F2  | FIX    | local correction |
 | R5  | major    | An older build can reinstall the driver keys between 5.5's listing and 5.6       | pass 1's F8  | FIX    | local correction |
-| R6  | minor    | § 1's `arc activate --task` row names workflow text already without the option   | original     | FIX    | local correction |
+| R6  | minor    | § 2.1's `arc activate --task` row names workflow text already without the option | original     | FIX    | local correction |
 
 Verification at source: `hiddenStateFindings` (`checkout-cleanliness.ts`) refuses on these flags, and a scratch probe
 showed `git rm -r` delete an assume-unchanged edit and leave a skip-worktree file on disk, with `git status` empty;
@@ -1226,6 +1226,10 @@ Shared cause: R1–R3, the replacement steps written from the old remedy's text 
 checkout steps guarded (hidden flags, untracked and ignored files, the checkout's binding) and from 2.1's commit
 boundary. Each repair completes an earlier fold where it stands; no re-entry offered.
 
+Tag correction (2026-12-01, at round 2): R1–R3 were first tagged `local correction`, and no re-entry was offered on
+that reading. They were new design, steps the window's checkout steps had guarded and pass 1's fold had not written,
+and round 2 found the same locus needing new design again.
+
 Owner dispositions (2026-12-01, 1:36 pm CT, as recommended): R1–R6 FIX; fix check round 2 approved, pass 2 after the
 rounds settle.
 
@@ -1233,9 +1237,76 @@ rounds settle.
 - R3: a `_Note:_` on task 2.1 and a § Removal order bullet.
 - R4: task 1.1.c's full-history check; spec § 2.9's census sentence.
 - R5: task 5.6's deletion bullet.
-- R6: spec § 1's row.
+- R6: spec § 2.1's row.
 
 Grounding corrections while performing (author, fold scope): the flag clause says the flag hides edits from
 `git status` and the saved copy (the probe showed `git rm` keeps a skip-worktree file); the steps are described as
 needing none of the window's tooling, since they include `arc materialize` and the store. Spec-review over the changed
 footprint, author-run: clean.
+
+### Fix check, round 2 since pass 1 (2026-12-01)
+
+- **Authorization:** the Owner's approval of round 1's dispositions with round 2 (1:36 pm CT).
+- **Target:** round 1's settled versions against those below at `37a9701d4f`, with round 1's findings, actions,
+  grounding corrections, and the tag account as context. Reviewer: headless Codex (gpt-6.2-sol, xhigh) on the
+  disposable clone.
+- **Kept reviewed versions** (settled, round 2 reads them):
+    - `ac5281bba18d89a9cff49008e713c368454578bcc224bf8b5e453938b580c07a.md`: the task list.
+    - `7376cd8687972e07ae96d0d2fa2e5e124e5a595e55411146a14517eb11cdfab2.md`: the spec.
+    - `0d4f9b30ece544260890532966077f1326e994a2778f034f1141b5f468921f5c.md`: the notes.
+- **Kept looks:**
+    - `8c9b74e64a4574906c2690d82a9003ebaf49ef956c0a69a7633d5f388b295ee7.md`: prompt, round 2, as sent.
+    - `ca21c7c2c4464abc04f7ea349d37675989b0f9b89b6ef89b4b4c81c67997c67e.md`: report, round 2, the run's report file.
+    - The store's projection prepends an `arc-base` comment line to each kept file on write-back; each name is the
+      hash of the content below that line, checked for all 72 kept files (2026-12-01, 2:55 pm CT).
+- **Verdict:** not ready; 2 critical, 2 major, 2 minor. Verified at 1 critical, 2 major, 3 minor. Runner: independent.
+
+| #   | Grade    | Finding                                                                         | Origin        | Action | Tag              |
+| --- | -------- | ------------------------------------------------------------------------------- | ------------- | ------ | ---------------- |
+| RF1 | critical | The combined flag-clear command leaves skip-worktree set                        | round 1's R1  | FIX    | new design       |
+| RF2 | major    | The first merge precedes the save; it can overwrite an ignored file or stall    | pass 1's F1   | FIX    | new design       |
+| RF3 | major    | The steps bind with `arc materialize` without fetching the store first          | round 1's R2  | FIX    | new design       |
+| RF4 | minor    | A local replacement ref hides older history from a non-shallow census           | round 1's R4  | FIX    | local correction |
+| RF5 | minor    | Task 5.5's Goal still calls its preliminary list the deletion list              | pass 1's F8   | FIX    | local correction |
+| RF6 | minor    | The notes and this log cite § 1 for the `arc activate --task` row, not § 2.1    | round 1's R6  | FIX    | local correction |
+
+Regrades: RF2 from critical to major, since overwriting an ignored file needs a host commit that force-added one under
+the state roots (`.arc/**/temp-*` and `*.tmp` are ignored there), while the stalled merge holds either way; RF4 from
+major to minor, since replacement refs are local and made by hand, this clone has none, and the fix is one flag.
+
+Verification at source and by probe: a scratch repository showed the combined `git update-index` command leave `S`
+set while separate commands clear both flags; `pullRefStore` runs from `handlers/sync.ts` and session-init, not from
+`git fetch`, and `runStoreMaterialize` reads the work unit from the store before binding; a `git replace --graft`
+repository reported itself not shallow and returned one commit to `rev-list`, two with `--no-replace-objects`.
+
+Shared cause and signal: RF1–RF3 sit at the live-branch recovery steps, which drew material findings at pass 1, round
+1, and round 2, each round's repair being new design reviewed by the next look. Under the exit gate's sustained
+non-convergence reading, that is a derivation signal; the re-entry valve was offered with a recommendation to accept.
+A copy-first candidate (copy the state roots and staged versions out before any Git command, then remove, commit,
+merge host and base, rebuild, acquire the store, bind, reapply, rerun) passed 11 checks against a scratch fixture of
+the reviews' hazards; its store and binding steps were grounded from source only.
+
+Owner dispositions (2026-12-01, 2:53 pm CT, as recommended): RF1–RF6 FIX; RF1–RF3 through the re-entry, RF4–RF6 in
+place. Re-entry accepted: create-spec discovery over the tracked-state refusal's recovery in § 2.7, at the spec's
+`detailed` form, then spec-review over the section, grounding of task 2.1.b, and a fresh loop with a fresh cap. The
+Owner asked for an advisor read on the redesign once written. Reachability asked of `project-manager.AO` (Owner, 2:54
+pm CT): no arc-framework clone holds a branch tracking state (the m5 Air's clone is to be deleted, Owner, 2:57 pm CT);
+every CineXplorer ref tracks legacy state, and its migration moves `.arc/` to `.arc-legacy/` by hand, so its open
+branches will meet the refusal; `arc-portfolio`, `bookstore-app`, and TaskFocus also track the state roots.
+
+- RF4: task 1.1.c runs every history read with `git --no-replace-objects`; spec § 2.9's census sentence.
+- RF5: task 5.5's Goal.
+- RF6: the notes' fix-check bullet; this log's round-1 entry (the "Other changes" line, R6's row and fold line).
+
+RF4–RF6 are minor-only local corrections: they converge where they stand and take no fix-check round.
+
+### Loop end (2026-12-01)
+
+- **Stop reason:** `re-entered`, at pass 1 of 2 after two fix-check rounds; the Owner accepted the re-entry offer
+  (2:53 pm CT).
+- **Response performance:** pass 1's F1–F8 folded and checked by rounds 1 and 2; round 1's R1–R6 folded and checked
+  by round 2; round 2's RF4–RF6 folded in place; RF1–RF3 pass to the re-entered section's authoring.
+- **Consumption:** round 1's approval named pass 2 after the rounds settled; the rounds never settled, the accepted
+  re-entry ended the loop, and that permission lapses unused.
+- **Carried forward:** this loop's findings (F1–F8, R1–R6, RF1–RF6), not its folds, enter the fresh loop's first pass
+  as prior findings, labeled as this loop's and given as context.
