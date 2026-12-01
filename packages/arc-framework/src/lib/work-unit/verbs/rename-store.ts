@@ -2,9 +2,8 @@
 import { readStoreRenameSubject, prepareStoreRename, submitStoreRename, type StoreRenameSubject, type RenameBranchPlan } from "../../store/lifecycle-rename.js";
 import { usesOffBranchState, batchLifecycleWrites, recordPut, mergeLifecycleLinks } from "../../store/lifecycle-write.js";
 import { observeRecords } from "../../store/record-observations.js";
-import { writeMetaBranch } from "../../store/kinds/meta/writers.js";
 import { pullHistoryForRetry } from "../../store/pull-consumption.js";
-import { selectWorkBranchLink, workBranchName } from "../../store/lifecycle-branch.js";
+import { followRenamedBranch, selectWorkBranchLink, workBranchName } from "../../store/lifecycle-branch.js";
 import { readBranchTracking, restoreClearedBranchTracking, type BranchTracking } from "../rename-branch-tracking.js";
 import { sequenceLifecycleWrite, type LifecycleWriteSequence } from "../sequence-lifecycle-write.js";
 import { readWorkUnitCheckout } from "./unshared-work.js";
@@ -158,7 +157,7 @@ async function persistCatchUp(ctx: StoreRenameContext, subject: StoreRenameSubje
   const primary = subject.primary, links = mergeLifecycleLinks(primary.links, { branches: [branch.next] }, { branches: [branch.prior] });
   const written = await sequenceLifecycleWrite({ side: "before",
     steps: [localBranchStep(ctx, branch, ["arc", "rename", subject.operand, primary.reference.owner.name])],
-    write: () => batchLifecycleWrites(ctx.store, [recordPut(primary, { links, content: writeMetaBranch(primary.content, workBranchName(branch.next.ref)) })],
+    write: () => batchLifecycleWrites(ctx.store, [recordPut(primary, { links, content: followRenamedBranch(primary, primary.content, branch) })],
       { verb: "rename", lifecycleAction: "rename" }, observeRecords([primary])) });
   const failure = persistenceFailure(written);
   if (failure !== undefined) return failure;

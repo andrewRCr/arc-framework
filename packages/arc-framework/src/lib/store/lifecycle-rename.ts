@@ -11,8 +11,8 @@ import { recordPut, mergeLifecycleLinks, batchLifecycleWrites } from "./lifecycl
 import { acquireLifecycleRecords, revalidateLifecycleRecords, type PreparedLifecycleWrite } from "../work-unit/prepared-lifecycle-write.js";
 import { findAmbiguousPairedReference } from "../work-unit/paired-reference-owners.js";
 import { planRenameReferences, applyRenameReferencePlan, rewriteBacktickedArtifactReferences } from "../work-unit/rename-reference-sweep.js";
-import { writeMetaTitle, writeMetaDesign, writeMetaTaskList, writeMetaPause, writeMetaDependsOn, writeMetaBranch } from "./kinds/meta/writers.js";
-import { workBranchName } from "./lifecycle-branch.js";
+import { writeMetaTitle, writeMetaDesign, writeMetaTaskList, writeMetaPause, writeMetaDependsOn } from "./kinds/meta/writers.js";
+import { followRenamedBranch } from "./lifecycle-branch.js";
 import { rewriteCohortMemberHeading } from "./kinds/cohort/index.js";
 import type { Store } from "./contract.js";
 import type { StoreRecord } from "./read.js";
@@ -273,7 +273,7 @@ function renameMutation(record: StoreRecord, subject: StoreRenameSubject, target
   if (record.reference.kind === "cohort/document" && authority.memberHeading) content = rewriteCohortMemberHeading(content, subject.originName, targetSlug);
   if (record.reference.kind === "work-item/meta" && (own || authority.shared)) content = renameMeta(content, record.content, subject.originName, targetSlug, own, artifactRenames);
   const renamesBranch = sameReference(record.reference, subject.primary.reference) && branch !== undefined;
-  if (renamesBranch) content = writeMetaBranch(content, workBranchName(branch.next.ref));
+  if (renamesBranch) content = followRenamedBranch(record, content, branch);
   if (!own && content === record.content) return [];
   const put = recordPut(record, { content });
   if (own) put.reference = RecordReferenceSchema.parse({ ...record.reference, owner: { ...record.reference.owner, name: targetSlug } });
