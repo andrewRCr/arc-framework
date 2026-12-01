@@ -426,19 +426,19 @@ table settles which record replaces which clause; the notes' § Closing read add
         - ADR-042 reads `Accepted (2026-12-01)`. Its number is free on `main`, and no source it cites has changed since
           its statements were checked; ADR-012, 021, 027, and 033 name it in their Status lines.
 
-### `[ ]` **4.R The ADR records the verification review found — § 3, § 4**
+### `[x]` **4.R The ADR records the verification review found — § 3, § 4**
 
 - _Goal:_ ADR-035's fetch timing, ADR-042's close eligibility, and ADR-019's planning start and activation read true
   of the code (A3).
 
-    - `[ ]` **4.R.a ADR-035's fetch timing**
+    - `[x]` **4.R.a ADR-035's fetch timing**
         - The 2026-12-01 amendment lists every point where ARC pulls state, and that a pull fetches every state family
           the clone may read.
 
-    - `[ ]` **4.R.b ADR-042's close**
+    - `[x]` **4.R.b ADR-042's close**
         - Unchanged-base proof applies to an open Errand, and a paused Errand resumes before it closes.
 
-    - `[ ]` **4.R.c ADR-019's planning start**
+    - `[x]` **4.R.c ADR-019's planning start**
         - The 2026-12-01 amendment adds the in-place start on the checkout's current HEAD and activation's adoption of a
           branch other than base.
 
