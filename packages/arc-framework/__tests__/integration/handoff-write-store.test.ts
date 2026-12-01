@@ -162,11 +162,12 @@ it("routes a held, archived work unit awaiting merge through handoff without rew
 
   const workflow = await readFile(join(import.meta.dirname,
     "../../arc/system/workflows/arc/session-lifecycle/session-handoff.template.md"), "utf8");
-  const archivedRoutes = workflow.split(/(?=^## )/mu)
-    .filter(section => /\b(?:archived|shipped|lifecycleLocation)\b|`completed`/iu.test(section));
-  expect(archivedRoutes.some(route => /\bsync\b/iu.test(route) && /\b(?:pending|resume|next session)\b/iu.test(route)),
-    "The selected archived checkout gets no-current-work-unit. Its handoff needs a route to Sync that carries the pending integration step.")
-    .toBe(true);
+  const archivedSection = workflow.split(/(?=^## )/mu)
+    .find(section => section.startsWith("## Handing Off an Archived Unit Awaiting Merge"));
+  expect(archivedSection, "The selected archived checkout gets no-current-work-unit; its handoff needs its own section.")
+    .toBeDefined();
+  expect(archivedSection?.replace(/\s+/gu, " ")).toMatch(
+    /continue through \[Sync\]\(#sync\), \[Finalize Handoff State\]\(#finalize-handoff-state\), and \[Confirm Handoff\]\(#confirm-handoff\)/u);
 });
 it("routes a contributor with a local-only contribution through between-work-units handoff", async () => {
   const h = await fixture(false);
