@@ -135,7 +135,7 @@ happened, never from its own estimate of how far it was influenced. The first ca
   source.
 
 Otherwise the runner is `independent`: the agent had only the supplied artifacts, upstream chain, and orientation.
-A manual fresh-session pass takes its runner by the same facts.
+A separate session or manual fresh-session pass takes its runner by the same facts.
 
 The fix check always requires independence. An `author` or `separation-failure` report does not count: the Owner
 reruns it or skips it with a note, never the author alone. An `independent` report that names loaded session files
