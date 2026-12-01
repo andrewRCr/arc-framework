@@ -898,3 +898,18 @@ round 2 repairs, covered by the post-settle reread.
 - **After the PM's correction (1:07 pm CT):** notes § Grounding basis states that activation waits for the
   known-corrections Errand series and that the list is audited again for every file the series changed. Lint clean,
   `arc check increment` 3 passed; notes `b781a38ea108…`.
+
+### Re-audit at `c2d3569eb3` before activation (2026-12-01)
+
+- **Basis:** `main` after #1411–#1416 (both canaries, `projection-team-scale` as canary 2, the task-loop, Errand author
+  check, handoff, and activation/verification/integration families), merged into this branch cleanly.
+- **Checked:** every symbol and file pair the three records cite, the sync-leg strings, the cited test names, the lane
+  phrases in `session-handoff.template.md` and `integrate-work-unit.md`, and the diffs of every cited document the PRs
+  changed: `integrate-`, `archive-`, and `verify-work-unit.md`, `session-handoff.template.md`, `DEV-RULES.PROJECT.md`,
+  and ADR-035 (a 2026-11-17 amendment laying `.arc/completed/` read-only behind `arc edit`). All hold; `arc edit` is
+  present.
+- **F19/F27 and the other residue rows marked CD:** each sits outside every passage the list rewrites (F19 Step 11 and
+  F27's new archived-unit handoff path; F200/F204/F277 integration; F221/F225 setup lines 36 and 247; F226 recipe
+  step 5; F227 `user.notes_push`; F222–F224 § Person-to-Person Task Handoff, which the list leaves as it is). Scope and
+  size unchanged.
+- **Performed:** notes § Grounding basis records the re-audit. Lint clean.
