@@ -1,0 +1,217 @@
+You are performing one fresh adversarial-review pass.
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` and a meta's session context carry that context; read them only where this prompt
+names them.
+
+Rubric (a fix check over the folds landed since the reviewed versions; four axes):
+- closure — does each fix resolve its finding?
+- behavioral grounding — `source-grounding` (`.arc/system/methods/source-grounding.md`) at `fold` scope,
+  probe-backed: each changed claim about shipped code or Git behavior holds at this head.
+- propagation and completeness — `source-grounding`'s sweep: every place in the three records, and in source they
+  cite, that states or depends on a changed rule agrees with it.
+- new failure — did a fix introduce a defect: a contradiction with the spec or between records, a task that can no
+  longer execute as written in the order given, a commit that can no longer pass the gates it names, or a lost
+  obligation.
+- Severity: map findings into `critical` / `major` / `minor` as `.arc/system/methods/task-audit.md` § Severity
+  interpretation and `.arc/system/methods/adversarial-review.md` § Severity model define them.
+- Gate question: do the folds close the findings they answer, hold at this head, reach everywhere they must, and
+  leave the task list, with its spec and notes, ready to save and activate?
+
+Artifacts (paths relative to the clone root — read them directly before forming any finding):
+- Settled versions, the work unit's stored records copied into this clone (Git does not track them):
+    - `.arc/active/current/spec-cutover-tracked-state-removal.md` — the spec, the upstream authority.
+    - `.arc/active/current/tasks-cutover-tracked-state-removal.md` — the task list.
+    - `.arc/active/current/notes-cutover-tracked-state-removal.md` — the notes companion the tasks cite.
+- Reviewed versions, as the previous fix-check round read them:
+    - `review-kept/round1-reviewed-spec-cutover-tracked-state-removal.md`
+    - `review-kept/round1-reviewed-tasks-cutover-tracked-state-removal.md`
+    - `review-kept/round1-reviewed-notes-cutover-tracked-state-removal.md`
+
+The clone is detached at `37a9701d4f`, the head both the reviewed and the settled versions were written against.
+It has the repository's branches but not its `refs/arc/*` store refs. In the three records, a source path without a repository-root prefix is relative to
+`packages/arc-framework/src/`, and a test path to `packages/arc-framework/__tests__/`.
+
+Key files, not necessarily complete: `packages/arc-framework/src/cli.ts`, `packages/arc-framework/src/handlers/`,
+`packages/arc-framework/src/lib/`, `packages/arc-framework/src/scripts/`, `packages/arc-framework/__tests__/`,
+`packages/arc-framework/arc/` (shipped content, mirrored under `.arc/`), `packages/arc-framework/init-recipe.json`,
+`.arc/system/workflows/arc/process-task-loop.md`, `.arc/system/rules/DEV-RULES.PROJECT.md`,
+`.arc/system/arc-checks.yml`, `.arc/reference/strategies/arc/strategy-task-list-formatting.md`,
+`.github/workflows/ci.yml`, and `.github/CODEOWNERS`.
+
+Orientation (paths — read them directly before forming any finding):
+- `.arc/reference/briefs/AGENT-BRIEF.ARC.md`
+- `.arc/reference/briefs/AGENT-BRIEF.PROJECT.md`
+
+Read the complete current artifacts, their upstream chain, and the four-axis rubric.
+Derive the change from both kept versions of each touched artifact, then check the
+findings' approved actions and the listed corrections and other approved changes
+against that diff. Attack the change in its whole-artifact context for closure,
+grounding, propagation, completeness, and new failure. The change, not the account,
+is the search frontier. If kept versions are unavailable, scope from the account
+alone and state that limitation in the report.
+
+Prior findings and fixes:
+
+The previous fix-check round's findings, as reported:
+
+```yaml
+findings:
+  - title: The Git-only recovery can silently delete an unsaved tracked edit
+    severity: critical
+    locus: Spec §§ 2.7–2.8, task 2.1.b, and notes § Task generation
+    evidence: >-
+      Task 2.1.b saves a diff between two commits and then removes tracked state before checking for copies left on
+      disk. `findTrackedStateRoots` in `packages/arc-framework/src/lib/store/selection.ts` reads `HEAD` alone.
+      In a disposable branch with no window refs, the prescribed diff omitted a pending edit. The existing
+      `git rm -r --ignore-unmatch` refused while the edit was visible, then succeeded and deleted the edited file
+      after the path was marked assume-unchanged. The checkout had reported clean. The retiring
+      `readWindowCheckoutStatusFindings` in `packages/arc-framework/src/scripts/cutover-window/checkout-cleanliness.ts`
+      explicitly checks index flags that can hide such edits.
+    rationale: >-
+      The saved patch and the post-removal disk check both miss the deleted bytes. Require a pre-removal check that
+      exposes hidden index entries and preserves wanted staged and working-tree changes before deleting anything.
+      Exercise that case in the recovery test.
+    fails: Closure, behavioral grounding, and new failure.
+
+  - title: The recovery can pass its test while the original command still refuses
+    severity: major
+    locus: Spec § 2.7 and task 2.1.b acceptance case
+    evidence: >-
+      The fold drops the old remedy's marker-binding step. Task 2.1.b accepts a null result from
+      `findTrackedStateRefusal`, which only checks the committed tree in
+      `packages/arc-framework/src/lib/store/selection.ts`. The existing `task close` case in
+      `packages/arc-framework/__tests__/integration/store-unbound-entry.test.ts` shows that an unbound checkout
+      still refuses and that `arc materialize example --here` binds the marker before the retry succeeds.
+    rationale: >-
+      A pre-flip checkout can clear the tree guard and still be unable to resume work. Carry the applicable
+      marker recovery into the new instructions and require the test to replay a wanted edit and successfully
+      retry a command that uses the recovered checkout, as § 2.7 promises.
+    fails: Closure, propagation and completeness, and the acceptance test strategy.
+
+  - title: The window tooling disappears one commit before its replacement remedy
+    severity: major
+    locus: Tasks 2.1.a–b and notes § Removal order
+    evidence: >-
+      Task 2.1.a deletes the root `package.json` script `cutover-window` and its implementation. Task 2.1.b
+      replaces the instructions emitted by `trackedStateRefusal` in
+      `packages/arc-framework/src/lib/store/selection.ts`, which still name the window's comparison and checkout
+      steps at the first commit. Both subtasks change tracked files, and the notes prescribe separate commits
+      unless they explicitly join them.
+    rationale: >-
+      The first commit still directs callers to the deleted tooling. Move the remedy and its assertions into
+      the deletion commit, or join the subtasks, so the two changes obey the notes' same-commit dependency rule.
+    fails: Closure and propagation across the prescribed commit boundary.
+
+  - title: A shallow personal-ref walk can certify an incomplete history
+    severity: major
+    locus: Tasks 1.1.c and 5.6, spec § 2.9 and Success Criterion 6
+    evidence: >-
+      A disposable Git fixture stored `example/scratch/a/.internal.example` in a parent commit and removed it at
+      the tip. A full exact-ref fetch exposed both trees. A depth-one copy had the identical tip, and `rev-list`
+      and `ls-tree` completed successfully while omitting the parent. Task 1.1.c requires history coverage but gives
+      no completeness check for the owner's local and remote-tracking copies. ARC's `readHistoryCompleteness` in
+      `packages/arc-framework/src/lib/git/history-completeness.ts` checks shallowness separately for graph proofs.
+    rationale: >-
+      Matching the tip and successfully reading every returned tree can still miss the exact historical key the
+      fold is meant to catch. Verify parent history is complete for each scanned tip or record the census as
+      incomplete. An older-commit-only fixture can pin that behavior.
+    fails: Behavioral grounding, completeness, and D4 closure.
+
+  - title: Cleanup uses an inventory that can change while the gates run
+    severity: major
+    locus: Tasks 5.5–5.6 and spec § 2.10
+    evidence: >-
+      Task 5.5 records what each clone holds. Task 5.6 merges, runs the census and gates, then deletes exactly what
+      5.5 listed. `configureRoadmapConflictRemedy` in `packages/arc-framework/src/lib/setup.ts` writes the
+      repository-local driver keys, and `packages/arc-framework/src/commands/update.ts` invokes it. A disposable
+      linked worktree wrote the keys after an empty inventory, and they appeared in the primary checkout's local
+      configuration.
+    rationale: >-
+      An older build can reinstall the driver between inventory and cleanup. Checking only the listed items can
+      report success with residue still present. A full read after deletion can discover items outside the approved
+      list. Refresh the inventory at the approval point and verify the full residue set after removal.
+    fails: New failure and completeness of the revised cleanup procedure.
+
+  - title: The activation option row still points to instructions already removed
+    severity: minor
+    locus: Spec § 2.1, `arc activate --task`
+    evidence: >-
+      `runStoreActivate` in `packages/arc-framework/src/lib/work-unit/verbs/activate-deactivate-store.ts` never reads
+      the task option. Both copies of `system/workflows/arc/work-unit-lifecycle/activate-work-unit.md` already omit the
+      first-task input and `--task` from their activation command. The quick references still carry the option, as
+      task 3.6.a records.
+    rationale: >-
+      The corrected store behavior holds, but the same row still names a workflow edit with no target at this head.
+      Align its removal list with task 3.6.a.
+    fails: Behavioral grounding and propagation at a stale locus.
+```
+
+Approved actions: all six are `fix`. Within them:
+- The unsaved-edit finding: before saving, the live-branch steps clear any skip-worktree or assume-unchanged flag on
+  a tracked-state path and commit any pending change to tracked state; the save also copies untracked and ignored
+  files under the state roots; the test adds a pending edit the assume-unchanged flag hides and checks the saved copy
+  holds it.
+- The binding finding: the steps bind an unbound checkout with `arc materialize <slug> --here`, and the test reruns
+  the refused command, which succeeds.
+- The commit-boundary finding: tasks 2.1.a and 2.1.b land in one commit.
+- The shallow-history finding: the census reads only repositories holding full history; a shallow one leaves it
+  incomplete.
+- The inventory finding: task 5.6 lists again at the approval point, deletes what that listing shows, and lists the
+  whole set again afterwards.
+- The activation-row finding: the spec row drops the workflow text already without the option.
+
+Author's corrections while grounding the fixes:
+- Spec § 2.7: the flag clause says the flag hides edits from `git status` and from the saved copy, in place of saying
+  it lets `git rm` delete them.
+- Spec § 2.7 and § 2.8, task 2.1.b, and the notes' record of spec changes: the replacement steps are described as
+  needing none of the window's tooling, in place of needing only Git.
+- Line reflows with no change of wording in spec § 2.7's paragraph, task 2.1.b's refusal bullet, and the notes' pass-1
+  record.
+
+Other changes approved since the reviewed versions: none.
+
+The loop's earlier pass's findings, which the previous round checked, are context only: a stale-branch recovery that
+needed the window's hold, a personal-history census reading physical paths, a remote census assuming in-place reads,
+a mode-key boundary, a command removed a commit before its remedy, the content tier running late, the commit rule
+covering no-change subtasks, and cleanup running before its specified point.
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings:
+if the artifact holds up, say that plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the
+artifact is correct, complete, or cleared. Include it only where the absence of a finding
+is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result.
+Do not decide loop state, continuation, or authorization. You may write scratch files only under `review-probes/`.
+
+Return exactly this report shape:
+
+```yaml
+findings:
+  - title:      # one line
+    severity:   # critical | major | minor
+    locus:      # the specific passage, file, symbol, or diff region at issue
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently
+    fails:      # supplied rubric item it fails, in the review's terms; none with its reason
+
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+
+verdict:        # one line keyed to the fire-point's gate question
+```
+
+For each finding, include source-grounded evidence. The primary will verify every
+finding against source before acting on it.
