@@ -141,3 +141,17 @@
 - _Captured during:_ CTSR's pre-activation re-audit; the Owner agreed at 11:42 am CT 2026-12-01 to ask the PM for an
   owner; placed here by `project-manager.ARC`.
 
+### `[ ]` **Drop the `auto-eligible-planning` review value with the legacy local review-gate records**
+- _Created:_ `2026-12-01`
+- _Id:_ `4e0e0cec`
+
+- _Observation:_ `cutover-tracked-state-removal` removes the planning lane (its D11) but keeps the
+  `auto-eligible-planning` value: no stored review record carries it and the store holds no record for PR #932, but one
+  legacy local file under `.git/arc/review-gate/operations/` (`operation-57846fd6….json`) still does (CTSR's re-audit,
+  2026-12-01).
+
+- _Approach:_ when this unit removes the legacy local review-gate records, drop the value from the review schema with
+  them.
+
+- _Captured during:_ CTSR's pre-activation re-audit, 2026-12-01; placed here by `project-manager.ARC`.
+
