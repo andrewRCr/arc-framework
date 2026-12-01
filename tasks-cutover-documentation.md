@@ -294,19 +294,22 @@ table settles which record replaces which clause; the notes' § Closing read add
   what decides in their place.
 
     - `[ ]` **4.1.a ADR-002 and ADR-003**
-        - The table's rule 2 rows: ADR-002's 2026-06-29 "tracked state", and ADR-003 Part 1's configuration sample.
+        - Rule 2 amendments: recovery reads projected and stored records; ADR-003's sample comments describe code, with
+          planning detached and captures written to the store in either mode.
 
     - `[ ]` **4.1.b ADR-007, ADR-008, and ADR-009**
-        - The rule 1 rows against ADR-035's items, and ADR-009's rule 2 row on why larger teams need an external tracker.
+        - Status lines name ADR-035 for the notes workflow, the standalone handoff commit, Part 2's spec branch scope,
+          and `ROADMAP.md` as a file; ADR-009's amendment puts larger-team scale on the store's entry merge.
 
     - `[ ]` **4.1.c ADR-012**
-        - The rule 1 rows for Parts 1, 2, and 4, Part 2's commit footer against the Errand ADR's statements 2 and 6, and
-          Part 3's later amendments, the 2026-04-25 worktree channel standing; and the rule 2 row for the identity key
-          and `SESSION-NOTES.md`.
+        - Status names ADR-035 for Parts 1, 2, and 4 and the later notes amendments, the worktree channel standing, and
+          ADR-042 for Part 2's Errand completion record; the identity key, session context in the meta, and the tracked
+          `.arc/user/.npmignore` are amended.
 
     - `[ ]` **4.1.d ADR-016, ADR-017, and ADR-018**
-        - ADR-016's rule 1 row against ADR-035 items 3, 2 as amended 2026-11-17, and 8, and its rule 2 row; the rule 2
-          rows of ADR-017 and ADR-018.
+        - ADR-016's Status names ADR-035 for the handoff commit, paired pushes, and the notes-push cascade; ADR-017 and
+          ADR-018 are amended to the store's separate sync outcomes and lifecycle writes, the sync audit's defect left
+          out.
 
 ### `[ ]` **4.2 The work-unit, Errand, and lifecycle records — § 4**
 
@@ -314,23 +317,24 @@ table settles which record replaces which clause; the notes' § Closing read add
   what decides in their place.
 
     - `[ ]` **4.2.a ADR-019**
-        - The rule 1 rows for Surfaces 1–3 and the work unit's definition, against ADR-035 items 3, 6, 7, and 10 as
-          amended, and the rule 2 row for the capture list.
+        - Status names ADR-035 for Surfaces 1–3, the definition's branch and pull request, capture tracking, and the
+          ROADMAP file; the amendment adds the inbound list and Errand description to the capture surfaces, direct
+          routing, and archive timing as it ships: before the merge under `with-integration`, after landing under
+          `manual`.
 
     - `[ ]` **4.2.b ADR-021**
-        - The rule 1 rows for its Decision and amendments against the Errand ADR's statements 1–4 and 6, and for the 1:1
-          relaxation and the concurrency oracle against ADR-035; the rule 2 row for the lighter merge gate's lane half.
-        - Its "recommended recipe" consequence is left to the recipe's removal (spec § 5). Where the tracked-state
-          removal has landed first, check whether ADR-021 records the consequence's retirement. If it does, add no
-          record and record that it does. If it does not, stop for the Owner, as spec § 5 says of an item no removal
-          has taken, and add no record in its place.
+        - Status names ADR-042 for Errand tracking and lifecycle and ADR-035 for the 1:1 branch requirement and the
+          concurrency oracle; the lane half, session start, and launch and capture are amended. The recipe consequence
+          is left for the recipe's removal, which has not landed.
 
     - `[ ]` **4.2.c ADR-022 and ADR-024**
-        - Their rule 2 rows, and ADR-024's rule 1 row for the work unit's definition.
+        - ADR-022's § 1, § 3, and member list are amended, § 6 left undelivered; ADR-024's Status names ADR-035 for the
+          leaf's branch and pull request, and its nesting is amended to the stored parent and membership checks.
 
     - `[ ]` **4.2.d ADR-026 and ADR-027**
-        - Their rule 1 rows, ADR-027's against the Errand ADR's statements 1–3 and 6 and ADR-035 item 7 as amended, and
-          their rule 2 rows.
+        - ADR-026's Status names ADR-035 for items 2–4; ADR-027's names ADR-042 for Errand tracking, context, and
+          lifecycle and ADR-035 for the same-slug rule, its repair by holder type recorded and the projection defect
+          left out.
 
 ### `[ ]` **4.3 The concurrency, review, locus, and storage records — § 4**
 
@@ -338,16 +342,17 @@ table settles which record replaces which clause; the notes' § Closing read add
   own amendments to items 7, 9, and 10.
 
     - `[ ]` **4.3.a ADR-025, ADR-029, and ADR-031**
-        - ADR-025's Status note and ADR-035 item 9: append-only holds until `history.policy` can be configured. The two
-          lane phrases of ADR-029 and ADR-031.
+        - Append-only holds until `history.policy` can be configured; the grooming auto-merge path is retired, and
+          ADR-031 keeps every lock-bearing pull request opening locked while an Errand's lane is reviewed.
 
     - `[ ]` **4.3.b ADR-033**
-        - The rule 1 rows against ADR-035 item 6 and the Errand ADR's statements 1 and 5, and the rule 2 row, written
-          from `FAMILY_REGISTRY`, `readBasis`, and `prepareMutation`.
+        - Status names ADR-035 for role sources and ADR-042 for Errand identity and promotion; the identity ref's
+          shared carriers and per-record version checks are amended, the containment defect left out.
 
     - `[ ]` **4.3.c ADR-035 items 7 and 10**
-        - Dated amendments to their 2026-09-29 amendments, written from `workUnitRights`, `mayRemoveEntry`,
-          `clashRepair`, `occupyStoreGraduation`, `promotionMeta`, and `runStoreDeactivate`.
+        - One dated amendment covers items 2, 3, 4, 6, 7, 9, and 10, including the seven rows the closing read added.
+          The fetch-timing sentence waits on the Owner, and the slug clash's projection path and base retention stay
+          defects.
 
 ### `[ ]` **4.4 The closing read's other rows recorded and the Errand ADR accepted — § 3, § 4**
 
@@ -355,7 +360,8 @@ table settles which record replaces which clause; the notes' § Closing read add
   cites it naming its number.
 
     - `[ ]` **4.4.a The rows outside the table**
-        - Each ADR the closing read marked beyond the table, by the same rules.
+        - ADR-001's P6 and ADR-005's Parts 1 and 2 are amended to the close verb's store write, the task list's
+          write-time check, and the handoff verb; the rows on other ADRs went with tasks 4.1–4.3.
 
     - `[ ]` **4.4.b Accept the Errand ADR**
         - Its number is still free at this head, each statement and behavior still holds in source, and its Status reads
