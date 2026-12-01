@@ -370,8 +370,8 @@ function onStore(): boolean {
 }
 
 /**
- * Keep the in-repo store for a case whose verbs inspect the delivery entry, which resolves the stored plan through its
- * rename records; only the in-repo store supports that while delivery is paused.
+ * Keep the in-repo store for a case that commits its work unit's meta and Candidate records to the branch, which the
+ * store refuses as tracked state.
  */
 function useInRepoDeliveryEntry(): void {
   useInRepoStore();

@@ -7,8 +7,10 @@ import type {
   DeliveryAuthoringStoreFailure,
 } from "./authoring-store.js";
 import {
+  deliveryRenameRefusalDetail,
   resolveForwardDeliverySubject,
   type DeliveryRenameEvidenceAuthority,
+  type DeliveryRenameRefusalDetail,
   type DeliveryRenameTransitionSource,
   type ForwardDeliverySubjectResolution,
 } from "./plan-resolution.js";
@@ -49,7 +51,7 @@ type DeliveryAuthoringManagerFailure = DeliveryAuthoringStoreFailure
 /** Result of a singleton-aware authoring operation. */
 export type DeliveryAuthoringManagerResult<T> =
   | { readonly status: "ok"; readonly value: T }
-  | { readonly status: "refused"; readonly reason: DeliveryAuthoringManagerFailure };
+  | ({ readonly status: "refused"; readonly reason: DeliveryAuthoringManagerFailure } & DeliveryRenameRefusalDetail);
 
 /** Application service enforcing one outstanding map per rename-resolved unit. */
 export class DeliveryAuthoringManager {
@@ -71,7 +73,7 @@ export class DeliveryAuthoringManager {
     }
     const transitions = await this.transitionSource.enumerate(input.authority.ref);
     if (transitions.status === "refused") {
-      return { status: "refused", reason: transitions.reason };
+      return { status: "refused", reason: transitions.reason, ...deliveryRenameRefusalDetail(transitions) };
     }
     return this.store.createResolved({
       pair: input.pair,
@@ -86,7 +88,7 @@ export class DeliveryAuthoringManager {
   }): Promise<DeliveryAuthoringManagerResult<{ readonly removed: boolean }>> {
     const existing = await this.resolve(input.currentWorkUnitId, input.authority);
     if (existing.status === "indeterminate") {
-      return { status: "refused", reason: existing.reason };
+      return { status: "refused", reason: existing.reason, ...deliveryRenameRefusalDetail(existing) };
     }
     if (existing.status === "no-match") {
       return { status: "ok", value: { removed: false } };
