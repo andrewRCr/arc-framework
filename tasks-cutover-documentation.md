@@ -122,41 +122,41 @@ citations are exhausted at the final head.
 
 _Design decisions:_ The rules every rewrite follows are in `notes-cutover-documentation.md` § Writing the shipped text.
 
-### `[ ]` **3.1 The work-organization strategy describes the store — § 1, § 6**
+### `[x]` **3.1 The work-organization strategy describes the store — § 1, § 6**
 
 - _Goal:_ `strategy-work-organization.md` describes work items whose lifecycle, identity, placement, and archive live in
   the store, with planning needing no branch and activation establishing the work branch, and points to
   `strategy-state-storage.md` for the model.
     - _Amended in:_ 3.R (A1)
 
-    - `[ ]` **3.1.a Branches and planning**
+    - `[x]` **3.1.a Branches and planning**
         - § Planning and activation (formerly § Planning branches: `plan/<name>`) gives the spawned, `--here`, and
           partial-protection starts and activation's create, take-over, keep-name, adopt, and refusal arms from
           `planActivationBranch` and `activationTarget`; § Task Lists and Branches, § Branching, § Single branch per work
           unit, and § Alignment put artifacts in the store and the branch at activation.
 
-    - `[ ]` **3.1.b Per-worktree isolation**
+    - `[x]` **3.1.b Per-worktree isolation**
         - § Per-Worktree Isolation states the `active/current/` rule, the acceptance test as `materialization.test.ts`
           holds it, and what `layout.active: flat` moves; § Main-on-Main Pattern ends a work unit's locus at exact
           teardown or when its checkout's occupancy is released, without the command literal.
 
-    - `[ ]` **3.1.c Lifecycle, placement, and archival**
+    - `[x]` **3.1.c Lifecycle, placement, and archival**
         - Lifecycle is a record field and placement its projection; § Archival and § Archive directory shape describe
           the store's archive operation under both cadence arms, the coordinates it assigns, and the read-only archive
           opened with `arc edit`.
 
-    - `[ ]` **3.1.d ROADMAP**
+    - `[x]` **3.1.d ROADMAP**
         - § ROADMAP and § `STATUS.USER` view describe `arc status --project` and `--user` rendered from the store, with
           the column sets of `project-view.ts` and `render.ts` and the Paused tier; § Dependency satisfaction (formerly
           "by absence") needs verified shipment. Tiers, banding, and the sort key stand; § Regeneration fire-points,
           which `strategy-planning-module.md` cites, keeps its heading.
 
-    - `[ ]` **3.1.e The Errand work class**
+    - `[x]` **3.1.e The Errand work class**
         - § Errand Work Class and its subsections state the full-protection record, description, close, abandon, and
           promotion retry, and the partial-protection base commit and inbox handling, as spec § 3 decides, citing no
           ADR. The `standalone (...)` footer stays.
 
-    - `[ ]` **3.1.f The other sections**
+    - `[x]` **3.1.f The other sections**
         - § Cohorts, § Work Character, § WU Artifact Headers, § Spec-Flow Invariants, and § Branch Protection Modes
           follow the store; § Work Categories points to `strategy-state-storage.md`. The locus and decomposition assertions
           hold where they were.
