@@ -69,6 +69,20 @@
       4.3.b); the staged options and the references that name them go on their own (task 4.4.a). No remedy surface names
       `--staged`: the hook text that prints the rerender command belongs to `CHECK[roadmap-regeneration-trigger]`, which
       task 4.1.a removes first.
+- Spec changes at the task list's independent review, pass 1 (Owner, 2026-12-01), made before activation:
+    - § 2.7 and § 2.8: the tracked-state refusal's live-branch steps named the window's branch comparison and checkout
+      steps, which read the window's hold (`readWindowHold`) and refuse on any build once the window's close removed it
+      (`closeWindow`), so sending a branch to its pre-flip build for them left a dead end. The steps now need only Git,
+      and a test covers the refusal and the check passing once they are followed (task 2.1.b).
+    - § 2.9: the census decodes each personal document's stored path to its key, since the owner's suffix
+      (`<person>/<key>.<person>`) hides a final `.internal` segment, and reads trees with Git, since a store listing
+      skips a key the widened check refuses (task 1.1.c).
+    - § Non-Goals: `DECOMPOSE_MODE_KEYS` is the command's input layer, in a module only `cli.ts` and
+      `handlers/decompose.ts` import in production, not the old decomposition machine, so `"advanceBase"` leaves it with
+      the option (task 3.5).
+    - § 2.10 and Rollout: the hand-run removal runs at the end of implementation, after the census at the merged head
+      and before verification, where the task list's segment verifier can hold it; the listing comes first (tasks 5.5
+      and 5.6).
 
 ## Census before task generation
 
@@ -95,9 +109,9 @@ Run 2026-12-01 before activation, at `0a8fa1efac`: this branch with `origin/main
 each surface judged at the head, with per-phase grounding of the task list's claims run from a disposable clone. Task 1.1
 re-runs it from this head and records what changed since.
 
-- **Every member held.** All are still registered. The flip relabeled several "Unsupported by the ref store" (`arc
-  resume --here`, the inbox title operands, `arc user open`, `arc status --staged` and `--write`, `arc decompose
-  --advance-base`) and hid `arc store migrate --import`, but removed none. The hooks, the configuration schema,
+- **Every member held.** All are still registered. The flip relabeled several "Unsupported by the ref store"
+  (`arc resume --here`, the inbox title operands, `arc user open`, `arc status --staged` and `--write`,
+  `arc decompose --advance-base`) and hid `arc store migrate --import`, but removed none. The hooks, the configuration schema,
   `init-recipe.json`, the shipped scripts, CODEOWNERS, and `.gitattributes` are unchanged since `9d7f885774`.
 - **Judged live at the flip:** `arc sync`'s `-y`, `--dry-run`, and `--json`, which its store arm reads; `arc locus` and
   `arc locus release`; `arc task defer`; `arc handover --to` (the earlier row's "`arc handoff --to`" names no option);
@@ -196,16 +210,19 @@ re-runs it from this head and records what changed since.
   assert check, the remedy, base merge, and the staged render reached go after all of them.
 - `arc review planning-lane` and the merge-gate recipe, which calls it, land in one commit (§ 3, tasks 5.2.a and
   5.2.b).
+- The planning-grooming command and the local routing input's refusal, whose remedy names it, land in one commit
+  (tasks 5.1.a and 5.1.b).
 - `hooks.contributor_protected_paths` and `hooks.task_numbering` leave the schema after the hook stops reading them.
-- Each subtask commits on its own, except where this section joins subtasks into one commit, and its commit passes the
-  commit gate and leaves the test tiers green. What depends on what a subtask deletes or changes changes in that
-  subtask: a production importer, a test importer, a path allowlist, and a test that asserts its text or reads its file.
-  So `command-boundary.test.ts`'s allowlist leaves with the window's tooling (task 2.1.a); the import's wiring is one
-  task with the transform it imports (task 2.2); park's tests and references leave with the verb (task 3.1.b); the
-  hook's pinning cases leave with its checks (task 4.1.a), and `integration/status-project.test.ts`'s hook-parity cases
-  with the assert script (task 4.1.b); the `regenerable-refused` keys in `review-gate-workflows.test.ts` and the
-  workflow text they match leave in the remedy's one commit (task 4.3.b); and the live-pair script's paths leave the
-  recipe cases with the script (task 5.2.a).
+- Each subtask that changes tracked files commits on its own, except where this section joins subtasks into one commit,
+  and its commit passes the commit gate and leaves the test tiers green. A subtask that changes no tracked file, such as
+  tasks 1.1.a–c, 4.1.c, 5.1.c, and 5.5, closes with `arc task close <ids> --state-only`. What depends on what a subtask
+  deletes or changes changes in that subtask: a production importer, a test importer, a path allowlist, and a test that
+  asserts its text or reads its file. So `command-boundary.test.ts`'s allowlist leaves with the window's tooling (task
+  2.1.a); the import's wiring is one task with the transform it imports (task 2.2); park's tests and references leave
+  with the verb (task 3.1.b); the hook's pinning cases leave with its checks (task 4.1.a), and
+  `integration/status-project.test.ts`'s hook-parity cases with the assert script (task 4.1.b); the
+  `regenerable-refused` keys in `review-gate-workflows.test.ts` and the workflow text they match leave in the remedy's
+  one commit (task 4.3.b); and the live-pair script's paths leave the recipe cases with the script (task 5.2.a).
 - Several tasks edit the same shared files, each its own cases: `store-read-consumers.test.ts` (3.1, 3.4, 4.1),
   `fixtures/command-input/no-input-matrix.ts`, `repository-inventory.test.ts`, and the help tests (most tasks of
   Phases 3–5), and `review-gate-workflows.test.ts` (4.3, 5.2, 5.3).
@@ -240,6 +257,9 @@ re-runs it from this head and records what changed since.
   them, not the code they leave behind.
 - After a deletion, run the whole-project `lint:ts`; when it names an unused suppression, re-run it with
   `--prune-suppressions` and commit the smaller record.
+- Before any push that carries a change to shipped ARC Markdown, run the integration content tier
+  (`arc check run test:integration:content --range`), which no gate runs and the spec requires before the push; task
+  5.6 runs it again at the merged head.
 
 ## Removal decisions
 
