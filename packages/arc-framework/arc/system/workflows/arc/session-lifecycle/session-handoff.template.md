@@ -426,7 +426,7 @@ Format](#active-wu-handoff-format) describe, skip the handoff write and its lint
 [Sync](#sync), [Finalize Handoff State](#finalize-handoff-state), and [Confirm Handoff](#confirm-handoff), where it
 counts as an active-WU handoff. This path writes no session context, so for anything the next session needs that the
 stored state doesn't hold, such as an unresolved check failure or a blocker, propose a `WORKING-MEMORY.md` entry removed
-when the unit merges. Its **Next session** line names the pending integration step:
+once that context is resolved. Its **Next session** line names the pending integration step:
 `integrate-work-unit Step 8 — persisted archive recovery`, then Step 10's behind-base reconcile gate and merge, while
 the pull request is open, or `integrate-work-unit Step 11 — post-merge worktree cleanup` once it has merged. When the
 archive ran before any pull request existed, the line says that none exists yet, and the next session asks the Owner how
