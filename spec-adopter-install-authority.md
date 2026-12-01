@@ -105,7 +105,9 @@ engineering rather than an established standard.
    § 5.1 states the boundary for the project name.
 3. **Fail closed at commit, with the fix in the message.** An unclaimed file, a claim matching nothing, an ambiguous
    claim, a class contradicting a file's own override contract, or a broken installed link fails a commit-gate check
-   whose output names the remedy.
+   whose output names the remedy. A disagreement with what npm packs, or with what Git ignores in a real install, fails
+   the pull request's integration tests instead: those rules belong to npm and to each repository's Git configuration,
+   which the commit check does not model.
 4. **No silent takeover.** A claim giving ARC more ownership of a file it already installed never takes over a copy the
    project had edited when the command read it; Trust and safety names the changes a running command cannot see.
 5. **Cost.** The integration tier gets faster; the commit gate gains one check, which `arc check` selects by its
@@ -121,7 +123,8 @@ _Editable in place until activation, then frozen; changes after that append: `Am
   Configurable three-way merge stay as they are, except for the one case § 8.3 changes: a reclaimed file verified
   unedited takes the new version outright.
 - **No install migrations.** Config-key migrations are not added, and no reclassification takes over a file the project
-  had edited when the command read it; a held file is reported with a migration remedy instead.
+  had edited when the command read it; a held file is reported with the condition that held it and the rule under
+  which a later update takes it over, and otherwise needs a migration.
 - **Existing update and init refusals unchanged.** `arc update` and `arc reconfigure` refuse uncommitted changes
   `git status` reports in the files their change plan writes and in the manifest, a write through a link, an addition
   over a file ARC did not put at its path (`refuseUnsafePlanWrites`, `lib/manifest/preflight.ts`), and a customized
@@ -201,10 +204,10 @@ Resolution replaces `resolveFileList` and `classifyFile`. `arc init`, `arc updat
 `buildManifestFiles`, `buildChangePlan`, skill generation and removal (§ 2.8), and the Markdown authority read it.
 
 At runtime the listing is a walk of the installed package's `arc/` directory, which the package publishes (`files` in
-its `package.json`) except for names npm never packs wherever they sit, such as `.gitignore` and `.npmrc`. The
-coverage check refuses a claim on such a name (§ 4), and an integration test holds the packed `arc/` files equal to the
-tracked ones in case npm's list changes. A listed file no claim matches does not
-install; an ambiguous file makes the command refuse with the package defect named. The coverage check (§ 4) and the
+its `package.json`) except for what npm never packs wherever it sits, such as `.gitignore`, `.npmrc`, a symlink, or a
+name holding `*`; npm's version decides that list. An integration test holds the packed `arc/` files equal to the
+tracked ones (§ 6.2). A listed file no claim matches does not install; an ambiguous file makes the command refuse with
+the package defect named. The coverage check (§ 4) and the
 closure check (§ 5) read the tracked listing instead — the Git index the gate supplies (§ 6.1), which is what a commit
 records — and the coverage check keeps unclaimed files, ambiguous files, and duplicate claims out of what a clean
 checkout publishes.
@@ -322,16 +325,16 @@ the skills README. It fails on:
    rule admits a Framework method once that schema accepts one without the key. A Configurable file that is not a
    method, such as `arc-config.yml`, has no override contract and is unchecked. Only frontmatter is read, never body
    text;
-6. a claim whose output path lies in a lifecycle root (`.arc/active`, `.arc/backlog`, `.arc/completed`) or under an
-   entry the install writes to `.gitignore` (`ARC_GITIGNORE_ENTRIES`, `lib/template/files.ts`: every directory under
-   `.arc/user/` and the machine-local `pristine.json` and `worktree-marker.json` under `.arc/system/.internal/`). Git
-   ignores those paths and the hook refuses a link into one; `isProjectedPath` accepts only identity names under
-   `.arc/user/`, so it is not the test;
+6. a claim whose output path lies under a path ARC's own rules have Git ignore: an entry the install writes to
+   `.gitignore` (`ARC_GITIGNORE_ENTRIES`, `lib/template/files.ts`: every directory under `.arc/user/` and the
+   machine-local `pristine.json` and `worktree-marker.json` under `.arc/system/.internal/`) or a pattern projection
+   writes to the Git exclude file (`projectionExcludePatterns`, `lib/store/projection/excludes.ts`: the lifecycle roots
+   and `.arc/system/.local/`). The hook refuses a link into an ignored path; `isProjectedPath` accepts only identity
+   names under `.arc/user/`, so it is not the test. Ignore rules a project's own Git configuration adds are outside
+   the check (Goal 3);
 7. a skill claim — any claim matching a `system/.internal/skills/*/SKILL.md` file — that carries a condition, or that
    matches a skill source whose directory lacks the `arc-` prefix (§ 2.8);
-8. a skills README "Default skill set" that differs from the claimed skills;
-9. a claim on a file whose name npm never packs: its ignore files (`.gitignore`, `.npmignore`) and its documented
-   always-ignored names, such as `.npmrc`, `.DS_Store`, and `node_modules` (§ 2.3).
+8. a skills README "Default skill set" that differs from the claimed skills.
 
 It fails from its first landing, with no warn phase. Each failure carries its remedy (§ 9).
 
@@ -397,13 +400,16 @@ therefore runs a pass of its own beside `auditLinks`, outside it, so the reposit
   depends on the hook's locale (a Turkish locale does not pair `I` with `i`), while identical text matches in every
   locale. It also refuses a label holding a code span: the hook masks every code span to one placeholder (`sanitize`),
   so two different code-span labels match in the hook while the parser leaves the reference as text.
-- **Undefined references.** Each audited output is parsed again with a placeholder definition for every label its
-  package source defines and the output does not, placed before the output's first line and followed by a blank line,
-  where no block the rendering leaves open can take them — an `arc:if` block can remove a fence's closing line, and a
-  definition after an open fence is code. A link or image reference that resolves only through a placeholder is
-  undefined in the output and refused. This finds the references the hook's line patterns miss, such as
+- **Undefined references.** Each audited output is parsed again with a placeholder definition appended for every label
+  its package source defines and the output does not; a link or image reference that resolves only through a
+  placeholder is undefined in the output and refused. This finds the references the hook's line patterns miss, such as
   one whose link text wraps a line, and collapsed and shortcut references, which the parser shows as text once their
   definition is gone.
+- **Fences split by `arc:if` blocks.** In a package Markdown source, a fenced code block with one delimiter line inside
+  an `arc:if` block and the other outside it is refused. `renderConditionals` acts on directive lines inside a fence, so
+  rendering could drop one delimiter and leave the rest of the output inside a fence, both for the parser and for the
+  hook's `sanitize`, which toggles on fence lines; with every fence whole, the appended placeholders and every later
+  link stay outside code.
 - **Name-dependent links.** In a package Markdown source, the check refuses a `{{TOKEN}}` placeholder inside a link,
   image, or definition target, and inside a reference label on either side. A link whose fragment, decoded as
   `auditLinks` decodes it, resolves to an anchor its output has under § 5.1's first sample and lacks under the second
@@ -458,9 +464,9 @@ selects it too. The integration tier is the wrong home: `test:integration` runs 
 test slot for minutes. Both are this repository's checks and do not ship; a project's own guard stays its hook over
 what it received.
 
-#### 6.2 `init.test.ts`
+#### 6.2 Install tests
 
-- The "fresh membership across recipe arms" block iterates the closure check's derived configurations — three today,
+- In `init.test.ts`, the "fresh membership across recipe arms" block iterates the closure check's derived configurations — three today,
   where it runs six — and each install asserts two things: the installed tree, as `listFiles` lists it with its paths
   normalized to POSIX and without per-user directories and the installer's generated state (the manifest, the pristine
   store, and the editor schemas under `system/.internal/schemas/`, which the test fixture does not write), equals the
@@ -473,6 +479,12 @@ what it received.
 - The team-mode block, which asserts configuration values, stays. In the arc-in-git block, the `pm.mode` configuration
   assertion stays, and the whole-tree assertion subsumes its planning-module and projected-root assertions and the
   no-completed-atomic test.
+- A first-commit test, for each derived configuration, runs `arc init` into a new Git repository, stages the install,
+  and requires that Git ignores no installed file (`git check-ignore` over the installed paths) and that the shipped
+  hook's link check (`validate-links.sh --staged`) passes. A packing test runs `npm pack --dry-run --json
+  --ignore-scripts` in the package directory and requires its files under `arc/` to equal the tracked listing. Both run
+  in the integration tier, which CI runs on every pull request whose change reaches the package's `arc/` tree or
+  `init-recipe.json`; they prove at the pull request what the commit check does not model (Goal 3).
 
 #### 6.3 `framework-sync.test.ts`
 
@@ -489,7 +501,8 @@ what it received.
 
 #### 6.4 Release time
 
-CineXplorer's install rehearsal stays the end-to-end run of the shipped hook over a real install.
+CineXplorer's install rehearsal stays the end-to-end run of the shipped hook over a real project's install; the
+first-commit test (§ 6.2) covers a fresh install of each configuration.
 
 ### 7. Self-hosting
 
@@ -519,9 +532,10 @@ Framework, or Configurable to Framework — the file keeps its recorded class un
 (§ 8.2), hash to its recorded `pristine_hash` (`FileEntry`), the hash of what was last installed, which the tracked
 manifest carries in every checkout. The comparison accepts the copy's bytes as read, with CRLF line endings normalized
 to LF, or with LF expanded to CRLF. The recorded hash covers the render exactly as installed (`hashContent`), which is
-LF for Markdown and shell sources (`.gitattributes`) and follows the publishing checkout for others, so neither a
-checkout that converts line endings in either direction nor an install whose render carried CRLF holds an unedited
-file. An entry with no `pristine_hash` is held: `arc init` hashes every class (`buildManifestFiles`), but the updater
+LF for Markdown and shell sources (`.gitattributes`) and follows the publishing checkout for others, so an install whose
+render used one line ending throughout is recognized as unedited whether the checkout kept or converted it. A render
+that mixed line endings, converted by a checkout, cannot be recovered from its hash, so it is held and reported: Goal 4
+forbids a silent takeover, and a hold overwrites nothing. An entry with no `pristine_hash` is held: `arc init` hashes every class (`buildManifestFiles`), but the updater
 writes Scaffolded entries without one (`buildEntry` in `applyChangePlan`).
 
 #### 8.2 Mechanics
@@ -544,7 +558,8 @@ writes Scaffolded entries without one (`buildEntry` in `applyChangePlan`).
   conflicted merge keeps the old entry, as today.
 - A hold lasts while the copy differs from the version last installed. Once the copy equals it — a merge left the new
   version because the package now ships the project's edit, or the project dropped its edit — nothing remains to
-  preserve, and the next update takes the file over (§ 8.1).
+  preserve, and a later update takes the file over (§ 8.1), once the change that merge made is committed and that
+  update's write checks pass.
 
 #### 8.3 Unedited files
 
@@ -556,15 +571,16 @@ current match — and the existing merge path writes it, records its hash, and s
 write checks (`refuseUnsafePlanWrites`) cover it as they cover every merge. Without that baseline a formerly Scaffolded
 file has none, and baseline recovery hashes the copy without normalizing line endings, so a checkout that converts them
 would refuse the update with a remedy that cannot apply. So a method ARC makes Framework still reaches every project
-that never changed it, apart from a file whose recorded hash is stale (Cross-cutting Considerations, Trust and safety),
-which is held and reported.
+that never changed it, apart from a file whose recorded hash is stale or whose render mixed line endings that a checkout
+then converted (Cross-cutting Considerations, Trust and safety), which is held and reported.
 
 #### 8.4 Report and scope
 
-The update and reconfigure reports name each held file with its recorded and claimed classes, say that it is kept
-because its copy differs from the version last installed, and say that taking it over while it differs needs a
-migration; when the command's own merge leaves the copy equal to the new version, the report says instead that the next
-update takes the file over (§ 8.2). Both also print the plan's class changes, which never include a held file. The
+The update and reconfigure reports name each held file with its recorded and claimed classes and the condition that held
+it — its copy differs from the recorded hash, its copy is missing, or its entry has no recorded hash (§ 8.1) — and state
+the standing rule: an update takes a held file over once its copy matches the version last installed, and taking it
+over otherwise needs a migration. The reports predict nothing about a later run. Both also print the plan's class
+changes, which never include a held file. The
 reconfigure dry run's report (`formatDryRunReport`, `handlers/init.ts`), which lists only additions, removals, and
 merges today, prints both too. The guard covers `arc update` and `arc reconfigure`, which both plan through
 `buildChangePlan`; a fresh `arc init` has no stored manifest and installs by its claims. The comment above
@@ -580,11 +596,12 @@ Every failure names the offending file and what fixes it:
 - two claims with the same target: merge them into one;
 - a method carrying `override-active` under another class: claim it Configurable;
 - a method claimed Configurable without `override-active`: declare the key, or claim the method otherwise;
-- a claim into a lifecycle root or an ignored path: move the file so it installs outside `.arc/active`, `.arc/backlog`,
-  `.arc/completed`, every directory under `.arc/user/`, and the ignored state files, or move it out of `arc/`;
+- a claim into a path ARC has Git ignore: move the file so it installs outside the lifecycle roots, every directory
+  under `.arc/user/`, `.arc/system/.local/`, and the ignored state files, or move it out of `arc/`, and remove or
+  retarget its claim;
 - a conditioned skill claim: drop the condition;
-- a claimed skill source without the `arc-` prefix: rename its directory with the prefix, or move it out of `arc/`;
-- a claim on a name npm never packs: rename the file, or move it out of `arc/`;
+- a claimed skill source without the `arc-` prefix: rename its directory with the prefix, or move it out of `arc/`, and
+  retarget or remove its claim;
 - a skills README mismatch: add or remove the printed skill line;
 - a referenced key no `select` or `confirm` prompt sets: condition on a key one does, or add such a prompt and the
   matching CLI answer;
@@ -598,6 +615,7 @@ Every failure names the offending file and what fixes it:
 - a token in a reference label: write the usage and definition labels as the same plain text, without the token;
 - a link to an anchor the project name produces: link to a heading or anchor that carries no token;
 - a same-file anchor with no heading: fix the link, or keep it inside the same `arc:if` block as its heading;
+- a fenced code block split by an `arc:if` block: keep both its delimiter lines inside the block, or both outside;
 - an executing check whose source differs from the index: stage or revert the printed files;
 - a relative target in a skill: name the `.arc/` path from the repository root in a code span;
 - a missing manifest entry: add the printed entry;
@@ -656,7 +674,11 @@ Every failure names the offending file and what fixes it:
   change they cannot see — made in the seconds between the last check and the write, committed while `arc reconfigure`
   waits on its removal prompt, or hidden from `git status` in a file Git ignores or one whose index entry is marked
   `assume-unchanged` or `skip-worktree` — is overwritten under a Framework claim, as any planned Framework write would
-  be, or merged under a Configurable one; a committed edit stays in history, and the report names the class change.
+  be, or merged under a Configurable one; a committed edit stays in history, and the report names the class change. A
+  render that mixed line endings, converted by a checkout, cannot be recognized as unedited from its hash (§ 8.1), so a
+  raised claim holds it — the same safe direction. The closure guarantee covers ARC's own ignore rules (§ 4); a
+  project's own Git configuration, such as its global excludes or a nested `.gitignore`, can still ignore an installed
+  file.
 - **Performance.** The integration tier gets faster: about eleven fewer real installs at about 110–135 ms each — six
   per-file tests in the default block, two arc-in-git tests, and three of the six recipe arms — and only byte
   comparisons added. The commit gate gains one check, which `arc check` selects by its inputs — the package `arc/`
@@ -670,8 +692,9 @@ Every failure names the offending file and what fixes it:
       executable-path rule; the guard in plan and apply.
     - The hook-pattern cases include a broken link inside an HTML comment, a `~~~` fence, an indented code block, a
       fence nested in a list, and escaped brackets; an undefined reference left by an `arc:if` block, including one
-      whose link text carries inline markup, one whose link text wraps a line, a collapsed reference, and a reference
-      above a fence whose closing line the block removes; a reference label holding a regular-expression
+      whose link text carries inline markup, one whose link text wraps a line, and a collapsed reference; a fenced
+      code block with one delimiter inside an `arc:if` block, including one whose opening line follows a byte-order
+      mark; a reference label holding a regular-expression
       metacharacter, one holding a code span, and one differing from its definition only by case; a known and an
       unknown token in a link target, and a token in a reference label; a link to an anchor a heading or HTML anchor
       carrying a token produces, including a percent-encoded fragment, each refused and passing once its remedy is
@@ -689,11 +712,13 @@ Every failure names the offending file and what fixes it:
       uncommitted change made to a raised file while it waits on its removal prompt, refused by the existing write check
       and held once committed and run again, and a held file reported as held and not as reclassified, in the
       reconfigure dry run as well; an unchanged install whose render carried CRLF, taken over as read and checked out
-      as LF; a held file whose merge leaves the new version, reported as taken over by the next update, and taken over
-      there; and a held script missing from disk, which `arc update` reports and completes without touching.
+      as LF, and one whose render mixed line endings, held once checked out as LF; a held file whose merge leaves the
+      new version, taken over by a later update once that merge is committed; each held file reported with the
+      condition that held it, a missing copy and an entry with no hash included; and a held script missing from disk,
+      which `arc update` reports and completes without touching.
     - The executable-path rule holds through `arc reconfigure` as well as `arc init` and `arc update`, including a
       Scaffolded script the command adds.
-    - Integration: the § 6.2 changes; the packed `arc/` files equal the tracked ones; an unprefixed project skill in a
+    - Integration: the § 6.2 changes, the first-commit and packing tests among them; an unprefixed project skill in a
       harness directory survives skill generation and `arc join`.
     - Each refusal is tested both refusing and succeeding once its remedy is applied (`DEV-RULES.PROJECT.md` §
       Engineering Standards, recovery-complete refusals).
@@ -716,8 +741,9 @@ Every failure names the offending file and what fixes it:
    any `{{TOKEN}}` in a link target or reference label, on a link to an anchor the project name produces, on a same-file
    anchor whose heading an `arc:if` block removes, on a relative target in a skill source, on a referenced key no
    `select` or `confirm` prompt sets, and on a condition value its key never takes.
-3. At completion, a fresh install for each `pm.mode` value passes the shipped hook's link check (`validate-links.sh`)
-   over its rendered tree, run once as completion evidence.
+3. A standing integration test installs each `pm.mode` value fresh into a Git repository and shows that Git ignores no
+   installed file and that the shipped hook's link check (`validate-links.sh --staged`) passes on its first commit;
+   with the packing test, it shows the commit check's model holds for what a project receives.
 4. Each derived-configuration install in `init.test.ts` asserts whole-tree equality and Markdown byte identity with the
    closure render, and the block runs three installs where it ran six.
 5. `include_files`, `SCAFFOLDED_FILES`, `CONFIGURABLE_FILES`, `CANONICAL_SKILLS`, `EXECUTABLE_GITHOOKS`,
