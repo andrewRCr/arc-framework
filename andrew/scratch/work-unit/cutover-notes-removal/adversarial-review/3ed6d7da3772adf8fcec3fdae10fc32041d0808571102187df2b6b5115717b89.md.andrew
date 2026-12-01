@@ -1,0 +1,210 @@
+```yaml
+findings:
+  - title: "Task 2.1 leaves notes-shaped user probes in shared agenda fixtures"
+    severity: major
+    locus: "Tasks 2.1.b–c and spec § 2.5"
+    evidence: >-
+      Under packages/arc-framework, src/commands/status/types.ts:171–172,617,816
+      types both probe families through SessionInitUserProbeValue.
+      __tests__/helpers/session-init-fixtures.ts:54–65,396 supplies the outgoing
+      notes shape. Outside the amended list,
+      __tests__/helpers/agenda-signal-fixtures.ts:5,14–16 still constructs a
+      capability-false notes user. So do the agenda suites reads.test.ts:17,
+      recovery-held.test.ts:22,151,166, start-legacy.test.ts:86,
+      sync-state.test.ts:12, and prefix.test.ts:92,108.
+    rationale: >-
+      Narrowing the probe contract leaves those fixture overrides incompatible.
+      Keeping the legacy branch in the type leaves the harness exercising
+      inputs the planned producers no longer supply. Move the agenda fixtures
+      to store-user or null values at 2.1 and keep their agenda assertions.
+    fails: "FC2 closure and propagation through shared fixtures into the test type check."
+
+  - title: "Task 2.2 leaves transient tests indexed into a two-leg publication result"
+    severity: major
+    locus: "Tasks 2.2.a–b and spec § 1 Tests, § 2.3"
+    evidence: >-
+      Under packages/arc-framework, src/lib/store/in-repo/sync.ts:35–38 returns
+      [personal, transient]. The amended conformance declarations cover cases
+      registered through everyKind. The separate
+      __tests__/integration/store-in-repo-fixture-sync.test.ts:16–23 asserts
+      two pushes and reads back both personal and transient records.
+      In the same directory, store-sync-identity.test.ts:16–45 and
+      store-sync-transient-observation.test.ts:60–74 assert publishes[1],
+      including the checkout-bound stdin regression.
+    rationale: >-
+      The declaration exclusions have no effect on these direct suites.
+      Keeping the transient cases as written reads undefined after the
+      personal result leaves. Removing the mixed fixture case wholesale
+      discards its transient round-trip coverage. Assign the direct assertion
+      and fixture edits to 2.2 alongside the shared exclusions.
+    fails: "FC3 propagation and completeness for the remaining integration tests."
+
+  - title: "Task 3.2 leaves direct callers of the removed status handler and command"
+    severity: major
+    locus: "Task 3.2 same-commit consumer list"
+    evidence: >-
+      Under packages/arc-framework, __tests__/unit/user-handlers.test.ts:178
+      imports handleUserStatus from the user handler, and lines 591–756 call
+      it and assert its status mocks. __tests__/e2e/user.e2e.test.ts:182–204
+      runs user status --offline --json against the built CLI from both the
+      checkout root and a nested directory and checks for success.
+      Neither suite is assigned to 3.2.
+    rationale: >-
+      The direct import fails the test type check once the handler goes.
+      The built-CLI cases receive unknown-command errors. Remove those slices
+      in 3.2 and keep the suites' remaining commands covered.
+    fails: "FC6 closure and propagation across handler mocks and built-CLI argv."
+
+  - title: "Both marker deletions leave re-exports in the command barrel"
+    severity: major
+    locus: "Tasks 4.1.c and 4.3.b"
+    evidence: >-
+      Under packages/arc-framework, src/commands/user.ts:43–49 re-exports all
+      four marker mutators from src/lib/user-sync/index.ts. The amended 4.1.c
+      names the Errand definitions and the lib/user-sync barrel. Task 4.3.b
+      names the notes definitions and that same barrel. The general
+      commands/user.ts cleanup is at 5.1.
+      __tests__/unit/sync-orchestrator.test.ts:69–82,741–779 also mocks the
+      Errand helpers and expects marker-clear-failed and marker-not-recorded.
+    rationale: >-
+      Each parent must remove its re-exports from commands/user.ts with the
+      lower-level exports and keep readLocalSyncState until its own boundary.
+      The orchestrator cases need to test the reconcile result and collision
+      remedy without marker-specific setup or detail.
+    fails: "FC9 closure and propagation into the source build and unit tests."
+
+  - title: "The validation parity suite crosses three removal boundaries"
+    severity: major
+    locus: "Tasks 4.1.a–b, 4.2, and 6.2.b"
+    evidence: >-
+      Under packages/arc-framework,
+      __tests__/unit/validation-surfaces/projection-fidelity.test.ts:144–168
+      accepts a notes-only sync audit outcome, rejects the worktree-only
+      outcome, and includes notesPush in the accepted audit fixtures.
+      Lines 10,239–261 import PersistedLocalSyncStateSchema and test the
+      localSyncState registry ID. Its audit cases use the strict union in
+      src/lib/release/schema.ts:42–47,58–68. Task 4.1 names other release
+      suites, and 6.2.b adds validation-surfaces/registry.test.ts alone.
+    rationale: >-
+      Update parity for worktree-only and state outcomes at 4.1, remove
+      notesPush from accepted audit fixtures at 4.2, and remove the persisted
+      local-state corpus and import at 6.2. A single late sweep leaves
+      earlier parents with failing tests.
+    fails: "FC8 and FC12 propagation into the unit tests and test type check."
+
+  - title: "Task 5.1 strands the integration caller of the load formatter"
+    severity: major
+    locus: "Tasks 5.1.a–b and 6.2.a, spec § 4"
+    evidence: >-
+      Under packages/arc-framework, src/commands/user/format.ts:54–60 defines
+      buildLoadSummary. __tests__/integration/user.test.ts:40,1350–1376
+      imports it directly and calls it after runUserLoad in the cross-work-unit
+      restore case. The case does not use the status surfaces dropped in 3.2.
+      Task 5.1 narrows format.ts to the two save exports and names
+      unit/user-format.test.ts. Task 6.2.a takes the integration suite's
+      remaining notes cases.
+    rationale: >-
+      The hold preserves the formatter used by handleUserSave. Removing
+      buildLoadSummary still breaks the integration import at 5.1. Move
+      the summary assertions to that boundary and keep the restore assertions
+      while the load core remains.
+    fails: "FC1 and FC12 propagation into the Phase 5 test type check."
+
+  - title: "The stale-subdirectory census must account for a direct test caller"
+    severity: major
+    locus: "Tasks 6.1 and 6.2.a, spec § 4"
+    evidence: >-
+      Under packages/arc-framework, src/commands/user/open.ts:103–109 defines
+      removeStaleUserWuSubdir, which src/commands/user/save-load.ts:1155–1164
+      calls. __tests__/integration/user.test.ts:53,2967–2982 imports and calls
+      the helper directly in a recursive-delete test independent of the
+      reconcile. That case also exists on the tracked-state removal branch
+      at 37a9701d4f. src/commands/user.ts:26–31 re-exports the helper alongside
+      runUserOpen.
+    rationale: >-
+      Once the open handler's caller leaves, the standalone test still reaches
+      the helper unless the merge or this task retires it. Treating the
+      reconcile as the last caller can leave a broken import. Treating the
+      direct test as a survivor can keep the helper indefinitely. Assign the
+      case and barrel entry to the confirmed removal boundary.
+    fails: "FC11 closure and propagation across the prerequisite merge."
+
+  - title: "The final save/load deletion leaves a runtime error-class consumer"
+    severity: major
+    locus: "Tasks 5.1.a and 6.2.a–c, spec § 2.1 and § 4"
+    evidence: >-
+      Under packages/arc-framework, src/commands/user/types.ts:74–82 defines
+      UserSaveError and UserSaveVerificationError. src/handlers/shared.ts:17–21,
+      119–129 imports UserSaveError from the command barrel
+      (src/commands/user.ts:94–99) and uses it in an instanceof branch.
+      Live callers include src/handlers/init.ts:118, src/handlers/installation.ts:87,
+      and src/handlers/start.ts:174. Task 6.2.c removes notes error types
+      without naming the shared branch.
+    rationale: >-
+      The class stays while the held save path can throw it. At 6.2 the
+      class, the barrel export, and the shared branch must leave together.
+      The live callers still need isHandledError for UserFacingError.
+    fails: "FC12 propagation to a live importer and the final source build."
+
+  - title: "The remote cleanup leaves the branch evidence and recheck basis undefined"
+    severity: major
+    locus: "Tasks 6.3.a–b and 6.4, spec § 5 and Success Criterion 10"
+    evidence: >-
+      packages/arc-framework/src/lib/user-sync/compaction.ts:126–135 pushes
+      a backup directly to origin, and lines 290–309 create a parentless
+      replacement. The spec allows a remote compaction backup no clone
+      fetched. Task 6.3.a clears a tip outside clone-held notes histories
+      when it is in the repository's own branch history. A read-only Git
+      probe confirms a commit is an ancestor of itself, so using the
+      candidate branch or its tracking ref as evidence clears it by
+      construction. Task 6.3.b then deletes the local evidence refs before
+      the new listing at 6.4.
+    rationale: >-
+      A branch or tag alias of a remote-only notes lineage can bypass the
+      unresolved list if the discovered branch tips also supply the
+      code-history basis. The recheck needs the notes anchor OIDs captured
+      before deletion to classify remaining or newly advertised aliases.
+      Use independently established code histories and retain the notes
+      baseline through 6.4.
+    fails: "FC13 closure and completeness of the any-namespace provenance check."
+
+  - title: "The sync option edit is embedded in a test assertion"
+    severity: minor
+    locus: "Task 4.2, lines 374–381"
+    evidence: >-
+      .arc/reference/strategies/arc/strategy-task-list-formatting.md:446–458
+      makes the Build test-first marker a line introducing behavior bullets.
+      The previous standalone marker now contains the help and rejection
+      case inline. The Commander option and interaction-binding edits
+      begin inside the JSON acceptance bullet. Those are distinct
+      production edits at packages/arc-framework/src/cli.ts:1914–1926.
+    rationale: >-
+      Restore the marker, the two acceptance cases, and the registration
+      edits to separate list entries so the executor can follow the intended
+      test-first sequence and identify the production changes.
+    fails: "New failure in task-list clarity at a changed execution boundary."
+
+withstood:
+  - >-
+    The two save summary exports now stay through the held handleUserSave
+    path and its rehearsal caller. Neither formatter depends on the
+    compact or status formatters.
+  - >-
+    Task 3.1 assigns both positive user sync rows in the materializing fetch
+    suite and the user pull matrix row with its notes setup. Task 4.1
+    assigns the whole sync-state producer E2E at the producer removal.
+    The ordinary sync and release fetch cases still have subjects.
+  - >-
+    Task 4.2 names both Commander spellings and their separate policy and
+    retry sites. Both dry-run rows derive expected retry argv from invoked
+    args. The Task 4.3 note matches writeLocalSyncState, which drops the
+    notes marker and preserves the prior Errand marker.
+  - >-
+    The inspection fetch has no destination mapping and suppresses
+    auto-followed tags. A dry-run probe using synthetic local repositories
+    reported only the requested branch going to FETCH_HEAD, including
+    with pruning configured. The notes companion was byte-identical
+    across the two versions.
+
+verdict: "The revised task list is not ready for implementation at 2cbfb446f3. Same-parent source and test dependencies remain, and the remote residue check lacks a stable provenance basis. Scope fold, runner independent, no author-side session files loaded. Report saved to review-probes/task-audit-fold.yaml."
+```
