@@ -1,0 +1,116 @@
+You are performing one fresh adversarial-review pass.
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` and a meta's session context carry that context; read them only where this prompt
+names them.
+
+Rubric:
+Fix check of the repairs made to a task list and its spec after the previous fix-check round. Attack only what the repairs changed,
+reading the whole artifacts and the code for context, on four axes:
+- closure — does each repair resolve the finding it answers?
+- behavioral grounding — `source-grounding` at `fold` scope, probe-backed: every claim a repair makes about shipped code
+  holds in that code (read `.arc/system/methods/source-grounding.md`);
+- propagation and completeness — `source-grounding`'s propagation sweep: the repaired rule reaches every site in the
+  task list and spec that states or depends on it;
+- new failure — did a repair introduce a defect, contradiction, or unexecutable task?
+Map each finding into `critical` | `major` | `minor` per source-grounding's severity interpretation.
+
+Artifacts (paths relative to the repository root — read them directly before forming any finding):
+- Settled versions:
+  - `.arc/active/current/tasks-adopter-install-authority.md` (task list)
+  - `.arc/active/current/spec-adopter-install-authority.md` (spec)
+  - `.arc/active/current/notes-adopter-install-authority.md` (notes)
+- Reviewed versions, as the previous round read them:
+  - `review-inputs/reviewed/tasks-adopter-install-authority.md`
+  - `review-inputs/reviewed/spec-adopter-install-authority.md`
+  - `review-inputs/reviewed/notes-adopter-install-authority.md`
+- Upstream chain: the spec and notes above, plus the code under `packages/arc-framework/` at the checked-out commit.
+- The previous round's findings as reported: `review-inputs/round1-findings.md`.
+
+The `.arc/active/current/` files and `review-inputs/` were copied into this clone and are not tracked by Git. The first
+line of each planning file is a storage marker that differs between versions; ignore it. If a behavior claim needs a
+probe, write it only under `review-probes/`.
+
+Orientation (paths — read them directly before forming any finding):
+- `.arc/reference/briefs/AGENT-BRIEF.ARC.md`
+- `.arc/reference/briefs/AGENT-BRIEF.PROJECT.md`
+
+Read the complete current artifacts, their upstream chain, and the four-axis rubric.
+Derive the change from both kept versions of each touched artifact, then check the
+findings' approved actions and the listed corrections and other approved changes
+against that diff. Attack the change in its whole-artifact context for closure,
+grounding, propagation, completeness, and new failure. The change, not the account,
+is the search frontier. If kept versions are unavailable, scope from the account
+alone and state that limitation in the report.
+
+Prior findings and fixes:
+Each finding in `review-inputs/round1-findings.md` (the previous round's report), by its reported title, with its
+approved action:
+1. "An open Markdown fence can swallow every appended placeholder" — fix: the placeholder definitions go before the
+   output's first line, followed by a blank line; a test covers a reference above a fence whose closing line an
+   `arc:if` block removes. Spec § 5.3, Testing; Task 4.4 bullet and test.
+2. "The code-span remedies can leave the reference invalid" — fix: the code-span and token-in-label remedies say to
+   write the usage and definition labels as the same plain text; the token test passes only then. Spec § 9; Task 4.4.
+3. "The pack test leaves the commit check able to approve a link to an omitted file" — fix: the coverage check refuses
+   a claim on a name npm never packs (its ignore files and documented always-ignored names); the integration test stays
+   as a backstop. Spec § 2.3, § 4 item 9, § 9; Tasks 4.1.b and 4.1.d.
+4. "Projected-root patterns leave another ARC-installed ignore rule outside the closure model" — fix: the placement
+   refusal covers the lifecycle roots and every entry in `ARC_GITIGNORE_ENTRIES`. Spec § 4 item 6, § 9; Task 4.1.b.
+5. "The permission filter also skips newly installed Scaffolded scripts" — fix: the pass skips only the Scaffolded
+   entries the plan carried forward without writing. Spec § 2.7, Testing; Task 2.2 bullet and test.
+6. "A CRLF render checked out as LF still holds an unedited file" — fix: the comparison also tries the copy with LF
+   expanded to CRLF. Spec § 8.1, Testing; Task 5.1 bullet and test.
+7. "The convergence decision never reaches the hold reports" — fix: the reports say a held file is kept while its copy
+   differs, and, when the command's merge leaves the copy equal to the new version, that the next update takes it
+   over. Spec § 8.4, Testing; Task 5.3 bullet and test.
+8. "The runtime resolver decisions appear only in the tasks" — fix: spec § 2.3 states that two literal claims leave a
+   file ambiguous and that the Markdown authority routes an unclaimed source as Framework.
+9. "The fixed-method handoff misses the package neutrality gate" — fix: the notes' `composable-workflows` bullet names
+   `validate-package-neutrality.ts`.
+10. "Dropping an unprefixed skill claim replaces one coverage failure with another" — fix: the remedies for an
+    unprefixed skill source and for a placement refusal say to move the file out of `arc/` instead of dropping the
+    claim. Spec § 9.
+
+Other changes: spec § 8.1, § 8.4, and the Testing hook-pattern bullet re-wrapped.
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings:
+if the artifact holds up, say that plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the
+artifact is correct, complete, or cleared. Include it only where the absence of a finding
+is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result.
+Do not decide loop state, continuation, or authorization.
+
+Return exactly this report shape:
+
+```yaml
+findings:
+  - title:      # one line
+    severity:   # critical | major | minor
+    locus:      # the specific passage, file, symbol, or diff region at issue
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently
+    fails:      # supplied rubric item it fails, in the review's terms; none with its reason
+
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+
+verdict:        # one line keyed to the fix check, naming the scope and the runner
+                # (author | separation-failure | independent) per source-grounding's runner rule,
+                # and any session files you loaded yourself
+```
+
+For each finding, include source-grounded evidence. The primary will verify every
+finding against source before acting on it.
