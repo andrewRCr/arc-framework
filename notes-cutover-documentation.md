@@ -582,6 +582,25 @@
   (L13–14), `.arc/reference/PROJECT-PRD.md` (L175–176).
 - ADR decisions go to the closing read, including ADR-020 as referenced in `strategy-storage-evolution.md` (L355–359).
 
+### At the final head
+
+- **Searched at `7bbf48f627`** by three readers over task 1.2's 170 files (gpt-6.2-sol, xhigh), against the
+  inventory above; `main` changed no document after `c2d3569eb3`. They confirmed 226 rewritten passages and explained
+  1,192 hits. A fourth found all 56 rows, § 4's table and the closing read's, recorded in their ADRs and true.
+- **Nine findings held** and were corrected in task 3.R (A1): teardown's return to base in the work-organization and
+  concurrent-work strategies, which holds only for a work branch ARC created; a materialized worktree's start; Ready's
+  unowned work; an archived Errand's path; archive timing in the session-operations strategy; the planning module's
+  in-place start; a frontline key the session-entry settings never read; and the storage analysis's link to the
+  removed lane section, pinned to `c2d3569eb3`.
+- **Eleven were explained** by the inventory's reasons: the setup workflow's lane option (two) and the Git-hook
+  README's ROADMAP and staging passages (two), still-shipped machinery; `analysis-cross-cutting-dependencies.md` § 5,
+  pre-existing drift; the strategy index's project rows (three), the project's own section; § Person-to-Person Task
+  Handoff, left as the cutover landed it (spec § 6); and `QUICK-REFERENCE.md`'s `arc sync` and `--own-state` comments
+  (two), which match the verbs' help.
+- **References and totals.** All 68 `§` references and 22 anchor links from tracked text into the in-scope documents
+  resolve, and `lint:arc:links` passes. The recipe gives 104 Framework files and 149 installed, as stated.
+- **Closing check:** PENDING.
+
 ### Tests that pin the text
 
 - `evidence-applicability-doctrine.test.ts` preserves the shared branch content rule for Errands in
