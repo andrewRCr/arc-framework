@@ -470,3 +470,46 @@
   rule or remove the cause.
 - **Decisions:** 7 fixes and 1 reject approved, RC1–RC3 replacing round-1 FC1's approach; round 3 since pass 1
   approved; if round 3 returns material findings on these loci, they go to the Owner as a design question.
+
+#### Fix check, round 3 since pass 1
+
+- **Versions:** tasks `c7a3ff78b31ea06507e807c0dee7c55a6d7958b0f70c11ec58914eea92c92350`; spec
+  `7b3edcc7f9e0c8501e32886c4c28cdb62ba3eabc9b7a817164af85faf774bf6b`; notes unchanged.
+- **Settled after fixes:** tasks `166c7faf93f2db9a482c1357c651be394e5675c73aea58c9051f29247f0abe9f`; spec
+  `df5782bf1f0f0b066f8c9644ef38eb025a39b703ba7c8c68ca14e3e7fb89f33e`.
+- **Runner:** independent (headless Codex `gpt-6.2-sol`, xhigh); no session files loaded. Probe kept in the run folder.
+- **Look files:** prompt `c2029d6d2454a46a9289b6502c5d8cb01ca365bcbe9774f06caf5e05a398a105`; report
+  `31722b7d9b182db3d0032706144447effc2ebb48159cedeb449760f2dbb739ed`.
+- **Tag corrections:** round-1 FC1 and round-2 RC1–RC3 were new design (each added a refusal or check), not local
+  corrections as recorded.
+- **Findings, accounts, actions:**
+    - R3-4 🟠 major (origin: round-2 RC5 fold) — a token in a reference label or a heading anchor still makes a
+      package link depend on the name. FIX (new design): the audit's sample name is absent from package sources
+      verbatim and as a heading anchor in any case, holds `(` and no space, and the check asserts it; a refusal naming
+      the sample names the token (§ 5.1, § 5.3, § 9, Testing, SC2; Tasks 4.2, 4.4, task Success Criteria).
+    - R3-1 🟡 minor (reviewer: major; origin: round-2 RC1–RC3 fold) — `arc update` awaits ignore and check setup
+      between the final plan and apply. FIX (new design): a takeover is an ordinary planned write; the copies are read
+      before the write checks, which already refuse an uncommitted change to every merge, and Trust and safety names
+      the residual (Purpose, Goal 4, Non-Goals, § 8.1, § 8.2, Trust and safety, Testing; Phase 5 Purpose, Task 5.3).
+    - R3-2 🟡 minor (reviewer: major; origin: RC1–RC3 fold) — the rerun meets the existing uncommitted refusal. FIX:
+      the re-read and its remedy are removed with fork A; Task 5.3 pins the existing refusal and the committed rerun.
+    - R3-3 🟡 minor (reviewer: major; origin: RC2 fold) — § 8.4 overclaimed the reclassified list. FIX: both reports
+      print the plan's class changes, which never include a held file; the pre-existing conflicted-lowering misreport
+      captured as Errand `7777b14c`.
+    - R3-5 🟡 minor (reviewer: major; origin: RC4/RC5 propagation) — task Success Criteria lacked two refusals. FIX.
+    - R3-6 🟡 minor (reviewer: major; origin: RC6 fold) — Task 2.1's Goal against its test. FIX: `readManifest` keeps
+      only the fields `FileEntry` declares, replacing FC6's apply-side rebuild (§ 2.6; Task 2.1).
+    - R3-7 🟡 minor (origin: RC8 fold) — whole-tree requests select without widening. FIX: state the declaration and
+      cite `resolveCheckSelection`; negative cases scoped to changed-scope requests (Goal 5, § 6.1, Alternatives,
+      Performance, Testing, SC11; Phase 4 exit, Tasks 4.7, 4.8, task Success Criteria).
+    - R3-8 🟡 minor (origin: round-2 author correction) — reconfigure's report is `handleReconfigure`, printing counts
+      only. FIX: Task 5.3 names it for the held and reclassified output, with a test.
+- **Author fold-grounding corrections:** § 5.1's carve-out widened from link syntax to Markdown syntax a project writes
+  into its name; Task 5.3's reconfigure test pins the report; five spec paragraphs re-wrapped.
+- **Spec-review over the changed footprint:** clean (author).
+- **Trend:** sustained non-convergence — the takeover cause (F12, FC1, RC1–RC3) and the name-boundary cause (F2, RC5,
+  R3-4) each drew material findings in three looks. Task-list pass 1: 11 → 6 → 5 → 1.
+- **Decisions:** the Owner declined the return to shaping and decided both causes here: fork A (a takeover is an ordinary
+  planned write) and fork B (the absent sample name), each as recommended, after an advisor review the Owner requested
+  endorsed both; looks at these causes count afresh from this decision. 8 fixes, the read-boundary `layer` fix
+  replacing FC6's action, and capture `7777b14c` approved; round 4 since pass 1 approved; pass 2 to be confirmed after.
