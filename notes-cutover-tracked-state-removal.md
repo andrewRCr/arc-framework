@@ -72,8 +72,8 @@
 - Spec changes at the task list's independent review, pass 1 (Owner, 2026-12-01), made before activation:
     - § 2.7 and § 2.8: the tracked-state refusal's live-branch steps named the window's branch comparison and checkout
       steps, which read the window's hold (`readWindowHold`) and refuse on any build once the window's close removed it
-      (`closeWindow`), so sending a branch to its pre-flip build for them left a dead end. The steps now need only Git,
-      and a test covers the refusal and the check passing once they are followed (task 2.1.b).
+      (`closeWindow`), so sending a branch to its pre-flip build for them left a dead end. The steps now need none of
+      the window's tooling, and a test covers the refusal and the check passing once they are followed (task 2.1.b).
     - § 2.9: the census decodes each personal document's stored path to its key, since the owner's suffix
       (`<person>/<key>.<person>`) hides a final `.internal` segment, and reads trees with Git, since a store listing
       skips a key the widened check refuses (task 1.1.c).
@@ -83,6 +83,11 @@
     - § 2.10 and Rollout: the hand-run removal runs at the end of implementation, after the census at the merged head
       and before verification, where the task list's segment verifier can hold it; the listing comes first (tasks 5.5
       and 5.6).
+    - At its fix check: the new steps first clear the index flags that hide an edit from `git status` and commit
+      any pending change, save untracked and ignored files under the state roots, and bind an unbound checkout, and
+      the test reruns the refused command (§ 2.7, task 2.1.b); the census reads only repositories holding full history
+      (§ 2.9, task 1.1.c); § 1's `arc activate --task` row no longer names workflow text already without the
+      option.
 
 ## Census before task generation
 
@@ -214,6 +219,8 @@ surface in the inventory. Task 1.1 re-runs the census from `37a9701d4f` and reco
   5.2.b).
 - The planning-grooming command and the local routing input's refusal, whose remedy names it, land in one commit
   (tasks 5.1.a and 5.1.b).
+- The window's tooling and the tracked-state refusal that names its `compare --branch` step land in one commit (tasks
+  2.1.a and 2.1.b).
 - `hooks.contributor_protected_paths` and `hooks.task_numbering` leave the schema after the hook stops reading them.
 - Each subtask that changes tracked files commits on its own, except where this section joins subtasks into one commit,
   and its commit passes the commit gate and leaves the test tiers green. A subtask that changes no tracked file, such as
