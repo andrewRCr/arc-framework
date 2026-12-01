@@ -2,18 +2,6 @@
 
 ## Inbound
 
-### `[ ]` **Codify the semantic-hygiene verb standard**
-- _Created:_ `2026-07-03`
-- _Id:_ `f20b63ab`
-
-- _Routed from:_ `USER-INBOX § Work Unit` (`WU_Target: naming-conventions`), housekeep drain (2026-07-03);
-  captured during `adversarial-review` task generation.
-- _Concern:_ `adversarial-review` forced a latent verb taxonomy open: `audit` = grounded validation against an
-  external referent; `review` = internal artifact/diff quality; `assess` = readiness or fit; `verify` = confirm
-  against an expected result; `check` = cheap precondition guard.
-- _Fold-in:_ codify the standard here. Renames that fail it should route as judged follow-through, not a mass
-  sweep in the originating WU.
-
 ### `[ ]` **Evaluate a `housekeep` → `housekeeping` prose-form sweep**
 - _Created:_ `2026-06-01`
 - _Id:_ `0e05ebda`
