@@ -3,7 +3,8 @@
 ## Status
 
 Accepted (Parts 1, 3, 5, 6 superseded by ADR-009; ATOMIC-TASKS.md path references superseded by ADR-012;
-extension-point Core↔PM interface superseded by ADR-038)
+extension-point Core↔PM interface superseded by ADR-038; Part 2 specification branch scope and § 7d conditional
+handoff commit superseded by ADR-035)
 
 ## Context
 
@@ -375,6 +376,17 @@ work unit. `strategy-backlog-organization.md` was replaced by `strategy-planning
 PM module rather than backlog mechanics alone). References in the Decision and Consequences sections above reflect
 the names at the time of the decision and are preserved as historical record.
 
+**Amendment (2026-12-01):** [ADR-035][adr-035] items 3 and 4 replace Part 2's branch scope for work-unit
+specifications. The authored specification is the unit's `work-item/spec` record. With
+`storage.track_design_docs: specs`, `exportWorkUnitSpec` in `lib/work-unit/design-export.ts` reads that record and
+stages a one-way copy on the work branch for review. The copy is removed before merge.
+
+Item 3 also replaces § 7d's conditional standalone status commit. `arc handoff write` uses `runHandoffWrite` in
+`lib/handoff/write.ts` to save `Session Context`, the next action, and the state and commit anchors in the work unit's
+meta. It reads `HEAD` as evidence and records the handoff through a version-checked store write.
+
 ---
+
+[adr-035]: adr-035-keep-operational-state-in-repository-refs.md
 
 Context: tasks-methodology-completion.md (Pre-Task 4.1 evaluation — backlog infrastructure)

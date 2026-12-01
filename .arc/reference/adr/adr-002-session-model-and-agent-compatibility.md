@@ -262,6 +262,15 @@ of the prior stretch. That residue is mode-relative: useful continuity within a 
 "Clean baseline" therefore means clean episodic baseline, not lighter procedural load; the reset comes from the fresh
 load after `clear`, while handoff supplies the durable capture before that reset.
 
+**Amendment (2026-12-01):** The 2026-06-29 amendment's procedural floor draws from tracked instructions and stored
+operational records under [ADR-035][adr-035] item 3. `resolveLoadSetManifest` in `lib/load-set/projection.ts` includes
+the briefs and rules alongside the applicable workflow, work-unit meta, task-list slice, working memory, and cohort
+document. `selectStore` in `lib/store/create.ts` selects the ref backend, whose checkout projection places shared records
+at paths ignored through `projectionExcludePatterns` in `lib/store/projection/excludes.ts`. Personal working memory is
+identity-scoped. `readWorkingMemoryFromStore` in `handlers/status/session-context.ts` reads that record from the store.
+
 ---
+
+[adr-035]: adr-035-keep-operational-state-in-repository-refs.md
 
 Context: tasks-philosophy-configurability.md (Tasks 3.1, 3.2)

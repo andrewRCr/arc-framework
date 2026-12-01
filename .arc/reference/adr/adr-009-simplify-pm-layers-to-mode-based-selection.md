@@ -3,7 +3,8 @@
 ## Status
 
 Accepted (Part 2 file placement superseded by ADR-012; Part 1 extension relevance bullet and Part 3 ADR-008
-extension-point preservation superseded by ADR-038)
+extension-point preservation superseded by ADR-038; Part 1 ROADMAP.md installation and Part 3 preservation of
+ADR-008's conditional handoff commit superseded by ADR-035)
 
 ## Context
 
@@ -164,6 +165,21 @@ When referencing PM modes in documentation:
 **Amendment (2026-04-08):** `strategy-backlog-organization.md` referenced in the arc-in-git artifacts table was
 renamed to `strategy-planning-module.md` during the methodology maturation work unit.
 
+**Amendment (2026-12-01):** [ADR-035][adr-035] item 3 replaces Part 1's installed `ROADMAP.md` with the derived
+`arc status --project` view. `handleStoreProjectStatus` in `handlers/status/views.ts` renders the work sequence and
+dependencies from lifecycle records through `readStoreProjectViewInput` in `lib/status/store-project-input.ts`.
+
+The scale trade-off in Part 1 now follows the store's concurrency envelope in item 7. `mergeEntryText` in
+`lib/store/concurrency/entry-merge.ts` merges shared inbox entries by ID across sessions and branches and preserves
+conflicting edits. The default store is designed for about ten people running about six sessions each. Teams beyond
+that envelope can use an external tracker for coordination at their scale.
+
+Item 3 also replaces Part 3's preservation of [ADR-008][adr-008] § 7d. `arc handoff write` uses `runHandoffWrite` in
+`lib/handoff/write.ts` to persist session context and its anchors in the stored work-unit meta.
+
 ---
+
+[adr-008]: adr-008-decompose-framework-into-core-and-pm-layers.md
+[adr-035]: adr-035-keep-operational-state-in-repository-refs.md
 
 Context: tasks-methodology-completion.md (pre-Task 5.9 — PM mode simplification)
