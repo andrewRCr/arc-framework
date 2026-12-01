@@ -63,6 +63,12 @@
       `4e0e0cec`).
     - Inbound `858fab9d`: D10, § 2.4, and § Non-Goals take ADR-021's recipe consequence into this change as a dated
       amendment (task 5.2.b).
+    - At the suite-coherence pass: § 2.5 listed `arc status --project --staged` and `--write` among what goes in the
+      remedy's one change, while D6's reason, the hook's fallback to the remedy command, reaches only what installs or
+      invokes the remedy. The merge driver, whose failure text names the command, joins the remedy's commit (task
+      4.3.b); the staged options and the references that name them go on their own (task 4.4.a). No remedy surface names
+      `--staged`: the hook text that prints the rerender command belongs to `CHECK[roadmap-regeneration-trigger]`, which
+      task 4.1.a removes first.
 
 ## Census before task generation
 
