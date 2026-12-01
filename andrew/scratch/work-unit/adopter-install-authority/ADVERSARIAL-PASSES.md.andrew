@@ -434,3 +434,39 @@
 - **Trend:** discovering — Task-list pass 1: 11 → 6.
 - **Decisions:** 11 fixes approved; round 2 since pass 1 recommended and approved; pass 2 of 2 to be confirmed after
   the rounds settle.
+
+#### Fix check, round 2 since pass 1
+
+- **Versions:** tasks `3df781eb1d9a3259defd09230f7daf69b72c4f0b9c86687fe9f5fae570b3ab2e`; spec
+  `63f387c93058987a16500e5abffcceed4df89600ca32d5e8f876527ad835134f`; notes unchanged.
+- **Settled after fixes:** tasks `c7a3ff78b31ea06507e807c0dee7c55a6d7958b0f70c11ec58914eea92c92350`; spec
+  `7b3edcc7f9e0c8501e32886c4c28cdb62ba3eabc9b7a817164af85faf774bf6b`.
+- **Runner:** independent (headless Codex `gpt-6.2-sol`, xhigh); no session files loaded. Probe kept in the run folder.
+- **Look files:** prompt `d62ba656e33abe774feee527f97ccea1216dcd3bd0cb480a82d6e843f511b2b2`; report
+  `bb80b5a0549d92bd3ca9afdde52f752771577ea409d24f724e6de2fd2478d0eb`.
+- **Findings, accounts, actions** (every fix a local correction):
+    - RC1–RC3 🟠 major (origin: round-1 FC1 fold) — the write-time re-check let a clean merge over a late edit record
+      Configurable, missed the manifest-only branch when the late copy equalled the new render, reported holds as
+      reclassified, and dropped a held file's Configurable baseline. FIX: remove the re-check; `arc reconfigure`
+      re-reads the raised copies after its removal prompt and refuses on any change, and `reclassified` names only
+      files planned under a new class (§ 8.2, § 8.3, § 8.4, Non-Goals, Testing; Tasks 5.1, 5.2, 5.3). Shared cause
+      with F12 and FC1: the takeover decided on bytes read before the write; now removed at the window.
+    - RC4 🟠 major (origin: round-1 FC9 fold) — ASCII folding disagrees with the hook under a Turkish locale. FIX:
+      labels equal their definition byte for byte (§ 5.3, § 9, Testing, SC2; Task 4.4). Third look at label matching.
+    - RC5 🟠 major (origin: pass-1 F2 and round-1 FC7 folds) — a token in a package link target makes closure
+      depend on the name. FIX: refuse a `{{…}}` token in any link target (§ 5.1, § 5.3, § 9, Testing, SC2; Tasks
+      4.2, 4.4). Third look at the name boundary.
+    - RC6 🟡 minor (reviewer: major; origin: round-1 FC6 fold) — plan skips carry the entry as read. FIX: Task 2.1's
+      test line scoped to what the plan builds and apply writes.
+    - RC7 🟡 minor (reviewer: major) — a claim under the editor-schema root would be wiped. REJECT, as pass-1 F16: no
+      package file is there.
+    - RC8 🟡 minor (origin: round-1 FC3 fold) — the negative selection clause is wrong for the declaration. FIX:
+      "or the gate widens selection, and otherwise not" (§ 6.1, Testing, SC11; Tasks 4.7, 4.8, Phase 4 exit, task
+      Success Criteria). Third look at selection wording.
+- **Author fold-grounding corrections:** Task 5.3 names `buildUpdateSummary` as the report's printer; SC2 gains the
+  label and token cases; two spec paragraphs re-wrapped.
+- **Spec-review over the changed footprint:** clean (author).
+- **Trend:** discovering — Task-list pass 1: 11 → 6 → 5. Four loci on their third look; this round's fixes act at the
+  rule or remove the cause.
+- **Decisions:** 7 fixes and 1 reject approved, RC1–RC3 replacing round-1 FC1's approach; round 3 since pass 1
+  approved; if round 3 returns material findings on these loci, they go to the Owner as a design question.
