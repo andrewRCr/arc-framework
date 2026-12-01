@@ -1202,6 +1202,8 @@ Code paths beginning with `lib/`, `commands/`, or `handlers/` are relative to `p
   registry to gpt-6.2-sol (9:41 am CT); an atomic commit per task as the build goes, without holding them (9:41 am CT);
   a push at each phase close (9:56 am CT). Tasks stay open until the batch is approved, then close with
   `arc task close <ids> --commit <sha>` from the map below, which keeps `22100e17d1` out of any capture.
+- **Phase 2 closed (11:20 am CT):** pushed at `ad8292592c`; the portability run for its changed test,
+  `framework-sync.test.ts`, is `46701458866`.
 - **Commits by task:**
     - 2.1: `fa8b454105`
     - 2.2: `ad8292592c`
