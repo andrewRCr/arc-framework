@@ -1364,3 +1364,13 @@ files under the roots, no sparse checkouts, and `main` as base. Author's additio
 
 Signal: the recovery has drawn material findings at four looks, each another Git configuration the written steps do not
 survive, and the census's history completeness at three (R4, RF4, N4).
+
+## Ad hoc review of the recovery redesign (outside the loop's count)
+
+- **Authorization:** Owner, 4:16 pm CT: the nine fixes and decisions 2–4 approved as recommended, with a focused ad hoc
+  review on Astra of the recovery redesign alone before it is folded in.
+- **Target:** the proposal, kept as `644b4dd681644721f4a058d36fa9fc2b5ee7e581374712a2335ecfb55fc438d0.md`, replacing § 2.7's base-branch bullet, the four live-branch guarantees,
+  the tests, and Success Criterion 9; spec, tasks, and notes in the review clone at the kept pass-1 versions.
+- **Brief:** `18c8696252b5b621c6a58ea1669d1c439a6fe8d0184ad741545853b191159cdf.md`; runner headless Codex gpt-6.2-astra xhigh on the disposable clone, push disabled; no author
+  conclusions or suspected weak spots given.
+- **Applied meanwhile** (approved, independent of the proposal): N4 (raw parent-header walk), N7 in part, N8, N9.
