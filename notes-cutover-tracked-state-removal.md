@@ -44,6 +44,25 @@
   them for those suites, which leave here. § 2.8's seal on `arc user load` then goes with `runUserLoad`. Notes removal
   now lands after this change (its `Depends On`, set at its create-spec), so this applies only if that edge is dropped,
   and then only once the dormant in-repo backend's calls to the two writers (`pushInRepo`, `pullInRepo`) are gone.
+- Spec changes at the pre-activation re-audit against the merged flip (Owner, 2026-12-01), made before activation:
+    - Delivery: its rename source reads the store once state is off the branch (`createDeliveryRenameTransitionSource`),
+      so "from the flip no path writes a plan" left § Non-Goals, § 2.1, and D2. Delivery's commands stay because
+      delivery is paused, and D2's "no delivery plan" rests on that pause alone; the PM checks it before delivery's
+      first stack.
+    - `cohort.member-sections` runs as `checkCohortMemberSections`, which no longer calls
+      `reportOrphanCohortMemberSections`; the reporter goes with its last caller, the hook's cohort script (§ 2.2).
+    - The tracked-state refusal names the window's branch comparison and checkout steps, so it sends a branch to its
+      own pre-flip build for them (§ 2.7, § 2.8). No local or `origin` branch tracked state at the re-audit.
+    - The `--regenerate-roadmap` emitters are not behind the capability: ROADMAP's `regenerable` treatment
+      (`classifyPathTreatment`) applies to both backends, and nothing produces the conflict after the flip. They stay
+      under a named § 1 exemption, and `cutover-in-repo-removal` removes them with the treatment (its inbound
+      `f5a1db39`, placed by the PM 2026-12-01).
+    - D11: no stored review record carries `auto-eligible-planning`, and the store holds no record for pull request
+      #932; the reason survives only in the legacy local operation record. The value stays, Criterion 5 parses that
+      record separately, and `cutover-in-repo-removal` drops the value with the legacy records (its inbound
+      `4e0e0cec`).
+    - Inbound `858fab9d`: D10, § 2.4, and § Non-Goals take ADR-021's recipe consequence into this change as a dated
+      amendment (task 5.2.b).
 
 ## Census before task generation
 
@@ -63,6 +82,38 @@ list names. What it settled beyond the spec's lists:
 - **Found, outside this change:** the commit check's `Context:` resolver doesn't search `active/current/`, where the
   nested layout projects the current task list. It is captured as an Errand to land before the flip merges.
 
+## Census at the flip's landing
+
+Run 2026-12-01 before activation, at `0a8fa1efac`: this branch with `origin/main` merged in (the flip merged as
+`62ebc321b8`, followed by #1411–#1417). Classes were walked by their diff from the earlier census head (`9d7f885774`),
+each surface judged at the head, with per-phase grounding of the task list's claims run from a disposable clone. Task 1.1
+re-runs it from this head and records what changed since.
+
+- **Every member held.** All are still registered. The flip relabeled several "Unsupported by the ref store" (`arc
+  resume --here`, the inbox title operands, `arc user open`, `arc status --staged` and `--write`, `arc decompose
+  --advance-base`) and hid `arc store migrate --import`, but removed none. The hooks, the configuration schema,
+  `init-recipe.json`, the shipped scripts, CODEOWNERS, and `.gitattributes` are unchanged since `9d7f885774`.
+- **Judged live at the flip:** `arc sync`'s `-y`, `--dry-run`, and `--json`, which its store arm reads; `arc locus` and
+  `arc locus release`; `arc task defer`; `arc handover --to` (the earlier row's "`arc handoff --to`" names no option);
+  `arc agenda`'s flags; `arc view --current`, `--path`, and `-e`; `arc status --local` and `--no-fetch`, which cancel
+  `--fetch`; and the new `arc edit`.
+- **Settled conditionals:** `runUserOpen` stays, since the executor's workspace effect and the worktree scaffold still
+  call it. The flip removed `drain-inbox.md`'s `arc housekeep check` precondition, rewrote the inbox title help to the ID
+  form, dropped the import from the help summary and `QUICK-REFERENCE`, and left no recipe link in `draft-design.md`;
+  `draft-design.md`'s `plan check` preflight, the quick reference's `plan check` line, and both onboarding offers remain.
+- **Not a member:** `arc errand merge`'s request field `lane: "auto" | "reviewed"` selects nothing, but it has selected
+  nothing since `24af78c420` (2026-09-14), so it was idle before the flip for reasons of its own (Criterion 1).
+- **New references the tasks now carry:** `arc errand close`'s help sentence on the import (task 2.2); the
+  tracked-state refusal's window steps (task 2.1.b); the lane prose in `DEV-RULES.PROJECT.md`,
+  `integrate-work-unit.md`, `session-handoff.template.md`, and CODEOWNERS (task 5.3).
+- **Size:** the one-time machinery measures about 25,900 lines (the window's tooling about 13,700, the import about
+  9,200, the review mapping about 2,900), against D2's 25,000; no material change.
+- **Window:** this clone holds no `refs/arc-window/` hold and no `refs/notes/*`; task 1.1.a records the close for each
+  clone.
+- **Unlanded neighbours:** correction Errands for the session-start, inbox-drain, planning-ceremonies, and
+  decomposition families edit the files of tasks 3.3, 3.4, and 3.5; those tasks re-ground against `main` when they
+  start.
+
 ## Removal rules
 
 - **An option goes with its input field.** Its registration, its field in the command's input schema, its option
@@ -78,8 +129,9 @@ list names. What it settled beyond the spec's lists:
   removed input. A CLI test that drove a removed option under the in-repo override loses that case when it tests
   what the option did, as when the arm refuses once the option is gone: the dormant machinery keeps its own library
   tests. A test that passes the option where the arm takes the same path without it drops the option and keeps the
-  case, as the spec's Testing rule has it: `lifecycle-exit.e2e`'s `teardown --force` cases, which abandon first (task
-  3.6.a), and `errand.e2e`'s overlap case, whose remote fetches (task 3.6.b). A test that used a removed option or
+  case, as the spec's Testing rule has it: `lifecycle-exit.e2e`'s `teardown --force` cases, whose base holds no
+  completed record (task 3.6.a), and `errand.e2e`'s overlap case, which runs on the store and reads local ref
+  observations (task 3.6.b). A test that used a removed option or
   verb only to set up its fixture keeps its case, and the fixture supplies the state directly: in the publication
   suites' task lists a completed task replaces the checkbox line, so in-repo `arc publish` reads its last completed
   work there (task 3.6.a); one helper writes the parked state `arc park` left, for the park-resume roundtrip and an
@@ -104,11 +156,13 @@ list names. What it settled beyond the spec's lists:
   with the tests that assert it (§ 1's exemption): `arc park` in `commands/store-command-support.ts`,
   `lib/locus/release.ts`, and `pause-handover.ts`; `arc user close` in `handleArchive`, `closeWorkspaceAfterRecords`,
   and the continuation argv in `lib/work-unit/verbs/archive.ts`; the steps in `lib/store/pre-flip-steps.ts`; "Activation
-  requires --task" in `runActivate`; and the `--finish <cut-map>` remedy in `handlers/decompose.ts`. So does the
-  workflows' dispatch of the dormant `reconcile-regenerable` next action (`run-errand.md`, `integrate-work-unit.md`),
-  which leaves with that action. A comment in code that stays live and names a removed check or option is a reference,
-  and goes. Where a surviving check reads that text as a live command, it takes a named exemption that goes with the
-  dormant arm: the emitted-command scan for the three `arc user close` sites (task 3.2.b).
+  requires --task" in `runActivate`; and the `--finish <cut-map>` remedy in `handlers/decompose.ts`. The
+  `reconcile-regenerable` next action is not dormant but unproduced, under its own § 1 exemption: it keeps its
+  `--regenerate-roadmap` continuations and the workflows' dispatch of it (`run-errand.md`, `integrate-work-unit.md`)
+  until `cutover-in-repo-removal` removes them with ROADMAP's regenerable treatment (§ 2.5). A comment in code that
+  stays live and names a removed check or option is a reference, and goes. Where a surviving check reads that text as a
+  live command, it takes a named exemption that goes with the dormant arm: the emitted-command scan for the three
+  `arc user close` sites (task 3.2.b).
 - **The write-context guard keeps no caller.** Once `arc plan check`, `arc housekeep check`, `arc park`, and
   `check-foreign-writes.ts` go, nothing calls `resolveWriteContext` or `classifyPathSurface`. The spec keeps the
   guard for `cutover-in-repo-removal`, so it isn't a miss.
@@ -132,18 +186,21 @@ list names. What it settled beyond the spec's lists:
 - The window's tooling goes first: it imports the import transform's readers, `applyRoadmapConflictAutoRemedy`, and,
   in its test helpers, `composePointerRecord`.
 - The import's wiring goes before the review mapping, whose only production importer is `arc store migrate --import`.
-- The hook's remedy block, the remedy command, its library, and base merge's remedy application land in one commit
-  (D6). The ROADMAP render helpers that only the assert check, the remedy, base merge, and the staged render reached
-  go after all four.
+- The hook's remedy block, the remedy command, its library, base merge's remedy application, and the merge driver,
+  whose failure text names the command, land in one commit (D6, task 4.3.b). The ROADMAP render helpers that only the
+  assert check, the remedy, base merge, and the staged render reached go after all of them.
+- `arc review planning-lane` and the merge-gate recipe, which calls it, land in one commit (§ 3, tasks 5.2.a and
+  5.2.b).
 - `hooks.contributor_protected_paths` and `hooks.task_numbering` leave the schema after the hook stops reading them.
-- Each subtask commits on its own, and its commit passes the commit gate and leaves the test tiers green. What depends
-  on what a subtask deletes or changes changes in that subtask: a production importer, a test importer, a path
-  allowlist, and a test that asserts its text or reads its file. So `command-boundary.test.ts`'s allowlist leaves with
-  the window's tooling (task 2.1.a); the import's wiring is one task with the transform it imports (task 2.2); park's
-  tests and references leave with the verb (task 3.1.b); the hook's pinning cases leave with its checks (task 4.1.a),
-  and `integration/status-project.test.ts`'s hook-parity cases with the assert script (task 4.1.b); the
-  `regenerable-refused` keys in `review-gate-workflows.test.ts` and the workflow text they match leave in the remedy's
-  one commit (task 4.3.b); and the live-pair script's paths leave the recipe cases with the script (task 5.2.a).
+- Each subtask commits on its own, except where this section joins subtasks into one commit, and its commit passes the
+  commit gate and leaves the test tiers green. What depends on what a subtask deletes or changes changes in that
+  subtask: a production importer, a test importer, a path allowlist, and a test that asserts its text or reads its file.
+  So `command-boundary.test.ts`'s allowlist leaves with the window's tooling (task 2.1.a); the import's wiring is one
+  task with the transform it imports (task 2.2); park's tests and references leave with the verb (task 3.1.b); the
+  hook's pinning cases leave with its checks (task 4.1.a), and `integration/status-project.test.ts`'s hook-parity cases
+  with the assert script (task 4.1.b); the `regenerable-refused` keys in `review-gate-workflows.test.ts` and the
+  workflow text they match leave in the remedy's one commit (task 4.3.b); and the live-pair script's paths leave the
+  recipe cases with the script (task 5.2.a).
 - Several tasks edit the same shared files, each its own cases: `store-read-consumers.test.ts` (3.1, 3.4, 4.1),
   `fixtures/command-input/no-input-matrix.ts`, `repository-inventory.test.ts`, and the help tests (most tasks of
   Phases 3–5), and `review-gate-workflows.test.ts` (4.3, 5.2, 5.3).
@@ -164,12 +221,11 @@ list names. What it settled beyond the spec's lists:
   Search file paths and exported names too. It also misses the emitted-command scan ("registers emitted corrective
   commands", `integration/command-surface-documentation.test.ts`), which reads every source file for the `arc` commands
   it emits and fails on one no longer registered, so every task that unregisters a command runs it.
-- A list a task gives of the tests to change names its known members. At each task, search the whole test tree
-  (`unit/`, `integration/`, `e2e/`, `fixtures/`, and `helpers/`) for every removed command, option, and asserted text,
-  and trace the command lines kept code builds for a test to run, such as the integration checkpoint's continuations;
-  the type checks find the remaining importers. The commit and push gates run neither the integration nor the E2E
-  tier, so each task runs the integration and E2E files that search finds
-  (`arc-offload npm run -s test:file -- <files>`).
+- A list a task gives of the tests to change names its known members. At each task, search the whole test tree (`unit/`,
+  `integration/`, `e2e/`, `fixtures/`, and `helpers/`) for every removed command, option, and asserted text, and trace
+  the command lines kept code builds for a test to run, such as the integration checkpoint's continuations; the type
+  checks find the remaining importers. The commit and push gates run neither the integration nor the E2E tier, so each
+  task runs the integration and E2E files that search finds (`arc-offload npm run -s test:file -- <files>`).
 - After a task's deletions, check each kept symbol the deleted code imported for a production importer left, and remove
   one with none, with its tests, unless dormant code § Non-Goals keeps reaching it, the spec keeps it for another
   change, as it keeps the write-context guard (§ Removal rules), or a later task of this change removes it, as task 2.3
@@ -199,9 +255,10 @@ Calls the task list's grounding audit settled, each the one the spec allows:
   lands a regeneration without a custom driver, which is delivery behavior that stays.
 - **The changelog entry** carries the landing day as `date`, one line under `highlights`, and the removals under
   `breaking` (`ChangelogEntry`, `lib/changelog.ts`).
-- **The stored review records** are read by an uncommitted script that lists each review kind through its read port
-  and parses every record; no registered command reads them all. Task 5.1.c records the script's command and the
-  count here.
+- **The review records** are read by an uncommitted script that lists the whole `review` family through a listing that
+  reports what it missed and parses every record through its kind's codec; no registered command reads them all. The
+  legacy local requirement for pull request #932, which no store record holds (D11), is parsed separately. Task 5.1.c
+  records the script's command, the counts by kind, and the #932 result here.
 
 ## At archive
 
