@@ -58,6 +58,58 @@
   `verify-work-unit.md` outside every passage the list rewrites, and the flip review's other findings in files the list
   edits sit outside those passages too.
 
+## The landed head
+
+- **The landed head is `c2d3569eb3`,** `main` after #1416, which this branch holds (merged in at `3cdcd1aa30`, whose
+  tree is the same). `arc status` shows `cutover-flip` (merged at `62ebc321b8`, #1410) and `projection-team-scale`
+  shipped, so the rollout's order held and § 2's archive text stands.
+- **No removal has landed at this head.** `cutover-tracked-state-removal`, `cutover-notes-removal`, and
+  `cutover-decompose-removal` are in planning in their checkouts, and `cutover-in-repo-removal` is planned. Every surface
+  task 1.1.c checks is present: the notes commands, the merge-gate recipe's README and setup workflow with their links,
+  and the branch-kept arm of `arc join`'s message.
+
+## Claims checked at the landed head
+
+- **§ 1, `arc join`.** `buildPostJoinMessage` (`src/commands/join.ts` 264–299) prints two paragraphs. Where
+  `stateOffBranch` holds, it says `arc sync` synchronizes personal records through the store and session-init reads a
+  work unit's session context from its meta. Otherwise it describes personal context in the identity's folder carried as
+  a Git notes ref. With no push remote designated, the store's push returns `no-remote` and publishes nothing
+  (`lib/store/ref/push.ts` 108–109). Holds.
+- **§ 2, the manifest and the archive.** `.arc/system/.internal/manifest.json` is tracked. Archived files project mode
+  `444`; `arc edit <path>` opens one archived file for editing and `arc save` lays it read-only again (its help, and
+  `archive-work-unit.md`'s correction step); ADR-035's 2026-11-17 amendment to item 6 records it. Holds.
+- **§ 5, the notes refusal.** `refuseWriteIfStoreImported` (`lib/store/store-imported.ts` 102–112) refuses every notes
+  operation that passes its guidance key while the ref store is selected (`ARC_IN_REPO_STORE` unset), and any write
+  once the store is imported. Its callers: `runUserSave`, `runUserLoad`, and `runUserRenameWorkspace`
+  (`commands/user/save-load.ts` 120, 292, 250), `runUserPush`, its forced push included, and `runUserFetch`
+  (`commands/user/push-fetch.ts` 70, 157), the pull's handler (`handlers/user.ts` 1043), and `compact`
+  (`commands/user/compact.ts` 83). So notes writes, loads, and publication refuse once the store is imported. Holds;
+  they also refuse on the ref store before any import, which the note need not say.
+- **§ 6, isolation and layout.** "isolates a spawned worktree's current files and exact %s in-flight view"
+  (`integration/store/projection/materialization.test.ts` 682) asserts `active/` holds only `current` and `in-flight`,
+  `current/` exactly the item's own files plus a copy of each cohort document its path names, and `in-flight/` exactly
+  the views the `mine`, `cohort`, or `all` setting and the pins select. `readActiveLayout`
+  (`lib/store/checkout-layout.ts` 64–75) reads `layout.active`, `nested` by default; `projectOwnActive`
+  (`lib/layout/projection.ts` 47–49) places the own item and its cohort copies (line 89) in `.arc/active` when flat,
+  while in-flight views stay under `.arc/active/in-flight/<slug>` (line 44) and cohort documents in their own homes
+  (`projectCohort`). Holds.
+- **§ 6, text.** The cutover's merge rewrote `strategy-team-coordination.md` § Person-to-Person Task Handoff in both
+  copies, which now match. The lane's links stand where § 6 names them: `01_verify-and-configure.md` line 209 for the
+  lane and lines 213 and 318 for the lock, all through `[work-org-auto-merge]`; `merge-gate/README.md` line 5;
+  `setup-merge-gate.md` lines 14 and 149; and `TECHNICAL-OVERVIEW.md` line 186. The phrases stand in
+  `session-handoff.md` (`session-handoff.template.md`) line 555 and `integrate-work-unit.md` line 718.
+  `strategy-session-operations.md` holds § Remote access boundary, § USER-INBOX, and § Session State Portability in
+  both copies. Holds.
+- **§ 4, ADR-035.** It carries the cutover's amendments to item 8 (2026-11-14) and item 2 (2026-11-17).
+
+## Build progress
+
+- **Approved for the build (2026-12-01):** Phases 1–5 under deferred review; the building delegated through the agent
+  registry to gpt-6.2-sol (9:41 am CT); an atomic commit per task as the build goes, without holding them (9:41 am CT);
+  a push at each phase close (9:56 am CT). Tasks stay open until the batch is approved, then close with
+  `arc task close <ids> --commit <sha>` from the map below, which keeps `22100e17d1` out of any capture.
+- **Commits by task:** none yet.
+
 ## Writing the shipped text
 
 - Edit the package copy first, then the `.arc/` copy. `STRATEGY-INDEX.md` and `arc-config.yml` are Configurable: change
