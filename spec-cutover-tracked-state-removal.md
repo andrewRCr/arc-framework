@@ -405,7 +405,8 @@ such a key, at its tip or in its history, and one found is a design question rou
 census reads each commit's tree with Git rather than through a store listing, which skips a key the widened check
 refuses, and decodes each personal document's stored path to its key, whose last segment carries the owner's suffix
 (`<person>/<key>.<person>`, `lib/store/registry.ts`), before checking every segment. It reads only repositories that
-hold full history (`git rev-parse --is-shallow-repository`), since a shallow copy omits older commits. A
+hold full history (`git rev-parse --is-shallow-repository`), since a shallow copy omits older commits, and reads them
+with replacement refs ignored (`git --no-replace-objects`), since a local graft hides older commits too. A
 checkout still on a build from before this change can store such a key until it merges base; no store-arm writer
 places a `.internal` folder below the identity root's own, so that gap is accepted. Before the flip, though, the
 integration checkpoint's workspace arm kept its records in `<identity>/<work-unit>/.internal/`
