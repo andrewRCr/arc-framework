@@ -40,9 +40,12 @@ classification.
 
 Read the personal inbox in full with `arc inbox personal --json` — both its `Errand` section (errand-class captures)
 and its `Work Unit` section (spec-worthy captures). Each row carries its entry's `id` and `version`, which every
-later write takes. Read `arc errand queue --json` and match queue members to captures by inbox and entry ID when
-the listings provide them. If a read is refused, surface the condition and apply the reported remedy. Use the
-evidence and selectors the remedy supplies when it completes the read, or retry after repair before classifying.
+later write takes. Read `arc errand queue --json` and match queue members to captures by inbox and entry ID when the
+listings provide them. If a read is refused, surface the condition and apply the reported remedy. Use the evidence and
+selectors the remedy supplies when it completes the read, or retry after repair before classifying. Run a remedy that
+only reads, such as another listing, at once. A remedy that would write before § 3, such as replacing a malformed queue
+with `arc errand queue set`, gives the drain no authority of its own: put it in the routing plan as a separate decision
+and run it only once the Owner confirms it.
 
 A row carrying `survivor` goes to the carry step even if it is queued. Treat other matching queued captures as
 already triaged and preserve their execution disposition unless the Owner explicitly asks to revisit it.
@@ -56,8 +59,10 @@ off that member.
 
 ### 2. First-pass classification — no writes
 
-Classify each entry except queued captures and survivors handled in § 1. Reclassify a queued capture here if the
-Owner explicitly reopens it and it has no survivor home. Use the **logical model** — _entry · character · home_.
+Classify each entry except queued captures and survivors handled in § 1, and except an entry a running partial Errand
+holds: read `arc locus --json` and leave out each entry whose qualified ID, such as `personal:<id>`, a roster row's
+`origin.entry` names, since it stays with that Errand until its close. Reclassify a queued capture here if the Owner
+explicitly reopens it and it has no survivor home. Use the **logical model** — _entry · character · home_.
 This pass **makes no writes**. It produces the routing plan the interlock (§ 3) confirms. Resolve, per entry:
 
 **Method fire-point** · [route-discovered-work][route-discovered-work], for each capture:
@@ -130,15 +135,25 @@ Carry out each confirmed concern's outcome through the method's binding, with ea
 listing. A move settles its source through `arc route`. For dismissals, folds, and mints, verify the binding's removal
 result after the outcome's writes land. A `retained` removal result leaves a capture pending for another decision.
 
+Before removing the capture of a fold or a mint, run `arc check increment` over the prose this drain authored, then
+`arc save`. Moves and removals the verbs write need no increment check. After a successful save, inspect
+`arc status --json` and require a ready projection with no `files` or `copies` entries for the records the fold or mint
+edited and no unresolved ARC conflict blocks in them. Finish pending edits, apply any reported remedy, and repeat the
+check, save, and status check until it holds; only then remove the capture. On a retry, recognize a fold or mint that
+already landed and finish only its outstanding work.
+
 Split a capture by replacing it in its source list with all confirmed parts in one `arc save` before dispatching any
-part. Keep the original ID on the retained or queued residual, if any, or on one part of a split with no residual.
-Let the save stamp distinct IDs on the other parts. Re-list the source and verify the parts against the approved
-split. If the unsplit entry remains, a part differs, or a part carries `survivor`, stop before dispatching or
-carrying any part. Read any marked part's `survivor.home` to check whether the whole capture already landed.
-Bring the current evidence back to the Owner. Preserve already routed work and agree which parts are redundant
-and which still need routing. Use the persisted IDs and versions for confirmed moves and removals. If a destination
-refuses, leave its part in the source, surface the condition and apply the reported remedy. Resume from the
-remaining listed parts after the remedy completes the move or makes retry safe.
+part. Before the edit, re-list the source and match the row's ID, section, and version to the approved source; if the
+row changed after the Owner reviewed it, leave it in place and bring the current row back for a new decision. Keep the
+original ID on the retained or queued residual, if any, or on one part of a split with no residual. Let the save stamp
+distinct IDs on the other parts. Re-list the source and verify the parts against the approved split. If the unsplit
+entry remains, a part differs, or a part carries `survivor`, stop before dispatching or carrying any part. Read any
+marked part's `survivor.home` to check whether the whole capture already landed. Bring the current evidence back to the
+Owner. Preserve already routed work and agree which parts are redundant and which still need routing. Use the persisted
+IDs and versions for confirmed moves and removals. If a destination refuses, leave its part in the source, surface the
+condition and apply the reported remedy when it keeps the approved effect. A remedy that changes it, such as
+`arc reopen` for a destination now integrating or a different destination, goes back to the Owner as its own decision.
+Resume from the remaining listed parts after the remedy completes the move or makes retry safe.
 
 - **Survivor** — follow the binding's survivor check and carry to `survivor.home` through the move form. If the
   carry would narrow the work already routed, take the source and home back to the confirmation interlock.
@@ -180,8 +195,11 @@ Before dispatch, re-read `arc errand queue --json` and verify the affected entri
 the queue. Remove or update a queue reference once its confirmed change of disposition lands, including an
 interrupted change that landed before this drain and was confirmed in § 3. Drop an unverified missing reference
 only if the Owner explicitly confirms dropping it and it is still missing. Use the resulting inbox and ID if the
-entry remains queued. Write the changed queue with `arc errand queue set <file | ->`, keeping its members in order
-and appending each newly approved Errand's entry once:
+entry remains queued. Write the changed queue with `arc errand queue set <file | ->`, keeping its members in order and
+appending each newly approved Errand's entry once. Build the members from a queue read taken just before the set, never
+from an earlier snapshot, and re-read the queue after it: if a member that read held is gone without an approved
+removal, or a reference the plan dropped is back, another session changed the queue in between, so set the intended
+members again and report it:
 
 ```json
 {"schemaVersion":1,"members":[{"inbox":"personal","id":"<queued-id>"},{"inbox":"personal","id":"<new-id>"}]}
@@ -192,7 +210,8 @@ Continue to dispatch when `set` or the remedy completes the queue update. When t
 retry the refused step. The setter replaces the whole queue in one write.
 
 For each **execute-now** atomic, hand off to the [`run-errand`][run-errand] lifecycle — the drain never executes
-atomic work itself. The atomic's entry is the Errand's **origin**: pass `personal:<id>` to `run-errand` as its
+atomic work itself. The atomic's entry is the Errand's **origin**: pass the confirmed member's qualified selector
+unchanged, `personal:<id>` or, for one repaired into the project inbox, `project:<id>`, to `run-errand` as its
 `--from-inbox` selector when the read supplied an ID. If a remedy supplied the queue, match its resulting offer to
 the confirmed atomic and use the offer's origin selector. Two explicit paths, the user's choice by context budget:
 
@@ -201,8 +220,8 @@ the confirmed atomic and use the offer's origin selector. Two explicit paths, th
   `allocation.checkoutPath` returned by `arc errand open`. Under partial protection, use the free primary checkout
   and run directly on base. Under full protection, use the branch in the returned `identity`. Follow `run-errand` for
   checkout restoration after each Errand.
-- **Fresh session** — leave the execute-now atomics queued and resume each via `arc-session --errand` later; the
-  drain still closes (§ 6) with those entries triaged-but-pending.
+- **Fresh session** — leave the execute-now atomics queued and resume each via `arc-session --errand --next` later,
+  which opens the queue's head; the drain still closes (§ 6) with those entries triaged-but-pending.
 
 **The drain does not wait on an Errand.** Under full protection an Errand's start moves its entry out of the personal
 inbox into the Errand's description and off the queue. Abandon returns the entry to an inbox unless another open
@@ -210,14 +229,14 @@ Errand holds it. Under partial protection the entry stays in the inbox until the
 
 ### 6. Confirm the drain is complete
 
-The drain **closes on dispositions, not on an empty inbox.** Verify every entry has a terminal disposition —
-**routed** (moved by `arc route`, a deferred atomic to the project inbox included), **dismissed** (removed),
-**retained** (`_Hold:_`, entry stays), or **queued** (on the Errand queue until its Errand starts; a partial Errand's
-entry stays until its close). No entry is left **un-triaged**. The entries that remain are only the retained and
-queued ones; the queued ones' tail is owned by `run-errand`, not the drain. Report what routed where, which messages
-went to which sessions, which entries were retained, and which Errands are queued or in flight. Surface the project
-inbox's aging as an advisory while it holds entries — reminder nudges for personal captures and in-flight-errand
-staleness belong to session-init orientation, not the drain.
+The drain **closes on dispositions, not on an empty inbox.** Verify every entry has a terminal disposition — **routed**
+(moved by `arc route`, a deferred atomic to the project inbox included), **dismissed** (removed), **retained**
+(`_Hold:_`, entry stays), **queued** (on the Errand queue until its Errand starts), or **in flight** (a running partial
+Errand's origin in `arc locus --json`, staying until its close). No entry is left **un-triaged**. The entries that
+remain are only the retained, queued, and in-flight ones; the queued and in-flight ones' tail is owned by `run-errand`,
+not the drain. Report what routed where, which messages went to which sessions, which entries were retained, and which
+Errands are queued or in flight. Surface the project inbox's aging as an advisory while it holds entries — reminder
+nudges for personal captures and in-flight-errand staleness belong to session-init orientation, not the drain.
 
 ---
 
