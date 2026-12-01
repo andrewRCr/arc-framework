@@ -34,3 +34,21 @@
   sweep, or leave the established compound. Held during work-routing-discipline (Auto-Merge Lane work — decided to
   keep "housekeep drain" for consistency then). Low priority; a vocabulary/doc-convention sweep, dual-copy.
 
+### `[ ]` **Italic conventions: narrative-preamble blockquotes + underscore-over-asterisk emphasis**
+- _Created:_ `2026-12-01`
+- _Id:_ `367c9188`
+- _Routed from:_ 7aac8ba0-bfb2-4124-a5ba-7b9981c8597f § Inbound
+
+- _Concern:_ two italic-style conventions that fit the broadened naming-conventions scope. (1)
+  **Narrative-preamble blockquotes** — italicize only the file-top narrative preamble (first blockquote before any
+  `##`, plain prose, no list items / GFM directive / bold-field markers); the other three blockquote shapes (GFM
+  callouts, structured field blocks, requirement notes) stay non-italic. Doubles the "meta-commentary, not
+  content" signal in raw markdown. (2) **Underscore over asterisk emphasis** — standardize ARC on `_text_` over
+  `*text*` repo-wide and enforce it; both render identically so mixed source is noise, and underscore is already
+  ARC's dominant convention. Enforcement candidate: a heal-on-touch pre-commit hook rewriting `*…*` emphasis runs
+  → `_…_` on staged files (single-asterisk emphasis only — never `**bold**`, list markers, or code/glob
+  asterisks), so migration is incremental rather than one risky repo-wide sweep. Codification home:
+  DEV-RULES.PROJECT § Documentation Standards § Markdown quality (explicit paragraph preferred over by-example).
+  Quick-tier per the atomic-tier infra-edit smell flag (multi-file sweep touching `.arc/system/` +
+  `.arc/reference/`).
+
