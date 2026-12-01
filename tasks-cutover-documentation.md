@@ -409,18 +409,18 @@ _Exit criterion:_ At the final head, both parts of the inventory leave no unexpl
 has its record or its reason, no tracked citation names check-doc text that was removed or moved, every heading shipped
 text points at exists, and both totals match the recipe.
 
-### `[ ]` **5.1 The storage check-doc cut and Principle 4 moved — § 7**
+### `[x]` **5.1 The storage check-doc cut and Principle 4 moved — § 7**
 
 - _Goal:_ `strategy-storage-evolution.md` keeps only what still points forward, the Self-Check and Principles 5–14
   reworded to what the store is, under their numbers, and Principle 4 holds in `strategy-pm-composition-evolution.md`
   § Interim Boundaries.
 
-    - `[ ]` **5.1.a Cut and reword the check-doc**
+    - `[x]` **5.1.a Cut and reword the check-doc**
         - The Self-Check and Principles 5–14 keep their headings and numbers and say what the store holds now and what
           each still guards; the rest, the rename notice, and the old Relationship entries are gone. The header, scope,
           and `STRATEGY-INDEX.md` row name the three pieces of open work it retires on.
 
-    - `[ ]` **5.1.b Move Principle 4**
+    - `[x]` **5.1.b Move Principle 4**
         - One bullet in § Interim Boundaries keeps integration read-side or in the PM pipeline and the store's authority
           over every work-unit artifact, and takes in the bullet on provider data it covered.
 
