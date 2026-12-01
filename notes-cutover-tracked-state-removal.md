@@ -88,6 +88,34 @@
       the test reruns the refused command (§ 2.7, task 2.1.b); the census reads only repositories holding full history
       (§ 2.9, task 1.1.c); § 2.1's `arc activate --task` row no longer names workflow text already without the
       option.
+    - At its second fix check: the census reads history with replacement refs ignored (`git --no-replace-objects`),
+      since a local graft hides older commits from a repository that reports full history (§ 2.9, task 1.1.c). The
+      live-branch steps drew material findings at the pass and at both fix checks, so the loop ended there,
+      `re-entered`, and the steps returned to create-spec.
+- That review loop: pass 1 of 2 with two fix-check rounds, recorded as the `task-generation` pass 1 with stop reason
+  `re-entered` (Owner, 2:53 pm CT). Its kept prompts and reports are in the work unit's scratch `adversarial-review/`
+  folder, and the pass log in its scratch `ADVERSARIAL-PASSES.md`. Its findings, not its folds, enter the next loop's
+  first pass as context.
+- Spec changes at the return to create-spec over § 2.7's recovery (Owner, 2026-12-01, 2:53 pm and 3:36 pm CT):
+    - Who meets the refusal: no branch of this repository tracks state in the clones checked, and the one clone not
+      checked is to be deleted (Owner, 2:57 pm CT); the projects that do (CineXplorer, `arc-portfolio`, `bookstore-app`,
+      and a TaskFocus branch) predate the store; the two read, CineXplorer and `arc-portfolio`, carry ARC from before
+      its command-line tool, and they migrate by hand. The arm for a base that still tracks state now names that hand
+      migration, since no build they have could run the import. In a scratch legacy repository, `arc init` met the same
+      refusal while the move of `.arc/` to `.arc-legacy/` was staged and succeeded once it was committed, so the remedy
+      says to commit the move first; the refusal's opening line said the store "has been imported" there, after a fresh
+      install, and now says only whether a store is present.
+    - The live-branch steps are stated as four guarantees, each run in a disposable clone from the last pre-flip `main`
+      and in a scratch legacy repository migrated by hand: copy the state roots and staged versions out before any Git
+      command that changes the index, working tree, or `HEAD`; list committed changes from history; with pending work
+      committed (a merge refuses over staged changes, and `git commit -- <roots>` aborts on a root `HEAD` does not
+      track), remove and commit, then merge the host branch and the base, deleting only unmerged paths under the roots
+      (the hand-migrated base reported a rename/delete at each moved path, whose file stays); then `arc sync` where no
+      store is present, and rerun, where `arc status` succeeded. A branch's edit to a tracked legacy file outside the
+      roots, such as its `.arc/user/` working memory, follows the move into `.arc-legacy/` as an ordinary merge.
+    - The binding step and its test case left the steps: the unbound refusal names its own remedy and has its own test
+      (`store-unbound-entry.test.ts`), and no checkout that meets this refusal has a stored work unit to bind. Criterion
+      9 covers the refusal.
 
 ## Census before task generation
 
