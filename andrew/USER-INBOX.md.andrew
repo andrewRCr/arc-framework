@@ -3685,3 +3685,19 @@
 
 - _Captured during:_ `naming-conventions`' draft-design, 2026-12-01; placed by `project-manager.ARC`.
 
+### `[ ]` **Install the park, promote and reopen lifecycle workflows, or stop linking to them**
+- _WU_Target:_ `adopter-install-authority`
+- _Created:_ `2026-12-01`
+- _Id:_ `277c8de7`
+
+- _Observation:_ at `c2d3569eb3`, `park-work-unit.md`, `promote-work-unit.md` and `reopen-work-unit.md` ship under
+  `packages/arc-framework/arc/system/workflows/arc/work-unit-lifecycle/` but have no entry in `init-recipe.json`, so
+  `arc init` never installs them, while installed workflows link to them (`integrate-work-unit.md` links
+  `reopen-work-unit.md`). No check fires. Found by `naming-conventions`' design review, which renames these files
+  without adding entries so its sweep leaves what ARC installs unchanged.
+
+- _Approach:_ decide whether each ships (add its recipe entry) or not (drop the links); the install-set derivation or
+  its missing-disposition check would catch the next one.
+
+- _Captured during:_ `naming-conventions` draft-design, design review pass 1.
+
