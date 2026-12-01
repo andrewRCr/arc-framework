@@ -615,8 +615,8 @@ Concurrent scheduling does not assign the orthogonal responsibilities or AND-con
 
 Context provisioning gives the pass enough design-grounded material to attack the artifact while preserving the
 fresh-read property. It is a prescribed first-read path set, not a prose dump of the primary's understanding. The
-mechanism assumes the reviewer can inspect repository files directly; when that is unavailable, use the
-subagent-unavailable degrade path from [DEV-RULES.ARC § Sub-agent scope][sub-agent-scope].
+mechanism assumes the reviewer can inspect repository files directly; when that is unavailable, use the degrade path
+from [DEV-RULES.ARC § Sub-agent scope][sub-agent-scope].
 
 **`artifacts` — stage-keyed set.** Each fire-point supplies the artifact under audit plus the upstream chain that
 defines correctness for that stage:

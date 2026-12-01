@@ -139,7 +139,7 @@ A separate session or manual fresh-session pass takes its runner by the same fac
 
 The fix check always requires independence. An `author` or `separation-failure` report does not count: the Owner
 reruns it or skips it with a note, never the author alone. An `independent` report that names loaded session files
-counts, and the Owner may still require a rerun. Where subagents are unavailable, follow
+counts, and the Owner may still require a rerun. Where no fresh context can run, follow
 [DEV-RULES.ARC § Sub-agent scope][sub-agent-scope]; the stage's own grounding still runs.
 
 ---

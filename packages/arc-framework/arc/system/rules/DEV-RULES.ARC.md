@@ -267,8 +267,8 @@ delegates: the human's formative involvement in changes, and judgment staying wi
   delegates, under any mode.
 
 **Execution relaxations.** A relaxation may cover one change, a work unit, or the whole project. One that outlasts a
-single change names the kinds of work it covers and when it ends, and is written in a tracked file so it survives a
-handoff: the work unit's notes, or `DEV-RULES.PROJECT` for a project-wide one. It is never assumed or self-granted.
+single change names the kinds of work it covers and when it ends, and is written where it survives a handoff: the work
+unit's notes, or `DEV-RULES.PROJECT` for a project-wide one. It is never assumed or self-granted.
 Under any relaxation the primary reviews the delegated diff against the task and spec, runs the checks and tests
 itself, and keeps the gates and the commit; the builder's report is never evidence.
 
