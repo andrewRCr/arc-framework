@@ -172,35 +172,45 @@ _Design decisions:_ `notes-cutover-tracked-state-removal.md` § Removal rules, �
           merge (`9d5c680661^1..9d5c680661`) for what it landed outside its folder.
         - The tracked-state refusal (`trackedStateRefusal`, `lib/store/selection.ts`) sends a live branch other than
           `main` to the window's `compare --branch` step and its checkout steps, which read the window's hold
-          (`readWindowHold`) that its close removed. The route for a stale `main` stays; the opening line says whether
-          the repository holds a store, not that one was imported, since a fresh `arc init` writes the same registry
-          ref; and the live-branch steps become ones that meet § 2.7's four guarantees, in order, as commands that run
-          in a POSIX shell and Git Bash without GNU-only options:
-            - Copy each state root present on disk to a folder outside the repository (`tar -cf`, say), and save the
-              staged versions (`git diff --cached -- <state roots>`), before any Git command that changes the index,
-              the working tree, or `HEAD`.
-            - Show how to list the branch's own committed state changes since its merge base with `origin/main`, and
-              those the host branch holds that the local one lacks (`git diff <merge-base> <tip> -- <state roots>`).
-            - With pending work committed, since `git merge` refuses over staged changes, remove tracked state
-              (`git rm -r -f --ignore-unmatch -- <state roots>`) and every file left in the roots, then commit with no
-              pathspec: `git commit -- <state roots>` aborts on a root `HEAD` does not track.
-            - Merge the host branch, then `origin/main`. Resolve each unmerged path under the state roots by deleting
-              it, and every other conflict as an ordinary one: where a hand migration moved state files out of the
-              roots, Git reports a rename/delete at the moved path, and the base's file stays.
-            - Acquire the store with `arc sync` where the checkout holds none, run the refused command again and
-              follow the remedy any further refusal names, and carry the wanted changes from the copy and history into
-              the store's records.
-        - In `integration/store-selection-tracked-state.test.ts`, the remedy cases follow the new text, and two cases
-          run the live-branch steps as the text gives them, each with no `refs/arc-window/` refs:
-            - a branch holding an edit the assume-unchanged flag hides, one the skip-worktree flag hides, a staged edit
-              that differs from the working tree, an untracked and an ignored file under the roots, a host-only commit
-              on a state path, work outside the roots, and no local store, after which the copy holds every edit,
-              `HEAD` tracks no state, the host and base branches are merged, the work outside the roots is intact,
-              and the refused command, `arc status`, succeeds;
-            - a branch of a project migrated by hand, whose base moved `.arc/` to `.arc-legacy/`, committed the move,
-              and ran `arc init`, with edits to several state files and one state file the branch added, after which
-              every moved file stays at its new path, the copy holds the branch's edits and its added file, and
-              `arc status` succeeds.
+          (`readWindowHold`) that its close removed. Its opening line says whether the repository holds a store, not
+          that one was imported, since a fresh `arc init` writes the same registry ref, and it keeps its instructions to
+          run from the top level and clear `GIT_ICASE_PATHSPECS`. For the base branch and any other live branch, the
+          steps meet § 2.7's guarantee, changing nothing in the refused checkout and publishing nothing, in order, as
+          commands that run in a POSIX shell and Git Bash without GNU-only options, with the base written as a `<base>`
+          placeholder the user fills in, usually `main`:
+            - After `git fetch`, pin the local tip, the host tip (`@{upstream}`, where it resolves), and `origin/<base>`
+              with a branch each; a branch with no upstream skips the host merge.
+            - `git worktree add -b <new branch> <path> <local tip>`, or at the base's tip for the base branch, which
+              merges nothing. In it, merge the host tip; remove tracked state
+              (`git rm -r -q --ignore-unmatch -- <state roots>`) and commit; then merge the base, deleting each unmerged
+              path under the state roots and, where the base holds `.arc-legacy/`, taking the base's `.arc/` and
+              `.arc-legacy/` (checking out the base's version of each conflicted path there and removing any path the
+              base does not track).
+            - Check that `git ls-tree -r HEAD -- <state roots>` lists nothing, that `git merge-base --is-ancestor`
+              holds for each pinned tip, and, where the base holds `.arc-legacy/`, that
+              `git diff --quiet <base tip> HEAD -- .arc .arc-legacy` passes; on a failure, remove the worktree and its
+              branch and start again.
+            - Where the clone holds no store, run `arc status --fetch --skip-projection`. Run the refused command in the
+              new worktree, following the remedy any further refusal names; carry the wanted changes into the store from
+              history (`git log -p <base tip>..<local tip>` and `<local tip>..<host tip>`, over the state roots and
+              `.arc/user/`) and from the refused checkout's files; publish the branch only as a separate decision; and
+              retire the refused checkout once nothing in it is wanted.
+        - In `integration/store-selection-tracked-state.test.ts`, the remedy cases follow the new text, and three cases
+          follow the steps as the refusal prints them, with the placeholders filled and no `refs/arc-window/` refs
+          (§ 2.7's tests):
+            - a live branch of a project migrated by hand, in a clone with no store, whose base moved `.arc/` to
+              `.arc-legacy/`, committed the move, and ran `arc init`; the branch edits several state files and adds
+              one, and a host-only commit adds a state file and tracks a file at a path the refused checkout ignores.
+              The refused checkout holds an edit the assume-unchanged flag hides, one the skip-worktree flag hides, a
+              staged edit that differs from the working tree, an untracked and an ignored file under the roots, a
+              personal file under `.arc/user/`, and a pending edit outside the roots. After the steps, the refused
+              checkout's files, ignored ones included, and its index are byte for byte as they were, no remote ref
+              moved, and in the new worktree `HEAD` tracks no state, both tips are ancestors, `.arc/` and
+              `.arc-legacy/` match the base's, and the refused command, `arc status`, succeeds;
+            - the same branch with a squash merge configured for it (`branch.<name>.mergeoptions`), where the ancestry
+              check reports the host tip missing;
+            - a base checkout behind its update, holding an edit the skip-worktree flag hides and an ignored file under
+              the roots, which stays unchanged while `arc status` succeeds in the new worktree.
         - What stays, while the notes commands are registered (§ 2.8): the sealing guard's call in `runUserLoad`
           (`commands/user/save-load.ts`), which refuses as `store.notes-retired` on the default backend and through the
           imported-store registry under the in-repo override (`lib/store/store-imported.ts`), with its cases in
@@ -272,11 +282,14 @@ _Design decisions:_ `notes-cutover-tracked-state-removal.md` § Removal rules, �
     - The two constants `lib/store/ref/migrate-layout-build.ts` imports from the transform, with its exclusion of
       the import's transient refs.
     - The remedy that meets a checkout whose base branch still tracks state (`trackedStateRefusal`,
-      `lib/store/selection.ts`) names the hand migration (move `.arc/` aside and commit the move, since `arc init`
-      meets the same refusal until it is committed; install ARC fresh with `arc init`; and carry the wanted state
-      across) and neither the import nor the build that wrote that state (§ 2.7). Its case in
-      `integration/store-selection-tracked-state.test.ts` follows the remedy to `arc init` and then `arc status`, which
-      succeed.
+      `lib/store/selection.ts`) names the hand migration, run on the base branch (move the personal files under
+      `.arc/user/` out of the repository, since moving `.arc/` takes them to a path no ignore rule covers; move `.arc/`
+      aside and commit the move, since `arc init` meets the same refusal until it is committed; install ARC fresh with
+      `arc init`; and carry the wanted state across), and neither the import nor the build that wrote that state
+      (§ 2.7). Its check of whether the base still tracks state lists `origin/<base>`, with the `<base>` placeholder.
+      Its case in `integration/store-selection-tracked-state.test.ts` follows the remedy on the base branch, which
+      holds a personal file under `.arc/user/`: the move's commit holds no personal file, and `arc init` and then
+      `arc status` succeed.
     - Help text that names the import: `arc errand close`'s description in `cli.ts` ("Import moves a unique title
       match from the inbox into the Errand description"). The help summary and `QUICK-REFERENCE`, in both copies,
       already name no import, and `integration/command-surface-documentation.test.ts`'s check that no shipped example
@@ -1112,8 +1125,10 @@ where § 1 exempts it; and § 2.10's leftovers are gone from each of the owner's
         5.6).
 
 - `[ ]` The tracked-state refusal names the hand migration, not the import, where the base branch still tracks state,
-        and on any other live branch gives steps that need none of the window's tooling; its tests pass, the refused
-        command succeeding after those steps on a branch with no `refs/arc-window/` refs among them (tasks 2.1 and 2.2).
+        with the personal files moved out of the repository first; on the base branch and any other live branch, its
+        steps need none of the window's tooling, change nothing in the refused checkout, and publish nothing. Its tests
+        pass, the refused command succeeding in the new worktree on a branch with no `refs/arc-window/` refs among them
+        (tasks 2.1 and 2.2).
 
 - `[ ]` All quality gates pass: the build, both type checks, the unit, integration, and E2E tiers, the content tier,
         and the link audit.
