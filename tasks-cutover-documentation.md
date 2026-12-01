@@ -127,6 +127,7 @@ _Design decisions:_ The rules every rewrite follows are in `notes-cutover-docume
 - _Goal:_ `strategy-work-organization.md` describes work items whose lifecycle, identity, placement, and archive live in
   the store, with planning needing no branch and activation establishing the work branch, and points to
   `strategy-state-storage.md` for the model.
+    - _Amended in:_ 3.R (A1)
 
     - `[ ]` **3.1.a Branches and planning**
         - § Planning and activation (formerly § Planning branches: `plan/<name>`) gives the spawned, `--here`, and
@@ -165,6 +166,7 @@ _Design decisions:_ The rules every rewrite follows are in `notes-cutover-docume
 - _Goal:_ No in-scope text describes or links to the auto-merge lane, and the draft-state lock's model lives in
   `strategy-integration.md` beside § Terminal Integration Authority, with each link to it resolving whether or not the
   merge-gate recipe remains.
+    - _Amended in:_ 3.R (A1)
 
     - `[ ]` **3.2.a Move the lock's model and the links into the lane, in both copies, each where its file remains**
         - `strategy-integration.md` § Draft-State Merge Lock, after § Terminal Integration Authority, states the lock from
@@ -184,6 +186,7 @@ _Design decisions:_ The rules every rewrite follows are in `notes-cutover-docume
 
 - _Goal:_ `strategy-concurrent-work.md` describes concurrent work over the store, keeping the append-only rule without
   its notes rationale, and `strategy-integration.md`'s hand-back after the merge starts at delivery closeout.
+    - _Amended in:_ 3.R (A1)
 
     - `[ ]` **3.3.a The concurrent-work strategy**
         - Worktrees, checkout provisioning, cross-machine resume, async merge (archive before the merge under
@@ -202,6 +205,7 @@ _Design decisions:_ The rules every rewrite follows are in `notes-cutover-docume
 - _Goal:_ `strategy-session-operations.md` describes session state as the store keeps it, saved and synced by the
   shipped verbs, and keeps § Session State Portability, § Remote access boundary, and § USER-INBOX, which shipped text
   points at.
+    - _Amended in:_ 3.R (A1)
 
     - `[ ]` **3.4.a Loading and probes**
         - § Context Loading Model loads the projected meta and the task list by cursor; § Probe pattern names the shipped
@@ -227,6 +231,7 @@ _Design decisions:_ The rules every rewrite follows are in `notes-cutover-docume
   placement is projected, needing no external tracker for a live backlog, and `strategy-team-coordination.md` describes
   ownership, session state, and a sibling's planning state as the store holds them; both point to
   `strategy-state-storage.md`.
+    - _Amended in:_ 3.R (A1)
 
     - `[ ]` **3.5.a The planning-module strategy**
         - The inboxes, backlog stubs, promotion, and cohort placement are stored records whose directories are projected;
@@ -251,6 +256,7 @@ _Design decisions:_ The rules every rewrite follows are in `notes-cutover-docume
           `strategy-workflow-authoring.md` describe stored task lists, metas, and drafts, detached planning, the store's
           sync, and the wrapper's refusal of every off-branch amend (`handlers/release/commit.ts`); the pinned
           assertions hold unchanged.
+        - _Amended in:_ 3.R (A1)
 
     - `[ ]` **3.6.b `TECHNICAL-OVERVIEW.md` and the root `README.md`**
         - § Cross-Machine User State names the identity's ref, its projection, `arc save`, and `arc sync`, with handoff
@@ -277,6 +283,31 @@ _Design decisions:_ The rules every rewrite follows are in `notes-cutover-docume
   personal context lives in `.arc/user/<identity>/`, is stored rather than carried by commits, and that `arc sync`
   publishes and fetches it only when a state remote is designated, as the store's push publishes nothing without one
   (`lib/store/ref/push.ts`). The unit and ref-backed e2e cases assert each; the in-repo paragraph and its cases stay.
+
+### `[ ]` **3.R The passages the inventory re-run found — § 1, § 6**
+
+- _Goal:_ The eight rewritten passages the segment's inventory re-run found false read true of the code (A1).
+
+    - `[ ]` **3.R.a The work-organization strategy**
+        - A spawned worktree starts from base or, when materialized with one, its work unit's branch; teardown returns
+          the checkout to base only for a work branch ARC created; Ready includes unowned work; and the archive path
+          names a work unit's quarter and sequence and an archived Errand description's quarter alone.
+
+    - `[ ]` **3.R.b The concurrent-work strategy**
+        - In-place teardown returns the primary to base for a work branch ARC created and leaves an adopted branch for
+          its owner.
+
+    - `[ ]` **3.R.c The session-operations strategy**
+        - `arc archive` runs before the merge under `archive.cadence: with-integration` and after landing under `manual`.
+
+    - `[ ]` **3.R.d The planning-module strategy**
+        - A spawned start plans detached at base and an in-place start on the checkout's current HEAD.
+
+    - `[ ]` **3.R.e The configurability strategy**
+        - The session-entry settings list only the per-developer keys the resolver reads.
+
+    - `[ ]` **3.R.f The storage analysis's lane citation**
+        - Its citation of § Auto-Merge Lane names the strategy at `c2d3569eb3`, its words unchanged.
 
 ## **Phase 4:** The ADR records
 
