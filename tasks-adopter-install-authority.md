@@ -123,8 +123,8 @@ shipped text that matches them.
     - Drop the leftover `layer` values from this repository's `.arc/system/.internal/manifest.json`.
     - Build `test-first` (one behavior at a time):
         - `validateManifest` accepts an entry carrying a leftover `layer`
-        - plan and apply produce entries without `layer`, including a legacy entry carried forward as Scaffolded and
-          one kept by a conflicted merge
+        - the additions and merges the plan builds, and every entry apply writes, carry no `layer`, including a legacy
+          entry carried forward as Scaffolded and one kept by a conflicted merge
         - `buildManifestFiles` writes entries without `layer`
 
 ### `[ ]` **2.2 Derive hook install mode from its path — D2**
@@ -301,8 +301,7 @@ _Mode:_ `slice` — closes on a declared commit-gate check that refuses each def
 
 _Exit criterion:_ The declared check passes with zero diagnostics over every derived configuration, refuses each defect
 class and then passes once its remedy is applied, is selected when one of its declared inputs changes or the gate widens
-selection and not on a change only other checks' inputs cover, and costs about one configuration's audit as a cold
-process.
+selection and otherwise not, and costs about one configuration's audit as a cold process.
 
 ### `[ ]` **4.1 Coverage check over the tracked listing — D4, D9**
 
@@ -345,7 +344,8 @@ process.
       selects, recognized as `renderConditionals` recognizes them; a file installed verbatim carries any directive as
       text. A `select` prompt's values are its `options`, a `confirm` prompt's are `true` and `false`, keyed by its
       `config_key`; take the cross product. Answers outside it are fixed: a fixed `project_name`, whose free text is the
-      project's own and outside the closure guarantee, and `tools`.
+      project's own and outside the closure guarantee, and `tools`. The fixed name stands for every name because Task
+      4.4 refuses a token in a link target.
     - The CLI never reads the table's prompts, so a parity test holds them to the answers it accepts. It enumerates
       every `ProjectManagementModeSchema.options` value (`commands/init-input.ts`) with each `teamMode` value through
       `buildConfigMap`; the table's `select` and `confirm` prompts name exactly the keys it sets other than `tools`, and
@@ -388,8 +388,11 @@ process.
       `arc/system/.internal/scripts/validate-links.sh` sanitizes it, extracting inline links, definitions, and full
       references with the hook's patterns; existence accepts a file or a directory holding one.
     - A full reference's label holding a regular-expression metacharacter is refused, since the hook inserts the label
-      unescaped into `grep -qiE`; any other label is matched against the file's definitions as literal text with only
-      ASCII letters folded, as `grep -i` folds them in every locale.
+      unescaped into `grep -qiE`; any other label must equal its definition's label byte for byte, since the hook's case
+      folding depends on its locale (a Turkish locale does not pair `I` with `i`) while identical text matches in every
+      locale.
+    - Tokens in link targets: a `{{TOKEN}}` placeholder inside a link, image, or definition target in a package
+      Markdown source is refused, so a token value never decides where a package link points.
     - Same-file anchors: each target that is only a `#fragment` in an audited output, which `auditLinks` and the hook
       both skip, is checked against that output's heading anchors (`headingAnchors`, `src/scripts/audit-links.ts`),
       taking targets from both the Markdown parse's links, images, and definitions and this pass's extraction. An empty
@@ -401,7 +404,9 @@ process.
         - an undefined reference left by an `arc:if` block is refused, including one whose link text carries inline
           markup
         - a reference label holding `(` is refused with its rename remedy, even with a matching definition
-        - a label differing from its definition only by a non-ASCII letter's case is refused
+        - a label differing from its definition only by case (`[Install]` against `[install]:`) is refused with its
+          remedy, and passes once written as the definition is
+        - a `{{PROJECT_NAME}}` token inside a link target is refused with its remedy
         - a same-file link whose heading an `arc:if` block removes is refused, including one whose link text spans a
           line; one whose heading stays passes, as does a bare `#` definition
         - a link to an installed directory passes both this pass and `auditLinks`
@@ -443,7 +448,7 @@ process.
 ### `[ ]` **4.7 Declare the check at the commit gate — D6**
 
 - _Goal:_ The commit gate runs the check whenever the package tree, the claims table, or CLI source changes, or the gate
-  widens selection, and not on a change only other checks' inputs cover.
+  widens selection, and otherwise not.
 
     - Run the command over the head first and fix any remaining diagnostic at its source by its remedy.
     - Declare it in `.arc/system/arc-checks.yml` at `gate: commit` with `reads_index: true` and `inputs` of
@@ -455,7 +460,8 @@ process.
 ### `[ ]` **4.8 Gate the commit on a closed install** — validate exit criterion at segment scope
 
 - _Goal:_ The exit criterion holds through `arc check`, including selection on a change to its inputs and on a
-  global-input change, no selection on a change only another check's inputs cover, and the measured cold cost.
+  global-input change, no selection on a change another check's inputs cover when no widening trigger fires, and the
+  measured cold cost.
 
 ## **Phase 5:** Reclassification guard
 
@@ -479,8 +485,10 @@ changed so it plans, behaves the same.
       `pristine_hash`; an entry with no hash is held.
     - A held file plans under its recorded class: a Configurable merge, or a Scaffolded skip. An unedited file plans
       under its claimed class; under Configurable its merge carries the copy as its baseline.
+    - `reclassified` lists only files planned under a class other than the recorded one; held files go to a held list
+      the reports print instead.
     - Build `test-first` (one behavior at a time):
-        - each raise direction holds an edited file under its recorded class
+        - each raise direction holds an edited file under its recorded class, listed as held and not as reclassified
         - each raise direction plans an unedited file under its claimed class
         - a copy differing only by CRLF counts as unedited
         - an entry with no `pristine_hash` is held, as is a raised file missing from disk
@@ -493,10 +501,8 @@ changed so it plans, behaves the same.
 
     - `buildEntry` takes the planned class instead of re-deriving it from the claim.
     - An unedited file raised to Configurable goes through the existing merge path: base and current match, so
-      `mergeFileContents` returns the new render, which is written, hashed, and stored as the baseline; an edit made
-      after planning survives the merge. Under Framework the ordinary overwrite does this, after re-checking the copy
-      just before writing: a copy whose CRLF-normalized hash no longer matches `pristine_hash` is held under its
-      recorded class and returned for the report like a planned hold.
+      `mergeFileContents` returns the new render, which is written, hashed, and stored as the baseline. Under
+      Framework the ordinary overwrite does this.
     - Build `test-first` (one behavior at a time):
         - a held Scaffolded file is carried forward as Scaffolded with its class and hash unchanged
         - a held Configurable merge records Configurable and refreshes `pristine_hash`; a conflicted one keeps the old
@@ -504,7 +510,6 @@ changed so it plans, behaves the same.
         - an unedited file raised to Configurable ends with the new bytes, a matching `pristine_hash`, and the new
           render in the pristine store
         - an unedited file raised to Framework is overwritten with a matching `pristine_hash`
-        - a file raised to Framework whose copy changes between planning and the write is held, not overwritten
 
 ### `[ ]` **5.3 Read raised copies in update and reconfigure and report held files — D8**
 
@@ -517,7 +522,12 @@ changed so it plans, behaves the same.
       applied.
     - A held Scaffolded file is never a merge, so `resolveMissingBaselines` never refuses it; a takeover is a merge
       with its baseline, so the write preflight (`refuseUnsafePlanWrites`) covers it as it covers every merge.
-    - The reports name each held file with its recorded and claimed classes and the migration remedy.
+    - `arc update` writes straight after planning. `runReconfigure` can wait on its removal prompt in between, so after
+      the prompt it reads the raised files' copies again and refuses when any differs from the copy its plan used,
+      naming the files and the remedy of running it again.
+    - The reports name each held file with its recorded and claimed classes and the migration remedy, and their
+      "File classification changed" list (`buildUpdateSummary`, `commands/update.ts`) names only the plan's
+      `reclassified` files.
     - Build `test-first` (one behavior at a time):
         - an edited Scaffolded file raised to Configurable is held and reported, with no `manifest.baseline-missing`
           refusal and no pristine store
@@ -525,6 +535,8 @@ changed so it plans, behaves the same.
           between them committed and its recorded class asserted after each
         - `arc init --reconfigure`, with a setting changed so it reaches planning, holds and reports as `arc update`
           does
+        - a raised copy changed while `arc init --reconfigure` waits on its removal prompt refuses the run, naming the
+          file, and running it again plans from the changed copy
 
 ### `[ ]` **5.4 Hold and take over through real updates** — validate exit criterion at segment scope
 
@@ -551,9 +563,9 @@ and the printed manifest entry is added, while a new file of another kind is ref
     - `[ ]` **6.1.a Derived-configuration block**
         - "fresh membership across recipe arms" iterates Task 4.2's derived configurations — three, where it runs six;
           each install asserts the tree `listFiles` lists, its paths normalized to POSIX before filtering and without
-          per-user directories and install state (the manifest and the pristine store; the fixture writes no editor
-          schemas), equals the resolved set, and each installed Markdown output is byte-identical to Task 4.3's render
-          from the same answers.
+          per-user directories and the installer's generated state (the manifest, the pristine store, and the editor
+          schemas under `system/.internal/schemas/`, which the fixture does not write), equals the resolved set, and
+          each installed Markdown output is byte-identical to Task 4.3's render from the same answers.
 
     - `[ ]` **6.1.b Retire what the block subsumes**
         - The default block's per-file "installs X" tests retire; its per-user seed test gains the byte comparison
@@ -637,8 +649,8 @@ and the printed manifest entry is added, while a new file of another kind is ref
   is added; another kind of new file is refused with the hand-placed-copy remedy; the alignment test prints a missing
   manifest entry; the `format:tables` assertion passes with every missing copy added.
 - `[ ]` The commit-gate check declares the § 6.1 inputs, is selected when one changes or the gate widens selection and
-  not on a change only other checks' inputs cover, refuses a partially staged change to its own source, and as a cold
-  process over every derived configuration costs about one configuration's audit.
+  otherwise not, refuses a partially staged change to its own source, and as a cold process over every derived
+  configuration costs about one configuration's audit.
 - `[ ]` `run-shellcheck.sh` lives at `packages/arc-framework/scripts/run-shellcheck.sh`, its `.arc/` copy is gone, and
   `lint:sh` passes from the new path.
 - `[ ]` All quality gates pass (tests, linting, type checking)
