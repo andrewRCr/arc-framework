@@ -441,4 +441,5 @@ None. What the landed head changes is settled by § 9, and a marked sentence tha
 
 ## Amendments
 
-[none]
+- **A1** — 2026-12-01 — task: eight rewritten passages the inventory re-run found false read true. _Supersedes:_ none.
+  _Trigger:_ 5.5 segment. _Work:_ 3.R. _Revalidated:_ pending → 5.5.
