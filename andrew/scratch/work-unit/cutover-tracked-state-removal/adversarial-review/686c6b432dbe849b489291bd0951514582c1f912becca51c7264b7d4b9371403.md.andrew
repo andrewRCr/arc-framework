@@ -1,0 +1,180 @@
+findings:
+  - title: The recovery worktree inherits sparse checkout
+    severity: critical
+    locus: Spec § 2.7 step 2 and task 2.1.b
+    evidence: >-
+      On Git 2.55.0, the exact `git worktree add -b` command in task 2.1.b inherited a cone containing only `src/`.
+      The prescribed `git rm -r -q --ignore-unmatch` exited 0 and left `S .arc/active/a` in the index.
+      Running `git sparse-checkout disable` in the new worktree brought that file into the new checkout while it
+      stayed absent from the original. `findTrackedStateRoots` in
+      `packages/arc-framework/src/lib/store/selection.ts:42` checks the committed tree.
+    rationale: >-
+      A supported starting checkout can reach the removal commit with no state removed. The remedy needs to
+      establish a full checkout before removal and test a real sparse cone. The manually flagged base fixture
+      exercises a different condition.
+    fails: Closure of pass 1 finding 5, behavioral grounding, and Success Criterion 9.
+
+  - title: Resolving archive conflicts leaves cleanly merged branch edits in the archive
+    severity: critical
+    locus: Spec § 2.7 steps 2–3 and task 2.1.b's hand-migration merge instructions
+    evidence: >-
+      In a disposable repository, the base moved `.arc/` to `.arc-legacy/` and the branch edited a tracked
+      `.arc/policy.md` outside the five refusal roots. After the prescribed host merge, removal, and base merge,
+      Git reported only the rename/delete for `.arc-legacy/active/a`. Taking the base version of that conflict
+      and committing left the root listing empty, but the required diff still reported
+      `M .arc-legacy/policy.md`. Restoring both trees from the pinned base made the diff pass.
+    rationale: >-
+      The task specifies taking the base version of each conflicted path. Git can carry other edits into those
+      trees without a conflict. The prescribed restart repeats the same result. The merge instructions need to
+      select the pinned base's complete trees, including paths Git merged cleanly.
+    fails: Propagation of the approved base-content rule and executability under Success Criterion 9.
+
+  - title: The strict park validator throws in cases the task says to keep unchanged
+    severity: critical
+    locus: Task 3.1.b, committed park transition validation
+    evidence: >-
+      `packages/arc-framework/__tests__/integration/work-unit/park-planning-landing.test.ts:451` and `:465`
+      assert `.resolves` with `status: "rejected"` for an unrelated path and a later commit. The wrapper catches
+      errors at `packages/arc-framework/src/lib/work-unit/park-planning-landing.ts:222`. The strict validator
+      calls `assertMatchingRelocation` and `assertAllowedTransitionPatch` at `:315`. Those helpers throw for
+      the later commit's missing relocation and the unrelated path, respectively. A Git probe using the
+      validator's `diff-tree` arguments confirmed the unrelated addition reaches the patch check.
+    rationale: >-
+      Substituting the strict call while keeping the same expectations makes both retained cases fail.
+      The tests need to assert the strict failure channel while preserving the returned-rejection assertions
+      for branch mismatch and absent evidence.
+    fails: Closure of the approved validator coverage fix and the requirement that task 3.1.b leave its test tier green.
+
+  - title: Retrying a refused sync can publish during the no-publication remedy
+    severity: critical
+    locus: Spec § 2.7 step 4 and Success Criterion 9, and task 2.1.b's finish step
+    evidence: >-
+      `registerProjectionHooks` rejects ordinary commands over tracked state before dispatch
+      (`packages/arc-framework/src/lib/store/projection/command-hooks.ts:38`), so `arc sync` itself can be the
+      refused command. After recovery, `finishStoreSync` runs the state and branch legs
+      (`packages/arc-framework/src/handlers/sync.ts:572–616`), and `publish` calls `store.push()`
+      (`packages/arc-framework/src/handlers/sync-state-leg.ts:58–75`).
+    rationale: >-
+      The explicit acquisition command is pull-only. The next instruction to rerun any refused command can
+      still publish state or code. The remedy needs a read-only endpoint, with retries that can publish left
+      to a separate decision.
+    fails: Closure of the approved no-publication guarantee and Success Criterion 9.
+
+  - title: The base route cannot pass its ancestry check on a diverged local base
+    severity: major
+    locus: Spec § 2.7 steps 2–3 and task 2.1.b's base-branch route
+    evidence: >-
+      The base route starts at the pinned updated base and merges nothing. The next step requires the pinned
+      local tip to be an ancestor. In a Git fixture with one local-only base commit and a separate migrated
+      base tip, `git merge-base --is-ancestor` returned 1 in the new worktree. The local commit's code file
+      existed only on the original branch.
+    rationale: >-
+      Restarting from the same tips cannot satisfy the check. The merge-free route needs an ancestry
+      precondition and an explicit route for a diverged base that preserves its local commits.
+    fails: New failure in task executability. The strictly behind fixture leaves the divergent case open.
+
+  - title: An absent upstream can hide an existing hosted branch
+    severity: major
+    locus: Spec § 2.7 step 1 and task 2.1.b's host-tip pin
+    evidence: >-
+      In a Git probe, `refs/remotes/origin/work` resolved to a tip with a host-only commit while
+      `git rev-parse --verify '@{upstream}'` exited 128 on local `work`. Task 2.1.b treats that exit as a reason
+      to skip the host merge. Step 3 then has no host pin to verify.
+    rationale: >-
+      A branch created locally without tracking can have a hosted PR branch. The checks can pass after
+      omitting its commits, and the eventual push to that branch may fail the promised fast-forward.
+      Require a positively identified host destination or confirmed absence before skipping the merge.
+    fails: Closure of the host-tip requirement and propagation of the pinned-tip ancestry guarantee.
+
+  - title: The store-acquisition test can pass without fetching the intended records
+    severity: major
+    locus: Spec § 2.7 steps 4 and test 1, task 2.1.b, and the recovery entry in the notes
+    evidence: >-
+      `handleCompositeStatus` renders pull warnings without setting a failing exit status
+      (`packages/arc-framework/src/handlers/status/session.ts:235–258`). `pullStoreStatus` also accepts
+      `no-remote` without an incomplete-pull warning (`handlers/status/store-locus.ts:22–33`).
+      `packages/arc-framework/__tests__/integration/status-store-refresh-cli.test.ts:79–101` explicitly
+      expects exit 0 for a failed pull, including in bare status.
+    rationale: >-
+      A successful bare status and unchanged remote refs establish neither project identity nor arrival of
+      its state. The no-local-store fixture needs a known remote record and a positive check that it arrived
+      before the remedy proceeds.
+    fails: Behavioral grounding and completeness of the approved pull-only recovery.
+
+  - title: The held-work check proves presence but leaves the imported version unverified
+    severity: major
+    locus: Task 1.1.a, its notes entry, and the cleanup prerequisite in task 5.6
+    evidence: >-
+      `createStoreViewArtifactReader` reads the record, while `presentStoreArtifact` returns an existing
+      checkout path and `artifactPathOutput` prints that path. The integration test in
+      `packages/arc-framework/__tests__/integration/view-store-cli.test.ts:121–143` demonstrates both exit 0
+      with a different projected copy and exit 1 for a present but unprojected record.
+    rationale: >-
+      The new command closes the missing-kind false positive. It still cannot tell whether each stored
+      record matches the held planning artifact, and a correct import can fail the check when a projection
+      is absent. Verify the stored content or version against the held source, accounting for import
+      transformations.
+    fails: Partial closure of pass 1 finding 8 and completeness of the cleanup prerequisite.
+
+  - title: The recovery log omits the patch for changes made only by a merge
+    severity: major
+    locus: Spec § 2.7 step 4, task 2.1.b's history commands, and the recovery entry in the notes
+    evidence: >-
+      A disposable Git branch changed `.arc/active/a` only in a merge commit. The prescribed path-limited
+      `git log -p <base>..<tip>` printed the merge header and message but omitted the changed bytes.
+      An explicit per-parent merge diff showed them.
+    rationale: >-
+      The move to commit ranges fixes the reverted-change case. Recovery still gives the user an incomplete
+      account of committed state changes when merge resolution supplied the only edit. The history
+      instructions need to expose those edits as well.
+    fails: Behavioral grounding and completeness of the approved commit-range replay.
+
+  - title: The squash fixture targets the branch the remedy leaves behind
+    severity: minor
+    locus: Spec § 2.7 test 2 and task 2.1.b's `branch.<name>.mergeoptions` fixture
+    evidence: >-
+      With `branch.live.mergeoptions=--squash` set on the refused branch, the printed worktree command
+      created `recovery`. Merging the host tip there made the host tip an ancestor, and the check returned
+      0. Git used the active branch's merge configuration.
+    rationale: >-
+      The fixture must apply the option to the recovery branch, or otherwise induce a squash there, to
+      demonstrate that the check detects missing ancestry.
+    fails: Behavioral grounding of the negative acceptance case.
+
+  - title: The census tree-read correction appears only in the task list
+    severity: minor
+    locus: Spec § 2.9, task 1.1.c, and the notes' raw-history correction
+    evidence: >-
+      Task 1.1.c specifies `git --no-replace-objects ls-tree`; the spec names replacement suppression only
+      for the preceding `cat-file` read. In a Git probe using a tree-object replacement, plain `ls-tree`
+      on the original tree ID hid the historical `.internal` path. With `--no-replace-objects`, the path
+      appeared.
+    rationale: >-
+      Reading the original tree ID and reading that tree without replacements are separate requirements.
+      The approved correction should appear where the spec defines the census.
+    fails: Propagation of the listed tree-read correction.
+
+  - title: The checkout census errors on an empty identity directory
+    severity: minor
+    locus: Task 1.1.c's `.arc/user/*` loop
+    evidence: >-
+      In a checkout with only `.arc/user/.npmignore`, the exact loop passed the literal unmatched glob to
+      `find` and exited 1. With a real identity directory, the same probe correctly pruned the root
+      `.internal/` and found the nested scratch `.internal/`.
+    rationale: >-
+      An empty identity inventory needs to complete as an empty scan while preserving errors from an
+      actual directory read.
+    fails: Behavioral grounding of the checkout census on a valid empty input.
+
+withstood:
+  - >-
+    In the ordinary full-worktree case, merging the host first let the removal pick up a cleanly merged
+    host-only state addition. The refused checkout retained its hidden edit, ignored bytes, and exact index.
+  - >-
+    Raw commit headers exposed an ancestor hidden by a graft even when replacement objects were disabled.
+    Reading its raw tree exposed the historical key, and an unavailable shallow parent produced a nonzero read.
+  - >-
+    The hand-migration instructions place the personal-file move before moving and committing `.arc/`.
+    The source confirms that committing the move is necessary because the refusal reads `HEAD`.
+
+verdict: "Andrew, the settled records need further fixes before saving and activation at 37a9701d4f. Fold scope, independent runner, no session files loaded."
