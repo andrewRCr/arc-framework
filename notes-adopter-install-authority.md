@@ -82,7 +82,10 @@ Pre-routed as `USER-INBOX § Work Unit` captures on 2026-10-23; each target's ne
   `bootstrapRetiredChecks`.
 - **`composable-workflows` and `customization-arch-realign`:** the claims table stays the only install-class authority;
   a fixed method lands with its own Framework claim and without its override contract, which also needs the method
-  frontmatter schema (`parseMethodFrontmatter`) to stop requiring `override-active`.
+  frontmatter schema (`parseMethodFrontmatter`) to stop requiring `override-active`, as do `verify-integrity.sh`'s
+  method check, which requires the key (pinned in `verify-integrity.test.ts`), `reconfigure.e2e.test.ts`, which
+  asserts that every installed method other than the README is Configurable, and the pre-commit hook's package
+  neutrality check (`validate-package-neutrality.ts`), which requires each package method's `.override` section.
 
 ## Implementation reminders
 
