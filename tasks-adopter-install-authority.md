@@ -69,10 +69,13 @@ through the shared evaluator.
     - `[ ]` **1.3.a Matching and the deciding claim**
         - In a glob, `*` matches any run of characters within one path segment except a leading `.`; every other
           character is literal.
+        - Two literal claims on one file leave it ambiguous, as two globs with no literal do, so no runtime command
+          picks between them.
         - Build `test-first` (one behavior at a time):
             - a literal claim decides over every matching glob
             - one matching glob decides
             - two matching globs with no literal leave the file ambiguous
+            - two literal claims on one file leave it ambiguous
             - a file no claim matches is unclaimed
             - `*` does not cross `/` and does not match a leading `.`
 
@@ -89,12 +92,14 @@ through the shared evaluator.
             - unclaimed and ambiguous files appear in the result, not the installed set
 
     - `[ ]` **1.3.c The claimed skill set and the runtime listing**
-        - The claimed skills are the names of the `system/.internal/skills/*/SKILL.md` files a claim matches, read with
-          no configuration.
+        - The claimed skills are the names of the `system/.internal/skills/*/SKILL.md` files a claim matches whose
+          directory carries the `arc-` prefix, read with no configuration; unprefixed names belong to project skills
+          (the skills README), so generation and removal never reach one.
         - The runtime listing walks the package's `arc/` directory (`getArcTemplatePath`, `lib/paths.ts`) into sorted
           POSIX paths of files only.
         - Build `test-first` (one behavior at a time):
             - the claimed skill set lists every matched skill source by name
+            - a claimed skill source without the `arc-` prefix is left out of the claimed skill set
             - the listing returns files only, sorted, with POSIX separators
 
 ## **Phase 2:** One install authority
@@ -134,14 +139,19 @@ shipped text that matches them.
 
     - `isExecutableInstallPath` (`lib/install-permissions.ts`) marks every file under `system/.internal/githooks/`
       except its `README.md`, beside the `.sh` rule; `EXECUTABLE_GITHOOKS` retires.
-    - `runReconfigure` (`commands/reconfigure.ts`) applies `applyExecutableInstallPermissions` over the entries it
-      writes, as `runUpdate` does; it adds files from a newer package as well as from a changed answer.
+    - `runReconfigure` (`commands/reconfigure.ts`) applies `applyExecutableInstallPermissions`, as `runUpdate` does;
+      it adds files from a newer package as well as from a changed answer.
+    - In `runUpdate` and `runReconfigure` the pass covers the new manifest's entries except the Scaffolded ones the plan
+      carried forward without writing (its skips), which the project owns; `runUpdate` passes every entry today, and a
+      held file (Task 5.1) may be missing from disk. A Scaffolded file the command adds gets its mode like any other.
     - Build `test-first` (one behavior at a time):
         - each current hook stays executable
         - a new file under `githooks/` is executable
         - the `githooks/README.md` is not
         - `.sh` files elsewhere stay executable
         - a hook added to the package installs executable through `arc init --reconfigure`
+        - a carried-forward Scaffolded `.sh` entry keeps its mode through `arc update` and `arc init --reconfigure`,
+          and a Scaffolded `.sh` file either command adds installs executable
 
 ### `[ ]` **2.3 Move `run-shellcheck.sh` out of the package tree — D2**
 
@@ -174,6 +184,7 @@ shipped text that matches them.
         - Add the eleven unclaimed installable files (`branch-format` Configurable, the other ten Framework), make
           `strategy-team-coordination.md` and `strategy-planning-module.md` unconditional, drop the `team.mode` arm,
           and keep one conditional claim: `03_configure-external-integration.md` under `pm.mode == external`.
+        - Claim the skill sources with one unconditioned Framework glob, `system/.internal/skills/arc-*/SKILL.md`.
         - Before the old code goes, compare in a scratch script: for each `pm.mode` and `team.mode`, resolution's set
           equals `resolveFileList`'s plus the intended additions, each previously claimed file's class equals
           `classifyFile`'s, and each addition carries the class named above.
@@ -192,6 +203,11 @@ shipped text that matches them.
         - `createMarkdownAuthority` and `loadMarkdownAuthorityContext` (`lib/markdown/authority.ts`) select sources
           from resolution and read the deciding claim's class for package sources outside the install set, where
           they fall back to `classifyFile` today.
+        - An unclaimed package source has no deciding claim; the authority routes it as Framework, as `classifyFile`
+          routes it today, and the coverage check refuses it at commit.
+        - Build `test-first` (one behavior at a time):
+            - a claimed source whose condition fails routes by its deciding class
+            - an unclaimed source routes as Framework
 
     - `[ ]` **2.4.d Retire the hand lists and their readers**
         - `resolveFileList`, `classifyFile`, `SCAFFOLDED_FILES`, `CONFIGURABLE_FILES` and the comment above them,
@@ -230,6 +246,7 @@ shipped text that matches them.
         - generation writes one harness copy per claimed skill
         - a skill source added under the claimed glob generates with no code change
         - `removeArcSkills` removes the claimed skills' directories and leaves others
+        - an unprefixed project skill in a harness directory survives generation and `arc join`'s cleanup
 
 ## **Phase 3:** Shipped text follows the install
 
@@ -326,14 +343,25 @@ and costs about one configuration's audit as a cold process.
             - a method carrying `override-active` under a class other than Configurable
             - a method claimed Configurable without the key; the methods README and non-method Configurable files are
               unchecked
-            - a claim whose output lies in a projected root (`isProjectedPath` over the `.arc/` output path),
-              lifecycle and personal roots alike
+            - a claim whose `.arc/` output path lies in a lifecycle root or under an entry the install writes to
+              `.gitignore` (`ARC_GITIGNORE_ENTRIES`, `lib/template/files.ts`): every directory under `.arc/user/`,
+              including one that is not an identity name (`.arc/user/shared_assets/guide.md`), which
+              `isProjectedPath` misses, and the machine-local `pristine.json` and `worktree-marker.json`
+            - a claim on a file whose name npm never packs, such as `.gitignore`, `.npmrc`, or `node_modules`
             - a skill claim carrying a condition
+            - a claim matching a skill source whose directory lacks the `arc-` prefix
 
     - `[ ]` **4.1.c Skills README agreement**
         - Build `test-first` (one behavior at a time):
             - a "Default skill set" list — one bullet per skill, its name in a code span — missing a claimed skill, or
               naming an unclaimed one, fails with the line to add or remove
+
+    - `[ ]` **4.1.d Packed and tracked listings agree**
+        - npm leaves some names out of a package wherever they sit, such as `.gitignore` and `.npmrc`, though `files`
+          lists `arc`. Task 4.1.b refuses a claim on one at commit, from npm's ignore files and documented
+          always-ignored names; an integration test runs `npm pack --dry-run --json --ignore-scripts` in the package
+          directory and requires its files under `arc/` to equal the tracked listing, which catches a change in npm's
+          list.
 
 ### `[ ]` **4.2 Derive the configuration matrix from prompts and predicates — D5, D9**
 
@@ -347,7 +375,9 @@ and costs about one configuration's audit as a cold process.
       `config_key`; take the cross product. Answers outside it are fixed: `tools`, and a fixed `project_name`, a sample
       holding `(` and no space that `arc init` accepts as a project name, under which Task 4.4 refuses the
       name-dependent links spec § 5.1 and § 5.3 list; Markdown syntax a project writes into its own name, and the
-      constructions spec § 5.1 names as outside the check, stay outside the guarantee.
+      constructions spec § 5.1 names as outside the check, stay outside the guarantee. A second accepted sample, whose
+      heading slug differs from the first's, renders each output carrying a token a second time for Task 4.4's anchor
+      rule.
     - The CLI never reads the table's prompts, so a parity test holds them to the answers it accepts. It enumerates
       every `ProjectManagementModeSchema.options` value (`commands/init-input.ts`) with each `teamMode` value through
       `buildConfigMap`; the table's `select` and `confirm` prompts name exactly the keys it sets other than `tools`, and
@@ -393,13 +423,19 @@ and costs about one configuration's audit as a cold process.
     - A full reference's label holding a regular-expression metacharacter is refused, since the hook inserts the label
       unescaped into `grep -qiE`; any other label must equal its definition's label byte for byte, since the hook's case
       folding depends on its locale (a Turkish locale does not pair `I` with `i`) while identical text matches in every
-      locale.
+      locale. A label holding a code span is refused too: `sanitize` masks every code span to one placeholder, so two
+      different code-span labels match in the hook while the parser leaves the reference as text.
+    - Undefined references: parse each audited output again with a placeholder definition for every definition label
+      its package source carries and the output lacks, placed before the output's first line and followed by a blank
+      line, since an `arc:if` block can remove a fence's closing line and a definition after an open fence is code; a
+      link or image reference resolved only through a placeholder is refused as undefined. The hook's line patterns
+      miss link text that wraps a line, and the parser shows a collapsed or shortcut reference as text once its
+      definition is gone.
     - Name-dependent links: in a package Markdown source, a `{{TOKEN}}` placeholder inside a link, image, or definition
-      target is refused. Under Task 4.2's sample, a token in a reference label the hook reads renders `(` and is
-      refused; a code-span label, which `sanitize` masks on both sides, is not. A link whose fragment, decoded as
-      `checkTarget` decodes it, resolves to an anchor that a heading or HTML anchor carrying a token produces is
-      refused. `headingAnchors` returns no record of which node produced an anchor, so an anchor holding the sample,
-      or the sample's heading slug, counts as a token's. Each refusal names the token and its remedy.
+      target, or inside a reference label on either side, is refused. Render each output carrying a token under both
+      of Task 4.2's samples and take `headingAnchors` of each: an anchor present under the first and absent under the
+      second is one the name produces, and a link whose fragment, decoded as `checkTarget` decodes it, resolves to one
+      is refused. Each refusal names the token and its remedy.
     - Same-file anchors: each target that is only a `#fragment` in an audited output, which `auditLinks` and the hook
       both skip, is checked against that output's heading anchors (`headingAnchors`, `src/scripts/audit-links.ts`),
       taking targets from both the Markdown parse's links, images, and definitions and this pass's extraction. An empty
@@ -409,17 +445,21 @@ and costs about one configuration's audit as a cold process.
         - a broken link inside an HTML comment, a `~~~` fence, an indented code block, a fence nested in a list, and
           escaped brackets is each refused
         - an undefined reference left by an `arc:if` block is refused, including one whose link text carries inline
-          markup
+          markup, one whose link text wraps a line, a collapsed reference, and one above a fence whose closing line
+          the block removes; each passes with its definition kept
         - a reference label holding `(` is refused with its rename remedy, even with a matching definition
+        - a usage and a definition whose labels are different code spans are refused, though the hook matches them, and
+          pass once written without backticks
         - a label differing from its definition only by case (`[Install]` against `[install]:`) is refused with its
           remedy, and passes once written as the definition is
         - a `{{PROJECT_NAME}}` token inside a link target is refused with its remedy, as is an unknown `{{TOKEN}}`
-        - a token in a reference label, on one side or both, is refused naming the token, and passes once the label
-          carries none
+        - a token in a reference label, on one side or both and inside a code span, is refused naming the token, and
+          passes once both labels are the same plain text without it
         - a fragment resolving to a heading carrying a token, written plainly or percent-encoded, is refused naming the
           token, and passes once it names a heading without one
         - a link to an HTML anchor whose `id` carries a token is refused, while a link to a fixed anchor beside it
           passes
+        - a link to a fixed heading whose text holds the first sample's slug passes
         - a same-file link whose heading an `arc:if` block removes is refused, including one whose link text spans a
           line; one whose heading stays passes, as does a bare `#` definition
         - a link to an installed directory passes both this pass and `auditLinks`
@@ -494,8 +534,13 @@ changed so it plans, behaves the same.
   class, from inputs alone.
 
     - A raise is Scaffolded to Configurable or Framework, or Configurable to Framework. `buildChangePlan` takes the
-      current copies of raised files and compares each copy's hash, CRLF normalized to LF, with the entry's
-      `pristine_hash`; an entry with no hash is held.
+      current copies of raised files and compares each copy's hash — as read, with CRLF normalized to LF, and with LF
+      expanded to CRLF — with the entry's `pristine_hash`; any match counts as unedited, since `hashContent` hashed
+      the render exactly as installed. An entry with no hash is held.
+    - The copies are an optional input: without it, `buildChangePlan` plans every file by its claimed class, as it
+      does today; with it, a raised file absent from the copies is missing from disk and held. Task 5.3 passes the
+      copies from both commands and makes the input required, so each task's commit passes both type checks; no
+      claim the package ships raises a class.
     - A held file plans under its recorded class: a Configurable merge, or a Scaffolded skip. An unedited file plans
       under its claimed class; under Configurable its merge carries the copy as its baseline.
     - `reclassified` lists only files planned under a class other than the recorded one; held files go to a held list
@@ -503,16 +548,22 @@ changed so it plans, behaves the same.
     - Build `test-first` (one behavior at a time):
         - each raise direction holds an edited file under its recorded class, listed as held and not as reclassified
         - each raise direction plans an unedited file under its claimed class
-        - a copy differing only by CRLF counts as unedited
+        - a copy differing only by CRLF counts as unedited, as does one whose recorded render carried CRLF, read as
+          installed or checked out as LF
         - an entry with no `pristine_hash` is held, as is a raised file missing from disk
+        - without the copies input, a raised file plans under its claimed class
         - an unedited file raised to Configurable carries its copy as the merge baseline
 
 ### `[ ]` **5.2 Record the planned class and take over unedited files — D8**
 
-- _Goal:_ `applyChangePlan` records the class the plan used, so a hold survives every later update, and an unedited
-  raised file ends with the new bytes, their hash, and, under Configurable, its new baseline.
+- _Goal:_ `applyChangePlan` records the class the plan used, so a hold lasts while the copy differs from the version
+  last installed, and an unedited raised file ends with the new bytes, their hash, and, under Configurable, its new
+  baseline.
 
     - `buildEntry` takes the planned class instead of re-deriving it from the claim.
+    - A held Configurable merge that leaves the new render, because the package now ships the project's edit, records
+      that render's hash, so the next plan finds the copy unedited and takes the file over: nothing remains to
+      preserve.
     - An unedited file raised to Configurable goes through the existing merge path: base and current match, so
       `mergeFileContents` returns the new render, which is written, hashed, and stored as the baseline. Under
       Framework the ordinary overwrite does this.
@@ -520,6 +571,8 @@ changed so it plans, behaves the same.
         - a held Scaffolded file is carried forward as Scaffolded with its class and hash unchanged
         - a held Configurable merge records Configurable and refreshes `pristine_hash`; a conflicted one keeps the old
           entry
+        - a held Configurable merge whose result is the new render records a hash the next plan matches, and that plan
+          takes the file over
         - an unedited file raised to Configurable ends with the new bytes, a matching `pristine_hash`, and the new
           render in the pristine store
         - an unedited file raised to Framework is overwritten with a matching `pristine_hash`
@@ -532,15 +585,19 @@ changed so it plans, behaves the same.
     - Both commands find the raised files by comparing each manifest entry's recorded class with resolution's class,
       read their current copies once, before the write preflight, and pass the same copies to both `buildChangePlan`
       calls (`update.ts` and `reconfigure.ts` plan once, recover baselines, and plan again), so the write preflight
-      checks the plan that is applied.
+      checks the plan that is applied. With both commands passing them, the copies input to `buildChangePlan` becomes
+      required.
     - A held Scaffolded file is never a merge, so `resolveMissingBaselines` never refuses it; a takeover is a merge
       with its baseline, so the write preflight (`refuseUnsafePlanWrites`) refuses an uncommitted change `git status`
       reports to its copy, as it does for every merge: in `runUpdate` after its first plan, and in `runReconfigure`
       before its removal prompt and again after it.
-    - The reports name each held file with its recorded and claimed classes and the migration remedy, and list the
+    - The reports name each held file with its recorded and claimed classes, say it is kept because its copy differs
+      from the version last installed and that taking it over while it differs needs a migration — or, when this
+      command's merge leaves the copy equal to the new version, that the next update takes it over — and list the
       plan's `reclassified` files: `buildUpdateSummary` (`commands/update.ts`) for `arc update`, and `handleReconfigure`
       (`handlers/init.ts`), which today lists conflicted and kept files beside its counts, for
-      `arc init --reconfigure`.
+      `arc init --reconfigure`, and its dry-run report, `formatDryRunReport`, which today lists only additions,
+      removals, and merges.
     - Build `test-first` (one behavior at a time):
         - an edited Scaffolded file raised to Configurable is held and reported, with no `manifest.baseline-missing`
           refusal and no pristine store
@@ -551,7 +608,11 @@ changed so it plans, behaves the same.
         - a raised file edited from `resolveRemovals` while `arc init --reconfigure` waits on its removal prompt is
           refused by the uncommitted-changes check, and once the edit is committed, running it again holds the file and
           reports it
-        - `arc init --reconfigure` prints a held file as held and a planned class change as reclassified
+        - `arc init --reconfigure` prints a held file as held and a planned class change as reclassified, with and
+          without `--dry-run`
+        - a raised script missing from disk is held, and `arc update` completes and reports it
+        - a held Configurable file whose edit the next package version ships is merged by one update, which reports
+          that the next update takes it over, and is taken over by the next
 
 ### `[ ]` **5.4 Hold and take over through real updates** — validate exit criterion at segment scope
 
@@ -641,11 +702,11 @@ and the printed manifest entry is added, while a new file of another kind is ref
 - `[ ]` The coverage check passes with every file under the package's `arc/` claimed, and its tests refuse each § 4
   defect with its remedy and pass once the remedy is applied.
 - `[ ]` The closure check passes with zero diagnostics for every derived configuration, and its tests refuse a broken
-  link, an undefined reference left by an `arc:if` block (inline-markup text included), a hook-only broken link such as
-  one inside an HTML comment, a reference label the hook would read as a pattern or that differs from its definition's,
-  any `{{TOKEN}}` in a link target, a link that depends on the project name through a reference label or a heading
-  anchor, a same-file anchor whose heading an `arc:if` block removes, a relative skill target, a key no `select` or
-  `confirm` prompt sets, and a condition value its key never takes.
+  link, an undefined reference left by an `arc:if` block (inline-markup and wrapped link text included), a hook-only
+  broken link such as one inside an HTML comment, a reference label the hook would read as a pattern, that holds a code
+  span, or that differs from its definition's, any `{{TOKEN}}` in a link target or reference label, a link to an anchor
+  the project name produces, a same-file anchor whose heading an `arc:if` block removes, a relative skill target, a key
+  no `select` or `confirm` prompt sets, and a condition value its key never takes.
 - `[ ]` A fresh install for each `pm.mode` passes `validate-links.sh` over its rendered tree, run once as completion
   evidence.
 - `[ ]` The derived-configuration block in `init.test.ts` runs three installs, each asserting whole-tree equality and
@@ -655,8 +716,8 @@ and the printed manifest entry is added, while a new file of another kind is ref
   gone, and one parsed claims table feeds `arc init`, `arc update`, `arc init --reconfigure`, `arc join`, skill
   generation and removal, and the Markdown authority.
 - `[ ]` Guard tests show each raise direction holding an edited file across two updates with a report, an unedited file
-  taking its claimed class and bytes with a matching `pristine_hash`, an entry with no hash held, and
-  `arc init --reconfigure` behaving the same.
+  taking its claimed class and bytes with a matching `pristine_hash`, an entry with no hash held, a held file taken over
+  once a merge leaves the new version, and `arc init --reconfigure` behaving the same.
 - `[ ]` A hook added under `system/.internal/githooks/` installs executable without being listed anywhere, through
   `arc init`, `arc update`, and `arc init --reconfigure`.
 - `[ ]` No skill source carries a relative link target, and every link in a harness skill copy resolves.
