@@ -321,25 +321,25 @@ gets a Status line naming it and its superseding record, as ADR-012's does, and 
 instead; a false mechanism under a standing decision gets a dated amendment; the original text stays as written. The
 table settles which record replaces which clause; the notes' § Closing read adds rows to it.
 
-### `[ ]` **4.1 The session, user-state, configuration, and interlock records — § 4**
+### `[x]` **4.1 The session, user-state, configuration, and interlock records — § 4**
 
 - _Goal:_ ADR-002, 003, 007, 008, 009, 012, 016, 017, and 018 each say which of their clauses the store replaced and
   what decides in their place.
 
-    - `[ ]` **4.1.a ADR-002 and ADR-003**
+    - `[x]` **4.1.a ADR-002 and ADR-003**
         - Rule 2 amendments: recovery reads projected and stored records; ADR-003's sample comments describe code, with
           planning detached and captures written to the store in either mode.
 
-    - `[ ]` **4.1.b ADR-007, ADR-008, and ADR-009**
+    - `[x]` **4.1.b ADR-007, ADR-008, and ADR-009**
         - Status lines name ADR-035 for the notes workflow, the standalone handoff commit, Part 2's spec branch scope,
           and `ROADMAP.md` as a file; ADR-009's amendment puts larger-team scale on the store's entry merge.
 
-    - `[ ]` **4.1.c ADR-012**
+    - `[x]` **4.1.c ADR-012**
         - Status names ADR-035 for Parts 1, 2, and 4 and the later notes amendments, the worktree channel standing, and
           ADR-042 for Part 2's Errand completion record; the identity key, session context in the meta, and the tracked
           `.arc/user/.npmignore` are amended.
 
-    - `[ ]` **4.1.d ADR-016, ADR-017, and ADR-018**
+    - `[x]` **4.1.d ADR-016, ADR-017, and ADR-018**
         - ADR-016's Status names ADR-035 for the handoff commit, paired pushes, and the notes-push cascade; ADR-017 and
           ADR-018 are amended to the store's separate sync outcomes and lifecycle writes, the sync audit's defect left
           out.
