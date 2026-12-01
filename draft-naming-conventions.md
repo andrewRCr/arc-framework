@@ -1,142 +1,223 @@
 # Draft: Naming Conventions
 
-**Purpose:** Formalize the `TYPE.QUALIFIER` naming convention for ARC's paired / multi-instance doc
-surfaces, codify the scope-ladder qualifier, and apply it via a set of file + section renames (inbox
-collapse, `STATUS` / `MEMORY` / `NOTES` families). The work is naming + cascade; no behavioral change.
+- **Origin:** [internal]
+- **Purpose:** Apply ARC's decided visible terms before the portfolio deadline — "design unit" and "work item" in
+  place of "work unit", the `INBOX.{USER,PROJECT}` file names, `agent-briefs/`, `test-sequencing`, and `augment` —
+  as one behavior-preserving rename sweep across the CLI, shipped file names and shipped prose, and codify the
+  `{TYPE}.{QUALIFIER}` convention the file names follow.
 
-- **State:** Provisional — captured from Worktree Foundation planning (2026-05-24). Convention and renames
-  settled in discussion; cascade scope, sequencing, and migration not yet planned.
-
-- **Created:** 2026-05-24
-
-- **Origin:** Surfaced while naming WF's new user-scoped in-flight view. Choosing that name exposed an
-  emergent, half-applied convention across ARC's doc surfaces (`DEV-RULES.*`, `AGENT-BRIEF.*` already
-  conform; the inboxes, the readiness view, and the personal-context files do not). Capturing the whole
-  convention rather than naming one new file in isolation.
+- **Readiness:** maturing — scope, reach, boundary, and the rename map are settled with the Owner (2026-12-01); the
+  CLI group name for `arc wu` and the inbound dispositions await the Owner's pass.
+- **Created:** 2026-05-24 · **Re-grounded:** 2026-12-01, against `main` at `c2d3569eb3`, after the flip (#1410).
 
 ---
 
 ## Problem / Motivation
 
-ARC already uses `{TYPE}.{QUALIFIER}` for two paired doc families — `DEV-RULES.{ARC,PROJECT}` and
-`AGENT-BRIEF.{ARC,PROJECT}` — but the pattern is half-applied. The inboxes (`USER-INBOX`, `ATOMIC-INBOX`),
-the readiness view (`ROADMAP`), and the personal-context files (`SESSION-NOTES`, `WORKING-MEMORY`) do not
-follow it, and WF is about to add another surface (its user-scoped in-flight view). Naming that surface in
-isolation would entrench the inconsistency; naming the whole system makes every surface legible at a glance.
+The Owner counts the decided-but-unapplied product terms as presentation: the most visible terms should read as ARC
+means them by the portfolio deadline (end of January 2027). Two sets are decided and not yet applied:
 
-## The convention
+- **The work-item vocabulary** (Owner, 2026-10-06): the family is "work item", its types are "design unit" (renaming
+  "work unit") and "errand". "Work unit" still appears on about 190 CLI help and output lines, about 1,000 lines of
+  shipped prose, and 13 shipped file names.
+- **The paired-file convention** `{TYPE}.{QUALIFIER}`: `DEV-RULES.{ARC,PROJECT}` and `AGENT-BRIEF.{ARC,PROJECT}`
+  follow it; the two inboxes (`USER-INBOX.md`, `ATOMIC-INBOX.md`) do not.
 
-**`{TYPE}.{QUALIFIER}`**, where the qualifier is drawn from a **scope ladder**:
+Three smaller renames were decided in the buffer and are confirmed here: `reference/briefs/` → `agent-briefs/`, the
+`test-first` method → `test-sequencing`, and `override-mode: extend` → `augment`.
 
-> `ARC` ⊃ `PROJECT` ⊃ `USER` ⊃ `SESSION` — framework, then this project (shared), then this developer,
-> then this WU/session.
+The window matters: the README, docs content, and prerelease follow the sweep, so they are written once with the new
+names. The sweep lands after the four cutover follow-ons, which delete or rewrite surfaces it would otherwise touch.
 
-The TYPE names the kind of document; the qualifier names its scope. Each conforming pair shares both a
-TYPE _and an update model_ — that shared update model is _why_ the members share a TYPE (see § Why
-`MEMORY` ≠ `NOTES`). Codification home: `strategy-file-classification.md` (which already governs naming
-conventions).
+## Scope
 
-One accepted wrinkle: `.PROJECT` contrasts with `ARC` in `DEV-RULES.PROJECT` but with `USER` in
-`INBOX.PROJECT` — the contrast member shifts by axis. `.PROJECT` consistently means "project-level"; the
-sibling tells you the axis. Not worth solving.
+**In scope** (Owner, 2026-10-30; reaffirmed 2026-11-30): decided visible terms only — CLI verbs, options, help and
+output; shipped file and folder names; shipped workflow, method, strategy, template, and brief prose in both copies;
+the root `README.md` (two occurrences); and the tests that pin that text.
 
-## Renames
+**Won't Do:**
 
-| Current             | Renamed                     | Scope            | Location          |
-| ------------------- | --------------------------- | ---------------- | ----------------- |
-| `USER-INBOX.md`     | `INBOX.USER.md`             | user             | `user/{id}/`      |
-| `ATOMIC-INBOX.md`   | `INBOX.PROJECT.md` (rename) | project (shared) | `backlog/`        |
-| `ROADMAP.md`        | `STATUS.PROJECT.md`         | project          | `backlog/`        |
-| _(new — WF builds)_ | `STATUS.USER.md`            | user             | `user/{id}/`      |
-| `WORKING-MEMORY.md` | `MEMORY.USER.md`            | user             | `user/{id}/`      |
-| `SESSION-NOTES.md`  | `NOTES.SESSION.md`          | session/per-WU   | `user/{id}/<wu>/` |
+- **Internal identifiers before the deadline:** code identifiers, module paths (`lib/work-unit/`), JSON keys, store
+  kind IDs (`personal/inbox`, `project-inbox/inbox`), and stored ref paths (`<person>/USER-INBOX.md.<person>`,
+  `ATOMIC-INBOX.md`) keep their names until after the deadline, when they rename together.
+- **Internal-dev prose:** ADR bodies, project strategies, backlog and active records keep their wording; only their
+  references to a renamed path or name are updated so they still resolve. ADR file names stay.
+- **`docs/`:** stays deliberately stale until its own pre-1.0 rewrite, which is written in the new names.
+- **Style conventions:** italics, H1 policy beyond the renamed files, lowercase defined terms, commit-message and
+  footer conventions, and the evaluate-only renames (`Owner` → `DRI`, `housekeep` → `housekeeping`, "specification")
+  move to two new stubs (§ Dispositions). The Owner's 2026-10-30 scope deferred them unless trivially swept along.
+- **The frontmatter `type` / filename-prefix question:** `idiomatic-alignment`'s draft carries it.
+- **New mechanism:** no aliases, migration readers, or shipped guard against the old terms (§ How the renames land).
 
-Section anchors rename from `## Atomic` / `## Backlog` to **`## Atomic` / `## Work Unit`** — the character
-axis ARC already routes on ("inboxes route by character, not wrapper presence"), retiring the bad "backlog"
-section name (it collides with the `backlog/` directory). This two-section shape now applies to the personal
-`INBOX.USER` only: `work-routing-discipline` retired the shared multi-step surface (homeless multi-step
-captures graduate to a provisional stub), so the shared `INBOX.PROJECT` carries `## Atomic` alone. Errand is
-_routing language_ inside `## Atomic` (an atomic capture becomes an Errand or folds into current work), not a
-section name — name by character, not vehicle.
+## The rename map
 
-## Design decisions
+### 1. The work-item vocabulary
 
-**Rename the surviving shared inbox — there's nothing to collapse.** `work-routing-discipline` retired
-`BACKLOG-INBOX` (no shared multi-step surface; homeless multi-step graduates to a provisional stub), so the
-shared inbox is atomic-only and `ATOMIC-INBOX → INBOX.PROJECT` is a simple rename. This _strengthens_ the
-qualifier as a _pure scope axis_ (`USER` / `PROJECT`): the shared surface carries one character section
-(`## Atomic`), the personal `INBOX.USER` carries two, and neither mixes scope with character the way a
-three-file `INBOX.{USER,ATOMIC,BACKLOG}` would have. The growth concern (a shared surface accumulating) is a
-_drain-discipline signal_, not a structural defect — `## Atomic` is designed to empty (atomics done/folded).
-Append-contention shrinks to atomic appends alone — pre-existing mutated-state territory per ADR-020,
-mitigated by `merge=union` and low in solo/small-team use.
+**Terms** (Owner, 2026-10-06, `7ee7c50c`): "work unit" → **"design unit"**; the family is **"work item"**, user-facing
+as well as internal; **"errand"** stays and names both the thing and the process ("run it as an errand"). `DU`, like
+`WU`, is internal shorthand only: user-facing surfaces spell "design unit" out, codified as a rule in
+`DEV-RULES.PROJECT` § Documentation Standards (`ea2ed7fe`).
 
-**Why `MEMORY` ≠ `NOTES` (don't unify to `MEMORY.SESSION`).** They have different _update models_, and the
-TYPE encodes it: `MEMORY` is an accumulating store of discrete entries, each individually conditioned
-(`_Remove when:_`), surviving across many sessions/WUs — you add and prune. `NOTES.SESSION` is a single
-snapshot, wholesale-rewritten each handoff — you replace. Every other conforming pair (`DEV-RULES.*`,
-`INBOX.*`, `STATUS.*`) shares an update model within its TYPE; unifying these two under `MEMORY` would
-create the only pair whose members don't — false symmetry. They also live in different directories, so a
-shared TYPE buys no sorting benefit anyway. `MEMORY.USER` joins a clean `.USER` root family
-(`INBOX.USER` / `STATUS.USER` / `MEMORY.USER`); `NOTES.SESSION` is correctly the per-WU outlier. (`MEMORY`
-is also an accuracy gain over "working memory," which implied transient/active — the file is
-persistent-but-pruned.)
+**Per-occurrence rule** — the sweep's judgment calls, and what review checks:
 
-**`INBOX.USER`, not bare `INBOX`.** Location alone would disambiguate, but family consistency wins: when
-`INBOX.USER` / `INBOX.PROJECT` appear together in prose or globs, the parallel reads cleanly.
+- "work unit" meaning the heavy type → "design unit"; meaning either type → "work item".
+- `WU` on a user-facing surface → "design unit".
+- A literal name follows its own rename (`## Design Unit`, `integrate-design-unit`); code identifiers, JSON keys,
+  and kind IDs stay (§ Scope).
 
-**Maintenance mode is not in the name.** Within `.USER`, `STATUS.USER` is derived, `MEMORY.USER` /
-`NOTES.SESSION` are agent-maintained, `INBOX.USER` is mixed. Maintenance is orthogonal to scope and varies
-within a scope, so it is a documented property (or frontmatter if ever machine-legible), never a filename
-component.
+**Reach** (Owner, 2026-12-01: option (b), beyond prose):
 
-## Coordination and dependencies
+- **CLI help and output:** "work unit" (about 190 lines), "WU" (37), and "work-unit" (143) → "design unit" or
+  "work item" by the rule above.
+- **CLI group:** `arc wu reconcile [slug]`, described as "Current work-unit operations" → **open** (§ Open).
+- **CLI option:** `arc review status --work-unit <slug>` → `--design-unit <slug>`.
+- **Personal inbox section:** `## Work Unit` and `arc route --section "Work Unit"` → `## Design Unit` and
+  `--section "Design Unit"`.
+- **Folders:** `reference/templates/arc/work-unit/` → `design-unit/`; `system/workflows/arc/work-unit-lifecycle/` →
+  `design-unit-lifecycle/`.
+- **Lifecycle workflows (11):** `{activate,archive,deactivate,integrate,park,prepare,promote,reopen,resume,verify}`
+  and `planning/init` `-work-unit.md` → `-design-unit.md`.
+- **Other shipped files (2):** `methods/classify-work-unit.md` and `supplemental/clean-work-unit.md` →
+  `classify-design-unit.md` and `clean-design-unit.md`.
+- **Stored `Current Workflow` values** (`prepare-work-unit`, `verify-work-unit`, `integrate-work-unit`, …) follow
+  the file names.
 
-- **`work-routing-discipline`** (upstream, landed) retired `BACKLOG-INBOX` and settled the inbox shape on
-  current names: the personal `USER-INBOX` keeps two character sections, the shared inbox is atomic-only, and
-  inbox entries use a uniform `WU_Target` entry grammar. This WU adopts that shape and carries the `WU_Target`
-  grammar unchanged through the rename cascade — it renames, it does not reshape.
-- **`roadmap-tooling`** owns the `ROADMAP → STATUS.PROJECT` rename (it parked the ROADMAP rename and builds
-  the renderer). This WU and roadmap-tooling must agree on `STATUS.PROJECT` and sequence the rename once
-  (avoid a double cascade). WF's planning routed the `STATUS` lean there.
-- **`handoff-optimization`** carries SESSION-NOTES _content/template_ cleanup (a USER-INBOX § Backlog
-  entry). That is distinct from this WU's `SESSION-NOTES → NOTES.SESSION` _filename_ rename, but they touch
-  the same surfaces — coordinate so one sweep does both.
-- **Worktree Foundation** builds `STATUS.USER` and should name it per this convention from the start
-  (forward-compat), even though the rest of the renames land here.
-- The item-6 sync dispatch keys on _path/directory class_ (per-WU subdir vs. user root), not filenames, so
-  the file renames do not break `arc user save/load` — de-risks the cascade.
+Counts are distinct lines at `c2d3569eb3`. The section list is `ENTRY_CONFIGS["personal/inbox"]` in
+`lib/store/kinds/entry-configs.ts`, checked by `destinationSection` in `lib/inbox/admission.ts`; the stored workflow
+values are compared in `commands/status/schema.ts` and `commands/active/status.ts`. Each file rename applies in both
+copies and in `init-recipe.json`. `decompose-work-unit.md` is not renamed: `cutover-decompose-removal` deletes it. The
+`arc user open|close <wu-name>` verbs are not renamed: `cutover-notes-removal` deletes `commands/user/`.
 
-## Cascade scope (the real cost)
+**Definitions** (`AGENT-BRIEF.ARC` § Vocabulary): the "Work unit (WU)" entry becomes "Design unit", a "Work item"
+family entry is added, and the errand entry reads "An errand is a standalone task: one self-evident concern that needs
+no written design" — "written" per `3fafdbb1`, so the definition does not restate the reading that escalated
+design-fork captures into stubs.
 
-References to rename live across DEV-RULES (ARC + PROJECT), the session workflows (init / handoff),
-strategy docs (file-classification, session-operations, work-organization), templates, CLI paths /
-messages, and ROADMAP regen tooling. Mechanical but broad — comparable to the ROADMAP-rename cascade
-`roadmap-tooling` already flags. Infra-touching → a planned WU, not atomic.
+**ADR-021** is amended: it chose "errand", rejected "atomic", and deferred the wrapper rename to "a clearly superior,
+collision-free term"; the amendment records "design unit" and the rejected alternatives in `7ee7c50c`.
 
-**Briefs + a stale token to catch.** Include `AGENT-BRIEF.{ARC,CONTRIBUTOR}` in the sweep — they reference the
-inboxes in _content_, not just the filename-convention conformance noted above. Specifically,
-`AGENT-BRIEF.CONTRIBUTOR` still names the **pre-WOR per-user `ATOMIC-INBOX.md`** (WOR renamed it to `USER-INBOX`);
-a `USER-INBOX` → `INBOX.USER` rename grep won't catch the stale `ATOMIC-INBOX` token, so sweep it explicitly to
-the renamed surface. Surfaced during Worktree Foundation's atomic-companion retirement, which left this brief ref
-untouched as off-axis (inbox rename, not companion-type).
+### 2. The inbox files — laid names only
 
-## Open questions
+| Laid path (current)                  | Renamed                              | H1                                   |
+| ------------------------------------ | ------------------------------------ | ------------------------------------ |
+| `.arc/user/<identity>/USER-INBOX.md` | `.arc/user/<identity>/INBOX.USER.md` | `# User Inbox` (unchanged)           |
+| `.arc/backlog/ATOMIC-INBOX.md`       | `.arc/backlog/INBOX.PROJECT.md`      | `# Atomic Inbox` → `# Project Inbox` |
 
-- Final sequencing with `roadmap-tooling` (STATUS.PROJECT) and `handoff-optimization` (SESSION-NOTES
-  content) — one combined sweep or staged?
-- `STATUS` vs `DASHBOARD` was settled to `STATUS`; confirm no live collision with the `arc status`
-  command (different namespace — command vs. file — but the _render command_ should not be named
-  `status`).
+H1s stay Title Case (`b9bf2f7c`): filename-style capitals would diverge from standard H1 convention for no reader gain.
 
-## Scope Estimate
+**Kept or dropped** (Owner, 2026-12-01; re-grounded per `7b293174` and `9304706a`):
 
-Small–Medium. No behavioral change; the work is rename + cascade + the file-classification codification.
-Size is dominated by reference breadth and cross-WU coordination, not logic.
+- **`WORKING-MEMORY.md` keeps its name.** No `MEMORY.PROJECT` exists, so the convention, which covers paired files,
+  does not reach it, and the remaining reasons (matching `INBOX.USER`, "working" reading as transient) do not pay for
+  about 550 edited lines. A bare `MEMORY.md` is rejected outright: Claude Code names its own memory index `MEMORY.md`.
+- **`NOTES.SESSION` is dropped:** the flip folded session notes into each meta's `## Session Context`.
+- **`STATUS.PROJECT` and `STATUS.USER` are dropped:** derived views are never stored; they are `arc status --project`
+  and `--user`. The leftover `ROADMAP.md` and `STATUS.USER.md` code is the follow-ons' removal, not a rename.
 
-## Coordination — ADR-022
+### 3. Small renames
 
-ADR-022 classifies the managed operational-state documents _by role_ and is rename-agnostic; this WU owns the
-file renames (`WORKING-MEMORY → MEMORY.USER`, `SESSION-NOTES → NOTES.SESSION`, `ROADMAP → STATUS.PROJECT`,
-etc.). The managed-doc class concept is a motivation for the rename, but timing stays this WU's call. See
-`adr-022-managed-operational-state-documents.md` § Coordination.
+- **`reference/briefs/` → `reference/agent-briefs/`** (`85326440`), both copies, the recipe, and the literals in
+  `lib/load-set/projection.ts`, `commands/agenda/reads.ts`, `commands/init.ts`, and `lib/classification.ts`. Sweep the
+  stale `ATOMIC-INBOX.md` token in `AGENT-BRIEF.CONTRIBUTOR` explicitly: a rename grep for `USER-INBOX` misses it.
+- **The `test-first` method → `test-sequencing`** (`3d657837`): the method file, its `name:`, and every method
+  reference. The task-list marker keyword `test-first` keeps its name, so the sweep enumerates occurrences by sense
+  rather than replacing the string. `testing-guidance-apparatus`, which it waited on, has shipped.
+- **`override-mode: extend` → `augment`** (`b83bd954`): `MethodFrontmatter["override-mode"]` in
+  `lib/frontmatter/method.ts`, its tests, `DEV-RULES.ARC` § Method loading, and this repository's own override files.
+  `replace` stays. `customization-arch-realign` keeps the semantics; `composable-workflows` consumes the new value.
+
+## The convention (codification)
+
+Codify in `strategy-file-classification.md`: a file that is one of a scope-paired family is named
+`{TYPE}.{QUALIFIER}`, the qualifier drawn from the scope ladder `ARC` ⊃ `PROJECT` ⊃ `USER` ⊃ `SESSION`. A file with
+no scoped sibling takes no qualifier (`QUICK-REFERENCE.md`, `WORKING-MEMORY.md`). Members of a family share a TYPE
+because they share an update model. `.PROJECT` contrasts with `ARC` in `DEV-RULES.PROJECT` and with `USER` in
+`INBOX.PROJECT`; the sibling names the axis. Maintenance mode is never a name component.
+
+**Explorer sort is a naming criterion** (`25b8e4e7`): choose a new TYPE with its sort position in mind, inbox first.
+`goal-aware-direction`'s `VECTOR.{PROJECT,USER}` was chosen against it.
+
+## How the renames land
+
+- **No stored-data migration.** Every laid name resolves in one place — `projectInbox` in `lib/layout/projection.ts`,
+  and `identifyArcFileAddress` in `lib/layout/file-identification.ts` the other way — plus seeding literals in
+  `lib/setup.ts`, `lib/view-artifact.ts`, `lib/locus/subject-meta.ts`, and `commands/agenda/context.ts`. Stored ref
+  paths do not change, so each rename changes atomically with its literals; none needs resolver indirection
+  (`8b0c0658`).
+- **Pre-release posture** (`DEV-RULES.PROJECT` § Engineering Standards): no aliases or readers for old names. This
+  repository's own records that carry a renamed value — the personal inbox's `## Work Unit` heading, the project
+  inbox's H1, any open meta whose `Current Workflow` names a renamed workflow — are rewritten in place at landing.
+- **Segments:** replication-mode, one per surface, each closing when its enumerated surface is exhausted and
+  batch-verified: the CLI; file and folder names with their references; shipped prose in both copies; the tests that
+  pin text.
+- **Verification:** a leftover-term check over the in-scope surfaces returns no old term outside a short, reviewed
+  allow-list (internal identifiers, quoted history, the `test-first` marker). It runs as verification evidence and does
+  not ship.
+
+## Boundary decision
+
+**Stays one work unit** (Owner, 2026-12-01). The forecast change set, about 10,000–11,500 changed lines, is at or past
+this project's 10,000-line review mark, so holding it whole needs a recorded reason that one review can hold it:
+
+- The change is one concern — the visible names — and its halves often touch the same files. A split would repeat
+  planning, review, and landing over those files to move about 1,000 edited lines out of the large review.
+- Completeness is shown mechanically (the leftover-term check plus the tests), so review reads the rename map, the
+  per-occurrence rule, and the allow-list rather than every line.
+
+The decision returns to the Owner if the spec forecasts about 1,500 lines, or the task list about 1,000 lines or more
+than six phases.
+
+**Rejected:** splitting the vocabulary into its own unit (above); reach (a), prose only, which would leave
+`arc --help` printing "work unit" beside workflow files named `integrate-work-unit.md`; folding the style entries,
+which would roughly double the sweep, add undecided items, and remove the reason above.
+
+## Coordination
+
+- **The four cutover follow-ons** (dependencies): `cutover-tracked-state-removal`, `cutover-notes-removal`,
+  `cutover-decompose-removal`, `cutover-documentation`. The sweep lands after them; the README and docs work follows
+  it.
+- **`shared-inbox-model`** keeps the project inbox's posture; the `ATOMIC-INBOX` → `INBOX.PROJECT` surface rename
+  stays here.
+- **`roadmap-tooling`** no longer renames `ROADMAP` (moot after the flip); it takes the work-unit short-name field
+  (§ Dispositions).
+- **`goal-aware-direction`** names `VECTOR.{PROJECT,USER}` per the convention; its draft records the choice.
+- **The two new stubs** take the deferred style entries; the prose stub depends on this unit.
+- **ADR-022 § Coordination** names this unit by its pre-rename slug `doc-naming-convention`; the sweep corrects it.
+
+## Open
+
+- **`arc wu`'s new name** (Owner). The group has one subcommand, `reconcile [slug]`. Candidates:
+  `arc design-unit reconcile` (lean: parallels `arc cohort`, reads without ARC knowledge), or a top-level
+  `arc reconcile` (shorter, but beside `arc delivery reconcile` it no longer says what it reconciles).
+- **For the spec:** whether re-laying removes the old laid inbox files from existing checkouts; how the other ARC
+  repositories on this host pick up the renamed section and workflow values; the `test-first` occurrences by sense.
+
+## Scope estimate
+
+About 5,000–5,800 edited lines (roughly 10,000–11,500 changed), most of them tests and shipped prose; counts at
+`c2d3569eb3`. `Class` stays `Heavy`: the derivation is settled, but the sweep spans the CLI, both copies, and the
+store-backed records.
+
+## Dispositions
+
+| Entry                                                                                          | Outcome                      | Fold location or reason                                                                                                                                                                                                 |
+| ---------------------------------------------------------------------------------------------- | ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `7b293174`                                                                                     | fold                         | § The rename map, re-grounded on what the flip left                                                                                                                                                                     |
+| `9304706a`                                                                                     | fold                         | § 2, named against post-cutover surfaces                                                                                                                                                                                |
+| `7ee7c50c`                                                                                     | fold                         | § 1 terms, rule, definitions, ADR-021; the stale `## Atomic` row is gone                                                                                                                                                |
+| `ea2ed7fe`                                                                                     | fold                         | § 1, spelled-out rule in `DEV-RULES.PROJECT`                                                                                                                                                                            |
+| `3fafdbb1`                                                                                     | fold                         | § 1 definitions                                                                                                                                                                                                         |
+| `e286aef8`                                                                                     | fold                         | § Scope (narrowed by the Owner's 2026-10-30 scope); ADR-022's stale slug, § Coordination                                                                                                                                |
+| `b9bf2f7c`                                                                                     | fold                         | § 2 H1s                                                                                                                                                                                                                 |
+| `85326440`                                                                                     | fold                         | § 3                                                                                                                                                                                                                     |
+| `3d657837`                                                                                     | fold                         | § 3                                                                                                                                                                                                                     |
+| `b83bd954`                                                                                     | fold                         | § 3                                                                                                                                                                                                                     |
+| `8b0c0658`                                                                                     | fold                         | § How the renames land                                                                                                                                                                                                  |
+| `eb9aea4a`                                                                                     | fold                         | § Scope, Won't Do                                                                                                                                                                                                       |
+| `25b8e4e7`                                                                                     | split: fold / dismiss / hold | Explorer sort → § The convention; `VECTOR` naming dismissed, recorded in `goal-aware-direction`'s draft § The surfaces; short-name field → `hold roadmap-tooling`, shaping its render standard's multi-dependency cells |
+| `2ee92958`                                                                                     | dismiss                      | `retire-extension-points` removed the extensions; ADR-038 keeps the `{pre\|post}-{lifecycle-event}` rule                                                                                                                |
+| `86979dbb`                                                                                     | dismiss                      | As `2ee92958`                                                                                                                                                                                                           |
+| `653a24cf`                                                                                     | dismiss                      | `arc sync` now fast-forwards a remote-ahead worktree (`autoPull` in `handlers/sync.ts`)                                                                                                                                 |
+| `56532d9b`                                                                                     | dismiss                      | As `653a24cf`                                                                                                                                                                                                           |
+| `c91aa93f`, `e3fb85ac`, `7a936105`, `d0ebe1f4`, `b1830542`, `38089718`, `6550fe72`, `fbbf8b83` | new-stub                     | `commit-message-conventions` — the footer method, hook, and validator, and commit-type policy                                                                                                                           |
+| `367c9188`, `c9d595ec`, `f20b63ab`, `2bd7d354`, `5ca48309`, `0e05ebda`, `f8dce46d`             | new-stub                     | `prose-conventions` — style and vocabulary sweeps and evaluations, after this unit                                                                                                                                      |
