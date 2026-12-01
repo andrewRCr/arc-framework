@@ -1,6 +1,7 @@
 ## Inbound
 
 ### `[ ]` **Retire or rewrite `strategy-user-notes-concurrency.md` once notes sync is gone**
+
 - _Shapes:_ `its Scope's register documentation rows, "notes prose".`
 - _Created:_ `2026-12-01`
 - _Id:_ `790237ed`
@@ -26,6 +27,7 @@
   capture).
 
 ### `[ ]` **Take the cut of `strategy-user-notes-concurrency.md` into this unit's spec and task list (Owner's decision)**
+
 - _Created:_ `2026-12-01`
 - _Id:_ `a14a10de`
 
