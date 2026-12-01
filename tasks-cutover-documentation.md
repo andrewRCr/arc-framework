@@ -364,8 +364,8 @@ table settles which record replaces which clause; the notes' § Closing read add
           write-time check, and the handoff verb; the rows on other ADRs went with tasks 4.1–4.3.
 
     - `[ ]` **4.4.b Accept the Errand ADR**
-        - Its number is still free at this head, each statement and behavior still holds in source, and its Status reads
-          `Accepted (YYYY-MM-DD)`, dated the day of the change.
+        - ADR-042 reads `Accepted (2026-12-01)`. Its number is free on `main`, and no source it cites has changed since
+          its statements were checked; ADR-012, 021, 027, and 033 name it in their Status lines.
 
 ## **Phase 5:** The project's own strategies, the citations, and the saves at landing
 
