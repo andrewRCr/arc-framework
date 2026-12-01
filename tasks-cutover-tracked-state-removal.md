@@ -488,10 +488,10 @@ reaches and every reference to it.
           naming title operands. `matchInboxEntryTitle` stays, and so does the in-repo arm's title read through
           `--from-inbox`.
         - Text that describes a title form, where it describes a live surface: the file options' help in `cli.ts`, the
-          resume remedies in `lib/errand/open.ts`, which name the file options and now name the ID form, the title
+          resume remedies in `lib/errand/open.ts`, which name the file options and take the ID form instead, the title
           wording in `handlers/errand.ts` and `handlers/user-inbox-remove-store.ts`, and any site task 1.1 placed here.
-          The flip already rewrote `--from-inbox`'s help, `arc user inbox-remove`'s description, and the help examples
-          to the ID form.
+          `--from-inbox`'s help, `arc user inbox-remove`'s description, and the help examples name the ID form and
+          stay.
         - Tests: `unit/lib/inbox/operand.test.ts`'s case, the only direct test of the kept ID check, keeps its ID
           admission and literal-title refusal and drops its file operands and its file reads; the title cases in
           `unit/inbox-entry-operand.test.ts` and the `user-inbox-remove` and `store-inbox` tests; the errand
@@ -748,7 +748,7 @@ use, and the ROADMAP conflict remedy with every surface that installs or invokes
           (`integration/store/projection/tracked-state-hooks.test.ts`). The delivery eligibility tests
           (`helpers/delivery-eligibility-arrangement.ts`, `integration/delivery-disjoint-eligibility.test.ts`) keep their
           test-local driver under a name other than `arc-roadmap`.
-        - "offers a reconcile for an advance over the regenerable projection alone", now under the in-repo describe
+        - "offers a reconcile for an advance over the regenerable projection alone", under the in-repo describe
           "regenerable base movement over the in-repo store" (`e2e/integrate-base-movement.e2e.test.ts`), takes the
           checkpoint's continuation, `arc base merge … --regenerate-roadmap`: it keeps its assertion of the offer, as its
           twin under a bound delivery plan does, and drops the continuation and what follows it. The neighbouring
@@ -914,7 +914,7 @@ where § 1 exempts it; and § 2.10's leftovers are gone from each of the owner's
           definitions, § Auto-Merge Lane's mentions of the recipe and its link definition in
           `strategy-work-organization.md`, and the recipe's entry in `reference/templates/arc/README.md`; and the
           coupling audit's path entry (`lib/coupling-audit/surface-classifier.ts`). Links to § Auto-Merge Lane itself
-          stay, and `draft-design.md` no longer links the recipe.
+          stay; `draft-design.md` carries no link to the recipe.
         - ADR-021 (`.arc/reference/adr/adr-021-introduce-errand-work-class.md`) takes a dated amendment, appended under
           its § Amending This Document, recording that its Consequences' "recommended recipe" is retired: under
           ADR-035 planning state is untracked, so the planning auto-merge lane has nothing to classify and ARC no longer
