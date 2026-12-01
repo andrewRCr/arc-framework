@@ -31,7 +31,8 @@ import { posix } from "node:path";
 import { resolveArcPath } from "../../layout/index.js";
 import { isSlugSafe } from "../../kernel/schema/slug.js";
 import { readWorkUnit, readOwnDraft, recordPut, batchLifecycleWrites, usesOffBranchState, workUnitMetaPath, workUnitArtifactName } from "../../store/lifecycle-write.js";
-import { recordReferences, sameOwner, type OwnerIdentity } from "../../store/identity.js";
+import { recordReferences, sameOwner, type OwnerIdentity, type RecordReference } from "../../store/identity.js";
+import { listRecordConflicts } from "../../store/conflict-diagnostics.js";
 import { observeRecords } from "../../store/record-observations.js";
 import type { Store } from "../../store/contract.js";
 import type { StoreRecord } from "../../store/read.js";
@@ -114,28 +115,27 @@ async function repointThroughStore(cwd: string, store: Store, owner: OwnerIdenti
   const read = await readRepointSubject(store, owner);
   if (read.status === "refused") return rejected(read.refusal);
   const record = read.result;
-  const current = ParsedMetaRecordSchema.parse(record.fields).design;
+  const fields = ParsedMetaRecordSchema.parse(record.fields);
+  // A draft names the design only while the unit plans; activation retires it.
+  if (event === "draft-created" && fields.state !== "Planning") {
+    return { status: "rejected", reason: `\`${owner.name}\` is not in Planning (state: ${fields.state}), so a draft can no `
+      + "longer become its design; `arc repoint-design draft-created` runs only while a work unit plans." };
+  }
   const draft = workUnitArtifactName(record.reference.owner.name, "draft"), spec = workUnitArtifactName(record.reference.owner.name, "spec");
-  const next = repointedDesign(current, draft, spec, event);
+  const next = repointedDesign(fields.design, draft, spec, event);
   let content = writeMetaDesign(record.content, next);
-  if (event === "spec-finalized" && ParsedMetaRecordSchema.parse(record.fields).state === "Planning") {
+  // A replay after the spec is selected leaves the planning checkpoint later stages have moved.
+  if (event === "spec-finalized" && fields.state === "Planning" && !fields.design.includes(spec)) {
     content = writeMetaNextAction(writeMetaCurrentWorkflow(content, "generate-tasks"), BEGIN_CURRENT_WORKFLOW_SENTINEL);
   }
   const metaPath = await workUnitMetaPath(cwd, record);
-  const retired = event === "spec-finalized" ? await readOwnDraft(store, record) : undefined;
-  if (retired?.status === "refused") return rejected(retired.refusal);
-  const observations: RecordObservation[] = [];
-  if (event === "spec-finalized") {
-    const storedSpec = await readStoredSpec(store, record, spec);
-    if (storedSpec.status === "refused") return rejected(storedSpec.refusal);
-    observations.push(...observeRecords([storedSpec.result]));
-    if (retired === undefined) {
-      observations.push({ reference: recordReferences["work-item/draft"](record.reference.owner), expected: null });
-    }
-  }
+  const finalization = event === "spec-finalized" ? await readFinalizationRecords(store, record, draft, spec) : undefined;
+  if (finalization?.status === "refused") return rejected(finalization.refusal);
+  const retired = finalization?.result.draft;
   const writes: Mutation[] = [recordPut(record, { content })];
-  if (retired !== undefined) writes.push({ action: "remove", reference: retired.result.reference, expected: retired.result.version });
-  const written = await batchLifecycleWrites(store, writes, { verb: "repoint-design", lifecycleAction: event }, observations);
+  if (retired !== undefined) writes.push({ action: "remove", reference: retired.reference, expected: retired.version });
+  const written = await batchLifecycleWrites(store, writes, { verb: "repoint-design", lifecycleAction: event },
+    finalization?.result.observations ?? []);
   if (written.status === "refused") return rejected(repointWriteRefusal(written.refusal, event));
   return { status: "ok", metaPath, design: next.length === 0 ? "[none]" : next.join(", "),
     ...(retired === undefined ? {} : { removedDraft: draft }) };
@@ -153,6 +153,34 @@ async function readRepointSubject(store: Store, owner: OwnerIdentity): Promise<S
     } };
   }
   return readWorkUnit(store, owner.name, owner);
+}
+
+/** The finalization's draft to retire and the observations its write holds, refused while either design record is conflicted. */
+async function readFinalizationRecords(store: Store, meta: StoreRecord, draftName: string, specName: string): Promise<StoreResult<{
+  draft?: StoreRecord; observations: RecordObservation[];
+}>> {
+  const retired = await readOwnDraft(store, meta);
+  if (retired?.status === "refused") return retired;
+  const storedSpec = await readStoredSpec(store, meta, specName);
+  if (storedSpec.status === "refused") return storedSpec;
+  const design = [...(retired === undefined ? [] : [{ record: retired.result, filename: draftName }]),
+    { record: storedSpec.result, filename: specName }];
+  const conflicted = design.filter(each => each.record.conflicts.length > 0);
+  const [first] = conflicted;
+  if (first !== undefined) return { status: "refused", refusal: designConflictRefusal(first.record.reference, conflicted) };
+  const observations: RecordObservation[] = [...observeRecords([storedSpec.result])];
+  if (retired === undefined) observations.push({ reference: recordReferences["work-item/draft"](meta.reference.owner), expected: null });
+  return { status: "ok", result: { ...(retired === undefined ? {} : { draft: retired.result }), observations } };
+}
+
+/** Name each conflicted design record and its resolve step; conflicts sit outside a record's version, so no observation sees them. */
+function designConflictRefusal(reference: RecordReference, conflicted: readonly { record: StoreRecord; filename: string }[]): StoreRefusal {
+  const files = conflicted.map(each => `\`${each.filename}\``).join(" and ");
+  return { code: "record-malformed", class: "recoverable", reference, rule: "repoint-design.design-conflict",
+    condition: `${files} ${conflicted.length === 1 ? "has" : "have"} unresolved conflicts. `
+      + listRecordConflicts(conflicted.flatMap(each => each.record.conflicts)),
+    remedy: { argv: ["arc", "save"], text: `Resolve the conflict blocks in ${files} in place, delete their markers and `
+      + "resolve-by-hand line, run `arc save`, then rerun `arc repoint-design spec-finalized`." } };
 }
 
 async function readStoredSpec(store: Store, meta: StoreRecord, filename: string): Promise<StoreResult<StoreRecord>> {

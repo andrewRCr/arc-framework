@@ -3,10 +3,10 @@ import { readFile } from "node:fs/promises";
 import { describe, expect, it, onTestFinished } from "vitest";
 import { selectStore } from "../../src/lib/store/create.js";
 import { createDefaultStorePorts } from "../../src/lib/store/default-ports.js";
-import { RecordReferenceSchema } from "../../src/lib/store/index.js";
+import { RecordReferenceSchema, type RecordReference } from "../../src/lib/store/index.js";
 import { SlugSchema } from "../../src/lib/kernel/index.js";
 import { runPause, runResumePaused } from "../../src/lib/work-unit/verbs/pause-handover.js";
-import { runRepointDesign } from "../../src/lib/work-unit/verbs/repoint-design.js";
+import { runRepointDesign, type RepointDesignEvent } from "../../src/lib/work-unit/verbs/repoint-design.js";
 import { runSetStage } from "../../src/lib/work-unit/verbs/set-stage.js";
 import { makeGitExec } from "../helpers/integration.js";
 import { makeMetaFixture } from "../helpers/meta-fixture.js";
@@ -22,22 +22,44 @@ const draft = RecordReferenceSchema.parse({ kind: "work-item/draft", owner });
 const spec = RecordReferenceSchema.parse({ kind: "work-item/spec", owner });
 const specRecord = { reference: spec, content: `# Spec (\`brief\`): ${name}\n` };
 
-async function seededRepository(withDraft: boolean, withSpec = true): Promise<{ root: string; store: ReturnType<typeof selectStore> }> {
+type MetaOverrides = Parameters<typeof makeMetaFixture>[1];
+type TestStore = ReturnType<typeof selectStore>;
+
+async function seededRepository(withDraft: boolean, withSpec = true, metaFields: MetaOverrides = {}): Promise<{
+  root: string; store: TestStore;
+}> {
   const root = await createTempRepoCore({ prefix: "arc-repoint-design-" });
   onTestFinished(() => removeGitBackedDir(root));
   const records: SeedRecord[] = [{ reference: meta, placement: { kind: "active" },
     content: makeMetaFixture(name, { state: "Planning", owner: identity, currentWorkflow: "create-spec",
-      design: withDraft ? [`draft-${name}.md`] : [] }) }];
+      design: withDraft ? [`draft-${name}.md`] : [], ...metaFields }) }];
   if (withDraft) records.push({ reference: draft, content: `# Draft: ${name}\n` });
   if (withSpec) records.push(specRecord);
   await seedStore(root, identity, records);
   return { root, store: selectStore(createDefaultStorePorts({ checkoutRoot: root }), {}) };
 }
 
-async function finalize(root: string, store: ReturnType<typeof selectStore>) {
+async function finalize(root: string, store: TestStore, event: RepointDesignEvent = "spec-finalized") {
   const selected = success(await store.read({ reference: meta }));
   return runRepointDesign({ cwd: root, store, writeDesignField: () => Promise.reject(new Error("tracked write")) },
-    { owner: selected.reference.owner, event: "spec-finalized" });
+    { owner: selected.reference.owner, event });
+}
+
+/** Leave an open text conflict on a stored record: two writes from the same version. */
+async function openConflict(store: TestStore, reference: RecordReference): Promise<RecordReference> {
+  const held = success(await store.read({ reference }));
+  const put = (side: string) => store.write({ action: "put", reference, expected: held.version,
+    content: `${held.content}${side} side\n`, provenance: { verb: "edit", lifecycleAction: "edit" } });
+  success(await put("stored"));
+  const conflict = success(await put("incoming")).conflicts[0];
+  if (conflict === undefined) throw new Error("Expected a stored text conflict");
+  return conflict;
+}
+
+async function resolveConflict(store: TestStore, reference: RecordReference): Promise<void> {
+  const conflict = success(await store.read({ reference }));
+  success(await store.write({ action: "remove", reference, expected: conflict.version, resolves: [reference],
+    provenance: { verb: "resolve", lifecycleAction: "resolve" } }));
 }
 
 describe("repoint-design spec-finalized over the ref backend", () => {
@@ -119,6 +141,54 @@ describe("repoint-design spec-finalized over the ref backend", () => {
     expect(success(await store.read({ reference: draft }))).toEqual(heldDraft);
     await seedStore(root, identity, [specRecord]);
     expect(await finalize(root, store)).toMatchObject({ status: "ok", removedDraft: `draft-${name}.md` });
+  });
+
+  it("keeps the draft and stage while the draft or the spec holds an open conflict, and finalizes once resolved", async () => {
+    const { root, store } = await seededRepository(true);
+    const draftConflict = await openConflict(store, draft), specConflict = await openConflict(store, spec);
+    const before = success(await store.read({ reference: meta }));
+    const heldDraft = success(await store.read({ reference: draft }));
+
+    const result = await finalize(root, store);
+
+    expect(result).toMatchObject({ status: "rejected", refusal: { code: "record-malformed", class: "recoverable",
+      rule: "repoint-design.design-conflict", remedy: { argv: ["arc", "save"] } } });
+    if (result.status !== "rejected") throw new Error("Expected a refusal");
+    expect(result.reason).toContain(`draft-${name}.md`);
+    expect(result.reason).toContain(`spec-${name}.md`);
+    expect(result.refusal?.remedy?.text).toContain("arc repoint-design spec-finalized");
+    expect(success(await store.read({ reference: draft }))).toEqual(heldDraft);
+    expect(success(await store.read({ reference: meta }))).toEqual(before);
+
+    await resolveConflict(store, draftConflict);
+    expect(await finalize(root, store)).toMatchObject({ status: "rejected", refusal: { rule: "repoint-design.design-conflict" } });
+    expect(await store.read({ reference: draft })).toMatchObject({ status: "ok", result: { reference: draft } });
+    await resolveConflict(store, specConflict);
+    expect(await finalize(root, store)).toMatchObject({ status: "ok", removedDraft: `draft-${name}.md` });
+    expect(await store.read({ reference: draft })).toMatchObject({ status: "refused", refusal: { code: "not-found" } });
+  });
+
+  it("leaves a later planning checkpoint in place when spec finalization replays", async () => {
+    const { root, store } = await seededRepository(false, true, { design: [`spec-${name}.md`],
+      currentWorkflow: "generate-tasks", nextAction: "Draft the phase-2 task bodies." });
+
+    expect(await finalize(root, store)).toMatchObject({ status: "ok", design: `spec-${name}.md` });
+    expect(success(await store.read({ reference: meta })).fields).toMatchObject({
+      design: [`spec-${name}.md`], currentWorkflow: "generate-tasks", nextAction: "Draft the phase-2 task bodies.",
+    });
+  });
+
+  it("refuses to point an activated work unit's design at a draft", async () => {
+    const { root, store } = await seededRepository(false, true, { state: "Active", currentWorkflow: "process-task-loop",
+      design: [`spec-${name}.md`] });
+    const before = success(await store.read({ reference: meta }));
+
+    const result = await finalize(root, store, "draft-created");
+
+    expect(result).toMatchObject({ status: "rejected" });
+    if (result.status !== "rejected") throw new Error("Expected a rejection");
+    expect(result.reason).toMatch(/\bPlanning\b/u);
+    expect(success(await store.read({ reference: meta }))).toEqual(before);
   });
 
   it("retires the draft while paused and requires resume for the following set-stage", async () => {
