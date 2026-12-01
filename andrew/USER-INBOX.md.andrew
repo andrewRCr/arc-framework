@@ -3871,3 +3871,28 @@
 - _Captured during:_ `cutover-documentation`'s verification review (finding F17, deferred by the Owner, 1:44 pm CT
   2026-12-01); the passage predates the store and is outside that unit's scope.
 
+### `[ ]` **Scope session start's report to what this session must act on**
+- _WU_Target:_ `TBD`
+- _Created:_ `2026-12-01`
+- _Id:_ `f3c07f1d`
+
+- _Observation:_ A fresh `naming-conventions` session start (2026-12-01) showed, beside its real state:
+  - "State changes since handoff …": every store write since the unit's last handoff, by any session; here CNR's notes,
+    spec and inbound write-backs and a new Errand's record, none of them this unit's (`commands/agenda/context.ts`).
+    With several sessions running, the list is mostly other units' activity.
+  - Two user-reference advisories to remove the scratch folders of ended units (`cutover-flip`, 71 files;
+    `projection-team-scale`, 54), repeated at every session start in every checkout until someone removes them.
+  - A detached-HEAD warning that contradicts detached planning (its own Errand capture).
+  The Owner (2:28 pm CT): "this is a lot of noise, and I'm not quite sure what/why it's all here … from a product
+  perspective, it's not great UX".
+
+- _Approach:_ session start shows what this session must act on, and points to a command for the rest. Scope the change
+  feed to this work item's records and the shared records that bear on it (the personal inbox, working memory), with a
+  count and a command for the rest. Surface ended units' scratch once, or in housekeeping and `arc status`, not at every
+  session start; consider removing an empty one by itself. Say in one line why each remaining item is shown.
+
+- _Candidate home:_ `cli-output-contract` (the general command-output contract, in planning) or
+  `orientation-surface-compression`; the drain decides.
+
+- _Captured during:_ the Owner's question to `project-manager.ARC`, 2026-12-01 2:28 pm CT.
+
