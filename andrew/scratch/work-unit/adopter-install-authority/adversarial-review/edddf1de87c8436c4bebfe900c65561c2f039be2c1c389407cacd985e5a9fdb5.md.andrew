@@ -1,0 +1,183 @@
+```yaml
+findings:
+  - title: A claimed skill can overwrite or remove a project-owned harness skill
+    severity: major
+    locus: Tasks 1.3.c and 2.5, claimed skill names passed to generation and removal
+    evidence: >-
+      `packages/arc-framework/arc/system/.internal/skills/README.md` reserves the `arc-` prefix for framework skills.
+      Every entry in `CANONICAL_SKILLS` has that prefix. The proposed `system/.internal/skills/*/SKILL.md` rule also
+      admits `review/SKILL.md`. In `src/lib/skills/generation.ts`, `writeSkillOutputs` overwrites an existing copy,
+      `removeArcSkills` treats the presence of `SKILL.md` as sufficient to remove it, and `skillGitignoreEntries`
+      still covers only `arc-*/`.
+    rationale: >-
+      Fix-before-starting. Adding `review` to the package and its README would satisfy the planned coverage checks
+      while making an adopter's existing `review` skill a cleanup target. Enforce the documented namespace before a
+      claimed name reaches either writer, and test that an unprefixed project skill survives generation and join cleanup.
+    fails: Source-grounding propagation sweep and task-audit interface contracts at the skill ownership boundary.
+
+  - title: The index can contain a claimed link target that npm omits from the package
+    severity: major
+    locus: Spec § 2.3 and Tasks 1.3.c, 4.1, and 4.3, equivalence of the tracked and runtime listings
+    evidence: >-
+      `packages/arc-framework/package.json` includes `arc` in `files`. In a disposable package using that exact
+      declaration, `git ls-files` listed a README and its sibling `.gitignore`, each given a literal claim.
+      `npm pack --dry-run --ignore-scripts --json` included the README and omitted `.gitignore`. The README's link
+      therefore resolved against the indexed inventory and had no target in the packed inventory.
+    rationale: >-
+      Fix-before-starting. The proposed gate and source-tree installs can both pass for an install that an adopter
+      cannot receive. Establish which indexed files npm will ship, or reject package paths that violate the assumed
+      equivalence. Include a fixture that compares the two inventories.
+    fails: Behavior grounding of the publication premise and test coverage of the actual install input.
+
+  - title: The closure check can pass a full reference after rendering removes its definition
+    severity: major
+    locus: Task 4.4, full-reference extraction and the code-span-label exception; spec Goal 2 and § 5.3
+    evidence: >-
+      `src/scripts/audit-links.ts` checks URL-bearing nodes. `validate-links.sh` extracts full references one line at
+      a time and replaces inline code spans with `CODESPAN`. In a probe, wrapping `[installation guide][setup]` across
+      the two words and conditioning its definition on external mode produced a Markdown link reference in external
+      mode and plain text in none mode. Both `auditLinks` and the shipped hook passed both outputs. Separately, a
+      usage label containing the backticked project-name token and a definition label containing backticked `Fixed`
+      resolved only for the name `Fixed`. The hook accepted both names.
+    rationale: >-
+      Fix-before-starting. A passing hook does not establish the spec's full-reference guarantee. Carry the
+      package-authored reference and its definition through rendering so the check can detect a lost binding.
+      Cover wrapped link text and distinct labels that sanitize to the same text.
+    fails: Behavior grounding and missing acceptance cases for installed-reference closure.
+
+  - title: The modeled install accepts a link that ARC's own ignore rule makes the hook reject
+    severity: major
+    locus: Tasks 4.1.b, 4.3, and 4.4, projected roots and installed-target existence
+    evidence: >-
+      `src/lib/layout/projected-roots.ts` uses `SlugSchema` to recognize a personal root, while
+      `src/lib/template/files.ts` installs the broader ignore pattern `.arc/user/*/`. In a disposable install,
+      `isProjectedPath(".arc/user/shared_assets/guide.md")` returned false. The file existed, and `auditLinks` with
+      the planned existence-based I/O passed its link. The shipped `validate-links.sh` exited 1 with
+      `link to ignored ARC path`.
+    rationale: >-
+      Fix-before-starting. This discrepancy uses ARC's own generated ignore rule, with no adopter customization.
+      Make the placement or closure check account for those ignored paths and exercise the same target through the
+      in-memory check and the shipped hook.
+    fails: Source-grounding behavior check and propagation of the first-commit guarantee.
+
+  - title: The sample-name heuristic rejects fixed anchors and gives them an inapplicable remedy
+    severity: major
+    locus: Task 4.4, attributing an anchor to a token when it contains the sample or its slug
+    evidence: >-
+      `headingAnchors` in `src/scripts/audit-links.ts` returns a set of strings. With sample `Arc(Sample`, a probe
+      containing `# {{PROJECT_NAME}} Overview` and the literal heading `# Fixed-arcsample` produced
+      `arcsample-overview` and `fixed-arcsample`. Changing the name to `Fixed` left `fixed-arcsample` intact.
+      A link to that fixed heading nevertheless matches the prescribed sample-slug test.
+    rationale: >-
+      Fix-before-starting. The linked heading contains no token to remove. Preserve which source heading or HTML
+      anchor produced the matched fragment, and test a fixed neighbor whose text happens to contain the sample slug.
+    fails: Behavior grounding of the token diagnostic and the requirement that the printed remedy repairs the defect.
+
+  - title: Normalizing only the current copy falsely holds a byte-identical legacy install
+    severity: major
+    locus: Task 5.1 and spec § 8.1, comparison against `pristine_hash`
+    evidence: >-
+      `buildManifestFiles` in `src/lib/classification.ts` and `buildEntry` in `src/lib/manifest/apply.ts` hash the
+      render as supplied. `hashContent` performs no newline normalization. The repository's `.gitattributes` gives
+      `system/arc-config.yml` no forced LF ending. A CRLF config passed through `renderConfigOverrides` and
+      `buildManifestFiles` produced a recorded hash matching the unedited copy and differing from its normalized hash.
+    rationale: >-
+      Fix-before-starting. An exact byte match already proves that the file is unedited. Accept it before testing
+      for checkout-converted line endings, and cover both a legacy render containing CRLF and an LF render checked
+      out as CRLF.
+    fails: Behavior grounding of the recorded-hash premise and compatibility coverage for the takeover guard.
+
+  - title: Update still applies permissions to a held Scaffolded file
+    severity: major
+    locus: Tasks 2.2 and 5.1–5.3, executable paths carried forward as skips
+    evidence: >-
+      `applyChangePlan` copies skipped entries into `newManifestFiles`. `runUpdate` passes every key in that map to
+      `applyExecutableInstallPermissions`, which calls `chmod` on every `.sh` path. Passing a planned skip for a
+      missing `held.sh` through the shipped apply and permission functions produced one skipped entry followed by
+      `ENOENT`. This happens before update writes its manifest and prints its report.
+    rationale: >-
+      Fix-before-starting. Task 5.1 explicitly treats a missing raised copy as held. Exclude held skips from the
+      permission pass in update and reconfigure, while retaining mode restoration for managed executables. Exercise
+      a missing raised script through the command so its completed report is verified.
+    fails: Propagation of the hold through a second writer and executability of the missing-file acceptance case.
+
+  - title: Phase 5 changes the live planner before its callers supply the required copies
+    severity: major
+    locus: Ordering of Tasks 5.1, 5.2, and 5.3
+    evidence: >-
+      `src/commands/update.ts` and `src/commands/reconfigure.ts` each call `buildChangePlan` twice. Task 5.1 makes
+      the copy an input to that plan and assigns a real meaning to a missing copy. Task 5.3 first supplies the reads.
+      Task 5.2 also first requires `buildEntry` to honor the held class. `.arc/system/arc-checks.yml` places both
+      source and test type checking at the commit gate.
+    rationale: >-
+      Fix-before-starting. A required parameter breaks the earlier increment's callers. Defaulting to an empty map
+      conflates an unread copy with a missing file and activates holds before apply honors them. Introduce the pure
+      comparison separately and switch the live planner, readers, and writer together, or explicitly group those
+      changes into one increment as Task 2.4 does.
+    fails: Task-audit ordering and dependency risks at an implementation boundary.
+
+  - title: A held Configurable file can become eligible for takeover without a migration
+    severity: major
+    locus: Task 5.2 Goal, Task 5.3 reporting, and spec § 8.2
+    evidence: >-
+      `mergeFileContents` returns the current content when current and updated are identical.
+      `applyChangePlan` then stores the new render and its hash on a successful Configurable merge. In a probe with
+      old baseline `old`, committed project edit `local`, and new package render `local`, the first held merge
+      recorded a hash matching the disk. Task 5.1's comparison would authorize the raise on the next update.
+    rationale: >-
+      Fix-before-starting. The hash rule releases a hold when upstream incorporates the edit. Task 5.2 promises the
+      hold survives every later update, and Task 5.3 tells the adopter a migration is required. Specify the intended
+      outcome for convergence and align the report and two-update test with it. A permanent hold would require
+      evidence beyond the refreshed hash.
+    fails: Masked ownership decision and inconsistent acceptance criteria across consecutive updates.
+
+  - title: The resolver leaves two runtime outcomes unspecified
+    severity: major
+    locus: Tasks 1.3.a–b, 2.4.b–c, and 4.1.a
+    evidence: >-
+      Task 1.3 defines one literal winner and competing-glob ambiguity. Two literal claims for the same path with
+      different classes survive until Task 4.1's repository check, with no stated runtime winner or refusal.
+      Conversely, an unclaimed source has no deciding class, yet Task 2.4.c directs the Markdown authority to
+      read that class outside the install set. The current `createMarkdownAuthority` and `routeMarkdownFormatting`
+      in `src/lib/markdown/authority.ts` classify an unclaimed package Markdown source as Framework and route it
+      `format-direct`, as a probe confirmed.
+    rationale: >-
+      Fix-before-starting. Specify a deterministic runtime refusal for conflicting literals and an explicit formatter
+      outcome for an unclaimed source. Test the latter separately from a claimed source whose condition is false,
+      since only that source has a deciding class.
+    fails: Task-audit interface contracts and source-grounding propagation to a consumer of the retired fallback.
+
+  - title: Two additional readers still require every method to be Configurable
+    severity: major
+    locus: Task 4.1.b, spec § 4 item 5, and the companion notes on future Framework methods
+    evidence: >-
+      The spec identifies `parseMethodFrontmatter` as the prerequisite for a future method without `override-active`.
+      The shipped `arc/system/.internal/scripts/verify-integrity.sh` independently requires that key, and
+      `__tests__/integration/scripts/verify-integrity.test.ts` asserts that its absence is an error.
+      `__tests__/e2e/reconfigure.e2e.test.ts` also enumerates every installed non-README method and requires its
+      manifest class to be Configurable.
+    rationale: >-
+      Carry-as-context. Today's methods satisfy all three readers. Record the shell verifier and both test
+      obligations alongside the parser prerequisite so the first fixed method can pass installation verification
+      and reconfiguration when that change lands.
+    fails: Source-grounding propagation sweep for removal of a required field and class invariant.
+
+  - title: The reconfigure preview has no acceptance case for held files
+    severity: minor
+    locus: Task 5.3, reconfigure reports
+    evidence: >-
+      `runReconfigure` in `src/commands/reconfigure.ts` returns a separate `DryRunResult`. In `src/handlers/init.ts`,
+      `handleReconfigure` delegates that branch to `formatDryRunReport`, which prints additions, removals, and merges.
+      A held Scaffolded path is a skip. Task 5.3's reporting test covers the applied result.
+    rationale: >-
+      Carry-as-context. Cover the preview branch explicitly so the person inspecting a reconfiguration can see which
+      files would be held and which would change class before applying it.
+    fails: Test strategy coverage for a separate user-facing reader of the plan.
+
+withstood:
+  - The checked-out recipe has 147 base entries and exactly twelve unclaimed package files. All twelve match their self-hosting copies byte for byte. This grounds the eleven additions and the separate shellcheck-runner move.
+  - The preflight repair matches the code. `plannedWritePaths` includes every merge, `refuseUnsafePlanWrites` adds the manifest, and `runReconfigure` repeats the check after an actual removal decision.
+  - The current template predicates use `pm.mode`, and the CLI enum and recipe select prompt both supply `none`, `arc-in-git`, and `external`. The proposed three-configuration matrix matches the current inputs after the strategy conditions retire.
+
+verdict: "Andrew, the whole task list is not ready for implementation. Full task-audit with artifact-scope source-grounding over the task list, spec, and notes; independent runner; no author-side session files loaded."
+```
