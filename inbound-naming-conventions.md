@@ -2,19 +2,6 @@
 
 ## Inbound
 
-### `[ ]` **Evaluate the meta `Owner` field → `DRI` rename**
-- _Created:_ `2026-06-24`
-- _Id:_ `5ca48309`
-
-- _Routed from:_ `single-owner-wu-model` create-spec, via USER-INBOX drain (2026-06-24).
-- _Concern:_ "DRI" (Directly Responsible Individual) is the precise industry term for the single-owner-WU concept —
-  worth weighing as the actual meta field name versus keeping `**Owner:**` with "DRI" as the defining gloss.
-  `single-owner-wu-model` deliberately kept `Owner` (accessible, git-idiomatic, zero migration) and used "single
-  owner" / "one DRI" as the conceptual gloss; this revisits the field name itself as a deliberate call. A rename is
-  a code+data+migration concern — meta template, `meta-reader.ts` parsing, the roster probe (`identity`), the
-  ROADMAP `Owner` column render, `arc status`, and every existing meta file — so it sits within this WU's
-  rename-cascade scope.
-
 ### `[ ]` **Add a `cohort-[name].md` form to the commit `Context:` footer vocabulary**
 - _Created:_ `2026-06-25`
 - _Id:_ `38089718`
