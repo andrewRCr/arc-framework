@@ -2,7 +2,7 @@
 
 ## Status
 
-Proposed
+Accepted (2026-12-01)
 
 Records the Errand's identity, lifecycle, inbox handling, and promotion in the ref-backed store model.
 
