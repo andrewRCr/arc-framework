@@ -1310,3 +1310,26 @@ RF4–RF6 are minor-only local corrections: they converge where they stand and t
   re-entry ended the loop, and that permission lapses unused.
 - **Carried forward:** this loop's findings (F1–F8, R1–R6, RF1–RF6), not its folds, enter the fresh loop's first pass
   as prior findings, labeled as this loop's and given as context.
+
+## Fresh loop after the re-entry: pass 1 of 2 (2026-12-01)
+
+A fresh loop over the task list after § 2.7's recovery returned to create-spec, was rewritten, passed an author-run
+spec-review over § 2.7, § 2.8's pointer and § 2.9's census sentence, and task 2.1.b and 2.2 were re-grounded. The
+ended loop's findings (F1–F8, R1–R6, RF1–RF6), not its folds, are this pass's prior findings, labeled and given as
+context.
+
+- **Authorization:** the Owner's approval of this pass, task-generation pass 1 of 2, with the four changes made after
+  the re-entry decisions (Criterion 9; "Rebuild ARC" dropped; commit-before-init, "committed" not "set aside", and the
+  refusal's opening line; the delegation note) (2026-12-01, 3:49 pm CT).
+- **Artifact reviewed:** `tasks-cutover-tracked-state-removal.md`, with the spec and notes, as on disk, on
+  `plan/cutover-tracked-state-removal` at `37a9701d4f`.
+- **Rubric:** as the ended loop's pass 1 (task-audit at full depth with its source-grounding floor, executability,
+  coverage; the same rubric text and digest).
+- **Reviewer:** one fresh whole-target reviewer, headless Codex (gpt-6.2-astra, xhigh) on a rebuilt disposable clone
+  with push disabled.
+- **Kept reviewed versions** (`.arc/user/andrew/.internal/reviewed-versions/cutover-tracked-state-removal/`):
+    - `9f806b9df587a5335970da2d2c6ddacd8f03c67935245ca5a7daf524e7779a78.md`: the task list.
+    - `007b41559499b3fbd07919443cf11ac7cbe64bd1a6bb57b508e942653eadc86b.md`: the spec.
+    - `f2b501caa7fc7852025d3279a0dbc2fcfbbe4db689ad3b019811360773200e61.md`: the notes.
+- **Kept looks:**
+    - `eeb7d5124d956b63219b9100fadcfc2cfbcc0aa09d005617b847f0cfa4aff2eb.md`: prompt, pass 1, as sent (3:50 pm CT).
