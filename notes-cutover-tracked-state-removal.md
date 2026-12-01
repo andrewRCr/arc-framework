@@ -128,6 +128,25 @@
       authority keeps, since they are its only direct tests; the end-to-end park round trip goes with `arc park` and
       `arc teardown --force`.
     - Task 1.1.c's checkout census skips the identity root's own `.internal/`, which stays machine-local.
+- § 2.7's recovery moves to a new worktree (Owner, 4:51 pm CT), made before activation:
+    - Every material finding at five looks came from changing the refused checkout in place: index flags, staged
+      bytes under filters and attributes, ignored files a merge replaces, sparse entries, retries after a partial
+      cleanup, symbolic links under `.arc/`. A snapshot of the checkout was proposed instead, and an independent
+      review of it alone found eight critical failures in the snapshot itself. Leaving the refused checkout untouched
+      removes that whole class, and since an attempt in a new worktree is undone by removing it, the section guarantees
+      only that the checkout is unchanged, that nothing is published, and that the tested path works.
+    - Run on a scratch project migrated by hand with the dev build (`37a9701d4f`): from a refused checkout holding a
+      staged-versus-working split, a hidden edit, untracked and ignored files, a legacy personal file, and pending code,
+      with a host-only commit adding a state file, the steps left nothing tracked under the roots, `.arc/` and
+      `.arc-legacy/` equal to the base's, both tips ancestors, and `arc status` passing in the new worktree; the refused
+      checkout stayed byte-identical, index included, and no remote ref moved. `arc status --fetch --skip-projection` in
+      a clone with no store pulled its refs and pushed nothing.
+    - Fixed in the same change: the store is pulled with that command, since `arc sync` also pushes the branch and the
+      store (`finishStoreSync`); committed changes are listed by commit range, since comparing tips hides a change a
+      later commit reverts; the base is a placeholder, since a branch cut before a hand migration has no ARC
+      configuration and the reader supplies `main` for an absent key; and the hand migration moves personal files out
+      of the repository first, since moving `.arc/` takes the ignored `.arc/user/` files to a path no ignore rule
+      covers, as CineXplorer's `.gitignore` shows. Criterion 9 follows.
 
 ## Census before task generation
 
