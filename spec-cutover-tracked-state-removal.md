@@ -346,20 +346,38 @@ a pre-flip build, as the window does, since the import reads tracked records thr
 (`lib/store/ref/import/source.ts`), so removing it from later builds takes nothing from such a project. The import keeps
 two capability-false arms live, `readRepositoryIdentity` (through `lib/store/ref/import/entry.ts`) and
 `readRepositoryCandidateSupersessionChain` (through `import/review.ts`); they stay for the dormant machinery's removal.
+
 The refusal that meets a checkout still tracking its state (`trackedStateRefusal`, `lib/store/selection.ts`) keeps its
 remedy, running the import with the build of ARC that wrote that state, and stops naming the option. Its steps for a
-live branch other than `main` name the window's branch comparison and checkout steps, which read the window's hold under
-`refs/arc-window/` (`readWindowHold`) and so refuse on any build once the window's close has removed it (`closeWindow`).
-They give way to steps that need none of the window's tooling: merge any host-only commits into the local branch; clear
-any skip-worktree or assume-unchanged flag on a tracked-state path, which hides its edits from `git status` and from the
-saved copy, and commit any pending change to tracked state the status then shows; save a copy of the branch's own
-changes to tracked state since its merge base with `origin/main`, and of any untracked or ignored file under the state
-roots; remove tracked state from disk and the index; check for and remove copies of the removed files left on disk;
-commit the deletion, merge the updated base, and rebuild ARC; bind the checkout with `arc materialize <slug> --here` if
-a command refuses it as unbound, as that refusal names; reapply the wanted changes through the store; and run the
-command again. Its tests cover the refusal on a branch with tracked changes, among them a pending edit the
-assume-unchanged flag hides, and no `refs/arc-window/` refs; the saved copy holding that edit; and the refused command
-succeeding once those steps are followed.
+live branch other than `main` stop naming the window's branch comparison and checkout steps, which read the window's
+hold under `refs/arc-window/` (`readWindowHold`) and so refuse on any build once the window's close has removed it
+(`closeWindow`). This section fixes what the replacement steps guarantee, not their command lines, which run in a POSIX
+shell, Git Bash on Windows included, without GNU-only options, and which task 2.1.b's tests prove. In order:
+
+1. **Copy first.** Before any Git command that changes the index, the working tree, or `HEAD`, copy each state root as
+   it stands on disk to a folder outside the repository, and save the staged version of each path under them
+   (`git diff --cached`). The copy then holds every byte the checkout held there, whatever index flag (skip-worktree,
+   assume-unchanged) or ignore rule covers it, so no later step can lose one.
+2. **History keeps the rest.** The steps show how to list the branch's own committed state changes since its merge base
+   with `origin/main`, and those the host branch holds that the local one lacks, each with `git diff` over the state
+   roots from the merge base to the tip.
+3. **Remove, then merge.** With any work outside the state roots committed or set aside, since a merge refuses over
+   staged changes, remove tracked state from the index and the disk and every file left in the state roots, then
+   commit. A file left there would reach the store: the projection binds one at a stored record's path to that record
+   as a hand edit (`attachExistingProjectionFile`) and withholds one at a path no record lays
+   (`withheldProjectionMark`). Then merge the host branch and the updated base. An unmerged path under the state roots
+   resolves by deletion, since its content is in the copy or in history.
+4. **Finish on a current build.** Rebuild ARC; acquire the project's state with `arc sync` where the checkout holds
+   none, since `git fetch` does not bring the store's refs (`pullRefStore` runs from `handlers/sync.ts` and session
+   start); bind the checkout with `arc materialize <slug> --here` where a command refuses it as unbound, as that refusal
+   names; carry the wanted changes from the copy and history into the store's records; and run the refused command
+   again.
+
+Its tests run the steps on a branch holding every hazard the reviews found: an edit the assume-unchanged flag hides, one
+the skip-worktree flag hides, a staged edit that differs from the working tree, an untracked and an ignored file under
+the roots, a host-only commit on a state path, work outside the roots, no local store, and a checkout refused as
+unbound, with no `refs/arc-window/` refs. Following them leaves the copy holding every edit, `HEAD` tracking no state,
+the host and base branches merged, the work outside the roots intact, and the refused command succeeding.
 
 The review mapping goes with the import, as far as only the import reaches it. `mapReviewRecords`
 (`lib/store/kinds/review/mapping.ts`) has one production importer, `arc store migrate --import`
