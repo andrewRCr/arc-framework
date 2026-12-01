@@ -56,7 +56,7 @@ here or ships as a bounded interim; otherwise it routes.
 | Flaw                                                                         | Home                                                                                                       |
 | ---------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
 | Configurable merge baseline is machine-local (`pristine.json` is gitignored) | Interim landed (baseline recovery, `manifest.baseline-missing`); redesign in `framework-core-from-package` |
-| `arc update` had no dirty-tree guard                                         | Landed for the change plan's writes `git status` reports; edits hidden by index flags are separate work    |
+| `arc update` had no dirty-tree guard                                         | Landed for plan writes and the manifest `git status` reports; edits hidden by index flags: separate work   |
 | Inline config migrations in `update.ts`                                      | `config-migration-registry` (P1)                                                                           |
 | `arc init` and `arc update` additions wrote over existing files              | Landed: occupied-path refusals in init, update, and reconfigure                                            |
 | Deliberate takeover of a file the project edited                             | `config-migration-registry` (install migration)                                                            |
