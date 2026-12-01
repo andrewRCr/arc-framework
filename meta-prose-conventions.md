@@ -5,7 +5,7 @@
 | `Planning` | `andrew`  | [none]     | `Heavy`   | `P2`         |
 
 - **Cohort:** `doc-conventions`
-- **Depends On:** [none]
+- **Depends On:** `naming-conventions`
 
 - **Origin:** [internal]
 - **Design:** `draft-prose-conventions.md`
