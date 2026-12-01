@@ -3052,32 +3052,6 @@
 
 - _Captured during:_ `project-manager.ARC`, from `project-manager.AO`'s coupling review under decision 3, 2026-11-19.
 
-### `[ ]` **Depend on the work unit that removes the projected-root install entries, not on a cohort**
-
-- _WU_Target:_ `adopter-install-authority`
-
-- _Shapes:_ its meta's `Depends On`.
-
-- _Observation:_ the meta names `storage-cutover`, which is a cohort, so `arc status --project` warns that the unit
-  "depends on missing work unit `storage-cutover`; treating the edge as blocked". An edge on a cohort never clears, so
-  the unit would read Blocked after every member lands. The warning shows on `main` today as well as on the flip's
-  Stage 2 copy.
-
-- _Approach:_ at its next planning session, name the member it waits on. The unit's notes ask `storage-cutover` to
-  remove the projected-root install entries and leave the recipe's structure. The flip's spec deletes the
-  projected-root templates with their `init-recipe.json` entries, so `cutover-flip` is the likely answer; check
-  `cutover-tracked-state-removal` too, which removes other recipe entries. Amending the edge is that session's
-  decision.
-
-- _Sequencing:_ no hurry before the window: the unit waits at task generation. After the flip its meta is a store
-  record, so make the edit with the store's own verb.
-
-- _Captured during:_ `cutover-flip`'s Stage 2 rehearsal (Owner, 2026-11-24, 1:50 pm). Evidence:
-  `notes-cutover-flip.md` § Stage 2, "Runs 4 and 5", on `feat/cutover-flip` at `64c7b65820`.
-
-- _Created:_ `2026-11-24`
-- _Id:_ `ec23f4f2`
-
 ### `[ ]` **Carry the rename source's condition through delivery's inspection; assert the bound reopen on the store**
 
 - _WU_Target:_ `delivery-rebuild-continuity`
