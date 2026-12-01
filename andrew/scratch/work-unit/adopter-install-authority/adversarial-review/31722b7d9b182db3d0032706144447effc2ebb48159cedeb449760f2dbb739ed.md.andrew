@@ -1,0 +1,158 @@
+```yaml
+findings:
+  - title: Update can overwrite a raised file edited after planning
+    severity: major
+    locus: Spec §§ 8.2–8.3 and Tasks 5.2–5.3
+    evidence: >-
+      `runUpdate` awaits `preflightIgnoreFiles` and `bootstrapRetiredChecks`
+      between the final `buildChangePlan` and `applyChangePlan`
+      (`packages/arc-framework/src/commands/update.ts:418–450`).
+      `applyChangePlan` rereads Framework files and overwrites any copy that
+      differs from the new render (`src/lib/manifest/apply.ts:179–205`).
+      `review-probes/fold-r3.mjs` edited a clean Scaffolded file during the
+      post-plan ignore preflight. The shipped update replaced the edit and
+      recorded Framework.
+    rationale: >-
+      The repaired design takes its ownership snapshot before both plans and
+      rechecks it only after a reconfigure prompt. The update probe changes
+      the file after that snapshot and the existing dirty-file check. The
+      repair leaves this write governed by the stale ownership decision.
+    fails: Closure and behavioral grounding of the no-takeover rule.
+
+  - title: Retrying reconfigure can still refuse the changed copy
+    severity: major
+    locus: Spec § 8.2 and Testing, and Task 5.3's retry remedy
+    evidence: >-
+      The new plan holds an edited Configurable file as a Configurable merge.
+      `plannedWritePaths` includes every merge
+      (`packages/arc-framework/src/lib/manifest/uncommitted.ts:24–29`).
+      `runReconfigure` checks those paths before prompting
+      (`src/commands/reconfigure.ts:194–205`). The probe passed the held merge
+      to `refuseUnsafePlanWrites`, which refused the uncommitted edit and
+      passed after it was committed.
+    rationale: >-
+      Rerunning uses the new copy, but a saved, uncommitted edit can still
+      stop the same invocation. The remedy and success test need to account
+      for preserving the edit and satisfying the existing dirty-file check.
+    fails: Closure and completeness of the refusal's recovery path.
+
+  - title: The report can list a class change that apply did not record
+    severity: major
+    locus: Spec §§ 8.2 and 8.4 and Task 5.3's report bullet
+    evidence: >-
+      `applyChangePlan` retains the old manifest entry on a merge conflict
+      (`packages/arc-framework/src/lib/manifest/apply.ts:244–250`).
+      `runUpdate` returns `plan.reclassified` and `buildUpdateSummary`
+      prints it (`src/commands/update.ts:495–507,618–624`). The probe ran a
+      Framework-to-Configurable change with a committed local edit and an
+      overlapping upstream edit. The manifest remained Framework while the
+      summary printed Framework → Configurable.
+    rationale: >-
+      The plan correctly identifies the intended new class in this case.
+      Filtering out holds at planning leaves the conflict case untouched.
+      The report needs the class recorded by apply to satisfy § 8.4.
+    fails: Propagation and completeness from the plan through the persisted class and report.
+
+  - title: A fixed project name can still hide a broken package link
+    severity: major
+    locus: Spec §§ 5.1 and 5.3 and Tasks 4.2–4.4
+    evidence: >-
+      `runInit` substitutes tokens across the entire template
+      (`packages/arc-framework/src/commands/init.ts:246–259`).
+      `validate_file` checks rendered reference labels
+      (`arc/system/.internal/scripts/validate-links.sh:242–271`), and
+      `headingAnchors` derives anchors from rendered headings
+      (`src/scripts/audit-links.ts:74–95`). With `[Read][guide-{{PROJECT_NAME}}]`
+      and `[guide-Alpha]: #`, the shipped hook passed for Alpha and failed
+      for Beta. A separate fixture linked to the literal `Guide.md#alpha`
+      in a file headed `# {{PROJECT_NAME}}`. `auditLinks` passed for Alpha
+      and reported a missing anchor for Beta.
+    rationale: >-
+      Both names are accepted and contain only letters. Both destinations
+      are literal in the package sources. A token can still change the
+      reference lookup or the anchor that the fixed destination needs.
+      A target-only refusal cannot justify the fixed-name guarantee.
+    fails: Closure and behavioral grounding of the name-independent link guarantee.
+
+  - title: The task success criteria omit both repaired link refusals
+    severity: major
+    locus: Task list Success Criteria, closure check item
+    evidence: >-
+      Task 4.4 at lines 407–410 requires the case-mismatch and target-token
+      regressions, and spec Success Criterion 2 at lines 648–653 lists both.
+      The task success criterion at lines 629–633 still lists only the
+      metacharacter case. The probe reproduced the distinction between
+      `Install` and `install` in the shipped hook at
+      `packages/arc-framework/arc/system/.internal/scripts/validate-links.sh:268`.
+    rationale: >-
+      A verification pass following the task success list can omit the
+      case-mismatch and target-token tests while satisfying every refusal
+      that item names.
+    fails: Propagation to the task list's completion criteria.
+
+  - title: Task 2.1 still promises a layer-free plan
+    severity: major
+    locus: Task 2.1 goal and revised test line
+    evidence: >-
+      `readManifest` returns the parsed object
+      (`packages/arc-framework/src/lib/manifest/store.ts:157–167`).
+      `buildChangePlan` puts the existing entry into a Scaffolded skip
+      (`src/lib/manifest/plan.ts:103–114`), and `runReconfigure` exposes it in
+      `wouldSkip` (`src/commands/reconfigure.ts:211–221`). The probe found
+      `layer: "core"` in that dry-run result. The revised test at lines
+      127–128 limits the plan assertion to additions and merges, while the
+      goal at lines 111–112 still includes plan entries generally.
+    rationale: >-
+      The scoped test and manifest write cleanup allow the legacy field
+      through the skip result. The task goal still gives an implementer
+      grounds to require cleanup at that boundary too.
+    fails: Propagation of the narrowed layer-retirement contract.
+
+  - title: Whole-tree gate requests select the check without widening
+    severity: minor
+    locus: Spec § 6.1 and Success Criterion 11, and Phase 4 exit criterion
+    evidence: >-
+      `requestScope` defaults the merge gate to `all`
+      (`packages/arc-framework/src/lib/checks/request.ts:27–35`), and the
+      commit gate accepts explicit `--all` (`src/cli.ts:168–181`).
+      `resolveCheckSelection` returns `widened: false` for that scope, while
+      `selectCheckInputs` selects the project check
+      (`src/lib/checks/selection.ts:35,95,111–116`). The probe selected the
+      proposed commit-gated check with no changed inputs in both requests.
+    rationale: >-
+      The repaired “otherwise not” criterion describes changed-scope
+      requests. The spec also places the check at the cumulative merge gate,
+      where whole-tree selection has its own rule.
+    fails: Behavioral grounding of the selection criterion's scope.
+
+  - title: The named report formatter serves update only
+    severity: minor
+    locus: Task 5.3's report bullet
+    evidence: >-
+      `handleUpdate` calls `buildUpdateSummary`
+      (`packages/arc-framework/src/handlers/installation.ts:57–67`).
+      `handleReconfigure` formats its successful result separately
+      (`src/handlers/init.ts:299–350`). `runReconfigure` already returns
+      `reclassified` (`src/commands/reconfigure.ts:281–295`), but that
+      handler does not display it.
+    rationale: >-
+      The parenthetical points to the update formatter for both reports.
+      The reconfigure result needs its own presentation change for the
+      report requirement to reach the CLI.
+    fails: Behavioral grounding of the report actor.
+
+withstood:
+  - >-
+    Byte-for-byte label matching closes the prior Turkish-locale case.
+    The shipped hook accepted `Install` paired with `Install` under C,
+    C.utf8, and tr_TR.utf8.
+  - >-
+    The changed-scope selection repair covers the prior widening case.
+    The probe skipped a covered README-only change and selected a covered
+    declaration-only change.
+  - >-
+    Refusal before apply preserves the recorded class and pristine baseline.
+    The reconfigure refusal probe verified both remained intact.
+
+verdict: "Andrew, the independent source-grounding fold fix check found issues in the repaired task list and spec against both saved reviewed versions and source at ad454f95b3cb02c83942576669e7c87b3cfe2f62. Author-side session files loaded: none."
+```
