@@ -665,8 +665,9 @@ text points at exists, and both totals match the recipe.
 - _Goal:_ The landing search covers every live record, and each conflict check requires a complete listing (A11).
 
     - `[ ]` **5.R4.a The landing procedure**
-        - Before the search, the project view shows no active unit outside this identity, or the search runs under the
-          `all` view; each conflict check requires an empty `warnings` list.
+        - Before the search, `arc status --project --json` shows no active unit outside this identity, or the search runs
+          under the `all` view; each conflict check also requires an empty `warnings` list. A citation saved after the
+          search can still merge with the final sync, a residual accepted with the dispositions.
 
 ### `[x]` **5.5 The inventory, the rows, and the citations exhausted** — validate exit criterion at segment scope
 
