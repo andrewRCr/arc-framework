@@ -245,7 +245,7 @@ _Design decisions:_ The rules every rewrite follows are in `notes-cutover-docume
           Handoff is unchanged, and both strategies keep their docs-site guide links and point to
           `strategy-state-storage.md`.
 
-### `[ ]` **3.6 The remaining shipped passages, comments, and project documents — § 1**
+### `[x]` **3.6 The remaining shipped passages, comments, and project documents — § 1**
 
 - _Goal:_ Every other in-scope passage outside the ADRs and the project's strategies reads true of the store: the
   smaller shipped strategies, `TECHNICAL-OVERVIEW.md`, the root `README.md`, and two configuration comments.
@@ -268,7 +268,7 @@ _Design decisions:_ The rules every rewrite follows are in `notes-cutover-docume
           pointing to `strategy-state-storage.md`. `branch.protection` describes code only: state goes to the store in
           either mode. The copies differ only in this project's existing overrides.
 
-    - `[ ]` **3.6.d The cross-cutting dependency map**
+    - `[x]` **3.6.d The cross-cutting dependency map**
         - § 4, § 5, and § 6 name the store as authority for session state, placement, and archive settlement, with the
           verbs and workflows that consume it.
 
