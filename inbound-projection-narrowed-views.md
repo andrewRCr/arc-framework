@@ -93,3 +93,20 @@ recovery ordering and each root's checks. Attribution and limitations are record
 
 - _Captured during:_ `projection-team-scale` create-spec, Gate 1 iteration on A4, 2026-11-11 (Owner-approved routing).
 
+### `[ ]` **Shrink the command-start walk over the projected tree**
+- _Shapes:_ `Drafting status, the open item "the backlog's per-command walk at the anchor".`
+- _Created:_ `2026-12-01`
+- _Id:_ `2c7f5bca`
+- _Routed from:_ personal (andrew) § Work Unit
+
+- _Observation:_ A command start in this repository takes 44–50 ms on Linux. Its parallel reads finish at about
+  27 ms, set by walking about 1,390 projected files (`completed/` 615, `backlog/` 427, `user/` 285, `active/` 61),
+  and later phases add about 17 ms. The Linux start notice moved from 25 to 60 ms to fit that measurement, so the
+  walk's growth with the archive and backlog is the remaining cost.
+
+- _Approach:_ Skip unchanged archived and backlog folders in the start walk, or narrow the projected tree as the unit
+  designs, measured against the 44–50 ms baseline.
+
+- _Captured during:_ the projection-timing-bounds Errand (`0b78b84a`); evidence in
+  `runs/projection-timing-bounds/FINDINGS.md`, 2:55 pm entry.
+
