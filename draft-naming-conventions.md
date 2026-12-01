@@ -90,7 +90,7 @@ Counts are distinct lines at `c2d3569eb3`. The section list is `ENTRY_CONFIGS["p
 `lib/store/kinds/entry-configs.ts`, checked by `destinationSection` in `lib/inbox/admission.ts`; the stored workflow
 values are compared in `commands/status/schema.ts` and `commands/active/status.ts`. Each file rename applies in both
 copies and in `init-recipe.json`. `decompose-work-unit.md` is not renamed: `cutover-decompose-removal` deletes it. The
-`arc user open|close <wu-name>` verbs are not renamed: `cutover-notes-removal` deletes `commands/user/`.
+`arc user open|close <wu-name>` verbs are not renamed: `cutover-tracked-state-removal` removes them.
 
 **Definitions** (`AGENT-BRIEF.ARC` § Vocabulary): the "Work unit (WU)" entry becomes "Design unit", a "Work item"
 family entry is added, and the errand entry reads "An errand is a standalone task: one self-evident concern that needs
@@ -107,7 +107,10 @@ collision-free term"; the amendment records "design unit" and the rejected alter
 | `.arc/user/<identity>/USER-INBOX.md` | `.arc/user/<identity>/INBOX.USER.md` | `# User Inbox` (unchanged)           |
 | `.arc/backlog/ATOMIC-INBOX.md`       | `.arc/backlog/INBOX.PROJECT.md`      | `# Atomic Inbox` → `# Project Inbox` |
 
-H1s stay Title Case (`b9bf2f7c`): filename-style capitals would diverge from standard H1 convention for no reader gain.
+The seed template `templates/user/USER-INBOX.md` renames to `INBOX.USER.md` and keeps its `# User Inbox` H1. The project
+inbox has no seed template: `# Atomic Inbox` is the H1 of this repository's stored project inbox and of the store tests'
+fixtures, which the sweep rewrites. H1s stay Title Case (`b9bf2f7c`): filename-style capitals would diverge from
+standard H1 convention for no reader gain.
 
 **Kept or dropped** (Owner, 2026-12-01; re-grounded per `7b293174` and `9304706a`):
 
@@ -121,8 +124,7 @@ H1s stay Title Case (`b9bf2f7c`): filename-style capitals would diverge from sta
 ### 3. Small renames
 
 - **`reference/briefs/` → `reference/agent-briefs/`** (`85326440`), both copies, the recipe, and the literals in
-  `lib/load-set/projection.ts`, `commands/agenda/reads.ts`, `commands/init.ts`, and `lib/classification.ts`. Sweep the
-  stale `ATOMIC-INBOX.md` token in `AGENT-BRIEF.CONTRIBUTOR` explicitly: a rename grep for `USER-INBOX` misses it.
+  `lib/load-set/projection.ts`, `commands/agenda/reads.ts`, `commands/init.ts`, and `lib/classification.ts`.
 - **The `test-first` method → `test-sequencing`** (`3d657837`): the method file, its `name:`, and every method
   reference. The task-list marker keyword `test-first` keeps its name, so the sweep enumerates occurrences by sense
   rather than replacing the string. `testing-guidance-apparatus`, which it waited on, has shipped.
@@ -143,11 +145,13 @@ because they share an update model. `.PROJECT` contrasts with `ARC` in `DEV-RULE
 
 ## How the renames land
 
-- **No stored-data migration.** Every laid name resolves in one place — `projectInbox` in `lib/layout/projection.ts`,
-  and `identifyArcFileAddress` in `lib/layout/file-identification.ts` the other way — plus seeding literals in
-  `lib/setup.ts`, `lib/view-artifact.ts`, `lib/locus/subject-meta.ts`, and `commands/agenda/context.ts`. Stored ref
-  paths do not change, so each rename changes atomically with its literals; none needs resolver indirection
-  (`8b0c0658`).
+- **No stored-data migration.** A laid inbox name resolves in one place — `projectInbox` in
+  `lib/layout/projection.ts`, and `identifyArcFileAddress` and `userFiles` in `lib/layout/file-identification.ts` the
+  other way. The other literals naming a laid file change with them: `lib/setup.ts` (seeding), `lib/view-artifact.ts`,
+  the display path in `handlers/status.ts`, the selection glob in `lib/markdown/selection.ts`, and
+  `lib/user-sync/parser.ts` if that line survives `cutover-notes-removal` (`commands/user/drift.ts` goes with it). The
+  stored ref paths in `lib/store/registry.ts` do not change, so each rename changes atomically with its literals; none
+  needs resolver indirection (`8b0c0658`).
 - **Pre-release posture** (`DEV-RULES.PROJECT` § Engineering Standards): no aliases or readers for old names. This
   repository's own records that carry a renamed value — the personal inbox's `## Work Unit` heading, the project
   inbox's H1, any open meta whose `Current Workflow` names a renamed workflow — are rewritten in place at landing.
@@ -241,7 +245,7 @@ store-backed records.
 | `25b8e4e7`                                                                                     | split: fold / dismiss / hold | Explorer sort → § The convention; `VECTOR` naming dismissed, recorded in `goal-aware-direction`'s draft § The surfaces; short-name field → `hold roadmap-tooling` as its inbound entry `1fbdde6f`, shaping its render standard's multi-dependency cells |
 | `2ee92958`                                                                                     | dismiss                      | `retire-extension-points` removed the extensions; ADR-038 keeps the `{pre\|post}-{lifecycle-event}` rule                                                                                                                                                |
 | `86979dbb`                                                                                     | dismiss                      | As `2ee92958`                                                                                                                                                                                                                                           |
-| `653a24cf`                                                                                     | dismiss                      | `arc sync` now fast-forwards a remote-ahead worktree (`autoPull` in `handlers/sync.ts`)                                                                                                                                                                 |
+| `653a24cf`                                                                                     | dismiss                      | `arc sync` now fast-forwards a remote-ahead worktree, interactively or under `sync.auto_pull` (`autoPull` in `handlers/sync.ts`)                                                                                                                        |
 | `56532d9b`                                                                                     | dismiss                      | As `653a24cf`                                                                                                                                                                                                                                           |
 | `c91aa93f`, `e3fb85ac`, `7a936105`, `d0ebe1f4`, `b1830542`, `38089718`, `6550fe72`, `fbbf8b83` | new-stub                     | `commit-message-conventions`, planned in `doc-conventions`, P3, `Light`; held in its inbound list — the footer method, hook, and validator, and commit-type policy                                                                                      |
 | `367c9188`, `c9d595ec`, `f20b63ab`, `2bd7d354`, `5ca48309`, `0e05ebda`, `f8dce46d`             | new-stub                     | `prose-conventions`, planned in `doc-conventions`, P2, `Heavy`, depends on this unit; held in its inbound list — style and vocabulary sweeps and evaluations                                                                                            |
