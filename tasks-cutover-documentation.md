@@ -34,34 +34,22 @@ which every later rewrite and amendment points to.
 - _Goal:_ Every passage in scope that the store makes false is listed with its document, its section, and the task that
   rewrites it, and every other hit has its reason, so the rewrites start from a complete list.
 
-- _Note:_ Phase 3 and task 5.3 are drafted from the inventory taken at planning time and name sections rather than
-  lines. This task's list governs where they differ.
-
     - `[ ]` **1.2.a The term search**
-        - Search for § 1's terms: Git notes and user notes, notes refs, the `arc user` verbs, `SESSION-NOTES`,
-          `STATUS.USER` and ROADMAP as files, `plan/` branches, artifacts described as committed or tracked, `git mv`
-          archival, the auto-merge lane, and `archive.cadence: manual` as this repository's setting.
-        - The corpus is every tracked document outside `docs/` and outside the kinds the Non-Goals leave unsearched
-          (workflows, methods, skills, rules, templates, briefs, and help text), plus their one exception: the files
-          holding § 6's lane links and phrases.
-        - Mark each hit in scope or name the Non-Goal or rule that leaves it. An ADR hit goes to task 1.3.
+        - § 1's terms searched across 136 documents at `c2d3569eb3`; each hit is in scope or carries the Non-Goal or rule
+          that leaves it, and the ADR hits went to task 1.3.
 
     - `[ ]` **1.2.b The concept read**
-        - Read each in-scope document in full for what no term finds, by § 1's concepts: which artifacts are tracked;
-          when another person or checkout sees a change; what a branch shows or carries; how concurrent edits settle;
-          where a work item's lifecycle and identity are recorded; where a claim on a checkout is recorded; who may edit
-          what, what settles a change to it, and what checks it; and what an external tool is needed for.
-        - The two passages known at planning are among them: the planning-module strategy's external tracker for a
-          live, branch-independent backlog, and `strategy-task-list-formatting.md`'s description of `meta-*`, `draft-*`,
-          and `spec-*` as tracked artifacts.
+        - Each in-scope document read in full by § 1's concepts. Both passages known at planning are listed: the
+          external tracker under 3.5, and the tracked `meta-*`, `draft-*`, and `spec-*` under 3.6.a.
 
     - `[ ]` **1.2.c Assign each passage and record the inventory**
-        - Give each in-scope passage the Phase 3 or Phase 5 task that rewrites it. A passage no task names joins the
-          task for its document or subject; one the specification's scope does not reach stops for `amend-design`.
-        - List the tests that pin in-scope text: those § 1 names and any other the search finds, such as
-          `framework-sync.test.ts`, which reads `strategy-session-operations.md` and `strategy-package-project-sync.md`.
-        - Record the inventory, each hit's task or reason, and the pinned tests in the notes under § Inventory at the
-          landed head.
+        - 245 in-scope passages, each with its task, 977 other hits with their reasons, and 11 pinned assertions, in the
+          notes' § Inventory at the landed head.
+
+- _Outcome:_ One set of passages no task named, `analysis-cross-cutting-dependencies.md` § 4 to § 6, joins task 3.6 as
+  3.6.d; `TECHNICAL-OVERVIEW.md`'s passages outside § Cross-Machine User State join 3.6.b.
+  `locus-methodology-contracts.test.ts` forbids the literal `arc locus release` in the concurrent-work and
+  work-organization strategies, so 3.1 and 3.3 state a work unit's release without the command, and the assertion stays.
 
 ### `[ ]` **1.3 The closing read of every ADR — § 4**
 
