@@ -61,7 +61,8 @@
 - **The notes cut's owner (Owner, 1:13 pm CT 2026-12-01):** `cutover-notes-removal` takes the cut of
   `strategy-user-notes-concurrency.md`, which its specification's § Non-Goals and D6 had left to this unit and this
   specification's § 5 to it. The PM routed the decision into that unit's inbound list as `a14a10de`, beside `790237ed`,
-  which carries the cut; it needs taking before this unit lands, or the doctrine row's save stops for the Owner.
+  which carries the cut. Its plan took the cut at 1:45 pm CT, in amendment A1 of `spec-cutover-notes-removal.md`
+  (store save `f2f90f3985`), so at landing the doctrine row names that unit for it.
 
 ## Grounding basis
 
