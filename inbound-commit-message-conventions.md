@@ -111,3 +111,17 @@
   cohort-scoped-grooming-entry capture (`WU_Target: planning-iteration-mechanics`) — same work surfaced both,
   different domain (footer grammar vs. grooming entry).
 
+### `[ ]` **Reconcile the `Context:` footer method with its validator**
+- _Created:_ `2026-12-01`
+- _Id:_ `b1830542`
+- _Routed from:_ 7aac8ba0-bfb2-4124-a5ba-7b9981c8597f § Inbound
+
+  `decompose-base-mobility` planning.
+- _Concern:_ the prescribed `notes-*` companion family has no valid in-chain footer: the method and validator
+  recognize only task, design, and meta anchors. The validator also rejects `(incidental during …)` on a
+  `spec-*` anchor even though the method and its discreteness test present that parenthetical as anchor-neutral.
+- _Fold-in:_ decide the contract before changing either surface. Give notes companions a chain position with the
+  appropriate parentheticals, or explicitly route them through the meta maintenance rung and make diagnostics
+  say so. Either admit incidental parentheticals on every in-chain anchor or scope the method per anchor. Update
+  the method, validator tables, and refusal suggestions together.
+
