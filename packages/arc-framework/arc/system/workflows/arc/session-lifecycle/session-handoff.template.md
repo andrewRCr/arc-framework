@@ -420,10 +420,11 @@ during this session is finalized by the § Sync finalize pass, not left here.
 
 Archiving before the merge clears the unit's active meta while its checkout stays held, so `arc handoff write` refuses
 `no-current-work-unit`. For a unit whose `arc status <slug> --json` reports `position.location: completed`, the handoff
-writes no meta: review `WORKING-MEMORY.md` and check and save as steps 1 and 2 of the
-[Active-WU Handoff Format](#active-wu-handoff-format) describe, skip the handoff write and its lint check, and continue
-through [Sync](#sync), [Finalize Handoff State](#finalize-handoff-state), and [Confirm Handoff](#confirm-handoff). Its
-**Next session** line names the pending integration step:
+writes no meta: review `WORKING-MEMORY.md` and check and save as steps 1 and 2 of the [Active-WU Handoff
+Format](#active-wu-handoff-format) describe, skip the handoff write and its lint check, and continue through
+[Sync](#sync), [Finalize Handoff State](#finalize-handoff-state), and [Confirm Handoff](#confirm-handoff), where it
+counts as an active-WU handoff. Its **Next session** line names the pending integration step:
+`integrate-work-unit Step 1 — push the branch and open the PR` when the archive ran before any pull request existed,
 `integrate-work-unit Step 10 — behind-base reconcile gate and merge` while the pull request is open, or
 `integrate-work-unit Step 11 — post-merge worktree cleanup` once it has merged.
 
