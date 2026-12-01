@@ -135,51 +135,36 @@ _Design decisions:_ The rules every rewrite follows are in `notes-cutover-docume
   `strategy-state-storage.md` for the model.
 
     - `[ ]` **3.1.a Branches and planning**
-        - § Task Lists and Branches, § Branching with § Planning branches: `plan/<name>` and § Single branch per work
-          unit, § Directory Structure, and § Alignment: planning needs no branch. A spawned start places the unit in a
-          new checkout detached at the base's tip; `arc start --here` leaves the checkout's `HEAD` where it stands; under
-          partial protection, work proceeds from the base checkout (`init-work-unit.md` § Execution Modes). Activation
-          establishes the work branch in the checkout (`planActivationBranch`,
-          `lib/work-unit/verbs/activation-branch-plan.ts`): it creates one at the base's tip from a detached checkout or
-          one on the base. From any other branch it takes that branch over, keeping the name of a branch the unit
-          already links when its type matches the type requested, as for a unit returned to Planning by
-          `arc deactivate` or a promoted Errand, and otherwise renaming it to the requested name (`activationTarget`);
-          a branch already at that name is adopted as it stands. Activation refuses when another branch holds the name
-          it would use, when another work item links the branch, and when a detached checkout holds commits not on the
-          base, each refusal naming how to keep the work. A unit decomposed or abandoned before activation can end with
-          no branch or pull request.
-        - A work unit's artifacts are stored records, projected into the checkout that holds it.
+        - § Planning and activation (formerly § Planning branches: `plan/<name>`) gives the spawned, `--here`, and
+          partial-protection starts and activation's create, take-over, keep-name, adopt, and refusal arms from
+          `planActivationBranch` and `activationTarget`; § Task Lists and Branches, § Branching, § Single branch per work
+          unit, and § Alignment put artifacts in the store and the branch at activation.
 
     - `[ ]` **3.1.b Per-worktree isolation**
-        - § Per-Worktree Isolation becomes "`active/current/` holds only this checkout's work item", with the acceptance
-          test task 1.1 confirmed: spawn a worktree for a work unit from base, and `active/current/` holds exactly that
-          work unit's files plus a copy of each cohort document it names, `active/in-flight/` exactly the views the
-          setting selects, and `active/`'s top level nothing else.
-        - Say what `layout.active: flat` changes: the checkout's own item and its cohort copies lie flat in `active/`,
-          and the in-flight views and the cohorts' own documents keep their places. Re-point § Main-on-Main Pattern's
-          references to it.
+        - § Per-Worktree Isolation states the `active/current/` rule, the acceptance test as `materialization.test.ts`
+          holds it, and what `layout.active: flat` moves; § Main-on-Main Pattern ends a work unit's locus at exact
+          teardown or when its checkout's occupancy is released, without the command literal.
 
     - `[ ]` **3.1.c Lifecycle, placement, and archival**
-        - § Work Unit State, § The `(phase, location)` model, and § Readiness ladder: lifecycle is a record field and
-          placement its projection.
-        - § Archival and § Archive directory shape: the store's archive operation and each entry's order in its
-          quarter, under either `archive.cadence` arm; the archive is laid read-only and opened with `arc edit`.
+        - Lifecycle is a record field and placement its projection; § Archival and § Archive directory shape describe
+          the store's archive operation under both cadence arms, the coordinates it assigns, and the read-only archive
+          opened with `arc edit`.
 
     - `[ ]` **3.1.d ROADMAP**
-        - § ROADMAP and its subsections, and § `STATUS.USER` view, describe a status view with no file. The readiness
-          and ordering doctrine stays. Keep any heading in the section that shipped text points at.
+        - § ROADMAP and § `STATUS.USER` view describe `arc status --project` and `--user` rendered from the store, with
+          the column sets of `project-view.ts` and `render.ts` and the Paused tier; § Dependency satisfaction (formerly
+          "by absence") needs verified shipment. Tiers, banding, and the sort key stand; § Regeneration fire-points,
+          which `strategy-planning-module.md` cites, keeps its heading.
 
     - `[ ]` **3.1.e The Errand work class**
-        - § Errand Work Class and its subsections give the full-protection Errand a lifecycle location and a description
-          and the partial-protection Errand a commit on the base branch, as the Errand ADR decides. State each rule
-          itself: the ADR does not ship, so the strategy does not cite it.
+        - § Errand Work Class and its subsections state the full-protection record, description, close, abandon, and
+          promotion retry, and the partial-protection base commit and inbox handling, as spec § 3 decides, citing no
+          ADR. The `standalone (...)` footer stays.
 
     - `[ ]` **3.1.f The other sections**
-        - § Cohorts and its subsections (the cohort record, the nesting cap, decomposition), § Work Character,
-          § Discovered Work During a WU, § WU Artifact Headers, § Spec-Flow Invariants, § Branch Protection Modes, and
-          any other section the inventory lists; and a pointer to `strategy-state-storage.md`.
-        - `locus-methodology-contracts.test.ts` and `decompose-doctrine-contract.test.ts` read this file: each assertion
-          moves with the text it guards.
+        - § Cohorts, § Work Character, § WU Artifact Headers, § Spec-Flow Invariants, and § Branch Protection Modes
+          follow the store; § Work Categories points to `strategy-state-storage.md`. The locus and decomposition assertions
+          hold where they were.
 
 ### `[ ]` **3.2 The auto-merge lane retired and the draft-state lock's model moved — § 6**
 
