@@ -39,3 +39,19 @@ pass is recorded with `arc review adversarial record`; the record carries the fu
 - **Kept files:** `draft-review-pass2-prompt.md`, `draft-review-pass2.md`, `draft-pass2-reviewed.md`,
   `draft-pass2-folded.md`.
 - **Next:** readiness again, then a fresh loop with a fresh cap, taking both passes' findings as context.
+
+### Fresh loop, pass 1 — 2026-12-01
+
+- **Evaluator:** as before, with the ended loop's findings (not its fixes) as context.
+- **Result:** 7 major and 3 minor, all confirmed; F1 graded major (reviewer: critical) and F6 minor (reviewer: major).
+  The layout identity withstood. Only F1's fix is new design, so this is not the non-convergence pattern.
+- **Shared causes:** places a renamed name is stored that the draft did not list (F1, F3, F4, F6, F10), answered with
+  two surface classes, this repository's install manifest and stored records split by who can write them; rule text
+  narrower than existing practice (F2, F5, F9).
+- **Owner decisions:** the `extend` → `augment` rename is dropped, since its one reason went with ADR-038's retirement
+  of Extensions (`b83bd954` dismissed); an open unit's task list keeps its `verify-work-unit.md` pointer until its own
+  session updates it, and the landing notice names those units.
+- **Kept files:** `draft-review-loop2-pass1-prompt.md`, `draft-review-loop2-pass1.md`,
+  `draft-loop2-pass1-reviewed.md`, `draft-loop2-pass1-folded.md`.
+- **Stop reason:** none; the Owner approved pass 2.
+
