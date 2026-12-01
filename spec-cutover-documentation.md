@@ -449,3 +449,9 @@ None. What the landed head changes is settled by § 9, and a marked sentence tha
   _Supersedes:_ none. _Trigger:_ 6.1 terminal. _Work:_ 4.R. _Revalidated:_ pending → 6.1.
 - **A4** — 2026-12-01 — task: historical citations pin the cited version, and the landing saves re-check and witness.
   _Supersedes:_ none. _Trigger:_ 6.1 terminal. _Work:_ 5.R. _Revalidated:_ pending → 6.1.
+- **A5** — 2026-12-01 — task: five shipped passages the second verification pass found false of the store read true.
+  _Supersedes:_ none. _Trigger:_ 6.1 terminal. _Work:_ 3.R3. _Revalidated:_ pending → 6.1.
+- **A6** — 2026-12-01 — task: the ADR records of fetch points, inbox start, assignment, and a removed rule read true.
+  _Supersedes:_ none. _Trigger:_ 6.1 terminal. _Work:_ 4.R2. _Revalidated:_ pending → 6.1.
+- **A7** — 2026-12-01 — task: the landing saves search the store, prove each save and publication, and pin save 22.
+  _Supersedes:_ none. _Trigger:_ 6.1 terminal. _Work:_ 5.R2. _Revalidated:_ pending → 6.1.
