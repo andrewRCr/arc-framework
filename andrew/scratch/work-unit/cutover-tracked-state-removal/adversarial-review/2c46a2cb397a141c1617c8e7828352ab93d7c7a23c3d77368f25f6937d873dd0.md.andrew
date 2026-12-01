@@ -1,0 +1,84 @@
+You are performing one fresh adversarial-review pass.
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` and a meta's session context carry that context; read them only where this prompt
+names them.
+
+Rubric:
+- `task-audit` at `full` depth (`.arc/system/methods/task-audit.md`) over the whole task list: its grounding floor,
+  which runs `source-grounding` (`.arc/system/methods/source-grounding.md`) at `artifact` scope over the task list
+  and its upstream chain, and its eight-category analysis.
+- Executability at full depth: each task can be carried out as written at this head, in the order given, and each
+  commit it describes can pass the gates it names.
+- Coverage: the task list, with the notes it cites, covers the spec's design (§ 1, § 2, § 3, the decisions) and its
+  Success Criteria, and adds nothing the spec excludes.
+- Severity: map findings into `critical` / `major` / `minor` as `task-audit.md` § Severity interpretation and
+  `.arc/system/methods/adversarial-review.md` § Severity model define them.
+- Gate question: is this task list ready to save and activate — does every task hold against the code at this head,
+  execute as written, and, with the others, cover the spec?
+
+Artifacts (paths relative to the clone root — read them directly before forming any finding):
+- `.arc/active/current/spec-cutover-tracked-state-removal.md` — the spec, the upstream authority.
+- `.arc/active/current/tasks-cutover-tracked-state-removal.md` — the task list under audit.
+- `.arc/active/current/notes-cutover-tracked-state-removal.md` — the notes companion the tasks cite.
+
+These three files are the work unit's stored records, copied into this clone; Git does not track them. The clone is
+detached at the head they were written against and has the repository's branches but not its `refs/arc/*` store refs.
+In the three records, a source path without a repository-root prefix is relative to `packages/arc-framework/src/`,
+and a test path to `packages/arc-framework/__tests__/`.
+
+Key files, not necessarily complete: `packages/arc-framework/src/cli.ts`, `packages/arc-framework/src/handlers/`,
+`packages/arc-framework/src/lib/`, `packages/arc-framework/__tests__/`, `packages/arc-framework/arc/` (shipped
+content, mirrored under `.arc/`), `packages/arc-framework/init-recipe.json`, `.arc/system/.internal/githooks/pre-commit`,
+`.github/workflows/ci.yml`, `.github/CODEOWNERS`, and `.arc/reference/adr/adr-021-introduce-errand-work-class.md`.
+
+Orientation (paths — read them directly before forming any finding):
+- `.arc/reference/briefs/AGENT-BRIEF.ARC.md`
+- `.arc/reference/briefs/AGENT-BRIEF.PROJECT.md`
+
+Read the complete current artifact and its governing rubric before using prior
+findings. On later passes, re-attack repairs after that read while checking the
+entire artifact for new failures.
+
+Prior findings and fixes:
+None. This is pass one.
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings:
+if the artifact holds up, say that plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the
+artifact is correct, complete, or cleared. Include it only where the absence of a finding
+is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result.
+Do not decide loop state, continuation, or authorization. You may write scratch files only under `review-probes/`.
+
+Return exactly this report shape:
+
+```yaml
+findings:
+  - title:      # one line
+    severity:   # critical | major | minor
+    locus:      # the specific passage, file, symbol, or diff region at issue
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently
+    fails:      # supplied rubric item it fails, in the review's terms; none with its reason
+
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+
+verdict:        # one line keyed to the fire-point's gate question
+```
+
+For each finding, include source-grounded evidence. The primary will verify every
+finding against source before acting on it.
