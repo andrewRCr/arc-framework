@@ -3956,3 +3956,25 @@
 
 - _Captured during:_ `cutover-notes-removal` task generation, the task-list review's first pass.
 
+### `[ ]` **Group the laid in-flight tree so Errands and design units are not interleaved**
+- _WU_Target:_ `TBD`
+- _Created:_ `2026-12-01`
+- _Id:_ `fdee46c7`
+
+- _Observation:_ Every work item another checkout holds lays at `.arc/active/in-flight/<slug>/`
+  (`lib/layout/projection.ts`, `projectActive`), so open Errands (`errand-<slug>.md`, one file each) sit interleaved
+  with design units (meta, draft or spec, inbound, notes), and paused units sit beside active ones, since `arc pause`
+  pauses in place. On 2026-12-01: 26 folders, 3 open Errands, 12 units of which about 5 were active. The Owner (3:22 pm
+  CT): "a lot of these are errands. problematic, because they're not grouped - these really clutter. separate design
+  unit and errand grouping of some kind seems to be in order".
+
+- _Approach:_ give Errands their own laid group (for example `.arc/active/errands/<slug>/` or
+  `.arc/active/in-flight/errands/`), and decide whether paused units get one too, through the layout registry and
+  `identifyArcFileAddress`, with the workflow prose that names `in-flight/` paths. `naming-conventions` adds a layout
+  identity to the projection settings, so after it lands a laid-path change re-lays every checkout on its own; this
+  either rides in that unit, if it sizes small there, or follows it as one Errand.
+
+- _Candidate home:_ `naming-conventions` (if `draft-design.NC` sizes it small) or an Errand right after its sweep.
+
+- _Captured during:_ the Owner's look at the live store layout, 2026-12-01 3:22 pm CT; placed by `project-manager.ARC`.
+
