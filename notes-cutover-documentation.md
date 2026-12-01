@@ -1310,6 +1310,12 @@ both decided.
   proceeds past the 39 Windows cases already failing at `main` (capture `0d976dd5`, primary.ARC under `22eac32c`; the
   PM was told). At 3:49 pm CT, after the PM's read, the Owner approved A8: historical citations name a commit in plain
   text rather than a hosted link, and archived records keep theirs as written, which makes pass 2's F14 moot.
+- **Fix check, round 1 since pass 2 (A9–A11):** run through the registry's fix-check route, gpt-6.2-sol at xhigh; 11
+  findings. At 4:47 pm CT the Owner approved ten fixes and one reject as recommended: the paired spec keeps
+  `spec-{name}-prd.md` and `spec-{name}-rfc.md`, as the layout, decomposition, and integration do, and finalization's
+  missing paired arm is captured (`29b60419`); spec § 3's departures, an owner once assigned and an edited entry left in
+  its inbox, are recorded as a Deviation note when the Errand ADR's criterion is marked; a citation saved after the
+  landing search is an accepted residual; and a second round follows the repairs.
 - **Phase 4's records:** each of tasks 4.1–4.3 also wrote the closing read's added rows for its own ADRs, one dated
   amendment per ADR, so task 4.4.a took only ADR-001 and ADR-005. Twenty-two ADRs changed; only Status lines were
   edited, and everything else was added.
@@ -1328,6 +1334,7 @@ both decided.
     - 5.1: `6f7f4da5a1`; 5.2: `b540b20f07`; 5.3: `7bbf48f627`; 5.4: no tracked change (§ At landing)
     - 3.R2: `5dc755bb3d`; 4.R: `a220be6fc0`; 5.R.a: `f0391f7241`; 5.R.b and 5.R.c: no tracked change
     - 3.R3: `234df46b7e`; 4.R2: `983fb57abd`; 5.R2: no tracked change
+    - 5.R3: `0a5cfb7dda`; 3.R4: `72737eb818`; 4.R3: `a913b52b19`; 5.R4: no tracked change
 
 ## Writing the shipped text
 
@@ -1393,16 +1400,21 @@ both decided.
   `lib/store/ref/sync-records.ts`), and a competing edit to a single-writer record, such as a task list, is kept as a
   whole-record conflict that the record shows only as a notice (`chooseRecord` in the same file). So then read each
   saved record back again and run `arc status --conflicts --json`: a replacement that no longer reads back, an ARC
-  conflict block, or a listed conflict on a saved record stops for the Owner. After a failed or blocked push that can be
-  retried, retry `arc sync` alone, never the saves; a refusal that offers reconciliation choices, as diverged remote
-  history does (`publishRefAttempt` in `lib/store/ref/push.ts`), stops for the Owner with the saves and the cohort line
-  in place. A skipped push means no state remote is designated, and stops for the Owner. Before the cohort line is
-  removed, search the synchronized live records this checkout projects (`.arc/backlog/`, `.arc/active/`) for the
-  check-doc's removed and moved section names and principle numbers, as task 5.4.b did: a citation not among the saves
-  takes the same rule as a further save, an archived record keeping its citation as written (A8), and one whose rule is
-  unclear stops for the Owner. Once the push confirms, the records read back clean, and the search finds nothing
-  outstanding, one more save removes the cohort line, and `arc sync` publishes that removal, confirmed, read back, and
-  checked for conflicts the same way. The capture stays until the remote holds the saves.
+  conflict block, a listed conflict on a saved record, or any entry in the listing's `warnings`, which is how it reports
+  an incomplete inventory (`decodeListing` in `lib/status/store-conflicts.ts`), stops for the Owner. After a failed or
+  blocked push that can be retried, retry `arc sync` alone, never the saves; a refusal that offers reconciliation
+  choices, as diverged remote history does (`publishRefAttempt` in `lib/store/ref/push.ts`), stops for the Owner with
+  the saves and the cohort line in place. A skipped push means no state remote is designated, and stops for the Owner.
+  Before the cohort line is removed, confirm that `arc status --project --json` lists no active work unit owned by
+  another identity or by none, since the checkout's default view projects only this identity's
+  (`interpretProjectionView` in `lib/store/projection/view-settings.ts`); if one is listed, set `arc.inflightView` to
+  `all` with `git config --local` for the search and restore it after. Then search the synchronized live records this
+  checkout projects (`.arc/backlog/`, `.arc/active/`) for the check-doc's removed and moved section names and principle
+  numbers, as task 5.4.b did: a citation not among the saves takes the same rule as a further save, an archived record
+  keeping its citation as written (A8), and one whose rule is unclear stops for the Owner. Once the push confirms, the
+  records read back clean, and the search finds nothing outstanding, one more save removes the cohort line, and `arc
+  sync` publishes that removal, confirmed, read back, and checked for conflicts the same way. The capture stays until
+  the remote holds the saves.
 - **Conditions:** a save whose condition fails is not made, and the session stops for the Owner. An item § 5 names
   that its unit's plan has not taken comes back to the Owner, and so does the append-only transfer while
   `history-policy`'s draft still assigns the change elsewhere or that unit has moved past its draft; the row stays as
