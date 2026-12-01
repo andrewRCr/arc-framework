@@ -168,12 +168,13 @@ async function readFinalizationRecords(store: Store, meta: StoreRecord, draftNam
   const conflicted = design.filter(each => each.record.conflicts.length > 0);
   const [first] = conflicted;
   if (first !== undefined) return { status: "refused", refusal: designConflictRefusal(first.record.reference, conflicted) };
-  const observations: RecordObservation[] = [...observeRecords([storedSpec.result])];
+  // Observing both records holds their versions and conflict sets to what was checked here until the write commits.
+  const observations: RecordObservation[] = observeRecords([storedSpec.result, ...(retired === undefined ? [] : [retired.result])]);
   if (retired === undefined) observations.push({ reference: recordReferences["work-item/draft"](meta.reference.owner), expected: null });
   return { status: "ok", result: { ...(retired === undefined ? {} : { draft: retired.result }), observations } };
 }
 
-/** Name each conflicted design record and its resolve step; conflicts sit outside a record's version, so no observation sees them. */
+/** Name each conflicted design record and its resolve step; an observation only proves its conflict set did not change. */
 function designConflictRefusal(reference: RecordReference, conflicted: readonly { record: StoreRecord; filename: string }[]): StoreRefusal {
   const files = conflicted.map(each => `\`${each.filename}\``).join(" and ");
   return { code: "record-malformed", class: "recoverable", reference, rule: "repoint-design.design-conflict",

@@ -168,6 +168,28 @@ describe("repoint-design spec-finalized over the ref backend", () => {
     expect(await store.read({ reference: draft })).toMatchObject({ status: "refused", refusal: { code: "not-found" } });
   });
 
+  it("keeps the draft when a conflict lands on it before the write, its version unchanged", async () => {
+    const { root, store } = await seededRepository(true);
+    const original = success(await store.read({ reference: draft }));
+    const put = (side: string) => store.write({ action: "put", reference: draft, expected: original.version,
+      content: `${original.content}${side} side\n`, provenance: { verb: "edit", lifecycleAction: "edit" } });
+    success(await put("stored"));
+    const read = success(await store.read({ reference: draft }));
+    const before = success(await store.read({ reference: meta }));
+    let landed: RecordReference | undefined;
+    const result = await finalize(root, { ...store, batch: async input => {
+      landed = success(await put("incoming")).conflicts[0];
+      return store.batch(input);
+    } });
+
+    expect(success(await store.read({ reference: draft }))).toMatchObject({ version: read.version, conflicts: [landed] });
+    expect(result).toMatchObject({ status: "rejected", refusal: { code: "version-conflict" } });
+    expect(success(await store.read({ reference: meta }))).toEqual(before);
+    if (landed === undefined) throw new Error("Expected the conflict to land");
+    await resolveConflict(store, landed);
+    expect(await finalize(root, store)).toMatchObject({ status: "ok", removedDraft: `draft-${name}.md` });
+  });
+
   it("leaves a later planning checkpoint in place when spec finalization replays", async () => {
     const { root, store } = await seededRepository(false, true, { design: [`spec-${name}.md`],
       currentWorkflow: "generate-tasks", nextAction: "Draft the phase-2 task bodies." });
