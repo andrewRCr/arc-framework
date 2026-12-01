@@ -525,7 +525,7 @@ text points at exists, and both totals match the recipe.
   text, and the landing saves check their records after publication, reach running sessions, name the footer share,
   and witness each closure (A4).
 
-    - `[ ]` **5.R.a The tracked historical citations**
+    - `[x]` **5.R.a The tracked historical citations**
         - The ADR, research, and analysis citations and the coupling manifest's evidence labels link the revision that
           holds the cited text, their citing words unchanged, and the analysis's unlinked Principle 4 citation gains
           that link.
