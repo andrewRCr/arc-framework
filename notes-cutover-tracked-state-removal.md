@@ -238,6 +238,12 @@ surface in the inventory. Task 1.1 re-runs the census from `37a9701d4f` and reco
 
 ## Removal mechanics
 
+- The task list's implementation work (code, tests, and the documentation that lands with them) may be built by a
+  delegated agent of another model, under a project-wide relaxation the Owner approved on 2026-12-01 at 3:35 pm CT,
+  relayed by `project-manager.ARC`. Planning artifacts and every judgment step stay with the primary, which reviews
+  each diff against its task and the spec, runs the checks itself, and keeps the gates and the commit. The relaxation
+  ends at the prerelease, when the Owner re-reads it, or sooner if revoked; Errand `aa0b9e4e` writes it into
+  `DEV-RULES.PROJECT.md`, which then governs.
 - Cite files and symbols, not line numbers: the census at the flip's landing re-reads them at a different head.
 - Edit shipped files in the package source (`packages/arc-framework/arc/`), carry the same edit to `.arc/`, keep the
   two hook copies byte-identical, and refresh the changed files' hashes in `.arc/system/.internal/manifest.json`.
