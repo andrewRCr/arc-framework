@@ -31,6 +31,10 @@ Strategies marked **(arc-in-git)** are only present when arc-in-git Project Mana
     - ALWAYS load before placing new guidance content in a loading tier, or authoring an interlock, recovery, or
       handoff step — the tier classification criteria and loading mechanisms have no leaner surface;
       `DEV-RULES.ARC` § Commit Discipline and § Handoff carry the state-file write rules themselves.
+- `arc/strategy-state-storage.md`
+    - ALWAYS load before describing or changing where ARC state is stored, how a checkout projects it, or how it is
+      saved, synchronized, or settled after a conflict; the help for `arc save`, `arc sync`, and `arc edit` covers
+      routine use.
 - `arc/strategy-interlock-release-wrappers.md`
     - ALWAYS load when deciding whether to adopt the release wrappers, or composing them with harness permission
       or hook layers — the trust model, the non-fit cases, the universal route for a harness with no reference
