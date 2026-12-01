@@ -3446,27 +3446,6 @@
 - _Captured during:_ the Owner's question to `project-manager.AO`, 2026-11-30 7:37–7:40 pm CT; placed by
   `project-manager.ARC`.
 
-### `[ ]` **Keep a delivery plan with the work-unit generation that authored it when a retired unit's name is reused**
-- _Created:_ `2026-12-01`
-- _Id:_ `64e10f25`
-
-- _Observation:_ delivery plans and authoring maps are keyed by work-unit name alone. Off the branch, delivery reads
-  rename history from the store (`readStoreUserReferenceTransitions`), which drops a retired unit's former name once a
-  new unit holds that name again. So after X is renamed to T, T is abandoned or decomposed, and a new X starts, a plan
-  authored under the old X still in `.git/arc/delivery/` resolves to the new X. The branch-tree history had the
-  opposite flaw: it kept X's rename, so a plan the new X authored would never resolve to it. Neither tells two
-  generations of one name apart.
-
-- _Approach:_ record the authoring unit's generation (its uid) on delivery plans and authoring maps, and match on it
-  where the store supplies one, or retire a unit's delivery records when it is renamed away and then retired. Decide
-  which, and how existing plans read, at design.
-
-- _Candidate home:_ unplaced; whichever unit owns delivery's record identity (`delivery-rebuild-continuity` or the
-  `chunked-delivery` cohort). For the PM to place.
-
-- _Captured during:_ the Errand `delivery-rename-store`, author check (Owner, 2026-12-01 7:22 am, deferred from that
-  Errand as design).
-
 ### `[ ]` **Adopt the Owner's house comment style in arc-framework's own code, never as ARC guidance**
 - _WU_Target:_ `TBD`
 - _Created:_ `2026-12-01`
