@@ -5,7 +5,7 @@
 | `Planning` | `andrew`  | `plan/adopter-install-authority` | `Heavy`   | `P1`         |
 
 - **Cohort:** [none]
-- **Depends On:** `cutover-flip`
+- **Depends On:** [none]
 
 - **Origin:** [internal]
 - **Design:** `spec-adopter-install-authority.md`
