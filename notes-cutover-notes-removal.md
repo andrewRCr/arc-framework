@@ -41,12 +41,13 @@ place of both the run against the flip's branch head and the settling run the sp
 - The agenda's notes channel (§ 2.5): the flip removed all of it. `commands/agenda/combine.ts`, `notes.ts`, and
   `legacy-materialize.ts` are gone (`091f72c039`), `SyncChannels` is `"all" | "none"`, and `CHANNEL_POLICIES` holds no
   `notes:pull` or `notes:load` entry. No agenda task remains.
-- `lib/git/user-sync.ts` keeps what code outside the notes code uses: `DirEntry` and the I/O function types
-  (`ReadDirFn` and its siblings), read by `lib/io-context.ts` (`readUserDir`), `lib/status/project-view.ts`, the
-  handoff session-notes path resolver (`lib/handoff/session-notes-path.ts`), and `commands/user/open.ts`. The notes
-  manifest, allowlist, size cap, and secret exclusions go (§ 2.1, § 4).
+- `lib/git/user-sync.ts` keeps what code outside the notes code uses: `DirEntry`, read by `UserIOContext.readDir`,
+  `lib/io-context.ts` (`readUserDir`), the handoff session-notes path resolver (`lib/handoff/session-notes-path.ts`),
+  and `commands/user/open.ts`. Its own I/O function types (`ReadDirFn`, `ReadFileFn`, `WriteFileFn`) serve only the
+  serializer and the retired-subdirectory detection; every other module takes those types from `lib/template/`. The
+  notes manifest, allowlist, size cap, secret exclusions, and function types go (§ 2.1, § 4).
 - `MachineIdOptions.candidate` (`lib/store/machine-id.ts`) has one caller, the legacy adoption in the machine-ID
-  wrappers, so it goes with them (§ 1, Task 4.2).
+  wrappers, so it goes with them (§ 1, Task 4.3).
 
 - The in-repo-targeting suites: the flip kept them under an explicit in-repo override (`ARC_IN_REPO_STORE`), among them
   the notes-writer refusal suites and the reconcile E2E's in-repo group, so they stay here under § 1's test rule.
