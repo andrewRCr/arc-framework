@@ -102,7 +102,7 @@ Errand ADR holds its six statements and four behaviors, each checked at the land
         - The totals, computed from the recipe with `resolveFileList` and `classifyFile` under the manifest's install
           configuration: 104 Framework files and 149 installed, set in § Framework files and § Summary.
 
-### `[ ]` **2.2 The Errand ADR written — § 3**
+### `[x]` **2.2 The Errand ADR written — § 3**
 
 - _Goal:_ One ADR, reading `Proposed`, decides the Errand as a stored work item in six statements, each naming the
   clauses it replaces, and states the four behaviors from the code that does them, as task 1.1 confirmed it.
