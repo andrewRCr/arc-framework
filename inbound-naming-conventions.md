@@ -2,20 +2,6 @@
 
 ## Inbound
 
-### `[ ]` **Conform the enforced conventional-commit policy to its named standard**
-- _Created:_ `2026-07-14`
-- _Id:_ `6550fe72`
-
-- _Routed from:_ `USER-INBOX § Work Unit`, housekeep drain (2026-07-14); captured during
-  `commit-message-submission` design review.
-- _Concern:_ ARC's enforced `conventional` grammar makes scope mandatory, rejects the standard `!` breaking-change
-  marker, and omits common `build` / `ci` / `style` types. Projects using commitlint, semantic-release, or
-  conventional-changelog therefore face policy conflicts, and ARC cannot emit a standard semver signal.
-- _Approach:_ decide each divergence deliberately—accept `!`, settle optional versus intentionally strict scope,
-  extend or configure the type set, and consider a scope vocabulary axis. This WU owns commit-message policy and
-  the commit-msg convention surface; `commit-message-submission` owns the canonical parser/transport mechanism,
-  so policy decisions become fixture and configuration deltas rather than a parser rewrite.
-
 ### `[ ]` **Run a vocabulary-budget pass over adopter-facing coined terms**
 - _Created:_ `2026-07-13`
 - _Id:_ `2bd7d354`
