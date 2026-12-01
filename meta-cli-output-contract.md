@@ -23,6 +23,13 @@
 - **PR URL:** [none]
 - **Completed:** [none]
 
+## Pause
+
+- **Paused By:** `andrew`
+- **Since:** `2026-12-01T21:29:23.318Z`
+- **Reason:** Released for after the Gate B deadline in the map's re-entry order
+- **Waits On:** the prerelease (Gate B)
+
 ## Session Context
 
 ### Uncommitted Work
