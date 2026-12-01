@@ -1,0 +1,107 @@
+findings:
+  - title: The Git-only recovery can silently delete an unsaved tracked edit
+    severity: critical
+    locus: Spec §§ 2.7–2.8, task 2.1.b, and notes § Task generation
+    evidence: >-
+      Task 2.1.b saves a diff between two commits and then removes tracked state before checking for copies left on
+      disk. `findTrackedStateRoots` in `packages/arc-framework/src/lib/store/selection.ts` reads `HEAD` alone.
+      In a disposable branch with no window refs, the prescribed diff omitted a pending edit. The existing
+      `git rm -r --ignore-unmatch` refused while the edit was visible, then succeeded and deleted the edited file
+      after the path was marked assume-unchanged. The checkout had reported clean. The retiring
+      `readWindowCheckoutStatusFindings` in `packages/arc-framework/src/scripts/cutover-window/checkout-cleanliness.ts`
+      explicitly checks index flags that can hide such edits.
+    rationale: >-
+      The saved patch and the post-removal disk check both miss the deleted bytes. Require a pre-removal check that
+      exposes hidden index entries and preserves wanted staged and working-tree changes before deleting anything.
+      Exercise that case in the recovery test.
+    fails: Closure, behavioral grounding, and new failure.
+
+  - title: The recovery can pass its test while the original command still refuses
+    severity: major
+    locus: Spec § 2.7 and task 2.1.b acceptance case
+    evidence: >-
+      The fold drops the old remedy's marker-binding step. Task 2.1.b accepts a null result from
+      `findTrackedStateRefusal`, which only checks the committed tree in
+      `packages/arc-framework/src/lib/store/selection.ts`. The existing `task close` case in
+      `packages/arc-framework/__tests__/integration/store-unbound-entry.test.ts` shows that an unbound checkout
+      still refuses and that `arc materialize example --here` binds the marker before the retry succeeds.
+    rationale: >-
+      A pre-flip checkout can clear the tree guard and still be unable to resume work. Carry the applicable
+      marker recovery into the new instructions and require the test to replay a wanted edit and successfully
+      retry a command that uses the recovered checkout, as § 2.7 promises.
+    fails: Closure, propagation and completeness, and the acceptance test strategy.
+
+  - title: The window tooling disappears one commit before its replacement remedy
+    severity: major
+    locus: Tasks 2.1.a–b and notes § Removal order
+    evidence: >-
+      Task 2.1.a deletes the root `package.json` script `cutover-window` and its implementation. Task 2.1.b
+      replaces the instructions emitted by `trackedStateRefusal` in
+      `packages/arc-framework/src/lib/store/selection.ts`, which still name the window's comparison and checkout
+      steps at the first commit. Both subtasks change tracked files, and the notes prescribe separate commits
+      unless they explicitly join them.
+    rationale: >-
+      The first commit still directs callers to the deleted tooling. Move the remedy and its assertions into
+      the deletion commit, or join the subtasks, so the two changes obey the notes' same-commit dependency rule.
+    fails: Closure and propagation across the prescribed commit boundary.
+
+  - title: A shallow personal-ref walk can certify an incomplete history
+    severity: major
+    locus: Tasks 1.1.c and 5.6, spec § 2.9 and Success Criterion 6
+    evidence: >-
+      A disposable Git fixture stored `example/scratch/a/.internal.example` in a parent commit and removed it at
+      the tip. A full exact-ref fetch exposed both trees. A depth-one copy had the identical tip, and `rev-list`
+      and `ls-tree` completed successfully while omitting the parent. Task 1.1.c requires history coverage but gives
+      no completeness check for the owner's local and remote-tracking copies. ARC's `readHistoryCompleteness` in
+      `packages/arc-framework/src/lib/git/history-completeness.ts` checks shallowness separately for graph proofs.
+    rationale: >-
+      Matching the tip and successfully reading every returned tree can still miss the exact historical key the
+      fold is meant to catch. Verify parent history is complete for each scanned tip or record the census as
+      incomplete. An older-commit-only fixture can pin that behavior.
+    fails: Behavioral grounding, completeness, and D4 closure.
+
+  - title: Cleanup uses an inventory that can change while the gates run
+    severity: major
+    locus: Tasks 5.5–5.6 and spec § 2.10
+    evidence: >-
+      Task 5.5 records what each clone holds. Task 5.6 merges, runs the census and gates, then deletes exactly what
+      5.5 listed. `configureRoadmapConflictRemedy` in `packages/arc-framework/src/lib/setup.ts` writes the
+      repository-local driver keys, and `packages/arc-framework/src/commands/update.ts` invokes it. A disposable
+      linked worktree wrote the keys after an empty inventory, and they appeared in the primary checkout's local
+      configuration.
+    rationale: >-
+      An older build can reinstall the driver between inventory and cleanup. Checking only the listed items can
+      report success with residue still present. A full read after deletion can discover items outside the approved
+      list. Refresh the inventory at the approval point and verify the full residue set after removal.
+    fails: New failure and completeness of the revised cleanup procedure.
+
+  - title: The activation option row still points to instructions already removed
+    severity: minor
+    locus: Spec § 2.1, `arc activate --task`
+    evidence: >-
+      `runStoreActivate` in `packages/arc-framework/src/lib/work-unit/verbs/activate-deactivate-store.ts` never reads
+      the task option. Both copies of `system/workflows/arc/work-unit-lifecycle/activate-work-unit.md` already omit the
+      first-task input and `--task` from their activation command. The quick references still carry the option, as
+      task 3.6.a records.
+    rationale: >-
+      The corrected store behavior holds, but the same row still names a workflow edit with no target at this head.
+      Align its removal list with task 3.6.a.
+    fails: Behavioral grounding and propagation at a stale locus.
+
+withstood:
+  - >-
+    The owner-suffix decoding catches a terminal `.internal` key in an older tree. An explicit fetch over Git
+    transport retrieved the advertised personal ref and its full history in the disposable fixture.
+  - >-
+    The `advanceBase` boundary agrees across spec and task. The routing module has the two named production
+    importers, and a direct probe confirmed the key selects machine-readable routing. The #1418 source diff changes
+    Branch-cell handling without adding a read of `--task`.
+  - >-
+    The planning-grooming command and its live refusal now share a commit. The task loop supports that batch and
+    provides `--state-only` closure for approved evidence-only work.
+  - >-
+    The content-tier rule covers the earlier phase pushes, and the check declaration confirms that the named tier
+    belongs to no automatic gate. Task 5.6 also places deletion after the merged-head census and gates and before
+    terminal verification.
+
+verdict: Independent fold check at 37a9701d4f finds the records are not ready to save and activate.
