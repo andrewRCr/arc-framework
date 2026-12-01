@@ -35,14 +35,14 @@ observed condition, follow any reported remedy, and rerun `arc status {name} --j
 
 For recovery, run `arc archive {name}` to settle the persisted archive and recover its cohort report.
 
-For an initial archive, use the command below. It computes the dated, numbered archive placement,
-moves the WU's records there, flips `**State:**` to `Shipped`, clears the meta `**Branch:**` field to `[none]`, resets
-the orientation soft fields, writes the `**PR URL:**` / `**Completed:**` finalize facts as managed fields, and — when
-this WU is its cohort's final member — closes the cohort, moving its document to a `{NN}a_cohort-<leaf>` closeout
-placement.
+For an initial archive, use the command below. It computes the dated, numbered archive placement, moves the WU's records
+there, flips `**State:**` to `Shipped`, clears the meta `**Branch:**` field to `[none]`, resets the orientation soft
+fields, writes the `**PR URL:**` / `**Completed:**` finalize facts as managed fields, and — when this WU is its cohort's
+final member — closes the cohort, moving its document to a `{NN}a_cohort-<leaf>` closeout placement. `{branch}` is the
+work branch `arc locus --json` reports on this checkout's row (`context.branch`).
 
 ```bash
-arc archive {name} --pr-url "$(gh pr view {type}/{name} --json url --jq .url)"
+arc archive {name} --pr-url "$(gh pr view {branch} --json url --jq .url)"
 # Bare `arc archive` context-defaults to the current worktree's WU.
 ```
 

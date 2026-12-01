@@ -92,7 +92,7 @@ describe("integration current-WU reconcile workflow", () => {
     expect(step).toMatch(/ordinary\s+pre-publication/u);
     expect(step).toMatch(softWrappedPattern(/resume-pre-publication[\s\S]*`publication-pending`\s+or\s+`hosted-review-pending`\s+locus\s+keeps\s+publication/u));
     expect(step).not.toContain("publication-boundary commit");
-    expect(step).toMatch(softWrappedPattern(/names\s+a\s+`designExport`,\s+commit\s+the\s+review\s+copy/iu));
+    expect(step).toMatch(softWrappedPattern(/staged\s+change\s+to\s+the\s+review\s+copy[\s\S]*even\s+when\s+`designExport`\s+is\s+absent/iu));
     expect(step).toContain("arc publish {name} --json");
     expect(step).toMatch(softWrappedPattern(/already-open\s+Step\s+2\s+review[\s\S]*restart\s+this\s+step/iu));
   });

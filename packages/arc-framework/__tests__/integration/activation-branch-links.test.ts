@@ -85,7 +85,8 @@ it("uses the checked-out activation branch for the push when its name differs fr
   const operand = step.match(/`workflowPush`[^\n]*`-u origin ([^`]+)`/u)?.[1];
   expect(operand, `The upstream push must target the activated branch ${prior.ref}`).toBe("{branch}");
   const beforePush = step.slice(0, step.indexOf("`workflowPush`"));
-  expect(beforePush).toMatch(/`git branch --show-current`[^.]*`\{branch\}`/u);
+  expect(beforePush).toMatch(/`\{branch\}`[^.]*`arc locus --json`[^.]*`context\.branch`/u);
+  expect(beforePush).toMatch(/stop if `git branch --show-current` names another branch/u);
   expect(step).not.toContain("arc active in-flight --json");
 }, ACTIVATION_TIMEOUT_MS);
 
