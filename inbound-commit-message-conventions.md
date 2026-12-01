@@ -1,10 +1,10 @@
 ## Inbound
 
 ### `[ ]` **Conform the enforced conventional-commit policy to its named standard**
-- _Created:_ `2026-12-01`
+- _Created:_ `2026-07-14`
 - _Id:_ `6550fe72`
-- _Routed from:_ 7aac8ba0-bfb2-4124-a5ba-7b9981c8597f § Inbound
 
+- _Routed from:_ `USER-INBOX § Work Unit`, housekeep drain (2026-07-14); captured during
   `commit-message-submission` design review.
 - _Concern:_ ARC's enforced `conventional` grammar makes scope mandatory, rejects the standard `!` breaking-change
   marker, and omits common `build` / `ci` / `style` types. Projects using commitlint, semantic-release, or
@@ -15,10 +15,10 @@
   so policy decisions become fixture and configuration deltas rather than a parser rewrite.
 
 ### `[ ]` **Include `arc start` ceremony commits in the init/activate footer split**
-- _Created:_ `2026-12-01`
+- _Created:_ `2026-07-07`
 - _Id:_ `7a936105`
-- _Routed from:_ 7aac8ba0-bfb2-4124-a5ba-7b9981c8597f § Inbound
 
+- _Routed from:_ `USER-INBOX § Work Unit` (`WU_Target: naming-conventions`), housekeep drain (2026-07-07);
   captured during `finalize-parallelism` Task 2.4.a (`arc start` substrate), 2026-07-04.
 - _Concern:_ This WU already carries the `(activation)` init/activate split: `init-work-unit` creates a
   Planning-state WU, while `activate-work-unit` advances Planning → Active. FP Task 2.4.a adds a formulaic shell
@@ -31,10 +31,10 @@
   workflow guidance, and tests stay aligned.
 
 ### `[ ]` **Commit-message discipline (self-hosting): `(arc)` scope overuse + `docs` type misuse — adherence gap**
-- _Created:_ `2026-12-01`
+- _Created:_ `2026-06-01`
 - _Id:_ `fbbf8b83`
-- _Routed from:_ 7aac8ba0-bfb2-4124-a5ba-7b9981c8597f § Inbound
 
+- _Routed from:_ follow-up housekeep drain (2026-06-01), dogfooded across this session's own PRs.
 - _Concern:_ `commit-format` § Type selection + § Subject scope already codify both rules clearly — `docs` is
   "external-facing prose only (`README.md`, docs-site, onboarding)"; `(arc)` is reserved for cross-cutting
   concerns, "not a default-when-uncertain catch-all" — yet both are widely under-adhered in the self-hosting
@@ -47,10 +47,10 @@
   Reinforcement/salience via `arc-reinforce`. Cross-ref `commit-format` § Type selection + § Subject scope.
 
 ### `[ ]` **Reconcile the commit-footer meta-category set across method, hook, and test**
-- _Created:_ `2026-12-01`
+- _Created:_ `2026-06-11`
 - _Id:_ `c91aa93f`
-- _Routed from:_ 7aac8ba0-bfb2-4124-a5ba-7b9981c8597f § Inbound
 
+- _Routed from:_ `USER-INBOX § Atomic` (reclassified larger-than-atomic at drain), housekeep drain (2026-06-11);
   captured decomposing `concurrent-work-conventions` (the `decompose-work-unit` ceremony commit).
 - _Concern:_ the allowed `(category)` tokens for `Context: meta-*.md (...)` footers are out of sync across their
   three homes. `decompose-work-unit.md` prescribes `(decomposition)`, but that token is in neither the
@@ -70,10 +70,10 @@
   there.
 
 ### `[ ]` **Lifecycle-ceremony footer markers + `(activation)` init/activate split**
-- _Created:_ `2026-12-01`
+- _Created:_ `2026-06-24`
 - _Id:_ `e3fb85ac`
-- _Routed from:_ 7aac8ba0-bfb2-4124-a5ba-7b9981c8597f § Inbound
 
+- _Routed from:_ USER-INBOX housekeep drain (2026-06-24); captured at `lifecycle-closeout` Task 2.2 (2026-06-23).
   Enriches the existing "Reconcile the commit-footer meta-category set across method, hook, and test" concern
   (this WU owns the commit-msg hook + conventions; already subsumes the `(graduation)` capture). Two threads:
 - _Marker legibility (promote / park / resume):_ the footer parenthetical must read without ARC knowledge
@@ -94,10 +94,10 @@
   `decomposition` / `(activation)` forks, and the method + hook + test sync.
 
 ### `[ ]` **Add a `cohort-[name].md` form to the commit `Context:` footer vocabulary**
-- _Created:_ `2026-12-01`
+- _Created:_ `2026-06-25`
 - _Id:_ `38089718`
-- _Routed from:_ 7aac8ba0-bfb2-4124-a5ba-7b9981c8597f § Inbound
 
+- _Routed from:_ `USER-INBOX § Work Unit` (`WU_Target: naming-conventions`), housekeep drain (2026-06-25); hit
   live committing `cohort-cross-machine-coherence.md`.
 - _Concern:_ the `commit-footer` method and the `commit-msg` validator hook enumerate artifact forms for
   `tasks-` / `draft-` / `spec-` / `meta-` (plus `standalone` / `integration` anchors) but carry **no
@@ -112,10 +112,10 @@
   different domain (footer grammar vs. grooming entry).
 
 ### `[ ]` **Reconcile the `Context:` footer method with its validator**
-- _Created:_ `2026-12-01`
+- _Created:_ `2026-07-30`
 - _Id:_ `b1830542`
-- _Routed from:_ 7aac8ba0-bfb2-4124-a5ba-7b9981c8597f § Inbound
 
+- _Routed from:_ `USER-INBOX § Errand` (reclassified multi-step), housekeep drain (2026-07-30); captured during
   `decompose-base-mobility` planning.
 - _Concern:_ the prescribed `notes-*` companion family has no valid in-chain footer: the method and validator
   recognize only task, design, and meta anchors. The validator also rejects `(incidental during …)` on a
@@ -126,9 +126,11 @@
   the method, validator tables, and refusal suggestions together.
 
 ### `[ ]` **Re-evaluate the `standalone` context-footer anchor and its parenthetical set**
-- _Created:_ `2026-12-01`
+- _WU_Target:_ `naming-conventions`
+- _Created:_ `2026-09-19`
 - _Id:_ `d0ebe1f4`
-- _Routed from:_ 7aac8ba0-bfb2-4124-a5ba-7b9981c8597f § Inbound
+
+- _Routed from:_ `USER-INBOX § Work Unit`, housekeep drain (2026-09-19).
 
 - _Observation:_ this WU already owns "Reconcile the commit-footer meta-category set across method, hook, and
   test", but every thread under it concerns the `Context: meta-*.md (...)` set — `decomposition`, `graduation`, the
@@ -167,4 +169,3 @@
       from a forgotten one, and the two signals the type cannot carry are lost with it.
 
 - _Captured during:_ the `register-review-request-schemas` errand, 2026-09-18.
-
