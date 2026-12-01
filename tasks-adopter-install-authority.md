@@ -395,9 +395,11 @@ and costs about one configuration's audit as a cold process.
       folding depends on its locale (a Turkish locale does not pair `I` with `i`) while identical text matches in every
       locale.
     - Name-dependent links: in a package Markdown source, a `{{TOKEN}}` placeholder inside a link, image, or definition
-      target is refused. Under Task 4.2's sample, a token in a reference label renders `(` and is refused. A link whose
-      fragment, decoded as `checkTarget` decodes it, resolves to an anchor that a heading or HTML anchor carrying a
-      token produces (`headingAnchors`) is refused. Each refusal names the token and its remedy.
+      target is refused. Under Task 4.2's sample, a token in a reference label the hook reads renders `(` and is
+      refused; a code-span label, which `sanitize` masks on both sides, is not. A link whose fragment, decoded as
+      `checkTarget` decodes it, resolves to an anchor that a heading or HTML anchor carrying a token produces is
+      refused. `headingAnchors` returns no record of which node produced an anchor, so an anchor holding the sample,
+      or the sample's heading slug, counts as a token's. Each refusal names the token and its remedy.
     - Same-file anchors: each target that is only a `#fragment` in an audited output, which `auditLinks` and the hook
       both skip, is checked against that output's heading anchors (`headingAnchors`, `src/scripts/audit-links.ts`),
       taking targets from both the Markdown parse's links, images, and definitions and this pass's extraction. An empty
@@ -415,7 +417,10 @@ and costs about one configuration's audit as a cold process.
         - a token in a reference label, on one side or both, is refused naming the token, and passes once the label
           carries none
         - a fragment resolving to a heading carrying a token, written plainly or percent-encoded, is refused naming the
-          token, and passes once it names a heading without one        - a same-file link whose heading an `arc:if` block removes is refused, including one whose link text spans a
+          token, and passes once it names a heading without one
+        - a link to an HTML anchor whose `id` carries a token is refused, while a link to a fixed anchor beside it
+          passes
+        - a same-file link whose heading an `arc:if` block removes is refused, including one whose link text spans a
           line; one whose heading stays passes, as does a bare `#` definition
         - a link to an installed directory passes both this pass and `auditLinks`
         - a relative target in a skill source is refused when found by each source; a `#fragment` target passes
@@ -639,8 +644,8 @@ and the printed manifest entry is added, while a new file of another kind is ref
   link, an undefined reference left by an `arc:if` block (inline-markup text included), a hook-only broken link such as
   one inside an HTML comment, a reference label the hook would read as a pattern or that differs from its definition's,
   any `{{TOKEN}}` in a link target, a link that depends on the project name through a reference label or a heading
-  anchor, a same-file anchor whose heading an `arc:if` block removes, a relative skill target, a key no `select` or `confirm` prompt sets,
-  and a condition value its key never takes.
+  anchor, a same-file anchor whose heading an `arc:if` block removes, a relative skill target, a key no `select` or
+  `confirm` prompt sets, and a condition value its key never takes.
 - `[ ]` A fresh install for each `pm.mode` passes `validate-links.sh` over its rendered tree, run once as completion
   evidence.
 - `[ ]` The derived-configuration block in `init.test.ts` runs three installs, each asserting whole-tree equality and
