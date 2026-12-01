@@ -106,3 +106,16 @@
 
 - _Captured during:_ `cutover-flip` Task 5.3 (the draft-design rewrite), 2026-11-14 (approved capture).
 
+### `[ ]` **Move delivery's tests that commit work-unit or Candidate records to the branch off the in-repo store**
+- _Created:_ `2026-12-01`
+- _Id:_ `ccc7b6fc`
+
+- _Observation:_ After `delivery-rename-store` landed (#1417, `c485bb0849`, 2026-12-01), delivery off the branch reads
+  rename history from the store, but delivery tests that commit work-unit or Candidate records to the branch still run
+  on the in-repo store (`primary.ARC`'s landing report).
+
+- _Approach:_ move those fixtures onto the off-branch store when the in-repo store is removed, so the delivery suite
+  exercises the layout ARC ships; list them by the tests that commit `.arc/` records to a fixture branch.
+
+- _Captured during:_ `delivery-rename-store`'s landing report, 2026-12-01 11:16 am CT; placed by `project-manager.ARC`.
+
