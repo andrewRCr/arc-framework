@@ -340,18 +340,18 @@ _Design decisions:_ The rules every rewrite follows are in `notes-cutover-docume
         - The README names work-unit records and the status view as core in every mode, and the `pm.mode` comment in
           both copies of `arc-config.yml` points at § Structural vs. runtime settings.
 
-### `[ ]` **3.R3 The shipped passages the second verification pass found — § 1, § 2, § 6**
+### `[x]` **3.R3 The shipped passages the second verification pass found — § 1, § 2, § 6**
 
 - _Goal:_ Five shipped passages the second verification pass found false of the store read true (A5).
 
-    - `[ ]` **3.R3.a The work-planning strategy**
+    - `[x]` **3.R3.a The work-planning strategy**
         - A layered spec keeps its PRD half in the work unit's `spec-{name}.md`, which spec finalization reads, and its
           RFC half in `spec-{name}-rfc.md`; a draft is named `draft-{name}.md`.
 
-    - `[ ]` **3.R3.b The state-storage strategy**
+    - `[x]` **3.R3.b The state-storage strategy**
         - The store holds Errands under full protection; under partial protection an Errand keeps a checkout marker.
 
-    - `[ ]` **3.R3.c The configuration comments**
+    - `[x]` **3.R3.c The configuration comments**
         - In both copies of `arc-config.yml`, `branch.base` names adoption of an existing branch, and `team.mode`'s
           values make no sync claim.
 
