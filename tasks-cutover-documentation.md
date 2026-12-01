@@ -316,22 +316,22 @@ _Design decisions:_ The rules every rewrite follows are in `notes-cutover-docume
     - `[x]` **3.R.f The storage analysis's lane citation**
         - Its citation of § Auto-Merge Lane names the strategy at `c2d3569eb3`, its words unchanged.
 
-### `[ ]` **3.R2 The shipped passages the verification review found — § 1, § 6**
+### `[x]` **3.R2 The shipped passages the verification review found — § 1, § 6**
 
 - _Goal:_ Six shipped passages the work unit's verification review found false, or pointing at a heading that does not
   exist, read true (A2).
 
-    - `[ ]` **3.R2.a The session-operations strategy**
+    - `[x]` **3.R2.a The session-operations strategy**
         - A retained inbox entry stays in its owner's inbox, which anyone who can read the state remote can read once
           `arc sync` publishes it; the handoff path follows the checkout's marker and the work unit's stored record.
 
-    - `[ ]` **3.R2.b The team-coordination strategy**
+    - `[x]` **3.R2.b The team-coordination strategy**
         - The task list's first open task is the work unit's next task, and session entry derives the cursor from it.
 
-    - `[ ]` **3.R2.c The work-organization strategy**
+    - `[x]` **3.R2.c The work-organization strategy**
         - An open Errand closes on unchanged-base proof, and a paused one resumes before it closes.
 
-    - `[ ]` **3.R2.d The root README and the configuration comment**
+    - `[x]` **3.R2.d The root README and the configuration comment**
         - The README names work-unit records and the status view as core in every mode, and the `pm.mode` comment in
           both copies of `arc-config.yml` points at § Structural vs. runtime settings.
 
