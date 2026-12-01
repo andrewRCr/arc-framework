@@ -39,26 +39,22 @@ and agents. These documents aren't only static files — many are also mechanica
 branch on configuration values, methods define overridable contracts at trigger points, and
 git hooks enforce conventions deterministically at commit time. A CLI manages the full lifecycle:
 initialization, onboarding, framework updates that preserve your configuration and project standards, and
-session state portability through git notes. Guidance is embedded where it's needed, and conventions
-are enforced where they matter.
+planning and session state kept in Git refs apart from your branches and exchanged with `arc sync`. Guidance is
+embedded where it's needed, and conventions are enforced where they matter.
 
 Supported by [full documentation](https://andrewrcr.github.io/arc-framework/), from first
 install through configuration and team coordination.
 
 ```text
 .arc/
-├── active/             Work in progress (task lists, PRDs, status)
-├── backlog/            Future work pipeline (optional in-git planning module)
-├── reference/          Stable reference material
-│   ├── archive/        Completed work units (historical record)
-│   ├── constitution/   Development rules (methodology + project standards)
-│   ├── strategies/     Codified guidance (session management, testing, etc.)
-│   └── templates/      Starting points for PRDs, plans, task lists
-├── system/             Framework internals
-│   ├── agent/          Agent briefings and configuration
-│   ├── githooks/       Git hooks for commit validation
-│   └── workflows/      Session lifecycle, task execution, work unit management
-└── user/{identity}/    Personal workspace (gitignored, portable via git notes)
+├── active/             Projected in-flight work
+│   ├── current/        This checkout's claimed work
+│   └── in-flight/      Selected views of other work
+├── backlog/            Projected future work, cohort documents, and project inbox
+├── completed/          Projected archive, organized by quarter
+├── reference/          Project reference material, strategies, and templates
+├── system/             Rules, workflows, methods, configuration, and hooks
+└── user/<identity>/    Projected personal inbox, working memory, and personal documents
 ```
 
 See [How ARC Works](https://andrewrcr.github.io/arc-framework/the-framework/) for the

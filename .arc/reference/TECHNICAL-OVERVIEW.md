@@ -35,8 +35,8 @@ _Key characteristics:_
 
 ### Deployable Template System (`.arc/`)
 
-The adopter-facing framework — everything here ships to users and is designed to be copied, customized, and
-committed to their repositories. Five top-level concerns:
+Git tracks the installed framework, project configuration, and project reference material. ARC also uses `.arc/`
+to project records from the store into ignored, untracked files. The directory contains these five surfaces.
 
 - **Constitutional rules** (`system/rules/`) — `DEV-RULES.ARC.md` (methodology rules) and
   `DEV-RULES.PROJECT.md` (per-project standards). These define the baseline behavior contract.
@@ -51,9 +51,10 @@ committed to their repositories. Five top-level concerns:
   (overridable defaults), `briefs/` (session-init orientation by role), `githooks/`
   (commit message validation), `arc-config.yml` (flat key-value project settings), `skills/`
   (canonical skill sources rendered to harness-specific subdirectories).
-- **Work surfaces** — `active/` (in-flight work units: meta files plus task lists and companions, flat layout),
-  `backlog/` (future-work pipeline: `ROADMAP.md` plus `planned/` and `provisional/` state-dirs and inbox
-  surfaces), and `completed/` (archived work units, organized by date — `YYYY-qN`).
+- **Work surfaces** — The default nested layout projects this checkout's work under `active/current/` and selected
+  peers under `active/in-flight/<slug>/`. `backlog/` projects planned and provisional work, live cohort documents,
+  and the project inbox. `completed/` projects archived work by quarter (`YYYY-qN`). Use `arc status --project`
+  for live project status and readiness.
 
 ### CLI Package (`packages/arc-framework/`)
 
@@ -71,8 +72,8 @@ _Command surface — three categories:_
 
 - **Lifecycle** — Install, join, and refresh ARC in projects
 - **Inspection** — Probe installed state: identity, configured settings, active work, file diffs, commit history
-- **Orchestration** — Cross-concern operations: `sync` (push coordination), `release` (interlock-gated git
-  operations), `user` (portable user-state)
+- **Orchestration** — `arc save` persists projection edits. `arc sync` exchanges store records and then handles the
+  branch leg. `arc release` validates and audits interlock-gated Git operations.
 
 See `arc --help` for the full command list.
 
@@ -94,8 +95,9 @@ Lib modules compose horizontally (e.g., `files.ts` imports `render.ts`) but neve
 
 Three orthogonal mechanisms let teams adapt ARC without forking:
 
-- **`arc-config.yml`** — Flat key-value project settings (branch protection, commit/push interlocks, hook
-  toggles, PM mode, session-init pull behavior, user-notes push behavior). The live shape is `system/arc-config.yml`.
+- **`arc-config.yml`** — Flat project settings for branch protection, hooks, PM mode, session-entry refresh, and
+  store layout and backing destination. Developers set autonomy interlocks in Git config. State publication follows
+  the clone's state remote roles. The project settings live in `system/arc-config.yml`.
 - **Methods** (`system/methods/`) — Per-file overridable defaults for codified behaviors (commit format, test-first
   assessment, session state, branch format, and similar). Each method ships a default and an override slot; teams
   replace the default in place. See `system/methods/README.md` for the full set.
@@ -109,12 +111,11 @@ mechanism. QUICK-REFERENCE tool commands and harness-native lifecycle hooks reta
 
 ### Cross-Machine User State
 
-ARC ships a git-notes-based portability layer for per-developer working state. The `user/{identity}/` directory
-(gitignored by default — local-machine personal context: session notes, working memory, inboxes) attaches to
-commits via `refs/notes/arc/user/{identity}` namespaces. The `arc user` command group handles push / pull /
-load operations; `arc sync` orchestrates user-notes sync alongside worktree push under unified configuration.
-This makes solo cross-machine resume and team person-to-person handoff work without merge conflicts on the
-gitignored personal surface.
+The store keeps each identity's inbox, working memory, and saved personal documents under `refs/arc/user/<identity>/`.
+Eligible checkouts project them under `.arc/user/<identity>/`. `arc save` persists edits locally, and `arc sync`
+exchanges saved project records and the current identity's personal records with the configured state remotes before
+its separate branch leg. Work-unit handoff travels with the work unit's meta. `arc handoff write` records its Session
+Context and Next Action for the next session. See [State Storage][state-storage] for remote roles and edit rights.
 
 ### Release Wrappers
 
@@ -223,3 +224,7 @@ workflow.
 - **Event deadlines** — The commit gate, push gate, and merge quality gate require declared checks to pass before
   their respective events. Increment and segment requests provide earlier feedback; verification and attestation
   requests force fresh results at their required scope.
+
+---
+
+[state-storage]: strategies/arc/strategy-state-storage.md
