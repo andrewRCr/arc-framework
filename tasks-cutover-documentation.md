@@ -387,7 +387,7 @@ table settles which record replaces which clause; the notes' § Closing read add
           The fetch timing follows the Owner's decision, amended to where ARC fetches; the slug clash's projection path
           and base retention stay defects.
 
-### `[ ]` **4.4 The closing read's other rows recorded and the Errand ADR accepted — § 3, § 4**
+### `[x]` **4.4 The closing read's other rows recorded and the Errand ADR accepted — § 3, § 4**
 
 - _Goal:_ Every row of the closing read has its record, and the Errand ADR reads `Accepted`, every Status line that
   cites it naming its number.
@@ -396,7 +396,7 @@ table settles which record replaces which clause; the notes' § Closing read add
         - ADR-001's P6 and ADR-005's Parts 1 and 2 are amended to the close verb's store write, the task list's
           write-time check, and the handoff verb; the rows on other ADRs went with tasks 4.1–4.3.
 
-    - `[ ]` **4.4.b Accept the Errand ADR**
+    - `[x]` **4.4.b Accept the Errand ADR**
         - ADR-042 reads `Accepted (2026-12-01)`. Its number is free on `main`, and no source it cites has changed since
           its statements were checked; ADR-012, 021, 027, and 033 name it in their Status lines.
 
