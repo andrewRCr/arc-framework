@@ -3207,6 +3207,21 @@
 - _Captured during:_ the Owner's review of the live `active/` layout with `project-manager.ARC`, 2026-12-01 3:22–3:32 pm
   CT.
 
+### `[ ]` **Find why a checkout holding a withheld file costs about 1.1 s on every fan-out visit**
+- _Created:_ `2026-12-01`
+- _Id:_ `c4d866c7`
+
+- _Observation:_ In a 16-checkout replica, one sibling held a withheld file, an edit a no-index rebuild set aside.
+  Every one-record save's fan-out spent 1.08–1.14 s in that sibling's refresh, against about 14 ms for each current
+  sibling, so the fan-out took 1.7 s instead of about 630 ms. Remedying the file brought the sibling back to about
+  14 ms. No real checkout holds a withheld file today, but any that does slows every write in the repository.
+
+- _Approach:_ Find what the held refresh redoes for a withheld entry on each visit, such as re-reading or
+  re-comparing the file, and settle it once until the file changes.
+
+- _Captured during:_ the projection-timing-bounds Errand (`0b78b84a`); evidence in
+  `runs/projection-timing-bounds/FINDINGS.md`, 2:55 pm entry, and its saved probe patch.
+
 ## Work Unit
 
 ### `[ ]` **Start the right-sizing design from what verification through integration must keep**
