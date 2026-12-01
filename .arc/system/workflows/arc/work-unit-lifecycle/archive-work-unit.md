@@ -35,14 +35,16 @@ observed condition, follow any reported remedy, and rerun `arc status {name} --j
 
 For recovery, run `arc archive {name}` to settle the persisted archive and recover its cohort report.
 
-For an initial archive, use the command below. It computes the dated, numbered archive placement,
-moves the WU's records there, flips `**State:**` to `Shipped`, clears the meta `**Branch:**` field to `[none]`, resets
-the orientation soft fields, writes the `**PR URL:**` / `**Completed:**` finalize facts as managed fields, and — when
-this WU is its cohort's final member — closes the cohort, moving its document to a `{NN}a_cohort-<leaf>` closeout
-placement.
+For an initial archive, use the command below. It computes the dated, numbered archive placement, moves the WU's records
+there, flips `**State:**` to `Shipped`, clears the meta `**Branch:**` field to `[none]`, resets the orientation soft
+fields, writes the `**PR URL:**` / `**Completed:**` finalize facts as managed fields, and — when this WU is its cohort's
+final member — closes the cohort, moving its document to a `{NN}a_cohort-<leaf>` closeout placement. Before running it,
+set `{branch}` to the `context.branch` that `arc locus --json` reports on the row whose subject is this work unit,
+wherever the command runs. When no row holds the unit or its branch is null, do not guess one: pass the integration PR's
+URL to `--pr-url` directly, or omit it as described below.
 
 ```bash
-arc archive {name} --pr-url "$(gh pr view {type}/{name} --json url --jq .url)"
+arc archive {name} --pr-url "$(gh pr view {branch} --json url --jq .url)"
 # Bare `arc archive` context-defaults to the current worktree's WU.
 ```
 
@@ -107,7 +109,7 @@ origin-linked work unit, since no verb reopens archived work. No mechanical enfo
 - **Initial pre-merge archive under `with-integration`:** Return to [`integrate-work-unit.md`][integrate-work-unit]
   Step 9 — the final integration push covers the candidate tail.
 - **Integration recovery:** Return to the integration resume point that invoked archival.
-- **Post-merge archive under `manual`:** Resume integration Step 11 at teardown when invoked from integration.
+- **Post-merge archive under `manual`:** Resume integration Step 11 at teardown.
 
 ## Related workflows
 
