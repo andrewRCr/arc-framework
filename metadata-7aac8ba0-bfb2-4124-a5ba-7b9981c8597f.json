@@ -1,1 +1,1 @@
-{"formatVersion":1,"formats":{"{\"kind\":\"work-item/draft\"}":1,"{\"kind\":\"work-item/inbound\"}":1,"{\"kind\":\"work-item/meta\"}":1},"primary":{"placement":{"kind":"active"},"role":"work-item/meta"},"slug":"naming-conventions"}
+{"formatVersion":1,"formats":{"{\"key\":{\"activity\":\"draft-readiness\",\"number\":1},\"kind\":\"review/adversarial-pass\"}":1,"{\"kind\":\"work-item/draft\"}":1,"{\"kind\":\"work-item/inbound\"}":1,"{\"kind\":\"work-item/meta\"}":1},"primary":{"placement":{"kind":"active"},"role":"work-item/meta"},"slug":"naming-conventions"}
