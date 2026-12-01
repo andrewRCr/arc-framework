@@ -55,7 +55,7 @@ it("default close after an explicit earlier close captures only the rest", async
 it("keeps a split's first commit available across another task's state-only close", async () => {
   const workflow = await readFile(new URL("../../arc/system/workflows/arc/process-task-loop.template.md", import.meta.url), "utf8");
   const afterApproval = workflow.slice(workflow.indexOf("**MANDATORY STOP**"));
-  const command = /no tracked file changes[^`.]*`(arc task close\b[^`]*)`/iu.exec(afterApproval)?.[1];
+  const command = /no tracked (?:file|change)[^`.]*`(arc task close\b[^`]*)`/iu.exec(afterApproval)?.[1];
   if (command === undefined) throw new Error("Missing close command for a state-only increment");
   const args = command.replace(/<ids?>/u, "1.1.b").split(/\s+/u).slice(3);
   const params = { ids: args.filter(arg => !arg.startsWith("--")), stateOnly: args.includes("--state-only") };
