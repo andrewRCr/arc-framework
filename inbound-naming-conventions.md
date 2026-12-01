@@ -582,3 +582,29 @@
 
 - _Captured during:_ `retire-extension-points` draft close, 2026-10-13.
 
+### `[ ]` **Re-ground the state-file renames on what the flip left**
+- _Created:_ `2026-12-01`
+- _Id:_ `7b293174`
+
+- _Observation:_ the flip landed on 2026-11-30 (#1410). The draft's `TYPE.QUALIFIER` file family was written against
+  tracked files, and the flip changed which of those files exist and how each one is made:
+  - `SESSION-NOTES.md` no longer exists as a file: the import folded each work unit's notes into its meta's
+    `## Session Context`, and `arc handoff write` owns that state. `NOTES.SESSION.md` has no file to name.
+  - `USER-INBOX.md` and `WORKING-MEMORY.md` are store records laid into each checkout's identity root at familiar paths,
+    written through `arc route` and `arc save`, not edited as tracked files.
+  - The project inbox (`ATOMIC-INBOX.md`) moved into the store, and promotion into it stays off until
+    `shared-inbox-model` settles its posture.
+  - Derived views are never stored (`storage-contract` C2), so `ROADMAP.md` → `STATUS.PROJECT.md` and
+    `STATUS.USER.md` may reduce to a view or command name (see "Rename against derived views and the store's sync
+    verbs", `9304706a`).
+
+- _Approach:_ restate the rename map per surface as it stands on `main` after the flip: for each name, whether it is a
+  laid path (a layout-registry and record-kind change, read `lib/store/registry.ts` and `projection-substrate`'s spec),
+  a section or field inside another record, a view or command name, or gone. Drop the renames with no surface left, and
+  size the sweep from what remains. The four cutover follow-ons (`cutover-tracked-state-removal`,
+  `cutover-notes-removal`, `cutover-decompose-removal`, `cutover-documentation`) still delete or rewrite surfaces the
+  sweep would touch, which is why the sweep lands after them while the plan runs now.
+
+- _Captured during:_ the flip's landing, for `naming-conventions`' draft-design (Owner, 2026-11-30 6:07 pm: it takes the
+  design slot now); routed by `project-manager.ARC`.
+
