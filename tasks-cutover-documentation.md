@@ -64,15 +64,17 @@ which every later rewrite and amendment points to.
           the tree, and nothing else; the notes' § Closing read records them.
 
     - `[ ]` **1.3.b A row or a reason for each mark**
-        - All 1,487 marks are accounted for in the notes' § Closing read: 77 in 29 new rows, 332 under the
-          specification's rows, and 1,078 left alone with reasons. Four code departures from standing decisions take a
-          defect reason, not an amendment, and are captured; three clauses made false by ADR-024, 027, or 037 are
-          outside this change. ADR-019's archive timing is amended from what ships (Owner, 2026-12-01).
+        - Every mark has one disposition in the notes' § Closing read, first drafted as 77 in 29 new rows, 332 under
+          the specification's rows, and 1,078 left alone; task 1.3.c's check corrected the set. Four code departures
+          from standing decisions take a defect reason, not an amendment, and are captured; three clauses made false by
+          ADR-024, 027, or 037 are outside this change. ADR-019's archive timing is amended from what ships (Owner,
+          2026-12-01).
 
     - `[ ]` **1.3.c A third reader accounts for every mark**
-        - A third independent reader, launched the same way, compares the rows and reasons with both readers' marks.
-          The read is done when no mark is unaccounted for. Record the readers, their reports, and the comparison in the
-          notes.
+        - Reader C, on gpt-6.2-astra at xhigh effort in its own push-disabled clone, found no mark unaccounted for and
+          corrected 69 dispositions in 42 groups, adding five unmarked sentences under existing rows. Each correction was
+          checked at its source and applied: 20 new rows, 325 marks under the specification's rows, 1,100 left alone.
+          ADR-035's fetch timing (A-035.50, B-035.57) is held in the notes' § For the Owner.
 
 ## **Phase 2:** The store model's home and the Errand decision
 
