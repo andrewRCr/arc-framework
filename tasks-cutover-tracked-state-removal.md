@@ -23,8 +23,9 @@ folder at every segment, with the remedy named.
 - _Goal:_ This list removes what the flip, as merged, leaves dead: every surface the census finds sits under a rule here
   or another change's share, the list is amended in place to match, and the store facts the design rests on hold.
 
-- **Additional Context:** `notes-cutover-tracked-state-removal.md` § Census before task generation, the baseline. This
-  task records its own results in a new § Census at the flip's landing in that file.
+- **Additional Context:** `notes-cutover-tracked-state-removal.md` § Census before task generation, the baseline, and
+  § Census at the flip's landing, which the pre-activation census filled at `0a8fa1efac` with `main` merged in. This
+  task re-runs the census from that head and records what changed since in the same section.
 
     - `[ ]` **1.1.a Confirm the window has closed**
         - `cutover-flip` is merged on `main`, and this branch has `main` merged in.
@@ -32,8 +33,9 @@ folder at every segment, with the remedy named.
           notes are retired. An empty `refs/arc-window/` in another clone proves nothing: the hold exists only where the
           window ran, and `closeWindow` passes as cleanup-only when there is none.
         - The window imported the planning artifacts of the delivery work held at planning
-          (`delivery-rebuild-continuity`): `arc status delivery-rebuild-continuity` resolves it from the store, with its
-          planning artifacts.
+          (`delivery-rebuild-continuity`): `arc status delivery-rebuild-continuity` resolves the work unit from the
+          store, and each planning record it held reads from the store by kind
+          (`arc view <kind> --for delivery-rebuild-continuity`). Record the window's close separately from both.
         - Otherwise stop: the removals wait for the window, and tasks 3.1 and 4.3 need task 2.1's removal of the tooling
           first.
 
@@ -54,37 +56,43 @@ folder at every segment, with the remedy named.
         - Scan every personal ref for a `.internal` path segment in every commit's tree, at its tip and through its
           history (§ 2.9): `refs/arc/user/<identity>/personal*` and their copies under `refs/arc-remotes/<remote>/`,
           read in the store's Git directory for each layout (`<commonDir>/arc/store` under the separate layout,
-          `lib/store/ref/designation.ts`), on the state remote and in each of the owner's clones. A fetch takes only the
-          configured identity's refs (`fetchRefRemote`, `lib/store/ref/fetch.ts`), so the remote's own refs are read
-          there, not through a fetch.
+          `lib/store/ref/designation.ts`), on the state remote and in each of the owner's clones. A fetch does not
+          cover every personal ref (`fetchRefRemote`, `lib/store/ref/fetch.ts`): an ordinary fetch takes only the
+          configured identity's, a `read`-role fetch takes no personal refs, and only an explicit history request adds
+          patterns. So the remote's own refs are read there, not through a fetch.
         - On each of the owner's checkouts, list every `.internal` folder below the identity root's own
           (`find .arc/user -mindepth 3 -type d -name .internal`), among them any the integration checkpoint left under
           `<identity>/<work-unit>/.internal/` before the flip (§ 2.9).
-        - Confirm that `cohort.member-sections` refuses a hand edit whose `## Members` names a slug that is not a member
-          of the cohort and passes a verb's write (§ 2.2), by its unit test
-          (`unit/lib/store/kinds/cohort/member-sections.test.ts`) and one hand edit taken in by write-back, made in a
-          disposable clone that cannot push state, so a refusal that fails publishes nothing.
+        - Confirm that `cohort.member-sections` (`checkCohortMemberSections`, which resolves names through
+          `observeDirectMemberNames`) refuses a hand edit whose `## Members` names a slug that is not a member of the
+          cohort and passes a verb's write (§ 2.2), by its unit test (`unit/lib/store/kinds/cohort/member-sections.test.ts`)
+          and one hand edit taken in by write-back, made in a disposable clone that cannot push state, so a refusal that
+          fails publishes nothing. The hand edit names an orphan in a real member heading, and a completed member's
+          heading passes.
         - Record each command and its result in the notes; a finding otherwise is a design question for the spec.
 
 ### `[ ]` **1.2 A personal key with a `.internal` folder at any depth is refused — § 2.9, D4**
 
-- _Goal:_ A personal key that names a `.internal` folder at any segment is refused when written, read, or decoded, with
-  the remedy named; only the identity root's `.internal/` stays machine-local, in the key check and in every reader of
-  the machine-local rule.
+- _Goal:_ A personal key that names a `.internal` folder at any segment is refused when written or read, with the
+  remedy named, and decodes to no reference; only the identity root's `.internal/` stays machine-local, in the key check
+  and in every reader of the machine-local rule.
 
     - `MACHINE_LOCAL_PATHS` (`lib/store/registry.ts`) drops `<identity>/*/.internal/**`, and `malformedKeyProblem`
       (`lib/store/ref/path-admission.ts`) checks every segment of a personal key rather than its first two.
     - The rule's readers take the narrowed pattern through `isMachineLocalProjectionPath` and `isExcludedProjectionPath`
       (`lib/store/projection/discovery-exclusions.ts`) with no edit of their own: the projection walk
       (`walkProjectionRoots`, `engine-walk.ts`), the retirement check (`observeUnprojectedPersonalFiles`,
-      `removal-residual.ts`), the desired paths, the admission check, and the laid paths (`laidProjectionPaths`). Only
-      the memory test double's `machineLocalPersonalPath` (`helpers/store/refusals.ts`) needs code: it widens to refuse
-      a `.internal` folder at every segment, as the key check does.
+      `removal-residual.ts`), the desired paths, the admission check, the laid paths (`laidProjectionPaths`), the
+      explicit edit and save operand inspection (`edit-path.ts`), and the archived-file inspection
+      (`archive-inspection.ts`), which gains no personal case. Only the memory test double's `machineLocalPersonalPath`
+      (`helpers/store/refusals.ts`) needs code: it widens to refuse a `.internal` folder at every segment, as the key
+      check does.
     - `checkRefKey` attaches one remedy to every `malformedKeyProblem` condition, and `storedKeyProblem`
       (`lib/store/ref/path-admission.ts`, which `decodeReference` in `codec.ts` calls) returns only a string, so naming
       the `.internal` remedy needs the problem to say which condition it is; the memory double's text matches it.
     - The tests that pin the old pattern change with it: `integration/store/projection/engine-walk.test.ts` (its
-      private-root case, `work/.internal/secret.md`), `unit/store/projection/removal-residual.test.ts`,
+      private-root case, `work/.internal/secret.md`, whose probe throws on any `.internal` folder and narrows to the
+      identity root's, so the case can assert the nested folder is walked), `unit/store/projection/removal-residual.test.ts`,
       `integration/store/projection/materialization.test.ts` (`scratch/.internal/machine.md`), the contract suite's
       records (`helpers/store/suite-records.ts`), and `unit/lib/store/reference-personal-boundary.test.ts`, which runs
       on the memory backend.
@@ -102,7 +110,7 @@ folder at every segment, with the remedy named.
         - A file placed under `scratch/.internal/` is refused with the remedy named when write-back takes it in, rather
           than staying local unannounced.
         - A `.internal` folder below an identity's first-level folder is walked as personal files, and a file in one
-          counts as unindexed when its worktree retires (`observeUnprojectedPersonalFiles`).
+          counts as unindexed when a checkout carrying its ownership marker retires (`observeUnprojectedPersonalFiles`).
 
 ## **Phase 2:** The one-time cutover machinery
 
@@ -129,8 +137,12 @@ _Design decisions:_ `notes-cutover-tracked-state-removal.md` § Removal rules, �
         - The root `package.json`'s `cutover-window` script.
         - What depends on the deleted files: the `createRefStore` allowlist entries for
           `cutover-window/account-records.ts` and `cutover-window/chain.ts` in
-          `unit/lib/store/command-boundary.test.ts`, which compares every caller, and any suppression entries under the
-          folder.
+          `unit/lib/store/command-boundary.test.ts`, which compares every caller; the two window rows in
+          `reach/store-suites.json` (`cutover-window/main.ts` and `cutover-window/executables.ts`); and any suppression
+          entries under the folder.
+        - `integration/store-ref-import-order.test.ts` imports four window modules (`checkouts.ts`,
+          `checkout-holders.ts`, `lock.ts`, and `checkout-cleanliness.ts`) for its setup helper: that dependency and the
+          assertions on it go, and its import-order case stays until task 2.2 deletes the import suites.
 
     - `[ ]` **2.1.b Remove its lint exemptions and references**
         - The four `subtree("scripts/cutover-window")` ignores in `eslint.config.js`, on the `store-production`,
@@ -138,8 +150,14 @@ _Design decisions:_ `notes-cutover-tracked-state-removal.md` § Removal rules, �
           `unit/eslint-architecture-config.test.ts`.
         - Search for the folder and the tooling's exported names outside the § 1 exemptions, and read the tooling's
           merge (`9d5c680661^1..9d5c680661`) for what it landed outside its folder.
+        - The tracked-state refusal (`trackedStateRefusal`, `lib/store/selection.ts`) sends a live branch other than
+          `main` to the window's `compare --branch` step and its checkout steps: it keeps those steps and says to run
+          them with the branch's own pre-flip build (§ 2.7), keeping the route for a stale `main` and the branch safety
+          checks, with both remedy cases in `integration/store-selection-tracked-state.test.ts`.
         - What stays, while the notes commands are registered (§ 2.8): the sealing guard's call in `runUserLoad`
-          (`commands/user/save-load.ts`) with its cases in `integration/store-imported-seal.test.ts`,
+          (`commands/user/save-load.ts`), which refuses as `store.notes-retired` on the default backend and through the
+          imported-store registry under the in-repo override (`lib/store/store-imported.ts`), with its cases in
+          `integration/store-imported-seal.test.ts`,
           `unit/sync.test.ts`, and `e2e/user.e2e.test.ts`; and `ComposedLifecycleIndexResult.provenanceBySlug`
           (`lib/work-unit/composed-lifecycle-index.ts`) with its cases in
           `unit/work-unit/composed-lifecycle-index.test.ts`, though the tooling was its only reader (§ 2.8). Once the
@@ -168,42 +186,54 @@ _Design decisions:_ `notes-cutover-tracked-state-removal.md` § Removal rules, �
       writer and reader of `UserIOContext` (`writeNote` and `readNote`, `commands/user/types.ts`), which
       `store-ref-import-notes.test.ts` and `store-ref-import-annotated-commit-loss.test.ts` also write notes through
       directly (`makeUserIO` in `helpers/integration.ts`). The dormant in-repo backend's `pushInRepo` and `pullInRepo`
-      (`lib/store/in-repo/`) call both writers, so they stay while those calls do. The seal's calls in the two writers
+      (`lib/store/in-repo/`) call both writers, and so do the in-repo sync leg (`handlers/sync.ts`),
+      `commands/user/paired-push.ts`, and `commands/user/push-fetch.ts`; the writers and the note ports stay while any
+      production path calls them, found by a fresh caller sweep, and `UserIOContext.readNote` keeps its own coverage in
+      `integration/git-executor.test.ts`. The seal's calls in the two writers
       go with them, and so do the cases notes removal left that drive those calls, in `store-imported-seal.test.ts`,
       `unit/sync.test.ts`, and `e2e/user.e2e.test.ts`: they test the writers' own seal, so they do not count as callers
       (§ 2.8).
     - Six surviving suites carry import cases among others, and only those cases go:
-      `integration/store-ref-failed-acquisition.test.ts`, `store-ref-persistent-configuration.test.ts` (its
-      `--import` remedy argv), `store-ref-reader-lifetime.test.ts`, `store-ref-stray-history.test.ts` (the import
-      destination), `store-ref-transaction-lock.test.ts` (the import landing lock), and
-      `store-ref-remote-restart.test.ts` (the `refs/arc/tmp/migrate/import/kept/` ref it plants and asserts kept).
+      `integration/store-ref-failed-acquisition.test.ts`, `store-ref-persistent-configuration.test.ts` (its import
+      publication recovery case, with its `--import` remedy assertion; the ordinary pull recovery case stays),
+      `store-ref-reader-lifetime.test.ts`, `store-ref-stray-history.test.ts` (the import destination),
+      `store-ref-transaction-lock.test.ts` (the import landing lock), and `store-ref-remote-restart.test.ts` (the
+      `refs/arc/tmp/migrate/import/kept/` ref it plants and asserts kept, in both variants of the cleanup case, which
+      keeps its interrupted-cleanup and later-migration assertions).
     - What stays: `helpers/store/migrate-command.ts` and `integration/store-ref-migrate-command-line-capacity.test.ts`,
       which drive `--to`, `--leave-source`, and the reconcile with no target; the store-imported seal with its tests
       (`store-imported-seal.test.ts`, `errand-store-imported-cli.test.ts`, `unit/lib/store/store-imported.test.ts`),
       less the writers' seal cases when the writers go; and `readRepositoryIdentity` and
       `readRepositoryCandidateSupersessionChain` (§ 2.7).
-    - The option (`cli.ts`, `option.import` in `commands/store-input.ts`), the `import` field
+    - The option, registered hidden (`cli.ts`, `option.import` in `commands/store-input.ts`), the `import` field
       (`lib/store/commands.ts`), its dispatch and the validation messages that name it
       (`lib/store/ref/commands.ts`), `runStoreMigrate`'s import-source branch (`lib/store/create.ts`), and the
-      mapping injection in `migratePorts` (`commands/store-migrate.ts`).
+      handler's copy of the option and mapping injection in `migratePorts` (`commands/store-migrate.ts`).
     - The contract parts only the import fills: `MigrateReportSchema`'s `move: "import"`, `reviewMapping`,
-      `differingNotes`, `refused`, and `brokenChains`, which the layout move and the report's fallback write empty;
+      `differingNotes`, `refused`, and `brokenChains`, which the layout move, the remote copy's report
+      (`remoteCopyReport`, `lib/store/ref/migrate-report.ts`), and the report's fallback write empty and
+      `combineMigrateReports` (`lib/store/commands.ts`) concatenates, all narrowed with the schema;
       the `import-refused` code and its handling (`commands/store-remote.ts`, `lib/store/ref/commands.ts`); and
       `RefStorePorts.importSource` and `reviewMapping` with their mapping types (`lib/store/ports.ts`).
     - The narrowed `MigrateReportSchema` parses no report stored before this change, since the layout move and the
       fallback wrote the removed fields empty: the move record, the copied report, which `prepareRemoteGathering` keeps
-      until a new owner takes it, and the copy journal, all under `refs/arc/tmp/migrate/`. No reader for the old form is
-      added, under the project's pre-release posture. Before the commit, list the refs under `refs/arc/tmp/migrate/` in
-      the store's Git directory for each layout, as task 1.1.c reads it, on each of the owner's clones; if any is there,
-      the import's kept refs among them, stop for the Owner, since deleting refs is the Owner's call (as in task 5.5).
+      until a new owner takes it, and the pending and accounted copy journals, all under `refs/arc/tmp/migrate/`. No
+      reader for the old form is added, under the project's pre-release posture. Before the commit, list the refs under
+      `refs/arc/tmp/migrate/` on each of the owner's clones, in the common code Git directory, where a move's control
+      refs stay (`lib/store/ref/migrate-record.ts`), and in any separate state Git directory, for the import's landing
+      residue; if any is there, the import's kept refs among them, stop for the Owner, since deleting refs is the
+      Owner's call (as in task 5.5).
     - The two constants `lib/store/ref/migrate-layout-build.ts` imports from the transform, with its exclusion of
       the import's transient refs.
     - The remedy that meets a checkout still tracking its state (`trackedStateRefusal`, `lib/store/selection.ts`)
       names the build of ARC that wrote that state without naming the option, with its assertion in
       `integration/store-selection-tracked-state.test.ts`.
-    - The help summary ("Move or import state into the ref store", `lib/cli-help-summaries.ts`), and
-      `QUICK-REFERENCE`'s `arc store migrate --import` lines and its heading's "or import", in both copies.
-    - Tests that assert a removed report or refusal part: `e2e/store-commands.e2e.test.ts`,
+    - Help text that names the import: `arc errand close`'s description in `cli.ts` ("Import moves a unique title
+      match from the inbox into the Errand description"). The help summary and `QUICK-REFERENCE`, in both copies,
+      already name no import, and `integration/command-surface-documentation.test.ts`'s check that no shipped example
+      passes `--import` stays.
+    - Tests that assert a removed report or refusal part: `e2e/store-commands.e2e.test.ts`, whose help case shows only
+      that the option is hidden, so its removal is checked by the parser refusing `--import`,
       `integration/store-ref-layout-move.test.ts`, `unit/lib/store/migrate-notices.test.ts`,
       `integration/store-ref-follow-copy-handoff.test.ts` (`import-refused`), and the `ref/import/branch-tip.ts` row
       in `unit/eslint-ref-completed-failure.test.ts`.
@@ -234,6 +264,12 @@ _Design decisions:_ `notes-cutover-tracked-state-removal.md` § Removal rules, �
           `mapReviewBoundaryAction` in `native-extra-pass.test.ts` and `pre-publication-native-delivery.test.ts`.
         - Each test keeps what it asserts, an assertion on a value only the mapping produced following the native
           record, and passes with the mapping still in place.
+        - The two runtime tests that compare producer sources seed the source coordinate and boundary-action linkage
+          each asserts (`unit/scripts/review-gate/runtime/respond-pre-publication-native.test.ts`, which tells a
+          native local outcome from an imported one, and `respond-mapped-source-native.test.ts`). If direct seeding
+          leaves two rows identical at the reader boundary (`localSourceRef`,
+          `lib/store/kinds/review/evidence/composed-record.ts`), the surviving case keeps the source-coordinate
+          assertion and the duplicate row goes.
 
     - `[ ]` **2.3.b Delete the mapping modules only the import reached**
         - In `lib/store/kinds/review/`: `mapping`, `mapping-boundary`, `mapping-boundary-actions`,
@@ -249,9 +285,11 @@ _Design decisions:_ `notes-cutover-tracked-state-removal.md` § Removal rules, �
         - The modules live review code reaches stay, through `mapReviewAttempt` (`mapping-outcomes`, called by
           `scripts/review-gate/lane-progress-outcomes.ts`): `mapping-outcomes`, `mapping-hosted`, `mapping-frontline`,
           `mapping-sources` (`ReviewMappingSources`, `mappingFrontlineOutcome`, and `mappingLocalOperation`), and
-          `mapping-error`. Its tests all go with the mapping, so `mapReviewSource` takes a direct test of its own: it
-          wraps a step's failure in a `ReviewMappingSourceError` naming the source and its joins, and passes one
-          through.
+          `mapping-error`. The live outcome tests in
+          `unit/scripts/review-gate/hosts/local/in-flight-state-store.test.ts`, which import `mapReviewAttempt` and
+          `mapHostedAttempt`, stay. The mapping suites that go took `mapReviewSource`'s coverage, so it takes a direct
+          test of its own: it wraps a step's failure in a `ReviewMappingSourceError` naming the source, with its joins
+          as a property when supplied, and passes an existing one through.
         - `fixtures/review-mapping.ts` stays for `fixtures/native-frontline-review.ts` and
           `unit/handlers/review-next-pass-context.test.ts`, and `helpers/store/assert-review-mapping.ts` for
           `evidence/performance.test.ts`; `fixtures/review-mapping-boundary.ts` goes once nothing uses it. The review
@@ -284,12 +322,17 @@ reaches and every reference to it.
           `ParkContext.planningRetirement` with `ParkPlanningRetirementContext`; `runResume`, `ParkResumeFs`,
           `parkResumeFsSeam` (which `handleResume` uses), and the resume types stay. So does `ParkContext` but its
           `removal` field, and `ParkResumeFs` but `writeFile` and `mkdir`, which only park used: `runResume` reads
-          `ctx.composed`, `ctx.executor`, and `fs.rm`, `fs.readdir`, and `fs.rmdir`.
+          `ctx.composed`, `ctx.executor`, and `fs.rm`, `fs.readdir`, and `fs.rmdir`. The four places that build a
+          `ParkResumeFs` narrow with it: `resumeFs` in `handlers/start.ts`, the one in `handlers/lifecycle.ts`,
+          `integration/park-resume-roundtrip.test.ts`, and the shared fixture in `unit/work-unit/verbs/park-resume.test.ts`;
+          the `runResume` member of the shared mock in `unit/handlers/lifecycle-verbs.test.ts` stays.
         - `lib/work-unit/pointer-record.ts`, and the landing half of `lib/work-unit/park-planning-landing.ts`
           (`landParkPlanningTransition`, `createInRepoParkPlanningLandingContext`, and their landing-only helpers and
           types), with `validateCommittedParkPlanningTransition`, which only tests call, and its cases in
-          `integration/work-unit/park-planning-landing.test.ts`. Its strict form stays for
-          `git-retirement-authorization-context.ts`.
+          `integration/work-unit/park-planning-landing.test.ts`, whose row in the portability list
+          (`lib/local-vitest-runner.ts`) follows the suite. Its strict form stays for
+          `git-retirement-authorization-context.ts`, with `lib/change-facts.ts`'s classification of the module and the
+          historical `park-planning` evidence teardown still reads.
         - `prepareGitRefVerification` (`lib/io-context.ts`), whose only production caller is `handlePark`, with its two
           cases in `integration/git-executor.test.ts` and its mock in `unit/handlers/lifecycle-verbs.test.ts`.
         - The lifecycle table (`lib/work-unit/lifecycle-transitions.ts`): `"park"` leaves `VERBS` with its `TRANSITIONS`
@@ -337,6 +380,10 @@ reaches and every reference to it.
           `provenance: { verb: "park", … }` take `promote`'s, which also lands a work unit in backlog/planned
           (`unit/handlers/view-store.test.ts`, `unit/lib/decompose/revision-starter.test.ts`, and
           `integration/store-ref-withdraw-generic-format.test.ts`).
+        - Titles and comments in kept tests and code that give park as their fixture's rationale take the transition's
+          own terms, keeping their assertions: `unit/work-unit/mutators/reconcile-branch.test.ts`,
+          `unit/work-unit/mutators/relocate-artifacts.test.ts`, and the examples in
+          `lib/work-unit/lifecycle-executor.ts`.
         - The pre-flip remedies that name `arc park` in dormant code stay, with the tests asserting them
           (`commands/store-command-support.ts`, `lib/locus/release.ts`, `lib/work-unit/verbs/pause-handover.ts`).
 
@@ -346,14 +393,16 @@ reaches and every reference to it.
   `runUserOpen` and `runUserClose` stay for the dormant arms that reach them.
 
     - `[ ]` **3.2.a `arc resume --here`**
-        - The option (`cli.ts`) and its sentence in `arc resume`'s description; the `here` field and its option mapping
+        - The option (`cli.ts`), whose help carries the `arc materialize --here` redirection; the `here` field and its
+          option mapping
           (`ResumeCommandInputSchema`, `handlers/lifecycle.ts`), with `ResumeOptions.here`, `handleResume`'s in-place
           branch, which only the field reached, and its doc comment's "`--here` re-attaches in the current checkout";
           and the store arm's refusal toward `arc materialize --here`, with the
           `here` parameter of `runResumePaused` (`lib/work-unit/verbs/pause-handover.ts`) and `handleStoreResume`
           (`handlers/lifecycle-collaboration.ts`).
         - `runResume`'s in-place arm stays, with its library tests, since the dormant `arc start --here` reaches it
-          (`resume`, `handlers/start.ts`).
+          (`resume`, `handlers/start.ts`); those tests' titles that read as CLI coverage name `inPlace: true`
+          instead (`integration/park-resume-roundtrip.test.ts`).
         - Tests: the `--here` assertion in `unit/work-unit/verbs/pause-handover.test.ts`'s "resume clears only the
           section, repairs malformed structure, and refuses --here", which keeps its other assertions, and "dispatches
           an in-place runResume under `--here`" in `unit/handlers/lifecycle-verbs.test.ts`.
@@ -373,7 +422,9 @@ reaches and every reference to it.
           whose `{@link findStaleUserWuSubdirs}` names a removed function.
         - Tests: `integration/user-open-store-cli.test.ts`, which spawns `arc user open` throughout; the open and close
           cases in `unit/user-handlers.test.ts` and `e2e/user.e2e.test.ts`; the `find` and `list` cases in
-          `integration/user.test.ts`; the `reconcileRetiredSubdirsStandalone` block in `unit/save-load.test.ts`; `user
+          `integration/user.test.ts`, and its three `reconcileRetiredSubdirsStandalone` cases (removing and backing up
+          a shipped subdir, keeping an unresolvable one, and skipping the backup when nothing reconciles); the
+          `reconcileRetiredSubdirsStandalone` block in `unit/save-load.test.ts`; `user
           open:prompt.stale-subdir` and `user close` in `repository-inventory.test.ts`; and the user groups in
           `unit/lib/cli-help-coverage.test.ts`.
         - The emitted-command scan, "registers emitted corrective commands" in
