@@ -65,8 +65,10 @@ refinements and cross-field checks stay with `arc decompose`.
 
 Edit only the starter map's authoring slots:
 
-- name each new member or exact existing destination; an existing home is an open work unit, and an allocation into
-  a started home targets its draft, spec, or notes;
+- name each new member or exact existing destination; an existing home is an open work unit, and an allocation into a
+  started home targets its draft, spec, or notes and needs a home you own. For another owner's started home, route the
+  content as an inbound entry for its owner to integrate, or choose another destination; an open stub takes allocations
+  whoever owns it;
 - allocate every source unit once; for retirement, inventoried companion units — including task-list phases and notes
   sections — use the same target or reasoned-drop dispositions as design units, and an allocation that would copy a
   completed task into a member's task list targets the member's draft, spec, or notes instead;
@@ -84,6 +86,11 @@ use `--revise` to update the stored placement before finishing.
 
 Preserve every machine-owned field. Do not calculate paths or identifiers, create unreported destinations, or
 derive machine facts from prose.
+
+Before the additive batch, confirm that this checkout projects every existing home the map allocates into: its targeted
+files appear in `arc selection`. Under `arc.inflightView` `cohort`, a started home outside the origin's cohort is absent
+until pinned; pin it with `git config --local --add arc.inflightPin <slug>`, run `arc selection` again, and keep the pin
+until the cut lands, so a resumed cut finds it too.
 
 ## 3. Write the additive batch
 
@@ -138,7 +145,8 @@ existing destinations; a member under a draft planning profile has no specificat
 reader checks before distributed-result approval, with the remaining coherence and grounding work at the applicable
 form and depth.
 
-Keep the reviewed destination specification content for comparison if terminal approval needs to be renewed.
+Keep the reviewed destination specification content for comparison at the distribution approval in step 5, and again if
+that approval needs to be renewed.
 
 Run `arc check increment` over the authored destinations, then save them:
 
@@ -158,8 +166,11 @@ arc decompose <origin> --finish
 
 Branch on the result's `kind`:
 
-- **`landed`** reports an already landed cut. Skip preview approval and terminal apply. Continue with any outstanding
-  extraction reconciliation and applicable cohort upkeep in step 6, then check readiness in step 7.
+- **`landed`** reports an already landed cut. Skip preview approval and terminal apply. For a retirement, the result
+  does not say whether the earlier apply finished removing or releasing the origin's checkout and its work branch: run
+  `arc teardown <uid>` with the reported origin's `uid`, the cleanup an `applied` result's `continuation` names, which
+  finishes without removing anything when none remains. Continue with any outstanding extraction reconciliation and
+  applicable cohort upkeep in step 6, then check readiness in step 7.
 - **`preview`** writes nothing. It reports the terminal batch with its `applyAuthority`, the `lineage` record and
   `removals` for retirement or each thinned artifact's `retainedContent` for extraction (`null` where the file goes),
   and each record in `writes`. Continue to the review and approval below.
@@ -174,9 +185,15 @@ or obligations needed by retained design; a destination specification cannot sup
 Surface missing binding design at the stop below; do not approve a known-incomplete preview. In the human orientation,
 name the surviving origin as the natural continuation; it is not a successor selected by the workflow.
 
+Before the stop, compare the current destination specifications with the content reviewed in step 4; another checkout
+may have edited one since. Repeat step 4's review for substantive edits and their affected obligations, and reuse
+completed reviews for unchanged content. If review leads to edits, check and save them in step 4 and preview again.
+
 > [!IMPORTANT]
 > `workflow-interlock`: Stop after the preview. Surface the distributed authority, dependency effects, topology, the
-> preview's lineage record and removals or retained content, and the increment result; await approval before
+> preview's lineage record and removals or retained content, and the increment result. Beside what the cut transfers,
+> list every source unit the current map drops, each `sourceAllocations` entry whose disposition is `drop`, with its
+> recorded `reason`, read from the completed map or, on resume, the map `--revise` recovers. Await approval before
 > proceeding to the terminal batch.
 
 This is the sole semantic distribution approval, and it authorizes the terminal batch. Use the preview's values
@@ -186,12 +203,15 @@ A rejection runs the discard instead, and a revision the revision:
 
 - **Discard.** `arc decompose <origin> --discard` previews removing each member still a stub, the cohort documents the
   cut created, and the stored map. Its `leftEdited` lists existing homes and surviving cohort coordination targeted
-  by the current map, including untouched destinations. Also surface known authoring edits that would survive and
-  any dependency settlements identified from the additive report's `records`.
+  by the current map, including untouched destinations. Also surface known authoring edits that would survive and any
+  dependency settlements identified from the additive report's `records` and from the writes of every revision applied
+  since.
 - **Revision.** `arc decompose <origin> --revise > <scratch-revision-starter>` emits a `carried` result, the complete
   revised map, or a `reauthor` result, a fresh starter with the stored authoring beside it and the first place to
   reauthor as its `reason` and `locus`. Author the revised map as step 2 does; then
   `arc decompose <origin> --revise <revised-map>` previews the members it adds or removes and each record it writes.
+  Keep each applied revision's writes beside the additive report, since a later discard reports the dependency
+  settlements they made.
 
 > [!IMPORTANT]
 > `workflow-interlock`: Stop after a discard or revision preview. Surface it; await explicit 'apply' direction before
@@ -211,9 +231,9 @@ arc decompose <origin> --discard --apply <applyAuthority>
 arc decompose <origin> --revise <revised-map> --apply <applyAuthority>
 ```
 
-After a discard, report `leftEdited` as the surviving destinations targeted by the current map. Separately report
-known surviving authoring edits, including edits to former targets, and dependency settlements identified from the
-additive report's `records`. The cut has ended.
+After a discard, report `leftEdited` as the surviving destinations targeted by the current map. Separately report known
+surviving authoring edits, including edits to former targets, and dependency settlements identified from the additive
+report's `records` and from every applied revision's writes. The cut has ended.
 
 After a revision, rerun the read-only `--revise` from step 1 to recover `previousMaps`. On `carried`, resume step 4
 from the approved revised map and the earlier allocations. Review, check, and save the affected documents in step 4.
@@ -234,9 +254,10 @@ Reuse completed reviews for unchanged content. If review leads to edits, check a
 
 The terminal batch is the landing: no commit, push, pull request, or merge follows.
 
-- **`applied`** reports the `members` and any `notices`. A retirement removes the checkout holding a started origin,
-  or releases it where the origin was started in place; a `continuation` names a cleanup step that did not complete —
-  run its `argv`.
+- **`applied`** reports the `members` and any `notices`. A retirement removes the checkout holding a started origin, or
+  releases it where the origin was started in place; a `continuation` names a cleanup step that did not complete — run
+  its `argv`. When the retirement removed the checkout this session ran in, run every later step from a surviving
+  checkout of the same repository, such as the primary checkout.
 - **`landed`** reports a cut that had already landed, with its members. Continue with any outstanding work below.
 
 ### Reconcile the landed cut
@@ -245,8 +266,8 @@ A retirement writes the origin's lineage record, naming its members as successor
 record: its origin survives. It stores no launch advice, publication packet, or selected successor. Never tear down
 the surviving extraction origin.
 
-For an extraction, the surviving origin's owner then reconciles it against the approved transfer and drop set, in the
-origin's checkout:
+For an extraction, the surviving origin's owner then reconciles it against the approved transfer and drop set surfaced
+at the distribution stop, in the origin's checkout:
 
 - reconcile the surviving `tasks-{origin}.md`, when present, so transferred or dropped future work no longer remains
   assigned to the origin while completed history and retained work remain truthful; and

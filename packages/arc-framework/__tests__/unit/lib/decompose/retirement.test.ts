@@ -159,3 +159,13 @@ it("revalidates authored destination content without putting it and names a fres
   expect(await runStoreDecomposeRetirement(h.ctx, "origin")).toMatchObject({ status: "ok" });
   expect(lifecycleSuccess(await h.store.read({ reference: authored.reference }))).toEqual(authored);
 });
+
+it("lets a landed retirement's teardown retry finish when its cleanup already completed", async () => {
+  const h = await createDecomposeRetirementFixture({ held: true });
+  const uid = boundWorkUnitSubject(h.meta).uid;
+  const applied = await runStoreDecomposeRetirement(h.ctx, "demo");
+  if (applied.status === "refused") throw Error(JSON.stringify(applied));
+  expect(applied.result.outcome.continuation).toBeUndefined();
+  expect(await runStoreTeardown(h.ctx.storeTeardown!, { subject: { kind: "slug", slug: uid }, base: "main" })).toMatchObject({
+    status: "torn-down", branchDeleted: false, remoteBranchDeleted: false });
+});

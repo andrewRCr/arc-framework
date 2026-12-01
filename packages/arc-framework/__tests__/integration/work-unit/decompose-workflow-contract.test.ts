@@ -410,6 +410,57 @@ describe("decompose workflow contract", () => {
     expect(tail).toMatch(softWrappedProse("the record's next hand edit refuses while it stays"));
   });
 
+  it("states the ownership condition where destinations are chosen", () => {
+    const map = section("## 2. Complete the operator-owned map", "## 3. Write the additive batch");
+    expect(map).toMatch(softWrappedPattern(/started\s+home[^.]*needs\s+a\s+home\s+you\s+own/u));
+    expect(map).toMatch(softWrappedPattern(/another\s+owner's\s+started\s+home[^.]*inbound\s+entry[^.]*another\s+destination/u));
+    expect(map).toMatch(softWrappedPattern(/open\s+stub\s+takes\s+allocations\s+whoever\s+owns\s+it/u));
+  });
+
+  it("pins an unprojected existing home before the additive batch", () => {
+    const map = section("## 2. Complete the operator-owned map", "## 3. Write the additive batch");
+    expect(map).toMatch(softWrappedPattern(/before\s+the\s+additive\s+batch[^.]*projects\s+every\s+existing\s+home/iu));
+    expect(map).toContain("`git config --local --add arc.inflightPin <slug>`");
+    expect(map).toMatch(softWrappedPattern(/keep\s+the\s+pin\s+until\s+the\s+cut\s+lands/u));
+  });
+
+  it("compares reviewed destination specifications before the first distribution approval", () => {
+    const beforeStop = section("## 5. Preview and approve the distribution", "`workflow-interlock`: Stop after the preview");
+    expect(beforeStop).toMatch(softWrappedPattern(
+      /before\s+the\s+stop[^.]*compare[^.]*destination\s+specifications[^.]*reviewed\s+in\s+step\s+4/iu));
+    expect(beforeStop).toMatch(softWrappedPattern(/review\s+leads\s+to\s+edits[^.]*preview\s+again/u));
+  });
+
+  it("surfaces each dropped source unit with its reason at the distribution stop", () => {
+    const stop = section("`workflow-interlock`: Stop after the preview", "This is the sole semantic distribution approval");
+    expect(stop).toMatch(softWrappedProse("list every source unit the current map drops"));
+    expect(stop).toMatch(softWrappedProse("whose disposition is `drop`, with its recorded `reason`"));
+    const reconcile = section("### Reconcile the landed cut", "## 7. Confirm lifecycle readiness");
+    expect(reconcile).toMatch(softWrappedProse("approved transfer and drop set surfaced at the distribution stop"));
+  });
+
+  it("finishes a landed retirement's cleanup before readiness", () => {
+    const beforeApproval = section(`${PREVIEW}\n`, "`workflow-interlock`");
+    const landed = beforeApproval.match(/- \*\*`landed`\*\*[\s\S]*?(?=\n- )/u)?.[0];
+    expect(landed).toMatch(softWrappedPattern(/retirement[^.]*checkout[^.]*work\s+branch/u));
+    expect(landed).toMatch(softWrappedProse("run `arc teardown <uid>` with the reported origin's `uid`"));
+  });
+
+  it("continues from a surviving checkout after retirement removes the session's checkout", () => {
+    const applied = section("- **`applied`**", "- **`landed`** reports a cut that had already landed");
+    expect(applied).toMatch(softWrappedPattern(/removed\s+the\s+checkout\s+this\s+session\s+ran\s+in[^.]*surviving\s+checkout/u));
+  });
+
+  it("reports every applied revision's dependency settlements at discard", () => {
+    const preview = section("- **Discard.**", "- **Revision.**");
+    const completion = section("After a discard,", "## 6. Apply the terminal batch");
+    for (const report of [preview, completion]) {
+      expect(report).toMatch(softWrappedPattern(/dependency\s+settlements[^.]*`records`[^.]*revision/u));
+    }
+    const revision = section("- **Revision.**", "`workflow-interlock`: Stop after a discard or revision preview");
+    expect(revision).toMatch(softWrappedPattern(/keep\s+each\s+applied\s+revision's\s+writes/iu));
+  });
+
   it("keeps package source and the self-hosted project projection byte-equal", () => {
     expect(projectWorkflow).toBe(workflow);
   });
