@@ -1,0 +1,87 @@
+findings:
+  - title: A host-only addition survives both recovery merges and keeps ARC blocked
+    severity: critical
+    locus: Task 2.1.b, “Remove, then merge,” and spec § 2.7, step 3
+    evidence: >-
+      In a disposable Git repository, the host added `.arc/active/remote-only.md` after the branch forked. I followed the prescribed deletion, committed it, and merged the host and migrated base. Both merges succeeded, `git ls-files -u` was empty, and `git ls-tree -r --name-only HEAD -- .arc/active/` still listed the host-only file. `findTrackedStateRoots` in `packages/arc-framework/src/lib/store/selection.ts` reads that committed tree.
+    rationale: >-
+      The instructions handle conflicted state paths. Git accepts a newly added host path cleanly, so there is no conflict to resolve and the original command still refuses. Require reconciliation of every tracked state path after the merges and verification against the final `HEAD` before running ARC. Make the host-only fixture add a new path.
+    fails: Full-depth executability and Success Criterion 9. Following the remedy can reproduce the original refusal.
+
+  - title: The external backup can omit the only copy of staged content
+    severity: critical
+    locus: Task 2.1.b, “Copy first,” and spec § 2.7, step 1
+    evidence: >-
+      I staged one version of `.arc/active/spec.md`, wrote a different working version, and set `*.md -diff` in `.gitattributes`. The prescribed `git diff --cached` printed “Binary files … differ” and abbreviated object IDs. The disk copy contained the working version. Neither output contained the staged text.
+    rationale: >-
+      The promised backup cannot restore that staged version independently of the original Git object database. Copy the index blobs with their paths and modes, or specify an equivalently restorable backup. Test restoration of both versions from the backup before the deletion step.
+    fails: Source-grounding behavior check and Success Criterion 9. The copy-first guarantee fails even for a Markdown record.
+
+  - title: The recovery merges can silently overwrite ignored work outside the saved roots
+    severity: critical
+    locus: Task 2.1.b, live-branch acceptance case requiring work outside the roots to remain intact
+    evidence: >-
+      In a disposable branch with a clean `git status --porcelain`, I left an ignored `local.settings` outside the five roots and had the host commit a file at that path. After the prescribed deletion commit, both merges succeeded. The host merge replaced the local bytes without reporting a conflict. Task 2.1.b backs up only the five roots.
+    rationale: >-
+      Committing pending work does not protect an ignored file. Before either merge writes an incoming path, the remedy needs to preserve or stop on collisions with ignored files outside the roots. Exercise this case with different local and host bytes.
+    fails: Full-depth executability and spec § 2.7’s explicit preservation condition. The procedure can lose local work while every command succeeds.
+
+  - title: A legacy Git graft can hide personal history from both censuses
+    severity: major
+    locus: Tasks 1.1.c and 5.6, spec § 2.9, and Success Criterion 6
+    evidence: >-
+      In a six-commit repository, I put the tip OID alone in `.git/info/grafts`. `git rev-parse --is-shallow-repository` returned `false` and `git --no-replace-objects rev-list --count HEAD` returned `1`. The raw tip still had two parents. With `GIT_GRAFT_FILE=/dev/null`, the same walk returned `6`. `decodeReference` in `packages/arc-framework/src/lib/store/ref/codec.ts` drops keys rejected by `storedKeyProblem`.
+    rationale: >-
+      Both checks can certify a ref while omitting an ancestor whose personal key will become unreadable. Disable the effective graft file as well as replacement refs for the census, or traverse the original parent headers. Verify the walk with a forbidden key present only in a graft-hidden ancestor.
+    fails: Source-grounding behavior check and Success Criterion 6. The prescribed checks do not establish history completeness.
+
+  - title: The deletion command succeeds without removing state outside a sparse checkout
+    severity: major
+    locus: Task 2.1.b, `git rm -r -f --ignore-unmatch`, and its skip-worktree fixture
+    evidence: >-
+      In a repository tracking `.arc/active/one.md` and `src/keep`, I ran `git sparse-checkout set src`. The prescribed `git rm` exited zero and `git ls-files -t` still showed `S .arc/active/one.md`. The same removal with `--sparse` selected the file. `findTrackedStateRoots` checks `HEAD` regardless of which files are materialized.
+    rationale: >-
+      The recovery can reach its deletion commit with nothing staged and the refusal still active. Specify removal across the sparse boundary and check the index before committing. Cover an actual sparse checkout alongside the manually flagged file.
+    fails: Full-depth executability and test strategy. The acceptance case misses a checkout that reaches the same refusal.
+
+  - title: The shipped remedy assumes every project’s base is main
+    severity: major
+    locus: Tasks 2.1.b and 2.2, tracked-state refusal routing and recovery commands
+    evidence: >-
+      `packages/arc-framework/src/lib/config/schema.ts` accepts a configured `branch.base`, with `main` as its default. `syncLocalBase` in `src/lib/git/base-sync.ts` uses `refs/remotes/origin/${baseBranch}`. The tasks retain the `main` route in `trackedStateRefusal` and prescribe `origin/main` for the history comparison and merge.
+    rationale: >-
+      A migrated project whose sole base is `trunk` cannot inspect or merge `origin/main`. If both refs exist, inspecting the wrong one can select the wrong recovery procedure. Identify the project’s actual base before selecting the remedy and exercise the instructions in a repository with no `main` ref.
+    fails: Source-grounding propagation and Success Criterion 9. The remedy is shipped to projects whose supported base configuration it cannot follow.
+
+  - title: Removing park’s tests also removes coverage of surviving teardown authority
+    severity: major
+    locus: Task 3.1.b, `integration/work-unit/park-planning-landing.test.ts` and `e2e/lifecycle-exit.e2e.test.ts`
+    evidence: >-
+      `validateCommittedParkPlanningTransition` delegates to the retained `validateCommittedParkPlanningTransitionStrict`. Its integration cases distinguish a valid relocation, a mismatched branch, and absent evidence on a root or merge commit. `createGitRetirementAuthorizationContext` consumes that distinction as `projection-mismatch` or `evidence-missing`. The E2E case “full-protection park commit round-trips to a stamped planning husk” also checks that teardown rejects replay after the archived bytes change.
+    rationale: >-
+      These assertions protect the decision to retire a branch and worktree using historical evidence. Seed a historical transition directly, move the structural cases to the strict validator or its consumer, and retain the teardown replay assertion when removing the park command.
+    fails: Test strategy for shared code and spec § 1’s removal boundary. The task explicitly retains the historical reader while deleting tests of its behavior.
+
+  - title: The held-work import check can display different bytes from the stored record
+    severity: major
+    locus: Task 1.1.a and the import prerequisite for task 5.6 under spec § 2.10
+    evidence: >-
+      `createStoreViewArtifactReader` in `packages/arc-framework/src/handlers/view-store.ts` retrieves a record. When its projection exists, `presentStoreArtifact` in `src/lib/view-artifact.ts` returns the checkout path, and `readViewArtifactContent` in `src/lib/view/started-artifacts.ts` reads that file for display. For an absent kind, `src/commands/view/run.ts` prints an absence message and exits zero.
+    rationale: >-
+      A successful invocation can establish too little, and inspecting plausible projected text cannot distinguish the imported branch version from a stale stored version. Require a positive store-backed read of each expected kind and compare its content or version with the held planning artifact, accounting for any intended import transformation.
+    fails: Missing acceptance criteria and source grounding. The stated evidence cannot establish the import prerequisite for cleanup.
+
+  - title: The checkout census descends into the identity directory that remains machine-local
+    severity: minor
+    locus: Task 1.1.c, `find .arc/user -mindepth 3 -type d -name .internal`
+    evidence: >-
+      The command also matches `.arc/user/<identity>/.internal/cache/.internal`. Task 1.2 retains `<identity>/.internal/**` in `MACHINE_LOCAL_PATHS`. `isMachineLocalProjectionPath` in `packages/arc-framework/src/lib/store/projection/discovery-exclusions.ts` matches that entire subtree, and `walkProjectionRoots` skips it.
+    rationale: >-
+      This match would trigger a design stop for a directory whose treatment does not change. Prune each identity’s root `.internal` subtree while continuing to search its work-unit and scratch directories.
+    fails: Source-grounding behavior check. The census can report a false positive at the phase exit.
+
+withstood:
+  - Task 4.3.b groups the ROADMAP remedy with its hook invocation, installer, and direct update caller. It also preserves `run_arc_cli`, which the surviving frontmatter validator uses.
+  - Task 5.3.a accounts for all four CI job conditions that read `needs.classify.outputs.lane`, including portability’s distinct weight condition. This avoids silently skipping those jobs when the lane output disappears.
+
+verdict: "Andrew, the task list is not ready to save and activate at `37a9701d4f05`. Recovery can lose work or leave ARC blocked, and the census can miss historical keys. Full task-audit, artifact scope, independent runner, no session files loaded."
