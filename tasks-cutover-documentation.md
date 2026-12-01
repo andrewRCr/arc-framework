@@ -272,7 +272,7 @@ _Design decisions:_ The rules every rewrite follows are in `notes-cutover-docume
         - § 4, § 5, and § 6 name the store as authority for session state, placement, and archive settlement, with the
           verbs and workflows that consume it.
 
-### `[ ]` **3.7 `arc join`'s message says where personal context lives — § 1**
+### `[x]` **3.7 `arc join`'s message says where personal context lives — § 1**
 
 - _Goal:_ After `arc join` where state is kept off the branch, the message says personal context lives under the
   identity's folder, is stored rather than carried by commits, and is published and fetched by `arc sync` only when a
