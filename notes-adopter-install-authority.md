@@ -53,16 +53,16 @@ rest are context only.
 Routing test (2026-10-23): an item CineXplorer's install or ordinary use would hit before its receiver can land stays
 here or ships as a bounded interim; otherwise it routes.
 
-| Flaw                                                                         | Home                                                              |
-| ---------------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| Configurable merge baseline is machine-local (`pristine.json` is gitignored) | Interim refusal Errand; redesign in `framework-core-from-package` |
-| `arc update` has no dirty-tree guard                                         | Errand, before CineXplorer's first update                         |
-| Inline config migrations in `update.ts`                                      | `config-migration-registry` (P1)                                  |
-| `arc init` and `arc update` additions write over existing files              | Errand; not a migration prerequisite                              |
-| Deliberate takeover of a file the project edited                             | `config-migration-registry` (install migration)                   |
-| Self-hosting manifest and pristine freshness                                 | `self-hosting-manifest-freshness`                                 |
-| `prepack` so `npm publish` cannot ship a stale `dist/`                       | CineXplorer migration prep list (prerelease item)                 |
-| Managed `.gitignore` entry-list consolidation                                | `framework-core-from-package`                                     |
+| Flaw                                                                         | Home                                                                                                   |
+| ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| Configurable merge baseline is machine-local (`pristine.json` is gitignored) | Interim landed (baseline recovery, `manifest.baseline-missing`); redesign in `framework-core-from-package` |
+| `arc update` had no dirty-tree guard                                         | Landed: update and reconfigure refuse uncommitted changes to the files they write                     |
+| Inline config migrations in `update.ts`                                      | `config-migration-registry` (P1)                                                                       |
+| `arc init` and `arc update` additions wrote over existing files              | Landed: occupied-path refusals in init, update, and reconfigure                                        |
+| Deliberate takeover of a file the project edited                             | `config-migration-registry` (install migration)                                                        |
+| Self-hosting manifest and pristine freshness                                 | `self-hosting-manifest-freshness`                                                                      |
+| `prepack` so `npm publish` cannot ship a stale `dist/`                       | CineXplorer migration prep list (prerelease item)                                                      |
+| Managed `.gitignore` entry-list consolidation                                | `framework-core-from-package`                                                                          |
 
 The reclassification guard stays in this unit because `composable-workflows` can make methods fixed after CineXplorer's
 migration and before `framework-core-from-package`, which waits on the cutover, lands.
@@ -73,8 +73,11 @@ Pre-routed as `USER-INBOX § Work Unit` captures on 2026-10-23; each target's ne
 
 - **`package-project-development-sync`:** `render:framework` writes a pending Framework Markdown copy, while other
   classes keep a hand-placed copy; its projection core becomes the general remedy for a new file of any class.
-- **`storage-cutover`:** remove the projected-root install entries outright rather than relocating them within `arc/`,
-  and leave the recipe's structure for this unit's rebuild.
+- **`cutover-flip`** (landed): removed the projected-root install entries outright rather than relocating them within
+  `arc/`, and left the recipe's structure for this unit's rebuild.
+- **`cutover-tracked-state-removal`:** removes further `init-recipe.json` and manifest entries (the merge-gate files and
+  `confirm-live-change-pair.sh`), so the two units edit the same recipe and manifest; the PM sets their order from both
+  task lists.
 - **`config-migration-registry`:** a deliberate takeover of an edited file is a second install-migration case beside
   `bootstrapRetiredChecks`.
 - **`composable-workflows` and `customization-arch-realign`:** the claims table stays the only install-class authority;
@@ -83,8 +86,9 @@ Pre-routed as `USER-INBOX § Work Unit` captures on 2026-10-23; each target's ne
 
 ## Implementation reminders
 
-- Re-derive the fourteen unclaimed files and the claim set against the post-cutover tree before building; counts in
-  the spec were taken against `main` on 2026-10-23.
+- Re-derive the unclaimed files and the claim set against the tree when building starts. The spec's counts were
+  re-taken against `main` after the cutover landed (2026-11-30), but sibling units still add and remove recipe
+  entries.
 - A file found under `arc/` after the cutover that must not install is a reason to move it out, not to add a
   not-installed ledger; a real case of one reopens that alternative.
 - Probe scripts from the planning reviews (closure timing, hook-versus-parser link cases, the no-pristine-store merge)
