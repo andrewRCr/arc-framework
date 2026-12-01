@@ -2900,6 +2900,19 @@
 
 - _Captured during:_ the closing read of `cutover-documentation` (Owner-approved capture, 2026-12-01).
 
+### `[ ]` **Re-point two workflow references to session-operations sections that do not exist**
+- _Created:_ `2026-12-01`
+- _Id:_ `8d379a6a`
+
+- _Observation:_ `session-handoff` (package `session-handoff.template.md`, near line 443) cites
+  `strategy-session-operations.md` § Push Toggles, and `session-loop.md` (near line 75) cites its § Focused Sessions.
+  Neither heading exists in the strategy, at the landed head or since, so both references lead nowhere.
+
+- _Approach:_ point each at the section that now carries the reasoning (§ Handoff-Interior Toggle Pattern or
+  § Push-Timing Reasoning for the first; find or drop the second), in both copies.
+
+- _Captured during:_ the session-operations rewrite in `cutover-documentation`, whose scope leaves workflows alone.
+
 ## Work Unit
 
 ### `[ ]` **Start the right-sizing design from what verification through integration must keep**
