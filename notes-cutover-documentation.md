@@ -1227,13 +1227,14 @@ Code paths beginning with `lib/`, `commands/`, or `handlers/` are relative to `p
   records that the flip keeps pre-merge archival for `with-integration` and post-merge archival for `manual`. The open
   timing decision is separate from the settled move of the archive write out of the PR. The marks for the
   archive-cadence sentence are counted once under ADR-019’s specification row “Surface 1: one branch from planning”.
-- **ADR-035, fetch timing (open).** A-035.50, B-035.57. The marked sentence says, “ARC fetches state explicitly into a
+- **ADR-035, fetch timing (decided, Owner, 12:27 pm CT 2026-12-01: amend to what ships).** A-035.50, B-035.57. The marked sentence says, “ARC fetches state explicitly into a
   remote-tracking namespace — at session start, at every firing point, and on `arc sync` — and adds no refspec to the
   code remote's configuration, so ordinary and editor background fetches never pull state or print state-ref updates; a
   separate Git directory for the store is ARC's own and may carry one.” The storage contract and the ref backend’s
   specification call for a fetch or push at every firing point, while the shipped handoff syncs only under its sync
-  interlock and `arc handoff write` runs local maintenance. The choice is to amend the decision to what ships or treat
-  the code as a defect.
+  interlock and `arc handoff write` runs local maintenance. ADR-035's 2026-12-01 amendment now lists where ARC fetches:
+  session-init under remote sync, `arc sync`, `arc init` and `arc join`, Errand open and promotion, and a history read
+  missing its objects.
 
 1,487 marks accounted for · 60 in new rows · 325 under the specification’s rows · 1,100 left alone · 2 for the Owner.
 
