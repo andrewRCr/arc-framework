@@ -92,27 +92,27 @@ a configurability path (how teams adapt it).
 | Per-task mandatory review stop                              | P2        | Stop after each checkbox | Behavioral guidance — adjust review increment scope |
 | Completion protocol (check → mark → verify → report → stop) | P2        | Full ceremony            | Behavioral guidance — adjust protocol steps         |
 | Deferred review                                             | P2        | User-defined scope       | Behavioral guidance — adjust scope and conditions   |
-| Markdown task list checkboxes                               | P7        | Markdown in git          | None                                                |
+| Markdown task list checkboxes                               | P7        | Stored task list         | None                                                |
 
 #### Operational discipline conventions
 
-| Convention                             | Principle | Default                             | Configurability Path                                 |
-| -------------------------------------- | --------- | ----------------------------------- | ---------------------------------------------------- |
-| Zero-tolerance quality gates           | P4        | Every check passes by its deadline  | Project declaration defines the checks               |
-| Event-based quality gates              | P4        | Commit / push / merge               | Check declaration — earliest gate per check          |
-| Pre-merge aggregate review             | P4        | Lightweight diff review before push | Method activation + override                         |
-| Planning checkpoint review             | P2 / P4   | No checkpoint stop                  | None                                                 |
-| Leave it cleaner (capture floor)       | P4        | Fix or document pre-existing issues | Method override — fix-now vs. capture-and-defer      |
-| Test-first assessment                  | P4        | Decision tree by change type        | Method override — substitute assessment criteria     |
-| Conventional commit format             | P6        | `type[(scope)]: description`        | Config setting — `commit.format`                     |
-| Context footer on commits              | P6        | `Context: tasks-*.md (Task X.Y)`    | Config setting — `commit.context_footer`             |
-| Atomic commits                         | P6        | One logical change per commit       | Behavioral guidance — adjust unit of organization    |
-| Branch naming conventions              | P6        | `feature/`, `technical/`, etc.      | Behavioral guidance — any consistent scheme          |
-| Per-WU status + user/{identity}/ state | P5        | Two-file session state in user dir  | Method override — substitute session mechanism       |
-| Session init/handoff ceremonies        | P5        | Structured document loading         | Behavioral guidance — ceremony adapted to agent type |
-| Commit interlock release               | P5        | Manual commit                       | Per-developer git config — `arc.commitInterlock`     |
-| Sync interlock release                 | P5        | Sync at handoff                     | Per-developer git config — `arc.syncInterlock`       |
-| Push interlock release                 | P5        | Manual push                         | Per-developer git config — `arc.pushInterlock`       |
+| Convention                       | Principle | Default                             | Configurability Path                                 |
+| -------------------------------- | --------- | ----------------------------------- | ---------------------------------------------------- |
+| Zero-tolerance quality gates     | P4        | Every check passes by its deadline  | Project declaration defines the checks               |
+| Event-based quality gates        | P4        | Commit / push / merge               | Check declaration — earliest gate per check          |
+| Pre-merge aggregate review       | P4        | Lightweight diff review before push | Method activation + override                         |
+| Planning checkpoint review       | P2 / P4   | No checkpoint stop                  | None                                                 |
+| Leave it cleaner (capture floor) | P4        | Fix or document pre-existing issues | Method override — fix-now vs. capture-and-defer      |
+| Test-first assessment            | P4        | Decision tree by change type        | Method override — substitute assessment criteria     |
+| Conventional commit format       | P6        | `type[(scope)]: description`        | Config setting — `commit.format`                     |
+| Context footer on commits        | P6        | `Context: tasks-*.md (Task X.Y)`    | Config setting — `commit.context_footer`             |
+| Atomic commits                   | P6        | One logical change per commit       | Behavioral guidance — adjust unit of organization    |
+| Branch naming conventions        | P6        | `feature/`, `technical/`, etc.      | Behavioral guidance — any consistent scheme          |
+| Work-unit and personal records   | P5        | Meta handoff and identity records   | Store settings — projection and remote destination   |
+| Session init/handoff ceremonies  | P5        | Structured document loading         | Behavioral guidance — ceremony adapted to agent type |
+| Commit interlock release         | P5        | Manual commit                       | Per-developer git config — `arc.commitInterlock`     |
+| Sync interlock release           | P5        | Sync at handoff                     | Per-developer git config — `arc.syncInterlock`       |
+| Push interlock release           | P5        | Manual push                         | Per-developer git config — `arc.pushInterlock`       |
 
 #### Design commitment conventions
 
@@ -145,7 +145,7 @@ a configurability path (how teams adapt it).
 
 The agenda's residual `config` slot carries resolved session-entry settings. Resolution merges project YAML
 (`arc-config.yml`) with the current developer's local git-config; per-developer keys (`arc.commitInterlock`,
-`arc.pushInterlock`, `arc.syncInterlock`, `arc.releaseOptedIn`, `arc.notesPush`) take precedence where applicable.
+`arc.pushInterlock`, `arc.syncInterlock`, `arc.releaseOptedIn`, `arc.frontlineSources`) take precedence where applicable.
 Downstream consumers use the resolved view rather than interpreting raw YAML.
 
 Settings outside that entry subset are read by the operation that needs them:
@@ -218,15 +218,14 @@ directly — would create update safety or maintenance problems.
 where each developer configures them independently.
 
 - **Project-only settings** — `branch.*`, `commit.*`, `merge.*`, `hooks.*`, `platform.*`, `pm.mode`, `team.mode`,
-  `archive.cadence`, `session.init_pull.*`, `session.init_load.notes`, `session.remote_sync`.
+  `archive.cadence`, `session.init_pull.*`, `session.remote_sync`, `layout.active`, and `storage.*`.
   These are inherently project-wide; per-developer variation would create inconsistency.
 - **Per-developer settings** — identity, role, autonomy interlocks, review-source preference, release-wrapper
   opt-in. These route through **git config** (`git config arc.<key>`). See [Personal
   Configuration via Git Config](#personal-configuration-via-git-config) below
   for the full key reference.
-- **Dual-scope** — `user.notes_push` / `arc.notesPush` and `review.frontline_sources` / `arc.frontlineSources`
-  carry project defaults with per-developer git-config overrides. Other settings are exclusively one tier or the
-  other.
+- **Dual-scope** — `review.frontline_sources` supplies a project default that developers can override with
+  `arc.frontlineSources` in Git config.
 
 ### Personal Configuration via Git Config
 
@@ -241,17 +240,15 @@ independently; they have no project-level counterpart except the dual-scope entr
 | `arc.commitInterlock`  | When the agent fires per-task commits        | `manual` / `on-task-approval` / `on-workflow` | `manual`     |
 | `arc.pushInterlock`    | When the agent fires pushes                  | `manual` / `on-sync` / `on-workflow`          | `manual`     |
 | `arc.syncInterlock`    | When the agent invokes session sync          | `manual` / `on-handoff` / `on-workflow`       | `on-handoff` |
-| `arc.notesPush`        | Personal user-directory notes push behavior  | `manual` / `prompt` / `on-sync`               | `on-sync`    |
 | `arc.frontlineSources` | Ordered registered frontline review sources  | Repeated lowercase registry IDs               | (project)    |
 | `arc.releaseOptedIn`   | Per-developer release-wrapper opt-in flag    | `true` / `false`                              | `false`      |
 | `arc.inflightView`     | Other active work items selected for view    | `mine` / `cohort` / `all`                     | `mine`       |
 | `arc.inflightPin`      | Active work items added to that selection    | Repeated work-item slugs                      | (none)       |
 | `arc.selfTeardownMode` | Teardown of the invoking linked checkout     | `husk` / `remove`                             | `husk`       |
 
-`arc.notesPush` is dual-scope: it overrides the project-level `user.notes_push` value in `arc-config.yml`. The
-`arc.frontlineSources` preferences similarly override `review.frontline_sources`; both lists name registered
-sources in resolution order and never contain commands or reviewer identities. Add each developer preference with
-`git config --add arc.frontlineSources <source-id>`. The other entries are per-developer only.
+`arc.frontlineSources` overrides `review.frontline_sources`. Both lists name registered sources in resolution
+order. Add each developer preference with `git config --add arc.frontlineSources <source-id>`. The remaining
+entries in the table are per-developer only.
 
 `git config --local arc.selfTeardownMode remove` asks teardown to move the CLI to primary and remove its own
 checkout after the ordinary retirement checks. The invoking shell or agent session remains in the deleted directory
@@ -306,10 +303,8 @@ via Git Config](#personal-configuration-via-git-config) above for the key refere
   release the commit interlock.
 - **`arc.syncInterlock: on-handoff`** (default) — handoff invokes `arc sync` as part of the
   handoff ceremony.
-- **`arc.syncInterlock: manual`** — handoff surfaces unpushed state without invoking sync.
-- **`arc.syncInterlock: on-workflow`** — handoff and other workflow-driven sync triggers
-  both release the sync interlock (forward-compatible with upcoming worktree work units; today
-  behaviorally equivalent to `on-handoff`).
+- **`arc.syncInterlock: manual`** — handoff leaves sync for explicit invocation.
+- **`arc.syncInterlock: on-workflow`** — permits workflow-driven sync, including at handoff.
 - **`arc.pushInterlock: manual`** (default) — push requires explicit user invocation.
 - **`arc.pushInterlock: on-sync`** — an `arc sync` event releases the push interlock.
 - **`arc.pushInterlock: on-workflow`** — sync events and other workflow-driven push events
@@ -319,10 +314,10 @@ The three values per interlock form an ascending permissiveness ladder: `manual`
 < `on-{primary}` (the named trigger) < `on-workflow` (`on-{primary}` plus other agent-mediated
 workflow events). Trigger sets, not single triggers.
 
-The three interlocks chain: handoff event → sync, sync event → push (and notes-push). Each
-interlock's `on-X` value names its own trigger. The interlock model these settings configure
-lives in [Session Operations Strategy][session-ops] § Interlock Model and § Handoff-Interior
-Toggle Pattern.
+The handoff event can release sync, and the sync event can release the branch push. The commit interlock governs
+code and documentation commits. `arc sync` exchanges saved state according to the clone's state remote roles
+before its independent branch leg. See [Session Operations Strategy][session-ops] § Interlock Model and
+[State Storage][state-storage] for the two legs and their settings.
 
 **Release-wrapper opt-in** is a separate config axis from the interlocks — orthogonal
 to WHEN the agent fires (interlock-governed), it controls HOW the invocation is
@@ -333,13 +328,9 @@ when-to-use guidance, and per-harness setup notes; see [Session Operations Strat
 
 ### Handoff-interior toggles
 
-Inside the orthogonal session-handoff ceremony, individual actions (notes push, future worktree
-push, future quality-gate finalization) are configured via flat keys under their primary domain —
-`user.notes_push`, future `worktree.<action>`. Standard value enum: `manual | on-X` where `X`
-names the operation's trigger event; `prompt` is an opt-in third value for toggles that want
-review-before-fire (e.g., team-mode `user.notes_push: prompt`). The pattern is documented in
-[Session Operations Strategy][session-ops] § Handoff-Interior Toggle Pattern; consumer plans
-adding new toggles follow that shape.
+Handoff reads `arc.syncInterlock` to decide whether to invoke `arc sync`. When sync runs, `arc.pushInterlock`
+controls whether the branch leg can push. The store leg follows the clone's state remote roles. See
+[Session Operations Strategy][session-ops] § Handoff-Interior Toggle Pattern.
 
 ### Structural vs. runtime settings
 
@@ -348,7 +339,8 @@ Config settings divide into two categories based on how changes take effect:
 **Structural settings** affect which files are installed and how templates render. Changing them requires
 `arc init --reconfigure`:
 
-- `pm.mode` — Adds or removes arc-in-git files (ROADMAP, backlogs, strategies)
+- `pm.mode` — Selects rendered workflow guidance and installs the Planning Module strategy in arc-in-git mode.
+  The store supplies backlog projections and the project status view.
 - `team.mode` — Adds or removes team coordination content in rendered templates
 - `project_name` — Re-renders token substitutions (`{{PROJECT_NAME}}`) across templates
 
@@ -553,6 +545,7 @@ Hooks](https://andrewrcr.github.io/arc-framework/customization/hooks/) guide on 
 ---
 
 [session-ops]: strategy-session-operations.md
+[state-storage]: strategy-state-storage.md
 [interlock-release-wrappers]: strategy-interlock-release-wrappers.md
 [dev-rules-arc]: ../../../system/rules/DEV-RULES.ARC.md
 [quality-gates]: strategy-quality-gates.md
