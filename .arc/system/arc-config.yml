@@ -19,10 +19,9 @@
 # All planned work branches are created from and merged back to this branch.
 branch.base: main
 
-# Branch protection level.
-#   partial - Planned work requires branches. Atomic tasks and backlog
-#             capture may commit directly to the base branch. (default)
-#   full    - All changes require branches and PR review.
+# Branch protection for code. ARC writes state to its store, with no branch or PR review, in either mode.
+#   partial - Work-unit code uses a work branch; Errand code may commit directly to base. (default)
+#   full    - All code uses a branch and PR review; an Errand ships through a short-lived branch.
 # See strategy-work-organization.md § Branch Protection Modes.
 branch.protection: full
 
@@ -61,7 +60,9 @@ worktree.harness_dirs: .claude,.codex,.gemini,.opencode
 
 # --- Storage ---
 
-# Optional backing repository URL for ARC state. Empty uses no backing repository pointer.
+# URL or path of a separate repository for ARC state. An empty setting names no backing repository.
+# ARC reads this pointer when choosing a state destination. Setting or clearing it leaves existing state in place.
+# See strategy-state-storage.md for how a clone publishes or moves its state.
 storage.backing_repository: ""
 
 # --- Commit Discipline ---
