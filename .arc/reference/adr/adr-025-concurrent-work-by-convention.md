@@ -165,6 +165,11 @@ internal to this ADR, invisible to the shipping doctrine.
 <!-- Reserved for post-implementation learnings per the three-tier amendment model
      (strategy-adr-methodology.md). Append dated annotations as `**Amendment (YYYY-MM-DD):** …`. -->
 
+**Amendment (2026-12-01):** Pushed work-unit branches remain append-only until integration, including after Git notes
+retire. `selectStore` in `lib/store/create.ts` now selects the ref-backed store for operational state. The branch rule
+continues to protect shared code history. The change described in the Status note depends on `history.policy` becoming
+configurable under [ADR-035] item 9.
+
 ---
 
 [ADR-019]: adr-019-work-unit-lifecycle-reform.md
