@@ -1280,8 +1280,9 @@ Code paths beginning with `lib/`, `commands/`, or `handlers/` are relative to `p
   background fetches never pull state or print state-ref updates; a separate Git directory for the store is ARC's own
   and may carry one.” The storage contract and the ref backend’s specification call for a fetch or push at every firing
   point, while the shipped handoff syncs only under its sync interlock and `arc handoff write` runs local maintenance.
-  ADR-035's 2026-12-01 amendment now lists where ARC fetches: session-init under remote sync, `arc sync`, `arc init` and
-  `arc join`, Errand open and promotion, and a history read missing its objects.
+  ADR-035's 2026-12-01 amendment now lists where ARC pulls state: session-init under remote sync, every state push (`arc
+  sync`'s and the archive's publication), every Errand verb, `arc init` and `arc join`, a status view asked to fetch,
+  and a read missing a history's objects, each pull taking every family the clone may read.
 
 1,487 marks accounted for · 60 in new rows · 325 under the specification’s rows · 1,100 left alone · 2 for the Owner,
 both decided.
