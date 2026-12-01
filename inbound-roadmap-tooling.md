@@ -343,3 +343,16 @@
 
 - _Captured during:_ `seam-status-roadmap` draft-design close, 2026-10-16.
 
+### `[ ]` **Own the per-unit short-name field: convention, meta field and collision guard**
+- _Shapes:_ `` the render standard's multi-dependency cells, which entry `640e3cc1` renders as short names with an ``
+- _Created:_ `2026-12-01`
+- _Id:_ `1fbdde6f`
+
+  overflow collapse (`SAP, DM, +4`).
+- _Concern:_ width-constrained render cells need a standard short name per work unit (e.g. `OSD`, `FP`): a `Short:`
+  (or similar) meta field, minted at `arc stub` with a collision guard and resolvable through `arc status <short>`.
+  The full name stays authoritative in prose; the short form is legal only in constrained render cells.
+- _Placement:_ split from `naming-conventions`' inbound entry `25b8e4e7`. That unit's sweep renames decided visible
+  terms and adds no mechanism, so the convention, field and guard move here with their only consumer; entry
+  `640e3cc1`'s note that `naming-conventions` owns the convention no longer holds.
+
