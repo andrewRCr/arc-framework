@@ -2754,6 +2754,22 @@
 - _Captured during:_ `projection-team-scale`'s close report (relayed by project-manager.ARC, 2026-11-30 5:49 pm), left
   out of the Errand `lifecycle-gate-text` because the right instruction needs the ordering established first.
 
+### `[ ]` **Give integration's persisted-archive recovery a route for an archive written before any pull request**
+- _Created:_ `2026-12-01`
+- _Id:_ `a2ebacc0`
+
+- _Observation:_ `integrate-work-unit` Step 8's persisted-archive recovery returns an open pull request to Step 10 and a
+  merged one to the merged-at-head tail, and Step 1's resolver table has a `shipped` row only for an open request. An
+  archive written with no PR URL (`archive-work-unit` allows it offline, pre-PR, or standalone) leaves a `shipped` unit
+  in `completed` with no pull request, which neither names.
+
+- _Approach:_ add the no-pull-request case to Step 8's recovery and Step 1's table: push the branch and open the pull
+  request, then record its URL on the archived meta as `archive-work-unit` describes, in both copies.
+
+- _Captured during:_ Errand `handoff-awaiting-merge`, frontline pass 1 (approved disposition set
+  `sha256:8100bb3ee572f4fe8ff14763845eff1968133f8b54da840e8bdf668e736428a2`), which fixed the handoff side of the
+  same gap.
+
 ## Work Unit
 
 ### `[ ]` **Start the right-sizing design from what verification through integration must keep**
