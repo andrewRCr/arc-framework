@@ -190,19 +190,16 @@ _Design decisions:_ The rules every rewrite follows are in `notes-cutover-docume
   its notes rationale, and `strategy-integration.md`'s hand-back after the merge starts at delivery closeout.
 
     - `[ ]` **3.3.a The concurrent-work strategy**
-        - § Worktrees by default and § What each checkout needs its own of; § Branch and rebase discipline and
-          § Append-only until integration, whose rule keeps its text and loses the notes justification; § Async-merge;
-          § The ROADMAP "Next" slice under concurrency; § Shared files under concurrency; § Parallelism incident
-          playbook's ROADMAP conflict and notes-push entries; § Philosophy checkpoints; and a pointer to
-          `strategy-state-storage.md`.
-        - A work unit's locus ends at exact teardown or at `arc locus release` (`handleLocusRelease`,
-          `handlers/locus-release.ts`).
-        - `evidence-applicability-doctrine.test.ts` and `locus-methodology-contracts.test.ts` read this file: each
-          assertion moves with its text.
+        - Worktrees, checkout provisioning, cross-machine resume, async merge (archive before the merge under
+          `with-integration`, after landing under `manual`), shared files, the incident playbook, and the philosophy
+          checkpoints describe the store; § Append-only until integration keeps its rule and loses the notes rationale.
+          Errand branches take `<type>/<slug>-<suffix>` from the record (`errandBranch`), and a work unit's locus ends at
+          exact teardown or when its checkout's occupancy is released. It points to `strategy-state-storage.md`.
 
     - `[ ]` **3.3.b The integration strategy's hand-back**
-        - § Post-Landing Hand-Back drops its first step, the retirement of the personal session workspace, and keeps
-          delivery closeout and then teardown. `evidence-applicability-doctrine.test.ts` reads this file too.
+        - § Post-Landing Hand-Back runs `arc delivery closeout`, then `arc teardown` after archival, for either cadence;
+          the delivery-window paragraph says a work unit enters the window in `Integrating`, since the default archives
+          before the terminal merge.
 
 ### `[ ]` **3.4 The session-operations strategy describes the store — § 1, § 6**
 
