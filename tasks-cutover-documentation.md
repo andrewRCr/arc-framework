@@ -200,25 +200,25 @@ _Design decisions:_ The rules every rewrite follows are in `notes-cutover-docume
           the delivery-window paragraph says a work unit enters the window in `Integrating`, since the default archives
           before the terminal merge.
 
-### `[ ]` **3.4 The session-operations strategy describes the store — § 1, § 6**
+### `[x]` **3.4 The session-operations strategy describes the store — § 1, § 6**
 
 - _Goal:_ `strategy-session-operations.md` describes session state as the store keeps it, saved and synced by the
   shipped verbs, and keeps § Session State Portability, § Remote access boundary, and § USER-INBOX, which shipped text
   points at.
     - _Amended in:_ 3.R (A1)
 
-    - `[ ]` **3.4.a Loading and probes**
+    - `[x]` **3.4.a Loading and probes**
         - § Context Loading Model loads the projected meta and the task list by cursor; § Probe pattern names the shipped
           inspection verbs; § Remote access boundary, under its heading, derives candidates from stored records and pulls
           store state at session-init.
 
-    - `[ ]` **3.4.b The meta file and the handoff**
+    - `[x]` **3.4.b The meta file and the handoff**
         - § Meta-File Creation Contract and § Meta-File Timing treat the meta as a stored record that verbs and
           `arc save` write; `arc handoff write` records the snapshot and `arc sync` publishes it. § Orthogonal Ceremony,
           § Push-Timing Reasoning, § Recovery Procedures, and § Handoff-Interior Toggle Pattern carry the state-first
           sync and no notes push; § Disposition-Approval Release still precedes § Push-Timing Reasoning.
 
-    - `[ ]` **3.4.c Personal files**
+    - `[x]` **3.4.c Personal files**
         - § User Workspace Directory, § Working Memory, and § USER-INBOX describe the projected personal records;
           § SESSION-NOTES, its heading kept for the user template that cites it, describes the meta's
           `## Session Context`, which `arc archive` clears (`archive-store.ts`).
