@@ -49,4 +49,3 @@
 
 - _Captured during:_ `cutover-documentation`'s build, 2026-12-01; relayed by `project-manager.ARC`, since this unit has
   no session yet.
-
