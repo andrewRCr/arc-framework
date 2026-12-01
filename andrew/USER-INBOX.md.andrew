@@ -3068,6 +3068,19 @@
 
 - _Captured during:_ `adopter-install-authority` task-list review, fix check round 3.
 
+### `[ ]` **Refuse install writes over changes hidden by Git index flags**
+- _Created:_ `2026-12-01`
+- _Id:_ `de537d9c`
+
+- _Observation:_ `refuseUnsafePlanWrites` finds uncommitted changes through `findUncommittedPaths`, which reads
+  `git status` (`lib/manifest/uncommitted.ts`), so an edit to a path whose index entry is marked `assume-unchanged` or
+  `skip-worktree` passes the check and `arc update` or `arc reconfigure` overwrites it.
+
+- _Approach:_ Refuse those flags on the paths a plan writes, as `lint-markdown-underwrap.ts` already does for the
+  Markdown it reads.
+
+- _Captured during:_ `adopter-install-authority` task-list review, fix check round 4.
+
 ## Work Unit
 
 ### `[ ]` **Start the right-sizing design from what verification through integration must keep**
