@@ -359,21 +359,21 @@ _Design decisions:_ The rules every rewrite follows are in `notes-cutover-docume
           values make no sync claim.
         - _Amended in:_ 3.R4 (A9)
 
-### `[ ]` **3.R4 The shipped passages the first fix check found — § 1, § 2, § 6**
+### `[x]` **3.R4 The shipped passages the first fix check found — § 1, § 2, § 6**
 
 - _Goal:_ The work-planning strategy names the paired spec as the layout and the workflows do, the work-organization and
   planning-module strategies say when an item has an owner and what an Errand's start leaves, and the base-branch
   comment covers Errand promotion (A9).
 
-    - `[ ]` **3.R4.a The work-planning strategy**
+    - `[x]` **3.R4.a The work-planning strategy**
         - The layered-spec bullet names `spec-{name}-prd.md` and `spec-{name}-rfc.md` again, in both copies, as at
           `f0391f7241`; spec finalization's missing paired-spec arm is captured as `29b60419`.
 
-    - `[ ]` **3.R4.b The work-organization and planning-module strategies**
+    - `[x]` **3.R4.b The work-organization and planning-module strategies**
         - The work-organization strategy gives an item an owner once assigned and keeps an entry edited during an
           Errand's start in its inbox, and the planning-module strategy says the same of the start, in both copies.
 
-    - `[ ]` **3.R4.c The base-branch comment**
+    - `[x]` **3.R4.c The base-branch comment**
         - Both copies of `arc-config.yml` say that promoting an Errand branches from the Errand's tip.
 
 ## **Phase 4:** The ADR records
