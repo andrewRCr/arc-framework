@@ -100,7 +100,65 @@
   `session-handoff.md` (`session-handoff.template.md`) line 555 and `integrate-work-unit.md` line 718.
   `strategy-session-operations.md` holds § Remote access boundary, § USER-INBOX, and § Session State Portability in
   both copies. Holds.
+- **§ 3, the six statements.** Paths are under `packages/arc-framework/src/`; a delegated pass located the spans, and
+  each was read in source.
+    - 1: `work-item/record` (an Errand, `errand-<uid>.json`, never projected) and `work-item/meta` are primary roles of
+      the project-scoped `work-item` family keyed `refs/arc/work/<uid>` (`lib/store/registry.ts` 90–99, 165); live
+      Errands, work units, and cohorts share one slug namespace (`checkLiveNamespace`,
+      `lib/store/ref/namespace-admission.ts` 40–58); the owner is a field of the record, and ref metadata records the
+      primary's role and placement. Holds.
+    - 2: under full protection the Errand primary stores `open`, `paused`, or `awaiting-merge`, and close and abandon
+      both put it at `completed` (`prepareMutation`, `lib/errand/store-runtime.ts` 150–172); only a merged close
+      records `landingCommit` (`retirementLinks`, 173–177; `readCloseLandingCommit`,
+      `lib/errand/close-store-landing.ts` 10–21); merge status is read from the host's pull request
+      (`lib/errand/change-request-lifecycle.ts` 302). Holds.
+    - 3: `work-item/description` projects as `errand-<slug>.md`; a full start moves the inbox entry into it
+      (`prepareErrandAdoption`, `lib/inbox/errand-adoption.ts` 21–45). Holds.
+    - 4: the queue is one document set whole at its observed version and listed by rank, ties by ID
+      (`setErrandQueue`, `listErrandQueue`, `lib/inbox/queue.ts`; `lib/inbox/queue-storage.ts` 88); a reference claims
+      nothing, and an offer checks the inbox and any holding Errand separately (`lib/inbox/offer.ts` 50–70); both
+      protection modes use it. Holds.
+    - 5: promotion is one expected-version put that replaces the Errand role with a work-unit meta under the same UID,
+      with the cut commit as provenance; the branch and switch follow, then the marker settles
+      (`createStorePromotionSteps`, `lib/errand/promote-store.ts` 77–100). Holds.
+    - 6: a partial open writes only a `partial-errand` checkout marker on the base, no stored record, description, or
+      lifecycle (`openOrdinaryErrand`, `lib/errand/open.ts` 142, 251–289); close removes the entry at the start's
+      version, and reports `retained` for one edited since and `absent` for one gone (`removeInboxEntry`,
+      `lib/inbox/removal.ts` 14–36; `settleStorePartialCapture`, `handlers/errand-entry-storage.ts`; the report's
+      settlement, `handlers/errand.ts` 291–301, 1442); abandon leaves the entry (`handlers/errand.ts` 1610).
+      `promoteOrdinaryErrand` refuses outside full protection (`lib/errand/promote.ts` 82–83). Holds.
+- **§ 3, the four behaviors.**
+    - Starting from an inbox: either mode drops the starter's own queue reference; a full start moves the entry in the
+      same batch as the Errand's creation (`lib/errand/store-runtime.ts` 116); a partial start leaves it, and
+      `completePartialQueueDrop` (`handlers/errand-entry-storage.ts` 44–49) writes the drop after the open and, refused,
+      reports `locus.errand-open.inbox` with the Errand open. Holds.
+    - Close and abandon under full protection: both at `completed`; an `awaiting-merge` Errand takes the change-request
+      proof with no base comparison, and an `open` one takes the unchanged-base proof when its branch equals the local
+      base and the fetched remote base, else a merged change request (`resolveCloseChangeRequest`,
+      `lib/errand/close-runtime.ts` 292–339); the archive copies every entry of the item's tree, the description with
+      the record (`copyArchiveEntries`, `lib/store/ref/write-archive.ts` 145–166); a store-backed close removes nothing
+      from any inbox (`handlers/errand.ts` 1390–1393). Holds.
+    - Abandon returns entries to the project inbox or the abandoner's own personal inbox they came from, else the
+      abandoner's personal inbox; an entry another open Errand holds stays; a destination ID clash refuses with a
+      remedy (`prepareErrandReturn`, `lib/inbox/errand-return.ts` 18–83). Holds.
+    - Retrying a promotion: the role write carries the version read; a rerun reads the meta, the Errand, and the cut
+      commit from that UID's history, then creates or switches to the branch; it refuses on a branch at another commit,
+      a missing created link, or another owner (`recover`, `lib/errand/promote-store.ts` 114–145). Holds.
+- **§ 4, the rows' symbols.** Grooming and housekeeping claims live in the person's `claims` family,
+  `refs/arc/user/<id>/claims` (`FAMILY_REGISTRY`, `lib/store/registry.ts` 118–119, 172). A write checks each changed
+  record's expected version (`readBasis`, `prepareMutation`, `lib/errand/store-runtime.ts`). `workUnitRights`
+  (`lib/store/projection/rights.ts` 53–73) lets anyone edit a backlog `Planning` unit's files but its inbound list, and
+  otherwise only the owner; the checkout rule binds the meta and task list of a unit in **active placement**, whatever
+  its State, so task 4.3.c's amendment says "in active placement", not "an active unit". `mayRemoveEntry`
+  (`lib/inbox/admission.ts` 36–41) lets only the owner remove a non-backlog unit's inbound entries. `clashRepair`
+  (`lib/store/clash-repair.ts` 37–60) chooses its repair by the holders' types (a cohort renamed, an Errand closed,
+  either work unit renamed). A person owner carries no UID (`OwnerIdentitySchema`, `lib/store/identity.ts` 19–22).
+  Planning can begin on a branch: `arc start --here` keeps the checkout's HEAD and branch (`occupyStoreGraduation`,
+  `lib/work-unit/atomic-graduation.ts` 495–530), a derivation-floor promotion enters `Planning` on its branch
+  (`promotionMeta`, `lib/errand/promote-store.ts` 106–112), and `runStoreDeactivate` keeps the branch and its link.
+  Holds.
 - **§ 4, ADR-035.** It carries the cutover's amendments to item 8 (2026-11-14) and item 2 (2026-11-17).
+- **No claim failed,** so no amendment was needed before the text.
 
 ## Build progress
 
