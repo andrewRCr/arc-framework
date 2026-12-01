@@ -28,7 +28,7 @@ commit for completion and the checkout's local marker to bind an inbox entry dur
 Source paths in this section are relative to `packages/arc-framework/src/`.
 
 1. **Full protection gives Errands and work units one work-item family.** Both types share a slug namespace and
-   are keyed by UID at project scope. Each item has an owner and a lifecycle location. This replaces
+   are keyed by UID at project scope. Each item has a lifecycle location and, once assigned, an owner. This replaces
    [ADR-021][adr-021]'s prohibition on `State` and its June 19, 2026 per-person state ref, [ADR-027][adr-027]
    item 3's identity record and placement at `refs/arc/user/{identity}/errands`, and [ADR-033][adr-033]'s retention
    of that identity ref for Errands.
@@ -40,7 +40,8 @@ Source paths in this section are relative to `packages/arc-framework/src/`.
    paragraph's Git-history tracking and item 2's derived lifecycle, and [ADR-012][adr-012] Part 2's commit-footer
    completion record for Errands in this mode.
 3. **Full protection gives held entries a home in the Errand's description.** Starting from an inbox moves the
-   entry into `errand-<slug>.md`, where it lives while the Errand holds it. This replaces [ADR-021][adr-021]'s
+   entry into `errand-<slug>.md`, where it lives while the Errand holds it. An entry edited while the start runs also
+   stays in its inbox, as § Operational behavior describes. This replaces [ADR-021][adr-021]'s
    prohibition on an `errand-*` file and its rule keeping the goal in the inbox until completion. It replaces
    [ADR-027][adr-027] item 1's absence of durable context and its pause and resume from the branch diff and
    originating capture, and item 3's records-only ref. ARC projects the description and keeps the machine record
@@ -68,7 +69,10 @@ The work classes, [ADR-037][adr-037]'s record test for choosing between them, an
 
 - **Start from an inbox.** `prepareErrandAdoption` in `lib/inbox/errand-adoption.ts` prepares removal of the
   starter's own queue reference to the named entry when present. In full protection, one batch opens the stored
-  Errand, moves the entry into its description, and drops the reference. In partial protection, the entry stays in
+  Errand, moves the entry into its description, and drops the reference, removing both at the versions start read.
+  When the entry or the reference changed meanwhile, the inbox's entry merge keeps the changed version
+  (`chooseEntries` in `lib/store/concurrency/entry-merge.ts`): the Errand holds the version start read, and abandon
+  refuses the resulting ID collision with the `arc route` repair it names. In partial protection, the entry stays in
   the inbox and `completePartialQueueDrop` in `handlers/errand-entry-storage.ts` writes the queue change after the
   Errand opens. If that write is refused, start reports an error with the Errand open and the reference still
   queued. `setErrandQueue` and `listErrandQueue` in `lib/inbox/queue.ts` replace the whole queue and list it in
