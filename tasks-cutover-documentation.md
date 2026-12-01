@@ -315,6 +315,7 @@ _Design decisions:_ The rules every rewrite follows are in `notes-cutover-docume
 
     - `[x]` **3.R.f The storage analysis's lane citation**
         - Its citation of § Auto-Merge Lane names the strategy at `c2d3569eb3`, its words unchanged.
+        - _Amended in:_ 5.R (A4)
 
 ### `[x]` **3.R2 The shipped passages the verification review found — § 1, § 6**
 
@@ -536,6 +537,10 @@ text points at exists, and both totals match the recipe.
         - After publication, each saved record is read back again and checked for conflicts; the cohort line is
           published and the PM told; the doctrine row names footer vocabulary outstanding with `ghost-mode`; and the
           errata closure names the merge commit.
+
+- _Outcome:_ Each pin is the check-doc as it stood at the citing passage's own commit, and every pinned anchor resolves
+  there; 27 of the 59 citations moved off `c2d3569eb3`, and entry 22's second link takes the version its author read
+  (the notes' § The archived records' citations).
 
 ### `[x]` **5.5 The inventory, the rows, and the citations exhausted** — validate exit criterion at segment scope
 
