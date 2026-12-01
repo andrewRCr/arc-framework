@@ -49,14 +49,14 @@
   files, headings, symbols, and the specification's sections, and carries no line number or count from that branch.
 - Every symbol the specification's § 3 and § 4 cite exists there in the file the specification names. Their behavior
   was not traced again, which task 1.1 does at the landed head.
-- The list and the specification were audited before activation against `main` at `62ebc321b8`, the flip's merge. Every
-  symbol, test and test name, heading, workflow step, configuration comment, and lane link or phrase they cite holds
-  there, each specification symbol in the file it names. `arc edit` is not in the CLI at that head: the change that lays
-  the archive read-only brings it, which tasks 1.1.a and 2.1 wait on.
-- The Errand series of the flip review's known corrections lands after both canaries and before the follow-ons build,
-  and it corrects files the list edits, among them `integrate-work-unit.md`'s last step under manual archive and its
-  recovery from a host-side merge, and `session-handoff.template.md`'s handoff for a completed unit awaiting merge.
-  Activation waits for it. Once it lands, audit the list against `main` again for every file the series changed.
+- The list and the specification were audited before activation against `main` at `62ebc321b8`, the flip's merge, and
+  again at `c2d3569eb3`, once both canaries, `projection-team-scale` among them, and the Errand series of the flip
+  review's known corrections had landed. Every symbol, test and test name, heading, workflow step, configuration
+  comment, and lane link or phrase they cite holds at `c2d3569eb3`, each specification symbol in the file it names, and
+  `arc edit` opens an archived file there.
+- The series changed `integrate-work-unit.md`, `session-handoff.template.md`, `archive-work-unit.md`, and
+  `verify-work-unit.md` outside every passage the list rewrites, and the flip review's other findings in files the list
+  edits sit outside those passages too.
 
 ## Writing the shipped text
 
