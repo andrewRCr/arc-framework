@@ -307,12 +307,15 @@ The ROADMAP conflict remedy and every surface that installs or invokes it go in 
   `.arc/backlog/ROADMAP.md merge=arc-roadmap`;
 - the hooks `README.md`'s remedy text, both copies.
 
+The references that remain go with what they name, among them the `regenerable-refused` stop in
+`integrate-work-unit.md` and `run-errand.md`, which goes with the remedy.
+
 `arc status --project --staged` and its `--write`, which refuse on every input from the flip
 (`handlers/status/views.ts`), go too, with the staged render only they reached (`handleStagedProjectStatus`, and
-`resolveStagedTransitionOverlays` once the assert check is gone). Neither installs or invokes the remedy, so they need
-not share its change. The references that remain go with them, among them the `regenerable-refused` stop in
-`integrate-work-unit.md` and `run-errand.md`, the rerender command in `strategy-concurrent-work.md`, and the markdown
-contract's ROADMAP remedy (`lib/markdown/contracts.ts`), which leaves its derived-readiness diagnostic with no remedy.
+`resolveStagedTransitionOverlays` once the assert check is gone) and the references that name them: the rerender
+command in `strategy-concurrent-work.md`, and the markdown contract's ROADMAP remedy (`lib/markdown/contracts.ts`),
+which leaves its derived-readiness diagnostic with no remedy. Neither option installs or invokes the remedy, and no
+surface of the remedy names either, so they need not share its change.
 
 The `reconcile-regenerable` next action, the `--regenerate-roadmap` argument it emits
 (`scripts/integration/checkpoint.ts`, `scripts/integration/errand-merge.ts`), and the workflows' dispatch of it stay
