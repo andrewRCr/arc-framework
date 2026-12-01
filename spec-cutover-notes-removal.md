@@ -217,6 +217,9 @@ With them go:
   (`command-input-registrations.ts`);
 - their help.
 
+`arc user save` goes last, with the save/load core, since the window's rehearsal runs it until the tracked-state
+removal deletes that rehearsal (§ 4).
+
 `arc user inbox-list` reads no notes ref. It lists the personal-inbox captures whose `WU_Target` line names a work
 unit (`listInboxEntriesNamingTarget`, which § 3 keeps for `arc inbox`). The flip replaces it with `arc inbox <list>`,
 whose `--target <slug>` keeps its `clear`, `named`, or `refused` result. On the ref store it now refuses as
@@ -239,6 +242,8 @@ keeps the rest of its behavior for the in-repo implementation's removal, and cha
 - **`pushInRepo`** (`lib/store/in-repo/sync.ts`). The personal publish goes: `runUserSave`, `reconcileNotesPush`, and
   `notesPublish` (`lib/store/in-repo/sync-outcomes.ts`). It publishes the transient families alone, `work-item` and
   `claims`, through `reconcileErrandPush` and `transientPublish`, and its `no-identity` result stops naming `personal`.
+  The transient publish takes Git executors bound to the checkout root from the store's ports, which the notes I/O
+  (`notesIO`) supplied until now.
 - **Session-init** (`handlers/status.ts`). With the capability false, the `user` slot runs `runUserSessionInitStatus`.
   It reads the store's user pull (`getStoreUser()`) on both arms instead, which yields `null` with the capability false.
   The partial-push marker, compaction advisory, and retired-subdirectory slots go with their surfaces (§ 2.5). The
@@ -475,10 +480,10 @@ These stay, with their behavior unchanged:
   takes `open`, `close`, `inbox-mark-execute-bound`, and the title-keyed inbox operands.
 - **The notes lock** (D3): `getNotesLockPath` (`lib/user-sync/notes-lock.ts`), with `getRepoSharedUserInternalDir`
   (`lib/user-sync/repo-shared-paths.ts`), which locates its file.
-- **The directory-entry types in `lib/git/user-sync.ts`**: `DirEntry` and the I/O function types beside it
-  (`ReadDirFn` among them), which `lib/io-context.ts` (`readUserDir`), `lib/status/project-view.ts`, and the handoff
-  session-notes path resolver (`lib/handoff/session-notes-path.ts`) use. They stay where they are, re-exported through
-  `lib/git/index.ts`, while the module's notes parts go.
+- **The directory-entry type in `lib/git/user-sync.ts`**: `DirEntry`, which `UserIOContext.readDir`,
+  `lib/io-context.ts` (`readUserDir`), and the handoff session-notes path resolver (`lib/handoff/session-notes-path.ts`)
+  use. It stays where it is, re-exported through `lib/git/index.ts`, while the module's notes parts go, its I/O
+  function types (`ReadDirFn`, `ReadFileFn`, `WriteFileFn`) among them.
 - **The Git helpers already moved out of the notes code**: the failure-text predicates (`isCasRejectionError`,
   `isRemoteUnavailableError`, `isNonFastForwardError`, `lib/git/ref-tree.ts`) and `resolveGitCommonDir`
   (`lib/git/exec.ts`) stay where they are (D7).
@@ -505,13 +510,17 @@ Their suites create notes test data through `runUserSave` and `runUserLoad`: the
 (`__tests__/helpers/store/import-fixture.ts`), `store-ref-import-notes.test.ts`, and
 `store-ref-import-personal-layout.test.ts`, and the window tooling's through `cutover-window-fixture.test.ts`. Two of
 the import's suites also write notes directly through `UserIOContext`'s note writer (`makeUserIO`):
-`store-ref-import-notes.test.ts` and `store-ref-import-annotated-commit-loss.test.ts`. So `runUserSave`, `runUserLoad`,
-the notes code they reach, and `UserIOContext`'s note writer and reader go only once `main` carries the tracked-state
-removal (§ 7). The code they reach includes the notes-ref readers (`lib/user-sync/notes-ref.ts`, with the compaction
-manifest it reads), `projectManifest`, the local sync-state file (§ 2.7), the materialized-baseline stamp,
-`resolveCurrentWuName`, the tombstone writers, orphan classification, the retired-subdirectory reconcile
-(`lib/user-sync/retired-subdir.ts`), the notes ref's name (`notesRef`, `commands/user/shared.ts`), and the manifest
-serializer, allowlist, and size cap in `lib/git/user-sync.ts`.
+`store-ref-import-notes.test.ts` and `store-ref-import-annotated-commit-loss.test.ts`. Three import suites, those two
+and `store-ref-import-recent-notes.test.ts`, also build compacted notes histories with `compactNotesRefSnapshot`
+(`lib/user-sync/compaction.ts`). And the window's rehearsal runs `arc user save` itself, through the built CLI
+(`saveRehearsalPersonalState`, `scripts/cutover-window/rehearse-window.ts`). So `arc user save`'s registration, input
+declaration, help, and handler (`handleUserSave`), `runUserSave`, `runUserLoad`, the notes code they reach, the snapshot
+compactor, and `UserIOContext`'s note writer and reader go only once `main` carries the tracked-state removal (§ 7). The
+code they reach includes the notes-ref readers (`lib/user-sync/notes-ref.ts`, with the compaction manifest it reads),
+`projectManifest`, the local sync-state file (§ 2.7), the materialized-baseline stamp, `resolveCurrentWuName`, the
+tombstone writers, orphan classification, the retired-subdirectory reconcile (`lib/user-sync/retired-subdir.ts`), the
+notes ref's name (`notesRef`, `commands/user/shared.ts`), and the manifest serializer, allowlist, and size cap in
+`lib/git/user-sync.ts`.
 
 Surviving suites also call notes-module helpers, and none of those suites changes here. `parseCrossWuEntries` (the store
 entry-stamping and in-repo personal-read suites) and `CrossWuShape` (the entry-schema suite) stay for
@@ -563,9 +572,12 @@ following from each of the owner's clones that holds them, after the window has 
           (`planBranchBoundedNotesExport`, `lib/user-sync/branch-bounded-notes-export.ts`), and the compaction's
           `__compact_adopt_` (`lib/user-sync/compaction.ts`);
 - every notes-era machine-local file, wherever the notes code wrote it:
-    - the local sync-state file `.sync-state.json` and its lock `.sync-state.lock`, in each checkout's identity
+    - the local sync-state file `.sync-state.json`, its lock `.sync-state.lock`, and that lock's break lock
+      `.sync-state.lock.break` (`acquireAdvisoryLock`, `lib/advisory-lock.ts`), in each checkout's identity
       `.internal/` folder (`.arc/user/<id>/.internal/`), and the file at its legacy path
       `.arc/user/<id>/.sync-state.json`;
+    - the staging files an interrupted atomic write leaves beside `.sync-state.json` and `materialized-baseline.json`
+      (`.<name>.<hex>.tmp`, `atomicWriteJson`, `lib/fs.ts`);
     - the notes load's backups (`.pre-load-backup.json`, `.pre-load-backup-<timestamp>.json`), in the identity roots and
       their `.internal/` folders, the identity-global root's among them (`listBackupFiles`);
     - the compaction advisory's nudge marker, `.internal/notes-compaction-last-nudge.txt` under the identity-global
@@ -575,10 +587,14 @@ following from each of the owner's clones that holds them, after the window has 
     - under the common Git directory: the materialized-baseline stamp (`materialized-baseline.json`);
 - the clone's local Git setting `arc.notesPush`, which `resolveNotesPushPolicy` reads.
 
+The notes lock's file and its break lock stay, since the lock survives (D3).
+
 `origin` holds no notes-era ref: on 2026-11-19 it held only `HEAD`, branches, tags, pull-request refs, and the Errand
 identity ref `refs/arc/user/<id>/errands` (`git ls-remote`). So nothing is expected to be removed remotely. The step
 repeats that check when it runs, and a notes-era ref it finds on `origin` goes there too, by the same rule, with the
-repository owner approving that push. On 2026-11-17 the primary clone held the old notes ref, still at
+repository owner approving that push. A remote listing gives only names and tips, so the step tests each unfamiliar
+ref's tip against the local notes and sync-state histories, and shows the owner any whose provenance it cannot
+establish rather than deleting on inference. On 2026-11-17 the primary clone held the old notes ref, still at
 `refs/notes/arc/user/andrew`, the four residue refs, the sync-state ref, and the three hand-made backups, and no
 compaction backup or temporary ref. It also had `arc.notesPush` set to `manual`, 12 checkouts held a
 `.sync-state.json`, and the primary held four notes-load backup files. The step works from the rules above, not from
@@ -633,8 +649,9 @@ A caller no class covers, or a member no rule here covers, is a design question 
     - Each removed link leaves in the same change as its target, since CI's link audit (`lint:arc:links`) fails on a
       dangling one.
     - The machine-ID callers move (D4) before the wrappers are deleted.
-    - The deletions held for the tracked-state removal land once `main` carries it: the notes code that the import,
-      the window's tooling, their suites, and `arc user open`'s reconcile reach (§ 2.3, § 4).
+    - The deletions held for the tracked-state removal land once `main` carries it: `arc user save`, which the window's
+      rehearsal runs, and the notes code that the import, the window's tooling, their suites, and `arc user open`'s
+      reconcile reach (§ 2.3, § 4).
 
 ### 8. Settled decisions
 
