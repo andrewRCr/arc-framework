@@ -123,20 +123,19 @@ re-runs it from this head and records what changed since.
   longer receives the option. Where a handler passed the option to code both arms share, it passes what the option's
   absence meant: `publishCandidate` gets no `lastCompleted`, `handleTeardown` no `mode`, and `handleErrandCheck` and
   `handleActiveInFlight` pass `localOnly: false`.
-- **A dormant arm whose only input was a removed field refuses every input.** In-repo `arc activate` refuses for want
-  of `--task`, in-repo `arc decompose --finish` for want of a map (`finish-map-operand`), and in-repo
+- **A dormant arm whose only input was a removed field refuses every input.** In-repo `arc activate` refuses for want of
+  `--task`, in-repo `arc decompose --finish` for want of a map (`finish-map-operand`), and in-repo
   `arc user inbox-remove`, whose input now requires `--id`, through the store arm's guard; none keeps a read of the
-  removed input. A CLI test that drove a removed option under the in-repo override loses that case when it tests
-  what the option did, as when the arm refuses once the option is gone: the dormant machinery keeps its own library
-  tests. A test that passes the option where the arm takes the same path without it drops the option and keeps the
-  case, as the spec's Testing rule has it: `lifecycle-exit.e2e`'s `teardown --force` cases, whose base holds no
-  completed record (task 3.6.a), and `errand.e2e`'s overlap case, which runs on the store and reads local ref
-  observations (task 3.6.b). A test that used a removed option or
-  verb only to set up its fixture keeps its case, and the fixture supplies the state directly: in the publication
-  suites' task lists a completed task replaces the checkbox line, so in-repo `arc publish` reads its last completed
-  work there (task 3.6.a); one helper writes the parked state `arc park` left, for the park-resume roundtrip and an
-  E2E abandon case (tasks 3.1.a and 3.1.b); and `agenda-passivity.e2e`'s entry carries its execute-bound mark (task
-  3.3.a).
+  removed input. A CLI test that drove a removed option under the in-repo override loses that case when it tests what
+  the option did, as when the arm refuses once the option is gone: the dormant machinery keeps its own library tests. A
+  test that passes the option where the arm takes the same path without it drops the option and keeps the case, as the
+  spec's Testing rule has it: `lifecycle-exit.e2e`'s `teardown --force` cases, whose base holds no completed record
+  (task 3.6.a), and `errand.e2e`'s overlap case, which runs on the store and reads local ref observations (task 3.6.b).
+  A test that used a removed option or verb only to set up its fixture keeps its case, and the fixture supplies the
+  state directly: in the publication suites' task lists a completed task replaces the checkbox line, so in-repo
+  `arc publish` reads its last completed work there (task 3.6.a); one helper writes the parked state `arc park` left,
+  for the park-resume roundtrip and an E2E abandon case (tasks 3.1.a and 3.1.b); and `agenda-passivity.e2e`'s entry
+  carries its execute-bound mark (task 3.3.a).
 - **A test that uses a removed verb only as a stand-in for shared code moves to a surviving one.** It keeps what it
   tests, and the removed verb's own text and the expected values that name its states follow the surviving verb. Park's
   stand-ins move to `deactivate`, `demote`, `abandon`, or `runAbandon`, each named with its cases in task 3.1.b; a case
