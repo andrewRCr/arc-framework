@@ -394,3 +394,43 @@
 - **Decisions:** 16 fixes, 1 defer, 2 rejects approved; fix check round 1 since pass 1 recommended and approved; pass 2
   of 2 recommended and conditionally approved, pending the fix check's resolution.
 - **Convergence:** not converged (material fixes approved).
+
+#### Fix check, round 1 since pass 1
+
+- **Versions:** tasks `6ec9148c9f5a3f1da5561a084c8e7e2a60c9cf1721026ee2e960a18118334267` →
+  `fefaedf53915807fedb93d7d001897bfb8ca5d1713adc55674137a731afd4903`; spec
+  `8cf0aac195a84ffcf19fbfc3f0bf4de4c88f370755b0038c0b24ee94602d5e79` →
+  `fbd6f9228220b1ba2765131c42b60becbe77c9f4355c26a0ebf2172f1c9bccb6`; notes unchanged.
+- **Settled after fixes:** tasks `3df781eb1d9a3259defd09230f7daf69b72c4f0b9c86687fe9f5fae570b3ab2e`; spec
+  `63f387c93058987a16500e5abffcceed4df89600ca32d5e8f876527ad835134f`.
+- **Runner:** independent (headless Codex `gpt-6.2-sol`, xhigh); no session files loaded. Probe kept in the run folder.
+- **Look files:** prompt `3d4041d70bb46ff61cf88518b6fe7f59bacee71d238a554943f490741a07e10d`; report
+  `5512b5463c92c05e8b770ca952cfd5929fe45f2397c5eda780bf7a54febad4e4`.
+- **Findings, accounts, actions** (every fix a local correction):
+    - FC1 🟠 major (reviewer: critical; origin: pass-1 F12 fold) — a Framework takeover overwrote bytes changed after
+      the snapshot, through reconfigure's removal-prompt window. FIX: re-check the copy at the write and hold it
+      (§ 8.3; Tasks 5.2, 5.3). Shared cause with F12: the takeover decided on bytes read before the write.
+    - FC2 🟠 major (origin: pass-1 F1 fold) — parity checked `pm.mode`'s values only. FIX: enumerate the CLI's answers
+      through `buildConfigMap` and compare every prompt's values (§ 5.1, § 9; Task 4.2). Shared cause with F1.
+    - FC3 🟠 major (origin: pass-1 F4 fold) — selection also widens on the declaration, uncovered paths, and unresolved
+      evidence. FIX: state selection by the gate's widening rule (Goal 5, § 6.1, Alternatives, Performance, SC11;
+      Tasks 4.7, 4.8, Phase 4 exit). Shared cause with F4: the rule restated by enumeration.
+    - FC4 🟠 major (origin: pass-1 F5 fold) — anchors from hook extraction only, and bare `#` placeholders in two
+      shipped files would fail. FIX: targets from both sources; empty fragment passes (§ 5.3; Task 4.4).
+    - FC5 🟠 major (origin: pass-1 F9 fold) — `assertMarkdownPathSelected` refuses an absent copy first. FIX: skip the
+      listing check, refuse an ignored path, walk the nearest ancestor (§ 7.2; Task 6.3).
+    - FC6 🟠 major (origin: pass-1 F14 fold) — carried-forward entries keep `layer` against SC5 and Task 2.1. FIX:
+      write only known fields (§ 2.6; Tasks 2.1, 5.2).
+    - FC7 🟡 minor (reviewer: major; origin: pass-1 F2 fold) — narrowed guarantee not propagated. FIX: Task 4.4 Goal,
+      § 3.1, User-facing impact.
+    - FC8 🟡 minor (reviewer: major; origin: pass-1 F3 fold) — alignment scope overstated. FIX: § 6.1, Task 4.6 name it.
+    - FC9 🟡 minor (reviewer: major; origin: pass-1 F6 fold) — locale-dependent folding. FIX: ASCII-only folding.
+    - FC10 🟡 minor (reviewer: major; origin: pass-1 F15 fold) — editor schemas in a real install. FIX: generated state
+      named (§ 6.2; Phase 3 exit; Task 6.1.a).
+    - FC11 🟡 minor (origin: pass-1 F7 fold) — `init.e2e.test.ts` stale signal. FIX: Task 2.4.d.
+- **Author fold-grounding corrections:** none changing an approved action; Task 5.3's report names apply-time holds
+  (FC1); spec Testing gains the new cases; five paragraphs re-wrapped.
+- **Spec-review over the changed footprint:** clean (author).
+- **Trend:** discovering — Task-list pass 1: 11 → 6.
+- **Decisions:** 11 fixes approved; round 2 since pass 1 recommended and approved; pass 2 of 2 to be confirmed after
+  the rounds settle.
