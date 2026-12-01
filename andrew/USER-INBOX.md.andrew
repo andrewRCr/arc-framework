@@ -3714,34 +3714,6 @@
 - _Captured during:_ the Owner's question to `project-manager.ARC` on `archive.cadence`, 2026-12-01 11:04 am CT, and
   `process-task-loop.CD`'s reply naming the sites; placed by `project-manager.ARC`.
 
-### `[ ]` **Re-lay a checkout when ARC's layout changes, so a renamed laid path never leaves the old file live**
-- _WU_Target:_ `TBD`
-- _Created:_ `2026-12-01`
-- _Id:_ `849c6482`
-
-- _Observation:_ `naming-conventions` renames the laid inbox paths (`.arc/user/<id>/USER-INBOX.md` → `INBOX.USER.md`,
-  `.arc/backlog/ATOMIC-INBOX.md` → `INBOX.PROJECT.md`; stored ref paths unchanged). At c2d3569eb3 the projection removes
-  a record's old laid file only when that record changes (`removeRelocatedEntries`, with unsaved-edit protection in
-  `refresh-removals.ts`), and rebuilds only when the index state is null or unresolvable (`refresh.ts`,
-  `refresh-plan.ts`); the index carries no layout version. After an update, a checkout whose records have not changed
-  keeps the old file, does not lay the new name, and stops recognizing edits to the old file as the inbox
-  (`identifyArcFileAddress`). `naming-conventions` lands a documented manual step for this repository's checkouts
-  instead (save, update, force a rebuild, remove the old files once saved), under the pre-public-release posture of
-  regenerating development state rather than migrating it (Owner approved, pending the PM's read, 2026-12-01 11:45 am
-  CT; `draft-design.NC`).
-
-- _Approach:_ record a layout identity in the projection index, derived from the layout registry, and rebuild when it
-  differs from the running build's, keeping the unsaved-edit protection and removing laid files the new layout no longer
-  names. Every later laid-path rename then re-lays itself.
-
-- _Candidate home:_ the install and update path (`adopter-install-authority`'s successors,
-  `framework-core-from-package`) or a projection unit (`projection-narrowed-views`); the drain decides.
-
-- _Sequencing:_ before the first laid-path change that ships to a project outside this repository, which after the
-  public release means any; not needed for `naming-conventions` itself.
-
-- _Captured during:_ `naming-conventions`' draft-design, 2026-12-01; placed by `project-manager.ARC`.
-
 ### `[ ]` **Install the park, promote and reopen lifecycle workflows, or stop linking to them**
 - _WU_Target:_ `adopter-install-authority`
 - _Created:_ `2026-12-01`
