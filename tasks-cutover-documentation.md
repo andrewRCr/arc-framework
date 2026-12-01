@@ -225,7 +225,7 @@ _Design decisions:_ The rules every rewrite follows are in `notes-cutover-docume
         - § Session State Portability points to `strategy-state-storage.md`; § The git notes mechanism and § SESSION-NOTES
           Load Error Recovery are gone. The pinned assertions hold unchanged.
 
-### `[ ]` **3.5 The planning-module and team-coordination strategies describe the store — § 1, § 6**
+### `[x]` **3.5 The planning-module and team-coordination strategies describe the store — § 1, § 6**
 
 - _Goal:_ `strategy-planning-module.md` describes the backlog, the inboxes, and commitment as stored records whose
   placement is projected, needing no external tracker for a live backlog, and `strategy-team-coordination.md` describes
@@ -233,13 +233,13 @@ _Design decisions:_ The rules every rewrite follows are in `notes-cutover-docume
   `strategy-state-storage.md`.
     - _Amended in:_ 3.R (A1)
 
-    - `[ ]` **3.5.a The planning-module strategy**
+    - `[x]` **3.5.a The planning-module strategy**
         - The inboxes, backlog stubs, promotion, and cohort placement are stored records whose directories are projected;
           `arc route`, the drain, and `arc save` are the write paths, and activation removes incorporated entries.
           § When to Use Arc-in-Git sends no team to a tracker for a live backlog: `arc sync` exchanges it apart from any
           branch, and a tracker serves teams that want its assignment, board, or sprint workflow.
 
-    - `[ ]` **3.5.b The team-coordination strategy**
+    - `[x]` **3.5.b The team-coordination strategy**
         - Ownership is the stored `Owner` field that `arc handover` changes; session context lives in the meta; a
           sibling's plans are read with `arc view … --for <slug>` and refreshed by `arc sync`. § Person-to-Person Task
           Handoff is unchanged, and both strategies keep their docs-site guide links and point to
