@@ -159,6 +159,7 @@ _Design decisions:_ The rules every rewrite follows are in `notes-cutover-docume
         - § Errand Work Class and its subsections state the full-protection record, description, close, abandon, and
           promotion retry, and the partial-protection base commit and inbox handling, as spec § 3 decides, citing no
           ADR. The `standalone (...)` footer stays.
+        - _Amended in:_ 3.R4 (A9)
 
     - `[x]` **3.1.f The other sections**
         - § Cohorts, § Work Character, § WU Artifact Headers, § Spec-Flow Invariants, and § Branch Protection Modes
@@ -244,6 +245,7 @@ _Design decisions:_ The rules every rewrite follows are in `notes-cutover-docume
           `arc route`, the drain, and `arc save` are the write paths, and activation removes incorporated entries.
           § When to Use Arc-in-Git sends no team to a tracker for a live backlog: `arc sync` exchanges it apart from any
           branch, and a tracker serves teams that want its assignment, board, or sprint workflow.
+        - _Amended in:_ 3.R4 (A9)
 
     - `[x]` **3.5.b The team-coordination strategy**
         - Ownership is the stored `Owner` field that `arc handover` changes; session context lives in the meta; a
@@ -347,6 +349,7 @@ _Design decisions:_ The rules every rewrite follows are in `notes-cutover-docume
     - `[x]` **3.R3.a The work-planning strategy**
         - A layered spec keeps its PRD half in the work unit's `spec-{name}.md`, which spec finalization reads, and its
           RFC half in `spec-{name}-rfc.md`; a draft is named `draft-{name}.md`.
+        - _Amended in:_ 3.R4 (A9)
 
     - `[x]` **3.R3.b The state-storage strategy**
         - The store holds Errands under full protection; under partial protection an Errand keeps a checkout marker.
@@ -354,6 +357,24 @@ _Design decisions:_ The rules every rewrite follows are in `notes-cutover-docume
     - `[x]` **3.R3.c The configuration comments**
         - In both copies of `arc-config.yml`, `branch.base` names adoption of an existing branch, and `team.mode`'s
           values make no sync claim.
+        - _Amended in:_ 3.R4 (A9)
+
+### `[ ]` **3.R4 The shipped passages the first fix check found — § 1, § 2, § 6**
+
+- _Goal:_ The work-planning strategy names the paired spec as the layout and the workflows do, the work-organization and
+  planning-module strategies say when an item has an owner and what an Errand's start leaves, and the base-branch
+  comment covers Errand promotion (A9).
+
+    - `[ ]` **3.R4.a The work-planning strategy**
+        - The layered-spec bullet names `spec-{name}-prd.md` and `spec-{name}-rfc.md` again, in both copies, and spec
+          finalization's missing paired-spec arm is captured.
+
+    - `[ ]` **3.R4.b The work-organization and planning-module strategies**
+        - An item has an owner once assigned, and an entry edited while an Errand's start runs stays in its inbox, in
+          both copies.
+
+    - `[ ]` **3.R4.c The base-branch comment**
+        - Both copies of `arc-config.yml` say that promoting an Errand branches from the Errand's tip.
 
 ## **Phase 4:** The ADR records
 
@@ -473,13 +494,32 @@ table settles which record replaces which clause; the notes' § Closing read add
     - `[x]` **4.R2.a ADR-035's fetch points**
         - The amendment names the history retry in the handoff probe and rename, the local resolution of an Errand's
           UID before its verb pulls, and the narrower fetches of a read-only remote and a remote's identity check.
+        - _Amended in:_ 4.R3 (A10)
 
     - `[x]` **4.R2.b ADR-042 and ADR-021**
         - An inbox start's concurrently edited entry or re-ranked reference survives, with the repair ARC names, and an
           item has an owner once assigned.
+        - _Amended in:_ 4.R3 (A10)
 
     - `[x]` **4.R2.c ADR-022**
         - Its 2026-12-01 amendment points Decision 8's storage-agnostic rule to the check-doc's Principle 1 as cited.
+        - _Amended in:_ 4.R3 (A10)
+
+### `[ ]` **4.R3 The ADR records the first fix check found — § 3, § 4**
+
+- _Goal:_ ADR-035's fetch paragraph claims only the pulls that hold, ADR-042 and ADR-021 tie the abandon collision to
+  an edited entry, ADR-022 names the principles its decision drew on, and the notes' records agree (A10).
+
+    - `[ ]` **4.R3.a ADR-035's fetch points**
+        - The full-protection Errand runtime pulls before it reads its basis; the identity-check, read-only-remote, and
+          Errand-handoff claims go, and the notes' fetch-timing entry follows.
+
+    - `[ ]` **4.R3.b ADR-042 and ADR-021**
+        - The abandon collision follows an entry edited during the start, without the re-ranked reference, and the
+          notes' record of an inbox start agrees.
+
+    - `[ ]` **4.R3.c ADR-022**
+        - The amendment cites the file at `67904787ca` and its Principle 1, and the later Principle 2 at `c2d3569eb3`.
 
 ## **Phase 5:** The project's own strategies, the citations, and the saves at landing
 
@@ -546,6 +586,7 @@ text points at exists, and both totals match the recipe.
         - Two saves, one per cohort record, each row padded to its table. ADR-021's recipe consequence is taken by the
           tracked-state removal's plan; the notes strategy's cut is not yet taken by the notes removal's, whose spec
           leaves it here; `history-policy`'s draft still assigns the change in four passages. Each is a stated condition.
+        - _Amended in:_ 5.R2 (A7)
 
     - `[x]` **5.4.b The stored records' citations**
         - Nineteen live drafts and inbound records re-point to the text's home, the rename direction leaving
@@ -596,6 +637,7 @@ text points at exists, and both totals match the recipe.
         - Before the cohort line is removed, the synced store's live records are searched for the check-doc's removed
           and moved names; each save is confirmed stored and each published record free of listed conflicts; a
           terminal push refusal stops for the Owner.
+        - _Amended in:_ 5.R4 (A11)
 
     - `[x]` **5.R2.b The landing records**
         - The held capture `790237ed` records the notes cut's owner; save 22's re-pin is moot, since A8 drops the
@@ -617,6 +659,14 @@ text points at exists, and both totals match the recipe.
     - `[x]` **5.R3.c The archived records' saves**
         - The notes' § At landing no longer saves archived records' citations, and its procedure and conditions agree.
 
+### `[ ]` **5.R4 The landing procedure the first fix check found — § 7, § 8**
+
+- _Goal:_ The landing search covers every live record, and each conflict check requires a complete listing (A11).
+
+    - `[ ]` **5.R4.a The landing procedure**
+        - Before the search, the project view shows no active unit outside this identity, or the search runs under the
+          `all` view; each conflict check requires an empty `warnings` list.
+
 ### `[x]` **5.5 The inventory, the rows, and the citations exhausted** — validate exit criterion at segment scope
 
 - _Goal:_ At the final head, both parts of the inventory, every closing-read row, every check-doc citation, the headings
@@ -628,6 +678,9 @@ text points at exists, and both totals match the recipe.
     - _Amended in:_ 4.R2 (A6)
     - _Amended in:_ 5.R2 (A7)
     - _Amended in:_ 5.R3 (A8)
+    - _Amended in:_ 3.R4 (A9)
+    - _Amended in:_ 4.R3 (A10)
+    - _Amended in:_ 5.R4 (A11)
 
 - _Outcome:_ Both parts of the inventory, run by three readers at `7bbf48f627`, left nine findings that held, corrected
   in task 3.R (A1) and re-checked at `8ad206cecf`, and eleven explained by the recorded reasons. All 56 ADR rows hold
