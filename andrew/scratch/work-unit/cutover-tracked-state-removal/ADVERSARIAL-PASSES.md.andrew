@@ -1333,3 +1333,34 @@ context.
     - `f2b501caa7fc7852025d3279a0dbc2fcfbbe4db689ad3b019811360773200e61.md`: the notes.
 - **Kept looks:**
     - `eeb7d5124d956b63219b9100fadcfc2cfbcc0aa09d005617b847f0cfa4aff2eb.md`: prompt, pass 1, as sent (3:50 pm CT).
+    - `4e38cf706558874d43c27c920fbf3b80563d58955792a13dabd07d1c0d76e55b.md`: report, pass 1, the run's report file.
+- **Verdict:** not ready; 3 critical, 5 major, 1 minor at the reviewer's grades. Verified at 2 critical, 4 major, 3 minor.
+  Runner: independent; no session files loaded. Probes copied to the run folder's `loop2-pass1-probes/`.
+
+| #   | Reviewer | Verified | Finding                                                                      | Origin           |
+| --- | -------- | -------- | ---------------------------------------------------------------------------- | ---------------- |
+| N1  | critical | critical | A host-only state addition survives both merges; a rerun overwrites the copy | re-entry's § 2.7 |
+| N2  | critical | critical | `git diff --cached` loses staged content under `-diff` or `binary`           | re-entry's § 2.7 |
+| N3  | critical | major    | The merges overwrite ignored files outside the copied roots                  | re-entry's § 2.7 |
+| N4  | major    | major    | A graft file hides history from the census                                   | round 2's RF4    |
+| N5  | major    | major    | `git rm` skips state outside a sparse checkout, a dead end on every repeat   | re-entry's § 2.7 |
+| N6  | major    | major    | The remedy assumes the base is `main`; `branch.base` is configurable         | original         |
+| N7  | major    | minor    | Removing park's tests drops coverage of the dormant strict validator         | original         |
+| N8  | major    | minor    | The held-work check's `arc view` exits 0 when a kind is absent               | original         |
+| N9  | minor    | minor    | The checkout census matches folders under the identity root's `.internal/`   | original         |
+
+Verification by probe (scratch repositories, Git 2.55): N1, a second run of the steps replaced the first copy and lost
+its untracked and ignored edits; N2, `git diff --cached` printed "Binary files differ" under `*.md -diff`, a `--binary`
+patch came out as a delta that does not restore without its pre-image, and `git checkout-index --prefix` wrote the
+staged version exactly; N3, an ordinary merge replaced an ignored `local.settings` the host tracked; N4,
+`--no-replace-objects` counted 1 commit and `GIT_GRAFT_FILE=/dev/null` 4; N5, `git rm` left the index entry and
+`--sparse` removed it (Git floor 2.53). At source: N6, `branch.base` (`lib/config/schema.ts`), and a legacy branch has no
+ARC configuration; N7, the strict validator is reached only when `stateOffBranch` is false (`handlers/status.ts`), so it
+is dormant; N8, `arc view` prints "is not present." and exits 0, while `--path` exits 1, and a projected path is
+presented only after the store read finds the record (`presentStoreArtifact`). Legacy projects have no binary-attributed
+files under the roots, no sparse checkouts, and `main` as base. Author's addition: legacy personal files ignored under
+`.arc/user/` stay in the projected personal root after the steps, inert in an unbound checkout (`arc status` and
+`arc save` left the store untouched), unverified once bound.
+
+Signal: the recovery has drawn material findings at four looks, each another Git configuration the written steps do not
+survive, and the census's history completeness at three (R4, RF4, N4).
