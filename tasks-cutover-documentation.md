@@ -369,7 +369,7 @@ table settles which record replaces which clause; the notes' § Closing read add
           lifecycle and ADR-035 for the same-slug rule, its repair by holder type recorded and the projection defect
           left out.
 
-### `[ ]` **4.3 The concurrency, review, locus, and storage records — § 4**
+### `[x]` **4.3 The concurrency, review, locus, and storage records — § 4**
 
 - _Goal:_ ADR-025, 029, 031, 033, and 035 say what the store and the history policy decide now, and ADR-035 carries its
   own amendments to items 7, 9, and 10.
@@ -382,7 +382,7 @@ table settles which record replaces which clause; the notes' § Closing read add
         - Status names ADR-035 for role sources and ADR-042 for Errand identity and promotion; the identity ref's
           shared carriers and per-record version checks are amended, the containment defect left out.
 
-    - `[ ]` **4.3.c ADR-035 items 7 and 10**
+    - `[x]` **4.3.c ADR-035 items 7 and 10**
         - One dated amendment covers items 2, 3, 4, 6, 7, 9, and 10, including the seven rows the closing read added.
           The fetch timing follows the Owner's decision, amended to where ARC fetches; the slug clash's projection path
           and base retention stay defects.
