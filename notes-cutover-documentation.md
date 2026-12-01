@@ -1262,6 +1262,7 @@ Code paths beginning with `lib/`, `commands/`, or `handlers/` are relative to `p
     - 3.6.a: `26b74bd70d`; 3.6.b: `7920974e20`; 3.6.c: `a9ab38a7df`; 3.6.d: `a3ffa1f552`
     - 3.7: `270f982db3`
     - 4.1: `3d55ffa955`; 4.2: `83d33b5d1b`; 4.3: `19822a40c8`; 4.4.a: `eedfb15857`; 4.4.b: `01f9b2c952`
+    - 5.1: `6f7f4da5a1`; 5.2: `b540b20f07`; 5.3: `7bbf48f627`; 5.4: no tracked change (§ At landing)
 
 ## Writing the shipped text
 
@@ -1332,3 +1333,1287 @@ Code paths beginning with `lib/`, `commands/`, or `handlers/` are relative to `p
 - **What:** the saves task 5.4 writes out below, in this order: the cutover cohort's record, the storage cohort's
   register, the stored drafts' citations, the archived records' citations. Each has its record, passage, and
   replacement text, how it is opened, and the condition it waits on.
+
+### The saves
+
+Each save waits for this change's merge. An entry quotes each passage as it stood on 2026-12-01 and its replacement,
+with `<merge commit>` standing for this change's merge commit. Before editing, match every passage, or confirm that the
+replacement already reads back; if a passage, the record's placement, the right to edit it, or the entry's condition
+fails, leave that record as it stands and stop for the Owner. A table row is replaced whole, padded to its table's
+column widths, and a record with a table is checked with `npm run -s lint:md:file -- --allow-ignored <path>` before
+`arc save`. Paths are relative to the checkout making the save and are the same in either checkout unless noted.
+
+#### The cohort records
+
+1. **Record** `cohort-storage-cutover.md`, live at
+   `.arc/backlog/planned/state-storage/storage-cutover/cohort-storage-cutover.md` in either checkout, with an
+   identical copy at `.arc/active/current/cohort-storage-cutover.md` in a member's checkout; edit the `backlog/` path.
+   If the cohort has already archived, open its `.arc/completed/<quarter>/…/cohort-storage-cutover.md` with `arc edit`
+   first.
+
+    **Rights:** yes; `readProjectionEditRights` grants a cohort document's edits before it consults `workUnitRights`.
+
+    **Condition:** each passage still matches, and the decisions below hold. A row's alternative is chosen by its
+    condition; when neither alternative's condition holds, that row is not saved and the session stops for the Owner.
+
+    - **The append-only transfer** holds when the storage register's condition below holds. If it does not, the
+      paragraph's exception and the append-only row are left as they stand.
+    - **ADR-021's recipe consequence** is taken by `cutover-tracked-state-removal`'s plan (its spec's D10 and § 2.4, and
+      its task 5.2.b, read on 2026-12-01). While that amendment is unmerged, use the outstanding alternative; once it is
+      in the merged tree, the fulfilled one. If the plan no longer takes it, stop for the Owner.
+    - **The notes strategy's cut** is not taken by `cutover-notes-removal`'s plan today: its spec's § Non-Goals and D6
+      leave the strategy's rewrite to this unit, though the capture routed to it (`790237ed`) asks for the cut. Use the
+      outstanding alternative only once its plan takes the cut and the matching index change; the fulfilled one once
+      both are in the merged tree; otherwise stop for the Owner.
+
+    **Passage**
+
+    ~~~text
+    Owner cell stays at this cohort for every split; no deletion member alone owns a whole split row. The register's
+    ~~~
+
+    **Replacement**
+
+    ~~~text
+    Owner cell stays at this cohort for every split, except the append-only row, which passed to `history-policy` with
+    the rule's text at <merge commit>; no deletion member alone owns a whole split row. The register's
+    ~~~
+
+    **Passage**
+
+    ~~~text
+    _Exposes:_ the strategies and ADRs rewritten to the store model, among them § Per-Worktree Isolation and its acceptance
+    test, the errata convention, and the `storage.backing_repository` comment.
+    ~~~
+
+    **Replacement**
+
+    ~~~text
+    _Exposes:_ the strategies and ADRs rewritten to the store model, among them § Per-Worktree Isolation and its acceptance
+    test, and the `storage.backing_repository` comment.
+    ~~~
+
+    **Passage**
+
+    ~~~text
+    | Append-only rebase invariant and dependent code                              | Retire the SHA-keyed notes justification; keep the invariant until the policy lands.                                                                                                                 | `history-policy` supplies the policy-aware code and lease-guarded rewrite; documentation removes stale notes rationale.                                                                                         |
+    ~~~
+
+    **Replacement**
+
+    ~~~text
+    | Append-only rebase invariant and dependent code                              | Retire the SHA-keyed notes justification; keep the invariant until the policy lands.                                                                                                                 | Documentation share done (<merge commit>): the rule stands until `history.policy` can be configured; the row passed to `history-policy`.                                                                        |
+    ~~~
+
+    **Passage**
+
+    ~~~text
+    | Per-worktree active isolation invariant and acceptance test                  | Use projection-worktrees' checkout isolation and landed layout/edit-rights substrate.                                                                                                                | Documentation rewrites the invariant and acceptance test to `active/current/` and `active/in-flight/<slug>/`.                                                                                                   |
+    ~~~
+
+    **Replacement**
+
+    ~~~text
+    | Per-worktree active isolation invariant and acceptance test                  | Use projection-worktrees' checkout isolation and landed layout/edit-rights substrate.                                                                                                                | Documentation share done (<merge commit>).                                                                                                                                                                      |
+    ~~~
+
+    **Passage**
+
+    ~~~text
+    | Archive errata convention: Git history as lock                               | Use the store's archived record/history in the archive operation.                                                                                                                                    | Documentation rewrites the errata convention onto archived-meta history.                                                                                                                                        |
+    ~~~
+
+    **Replacement**
+
+    ~~~text
+    | Archive errata convention: Git history as lock                               | Use the store's archived record/history in the archive operation.                                                                                                                                    | Done in the cutover: its workflow rewrite moved the convention onto archived-meta history.                                                                                                                      |
+    ~~~
+
+    **Passage**
+
+    ~~~text
+    | Isolation, Errand, concurrency, notes, contributor, footer and join doctrine | Rewrite always-loaded/workflow claims needed for operating on the flipped repository.                                                                                                                | Documentation completes the strategy doctrine and acceptance-test rewrites; footer policy remains with `ghost-mode`.                                                                                            |
+    ~~~
+
+    **Replacement, the notes cut outstanding**
+
+    ~~~text
+    | Isolation, Errand, concurrency, notes, contributor, footer and join doctrine | Rewrite always-loaded/workflow claims needed for operating on the flipped repository.                                                                                                                | Documentation share done (<merge commit>); notes removal cuts the notes strategy and its index row to the lock's disciplines; footer policy remains with `ghost-mode`.                                          |
+    ~~~
+
+    **Replacement, the notes cut fulfilled**
+
+    ~~~text
+    | Isolation, Errand, concurrency, notes, contributor, footer and join doctrine | Rewrite always-loaded/workflow claims needed for operating on the flipped repository.                                                                                                                | Documentation share done (<merge commit>); footer policy remains with `ghost-mode`.                                                                                                                             |
+    ~~~
+
+    **Passage**
+
+    ~~~text
+    | Accepted ADRs asserting the old substrate                                    | Carry the flip's own ADR dispositions when the moved behavior becomes true.                                                                                                                          | Documentation supersedes/amends the listed ADRs; ADR-014 remains coordinated with `contributor-path`.                                                                                                           |
+    ~~~
+
+    **Replacement, the recipe amendment outstanding**
+
+    ~~~text
+    | Accepted ADRs asserting the old substrate                                    | Carry the flip's own ADR dispositions when the moved behavior becomes true.                                                                                                                          | Documentation share done (<merge commit>); tracked-state removal records ADR-021's recipe consequence; ADR-014 remains coordinated with `contributor-path`.                                                     |
+    ~~~
+
+    **Replacement, the recipe amendment fulfilled**
+
+    ~~~text
+    | Accepted ADRs asserting the old substrate                                    | Carry the flip's own ADR dispositions when the moved behavior becomes true.                                                                                                                          | Documentation share done (<merge commit>); ADR-014 remains coordinated with `contributor-path`.                                                                                                                 |
+    ~~~
+
+2. **Record** `cohort-state-storage.md`, live at `.arc/backlog/planned/state-storage/cohort-state-storage.md` in
+   either checkout, with an identical copy at `.arc/active/current/cohort-state-storage.md` in a member's checkout;
+   edit the `backlog/` path. If the cohort has already archived, open its
+   `.arc/completed/<quarter>/…/cohort-state-storage.md` with `arc edit` first.
+
+    **Rights:** as for the cutover cohort's record.
+
+    **Condition:** each passage still matches; the merged tree holds ADR-042 `Accepted`, ADR-025's and ADR-035's
+    append-only amendments, and ADR-037's retirement of criterion 3 (its Decision); and the two alternatives follow the
+    cutover cohort's decisions above. **The append-only transfer** holds only while `history-policy` is still at its
+    draft and no passage of that draft assigns the rule's change elsewhere. On 2026-12-01 four passages did (capture
+    `3eb769a0` names them); if any remains at landing, or the unit has moved past its draft, leave the append-only row
+    and the ADR anchor as they stand and stop for the Owner. The errata row closes by the register's own rule, a row
+    closing when its fate is realized: the cutover's workflow rewrite realized it.
+
+    **Passage**
+
+    ~~~text
+    | The append-only rebase invariant (`DEV-RULES.ARC` § Commit Discipline), justified by SHA-keyed notes, and the code built on it: `arc base merge`, decomposition's base advancement, Candidate applicability evidence, recover's strict-ancestry check, and the advisory pre-push backstop, which also warns on `refs/arc/*` updates                                                                   | `storage-cutover`                                              | Rewritten: defers to `history.policy` once the cutover retires notes (ADR-025 note); `history-policy` makes that code consult the policy, with a lease-guarded rewrite path, and the pre-push hook treat state refs separately                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | open   |
+    ~~~
+
+    **Replacement**
+
+    ~~~text
+    | The append-only rebase invariant (`DEV-RULES.ARC` § Commit Discipline), justified by SHA-keyed notes, and the code built on it: `arc base merge`, decomposition's base advancement, Candidate applicability evidence, recover's strict-ancestry check, and the advisory pre-push backstop, which also warns on `refs/arc/*` updates                                                                   | `history-policy`                                               | Follow-on: append-only holds until `history.policy` can be configured (ADR-025 and ADR-035 item 9, amended at <merge commit>); `history-policy` takes the rule's text in the rules and strategies beside its code: that code consults the policy, with a lease-guarded rewrite path, and the pre-push hook treats state refs separately                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | closed |
+    ~~~
+
+    **Passage**
+
+    ~~~text
+    | Archival by `git mv`, the archive index (`completed-index.ts`), and the relocatability rule for movable artifacts                                                                                                                                                                                                                                                                                     | `storage-cutover`                                              | Rewritten: archival becomes a store operation, and each entry's order in its quarter's archive ref replaces the archive index; `storage-cutover`'s documentation pass rewrites the rule                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | closed |
+    ~~~
+
+    **Replacement**
+
+    ~~~text
+    | Archival by `git mv`, the archive index (`completed-index.ts`), and the relocatability rule for movable artifacts                                                                                                                                                                                                                                                                                     | `storage-cutover`                                              | Rewritten: archival becomes a store operation, and each entry's order in its quarter's archive ref replaces the archive index; the cutover's workflow rewrite rewrote the rule                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | closed |
+    ~~~
+
+    **Passage**
+
+    ~~~text
+    | The per-worktree `active/` isolation invariant and its acceptance test (`strategy-work-organization.md`)                                                                                                                                                                                                                                                                                              | `storage-cutover`                                              | Rewritten: the invariant becomes "`active/current/` holds only this checkout's work item", and other in-flight work units project under `active/in-flight/<slug>/` with lifecycle/owner/kind edit rights: the owner edits prose and Errand descriptions from any checkout, meta/task-list edits stay with the owning checkout, and another person's items stay read-only except routing inserts; `storage-cutover` rewrites the doctrine                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | open   |
+    ~~~
+
+    **Replacement**
+
+    ~~~text
+    | The per-worktree `active/` isolation invariant and its acceptance test (`strategy-work-organization.md`)                                                                                                                                                                                                                                                                                              | `storage-cutover`                                              | Rewritten: the invariant becomes "`active/current/` holds only this checkout's work item", and other in-flight work units project under `active/in-flight/<slug>/` with lifecycle/owner/kind edit rights: the owner edits prose and Errand descriptions from any checkout, meta/task-list edits stay with the owning checkout, and another person's items stay read-only except routing inserts; rewritten at the documentation pass (<merge commit>)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | closed |
+    ~~~
+
+    **Passage**
+
+    ~~~text
+    | `archive-work-unit`'s errata convention: "git history is the lock" on a shipped Release Notes Entry                                                                                                                                                                                                                                                                                                   | `storage-cutover`                                              | Rewritten: the documentation pass moves the convention onto the store's history of the archived meta                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | open   |
+    ~~~
+
+    **Replacement**
+
+    ~~~text
+    | `archive-work-unit`'s errata convention: "git history is the lock" on a shipped Release Notes Entry                                                                                                                                                                                                                                                                                                   | `storage-cutover`                                              | Rewritten: the cutover's workflow rewrite moved the convention onto the store's history of the archived meta                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | closed |
+    ~~~
+
+    **Passage**
+
+    ~~~text
+    | No owner for the doctrine rewrite: per-worktree isolation, `strategy-work-organization.md` § Errand Work Class and its work-unit criteria, append-only and Git-framed concurrency doctrine, notes prose, the contributor tracked-versus-gitignored split, footer vocabulary, and `arc join`'s notes message                                                                                           | `storage-cutover`                                              | Rewritten at the documentation pass: § Errand Work Class, which gives an Errand no lifecycle and keeps it out of `active/`, gives it a lifecycle location where an in-flight Errand's description projects; § Per-Worktree Isolation and its acceptance test become "`active/current/` holds only this checkout's work item"; and criterion 3, where "an owner" makes work a work unit, is reworded to separate work held for a future owner from an Errand's owner field                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | open   |
+    ~~~
+
+    **Replacement, the notes cut outstanding**
+
+    ~~~text
+    | No owner for the doctrine rewrite: per-worktree isolation, `strategy-work-organization.md` § Errand Work Class and its work-unit criteria, append-only and Git-framed concurrency doctrine, notes prose, the contributor tracked-versus-gitignored split, footer vocabulary, and `arc join`'s notes message                                                                                           | `storage-cutover`                                              | Rewritten at the documentation pass (<merge commit>): § Errand Work Class gives a full-protection Errand a stored lifecycle and a partial-protection Errand its base-branch commit (ADR-042 items 1–3 and 6), and criterion 3 is met by ADR-037; outstanding: cutting `strategy-user-notes-concurrency.md` and its index row to the notes lock's disciplines, with `cutover-notes-removal`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | open   |
+    ~~~
+
+    **Replacement, the notes cut fulfilled**
+
+    ~~~text
+    | No owner for the doctrine rewrite: per-worktree isolation, `strategy-work-organization.md` § Errand Work Class and its work-unit criteria, append-only and Git-framed concurrency doctrine, notes prose, the contributor tracked-versus-gitignored split, footer vocabulary, and `arc join`'s notes message                                                                                           | `storage-cutover`                                              | Rewritten at the documentation pass (<merge commit>): § Errand Work Class gives a full-protection Errand a stored lifecycle and a partial-protection Errand its base-branch commit (ADR-042 items 1–3 and 6), and criterion 3 is met by ADR-037                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | closed |
+    ~~~
+
+    **Passage**
+
+    ~~~text
+    | Accepted ADRs still asserting the old substrate: ADR-007 Parts 4–6, ADR-012 Parts 1 and 4, ADR-019 Surface 1, and ADR-014; note-level passages in ADR-003, 016, 017, 021, 024, 027, 029, and 031; ADR-027's placement of the Errand record under each person's ref, and three clauses of ADR-021's 2026-05-31 amendment                                                                               | `storage-cutover`                                              | Superseded or amended at the documentation pass; ADR-014 with `contributor-path`; ADR-027's placement and ADR-021's three clauses — keeping the origin entry in the inbox until the Errand completes, since it becomes the Errand's description, "no `errand-*` file", and "no queue", since the Errand queue holds references, never items — are superseded, not amended, each recorded when the move is made true                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | open   |
+    ~~~
+
+    **Replacement, the recipe amendment outstanding**
+
+    ~~~text
+    | Accepted ADRs still asserting the old substrate: ADR-007 Parts 4–6, ADR-012 Parts 1 and 4, ADR-019 Surface 1, and ADR-014; note-level passages in ADR-003, 016, 017, 021, 024, 027, 029, and 031; ADR-027's placement of the Errand record under each person's ref, and three clauses of ADR-021's 2026-05-31 amendment                                                                               | `storage-cutover`                                              | Superseded or amended at the documentation pass (<merge commit>), with ADR-001, 002, 005, 008, 009, 018, 022, 025, 026, 033, and 035 added; the Errand clauses point at ADR-042 for each protection mode; outstanding: ADR-014 and ADR-012's contributor clause with `contributor-path`, and ADR-021's recipe consequence with `cutover-tracked-state-removal`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | open   |
+    ~~~
+
+    **Replacement, the recipe amendment fulfilled**
+
+    ~~~text
+    | Accepted ADRs still asserting the old substrate: ADR-007 Parts 4–6, ADR-012 Parts 1 and 4, ADR-019 Surface 1, and ADR-014; note-level passages in ADR-003, 016, 017, 021, 024, 027, 029, and 031; ADR-027's placement of the Errand record under each person's ref, and three clauses of ADR-021's 2026-05-31 amendment                                                                               | `storage-cutover`                                              | Superseded or amended at the documentation pass (<merge commit>), with ADR-001, 002, 005, 008, 009, 018, 022, 025, 026, 033, and 035 added; the Errand clauses point at ADR-042 for each protection mode; outstanding: ADR-014 and ADR-012's contributor clause with `contributor-path`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | open   |
+    ~~~
+
+    **Passage**
+
+    ~~~text
+    - `adr-025-concurrent-work-by-convention.md` — its append-only invariant gives way to the history policy at cutover.
+    ~~~
+
+    **Replacement**
+
+    ~~~text
+    - `adr-025-concurrent-work-by-convention.md` — its append-only invariant holds until `history.policy` can be configured
+      (ADR-035 item 9).
+    ~~~
+
+#### The stored drafts' citations
+
+Each record is a live projection: edit it in place. `workUnitRights` lets this identity edit a backlog record in
+Planning, and an inbound record's entries under its owner rule. Condition: the record is still a live projection this
+identity may edit. A live draft's citation points at the text's home now: Principle 4 at
+`strategy-pm-composition-evolution.md` § Interim Boundaries, the storage model and contract at
+`strategy-state-storage.md` or ADR-035, and the sequencing at the storage cohort.
+
+1. **Record** `draft-framework-core-from-package.md` at `.arc/backlog/planned/framework-core-from-package/draft-framework-core-from-package.md`
+
+    **Passage**
+
+    ~~~text
+    - `strategy-storage-evolution.md` § Contract Design Touchpoints (Core from the package).
+    ~~~
+
+    **Replacement**
+
+    ~~~text
+    - `adr-035-keep-operational-state-in-repository-refs.md` Decision items 3 and 6 (tracked machinery, package core, and the projection).
+    ~~~
+
+2. **Record** `draft-delivery-observe-attest.md` at `.arc/backlog/planned/delivery-observe-attest/draft-delivery-observe-attest.md`
+
+    **Passage**
+
+    ~~~text
+    (`strategy-storage-evolution.md` § Contract Design Touchpoints)
+    ~~~
+
+    **Replacement**
+
+    ~~~text
+    (`cohort-state-storage.md` § Storage-coupling register, the stacked-delivery terminal-top row, and ADR-035 Decision items 3 and 9)
+    ~~~
+
+3. **Record** `draft-projection-narrowed-views.md` at `.arc/backlog/planned/state-storage/storage-projection/projection-narrowed-views/draft-projection-narrowed-views.md`
+
+    **Passage**
+
+    ~~~text
+    - **Team size: 1, 10, 50, and 150 developers,** with only larger teams deferred. This challenges ADR-035 item 7 and
+      `strategy-storage-evolution.md`, which state an envelope
+    ~~~
+
+    **Replacement**
+
+    ~~~text
+    - **Team size: 1, 10, 50, and 150 developers,** with only larger teams deferred. This challenges ADR-035 item 7,
+      which states an envelope
+    ~~~
+
+    **Passage**
+
+    ~~~text
+    realigning those documents, and re-examining
+    ~~~
+
+    **Replacement**
+
+    ~~~text
+    realigning ADR-035, and re-examining
+    ~~~
+
+4. **Record** `inbound-arc-coordination-service.md` at `.arc/backlog/provisional/arc-coordination-service/inbound-arc-coordination-service.md`
+
+    The draft cites Principle 10, which keeps its number; the removed scale-envelope citation is in this inbound
+    record, capture `35324cf2`.
+
+    **Passage**
+
+    ~~~text
+      envelope; `strategy-storage-evolution.md`'s envelope statement and Principle 10 (service-optional).
+    ~~~
+
+    **Replacement**
+
+    ~~~text
+      envelope and `strategy-storage-evolution.md` Principle 10 (service-optional).
+    ~~~
+
+    **Passage**
+
+    ~~~text
+    - _Observation:_ ADR-035 item 7 and `strategy-storage-evolution.md` state a design envelope
+    ~~~
+
+    **Replacement**
+
+    ~~~text
+    - _Observation:_ ADR-035 item 7 states a design envelope
+    ~~~
+
+    **Passage**
+
+    ~~~text
+    - _Approach:_ realign ADR-035 item 7 and `strategy-storage-evolution.md` with the 1–150 target, by amendment or
+    ~~~
+
+    **Replacement**
+
+    ~~~text
+    - _Approach:_ realign ADR-035 item 7 with the 1–150 target, by amendment or
+    ~~~
+
+5. **Record** `draft-external-coord-probe.md` at `.arc/backlog/planned/external-coord-probe/draft-external-coord-probe.md`
+
+    **Passage**
+
+    ~~~text
+    Checked against `strategy-storage-evolution.md`. Coord-probe is already its cited example of a
+    forward-compat-clean external integration: **read-side and advisory** (Principle 4 — never takes ownership
+    of WU artifacts; the external tool stays an integration surface, ARC's store stays canonical),
+    **WU-identity-decoupled** (Principle 5 — the in-git adapter detects by path/content + ownership marker,
+    never branch-name → WU), and **axis-disciplined** (Principle 9 — three flat keys under one `coord.*`
+    feature namespace, not a new structural mode or storage axis). Any cache stays a local read-side
+    convenience, never shared/canonical state, so the version-checked-write discipline (Principle 3) doesn't
+    apply.
+    ~~~
+
+    **Replacement**
+
+    ~~~text
+    Coord-probe is **read-side and advisory** (`strategy-pm-composition-evolution.md` § Interim Boundaries): it takes
+    no ownership of WU artifacts, and ARC's store stays canonical. It also meets `strategy-storage-evolution.md`
+    Principles 5 and 9: its in-git adapter identifies work by path/content and ownership marker, and its three flat
+    `coord.*` keys add no structural mode or storage axis. Its cache is local convenience state, outside the store's
+    version-checked writes (`strategy-state-storage.md` § Saving and Synchronizing).
+    ~~~
+
+6. **Record** `draft-external-pm-composition.md` at `.arc/backlog/planned/external-pm-composition/draft-external-pm-composition.md`
+
+    **Passage**
+
+    ~~~text
+    - The storage-evolution north star keeps ARC's git-backed store canonical and forbids external ownership of WU
+      artifacts. The study must clarify whether that means whole-record authority or ARC-only artifact classes; otherwise
+      it conflicts with external ownership of portfolio facts.
+    ~~~
+
+    **Replacement**
+
+    ~~~text
+    - `strategy-pm-composition-evolution.md` § Interim Boundaries keeps ARC's Git-backed store canonical and forbids
+      external ownership of WU artifacts. The study must clarify whether that means whole-record authority or ARC-only
+      artifact classes, given the proposed external ownership of portfolio facts.
+    ~~~
+
+    **Passage**
+
+    ~~~text
+    - The storage, procedure, and knowledge evolution checkdocs constrain canonical storage, typed execution, and
+      projection/awareness respectively.
+    ~~~
+
+    **Replacement**
+
+    ~~~text
+    - `strategy-pm-composition-evolution.md` § Interim Boundaries constrains authority over WU artifacts. The procedure
+      and knowledge evolution checkdocs constrain typed execution and projection/awareness respectively.
+    ~~~
+
+7. **Record** `draft-knowledge-architecture.md` at `.arc/backlog/planned/knowledge-architecture/draft-knowledge-architecture.md`
+
+    **Passage**
+
+    ~~~text
+    record/projection, `arc-backend`'s record→markdown materialization model, `strategy-storage-evolution`'s
+    tracked-vs-materialized line (the knowledge source need not live in the code repo), and
+    ~~~
+
+    **Replacement**
+
+    ~~~text
+    record/projection, `arc-backend`'s record→markdown materialization model, ADR-035 Decision items 2 and 3
+    (the backing repository and the tracked-versus-stored split), and
+    ~~~
+
+8. **Record** `inbound-knowledge-architecture.md` at `.arc/backlog/planned/knowledge-architecture/inbound-knowledge-architecture.md`
+
+    The rename direction is in the inbound record, item `00911bee`. Preserve its family question, quoted below.
+
+    **Passage**
+
+    ~~~text
+    - _Fold-in:_ fold into the doc-family classification at grooming. Sequencing note: the pending
+      `strategy-storage-evolution.md` → `strategy-storage-forward-compat.md` rename should **wait for this call** —
+      renaming to an interim name and then again to the family name pays the ~20-file reference cascade twice;
+      rename once when the family shape settles.
+    ~~~
+
+    **Replacement**
+
+    ~~~text
+    - _Fold-in:_ fold into the doc-family classification at grooming.
+    ~~~
+
+    **Family question to preserve**
+
+    ~~~text
+    ### `[ ]` **Consider `checkdoc-*` as a named artifact family**
+    - _Created:_ `2026-07-18`
+    - _Id:_ `00911bee`
+
+    - _Routed from:_ `USER-INBOX § Work Unit` (`WU_Target: knowledge-architecture`), housekeep drain (2026-07-18);
+      captured at the storage-substrate grooming (2026-07-17).
+    - _Concern:_ check-docs currently exist as a convention _inside_ `strategy-*` (four sibling forward-compat
+      check-docs in `strategies/project/`, each a blockquote header + self-check trigger list + principles) — it
+      works, but the shape is untyped and the "strategy" family name is already slated for redesign by this WU's
+      target model (both newer siblings carry the naming note). A named family (`checkdoc-*`, frontmatter `type`)
+      would make the shape typed and lintable (`knowledge-lint`: does a WU touching domain X evidence its
+      self-check?), give the self-check triggers proper directive-firing-condition authoring, and fit the four-kind
+      verdict (check-docs are operational-reference + constraint hybrids with structurally-knowable triggers).
+    ~~~
+
+9. **Record** `draft-adopter-content-aware-ci.md` at `.arc/backlog/planned/adopter-content-aware-ci/draft-adopter-content-aware-ci.md`
+
+    **Passage**
+
+    ~~~text
+    Open between a shipped/templated feature and adopter-facing guidance only. **Load-bearing framing caveat:** per
+    `strategy-storage-evolution` (the arc-backend direction), in-repo tracked markdown won't always be the dominant
+    case — design state may materialize from a separate git backing store — but in-repo tracked artifacts will
+    always remain an _option_. So any feature/guidance must be **optional / conditional** on the repo actually
+    carrying significant tracked-markdown CI cost, never assumed.
+    ~~~
+
+    **Replacement**
+
+    ~~~text
+    Open between a shipped/templated feature and adopter-facing guidance only. **Load-bearing framing caveat:**
+    `strategy-state-storage.md` § What the Store Holds and § Where the Store Lives describe projected planning state,
+    including a separate backing repository, alongside tracked project documents and optional design exports. Make
+    any feature or guidance optional and conditional on the repository carrying significant tracked-Markdown CI cost.
+    ~~~
+
+10. **Record** `draft-delivery-rebuild-continuity.md` at `.arc/active/in-flight/delivery-rebuild-continuity/draft-delivery-rebuild-continuity.md`
+
+    **Passage**
+
+    ~~~text
+    (`strategy-storage-evolution` § Holistic Design,
+    tracked-tier delivery projection retirement)
+    ~~~
+
+    **Replacement**
+
+    ~~~text
+    (`cohort-state-storage.md` § Storage-coupling register, the stacked-delivery terminal-top row, and ADR-035 Decision
+    items 3 and 9)
+    ~~~
+
+11. **Record** `spec-delivery-rebuild-continuity.md` at `.arc/active/in-flight/delivery-rebuild-continuity/spec-delivery-rebuild-continuity.md`
+
+    **Passage**
+
+    ~~~text
+    (`strategy-storage-evolution` § Holistic Design,
+    tracked-tier delivery projection retirement)
+    ~~~
+
+    **Replacement**
+
+    ~~~text
+    (`cohort-state-storage.md` § Storage-coupling register, the stacked-delivery terminal-top row, and ADR-035 Decision
+    items 3 and 9)
+    ~~~
+
+12. **Record** `draft-idiomatic-alignment.md` at `.arc/backlog/planned/idiomatic-alignment/draft-idiomatic-alignment.md`
+
+    **Passage**
+
+    ~~~text
+    - **`arc-backend` / `strategy-storage-evolution`** — OKF-as-projection composes with ADR-022 record/projection +
+      Architecture B; coordinate the projection-readiness thread (captured in the arc-backend draft).
+    ~~~
+
+    **Replacement**
+
+    ~~~text
+    - **Storage projection** (`strategy-state-storage.md` § What a Checkout Projects) — OKF-as-projection composes with
+      ADR-022 record/projection and Architecture B. Coordinate the projection-readiness thread captured in the
+      arc-backend draft.
+    ~~~
+
+13. **Record** `draft-operational-state-docs.md` at `.arc/backlog/planned/operational-state-docs/draft-operational-state-docs.md`
+
+    **Passage**
+
+    ~~~text
+    - Forward-compat self-check against `strategy-storage-evolution`: the record layer stays storage-agnostic so
+      records lift to the backend tier without reshaping.
+    ~~~
+
+    **Replacement**
+
+    ~~~text
+    - ADR-035 Decision items 1 and 5 ground the storage-agnostic record layer: records lift to the backend tier
+      without reshaping.
+    ~~~
+
+14. **Record** `draft-parallel-surface-access.md` at `.arc/backlog/provisional/parallel-surface-access/draft-parallel-surface-access.md`
+
+    **Passage**
+
+    ~~~text
+      _materialize-on-demand from a backing store — the storage-evolution north star_, and lists `arc-backend` /
+      `strategy-storage-evolution` as coordinates.
+    ~~~
+
+    **Replacement**
+
+    ~~~text
+      _materialize-on-demand from a backing store_ (`strategy-state-storage.md` § What a Checkout Projects),
+      and lists `arc-backend` as a coordination point.
+    ~~~
+
+15. **Record** `inbound-parallel-surface-access.md` at `.arc/backlog/provisional/parallel-surface-access/inbound-parallel-surface-access.md`
+
+    **Passage**
+
+    ~~~text
+    Materialize-on-demand from a backing store (the storage-evolution north star)
+    ~~~
+
+    **Replacement**
+
+    ~~~text
+    Materialize-on-demand from a backing store (`strategy-state-storage.md` § What a Checkout Projects)
+    ~~~
+
+    **Passage**
+
+    ~~~text
+    `strategy-storage-evolution` + `arc-backend` (backing store / materialization substrate)
+    ~~~
+
+    **Replacement**
+
+    ~~~text
+    `strategy-state-storage.md` § What a Checkout Projects and `arc-backend` (backing store / materialization substrate)
+    ~~~
+
+16. **Record** `inbound-review-orchestration-right-sizing.md` at `.arc/backlog/planned/review-orchestration-right-sizing/inbound-review-orchestration-right-sizing.md`
+
+    **Passage**
+
+    ~~~text
+    Keep the records storage-agnostic per `strategy-storage-evolution.md`; do not widen the managed-document WU into
+    ~~~
+
+    **Replacement**
+
+    ~~~text
+    Keep the records storage-agnostic per ADR-035 Decision items 1 and 5. Do not widen the managed-document WU into
+    ~~~
+
+17. **Record** `inbound-session-init-performance.md` at `.arc/backlog/planned/session-init-performance/inbound-session-init-performance.md`
+
+    **Passage**
+
+    ~~~text
+    Do
+      not deepen Git notes as durable architecture while `strategy-storage-evolution.md` keeps them transitional.
+    ~~~
+
+    **Replacement**
+
+    ~~~text
+    ADR-035 Decision item 8 records the retirement of Git notes.
+    ~~~
+
+18. **Record** `inbound-wu-lifecycle-state-model.md` at `.arc/backlog/planned/wu-lifecycle-state-model/inbound-wu-lifecycle-state-model.md`
+
+    **Passage**
+
+    ~~~text
+    `strategy-storage-evolution` / `arc-backend` (event-log substrate)
+    ~~~
+
+    **Replacement**
+
+    ~~~text
+    ADR-035 Decision items 1 and 5 / `arc-backend` (record substrate)
+    ~~~
+
+    **Passage**
+
+    ~~~text
+    (storage-evolution
+      forward-compat: consumers resolve stage through the verb, never the artifact's location).
+    ~~~
+
+    **Replacement**
+
+    ~~~text
+    (ADR-035 Decision item 6: consumers resolve stage through the verb, independent of artifact location).
+    ~~~
+
+19. **Record** `draft-shared-inbox-model.md` at `.arc/backlog/planned/shared-inbox-model/draft-shared-inbox-model.md`
+
+    **Passage**
+
+    ~~~text
+    ops, append-plus-tombstone, per-entry sweep version-checks recorded there; the model lifts without reshaping.
+    ~~~
+
+    **Replacement**
+
+    ~~~text
+    ops, append-plus-tombstone, and per-entry sweep version checks. The model lifts without reshaping under
+      ADR-035 Decision items 1, 5, and 7.
+    ~~~
+
+    **Passage**
+
+    ~~~text
+    - **arc-backend / `strategy-storage-evolution`** — self-check run at this grooming (2026-07-02): entry-granular
+    ~~~
+
+    **Replacement**
+
+    ~~~text
+    - **Storage compatibility** — the grooming self-check (2026-07-02) recorded entry-granular
+    ~~~
+
+#### The archived records' citations
+
+Each record is archived: open it first with `arc edit <path>`. `workUnitRights` lets the archived work unit's recorded
+owner, `andrew` for each record here, edit a completed record. Condition: `arc edit` opens it. Each replacement links
+the citing words, unchanged, to the check-doc at `c2d3569eb32d2acf857a6b8be6eb9b9a052fed65` with the cited anchor; a
+reference to kept text alone, the Self-Check or Principles 5–14, takes no save, and neither does a reference that
+names only the file, as a document consulted or checked against.
+
+1. **Record** `notes-concurrent-work-doctrine.md` at `.arc/completed/2026-q2/19_concurrent-work-doctrine/notes-concurrent-work-doctrine.md`
+
+    **Passage**
+
+    ~~~text
+    not "your WU branch is your personal multi-machine state store." Checked against `strategy-storage-evolution`
+    ~~~
+
+    **Replacement**
+
+    ~~~text
+    not "your WU branch is your personal multi-machine state store." Checked against [`strategy-storage-evolution`](https://github.com/andrewRCr/arc-framework/blob/c2d3569eb32d2acf857a6b8be6eb9b9a052fed65/.arc/reference/strategies/project/strategy-storage-evolution.md#2-records-are-storage-agnostic-the-file-is-the-record-adr-022-amended)
+    ~~~
+
+2. **Record** `spec-concurrent-work-doctrine.md` at `.arc/completed/2026-q2/19_concurrent-work-doctrine/spec-concurrent-work-doctrine.md`
+
+    **Passage**
+
+    ~~~text
+      backing store, not the code branch); checked against `strategy-storage-evolution` Principles 2 & 5. Internal to
+    ~~~
+
+    **Replacement**
+
+    ~~~text
+      backing store, not the code branch); checked against [`strategy-storage-evolution`](https://github.com/andrewRCr/arc-framework/blob/c2d3569eb32d2acf857a6b8be6eb9b9a052fed65/.arc/reference/strategies/project/strategy-storage-evolution.md#2-records-are-storage-agnostic-the-file-is-the-record-adr-022-amended) Principles 2 & 5. Internal to
+    ~~~
+
+3. **Record** `tasks-concurrent-work-doctrine.md` at `.arc/completed/2026-q2/19_concurrent-work-doctrine/tasks-concurrent-work-doctrine.md`
+
+    **Passage**
+
+    ~~~text
+              checked against `strategy-storage-evolution` Principles 2 & 5. Internal to the ADR.
+    ~~~
+
+    **Replacement**
+
+    ~~~text
+              checked against [`strategy-storage-evolution`](https://github.com/andrewRCr/arc-framework/blob/c2d3569eb32d2acf857a6b8be6eb9b9a052fed65/.arc/reference/strategies/project/strategy-storage-evolution.md#2-records-are-storage-agnostic-the-file-is-the-record-adr-022-amended) Principles 2 & 5. Internal to the ADR.
+    ~~~
+
+4. **Record** `tasks-lifecycle-transition-core.md` at `.arc/completed/2026-q2/25_lifecycle-transition-core/tasks-lifecycle-transition-core.md`
+
+    **Passage**
+
+    ~~~text
+      `operational-state-docs` § Dependency-edge lifecycle + `strategy-storage-evolution`): the gate is the single
+    ~~~
+
+    **Replacement**
+
+    ~~~text
+      `operational-state-docs` § Dependency-edge lifecycle + [`strategy-storage-evolution`](https://github.com/andrewRCr/arc-framework/blob/c2d3569eb32d2acf857a6b8be6eb9b9a052fed65/.arc/reference/strategies/project/strategy-storage-evolution.md#2-records-are-storage-agnostic-the-file-is-the-record-adr-022-amended)): the gate is the single
+    ~~~
+
+5. **Record** `spec-errand-lattice.md` at `.arc/completed/2026-q2/29_errand-lattice/spec-errand-lattice.md`
+
+    **Passage**
+
+    ~~~text
+    (`awaiting-merge` / `merged-cleanup` / `materializable`) → live PR read (read-side external state — storage-evolution
+    Principle 4, not identity). This **generalizes** the already-notes-synced originating-entry mechanism: every errand
+    ~~~
+
+    **Replacement**
+
+    ~~~text
+    (`awaiting-merge` / `merged-cleanup` / `materializable`) → live PR read (read-side external state — [storage-evolution
+    Principle 4](https://github.com/andrewRCr/arc-framework/blob/c2d3569eb32d2acf857a6b8be6eb9b9a052fed65/.arc/reference/strategies/project/strategy-storage-evolution.md#4-external-tool-integration-stays-read-side-or-pipeline-only), not identity). This **generalizes** the already-notes-synced originating-entry mechanism: every errand
+    ~~~
+
+    **Passage**
+
+    ~~~text
+      creation across machines **union-merges** and a same-slug collision **rejects** (storage-evolution Principle 3 —
+    ~~~
+
+    **Replacement**
+
+    ~~~text
+      creation across machines **union-merges** and a same-slug collision **rejects** ([storage-evolution Principle 3](https://github.com/andrewRCr/arc-framework/blob/c2d3569eb32d2acf857a6b8be6eb9b9a052fed65/.arc/reference/strategies/project/strategy-storage-evolution.md#3-mutating-state-uses-version-checked-writes) —
+    ~~~
+
+    **Passage**
+
+    ~~~text
+    - **`strategy-storage-evolution` / `arc-backend`.** The record is designed storage-agnostic (P2): records-only,
+    ~~~
+
+    **Replacement**
+
+    ~~~text
+    - **[`strategy-storage-evolution`](https://github.com/andrewRCr/arc-framework/blob/c2d3569eb32d2acf857a6b8be6eb9b9a052fed65/.arc/reference/strategies/project/strategy-storage-evolution.md#forward-compat-principles) / `arc-backend`.** The record is designed storage-agnostic ([P2](https://github.com/andrewRCr/arc-framework/blob/c2d3569eb32d2acf857a6b8be6eb9b9a052fed65/.arc/reference/strategies/project/strategy-storage-evolution.md#2-records-are-storage-agnostic-the-file-is-the-record-adr-022-amended)): records-only,
+    ~~~
+
+    **Passage**
+
+    ~~~text
+      P3 version-checked-write form; merge-status-via-live-PR-read is P4 (read-side external state); retiring
+    ~~~
+
+    **Replacement**
+
+    ~~~text
+      [P3](https://github.com/andrewRCr/arc-framework/blob/c2d3569eb32d2acf857a6b8be6eb9b9a052fed65/.arc/reference/strategies/project/strategy-storage-evolution.md#3-mutating-state-uses-version-checked-writes) version-checked-write form; merge-status-via-live-PR-read is [P4](https://github.com/andrewRCr/arc-framework/blob/c2d3569eb32d2acf857a6b8be6eb9b9a052fed65/.arc/reference/strategies/project/strategy-storage-evolution.md#4-external-tool-integration-stays-read-side-or-pipeline-only) (read-side external state); retiring
+    ~~~
+
+6. **Record** `notes-partial-push-marker.md` at `.arc/completed/2026-q2/35_partial-push-marker/notes-partial-push-marker.md`
+
+    **Passage**
+
+    ~~~text
+    per `strategy-storage-evolution` (Principles 2, 3, 5):
+    ~~~
+
+    **Replacement**
+
+    ~~~text
+    per [`strategy-storage-evolution`](https://github.com/andrewRCr/arc-framework/blob/c2d3569eb32d2acf857a6b8be6eb9b9a052fed65/.arc/reference/strategies/project/strategy-storage-evolution.md#forward-compat-principles) (Principles 2, 3, 5):
+    ~~~
+
+7. **Record** `spec-stale-state-detect-and-pull.md` at `.arc/completed/2026-q2/36_stale-state-detect-and-pull/spec-stale-state-detect-and-pull.md`
+
+    **Passage**
+
+    ~~~text
+    - **Forward-compat (`arc-backend` / storage-evolution).** The design is read-side and projection-aware:
+    ~~~
+
+    **Replacement**
+
+    ~~~text
+    - **Forward-compat (`arc-backend` / [storage-evolution](https://github.com/andrewRCr/arc-framework/blob/c2d3569eb32d2acf857a6b8be6eb9b9a052fed65/.arc/reference/strategies/project/strategy-storage-evolution.md#forward-compat-principles)).** The design is read-side and projection-aware:
+    ~~~
+
+8. **Record** `spec-notes-fetch-refspec-hardening.md` at `.arc/completed/2026-q3/03_notes-fetch-refspec-hardening/spec-notes-fetch-refspec-hardening.md`
+
+    **Passage**
+
+    ~~~text
+      path aligns with `strategy-storage-evolution` Principle 3 (version-checked writes, never blind-overwrite) — the
+    ~~~
+
+    **Replacement**
+
+    ~~~text
+      path aligns with [`strategy-storage-evolution`](https://github.com/andrewRCr/arc-framework/blob/c2d3569eb32d2acf857a6b8be6eb9b9a052fed65/.arc/reference/strategies/project/strategy-storage-evolution.md#3-mutating-state-uses-version-checked-writes) Principle 3 (version-checked writes, never blind-overwrite) — the
+    ~~~
+
+9. **Record** `spec-user-notes-retention.md` at `.arc/completed/2026-q3/04_user-notes-retention/spec-user-notes-retention.md`
+
+    **Passage**
+
+    ~~~text
+    - **Forward-compat (storage evolution).** Version-checked writes are Phase B's spine — the interim work
+    ~~~
+
+    **Replacement**
+
+    ~~~text
+    - **Forward-compat ([storage evolution](https://github.com/andrewRCr/arc-framework/blob/c2d3569eb32d2acf857a6b8be6eb9b9a052fed65/.arc/reference/strategies/project/strategy-storage-evolution.md#3-mutating-state-uses-version-checked-writes)).** Version-checked writes are Phase B's spine — the interim work
+    ~~~
+
+10. **Record** `spec-notes-export-replay-ordering.md` at `.arc/completed/2026-q3/11_notes-export-replay-ordering/spec-notes-export-replay-ordering.md`
+
+    **Passage**
+
+    ~~~text
+    The design aligns with `strategy-storage-evolution.md`: it preserves version-checked mutation, adds no storage axis,
+    ~~~
+
+    **Replacement**
+
+    ~~~text
+    The design aligns with [`strategy-storage-evolution.md`](https://github.com/andrewRCr/arc-framework/blob/c2d3569eb32d2acf857a6b8be6eb9b9a052fed65/.arc/reference/strategies/project/strategy-storage-evolution.md#3-mutating-state-uses-version-checked-writes): it preserves version-checked mutation, adds no storage axis,
+    ~~~
+
+11. **Record** `notes-worktree-teardown-decoupling.md` at `.arc/completed/2026-q3/14_worktree-teardown-decoupling/notes-worktree-teardown-decoupling.md`
+
+    **Passage**
+
+    ~~~text
+      the storage-evolution target: records can later materialize from a separate git backing store without changing how a
+    ~~~
+
+    **Replacement**
+
+    ~~~text
+      the [storage-evolution](https://github.com/andrewRCr/arc-framework/blob/c2d3569eb32d2acf857a6b8be6eb9b9a052fed65/.arc/reference/strategies/project/strategy-storage-evolution.md#the-projection) target: records can later materialize from a separate git backing store without changing how a
+    ~~~
+
+12. **Record** `notes-finalize-parallelism.md` at `.arc/completed/2026-q3/18_finalize-parallelism/notes-finalize-parallelism.md`
+
+    **Passage**
+
+    ~~~text
+      notes-sync** — git notes are the interim bridge to `arc-backend` (`strategy-storage-evolution`, `draft-arc-backend`,
+    ~~~
+
+    **Replacement**
+
+    ~~~text
+      notes-sync** — git notes are the interim bridge to `arc-backend` ([`strategy-storage-evolution`](https://github.com/andrewRCr/arc-framework/blob/c2d3569eb32d2acf857a6b8be6eb9b9a052fed65/.arc/reference/strategies/project/strategy-storage-evolution.md#the-storage-model), `draft-arc-backend`,
+    ~~~
+
+13. **Record** `spec-finalize-parallelism.md` at `.arc/completed/2026-q3/18_finalize-parallelism/spec-finalize-parallelism.md`
+
+    **Passage**
+
+    ~~~text
+    workaround: it is the near-term instance of the storage abstraction that `strategy-storage-evolution.md` and
+    ~~~
+
+    **Replacement**
+
+    ~~~text
+    workaround: it is the near-term instance of the storage abstraction that [`strategy-storage-evolution.md`](https://github.com/andrewRCr/arc-framework/blob/c2d3569eb32d2acf857a6b8be6eb9b9a052fed65/.arc/reference/strategies/project/strategy-storage-evolution.md#the-storage-model) and
+    ~~~
+
+14. **Record** `report-coupling-blast-radius-audit.md` at `.arc/completed/2026-q3/20_coupling-blast-radius-audit/report-coupling-blast-radius-audit.md`
+
+    **Passage**
+
+    ~~~text
+    | <a id="class-arc-root"></a>`arc-root` | 1 | `abstract` | 388 | 2934 | 200 | 117 | 20 | 5 | 40 | 6 | arc-backend: strategy-storage-evolution.md#Forward-Compat Principles § 1; roster=planned; snapshot=2026-07-18 |
+    ~~~
+
+    **Replacement**
+
+    ~~~text
+    | <a id="class-arc-root"></a>`arc-root` | 1 | `abstract` | 388 | 2934 | 200 | 117 | 20 | 5 | 40 | 6 | arc-backend: [strategy-storage-evolution.md#Forward-Compat Principles § 1](https://github.com/andrewRCr/arc-framework/blob/c2d3569eb32d2acf857a6b8be6eb9b9a052fed65/.arc/reference/strategies/project/strategy-storage-evolution.md#1-treat-arc-storage-as-an-abstraction); roster=planned; snapshot=2026-07-18 |
+    ~~~
+
+    **Passage**
+
+    ~~~text
+    | <a id="class-tracked-planning-git-operations"></a>`tracked-planning-git-operations` | 32 | `change-with-mover` | 4 | 5 | 0 | 2 | 1 | 0 | 1 | 0 | cli-substrate-adoption: strategy-storage-evolution.md#Forward-Compat Principles § 1; roster=planned; snapshot=2026-07-18 |
+    ~~~
+
+    **Replacement**
+
+    ~~~text
+    | <a id="class-tracked-planning-git-operations"></a>`tracked-planning-git-operations` | 32 | `change-with-mover` | 4 | 5 | 0 | 2 | 1 | 0 | 1 | 0 | cli-substrate-adoption: [strategy-storage-evolution.md#Forward-Compat Principles § 1](https://github.com/andrewRCr/arc-framework/blob/c2d3569eb32d2acf857a6b8be6eb9b9a052fed65/.arc/reference/strategies/project/strategy-storage-evolution.md#1-treat-arc-storage-as-an-abstraction); roster=planned; snapshot=2026-07-18 |
+    ~~~
+
+15. **Record** `spec-coupling-blast-radius-audit.md` at `.arc/completed/2026-q3/20_coupling-blast-radius-audit/spec-coupling-blast-radius-audit.md`
+
+    **Passage**
+
+    ~~~text
+       forward from the recorded target shapes — the three evolution strategies (`strategy-storage-evolution.md`,
+    ~~~
+
+    **Replacement**
+
+    ~~~text
+       forward from the recorded target shapes — the three evolution strategies ([`strategy-storage-evolution.md`](https://github.com/andrewRCr/arc-framework/blob/c2d3569eb32d2acf857a6b8be6eb9b9a052fed65/.arc/reference/strategies/project/strategy-storage-evolution.md#the-storage-model),
+    ~~~
+
+16. **Record** `tasks-coupling-blast-radius-audit.md` at `.arc/completed/2026-q3/20_coupling-blast-radius-audit/tasks-coupling-blast-radius-audit.md`
+
+    **Passage**
+
+    ~~~text
+    - **Additional Context:** `strategy-storage-evolution.md` §§ The Storage Model and Forward-Compat Principles;
+    ~~~
+
+    **Replacement**
+
+    ~~~text
+    - **Additional Context:** [`strategy-storage-evolution.md` §§ The Storage Model](https://github.com/andrewRCr/arc-framework/blob/c2d3569eb32d2acf857a6b8be6eb9b9a052fed65/.arc/reference/strategies/project/strategy-storage-evolution.md#the-storage-model) and Forward-Compat Principles;
+    ~~~
+
+17. **Record** `notes-decomposition-hardening.md` at `.arc/completed/2026-q3/38_decomposition-hardening/notes-decomposition-hardening.md`
+
+    **Passage**
+
+    ~~~text
+    - **Storage-evolution** (`strategy-storage-evolution.md`) — resolve inventories against the WU-record _abstraction_
+    ~~~
+
+    **Replacement**
+
+    ~~~text
+    - **Storage-evolution** ([`strategy-storage-evolution.md`](https://github.com/andrewRCr/arc-framework/blob/c2d3569eb32d2acf857a6b8be6eb9b9a052fed65/.arc/reference/strategies/project/strategy-storage-evolution.md#forward-compat-principles)) — resolve inventories against the WU-record _abstraction_
+    ~~~
+
+18. **Record** `spec-decomposition-hardening.md` at `.arc/completed/2026-q3/38_decomposition-hardening/spec-decomposition-hardening.md`
+
+    **Passage**
+
+    ~~~text
+    This satisfies the storage check-doc directly: the transform resolves against the WU-record abstraction, not a
+    ~~~
+
+    **Replacement**
+
+    ~~~text
+    This satisfies the [storage check-doc](https://github.com/andrewRCr/arc-framework/blob/c2d3569eb32d2acf857a6b8be6eb9b9a052fed65/.arc/reference/strategies/project/strategy-storage-evolution.md#1-treat-arc-storage-as-an-abstraction) directly: the transform resolves against the WU-record abstraction, not a
+    ~~~
+
+    **Passage**
+
+    ~~~text
+    query (storage check-doc Principle 2); consumers never receive or infer a receipt path. Evidence on an arbitrary
+    ~~~
+
+    **Replacement**
+
+    ~~~text
+    query ([storage check-doc Principle 2](https://github.com/andrewRCr/arc-framework/blob/c2d3569eb32d2acf857a6b8be6eb9b9a052fed65/.arc/reference/strategies/project/strategy-storage-evolution.md#2-records-are-storage-agnostic-the-file-is-the-record-adr-022-amended)); consumers never receive or infer a receipt path. Evidence on an arbitrary
+    ~~~
+
+    **Passage**
+
+    ~~~text
+    applied at sync. The same receipt and mapping carry over — no lock-in (storage check-doc Principle 3).
+    ~~~
+
+    **Replacement**
+
+    ~~~text
+    applied at sync. The same receipt and mapping carry over — no lock-in ([storage check-doc Principle 3](https://github.com/andrewRCr/arc-framework/blob/c2d3569eb32d2acf857a6b8be6eb9b9a052fed65/.arc/reference/strategies/project/strategy-storage-evolution.md#3-mutating-state-uses-version-checked-writes)).
+    ~~~
+
+19. **Record** `notes-judgment-authority-model.md` at `.arc/completed/2026-q3/40_judgment-authority-model/notes-judgment-authority-model.md`
+
+    **Passage**
+
+    ~~~text
+    | `strategy-storage-evolution`            | 1 | 8 | any write to shared or materialized state carries the version it read — no mutation path blind-overwrites (N)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | treat `.arc/` storage as an abstraction (3); records are storage-agnostic (4); external integration stays read-side (4); WU identity stays decoupled from branch identity (4); workflow logic stays mode-agnostic (3); one storage knob (4); avoid axis explosion (3); the store is complete without a service (4)                                                                                    |
+    ~~~
+
+    **Replacement**
+
+    ~~~text
+    | [`strategy-storage-evolution`](https://github.com/andrewRCr/arc-framework/blob/c2d3569eb32d2acf857a6b8be6eb9b9a052fed65/.arc/reference/strategies/project/strategy-storage-evolution.md#forward-compat-principles)            | 1 | 8 | any write to shared or materialized state carries the version it read — no mutation path blind-overwrites (N)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | treat `.arc/` storage as an abstraction (3); records are storage-agnostic (4); external integration stays read-side (4); WU identity stays decoupled from branch identity (4); workflow logic stays mode-agnostic (3); one storage knob (4); avoid axis explosion (3); the store is complete without a service (4)                                                                                    |
+    ~~~
+
+20. **Record** `tasks-delivery-stack-topology.md` at `.arc/completed/2026-q3/55_delivery-stack-topology/tasks-delivery-stack-topology.md`
+
+    **Passage**
+
+    ~~~text
+    - **Additional Context:** `strategy-storage-evolution.md` § Treat `.arc/` storage as an abstraction;
+    ~~~
+
+    **Replacement**
+
+    ~~~text
+    - **Additional Context:** [`strategy-storage-evolution.md` § Treat `.arc/` storage as an abstraction](https://github.com/andrewRCr/arc-framework/blob/c2d3569eb32d2acf857a6b8be6eb9b9a052fed65/.arc/reference/strategies/project/strategy-storage-evolution.md#1-treat-arc-storage-as-an-abstraction);
+    ~~~
+
+21. **Record** `tasks-integration-boundary-accuracy.md` at `.arc/completed/2026-q3/56_integration-boundary-accuracy/tasks-integration-boundary-accuracy.md`
+
+    **Passage**
+
+    ~~~text
+        - Forward-compat (`strategy-storage-evolution.md` Principles 1–2): the classifier is a pure path function
+    ~~~
+
+    **Replacement**
+
+    ~~~text
+        - Forward-compat ([`strategy-storage-evolution.md`](https://github.com/andrewRCr/arc-framework/blob/c2d3569eb32d2acf857a6b8be6eb9b9a052fed65/.arc/reference/strategies/project/strategy-storage-evolution.md#forward-compat-principles) Principles 1–2): the classifier is a pure path function
+    ~~~
+
+22. **Record** `spec-delivery-native-stack-composition.md` at `.arc/completed/2026-q3/58_delivery-native-stack-composition/spec-delivery-native-stack-composition.md`
+
+    **Passage**
+
+    ~~~text
+    - **D8.8 Canonical review-applicability authority — amended 2026-08-23 after the storage-evolution check exposed
+    ~~~
+
+    **Replacement**
+
+    ~~~text
+    - **D8.8 Canonical review-applicability authority — amended 2026-08-23 after the [storage-evolution check](https://github.com/andrewRCr/arc-framework/blob/c2d3569eb32d2acf857a6b8be6eb9b9a052fed65/.arc/reference/strategies/project/strategy-storage-evolution.md#the-line-tracked-vs-stored) exposed
+    ~~~
+
+    **Passage**
+
+    ~~~text
+    durable bakes the tracked-tier shape in. Under the storage-evolution endpoint — operational state materializes
+    ~~~
+
+    **Replacement**
+
+    ~~~text
+    durable bakes the tracked-tier shape in. Under the [storage-evolution endpoint](https://github.com/andrewRCr/arc-framework/blob/c2d3569eb32d2acf857a6b8be6eb9b9a052fed65/.arc/reference/strategies/project/strategy-storage-evolution.md#the-line-tracked-vs-stored) — operational state materializes
+    ~~~
+
+23. **Record** `notes-evidence-applicability.md` at `.arc/completed/2026-q3/61_evidence-applicability/notes-evidence-applicability.md`
+
+    **Passage**
+
+    ~~~text
+      branch should not carry a project-level `ROADMAP` diff at all; `operational-state-docs` and the storage evolution
+    ~~~
+
+    **Replacement**
+
+    ~~~text
+      branch should not carry a project-level `ROADMAP` diff at all; `operational-state-docs` and the [storage evolution](https://github.com/andrewRCr/arc-framework/blob/c2d3569eb32d2acf857a6b8be6eb9b9a052fed65/.arc/reference/strategies/project/strategy-storage-evolution.md#the-line-tracked-vs-stored)
+    ~~~
+
+    **Passage**
+
+    ~~~text
+    state moved, satisfying storage evolution's version-checked-write rule without a new record or lock.
+    ~~~
+
+    **Replacement**
+
+    ~~~text
+    state moved, satisfying [storage evolution's version-checked-write rule](https://github.com/andrewRCr/arc-framework/blob/c2d3569eb32d2acf857a6b8be6eb9b9a052fed65/.arc/reference/strategies/project/strategy-storage-evolution.md#3-mutating-state-uses-version-checked-writes) without a new record or lock.
+    ~~~
+
+24. **Record** `notes-concurrent-integration-characterization.md` at `.arc/completed/2026-q3/62_concurrent-integration-characterization/notes-concurrent-integration-characterization.md`
+
+    **Passage**
+
+    ~~~text
+    | Superseded authority never retired               | storage-evolution                                            | record lifecycle, and version-checked writes over records nothing retires                                              |
+    ~~~
+
+    **Replacement**
+
+    ~~~text
+    | Superseded authority never retired               | [storage-evolution](https://github.com/andrewRCr/arc-framework/blob/c2d3569eb32d2acf857a6b8be6eb9b9a052fed65/.arc/reference/strategies/project/strategy-storage-evolution.md#3-mutating-state-uses-version-checked-writes)                                            | record lifecycle, and version-checked writes over records nothing retires                                              |
+    ~~~
+
+25. **Record** `spec-decompose-conservation-coverage.md` at `.arc/completed/2026-q3/66_decompose-conservation-coverage/spec-decompose-conservation-coverage.md`
+
+    **Passage**
+
+    ~~~text
+      `strategy-storage-evolution.md`: logical artifact membership and dependency facts are independent of a code
+    ~~~
+
+    **Replacement**
+
+    ~~~text
+      [`strategy-storage-evolution.md`](https://github.com/andrewRCr/arc-framework/blob/c2d3569eb32d2acf857a6b8be6eb9b9a052fed65/.arc/reference/strategies/project/strategy-storage-evolution.md#forward-compat-principles): logical artifact membership and dependency facts are independent of a code
+    ~~~
+
+26. **Record** `notes-review-signal-convergence.md` at `.arc/completed/2026-q3/67_review-signal-convergence/notes-review-signal-convergence.md`
+
+    **Passage**
+
+    ~~~text
+    no new technology or backend is introduced. Storage-evolution principles for injectable, version-checked records and
+    ~~~
+
+    **Replacement**
+
+    ~~~text
+    no new technology or backend is introduced. [Storage-evolution principles](https://github.com/andrewRCr/arc-framework/blob/c2d3569eb32d2acf857a6b8be6eb9b9a052fed65/.arc/reference/strategies/project/strategy-storage-evolution.md#3-mutating-state-uses-version-checked-writes) for injectable, version-checked records and
+    ~~~
+
+27. **Record** `spec-schema-introspection-layer.md` at `.arc/completed/2026-q4/09_schema-introspection-layer/spec-schema-introspection-layer.md`
+
+    **Passage**
+
+    ~~~text
+    - **Storage class:** derived and never stored. Under `strategy-storage-evolution`'s tracked-versus-stored line they sit
+    ~~~
+
+    **Replacement**
+
+    ~~~text
+    - **Storage class:** derived and never stored. Under [`strategy-storage-evolution`'s tracked-versus-stored line](https://github.com/andrewRCr/arc-framework/blob/c2d3569eb32d2acf857a6b8be6eb9b9a052fed65/.arc/reference/strategies/project/strategy-storage-evolution.md#the-line-tracked-vs-stored) they sit
+    ~~~
+
+    **Passage**
+
+    ~~~text
+          `strategy-storage-evolution` sets provisioning to write exclude entries once per clone. The entry is the root
+    ~~~
+
+    **Replacement**
+
+    ~~~text
+          [`strategy-storage-evolution`](https://github.com/andrewRCr/arc-framework/blob/c2d3569eb32d2acf857a6b8be6eb9b9a052fed65/.arc/reference/strategies/project/strategy-storage-evolution.md#the-contract-settled) sets provisioning to write exclude entries once per clone. The entry is the root
+    ~~~
+
+28. **Record** `spec-inbound-routing-method.md` at `.arc/completed/2026-q4/10_inbound-routing-method/spec-inbound-routing-method.md`
+
+    **Passage**
+
+    ~~~text
+      through Git is the anti-pattern `strategy-storage-evolution.md` Principle 1 names, and a ref-shaped field would change
+    ~~~
+
+    **Replacement**
+
+    ~~~text
+      through Git is the anti-pattern [`strategy-storage-evolution.md`](https://github.com/andrewRCr/arc-framework/blob/c2d3569eb32d2acf857a6b8be6eb9b9a052fed65/.arc/reference/strategies/project/strategy-storage-evolution.md#1-treat-arc-storage-as-an-abstraction) Principle 1 names, and a ref-shaped field would change
+    ~~~
+
+29. **Record** `spec-retire-extension-points.md` at `.arc/completed/2026-q4/13_retire-extension-points/spec-retire-extension-points.md`
+
+    **Passage**
+
+    ~~~text
+    Update the project-machinery inventory in `strategy-storage-evolution.md`, the surviving machinery description
+    ~~~
+
+    **Replacement**
+
+    ~~~text
+    Update the project-machinery inventory in [`strategy-storage-evolution.md`](https://github.com/andrewRCr/arc-framework/blob/c2d3569eb32d2acf857a6b8be6eb9b9a052fed65/.arc/reference/strategies/project/strategy-storage-evolution.md#the-line-tracked-vs-stored), the surviving machinery description
+    ~~~
+
+30. **Record** `spec-adr-accept-timing.md` at `.arc/completed/2026-q4/30_adr-accept-timing/spec-adr-accept-timing.md`
+
+    **Passage**
+
+    ~~~text
+    - **Storage.** `strategy-storage-evolution.md` § The line keeps ADRs tracked after the cutover as constitutional
+    ~~~
+
+    **Replacement**
+
+    ~~~text
+    - **Storage.** [`strategy-storage-evolution.md` § The line](https://github.com/andrewRCr/arc-framework/blob/c2d3569eb32d2acf857a6b8be6eb9b9a052fed65/.arc/reference/strategies/project/strategy-storage-evolution.md#the-line-tracked-vs-stored) keeps ADRs tracked after the cutover as constitutional
+    ~~~
+
+31. **Record** `notes-cli-test-hardening.md` at `.arc/completed/2026-q3/16_cli-test-hardening/notes-cli-test-hardening.md`
+
+    **Passage**
+
+    ~~~text
+      bridge posture, `strategy-storage-evolution`) at ~88% less loop cost. No known high-count regression justifies
+    ~~~
+
+    **Replacement**
+
+    ~~~text
+      bridge posture, [`strategy-storage-evolution`](https://github.com/andrewRCr/arc-framework/blob/c2d3569eb32d2acf857a6b8be6eb9b9a052fed65/.arc/reference/strategies/project/strategy-storage-evolution.md#the-storage-model)) at ~88% less loop cost. No known high-count regression justifies
+    ~~~
+
+32. **Record** `spec-base-drift-guidance.md` at `.arc/completed/2026-q3/19_base-drift-guidance/spec-base-drift-guidance.md`
+
+    **Passage**
+
+    ~~~text
+    ### 7. Storage-evolution compatibility boundary
+    ~~~
+
+    **Replacement**
+
+    ~~~text
+    ### 7. [Storage-evolution](https://github.com/andrewRCr/arc-framework/blob/c2d3569eb32d2acf857a6b8be6eb9b9a052fed65/.arc/reference/strategies/project/strategy-storage-evolution.md#the-line-tracked-vs-stored) compatibility boundary
+    ~~~
+
+#### The held captures
+
+`arc view inbox --no-input` shows three of the five captures in the personal inbox. The other two were routed
+out of that inbox. Their IDs and homes are in the route history, and their current disposition is below.
+
+1. `858fab9d`
+
+    ~~~text
+    ### `[ ]` **Record in ADR-021 that the recommended-recipe consequence is retired, with the recipe's removal**
+    ~~~
+
+    Routed to `cutover-tracked-state-removal` (personal-inbox route `f6789072cd`). The inbound file no
+    longer carries the entry. The removal’s notes name this ID and the spec and task list take the item.
+
+2. `790237ed`
+
+    ~~~text
+    ### `[ ]` **Retire or rewrite `strategy-user-notes-concurrency.md` once notes sync is gone**
+    ~~~
+
+    Routed to `cutover-notes-removal` (personal-inbox route `dc69b7a459`). It stands open in
+    `inbound-cutover-notes-removal.md`. The spec still leaves the rewrite with the documentation unit.
+
+3. `3eb769a0`
+
+    ~~~text
+    ### `[ ]` **Correct `history-policy`'s statement that the cutover flips the append-only rule**
+    ~~~
+
+    Open in the personal inbox with `_WU_Target: history-policy` and the four draft passages named.
+
+4. `3e3dced1`
+
+    ~~~text
+    ### `[ ]` **Retire `strategy-storage-evolution.md` once its last users have landed**
+    ~~~
+
+    Held personal Errand. Its home is the check-doc retirement once `history-policy`, `ghost-mode`, and
+    `framework-core-from-package` have each landed or been dropped.
+
+5. `1b1affd1`
+
+    ~~~text
+    ### `[ ]` **Record the storage-seam members' contract changes in the storage cohort's § Shared contracts**
+    ~~~
+
+    Held personal Errand. Its home is `cohort-state-storage.md` § Shared contracts, including the two
+    abandoned-Errand contract changes.
