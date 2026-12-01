@@ -569,3 +569,65 @@
   looks since the Owner's round-3 decision.
 - **Decisions:** 3 fixes and round 6 since pass 1 approved. If round 6 finds another name construction, the third look
   stops for the Owner; recommended then: name the remaining cases as outside what the check proves.
+
+#### Fix check, round 6 since pass 1
+
+- **Versions:** tasks `94bfc0d30348b38bb6b1f188b192ad2bcd2e52c7c7fce8f9ed749b1317e457ad`; spec
+  `d6051b1a831b2f362c1310311ea5c3d02eb363ba162ba3c405098d251dec086d`; notes
+  `a273876d94b410bdad595263448e9bffcf7f65f9ce1265be5620530502832c0a`.
+- **Settled after fixes:** tasks `bd7bade69ff29f332287b69d7146fd5ddac792e2a28e9e72e385681ef2b47823`; spec
+  `916076ef5c4a38f18508fbaa375d117d3ddf6024853d3b9cb00380af8780bb66`; notes
+  `d78268b72aa0df263c5b6d1f0866aa9424d1fac5e2b4963da8b01de79a18af85`.
+- **Runner:** independent (headless Codex `gpt-6.2-sol`, xhigh); no session files loaded. Probes kept in the run
+  folder.
+- **Look files:** prompt `e14608722fbb6ed8f79904956ca7b8b3aff0ccf4690412312cd0d52f9275f364`; report
+  `5d7d4475dda997205b752d792fdbb7a552ad695eed7b0fd5e4d2df68b9429325`.
+- **Findings, accounts, actions:**
+    - R6-1 🟠 major (origin: round-5 R5-2 fold; name-boundary cause, look 3 since the Owner's decision) — a `>` inside a
+      quoted attribute ended the angle-bracket rule early. Settled by the Owner's narrowing below: the rule is removed.
+    - R6-2 🟡 minor (reviewer: major; origin: R5-1 fold) — a plain name can renumber a section's anchor that the sample
+      leaves alone; the link still resolves, to another heading. Settled by the narrowing: named outside the check.
+    - R6-3 🟡 minor (reviewer: major; origin: R5-1 fold) — comparing `headingAnchors` sets loses heading identity.
+      Settled by the narrowing: the comparison is removed.
+    - R6-4 🟡 minor (reviewer: major; origin: R5-3 fold) — the write-check summary covered skill copies, which
+      `writeSkillOutputs` always overwrites outside the plan. FIX (local correction): Non-Goals and the notes row say
+      the change plan's writes.
+- **Owner decision (sustained non-convergence on the name boundary):** return to shaping declined; option A — the
+  check proves closure under the sample and refuses three name-dependent constructions (a token in a link target, in a
+  reference label, and a link landing on a token-bearing heading's anchor); a token inside HTML tag syntax, or in a
+  heading whose anchor another name could make collide, is named outside it (§ 5.1, Goal 2 pointer, User-facing impact;
+  Task 4.2, Task 4.4 Goal, bullet, and tests, task Success Criteria). The angle-bracket rule and the anchor-shift
+  comparison are removed from § 5.3, § 9, Testing, and SC2. Goal 2's pointer is a pre-commitment change the Owner
+  approved.
+- **Spec-review over the changed footprint:** clean (author).
+- **Trend:** sustained non-convergence on the name boundary, decided by the Owner. Task-list pass 1: 11 → 6 → 5 → 1 →
+  1 → 2 → 1.
+- **Decisions:** option A, the R6-4 fix, and round 7 since pass 1 approved; pass 2 to be confirmed after.
+
+#### Fix check, round 7 since pass 1
+
+- **Versions:** tasks `bd7bade69ff29f332287b69d7146fd5ddac792e2a28e9e72e385681ef2b47823`; spec
+  `916076ef5c4a38f18508fbaa375d117d3ddf6024853d3b9cb00380af8780bb66`; notes
+  `d78268b72aa0df263c5b6d1f0866aa9424d1fac5e2b4963da8b01de79a18af85`.
+- **Settled after fixes:** tasks `affdde25d2aed2d7a229e09640487c5df4999cdb138dfebffd850eb06fdabb6d`; spec
+  `0abb185679db23ac8019c6d83a541e469e8b717131c60a3e49b4d07bfec45100`; notes
+  `a1fcefbd9e7881d0b8f9ce7603ab646acd0d11f1da9c3464190ed0bbbc851362`.
+- **Runner:** independent (headless Codex `gpt-6.2-sol`, xhigh); no session files loaded. Probes kept in the run
+  folder.
+- **Look files:** prompt `1f096e70c6cea3ea12686519cc8dc324260aa498363e39fb707a81af818e28ed`; report
+  `d5e99f416eb579459610ef5d6809a5825793faef90eb3ce5f6ba8cc429e7d4d7`.
+- **Findings, accounts, actions** (every fix a local correction):
+    - R7-1 🟡 minor (reviewer: major; origin: round-6 narrowing) — § 5.1 said a later construction would fail a first
+      commit, but `validate_target` checks no anchors. FIX: § 5.1 says the anchor could break silently.
+    - R7-2 🟡 minor (reviewer: major; origin: round-3 R3-4 fold) — `sanitize` masks code-span labels on both sides, so
+      the sample's `(` never shows; such a label does not depend on the name. FIX: the label refusal scoped to labels
+      the hook reads (§ 5.3; Task 4.4).
+    - R7-3 🟡 minor (reviewer: major; origin: round-4 R4-1 fold) — tests covered only headings for the retained
+      token-anchor refusal. FIX: Task 4.4 says an anchor holding the sample or its slug counts as a token's, and tests an
+      HTML anchor beside a fixed one; spec Testing names HTML anchors.
+    - R7-4 🟡 minor (origin: round-6 R6-4 fold) — the write-check summary omitted the manifest. FIX: Non-Goals and the
+      notes row name it.
+- **Spec-review over the changed footprint:** clean (author).
+- **Trend:** discovering (pass 1 found many). Task-list pass 1: 11 → 6 → 5 → 1 → 1 → 2 → 1 → 0. The rounds converge.
+- **Decisions:** 4 fixes approved; rounds stop (minor-only, recommended); pass 2 of 2 recommended, awaiting the Owner's
+  explicit approval.
