@@ -23,6 +23,13 @@
 - **PR URL:** [none]
 - **Completed:** [none]
 
+## Pause
+
+- **Paused By:** `andrew`
+- **Since:** `2026-12-01T21:29:13.693Z`
+- **Reason:** Held by the Owner until the storage work completes (2026-10-09)
+- **Waits On:** the storage-cutover follow-ons landing, then regrounding against the landed store and locus
+
 ## Session Context
 
 ### Uncommitted Work
