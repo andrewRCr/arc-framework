@@ -3285,6 +3285,27 @@
 
 - _Captured during:_ `cutover-flip`, recovering after a compaction between Tasks 3.R.h and 3.R.i.
 
+### `[ ]` **Widen `600914fa`'s explained-progression arm to every close since the seed**
+- _Created:_ `2026-12-01`
+- _Id:_ `177ed4f4`
+
+- _Observation:_ In `cutover-documentation`, `arc recover audit` stopped with `task-cursor-mismatch`: seed leaf 5.R2.a
+  at `983fb57abd`, fresh leaf 6.1 at `0a5cfb7dda`, with the head advance the only other drift, already explained. The
+  PreCompact hook wrote the seed at 3:48 pm CT on 2026-12-01 and the compaction boundary landed at 4:13 pm CT; the
+  session kept working in between. It closed 5.R2.a and 5.R2.b state-only, added task 5.R3 with three subtasks
+  (amendment A8) and closed them (5.R3.a and 5.R3.b at `0a5cfb7dda`, 5.R3.c state-only), and appended a success
+  criterion. Several leaves closed and the cursor passed two parents, so `600914fa`'s narrow arm, in which only the
+  seed's leaf closes, would not explain it. Every compaction in that session placed its summary up to 25 minutes
+  before its boundary.
+
+- _Approach:_ Explain the advance when every task-list checkbox change since the seed's state version is a close the
+  store's history records, counting tasks added and closed inside the window and leaving Success Criteria entries out,
+  and the fresh cursor is the first open leaf after them; keep the stop for anything else. A second lever: refresh the
+  seed's task cursor and head when the compaction boundary lands, so the window's work sits inside the baseline.
+
+- _Captured during:_ `cutover-documentation` verification, recovering after a compaction; companion to `600914fa`,
+  routed with the PM (2026-12-01).
+
 ## Work Unit
 
 ### `[ ]` **Start the right-sizing design from what verification through integration must keep**
