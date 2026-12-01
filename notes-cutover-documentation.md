@@ -1261,6 +1261,7 @@ Code paths beginning with `lib/`, `commands/`, or `handlers/` are relative to `p
     - 3.5: `f71a8baecf`
     - 3.6.a: `26b74bd70d`; 3.6.b: `7920974e20`; 3.6.c: `a9ab38a7df`; 3.6.d: `a3ffa1f552`
     - 3.7: `270f982db3`
+    - 4.1: `3d55ffa955`; 4.2: `83d33b5d1b`; 4.3: `19822a40c8`; 4.4.a: `eedfb15857`; 4.4.b: `01f9b2c952`
 
 ## Writing the shipped text
 
