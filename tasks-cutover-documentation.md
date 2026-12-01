@@ -433,17 +433,17 @@ text points at exists, and both totals match the recipe.
   ADR-035, two analyses, two research documents, and the coupling-audit manifest name the file at `c2d3569eb3`, their
   words unchanged. Citations of § Holistic Design predate that version and stand; stored records' citations go to 5.4.
 
-### `[ ]` **5.3 The notes strategy's head note and the other project strategies — § 1, § 5**
+### `[x]` **5.3 The notes strategy's head note and the other project strategies — § 1, § 5**
 
 - _Goal:_ While notes sync still ships, the notes-concurrency strategy opens by saying what refuses once the store is
   imported and that the lock's disciplines still hold, and every other project strategy the inventory lists reads true.
 
-    - `[ ]` **5.3.a The head note**
+    - `[x]` **5.3.a The head note**
         - The notes removal is in planning, so `strategy-user-notes-concurrency.md` opens with the note: notes writes,
           loads, and publication, a forced push among them, refuse once the store is imported, and the lock's disciplines
           still hold.
 
-    - `[ ]` **5.3.b The other project strategies**
+    - `[x]` **5.3.b The other project strategies**
         - `strategy-review-projection.md` keeps the chunk file in the work unit's scratch folder and says in-flight
           discovery reads work units from the store; its index row and the other project strategies read true.
 
