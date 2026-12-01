@@ -374,11 +374,11 @@ table settles which record replaces which clause; the notes' § Closing read add
 - _Goal:_ ADR-025, 029, 031, 033, and 035 say what the store and the history policy decide now, and ADR-035 carries its
   own amendments to items 7, 9, and 10.
 
-    - `[ ]` **4.3.a ADR-025, ADR-029, and ADR-031**
+    - `[x]` **4.3.a ADR-025, ADR-029, and ADR-031**
         - Append-only holds until `history.policy` can be configured; the grooming auto-merge path is retired, and
           ADR-031 keeps every lock-bearing pull request opening locked while an Errand's lane is reviewed.
 
-    - `[ ]` **4.3.b ADR-033**
+    - `[x]` **4.3.b ADR-033**
         - Status names ADR-035 for role sources and ADR-042 for Errand identity and promotion; the identity ref's
           shared carriers and per-record version checks are amended, the containment defect left out.
 
