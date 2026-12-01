@@ -2,7 +2,9 @@
 
 ## Status
 
-Accepted
+Accepted (Surface 1's branch, artifact, and sweep clauses, Surface 2's planning branches, Surface 3's placement,
+identity, and isolation, the work-unit definition's branch and PR requirement, capture tracking and ceremony-only
+writes, and ROADMAP file superseded by ADR-035)
 
 ## Context
 
@@ -288,3 +290,40 @@ spec, caught during implementation. ARC's branch-prefix set is _inspired by_ Con
 a fixed "core-6"; the corrected "inspired-by, not aligned-with" framing lives in the `branch-format` method
 preamble, with `strategy-work-organization.md` § Branching treating `branch-format` and `commit-format` as
 independent axes. The branch-prefix decision itself is unchanged — only its rationale is corrected.
+
+**Amendment (2026-12-01):** [ADR-035][adr-035] items 3, 6, 7, and 10 as amended govern work-unit state,
+placement, and branch timing. For Surfaces 1 and 2, `arc start` creates a new planning worktree detached at the
+configured base or graduates a backlog record into planning (`runCreateNew` in `commands/start.ts` and
+`runStoreGraduate` in `commands/start-store.ts`). `arc activate` creates the work branch from detached planning
+and records its link through `runStoreActivate` in `lib/work-unit/verbs/activate-deactivate-store.ts`. The work
+unit's artifacts live in the store and project into ignored working copies in the checkout.
+
+The integration workflow invokes `arc archive` inline before merge under `archive.cadence: with-integration`, the
+default. Under `manual`, the archive runs by explicit invocation after landing. These are the two accepted values
+in `lib/config/schema.ts`. `runStoreArchive` in `lib/work-unit/verbs/archive-store.ts` writes `Shipped` and
+`completed` placement to the store. The archive write is outside the pull request and creates no branch commit.
+`readStoredLifecycleSummary` in `scripts/integration/lifecycle-record.ts` checks for `Shipped` in `completed`
+placement before merge under the default cadence.
+
+For Surface 3, the UID identifies the work unit from stub through archive. The stored meta carries its lifecycle
+state and store placement gives its location, including backlog commitment. `resolveCurrentWorkUnit` in
+`lib/store/current-work-unit.ts` resolves the checkout's claim through the marker and the store.
+`desiredProjectionPaths` in `lib/store/projection/desired-paths.ts` lays the claimed records and can include
+other metas selected by a named view. A work unit can be branchless before activation and can end without a
+work branch or pull request if decomposed or abandoned during planning. `runStoreDecomposeFinish` in
+`lib/decompose/finish.ts` and `runStoreAbandon` in `lib/work-unit/verbs/abandon-store.ts` retire the source record.
+
+The capture surfaces are the personal inbox, the project inbox, backlog work units, work-unit inbound lists
+(`inbound-<slug>.md`), and full-protection Errand descriptions (`errand-<slug>.md`). The kinds and filenames
+are registered in `lib/store/registry.ts`. `ENTRY_CONFIGS` in `lib/store/kinds/entry-configs.ts` names the personal
+inbox sections `Errand` and `Work Unit`. `arc route` can insert or move an entry directly to its known home,
+including a work unit's inbound list (`routeEntry` in `lib/inbox/route.ts`). `arc save` writes projected edits
+back to the store through `prepareWriteBack` in `lib/store/projection/write-back.ts`. `arc sync` publishes state
+before running the branch leg independently (`finishStoreSync` in `handlers/sync.ts`).
+
+`arc status --project` renders the roadmap on demand from stored records and dependency links through
+`readStoreProjectViewInput` in `lib/status/store-project-input.ts`. The rendered view has no `ROADMAP.md` file.
+
+---
+
+[adr-035]: adr-035-keep-operational-state-in-repository-refs.md

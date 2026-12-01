@@ -2,7 +2,8 @@
 
 ## Status
 
-Accepted (2026-06-21).
+Accepted (2026-06-21) (Git-history tracking, item 1's Errand context and resumption, item 2's lifecycle, and
+item 3's storage and sync superseded by ADR-042; item 3's same-slug collision rule superseded by ADR-035).
 
 Authored alongside the `errand-lattice` work unit (`lifecycle-state-machine` cohort) and accepted at its
 integration.
@@ -148,7 +149,32 @@ co-mingles execution-intent records with personal session-notes content and mism
 record test; the two-floor structure, Errand mechanism, and record-owned identity stand.
 Neither record is superseded.
 
+**Amendment (2026-12-01):** [ADR-042][adr-042] statements 1–3 and 6 govern Errand identity, context, and
+completion. In item 1, the work unit's cross-session context lives in `Session Context` on its stored meta.
+`arc handoff write` saves it through `runHandoffWrite` in `lib/handoff/write.ts`, and the task list remains
+its own record. A full-protection Errand holds its intent and entries in its stored description,
+`errand-<slug>.md`. `prepareErrandAdoption` in `lib/inbox/errand-adoption.ts` prepares the originating entry's
+move there. A paused Errand resumes the stored generation through `arc errand open` or `arc errand materialize`.
+`authorizeOrdinaryErrandResume` in `lib/errand/open-runtime.ts` checks the preservation evidence for resumption.
+The description supplies context for the same concern under the existing one-sitting sizing rule.
+
+Under full protection, `transitionStoreErrand` in `lib/errand/store-runtime.ts` stores lifecycle state under
+a project-scoped UID in the work-item family. The linked pull request supplies merge status, and close archives
+the completion record with the landing commit when present. Under partial protection, the base commit
+records completion, and the checkout marker holds the origin binding during execution.
+`settlePartialErrandAtRuntime` in `lib/errand/partial-settle-runtime.ts` settles that binding on close.
+
+In item 3, ARC projects the description and keeps the machine record in the store. `desiredProjectionPaths`
+in `lib/store/projection/desired-paths.ts` lays the description, and `arc sync` publishes it with project
+state through `finishStoreSync` in `handlers/sync.ts`. Under [ADR-035][adr-035] item 7 as amended, creation
+checks the slug against live records. Concurrent creation on separate machines can leave both UIDs in the
+store under one slug. `lookupRefRecord` in `lib/store/ref/lookup.ts` refuses an ambiguous slug lookup.
+`clashRepair` in `lib/store/clash-repair.ts` identifies the holders and prescribes a UID-specific repair,
+such as closing an Errand holder.
+
 ---
 
 [adr-021]: adr-021-introduce-errand-work-class.md
+[adr-035]: adr-035-keep-operational-state-in-repository-refs.md
 [adr-037]: adr-037-decide-errand-boundary-by-record-test.md
+[adr-042]: adr-042-store-the-errand-as-a-work-item.md

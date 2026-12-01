@@ -2,7 +2,9 @@
 
 ## Status
 
-Accepted (2026-06-19).
+Accepted (2026-06-19) (Errand lifecycle and tracking, the May 27 footer, May 31 queue, description, origin, and
+state clauses, and June 19 identity ref superseded by ADR-042; the 1:1 work-unit branch requirement and the
+concurrency oracle's ref/PR and init-push clauses superseded by ADR-035).
 
 The operational conventions (the concurrency gate, the lighter merge gate, the cheap-branch mechanism, the
 tier-model reconciliation) were validated by their shipped cohort work units — Worktree Foundation, Concurrent
@@ -227,9 +229,45 @@ corrects the threshold basis and identity model it left in place. Full design: `
 criterion 3; the work classes stand.
 Neither record is superseded.
 
+**Amendment (2026-12-01):** [ADR-042][adr-042] statements 1–4 and 6 govern Errand tracking and completion. Under
+full protection, `transitionStoreErrand` in `lib/errand/store-runtime.ts` writes a project-scoped work item with
+a UID, owner, state, and placement. `createStoreSessionProbes` in `handlers/status/store-session.ts` supplies the
+stored Errand and checkout-marker evidence to session initialization. The work-unit wrapper remains optional.
+`arc errand close` archives the record as the completion record, with a landing commit when a pull request
+landed. `resolveCloseChangeRequest` in `lib/errand/close-runtime.ts` checks merge or unchanged-base evidence.
+Under partial protection, the base commit records completion. `settlePartialErrandAtRuntime` in
+`lib/errand/partial-settle-runtime.ts` verifies the checkout against the remote base for close and supports
+closing an Errand that made no commit.
+
+Under [ADR-035][adr-035] items 6 and 10 as amended, planning can be branchless. `runStoreActivate` in
+`lib/work-unit/verbs/activate-deactivate-store.ts` creates the work branch from detached planning. A branch
+can still belong to an Errand or exist independently of a work unit. `deriveStoreInFlight` in
+`lib/git/in-flight-store.ts` lists active work from the store, including planning work before it has a branch.
+Checkout and Git evidence locate the work and report residue. `runStoreErrandOverlap` in
+`lib/errand/store-overlap.ts` uses the store-derived inventory for the foreign-artifact advisory.
+
+The planning and grooming state writes go through the store and therefore have no planning-only pull request
+to auto-merge. For example, `routeEntry` in `lib/inbox/route.ts` writes routing changes directly in a store batch.
+Code and constitutional-document changes still follow their applicable review path.
+
+Capture a concern with `arc route --to personal --section Errand`, supplying the entry on stdin.
+`arc errand open` launches through `runErrandOpenHandler` in `handlers/errand.ts`. To start from a capture, pass
+`--from-inbox` with the qualified inbox entry ID. Both protection modes support an ordered personal queue of
+inbox and entry ID references through `arc errand queue set` (`setErrandQueue` in `lib/inbox/queue.ts`).
+Queuing claims nothing. On full-protection start from an inbox, `prepareErrandAdoption` in
+`lib/inbox/errand-adoption.ts` prepares the move into `errand-<slug>.md` and drops the starter's queue
+reference when present, in the same batch as opening. Abandon returns held entries through
+`prepareErrandReturn` in `lib/inbox/errand-return.ts`.
+
+Under partial protection the origin stays in the inbox on start or abandon. `completePartialQueueDrop` in
+`handlers/errand-entry-storage.ts` drops the starter's queue reference after opening. Close removes the version
+observed at start, retaining an edited entry through `removePartialOrigin` in `lib/inbox/partial-origin.ts`.
+
 ---
 
 [adr-019]: adr-019-work-unit-lifecycle-reform.md
 [adr-020]: adr-020-adopt-principle-anchored-scalable-core.md
 [adr-027]: adr-027-refine-errand-model.md
+[adr-035]: adr-035-keep-operational-state-in-repository-refs.md
 [adr-037]: adr-037-decide-errand-boundary-by-record-test.md
+[adr-042]: adr-042-store-the-errand-as-a-work-item.md
