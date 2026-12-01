@@ -1281,8 +1281,10 @@ Code paths beginning with `lib/`, `commands/`, or `handlers/` are relative to `p
   and may carry one.” The storage contract and the ref backend’s specification call for a fetch or push at every firing
   point, while the shipped handoff syncs only under its sync interlock and `arc handoff write` runs local maintenance.
   ADR-035's 2026-12-01 amendment now lists where ARC pulls state: session-init under remote sync, every state push (`arc
-  sync`'s and the archive's publication), every Errand verb, `arc init` and `arc join`, a status view asked to fetch,
-  and a read missing a history's objects, each pull taking every family the clone may read.
+  sync`'s and the archive's publication), every Errand verb once its subject resolves, `arc init` and `arc join`, a
+  status view asked to fetch, and a read missing a history's objects, which the handoff's opening probe and a rename can
+  take; a pull merges what the publishing remote returns, a read-only remote's state stays in its tracking refs, and a
+  remote's identity check fetches only its registry.
 
 1,487 marks accounted for · 60 in new rows · 325 under the specification’s rows · 1,100 left alone · 2 for the Owner,
 both decided.
