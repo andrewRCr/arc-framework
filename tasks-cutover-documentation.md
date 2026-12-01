@@ -13,36 +13,36 @@ specification, so each comes before the text it would change.
 _Mode:_ `layer` through Phase 2 — closes on a confirmed inventory, the store model's one home, and the Errand decision,
 which every later rewrite and amendment points to.
 
-### `[ ]` **1.1 The prerequisites and the ‡ claims checked at the landed head — § 9**
+### `[x]` **1.1 The prerequisites and the ‡ claims checked at the landed head — § 9**
 
 - _Goal:_ The build starts only on a head where the cutover and `projection-team-scale` have landed, and every claim the
   specification marks ‡ is confirmed there or corrected by amendment before any text relies on it.
 
-    - `[ ]` **1.1.a Confirm the prerequisites**
+    - `[x]` **1.1.a Confirm the prerequisites**
         - Both shipped; the landed head is `c2d3569eb3`, recorded in `notes-cutover-documentation.md` § The landed head.
 
-    - `[ ]` **1.1.b Record which removals have landed**
+    - `[x]` **1.1.b Record which removals have landed**
         - None has landed at this head, so every surface task 1.1.c checks is present (the notes' § The landed head).
 
-    - `[ ]` **1.1.c Check each ‡ claim by § 9's list**
+    - `[x]` **1.1.c Check each ‡ claim by § 9's list**
         - Every ‡ claim holds at `c2d3569eb3`, and no amendment was needed. Each check, the code or passage read, and
           its result are in the notes' § Claims checked at the landed head. One wording point carries forward: the
           checkout rule task 4.3.c amends binds a unit in active placement, whatever its State.
 
-### `[ ]` **1.2 The inventory taken at the landed head — § 1**
+### `[x]` **1.2 The inventory taken at the landed head — § 1**
 
 - _Goal:_ Every passage in scope that the store makes false is listed with its document, its section, and the task that
   rewrites it, and every other hit has its reason, so the rewrites start from a complete list.
 
-    - `[ ]` **1.2.a The term search**
+    - `[x]` **1.2.a The term search**
         - § 1's terms searched across 136 documents at `c2d3569eb3`; each hit is in scope or carries the Non-Goal or rule
           that leaves it, and the ADR hits went to task 1.3.
 
-    - `[ ]` **1.2.b The concept read**
+    - `[x]` **1.2.b The concept read**
         - Each in-scope document read in full by § 1's concepts. Both passages known at planning are listed: the
           external tracker under 3.5, and the tracked `meta-*`, `draft-*`, and `spec-*` under 3.6.a.
 
-    - `[ ]` **1.2.c Assign each passage and record the inventory**
+    - `[x]` **1.2.c Assign each passage and record the inventory**
         - 245 in-scope passages, each with its task, 977 other hits with their reasons, and 11 pinned assertions, in the
           notes' § Inventory at the landed head.
 
@@ -51,26 +51,26 @@ which every later rewrite and amendment points to.
   `locus-methodology-contracts.test.ts` forbids the literal `arc locus release` in the concurrent-work and
   work-organization strategies, so 3.1 and 3.3 state a work unit's release without the command, and the assertion stays.
 
-### `[ ]` **1.3 The closing read of every ADR — § 4**
+### `[x]` **1.3 The closing read of every ADR — § 4**
 
 - _Goal:_ Every ADR sentence the store makes false is marked by at least one of two independent readers and has a row
   or a stated reason, checked by a third reader, before any amendment is written.
 
 - **Additional Context:** `notes-cutover-documentation.md` § ADR passages left alone.
 
-    - `[ ]` **1.3.a Two independent readers mark every ADR**
+    - `[x]` **1.3.a Two independent readers mark every ADR**
         - Readers A and B, through the review route, each in a push-disabled clone at `c2d3569eb3`, marked 692 and 795
           sentences across the 41 ADRs and the README. Their brief carried the ADRs, § 1's concepts, § 4's rules, and
           the tree, and nothing else; the notes' § Closing read records them.
 
-    - `[ ]` **1.3.b A row or a reason for each mark**
+    - `[x]` **1.3.b A row or a reason for each mark**
         - Every mark has one disposition in the notes' § Closing read, first drafted as 77 in 29 new rows, 332 under
           the specification's rows, and 1,078 left alone; task 1.3.c's check corrected the set. Four code departures
           from standing decisions take a defect reason, not an amendment, and are captured; three clauses made false by
           ADR-024, 027, or 037 are outside this change. ADR-019's archive timing is amended from what ships (Owner,
           2026-12-01).
 
-    - `[ ]` **1.3.c A third reader accounts for every mark**
+    - `[x]` **1.3.c A third reader accounts for every mark**
         - Reader C, on gpt-6.2-astra at xhigh effort in its own push-disabled clone, found no mark unaccounted for and
           corrected 69 dispositions in 42 groups, adding five unmarked sentences under existing rows. Each correction was
           checked at its source and applied: 20 new rows, 325 marks under the specification's rows, 1,100 left alone.
@@ -447,7 +447,7 @@ text points at exists, and both totals match the recipe.
         - `strategy-review-projection.md` keeps the chunk file in the work unit's scratch folder and says in-flight
           discovery reads work units from the store; its index row and the other project strategies read true.
 
-### `[ ]` **5.4 The saves at landing prepared — § 5, § 6, § 7, § 8**
+### `[x]` **5.4 The saves at landing prepared — § 5, § 6, § 7, § 8**
 
 - _Goal:_ Every store save this change makes after it merges is written out in the notes with its record, its passage,
   its replacement text, how the record is opened, and the condition it waits on, so the saves after the merge need no
@@ -457,24 +457,24 @@ text points at exists, and both totals match the recipe.
 
 - _Note:_ Every save waits for this change's merge: a register row closes only on the merge it attests.
 
-    - `[ ]` **5.4.a The cohort records**
+    - `[x]` **5.4.a The cohort records**
         - Two saves, one per cohort record, each row padded to its table. ADR-021's recipe consequence is taken by the
           tracked-state removal's plan; the notes strategy's cut is not yet taken by the notes removal's, whose spec
           leaves it here; `history-policy`'s draft still assigns the change in four passages. Each is a stated condition.
 
-    - `[ ]` **5.4.b The stored records' citations**
+    - `[x]` **5.4.b The stored records' citations**
         - Nineteen live drafts and inbound records re-point to the text's home, the rename direction leaving
           `inbound-knowledge-architecture.md` with its family question; 32 archived records pin their citations to
           `c2d3569eb3`. References naming only the file take no save.
 
-    - `[ ]` **5.4.c How each record is opened**
+    - `[x]` **5.4.c How each record is opened**
         - Each entry gives the checkout-relative path, the same in both checkouts, and `arc edit` for archived records;
           every record is projected and editable by this identity.
 
-    - `[ ]` **5.4.d The held captures**
+    - `[x]` **5.4.d The held captures**
         - All five stand: three in `USER-INBOX`, and the recipe and notes-strategy captures routed to their removal units.
 
-### `[ ]` **5.5 The inventory, the rows, and the citations exhausted** — validate exit criterion at segment scope
+### `[x]` **5.5 The inventory, the rows, and the citations exhausted** — validate exit criterion at segment scope
 
 - _Goal:_ At the final head, both parts of the inventory, every closing-read row, every check-doc citation, the headings
   shipped text points at, and both totals hold, against the head verification attests.
