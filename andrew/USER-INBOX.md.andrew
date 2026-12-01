@@ -2788,6 +2788,22 @@
 - _Captured during:_ the Errand `delivery-rename-store`, author check (Owner, 2026-12-01 7:22 am), from the authoring
   test's missing-task-list case.
 
+### `[ ]` **Render inbound records that pass markdownlint, so a full-projection lint is not red on store output**
+- _Created:_ `2026-12-01`
+- _Id:_ `0f164190`
+
+- _Observation:_ After the index-format-3 full materialization, `arc selection --changed` listed all 453 projected
+  files until the next `arc save`, so `arc check increment` linted every record and failed: 1,630 markdownlint findings
+  in 117 files and 7 underwrap findings in 5, none in the work unit's own records. Most are store-rendered inbound
+  lists: a `### [ ] **…**` heading with its field list directly below it (MD022, MD032), and double blank lines
+  (MD012). Any selection that reaches such a record goes red on text no session wrote.
+
+- _Approach:_ Render a blank line between each inbound entry's heading and its fields and collapse repeated blanks, or
+  exclude store-rendered inbound records from the Markdown selection checks; and say in the selection's output when its
+  "changed" basis was reset by a materialization.
+
+- _Captured during:_ `cutover-documentation` activation re-audit, 2026-12-01 (Owner-approved friction capture).
+
 ## Work Unit
 
 ### `[ ]` **Start the right-sizing design from what verification through integration must keep**
