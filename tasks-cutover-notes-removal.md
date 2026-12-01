@@ -41,7 +41,7 @@ notes.
     - `[ ]` **1.1.c Confirm every clone holds its machine ID under the common Git directory (D4)**
         - For each of the owner's clones, `<common Git directory>/arc/user/andrew/.internal/.machine-id` exists and
           holds a machine ID. Record any clone that holds only a legacy ID (`.arc/user/andrew/.internal/.machine-id` or
-          `.sync-state.json`'s `machineId`): after Task 4.2 it mints a new ID and writes under a new actor.
+          `.sync-state.json`'s `machineId`): after Task 1.2 it mints a new ID and writes under a new actor.
 
 ### `[ ]` **1.2 The machine ID read from the store module — D4**
 
@@ -69,9 +69,10 @@ notes.
   notes code.
 
     - `[ ]` **1.3.a Pin the move in tests**
-        - Beside `lib/work-unit/rename-user-workspace.ts`'s existing coverage: the move refuses once the store is
-          imported (`refuseWriteIfStoreImported`), holds the notes lock (`getNotesLockPath`) across the directory move,
-          reports each of the three statuses, and writes no notes ref.
+        - Beside `lib/work-unit/rename-user-workspace.ts`'s existing coverage: the move refuses through the sealing
+          guard (`refuseWriteIfStoreImported`, with its `projected-files` guidance), with `store.notes-retired` by
+          default and once the store is imported under the in-repo override; holds the notes lock (`getNotesLockPath`)
+          across the directory move; reports each of the three statuses; and writes no notes ref.
         - The rename case in `__tests__/integration/user.test.ts` ("user workspace rename") keeps its directory-move
           assertions and loses its notes-save assertions (the manifest read through `readNote`).
 
@@ -79,7 +80,8 @@ notes.
         - `runUserRenameWorkspace`, without `saveUserDirectoryUnderHeldLock` and `finishUserSave`, and
           `nodeRenameUserWorkspaceFs` move from `commands/user/save-load.ts` to
           `lib/work-unit/rename-user-workspace.ts`, beside `reconcileRenameUserWorkspaceDirectory`. Its result type
-          narrows to the move's status.
+          narrows to the move's status, and its options to what the move uses: the checkout, the Git executor, the
+          identity, and the two slugs.
         - `commands/rename.ts`'s `renameUserWorkspace` port imports it from there; the `commands/user.ts` barrel stops
           exporting it.
 
@@ -102,7 +104,8 @@ tracked-state removal, and batch-verified.
   paired push stay until their dormant callers go in Phases 3 and 4.
 
     - Build `test-first` (one behavior at a time):
-        - `arc user --help` lists none of the seven, and running each reports an unknown command.
+        - `arc user --help` lists none of the seven, and running each fails with `unknown command '<name>'`, as
+          `e2e/cli-help.e2e.test.ts` pins for a removed command.
     - `cli.ts`: the seven registrations and their handler imports, `UserSyncOptions` among them.
     - `command-input-registrations.ts` and `handlers/user.ts`: their input registrations and policy declarations
       (`userCommandInputRegistrations`, `userCommandInputPolicyDeclarations`, `userSyncCommandInputPolicyDeclarations`),
@@ -355,12 +358,13 @@ every module left in `lib/user-sync/` and `commands/user/` is a survivor (§ 3) 
   `UserIOContext`'s note writer and reader. Kept for the in-repo removal: what `lib/user-surface-migration.ts` imports,
   the sealing guard, and the Errand helpers (§ 4).
 
-- _Context:_ A surviving suite keeps a helper alive while it calls it: `parseCrossWuEntries`
-  (`unit/lib/store/concurrency/entries.test.ts`, `integration/store-personal-read.test.ts`), `removeInboxEntry`
-  (`integration/store-personal-write.test.ts`), `CrossWuShape` (`unit/user-sync/schema.test.ts`), and
-  `isCasRejectionError` (`integration/ref-tree-cas.test.ts`). The `refs/notes/` fixtures in
-  `integration/check-source-git.test.ts` and `integration/decompose-v3-preflight-read-only.test.ts` test generic Git
-  administration, not notes sync, and stay.
+- _Context:_ Surviving suites that call notes-module helpers stay unchanged, and so do the helpers:
+  `parseCrossWuEntries` (`unit/lib/store/concurrency/entries.test.ts`, `integration/store-personal-read.test.ts`) and
+  `CrossWuShape` (`unit/user-sync/schema.test.ts`) for `mergeCrossWuFile`; `isCasRejectionError`
+  (`integration/ref-tree-cas.test.ts`) for the Errand identity transaction; and the inbox writer's title-keyed
+  `removeInboxEntry` (`integration/store-personal-write.test.ts`), which those suites keep (§ 4). The `refs/notes/`
+  fixtures in `integration/check-source-git.test.ts` and `integration/decompose-v3-preflight-read-only.test.ts` test
+  generic Git administration, not notes sync, and stay.
 
     - `[ ]` **5.1.a Sweep the modules and exports**
         - Every module and export in the deletion set that the census at this head finds no caller for outside it and
@@ -372,7 +376,8 @@ every module left in `lib/user-sync/` and `commands/user/` is a survivor (§ 3) 
           import from removed modules.
         - The `commands/user.ts` and `lib/user-sync/index.ts` barrels and the `lib/git/index.ts` re-exports keep only
           what survives or is held. `lib/git/user-sync.ts` keeps `DirEntry` and the I/O function types for good.
-        - Constants, fields, types, branches, and detail strings only removed code reached go too (§ 1).
+        - Constants, fields, types, branches, and detail strings only removed code reached go too (§ 1), among them the
+          sealing guard's `sync` and `compact` guidance (`NOTES_GUIDANCE`, `lib/store/store-imported.ts`).
 
     - `[ ]` **5.1.b Remove the suites whose subject went**
         - Each test whose subject this phase or an earlier one removed: among them the notes compaction, interleaving,
@@ -468,8 +473,9 @@ caller outside § 1's classes, and no clone of the owner's or `origin` holds a n
           `projectManifest`, orphan classification, the retired-subdirectory reconcile, the materialized-baseline stamp,
           `resolveCurrentWuName`, the tombstone writers, `notesRef` (`commands/user/shared.ts`), and
           `lib/git/user-sync.ts`'s manifest, allowlist, size cap, and secret exclusions (`isAllowedFile`,
-          `MAX_FILE_SIZE`, `isSafeManifestPath`, `serialize`, `deserialize`). What `lib/user-surface-migration.ts`
-          imports stays for the in-repo removal.
+          `MAX_FILE_SIZE`, `isSafeManifestPath`, `serialize`, `deserialize`), and the sealing guard's `save` guidance.
+          What `lib/user-surface-migration.ts` imports stays for the in-repo removal, and so does the guard's
+          `projected-files` guidance, which `arc rename`'s moved workspace move passes.
         - The suites whose subject goes: `unit/save-load.test.ts`, the notes-writer refusal suites
           (`integration/notes-writer-refusal.test.ts`, `e2e/notes-writer-refusal.e2e.test.ts`), and the cases left that
           drive the writers' own seal (`integration/store-imported-seal.test.ts`, `unit/sync.test.ts`,
@@ -496,7 +502,9 @@ caller outside § 1's classes, and no clone of the owner's or `origin` holds a n
   `arc.notesPush` setting, and `origin` holds no notes-era ref.
 
 - _Note:_ A step run by hand with the owner present, after the window has closed and after Task 6.2; no shipped code.
-  Deleting refs is irreversible, so each clone's list is shown to the owner before anything is removed.
+  Deleting refs is irreversible, so each clone's list is shown to the owner before anything is removed. The owner is
+  keeping the moved-aside notes ref (`refs/retired-notes/arc/user/<id>`) until they say it is no longer needed, so
+  6.3.b removes it only on that word.
 
     - `[ ]` **6.3.a List the residue on each clone**
         - By § 5's rules, not its counts: every ref whose tip is a commit made on a notes ref or the sync-state ref (the
@@ -541,7 +549,7 @@ caller outside § 1's classes, and no clone of the owner's or `origin` holds a n
   `arc.notesPush`, and neither the shipped template nor this repository's configuration carries them.
 
 - `[ ]` A search of `packages/arc-framework/src/` finds no read or write of a `refs/notes/` ref or of the sync-state
-        ref.
+  ref.
 
 - `[ ]` The store's default ports and the projection's engine ports take the machine ID from `lib/store/machine-id.ts`,
   and no source reads a legacy machine ID from a checkout-local `.machine-id` or from `.sync-state.json`.
