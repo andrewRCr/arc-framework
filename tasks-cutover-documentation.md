@@ -284,31 +284,31 @@ _Design decisions:_ The rules every rewrite follows are in `notes-cutover-docume
   publishes and fetches it only when a state remote is designated, as the store's push publishes nothing without one
   (`lib/store/ref/push.ts`). The unit and ref-backed e2e cases assert each; the in-repo paragraph and its cases stay.
 
-### `[ ]` **3.R The passages the inventory re-run found — § 1, § 6**
+### `[x]` **3.R The passages the inventory re-run found — § 1, § 6**
 
 - _Goal:_ The eight rewritten passages the segment's inventory re-run found false read true of the code, and a dated
   citation of the removed lane section names the version that holds it (A1).
 
-    - `[ ]` **3.R.a The work-organization strategy**
+    - `[x]` **3.R.a The work-organization strategy**
         - A spawned worktree starts from base or the materialized work unit's or Errand's branch; teardown returns a
           clean checkout on an ARC-created branch to base and leaves a dirty or adopted one for its owner; Ready includes
           unowned work; and an archived Errand's description sits under its quarter without a sequence.
 
-    - `[ ]` **3.R.b The concurrent-work strategy**
+    - `[x]` **3.R.b The concurrent-work strategy**
         - In-place teardown returns a clean primary on an ARC-created branch to base and leaves a dirty primary or an
           adopted branch for its owner.
 
-    - `[ ]` **3.R.c The session-operations strategy**
+    - `[x]` **3.R.c The session-operations strategy**
         - `arc archive` runs before the merge under `archive.cadence: with-integration` and after landing under `manual`.
 
-    - `[ ]` **3.R.d The planning-module strategy**
+    - `[x]` **3.R.d The planning-module strategy**
         - A spawned start plans detached at base and an in-place start on the checkout's current HEAD; activation
           creates the work branch from a detached or base checkout and adopts any other branch.
 
-    - `[ ]` **3.R.e The configurability strategy**
+    - `[x]` **3.R.e The configurability strategy**
         - The session-entry settings list only the per-developer keys the resolver reads.
 
-    - `[ ]` **3.R.f The storage analysis's lane citation**
+    - `[x]` **3.R.f The storage analysis's lane citation**
         - Its citation of § Auto-Merge Lane names the strategy at `c2d3569eb3`, its words unchanged.
 
 ## **Phase 4:** The ADR records
