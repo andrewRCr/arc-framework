@@ -208,23 +208,22 @@ _Design decisions:_ The rules every rewrite follows are in `notes-cutover-docume
   points at.
 
     - `[ ]` **3.4.a Loading and probes**
-        - § Context Loading Model's load list and § Probe pattern's probe commands, with § Remote access boundary
-          rewritten under its heading.
+        - § Context Loading Model loads the projected meta and the task list by cursor; § Probe pattern names the shipped
+          inspection verbs; § Remote access boundary, under its heading, derives candidates from stored records and pulls
+          store state at session-init.
 
     - `[ ]` **3.4.b The meta file and the handoff**
-        - § Meta-File Creation Contract and § Meta-File Timing: the meta is a stored record, and a handoff writes the
-          store rather than a commit. § Orthogonal Ceremony, § Push-Timing Reasoning, § Recovery Procedures, and
-          § Handoff-Interior Toggle Pattern lose the notes push.
-        - `review-fix-release.test.ts` reads § Disposition-Approval Release up to the § Push-Timing Reasoning heading,
-          so both headings stay in that order.
+        - § Meta-File Creation Contract and § Meta-File Timing treat the meta as a stored record that verbs and
+          `arc save` write; `arc handoff write` records the snapshot and `arc sync` publishes it. § Orthogonal Ceremony,
+          § Push-Timing Reasoning, § Recovery Procedures, and § Handoff-Interior Toggle Pattern carry the state-first
+          sync and no notes push; § Disposition-Approval Release still precedes § Push-Timing Reasoning.
 
     - `[ ]` **3.4.c Personal files**
-        - § User Workspace Directory, § SESSION-NOTES, § Working Memory, and § USER-INBOX describe the personal files as
-          the store projects them and session context as a section of the meta.
-        - § Session State Portability keeps its heading and points to `strategy-state-storage.md`; its notes mechanism
-          and load-error recovery go.
-        - `review-fix-release.test.ts`, `pr-lifecycle.test.ts` (the draft-state lock and "never infer merge safety"),
-          and `framework-sync.test.ts` (the method trigger table) read this file: each assertion moves with its text.
+        - § User Workspace Directory, § Working Memory, and § USER-INBOX describe the projected personal records;
+          § SESSION-NOTES, its heading kept for the user template that cites it, describes the meta's
+          `## Session Context`, which `arc archive` clears (`archive-store.ts`).
+        - § Session State Portability points to `strategy-state-storage.md`; § The git notes mechanism and § SESSION-NOTES
+          Load Error Recovery are gone. The pinned assertions hold unchanged.
 
 ### `[ ]` **3.5 The planning-module and team-coordination strategies describe the store — § 1, § 6**
 
