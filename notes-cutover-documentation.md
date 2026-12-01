@@ -609,6 +609,18 @@
 `locus-methodology-contracts.test.ts` forbids the literal `arc locus release` in both strategies to guard Errand exits.
 Both rewrites describe work-unit checkout release without the command literal. The assertion stays.
 
+## Closing read
+
+- **Readers (task 1.3.a):** two independent passes on gpt-6.2-astra at xhigh effort, through the review route, each in
+  its own push-disabled clone at `c2d3569eb3` with the shipped specifications copied in. The brief carried the ADRs,
+  § 1's concepts, § 4's four rules, and the landed tree; not the table, the planning-time verdicts, or the author's view.
+  Their marks and reports are kept in this unit's `runs/` folder in the agents repository.
+- **Reader A:** 692 marks: rule 1, 71; rule 2, 181; rule 3, 431; rule 4, 9. No marks in ADR-010, 034, 041, or the
+  README.
+- **Reader B:** 795 marks: rule 1, 47; rule 2, 235; rule 3, 500; rule 4, 13. No marks in ADR-010, 034, 036, 041, or
+  the README.
+- Both report where a shipped specification and the code differ; § For the Owner takes those § 3 does not state.
+
 ## Build progress
 
 - **Approved for the build (2026-12-01):** Phases 1–5 under deferred review; the building delegated through the agent
