@@ -465,20 +465,20 @@ table settles which record replaces which clause; the notes' § Closing read add
         - The 2026-12-01 amendment adds the in-place start on the checkout's current HEAD and activation's adoption of a
           branch other than base.
 
-### `[ ]` **4.R2 The ADR records the second verification pass found — § 3, § 4**
+### `[x]` **4.R2 The ADR records the second verification pass found — § 3, § 4**
 
 - _Goal:_ ADR-035's fetch points, ADR-042's and ADR-021's inbox start and assignment, and ADR-022's citation of a
   removed rule read true (A6).
 
-    - `[ ]` **4.R2.a ADR-035's fetch points**
+    - `[x]` **4.R2.a ADR-035's fetch points**
         - The amendment names the history retry in the handoff probe and rename, the local resolution of an Errand's
           UID before its verb pulls, and the narrower fetches of a read-only remote and a remote's identity check.
 
-    - `[ ]` **4.R2.b ADR-042 and ADR-021**
+    - `[x]` **4.R2.b ADR-042 and ADR-021**
         - An inbox start's concurrently edited entry or re-ranked reference survives, with the repair ARC names, and an
           item has an owner once assigned.
 
-    - `[ ]` **4.R2.c ADR-022**
+    - `[x]` **4.R2.c ADR-022**
         - Its 2026-12-01 amendment points Decision 8's storage-agnostic rule to the check-doc's Principle 1 as cited.
 
 ## **Phase 5:** The project's own strategies, the citations, and the saves at landing
