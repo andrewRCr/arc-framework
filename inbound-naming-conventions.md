@@ -2,30 +2,6 @@
 
 ## Inbound
 
-### `[ ]` **Lifecycle-ceremony footer markers + `(activation)` init/activate split**
-- _Created:_ `2026-06-24`
-- _Id:_ `e3fb85ac`
-
-- _Routed from:_ USER-INBOX housekeep drain (2026-06-24); captured at `lifecycle-closeout` Task 2.2 (2026-06-23).
-  Enriches the existing "Reconcile the commit-footer meta-category set across method, hook, and test" concern
-  (this WU owns the commit-msg hook + conventions; already subsumes the `(graduation)` capture). Two threads:
-- _Marker legibility (promote / park / resume):_ the footer parenthetical must read without ARC knowledge
-  (DEV-RULES.ARC § Commit and PR surface language). activation / integration / archival / promotion / demotion are
-  legible action-nouns; `(park)` / `(resume)` don't nominalize (`parking` / `resumption` read wrong) and the verbs
-  may yet rename (park → pause — owner unresolved; the cohort doc / closeout spec mis-attribute it to
-  `idiomatic-alignment`, which excludes internal-vocab renaming). So a uniform own-marker-per-ceremony isn't right:
-  `(promotion)` stands alone, but park / resume likely fold to `(maintenance)`. Pairs with the existing
-  `decomposition`-category fork.
-- _`(activation)` init/activate split (carried from rules-restructure's buffer):_ `init-work-unit` creates at
-  State Planning yet shares the single `(activation)` footer with the Planning→Active `activate` transition — same
-  meta-category-reconciliation domain; carries a fork (add a distinct init context, rename `activation`, or
-  clarify its scope — touches `commit-footer.md` both copies, the commit-msg validator's allowed-contexts list,
-  and `init-work-unit.md` commit guidance).
-- _lifecycle-closeout's stance:_ it did the bounded **consistency fix** only — folded promote / park / resume
-  ceremony footers to `(maintenance)` (legible, already hook-accepted) and dropped the orphaned `(graduation)`
-  bullet from `commit-footer.md`. This WU owns the **enhancement**: whether promote earns `(promotion)`, the
-  `decomposition` / `(activation)` forks, and the method + hook + test sync.
-
 ### `[ ]` **Evaluate the meta `Owner` field → `DRI` rename**
 - _Created:_ `2026-06-24`
 - _Id:_ `5ca48309`
