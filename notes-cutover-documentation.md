@@ -612,7 +612,7 @@
   concurrent-work strategies, which holds only for a work branch ARC created; a materialized worktree's start; Ready's
   unowned work; an archived Errand's path; archive timing in the session-operations strategy; the planning module's
   in-place start; a frontline key the session-entry settings never read; and the storage analysis's link to the
-  removed lane section, pinned to `c2d3569eb3`.
+  removed lane section, pinned to `c2d3569eb3` and in task 5.R (A4) to the revision its passage was written against.
 - **Eleven were explained** by the inventory's reasons: the setup workflow's lane option (two) and the Git-hook
   README's ROADMAP and staging passages (two), still-shipped machinery; `analysis-cross-cutting-dependencies.md` § 5,
   pre-existing drift; the strategy index's project rows (three), the project's own section; § Person-to-Person Task
@@ -2066,9 +2066,12 @@ identity may edit. A live draft's citation points at the text's home now: Princi
 
 Each record is archived: open it first with `arc edit <path>`. `workUnitRights` lets the archived work unit's recorded
 owner, `andrew` for each record here, edit a completed record. Condition: `arc edit` opens it. Each replacement links
-the citing words, unchanged, to the check-doc at `c2d3569eb32d2acf857a6b8be6eb9b9a052fed65` with the cited anchor; a
-reference to kept text alone, the Self-Check or Principles 5–14, takes no save, and neither does a reference that
-names only the file, as a document consulted or checked against.
+the citing words, unchanged, to the check-doc as it stood when the citing passage was written (the commit that last
+changed it before the passage's own commit), with the anchor of the heading that holds the cited text there, or without
+one where the citation names the document's direction as a whole. The second link in entry 22 cites an endpoint whose
+session-anchoring clause the check-doc stated only two days after the passage was written; it links the version its
+author read. A reference to kept text alone, the Self-Check or Principles 5–14, takes no save, and neither does a
+reference that names only the file, as a document consulted or checked against.
 
 1. **Record** `notes-concurrent-work-doctrine.md` at `.arc/completed/2026-q2/19_concurrent-work-doctrine/notes-concurrent-work-doctrine.md`
 
@@ -2081,7 +2084,7 @@ names only the file, as a document consulted or checked against.
     **Replacement**
 
     ~~~text
-    not "your WU branch is your personal multi-machine state store." Checked against [`strategy-storage-evolution`](https://github.com/andrewRCr/arc-framework/blob/c2d3569eb32d2acf857a6b8be6eb9b9a052fed65/.arc/reference/strategies/project/strategy-storage-evolution.md#2-records-are-storage-agnostic-the-file-is-the-record-adr-022-amended)
+    not "your WU branch is your personal multi-machine state store." Checked against [`strategy-storage-evolution`](https://github.com/andrewRCr/arc-framework/blob/b3e87f7cb349a99ec55f03c9dafbd3bf3f9e33c2/.arc/reference/strategies/project/strategy-storage-evolution.md#2-records-are-storage-agnostic-markdown-is-a-projection-adr-022)
     ~~~
 
 2. **Record** `spec-concurrent-work-doctrine.md` at `.arc/completed/2026-q2/19_concurrent-work-doctrine/spec-concurrent-work-doctrine.md`
@@ -2095,7 +2098,7 @@ names only the file, as a document consulted or checked against.
     **Replacement**
 
     ~~~text
-      backing store, not the code branch); checked against [`strategy-storage-evolution`](https://github.com/andrewRCr/arc-framework/blob/c2d3569eb32d2acf857a6b8be6eb9b9a052fed65/.arc/reference/strategies/project/strategy-storage-evolution.md#2-records-are-storage-agnostic-the-file-is-the-record-adr-022-amended) Principles 2 & 5. Internal to
+      backing store, not the code branch); checked against [`strategy-storage-evolution`](https://github.com/andrewRCr/arc-framework/blob/b3e87f7cb349a99ec55f03c9dafbd3bf3f9e33c2/.arc/reference/strategies/project/strategy-storage-evolution.md#2-records-are-storage-agnostic-markdown-is-a-projection-adr-022) Principles 2 & 5. Internal to
     ~~~
 
 3. **Record** `tasks-concurrent-work-doctrine.md` at `.arc/completed/2026-q2/19_concurrent-work-doctrine/tasks-concurrent-work-doctrine.md`
@@ -2109,7 +2112,7 @@ names only the file, as a document consulted or checked against.
     **Replacement**
 
     ~~~text
-              checked against [`strategy-storage-evolution`](https://github.com/andrewRCr/arc-framework/blob/c2d3569eb32d2acf857a6b8be6eb9b9a052fed65/.arc/reference/strategies/project/strategy-storage-evolution.md#2-records-are-storage-agnostic-the-file-is-the-record-adr-022-amended) Principles 2 & 5. Internal to the ADR.
+              checked against [`strategy-storage-evolution`](https://github.com/andrewRCr/arc-framework/blob/b3e87f7cb349a99ec55f03c9dafbd3bf3f9e33c2/.arc/reference/strategies/project/strategy-storage-evolution.md#2-records-are-storage-agnostic-markdown-is-a-projection-adr-022) Principles 2 & 5. Internal to the ADR.
     ~~~
 
 4. **Record** `tasks-lifecycle-transition-core.md` at `.arc/completed/2026-q2/25_lifecycle-transition-core/tasks-lifecycle-transition-core.md`
@@ -2123,7 +2126,7 @@ names only the file, as a document consulted or checked against.
     **Replacement**
 
     ~~~text
-      `operational-state-docs` § Dependency-edge lifecycle + [`strategy-storage-evolution`](https://github.com/andrewRCr/arc-framework/blob/c2d3569eb32d2acf857a6b8be6eb9b9a052fed65/.arc/reference/strategies/project/strategy-storage-evolution.md#2-records-are-storage-agnostic-the-file-is-the-record-adr-022-amended)): the gate is the single
+      `operational-state-docs` § Dependency-edge lifecycle + [`strategy-storage-evolution`](https://github.com/andrewRCr/arc-framework/blob/13456a8fd35dab657362a1045469f4b52b81aa66/.arc/reference/strategies/project/strategy-storage-evolution.md#2-records-are-storage-agnostic-markdown-is-a-projection-adr-022)): the gate is the single
     ~~~
 
 5. **Record** `spec-errand-lattice.md` at `.arc/completed/2026-q2/29_errand-lattice/spec-errand-lattice.md`
@@ -2139,7 +2142,7 @@ names only the file, as a document consulted or checked against.
 
     ~~~text
     (`awaiting-merge` / `merged-cleanup` / `materializable`) → live PR read (read-side external state — [storage-evolution
-    Principle 4](https://github.com/andrewRCr/arc-framework/blob/c2d3569eb32d2acf857a6b8be6eb9b9a052fed65/.arc/reference/strategies/project/strategy-storage-evolution.md#4-external-tool-integration-stays-read-side-or-pipeline-only), not identity). This **generalizes** the already-notes-synced originating-entry mechanism: every errand
+    Principle 4](https://github.com/andrewRCr/arc-framework/blob/13456a8fd35dab657362a1045469f4b52b81aa66/.arc/reference/strategies/project/strategy-storage-evolution.md#4-external-tool-integration-stays-read-side-or-pipeline-only), not identity). This **generalizes** the already-notes-synced originating-entry mechanism: every errand
     ~~~
 
     **Passage**
@@ -2151,7 +2154,7 @@ names only the file, as a document consulted or checked against.
     **Replacement**
 
     ~~~text
-      creation across machines **union-merges** and a same-slug collision **rejects** ([storage-evolution Principle 3](https://github.com/andrewRCr/arc-framework/blob/c2d3569eb32d2acf857a6b8be6eb9b9a052fed65/.arc/reference/strategies/project/strategy-storage-evolution.md#3-mutating-state-uses-version-checked-writes) —
+      creation across machines **union-merges** and a same-slug collision **rejects** ([storage-evolution Principle 3](https://github.com/andrewRCr/arc-framework/blob/13456a8fd35dab657362a1045469f4b52b81aa66/.arc/reference/strategies/project/strategy-storage-evolution.md#3-mutating-state-uses-version-checked-writes) —
     ~~~
 
     **Passage**
@@ -2163,7 +2166,7 @@ names only the file, as a document consulted or checked against.
     **Replacement**
 
     ~~~text
-    - **[`strategy-storage-evolution`](https://github.com/andrewRCr/arc-framework/blob/c2d3569eb32d2acf857a6b8be6eb9b9a052fed65/.arc/reference/strategies/project/strategy-storage-evolution.md#forward-compat-principles) / `arc-backend`.** The record is designed storage-agnostic ([P2](https://github.com/andrewRCr/arc-framework/blob/c2d3569eb32d2acf857a6b8be6eb9b9a052fed65/.arc/reference/strategies/project/strategy-storage-evolution.md#2-records-are-storage-agnostic-the-file-is-the-record-adr-022-amended)): records-only,
+    - **[`strategy-storage-evolution`](https://github.com/andrewRCr/arc-framework/blob/13456a8fd35dab657362a1045469f4b52b81aa66/.arc/reference/strategies/project/strategy-storage-evolution.md#forward-compat-principles) / `arc-backend`.** The record is designed storage-agnostic ([P2](https://github.com/andrewRCr/arc-framework/blob/13456a8fd35dab657362a1045469f4b52b81aa66/.arc/reference/strategies/project/strategy-storage-evolution.md#2-records-are-storage-agnostic-markdown-is-a-projection-adr-022)): records-only,
     ~~~
 
     **Passage**
@@ -2175,7 +2178,7 @@ names only the file, as a document consulted or checked against.
     **Replacement**
 
     ~~~text
-      [P3](https://github.com/andrewRCr/arc-framework/blob/c2d3569eb32d2acf857a6b8be6eb9b9a052fed65/.arc/reference/strategies/project/strategy-storage-evolution.md#3-mutating-state-uses-version-checked-writes) version-checked-write form; merge-status-via-live-PR-read is [P4](https://github.com/andrewRCr/arc-framework/blob/c2d3569eb32d2acf857a6b8be6eb9b9a052fed65/.arc/reference/strategies/project/strategy-storage-evolution.md#4-external-tool-integration-stays-read-side-or-pipeline-only) (read-side external state); retiring
+      [P3](https://github.com/andrewRCr/arc-framework/blob/13456a8fd35dab657362a1045469f4b52b81aa66/.arc/reference/strategies/project/strategy-storage-evolution.md#3-mutating-state-uses-version-checked-writes) version-checked-write form; merge-status-via-live-PR-read is [P4](https://github.com/andrewRCr/arc-framework/blob/13456a8fd35dab657362a1045469f4b52b81aa66/.arc/reference/strategies/project/strategy-storage-evolution.md#4-external-tool-integration-stays-read-side-or-pipeline-only) (read-side external state); retiring
     ~~~
 
 6. **Record** `notes-partial-push-marker.md` at `.arc/completed/2026-q2/35_partial-push-marker/notes-partial-push-marker.md`
@@ -2189,7 +2192,7 @@ names only the file, as a document consulted or checked against.
     **Replacement**
 
     ~~~text
-    per [`strategy-storage-evolution`](https://github.com/andrewRCr/arc-framework/blob/c2d3569eb32d2acf857a6b8be6eb9b9a052fed65/.arc/reference/strategies/project/strategy-storage-evolution.md#forward-compat-principles) (Principles 2, 3, 5):
+    per [`strategy-storage-evolution`](https://github.com/andrewRCr/arc-framework/blob/13456a8fd35dab657362a1045469f4b52b81aa66/.arc/reference/strategies/project/strategy-storage-evolution.md#forward-compat-principles) (Principles 2, 3, 5):
     ~~~
 
 7. **Record** `spec-stale-state-detect-and-pull.md` at `.arc/completed/2026-q2/36_stale-state-detect-and-pull/spec-stale-state-detect-and-pull.md`
@@ -2203,7 +2206,7 @@ names only the file, as a document consulted or checked against.
     **Replacement**
 
     ~~~text
-    - **Forward-compat (`arc-backend` / [storage-evolution](https://github.com/andrewRCr/arc-framework/blob/c2d3569eb32d2acf857a6b8be6eb9b9a052fed65/.arc/reference/strategies/project/strategy-storage-evolution.md#forward-compat-principles)).** The design is read-side and projection-aware:
+    - **Forward-compat (`arc-backend` / [storage-evolution](https://github.com/andrewRCr/arc-framework/blob/13456a8fd35dab657362a1045469f4b52b81aa66/.arc/reference/strategies/project/strategy-storage-evolution.md#forward-compat-principles)).** The design is read-side and projection-aware:
     ~~~
 
 8. **Record** `spec-notes-fetch-refspec-hardening.md` at `.arc/completed/2026-q3/03_notes-fetch-refspec-hardening/spec-notes-fetch-refspec-hardening.md`
@@ -2217,7 +2220,7 @@ names only the file, as a document consulted or checked against.
     **Replacement**
 
     ~~~text
-      path aligns with [`strategy-storage-evolution`](https://github.com/andrewRCr/arc-framework/blob/c2d3569eb32d2acf857a6b8be6eb9b9a052fed65/.arc/reference/strategies/project/strategy-storage-evolution.md#3-mutating-state-uses-version-checked-writes) Principle 3 (version-checked writes, never blind-overwrite) — the
+      path aligns with [`strategy-storage-evolution`](https://github.com/andrewRCr/arc-framework/blob/eefabd310dc4420950c8d5585f60582102ea2002/.arc/reference/strategies/project/strategy-storage-evolution.md#3-mutating-state-uses-version-checked-writes) Principle 3 (version-checked writes, never blind-overwrite) — the
     ~~~
 
 9. **Record** `spec-user-notes-retention.md` at `.arc/completed/2026-q3/04_user-notes-retention/spec-user-notes-retention.md`
@@ -2231,7 +2234,7 @@ names only the file, as a document consulted or checked against.
     **Replacement**
 
     ~~~text
-    - **Forward-compat ([storage evolution](https://github.com/andrewRCr/arc-framework/blob/c2d3569eb32d2acf857a6b8be6eb9b9a052fed65/.arc/reference/strategies/project/strategy-storage-evolution.md#3-mutating-state-uses-version-checked-writes)).** Version-checked writes are Phase B's spine — the interim work
+    - **Forward-compat ([storage evolution](https://github.com/andrewRCr/arc-framework/blob/eefabd310dc4420950c8d5585f60582102ea2002/.arc/reference/strategies/project/strategy-storage-evolution.md#3-mutating-state-uses-version-checked-writes)).** Version-checked writes are Phase B's spine — the interim work
     ~~~
 
 10. **Record** `spec-notes-export-replay-ordering.md` at `.arc/completed/2026-q3/11_notes-export-replay-ordering/spec-notes-export-replay-ordering.md`
@@ -2245,7 +2248,7 @@ names only the file, as a document consulted or checked against.
     **Replacement**
 
     ~~~text
-    The design aligns with [`strategy-storage-evolution.md`](https://github.com/andrewRCr/arc-framework/blob/c2d3569eb32d2acf857a6b8be6eb9b9a052fed65/.arc/reference/strategies/project/strategy-storage-evolution.md#3-mutating-state-uses-version-checked-writes): it preserves version-checked mutation, adds no storage axis,
+    The design aligns with [`strategy-storage-evolution.md`](https://github.com/andrewRCr/arc-framework/blob/eefabd310dc4420950c8d5585f60582102ea2002/.arc/reference/strategies/project/strategy-storage-evolution.md#forward-compat-principles): it preserves version-checked mutation, adds no storage axis,
     ~~~
 
 11. **Record** `notes-worktree-teardown-decoupling.md` at `.arc/completed/2026-q3/14_worktree-teardown-decoupling/notes-worktree-teardown-decoupling.md`
@@ -2259,7 +2262,7 @@ names only the file, as a document consulted or checked against.
     **Replacement**
 
     ~~~text
-      the [storage-evolution](https://github.com/andrewRCr/arc-framework/blob/c2d3569eb32d2acf857a6b8be6eb9b9a052fed65/.arc/reference/strategies/project/strategy-storage-evolution.md#the-projection) target: records can later materialize from a separate git backing store without changing how a
+      the [storage-evolution](https://github.com/andrewRCr/arc-framework/blob/eefabd310dc4420950c8d5585f60582102ea2002/.arc/reference/strategies/project/strategy-storage-evolution.md#the-storage-model) target: records can later materialize from a separate git backing store without changing how a
     ~~~
 
 12. **Record** `notes-finalize-parallelism.md` at `.arc/completed/2026-q3/18_finalize-parallelism/notes-finalize-parallelism.md`
@@ -2273,7 +2276,7 @@ names only the file, as a document consulted or checked against.
     **Replacement**
 
     ~~~text
-      notes-sync** — git notes are the interim bridge to `arc-backend` ([`strategy-storage-evolution`](https://github.com/andrewRCr/arc-framework/blob/c2d3569eb32d2acf857a6b8be6eb9b9a052fed65/.arc/reference/strategies/project/strategy-storage-evolution.md#the-storage-model), `draft-arc-backend`,
+      notes-sync** — git notes are the interim bridge to `arc-backend` ([`strategy-storage-evolution`](https://github.com/andrewRCr/arc-framework/blob/eefabd310dc4420950c8d5585f60582102ea2002/.arc/reference/strategies/project/strategy-storage-evolution.md#relationship-to-other-documents), `draft-arc-backend`,
     ~~~
 
 13. **Record** `spec-finalize-parallelism.md` at `.arc/completed/2026-q3/18_finalize-parallelism/spec-finalize-parallelism.md`
@@ -2287,7 +2290,7 @@ names only the file, as a document consulted or checked against.
     **Replacement**
 
     ~~~text
-    workaround: it is the near-term instance of the storage abstraction that [`strategy-storage-evolution.md`](https://github.com/andrewRCr/arc-framework/blob/c2d3569eb32d2acf857a6b8be6eb9b9a052fed65/.arc/reference/strategies/project/strategy-storage-evolution.md#the-storage-model) and
+    workaround: it is the near-term instance of the storage abstraction that [`strategy-storage-evolution.md`](https://github.com/andrewRCr/arc-framework/blob/eefabd310dc4420950c8d5585f60582102ea2002/.arc/reference/strategies/project/strategy-storage-evolution.md#1-treat-arc-storage-as-an-abstraction) and
     ~~~
 
 14. **Record** `report-coupling-blast-radius-audit.md` at `.arc/completed/2026-q3/20_coupling-blast-radius-audit/report-coupling-blast-radius-audit.md`
@@ -2301,7 +2304,7 @@ names only the file, as a document consulted or checked against.
     **Replacement**
 
     ~~~text
-    | <a id="class-arc-root"></a>`arc-root` | 1 | `abstract` | 388 | 2934 | 200 | 117 | 20 | 5 | 40 | 6 | arc-backend: [strategy-storage-evolution.md#Forward-Compat Principles § 1](https://github.com/andrewRCr/arc-framework/blob/c2d3569eb32d2acf857a6b8be6eb9b9a052fed65/.arc/reference/strategies/project/strategy-storage-evolution.md#1-treat-arc-storage-as-an-abstraction); roster=planned; snapshot=2026-07-18 |
+    | <a id="class-arc-root"></a>`arc-root` | 1 | `abstract` | 388 | 2934 | 200 | 117 | 20 | 5 | 40 | 6 | arc-backend: [strategy-storage-evolution.md#Forward-Compat Principles § 1](https://github.com/andrewRCr/arc-framework/blob/f28ffd2fc5052f9a38e3cea46c257847f0e1139f/.arc/reference/strategies/project/strategy-storage-evolution.md#1-treat-arc-storage-as-an-abstraction); roster=planned; snapshot=2026-07-18 |
     ~~~
 
     **Passage**
@@ -2313,7 +2316,7 @@ names only the file, as a document consulted or checked against.
     **Replacement**
 
     ~~~text
-    | <a id="class-tracked-planning-git-operations"></a>`tracked-planning-git-operations` | 32 | `change-with-mover` | 4 | 5 | 0 | 2 | 1 | 0 | 1 | 0 | cli-substrate-adoption: [strategy-storage-evolution.md#Forward-Compat Principles § 1](https://github.com/andrewRCr/arc-framework/blob/c2d3569eb32d2acf857a6b8be6eb9b9a052fed65/.arc/reference/strategies/project/strategy-storage-evolution.md#1-treat-arc-storage-as-an-abstraction); roster=planned; snapshot=2026-07-18 |
+    | <a id="class-tracked-planning-git-operations"></a>`tracked-planning-git-operations` | 32 | `change-with-mover` | 4 | 5 | 0 | 2 | 1 | 0 | 1 | 0 | cli-substrate-adoption: [strategy-storage-evolution.md#Forward-Compat Principles § 1](https://github.com/andrewRCr/arc-framework/blob/f28ffd2fc5052f9a38e3cea46c257847f0e1139f/.arc/reference/strategies/project/strategy-storage-evolution.md#1-treat-arc-storage-as-an-abstraction); roster=planned; snapshot=2026-07-18 |
     ~~~
 
 15. **Record** `spec-coupling-blast-radius-audit.md` at `.arc/completed/2026-q3/20_coupling-blast-radius-audit/spec-coupling-blast-radius-audit.md`
@@ -2327,7 +2330,7 @@ names only the file, as a document consulted or checked against.
     **Replacement**
 
     ~~~text
-       forward from the recorded target shapes — the three evolution strategies ([`strategy-storage-evolution.md`](https://github.com/andrewRCr/arc-framework/blob/c2d3569eb32d2acf857a6b8be6eb9b9a052fed65/.arc/reference/strategies/project/strategy-storage-evolution.md#the-storage-model),
+       forward from the recorded target shapes — the three evolution strategies ([`strategy-storage-evolution.md`](https://github.com/andrewRCr/arc-framework/blob/f28ffd2fc5052f9a38e3cea46c257847f0e1139f/.arc/reference/strategies/project/strategy-storage-evolution.md),
     ~~~
 
 16. **Record** `tasks-coupling-blast-radius-audit.md` at `.arc/completed/2026-q3/20_coupling-blast-radius-audit/tasks-coupling-blast-radius-audit.md`
@@ -2341,7 +2344,7 @@ names only the file, as a document consulted or checked against.
     **Replacement**
 
     ~~~text
-    - **Additional Context:** [`strategy-storage-evolution.md` §§ The Storage Model](https://github.com/andrewRCr/arc-framework/blob/c2d3569eb32d2acf857a6b8be6eb9b9a052fed65/.arc/reference/strategies/project/strategy-storage-evolution.md#the-storage-model) and Forward-Compat Principles;
+    - **Additional Context:** [`strategy-storage-evolution.md` §§ The Storage Model](https://github.com/andrewRCr/arc-framework/blob/f28ffd2fc5052f9a38e3cea46c257847f0e1139f/.arc/reference/strategies/project/strategy-storage-evolution.md#the-storage-model) and Forward-Compat Principles;
     ~~~
 
 17. **Record** `notes-decomposition-hardening.md` at `.arc/completed/2026-q3/38_decomposition-hardening/notes-decomposition-hardening.md`
@@ -2355,7 +2358,7 @@ names only the file, as a document consulted or checked against.
     **Replacement**
 
     ~~~text
-    - **Storage-evolution** ([`strategy-storage-evolution.md`](https://github.com/andrewRCr/arc-framework/blob/c2d3569eb32d2acf857a6b8be6eb9b9a052fed65/.arc/reference/strategies/project/strategy-storage-evolution.md#forward-compat-principles)) — resolve inventories against the WU-record _abstraction_
+    - **Storage-evolution** ([`strategy-storage-evolution.md`](https://github.com/andrewRCr/arc-framework/blob/6ec81a0c76dcdf9df8af308228841c17e171b681/.arc/reference/strategies/project/strategy-storage-evolution.md#forward-compat-principles)) — resolve inventories against the WU-record _abstraction_
     ~~~
 
 18. **Record** `spec-decomposition-hardening.md` at `.arc/completed/2026-q3/38_decomposition-hardening/spec-decomposition-hardening.md`
@@ -2369,7 +2372,7 @@ names only the file, as a document consulted or checked against.
     **Replacement**
 
     ~~~text
-    This satisfies the [storage check-doc](https://github.com/andrewRCr/arc-framework/blob/c2d3569eb32d2acf857a6b8be6eb9b9a052fed65/.arc/reference/strategies/project/strategy-storage-evolution.md#1-treat-arc-storage-as-an-abstraction) directly: the transform resolves against the WU-record abstraction, not a
+    This satisfies the [storage check-doc](https://github.com/andrewRCr/arc-framework/blob/6ec81a0c76dcdf9df8af308228841c17e171b681/.arc/reference/strategies/project/strategy-storage-evolution.md#1-treat-arc-storage-as-an-abstraction) directly: the transform resolves against the WU-record abstraction, not a
     ~~~
 
     **Passage**
@@ -2381,7 +2384,7 @@ names only the file, as a document consulted or checked against.
     **Replacement**
 
     ~~~text
-    query ([storage check-doc Principle 2](https://github.com/andrewRCr/arc-framework/blob/c2d3569eb32d2acf857a6b8be6eb9b9a052fed65/.arc/reference/strategies/project/strategy-storage-evolution.md#2-records-are-storage-agnostic-the-file-is-the-record-adr-022-amended)); consumers never receive or infer a receipt path. Evidence on an arbitrary
+    query ([storage check-doc Principle 2](https://github.com/andrewRCr/arc-framework/blob/6ec81a0c76dcdf9df8af308228841c17e171b681/.arc/reference/strategies/project/strategy-storage-evolution.md#2-records-are-storage-agnostic-markdown-is-a-projection-adr-022)); consumers never receive or infer a receipt path. Evidence on an arbitrary
     ~~~
 
     **Passage**
@@ -2393,7 +2396,7 @@ names only the file, as a document consulted or checked against.
     **Replacement**
 
     ~~~text
-    applied at sync. The same receipt and mapping carry over — no lock-in ([storage check-doc Principle 3](https://github.com/andrewRCr/arc-framework/blob/c2d3569eb32d2acf857a6b8be6eb9b9a052fed65/.arc/reference/strategies/project/strategy-storage-evolution.md#3-mutating-state-uses-version-checked-writes)).
+    applied at sync. The same receipt and mapping carry over — no lock-in ([storage check-doc Principle 3](https://github.com/andrewRCr/arc-framework/blob/6ec81a0c76dcdf9df8af308228841c17e171b681/.arc/reference/strategies/project/strategy-storage-evolution.md#3-mutating-state-uses-version-checked-writes)).
     ~~~
 
 19. **Record** `notes-judgment-authority-model.md` at `.arc/completed/2026-q3/40_judgment-authority-model/notes-judgment-authority-model.md`
@@ -2407,7 +2410,7 @@ names only the file, as a document consulted or checked against.
     **Replacement**
 
     ~~~text
-    | [`strategy-storage-evolution`](https://github.com/andrewRCr/arc-framework/blob/c2d3569eb32d2acf857a6b8be6eb9b9a052fed65/.arc/reference/strategies/project/strategy-storage-evolution.md#forward-compat-principles)            | 1 | 8 | any write to shared or materialized state carries the version it read — no mutation path blind-overwrites (N)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | treat `.arc/` storage as an abstraction (3); records are storage-agnostic (4); external integration stays read-side (4); WU identity stays decoupled from branch identity (4); workflow logic stays mode-agnostic (3); one storage knob (4); avoid axis explosion (3); the store is complete without a service (4)                                                                                    |
+    | [`strategy-storage-evolution`](https://github.com/andrewRCr/arc-framework/blob/bc1a14106a1832bb5a4f57734a1831336b3b5404/.arc/reference/strategies/project/strategy-storage-evolution.md#forward-compat-principles)            | 1 | 8 | any write to shared or materialized state carries the version it read — no mutation path blind-overwrites (N)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | treat `.arc/` storage as an abstraction (3); records are storage-agnostic (4); external integration stays read-side (4); WU identity stays decoupled from branch identity (4); workflow logic stays mode-agnostic (3); one storage knob (4); avoid axis explosion (3); the store is complete without a service (4)                                                                                    |
     ~~~
 
 20. **Record** `tasks-delivery-stack-topology.md` at `.arc/completed/2026-q3/55_delivery-stack-topology/tasks-delivery-stack-topology.md`
@@ -2421,7 +2424,7 @@ names only the file, as a document consulted or checked against.
     **Replacement**
 
     ~~~text
-    - **Additional Context:** [`strategy-storage-evolution.md` § Treat `.arc/` storage as an abstraction](https://github.com/andrewRCr/arc-framework/blob/c2d3569eb32d2acf857a6b8be6eb9b9a052fed65/.arc/reference/strategies/project/strategy-storage-evolution.md#1-treat-arc-storage-as-an-abstraction);
+    - **Additional Context:** [`strategy-storage-evolution.md` § Treat `.arc/` storage as an abstraction](https://github.com/andrewRCr/arc-framework/blob/bc1a14106a1832bb5a4f57734a1831336b3b5404/.arc/reference/strategies/project/strategy-storage-evolution.md#1-treat-arc-storage-as-an-abstraction);
     ~~~
 
 21. **Record** `tasks-integration-boundary-accuracy.md` at `.arc/completed/2026-q3/56_integration-boundary-accuracy/tasks-integration-boundary-accuracy.md`
@@ -2435,7 +2438,7 @@ names only the file, as a document consulted or checked against.
     **Replacement**
 
     ~~~text
-        - Forward-compat ([`strategy-storage-evolution.md`](https://github.com/andrewRCr/arc-framework/blob/c2d3569eb32d2acf857a6b8be6eb9b9a052fed65/.arc/reference/strategies/project/strategy-storage-evolution.md#forward-compat-principles) Principles 1–2): the classifier is a pure path function
+        - Forward-compat ([`strategy-storage-evolution.md`](https://github.com/andrewRCr/arc-framework/blob/bc1a14106a1832bb5a4f57734a1831336b3b5404/.arc/reference/strategies/project/strategy-storage-evolution.md#forward-compat-principles) Principles 1–2): the classifier is a pure path function
     ~~~
 
 22. **Record** `spec-delivery-native-stack-composition.md` at `.arc/completed/2026-q3/58_delivery-native-stack-composition/spec-delivery-native-stack-composition.md`
@@ -2449,7 +2452,7 @@ names only the file, as a document consulted or checked against.
     **Replacement**
 
     ~~~text
-    - **D8.8 Canonical review-applicability authority — amended 2026-08-23 after the [storage-evolution check](https://github.com/andrewRCr/arc-framework/blob/c2d3569eb32d2acf857a6b8be6eb9b9a052fed65/.arc/reference/strategies/project/strategy-storage-evolution.md#the-line-tracked-vs-stored) exposed
+    - **D8.8 Canonical review-applicability authority — amended 2026-08-23 after the [storage-evolution check](https://github.com/andrewRCr/arc-framework/blob/3e405898ff5f167bfdead99728fb9faeb4603bf3/.arc/reference/strategies/project/strategy-storage-evolution.md#the-line-tracked-vs-materialized) exposed
     ~~~
 
     **Passage**
@@ -2461,7 +2464,7 @@ names only the file, as a document consulted or checked against.
     **Replacement**
 
     ~~~text
-    durable bakes the tracked-tier shape in. Under the [storage-evolution endpoint](https://github.com/andrewRCr/arc-framework/blob/c2d3569eb32d2acf857a6b8be6eb9b9a052fed65/.arc/reference/strategies/project/strategy-storage-evolution.md#the-line-tracked-vs-stored) — operational state materializes
+    durable bakes the tracked-tier shape in. Under the [storage-evolution endpoint](https://github.com/andrewRCr/arc-framework/blob/bc1a14106a1832bb5a4f57734a1831336b3b5404/.arc/reference/strategies/project/strategy-storage-evolution.md) — operational state materializes
     ~~~
 
 23. **Record** `notes-evidence-applicability.md` at `.arc/completed/2026-q3/61_evidence-applicability/notes-evidence-applicability.md`
@@ -2475,7 +2478,7 @@ names only the file, as a document consulted or checked against.
     **Replacement**
 
     ~~~text
-      branch should not carry a project-level `ROADMAP` diff at all; `operational-state-docs` and the [storage evolution](https://github.com/andrewRCr/arc-framework/blob/c2d3569eb32d2acf857a6b8be6eb9b9a052fed65/.arc/reference/strategies/project/strategy-storage-evolution.md#the-line-tracked-vs-stored)
+      branch should not carry a project-level `ROADMAP` diff at all; `operational-state-docs` and the [storage evolution](https://github.com/andrewRCr/arc-framework/blob/3e405898ff5f167bfdead99728fb9faeb4603bf3/.arc/reference/strategies/project/strategy-storage-evolution.md#the-line-tracked-vs-materialized)
     ~~~
 
     **Passage**
@@ -2487,7 +2490,7 @@ names only the file, as a document consulted or checked against.
     **Replacement**
 
     ~~~text
-    state moved, satisfying [storage evolution's version-checked-write rule](https://github.com/andrewRCr/arc-framework/blob/c2d3569eb32d2acf857a6b8be6eb9b9a052fed65/.arc/reference/strategies/project/strategy-storage-evolution.md#3-mutating-state-uses-version-checked-writes) without a new record or lock.
+    state moved, satisfying [storage evolution's version-checked-write rule](https://github.com/andrewRCr/arc-framework/blob/3e405898ff5f167bfdead99728fb9faeb4603bf3/.arc/reference/strategies/project/strategy-storage-evolution.md#3-mutating-state-uses-version-checked-writes) without a new record or lock.
     ~~~
 
 24. **Record** `notes-concurrent-integration-characterization.md` at `.arc/completed/2026-q3/62_concurrent-integration-characterization/notes-concurrent-integration-characterization.md`
@@ -2501,7 +2504,7 @@ names only the file, as a document consulted or checked against.
     **Replacement**
 
     ~~~text
-    | Superseded authority never retired               | [storage-evolution](https://github.com/andrewRCr/arc-framework/blob/c2d3569eb32d2acf857a6b8be6eb9b9a052fed65/.arc/reference/strategies/project/strategy-storage-evolution.md#3-mutating-state-uses-version-checked-writes)                                            | record lifecycle, and version-checked writes over records nothing retires                                              |
+    | Superseded authority never retired               | [storage-evolution](https://github.com/andrewRCr/arc-framework/blob/3e405898ff5f167bfdead99728fb9faeb4603bf3/.arc/reference/strategies/project/strategy-storage-evolution.md#3-mutating-state-uses-version-checked-writes)                                            | record lifecycle, and version-checked writes over records nothing retires                                              |
     ~~~
 
 25. **Record** `spec-decompose-conservation-coverage.md` at `.arc/completed/2026-q3/66_decompose-conservation-coverage/spec-decompose-conservation-coverage.md`
@@ -2515,7 +2518,7 @@ names only the file, as a document consulted or checked against.
     **Replacement**
 
     ~~~text
-      [`strategy-storage-evolution.md`](https://github.com/andrewRCr/arc-framework/blob/c2d3569eb32d2acf857a6b8be6eb9b9a052fed65/.arc/reference/strategies/project/strategy-storage-evolution.md#forward-compat-principles): logical artifact membership and dependency facts are independent of a code
+      [`strategy-storage-evolution.md`](https://github.com/andrewRCr/arc-framework/blob/3e405898ff5f167bfdead99728fb9faeb4603bf3/.arc/reference/strategies/project/strategy-storage-evolution.md#forward-compat-principles): logical artifact membership and dependency facts are independent of a code
     ~~~
 
 26. **Record** `notes-review-signal-convergence.md` at `.arc/completed/2026-q3/67_review-signal-convergence/notes-review-signal-convergence.md`
@@ -2529,7 +2532,7 @@ names only the file, as a document consulted or checked against.
     **Replacement**
 
     ~~~text
-    no new technology or backend is introduced. [Storage-evolution principles](https://github.com/andrewRCr/arc-framework/blob/c2d3569eb32d2acf857a6b8be6eb9b9a052fed65/.arc/reference/strategies/project/strategy-storage-evolution.md#3-mutating-state-uses-version-checked-writes) for injectable, version-checked records and
+    no new technology or backend is introduced. [Storage-evolution principles](https://github.com/andrewRCr/arc-framework/blob/3e405898ff5f167bfdead99728fb9faeb4603bf3/.arc/reference/strategies/project/strategy-storage-evolution.md#forward-compat-principles) for injectable, version-checked records and
     ~~~
 
 27. **Record** `spec-schema-introspection-layer.md` at `.arc/completed/2026-q4/09_schema-introspection-layer/spec-schema-introspection-layer.md`
@@ -2543,7 +2546,7 @@ names only the file, as a document consulted or checked against.
     **Replacement**
 
     ~~~text
-    - **Storage class:** derived and never stored. Under [`strategy-storage-evolution`'s tracked-versus-stored line](https://github.com/andrewRCr/arc-framework/blob/c2d3569eb32d2acf857a6b8be6eb9b9a052fed65/.arc/reference/strategies/project/strategy-storage-evolution.md#the-line-tracked-vs-stored) they sit
+    - **Storage class:** derived and never stored. Under [`strategy-storage-evolution`'s tracked-versus-stored line](https://github.com/andrewRCr/arc-framework/blob/5245b71ef31a032e8171fb6fe6c9c53b29501981/.arc/reference/strategies/project/strategy-storage-evolution.md#the-line-tracked-vs-stored) they sit
     ~~~
 
     **Passage**
@@ -2555,7 +2558,7 @@ names only the file, as a document consulted or checked against.
     **Replacement**
 
     ~~~text
-          [`strategy-storage-evolution`](https://github.com/andrewRCr/arc-framework/blob/c2d3569eb32d2acf857a6b8be6eb9b9a052fed65/.arc/reference/strategies/project/strategy-storage-evolution.md#the-contract-settled) sets provisioning to write exclude entries once per clone. The entry is the root
+          [`strategy-storage-evolution`](https://github.com/andrewRCr/arc-framework/blob/5245b71ef31a032e8171fb6fe6c9c53b29501981/.arc/reference/strategies/project/strategy-storage-evolution.md#the-contract-settled) sets provisioning to write exclude entries once per clone. The entry is the root
     ~~~
 
 28. **Record** `spec-inbound-routing-method.md` at `.arc/completed/2026-q4/10_inbound-routing-method/spec-inbound-routing-method.md`
@@ -2569,7 +2572,7 @@ names only the file, as a document consulted or checked against.
     **Replacement**
 
     ~~~text
-      through Git is the anti-pattern [`strategy-storage-evolution.md`](https://github.com/andrewRCr/arc-framework/blob/c2d3569eb32d2acf857a6b8be6eb9b9a052fed65/.arc/reference/strategies/project/strategy-storage-evolution.md#1-treat-arc-storage-as-an-abstraction) Principle 1 names, and a ref-shaped field would change
+      through Git is the anti-pattern [`strategy-storage-evolution.md`](https://github.com/andrewRCr/arc-framework/blob/5245b71ef31a032e8171fb6fe6c9c53b29501981/.arc/reference/strategies/project/strategy-storage-evolution.md#1-treat-arc-storage-as-an-abstraction) Principle 1 names, and a ref-shaped field would change
     ~~~
 
 29. **Record** `spec-retire-extension-points.md` at `.arc/completed/2026-q4/13_retire-extension-points/spec-retire-extension-points.md`
@@ -2583,7 +2586,7 @@ names only the file, as a document consulted or checked against.
     **Replacement**
 
     ~~~text
-    Update the project-machinery inventory in [`strategy-storage-evolution.md`](https://github.com/andrewRCr/arc-framework/blob/c2d3569eb32d2acf857a6b8be6eb9b9a052fed65/.arc/reference/strategies/project/strategy-storage-evolution.md#the-line-tracked-vs-stored), the surviving machinery description
+    Update the project-machinery inventory in [`strategy-storage-evolution.md`](https://github.com/andrewRCr/arc-framework/blob/5245b71ef31a032e8171fb6fe6c9c53b29501981/.arc/reference/strategies/project/strategy-storage-evolution.md#the-line-tracked-vs-stored), the surviving machinery description
     ~~~
 
 30. **Record** `spec-adr-accept-timing.md` at `.arc/completed/2026-q4/30_adr-accept-timing/spec-adr-accept-timing.md`
@@ -2597,7 +2600,7 @@ names only the file, as a document consulted or checked against.
     **Replacement**
 
     ~~~text
-    - **Storage.** [`strategy-storage-evolution.md` § The line](https://github.com/andrewRCr/arc-framework/blob/c2d3569eb32d2acf857a6b8be6eb9b9a052fed65/.arc/reference/strategies/project/strategy-storage-evolution.md#the-line-tracked-vs-stored) keeps ADRs tracked after the cutover as constitutional
+    - **Storage.** [`strategy-storage-evolution.md` § The line](https://github.com/andrewRCr/arc-framework/blob/58d4304eec07e054c62366e94e81667f8617502a/.arc/reference/strategies/project/strategy-storage-evolution.md#the-line-tracked-vs-stored) keeps ADRs tracked after the cutover as constitutional
     ~~~
 
 31. **Record** `notes-cli-test-hardening.md` at `.arc/completed/2026-q3/16_cli-test-hardening/notes-cli-test-hardening.md`
@@ -2611,7 +2614,7 @@ names only the file, as a document consulted or checked against.
     **Replacement**
 
     ~~~text
-      bridge posture, [`strategy-storage-evolution`](https://github.com/andrewRCr/arc-framework/blob/c2d3569eb32d2acf857a6b8be6eb9b9a052fed65/.arc/reference/strategies/project/strategy-storage-evolution.md#the-storage-model)) at ~88% less loop cost. No known high-count regression justifies
+      bridge posture, [`strategy-storage-evolution`](https://github.com/andrewRCr/arc-framework/blob/eefabd310dc4420950c8d5585f60582102ea2002/.arc/reference/strategies/project/strategy-storage-evolution.md#relationship-to-other-documents)) at ~88% less loop cost. No known high-count regression justifies
     ~~~
 
 32. **Record** `spec-base-drift-guidance.md` at `.arc/completed/2026-q3/19_base-drift-guidance/spec-base-drift-guidance.md`
@@ -2625,7 +2628,7 @@ names only the file, as a document consulted or checked against.
     **Replacement**
 
     ~~~text
-    ### 7. [Storage-evolution](https://github.com/andrewRCr/arc-framework/blob/c2d3569eb32d2acf857a6b8be6eb9b9a052fed65/.arc/reference/strategies/project/strategy-storage-evolution.md#the-line-tracked-vs-stored) compatibility boundary
+    ### 7. [Storage-evolution](https://github.com/andrewRCr/arc-framework/blob/f28ffd2fc5052f9a38e3cea46c257847f0e1139f/.arc/reference/strategies/project/strategy-storage-evolution.md#the-line-tracked-vs-materialized) compatibility boundary
     ~~~
 
 #### The held captures
