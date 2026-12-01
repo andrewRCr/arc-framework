@@ -2,13 +2,13 @@
 
 - **Origin:** [internal]
 - **Purpose:** Apply ARC's decided visible terms before the portfolio deadline — "design unit" and "work item" in
-  place of "work unit", the `INBOX.{USER,PROJECT}` file names, `agent-briefs/`, `test-sequencing`, and `augment` —
-  as one behavior-preserving rename sweep across the CLI, shipped file names and shipped prose, and codify the
+  place of "work unit", the `INBOX.{USER,PROJECT}` file names, `agent-briefs/` and `test-sequencing` — as one
+  behavior-preserving rename sweep across the CLI, shipped file names and shipped prose, and codify the
   `{TYPE}.{QUALIFIER}` convention the file names follow.
 
 - **Readiness:** formalization-ready. The landing design was reshaped after design review's second pass (Owner,
   2026-12-01): stored and parsed names, the inbox section among them, wait for the identifier rename, and a layout
-  identity re-lays every checkout. A fresh review loop is next.
+  identity re-lays every checkout. In a fresh review loop: pass 1's fixes are folded (Owner, 2026-12-01).
 - **Created:** 2026-05-24 · **Re-grounded:** 2026-12-01, against `main` at `c2d3569eb3`, after the flip (#1410).
 
 ---
@@ -24,8 +24,8 @@ means them by the portfolio deadline (end of January 2027). Two sets are decided
 - **The paired-file convention** `{TYPE}.{QUALIFIER}`: `DEV-RULES.{ARC,PROJECT}` and `AGENT-BRIEF.{ARC,PROJECT}`
   follow it; the two inboxes (`USER-INBOX.md`, `ATOMIC-INBOX.md`) do not.
 
-Three smaller renames were decided in the buffer and are confirmed here: `reference/briefs/` → `agent-briefs/`, the
-`test-first` method → `test-sequencing`, and `override-mode: extend` → `augment`.
+Two smaller renames were decided in the buffer and are confirmed here: `reference/briefs/` → `agent-briefs/` and the
+`test-first` method → `test-sequencing`. A third, `override-mode: extend` → `augment`, is dropped (§ 3).
 
 The window matters: the README, docs content, and prerelease follow the sweep, so they are written once with the new
 names. The sweep lands after the four cutover follow-ons, which delete or rewrite surfaces it would otherwise touch.
@@ -57,7 +57,10 @@ renamed inbox files itself (§ How the renames land).
   list them (`destinationSection`, `appendEntry`, `splitEntryList`), and a past version read under the new grammar
   would lose its entries.
 - **Internal-dev prose:** ADR bodies, project strategies, backlog and active records keep their wording; only their
-  references to a renamed path or name are updated so they still resolve. ADR file names stay.
+  references to a renamed path or name are updated so they still resolve, in the records this checkout can write. An
+  open unit's meta and task list are written only from that unit's checkout (`checkoutRights` in
+  `lib/store/projection/rights.ts`), so they keep their references until its own session updates them (§ How the
+  renames land). ADR file names stay.
 - **`docs/`:** stays deliberately stale until its own pre-1.0 rewrite, which is written in the new names.
 - **Style conventions:** italics, H1 policy beyond the renamed files, lowercase defined terms, commit-message and
   footer conventions, and the evaluate-only renames (`Owner` → `DRI`, `housekeep` → `housekeeping`, "specification")
@@ -95,7 +98,10 @@ each use that would otherwise read as the new term.
   "work item" by the rule above.
 - **CLI group** (Owner, 2026-12-01): `arc wu reconcile [slug]` → `arc design-unit reconcile [slug]`, described as
   "Current design-unit operations". It sits beside `arc cohort` and reads without ARC knowledge; a top-level
-  `arc reconcile` was rejected because beside `arc delivery reconcile` it no longer says what it reconciles.
+  `arc reconcile` was rejected because beside `arc delivery reconcile` it no longer says what it reconciles. Its
+  command-input schema ID is derived from the command path (`commandInputSchemaId` in
+  `lib/command-input/registry.ts`) and follows it, to `command-design-unit-reconcile-input`; nothing stores it. The
+  schema IDs § Scope names keep their spelling.
 - **Folders:** `reference/templates/arc/work-unit/` → `design-unit/`; `system/workflows/arc/work-unit-lifecycle/` →
   `design-unit-lifecycle/`.
 - **Lifecycle workflows (12):**
@@ -131,11 +137,12 @@ collision-free term"; the amendment records "design unit" and the rejected alter
 | `.arc/user/<identity>/USER-INBOX.md` | `.arc/user/<identity>/INBOX.USER.md` | `# User Inbox` (unchanged)           |
 | `.arc/backlog/ATOMIC-INBOX.md`       | `.arc/backlog/INBOX.PROJECT.md`      | `# Atomic Inbox` → `# Project Inbox` |
 
-The seed template `templates/user/USER-INBOX.md` renames to `INBOX.USER.md` and keeps its `# User Inbox` H1. The project
-inbox has no seed template: `# Atomic Inbox` is the H1 of this repository's stored project inbox and of the store tests'
-fixtures, which the sweep rewrites. The H1 is replaced where one exists; a project inbox created by its first route
-starts at its section heading (`appendEntry` in `lib/inbox/entry-text.ts`), as now. H1s stay Title Case (`b9bf2f7c`):
-filename-style capitals would diverge from standard H1 convention for no reader gain.
+The seed template `templates/user/USER-INBOX.md` renames to `INBOX.USER.md` and keeps its `# User Inbox` H1; its opening
+note's pointer, `strategy-session-operations.md` § USER-INBOX, follows that heading's rename to § INBOX.USER. The
+project inbox has no seed template: `# Atomic Inbox` is the H1 of this repository's stored project inbox and of the
+store tests' fixtures, which the sweep rewrites. The H1 is replaced where one exists; a project inbox created by its
+first route starts at its section heading (`appendEntry` in `lib/inbox/entry-text.ts`), as now. H1s stay Title Case
+(`b9bf2f7c`): filename-style capitals would diverge from standard H1 convention for no reader gain.
 
 **Kept or dropped** (Owner, 2026-12-01; re-grounded per `7b293174` and `9304706a`):
 
@@ -154,23 +161,26 @@ filename-style capitals would diverge from standard H1 convention for no reader 
 - **`reference/briefs/` → `reference/agent-briefs/`** (`85326440`), both copies, the recipe, and the literals in
   `lib/load-set/projection.ts`, `commands/agenda/reads.ts`, `commands/init.ts`, and `lib/classification.ts`.
 - **The `test-first` method → `test-sequencing`** (`3d657837`): the method file, its `name:`, and every method
-  reference. The task-list marker keyword `test-first` keeps its name, so the sweep enumerates occurrences by sense
-  rather than replacing the string. `testing-guidance-apparatus`, which it waited on, has shipped.
-- **`override-mode: extend` → `augment`** (`b83bd954`): `MethodFrontmatter["override-mode"]` in
-  `lib/frontmatter/method.ts`, its tests, `DEV-RULES.ARC` § Method loading, and this repository's own override files.
-  `replace` stays. `customization-arch-realign` keeps the semantics; `composable-workflows` consumes the new value.
+  reference. The testing approach and the task-list marker keep the word ("If unsure, default to test-first" in
+  `test-first.md`), so the sweep enumerates occurrences by sense rather than replacing the string.
+  `testing-guidance-apparatus`, which it waited on, has shipped.
+- **`override-mode: extend` stays** (Owner, 2026-12-01): the rename's one reason (`b83bd954`) was a collision with
+  ARC's Extensions, which ADR-038 retired while keeping method overrides. Renaming it now would make the method parser
+  refuse every installation's existing `extend` overrides (`lib/frontmatter/method.ts`) for no reader gain.
 
 ## The convention (codification)
 
 Codify in `strategy-file-classification.md`: a file that belongs to a family is named `{TYPE}.{QUALIFIER}`. Members
-share a TYPE because they serve the same role — rules, a brief, an inbox — and differ in what they cover. The qualifier
-names a scope from the ladder `ARC` ⊃ `PROJECT` ⊃ `USER` ⊃ `SESSION`, or an audience, as in `AGENT-BRIEF.CONTRIBUTOR`,
-the contributor's addendum. A file with no sibling takes no qualifier (`QUICK-REFERENCE.md`, `WORKING-MEMORY.md`), and
-a folder's `README.md` takes none either: its folder already names what it covers, as the hub rule in
-`strategy-file-classification.md` has it (`templates/arc/README.md`, `templates/project/README.md`).
-How a file is updated is not part of its name: `AGENT-BRIEF.ARC` is framework-managed and `AGENT-BRIEF.PROJECT`
-configurable under one TYPE (`lib/classification.ts`). `.PROJECT` contrasts with `ARC` in `DEV-RULES.PROJECT` and with
-`USER` in `INBOX.PROJECT`; the sibling names the axis.
+share a TYPE because they serve the same role — rules, a brief, an inbox — and differ in what they cover, which the
+qualifier names: a scope from the ladder `ARC` ⊃ `PROJECT` ⊃ `USER` ⊃ `SESSION`; an audience, as in
+`AGENT-BRIEF.CONTRIBUTOR`, the contributor's addendum; or a subject domain, as in `DEV-RULES.FRONTEND`, which the
+strategy's `DEV-RULES.{DOMAIN}.md` rule already prescribes and `classifyPath` in `scripts/validate-frontmatter.ts`
+recognizes. A file with no sibling takes no qualifier (`QUICK-REFERENCE.md`, `WORKING-MEMORY.md`), and a folder's
+`README.md` takes none either: its folder already names what it covers, as the hub rule in
+`strategy-file-classification.md` has it (`templates/arc/README.md`, `templates/project/README.md`). How a file is
+updated is not part of its name: `AGENT-BRIEF.ARC` is framework-managed and `AGENT-BRIEF.PROJECT` configurable under one
+TYPE (`lib/classification.ts`). `.PROJECT` contrasts with `ARC` in `DEV-RULES.PROJECT` and with `USER` in
+`INBOX.PROJECT`; the sibling names the axis.
 
 **Explorer sort is a naming criterion** (`25b8e4e7`): choose a new TYPE with its sort position in mind, inbox first.
 `goal-aware-direction`'s `VECTOR.{PROJECT,USER}` was chosen against it.
@@ -188,50 +198,59 @@ configurable under one TYPE (`lib/classification.ts`). `.PROJECT` contrasts with
   parsers that repeat a renamed literal; lint and check configuration (`.markdownlint-cli2.jsonc`,
   `.arc/system/arc-checks.yml`, and `isMarkdownPathExcluded` in `lib/markdown/authority.ts` each exclude
   `USER-INBOX.md` and must exclude `INBOX.USER.md` instead); shipped scripts (`verify-integrity.sh` checks the brief
-  paths); shipped skills; and stored records. The sites named in this draft are examples; the spec's inventory
-  enumerates each class.
+  paths); shipped skills; this repository's install manifest; and stored records, split by who can write them
+  (§ Scope). The sites named in this draft are examples; the spec's inventory enumerates each class.
 - **Pre-release posture** (`DEV-RULES.PROJECT` § Engineering Standards): no aliases or readers for old names. This
-  repository's one record that carries a renamed value, the project inbox's H1, is rewritten in place at landing.
-  Open metas and the personal inbox need nothing: their stored names keep their spelling (§ Scope).
+  repository's two shared records that carry a renamed value are rewritten in place at landing: the project inbox's
+  H1, and the personal inbox's opening-note pointer, which the entry parser keeps verbatim without reading
+  (`parseEntryList` decodes only entries), so a checkout on an older build is unaffected. Open metas need nothing, and
+  the personal inbox's sections keep their names (§ Scope).
 - **Existing installations:** `arc update` treats a renamed file as a removal and an addition (`buildChangePlan` in
   `lib/manifest/plan.ts`): it keeps a customized Configurable file at its old path for review and installs the default
   at the new one (`lib/manifest/apply.ts`). Three renamed files are Configurable — `AGENT-BRIEF.PROJECT`,
   `classify-work-unit.md` and `test-first.md` (`CONFIGURABLE_FILES` in `lib/classification.ts`). This repository's
-  copies move in the sweep. Another installation, by hand when it updates and as development state, moves its
-  customized content to the new paths, sets the moved methods' `name:` to their new basenames and updates `related:`
-  lists that name a renamed method, and changes `override-mode: extend` to `augment` in every method override, moved
-  or not: the method parser accepts only the values it knows (`lib/frontmatter/method.ts`). This repository's own
-  overrides that use `extend` (`testing-standards`, `classify-review-risk`, `assess-boundary-fit`) change in the
-  sweep.
+  copies move in the sweep with their entries in its install manifest (`.arc/system/.internal/manifest.json`), whose
+  keys `framework-sync.test.ts` holds to the recipe's output paths; left at the old keys, a later `arc update` would
+  treat a moved, customized file as an addition onto an occupied path (`findOccupiedPaths` in
+  `lib/manifest/occupied.ts`). Another installation, by hand when it updates and as development state, moves its
+  customized content to the new paths, sets the moved methods' `name:` to their new basenames, updates every
+  reference to a renamed method in its own content — `arc.methods` entries, `related:` lists, and links, in files that
+  move and files that do not — and updates the pointer in its personal inbox's opening note.
 - **Sessions across the update:** a compaction seed records the session's load set, including the brief and workflow
   paths the sweep renames (`compaction-seed/emitter.ts`), and recovery stops on load-set drift against it
   (`recover/audit.ts`). Checkouts update between sessions; a session whose seed predates the update starts fresh
-  rather than recovering.
+  rather than recovering. Every task list ends with a task naming `verify-work-unit.md` (`generate-tasks` and
+  `template-tasks.md`), which another checkout cannot rewrite (§ Scope): the landing notice names the open units
+  holding one, and each owning session updates that line in its first session after updating.
 - **Re-laying existing checkouts** (Owner, 2026-12-01): the projection removes a record's old laid file only when that
   record changes (`removeRelocatedEntries` in `refresh-plan.ts`), so a settled checkout would keep the old name, and
-  edits to it would no longer be recognized as the inbox. Reprojection already does the whole move: it lays each
-  record at its desired path and retires indexed paths no longer desired, holding back any with unsaved edits
-  (`reprojectProjectionRoot`, `planProjectionSelection`, `removeObsoleteProjectionPaths`). It runs when the settings
-  the index was projected under differ from the checkout's (`needsProjectionReprojection` in `settings.ts`). This unit
-  adds a layout identity to `projectionSettings`, so the first command after an update reprojects every checkout under
-  the new names, and every later laid-path change does the same by changing the identity. That is the smallest
-  composition of the existing path; restoring deleted files leaves the old ones live, and discarding the index loses
-  what it records. The only landing step is to save before updating. Today only this repository's checkouts are on the
-  store; CineXplorer's move onto it is sequenced against this landing.
+  edits to it would no longer be recognized as the inbox. Reprojection already does the whole move: it lays each record
+  at its desired path and retires indexed paths no longer desired, holding back any with unsaved edits
+  (`reprojectProjectionRoot`, `planProjectionSelection`, `removeObsoleteProjectionPaths`). It runs when the settings the
+  index was projected under differ from the checkout's (`needsProjectionReprojection` in `settings.ts`). This unit adds
+  a layout identity to `projectionSettings`, so the first command after an update reprojects every checkout under the
+  new names, and every later laid-path change does the same by changing the identity. That covers what reprojection
+  governs: existing active records and the current identity's personal files; completed records are not selected, and
+  another identity's files wait until that identity returns (`planProjectionSelection`,
+  `reprojection-settings.test.ts`). That is the smallest composition of the existing path; restoring deleted files
+  leaves the old ones live, and discarding the index loses what it records. The only landing step is to save before
+  updating. Today only this repository's checkouts are on the store; CineXplorer's move onto it is sequenced against
+  this landing.
 - **Segments:** replication-mode, one per surface, each closing when its enumerated surface is exhausted and
   batch-verified with its own feedback passing: the CLI; file and folder names with their references and the layout
   identity; shipped prose in both copies. Each segment changes the tests that pin its surface, such as the session
   probe's `arc wu reconcile` argv and the end-to-end test that opens `USER-INBOX.md`, so no segment waits on another
   for green checks.
 - **Verification:** a leftover-term check over every surface class returns no old term outside a short, reviewed
-  allow-list (internal identifiers, stored and machine-read names, quoted history, the `test-first` marker, and what
-  `cutover-in-repo-removal` has not yet removed). It runs as verification evidence and does not ship. The judgment
-  substitutions are reviewed occurrence by occurrence (§ Boundary decision).
+  allow-list (internal identifiers, stored and machine-read names, quoted history, `test-first` where it names the
+  approach or the task-list marker rather than the method, and what `cutover-in-repo-removal` has not yet removed). It
+  runs as verification evidence and does not ship. The judgment substitutions are reviewed occurrence by occurrence
+  (§ Boundary decision).
 
 **Success signal:** `arc --help` and every in-scope shipped file read "design unit" or "work item" where they read
-"work unit", apart from stored and machine-read names; after updating, each checkout's first command lays the inboxes
-as `INBOX.USER.md` and `INBOX.PROJECT.md` and retires the old files; the leftover-term check comes back clean outside
-its allow-list; and the full test suite passes with behavior unchanged.
+"work unit", apart from stored and machine-read names; after updating, each checkout's first command lays its existing
+inbox records as `INBOX.USER.md`, for the current identity, and `INBOX.PROJECT.md`, and retires their old files; the
+leftover-term check comes back clean outside its allow-list; and the full test suite passes with behavior unchanged.
 
 ## Boundary decision
 
@@ -270,7 +289,9 @@ which would roughly double the sweep, add undecided items, and remove the reason
 - **`cutover-in-repo-removal`** removes the dormant `ROADMAP` and `STATUS.USER.md` code; it is not a dependency.
 - **Re-laying on a layout change** is this unit's (§ How the renames land); the capture that proposed it for a later
   unit is folded here.
-- **ADR-022 § Coordination** names this unit by its pre-rename slug `doc-naming-convention`; the sweep corrects it.
+- **ADR-022 § Coordination** names this unit by its pre-rename slug `doc-naming-convention` and assigns it
+  `WORKING-MEMORY → MEMORY.USER`. The sweep corrects the slug (Tier 1) and adds a dated amendment recording that
+  `WORKING-MEMORY.md` kept its name, pointing to the new ADR (Tier 2).
 
 ## ADR dispositions
 
@@ -279,12 +300,12 @@ which would roughly double the sweep, add undecided items, and remove the reason
 - **The `{TYPE}.{QUALIFIER}` convention**, with the inbox renames, the kept `WORKING-MEMORY.md`, and explorer sort:
   **new ADR**, delivered by this unit. Alternatives were weighed (`MEMORY.USER`, a bare `MEMORY.md`, `STATUS.*`), and
   a later reader will ask why `WORKING-MEMORY.md` sits outside the pattern. ADR-022 stays rename-agnostic; its
-  § Coordination slug is a Tier 1 correction.
-- **The small renames** (`agent-briefs`, `test-sequencing`, `augment`): **none** — tactical naming choices; what each
-  name refers to stays as it is.
-- **No stored-data migration, the in-place record rewrite, the hand move for existing installations, and the
-  re-lay landing step:** **none** — they apply `DEV-RULES.PROJECT`'s pre-release posture and meet none of the five
-  criteria.
+  § Coordination slug is a Tier 1 correction, and a Tier 2 amendment records that `WORKING-MEMORY.md` kept its name.
+- **The small renames** (`agent-briefs`, `test-sequencing`) **and keeping `extend`:** **none** — tactical naming
+  choices; what each name refers to stays as it is, and no contract changes.
+- **No stored-data migration, the in-place record rewrites, the hand move for existing installations, and the owning
+  sessions' task-list update:** **none** — they apply `DEV-RULES.PROJECT`'s pre-release posture and meet none of the
+  five criteria.
 - **Stored and machine-read names wait for the identifier rename:** **none** — a temporary choice, ending when the
   internal identifiers rename after the deadline; the ADR-021 amendment states the reach it bounds.
 - **The leftover-term check as unshipped evidence, and Title Case H1s:** **none** — tactical choices.
@@ -319,7 +340,7 @@ store-backed records.
 | `b9bf2f7c`                                                                                     | fold                         | § 2 H1s                                                                                                                                                                                                                                                 |
 | `85326440`                                                                                     | fold                         | § 3                                                                                                                                                                                                                                                     |
 | `3d657837`                                                                                     | fold                         | § 3                                                                                                                                                                                                                                                     |
-| `b83bd954`                                                                                     | fold                         | § 3                                                                                                                                                                                                                                                     |
+| `b83bd954`                                                                                     | dismiss                      | Extensions retired (ADR-038), so the collision it named is gone; `extend` stays (§ 3)                                                                                                                                                                   |
 | `8b0c0658`                                                                                     | fold                         | § How the renames land                                                                                                                                                                                                                                  |
 | `eb9aea4a`                                                                                     | fold                         | § Scope, Won't Do                                                                                                                                                                                                                                       |
 | `25b8e4e7`                                                                                     | split: fold / dismiss / hold | Explorer sort → § The convention; `VECTOR` naming dismissed, recorded in `goal-aware-direction`'s draft § The surfaces; short-name field → `hold roadmap-tooling` as its inbound entry `1fbdde6f`, shaping its render standard's multi-dependency cells |
