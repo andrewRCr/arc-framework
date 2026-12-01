@@ -250,7 +250,7 @@ _Design decisions:_ The rules every rewrite follows are in `notes-cutover-docume
 - _Goal:_ Every other in-scope passage outside the ADRs and the project's strategies reads true of the store: the
   smaller shipped strategies, `TECHNICAL-OVERVIEW.md`, the root `README.md`, and two configuration comments.
 
-    - `[ ]` **3.6.a The smaller shipped strategies**
+    - `[x]` **3.6.a The smaller shipped strategies**
         - `strategy-configurability-architecture.md`, `strategy-file-classification.md`,
           `strategy-interlock-release-wrappers.md`, `strategy-task-list-formatting.md`, `strategy-work-planning.md`, and
           `strategy-workflow-authoring.md` describe stored task lists, metas, and drafts, detached planning, the store's
