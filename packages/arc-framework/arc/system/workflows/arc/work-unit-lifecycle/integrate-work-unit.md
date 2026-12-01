@@ -72,9 +72,10 @@ that workflow owns publication, state binding, member pull requests, and the lan
 rendering `recommendedActionText`; any other route also stops as an integration-entry contract violation. Do not perform
 this entry dispatch on the `shipped` tail, which has already crossed initial publication.
 
-Set `{branch}` to the work branch `arc locus --json` reports on this checkout's row (`context.branch`); activation can
-keep a linked branch whose name is not `{type}/{name}`. Resolve the branch head, then invoke
-`arc review change-request resolve --head-ref {branch} --head-sha {head-sha}`. Follow its typed state:
+Set `{branch}` to the `context.branch` that `arc locus --json` reports on the row whose subject is this work unit;
+activation can keep a linked branch whose name is not `{type}/{name}`. When no row holds the unit or its branch is null,
+stop and report that the unit's branch link is missing, and never construct the name. Resolve the branch head, then
+invoke `arc review change-request resolve --head-ref {branch} --head-sha {head-sha}`. Follow its typed state:
 
 | Resolver and change-request state              | Demonstrably already ran     | Resume at                                                      |
 | ---------------------------------------------- | ---------------------------- | -------------------------------------------------------------- |
@@ -93,14 +94,14 @@ suspendable review cycle, resume the first incomplete candidate-tail step. Prese
 into the meta's archive-phase sections. For a persisted archive, use the recovery route in Step 8 to finish
 publication and any outstanding cohort Closeout. Steps 10–11 are individually re-runnable.
 
-Before selecting the merged-PR tail, verify the meta contains Completion Notes and any applicable Release Notes.
-Under `with-integration`, the resolver reports `shipped` in `completed`. A merged PR proves only that the merge ran,
-not that composition or archival ran. If a required product is absent, preserve the branch and worktree and do not
-invoke `arc teardown`. Write the missing composition into the meta and save it with `arc save`, running
-`arc check increment` first while the meta is not yet archived, and run [`archive-work-unit.md`][archive-work-unit]
-under `with-integration` when the archive has not run. Under `manual`, finish archival in Step 11. Before a
-merged `with-integration` resume enters the Step 10 tail, use Step 8's archive recovery route if completion of
-archive publication or cohort Closeout is unconfirmed.
+Before selecting the merged-PR tail, verify the meta contains Completion Notes and any applicable Release Notes. Under
+`with-integration`, the resolver reports `shipped` in `completed`. A merged PR proves only that the merge ran, not that
+composition or archival ran. If a required product is absent, preserve the branch and worktree and do not invoke
+`arc teardown`. Write the missing composition into the meta and save it with `arc save`, running `arc check increment`
+first while the meta is not yet archived, and run [`archive-work-unit.md`][archive-work-unit] under `with-integration`
+when the archive has not run. Under `manual`, the archive awaits its own invocation, as Step 11 describes. Before a
+merged `with-integration` resume enters the Step 10 tail, use Step 8's archive recovery route if completion of archive
+publication or cohort Closeout is unconfirmed.
 
 > [!CAUTION]
 > `push-interlock` release — `workflowPush`: `-u origin {branch}`.

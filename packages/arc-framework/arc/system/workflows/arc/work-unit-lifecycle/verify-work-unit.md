@@ -43,7 +43,8 @@ route-discovered-work:
 On confirmation, carry out each outcome; no outcome holds the capture in this work unit. A `fold` enters
 [`amend-design`][amend-design] over the capture, and any work it adds returns to the task loop before verification
 resumes. Before removing anything, record each rejection or dismissal, with its reason, in the verification record's
-`_Captures:_` category and save it with `arc save`. Then remove each routed personal capture with
+`_Captures:_` category, save it with `arc save`, and confirm the edit is stored with the `arc status --json` check Step
+3 describes. Then remove each routed personal capture with
 `arc user inbox-remove --id <id> --expected-version <version>`, taking both from its listed row, or rewrite it in place
 when its outcome is itself a capture. A routed inbound entry clears through the routing method's own edit and save of
 the inbound list, not through `arc user inbox-remove`. Then recheck both lists as above.
