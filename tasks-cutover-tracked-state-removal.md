@@ -53,13 +53,19 @@ folder at every segment, with the remedy named.
           the spec. Record the census in the notes.
 
     - `[ ]` **1.1.c Confirm the store facts**
-        - Scan every personal ref for a `.internal` path segment in every commit's tree, at its tip and through its
-          history (§ 2.9): `refs/arc/user/<identity>/personal*` and their copies under `refs/arc-remotes/<remote>/`,
+        - Scan every personal ref for a key with a `.internal` segment in every commit's tree, at its tip and through
+          its history (§ 2.9): `refs/arc/user/<identity>/personal*` and their copies under `refs/arc-remotes/<remote>/`,
           read in the store's Git directory for each layout (`<commonDir>/arc/store` under the separate layout,
-          `lib/store/ref/designation.ts`), on the state remote and in each of the owner's clones. A fetch does not
-          cover every personal ref (`fetchRefRemote`, `lib/store/ref/fetch.ts`): an ordinary fetch takes only the
-          configured identity's, a `read`-role fetch takes no personal refs, and only an explicit history request adds
-          patterns. So the remote's own refs are read there, not through a fetch.
+          `lib/store/ref/designation.ts`), on the state remote and in each of the owner's clones. Read each tree with
+          Git (`git ls-tree -r`), not through a store listing, which skips a key the widened check refuses, and decode
+          each personal document's stored path to its key (`<person>/<key>.<person>`, `lib/store/registry.ts`) before
+          checking every segment, the last included, since the owner's suffix hides a final `.internal`.
+        - An ARC fetch does not cover every personal ref (`fetchRefRemote`, `lib/store/ref/fetch.ts`): an ordinary
+          fetch takes only the configured identity's, a `read`-role fetch takes no personal refs, and only an explicit
+          history request adds patterns. So for the state remote, list its personal refs
+          (`git ls-remote <remote> 'refs/arc/user/*/personal*'`), fetch exactly those refs with their history into a
+          disposable repository by explicit refspec, and confirm each fetched tip matches the advertised one before
+          scanning. A ref or object that cannot be fetched leaves the census incomplete, which is a stop.
         - On each of the owner's checkouts, list every `.internal` folder below the identity root's own
           (`find .arc/user -mindepth 3 -type d -name .internal`), among them any the integration checkpoint left under
           `<identity>/<work-unit>/.internal/` before the flip (§ 2.9).
@@ -100,8 +106,9 @@ folder at every segment, with the remedy named.
       `integration/store-ref-key-admission.test.ts`, `unit/lib/store/reference-personal-boundary.test.ts`, and
       `unit/lib/store/registry.test.ts`.
     - Build `test-first` (one behavior at a time):
-        - `scratch/a/.internal/x` is refused when written, as `scratch/.internal/x` is, and the refusal says to keep
-          private files outside the repository, since `.internal/` at the identity root is ARC's.
+        - `scratch/a/.internal/x` is refused when written, as `scratch/.internal/x` is, and so is `scratch/a/.internal`,
+          a key whose last segment is `.internal`, as `scratch/.internal` is; the refusal says to keep private files
+          outside the repository, since `.internal/` at the identity root is ARC's.
         - A stored personal key with a `.internal` segment below its second refuses when read (`checkRefKey`) and
           decodes to nothing (`storedKeyProblem` through `decodeReference`).
         - `MACHINE_LOCAL_PATHS` holds `<identity>/.internal/**` and no `<identity>/*/.internal/**`, and the projection
@@ -151,9 +158,16 @@ _Design decisions:_ `notes-cutover-tracked-state-removal.md` § Removal rules, �
         - Search for the folder and the tooling's exported names outside the § 1 exemptions, and read the tooling's
           merge (`9d5c680661^1..9d5c680661`) for what it landed outside its folder.
         - The tracked-state refusal (`trackedStateRefusal`, `lib/store/selection.ts`) sends a live branch other than
-          `main` to the window's `compare --branch` step and its checkout steps: it keeps those steps and says to run
-          them with the branch's own pre-flip build (§ 2.7), keeping the route for a stale `main` and the branch safety
-          checks, with both remedy cases in `integration/store-selection-tracked-state.test.ts`.
+          `main` to the window's `compare --branch` step and its checkout steps, which read the window's hold
+          (`readWindowHold`) that its close removed. Its live-branch steps become ones that need only Git (§ 2.7):
+          merge any host-only commits into the local branch; save a copy of the branch's own changes to tracked state
+          since its merge base with `origin/main` (`git diff $(git merge-base HEAD origin/main) HEAD -- <state roots>`);
+          remove tracked state from disk and the index; check for and remove copies of the removed files left on disk;
+          commit the deletion; merge the updated base; rebuild ARC; reapply the wanted changes through the store; and
+          run the command again. The route for a stale `main` stays.
+        - In `integration/store-selection-tracked-state.test.ts`, both remedy cases follow the new text, and a case on a
+          branch with tracked changes and no `refs/arc-window/` refs meets the refusal, takes the Git steps, and then
+          passes the tracked-state check (`findTrackedStateRefusal` returns null).
         - What stays, while the notes commands are registered (§ 2.8): the sealing guard's call in `runUserLoad`
           (`commands/user/save-load.ts`), which refuses as `store.notes-retired` on the default backend and through the
           imported-store registry under the in-repo override (`lib/store/store-imported.ts`), with its cases in
@@ -221,7 +235,7 @@ _Design decisions:_ `notes-cutover-tracked-state-removal.md` § Removal rules, �
       `refs/arc/tmp/migrate/` on each of the owner's clones, in the common code Git directory, where a move's control
       refs stay (`lib/store/ref/migrate-record.ts`), and in any separate state Git directory, for the import's landing
       residue; if any is there, the import's kept refs among them, stop for the Owner, since deleting refs is the
-      Owner's call (as in task 5.5).
+      Owner's call (as in task 5.6).
     - The two constants `lib/store/ref/migrate-layout-build.ts` imports from the transform, with its exclusion of
       the import's transient refs.
     - The remedy that meets a checkout still tracking its state (`trackedStateRefusal`, `lib/store/selection.ts`)
@@ -818,6 +832,10 @@ where § 1 exempts it; and § 2.10's leftovers are gone from each of the owner's
   surface authority, no routing path produces `auto-eligible-planning`, and every review record in this repository's
   store, with the legacy local requirement for pull request #932, still parses.
 
+- _Note:_ Tasks 5.1.a and 5.1.b land in one commit: the local routing input's refusal (`LocalReviewRoutingInputSchema`)
+  tells the caller to use `arc review planning-grooming resolve`, so the command and that refusal leave together, and
+  dropping the refusal alone would let a local review assert the planning lane.
+
     - `[ ]` **5.1.a Remove the planning-grooming command**
         - `src/scripts/review-gate/policy/planning-grooming-command.ts`,
           `src/scripts/review-gate/core/planning-grooming-command-schema.ts`, and the planning-grooming envelope in
@@ -968,38 +986,42 @@ where § 1 exempts it; and § 2.10's leftovers are gone from each of the owner's
       first release that ships this change re-keys it if it publishes a different version, a prerelease among them
       (D7); record that step for the release.
 
-### `[ ]` **5.5 The window's leftovers, removed by hand with the owner present — § 2.10, D5**
+### `[ ]` **5.5 The window's leftovers, listed on each of the owner's clones — § 2.10, D5**
 
-- _Goal:_ The window's leftovers are gone from each of the owner's clones that held them, removed by a step the owner
-  watches, with no shipped code.
+- _Goal:_ Each of the owner's clones has a record of the window's leftovers it holds, so task 5.6 removes exactly those
+  once the merged head's census and gates pass.
 
-- _Note:_ A stop for the Owner, since it deletes refs and configuration. It runs only after task 1.1.a confirmed the
-  window closed and its import of the held delivery work, and after task 4.3 removed the driver's installer.
-
-    - On each of the owner's clones, list and then, with the owner's approval, delete the six residue refs § 2.10 names,
-      any hold under `refs/arc-window/`, leftover machine-local `STATUS.USER.md` files, and the local
-      `merge.arc-roadmap.*` configuration; record each clone, what was found, and what was deleted.
+    - On each of the owner's clones, list the six residue refs § 2.10 names, any hold under `refs/arc-window/`,
+      leftover machine-local `STATUS.USER.md` files, and the local `merge.arc-roadmap.*` configuration; record each
+      clone and what it holds. Nothing is deleted here.
     - The machine-local status file is only `.arc/user/<identity>/STATUS.USER.md`, at the identity root
       (`isExcludedProjectionFile`, `lib/store/projection/discovery-exclusions.ts`), looked for in each checkout of a
       clone, linked worktrees among them; a deeper file of that name is a personal record and stays.
-    - For a clone this session cannot reach, the evidence is the owner's confirmation, recorded as such.
+    - For a clone this session cannot reach, the evidence is the owner's account of what it holds, recorded as such.
     - `spike/delivery-rebuild-continuity-model` and the `delivery-candidates` namespace stay (D5).
 
 ### `[ ]` **5.6 The inventory exhausted** — validate exit criterion at segment scope
 
 - _Goal:_ The segment's exit criterion holds at this branch's head with `main` merged in, the head terminal verification
-  starts from; verification runs the census again if the head moves after.
+  starts from, and the window's leftovers are gone from each of the owner's clones; verification runs the census again
+  if the head moves after.
 
-    - Merge `main` in, then run § 2.11's census at that head, and confirm again that no personal ref holds a key with a
-      `.internal` segment, at its tip or in its history.
+- _Note:_ The removal is a stop for the Owner, since it deletes refs and configuration. It runs only after task 1.1.a
+  confirmed the window closed and its import of the held delivery work, after task 4.3 removed the driver's installer,
+  and after this task's census and gates pass.
+
+    - Merge `main` in, then run § 2.11's census at that head, and confirm again by task 1.1.c's scan that no personal
+      ref holds a key with a `.internal` segment, at its tip or in its history.
     - Run `arc check segment`, then the merge gate with its CI-only checks (`arc check gate merge --ci`), which adds the
       build and the store suites the push gate leaves out, and the integration, E2E, and portability tiers, which the
-      local merge gate otherwise leaves to CI (`ci_only`); `lint:arc:links` comes with it from the commit gate. The
-      integration content tier belongs to no gate, so run it by name (`arc check run test:integration:content
-      --range`). Record the checks actually selected, the store suites as reach-selected or full; the hosted run at the
-      verified head that attests verification is task 6.1's.
+      local merge gate otherwise leaves to CI (`ci_only`); `lint:arc:links` comes with it from the commit gate. No
+      gate runs the integration content tier, so run `arc check run test:integration:content --range` by name. Record
+      the checks actually selected, the store suites as reach-selected or full; the hosted run at the verified head that
+      attests verification is task 6.1's.
     - Run the § 1 reference search over tracked files outside `docs/`, placing every hit under an exemption.
-    - Confirm task 5.5's record covers each of the owner's clones.
+    - With the owner present and approving, delete on each clone what task 5.5 listed, list again to confirm it is
+      gone, and record what was deleted; for a clone this session cannot reach, the evidence is the owner's
+      confirmation, recorded as such.
 
 ## **Phase 6:** Verification
 
@@ -1046,7 +1068,8 @@ where § 1 exempts it; and § 2.10's leftovers are gone from each of the owner's
         regenerable reconcile § 2.5 keeps.
 
 - `[ ]` The six residue refs, any `refs/arc-window/` hold, leftover `STATUS.USER.md` files, and the local
-        `merge.arc-roadmap.*` configuration are gone from each of the owner's clones that held them (task 5.5).
+        `merge.arc-roadmap.*` configuration are gone from each of the owner's clones that held them (tasks 5.5 and
+        5.6).
 
 - `[ ]` All quality gates pass: the build, both type checks, the unit, integration, and E2E tiers, the content tier,
         and the link audit.
