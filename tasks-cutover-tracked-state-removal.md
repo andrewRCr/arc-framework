@@ -645,8 +645,8 @@ use, and the ROADMAP conflict remedy with every surface that installs or invokes
           declared gate and keeping its tree assertion and its Git-selector regression.
         - Shipped prose that names a removed check, both copies, of which only those words go:
           `strategy-work-organization.md`'s "caught by the cohort-consistency invariant" and
-          `strategy-concurrent-work.md`'s pointer to the foreign-write backstop. The CodeRabbit sample review body that quotes the retired notices
-          (`fixtures/coderabbit-hosted/colon-count-review-body.txt`, pinned in
+          `strategy-concurrent-work.md`'s pointer to the foreign-write backstop. The CodeRabbit sample review body that
+          quotes the retired notices (`fixtures/coderabbit-hosted/colon-count-review-body.txt`, pinned in
           `unit/scripts/review-gate/hosted/coderabbit-body.test.ts`) stays as a point-in-time sample (§ 1).
 
     - `[ ]` **4.1.b Delete the scripts only they run**
