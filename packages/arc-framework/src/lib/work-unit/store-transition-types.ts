@@ -43,4 +43,6 @@ export interface StoreTransitionInputs {
   observations?: readonly RecordObservation[];
   provenance?: CallerProvenance;
   gitSteps?: LifecycleGitStep[];
+  /** The work branch the transition establishes, written to the meta's Branch cell. */
+  branch?: string;
 }

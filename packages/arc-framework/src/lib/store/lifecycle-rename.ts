@@ -11,7 +11,8 @@ import { recordPut, mergeLifecycleLinks, batchLifecycleWrites } from "./lifecycl
 import { acquireLifecycleRecords, revalidateLifecycleRecords, type PreparedLifecycleWrite } from "../work-unit/prepared-lifecycle-write.js";
 import { findAmbiguousPairedReference } from "../work-unit/paired-reference-owners.js";
 import { planRenameReferences, applyRenameReferencePlan, rewriteBacktickedArtifactReferences } from "../work-unit/rename-reference-sweep.js";
-import { writeMetaTitle, writeMetaDesign, writeMetaTaskList, writeMetaPause, writeMetaDependsOn } from "./kinds/meta/writers.js";
+import { writeMetaTitle, writeMetaDesign, writeMetaTaskList, writeMetaPause, writeMetaDependsOn, writeMetaBranch } from "./kinds/meta/writers.js";
+import { workBranchName } from "./lifecycle-branch.js";
 import { rewriteCohortMemberHeading } from "./kinds/cohort/index.js";
 import type { Store } from "./contract.js";
 import type { StoreRecord } from "./read.js";
@@ -271,10 +272,12 @@ function renameMutation(record: StoreRecord, subject: StoreRenameSubject, target
   const own = record.reference.owner.type !== "person" && subject.primary.reference.owner.type !== "person" && record.reference.owner.uid === subject.primary.reference.owner.uid;
   if (record.reference.kind === "cohort/document" && authority.memberHeading) content = rewriteCohortMemberHeading(content, subject.originName, targetSlug);
   if (record.reference.kind === "work-item/meta" && (own || authority.shared)) content = renameMeta(content, record.content, subject.originName, targetSlug, own, artifactRenames);
+  const renamesBranch = sameReference(record.reference, subject.primary.reference) && branch !== undefined;
+  if (renamesBranch) content = writeMetaBranch(content, workBranchName(branch.next.ref));
   if (!own && content === record.content) return [];
   const put = recordPut(record, { content });
   if (own) put.reference = RecordReferenceSchema.parse({ ...record.reference, owner: { ...record.reference.owner, name: targetSlug } });
-  if (sameReference(record.reference, subject.primary.reference) && branch !== undefined && put.action === "put") {
+  if (renamesBranch && put.action === "put") {
     put.links = mergeLifecycleLinks(record.links, { branches: [branch.next] }, { branches: [branch.prior] });
   }
   return [put];

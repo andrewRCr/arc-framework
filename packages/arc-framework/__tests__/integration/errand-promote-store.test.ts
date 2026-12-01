@@ -8,6 +8,7 @@ import { createLifecycleHarness, lifecycleSuccess } from "../helpers/store/lifec
 import { OwnerIdentitySchema, recordReferences } from "../../src/lib/store/identity.js";
 import { createStorePromotionSteps } from "../../src/lib/errand/promote-store.js";
 import { promoteOrdinaryErrand } from "../../src/lib/errand/promote.js";
+import { parseMetaRecord } from "../../src/lib/active/meta-reader.js";
 
 let root: string | undefined;
 afterEach(async () => { if (root !== undefined) await cleanupTempDir(root); root = undefined; });
@@ -41,6 +42,7 @@ it.each([false, true])("recovers the original role-write cut after source moveme
   } });
   expect(await run()).toMatchObject({ outcome: "error" });
   const meta = lifecycleSuccess(await h.store.read({ reference: primary.reference }));
+  expect(parseMetaRecord(meta.content).branch).toBe("feat/example");
   await writeFile(join(cwd, "work"), "later work\n"); await git("git", ["add", "work"]); await git("git", ["commit", "-m", "later work"]);
   const moved = (await git("git", ["rev-parse", "HEAD"])).stdout.trim();
   if (conflict) {
