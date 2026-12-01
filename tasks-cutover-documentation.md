@@ -263,7 +263,7 @@ _Design decisions:_ The rules every rewrite follows are in `notes-cutover-docume
           in the meta. The README's overview keeps its text but for the notes clause, and its tree shows the projected
           `active/`, `completed/`, and personal records.
 
-    - `[ ]` **3.6.c The two configuration comments, in both copies of `arc-config.yml`**
+    - `[x]` **3.6.c The two configuration comments, in both copies of `arc-config.yml`**
         - `storage.backing_repository` says what the key names, when it is read, and that changing it moves nothing,
           pointing to `strategy-state-storage.md`. `branch.protection` describes code only: state goes to the store in
           either mode. The copies differ only in this project's existing overrides.
