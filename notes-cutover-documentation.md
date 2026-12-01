@@ -58,6 +58,10 @@
   four passages of its draft.
 - Errand, held: "Retire `strategy-storage-evolution.md` once its last users have landed".
 - Errand, held: "Record the storage-seam members' contract changes in the storage cohort's § Shared contracts".
+- **The notes cut's owner (Owner, 1:13 pm CT 2026-12-01):** `cutover-notes-removal` takes the cut of
+  `strategy-user-notes-concurrency.md`, which its specification's § Non-Goals and D6 had left to this unit and this
+  specification's § 5 to it. The PM routed the decision into that unit's inbound list as `a14a10de`, beside `790237ed`,
+  which carries the cut; it needs taking before this unit lands, or the doctrine row's save stops for the Owner.
 
 ## Grounding basis
 
