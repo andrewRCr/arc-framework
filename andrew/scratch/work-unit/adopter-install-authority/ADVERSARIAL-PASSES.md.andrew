@@ -333,3 +333,64 @@
   refusals (a referenced key no `select` or `confirm` prompt sets; a condition value its key never takes), which had no
   success criterion. No other contradiction, placeholder, or planning-history dependence found.
 - **`arc check increment`:** 4 passed, 13 not selected.
+
+## Loop 3 — generate-tasks finalization (`planning-review`, artifact: task list)
+
+- **Author checks:** none at this gate beyond the per-phase `task-audit` at `full` depth and the final suite-coherence
+  pass, run during generation.
+- **Independent offer:** recommended at `Heavy` (cap 2); Owner approved (2026-12-01).
+
+### Pass 1 of 2 — 2026-12-01
+
+- **Artifacts kept:** `tasks-adopter-install-authority.md`
+  `6ec9148c9f5a3f1da5561a084c8e7e2a60c9cf1721026ee2e960a18118334267`; `spec-adopter-install-authority.md`
+  `8cf0aac195a84ffcf19fbfc3f0bf4de4c88f370755b0038c0b24ee94602d5e79`; `notes-adopter-install-authority.md`
+  `78718f790875537d7c5fc95054def34db38477bab2d9b153a680df15c9fc7877`.
+- **Rubric:** `task-audit` at `full` depth with its `source-grounding` floor, plus executability, over the spec and the
+  finished suite.
+- **Runner:** independent (headless Codex `gpt-6.2-astra`, xhigh, disposable clone); no author-side session files.
+- **Look files:** prompt `877c5e1f5104833f30ab72b9dc7d54d71623c18bd8ef0781893eda708cf5de17`; report
+  `5e11fb5149cb286157da738c8784ceed3a9f09d8a4646e0a01de03938fcf7b0c` (`adversarial-review/`).
+- **Settled after fixes:** `tasks-adopter-install-authority.md`
+  `fefaedf53915807fedb93d7d001897bfb8ca5d1713adc55674137a731afd4903`; `spec-adopter-install-authority.md`
+  `fbd6f9228220b1ba2765131c42b60becbe77c9f4355c26a0ebf2172f1c9bccb6`; notes unchanged.
+- **Findings, accounts, actions** (all origin: original artifact; every fix a local correction):
+    - F1 🔴 critical — § 5.1 derived configurations from recipe prompts the CLI never reads; answers come from
+      `InitCommandInputSchema` and `buildConfigMap`. FIX: keep the prompts as the source; a parity test holds their
+      `select`/`confirm` keys to `buildConfigMap`'s and the `pm.mode` options to `ProjectManagementModeSchema`
+      (§ 5.1; Task 4.2). Shared cause with F2: § 5.1's model of install answers.
+    - F2 🟠 major (reviewer: critical) — a free-text project name substituted verbatim can carry link syntax. FIX: the
+      guarantee covers links the package's content carries (Goal 2, § 5.1; Task 4.2).
+    - F3 🟠 major — the indexed check ran worktree code. FIX: `assertIndexedMarkdownCheckerAlignment` over the new
+      script's closure (§ 6.1, § 9; Task 4.6).
+    - F4 🟠 major — default `widen` selects the check on global inputs. FIX: keep widening, correct the wording (Goal
+      5, § 6.1, Performance, SC11; Tasks 4.7, 4.8, Phase 4 exit).
+    - F5 🟠 major — same-file `#fragment` targets unchecked by `auditLinks` and the hook. FIX: closure check checks them
+      against the output's heading anchors (§ 5.3, § 9, SC2; Task 4.4).
+    - F6 🟠 major — the hook reads a label as an ERE. FIX: refuse metacharacter labels, match others literally (§ 5.3,
+      § 9, SC2; Task 4.4); hook escaping captured (`57063f3a`).
+    - F7 🟠 major — behavioral tests pin old membership (`init.test.ts` pm.mode=none exclusion, reconfigure e2e,
+      verify-integrity). FIX: named in Tasks 2.4.d and 3.3.
+    - F8 🟠 major — `runReconfigure` never applies executable modes. FIX: § 2.7; Task 2.2.
+    - F9 🟠 major — `render:framework` validation and planning still required the absent copy. FIX: § 7.2; Task 6.3.
+    - F10 🟠 major — two-update hold test covered one raise. FIX: Task 5.3 per direction; spec Testing.
+    - F11 🟠 major — the schema dropped `validateRecipe`'s prompt rules. FIX: § 2.2; Task 1.2.a.
+    - F12 🟡 minor (reviewer: major) — two plans could read different copies. FIX: read once (§ 8.2; Task 5.3).
+    - F13 🟡 minor (reviewer: major) — scratch comparison's class oracle for `branch-format`. FIX: Task 2.4.a.
+    - F14 🟡 minor (reviewer: major) — Task 2.1 Goal overstated `layer` removal. FIX: Goal per § 2.6; tracked
+      manifest drops leftovers (§ 2.6; Task 2.1).
+    - F15 🟡 minor (reviewer: major) — whole-tree assertion paths and exclusions. FIX: § 6.2; Task 6.1.a.
+    - F16 🟡 minor (reviewer: major) — installer-owned outputs. REJECT: no package file there; proportionality.
+    - F17 🟡 minor — `arc reconfigure` is `arc init --reconfigure`, which exits early unchanged. FIX: tasks name it,
+      verifiers change a setting; spec defines the shorthand.
+    - F18 🟡 minor — planning-module strategy says `USER-INBOX` is mode-gated. DEFER: captured (`e26cdc32`).
+    - F19 — not supported (reviewer: major) — authority rejecting a held class. REJECT: this repository never runs
+      `arc update` on itself, so no hold reaches the authority's manifest.
+- **Author fold-grounding corrections:** none changing an approved action. Carried inline: Task 6.3 gains a
+  symbolic-link-ancestor refusal test (F9's kept refusals); SC7 in the task list names the three installing commands
+  (F8); three spec paragraphs re-wrapped.
+- **Spec-review over the changed footprint:** clean (author); claims grounded at `checker-alignment.ts`, `init-input.ts`,
+  `config/index.ts`, `validate-links.sh` (fragment skip, `grep -qiE`), `selection.ts`, `audit-links.ts`.
+- **Decisions:** 16 fixes, 1 defer, 2 rejects approved; fix check round 1 since pass 1 recommended and approved; pass 2
+  of 2 recommended and conditionally approved, pending the fix check's resolution.
+- **Convergence:** not converged (material fixes approved).
