@@ -622,46 +622,41 @@ Both rewrites describe work-unit checkout release without the command literal. T
 - Both report where a shipped specification and the code differ; § For the Owner takes those § 3 does not state.
 - **Rows and reasons (task 1.3.b):** drafted per ADR range through the agent registry and checked here. Clauses made
   false by a later ADR rather than the store, and code that departs from a standing decision, take reasons, not rows.
+- **Reader C (task 1.3.c):** gpt-6.2-astra at xhigh effort, in its own push-disabled clone at `c2d3569eb3`, checked
+  every mark's accounting and disposition against the four rules: none unaccounted for; 69 dispositions corrected in 42
+  groups, and five unmarked sentences added under existing rows. Fetch timing is the Owner's.
 
 ### New rows
 
-| ADR     | What changes                                                                                                                                                                                                                                                                 | Rule | Superseded by                         | Marks                                                                          |
-| ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---- | ------------------------------------- | ------------------------------------------------------------------------------ |
-| ADR-001 | P2’s work-unit terminology describes the stored unit and its documents.                                                                                                                                                                                                      | 2    | —                                     | A-001.01, B-001.01                                                             |
-| ADR-001 | P6’s traceability principle points to the store for operational state.                                                                                                                                                                                                       | 2    | —                                     | A-001.03, B-001.03                                                             |
-| ADR-005 | Part 1’s task-completion default uses the close verb to write the marker.                                                                                                                                                                                                    | 2    | —                                     | A-005.05, B-005.04, A-005.06, B-005.05                                         |
-| ADR-005 | Part 2 names the CLI writes for task closure and handoff context.                                                                                                                                                                                                            | 2    | —                                     | A-005.09, A-005.10                                                             |
-| ADR-008 | Part 2’s branch scope for work-unit PRDs moves to the store.                                                                                                                                                                                                                 | 1    | ADR-035 items 3 and 4                 | A-008.29, B-008.28                                                             |
-| ADR-011 | Use the store for session state and `.arc/` as its working path.                                                                                                                                                                                                             | 2    | —                                     | B-011.02                                                                       |
-| ADR-012 | Record the tracked `.arc/user/.npmignore` beside the layout README.                                                                                                                                                                                                          | 2    | —                                     | B-012.22                                                                       |
-| ADR-015 | Describe local-only storage as the same ref store without a publication remote.                                                                                                                                                                                              | 2    | —                                     | A-015.01, B-015.02                                                             |
-| ADR-019 | Update personal inbox sections and direct routing.                                                                                                                                                                                                                           | 2    | —                                     | A-019.24, B-019.26                                                             |
-| ADR-019 | Allow authorized archive corrections with `arc edit` and `arc save`.                                                                                                                                                                                                         | 1    | ADR-035 item 6, as amended 2026-11-17 | A-019.32, B-019.35                                                             |
-| ADR-021 | Resolve full-protection Errands at session start through the store and marker.                                                                                                                                                                                               | 2    | —                                     | A-021.06, B-021.07                                                             |
-| ADR-021 | Update the May 31 launch and capture instructions to the current commands.                                                                                                                                                                                                   | 2    | —                                     | A-021.25, B-021.26                                                             |
-| ADR-022 | Status’s always-present meta file. The store holds the meta and each checkout projects its own view.                                                                                                                                                                         | 2    | —                                     | A-022.01                                                                       |
-| ADR-022 | Decision § 1’s soft-failure boundary for authored artifacts. Task lists now have write-time checks and a CLI close.                                                                                                                                                          | 2    | —                                     | A-022.08, B-022.12                                                             |
-| ADR-022 | Decision § 3’s assignment of values to authors. The record kind checks verb-owned fields and the writer’s authority.                                                                                                                                                         | 2    | —                                     | A-022.14, B-022.19, B-022.18                                                   |
-| ADR-022 | Decision § 6’s `structural_contract` manifest mechanism. Record-kind checks enforce structure on write.                                                                                                                                                                      | 2    | —                                     | A-022.20, A-022.21, B-022.26, A-022.22, B-022.27                               |
-| ADR-024 | The at-cap provenance note’s no-guard claim. Decomposition finish verifies any existing fan-out block.                                                                                                                                                                       | 2    | —                                     | A-024.07, B-024.09                                                             |
-| ADR-025 | The self/foreign edit mechanism. Record and entry rights follow placement, ownership, kind, and checkout.                                                                                                                                                                    | 2    | —                                     | A-025.04, B-025.08                                                             |
-| ADR-027 | Item 1’s work-unit context mechanism. The meta holds session context, and the task list remains separate.                                                                                                                                                                    | 2    | —                                     | A-027.10, B-027.13                                                             |
-| ADR-032 | The contention example in the Decision. A work unit can also anchor in the shared primary checkout.                                                                                                                                                                          | 2    | —                                     | A-032.04                                                                       |
-| ADR-033 | The evidence for a claim-ending exit. Store identity joins the marker and Git facts in establishing authority.                                                                                                                                                               | 2    | —                                     | A-033.08, B-033.09                                                             |
-| ADR-035 | Item 2’s backend choices and local layout. Record remote designation, the separate Git directory, and the custom-ref backend.                                                                                                                                                | 2    | —                                     | A-035.13, A-035.14, B-035.19, B-035.15, B-035.20                               |
-| ADR-035 | Item 3’s scope. Integration checkpoints are machine-local and work-unit companions are stored with the work item.                                                                                                                                                            | 2    | —                                     | A-035.16, A-035.17                                                             |
-| ADR-035 | Item 4’s export scope. The knob serves the spec; design review and the integration record have separate storage.                                                                                                                                                             | 2    | —                                     | A-035.18, B-035.22                                                             |
-| ADR-035 | Item 6’s projection and save coverage. Name command-start pickup, the file view’s scope, the conditions on archive edits, and the accepted window in which a write through an open handle after the last read can be lost (`spec-projection-substrate.md` § 17).             | 2    | —                                     | A-035.19, B-035.23, A-035.20, B-035.24, A-035.58, B-035.65, A-035.24, B-035.28 |
-| ADR-035 | Item 7’s conflict handling at acceptance and in the Decision. Clarify version refusals, retained conflicts, and a drain’s survivor.                                                                                                                                          | 2    | —                                     | A-035.03, B-035.03, A-035.21, B-035.25, A-035.22, B-035.26, A-035.23, B-035.27 |
-| ADR-035 | Item 7’s remaining exact-claim examples. Checkout claims are local; archive collisions can renumber unpublished records.                                                                                                                                                     | 2    | —                                     | A-035.49, B-035.56                                                             |
-| ADR-035 | The per-surface rank field on each backlog stub: the ref backend defers stub ranks until a consumer needs them (`spec-storage-ref-backend.md` § 3.8); the Errand queue carries fractional ranks (New 4).                                                                     | 2    | —                                     | A-035.26, B-035.30                                                             |
-| ADR-035 | Item 4's merge gate that fails while the review copy is present: the cleanup before merge deletes the copy, and the draft-state lock holds the pull request where configured; no check fails while the copy is present (`spec-seam-delivery-review.md` § 12.5, § 13 item 6). | 2    | —                                     | A-035.53, B-035.60, A-035.54, B-035.61                                         |
+| ADR     | What changes                                                                                                                                                                                                                                                                                                                                         | Rule | Superseded by         | Marks                                                                          |
+| ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---- | --------------------- | ------------------------------------------------------------------------------ |
+| ADR-001 | P6’s traceability principle points to the store for operational state.                                                                                                                                                                                                                                                                               | 2    | —                     | A-001.03, B-001.03                                                             |
+| ADR-003 | Part 1's configuration sample's comments that planned work requires branches and that all changes require branches and review: planning starts detached and state writes take no branch or review; code keeps the protection mode's rule.                                                                                                            | 2    | —                     | A-003.01, A-003.03                                                             |
+| ADR-005 | Part 1’s task-completion default uses the close verb to write the marker.                                                                                                                                                                                                                                                                            | 2    | —                     | A-005.05, B-005.04, A-005.06, B-005.05                                         |
+| ADR-005 | Part 2 names the CLI writes for task closure and handoff context.                                                                                                                                                                                                                                                                                    | 2    | —                     | A-005.09, A-005.10                                                             |
+| ADR-008 | Part 2’s branch scope for work-unit PRDs moves to the store.                                                                                                                                                                                                                                                                                         | 1    | ADR-035 items 3 and 4 | A-008.29, B-008.28                                                             |
+| ADR-012 | Record the tracked `.arc/user/.npmignore` beside the layout README.                                                                                                                                                                                                                                                                                  | 2    | —                     | B-012.22                                                                       |
+| ADR-019 | The drain-time routing clause: `arc route` can place an entry directly, including into a work item's inbound list. The section names were renamed by fate before the store.                                                                                                                                                                          | 2    | —                     | A-019.24, B-019.26                                                             |
+| ADR-021 | Resolve full-protection Errands at session start through the store and marker.                                                                                                                                                                                                                                                                       | 2    | —                     | A-021.06, B-021.07                                                             |
+| ADR-021 | Update the May 31 launch and capture instructions to the current commands.                                                                                                                                                                                                                                                                           | 2    | —                     | A-021.25, B-021.26                                                             |
+| ADR-022 | Decision § 1’s soft-failure boundary for authored artifacts. Task lists now have write-time checks and a CLI close.                                                                                                                                                                                                                                  | 2    | —                     | A-022.08, B-022.12                                                             |
+| ADR-022 | Decision § 3’s assignment of values to authors. The record kind checks verb-owned fields and the writer’s authority.                                                                                                                                                                                                                                 | 2    | —                     | A-022.14, B-022.19                                                             |
+| ADR-027 | Item 1’s work-unit context mechanism. The meta holds session context, and the task list remains separate.                                                                                                                                                                                                                                            | 2    | —                     | A-027.10, B-027.13                                                             |
+| ADR-031 | Item 4's reason that an Errand's merge lane is undetermined at PR-open: state never rides a branch, so the planning classifier finds an Errand's pull request reviewed. Every lock-bearing pull request still opens locked.                                                                                                                          | 2    | —                     | B-031.01                                                                       |
+| ADR-035 | Item 2’s backend choices and local layout. Record remote designation, the separate Git directory, and the custom-ref backend; personal state publishes with the rest on `arc sync` when a state push remote is designated.                                                                                                                           | 2    | —                     | A-035.13, A-035.14, B-035.19, B-035.15, B-035.20, A-035.28, B-035.32           |
+| ADR-035 | Item 3’s scope. Integration checkpoints are machine-local.                                                                                                                                                                                                                                                                                           | 2    | —                     | A-035.16                                                                       |
+| ADR-035 | Item 6’s projection and save coverage. Name command-start pickup, the file view’s scope, the conditions on archive edits, and the accepted window in which a write through an open handle after the last read can be lost (`spec-projection-substrate.md` § 17), and the writer’s refresh of other worktrees, which is advisory and can be deferred. | 2    | —                     | A-035.19, B-035.23, A-035.20, B-035.24, A-035.58, B-035.65, A-035.24, B-035.28 |
+| ADR-035 | Item 7’s conflict handling at acceptance and in the Decision. Clarify version refusals, retained conflicts, and a drain’s survivor; 'no write is lost silently' carries item 6's accepted open-handle window.                                                                                                                                        | 2    | —                     | A-035.03, B-035.03, A-035.21, B-035.25, A-035.22, B-035.26, A-035.23, B-035.27 |
+| ADR-035 | Item 7’s remaining exact-claim examples. Checkout claims are local; archive collisions can renumber unpublished records.                                                                                                                                                                                                                             | 2    | —                     | A-035.25, B-035.29, A-035.49, B-035.56                                         |
+| ADR-035 | The per-surface rank field on each backlog stub: the ref backend defers stub ranks until a consumer needs them (`spec-storage-ref-backend.md` § 3.8); the Errand queue carries fractional ranks (New 4).                                                                                                                                             | 2    | —                     | A-035.26, B-035.30                                                             |
+| ADR-035 | Item 4's merge gate that fails while the review copy is present: the cleanup before merge deletes the copy, and the draft-state lock holds the pull request where configured; no check fails while the copy is present (`spec-seam-delivery-review.md` § 12.5, § 13 item 6).                                                                         | 2    | —                     | A-035.53, B-035.60, A-035.54, B-035.61                                         |
 
-- ADR-001, “P2’s work-unit terminology”. Work-unit metadata and companion records have their own store addresses
-  (`lib/store/registry.ts`, `KIND_MECHANISMS`).
 - ADR-001, “P6’s traceability principle”. `commands/start-store.ts`, `graduate`, reads the unit’s stored identity and
   places the metadata in planning. `lib/store/registry.ts` (`KIND_MECHANISMS`) assigns the metadata and companions their
   store addresses.
+- ADR-003, “Part 1's configuration sample's comments”. `placementOperation` in
+  `lib/work-unit/verbs/materialize-store.ts` prepares a detached planning checkout. `routeEntry` in `lib/inbox/route.ts`
+  writes captures to the store.
 - ADR-005, “Part 1’s task-completion default”. `lib/work-unit/verbs/task-close.ts`, `runTaskClose`, writes the task
   marker and capture links. The completion note remains an authored edit (`spec-cutover-flip.md` § 8.4). After a base
   refresh empties the capture set, `prepareTaskClose` recommends `arc task close <ids> --state-only`. `cli.ts` exposes
@@ -671,39 +666,31 @@ Both rewrites describe work-unit checkout release without the command literal. T
   a hand tick. `lib/handoff/write.ts`, `runHandoffWrite`, saves handoff context to the current unit’s meta.
 - ADR-008, “Part 2’s branch scope”. `lib/work-unit/design-export.ts`, `exportWorkUnitSpec`, reads the stored spec and
   stages the one-way review copy when enabled.
-- ADR-011, “Use the store for session state”. `runHandoffWrite` in `lib/handoff/write.ts` writes session context to the
-  work unit's meta.
 - ADR-012, “Record the tracked `.arc/user/.npmignore`”. `spec-cutover-flip.md` § 1.3 requires the tracked packaging
   exclusion.
-- ADR-015, “Describe local-only storage”. `selectStore` in `lib/store/create.ts` selects the ref backend.
-  `spec-storage-ref-backend.md` § 9.7 describes local-only designation.
-- ADR-019, “Update personal inbox sections”. `ENTRY_CONFIGS` in `lib/store/kinds/entry-configs.ts` declares `Errand` and
+- ADR-019, “The drain-time routing clause”. `ENTRY_CONFIGS` in `lib/store/kinds/entry-configs.ts` declares `Errand` and
   `Work Unit`. `routeEntry` in `lib/inbox/route.ts` writes to the chosen list, which can be a work item's inbound list.
-- ADR-019, “Allow authorized archive corrections”. `handleEdit` in `handlers/edit.ts` opens an archived projection.
-  `spec-projection-team-scale.md` §§ 2–4 describe its read-only default and write-back.
 - ADR-021, “Resolve full-protection Errands”. `createStoreSessionProbes` in `handlers/status/store-session.ts` supplies
   stored Errands to session-init. The Work Unit wrapper stays optional.
 - ADR-021, “Update the May 31 launch and capture instructions”. `runErrandOpenHandler` in `handlers/errand.ts` launches
   through `arc errand open`. Capture uses the `Errand` section. `setErrandQueue` in `lib/inbox/queue.ts` supports queue
   references in both protection modes.
-- ADR-022, “Status’s always-present meta file”. `readClaimedCurrentWorkUnit` resolves the meta from a marker and the
-  store.
 - ADR-022, “Decision § 1’s soft-failure boundary”. `runTaskClose` validates the task inventory.
-- ADR-022, “Decision § 3’s assignment of values to authors”. `lib/store/kinds/meta/authority-rules.ts`.
-- ADR-022, “Decision § 6’s `structural_contract` manifest mechanism”. `checkRefWrites` in
-  `lib/store/ref/write-checks.ts`.
-- ADR-024, “The at-cap provenance note’s no-guard claim”. `writeCohortFanout`.
-- ADR-025, “The self/foreign edit mechanism”. `workUnitRights` and `mayRemoveEntry`.
+- ADR-022, “Decision § 3’s assignment of values to authors”. `lib/store/kinds/meta/authority-rules.ts`. This also covers
+  the unmarked line 102, “The human or agent owns the instance _value_”, which the store qualifies for verb-owned
+  fields.
 - ADR-027, “Item 1’s work-unit context mechanism”. `runHandoffWrite`.
-- ADR-032, “The contention example in the Decision”. `handleStoreStart`’s in-place path.
-- ADR-033, “The evidence for a claim-ending exit”. `readClaimedCurrentWorkUnit` and the transient store record.
-- ADR-035, “Item 2’s backend choices and local layout”. `ref/designation.ts`.
+- ADR-031, “Item 4's reason that an Errand's merge lane is undetermined at PR-open”. `classifyPlanningPaths` in
+  `lib/change-facts.ts`.
+- ADR-035, “Item 2’s backend choices and local layout”. `ref/designation.ts`. `handlers/sync-state-leg.ts` skips the
+  state push when none is designated.
 - ADR-035, “Item 3’s scope”. `integrationCheckpointLocation` and `workItemPath`.
-- ADR-035, “Item 4’s export scope”. `exportWorkUnitSpec`.
 - ADR-035, “Item 6’s projection and save coverage”. `projectionEditResult` and `sendWriteBack` cover projection and
   save. `guardReplacement` in `lib/store/projection/replace-guard.ts` rechecks files, and `deleteAsideCopy` in
   `lib/store/projection/stampless.ts` unlinks the aside copy. `spec-storage-contract.md` D13 specifies a stat recheck.
-  `spec-projection-substrate.md` § 17 records the open-handle window.
+  `spec-projection-substrate.md` § 17 records the open-handle window. `fan-out-scheduler.ts` defers and can skip the
+  fan-out. The merge-base clause stands. Four interrupted replacements of files other than Markdown can merge against
+  another base, a known defect `spec-cutover-flip.md` assigns to `projection-base-retention` with no amendment.
 - ADR-035, “Item 7’s conflict handling at acceptance and in the Decision”. `prepareCapturedWrites` and
   `mayReplaceEntry`.
 - ADR-035, “Item 7’s remaining exact-claim examples”. `mergeArchiveTree` and `readClaimedCurrentWorkUnit`.
@@ -727,7 +714,7 @@ Code paths beginning with `lib/`, `commands/`, or `handlers/` are relative to `p
   `projectionExcludePatterns`). `handlers/status/session-context.ts`, `readWorkingMemoryFromStore`, reads personal
   memory from the store. The recovery load still includes tracked instruction files.
 
-- ADR-003, “Part 1's configuration sample” — A-003.01, A-003.02, A-003.03.
+- ADR-003, “Part 1's configuration sample” — A-003.02.
 
   The protection labels describe code. `lib/work-unit/verbs/stub.ts`, `runStoreStub`, creates backlog metadata through a
   store transition. `lib/work-unit/verbs/materialize-store.ts`, `placementOperation`, prepares a detached planning
@@ -755,14 +742,15 @@ Code paths beginning with `lib/`, `commands/`, or `handlers/` are relative to `p
   B-009.07, B-009.21. The installation sentence applies to ROADMAP and the Part 3 sentence preserves the conditional
   commit. Status now derives from the store and handoff persists the meta.
 
-- ADR-009, “the reason larger teams need an external tracker”: A-009.10, B-009.11, B-009.12. Entry merging handles
-  shared inboxes across branches within the design envelope.
+- ADR-009, “the reason larger teams need an external tracker”: A-009.10, B-009.12. Entry merging handles shared inboxes
+  across branches within the design envelope.
 
-- ADR-012, “Part 1's tracked `active/` and freeform personal directory”: A-012.12, A-012.13, A-012.17, A-012.22,
-  A-012.36, A-012.37, A-012.38, A-012.39, A-012.40, A-012.41, A-012.42, A-012.62, A-012.63, A-012.64, B-012.23,
-  B-012.24, B-012.28, B-012.33, B-012.50, B-012.51, B-012.52, B-012.53, B-012.54, B-012.55, B-012.56, B-012.69,
-  B-012.74, B-012.75, B-012.76, B-012.77, B-012.78. Shared backlog and active state move to records. Routing can target
-  a work item's inbound list. Personal write-back recognizes prescribed files and eligible `scratch/` files.
+- ADR-012, “Part 1's tracked `active/` and freeform personal directory”: A-012.11, A-012.12, A-012.13, A-012.17,
+  A-012.22, A-012.36, A-012.37, A-012.38, A-012.39, A-012.40, A-012.41, A-012.42, A-012.62, A-012.63, A-012.64,
+  B-012.20, B-012.23, B-012.24, B-012.28, B-012.33, B-012.50, B-012.51, B-012.52, B-012.53, B-012.54, B-012.55,
+  B-012.56, B-012.69, B-012.74, B-012.75, B-012.76, B-012.77, B-012.78. Shared backlog and active state move to records.
+  Routing can target a work item's inbound list. Personal write-back recognizes prescribed files and eligible `scratch/`
+  files. The freeform-content clause is covered here, and the earlier filenames stay as history.
 
 - ADR-012, “Part 2's commit footer as the canonical completion record”: A-012.18, B-012.29. The mark concerns the
   completion record.
@@ -796,15 +784,17 @@ Code paths beginning with `lib/`, `commands/`, or `handlers/` are relative to `p
   B-019.12, B-019.13, B-019.14, B-019.15, B-019.16, B-019.17, B-019.19, B-019.20, B-019.22, B-019.23, B-019.25,
   B-019.27, B-019.29, B-019.30, B-019.31, B-019.32. Planning is branchless. The former sweep writes the store. Placement
   and UID are authoritative, and named views can project additional metas. Capture edits can persist directly and
-  ROADMAP is derived.
+  ROADMAP is derived. The `deferred` arm was never a supported value, an earlier discrepancy left alone.
 
 - ADR-019, “the definition of a work unit, with a branch and a pull request”: A-019.22, B-019.24. A planning work unit
   can finish without either.
 
+- ADR-019, “the four-surface capture list”, line 184. The capture model also includes a work item’s inbound list and
+  a full-protection Errand’s description.
+
 - ADR-021, “the Decision that an Errand is "fully consumed when its commit lands"”: A-021.04, A-021.05, A-021.07,
-  A-021.21, A-021.23, A-021.24, A-021.26, B-021.04, B-021.05, B-021.08, B-021.09, B-021.22, B-021.23, B-021.24,
-  B-021.25, B-021.27. Full-protection Errands have a stored record and lifecycle. The queue and origin rules follow New
-  1–4 and 6.
+  A-021.21, A-021.23, A-021.24, A-021.26, B-021.04, B-021.05, B-021.08, B-021.09, B-021.22, B-021.24, B-021.25,
+  B-021.27. Full-protection Errands have a stored record and lifecycle. The queue and origin rules follow New 1–4 and 6.
 
 - ADR-021, “its 1:1 relaxation's statement that ADR-019's "one WU = one branch"”: A-021.08, B-021.10. Pre-activation
   work units can be branchless.
@@ -815,9 +805,12 @@ Code paths beginning with `lib/`, `commands/`, or `handlers/` are relative to `p
 - ADR-021, “the lighter merge gate, its lane half”: B-021.15. The planning/grooming lane is the covered clause. The
   capture and coordination doctrine stands.
 
-- ADR-022, “`SESSION-NOTES` as a member”: A-022.09, B-022.13, A-022.17, B-022.22, B-022.50
+- ADR-022, “`SESSION-NOTES` as a member”: A-022.09, B-022.13, A-022.17, B-022.22, A-022.22, B-022.27. This covers the
+  ROADMAP and `STATUS.PROJECT` clause alongside the membership change, while the template clauses stand undelivered.
 
-- ADR-024, “nesting held only in the work unit's `Cohort` path”: A-024.06, B-024.07, A-024.08, B-024.10, B-024.08
+- ADR-024, “nesting held only in the work unit's `Cohort` path”: A-024.06, B-024.07, A-024.08, B-024.10, B-024.08,
+  A-024.09. The store’s membership check is the enforcing guard. Line 83’s “Purpose-only” description still applies to
+  authored coordination, and a nested grouping’s stored document must also name its parent.
 
 - ADR-024, “the definition of the work unit as a leaf deliverable”: A-024.05, B-024.06
 
@@ -825,13 +818,13 @@ Code paths beginning with `lib/`, `commands/`, or `handlers/` are relative to `p
 
   `spec-cutover-flip.md` § 8.16 keeps append-only and defers configurable history policy.
 
-- ADR-026, “items 2, 3, and 4”: A-026.08, B-026.08, A-026.09, B-026.09, A-026.10, B-026.10, A-026.11, B-026.11
+- ADR-026, “items 2, 3, and 4”: A-026.08, B-026.08, A-026.09, B-026.09, A-026.10, B-026.10
 
 - ADR-026, “item 1's examples of mechanics”: A-026.07, B-026.07, A-026.13, B-026.13, A-026.14, B-026.14, A-026.15,
-  B-026.15, A-026.16, B-026.17, A-026.17, B-026.18, A-026.18, B-026.19, A-026.19, B-026.20, B-026.16
+  B-026.15, A-026.16, B-026.17, A-026.17, B-026.18, A-026.18, B-026.19, A-026.19, B-026.20
 
-- ADR-027, “the opening's "tracked by git history"”: A-027.03, B-027.06, A-027.07, B-027.10, A-027.08, B-027.11,
-  A-027.09, B-027.12, A-027.11, B-027.14, A-027.12, B-027.15
+- ADR-027, “the opening's "tracked by git history"”: A-027.03, B-027.06, A-027.08, B-027.11, A-027.09, B-027.12,
+  A-027.11, B-027.14, A-027.12, B-027.15
 
 - ADR-027, “item 3's rejection of a same-slug collision”: A-027.13, B-027.16
 
@@ -839,16 +832,22 @@ Code paths beginning with `lib/`, `commands/`, or `handlers/` are relative to `p
 
 - ADR-031, “"lanes that land unreviewed"”: A-031.01, B-031.02
 
-- ADR-033, “the sources a checkout's role derives from”: A-033.05, B-033.07, A-033.06, B-033.01
+- ADR-033, “the sources a checkout's role derives from”: A-033.05, B-033.07, A-033.06, A-033.08, B-033.09. The
+  subject-scoped confirmation fallback still applies when authority cannot be established.
 
-- ADR-033, “promotion's commit before settlement”: A-033.07, B-033.08, A-033.09, B-033.11, A-033.10, B-033.12
+- ADR-033, “promotion's commit before settlement”: A-033.07, B-033.08, A-033.09, B-033.11, A-033.10, B-033.12. The same
+  sentence’s grooming and housekeeping claims and its complete-basis transaction fall under “the synced identity ref
+  carries none”.
 
-- ADR-033, “"the synced identity ref carries none"”: A-033.11, B-033.13
+- ADR-033, “"the synced identity ref carries none"”: A-033.11, B-033.13. Line 65’s path locality holds, and shared
+  identity now uses project work-item refs for Errands and per-person claims refs for grooming and housekeeping. Line 83
+  likewise names the retired identity ref, while `parentCheckoutPath` still comes from the machine-local checkout
+  marker.
 
-- ADR-035, “item 7's 2026-09-29 amendment”: A-035.25, B-035.29, A-035.46, B-035.52, A-035.47, B-035.53, A-035.48,
-  B-035.54
+- ADR-035, “item 7's 2026-09-29 amendment”: A-035.46, B-035.52, A-035.47, B-035.53, A-035.48, B-035.54, B-035.55. The
+  projection clause is the captured defect `dfa2f066`.
 
-- ADR-035, “item 10's 2026-09-29 amendment”: A-035.31, B-035.35, A-035.55, B-035.62
+- ADR-035, “item 10's 2026-09-29 amendment”: A-035.55, B-035.62
 
 ### Marks left alone, by reason
 
@@ -860,22 +859,30 @@ Code paths beginning with `lib/`, `commands/`, or `handlers/` are relative to `p
 - **Rule 3, context at the time.** ADR-005 (A-005.01, A-005.02, B-005.01) · ADR-007 (A-007.01, B-007.01, A-007.02,
   B-007.02, A-007.03, B-007.03, A-007.04, B-007.04, A-007.05, B-007.05, A-007.06, B-007.06, A-007.07, B-007.07,
   A-007.08, B-007.08, A-007.09, B-007.09, A-007.10, B-007.10, A-007.11, B-007.11, B-007.12, B-007.13, B-007.14,
-  B-007.15) · ADR-008 (B-008.01, A-008.01, B-008.02, B-008.03, A-008.02, A-008.03, B-008.04, A-008.04, B-008.05,
-  A-008.05, B-008.06, A-008.06, B-008.07, A-008.07, B-008.08, A-008.08, B-008.09, A-008.09, B-008.10, A-008.10,
-  B-008.11, B-008.12) · ADR-009 (B-009.01, B-009.02) · ADR-012 (A-012.01, A-012.02, A-012.03, A-012.04, A-012.05,
-  A-012.06, A-012.07, A-012.08, A-012.09, A-012.10, B-012.01, B-012.02, B-012.03, B-012.04, B-012.05, B-012.06,
-  B-012.07, B-012.08, B-012.09, B-012.10, B-012.11, B-012.12, B-012.13, B-012.14, B-012.15) · ADR-016 (A-016.01,
-  A-016.02, A-016.03, A-016.04, A-016.05, A-016.06, B-016.01, B-016.02, B-016.03, B-016.04, B-016.05) · ADR-018
-  (A-018.01, B-018.01) · ADR-019 (A-019.01, A-019.02, A-019.03, A-019.04, A-019.05, A-019.06, B-019.01, B-019.02,
-  B-019.03, B-019.04, B-019.05, B-019.06) · ADR-020 (B-020.01) · ADR-021 (A-021.01, A-021.02, B-021.01, B-021.02).
+  B-007.15, B-007.40) · ADR-008 (B-008.01, A-008.01, B-008.02, B-008.03, A-008.02, A-008.03, B-008.04, A-008.04,
+  B-008.05, A-008.05, B-008.06, A-008.06, B-008.07, A-008.07, B-008.08, A-008.08, B-008.09, A-008.09, B-008.10,
+  A-008.10, B-008.11, B-008.12) · ADR-009 (B-009.01, B-009.02) · ADR-012 (A-012.01, A-012.02, A-012.03, A-012.04,
+  A-012.05, A-012.06, A-012.07, A-012.08, A-012.09, A-012.10, B-012.01, B-012.02, B-012.03, B-012.04, B-012.05,
+  B-012.06, B-012.07, B-012.08, B-012.09, B-012.10, B-012.11, B-012.12, B-012.13, B-012.14, B-012.15) · ADR-016
+  (A-016.01, A-016.02, A-016.03, A-016.04, A-016.05, A-016.06, B-016.01, B-016.02, B-016.03, B-016.04, B-016.05) ·
+  ADR-018 (A-018.01, B-018.01) · ADR-019 (A-019.01, A-019.02, A-019.03, A-019.04, A-019.05, A-019.06, B-019.01,
+  B-019.02, B-019.03, B-019.04, B-019.05, B-019.06) · ADR-020 (B-020.01) · ADR-021 (A-021.01, A-021.02, B-021.01,
+  B-021.02).
 
   Includes the original research claims and the problems that motivated the decisions.
 
-- **Rule 3, planning coordination.** ADR-005 (A-005.08, B-005.07) · ADR-007 (A-007.62, B-007.71) · ADR-012 (A-012.51,
-  A-012.52, A-012.53, A-012.54, A-012.55, A-012.56, A-012.57, B-012.65, B-012.66, B-012.67, B-012.68) · ADR-020
-  (A-020.12, A-020.13, A-020.14, A-020.15, B-020.16, B-020.17, B-020.18, B-020.20).
+  ADR-007’s argument concerns preserving the code branch’s history, and Part 2’s Status records its supersession.
+
+- **Rule 3, planning coordination.** ADR-005 (A-005.08, B-005.07, A-005.07, B-005.06) · ADR-007 (A-007.62, B-007.71) ·
+  ADR-012 (A-012.51, A-012.52, A-012.53, A-012.54, A-012.55, A-012.56, A-012.57, B-012.65, B-012.66, B-012.67, B-012.68)
+  · ADR-019 (A-019.32, B-019.35) · ADR-020 (A-020.12, A-020.13, A-020.14, A-020.15, B-020.16, B-020.17, B-020.18,
+  B-020.20).
 
   The candidate session method inventory and the WU2 implementation assignment record planning at the time.
+
+  ADR-005 illustrates a method override reserved for later work, and ADR-038 kept method overrides.
+
+  ADR-019’s forward-only migration preserved the archive it migrated without retroactive field backfill.
 
 - **Rule 3, consequences as weighed at the time.** ADR-003 (B-003.29, B-003.30, B-003.31, B-003.32, B-003.33, B-003.34)
   · ADR-005 (A-005.16, B-005.13, A-005.17, B-005.12, A-005.18, B-005.14, A-005.19, B-005.15, A-005.20, B-005.16,
@@ -891,7 +898,7 @@ Code paths beginning with `lib/`, `commands/`, or `handlers/` are relative to `p
   B-016.18, B-016.19) · ADR-017 (A-017.02, A-017.03, B-017.02, B-017.03) · ADR-019 (A-019.33, A-019.34, A-019.35,
   A-019.36, A-019.37, A-019.38, A-019.39, B-019.36, B-019.37, B-019.38, B-019.39, B-019.40, B-019.41, B-019.42,
   B-019.43, B-019.44) · ADR-020 (A-020.11, B-020.14, B-020.15, B-020.19) · ADR-021 (A-021.17, A-021.18, A-021.19,
-  B-021.17, B-021.19, B-021.20).
+  B-021.17, B-021.19, B-021.20, B-021.18).
 
   Includes the rationale for old notes cleanup and the rebase and notes-sync risks weighed for that design.
 
@@ -915,19 +922,19 @@ Code paths beginning with `lib/`, `commands/`, or `handlers/` are relative to `p
   B-007.53, A-007.46, B-007.54, A-007.55, B-007.62, B-007.65, A-007.58, B-007.66, A-007.59, B-007.67, A-007.97,
   B-007.116, B-007.117, A-007.99, B-007.119) · ADR-008 (A-008.11, B-008.13, A-008.12, A-008.13, A-008.15, B-008.15,
   A-008.16, A-008.17, B-008.16, A-008.18, B-008.17, A-008.19, B-008.18, A-008.20, B-008.19, A-008.21, A-008.22,
-  B-008.20, A-008.23, B-008.21, A-008.24, B-008.22, B-008.23, B-008.24, A-008.25, B-008.25, A-008.26, B-008.26,
-  A-008.27, A-008.28, B-008.27, A-008.30, B-008.29, A-008.31, B-008.30, A-008.32, B-008.31, A-008.33, B-008.32,
-  A-008.34, B-008.33, A-008.35, B-008.34, A-008.36, B-008.35, A-008.37, A-008.39, B-008.37, A-008.40, A-008.41,
-  B-008.38, A-008.42, A-008.43, B-008.39, A-008.44, B-008.40, A-008.45, B-008.41, A-008.46, B-008.42, A-008.47,
-  B-008.43, A-008.48, B-008.44, B-008.45, A-008.49, B-008.46, A-008.50, B-008.47, B-008.48, A-008.51, B-008.49,
-  A-008.52) · ADR-009 (A-009.01, A-009.03, A-009.04, A-009.05, A-009.07, A-009.08, A-009.09, A-009.11, A-009.12,
-  A-009.13, A-009.14, A-009.15, A-009.16, A-009.17, A-009.18, A-009.19, A-009.20, B-009.04, B-009.05, B-009.06,
-  B-009.08, B-009.09, B-009.10, B-009.13, B-009.14, B-009.15, B-009.16, B-009.17, B-009.18, B-009.19, B-009.20) ·
-  ADR-011 (A-011.01, B-011.01) · ADR-012 (A-012.11, A-012.16, A-012.19, A-012.20, A-012.21, A-012.59, A-012.60,
-  A-012.68, B-012.16, B-012.17, B-012.18, B-012.19, B-012.20, B-012.21, B-012.27, B-012.30, B-012.31, B-012.32,
-  B-012.71, B-012.72, B-012.84) · ADR-013 (A-013.01, A-013.02, A-013.03, A-013.04, A-013.05, A-013.06, B-013.01,
-  B-013.02, B-013.03, B-013.04, B-013.05, B-013.06) · ADR-015 (B-015.01, B-015.03) · ADR-019 (A-019.26, B-019.28) ·
-  ADR-020 (A-020.10, B-020.13) · ADR-021 (A-021.22).
+  B-008.20, A-008.23, B-008.21, A-008.24, B-008.22, B-008.23, B-008.24, A-008.25, B-008.25, A-008.26, A-008.27,
+  A-008.28, B-008.27, A-008.30, B-008.29, A-008.31, B-008.30, A-008.32, B-008.31, A-008.33, B-008.32, A-008.34,
+  B-008.33, A-008.35, B-008.34, A-008.36, B-008.35, A-008.37, A-008.39, B-008.37, A-008.40, A-008.41, B-008.38,
+  A-008.42, A-008.43, B-008.39, A-008.44, B-008.40, A-008.45, B-008.41, A-008.46, B-008.42, A-008.47, B-008.43,
+  A-008.48, B-008.44, B-008.45, A-008.49, B-008.46, A-008.50, B-008.47, B-008.48, A-008.51, B-008.49, A-008.52) ·
+  ADR-009 (A-009.01, A-009.03, A-009.04, A-009.05, A-009.07, A-009.08, A-009.09, A-009.11, A-009.12, A-009.13, A-009.14,
+  A-009.15, A-009.16, A-009.17, A-009.18, A-009.19, A-009.20, B-009.04, B-009.05, B-009.06, B-009.08, B-009.09,
+  B-009.10, B-009.13, B-009.14, B-009.15, B-009.16, B-009.17, B-009.18, B-009.19, B-009.20) · ADR-011 (A-011.01,
+  B-011.01) · ADR-012 (A-012.16, A-012.19, A-012.20, A-012.21, A-012.59, A-012.60, A-012.68, B-012.16, B-012.17,
+  B-012.18, B-012.19, B-012.21, B-012.27, B-012.30, B-012.31, B-012.32, B-012.71, B-012.72, B-012.84) · ADR-013
+  (A-013.01, A-013.02, A-013.03, A-013.04, A-013.05, A-013.06, B-013.01, B-013.02, B-013.03, B-013.04, B-013.05,
+  B-013.06) · ADR-015 (B-015.01, B-015.03) · ADR-019 (A-019.26, B-019.28) · ADR-020 (A-020.10, B-020.13) · ADR-021
+  (A-021.22).
 
   ADR-009 Parts 1–3 and ADR-012’s supersession list cover the old PM packaging, personal files, and ADR-007 Parts 1–3.
   ADR-013’s April 20 amendment replaces the aggregate methods and extensions files. ADR-038’s Decision retires the
@@ -939,15 +946,46 @@ Code paths beginning with `lib/`, `commands/`, or `handlers/` are relative to `p
   old `ERRANDS.md` queue. The `plan-*` name retired before the flip (`spec-work-organization-reform.md` R67). The draft
   still anchors planning and `handlers/plan.ts` reads the stored draft by work-item identity.
 
-- **True at this head.** ADR-006 (A-006.03, B-006.02) · ADR-025 (A-025.02, B-025.04, A-025.03, B-025.05, B-025.02,
-  B-025.03, B-025.06).
+- **True at this head.** ADR-006 (A-006.03, B-006.02) · ADR-008 (B-008.26) · ADR-009 (B-009.11) · ADR-011 (B-011.02) ·
+  ADR-015 (A-015.01, B-015.02) · ADR-021 (B-021.23) · ADR-022 (A-022.01, B-022.18, B-022.50) · ADR-024 (A-024.07,
+  B-024.09) · ADR-025 (A-025.02, B-025.04, A-025.03, B-025.05, B-025.02, B-025.03, B-025.06) · ADR-026 (B-026.16) ·
+  ADR-027 (A-027.07, B-027.10) · ADR-032 (A-032.04) · ADR-033 (B-033.01) · ADR-035 (A-035.17).
 
   The two Scrum mappings can still coexist with ARC’s task record. `lib/work-unit/verbs/task-close.ts`, `readTaskBasis`
   and `runTaskClose`, read and update the unit’s task record regardless of where a team reports status.
 
+  ADR-008’s sequencing is a function of the derived status view.
+
+  ADR-009’s assessment that informal coordination works well with a few writers still holds.
+
+  ADR-011’s session state projects into `.arc/`, where a skill reads it.
+
+  ADR-015’s sentence concerns the responsibility model, which local mode preserves.
+
+  ADR-021 treats an unstarted capture as a queued intention and reserves Errand in execution for work that has
+  started.
+
+  ADR-022 still cites ADR-019 for a meta that exists from stub creation through archival.
+
+  ADR-022 still assigns the field set, legal values, defaults and transitions to code.
+
+  ADR-022’s file-as-record rule still applies to the remaining members, including the meta that now carries note text.
+
+  ADR-024’s replay check for an existing block for the same event shipped before the store.
+
   The pushed-branch discipline is still in DEV-RULES.ARC and `detectPushDestructive` rejects force-with-lease.
 
-- **True at this head for Git notes as a Git mechanism.** ADR-007 (B-007.36, B-007.38, B-007.39, B-007.40, B-007.41).
+  ADR-026’s physical checkout and branch deletion remain post-merge steps.
+
+  ADR-027’s one-sitting sizing rule for Errands stands.
+
+  ADR-032’s contention decision stands, and in-place primary occupancy was available before the store.
+
+  ADR-033 still derives role from the ownership marker, lifecycle, transient identity and Git topology.
+
+  ADR-035 already assigns work-unit research companions to the store as work-unit artifacts.
+
+- **True at this head for Git notes as a Git mechanism.** ADR-007 (B-007.36, B-007.38, B-007.39, B-007.41).
 
   Ordinary fetch and push omit notes without a notes refspec. `commands/user/push-fetch.ts`, `runUserPush` and
   `runUserFetch`, select notes refs explicitly. `lib/user-sync/notes-ref.ts`, `readNotesRefHistory` and
@@ -981,7 +1019,7 @@ Code paths beginning with `lib/`, `commands/`, or `handlers/` are relative to `p
   `handlers/release/commit.ts` distinguish an empty checkout from an ambiguous resolution.
 
 - **Rule 4, waits for removal of the planning merge-gate recipe, install entries, and planning classifier.** ADR-021
-  (A-021.20, B-021.21) · ADR-031 (B-031.01).
+  (A-021.20, B-021.21).
 
   The conditional `merge-ok` recipe is still shipped under `reference/templates/arc/merge-gate/`.
 
@@ -1020,18 +1058,13 @@ Code paths beginning with `lib/`, `commands/`, or `handlers/` are relative to `p
 
 - **True at this head, with-integration still invokes archive inline.** ADR-019 (B-019.18).
 
-  `integrate-work-unit.md` Step 8 still dispatches the archive workflow inline. `lib/work-unit/verbs/archive-store.ts`
-  (`runStoreArchive`) changes how its write persists.
+  `integrate-work-unit.md` Step 8 still invokes archive inline. Integration composes the release and completion notes
+  before archive is called, a division of work that predates the store.
 
 - **True at this head, named dependencies still feed ROADMAP tier grouping.** ADR-019 (B-019.21).
 
   `writeMetaDependsOn` in `lib/store/kinds/meta/bullet-writers.ts` preserves the list. `readStoreProjectViewInput` in
   `lib/status/store-project-input.ts` resolves those edges for the tier renderer in `lib/status/project-view.ts`.
-
-- **True at this head, worktree isolation extends to planning.** ADR-021 (B-021.18).
-
-  `lib/store/projection/rights.ts` keeps the active meta and task-list write rights tied to the owning checkout. A
-  worktree can view other records without inheriting their claims.
 
 - **Rule 3, Context and alternatives weighed at the time.** ADR-022 (A-022.02, B-022.01, A-022.03, B-022.02, A-022.04,
   B-022.06, A-022.05, B-022.08, A-022.06, B-022.09, A-022.07, B-022.10, B-022.03, B-022.04, B-022.05, B-022.07).
@@ -1040,6 +1073,9 @@ Code paths beginning with `lib/`, `commands/`, or `handlers/` are relative to `p
   record, and the amendment redirects the editable-region and interim-storage clauses.** ADR-022 (A-022.10, B-022.14,
   A-022.11, B-022.15, A-022.12, B-022.16, A-022.13, B-022.17, A-022.15, B-022.20, A-022.16, B-022.21, A-022.18,
   B-022.24, A-022.19, B-022.25, A-022.24, B-022.30, B-022.11, B-022.23).
+
+- **The decision stands and has not been delivered; its delivery is planned (`draft-operational-state-docs.md`); no
+  amendment.** ADR-022 (A-022.20, A-022.21, B-022.26).
 
 - **Rule 3, extension points retired before the flip under ADR-038.** ADR-022 (A-022.23, B-022.28).
 
@@ -1058,14 +1094,19 @@ Code paths beginning with `lib/`, `commands/`, or `handlers/` are relative to `p
   A-024.04, B-024.05, B-024.02).
 
 - **True at this head as concurrency doctrine. `workUnitRights` still resolves a single owner for a started work unit.
-  Shared backlog edit rights do not assign ownership.** ADR-025 (B-025.07).
+  Shared backlog edit rights do not assign ownership.** ADR-025 (B-025.07, A-025.04, B-025.08).
+
+  Overlapping work still requires coordination with its owner for both files and entries.
 
 - **Rule 3, storage forward-compatibility rationale and risk weighed at the time. `selectStore` now uses the ref backend
   by default, and `exportWorkUnitSpec` can stage a temporary review copy.** ADR-025 (A-025.05, A-025.06, B-025.09,
   B-025.10).
 
 - **Rule 3, Context, rejected alternatives and consequence weighed at the time.** ADR-026 (A-026.01, B-026.01, A-026.02,
-  B-026.03, A-026.03, B-026.04, A-026.04, A-026.05, A-026.06, B-026.06, A-026.12, B-026.12, B-026.02, B-026.05).
+  B-026.03, A-026.03, B-026.04, A-026.04, A-026.05, A-026.06, B-026.06, A-026.12, B-026.12, B-026.02, B-026.05,
+  A-026.11, B-026.11).
+
+  The sentence records what the parked-state implementation demonstrated before the full backend.
 
 - **Rule 3, Context, alternatives and consequences weighed at the time.** ADR-027 (A-027.01, B-027.03, A-027.02,
   B-027.04, A-027.14, B-027.18, A-027.15, B-027.20, A-027.16, B-027.22, A-027.17, B-027.24, A-027.18, B-027.25,
@@ -1100,20 +1141,22 @@ Code paths beginning with `lib/`, `commands/`, or `handlers/` are relative to `p
   A-035.08, B-035.13, A-035.15, B-035.21, A-035.33, B-035.38, A-035.34, B-035.39, A-035.35, B-035.41, A-035.36,
   B-035.42, A-035.37, B-035.43, A-035.38, B-035.44, A-035.39, B-035.46, A-035.40, A-035.41, B-035.47, A-035.42,
   B-035.48, A-035.43, B-035.49, A-035.44, B-035.50, A-035.45, B-035.51, A-035.56, B-035.63, B-035.04, B-035.05,
-  B-035.07, B-035.10, B-035.11, B-035.37, B-035.40, B-035.45).
+  B-035.07, B-035.10, B-035.11, B-035.37, B-035.40, B-035.45, A-035.32, B-035.36).
 
 - **Rule 4, waits for removal of the in-repo store and capability arms. `selectStore` still exposes `stateOffBranch` and
   `runHandoffWrite` checks it.** ADR-035 (A-035.09, B-035.14).
 
 - **Item 2 was amended on 2026-09-29 and 2026-11-17. `finishStoreSync` now publishes state first and independently.
   `probeStoreUserPull` gates session-start state acquisition on its sync setting.** ADR-035 (A-035.10, B-035.16,
-  A-035.11, B-035.17, A-035.12, B-035.18, A-035.50, B-035.57).
+  A-035.11, B-035.17, A-035.12, B-035.18).
+
+- **Already amended: item 4's 2026-09-29 amendment limits the knob to the spec and tracks no integration-time record.**
+  ADR-035 (A-035.18, B-035.22).
 
 - **Item 8 was amended on 2026-11-14. The imported notes have an unpublished non-tag backup. State publication uses
-  remote designation; the legacy keys await notes-sync removal.** ADR-035 (A-035.27, B-035.31, A-035.28, B-035.32).
+  remote designation; the legacy keys await notes-sync removal.** ADR-035 (A-035.27, B-035.31).
 
-- **Rule 4, waits for removal of lifecycle hooks, obsolete classifier arms, and placement and write-context machinery.**
-  ADR-035 (A-035.32, B-035.36).
+- **Already amended: item 10's 2026-09-29 amendment folds branchless planning forward.** ADR-035 (A-035.31, B-035.35).
 
 - **True at this head for the shipped configuration. `lib/config/schema.ts` defaults to `specs` and `exportWorkUnitSpec`
   honors `none`; the ghost profile is deferred in `spec-storage-contract.md` D19.** ADR-035 (A-035.52, B-035.59).
@@ -1135,19 +1178,19 @@ Code paths beginning with `lib/`, `commands/`, or `handlers/` are relative to `p
 
 - **Rule 3, cost of the rejected planning-time alternative.** ADR-040 (A-040.01, B-040.01).
 
-- **Made false by a later ADR, not by the store (outside this change).** ADR-005 (A-005.07, B-005.06) · ADR-019
+- **Made false by a later ADR, not by the store (outside this change).** ADR-001 (A-001.01, B-001.01) · ADR-019
   (A-019.18) · ADR-021 (A-021.09, A-021.10) · ADR-023 (A-023.05).
 
-  ADR-005’s tracker override table describes the extension mechanism retired by ADR-038 (`fb02802113`).
+  ADR-019 defines the work unit as a wrapper whose meta exists from stub creation.
 
-  ADR-024’s nesting cap decides the ADR-019 clause allowing a full nested path in `Cohort`.
+  ADR-019 specified a single name, and ADR-024 later allowed a path of up to two grouping segments.
 
   ADR-027 item 1 and ADR-037 Decision questions 1–4 replace ADR-021’s increment-count and design tests.
 
   ADR-037 Decision questions 1–4 replace ADR-023’s review-increment threshold.
 
 - **The decision stands and the code departs from it: a defect, routed as discovered work; no amendment.** ADR-017
-  (B-017.05) · ADR-033 (B-033.10) · ADR-035 (B-035.55) · ADR-036 (A-036.01).
+  (B-017.05) · ADR-033 (B-033.10) · ADR-036 (A-036.01).
 
   ADR-017. `storeCellName` in `handlers/sync.ts` emits `state+blocked-*`. `writeSyncAuditEntry` in
   `handlers/sync-audit.ts` matches the unprefixed `REFUSED_SYNC_CELLS` names and audits the blocked branch leg as
@@ -1158,17 +1201,8 @@ Code paths beginning with `lib/`, `commands/`, or `handlers/` are relative to `p
   unresolved, which `lib/session-init/store-worktree-selection.ts` rejects.
   `spec-session-locus-operability-hardening.md` Success Criterion 1 protects checkout containment.
 
-  ADR-035. `desiredProjectionPaths` in `lib/store/projection/desired-paths.ts` can select the second same-path record.
-  `materializeProjectionRoot` in `lib/store/projection/materialization.ts` can hand the path to that record even though
-  `spec-storage-contract.md` D14 requires refusal.
-
   ADR-036. `packages/arc-framework/arc/system/methods/source-grounding.md` admits disclosed incidental author-side
   exposure as independent. ADR-036 item 10 and `spec-grounded-planning-review.md` D1 make that exposure disqualifying.
-
-- **Rule 4, waits on the decomposition machine’s removal.** ADR-024 (A-024.09).
-
-  `handleDecompose` in `handlers/decompose.ts` retains the old implementation. `spec-seam-decomposition.md` § 13
-  scheduled deletion at cutover. The flip’s Non-Goals retain the machinery for `cutover-decompose-removal`.
 
 - **Already amended: item 2's 2026-11-17 amendment puts state first.** ADR-035 (A-035.51, B-035.58).
 
@@ -1193,8 +1227,15 @@ Code paths beginning with `lib/`, `commands/`, or `handlers/` are relative to `p
   records that the flip keeps pre-merge archival for `with-integration` and post-merge archival for `manual`. The open
   timing decision is separate from the settled move of the archive write out of the PR. The marks for the
   archive-cadence sentence are counted once under ADR-019’s specification row “Surface 1: one branch from planning”.
+- **ADR-035, fetch timing (open).** A-035.50, B-035.57. The marked sentence says, “ARC fetches state explicitly into a
+  remote-tracking namespace — at session start, at every firing point, and on `arc sync` — and adds no refspec to the
+  code remote's configuration, so ordinary and editor background fetches never pull state or print state-ref updates; a
+  separate Git directory for the store is ARC's own and may carry one.” The storage contract and the ref backend’s
+  specification call for a fetch or push at every firing point, while the shipped handoff syncs only under its sync
+  interlock and `arc handoff write` runs local maintenance. The choice is to amend the decision to what ships or treat
+  the code as a defect.
 
-1,487 marks accounted for · 77 in new rows · 332 under the specification’s rows · 1,078 left alone · 0 for the Owner.
+1,487 marks accounted for · 60 in new rows · 325 under the specification’s rows · 1,100 left alone · 2 for the Owner.
 
 ## Build progress
 
