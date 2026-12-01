@@ -68,7 +68,9 @@ folder at every segment, with the remedy named.
           scanning. A ref or object that cannot be fetched leaves the census incomplete, which is a stop.
         - Before scanning, confirm that each repository read holds full history, each store Git directory and the
           disposable repository alike (`git rev-parse --is-shallow-repository` prints `false`); a shallow copy omits
-          older commits and leaves the census incomplete, which is a stop.
+          older commits and leaves the census incomplete, which is a stop. Run every history read with replacement
+          refs ignored (`git --no-replace-objects`), since a local graft hides older commits from a repository that
+          still reports full history.
         - On each of the owner's checkouts, list every `.internal` folder below the identity root's own
           (`find .arc/user -mindepth 3 -type d -name .internal`), among them any the integration checkpoint left under
           `<identity>/<work-unit>/.internal/` before the flip (§ 2.9).
@@ -1000,8 +1002,8 @@ where § 1 exempts it; and § 2.10's leftovers are gone from each of the owner's
 
 ### `[ ]` **5.5 The window's leftovers, listed on each of the owner's clones — § 2.10, D5**
 
-- _Goal:_ Each of the owner's clones has a record of the window's leftovers it holds, so task 5.6 removes exactly those
-  once the merged head's census and gates pass.
+- _Goal:_ Each of the owner's clones has a preliminary record of the window's leftovers it holds, which task 5.6 lists
+  again at its approval point, once the merged head's census and gates pass, before removing what that list shows.
 
     - On each of the owner's clones, list the six residue refs § 2.10 names, any hold under `refs/arc-window/`,
       leftover machine-local `STATUS.USER.md` files, and the local `merge.arc-roadmap.*` configuration; record each
