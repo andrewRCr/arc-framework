@@ -933,7 +933,7 @@ boundary test 1 routes the concern.
   typically one review increment. A determinate sweep may take several commits or bounded in-session review passes.
 
 In the store, a full-protection Errand and a work unit are two types in one work-item family. Each has a project-scoped
-UID, a slug in the shared namespace, an owner, and a lifecycle location.
+UID, a slug in the shared namespace, a lifecycle location, and, once assigned, an owner.
 
 ### Two layers — one character, a mode-scaled mechanism
 
@@ -1023,7 +1023,8 @@ the free primary and refuses when that checkout is unavailable. Allocation prese
 The [run-errand][run-errand] workflow uses the primary or spawned transient locus returned by the entry verb.
 A full-protection Errand starts with a description for the concern or takes an entry from an inbox. Inbox entry
 moves into the description in the same store batch as the new Errand and removal of the starter's matching queue
-reference.
+reference. If the entry is edited while the start runs, the edited version stays in its inbox and the Errand holds the
+version the start read.
 
 In partial protection the entry stays in its inbox while the Errand runs. Once entry succeeds, ARC drops the
 starter's matching queue reference in its own write. If that write is refused, the Errand stays open, the reference

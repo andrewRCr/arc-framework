@@ -16,7 +16,8 @@
 # --- Branch Model ---
 
 # The primary integration branch.
-# ARC cuts new work branches from it, and work merges back to it. Activation can also adopt an existing branch.
+# ARC cuts new work branches from it, and work merges back to it. Activation can also adopt an existing branch,
+# and promoting an Errand branches from the Errand's tip.
 branch.base: main
 
 # Branch protection for code. ARC writes state to its store, with no branch or PR review, in either mode.

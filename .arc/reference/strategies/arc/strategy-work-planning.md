@@ -288,8 +288,7 @@ authors genuinely own the two halves.
 
 **Convention when layering:**
 
-- **Two files, slug-paired:** the PRD in the work unit's `spec-{name}.md`, which spec finalization reads, and the
-  RFC in `spec-{name}-rfc.md`, stored beside it as a part of the same spec. The meta `**Design:**` field
+- **Two files, slug-paired:** `spec-{name}-prd.md` + `spec-{name}-rfc.md`. The meta `**Design:**` field
   references both (one bullet, comma-separated, each backticked — the same multi-value shape as
   `**Depends On:**`).
 - **No overlap:** the PRD owns the shared context spine (Introduction / Goals / Non-Goals); the RFC goes
