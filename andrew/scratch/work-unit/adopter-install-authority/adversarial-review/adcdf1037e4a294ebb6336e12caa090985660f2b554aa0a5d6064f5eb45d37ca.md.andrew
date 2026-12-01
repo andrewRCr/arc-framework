@@ -1,0 +1,160 @@
+```yaml
+findings:
+  - title: An open Markdown fence can swallow every appended placeholder
+    severity: major
+    locus: Spec § 5.3, Undefined references, and Task 4.4
+    evidence: >-
+      `packages/arc-framework/src/lib/template/render.ts:49` processes `arc:if` directive lines even inside a fence.
+      In `review-probes/fold-pass.leTdhr/probe.mjs`, external mode kept both `[setup]: #` and the closing fence.
+      None mode removed both. The wrapped `[installation` and `guide][setup]` reference became text. The GFM
+      parser treated the appended placeholder as code, while `auditLinks` and `validate-links.sh` both passed.
+      The same parser recognized the reference when the probe placed the definition before the open fence.
+    rationale: >-
+      The new pass can miss the same lost binding it was added to catch. Its synthetic definitions must be parsed
+      as definitions even when rendering changes the block structure at the end of the document.
+    fails: Closure, behavioral grounding, and new failure.
+
+  - title: The code-span remedies can leave the reference invalid
+    severity: major
+    locus: Spec § 9 code-span and token remedies, and Task 4.4 acceptance cases
+    evidence: >-
+      `sanitize` and `validate_file` in `packages/arc-framework/arc/system/.internal/scripts/validate-links.sh:98`
+      and `:262` accepted `[Use][`setup`]` with a definition labeled `` `guide` `` because both labels became
+      `CODESPAN`. Removing only the backticks left `setup` and `guide` distinct. The parser still found no
+      reference and the hook reported an undefined reference. Removing only a token from a code-span label
+      also leaves a code span, which the repaired rule independently refuses.
+    rationale: >-
+      Task 4.4 expects each fixture to pass after a change that can leave a second refusal in place. The remedy
+      needs to produce matching plain labels and remove any token when both rules apply.
+    fails: Closure and executable acceptance cases.
+
+  - title: The pack test leaves the commit check able to approve a link to an omitted file
+    severity: major
+    locus: Spec Goal 3 and §§ 2.3 and 6.1, and Tasks 4.1.d and 4.7
+    evidence: >-
+      `npm pack --dry-run --json --ignore-scripts` agreed with all 162 tracked `arc/` files at the reviewed
+      commit. In a disposable copy of `packages/arc-framework`, it omitted added nested `.gitignore` and
+      `.npmrc` files despite `package.json` listing `arc`. Tasks 4.1.d and 4.7 place the inventory comparison
+      in integration and leave the commit check on the index. `test:integration` is merge-only in
+      `.arc/system/arc-checks.yml:458`.
+    rationale: >-
+      A tracked, claimed `.gitignore` can still satisfy the commit check's existence model when installed
+      Markdown links to it. The integration test catches the mismatch at merge. The spec and task goal
+      need to agree on which gate establishes closure against the packed inventory.
+    fails: Closure and propagation of the commit-gate guarantee.
+
+  - title: Projected-root patterns leave another ARC-installed ignore rule outside the closure model
+    severity: major
+    locus: Spec § 4 item 6 and Task 4.1.b, as consumed by Task 4.3
+    evidence: >-
+      `writeArcIgnoreBlocks` in `packages/arc-framework/src/lib/template/files.ts:178` writes both
+      `.arc/user/*/` and `.arc/system/.internal/pristine.json` to `.gitignore`.
+      `projectedRootPatterns` in `src/lib/layout/projected-roots.ts:32` covers the first path pattern only.
+      In a disposable install, `auditLinks` with the planned existence-based I/O accepted
+      `.arc/guide.md` linking to the present `system/.internal/pristine.json`. The shipped hook rejected it
+      as a `link to ignored ARC path`.
+    rationale: >-
+      A claim for that target passes the repaired placement rule and can still make the in-memory closure
+      check disagree with the first-commit hook. The placement or link check needs to account for the
+      other ARC-managed ignores that affect installed targets.
+    fails: Closure, behavioral grounding, and propagation.
+
+  - title: The permission filter also skips newly installed Scaffolded scripts
+    severity: major
+    locus: Spec § 2.7 and Task 2.2
+    evidence: >-
+      `applyChangePlan` in `packages/arc-framework/src/lib/manifest/apply.ts:266` writes and records
+      Scaffolded additions. `runInit` sends all files it writes to the permission pass
+      (`src/commands/init.ts:313`), and current `runUpdate` sends every new manifest entry
+      (`src/commands/update.ts:453`). In the mode probe, an added Scaffolded `.sh` at mode `0644` stayed
+      `0644` under the proposed filter and became `0755` under the current update input.
+    rationale: >-
+      A new Scaffolded script gets different install modes depending on how it arrives. The exemption
+      needs to distinguish a carried-forward project copy from a file the command just created.
+    fails: New failure and propagation of the executable-path rule.
+
+  - title: A CRLF render checked out as LF still holds an unedited file
+    severity: major
+    locus: Spec § 8.1 and Task 5.1
+    evidence: >-
+      `buildManifestFiles` in `packages/arc-framework/src/lib/classification.ts:136` records the exact
+      render hash through `hashContent` in `src/lib/manifest/hash.ts:16`. The probe confirmed that a CRLF
+      YAML render matched that hash. After Git stored the same file with `text=auto` and checked it out
+      with `core.autocrlf=input`, the copy contained LF. Neither proposed comparison matched the recorded
+      CRLF digest.
+    rationale: >-
+      The repair covers a byte-identical CRLF install and a CRLF checkout of an LF install. The reverse
+      conversion still blocks takeover without a project edit. The contract needs to state which legacy
+      conversions it can verify and cover the stated behavior in a fixture.
+    fails: Behavioral grounding and compatibility completeness.
+
+  - title: The convergence decision never reaches the hold reports
+    severity: major
+    locus: Spec §§ 8.2 and 8.4, and Task 5.3
+    evidence: >-
+      `mergeFileContents` in `packages/arc-framework/src/lib/manifest/merge.ts:45` returns the current
+      content when it equals the new render. `applyChangePlan` records the new render and its hash on
+      that path (`src/lib/manifest/apply.ts:244`). The probe reproduced the match that releases the hold
+      on the next plan. Spec § 8.4 and Task 5.3 still require the applied report and preview to say
+      takeover needs a migration.
+    rationale: >-
+      An applied report can prescribe a migration after the merge has already established the condition
+      for automatic takeover. The report needs to describe what happens while the copies differ and how
+      the hold ends.
+    fails: Closure and propagation of the approved convergence decision.
+
+  - title: The runtime resolver decisions appear only in the tasks
+    severity: major
+    locus: Spec § 2.3, Tasks 1.3.a and 2.4.c
+    evidence: >-
+      Task 1.3.a makes competing literals ambiguous, and Task 2.4.c routes unclaimed package Markdown
+      as Framework. Spec § 2.3 describes ambiguity only for competing globs and tells the Markdown
+      authority to read a deciding class even for package sources outside the install set. Spec § 4
+      refuses duplicate targets at coverage time. The shipped `createMarkdownAuthority` and
+      `routeMarkdownFormatting` in `packages/arc-framework/src/lib/markdown/authority.ts:198` and `:293`
+      classified the probe's unclaimed source as Framework and returned `format-direct`.
+    rationale: >-
+      Coverage-time duplicate rejection leaves runtime literal precedence unspecified in the spec.
+      An unclaimed source has no deciding class for its formatter to read. Both explicit outcomes
+      need to reach the resolver contract that its consumers implement.
+    fails: Propagation and interface completeness.
+
+  - title: The fixed-method handoff misses the package neutrality gate
+    severity: major
+    locus: Notes § Coordination with other work units, composable-workflows and customization-arch-realign
+    evidence: >-
+      The notes now name `parseMethodFrontmatter`, the shell verifier and its test, and the reconfigure
+      E2E assertion. The shipped `pre-commit` hook at
+      `packages/arc-framework/arc/system/.internal/githooks/pre-commit:481` also invokes
+      `validate-package-neutrality.ts` for each staged package method other than the README.
+      `validateFiles` requires the `.override` section after a successful frontmatter parse
+      (`packages/arc-framework/src/scripts/validate-package-neutrality.ts:109` and `:124`).
+      A schema-valid fixture without that section was refused in the probe.
+    rationale: >-
+      Once the parser accepts a method without `override-active`, the neutrality check still requires
+      the override body. The first fixed method without an override contract needs that gate accounted
+      for alongside the named readers.
+    fails: Propagation and completeness of the invariant-reader inventory.
+
+  - title: Dropping an unprefixed skill claim replaces one coverage failure with another
+    severity: minor
+    locus: Spec § 9 unprefixed-skill remedy and Task 4.1.b
+    evidence: >-
+      Spec § 9 says to rename the skill directory or drop its claim. Spec § 4 item 1 and Task 4.1.a
+      refuse a tracked source with no claim, so dropping its sole claim leaves the same
+      `system/.internal/skills/review/SKILL.md` failing coverage. The shipped skill README at
+      `packages/arc-framework/arc/system/.internal/skills/README.md:10` reserves `arc-` for framework skills.
+    rationale: >-
+      The new refusal closes the naming collision, but one advertised remedy cannot satisfy the required
+      passing repair. Moving the unprefixed source out of the package tree also has to be part of that remedy.
+    fails: New failure in the recovery instructions.
+
+withstood:
+  - The prefixed skill set protects ordinary unprefixed project skill directories from both harness generation and join cleanup. Both shipped writers enumerate skill names supplied by their authority.
+  - The projected-root repair covers the reported `.arc/user/shared_assets/guide.md` case. The probe confirmed that Git ignores it through `.arc/user/*/` while `isProjectedPath` returns false.
+  - The two-sample anchor probe changed the token-derived heading slug and preserved the literal `fixed-arcsample` anchor. The original substring false positive is gone in that case.
+  - The optional copies input preserves the existing production planning path until Task 5.3. The source sweep found four production planner calls, all in update and reconfigure, and Task 5.3 covers both calls in each command.
+  - The preview repair names the separate `formatDryRunReport` consumer and requires an acceptance case through `--dry-run`. The shipped handler dispatches to that formatter separately from the applied report.
+
+verdict: "Andrew, the fold-scope fix check of the kept task list, spec, and notes found nine major findings and one minor finding against source at ad454f95b3cb02c83942576669e7c87b3cfe2f62. Independent runner. No author-side session files loaded."
+```
