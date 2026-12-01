@@ -245,9 +245,9 @@ TYPE (`lib/classification.ts`). `.PROJECT` contrasts with `ARC` in `DEV-RULES.PR
   reprojection governs: existing active records and the current identity's personal files; completed records are not
   selected, and another identity's files wait until that identity returns (`planProjectionSelection`,
   `reprojection-settings.test.ts`). That is the smallest composition of the existing path; restoring deleted files
-  leaves the old ones live, and discarding the index loses what it records. The only landing step is to save before
-  updating. Today only this repository's checkouts are on the store; CineXplorer's move onto it is sequenced against
-  this landing.
+  leaves the old ones live, and discarding the index loses what it records. Re-laying adds one landing step: save
+  before updating. Today only this repository's checkouts are on the store; CineXplorer's move onto it is sequenced
+  against this landing.
 - **Segments:** replication-mode, one per surface, each closing when its enumerated surface is exhausted and
   batch-verified with its own feedback passing: the CLI; file and folder names with their references and the layout
   identity; shipped prose in both copies. Each segment changes the tests that pin its surface, such as the session
@@ -338,8 +338,8 @@ identity's exact form.
 ## Scope estimate
 
 About 4,900–5,800 edited lines (roughly 10,000–11,500 changed), most of them tests and shipped prose; counts at
-`c2d3569eb3`. Keeping the inbox section shrinks the sweep slightly, and the layout identity adds a few dozen lines with
-its tests. `Class` stays `Heavy`: the derivation is settled, but the sweep spans the CLI, both copies, and the
+`c2d3569eb3`. Keeping the inbox section and `extend` shrinks the sweep slightly, and the layout identity adds a few
+dozen lines with its tests. `Class` stays `Heavy`: the derivation is settled, but the sweep spans the CLI, both copies, and the
 store-backed records.
 
 ## Dispositions
