@@ -513,3 +513,59 @@
   planned write) and fork B (the absent sample name), each as recommended, after an advisor review the Owner requested
   endorsed both; looks at these causes count afresh from this decision. 8 fixes, the read-boundary `layer` fix
   replacing FC6's action, and capture `7777b14c` approved; round 4 since pass 1 approved; pass 2 to be confirmed after.
+
+#### Fix check, round 4 since pass 1
+
+- **Versions:** tasks `166c7faf93f2db9a482c1357c651be394e5675c73aea58c9051f29247f0abe9f`; spec
+  `df5782bf1f0f0b066f8c9644ef38eb025a39b703ba7c8c68ca14e3e7fb89f33e`; notes unchanged.
+- **Settled after fixes:** tasks `2c854d4d9c0f48e0aefdd9bf496a261fefb3f961c63e570f58f812195e543d5b`; spec
+  `0a3b6c11761f5f9b6daf5102213a595bfd9d1d9601b643ee34b96ef2600a7775`.
+- **Runner:** independent (headless Codex `gpt-6.2-sol`, xhigh); no session files loaded. Probe kept in the run folder.
+- **Look files:** prompt `61ea193a3a63543cf0b3cacc658318c8885e49feed56315ec25bda246feb25b6`; report
+  `b4afc4d8d8fd881c1ed0d4aee579a08380c2737a402ce8e0958cd26b29de1ede`.
+- **Findings, accounts, actions** (every fix a local correction):
+    - R4-1 🟠 major (origin: round-3 R3-4 fold; name-boundary cause, look 1 since the Owner's decision) — a
+      percent-encoded fragment matched the sample's anchor past the literal absence assertion, and a token inside
+      `<…>` could form an HTML block under a plain name. FIX: anchors checked at resolution, after `decode`, replacing
+      the absence assertion; a token between `<` and `>` refused; § 5.1's universal sentence replaced by the refusals
+      (§ 5.1, § 5.3, § 9, Testing, SC2; Tasks 4.2, 4.4, task Success Criteria).
+    - R4-2 🟡 minor (reviewer: major; takeover cause, look 1 since the decision) — `git status` misses edits under
+      `assume-unchanged` or `skip-worktree`. FIX: § 8.2 and Task 5.3 say "a change `git status` reports"; Trust and
+      safety names the flags; the general gap captured as Errand `de537d9c`.
+    - R4-3 🟡 minor (reviewer: major) — completion criteria narrowed the target-token refusal. FIX: SC2 and task
+      Success Criteria name any `{{TOKEN}}`; Task 4.4 tests an unknown token.
+    - R4-4 🟡 minor — selection credited to `resolveCheckSelection` alone. FIX: cite `selectCheckInputs` too (§ 6.1,
+      Task 4.7).
+    - R4-5 🟡 minor — `handleReconfigure` already lists conflicted and kept files. FIX: Task 5.3 wording.
+- **Author fold-grounding corrections:** spec § 6.1, § 8.2, Trust and safety, Testing, and SC2 re-wrapped.
+- **Spec-review over the changed footprint:** clean (author).
+- **Trend:** discovering (pass 1 found many). Task-list pass 1: 11 → 6 → 5 → 1 → 1.
+- **Decisions:** 5 fixes and capture `de537d9c` approved; round 5 since pass 1 taken as approved with them, as
+  recommended; pass 2 to be confirmed after the rounds converge.
+
+#### Fix check, round 5 since pass 1
+
+- **Versions:** tasks `2c854d4d9c0f48e0aefdd9bf496a261fefb3f961c63e570f58f812195e543d5b`; spec
+  `0a3b6c11761f5f9b6daf5102213a595bfd9d1d9601b643ee34b96ef2600a7775`; notes
+  `78718f790875537d7c5fc95054def34db38477bab2d9b153a680df15c9fc7877`.
+- **Settled after fixes:** tasks `94bfc0d30348b38bb6b1f188b192ad2bcd2e52c7c7fce8f9ed749b1317e457ad`; spec
+  `d6051b1a831b2f362c1310311ea5c3d02eb363ba162ba3c405098d251dec086d`; notes
+  `a273876d94b410bdad595263448e9bffcf7f65f9ce1265be5620530502832c0a`.
+- **Runner:** independent (headless Codex `gpt-6.2-sol`, xhigh); no session files loaded. Probes kept in the run
+  folder.
+- **Look files:** prompt `b5f37116dbb1e817e4ebef391ae6a0b361036fac3683ae61a483b9a042fab048`; report
+  `4831b035a7072b2974c13a133b1fa8e8a661ddbd16deefd516f2cd13c07004d4`.
+- **Findings, accounts, actions** (every fix a local correction):
+    - R5-1 🟠 major (origin: round-4 R4-1 fold, which removed round 3's absence assertion; name-boundary cause, look 2
+      since the Owner's decision) — a token heading shifted a plain heading's numbered anchor. FIX: refuse a file where
+      a heading carrying a token changes another heading's anchor, comparing anchors with and without the token
+      headings (§ 5.3, § 9, Testing, SC2; Task 4.4, task Success Criteria).
+    - R5-2 🟠 major (origin: R4-1 fold; look 2) — a tag left open to its line's end escaped the same-line `>` rule.
+      FIX: refuse a token after a `<` with no `>` between them on its line (same sites).
+    - R5-3 🟡 minor (reviewer: major; origin: R4-2 propagation) — Non-Goals and the notes kept the unqualified
+      refusal. FIX: both say changes `git status` reports; the notes row names the index-flag gap as separate work.
+- **Spec-review over the changed footprint:** clean (author).
+- **Trend:** discovering (pass 1 found many). Task-list pass 1: 11 → 6 → 5 → 1 → 1 → 2. Name-boundary cause at two
+  looks since the Owner's round-3 decision.
+- **Decisions:** 3 fixes and round 6 since pass 1 approved. If round 6 finds another name construction, the third look
+  stops for the Owner; recommended then: name the remaining cases as outside what the check proves.
