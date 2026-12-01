@@ -1,0 +1,526 @@
+# Task List: Cutover Notes Removal
+
+- **Design:** `spec-cutover-notes-removal.md`
+
+---
+
+## **Phase 1:** The census on `main`, and the survivors moved off the deletion set
+
+_Purpose:_ Re-measure the inventory at activation and settle what the flip left, then move the two survivors the
+deletion would strand, so every removal starts from a confirmed inventory and no survivor imports a module that goes.
+
+_Mode:_ `layer` — closes on a confirmed inventory and survivors that no longer reach the deletion set.
+
+_Exit criterion:_ The census at activation places every caller into the deletion set in a class of § 1, with this list
+amended to match and the result recorded; the store's default ports and the projection's engine ports take the machine
+ID from `lib/store/machine-id.ts`; and `arc rename`'s in-repo workspace move lives outside `save-load.ts` and saves no
+notes.
+
+### `[ ]` **1.1 The census at activation — § 6**
+
+- _Goal:_ Every removal below starts from the inventory as it stands when implementation begins: each caller into the
+  deletion set sits in a class of § 1, a new member joins its rule's task, a member that has gone leaves it, and this
+  list matches.
+
+- **Additional Context:** `notes-cutover-notes-removal.md` § Census at task generation, the baseline this run repeats.
+
+    - `[ ]` **1.1.a Confirm the base**
+        - The work branch has `main` merged in. Record its head and whether `main` already carries the tracked-state
+          removal; if it does, Task 6.1's merge has happened and Phase 6's held deletions join the tasks that reach
+          them.
+
+    - `[ ]` **1.1.b Re-run the census and amend this list**
+        - Repeat the baseline's import-graph sweep over `src/`, `__tests__/`, and `scripts/`, the symbol sweep for the
+          surfaces § 2.4 to § 2.9 name inside surviving files, and § 1's reference sweep over every tracked file outside
+          `docs/`, the size gate's record (`eslint-suppressions.json`) among them. Run it the other way too: anything
+          outside the set that only members reach joins the set.
+        - Compare with the baseline. A new member joins the task of the rule that covers it, a member that has gone
+          leaves its task, and a caller no class covers, or a member no rule covers, stops for the spec.
+        - Record the run and its differences from the baseline in the same notes section.
+
+    - `[ ]` **1.1.c Confirm every clone holds its machine ID under the common Git directory (D4)**
+        - For each of the owner's clones, `<common Git directory>/arc/user/andrew/.internal/.machine-id` exists and
+          holds a machine ID. Record any clone that holds only a legacy ID (`.arc/user/andrew/.internal/.machine-id` or
+          `.sync-state.json`'s `machineId`): after Task 4.3 it mints a new ID and writes under a new actor.
+
+### `[ ]` **1.2 The machine ID read from the store module — D4**
+
+- _Goal:_ The store's write actor and the projection engine's actor take the machine ID from `lib/store/machine-id.ts`
+  alone, so deleting the notes sync-state module strands neither, and a clone with no shared ID mints one under the
+  common Git directory without adopting a legacy one.
+
+    - Build `test-first` (one behavior at a time):
+        - The store's default ports (`createDefaultRefStorePorts`' `actor`, `lib/store/default-ports.ts`) return
+          `<identity>@<id>` from an existing `<commonDir>/arc/user/<identity>/.internal/.machine-id`.
+        - With no shared ID, they mint and persist one there, ignoring a checkout-local legacy `.machine-id` and a
+          `.sync-state.json` `machineId`.
+        - The projection's engine ports (`createProjectionEnginePorts`' `actor`, `lib/store/projection/engine-ports.ts`)
+          do both the same way.
+    - Both callers already hold the common Git directory; each calls `getOrCreateMachineId` (`lib/store/machine-id.ts`)
+      with it, the identity, its file access, and its exclusive create, and stops importing
+      `getOrCreateMachineIdAtCommonDir` (`lib/user-sync/sync-state.ts`). The wrappers themselves go in Task 4.3.
+
+### `[ ]` **1.3 `arc rename`'s in-repo workspace move, relocated without its notes save — D1**
+
+- _Goal:_ With the capability false, `arc rename` still refuses once the store is imported, takes the notes lock, and
+  moves the workspace directory, reporting `moved`, `already-moved`, or `absent` alone, from a module that outlives the
+  notes code.
+
+    - `[ ]` **1.3.a Pin the move in tests**
+        - Beside `lib/work-unit/rename-user-workspace.ts`'s existing coverage: the move refuses once the store is
+          imported (`refuseWriteIfStoreImported`), holds the notes lock (`getNotesLockPath`) across the directory move,
+          reports each of the three statuses, and writes no notes ref.
+        - The rename case in `__tests__/integration/user.test.ts` ("user workspace rename") keeps its directory-move
+          assertions and loses its notes-save assertions (the manifest read through `readNote`).
+
+    - `[ ]` **1.3.b Move the function and its adapter**
+        - `runUserRenameWorkspace`, without `saveUserDirectoryUnderHeldLock` and `finishUserSave`, and
+          `nodeRenameUserWorkspaceFs` move from `commands/user/save-load.ts` to `lib/work-unit/rename-user-workspace.ts`,
+          beside `reconcileRenameUserWorkspaceDirectory`. Its result type narrows to the move's status.
+        - `commands/rename.ts`'s `renameUserWorkspace` port imports it from there; the `commands/user.ts` barrel stops
+          exporting it.
+
+## **Phase 2:** The notes-era `arc user` subcommands and `arc status`'s user section
+
+_Purpose:_ Remove the notes commands a person can still run or read, with their registrations, input declarations, help,
+and handlers, so the user-visible surface goes first and the machinery behind it loses its command callers.
+
+_Mode:_ `replication` through Phase 5 — closes on the deletion set removed, short of the pieces held for the tracked-state
+removal, and batch-verified.
+
+### `[ ]` **2.1 `arc user save`, `load`, `push`, `fetch`, `pull`, `compact`, and `sync` — § 2.2**
+
+- _Goal:_ `arc user` registers none of these seven subcommands, their help and input declarations are gone, and no
+  handler of theirs remains, while `add`, `reconcile-references`, and `inbox-remove` behave as before.
+
+- _Note:_ Each command leaves with its registration, input declarations, and help in one commit, since the command-input
+  inventory (`repository-inventory.test.ts`) requires every registered command's input to be declared (§ 7). The notes
+  save/load core (`runUserSave`, `runUserLoad`) stays until Task 6.2; `runUserFetch`, `reconcileNotesPush`, and the
+  paired push stay until their dormant callers go in Phases 3 and 4.
+
+    - Build `test-first` (one behavior at a time):
+        - `arc user --help` lists none of the seven, and running each reports an unknown command.
+    - `cli.ts`: the seven registrations and their handler imports, `UserSyncOptions` among them.
+    - `command-input-registrations.ts` and `handlers/user.ts`: their input registrations and policy declarations
+      (`userCommandInputRegistrations`, `userCommandInputPolicyDeclarations`, `userSyncCommandInputPolicyDeclarations`),
+      with the prompt sites only they use (`userPullOverwritePromptSite`).
+    - `handlers/user.ts`: `handleUserSave`, `handleUserLoad`, `handleUserPush`, `handleUserFetch`, `handleUserPull`,
+      `handleUserCompact`, and their option types; `handlers/user-sync.ts` whole; `handlers/shared.ts`'s
+      `isUserFetchOutcome` and `isUserFetchSuccess`.
+    - `lib/cli-help-summaries.ts` and `lib/cli-help-content.ts`: their entries.
+    - `commands/user/compact.ts` whole, since only `arc user compact` calls it, with the `commands/user.ts` barrel's
+      exports of what goes. The sealing guard's calls go with the modules that hold them (§ 2.2).
+    - Their suites: the handlers' cases in `unit/user-handlers.test.ts`, `e2e/user.e2e.test.ts`'s cases for them, and
+      the suites whose only subject is a command removed here.
+
+### `[ ]` **2.2 `arc user status` and `arc status`'s user section — § 2.2, § 2.6, D9**
+
+- _Goal:_ Neither `arc user status` nor the plain `arc status` reports notes state: `arc user` registers no `status`,
+  and `arc status` and `arc status --json` carry no user section, while the identity, configuration, active-work, and
+  projection sections are unchanged.
+
+    - Build `test-first` (one behavior at a time):
+        - `arc status` prints no `User:` section, and `arc status --json` has no `user` field.
+        - `arc user status` reports an unknown command.
+    - `handleUserStatus` (`handlers/user.ts`) with its registration, input declaration, help entries, and option type.
+      `arc status --user` is a different view (`handleUserStatus` in `handlers/status/views.ts`, which reads the store
+      and lifecycle) and stays.
+    - `handleCompositeStatus` (`handlers/status/session.ts`) loses the `user` probe (`runUserStatus`), and
+      `commands/status/format.ts` its `renderSlot("User", …)` with `buildUserStatusSummary`.
+    - `arc status`'s description in `cli.ts` and its `status` entry in `lib/cli-help-content.ts` stop naming user sync.
+    - `runUserStatus` and the status-only parts of `commands/user/sync-status.ts` go; `runUserSessionInitStatus` stays
+      for Task 4.1.
+
+### `[ ]` **2.3 `arc user inbox-list`, which `arc inbox` replaces — § 2.2**
+
+- _Goal:_ `arc user` registers no `inbox-list`, and `arc inbox` with `--target` still lists the captures naming a work
+  unit through `listInboxEntriesNamingTarget`.
+
+    - Build `test-first` (one behavior at a time):
+        - `arc user inbox-list` reports an unknown command; `arc inbox`'s target listing cases pass unchanged.
+    - `handlers/user-inbox-list.ts` whole, its registration and help, its input registration and policy declarations
+      in `command-input-registrations.ts`, and `commands/user/inbox-list.ts` with its barrel export.
+
+## **Phase 3:** `arc sync`'s notes leg and session-init's notes surfaces
+
+_Purpose:_ Remove the notes leg from `arc sync` on both arms and the notes slots session-init and handoff still compose,
+so the two live paths that ran every session read and write no notes state.
+
+### `[ ]` **3.1 `arc sync`'s notes leg with the capability false — § 2.4, D1**
+
+- _Goal:_ With the capability false, `arc sync` saves and pushes no notes and records no notes outcome: it keeps the
+  rebuild, the branch leg it shares with the store path, and the Errand reconcile leg, and each cell names the worktree
+  action alone.
+
+    - `[ ]` **3.1.a Pin the arm's remaining result**
+        - The capability-false cases in the sync suites (`unit/sync.test.ts`, `unit/sync-orchestrator.test.ts`) assert
+          the worktree-only cells: a worktree push reports `worktree-only` or `worktree-only-with-upstream-init`, an
+          inbound pull `inbound-pull`, a blocked worktree `blocked-<reason>`, and a skipped push `noop`. They fail until
+          the notes action leaves the matrix.
+
+    - `[ ]` **3.1.b Remove the notes leg from `handlers/sync.ts`**
+        - The matrix's notes action (`decideNotes`) and the notes half of every cell; the paired push
+          (`executePaired`, `pairedNotesAdapter`, `publishMarkerAdapter`) with `publishSyncStateMarker`'s import and the
+          pushability matrix's `notes` and `both` targets (`PushabilityTarget`, `lib/git/pushability.ts`).
+        - The notes save and push wherever the worktree paths call them (`performSave`, `completeNotesLeg`,
+          `pushNotesLeg`, `pushBranchBoundedNotesExport`, `pushNotesWithReconcile`) and the notes push question
+          (`syncNotesPushPromptSite`, `askSyncNotesPush`, `resolveSyncNotesPushQuestion`).
+        - The outcome's `save` and `notes` leg records and `retryOffer` (`SyncOutcome`), the notes parts of the dry run
+          (`dryRunNotesAction`, `describeNotesAction`) and rendering (`renderPairedNotesOutcome`,
+          `partialPublishRecoveryLine`, and the notes records of the blocked, rebase, and inbound paths).
+
+    - `[ ]` **3.1.c Remove the Errand leg's partial-push marker**
+        - `recordErrandPartialPushMarker`, `clearErrandPartialPushMarker`, and their wrappers in `handlers/sync.ts`; the
+          failure detail's `:marker-not-recorded` suffix (`errandPartialPushDetail`) and the success record's
+          `marker-clear-failed` detail (`reconcileErrandSuccessRecord`).
+        - `integration/errand-partial-push-marker.test.ts` goes with its subject; the Errand leg's remaining cases stay.
+
+    - `commands/user/paired-push.ts`, `handlers/push-recovery.ts`, and `lib/user-sync/branch-bounded-notes-export.ts`
+      go once nothing else calls them, with `unit/paired-push.test.ts`, `unit/push-recovery.test.ts`, and
+      `integration/branch-bounded-notes-export.test.ts`.
+
+### `[ ]` **3.2 `arc sync`'s `-y`, `notesPush`, and the inspection failure's `notes` record — § 2.4, D5**
+
+- _Goal:_ On both arms `arc sync` takes no `-y`, which `--no-input` replaces, its JSON interlock state and the audit
+  entry's snapshot carry no `notesPush`, and the audit entry carries no `notes` record or token.
+
+    - Build `test-first` (one behavior at a time):
+        - `arc sync --help` shows no `-y`, and `arc sync -y` is refused as an unknown option.
+        - `arc sync --json`'s interlock state has no `notesPush`.
+        - A worktree inspection failure writes an audit entry with no `notes` record.
+    - `-y`'s option site in `syncCommandInputPolicyDeclarations` and its echo in the inspection failure path's JSON
+      remedy argv (`handlers/sync-worktree-inspection.ts`); `--no-input` already makes the run non-interactive
+      (`resolveInteractionContext`).
+    - `notesPush` in `InterlockState` (`handlers/sync.ts`) and `SyncInterlockStateSchema`; the `notes` record and token
+      in `SyncOutcomeSchema` (`lib/release/schema.ts`) and their encoding in `handlers/sync-audit.ts`
+      (`writeSyncAuditEntry`). The audit schema narrows in place at version 2.
+    - The release and configuration fixtures that carry `notesPush` drop it.
+
+### `[ ]` **3.3 The session-init notes slots, recommendations, and the user slot's notes variant — § 2.5, § 2.3**
+
+- _Goal:_ `arc status --session-init --json` carries no `partialPushMarker`, `compactionAdvisory`, `retiredSubdirs`, or
+  `recommendedCombinedPrompt`, its `user` slot is the store's value or `null` on both arms, and the handoff probes'
+  `user` slot is `null` on both arms, with the envelope still registered `strict-current` at version 1.
+
+- _Note:_ The envelope narrows in place (`STRICT_CURRENT_V1`, `lib/session-envelope/registry.ts`), so the
+  wire-compatibility goldens (`e2e/session-envelope-compat.e2e.test.ts`) change in the same commit as the slots.
+
+    - `[ ]` **3.3.a Pin the narrowed envelope**
+        - The goldens and the view schema's cases (`unit/status/schema.test.ts`, `unit/session-envelope/registry.test.ts`)
+          assert the four slots absent, the exact-presence rule kept for `pausedWork` alone, and a capability-false
+          `user` slot equal to the store's user pull (`getStoreUser()`), which is `null` there.
+
+    - `[ ]` **3.3.b Remove the slots and their modules**
+        - `lib/session-init/notes-compaction-advisory.ts` and `lib/session-init/partial-push-marker-surface.ts`, with
+          their slots in `handlers/status.ts` and `NOTES_COMPACTION_NUDGE_MARKER_RELATIVE`
+          (`handlers/status/session-evidence.ts`); `resolveNudgeState` stays for the Errand and work-unit nudges.
+        - The retired-subdirectory slot, `inferRetiredSubdirs` (`lib/session-init/recommended-action.ts`), and
+          `lib/session-init/retired-subdir-detection.ts`, with `commands/status/run.ts`'s read of
+          `session.init_load.notes` that feeds it.
+        - The view schema's entries (`commands/status/schema.ts`): `retiredSubdirs` and `partialPushMarker` leave the
+          exact-presence rule, `compactionAdvisory`'s presence rule goes, and `lib/session-envelope/registry.ts` drops
+          `notesCompactionSessionAdvisory`, `partialPushMarkerSurface`, and `retiredSubdirDetection`.
+
+    - `[ ]` **3.3.c Remove the combined prompt and the user slot's notes variant**
+        - `composeNotesPromptText`, `composeCombinedPrompt`, and `recommendedCombinedPrompt`, with its view-schema entry,
+          its clause in `refineRecommendationPrerequisites`, and its fields in `commands/status/types.ts`,
+          `commands/status/run.ts`, and `recommended-action.ts`.
+        - `inferUser`'s notes branch and the refinement's clause forcing a notes-shaped `user` value to `skip`; the notes
+          drift verdict `commands/status/run.ts` folds in, in session-init and handoff (`resolveCleanArmNotesVerdict`).
+        - The capability-false `user` slot's call to `runUserSessionInitStatus`, which reads `getStoreUser()` on both
+          arms instead; `createHandoffProbes` (`handlers/status/session.ts`) returns `null` on both arms.
+        - `NotesSessionInitUserValueSchema` (`commands/user/session-init-schema.ts`), so `SessionInitUserValueSchema`
+          admits `StoreSessionInitUserValueSchema` or `null`; `isNotesSessionUser`; and
+          `buildUserSessionInitStatusSummary` through `commands/status/format.ts`.
+        - `commands/user/sync-status.ts` and `commands/user/drift.ts` go once nothing else calls them, with
+          `unit/user-status.test.ts` and the drift cases.
+
+## **Phase 4:** The in-repo store's personal family, the sync-state contracts, and the notes keys
+
+_Purpose:_ Remove the personal family's pull and publish from the in-repo store, the sync-state ref and file, and then
+the three keys once their last readers are gone, so no live or dormant path reads or writes notes state except through
+the pieces held for the tracked-state removal.
+
+### `[ ]` **4.1 The in-repo store's pull and push without the personal family — § 2.3, § 2.8, D1**
+
+- _Goal:_ Under the in-repo store, a pull reports its configuration states (`no-remote`, `no-identity`) and pulls no
+  personal state, a push publishes the transient family alone, and `PublishOutcomeSchema` keeps only the outcomes the
+  transient publish produces.
+
+    - `[ ]` **4.1.a Pin the arms' remaining results**
+        - The in-repo store's suites, the differential harnesses, and the lane that runs both backends drop the cases
+          for the personal family's pull and publish and keep those for the configuration states and the transient
+          publish (`reconcileErrandPush`, `transientPublish`), its `conflict` outcome among them.
+
+    - `[ ]` **4.1.b Remove the personal legs**
+        - `pullPersonal` (`lib/store/in-repo/pull.ts`), which runs `runUserFetch` and then `runUserLoad`.
+        - The personal publish in `pushInRepo` (`lib/store/in-repo/sync.ts`): `runUserSave`, `reconcileNotesPush`, and
+          `notesPublish` (`lib/store/in-repo/sync-outcomes.ts`), with `NotesPushOutcome`'s import.
+        - `notesIO` (`lib/store/in-repo/sync-io.ts`) where only the personal legs used it.
+        - `PublishOutcomeSchema` (`lib/store/sync.ts`) loses `blocked`, `unpublished-history`, `history-diverged`,
+          `compaction-lineage`, and `proof-unavailable`.
+        - `commands/user/push-fetch.ts` goes once nothing else calls it, with `unit/push-fetch.test.ts` and
+          `unit/notes-reconcile-push.test.ts`.
+
+### `[ ]` **4.2 The sync-state ref, the local sync-state file, and the machine-ID wrappers — § 2.7, D4**
+
+- _Goal:_ Nothing reads or writes `refs/arc/user/<id>/sync-state` or `.sync-state.json`, the `local-sync-state`
+  validation surface is gone, and the machine ID has one source, `lib/store/machine-id.ts`, which adopts no legacy ID.
+
+    - `[ ]` **4.2.a Remove the sync-state ref**
+        - `syncStateRef` and the rest of `lib/user-sync/sync-state-ref.ts`, `sync-state-marker.ts`,
+          `sync-state-merge.ts`, and `sync-state-publish.ts`, with `publishNotesCompactionSyncMarker` and the unused
+          `readNotesCompactionSyncMarker` (`lib/user-sync/compaction-marker.ts`). Their writers left in Tasks 2.1 and
+          3.1, and their one reader in Task 3.3.
+        - `integration/sync-state-ref.test.ts`, `integration/sync-state-ref-reconcile.test.ts`,
+          `integration/sync-state-marker-publish.test.ts`, `unit/sync-state-marker.test.ts`, and
+          `unit/sync-state-merge.test.ts`.
+
+    - `[ ]` **4.2.b Remove the local sync-state file and the wrappers**
+        - `LOCAL_SYNC_STATE_FILENAME` with its readers and writers, `PersistedLocalSyncStateSchema` and its `local-sync-state`
+          registration (`lib/validation-surfaces/registry.ts`), and `getOrCreateMachineId` and
+          `getOrCreateMachineIdAtCommonDir` (`lib/user-sync/sync-state.ts`), whose callers moved in Task 1.2.
+        - `MachineIdOptions.candidate` (`lib/store/machine-id.ts`), which only the wrappers set, with its cases in
+          `unit/lib/store/machine-id.test.ts`.
+        - `integration/local-sync-state.test.ts`, `unit/user-sync/sync-state-read.test.ts`, and
+          `unit/user-sync/sync-state-write-validation.test.ts`.
+
+### `[ ]` **4.3 The three notes keys, `arc.notesPush`, and the update migrator — § 2.9, D5**
+
+- _Goal:_ No configuration surface carries or reads `user.notes_push`, `session.init_pull.notes`, or
+  `session.init_load.notes`, nothing reads `arc.notesPush`, and a configuration that still sets a key loads with
+  `arc config validate` warning that it is unknown.
+
+    - `[ ]` **4.3.a Pin the retired keys' absence**
+        - `arc config status`, `arc config status --session-init --json`, the `config` slot of the session-init and
+          session-recover envelopes, and `arc agenda session-init`'s `residual.config` carry none of the three keys; the
+          wire-compatibility goldens (`e2e/session-envelope-compat.e2e.test.ts`, the recovery-audit goldens among them)
+          change with them.
+        - `arc config validate` on a configuration setting `user.notes_push` warns "Unknown key: 'user.notes_push'
+          (possible typo?)" and still loads.
+
+    - `[ ]` **4.3.b Remove the keys and their readers**
+        - Their schema entries (`lib/config/schema.ts`); `ConfigSessionInitSettingsSchema` (`commands/config/status.ts`)
+          and what it types, in place.
+        - `resolveNotesPushPolicy` and `NOTES_PUSH_GIT_CONFIG_KEY` (`lib/config/resolved-settings.ts`), and every other
+          reader: `handlers/sync.ts`, `lib/config/index.ts`, `lib/config/status-reader.ts` (`TOLERANT_POLICY_KEYS`),
+          `commands/config/status.ts`, `commands/config/types.ts`, `commands/config/validate.ts`,
+          `commands/status/run.ts`, and `commands/status/types.ts`.
+
+    - `[ ]` **4.3.c Remove the migrator and the configuration entries**
+        - `migrateUserSyncPush` and `translateLegacyNotesPushValue` (`commands/update.ts`) with their cases.
+        - The keys' entries and comments, the solo/team default note for `user.notes_push` among them, in the shipped
+          template (`packages/arc-framework/arc/system/arc-config.yml`) and this repository's `.arc/system/arc-config.yml`.
+          `session.remote_sync`, `push.interlock`, `session.init_pull.worktree`, and `session.init_pull.base` stay.
+
+## **Phase 5:** The notes machinery left without a caller, the references, the strategy cut, and the notice
+
+_Purpose:_ Sweep the notes code nothing outside the deletion set reaches any longer, remove every remaining reference to
+a removed surface, cut the notes-concurrency strategy to the lock, and add the changelog notice, so the segment closes
+on a complete, mechanically checked removal short of the held pieces.
+
+_Exit criterion:_ The build, both type checks, the unit, integration, and E2E tiers, and the link audit pass at the
+phase's head; a reference search outside `docs/` finds a removed surface only where § 1 exempts it or § 4 holds it; and
+every module left in `lib/user-sync/` and `commands/user/` is a survivor (§ 3) or a held piece (§ 4).
+
+### `[ ]` **5.1 The notes machinery no caller outside the deletion set reaches — § 2.1, § 2.10**
+
+- _Goal:_ What remains of `lib/user-sync/` and `commands/user/` is a survivor (§ 3), a piece held for the tracked-state
+  removal (§ 4), or a piece the in-repo implementation's removal deletes (§ 4), and nothing else in `src/` exists only
+  for the notes code.
+
+- _Note:_ Held until Task 6.2: `runUserSave`, `runUserLoad`, and the notes code they reach; `UserIOContext`'s note writer
+  and reader; and the import's notes imports (`mergeCrossWuFromNotes`, `projectManifest`, the `notes-ref.ts` readers,
+  and `isAllowedFile`, `MAX_FILE_SIZE`, and `isSafeManifestPath`). Kept for the in-repo removal: what
+  `lib/user-surface-migration.ts` imports, the sealing guard, and the Errand helpers (§ 4).
+
+    - `[ ]` **5.1.a Sweep the modules and exports**
+        - Every module and export in the deletion set that the census at this head finds no caller for outside it: the
+          remaining compaction, inference, orphan-classification, retired-subdirectory, note-set, notes-merge, and
+          publication-proof modules among them; `resolveCurrentWuName` (`lib/user-sync/current-wu.ts`); the
+          materialized-baseline stamp (`lib/user-sync/materialized-baseline.ts`); the tombstone writers
+          (`applyRemovalTombstones`, `appendRemovalTombstones`, `appendRemovalTombstonesFromEntries`,
+          `synthesizeTombstones`); `lib/user-sync/parser.ts`'s uncalled `matchInboxEntryTitle`; and
+          `commands/user/format.ts`, `ancestry-message.ts`, `relative-time.ts`, and `shared.ts`.
+        - The `commands/user.ts` and `lib/user-sync/index.ts` barrels and the `lib/git/index.ts` re-exports keep only
+          what survives. `lib/git/user-sync.ts` keeps `DirEntry` and the I/O function types.
+        - Constants, fields, types, branches, and detail strings only removed code reached go too (§ 1).
+
+    - `[ ]` **5.1.b Remove the suites whose subject went**
+        - Each test whose subject this phase or an earlier one removed: among them the notes compaction, interleaving,
+          export-coherence, and publication suites (`integration/user-notes-compaction.test.ts`,
+          `integration/user-notes-interleaving.test.ts`, `integration/notes-export-state-coherence.test.ts`,
+          `integration/notes-publication-proof.test.ts`, `integration/notes-publication-history.test.ts`) and the
+          `unit/user-sync-*.test.ts` files of removed modules. Survivors' suites stay unchanged.
+
+    - `[ ]` **5.1.c Prune the size gate's record**
+        - Run `lint:ts`, which names each suppression whose file or violation went, then `lint:ts --prune-suppressions`,
+          and commit the shrunk `eslint-suppressions.json`.
+
+### `[ ]` **5.2 The references to the removed surfaces — § 2.11**
+
+- _Goal:_ No tracked file outside `docs/` names a removed command, option, key, slot, or module, except the records § 1
+  exempts, and the link audit passes.
+
+    - The census's reference sweep at this head, over source, tests, the shipped `arc/` tree, the package's
+      configuration, this repository's `.arc/` and `.github/`, and the root `scripts/`: remedy and log text naming
+      `arc user push` and its siblings, help, prose mentions, examples, and links.
+    - `.arc/reference/TECHNICAL-OVERVIEW.md`: § Customization Surfaces' "user-notes push behavior" and the sentence in
+      § Cross-Machine User State that has the `arc user` group handle push, pull, and load and `arc sync` orchestrate
+      user-notes sync. The rest of that section is the documentation rewrite's.
+    - Exempt: point-in-time records, tests asserting a surface is absent, the dormant code § Non-Goals keeps, and
+      doctrine the documentation rewrite owns, where only the reference goes.
+    - Run `lint:arc:links` and the integration content tier (`arc check run test:integration:content --range`), since
+      this task edits shipped ARC Markdown the integration tests read.
+
+### `[ ]` **5.3 `strategy-user-notes-concurrency.md` cut to the notes lock — § 2.12, D6**
+
+- _Goal:_ The strategy governs only the notes lock: when a mutator takes it, how a stale holder is broken, and that
+  break's residual, naming no surface this change removed, and its `STRATEGY-INDEX.md` entry names only the lock.
+
+- **Additional Context:** `notes-cutover-notes-removal.md` § A1 — the notes-concurrency strategy cut.
+
+    - Keep the lock-serialized discipline as it applies to the lock's surviving holders (the reference reconcile's two
+      arms, `arc rename`'s in-repo workspace move, and the `locks.notes` port), the stale-lock break through
+      `lib/advisory-lock.ts`'s break-lock, the break-lock residual, and a review checklist for the lock.
+    - The CAS-guarded and lock-free disciplines, the temporary-ref rules, the operating boundaries, and the other
+      residuals go: every mutator they govern is gone. A head note the documentation rewrite added goes with them.
+    - The `STRATEGY-INDEX.md` entry consults the strategy before adding or changing a holder of the notes lock.
+
+### `[ ]` **5.4 The changelog notice — D5**
+
+- _Goal:_ `arc update` shows a breaking-change notice for this removal to a project moving past it, with no
+  compatibility alias.
+
+    - An entry in `packages/arc-framework/changelog/versions.json`, keyed by the version `package.json` names when this
+      change lands, or added to that version's entry when one exists. It names the nine removed `arc user`
+      subcommands, with `arc inbox` replacing `inbox-list`; the three retired keys, among them in `arc config status`,
+      the session envelopes' `config` slot, and the agenda document's `residual.config`; `arc sync`'s `-y`, with
+      `--no-input` replacing it, and its output's `notesPush`; `arc status`'s user section; and the session-init
+      envelope's removed slots and `recommendedCombinedPrompt`.
+    - Re-key the entry at landing if `package.json`'s version has moved (`filterChangelogRange`).
+
+### `[ ]` **5.5 The removal short of the held pieces** — validate exit criterion at segment scope
+
+- _Goal:_ Phase 5's exit criterion holds at the phase's head, with the scenario run and its result recorded.
+
+    - Request `arc check segment`; run the reference search and list what remains in `lib/user-sync/` and
+      `commands/user/` against § 3 and § 4.
+
+## **Phase 6:** The deletions held for the tracked-state removal, and the owner's clones cleaned
+
+_Purpose:_ Once `main` carries the tracked-state removal, merge it, re-run the census, delete the notes code its callers
+held, and remove the notes residue from the owner's clones, so Goals 2 and 4 hold and verification can run.
+
+_Mode:_ `replication` — closes on no notes-era code, ref, file, or setting left.
+
+_Exit criterion:_ With `main` merged in after the tracked-state removal landed, a search of `src/` finds no read or
+write of a `refs/notes/` ref or the sync-state ref, `UserIOContext` has no note writer or reader, the census finds no
+caller outside § 1's classes, and no clone of the owner's or `origin` holds a notes-era ref, file, or setting.
+
+### `[ ]` **6.1 `main` merged with the tracked-state removal, and the census re-run — § 6, § 7**
+
+- _Goal:_ The work branch carries the tracked-state removal from `main`, and the census at the merged head shows which
+  of § 4's held pieces have lost their last caller outside the deletion set.
+
+    - Wait for `cutover-tracked-state-removal` to land; merge `main` (never rebase the pushed branch), resolving
+      overlaps with this change's earlier removals.
+    - Re-run the census: the import (`lib/store/ref/import/`), the window's tooling, their suites, and `arc user open`'s
+      reconcile are gone, so their calls leave § 1's classes. A held piece something else still reaches stops for the
+      spec. Record the run in the notes.
+
+### `[ ]` **6.2 The notes save/load core and `UserIOContext`'s note fields — § 4, D2**
+
+- _Goal:_ No code reads or writes a notes ref: `runUserSave`, `runUserLoad`, and what only they reached are gone, and
+  `UserIOContext` has no note writer or reader.
+
+    - `[ ]` **6.2.a The save/load core**
+        - `commands/user/save-load.ts` whole, with the sealing guard's calls in `runUserSave` and `runUserLoad`, and the
+          notes code only they reach: the notes-ref readers (`lib/user-sync/notes-ref.ts`), `projectManifest`, the
+          merge and projection code the in-repo removal does not keep, and `lib/git/user-sync.ts`'s manifest, allowlist,
+          size cap, and secret exclusions (`isAllowedFile`, `MAX_FILE_SIZE`, `isSafeManifestPath`, `serialize`,
+          `deserialize`).
+        - The cases left that drive the writers' own seal (`integration/store-imported-seal.test.ts`,
+          `unit/sync.test.ts`, `e2e/user.e2e.test.ts`) and `unit/save-load.test.ts`.
+
+    - `[ ]` **6.2.b `UserIOContext`'s note writer and reader**
+        - `writeNote` and `readNote` (`commands/user/types.ts`) and `createUserIOContext`'s `writeGitNote` and
+          `readGitNote` (`lib/io-context.ts`); `makeUserIO` (`__tests__/helpers/integration.ts`) stops building them;
+          the `readNote` case in `integration/git-executor.test.ts` goes. The notes result and error types in
+          `commands/user/types.ts` go with them.
+        - Prune the size gate's record as in Task 5.1.c.
+
+### `[ ]` **6.3 The notes residue on the owner's clones and `origin` — § 5, D8**
+
+- _Goal:_ No clone of the owner's holds a notes-era ref in any namespace, a notes-era machine-local file, or the
+  `arc.notesPush` setting, and `origin` holds no notes-era ref.
+
+- _Note:_ A step run by hand with the owner present, after the window has closed and after Task 6.2; no shipped code.
+  Deleting refs is irreversible, so each clone's list is shown to the owner before anything is removed.
+
+    - `[ ]` **6.3.a List the residue on each clone**
+        - By § 5's rules, not its counts: every ref whose tip is a commit made on a notes ref or the sync-state ref
+          (the moved-aside notes ref, the residue refs, the sync-state ref, the hand-made backups, any fetched compaction
+          backup, and any temporary copy); every notes-era machine-local file (`.sync-state.json` and its lock, the
+          notes-load backups, the compaction nudge marker, the legacy checkout-local `.machine-id`, and
+          `materialized-baseline.json`); and the clone's `arc.notesPush`.
+        - `git ls-remote origin`, by the same ref rule.
+
+    - `[ ]` **6.3.b Remove it, with the owner's approval**
+        - Delete each clone's listed refs, files, and setting; delete any notes-era ref on `origin` only with the owner
+          approving that push. Re-run the listing, and record both runs in the notes.
+
+### `[ ]` **6.4 Nothing notes-era left** — validate exit criterion at segment scope
+
+- _Goal:_ Phase 6's exit criterion holds at the phase's head, with the scenario run and its result recorded.
+
+    - Request `arc check segment`; run the `src/` search for `refs/notes/` and sync-state ref reads and writes, the
+      census, and Task 6.3's listing.
+
+## **Phase 7:** Verification
+
+### `[ ]` **7.1 Complete verification** — load and follow `verify-work-unit.md`
+
+---
+
+## Success Criteria
+
+- `[ ]` The census, redone at the verified head with `main` merged in, places every caller into the deletion set in a
+  class of § 1 and finds no member no rule covers.
+
+- `[ ]` `arc user --help` lists none of `save`, `load`, `push`, `fetch`, `pull`, `compact`, `status`, `sync`, or
+  `inbox-list`; `arc status` and `arc status --json` carry no user section; `arc sync --help` shows no `-y`; and
+  `arc sync --json` carries no `notesPush` in its interlock state.
+
+- `[ ]` `arc status --session-init --json` carries no `partialPushMarker`, `compactionAdvisory`, `retiredSubdirs`, or
+  `recommendedCombinedPrompt`, and its `user` slot is the store's value or `null`; its `config` slot, the
+  session-recover envelope's, `arc agenda session-init`'s `residual.config`, and `arc config status` carry none of the
+  three retired keys.
+
+- `[ ]` `arc config validate` warns that a set retired key is unknown, nothing in source reads any of the three keys or
+  `arc.notesPush`, and neither the shipped template nor this repository's configuration carries them.
+
+- `[ ]` A search of `packages/arc-framework/src/` finds no read or write of a `refs/notes/` ref or of the sync-state ref.
+
+- `[ ]` The store's default ports and the projection's engine ports take the machine ID from `lib/store/machine-id.ts`,
+  and no source reads a legacy machine ID from a checkout-local `.machine-id` or from `.sync-state.json`.
+
+- `[ ]` `arc rename`'s in-repo workspace move still refuses once the store is imported, still takes the notes lock, and
+  still moves the directory, with no notes save.
+
+- `[ ]` The survivors' suites pass unchanged: inbox state and reminders, `arc inbox`, the Errand execution offers, the
+  reference reconcile, and the inbox writer.
+
+- `[ ]` A search of the repository's tracked files outside `docs/` finds a removed command, option, key, slot, exported
+  symbol, or file path only in the changelog entry, the point-in-time records § 1 exempts, tests that assert a removed
+  surface is absent, the dormant code § Non-Goals keeps, and the shared pieces § 4 keeps for their last caller.
+
+- `[ ]` Once Task 6.3 has run, no clone of the owner's holds a notes-era ref in any namespace, a notes-era machine-local
+  file, or the `arc.notesPush` setting, and `git ls-remote origin` lists no notes-era ref.
+
+- `[ ]` `strategy-user-notes-concurrency.md` and its `STRATEGY-INDEX.md` entry govern only the notes lock, and the
+  strategy names no surface this change removes.
+
+- `[ ]` All quality gates pass: the build, both type checks, the unit, integration, and E2E tiers, and the link audit.
+
+- `[ ]` Ready for integration
