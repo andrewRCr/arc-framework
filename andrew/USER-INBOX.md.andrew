@@ -3277,6 +3277,21 @@
 
 - _Captured during:_ the Owner's approval to `project-manager.ARC`, 2026-12-01 3:35 pm CT.
 
+### `[ ]` **Name `arc sync` when a work-unit read finds no store in the clone**
+- _Created:_ `2026-12-01`
+- _Id:_ `d875f932`
+
+- _Observation:_ In a clone with no `refs/arc/*`, before any `arc sync` or session start, `arc view meta --for <slug>`
+  refuses with only `Work unit "<slug>" is unavailable in this checkout.` (`unavailableTarget`, `lib/view-artifact.ts`)
+  and names no remedy, though `arc sync` fetches the store and the same read then succeeds. A recoverable refusal with
+  no remedy falls short of the recovery-complete refusal rule.
+
+- _Approach:_ Where the checkout holds no project state, name `arc sync` in the refusal; check the other work-unit
+  readers for the same gap.
+
+- _Captured during:_ `cutover-tracked-state-removal` task generation, probing the tracked-state refusal's recovery in
+  a disposable clone (2026-12-01).
+
 ## Work Unit
 
 ### `[ ]` **Start the right-sizing design from what verification through integration must keep**
