@@ -54,4 +54,3 @@ pass is recorded with `arc review adversarial record`; the record carries the fu
 - **Kept files:** `draft-review-loop2-pass1-prompt.md`, `draft-review-loop2-pass1.md`,
   `draft-loop2-pass1-reviewed.md`, `draft-loop2-pass1-folded.md`.
 - **Stop reason:** none; the Owner approved pass 2.
-
