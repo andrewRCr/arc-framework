@@ -77,11 +77,13 @@ _Editable in place until activation, then frozen; changes after that append: `Am
   `cutover-in-repo-removal`, which lands after this one. Code a dormant arm also reaches stays under § 1's rule,
   among it `runResume`, `runUserClose`, and the ROADMAP render arms.
 - **The old decomposition machine** and every module it reaches, directly or through what it calls, stay; a separate
-  change, `cutover-decompose-removal`, deletes each with its last caller. That includes the repository arm's handling
-  of the `arc decompose` options this change removes: the renderer's `--advance-base` argv
-  (`lib/work-unit/decompose-command-renderer.ts`) and the mode keys (`lib/work-unit/decompose-command-routing.ts`).
-  The options' input-schema fields and option mapping (`handlers/decompose.ts`) are the command's input, so they go
-  with the options under § 1's rule for an option, with the handler branches only those fields reach.
+  change, `cutover-decompose-removal`, deletes each with its last caller. That includes the repository arm's handling of
+  the `arc decompose` options this change removes: the renderer's `--advance-base` argv
+  (`lib/work-unit/decompose-command-renderer.ts`). The options' input-schema fields and option mapping
+  (`handlers/decompose.ts`) are the command's input, and so is `"advanceBase"` among the mode keys
+  (`DECOMPOSE_MODE_KEYS`, `lib/work-unit/decompose-command-routing.ts`), a module only `cli.ts` and
+  `handlers/decompose.ts` import in production; they go with the options under § 1's rule for an option, with the
+  handler branches only those fields reach.
 - **Notes-specific sync**, the sync-state ref, the notes configuration keys, the suites that target notes, and the
   notes-era `arc user` verbs, `arc user inbox-list` among them, stay; `cutover-notes-removal` removes them. Notes code
   that only the import, or only the import's and the window tooling's test suites, still reach when this change lands
@@ -347,8 +349,14 @@ two capability-false arms live, `readRepositoryIdentity` (through `lib/store/ref
 `readRepositoryCandidateSupersessionChain` (through `import/review.ts`); they stay for the dormant machinery's removal.
 The refusal that meets a checkout still tracking its state (`trackedStateRefusal`, `lib/store/selection.ts`) keeps its
 remedy, running the import with the build of ARC that wrote that state, and stops naming the option. Its steps for a
-live branch other than `main`, the window's branch comparison and checkout steps, likewise run with that branch's own
-pre-flip build, since this build no longer carries the window's tooling (§ 2.8).
+live branch other than `main` name the window's branch comparison and checkout steps, which read the window's hold
+under `refs/arc-window/` (`readWindowHold`) and so refuse on any build once the window's close has removed it
+(`closeWindow`). They give way to steps that need only Git: merge any host-only commits into the local branch, save a
+copy of the branch's own changes to tracked state since its merge base with `origin/main`, remove tracked state from
+disk and the index, check for and remove copies of the removed files left on disk, commit the deletion, merge the
+updated base, rebuild ARC, reapply the wanted changes through the store, and run the command again. Its tests cover
+the refusal on a branch with tracked changes and no `refs/arc-window/` refs, and the command running once those steps
+are followed.
 
 The review mapping goes with the import, as far as only the import reaches it. `mapReviewRecords`
 (`lib/store/kinds/review/mapping.ts`) has one production importer, `arc store migrate --import`
@@ -371,11 +379,11 @@ record and hold under `refs/arc-window/`, its recompute after the import, and it
 abort's restore; the worktree lock step; and Stage 1, the rehearsal of the window's mechanics on full copies of the
 repository, with its copy driver, accounting case, and chain comparison. The chain comparison reads Candidate chains
 through `readRepositoryCandidateSupersessionChain`'s in-repo arm, so it goes here, before the dormant machinery's
-removal. The tracked-state refusal, which names the window's branch comparison and checkout steps, sends a branch to
-its own pre-flip build for them (§ 2.7). The sealing guard's reach to `arc user load` (`runUserLoad`), which the
-window's tooling adds, is not one-time: it refuses every load until the notes commands are deleted (§ Non-Goals), so
-it stays while they are registered; once they are deleted, it goes with `runUserLoad` under § 2.7. The provenance
-field the tooling added to the in-repo composition's result (`ComposedLifecycleIndexResult`,
+removal. The tracked-state refusal stops naming the window's branch comparison and checkout steps, which need the hold
+the window's close removed, and gives steps that need only Git (§ 2.7). The sealing guard's reach to `arc user load`
+(`runUserLoad`), which the window's tooling adds, is not one-time: it refuses every load until the notes commands are
+deleted (§ Non-Goals), so it stays while they are registered; once they are deleted, it goes with `runUserLoad` under §
+2.7. The provenance field the tooling added to the in-repo composition's result (`ComposedLifecycleIndexResult`,
 `lib/work-unit/composed-lifecycle-index.ts`) stays: it belongs to that composition, which the dormant machinery's
 removal deletes.
 
@@ -390,7 +398,10 @@ private files outside the repository, since `.internal/` at the identity root is
 stored key is read or decoded (`checkRefKey`, `storedKeyProblem`), so a personal record saved under a deeper
 `.internal/` folder between the flip and this change would become unreadable, at its tip and in every comparison
 over its history: the census at the flip's landing and this change's verification confirm that no personal ref holds
-such a key, at its tip or in its history, and one found is a design question routed back to this specification. A
+such a key, at its tip or in its history, and one found is a design question routed back to this specification. The
+census reads each commit's tree with Git rather than through a store listing, which skips a key the widened check
+refuses, and decodes each personal document's stored path to its key, whose last segment carries the owner's suffix
+(`<person>/<key>.<person>`, `lib/store/registry.ts`), before checking every segment. A
 checkout still on a build from before this change can store such a key until it merges base; no store-arm writer
 places a `.internal` folder below the identity root's own, so that gap is accepted. Before the flip, though, the
 integration checkpoint's workspace arm kept its records in `<identity>/<work-unit>/.internal/`
@@ -402,7 +413,8 @@ design question routed back to this specification.
 
 #### 2.10 The window's leftovers on disk and in refs (D5)
 
-A step run by hand at this change's verification, with the repository's owner present and no shipped code, removes
+A step run by hand at the end of this change's implementation, after the census at the merged head and before
+verification, with the repository's owner present and no shipped code, removes
 the window's leftovers on each of the owner's clones that holds them. It runs only after the window has
 imported the artifacts of the delivery work held at planning (`delivery-rebuild-continuity`), which the window reads
 from that work's planning branch:
@@ -594,7 +606,8 @@ ADR-029, and ADR-031 are superseded or amended in the strategy and ADR rewrite.
   second segment. The integration content tier runs before the push, since this change edits shipped ARC Markdown the
   integration tests read, and the link audit (`lint:arc:links`) must pass.
 - **Rollout.** The change builds after the flip lands, and lands before the in-repo implementation's removal and the
-  product-renames sweep (§ 3). The hand-run step of § 2.10 runs at verification.
+  product-renames sweep (§ 3). The hand-run step of § 2.10 runs at the end of implementation, after the census at
+  the merged head, before verification.
 
 ## Success Criteria
 
