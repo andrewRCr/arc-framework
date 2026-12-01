@@ -116,9 +116,10 @@ home.
 (in-repo) truth, not permanent.** Under the materialized-git-backing-store direction, operational work-unit state
 syncs via the backing store while the code branch carries code; the append-only _discipline_ composes forward at
 every tier (you never rewrite shared code history). This is precisely why the doctrine frames append-only as
-git-branch-safety rather than branch-as-state-store — checked against `strategy-storage-evolution` Principles 2
-(records storage-agnostic) and 5 (work-unit identity decoupled from branch identity). This reasoning stays
-internal to this ADR, invisible to the shipping doctrine.
+git-branch-safety rather than branch-as-state-store — checked against
+[`strategy-storage-evolution`][storage-principles-c2d3569] Principles 2 (records storage-agnostic) and 5 (work-unit
+identity decoupled from branch identity). This reasoning stays internal to this ADR, invisible to the shipping
+doctrine.
 
 ## Consequences
 
@@ -179,3 +180,4 @@ configurable under [ADR-035] item 9.
 [ADR-023]: adr-023-class-model-scaled-ceremony.md
 [ADR-024]: adr-024-cohort-decomposition-model.md
 [ADR-035]: adr-035-keep-operational-state-in-repository-refs.md
+[storage-principles-c2d3569]: https://github.com/andrewRCr/arc-framework/blob/c2d3569eb32d2acf857a6b8be6eb9b9a052fed65/.arc/reference/strategies/project/strategy-storage-evolution.md#forward-compat-principles

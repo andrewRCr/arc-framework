@@ -1021,7 +1021,7 @@ commits.
 [adr-035]: ../../adr/adr-035-keep-operational-state-in-repository-refs.md
 [dev-rules-arc]: ../../../system/rules/DEV-RULES.ARC.md
 [dev-rules-project]: ../../../system/rules/DEV-RULES.PROJECT.md
-[storage-evolution]: ../../strategies/project/strategy-storage-evolution.md
+[storage-evolution]: https://github.com/andrewRCr/arc-framework/blob/c2d3569eb32d2acf857a6b8be6eb9b9a052fed65/.arc/reference/strategies/project/strategy-storage-evolution.md
 [concurrent-work]: ../../strategies/arc/strategy-concurrent-work.md
 [work-org]: ../../strategies/arc/strategy-work-organization.md
 [delivery-analysis]: analysis-stacked-delivery-build-vs-compose.md

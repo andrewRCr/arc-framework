@@ -369,7 +369,7 @@ returns a unit to Planning while retaining the existing branch and its store lin
 ---
 
 [storage-analysis]: ../supplemental/analysis/analysis-storage-substrate-direction.md
-[storage-evolution]: ../strategies/project/strategy-storage-evolution.md
+[storage-evolution]: https://github.com/andrewRCr/arc-framework/blob/c2d3569eb32d2acf857a6b8be6eb9b9a052fed65/.arc/reference/strategies/project/strategy-storage-evolution.md
 [adr-012]: adr-012-adopt-unified-user-directory-model.md
 [adr-025]: adr-025-concurrent-work-by-convention.md
 [adr-042]: adr-042-store-the-errand-as-a-work-item.md

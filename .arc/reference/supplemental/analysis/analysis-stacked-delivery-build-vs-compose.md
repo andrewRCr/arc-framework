@@ -767,7 +767,7 @@ them. The decision is about marginal spend: this work unit and the four queued b
 [dev-rules-project]: ../../../system/rules/DEV-RULES.PROJECT.md
 [integration]: ../../strategies/arc/strategy-integration.md
 [concurrent-work]: ../../strategies/arc/strategy-concurrent-work.md
-[storage-evolution]: ../../strategies/project/strategy-storage-evolution.md
+[storage-evolution]: https://github.com/andrewRCr/arc-framework/blob/c2d3569eb32d2acf857a6b8be6eb9b9a052fed65/.arc/reference/strategies/project/strategy-storage-evolution.md
 [procedure-evolution]: ../../strategies/project/strategy-procedure-evolution.md
 [knowledge-evolution]: ../../strategies/project/strategy-knowledge-evolution.md
 [pm-composition]: ../../strategies/project/strategy-pm-composition-evolution.md
