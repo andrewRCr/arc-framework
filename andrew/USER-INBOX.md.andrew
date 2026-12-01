@@ -2910,6 +2910,27 @@
 
 - _Captured during:_ `naming-conventions` draft-design.
 
+### `[ ]` **Keep an entry's fields intact when `arc route` inserts or moves it**
+- _Created:_ `2026-12-01`
+- _Id:_ `6914631c`
+
+- _Observation:_ seen 2026-12-01 carrying out `naming-conventions`' inbound dispositions. On insert from standard
+  input, a Shapes value wrapped onto a second line was cut at the line end and backticked, and its continuation was
+  left stranded below the stamped Created and Id fields. On a move (`arc route <id> --from <list> --to <work item>`),
+  the verb reset the Created date to the move date, so the destination's pending count lost the entry's age, and
+  replaced the entry's existing Routed-from provenance with the source list's raw UUID (`7aac8ba0-… § Inbound`) rather
+  than its slug, stranding that field's continuation lines. The 15 moved entries were restored by hand from their
+  pre-move text. Separately, an insert whose prose quoted a backticked field marker (the Id field's, mid-sentence) was
+  refused as an invalid Id value: prose that names a field is parsed as the field.
+
+- _Approach:_ read a parsed field's wrapped continuation as part of its value (or refuse it with a remedy), and parse
+  fields only at a bullet's start; on a move, keep the Created date and the existing Routed-from line, naming the
+  source by slug if a move line is added at all. Settle whether Created means capture date or arrival date.
+
+- _Files:_ `lib/inbox/route.ts`, `lib/inbox/carry.ts`, `lib/store/kinds/entry-fields.ts`.
+
+- _Captured during:_ `naming-conventions` draft-design, at the owner's pass.
+
 ## Work Unit
 
 ### `[ ]` **Start the right-sizing design from what verification through integration must keep**
