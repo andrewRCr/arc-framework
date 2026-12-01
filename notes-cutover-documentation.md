@@ -1376,19 +1376,28 @@ both decided.
   tracked-state and notes removals that tree holds, with the outcome each task names; a head note already added comes
   off this branch when the notes removal cut the file.
 - **Each save:** open the record as task 5.4 recorded, with `arc edit <path>` first for an archived one; make the edit;
-  run `arc save`; then read the record back and confirm the replacement text stands. A closure names this change's
-  merge commit as its witness. A save already read back is not made again, so a resumed session continues from the
-  first save that does not read back.
+  run `arc save`; then confirm with `arc status --json` that the projection is ready with no file or copy entry for that
+  record, since a save can return while an edit stays pending (`saveProjectionChanges`,
+  `lib/store/projection/save-changed.ts`), and read the record back to confirm the replacement text stands. A closure
+  names this change's merge commit as its witness. A save already read back is not made again, so a resumed session
+  continues from the first save that does not read back.
 - **Publication:** after the last save reads back, run `arc sync` from the same checkout and confirm that the state push
   reports "State pushed." or "State already current on its remote." (`handlers/sync-state-leg.ts`); either means the
   remote holds the saves, the second after a retry whose earlier push the remote accepted. The pull before the push can
   merge a concurrent edit and still report success (`runStateLeg`; `reconcileSyncRecords`,
-  `lib/store/ref/sync-records.ts`), so then read each saved record back again and check `arc status --json`: a
-  replacement that no longer reads back, or an ARC conflict block in a saved record, stops for the Owner. After a failed
-  or blocked push, retry `arc sync` alone, never the saves. A skipped push means no state remote is designated, and
-  stops for the Owner. Once the push confirms and the records read back clean, one more save removes the cohort line,
-  and `arc sync` publishes that removal, confirmed and read back the same way. The capture stays until the remote holds
-  the saves.
+  `lib/store/ref/sync-records.ts`), and a competing edit to a single-writer record, such as a task list, is kept as a
+  whole-record conflict that the record shows only as a notice (`chooseRecord` in the same file). So then read each
+  saved record back again and run `arc status --conflicts --json`: a replacement that no longer reads back, an ARC
+  conflict block, or a listed conflict on a saved record stops for the Owner. After a failed or blocked push that can be
+  retried, retry `arc sync` alone, never the saves; a refusal that offers reconciliation choices, as diverged remote
+  history does (`publishRefAttempt` in `lib/store/ref/push.ts`), stops for the Owner with the saves and the cohort line
+  in place. A skipped push means no state remote is designated, and stops for the Owner. Before the cohort line is
+  removed, search the synchronized records this checkout projects, live and archived (`.arc/backlog/`, `.arc/active/`,
+  `.arc/completed/`), for the check-doc's removed and moved section names and principle numbers, as task 5.4.b did: a
+  citation not among the saves takes the same live or historical rule as a further save, and one whose rule is unclear
+  stops for the Owner. Once the push confirms, the records read back clean, and the search finds nothing outstanding,
+  one more save removes the cohort line, and `arc sync` publishes that removal, confirmed, read back, and checked for
+  conflicts the same way. The capture stays until the remote holds the saves.
 - **Conditions:** a save whose condition fails is not made, and the session stops for the Owner. An item § 5 names
   that its unit's plan has not taken comes back to the Owner, and so does the append-only transfer while
   `history-policy`'s draft still assigns the change elsewhere or that unit has moved past its draft; the row stays as
@@ -2659,7 +2668,8 @@ out of that inbox. Their IDs and homes are in the route history, and their curre
     ~~~
 
     Routed to `cutover-notes-removal` (personal-inbox route `dc69b7a459`). It stands open in
-    `inbound-cutover-notes-removal.md`. The spec still leaves the rewrite with the documentation unit.
+    `inbound-cutover-notes-removal.md`. That unit's plan takes the cut by its spec's amendment A1 (store save
+    `f2f90f3985`, 1:45 pm CT 2026-12-01); whether the cut has merged is checked at landing (§ The cohort records).
 
 3. `3eb769a0`
 
