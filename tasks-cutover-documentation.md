@@ -189,27 +189,19 @@ _Design decisions:_ The rules every rewrite follows are in `notes-cutover-docume
   `strategy-integration.md` beside § Terminal Integration Authority, with each link to it resolving whether or not the
   merge-gate recipe remains.
 
-- _Approach:_ Every link into the lane uses the `#auto-merge-lane` anchor, and `lint:arc:links` runs at the commit gate,
-  so the section is retired only after the last link into it is gone.
-
     - `[ ]` **3.2.a Move the lock's model and the links into the lane, in both copies, each where its file remains**
-        - The draft-state lock's model (`merge.lock: draft`, `arc merge lock`) is written into `strategy-integration.md`,
-          beside § Terminal Integration Authority. `review-gate-workflows.test.ts`, "arms no auto-merge from the planning
-          classifier", reads the lock's model from the work-organization strategy: its assertions move to the
-          integration strategy with the text.
-        - The two links for the lock in `01_verify-and-configure.md` move to the integration strategy by a reference
-          definition of their own.
-        - The lane's links go with their sentences: one in `01_verify-and-configure.md`, one in `merge-gate/README.md`,
-          and two in `setup-merge-gate.md`, and the pointer in `TECHNICAL-OVERVIEW.md`, whose draft-state lock sentences
-          `pr-lifecycle.test.ts` pins and which stay. The recipe's own text is left for its removal.
-        - "for both the manual- and auto-merge lanes" in `session-handoff.md` (`session-handoff.template.md` in the
-          package) § Same-session finalize pass, and "or this one on the auto-merge lane" in `integrate-work-unit.md`
-          where the same-session finalize pass runs, lose the lane. What each sentence requires stays.
+        - `strategy-integration.md` § Draft-State Merge Lock, after § Terminal Integration Authority, states the lock from
+          `arc merge lock`'s `resolve`, `hold`, and `release`; `review-gate-workflows.test.ts` reads its two assertions
+          there. `01_verify-and-configure.md`'s lock links point to it by `[draft-state-merge-lock]`.
+        - The lane's links left with their sentences in `01_verify-and-configure.md`, `merge-gate/README.md`,
+          `setup-merge-gate.md`, and `TECHNICAL-OVERVIEW.md`, whose § 3 bullet now says grooming saves to the store and
+          keeps the lock sentences `pr-lifecycle.test.ts` pins. The handoff and integration finalize sentences dropped
+          the lane and keep what they require.
 
     - `[ ]` **3.2.b Retire the section**
-        - § Auto-Merge Lane retires with its subsections, § The housekeep drain among them, and its § Contents entry;
-          § Discovered Work During a WU drops its pointer to it. No note of the removal is left.
-        - Search both copies for `auto-merge-lane` and run `lint:arc:links`: no link into the section remains.
+        - § Auto-Merge Lane left with its four subsections and § Contents entry; § Discovered Work During a WU stands
+          without its pointer. `auto-merge-lane` remains only in the recipe's own text and dated analysis records, and
+          `lint:arc:links` passes.
 
 ### `[ ]` **3.3 The concurrent-work and integration strategies describe the store — § 1, § 6**
 
