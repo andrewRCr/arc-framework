@@ -46,3 +46,26 @@
   `README.md` / docs-site); `(arc)` scope can warn-to-confirm (a hook can't fully judge "cross-cutting"). (2)
   Reinforcement/salience via `arc-reinforce`. Cross-ref `commit-format` § Type selection + § Subject scope.
 
+### `[ ]` **Reconcile the commit-footer meta-category set across method, hook, and test**
+- _Created:_ `2026-12-01`
+- _Id:_ `c91aa93f`
+- _Routed from:_ 7aac8ba0-bfb2-4124-a5ba-7b9981c8597f § Inbound
+
+  captured decomposing `concurrent-work-conventions` (the `decompose-work-unit` ceremony commit).
+- _Concern:_ the allowed `(category)` tokens for `Context: meta-*.md (...)` footers are out of sync across their
+  three homes. `decompose-work-unit.md` prescribes `(decomposition)`, but that token is in neither the
+  `commit-footer.md` method's enumerated meta categories nor the commit-msg hook regex — verified live: the hook
+  set is `(handoff|activation|integration|archival|deactivation|maintenance|incidental during …)`, so every
+  decomposition ceremony commit fails validation (worked around with `(maintenance)`). The method also lists
+  `(graduation)` (provisional→planned promotion), which the hook omits too.
+- _Approach:_ add `decomposition` and reconcile `graduation` into the allowed set in **all three homes** — the
+  `commit-footer.md` method doc, the commit-msg hook regex + its example/error text, and
+  `commit-msg-footer.test.ts` — across **both** the package source and the `.arc/` instance copies. Design fork: is
+  `decomposition` its own category (lean: yes — `decompose-work-unit` frames it as a genuine lifecycle transition)
+  or does it fold into an existing token?
+- _Overlap:_ subsumes the narrower "Add `(graduation)` as a commit-footer context category" capture drained
+  2026-06-11 — reconcile both tokens in one pass; don't double-build.
+- _Home note:_ routed here as the commit-msg-hook / convention owner (pairs with this WU's commit-msg scope/type
+  adherence hook); `quality-gate-hooks` is the alternative generic-hook home if the method/test split lands better
+  there.
+
