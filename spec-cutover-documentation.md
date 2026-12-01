@@ -458,3 +458,10 @@ None. What the landed head changes is settled by § 9, and a marked sentence tha
   _Supersedes:_ none. _Trigger:_ 6.1 terminal. _Work:_ 5.R2. _Revalidated:_ pending → 6.1.
 - **A8** — 2026-12-01 — spec-depth: archived records keep their citations as written; tracked ones name a commit in
   text. _Supersedes:_ § 7, the re-pointing bullet. _Trigger:_ F14 review. _Work:_ 5.R3. _Revalidated:_ pending → 6.1.
+- **A9** — 2026-12-01 — task: the paired spec's filenames, an Errand start's survivors, an item's owner, and Errand
+  promotion's branch read true in the shipped strategies and comments. _Supersedes:_ none. _Trigger:_ 6.1 terminal.
+  _Work:_ 3.R4. _Revalidated:_ pending → 6.1.
+- **A10** — 2026-12-01 — task: ADR-035's fetch points, ADR-042's and ADR-021's start collision, and ADR-022's citation
+  claim only what holds. _Supersedes:_ none. _Trigger:_ 6.1 terminal. _Work:_ 4.R3. _Revalidated:_ pending → 6.1.
+- **A11** — 2026-12-01 — task: the landing search covers every live record, and each conflict check requires a complete
+  listing. _Supersedes:_ none. _Trigger:_ 6.1 terminal. _Work:_ 5.R4. _Revalidated:_ pending → 6.1.
