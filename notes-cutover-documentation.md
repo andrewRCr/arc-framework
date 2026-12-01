@@ -1248,6 +1248,9 @@ Code paths beginning with `lib/`, `commands/`, or `handlers/` are relative to `p
 - **Phase 3 closed (11:58 am CT):** pushed at `a3ffa1f552`; its portability run, `46708435350`, covers the 95 test
   files the phase changed or that import `join.ts`. Phase 2's run, `46701458866`, passed on Windows and macOS; its full
   run failed only `lint:adr:status` on ADR-042 reading `Proposed`, which task 4.4.b's acceptance clears.
+- **Phase 4's records:** each of tasks 4.1–4.3 also wrote the closing read's added rows for its own ADRs, one dated
+  amendment per ADR, so task 4.4.a took only ADR-001 and ADR-005. Twenty-two ADRs changed; only Status lines were
+  edited, and everything else was added.
 - **Commits by task:**
     - 2.1: `fa8b454105`
     - 2.2: `ad8292592c`
