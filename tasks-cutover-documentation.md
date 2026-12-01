@@ -425,30 +425,21 @@ text points at exists, and both totals match the recipe.
 - _Note:_ Every save waits for this change's merge: a register row closes only on the merge it attests.
 
     - `[ ]` **5.4.a The cohort records**
-        - `cohort-storage-cutover.md` and the storage cohort's register in `cohort-state-storage.md`: each edit § 8
-          lists, against the records as they stand now.
-        - § 5's two items: name the removal's unit as owner only where its plan has taken the item, and only while that
-          share is outstanding. An item not taken by landing comes back to the Owner then.
-        - The append-only row passes to `history-policy` once any passage of its draft that assigns the change
-          elsewhere is corrected. Record whether the draft is corrected now; if it is not corrected by the merge, or
-          that unit has moved past its draft, the transfer comes to the Owner then, and the row stays as it is.
+        - Two saves, one per cohort record, each row padded to its table. ADR-021's recipe consequence is taken by the
+          tracked-state removal's plan; the notes strategy's cut is not yet taken by the notes removal's, whose spec
+          leaves it here; `history-policy`'s draft still assigns the change in four passages. Each is a stated condition.
 
     - `[ ]` **5.4.b The stored records' citations**
-        - Each stored draft that cites removed or moved check-doc text: `framework-core-from-package`,
-          `delivery-observe-attest`, `projection-narrowed-views`, `arc-coordination-service`, `external-coord-probe`,
-          `external-pm-composition`, and any other the search of the store finds; and `knowledge-architecture`'s
-          direction to rename the check-doc, its question about the document family kept.
-        - Each archived record the same search finds, such as a completed specification, task list, or notes file,
-          that cites removed or moved text: its citation names the file at a commit that holds the cited version, the
-          citing words unchanged, as § 7 says of a historical citation.
+        - Nineteen live drafts and inbound records re-point to the text's home, the rename direction leaving
+          `inbound-knowledge-architecture.md` with its family question; 32 archived records pin their citations to
+          `c2d3569eb3`. References naming only the file take no save.
 
     - `[ ]` **5.4.c How each record is opened**
-        - For each record above, record where it is projected, from the integrating checkout and from the primary
-          checkout, and whether it is archived, so the save opens it with `arc edit` first, and that this identity may
-          edit it (`workUnitRights`).
+        - Each entry gives the checkout-relative path, the same in both checkouts, and `arc edit` for archived records;
+          every record is projected and editable by this identity.
 
     - `[ ]` **5.4.d The held captures**
-        - The captures and held Errands in the notes' § Captures in `USER-INBOX` still stand and name their homes.
+        - All five stand: three in `USER-INBOX`, and the recipe and notes-strategy captures routed to their removal units.
 
 ### `[ ]` **5.5 The inventory, the rows, and the citations exhausted** — validate exit criterion at segment scope
 
