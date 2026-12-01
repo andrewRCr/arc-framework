@@ -25,4 +25,54 @@ Superseded text of D6:
 the store is imported, and that the lock's disciplines still hold. If that change lands first, the cut takes the note
 with the rest: Success Criterion 11 leaves nothing in the strategy that names a removed writer.
 
+## Census at task generation
+
+Run on 2026-12-01 at `2cbfb446f3`, the planning branch with `main` merged in after the flip (#1410), the projection
+change (#1413), and seven later fixes. The flip had landed before the task list was generated, so this run takes the
+place of both the run against the flip's branch head and the settling run the spec places at the flip's landing; Task
+1.1 repeats it at activation against whatever has merged since. The import-graph sweep resolves every relative
+`import`, `export … from`, dynamic `import()`, and `vi.mock()` in `src/`, `__tests__/`, and `scripts/`.
+
+**Size.** `lib/user-sync/`, `commands/user/`, `handlers/user-sync.ts`, `handlers/push-recovery.ts`,
+`handlers/user-inbox-list.ts`, and `lib/git/user-sync.ts` hold 13,762 lines, survivors included.
+
+**Conditional members the spec leaves to the census.**
+
+- The agenda's notes channel (§ 2.5): the flip removed all of it. `commands/agenda/combine.ts`, `notes.ts`, and
+  `legacy-materialize.ts` are gone (`091f72c039`), `SyncChannels` is `"all" | "none"`, and `CHANNEL_POLICIES` holds no
+  `notes:pull` or `notes:load` entry. No agenda task remains.
+- `lib/git/user-sync.ts` keeps what code outside the notes code uses: `DirEntry` and the I/O function types
+  (`ReadDirFn` and its siblings), read by `lib/io-context.ts` (`readUserDir`), `lib/status/project-view.ts`, and
+  `commands/user/open.ts`. The notes manifest, allowlist, size cap, and secret exclusions go (§ 2.1, § 4).
+- `MachineIdOptions.candidate` (`lib/store/machine-id.ts`) has one caller, the legacy adoption in the machine-ID
+  wrappers, so it goes with them (§ 1, Task 4.3).
+
+**Outside callers by class (source).**
+
+- **Survivors (§ 3):** `handlers/errand.ts` and `commands/errand-next.ts` (inbox writer, execution offers,
+  `withLockedUserInbox`); `lib/inbox/listing.ts` (`listInboxEntriesNamingTarget`); inbox state and reminders and
+  `lib/store/kinds/personal-inbox.ts` (`EntryParse`); `lib/store/legacy-inbox-origin.ts` and
+  `lib/store/session-notes-fields.ts` (entry helpers); the notes lock's callers (D3); every `UserIOContext` taker.
+- **Deleted by the tracked-state removal first:** `lib/store/ref/import/` (`personal.ts`, `personal-notes.ts`,
+  `personal-recent-notes.ts`, `personal-disk.ts`, `personal-note-manifest.ts`, `inbound-entries.ts`,
+  `pending-entries.ts`, `transient.ts`, `session-context.ts`), `scripts/cutover-window/` (`rehearse-prepare.ts` reads
+  `listInboxEntryTitles`), `arc user open` and `close`, and `arc user inbox-mark-execute-bound`.
+- **Dormant hosts losing a notes leg (D1):** `lib/store/in-repo/pull.ts`, `sync.ts`, `sync-outcomes.ts`, and
+  `sync-io.ts`; `handlers/sync.ts`'s capability-false arm; `handlers/status.ts`'s capability-false `user` slot;
+  `createHandoffProbes`; `commands/rename.ts`'s workspace port.
+- **Kept for the in-repo implementation's removal (§ 4):** `lib/user-surface-migration.ts` (`classifyUserSyncPath`,
+  `mergeCrossWuFile`, `shapeForFile`) and the sealing guard.
+- **Live hosts whose notes part goes (§ 2):** `cli.ts`, `command-input-registrations.ts`, `handlers/user.ts`,
+  `handlers/shared.ts`, the `commands/user.ts` and `lib/user-sync/index.ts` barrels, `commands/status/` (`run.ts`,
+  `format.ts`, `schema.ts`, `types.ts`), `handlers/status.ts`, `handlers/status/session.ts`,
+  `lib/session-init/recommended-action.ts`, `lib/session-envelope/registry.ts`, `lib/validation-surfaces/registry.ts`,
+  `lib/store/default-ports.ts` and `lib/store/projection/engine-ports.ts` (D4), `handlers/sync.ts`,
+  `lib/release/schema.ts`, `lib/config/`, `commands/config/`, `commands/update.ts`, `lib/io-context.ts`, and the
+  `lib/git/index.ts` barrel.
+
+**Tests.** 234 test files import the notes code, a barrel, or `lib/io-context.ts`; most take only `createGitExec` or
+`UserIOContext` and are unaffected. The suites whose subject goes are named under the task that removes the subject.
+`UserIOContext.readNote` has a case in `integration/git-executor.test.ts`, and `makeUserIO`
+(`__tests__/helpers/integration.ts`) builds the note writer and reader both; they change with Task 6.2.
+
 ---
