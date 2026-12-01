@@ -460,10 +460,13 @@ describe("buildPostJoinMessage", () => {
     expect(msg).toContain("`arc sync`");
   });
 
-  it("introduces store sync and session recovery for an off-branch identity", () => {
+  it("says where an off-branch identity's context lives, how store sync carries it, and where recovery reads", () => {
     const msg = buildPostJoinMessage(makeJoinResult({ identity: "alice", stateOffBranch: true }));
 
+    expect(msg).toContain(".arc/user/alice/");
+    expect(msg).toMatch(/stored rather than\s+carried by commits/u);
     expect(msg).toMatch(/`arc sync`.*personal records.*store/u);
+    expect(msg).toMatch(/publishes and fetches[\s\S]*only when a state remote is designated/u);
     expect(msg).toMatch(/session-init[\s\S]*session context[\s\S]*\bmeta\b/u);
     expect(msg).not.toMatch(/git notes|user notes/iu);
   });
