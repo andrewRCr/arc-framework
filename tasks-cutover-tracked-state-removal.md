@@ -157,10 +157,9 @@ _Design decisions:_ `notes-cutover-tracked-state-removal.md` § Removal rules, �
         - What stays, while the notes commands are registered (§ 2.8): the sealing guard's call in `runUserLoad`
           (`commands/user/save-load.ts`), which refuses as `store.notes-retired` on the default backend and through the
           imported-store registry under the in-repo override (`lib/store/store-imported.ts`), with its cases in
-          `integration/store-imported-seal.test.ts`,
-          `unit/sync.test.ts`, and `e2e/user.e2e.test.ts`; and `ComposedLifecycleIndexResult.provenanceBySlug`
-          (`lib/work-unit/composed-lifecycle-index.ts`) with its cases in
-          `unit/work-unit/composed-lifecycle-index.test.ts`, though the tooling was its only reader (§ 2.8). Once the
+          `integration/store-imported-seal.test.ts`, `unit/sync.test.ts`, and `e2e/user.e2e.test.ts`; and
+          `ComposedLifecycleIndexResult.provenanceBySlug` (`lib/work-unit/composed-lifecycle-index.ts`) with its cases
+          in `unit/work-unit/composed-lifecycle-index.test.ts`, though the tooling was its only reader (§ 2.8). Once the
           notes commands are deleted, the seal's call and its cases go with `runUserLoad` when task 2.2 removes it.
 
 ### `[ ]` **2.2 The import transform and `arc store migrate --import` — § 2.7**
@@ -394,11 +393,10 @@ reaches and every reference to it.
 
     - `[ ]` **3.2.a `arc resume --here`**
         - The option (`cli.ts`), whose help carries the `arc materialize --here` redirection; the `here` field and its
-          option mapping
-          (`ResumeCommandInputSchema`, `handlers/lifecycle.ts`), with `ResumeOptions.here`, `handleResume`'s in-place
-          branch, which only the field reached, and its doc comment's "`--here` re-attaches in the current checkout";
-          and the store arm's refusal toward `arc materialize --here`, with the
-          `here` parameter of `runResumePaused` (`lib/work-unit/verbs/pause-handover.ts`) and `handleStoreResume`
+          option mapping (`ResumeCommandInputSchema`, `handlers/lifecycle.ts`), with `ResumeOptions.here`,
+          `handleResume`'s in-place branch, which only the field reached, and its doc comment's "`--here` re-attaches in
+          the current checkout"; and the store arm's refusal toward `arc materialize --here`, with the `here` parameter
+          of `runResumePaused` (`lib/work-unit/verbs/pause-handover.ts`) and `handleStoreResume`
           (`handlers/lifecycle-collaboration.ts`).
         - `runResume`'s in-place arm stays, with its library tests, since the dormant `arc start --here` reaches it
           (`resume`, `handlers/start.ts`); those tests' titles that read as CLI coverage name `inPlace: true`
@@ -424,9 +422,8 @@ reaches and every reference to it.
           cases in `unit/user-handlers.test.ts` and `e2e/user.e2e.test.ts`; the `find` and `list` cases in
           `integration/user.test.ts`, and its three `reconcileRetiredSubdirsStandalone` cases (removing and backing up
           a shipped subdir, keeping an unresolvable one, and skipping the backup when nothing reconciles); the
-          `reconcileRetiredSubdirsStandalone` block in `unit/save-load.test.ts`; `user
-          open:prompt.stale-subdir` and `user close` in `repository-inventory.test.ts`; and the user groups in
-          `unit/lib/cli-help-coverage.test.ts`.
+          `reconcileRetiredSubdirsStandalone` block in `unit/save-load.test.ts`; `user open:prompt.stale-subdir` and
+          `user close` in `repository-inventory.test.ts`; and the user groups in `unit/lib/cli-help-coverage.test.ts`.
         - The emitted-command scan, "registers emitted corrective commands" in
           `integration/command-surface-documentation.test.ts`, which reads every source file for the `arc` commands it
           emits and refuses one that is not registered: it takes a named exemption for those three emitters, each
@@ -435,14 +432,21 @@ reaches and every reference to it.
 
 ### `[ ]` **3.3 The title-keyed inbox operands and `arc user inbox-mark-execute-bound` — § 2.1**
 
-- _Goal:_ A command takes an inbox entry only by its ID, no help describes an entry title, `arc agenda --errand` still
-  tells an entry ID from free text, and `arc errand queue set` alone orders execute-bound captures.
+- _Goal:_ On the store, a command takes an inbox entry only by its ID, no help describes an entry title,
+  `arc agenda --errand` still tells an entry ID from free text, and `arc errand queue set` alone orders execute-bound
+  captures.
+
+- _Note:_ Correction Errands not yet landed edit this task's files; re-ground it against `main` when it starts
+  (`notes-cutover-tracked-state-removal.md` § Census at the flip's landing).
 
     - `[ ]` **3.3.a `arc user inbox-mark-execute-bound`**
         - The registration (`cli.ts`), its handler, schemas, and policies (`handlers/user.ts`),
           `markCurrentInboxEntriesExecuteBound` (`commands/user/inbox-mutation.ts`, re-exported from
           `commands/user.ts`), and `markInboxEntriesExecuteBoundInOrder` (`lib/user-sync/inbox-writer.ts`), which only
-          it reached.
+          it reached. That function builds the only production `"mark"` mutation, so the `mark` variant and its branches
+          in `mutateInboxEntries` go with it, with their direct cases in `unit/user-sync-inbox-writer.test.ts`; a case
+          that marks only to set up a read, unmark, or lock assertion keeps that assertion over literal marked content,
+          and the normalization the shared digest uses stays.
         - Help, its row in `no-input-matrix.ts`, its command in the "Maintain notes and inbox:" group of
           `unit/lib/cli-help-coverage.test.ts`, `e2e/user-inbox-mark-execute-bound.e2e.test.ts`, the handler's case in
           `unit/handlers/store-inbox.test.ts`, and the mark cases in `integration/user-inbox-remove.test.ts`,
@@ -455,14 +459,14 @@ reaches and every reference to it.
           Remind kept, line endings) go with the function.
 
     - `[ ]` **3.3.b The title operands**
-        - `arc user inbox-remove`'s `[slug]` positional, `--inbox-title-file`, and `--inbox-entry-file` (`cli.ts`),
-          their fields and option mapping (`handlers/user-inbox-remove-input.ts`, `handlers/user.ts`), and the in-repo
-          arm's title read in `handleUserInboxRemove`. The handler keeps the store arm's guard
-          (`handleStoreInboxRemove`, `handlers/user-inbox-remove-store.ts`) and, after it, its schema parse:
+        - `arc user inbox-remove`'s `[title]` positional (`operand.title`), `--inbox-title-file`, and
+          `--inbox-entry-file` (`cli.ts`), their fields and option mapping (`handlers/user-inbox-remove-input.ts`,
+          `handlers/user.ts`), and the in-repo arm's title read in `handleUserInboxRemove`. The handler keeps the store
+          arm's guard (`handleStoreInboxRemove`, `handlers/user-inbox-remove-store.ts`) and, after it, its schema parse:
           `UserInboxRemoveInputSchema` requires `--id` and `--expected-version`, and its refinements stop naming title
-          sources. Under in-repo state, an input with `--id` refuses through the guard's pre-flip step, whose text stays
-          as dormant text (`notes-cutover-tracked-state-removal.md` § Removal rules), and one without it passes the
-          guard (`rejectLegacyIdOptions`) and refuses at the parse.
+          sources. Under in-repo state, an input with either ID option refuses through the guard's pre-flip step, whose
+          text stays as dormant text (`notes-cutover-tracked-state-removal.md` § Removal rules), and one with neither
+          passes the guard (`rejectLegacyIdOptions`) and refuses at the parse.
         - `runUserInboxRemove` (`commands/user/inbox-remove.ts`), whose only caller was that title read, with its
           re-export from `commands/user.ts`, the option and result types only it used (`commands/user/types.ts`), and
           its cases in `integration/user-inbox-remove.test.ts`; `removeCurrentInboxEntry`, which the dormant errand arms
@@ -472,32 +476,40 @@ reaches and every reference to it.
           With them go the `file` input of `resolveInboxEntryOperand` and its file and standard-input reads
           (`lib/inbox-entry-operand.ts`), the `errand open` standard-input declarations on that file
           (`handlers/errand.ts`). The no-input matrix row that fed them (`errand open matrix --inbox-title-file -`) is
-          rewritten to `errand open matrix --from-inbox "Matrix title"`, with no standard input and the same
-          missing-entry refusal, since `errand open` keeps its development-build refresh site and the inventory requires
-          a row for it. `--from-inbox` becomes required on `arc errand link`, as its one title source left:
-          `ErrandLinkInputSchema` refuses a missing one with "Provide --from-inbox <entry>.", and the source-count
-          refinements on both commands go (`titleSourceCount`, with "Provide exactly one inbox title source." and
-          "Provide at most one inbox title source.").
+          rewritten to `errand open matrix --from-inbox personal:00000000`, a well-formed ID no entry holds, with no
+          standard input and the store's refusal for a missing entry, since `errand open` keeps its development-build
+          refresh site and the inventory requires a row for it. A title there would stop at the ID check
+          (`resolveInboxEntryOperand`) before the missing-entry path. `--from-inbox` becomes required on
+          `arc errand link`, as its one title source left: `ErrandLinkInputSchema` refuses a missing one with "Provide
+          --from-inbox <entry>.", and the source-count refinements on both commands go (`titleSourceCount`, with
+          "Provide exactly one inbox title source." and "Provide at most one inbox title source.").
         - `resolveInboxEntryOperand`'s ID check stays, since `arc agenda --errand` relies on its refusal to tell an
           entry ID from free text (`resolveErrandCapture`, `commands/agenda/errand-captures.ts`); its message stops
           naming title operands. `matchInboxEntryTitle` stays, and so does the in-repo arm's title read through
           `--from-inbox`.
-        - Text that describes a title form: `--from-inbox <entry-title>` and `arc user inbox-remove`'s "Drop the
-          title-matched USER-INBOX entry" (`cli.ts`), the resume remedies in `lib/errand/open.ts`, which name the file
-          options and now name the ID form, and any help site task 1.1 placed here.
+        - Text that describes a title form, where it describes a live surface: the file options' help in `cli.ts`, the
+          resume remedies in `lib/errand/open.ts`, which name the file options and now name the ID form, the title
+          wording in `handlers/errand.ts` and `handlers/user-inbox-remove-store.ts`, and any site task 1.1 placed here.
+          The flip already rewrote `--from-inbox`'s help, `arc user inbox-remove`'s description, and the help examples
+          to the ID form.
         - Tests: `unit/lib/inbox/operand.test.ts`'s case, the only direct test of the kept ID check, keeps its ID
           admission and literal-title refusal and drops its file operands and its file reads; the title cases in
           `unit/inbox-entry-operand.test.ts` and the `user-inbox-remove` and `store-inbox` tests; the errand
           e2e tests, `unit/errand/open-resume.test.ts`, "preserves explicitly selected inbox-title stdin" in
           `e2e/command-input-no-input.e2e.test.ts`, the sample usage naming `--inbox-title-file` in
-          `integration/command-surface-documentation.test.ts`, and `unit/lib/cli-help-coverage.test.ts`.
+          `integration/command-surface-documentation.test.ts`, and `unit/lib/cli-help-coverage.test.ts`;
+          `unit/user-inbox-remove-input.test.ts`, whose title-source cases become required-ID-and-version cases; the
+          `runUserInboxRemove` mock in `unit/handlers/errand-check.test.ts`; and the in-repo case in
+          `integration/work-unit/activation-capture-order.test.ts` that removes its capture with
+          `--inbox-title-file`, which keeps its save-and-retry assertion and removes the capture through the fixture.
 
 ### `[ ]` **3.4 The write-context classifiers `arc plan check` and `arc housekeep check` — § 2.1**
 
 - _Goal:_ Neither command group is registered, and no shipped text tells an agent to run either.
 
 - _Note:_ After this task and tasks 3.1 and 4.1, the write-context guard has no caller; it stays for the in-repo removal
-  (`notes-cutover-tracked-state-removal.md` § Removal rules).
+  (`notes-cutover-tracked-state-removal.md` § Removal rules). Correction Errands not yet landed edit this task's files;
+  re-ground it against `main` when it starts (§ Census at the flip's landing).
 
     - The registrations (`cli.ts`), `handlers/plan.ts` and `handlers/housekeep.ts`, their registry entries
       (`command-input-registrations.ts`), help, their entries in `cli-loading-boundary.test.ts` and the suppression
@@ -505,6 +517,10 @@ reaches and every reference to it.
       `unit/handlers/plan-draft-present.test.ts`, `unit/handlers/off-branch-write-context.test.ts`, and the
       `resolveDraftPresent` cases in `unit/work-unit/store-read-consumers.test.ts`), with
       `off-branch-write-context.test.ts`'s entry in the isolated unit-test list (`helpers/isolated-unit-mock-files.ts`).
+    - The tests that use `plan check` beyond its own: `e2e/store-partial-protection-draft.e2e.test.ts` drops its
+      preflight run and verdict assertion and keeps its draft-and-save checks, and
+      `integration/command-surface-documentation.test.ts`'s case that reads the comment above `arc plan check` in both
+      quick references goes with that block.
     - Shipped text, both copies: `draft-design.md`'s planning-entry preflight and its `proceed` framing, keeping the
       work-unit check and the start, stub, and errand routes; and `QUICK-REFERENCE`'s `arc plan check` line with the
       comment above it.
@@ -514,17 +530,25 @@ reaches and every reference to it.
 - _Goal:_ `arc decompose` takes no `--advance-base` and no map with `--finish`, its input schema has no field for
   either, and its store arm carries no refusal for either.
 
+- _Note:_ Correction Errands not yet landed edit this task's files; re-ground it against `main` when it starts
+  (`notes-cutover-tracked-state-removal.md` § Census at the flip's landing).
+
     - The registrations (`cli.ts`); `advanceBase` and the map form of `finish` in the input schema, with their option
       mapping and the handler branches only they reached, the `finish-preview`, `finish-apply`, and `advance-base`
       invocations (`handlers/decompose.ts`); the store arm's refusals (`handlers/decompose-store.ts`); and the mention
       of `--advance-base` in the schema's error message.
-    - The old machine's handling stays (§ Non-Goals), and the in-repo `--finish` then refuses for want of a map
-      (`finish-map-operand`).
+    - `"advanceBase"` in `DECOMPOSE_MODE_KEYS` (`lib/work-unit/decompose-command-routing.ts`), which the input
+      schema's exclusivity and the CLI's machine-readable routing use, with its pin in
+      `unit/decompose-command-mode.test.ts`.
+    - The old machine's handling, its internal invocation and renderer among it, stays (§ Non-Goals), and the in-repo
+      `--finish` then refuses for want of a map (`finish-map-operand`).
     - Tests: the refusal cases in `decompose-store.test.ts`; the in-repo cases in
-      `e2e/decompose-command-modes.e2e.test.ts` that drive `--advance-base` or `--finish <map>` through the CLI; the
-      help listing in `e2e/decompose-dormant.e2e.test.ts`, which then shows `--finish` without a map and no
-      `--advance-base`; the `handleDecompose` cases in `unit/handlers/lifecycle-verbs.test.ts` that pass `advanceBase`
-      or a map `finish`; and the inputs carrying either in `unit/decompose-command-mode.test.ts`.
+      `e2e/decompose-command-modes.e2e.test.ts` that drive `--advance-base` or `--finish <map>` through the CLI;
+      "explains the stored cut modes and the base-advance refusal in help" in `e2e/decompose-dormant.e2e.test.ts`,
+      whose in-repo map caveat and advance-base refusal assertions go and whose title follows, keeping the preview and
+      `--finish --apply <authority>` assertions; the `handleDecompose` cases in
+      `unit/handlers/lifecycle-verbs.test.ts` that pass `advanceBase` or a map `finish`; and the inputs carrying either
+      in `unit/decompose-command-mode.test.ts`.
 
 ### `[ ]` **3.6 The options the store arms ignore — § 2.1**
 
@@ -538,10 +562,11 @@ reaches and every reference to it.
 
     - `[ ]` **3.6.a `arc activate --task`, `arc publish --last-completed`, and `arc teardown --force`**
         - The registrations (`cli.ts`) and help; the fields and their option mapping (`ActivateCommandInputSchema.task`,
-          `PublishCommandInputSchema.lastCompleted`, and `TeardownCommandInputSchema.force`, `handlers/lifecycle.ts`);
-          and the handler's pass-throughs: `task` into `runActivate`, `lastCompleted` into `publishCandidate`'s
-          `runPublish` call (`handlers/lifecycle-delivery-review.ts`), and `handleTeardown`'s `abandoned` mode for
-          `--force`.
+          `PublishCommandInputSchema.lastCompleted`, and `TeardownCommandInputSchema.force`, `handlers/lifecycle.ts`),
+          and the CLI-facing option types that carry them (`ActivateOptions.task`, `PublishOptions.lastCompleted`); the
+          library parameter types dormant callers and their tests use stay. The handler's pass-throughs: `task` into
+          `runActivate`, `lastCompleted` into `publishCandidate`'s `runPublish` call
+          (`handlers/lifecycle-delivery-review.ts`), and `handleTeardown`'s `abandoned` mode for `--force`.
         - Live text that names a removed option: both refinement messages in `TeardownCommandInputSchema`,
           `handleTeardown`'s `--branch` refusal and doc comment, `TeardownOptions.force`, `handleActivate`'s doc comment
           naming `--task`, `handlePublish`'s doc comment naming `--last-completed`, and the two comments in
@@ -549,25 +574,30 @@ reaches and every reference to it.
           row, goes with it in task 3.1).
         - Shipped text, both copies: `QUICK-REFERENCE`'s `arc activate`, `arc publish`, and `arc teardown` lines, the
           comment above `arc publish`, which becomes "--action overrides the boundary read the verb makes on its own",
-          and `prepare-work-unit.md`'s instruction to pass `--last-completed`.
+          and `prepare-work-unit.md`'s instruction to pass `--last-completed`, of which only the words naming the option
+          go. The dormant `LAST_COMPLETED_REMEDY` (`lib/work-unit/verbs/publish.ts`) and its pinned argv test stay
+          (§ 1).
         - Tests: `handleActivate`'s `task` and `handlePublish`'s `lastCompleted` cases in
           `unit/handlers/lifecycle-verbs.test.ts`; `--task` in the store-arm CLI tests, which pass it outside the
           override (`integration/store-clash-scenarios.test.ts`, `store-current-claim-cli.test.ts`,
           `store-dependency-lineage.test.ts`, `store-dependency-tie.test.ts`, and `store-lifecycle-reuse.test.ts`); and
           the activation case in `e2e/retirement-removal-check.e2e.test.ts`, whose base-branch refusal the in-repo arm
           no longer reaches.
-        - The non-park cases in `e2e/lifecycle-exit.e2e.test.ts` that run `arc teardown mono --force` after an abandon
-          drop the option and keep their cases, since the in-repo arm then defaults to the abandoned mode
-          (`runTeardown`, `lib/work-unit/verbs/teardown.ts`): "arc abandon → commit → teardown --force preserves a
-          retained primary projection" and the four cases under the "arc teardown --force — the four silently-broken
-          behaviors" comment. Their titles, that comment, and the file header's account of the force mode stop naming
-          `--force`.
+        - The non-park cases in `e2e/lifecycle-exit.e2e.test.ts` that run `arc teardown mono --force` drop the option
+          and keep their cases, since their base holds no completed record and the in-repo arm then defaults to the
+          abandoned mode (`runTeardown`, `lib/work-unit/verbs/teardown.ts`): "arc abandon → commit → teardown --force
+          preserves a retained primary projection" and the four cases under the "arc teardown --force — the four
+          silently-broken behaviors" comment, three of which reach that state by committing the artifacts' deletion
+          rather than by abandoning; their unrelated-history fixtures and authority assertions stay. Their titles, that
+          comment, and the file header's account of the force mode stop naming `--force`.
         - The publication suites' fixtures, which pass `--last-completed` only to publish their work unit:
           `e2e/integrate-base-movement.e2e.test.ts`, `e2e/publication-spine.e2e.test.ts`, and
-          `e2e/publication-post-ready-pass.e2e.test.ts` drop the option, and in each fixture task list a completed
-          parent task (``### `[x]` **1.1 Verification**``) replaces the `- [x] Verification complete` line, so in-repo
-          `arc publish` reads its last completed work there (`readLastCompletedWork`, `lib/work-unit/verbs/publish.ts`).
-          Placed above that line instead, the parent would hold it as an anonymous checkbox, which the scanner refuses.
+          `e2e/publication-post-ready-pass.e2e.test.ts` drop the option from every invocation, in both their store and
+          in-repo variants. Wherever in-repo `arc publish` runs, a completed parent task
+          (``### `[x]` **1.1 Verification**``) replaces the fixture task list's `- [x] Verification complete` line, so it
+          reads its last completed work there (`readLastCompletedWork`, `lib/work-unit/verbs/publish.ts`), as "Task 1.1
+          — Verification"; the store arm reads no such field. Placed above that line instead, the parent would hold it
+          as an anonymous checkbox, which the scanner refuses.
 
     - `[ ]` **3.6.b `--local` and `--no-fetch` on `arc active in-flight` and `arc errand check`**
         - The registrations (`cli.ts`); for `arc active in-flight`, the `local` and `fetch` fields of
@@ -576,11 +606,12 @@ reaches and every reference to it.
           mapping (`handlers/errand.ts`); and the `localOnly` derivation in `handleActiveInFlight` and
           `handleErrandCheck`, which pass `localOnly: false`. The in-repo arms' local-only handling in the library
           stays.
-        - `in-flight-scope-check.md`'s "(offline, or `--local`)", both copies, and the cases in
-          `unit/handlers/active.test.ts` and `errand-check-live-branches.e2e.test.ts` that test the local-only read.
-          `e2e/errand.e2e.test.ts`'s "reports an open Errand's edit to another checkout's check, never to its own"
-          passes `--local` only incidentally and has its own bare remote to fetch, so it drops the option and keeps its
-          case.
+        - `in-flight-scope-check.md`'s "(offline, or `--local`)", both copies, of which only the words naming the option
+          go, and the cases in `unit/handlers/active.test.ts` and `errand-check-live-branches.e2e.test.ts` that test
+          the local-only read. `e2e/errand.e2e.test.ts`'s "reports an open Errand's edit to another checkout's check,
+          never to its own" passes `--local` only incidentally: it runs on the store, whose overlap check reads local
+          ref observations (`lib/errand/store-overlap.ts`, `readLocalInFlightRefSnapshot`), so it drops both uses and
+          keeps its overlap and self-exclusion assertions.
 
 ## **Phase 4:** The hook checks, their keys, and the ROADMAP remedy
 
@@ -589,8 +620,9 @@ use, and the ROADMAP conflict remedy with every surface that installs or invokes
 
 ### `[ ]` **4.1 The lifecycle hook checks and the scripts only they run — § 2.2, § 2.6**
 
-- _Goal:_ The pre-commit hook, in both copies, runs no check whose input is a tracked ARC state path, and the rules
-  those checks carried still refuse at the store write.
+- _Goal:_ The pre-commit hook, in both copies, runs no check whose input is a tracked ARC state path; the record rules
+  those checks carried still refuse at the store write, and the tracked-file advisories and the ROADMAP checks retire
+  with them.
 
     - `[ ]` **4.1.a Remove the eight checks from the hook**
         - `CHECK[meta-file-shape]`, `CHECK[cohort-consistency]`, `CHECK[roadmap-regeneration-assert]`,
@@ -607,22 +639,35 @@ use, and the ROADMAP conflict remedy with every surface that installs or invokes
           `unit/scripts/pre-commit-shell-invocation.test.ts`, the "foreign-write advisory backstop wiring" and "ROADMAP
           regeneration assert wiring" blocks whole and any other case that selects or quotes a removed block; their
           cases in `integration/pre-commit-installed-validators.test.ts` over both hook paths ("skips the lifecycle
-          checks…" among them) and `e2e/check-pre-commit-hook.e2e.test.ts`, and "selects the cohort check for a staged
-          planned meta" in `integration/pre-commit-state-deletion.test.ts`.
+          checks…" among them) and `e2e/check-pre-commit-hook.e2e.test.ts`; and in
+          `integration/pre-commit-state-deletion.test.ts`, "selects the cohort check for a staged planned meta" and the
+          deletion case's assertion on the cohort check's output, that case retitled around a commit that dispatches the
+          declared gate and keeping its tree assertion and its Git-selector regression.
+        - Shipped prose that names a removed check, both copies, of which only those words go:
+          `strategy-work-organization.md`'s "caught by the cohort-consistency invariant" and
+          `strategy-concurrent-work.md`'s pointer to the foreign-write backstop. The CodeRabbit sample review body that quotes the retired notices
+          (`fixtures/coderabbit-hosted/colon-count-review-body.txt`, pinned in
+          `unit/scripts/review-gate/hosted/coderabbit-body.test.ts`) stays as a point-in-time sample (§ 1).
 
     - `[ ]` **4.1.b Delete the scripts only they run**
         - `scripts/validate-meta-spec.ts`; `scripts/validate-cohort-consistency.ts` with
           `lib/active/cohort-live-context.ts` and the parts of `lib/active/cohort-consistency.ts` only it reaches
-          (`metaCohortDir` and its helpers stay); `scripts/assert-roadmap-regenerated.ts` with the assert-only part of
-          `lib/status/roadmap-regeneration-assert.ts` (`assertRoadmapRegenerated`, its verdict and input types,
-          `CONFLICT_MARKER_RE`, and `ROADMAP_RERENDER_COMMAND` with its instruction); and
+          (`metaCohortDir` and its helpers stay), among them the only production call of
+          `reportOrphanCohortMemberSections`, which goes from `lib/store/kinds/cohort/member-section-report.ts` with its
+          re-export, its case in `unit/lib/store/kinds/cohort/member-section-report.test.ts`, and its line in the cohort
+          kind's `README.md` (the heading parsers there stay); `scripts/assert-roadmap-regenerated.ts` with the
+          assert-only part of `lib/status/roadmap-regeneration-assert.ts` (`assertRoadmapRegenerated`, its verdict and
+          input types, `CONFLICT_MARKER_RE`, and `ROADMAP_RERENDER_COMMAND` with its instruction); and
           `scripts/check-foreign-writes.ts`.
+        - Before `unit/scripts/check-foreign-writes.test.ts` goes, its two in-repo `resolveOriginatingMetaPath` cases
+          move to that resolver's own coverage, since it lives on (`lib/release/wu-resolution.ts`, called by
+          `handlers/errand.ts`).
         - Their tests (`unit/scripts/validate-meta-spec.test.ts`, `integration/pre-commit-current-workflow.test.ts`,
           both `validate-cohort-consistency.test.ts` files, `unit/scripts/assert-roadmap-regenerated.test.ts`, and
           `unit/scripts/check-foreign-writes.test.ts`), and their cases in shared tests, with the imports only they
           used: `integration/in-flight-reshuffle.test.ts`, `unit/work-unit/store-read-consumers.test.ts`, the
           `assertRoadmapRegenerated` block of `unit/status/roadmap-regeneration-assert.test.ts` and the call to it in
-          that file's `renderRoadmapFromIndex` block, which keeps its other assertions until task 4.4.c, and the two
+          that file's `renderRoadmapFromIndex` block, which keeps its other assertions until task 4.4.b, and the two
           hook-parity cases in `integration/status-project.test.ts`.
         - `buildCohortMembership` (`lib/work-unit/lifecycle-membership.ts`), whose only caller was
           `cohort-live-context.ts`, with its block in `unit/work-unit/lifecycle-membership.test.ts`;
@@ -634,34 +679,38 @@ use, and the ROADMAP conflict remedy with every surface that installs or invokes
           `eslint-architecture-rows.test.ts`.
 
     - `[ ]` **4.1.c Confirm the rules survive in their homes**
-        - `task-list.segmentation` refuses a numeric third task segment; `cohort.member-sections` refuses a hand edit
-          naming an orphan member section, with `reportOrphanCohortMemberSections` and its tests kept; the meta kind's
-          write checks keep the field-block and stage rules; and `lint:md:descriptors` still lints the task-list
-          template. Their existing tests pass unchanged.
+        - `task-list.segmentation` refuses a newly introduced numeric third task segment; `cohort.member-sections`
+          (`checkCohortMemberSections`) refuses a hand edit naming an orphan member section; the meta kind's write
+          checks keep the field-block rule and `meta.stage`, which checks entry into active placement and changes to an
+          active meta's State, Current Workflow, or Design; and `lint:md:descriptors` still lints the task-list
+          template. Their existing tests (`member-sections.test.ts` among them) pass unchanged.
 
 ### `[ ]` **4.2 `hooks.contributor_protected_paths` and `hooks.task_numbering` — § 2.2**
 
 - _Goal:_ Neither key is in the configuration schema, its validator, or the shipped configuration, and a configuration
-  that still holds one draws the unknown-key warning.
+  that still holds one draws `arc config validate`'s unknown-key warning.
 
-    - `lib/config/schema.ts`, `commands/config/validate.ts`, `arc-config.yml` in both copies, and the hooks
-      `README.md`'s configuration rows in both copies.
+    - Both keys' entries in `lib/config/schema.ts`, whose catalog `commands/config/validate.ts` derives its known keys
+      from, and `hooks.task_numbering`'s explicit row in its `VALIDATION_DOMAIN_ORDER`; `arc-config.yml` in both
+      copies; and the hooks `README.md`'s configuration rows in both copies.
     - Tests: `unit/config/schema.test.ts`, the `hooks.task_numbering` line in `fixtures/config/cases.ts`, from which its
       `PASS` count derives, and the `hooks.task_numbering` samples in `integration/config.test.ts` and
       `unit/config/status-reader.test.ts`, moved to another `hooks.*` key.
 
-### `[ ]` **4.3 The ROADMAP conflict remedy, in one change — § 2.5, D6**
+### `[ ]` **4.3 The ROADMAP conflict remedy and its merge driver, in one change — § 2.5, D6**
 
-- _Goal:_ The remedy command, its library, base merge's remedy application, and the hook's remedy block leave in one
-  commit, so no hook is ever left calling a command that is gone, and the type checks pass at that commit.
+- _Goal:_ The remedy command, its library, base merge's remedy application, the hook's remedy block, and the merge
+  driver whose failure text names the command leave in one commit, so no hook or installed driver is ever left calling
+  a command that is gone, and the type checks pass at that commit.
 
     - `[ ]` **4.3.a Move the hook-copy identity case out of the remedy tests**
         - The case in `pre-commit-shell-invocation.test.ts` that keeps the project and packaged hook copies identical
           sits inside the remedy's `describe`; move it out, so it outlives the remedy.
 
-    - `[ ]` **4.3.b Remove the remedy and every surface that invokes it, in one commit**
+    - `[ ]` **4.3.b Remove the remedy, the merge driver, and every surface that invokes them, in one commit**
         - `arc hook-remedy-roadmap-conflict` (`cli.ts`, its input policy in `command-input-registrations.ts`, and
-          `scripts/remedy-roadmap-conflict.ts`) and `lib/status/roadmap-conflict-auto-remedy.ts`.
+          `scripts/remedy-roadmap-conflict.ts`) and `lib/status/roadmap-conflict-auto-remedy.ts`, with both files'
+          entries in `eslint-suppressions.json`.
         - `arc base merge --regenerate-roadmap` and base merge's remedy application: the option,
           `baseRegenerateRoadmapPolicy`, and `"option.regenerate-roadmap"` in `baseCommandInputRegistrations`
           (`handlers/base.ts`), with the `base merge` entry in `baseCommandInputPolicyDeclarations`, which keeps no
@@ -670,9 +719,21 @@ use, and the ROADMAP conflict remedy with every surface that installs or invokes
         - The remedy block in `CHECK[merge-conflict-markers]`, in both hook copies; `run_arc_cli` stays for
           `validate_frontmatter`, and `pm_mode` goes once nothing reads it. The hooks `README.md`'s remedy text, both
           copies.
+        - The merge driver, whose command tells a failed merge to run `arc hook-remedy-roadmap-conflict`
+          (`ROADMAP_MERGE_DRIVER_COMMAND`, `lib/setup.ts`): `ROADMAP_MERGE_ATTRIBUTE`, `ROADMAP_MERGE_DRIVER_NAME`,
+          `ROADMAP_MERGE_DRIVER_COMMAND`, and `configureRoadmapConflictRemedy`, with what only it reaches
+          (`setLocalGitConfigWithRetry`, `GIT_CONFIG_RETRY_DELAYS_MS`, and `RoadmapConflictRemedySetupOptions`). Its
+          callers: `configureGitIntegration`, which installs the local driver on every call and writes the attribute only
+          when `GitIntegrationOptions.enableRoadmapConflictRemedy` is set, as `arc init` sets it under `arc-in-git`
+          (`commands/init.ts`), while `arc join` calls it without (`commands/join.ts`); and `arc update`'s direct call
+          (`commands/update.ts`).
+        - The attribute writer, `writeArcGitattributesBlock` (`lib/template/files.ts`, re-exported by
+          `lib/template/index.ts`), with its `.gitattributes` case in `unit/template/files.test.ts`, and this
+          repository's `.gitattributes` line `.arc/backlog/ROADMAP.md merge=arc-roadmap`, with its managed block if
+          nothing else is in it.
         - The workflow text the `review-gate-workflows.test.ts` cases below assert: `regenerable-refused / stop` in
-          `integrate-work-unit.md` and `run-errand.md`, both copies. Their dispatch of the dormant
-          `reconcile-regenerable` next action stays, which that test still asserts.
+          `integrate-work-unit.md` and `run-errand.md`, both copies. Their dispatch of the `reconcile-regenerable` next
+          action stays under § 1's exemption, which that test still asserts.
         - Tests: `integration/scripts/remedy-roadmap-conflict.test.ts`,
           `unit/status/roadmap-conflict-auto-remedy.test.ts`; the remedy's `describe` in
           `unit/scripts/pre-commit-shell-invocation.test.ts` ("runs the package-portable remedy before generic marker
@@ -681,45 +742,37 @@ use, and the ROADMAP conflict remedy with every surface that installs or invokes
           `unit/scripts/base/merge-composition.test.ts`, and `e2e/base-merge-hooks.e2e.test.ts` (its ROADMAP remedy
           row); the `regenerable-refused` keys of the two `satisfies Record<BaseMergeResult["state"], …>` maps in
           `integration/review-gate-workflows.test.ts`, with the `regenerable-refused / stop` text those cases assert;
-          the entries in `cli-loading-boundary.test.ts`, `reach/store-suites.json`, `no-input-matrix.ts`,
-          `init.test.ts`, `join.test.ts`, and `e2e/run-cli.e2e.test.ts`; and `hook-remedy-roadmap-conflict` in
-          `HOOK_COMMANDS` (`integration/store/projection/tracked-state-hooks.test.ts`).
-        - "offers a reconcile for an advance over the regenerable projection alone" under the checkpoint's own base read
-          (`e2e/integrate-base-movement.e2e.test.ts`) takes the checkpoint's continuation, `arc base merge …
-          --regenerate-roadmap`: it keeps its assertion of the offer, as its twin under a bound delivery plan does, and
-          drops the continuation and what follows it.
-        - The dormant emitters of `--regenerate-roadmap` and the `reconcile-regenerable` next action stay
-          (`scripts/integration/checkpoint.ts`, `scripts/integration/errand-merge.ts`).
+          the entries in `cli-loading-boundary.test.ts`, both remedy rows in `reach/store-suites.json`,
+          `no-input-matrix.ts`, and `e2e/run-cli.e2e.test.ts`; the driver's cases in `unit/setup.test.ts`,
+          `init.test.ts`, and `join.test.ts`; and `hook-remedy-roadmap-conflict` in `HOOK_COMMANDS`
+          (`integration/store/projection/tracked-state-hooks.test.ts`). The delivery eligibility tests
+          (`helpers/delivery-eligibility-arrangement.ts`, `integration/delivery-disjoint-eligibility.test.ts`) keep their
+          test-local driver under a name other than `arc-roadmap`.
+        - "offers a reconcile for an advance over the regenerable projection alone", now under the in-repo describe
+          "regenerable base movement over the in-repo store" (`e2e/integrate-base-movement.e2e.test.ts`), takes the
+          checkpoint's continuation, `arc base merge … --regenerate-roadmap`: it keeps its assertion of the offer, as its
+          twin under a bound delivery plan does, and drops the continuation and what follows it. The neighbouring
+          terminal-merge case, whose continuation reruns the checkpoint, stays.
+        - The `reconcile-regenerable` next action and its `--regenerate-roadmap` continuations
+          (`scripts/integration/checkpoint.ts`, `scripts/integration/errand-merge.ts`) stay under § 1's exemption:
+          nothing produces them after the flip, and `cutover-in-repo-removal` removes them with ROADMAP's regenerable
+          marking (§ 2.5).
 
-### `[ ]` **4.4 The ROADMAP merge driver and `arc status --project --staged` — § 2.5**
+### `[ ]` **4.4 `arc status --project --staged` and the ROADMAP render helpers — § 2.5**
 
-- _Goal:_ No install path writes the ROADMAP merge driver or its attribute, `arc status --project` takes no `--staged`
-  or `--write` and keeps no staged render, and the ROADMAP render helpers nothing reaches are gone.
+- _Goal:_ `arc status --project` takes no `--staged` or `--write` and keeps no staged render, and the ROADMAP render
+  helpers nothing reaches are gone.
 
-    - `[ ]` **4.4.a The merge driver**
-        - `ROADMAP_MERGE_ATTRIBUTE`, `ROADMAP_MERGE_DRIVER_NAME`, `ROADMAP_MERGE_DRIVER_COMMAND`, and
-          `configureRoadmapConflictRemedy`, with what only it reaches (`setLocalGitConfigWithRetry`,
-          `GIT_CONFIG_RETRY_DELAYS_MS`, and `RoadmapConflictRemedySetupOptions`, `lib/setup.ts`). Its callers:
-          `configureGitIntegration`'s call with `GitIntegrationOptions.enableRoadmapConflictRemedy` and `arc init`'s
-          argument for it (`commands/init.ts`), which `arc join` reaches through the same function, and `arc update`'s
-          direct call (`commands/update.ts`).
-        - The attribute writer, `writeArcGitattributesBlock` (`lib/template/files.ts`, re-exported by
-          `lib/template/index.ts`), with its `.gitattributes` case in `unit/template/files.test.ts`.
-        - This repository's `.gitattributes` line `.arc/backlog/ROADMAP.md merge=arc-roadmap`, with its managed block if
-          nothing else is in it.
-        - Tests: `unit/setup.test.ts`, `init.test.ts`, and `join.test.ts`. The delivery eligibility tests
-          (`helpers/delivery-eligibility-arrangement.ts`, `integration/delivery-disjoint-eligibility.test.ts`) keep
-          their test-local driver under a name other than `arc-roadmap`.
-
-    - `[ ]` **4.4.b `arc status --project --staged` and `--write`**
+    - `[ ]` **4.4.a `arc status --project --staged` and `--write`**
         - The options (`cli.ts`) and help (`lib/cli-help-content.ts`), whose "Project rendering:" heading goes when no
           option is left under it, with its pins in `unit/lib/cli-help.test.ts` and `e2e/run-cli.e2e.test.ts`, the
-          latter's pin on `--write`'s "requires omitting --json" among them.
-        - The `staged` and `write` fields, their refinements, their option mapping, and the `staged` doc comment
-          (`StatusCommandInputSchema`, `handlers/status/input.ts`); the in-repo staged branch with
+          latter's "Unsupported by the ref store" pins for both options among them.
+        - The `staged` and `write` fields, their refinements, their option mapping, and their doc comments
+          (`StatusCliOptions` and `StatusCommandInputSchema`, `handlers/status/input.ts`); the in-repo staged branch with
           `handleStagedProjectStatus`, the store arm's refusal, and the module header's mention of staged rendering
           (`handlers/status/views.ts`); and `resolveStagedTransitionOverlays`
-          (`lib/status/roadmap-regeneration-assert.ts`), whose other caller left with the assert script.
+          (`lib/status/roadmap-regeneration-assert.ts`), whose other caller left with the assert script, with the
+          private helpers only it uses (`readHeadTransitionRecord`, `TRANSITION_RECORD_PATH_RE`, and `escapeRegExp`).
         - The markdown contract's derived-readiness remedy, which names `--staged --write` (`diagnosticRemedy`,
           `lib/markdown/contracts.ts`), so that diagnostic carries no remedy, with `unit/markdown/contracts.test.ts` and
           the `whatToDo` in `unit/markdown/format-plan.test.ts`.
@@ -728,22 +781,26 @@ use, and the ROADMAP conflict remedy with every surface that installs or invokes
           render. The rest of the doctrine's rewrite is the documentation change's.
         - Tests: the `--staged` cases in `integration/status-project.test.ts` and
           `unit/handlers/status/store-project.test.ts`, and the `resolveStagedTransitionOverlays` block in
-          `unit/status/roadmap-regeneration-assert.test.ts`.
+          `unit/status/roadmap-regeneration-assert.test.ts`, with its lineage-record fixture builders and the imports
+          only they used.
 
-    - `[ ]` **4.4.c The ROADMAP render helpers nothing reaches**
+    - `[ ]` **4.4.b The ROADMAP render helpers nothing reaches**
         - In `lib/status/roadmap-regeneration-assert.ts`: `renderRoadmapFromIndexResult`, `renderRoadmapFromIndex`,
-          `withTrailingNewline`, `RoadmapIndexRenderResult`, and `ROADMAP_PATH`, which only the assert check, the
-          remedy, and the staged render used, with their test blocks. `renderRoadmapFromIndexViewResult` and the
-          index-backed view it renders from (`createIndexProjectViewFs`) stay; the module header and that function's doc
-          comment stop naming the pre-commit check. Its own block in `unit/status/roadmap-regeneration-assert.test.ts`,
-          which takes `renderRoadmapFromIndex` as its oracle, stays and asserts against `view.result.markdown` instead,
-          keeping its transition-row cases, and its titles and comments stop naming the hook and the `--staged`
-          path.
-        - Tests that used a removed helper as the oracle for dormant code take
-          `renderRoadmapFromIndexViewResult(...).result.markdown` with a trailing newline appended:
-          `integration/archive-staging.test.ts`, which compares staged blob bytes, and
-          `unit/status/in-repo-render-identity.test.ts`, whose expectation is
-          `fixtures/status/in-repo-render-identity.json`.
+          `withTrailingNewline`, and `RoadmapIndexRenderResult`, which only the assert script, the remedy, and tests
+          used, and `ROADMAP_PATH`, which those and the staged render used, with their test blocks.
+          `renderRoadmapFromIndexViewResult` and the index-backed view it renders from (`createIndexProjectViewFs`) stay,
+          for rename (`commands/rename.ts`) and the executor's ROADMAP effect (`executor-context-status.ts`); the module
+          header and that function's doc comment stop naming the pre-commit check and the staged path. Its own block in
+          `unit/status/roadmap-regeneration-assert.test.ts`, which takes `renderRoadmapFromIndex` as its oracle, stays
+          and asserts against `view.result.markdown` instead, keeping its transition-row cases, and its titles and
+          comments stop naming the hook and the `--staged` path.
+        - Tests that used a removed helper as the oracle for dormant code take the view's render instead:
+          `integration/archive-staging.test.ts`, which compares staged blob bytes, compares them with the view's
+          Markdown normalized to one trailing newline, and `unit/status/in-repo-render-identity.test.ts` builds its
+          `stagedRender` as `{ content, indeterminate }` from the view it already computes, keeping
+          `fixtures/status/in-repo-render-identity.json` and its exact comparison.
+        - The shared file's suppression counts in `eslint-suppressions.json` shrink as its code leaves, through the
+          whole-project `lint:ts` prune.
 
 ## **Phase 5:** The planning lane, the merge-gate recipe, and the notice
 
@@ -759,12 +816,12 @@ where § 1 exempts it; and § 2.10's leftovers are gone from each of the owner's
 
 - _Goal:_ No caller can assert the planning lane: the planning-grooming command is gone, `planning-grooming` is not a
   surface authority, no routing path produces `auto-eligible-planning`, and every review record in this repository's
-  store still parses.
+  store, with the legacy local requirement for pull request #932, still parses.
 
     - `[ ]` **5.1.a Remove the planning-grooming command**
-        - `scripts/review-gate/policy/planning-grooming-command.ts`,
-          `scripts/review-gate/core/planning-grooming-command-schema.ts`, and the planning-grooming envelope in
-          `scripts/review-gate/core/review-command-envelope.ts`.
+        - `src/scripts/review-gate/policy/planning-grooming-command.ts`,
+          `src/scripts/review-gate/core/planning-grooming-command-schema.ts`, and the planning-grooming envelope in
+          `src/scripts/review-gate/core/review-command-envelope.ts`.
         - Its registrations and mentions: `cli.ts`, `handlers/review.ts`, `handlers/review-request-schema.ts`,
           `core/register-review-schemas.ts`, `review-command-envelope-registry.ts`, `review-command-mode.ts`,
           `runtime/project-identity-remedy.ts`, `command-input-infrastructure-policies.ts`, `lib/cli-help-content.ts`,
@@ -782,31 +839,41 @@ where § 1 exempts it; and § 2.10's leftovers are gone from each of the owner's
           `unit/handlers/review-local-store.test.ts`, with its case asserting the refusal the last behavior below
           removes.
         - Build `test-first` (one behavior at a time):
-            - `SurfaceAuthoritySchema` (`scripts/review-gate/policy/routing-schema.ts`) refuses `planning-grooming`, and
-              so does every schema that embeds it, `ReviewRoutingFactsSchema` among them.
-            - Documentation routing for a self-owned or ownerless artifact takes the routine documentation route
-              (`reduceReviewRoutingBase`, `scripts/review-gate/policy/routing.ts`), and no input produces
-              `auto-eligible-planning`.
-            - A stored standard-review requirement carrying `auto-eligible-planning` still parses
-              (`CoreRoutingReasonSchema`, with its entry in `routing-reason-facts.ts`).
-            - `LocalReviewRoutingInputSchema` no longer carries the refusal whose remedy names the removed command.
+            - `SurfaceAuthoritySchema` (`src/scripts/review-gate/policy/routing-schema.ts`) refuses
+              `planning-grooming`, and so does every schema that embeds it, `ReviewRoutingFactsSchema` among them.
+            - Documentation routing for a known, routine change set with ordinary authority and a self-owned or
+              ownerless artifact takes the routine documentation route (`reduceReviewRoutingBase`,
+              `src/scripts/review-gate/policy/routing.ts`), and no input produces `auto-eligible-planning`.
+            - A standard-review requirement carrying `auto-eligible-planning` still parses (`CoreRoutingReasonSchema`,
+              with its entry in `routing-reason-facts.ts`).
+            - `LocalReviewRoutingInputSchema` no longer carries the refusal whose remedy names the removed command,
+              and a `planning-grooming` value that reaches that permissive input normalizes to the conservative route,
+              as an unrecognized authority does.
 
-    - `[ ]` **5.1.c Parse every stored review record under the changed schemas**
-        - With an uncommitted script that lists each review kind in this repository's store through its read port, parse
-          every record through its kind's parser and confirm each parses, the hosted review requirement for pull request
-          #932 among them; record the script's command and the count in `notes-cutover-tracked-state-removal.md` §
-          Removal decisions.
+    - `[ ]` **5.1.c Parse every review record under the changed schemas**
+        - With an uncommitted script, list the whole `review` family in this repository's store across owners, archived
+          records included, through a listing that reports its diagnostics and anything it missed, and parse every
+          record through its kind's registered codec, conflict records through `ConflictRecordSchema`; a live listing
+          may refresh the store's own snapshot ref (`refs/arc/tmp/version`, `lib/store/ref/manifest.ts`).
+        - Separately, parse the legacy local requirement for pull request #932 under
+          `.git/arc/review-gate/operations/`, which carries `auto-eligible-planning` and which no store record holds
+          (D11), under the changed schemas.
+        - Record the script's command, the counts by kind, and the #932 result in
+          `notes-cutover-tracked-state-removal.md` § Removal decisions.
 
 ### `[ ]` **5.2 `arc review planning-lane`, the lane attestation, and the merge-gate recipe — § 2.3, § 2.4, D10**
 
 - _Goal:_ Nothing in the CLI or CI attests a planning lane, no project installs the merge-gate recipe, and nothing
   installed names it.
 
+- _Note:_ Tasks 5.2.a and 5.2.b land in one commit, since the installed recipe calls `arc review planning-lane`, so the
+  command and the recipe leave together (§ 3).
+
     - `[ ]` **5.2.a `arc review planning-lane` and the lane attestation**
         - The registration (`cli.ts`), its schema, registration, and handler (`handlers/review.ts`), its help and policy
           entries (`lib/cli-help-content.ts`, `lib/cli-help-summaries.ts`, `command-input-infrastructure-policies.ts`),
-          and `scripts/classify-change.sh`'s `planning-lane` command, which calls it, with its usage text and header
-          lines.
+          and `scripts/classify-change.sh`'s `planning-lane` command, which calls it, with its usage text, header lines,
+          and the variables only it uses (`ARC_PLANNING_CLI` and `CLASSIFY_REPOSITORY_DIR`).
         - `.github/workflows/arc-lane-attestation.yml`, with its entry in the coupling audit's corpus
           (`corpus.repoRootDelta`, `audits/coupling-blast-radius/manifest.json`), and what only it runs:
           `confirm-live-change-pair.sh` (`system/.internal/scripts/`, both copies) with its `init-recipe.json` entry,
@@ -817,17 +884,20 @@ where § 1 exempts it; and § 2.10's leftovers are gone from each of the owner's
           classifier arms without vetoing either", and the other assertions on the attestation workflow; the
           `classify-change.sh planning-lane` block in `integration/classify-change.test.ts`, and "keeps local and hosted
           exact-ref verdicts aligned for generic transition records" in
-          `integration/decompose-v3-repository-plan.test.ts`, which runs both commands; the command's cases in
-          `unit/handlers/review.test.ts` and `e2e/review-cli-surfaces.e2e.test.ts`; its row in
+          `integration/decompose-v3-repository-plan.test.ts`, which runs both commands, with its
+          `genericPlanningLaneRepository` fixture and the helper import only it used, while that file's raw-Git test
+          takes a neutral sentinel for its `planning-lane raw input`; `unit/build-inventory.test.ts`, which keeps its
+          case with a generic `.cache/` checkout path for the attestation's `.cache/arc-lane-change-data`; the command's
+          cases in `unit/handlers/review.test.ts` and `e2e/review-cli-surfaces.e2e.test.ts`, whose positive classifier
+          case runs a tracked fixture under the in-repo override; its row in
           `no-input-matrix.ts` and command path in `repository-inventory.test.ts`; and the "Clear planning changes:"
           group in `unit/lib/cli-help-coverage.test.ts`, whose heading goes with its last command; and
           `unit/lib/cli-help.test.ts`'s "wraps qualifiers beside long registered command terms at 80 columns", which
           builds `planning-lane <base> <head>` with its real summary and takes a surviving registered command with
           operands as its stand-in.
-        - In the same commit as the script's deletion, the live-pair script's paths leave the two recipe cases in
-          `review-gate-workflows.test.ts` that read it, "ships the merge-gate host-policy inventory with live-pair
-          support" and "keeps every shipped host-policy asset byte-identical to its project mirror", which task 5.2.b
-          then trims to the files that survive.
+        - The live-pair script's paths leave the two recipe cases in `review-gate-workflows.test.ts` that read it,
+          "ships the merge-gate host-policy inventory with live-pair support" and "keeps every shipped host-policy asset
+          byte-identical to its project mirror", which task 5.2.b trims to the files that survive.
         - References: `strategy-review-projection.md`'s account of the attestation workflow's skip and guard, and
           `TECHNICAL-OVERVIEW.md` § 3 Infrastructure's merge-gating entry.
 
@@ -842,9 +912,14 @@ where § 1 exempts it; and § 2.10's leftovers are gone from each of the owner's
           `.github/CODEOWNERS` and `run-errand.md`.
         - The references, both copies: `initial-setup/01_verify-and-configure.md`'s two onboarding offers and their link
           definitions, § Auto-Merge Lane's mentions of the recipe and its link definition in
-          `strategy-work-organization.md`, the recipe's entry in `reference/templates/arc/README.md`, and any link in
-          `draft-design.md`; and the coupling audit's path entry (`lib/coupling-audit/surface-classifier.ts`). Links to
-          § Auto-Merge Lane itself stay.
+          `strategy-work-organization.md`, and the recipe's entry in `reference/templates/arc/README.md`; and the
+          coupling audit's path entry (`lib/coupling-audit/surface-classifier.ts`). Links to § Auto-Merge Lane itself
+          stay, and `draft-design.md` no longer links the recipe.
+        - ADR-021 (`.arc/reference/adr/adr-021-introduce-errand-work-class.md`) takes a dated amendment, appended under
+          its § Amending This Document, recording that its Consequences' "recommended recipe" is retired: under
+          ADR-035 planning state is untracked, so the planning auto-merge lane has nothing to classify and ARC no longer
+          ships the merge-gate recipe. Its passages on the lighter merge gate and its earlier amendments stay for the
+          strategy and ADR rewrite.
 
 ### `[ ]` **5.3 The CI lane, the planning classifier, and the CODEOWNERS block — § 2.3**
 
@@ -860,16 +935,22 @@ where § 1 exempts it; and § 2.10's leftovers are gone from each of the owner's
         - `scripts/classify-change.sh`'s `lane` command and its usage text; its other commands stay.
         - `ci.yml`: the `classify` job's `lane` output and steps, the lane in its name, its comment, and the `ci-ok`
           line, and the `lane == 'reviewed'` conditions on the integration, store, E2E, and portability jobs, simplified
-          rather than left comparing an empty output, which would skip each job while `ci-ok` counts it passed. The
-          `*/cutover-flip)` cases stay.
+          rather than left comparing an empty output, which would skip each job while `ci-ok` counts it passed. The two
+          `feat/cutover-flip` override guards stay, with their pin in `classify-change.test.ts`, as do the `classify`
+          job's other outputs and `portability-timing` among `ci-ok`'s needs.
+        - Prose that names the lane, of which only those words go: `DEV-RULES.PROJECT.md`'s Linux portability job "in
+          the reviewed lane", described by its surviving weight and event conditions, and the auto-merge lane in
+          `integrate-work-unit.md` and `session-handoff.template.md`, both copies.
         - Tests: the `lane` command's cases in `classify-change.test.ts`, the lane cases in
-          `unit/lib/change-facts.test.ts` and `integration/change-facts.test.ts`, and in `review-gate-workflows.test.ts`
-          the assertion of the lane call and the job conditions "pins the focused ARC contract slice and light-only CI
-          invocation" pins, which compare `needs.classify.outputs.lane`.
+          `unit/lib/change-facts.test.ts` and `integration/change-facts.test.ts`, whose "does not expose planning-lane
+          classification through the legacy executable" stays as an absence check (§ 1), and in
+          `review-gate-workflows.test.ts` the assertion of the lane call and the job conditions "pins the focused ARC
+          contract slice and light-only CI invocation" pins, which compare `needs.classify.outputs.lane`.
 
     - `[ ]` **5.3.b The CODEOWNERS block**
         - `.github/CODEOWNERS`'s "Auto-merge lane: per-WU / per-cohort planning artifacts (UNOWNED)" block goes, and its
-          header describes the ownership that remains.
+          header and the "Reviewed lane: all code + constitutional docs" section heading describe the ownership that
+          remains, without claiming what the host requires for review.
 
 ### `[ ]` **5.4 The changelog notice — D7**
 
@@ -880,6 +961,12 @@ where § 1 exempts it; and § 2.10's leftovers are gone from each of the owner's
     - An entry in `packages/arc-framework/changelog/versions.json`, keyed by the version `package.json` names when this
       change lands and dated the landing day, with one line under `highlights` and the removals under `breaking`, with
       no compatibility alias. It is shipped text: it names no work unit.
+    - The recipe's retirement names what a project copied from it to drop: the `classify` job, its `needs: classify`
+      and lane conditions on the heavy jobs, and its place in `ci-ok`'s needs, so no required job is left skipped or
+      pointing at a removed job.
+    - `arc update` shows the entry only across a version change (`filterChangelogRange`, `lib/changelog.ts`), so the
+      first release that ships this change re-keys it if it publishes a different version, a prerelease among them
+      (D7); record that step for the release.
 
 ### `[ ]` **5.5 The window's leftovers, removed by hand with the owner present — § 2.10, D5**
 
@@ -887,11 +974,14 @@ where § 1 exempts it; and § 2.10's leftovers are gone from each of the owner's
   watches, with no shipped code.
 
 - _Note:_ A stop for the Owner, since it deletes refs and configuration. It runs only after task 1.1.a confirmed the
-  window closed and its import of the held delivery work, and after task 4.4 removed the driver's installer.
+  window closed and its import of the held delivery work, and after task 4.3 removed the driver's installer.
 
     - On each of the owner's clones, list and then, with the owner's approval, delete the six residue refs § 2.10 names,
       any hold under `refs/arc-window/`, leftover machine-local `STATUS.USER.md` files, and the local
       `merge.arc-roadmap.*` configuration; record each clone, what was found, and what was deleted.
+    - The machine-local status file is only `.arc/user/<identity>/STATUS.USER.md`, at the identity root
+      (`isExcludedProjectionFile`, `lib/store/projection/discovery-exclusions.ts`), looked for in each checkout of a
+      clone, linked worktrees among them; a deeper file of that name is a personal record and stays.
     - For a clone this session cannot reach, the evidence is the owner's confirmation, recorded as such.
     - `spike/delivery-rebuild-continuity-model` and the `delivery-candidates` namespace stay (D5).
 
@@ -904,7 +994,10 @@ where § 1 exempts it; and § 2.10's leftovers are gone from each of the owner's
       `.internal` segment, at its tip or in its history.
     - Run `arc check segment`, then the merge gate with its CI-only checks (`arc check gate merge --ci`), which adds the
       build and the store suites the push gate leaves out, and the integration, E2E, and portability tiers, which the
-      local merge gate otherwise leaves to CI (`ci_only`); with them the integration content tier and `lint:arc:links`.
+      local merge gate otherwise leaves to CI (`ci_only`); `lint:arc:links` comes with it from the commit gate. The
+      integration content tier belongs to no gate, so run it by name (`arc check run test:integration:content
+      --range`). Record the checks actually selected, the store suites as reach-selected or full; the hosted run at the
+      verified head that attests verification is task 6.1's.
     - Run the § 1 reference search over tracked files outside `docs/`, placing every hit under an exemption.
     - Confirm task 5.5's record covers each of the owner's clones.
 
@@ -939,9 +1032,9 @@ where § 1 exempts it; and § 2.10's leftovers are gone from each of the owner's
 - `[ ]` `init-recipe.json` installs no merge-gate file and no script only the lane attestation ran, and nothing it
         installs names a removed command, option, check, or key.
 
-- `[ ]` `SurfaceAuthoritySchema` has no `planning-grooming`, no routing path produces `auto-eligible-planning`, and
-        every review record in this repository's store, the requirement for pull request #932 among them, parses (task
-        5.1.c).
+- `[ ]` `SurfaceAuthoritySchema` has no `planning-grooming`, no routing path produces `auto-eligible-planning`, every
+        review record in this repository's store parses, and so does the legacy local requirement for pull request #932
+        (task 5.1.c).
 
 - `[ ]` `MACHINE_LOCAL_PATHS` holds the identity root's `.internal/` and no `<identity>/*/.internal/**`, a personal key
         with a `.internal` segment at any depth is refused with the remedy named, and no personal ref holds such a key,
@@ -949,7 +1042,8 @@ where § 1 exempts it; and § 2.10's leftovers are gone from each of the owner's
 
 - `[ ]` A search of the repository's tracked files outside `docs/` finds a removed command, option, key, exported
         symbol, or file path only in D7's changelog entry, the point-in-time records § 1 exempts, tests that assert a
-        removed surface is absent, the dormant code § Non-Goals keeps, and the old decomposition machine.
+        removed surface is absent, the dormant code § Non-Goals keeps, the old decomposition machine, and the
+        regenerable reconcile § 2.5 keeps.
 
 - `[ ]` The six residue refs, any `refs/arc-window/` hold, leftover `STATUS.USER.md` files, and the local
         `merge.arc-roadmap.*` configuration are gone from each of the owner's clones that held them (task 5.5).
