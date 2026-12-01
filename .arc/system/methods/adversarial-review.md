@@ -482,8 +482,8 @@ alone and state that limitation in the report.
 `source-grounding`'s rule in every pass report and every fix-check report. An `author` or `separation-failure`
 fix-check report does not count; the Owner reruns it or skips it with a note, never the author alone. An
 `independent` report that names session files the runner loaded itself counts, and the Owner may still require a
-rerun. Where subagents are unavailable, [DEV-RULES.ARC § Sub-agent scope][sub-agent-scope] applies; its manual
-fresh-session pass takes its runner label by the same rule.
+rerun. A separate session or manual fresh-session pass that [DEV-RULES.ARC § Sub-agent scope][sub-agent-scope] admits
+as fresh context takes its runner label by the same rule.
 
 **Rounds and recommendation.** Propose each further round beside that round's complete disposition set. Each round
 checks the previous round's repairs and the rules they rest on, runs only with Owner approval, and is declinable;
@@ -615,8 +615,9 @@ Concurrent scheduling does not assign the orthogonal responsibilities or AND-con
 
 Context provisioning gives the pass enough design-grounded material to attack the artifact while preserving the
 fresh-read property. It is a prescribed first-read path set, not a prose dump of the primary's understanding. The
-mechanism assumes the reviewer can inspect repository files directly; when that is unavailable, use the
-subagent-unavailable degrade path from [DEV-RULES.ARC § Sub-agent scope][sub-agent-scope].
+mechanism assumes the reviewer can inspect repository files directly; when that is unavailable, run the pass in another
+fresh context that can inspect them, and use the degrade path from [DEV-RULES.ARC § Sub-agent scope][sub-agent-scope]
+only when none can.
 
 **`artifacts` — stage-keyed set.** Each fire-point supplies the artifact under audit plus the upstream chain that
 defines correctness for that stage:
