@@ -227,15 +227,16 @@ _Design decisions:_ The rules every rewrite follows are in `notes-cutover-docume
   `strategy-state-storage.md`.
 
     - `[ ]` **3.5.a The planning-module strategy**
-        - § What It Installs, § Inbox Family, § Shared-Inbox Write Discipline, § State-Dir Promotion, § Cohort Wrapper
-          Subdirs, § When to Use Arc-in-Git with its external tracker for a live, branch-independent backlog, and
-          § Relationship to Core ARC.
+        - The inboxes, backlog stubs, promotion, and cohort placement are stored records whose directories are projected;
+          `arc route`, the drain, and `arc save` are the write paths, and activation removes incorporated entries.
+          § When to Use Arc-in-Git sends no team to a tracker for a live backlog: `arc sync` exchanges it apart from any
+          branch, and a tracker serves teams that want its assignment, board, or sprint workflow.
 
     - `[ ]` **3.5.b The team-coordination strategy**
-        - The overview before § Contents, § Workflow Adaptations, § Ownership, § Interlock-Release Coordination with its
-          manual-commit paragraph, § Session State Merge Behavior, § Concurrent Sessions, § Cross-WU Planning
-          Dependencies, § ARC as Execution Layer, and § Related Documentation. § Person-to-Person Task Handoff stays as
-          it is, which `session-authority-docs.test.ts` pins.
+        - Ownership is the stored `Owner` field that `arc handover` changes; session context lives in the meta; a
+          sibling's plans are read with `arc view … --for <slug>` and refreshed by `arc sync`. § Person-to-Person Task
+          Handoff is unchanged, and both strategies keep their docs-site guide links and point to
+          `strategy-state-storage.md`.
 
 ### `[ ]` **3.6 The remaining shipped passages, comments, and project documents — § 1**
 
@@ -272,13 +273,10 @@ _Design decisions:_ The rules every rewrite follows are in `notes-cutover-docume
   state remote is designated, so it holds for a local-only store, and still says that session-init reads a work unit's
   session context from its meta.
 
-    - `buildPostJoinMessage` (`src/commands/join.ts`) changes the paragraph it prints when `stateOffBranch` holds. The
-      paragraph for state kept on the branch, which describes Git notes, stays while that backend ships.
-    - The cases for the changed paragraph change with it: in `unit/join.test.ts`, the off-branch identity case, and in
-      `e2e/join-storage-guidance.e2e.test.ts`, the ref-backed join, which still finds no Git notes, still names the
-      store, `arc sync`, session-init, and the meta, and now asserts that publishing and fetching both depend on a
-      designated state remote. The in-repo cases stay, and an identity-less join still prints none.
-    - Run both type checks.
+- _Outcome:_ For an identity where state is kept off the branch, `buildPostJoinMessage` (`src/commands/join.ts`) says
+  personal context lives in `.arc/user/<identity>/`, is stored rather than carried by commits, and that `arc sync`
+  publishes and fetches it only when a state remote is designated, as the store's push publishes nothing without one
+  (`lib/store/ref/push.ts`). The unit and ref-backed e2e cases assert each; the in-repo paragraph and its cases stay.
 
 ## **Phase 4:** The ADR records
 
