@@ -25,6 +25,16 @@ Superseded text of D6:
 the store is imported, and that the lock's disciplines still hold. If that change lands first, the cut takes the note
 with the rest: Success Criterion 11 leaves nothing in the strategy that names a removed writer.
 
+## Inbound dispositions
+
+At the owner's pass on 2026-12-02 (4:13 pm CT), both pending inbound entries folded into this change by own-work
+coverage: the specification and the task list already carried them, and neither changed.
+
+| Entry                            | Outcome | Fold location            | Reason            |
+| -------------------------------- | ------- | ------------------------ | ----------------- |
+| `790237ed`, the strategy cut     | fold    | § 2.12, D6, A1; Task 5.2 | own-work coverage |
+| `a14a10de`, the Owner's decision | fold    | § 2.12, D6, A1; Task 5.2 | own-work coverage |
+
 ## Delegated implementation
 
 On 2026-12-01 (3:35 pm CT) the Owner approved a project-wide execution relaxation under `DEV-RULES.ARC` § Sub-agent
