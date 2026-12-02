@@ -465,3 +465,11 @@ None. What the landed head changes is settled by § 9, and a marked sentence tha
   claim only what holds. _Supersedes:_ none. _Trigger:_ 6.1 terminal. _Work:_ 4.R3. _Revalidated:_ pending → 6.1.
 - **A11** — 2026-12-01 — task: the landing search covers every live record, and each conflict check requires a complete
   listing. _Supersedes:_ none. _Trigger:_ 6.1 terminal. _Work:_ 5.R4. _Revalidated:_ pending → 6.1.
+- **A12** — 2026-12-01 — task: the shipped strategies describe spec finalization for a single spec, and say that a queue
+  reference re-ranked during an Errand's start stays queued. _Supersedes:_ none. _Trigger:_ 6.1 terminal. _Work:_ 3.R5.
+  _Revalidated:_ pending → 6.1.
+- **A13** — 2026-12-01 — task: ADR-021 and the notes' records say that a re-ranked queue reference survives an Errand's
+  start, and the notes name the pull on Errand open. _Supersedes:_ none. _Trigger:_ 6.1 terminal. _Work:_ 4.R4.
+  _Revalidated:_ pending → 6.1.
+- **A14** — 2026-12-01 — task: the landing search reads a fresh projection under a view that shows every live work unit,
+  or stops for the Owner. _Supersedes:_ none. _Trigger:_ 6.1 terminal. _Work:_ 5.R5. _Revalidated:_ pending → 6.1.
