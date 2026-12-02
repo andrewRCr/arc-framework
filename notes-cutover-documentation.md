@@ -152,9 +152,10 @@
     - Starting from an inbox: either mode drops the starter's own queue reference at the version start read, and a
       reference re-ranked after that read stays queued, since the queue merges as an entry list (`chooseEntries`,
       `lib/store/concurrency/entry-merge.ts`); a full start moves the entry in the same batch as the Errand's creation
-      (`lib/errand/store-runtime.ts` 116), and an entry edited while it runs keeps its edited version in its inbox by
-      the same merge; a partial start leaves it, and `completePartialQueueDrop` (`handlers/errand-entry-storage.ts`
-      44–49) writes the drop after the open and, refused, reports `locus.errand-open.inbox` with the Errand open. Holds.
+      (`lib/errand/store-runtime.ts` 116), and an entry edited after start reads it keeps its edited version in its
+      inbox by the same merge; a partial start leaves it, and `completePartialQueueDrop`
+      (`handlers/errand-entry-storage.ts` 44–49) writes the drop after the open and, refused, reports
+      `locus.errand-open.inbox` with the Errand open. Holds.
     - Close and abandon under full protection: both at `completed`; an `awaiting-merge` Errand takes the change-request
       proof with no base comparison, and an `open` one takes the unchanged-base proof when its branch equals the local
       base and the fetched remote base, else a merged change request (`resolveCloseChangeRequest`,
@@ -1327,6 +1328,9 @@ both decided.
   when re-ranked after the start reads the queue, now in ADR-042 too, and spec § 3's drop rule takes the same Deviation
   note; the pull on Errand open covers every open and link; and the landing search adds a third condition, no skipped
   projection in the status run's error output. A fourth round follows the repairs.
+- **The edited entry (A18):** found in the author's pass after round 3 and fixed with the Owner's approval (9:30 am CT
+  12-02) before round 4. Five passages kept an inbox entry edited "while the start runs"; start reads the entry just
+  before the queue (`prepareErrandAdoption`), so only an edit after that read stays in its inbox, as they now say.
 - **Phase 4's records:** each of tasks 4.1–4.3 also wrote the closing read's added rows for its own ADRs, one dated
   amendment per ADR, so task 4.4.a took only ADR-001 and ADR-005. Twenty-two ADRs changed; only Status lines were
   edited, and everything else was added.
