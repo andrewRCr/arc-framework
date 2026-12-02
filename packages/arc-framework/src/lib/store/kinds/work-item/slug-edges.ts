@@ -16,6 +16,8 @@ const remedy = "The dependent's owner settles Depends On with arc wu reconcile -
 export async function priorTarget(view: StoreView, slug: Slug): Promise<RuleObservation<OwnerIdentity | null>> {
   const primary = await view.lookup({ kind: "slug", slug });
   if (primary.status === "ok") return { status: "known", value: primary.result.reference.owner };
+  // Several completed generations under the name have no single prior owner: every dependent's edge is checked.
+  if (primary.refusal.code === "ambiguous-match" && primary.refusal.tie?.liveness === "completed") return { status: "known", value: null };
   if (primary.refusal.code !== "not-found") return { status: "unavailable", condition: primary.refusal.condition };
   const lineage = await view.lookup({ kind: "lineage", origin: slug });
   if (lineage.status === "refused") {

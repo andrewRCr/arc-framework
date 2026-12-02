@@ -45,3 +45,16 @@ it("links beside a minted description while preserving capture fields and date",
  const listed=await listInbox({list:target.reference.owner.name},h.context);expect(listed).toMatchObject({entries:[{id:"11111111"},{id:"12345678",fields:{Created:"2026-01-01",Hold:"true",WU_Target:"target"}}]});
  if(listed.state!=="refused")expect(listed.entries[1]?.fields.Cites).toBeUndefined();
 });
+it("mints a fresh description under a slug only completed records hold, and refuses a live work unit's",async()=>{
+ const h=createInboxHarness();await h.inbox("personal");
+ const ended=[await h.errand("shared","",true),await h.errand("shared","",true),await h.workUnit("done","test-user","completed")];
+ for(const slug of ["work-item-shared","work-item-done"]){
+  const plan=await prepareErrandAdoption({slug,intent:"Fresh intent"},h.context);
+  expect(plan,JSON.stringify(plan)).toMatchObject({status:"ok",result:{origin:null,writes:[{reference:{kind:"work-item/description",owner:{name:slug}},expected:null}]}});
+  if(plan.status!=="ok")throw new Error(plan.refusal.condition);
+  for(const generation of ended)expect(plan.result.writes[0]?.reference.owner).not.toEqual(generation.reference.owner);
+ }
+ await h.workUnit("live");
+ expect(await prepareErrandAdoption({slug:"work-item-live",intent:"Fresh intent"},h.context)).toMatchObject({status:"refused",refusal:{code:"invalid-destination"}});
+});
+

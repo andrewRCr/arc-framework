@@ -15,7 +15,9 @@ export async function checkFormerSlug(input: WriteCheckInput): Promise<readonly 
   if (acquired.status !== "known") return [brokenRule(rule, acquired.status === "unavailable" ? acquired.condition : "Name acquisition is unavailable.", remedy)];
   if (!acquired.value) return [];
   const result = await input.before.lookup({ kind: "slug", slug: input.reference.owner.name });
-  if (result.status === "refused") return result.refusal.code === "not-found" ? []
+  // Completed generations still holding this as their current name are history, not a name another generation keeps.
+  if (result.status === "refused") return result.refusal.code === "not-found" || (result.refusal.code === "ambiguous-match"
+    && result.refusal.tie?.liveness === "completed" && result.refusal.tie.name === "current") ? []
     : [brokenRule(rule, `Cannot resolve the prior slug: ${result.refusal.condition}`, remedy)];
   const holder = result.result.reference.owner;
   return holder.name !== input.reference.owner.name && !sameOwner(holder, input.reference.owner)

@@ -9,7 +9,7 @@ import { prepareEntryMove, type PreparedEntryMove } from "./mover.js";
 import { listCoordinate, latestRoutingReceipt } from "./receipts.js";
 import { openErrandHolding } from "./errand-home.js";
 import { readQueueState, renderQueueSet } from "./queue-storage.js";
-import type { InboxContext, InboxOutcome, InboxRow } from "./types.js";
+import type { InboxContext, InboxOutcome, InboxRefusal, InboxRow } from "./types.js";
 import { entryConflictRefusal } from "./conflicts.js";
 /** A start reports its exact qualified capture origin. */
 export interface ErrandAdoption { origin: { title: string; sourceDigest: null; executeBound: false; version: string } | null; writes: Mutation[]; closed?: string }
@@ -57,18 +57,25 @@ async function prepareCaptureMove(slug: string, source: ResolvedEntryList, entry
 
 async function descriptionFor(slug: string, context: InboxContext): Promise<InboxOutcome<ResolvedEntryList>> {
   const existing = await resolveWorkItemList(slug, context);
-  if (existing.status === "ok") {
-    if (existing.result.kind !== "work-item/description") return failure("invalid-destination", `${slug} is a work unit.`, "Choose an Errand slug.");
-    if (existing.result.primary?.placement?.kind !== "completed") return existing;
+  // A slug only completed records hold, an Errand's or a work unit's, is history: the new Errand takes a fresh UID.
+  if (existing.status === "ok" ? existing.result.primary?.placement?.kind === "completed" : completedOnly(existing.refusal)) {
     const reference = newDescriptionReference(slug);
     return { status: "ok", result: { selector: slug, reference, kind: "work-item/description", saved: null,
       primary: null, owner: context.identity, state: "open", inbox: null } };
   }
+  if (existing.status === "ok") return existing.result.kind === "work-item/description" ? existing
+    : failure("invalid-destination", `${slug} is a work unit.`, "Choose an Errand slug.");
   if (existing.refusal.code !== "not-found") return existing;
   const reference = newDescriptionReference(slug);
   const read = await context.store.read({ reference });
   if (read.status === "refused" && read.refusal.code !== "not-found") return { status: "refused", refusal: withProvenance(read.refusal) };
   return { status: "ok", result: { selector: slug, reference, kind: "work-item/description", saved: read.status === "ok" ? read.result : null, primary: null, owner: context.identity, state: "open", inbox: null } };
+}
+
+/** Whether a slug lookup matched several generations that have all completed. */
+function completedOnly(refusal: InboxRefusal): boolean {
+  const cause = refusal.provenance;
+  return cause !== undefined && "code" in cause && cause.code === "ambiguous-match" && cause.tie?.liveness === "completed";
 }
 
 function newDescriptionReference(slug: string) {

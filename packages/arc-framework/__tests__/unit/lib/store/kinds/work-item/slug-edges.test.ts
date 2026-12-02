@@ -79,3 +79,18 @@ it("refuses taking another generation's slug while a pause waits on it", async (
   expect(result).toMatchObject([{ rule: "work-item.slug-edges" }]);
   for (const remedy of ["arc pause dependent --waits-on", "--waits-on-note", "--no-waits-on"]) expect(result[0]?.remedy.text).toContain(remedy);
 });
+
+function completedErrand(uid: string): StoreRecord {
+  return ruleRecord("work-item/record", "reused", uid, "", {}, { kind: "completed", quarter: ArchiveQuarterSchema.parse("2026-q4") });
+}
+describe("slug edge protection over several completed generations", () => {
+  const generations = [completedErrand(other), completedErrand("00000000-0000-4000-8000-000000000004")];
+  it("refuses an edge still naming the reused slug", async () => {
+    const dependent = meta("dependent", dependentUid, ["reused"]);
+    expect(await checkSlugEdges(change([...generations, dependent], [dependent])))
+      .toMatchObject([{ rule: "work-item.slug-edges", condition: expect.stringContaining("dependent") }]);
+  });
+  it("admits the reuse when no surviving edge names the slug", async () => {
+    expect(await checkSlugEdges(change(generations, []))).toEqual([]);
+  });
+});

@@ -250,3 +250,21 @@ it.each([false, true])("shows the designation question once while retaining the 
   expect(written).toEqual([...readFailure ? ["Read source upstream was not pulled: Upstream is offline. Reconnect the read source."] : [],
     "Remote backup needs a store designation. Choose the backup role. arc store remote backup push"]);
 });
+it("opens a new Errand over completed generations, reads a live one beside them, and keeps a live work unit's slug", async () => {
+  const h = createLifecycleHarness(), options = { store: h.store, identity: "alice" };
+  const quarter = ArchiveQuarterSchema.parse("2026-q4"), owner = OwnerIdentitySchema.parse({ type: "work-item", name: "fix-it" });
+  const ended = [];
+  for (const claimId of ["b".repeat(32), "c".repeat(32)]) ended.push(await h.seed(recordReferences["work-item/record"](owner),
+    JSON.stringify({ ...record(), claimId, owner: "alice" }), { kind: "completed", quarter }));
+  expect(await readStoreErrand(options, "fix-it")).toEqual({ kind: "ready", record: null });
+  expect(await transitionStoreErrand({ ...options, projectId: async () => "repo" }, { kind: "create", record: record() }))
+    .toMatchObject({ kind: "applied", value: { claimId: "a".repeat(32), owner: "alice" } });
+  const live = lifecycleSuccess(await h.store.lookup({ kind: "slug", slug: SlugSchema.parse("fix-it") })).reference;
+  for (const generation of ended) expect(live.owner).not.toEqual(generation.reference.owner);
+  expect(await readStoreErrand(options, "fix-it")).toMatchObject({ kind: "ready", record: { claimId: "a".repeat(32) } });
+  await h.seedMeta("shipped", { state: "Shipped" }, { kind: "completed", quarter });
+  expect(await readStoreErrand(options, "shipped")).toEqual({ kind: "ready", record: null });
+  await h.seedMeta("held");
+  expect(await readStoreErrand(options, "held")).toMatchObject({ kind: "refused", reason: expect.stringContaining("belongs to a work unit") });
+});
+

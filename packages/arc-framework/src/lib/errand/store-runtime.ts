@@ -79,7 +79,9 @@ async function readBasis(options: ErrandStoreOptions, slug: string, claimId?: st
     ? await options.store.lookup(claimId === undefined ? { kind: "slug", slug: SlugSchema.parse(slug) }
       : { kind: "claim", claim: { kind: "errand", slug: SlugSchema.parse(slug), claimId } })
     : { status: "ok" as const, result: { reference: options.selectedRecord.reference } };
-  if (found.status === "refused") return found.refusal.code === "not-found" ? { kind: "ready", saved: null, record: null }
+  // A slug only completed generations hold is history, which a new Errand may take; a completed one is read by its claim.
+  if (found.status === "refused") return found.refusal.code === "not-found" || (found.refusal.code === "ambiguous-match"
+    && found.refusal.tie?.liveness === "completed" && claimId === undefined && !completed) ? { kind: "ready", saved: null, record: null }
     : { kind: "refused", reason: formatRefusal(found.refusal) };
   const read = await options.store.read({ reference: found.result.reference });
   if (read.status === "refused" && read.refusal.code === "not-found" && options.selectedRecord !== undefined) return { kind: "ready", saved: null, record: null };
@@ -89,7 +91,8 @@ async function readBasis(options: ErrandStoreOptions, slug: string, claimId?: st
 function decodeBasis(saved: StoreRecord, slug: string, identity: string, completed: boolean): Basis {
   const conflict = errandConflict(saved);
   if (conflict !== null) return conflict;
-  if (saved.reference.kind !== "work-item/record") return { kind: "refused", reason: `The slug ${slug} belongs to a work unit; choose another Errand slug.` };
+  if (saved.reference.kind !== "work-item/record") return saved.placement?.kind === "completed" && !completed ? { kind: "ready", saved: null, record: null }
+    : { kind: "refused", reason: `The slug ${slug} belongs to a work unit; choose another Errand slug.` };
   if (saved.placement?.kind !== "active" && !(completed && saved.placement?.kind === "completed")) return { kind: "ready", saved: null, record: null };
   const decoded = deserializeTransientIdentityRecord(saved.content, saved.reference.owner.name);
   if (decoded.kind !== "valid" || decoded.record.kind !== "errand" || decoded.record.purpose !== "errand") {
