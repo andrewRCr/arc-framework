@@ -1,0 +1,49 @@
+```yaml
+findings:
+  - title: Moving the directory aside leaves a tracked Configurable copy blocked
+    severity: major
+    locus: "Spec § 9 and Testing, and Task 5.3's directory refusal-and-retry case"
+    evidence: >-
+      In a disposable Git fixture, the shipped `createIOContext().readFile` returned `EISDIR` for a directory
+      replacing a tracked copy and `ENOENT` after the directory was moved aside. Git still reported the tracked
+      copy as deleted. Spec § 8.2 and Task 5.3 keep a held Configurable copy in the merge plan.
+      `plannedWritePaths` in `packages/arc-framework/src/lib/manifest/uncommitted.ts:24` includes every merge.
+      The shipped `refuseUnsafePlanWrites` returned `manifest.uncommitted-changes` for that merge, accepted
+      the Scaffolded skip, and accepted the merge after the tracked regular file was restored.
+    rationale: >-
+      A Scaffolded fixture can pass the new retry test while the same remedy leaves a Configurable update
+      blocked. Specify how to restore a clean regular copy when Git still reports the deletion, and cover that
+      retry in the test.
+    fails: "Closure and behavioral grounding. The stated remedy does not complete the retry for a governed class."
+
+  - title: The spec leaves some non-ENOENT read failures without a rule or remedy
+    severity: major
+    locus: "Spec §§ 2.3, 8.2, and 9, compared with Task 5.3"
+    evidence: >-
+      Task 5.3 stops on any read failure other than `ENOENT`. Spec §§ 2.3 and 8.2 describe stopping on a copy
+      that exists but cannot be read, and § 9 tells the reader to restore access or move aside an entry at the
+      copy's path. A disposable probe through `createIOContext().readFile` in
+      `packages/arc-framework/src/lib/io-context.ts:556` returned `ENOTDIR` when a regular file occupied a
+      parent directory path. The named copy had no entry to move aside.
+    rationale: >-
+      The task requires an early refusal for this layout, while the spec leaves room to treat the copy as
+      absent and gives no remedy for the obstruction. Carry the errno rule through the spec and make the
+      remedy identify the obstructing parent when there is no entry at the copy path.
+    fails: "Propagation and completeness. The full read-failure rule does not reach the mechanics and diagnostics."
+
+withstood:
+  - >-
+    The formatter repair reaches the Phase 6 exit criterion and both versions of Success Criterion 10.
+    In a disposable fixture, `matchTreeInputs` selected the ADR copy and `routeOrThrow` surfaced
+    `markdown.wrong-direction`. The exclusion removed the copy from the operands while formatting the
+    package source still planned its projection.
+  - >-
+    The narrowed write boundary matches `handleReconfigure`. A disposable dry run set `arc.role` before
+    refusing an unreadable recipe and preserved the installed copy and manifest.
+  - >-
+    Task 6.4 places the same-runner integration comparison after the formatter regression and pending-copy
+    work. The shipped integration tier includes `framework-sync.test.ts`, so the new placement covers the
+    workload that Task 6.1.c would have missed.
+
+verdict: "Fold-scope fix check of the task list and spec, independent runner, two major findings, no session files loaded."
+```
