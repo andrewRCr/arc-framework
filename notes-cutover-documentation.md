@@ -1352,6 +1352,11 @@ both decided.
   its probe folder. No further round runs. The post-settle coherence re-read found the settled amendments coherent, and
   the landing procedure now also names A11's accepted residual (12:33 pm CT).
 
+- **Landing markers (2:17 to 2:25 pm CT 12-02):** placed after task 6.1 closed: the capture `880610e5` and the line in
+  `cohort-storage-cutover.md` § Coordination, published by `arc sync` and read back with no conflict listed, and the PM
+  told. The conflict listing's five warnings, archived 2026-q3 Candidate review records for units 56 to 60 that no
+  longer parse, were accepted by the Owner for the cohort line only ("yes, accept them for the cohort line", 2:25 pm
+  CT); the saves after the merge meet them again unless the records are repaired, which went to the PM.
 - **Phase 4's records:** each of tasks 4.1–4.3 also wrote the closing read's added rows for its own ADRs, one dated
   amendment per ADR, so task 4.4.a took only ADR-001 and ADR-005. Twenty-two ADRs changed; only Status lines were
   edited, and everything else was added.
