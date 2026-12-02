@@ -248,3 +248,23 @@ with `assess-design-proportionality`, `design-audit` and `source-grounding` at `
 - **Owner decisions:** all three fixes, and fix-check round 5.
 - **Kept files:** `spec-fixcheck-loop2-pass1-r4-prompt.md`, `spec-fixcheck-loop2-pass1-r4.md` (and the evaluator's own
   copy, `spec-fixcheck-loop2-pass1-r4-probe.yaml`), `spec-loop2-pass1-r4-folded.md`.
+
+### Fresh loop, pass 1 — fix check, round 5 — 2026-12-02
+
+- **Evaluator:** headless Codex `gpt-6.2-sol` at `xhigh`, fresh context on a disposable clone at `8e7757afc8`, reading
+  round 4's reviewed and folded versions with round 4's report and the account of its three fixes.
+- **Result:** 3 minor after source verification (reviewer: major each); no critical or major. The ignore-guard case and
+  the return of a recorded aside copy withstood.
+- **Findings:** F1, a link created after a command's startup walk is deferred with no diagnostic
+  (`leftToLaterPass`), and only the ignore guard is shown to report on each command. F2, an aside copy the index does
+  not record is named in command reports (`takeOverUnrecorded`), not under `arc status`'s `copies`. F3, a copy record
+  from another process scope keeps the retired entry (`dropRemovedEntries` needs none; `sweep.test.ts`). Each needs a
+  race, a crash leftover or a second process scope, and none loses an edit.
+- **Trend:** the rounds ran 5, 2, 1, 1, 0 material. Since the Owner's decision, § 6's restatement of existing behavior
+  drew material findings in rounds 3 and 4 only, so the three-look stop did not fire.
+- **Fixes:** the link report is scoped to a command's walk and the reporting claim to the ignore guard (F1); the
+  recovery names both places an aside copy appears, and the test covers an unrecorded copy (F2); removal completes as
+  for any retired path, and criterion 3 says a later command retires the old file (F3).
+- **Owner decisions:** all three fixes; round 6 skipped (minor-only repairs); pass 2 launches next.
+- **Kept files:** `spec-fixcheck-loop2-pass1-r5-prompt.md`, `spec-fixcheck-loop2-pass1-r5.md` (and the evaluator's own
+  copy, `spec-fixcheck-loop2-pass1-r5-probe.yaml`), `spec-loop2-pass1-r5-folded.md`.
