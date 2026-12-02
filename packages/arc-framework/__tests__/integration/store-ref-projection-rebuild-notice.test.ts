@@ -1,5 +1,5 @@
 /** `arc save`, whatever its outcome, reports only the rebuild marks it leaves selectable after a rebuild with no usable index. */
-import { readFile, unlink, writeFile } from "node:fs/promises";
+import { readFile, rename, symlink, unlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it, vi } from "vitest";
 import type { Store } from "../../src/lib/store/contract.js";
@@ -10,6 +10,10 @@ import { readProjectionIndex } from "../../src/lib/store/projection/index-file.j
 import { withProjectionLock, type ProjectionLockResult } from "../../src/lib/store/projection/lock.js";
 import type { ProjectionLocation } from "../../src/lib/store/projection/location.js";
 import { createRefusingStore } from "../helpers/store/projection/refusing-store.js";
+import { ArchiveQuarterSchema } from "../../src/lib/kernel/index.js";
+import { RecordReferenceSchema } from "../../src/lib/store/index.js";
+import { makeMetaFixture } from "../helpers/meta-fixture.js";
+import { seed } from "../helpers/store/suite-tools.js";
 
 const binding = vi.hoisted(() => ({ store: null as Store | null, hooks: undefined as SwapHooks | undefined, maxWaitMs: undefined as number | undefined }));
 vi.mock("../../src/lib/store/create.js", async importOriginal => {
@@ -125,4 +129,42 @@ it("reports the rebuild marks a save left when another process holds the project
   } finally { binding.maxWaitMs = undefined; release(); await holding; }
   expect(saved.result).toMatchObject({ status: "refused", refusal: { code: "projection-skipped" } });
   await expectMarkLeft(projected.location, f.store, f.root, path, saved.stderr);
+});
+
+it("reports the rebuild marks a save left though an archive partition outside the selection is unreadable", async () => {
+  const { f, projected, path } = await rebuiltFixture();
+  const quarter = ArchiveQuarterSchema.parse("2026-q4");
+  await seed(f, RecordReferenceSchema.parse({ kind: "work-item/meta", owner: { type: "work-item", name: "done" } }),
+    makeMetaFixture("done", { state: "Shipped", currentWorkflow: null, workClass: "Light", priority: "P1", owner: "andrew" }),
+    { kind: "completed", quarter });
+  const saved = await run(["save", "--json", "--resolve", "work-item/work-item/alpha/missing"], f.store, f.root, undefined, program => {
+    program.hook("preAction", async () => {
+      const header = JSON.parse(await readFile(join(projected.location.stateDir, "index"), "utf8")) as { groups: Record<string, { name: string; unsettled: boolean }> };
+      const archive = header.groups[`.arc/completed/${quarter}`];
+      if (archive === undefined) throw new Error("No archive partition");
+      expect(archive).toMatchObject({ unsettled: false });
+      await writeFile(join(projected.location.stateDir, archive.name), "corrupted archive partition");
+    });
+  });
+  expect(saved.result).toMatchObject({ status: "refused", refusal: { code: "resolution-refused" } });
+  const disk = await readProjectionIndex(projected.location, true, { groups: "non-completed" });
+  expect(disk).toMatchObject({ kind: "index", index: { entries: { [path]: { changed: true } } } });
+  expect((await run(["selection", "--json", "--changed"], f.store, f.root)).result).toEqual({ paths: [path] });
+  expect(saved.stderr).toContain(rebuildNotice);
+});
+
+it("leaves out a rebuild mark on a path that became a symbolic link during the save", async () => {
+  const { f, projected, path } = await rebuiltFixture();
+  const saved = await run(["save", "--json", "--resolve", "work-item/work-item/alpha/missing"], f.store, f.root, undefined, program => {
+    program.hook("preAction", async () => {
+      const file = join(f.root, path), original = join(f.root, "original.md");
+      await rename(file, original);
+      await symlink(original, file, "file");
+    });
+  });
+  expect(saved.result).toMatchObject({ status: "refused", refusal: { code: "resolution-refused" } });
+  const disk = await readProjectionIndex(projected.location, true, { groups: "non-completed" });
+  expect(disk).toMatchObject({ kind: "index", index: { entries: { [path]: { changed: true } } } });
+  expect((await run(["selection", "--json", "--changed"], f.store, f.root)).result).toEqual({ paths: [] });
+  expect(saved.stderr).not.toContain("rebuilt with none usable");
 });

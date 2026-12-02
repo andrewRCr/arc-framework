@@ -1,4 +1,5 @@
 /** Report the changed marks a rebuild with no usable index leaves on files an increment check selects. */
+import { readProjectionLinkBoundary, type ProjectionLinkBoundary } from "./discovery-links.js";
 import { readProjectionIndex } from "./index-file.js";
 import type { ProjectionIndex } from "./index-schema.js";
 import { projectionProcessState, type ProjectionRootState } from "./process-state.js";
@@ -27,18 +28,21 @@ export async function reportRebuildMarksLeftBySave(root: ProjectionRootState): P
   const held = awaitingSave.get(root);
   if (held === undefined) return;
   awaitingSave.delete(root);
-  const persisted = await readProjectionIndex(root.location, true, { groups: "all", retry: true });
+  // Read as the next `arc selection --changed` will: its partitions, and links as they stand now, not at command start.
+  const persisted = await readProjectionIndex(root.location, true, { groups: "non-completed", retry: true });
   if (persisted.kind !== "index") return;
-  const left = selectableMarks(root, persisted.index, [...held]);
+  const paths = [...held];
+  const left = selectableMarks(root, persisted.index, paths, await readProjectionLinkBoundary(root.checkout, paths, root.ports.linkFs));
   if (left.length > 0) report(root, left.length);
 }
 
-function selectableMarks(root: ProjectionRootState, index: ProjectionIndex, paths?: readonly string[]): readonly string[] {
+function selectableMarks(root: ProjectionRootState, index: ProjectionIndex, paths?: readonly string[],
+  blockedByLink: ProjectionLinkBoundary = root.blockedByLink): readonly string[] {
   const entries = paths === undefined ? index.entries : Object.fromEntries(paths.flatMap(path => {
     const entry = index.entries[path];
     return entry === undefined ? [] : [[path, entry] as const];
   }));
-  return selectProjectedMarkdown(entries, root.identity, { changed: true }).filter(path => root.blockedByLink(path) === null);
+  return selectProjectedMarkdown(entries, root.identity, { changed: true }).filter(path => blockedByLink(path) === null);
 }
 
 function report(root: ProjectionRootState, marked: number): void {
