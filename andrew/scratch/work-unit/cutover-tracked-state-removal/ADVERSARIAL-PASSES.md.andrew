@@ -1376,7 +1376,7 @@ survive, and the census's history completeness at three (R4, RF4, N4).
 - **Applied meanwhile** (approved, independent of the proposal): N4 (raw parent-header walk), N7 in part, N8, N9.
 - **Result** (4:39 pm CT): reject as written; 8 critical, 7 major, 1 minor at the reviewer's grades. Report kept as
   `9176f74756576a9b4cb661417f81cd78437fa779507401cd0e9cab800ec0063b.md`, its full review as
-  `5e137c87983c7450120a83be453fb228d9b83eb55bf78f8ee34bf6d8b0d54708.md`; probes in the run folder's `adhoc-probes/`.
+  `f50e65c574dc490b640388e8a8dcef03915e87577dc61e64617fffed809655bd.md`; probes in the run folder's `adhoc-probes/`.
   Verified against its Git 2.53 transcript and at source (`handlers/sync.ts`: `arc sync` pushes state and runs the
   branch leg even after a failed state leg). The proposal also rewrote the base-branch arm, which the Owner had not
   approved; finding 4 concerns that rewrite.
