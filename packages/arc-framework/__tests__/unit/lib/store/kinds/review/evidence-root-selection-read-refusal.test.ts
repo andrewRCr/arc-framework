@@ -34,6 +34,11 @@ it.each([
 it.each([
   ["alone", [{ key: path(requested), kind: "unknown-format-version" }]],
   ["beside a malformed sibling", [{ key: path(sibling), kind: "malformed" }, { key: path(requested), kind: "unknown-format-version" }]],
+  ["beside a malformed nested path ending in its own", [{ key: `review/extra/${path(requested)}`, kind: "malformed" },
+    { key: path(requested), kind: "unknown-format-version" }]],
+  ["beside an archived malformed nested path ending in its own", [
+    { key: `refs/arc/archive/2026-q4:01_alpha/review/extra/${path(requested)}`, kind: "malformed" },
+    { key: `refs/arc/archive/2026-q4:01_alpha/${path(requested)}`, kind: "unknown-format-version" }]],
 ])("keeps a newer stored format's own refusal %s", async (_case, diagnostics) => {
   expect(await selectorReadRefusal(listing(diagnostics), owner, asOf, refused)).toBe(refused);
 });

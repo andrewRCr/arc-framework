@@ -51,6 +51,9 @@ export function createReviewSelectionLoader(store: Store, owner: OwnerIdentity) 
   };
 }
 
+/** An archive listing names an entry as `<archive ref>:<owner folder>/<stored path>`; a Git ref cannot contain `:`. */
+const ARCHIVED_KEY = /^refs\/arc\/archive\/[^/:]+:[^/]+\/(.+)$/u;
+
 /**
  * A point read cannot tell a selector's malformed content from a newer stored format. Classify the refused read by the
  * requested selector's own listing diagnostic, in a live or archived owner tree: malformed content takes the selector's
@@ -63,7 +66,7 @@ export async function selectorReadRefusal(store: Store, owner: OwnerIdentity, as
   const path = expandStoredPath(reference).path;
   const listed = await store.list({ family: "review", kind: "review/evidence-root-selection", owner, asOf });
   const own = listed.status === "ok" && listed.result.status === "complete"
-    ? listed.result.diagnostics.find(entry => entry.key === path || entry.key.endsWith(`/${path}`)) : undefined;
+    ? listed.result.diagnostics.find(entry => entry.key === path || ARCHIVED_KEY.exec(entry.key)?.[1] === path) : undefined;
   return own?.kind === "malformed" ? new StoreRefusalError({ ...refused.refusal, remedy: { text:
     `Restore the exact selector content at ${JSON.stringify(reference)} before previewing root selection.` } }, true) : refused;
 }
