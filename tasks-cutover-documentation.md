@@ -268,6 +268,7 @@ _Design decisions:_ The rules every rewrite follows are in `notes-cutover-docume
         - _Amended in:_ 3.R (A1)
         - _Amended in:_ 3.R3 (A5)
         - _Amended in:_ 3.R5 (A12)
+        - _Amended in:_ 3.R6 (A15)
 
     - `[x]` **3.6.b `TECHNICAL-OVERVIEW.md` and the root `README.md`**
         - § Cross-Machine User State names the identity's ref, its projection, `arc save`, and `arc sync`, with handoff
@@ -392,6 +393,19 @@ _Design decisions:_ The rules every rewrite follows are in `notes-cutover-docume
     - `[x]` **3.R5.b The Errand queue**
         - In both copies, work-organization § Entry path says that, in either mode, a reference re-ranked while a start
           runs stays queued.
+        - _Amended in:_ 3.R6 (A15)
+
+### `[ ]` **3.R6 The shipped passages the third fix check found — § 1, § 2**
+
+- _Goal:_ The work-planning strategy scopes draft cleanup to a single spec, and the work-organization strategy says that
+  a queue reference re-ranked after an Errand's start reads the queue stays queued (A15).
+
+    - `[ ]` **3.R6.a Draft cleanup**
+        - In both copies, work-planning § Zombie drafts uses the design transition that removes the draft for a single
+          spec only.
+
+    - `[ ]` **3.R6.b The Errand queue**
+        - In both copies, work-organization § Entry path keeps a reference re-ranked after a start reads the queue.
 
 ## **Phase 4:** The ADR records
 
@@ -531,11 +545,13 @@ table settles which record replaces which clause; the notes' § Closing read add
         - The amendment keeps the pull points that hold, the full-protection Errand runtime pulling before it reads its
           basis; the identity-check, read-only-remote, and Errand-handoff claims are gone, and the notes' entry follows.
         - _Amended in:_ 4.R4 (A13)
+        - _Amended in:_ 4.R5 (A16)
 
     - `[x]` **4.R3.b ADR-042 and ADR-021**
         - Both tie the abandon collision to an entry edited during the start, with no re-ranked reference, and the
           notes' record of an inbox start names the surviving edit.
         - _Amended in:_ 4.R4 (A13)
+        - _Amended in:_ 4.R5 (A16)
 
     - `[x]` **4.R3.c ADR-022**
         - The amendment cites the file at `67904787ca`, whose Principle 1 kept Git-tracked assumptions out of workflow
@@ -549,9 +565,25 @@ table settles which record replaces which clause; the notes' § Closing read add
     - `[x]` **4.R4.a The queue reference**
         - ADR-021's amendment says that, in either mode, a reference re-ranked while a start runs stays queued, and the
           notes' record of an inbox start says the same, citing the entry merge.
+        - _Amended in:_ 4.R5 (A16)
 
     - `[x]` **4.R4.b The notes' fetch entry**
         - The entry names opening an Errand from an inbox entry and promoting one among the pull points.
+        - _Amended in:_ 4.R5 (A16)
+
+### `[ ]` **4.R5 The ADR records the third fix check found — § 3, § 4**
+
+- _Goal:_ ADR-021, ADR-042 and the notes' record of an inbox start say that, in either mode, a queue reference
+  re-ranked after the start reads the queue stays queued, and ADR-035 and the notes' fetch entry name the pull on every
+  Errand open and link (A16).
+
+    - `[ ]` **4.R5.a The queue reference**
+        - ADR-021's amendment, ADR-042 § Operational behavior, and the notes' record of an inbox start keep a reference
+          re-ranked after the start reads the queue, in either mode, citing the entry merge.
+
+    - `[ ]` **4.R5.b The pull on Errand open and link**
+        - ADR-035's amendment and the notes' fetch entry say that opening or linking an Errand pulls, citing
+          `prepareHandlerErrandAdoption`.
 
 ## **Phase 5:** The project's own strategies, the citations, and the saves at landing
 
@@ -710,6 +742,15 @@ text points at exists, and both totals match the recipe.
         - The search runs after the ARC commands that re-project the checkout, with no view switch; it requires an
           effective view of unset, `mine`, or `all`, and a project status with no `warnings` and only this identity's
           units, and another identity's Errands stay an accepted residual.
+        - _Amended in:_ 5.R6 (A17)
+
+### `[ ]` **5.R6 The landing search the third fix check found — § 7, § 8**
+
+- _Goal:_ The landing search requires that the status run before it reports no skipped projection (A17).
+
+    - `[ ]` **5.R6.a The landing search**
+        - A third condition requires that the error output of the status run names no projection skipped or refused for
+          this checkout; a skip is retried once its lock's holder has ended, and a second skip stops for the Owner.
 
 ### `[x]` **5.5 The inventory, the rows, and the citations exhausted** — validate exit criterion at segment scope
 
@@ -728,6 +769,9 @@ text points at exists, and both totals match the recipe.
     - _Amended in:_ 3.R5 (A12)
     - _Amended in:_ 4.R4 (A13)
     - _Amended in:_ 5.R5 (A14)
+    - _Amended in:_ 3.R6 (A15)
+    - _Amended in:_ 4.R5 (A16)
+    - _Amended in:_ 5.R6 (A17)
 
 - _Outcome:_ Both parts of the inventory, run by three readers at `7bbf48f627`, left nine findings that held, corrected
   in task 3.R (A1) and re-checked at `8ad206cecf`, and eleven explained by the recorded reasons. All 56 ADR rows hold
