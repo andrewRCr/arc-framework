@@ -790,6 +790,17 @@ text points at exists, and both totals match the recipe.
         - The third condition requires that the status run's error output carry no projection diagnostic for this
           checkout or a path in it; a run skipped for a held lock is retried once its holder has ended, and a second
           skip or any other diagnostic stops for the Owner.
+        - _Amended in:_ 5.R8 (A20)
+
+### `[ ]` **5.R8 The landing search the fifth fix check found — § 7, § 8**
+
+- _Goal:_ The landing search requires of the last `arc sync` before it what A19 requires of the status run (A20).
+
+    - `[ ]` **5.R8.a The landing search**
+        - The third condition covers the last `arc sync` run's error output as well as the status run's, since that
+          sync's restoration, not the re-projection each command ends with, lays again a record file missing from the
+          checkout; a sync skipped for a held lock is repeated with its checks, then the status run, once the holder has
+          ended.
 
 ### `[x]` **5.5 The inventory, the rows, and the citations exhausted** — validate exit criterion at segment scope
 
@@ -814,6 +825,7 @@ text points at exists, and both totals match the recipe.
     - _Amended in:_ 3.R7 (A18)
     - _Amended in:_ 4.R6 (A18)
     - _Amended in:_ 5.R7 (A19)
+    - _Amended in:_ 5.R8 (A20)
 
 - _Outcome:_ Both parts of the inventory, run by three readers at `7bbf48f627`, left nine findings that held, corrected
   in task 3.R (A1) and re-checked at `8ad206cecf`, and eleven explained by the recorded reasons. All 56 ADR rows hold
