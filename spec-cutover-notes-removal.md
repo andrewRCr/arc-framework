@@ -560,9 +560,13 @@ following from each of the owner's clones that holds them, after the window has 
     - the sync-state ref, `refs/arc/user/<id>/sync-state`;
     - the backups of the notes ref and the sync-state ref made by hand: `refs/arc-backup/notes-pre-retirement`,
       `refs/arc-backup/sync-state-pre-retirement`, and `refs/backup/notes-arc-user-<id>-<date>`;
-    - the notes compaction's backups, `refs/backup/arc-user-<id>-compaction-g<N>-created-…` (`backupRefFor`,
-      `lib/user-sync/compaction.ts`), which only the removed `arc user compact` prunes. The compaction pushes each one
-      to `origin` and writes none locally, so a clone holds one only if it was fetched;
+    - the notes compaction's backups,
+      `refs/backup/arc-user-<id>-compaction-g<generation>-created-<milliseconds>-<process ID>-<counter>`
+      (`backupRefFor`, `lib/user-sync/compaction.ts`), or without the `-created-<milliseconds>` field from the first
+      writer, which did not record the creation time; the identity holds no slash, since the writer turns every slash
+      after `refs/notes/` into a hyphen, and each field after it is a decimal number. Only the removed
+      `arc user compact` prunes them. The compaction pushes each one to `origin` and writes none locally, so a clone
+      holds one only if it was fetched;
     - the temporary refs the notes code leaves when its best-effort cleanup fails:
         - the status inspection's `refs/arc-sync-temp/<id>_…` (`inspectUserSyncRefsDetailed`, `TEMP_SYNC_REF_PREFIX`,
           `commands/user/sync-status.ts`);
@@ -597,17 +601,21 @@ notes-era commit the primary clone keeps. So nothing is expected to be removed r
 when it runs, and a notes-era ref it finds on `origin` goes there too, by the same rule, with the repository owner
 approving that push. A remote listing gives only names and tips, so a ref there is notes-era when its name is one the
 notes code pushed to, for any identity: a notes ref (`refs/notes/arc/user/<id>`, `USER_NOTES_REF` in
-`lib/user-sync/notes-ref.ts`), a compaction backup (`refs/backup/arc-user-<id>-compaction-g…`, `backupRefFor`), or the
-sync-state ref (`syncStateRef`). It is notes-era too when its tip is a notes-era commit: one in a notes-era history the
-owner's clones keep, tested against every one of them since a compaction starts a parentless lineage that no single
-history covers, or the tip of an `origin` ref its name made notes-era, so a ref at a compaction backup's tip is caught
-even when no clone fetched the backup. No other ref on `origin` is notes-era, another tool's notes or backups among
-them: the notes code pushed to no other name, and the sealing guard refuses every notes operation it guards. The step
-keeps the list of notes-era commits it tested against until Success Criterion 10 is checked, since that check runs after
-the local notes-era refs are gone. On 2026-11-17 the primary clone held the old notes ref, still at
-`refs/notes/arc/user/andrew`, the four residue refs, the sync-state ref, and the three hand-made backups, and no
-compaction backup or temporary ref. It also had `arc.notesPush` set to `manual`, 12 checkouts held a `.sync-state.json`,
-and the primary held four notes-load backup files. The step works from the rules above, not from these counts.
+`lib/user-sync/notes-ref.ts`), a compaction backup (a name in one of the two shapes above, not merely one that begins
+the same way), or the sync-state ref (`syncStateRef`). It is notes-era too when its tip is a notes-era commit: one
+reachable in one of the owner's clones from a ref the list above names by name or shape, every one of them and the
+temporary refs among them, since a compaction starts a parentless lineage that no single history covers and a leftover
+temporary ref can be the only one in a clone that still reaches an old lineage; or the tip of an `origin` ref its name
+made notes-era, with its history in any clone that holds it, so a ref at a compaction backup's tip is caught even when
+no clone fetched the backup. No other ref on `origin` is notes-era, another tool's notes or backups among them: the
+notes code pushed to no other name, and the sealing guard refuses every notes operation it guards. The step builds that
+list of notes-era commits before it lists any clone, and tests each clone's refs against it as well as `origin`'s: a
+compaction pushes its backup of the old tip to `origin` alone, so a clone can hold a ref at that tip without the backup.
+It keeps the list until Success Criterion 10 is checked, since that check runs after the local notes-era refs are gone.
+On 2026-11-17 the primary clone held the old notes ref, still at `refs/notes/arc/user/andrew`, the four residue refs,
+the sync-state ref, and the three hand-made backups, and no compaction backup or temporary ref. It also had
+`arc.notesPush` set to `manual`, 12 checkouts held a `.sync-state.json`, and the primary held four notes-load backup
+files. The step works from the rules above, not from these counts.
 
 ### 6. The census
 
