@@ -17,7 +17,7 @@ import type { RefStorePorts, StoreFileAccess, StorePorts } from "./ports.js";
  * @returns Every file operation the store's ports use.
  */
 export function layerStoreFiles(caller?: StoreFileAccess): RefStorePorts["fs"] {
-  return { readFile: (path) => fs.readFile(path, "utf8"), readBytes: (path) => fs.readFile(path), writeBytes: (path, content) => fs.writeFile(path, content),
+  return { readFile: (path) => fs.readFile(path, "utf8"), writeBytes: (path, content) => fs.writeFile(path, content),
     readdir: (path) => fs.readdir(path, { withFileTypes: true }), lstat: fs.lstat, mkdir: fs.mkdir,
     writeFile: atomicWriteFile, exclusiveCreate: atomicCreateFile,
     unlink: fs.unlink, realpath: fs.realpath, rename: fs.rename, removeDirectory: (path) => fs.rm(path, { recursive: true, force: true }),

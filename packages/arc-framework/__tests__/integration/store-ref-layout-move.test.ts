@@ -909,8 +909,7 @@ function answering(answer: Awaited<ReturnType<PromptRenderer["confirm"]>>): Prom
 it("reports a retained copy account once when a terminal accepts the own-state question", async () => {
   const h = await layoutFixture();
   const retained = "refs/arc/work/00000000-0000-4000-8000-0000000000aa", condition = "Retained source cleanup is pending.";
-  const account = { move: "remote", refs: [{ ref: retained, scope: "project", action: "copy" }], refused: [], brokenChains: [],
-    reviewMapping: [], differingNotes: [], notices: [{ condition }] };
+  const account = { move: "remote", refs: [{ ref: retained, scope: "project", action: "copy" }], notices: [{ condition }] };
   const blob = new TextDecoder().decode((await h.a.ports.rawExec(["hash-object", "-w", "--stdin"],
     { input: Buffer.from(JSON.stringify(account)) })).stdout).trim();
   await h.a.exec("git", ["update-ref", "refs/arc/tmp/migrate/copied/report", blob]);

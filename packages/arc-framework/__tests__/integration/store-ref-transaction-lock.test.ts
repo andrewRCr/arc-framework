@@ -6,7 +6,6 @@ import { createRefStore, RecordReferenceSchema } from "../../src/lib/store/index
 import { createRefClock } from "../helpers/store/ref-clock.js";
 import { createRefReadFixture } from "../helpers/store/ref-read.js";
 import { refSyncFixture } from "../helpers/store/ref-sync.js";
-import { importFixture } from "../helpers/store/import-fixture.js";
 import { success, testProvenance } from "../helpers/store/suite-tools.js";
 
 const reference = RecordReferenceSchema.parse({ kind: "personal/document", owner: { type: "person", name: "andrew" }, key: "locked.md" });
@@ -121,36 +120,6 @@ it("preserves an unrelated completed failure with and without a stale packed loc
   success(await store.write(mutation));
   expect(success(await store.read({ reference })).content).toBe("After.\n");
 }, 20_000);
-
-it("reports an import landing lock through its command boundary and retries after repair", async () => {
-  const h = await importFixture("default", { refFormat: "files" });
-  const clock = createRefClock(new Date("2026-01-01T00:00:00Z"), 0), original = h.ports.execInput;
-  const lock = join(h.root, ".git", "refs/arc/project/registry.lock");
-  h.ports.clock = clock.clock;
-  let armed = true;
-  h.ports.execInput = async (args, input, options) => {
-    if (armed && args.includes("update-ref") && /^create refs\/arc\/project\/registry /mu.test(input)) {
-      armed = false;
-      await mkdir(dirname(lock), { recursive: true }); await writeFile(lock, "Retained import lock.\n");
-      const then = new Date(clock.at().getTime() - 300_000);
-      await utimes(lock, then, then);
-    }
-    return original(args.map(arg => arg.replace(/^(reftable\.lockTimeout|core\.filesRefLockTimeout)=5000$/u, "$1=0")), input, options);
-  };
-  expect(await h.migrate()).toMatchObject({ status: "refused", refusal: { code: "store", refusal: {
-    code: "lock-held", class: "recoverable", lock, condition: expect.stringContaining("300000ms"),
-    remedy: { text: expect.stringMatching(/remove.*no Git process/iu) },
-  } } });
-  expect(armed).toBe(false);
-  expect(await readFile(lock, "utf8")).toBe("Retained import lock.\n");
-  expect((await h.git("git", ["for-each-ref", "--format=%(refname)", "refs/arc/work/"])).stdout).toBe("");
-  await rm(lock);
-  expect(await h.migrate()).toMatchObject({ status: "ok" });
-  const args = ["for-each-ref", "--format=%(refname) %(objectname)", "refs/arc/work/"];
-  const local = (await h.git("git", args)).stdout;
-  expect(local).not.toBe("");
-  expect((await h.remote("git", args)).stdout).toBe(local);
-}, 40_000);
 
 it("names a packed-ref deletion lock in the keeper path and retries after repair", async () => {
   const h = await createRefReadFixture("files"), clock = createRefClock(new Date("2026-01-01T00:00:00Z"), 0);

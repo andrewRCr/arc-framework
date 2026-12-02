@@ -79,7 +79,7 @@ export function failedFetchFixture(input: {
     fs: { lstat: async path => {
       if (path === gitDir) return { mtimeMs: 0, isDirectory: () => true } as Awaited<ReturnType<RefStorePorts["fs"]["lstat"]>>;
       throw absent(path);
-    }, readFile: async path => { throw absent(path); }, readBytes: unexpected, writeBytes: unexpected,
+    }, readFile: async path => { throw absent(path); }, writeBytes: unexpected,
     readdir: unexpected, mkdir: unexpected, writeFile: unexpected, exclusiveCreate: unexpected, unlink: unexpected,
     realpath: unexpected, rename: unexpected, removeDirectory: unexpected },
   };

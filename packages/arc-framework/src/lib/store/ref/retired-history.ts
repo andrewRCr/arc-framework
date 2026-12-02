@@ -57,7 +57,7 @@ async function retiredHomeFallback(context: RefBackendContext, reference: Record
   if (namespaces.unavailable.size || namespaces.missing.size) return { status: "refused", refusal: await unavailableRefHistory(context, reference, home.ref, tips) };
   if (!namespaces.corrupt.size && [...trees.values()].every(entries => holdsNoRecord(home, entries.map(({ path }) => path)))) return { status: "refused", refusal: {
     code: "not-found", class: "recoverable", reference, condition: "The ended origin's retained history contains no records.",
-    remedy: { text: "Inspect its lineage for the terminal transition; pre-import records remain in code history." },
+    remedy: { text: "Inspect its lineage for the terminal transition. Look in code history for records from when state was tracked." },
   } };
   const corrupt = [...namespaces.corrupt][0];
   return { status: "refused", refusal: refObjectFault(home.ref,

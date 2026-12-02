@@ -22,5 +22,5 @@ export function remoteCopyReport(planned: ReadonlyMap<string, string>, destinati
     return { ref, ...person ? { scope: "identity" as const, person } : { scope: "project" as const }, action: destination.has(ref) ? "merge" : "copy" };
   });
   for (const ref of destination.keys()) if (!planned.has(ref)) refs.push({ ref, scope: "project", action: "delete" });
-  return { move: "remote", refs, refused: [], brokenChains: [], reviewMapping: [], differingNotes: [], notices };
+  return { move: "remote", refs, notices };
 }

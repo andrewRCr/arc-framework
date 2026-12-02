@@ -174,7 +174,7 @@ function layoutReport(refs: ReadonlyMap<string, string>, prepared?: LayoutBuild,
   if (prepared) for (const ref of prepared.destination.keys()) {
     if (!prepared.planned.has(ref)) rows.push({ ref, ...refScope(ref), action: "delete" });
   }
-  return { move: "layout", refs: rows, refused: [], brokenChains: [], reviewMapping: [], differingNotes: [], notices: prepared?.notices ?? [] };
+  return { move: "layout", refs: rows, notices: prepared?.notices ?? [] };
 }
 
 function refScope(ref: string): { scope: "identity"; person: string } | { scope: "project" } {

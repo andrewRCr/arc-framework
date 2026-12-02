@@ -5,20 +5,15 @@ import { FAMILY_REGISTRY, KIND_REGISTRY } from "./registry.js";
 import type { ConflictRecord } from "./conflict.js";
 import type { RecordReference, RecordVersion } from "./identity.js";
 import type { StoreResult } from "./refusal.js";
-import { KindIdSchema, RecordReferenceSchema, StoredUidSchema } from "./identity.js";
+import { KindIdSchema, StoredUidSchema } from "./identity.js";
 import { RemedySchema, StoreRefusalSchema } from "./refusal.js";
 import type { PullNotice } from "./sync.js";
 
-/** A complete account of the refs and source records a move examined. */
+/** A complete account of the refs a move examined. */
 export const MigrateReportSchema = z.strictObject({
-  move: z.enum(["layout", "remote", "import"]),
+  move: z.enum(["layout", "remote"]),
   refs: z.array(z.strictObject({ ref: z.string().min(1), scope: z.enum(["project", "identity"]),
     person: z.string().min(1).optional(), action: z.enum(["copy", "merge", "create", "delete"]) })),
-  refused: z.array(z.strictObject({ reference: RecordReferenceSchema, rule: z.string().min(1) })),
-  brokenChains: z.array(z.strictObject({ reference: RecordReferenceSchema, condition: z.string().min(1) })),
-  reviewMapping: z.array(z.strictObject({ source: z.string().min(1), outcome: z.enum(["mapped", "left-behind", "in-flight"]),
-    reason: z.string().min(1).optional(), records: z.array(RecordReferenceSchema) })),
-  differingNotes: z.array(z.strictObject({ person: z.string().min(1), path: z.string().min(1), kind: z.enum(["differs", "snapshot-only", "disk-only"]) })),
   notices: z.array(z.strictObject({ condition: z.string().min(1), remedy: RemedySchema.optional() })),
 });
 /** A move's complete build and recovery report. */
@@ -32,9 +27,7 @@ export function migrateNoticeFromPull(notice: PullNotice): MigrateReport["notice
 
 /** Account for two moves one command ran in order, the later one's kind standing for both. */
 export function combineMigrateReports(first: MigrateReport, last: MigrateReport): MigrateReport {
-  return { ...last, refs: [...first.refs, ...last.refs], refused: [...first.refused, ...last.refused],
-    brokenChains: [...first.brokenChains, ...last.brokenChains], reviewMapping: [...first.reviewMapping, ...last.reviewMapping],
-    differingNotes: [...first.differingNotes, ...last.differingNotes], notices: [...first.notices, ...last.notices] };
+  return { ...last, refs: [...first.refs, ...last.refs], notices: [...first.notices, ...last.notices] };
 }
 
 const explained = { condition: z.string().min(1), remedy: RemedySchema };
@@ -45,7 +38,6 @@ export const StoreCommandRefusalSchema = z.discriminatedUnion("code", [
   z.strictObject({ code: z.enum(["unsupported", "request-invalid"]), class: z.literal("terminal"), ...explained, ...finished }),
   z.strictObject({ code: z.enum(["no-state-remote", "role-conflict", "move-incomplete", "move-unfinished",
     "move-record-malformed", "moved", "follow-refused"]), class: z.literal("recoverable"), ...explained, ...finished }),
-  z.strictObject({ code: z.literal("import-refused"), class: z.literal("recoverable"), ...explained, report: MigrateReportSchema }),
   z.strictObject({ code: z.literal("store"), refusal: StoreRefusalSchema, ...finished }),
 ]);
 /** An explicit command's refusal, preserving a store refusal unchanged in its own arm. */
@@ -53,9 +45,9 @@ export type StoreCommandRefusal = z.infer<typeof StoreCommandRefusalSchema>;
 /** Shared success/refusal envelope for the ref-store command entries. */
 export type StoreCommandResult<T> = { status: "ok"; result: T } | { status: "refused"; refusal: StoreCommandRefusal };
 
-/** The hidden migrate command's input, also used by interrupted-move recovery. */
+/** Migration inputs, also used by interrupted-move recovery. */
 export const StoreMigrateInputSchema = z.strictObject({
-  to: z.string().min(1).optional(), trial: z.boolean().optional(), leaveSource: z.boolean().optional(), import: z.boolean().optional(),
+  to: z.string().min(1).optional(), trial: z.boolean().optional(), leaveSource: z.boolean().optional(),
 });
 /** Requested move or no-target reconciliation. */
 export type StoreMigrateInput = z.infer<typeof StoreMigrateInputSchema>;

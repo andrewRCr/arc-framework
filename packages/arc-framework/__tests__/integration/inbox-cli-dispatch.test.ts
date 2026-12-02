@@ -170,18 +170,18 @@ it("mints a text description and links a project capture beside it from register
   expect((await h.exec("git", ["rev-parse", "HEAD"])).stdout).toBe(h.before);
   expect(await readWorktreeMarker(h.cwd)).toMatchObject({ kind: "present", marker: { createdFor: { kind: "errand", slug: "cli-linked" } } });
 }, 30000);
-it.each([false, true])("closes a partial Errand with a pre-import digest marker after ID stamping (edited=%s)", async edited => {
+it.each([false, true])("closes a partial Errand using a marker recorded before ID stamping (edited=%s)", async edited => {
   const h = await lifecycleFixture("partial");
   await addBareRemote(h.cwd); await h.exec("git", ["push", "-u", "origin", "main"]);
-  const beforeImport = "## Errand\n\n### **Concern**\n- _Created:_ `2026-01-01`\n\nOriginal capture\n";
-  const digest = inboxEntrySourceDigest(beforeImport, "Concern");
+  const unstamped = "## Errand\n\n### **Concern**\n- _Created:_ `2026-01-01`\n\nOriginal capture\n";
+  const digest = inboxEntrySourceDigest(unstamped, "Concern");
   const reference = h.h.fixture.reference("personal/inbox");
   const initial = success(await h.h.context.store.read({ reference }));
-  success(await h.h.context.store.write({ action: "put", reference, expected: initial.version, content: beforeImport,
-    provenance: { verb: "import", lifecycleAction: "import" } }));
-  const imported = success(await h.h.context.store.read({ reference }));
+  success(await h.h.context.store.write({ action: "put", reference, expected: initial.version, content: unstamped,
+    provenance: { verb: "seed", lifecycleAction: "seed" } }));
+  const stamped = success(await h.h.context.store.read({ reference }));
   const listed = await listInbox({ list: "personal" }, h.h.context);
-  if (listed.state === "refused" || !listed.entries[0]) throw new Error("Imported capture required");
+  if (listed.state === "refused" || !listed.entries[0]) throw new Error("Stamped capture required");
   expect(await invokeRegistered(h, ["errand", "open", "legacy-partial", "--from-inbox", `personal:${listed.entries[0].id}`, "--json"]))
     .toMatchObject({ result: { outcome: "applied" } });
   const read = await readWorktreeMarker(h.cwd);
@@ -189,8 +189,8 @@ it.each([false, true])("closes a partial Errand with a pre-import digest marker 
   const marker = { ...read.marker, originEntry: "Concern", originEntrySourceDigest: digest };
   delete marker.originEntryVersion;
   await writeWorktreeMarker(h.cwd, marker);
-  if (edited) success(await h.h.context.store.write({ action: "put", reference: imported.reference, expected: imported.version,
-    content: imported.content.replace("Original capture", "Edited capture"), provenance: { verb: "edit", lifecycleAction: "edit" } }));
+  if (edited) success(await h.h.context.store.write({ action: "put", reference: stamped.reference, expected: stamped.version,
+    content: stamped.content.replace("Original capture", "Edited capture"), provenance: { verb: "edit", lifecycleAction: "edit" } }));
   const closed = await invokeRegistered(h, ["errand", "close", "legacy-partial", "--json"]);
   expect(closed, JSON.stringify(closed)).toMatchObject({ result: { outcome: "applied", settlement: { disposition: edited ? "retained" : "removed" } } });
   expect(await listInbox({ list: "personal" }, h.h.context)).toMatchObject({ entries: edited ? [{ raw: expect.stringContaining("Edited capture") }] : [] });

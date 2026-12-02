@@ -38,7 +38,7 @@ function olderGitPorts(rejecting: "exec" | "rawExec"): RefStorePorts {
       if (args[0] === "for-each-ref") return { stdout: new Uint8Array(), stderr: new Uint8Array() };
       throw new Error(`Unexpected Git call: ${args.join(" ")}`);
     },
-    fs: { readFile: async (path) => { throw missing(path); }, readBytes: unexpected, writeBytes: unexpected,
+    fs: { readFile: async (path) => { throw missing(path); }, writeBytes: unexpected,
       readdir: unexpected, lstat: async (path) => {
         if (path === gitDirectory) return { mtimeMs: 0, isDirectory: () => true } as Awaited<ReturnType<RefStorePorts["fs"]["lstat"]>>;
         throw missing(path);

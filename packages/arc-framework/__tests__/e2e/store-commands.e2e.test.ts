@@ -94,7 +94,9 @@ it("lists the store command in ordinary help and its subcommands in its own, wit
   const migrate = await runArcNoTty(["store", "migrate", "--help"], cwd);
   expect(migrate.exitCode).toBe(0);
   expect(migrate.stdout).toContain("--trial");
-  expect(migrate.stdout).not.toContain("--import");
+  const removed = await runArcNoTty(["store", "migrate", "--import"], cwd);
+  expect(removed.exitCode).toBe(1);
+  expect(removed.stderr).toContain("unknown option '--import'");
 });
 
 it("reports a layout move as JSON and refuses --to without a state remote with the designation routes", async () => {
@@ -111,8 +113,7 @@ it("reports a layout move as JSON and refuses --to without a state remote with t
   const migrated = await runArcNoTty(["store", "migrate", "--json"], cwd);
   expect(migrated.exitCode, JSON.stringify(migrated)).toBe(0);
   expect(JSON.parse(migrated.stdout)).toEqual({ status: "ok", result: { move: "layout",
-    refs: [{ ref: "refs/arc/tmp/version", scope: "project", action: "copy" }], refused: [],
-    brokenChains: [], reviewMapping: [], differingNotes: [], notices: [] } });
+    refs: [{ ref: "refs/arc/tmp/version", scope: "project", action: "copy" }], notices: [] } });
   const viewed = await runArcNoTty(["store", "remote", "--json"], cwd);
   expect(JSON.parse(viewed.stdout)).toMatchObject({ status: "ok", result: { layout: "separate" } });
 });

@@ -139,7 +139,8 @@ describe("the tracked-state refusal", () => {
     const present = refusalOf(await store(root).version()).remedy.text;
 
     expect(absent).toMatch(/^This repository does not hold a store/u);
-    expect(absent).toContain("arc store migrate --import");
+    expect(absent).toContain("migrate it by hand");
+    expect(absent).not.toContain("arc store migrate --import");
     expect(present).toMatch(/^This repository holds a store/u);
     expect(present).not.toContain("arc store migrate --import");
     expect(present.slice(present.indexOf("2. Integrate"))).toBe(absent.slice(absent.indexOf("2. Integrate")));
@@ -357,6 +358,86 @@ async function legacyProject(origin: string, publisher: string, refused: string)
   await git(refused, "merge", "--ff-only", "origin/main");
 }
 
+it("migrates a base that still tracks state by following the refusal", async () => {
+  const parent = await mkdtemp(join(tmpdir(), "arc-hand-migration-"));
+  cleanup.push(parent);
+  const { origin, cloneA: base, cloneB: next, cleanup: cleanupClones } = await setupMultiClone({ parent,
+    cloneB: { config: { "arc.identity": IDENTITY, "remote.origin.arc-state": "push" } } });
+  onTestFinished(cleanupClones);
+  await legacyProject(origin, base, next);
+  await put(base, ".arc/user/owner/SESSION-NOTES.md", "personal notes\n");
+  expect(await git(base, "status", "--porcelain")).toBe("");
+
+  const tip = await git(origin, "rev-parse", "refs/heads/main");
+  await git(origin, "update-ref", "refs/heads/refs/heads/main", "refs/heads/main^");
+  await git(base, "update-ref", "refs/remotes/origin/main", "HEAD^");
+  await git(base, "config", "remote.origin.fetch", "+refs/heads/other:refs/remotes/origin/other");
+  const remedy = await refusedStatus(base);
+  expect(remedy).not.toContain("arc store migrate --import");
+  const check = printedScript(remedy, "Check the remote base");
+  const personal = join(parent, "saved personal files").replaceAll("\\", "/");
+  const fill = (command: string) => command.replaceAll("<base>", "main").replaceAll("<personal-path>", personal);
+  const shell = (command: string) => runRecoveryShell(base, `${printedCommand(remedy, "unset ")}\n${fill(command)}`);
+  const migration = remedy.slice(0, remedy.indexOf("1. Pin the tips"));
+  const run = (prefix: string) => shell(printedCommand(migration, prefix));
+  const runPrintedArc = (prefix: string, ...flags: string[]) =>
+    arcOk(base, [...printedCommand(migration, prefix).split(" ").slice(1), ...flags]);
+
+  await git(origin, "update-ref", "-d", "refs/heads/main");
+  await expect(shell(check)).rejects.toMatchObject({ stderr: expect.stringContaining("did not list the exact ref refs/heads/main") });
+  await git(origin, "update-ref", "refs/heads/main", tip);
+  expect((await shell(check)).stdout).toContain(HIDDEN);
+  expect(await git(base, "rev-parse", "FETCH_HEAD")).toBe(tip);
+  expect(await git(base, "rev-parse", "refs/remotes/origin/main")).not.toBe(tip);
+  await git(origin, "update-ref", "-d", "refs/heads/refs/heads/main");
+  await git(base, "config", "remote.origin.fetch", "+refs/heads/*:refs/remotes/origin/*");
+
+  expect(await git(base, "branch", "--show-current")).toBe("main");
+  await run("mv .arc/user ");
+  await run("mv .arc .arc-legacy");
+  await run("git add -A -- .arc .arc-legacy");
+  await run("git commit -m 'Archive");
+  expect(await git(base, "ls-tree", "-r", "--name-only", "HEAD", "--", ".arc", ".arc-legacy/user")).toBe("");
+  expect(await git(base, "show", "HEAD:.arc-legacy/active/hidden.md")).toBe("committed hidden");
+  expect(await readFile(join(personal, "owner/SESSION-NOTES.md"), "utf8")).toBe("personal notes\n");
+
+  await runPrintedArc("arc init", "--yes", "--identity", IDENTITY, "--pm-mode", "none");
+  await arcOk(base, ["status"]);
+  // Keep the fixture's install commit independent of the shipped hook checks.
+  const hooks = join(parent, "empty-hooks");
+  await mkdir(hooks);
+  await git(base, "config", "core.hooksPath", hooks);
+  await run("git add --all");
+  await run("git commit -m 'Install");
+  expect(await git(base, "ls-tree", "-r", "--name-only", "HEAD", "--", ...STATE_ROOTS)).toBe("");
+  await run("git push");
+  await runPrintedArc("arc sync");
+
+  await git(next, "pull", "--ff-only");
+  expect(await git(next, "show", "HEAD:.arc-legacy/active/hidden.md")).toBe("committed hidden");
+  expect(await git(next, "ls-tree", "-r", "--name-only", "HEAD", "--", ...STATE_ROOTS)).toBe("");
+  expect(await git(next, "for-each-ref", REGISTRY)).toBe("");
+  const pulled: PullRecoveryReport = JSON.parse(await arcOk(next, ["status", "--fetch", "--skip-projection", "--json"]));
+  expect(pulled.warnings ?? []).toEqual([]);
+  expect(await git(next, "rev-parse", REGISTRY)).toBe(await git(base, "rev-parse", REGISTRY));
+  expect(await git(next, "for-each-ref", "refs/arc/work/")).toBe("");
+}, RECOVERY_TIMEOUT);
+
+function printedScript(remedy: string, heading: string): string {
+  const script = /^```sh\n([\s\S]+?)^```$/mu.exec(remedy.slice(remedy.indexOf(heading)))?.[1];
+  if (script === undefined) throw new Error(`The refusal did not print the shell commands for ${heading}`);
+  return script;
+}
+
+function runRecoveryShell(cwd: string, source: string, env = process.env) {
+  if (process.platform === "win32") {
+    return execFileAsync("bash", ["-c", 'eval "$ARC_TEST_RECOVERY_SCRIPT"'], {
+      cwd, env: { ...env, ARC_TEST_RECOVERY_SCRIPT: source },
+    });
+  }
+  return execFileAsync("sh", ["-c", source], { cwd, env });
+}
+
 async function publishMigratedBase(publisher: string, kind: "live" | "base", publishStore: boolean) {
   await rename(join(publisher, ".arc"), join(publisher, ".arc-legacy"));
   if (kind === "base") await put(publisher, ".arc-legacy/legacy.md", "common\n".repeat(12) + "base legacy\n");
@@ -500,42 +581,34 @@ async function startRecovery(fixture: RecoveryFixture) {
   const shell = async (cwd: string, script: string) => {
     const clear = printedCommand(remedy, "unset ");
     const source = `${clear}\n${fill(script)}`;
-    if (process.platform === "win32") {
-      return execFileAsync("bash", ["-c", 'eval "$ARC_TEST_RECOVERY_SCRIPT"'], {
-        cwd, env: { ...env, ARC_TEST_RECOVERY_SCRIPT: source },
-      });
-    }
-    return execFileAsync("sh", ["-c", source], { cwd, env });
+    return runRecoveryShell(cwd, source, env);
   };
   const inWorktree = (command: string) => shell(root, `${printedCommand(remedy, "cd ")} && ${command}`);
   const run = (cwd: string, prefix: string) => {
     const command = printedCommand(remedy, prefix);
     return cwd === fixture.path ? inWorktree(command) : shell(cwd, command);
   };
-  const pinScript = () => {
-    const script = /^```sh\n([\s\S]+?)^```$/mu.exec(remedy)?.[1];
-    if (script === undefined) throw new Error("The refusal did not print the pinning commands");
-    return script;
-  };
+  const pinScript = () => printedScript(remedy, "1. Pin the tips");
   const pin = (prelude = "") => shell(root, prelude + pinScript());
+  const checkBase = () => shell(root, printedScript(remedy, "Check the remote base"));
   const runPrintedArc = (prefix: string) => arcOk(fixture.path, fill(printedCommand(remedy, prefix)).split(" ").slice(1));
   async function unchanged(): Promise<void> {
     expect(await checkoutSnapshot(root)).toEqual(before);
     expect(await remoteRefs(origin)).toBe(remote);
     expect(await git(root, "for-each-ref", "refs/arc-window/")).toBe("");
   }
-  return { remedy, pin, pinScript, run, shell, inWorktree, runPrintedArc, unchanged };
+  return { remedy, checkBase, pin, pinScript, run, shell, inWorktree, runPrintedArc, unchanged };
 }
 type Recovery = Awaited<ReturnType<typeof startRecovery>>;
 
 async function integrate(fixture: RecoveryFixture, steps: Recovery) {
   const { root, path } = fixture;
-  const pinned = await steps.pin();
-  const hostAbsent = pinned.stdout.includes("Host branch is absent");
   if (steps.remedy.startsWith("This repository does not hold a store.")) {
-    const baseState = await steps.run(root, "git ls-tree -r --full-tree --name-only refs/heads/<base-tip>");
+    const baseState = await steps.checkBase();
     expect(baseState.stdout.trim()).toBe("");
   }
+  const pinned = await steps.pin();
+  const hostAbsent = pinned.stdout.includes("Host branch is absent");
   await steps.run(root, "git worktree add ");
   await steps.run(path, "git sparse-checkout disable");
   const archive = (await steps.run(path, "git ls-tree -d ")).stdout.trim() !== "";

@@ -108,7 +108,6 @@ describe("completed Git failure lint fixtures", () => {
 const configured = new ESLint({ cwd: packageRoot });
 it.each([
   ["src/lib/store/ref/effective-transport.ts", 2],
-  ["src/lib/store/ref/import/branch-tip.ts", 2],
   ["src/lib/store/ref/example.d.ts", 2],
   ["src/lib/store/in-repo/meta.ts", undefined],
   ["src/lib/git/process-error.ts", undefined],

@@ -80,6 +80,32 @@ const HOLDS_STORE = "This repository holds a store.";
 const FROM_TOP = "Run the Git commands from the repository's top level (`git rev-parse --show-toplevel`). "
   + "First clear case-insensitive pathspecs with `unset GIT_ICASE_PATHSPECS` in your POSIX shell or Git Bash.";
 
+const FETCH_REMOTE_TIP = [
+  "remote_tip() {",
+  '  advertised=$(git ls-remote --exit-code origin "$1") || return "$?"',
+  `  exact=$(printf '%s\\n' "$advertised" | awk -v ref="$1" '$2 == ref {print $1}') || return 1`,
+  '  if [ -z "$exact" ]; then',
+  '    printf "Remote lookup did not list the exact ref %s\\n" "$1" >&2',
+  "    return 1",
+  "  fi",
+  '  printf "%s\\n" "$exact"',
+  "}",
+  "",
+  "fetch_remote_tip() {",
+  '  expected=$(remote_tip "$1") || return "$?"',
+  '  git fetch --no-tags --refmap= origin "$1" || return 1',
+  "  actual=$(git rev-parse --verify FETCH_HEAD) || return 1",
+  '  current=$(remote_tip "$1") || {',
+  '    printf "Could not confirm remote ref %s after the fetch.\\n" "$1" >&2',
+  "    return 1",
+  "  }",
+  '  if [ "$actual" != "$expected" ] || [ "$current" != "$expected" ]; then',
+  '    printf "Remote ref %s moved during fetch. Start again.\\n" "$1" >&2',
+  "    return 1",
+  "  fi",
+  "}",
+].join("\n");
+
 const PIN_TIPS = [
   "1. Pin the tips",
   "Replace <base> with the base branch (usually main), and <branch> with the refused branch. "
@@ -93,28 +119,10 @@ const PIN_TIPS = [
   "host_pin='<host-tip>'",
   "base_pin='<base-tip>'",
   "",
-  "remote_tip() {",
-  '  advertised=$(git ls-remote --exit-code origin "$1") || return "$?"',
-  `  exact=$(printf '%s\\n' "$advertised" | awk -v ref="$1" '$2 == ref {print $1}') || return 1`,
-  '  if [ -z "$exact" ]; then',
-  '    printf "Remote lookup did not list the exact ref %s\\n" "$1" >&2',
-  "    return 1",
-  "  fi",
-  '  printf "%s\\n" "$exact"',
-  "}",
+  FETCH_REMOTE_TIP,
   "",
   "pin_remote_tip() {",
-  '  expected=$(remote_tip "$1") || return "$?"',
-  '  git fetch --no-tags --refmap= origin "$1" || return 1',
-  "  actual=$(git rev-parse --verify FETCH_HEAD) || return 1",
-  '  current=$(remote_tip "$1") || {',
-  '    printf "Could not confirm remote ref %s after the fetch.\\n" "$1" >&2',
-  "    return 1",
-  "  }",
-  '  if [ "$actual" != "$expected" ] || [ "$current" != "$expected" ]; then',
-  '    printf "Remote ref %s moved during fetch. Start again.\\n" "$1" >&2',
-  "    return 1",
-  "  fi",
+  '  fetch_remote_tip "$1" || return "$?"',
   '  git branch -f -- "$2" "$actual" || return 1',
   "}",
   "",
@@ -212,10 +220,29 @@ const FINISH_RECOVERY = [
     + "`git rev-parse refs/heads/<new-branch>`. Retire the refused checkout once you have everything you want from it.",
 ].join("\n");
 
-const CHECK_UNMIGRATED_BASE = "Before integrating, check whether the pinned base branch still tracks ARC state with "
-  + `\`${LIST_STATE} refs/heads/<base-tip> -- ${STATE_PATHS}\`. `
-  + "If the listing still shows state, import it with the build of ARC that wrote it (`arc store migrate --import`), "
-  + "then run the command again. If the listing succeeds and is empty, continue.";
+const CHECK_UNMIGRATED_BASE = [
+  "Check the remote base",
+  "Replace <base> with the base branch (usually main), preserving shell quoting. Run the whole block. "
+    + "Stop if the exact branch cannot be found, its tip changes during the fetch, or any command fails.",
+  "```sh",
+  "base='<base>'",
+  FETCH_REMOTE_TIP,
+  "",
+  'fetch_remote_tip "refs/heads/$base" &&',
+  `  ${LIST_STATE} FETCH_HEAD -- ${STATE_PATHS}`,
+  "```",
+  "If the listing is empty, continue to step 1. If it lists tracked state, migrate it by hand on the base branch first.",
+  "Use a full, clean checkout of <base> at the fetched tip. If .arc/user/ exists, move it with "
+    + '`mv .arc/user "<personal-path>"`, replacing <personal-path> with an unused path outside the repository.',
+  "With .arc-legacy/ absent, run `mv .arc .arc-legacy` and `git add -A -- .arc .arc-legacy`. "
+    + "Commit the move with `git commit -m 'Archive tracked ARC state'` so ARC can open the checkout.",
+  "Install fresh with `arc init`. Stage the install with `git add --all` and "
+    + "commit it with `git commit -m 'Install ARC'`. Carry the wanted state into the store from .arc-legacy/ "
+    + "and the saved personal files.",
+  "Publish the base with `git push` and the store with `arc sync`, which pushes the branch only where "
+    + "arc.pushInterlock is not manual, its default, so the base needs its own push. Then retry the refused command. "
+    + "Other checkouts that still track state can follow the recovery steps below.",
+].join("\n");
 
 /** Build the tracked-state refusal using the repository's local store registry. */
 export async function trackedStateRefusal(exec: GitExec, roots: readonly string[]): Promise<TrackedStateRefusal> {
@@ -223,7 +250,7 @@ export async function trackedStateRefusal(exec: GitExec, roots: readonly string[
   const holdsStore = await storeImportedHere(exec);
   const opening = holdsStore ? HOLDS_STORE
     : "This repository does not hold a store. It may need a pull.";
-  const text = [opening, FROM_TOP, PIN_TIPS, ...(holdsStore ? [] : [CHECK_UNMIGRATED_BASE]),
+  const text = [opening, FROM_TOP, ...(holdsStore ? [] : [CHECK_UNMIGRATED_BASE]), PIN_TIPS,
     INTEGRATE_TIPS, CHECK_RECOVERY, FINISH_RECOVERY].join("\n\n");
   return { code: "tracked-state", class: "recoverable", roots: [...roots],
     condition: `This checkout's HEAD tracks ARC state under ${roots.join(", ")}, which this build of ARC keeps in its `

@@ -3,8 +3,8 @@ import { inboxEntrySourceDigest } from "../user-sync/inbox-writer.js";
 import { maskComments, rejoinEntryList, splitEntryList } from "./concurrency/entries.js";
 import { ENTRY_CONFIGS } from "./kinds/entry-configs.js";
 import { matchInboxEntryTitle } from "./kinds/entry-fields.js";
-/** Qualify the original capture, allowing only an import-added ID to differ.
- * @param expectedDigest - Marker digest selects the unchanged or reconstructed pre-import form.
+/** Qualify the original capture, allowing only the stamped ID to differ.
+ * @param expectedDigest - Marker digest selects the unchanged form or the form before ID stamping.
  */
 export function legacyInboxEntryDigest(content: string, title: string, expectedDigest?: string): string {
   const current = inboxEntrySourceDigest(content, title);

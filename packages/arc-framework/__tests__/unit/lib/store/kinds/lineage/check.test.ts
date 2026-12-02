@@ -42,7 +42,7 @@ it("admits the batch that removes the last held entry", async () => {
 it("admits retirement while the inbound kind declares no grammar", async () => {
   expect(await checkLineageRecord(input())).toEqual([]);
 });
-it("checks a pre-import origin by its current name", async () => {
+it("checks an origin without a stored UID by its current name", async () => {
   expect(await checkLineageRecord(input(held, "abandon", null), grammar)).toMatchObject([{ rule: "lineage.inbound-held" }]);
 });
 it("does not recheck held entries on an existing lineage version", async () => {

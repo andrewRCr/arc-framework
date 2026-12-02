@@ -290,7 +290,6 @@ storeCmd.command("migrate").description("Move stored state or finish a recorded 
   .option("--to <remote-or-url>", "Move state to a remote or backing URL")
   .option("--trial", "Build and report the move without landing it")
   .option("--leave-source", "Finish leaving the recorded source")
-  .addOption(new Option("--import", "Import the current operational state").hideHelp())
   .option("--json", "Emit the move report or refusal as JSON")
   .action(withInteractionContext({ machineReadable: (opts) => opts.json === true },
     async (context, options: import("./commands/store-migrate.js").StoreMigrateOptions) => {
@@ -950,7 +949,7 @@ errand
   .description("Complete an Errand by slug or UID and release its checkout occupancy. With the ref store and partial "
     + "protection (the default), close removes the originating inbox entry only if it matches the recorded version or content digest. "
     + "Full protection moves the entry into the Errand description when opened by ID. With branch-backed state, "
-    + "close removes entries opened by title from the inbox. Import moves a unique title match from the inbox into the Errand description.")
+    + "close removes entries opened by title from the inbox.")
   .option("--confirm-foreign-generation <generation>", "Confirm the exact foreign Errand generation")
   .option("--json", "Emit the producer-validated mutation result")
   .action(withInteractionContext(

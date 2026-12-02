@@ -95,7 +95,7 @@ it.each((["push", "read", "off"] as const).flatMap(answer =>
     const reconciled = await invokeStoreMigrate([], retryPorts);
     expect(reconciled.status, JSON.stringify(reconciled)).toBe(boundary === "migrate-blocked" ? "refused" : "ok");
     const report = reconciled.status === "ok" ? reconciled.result
-      : reconciled.status === "refused" && reconciled.refusal.code !== "import-refused" ? reconciled.refusal.report : undefined;
+      : reconciled.status === "refused" ? reconciled.refusal.report : undefined;
     expect.soft(report?.notices.filter(row => row.condition.includes(advisory.condition))).toEqual([expect.objectContaining({ remedy: advisory.remedy })]);
     expect.soft((await original.exec("git", ["for-each-ref", "--format=%(refname)", pending], { cwd: root })).stdout).toBe("");
     expect.soft((await original.exec("git", [`--git-dir=${h.destinationDirectory}`, "for-each-ref", "--format=%(objectname) %(refname)", "refs/arc/"], { cwd: root })).stdout).toBe(old);
@@ -106,7 +106,7 @@ it.each((["push", "read", "off"] as const).flatMap(answer =>
   const resumed = (await invokeStoreRemote(["backing", answer, "--json"], { cwd: root, ports: retryPorts })).result;
   if (source === "withdrawn") {
     expect(resumed.status, JSON.stringify(resumed)).toBe("refused");
-    if (resumed.status !== "refused" || resumed.refusal.code === "import-refused") throw new Error("Expected ordinary designation refusal");
+    if (resumed.status !== "refused") throw new Error("Expected designation refusal");
     expect.soft(resumed.refusal).toMatchObject({ code: "role-conflict", remedy: { argv: ["arc", "store", "migrate", "--to", current] } });
     const report = MigrateReportSchema.safeParse(resumed.refusal.report);
     expect.soft(report.success, JSON.stringify(resumed)).toBe(true);

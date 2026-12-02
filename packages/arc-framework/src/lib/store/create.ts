@@ -80,12 +80,7 @@ function lazyReadStore(stateOffBranch: boolean, construct: () => Promise<ReadOnl
 /** Run an explicit migration against the ref backend, independently of operational backend selection. */
 export async function runStoreMigrate(ports: RefStorePorts, input: StoreMigrateInput = {}): Promise<StoreMigrateResult> {
   const { runRefBackendMigrate } = await import("./ref/backend.js");
-  if (!input.import || ports.importSource) return runRefBackendMigrate(ports, input);
-  const { createDefaultStorePorts } = await import("./default-ports.js");
-  const { readConfigSettings } = await import("../config/status-reader.js");
-  const sourcePorts = { ...createDefaultStorePorts({ checkoutRoot: ports.checkoutRoot, exec: ports.exec, execInput: ports.execInput }), ...ports };
-  const baseBranch = (await readConfigSettings(ports.checkoutRoot)).settings["branch.base"];
-  return runRefBackendMigrate({ ...ports, importSource: { store: createStore(sourcePorts), ports: sourcePorts, baseBranch } }, input);
+  return runRefBackendMigrate(ports, input);
 }
 
 /** Inspect or set ref-store roles, performing any layout move required by that setting. */

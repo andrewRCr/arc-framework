@@ -6,8 +6,6 @@ import { createRefStore } from "../../src/lib/store/index.js";
 import { isCompletedGitFailure } from "../../src/lib/git/process-error.js";
 import { refSyncFixture } from "../helpers/store/ref-sync.js";
 import { personal, provenance } from "../helpers/store/remote-move.js";
-import { importFixture } from "../helpers/store/import-fixture.js";
-import { ordinaryErrand, seedTransients, transientCommon, transientSourceRef, keptPrefix } from "../helpers/store/import-transients.js";
 import { makeGitProcessError } from "../helpers/git-exec-fake.js";
 import { success } from "../helpers/store/suite-tools.js";
 
@@ -42,42 +40,6 @@ it.each(["default", "separate"] as const)("returns a typed %s failed fetch while
     expect.objectContaining({ remote: h.remoteName, status: "failed", failure: expect.any(Object) }),
   ]) } });
 }, 60_000);
-
-
-it.each(["default", "separate"] as const)("returns a typed %s failed publication acquisition and resumes after repair", async layout => {
-  const h = await importFixture(layout), directory = join(h.root, ".git/arc/store");
-  if (layout === "separate") {
-    await h.git("git", ["init", "--bare", "--ref-format=reftable", "--object-format=sha1", directory]);
-    await h.git("git", [`--git-dir=${directory}`, "config", "remote.backing.url", h.origin]);
-    await h.git("git", [`--git-dir=${directory}`, "config", "remote.backing.arc-state", "push"]);
-  }
-  const head = (await h.git("git", ["rev-parse", "HEAD"])).stdout.trim();
-  const tip = await seedTransients(h, [ordinaryErrand, { ...transientCommon, kind: "groom", slug: "groom-alpha",
-    anchorStub: "alpha", members: ["alpha"], openedBaseHead: head, protection: "partial", branch: null, state: "open", changeRequest: null }]);
-  await h.git("git", ["push", "origin", `${transientSourceRef}:${transientSourceRef}`]);
-  const originalExec = h.ports.exec;
-  let injected = false, nativeFailure: unknown, repair: (() => Promise<void>) | undefined, observed: unknown;
-  h.ports.exec = async (command, args, options) => {
-    if (!injected && args.includes("fetch") && options?.input?.includes("refs/arc/tmp/migrate/import-published/")) {
-      injected = true;
-      const physical = args.find(arg => arg.startsWith("--git-dir="))?.slice("--git-dir=".length) ?? join(h.root, ".git");
-      const path = join(physical, "config"), bytes = await readFile(path);
-      repair = async () => writeFile(path, bytes);
-      await writeFile(path, Buffer.concat([bytes, Buffer.from("\n[unclosed\n")]));
-    }
-    try { return await originalExec(command, args, options); }
-    catch (error) { if (injected && args.includes("fetch")) nativeFailure = error; throw error; }
-  };
-  try { observed = await h.migrate().catch(error => error); }
-  finally { await repair?.(); }
-  expect(injected).toBe(true); expect(isCompletedGitFailure(nativeFailure)).toBe(true);
-  expect((await h.remote("git", ["rev-parse", transientSourceRef])).stdout.trim()).toBe(tip);
-  expect((await h.git("git", ["for-each-ref", "--format=%(objectname)", keptPrefix])).stdout).toContain(tip);
-  expect(await h.migrate()).toMatchObject({ status: "ok" });
-  expect((await h.remote("git", ["for-each-ref", "--format=%(refname)", transientSourceRef])).stdout).toBe("");
-  expect(observed).toMatchObject({ status: "refused", refusal: expect.any(Object) });
-}, 60_000);
-
 
 it.each((["default", "separate"] as const).flatMap(layout => [true, false].map(available => ({ layout, available }))))(
   "uses $layout forwarding advice only with an available failed-fetch observation ($available)", async ({ layout, available }) => {
