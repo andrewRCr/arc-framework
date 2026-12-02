@@ -3520,6 +3520,21 @@
   routed by `project-manager.ARC` from `~/dev/agents/arc-framework/runs/cutover-flip/captures-for-pm.md` entries 39,
   40 and 49.
 
+### `[ ]` **Add a third near-limit `candidate-lineage-settlement.e2e.test.ts` case to Errand `89628c1a`**
+- _Created:_ `2026-12-02`
+- _Id:_ `d3b95c83`
+
+- _Observation:_ "executes the persisted plan idempotently against the durable review records" timed out at its 30 s
+  default on E2E shard 4 of CI run 46055408125 (2026-11-27, over the flip's post-deletion tree); the file took 277 s
+  there against 170, 247 and 210 s in three passing runs.
+
+- _Approach:_ fold into `89628c1a` ("Give `candidate-lineage-settlement.e2e.test.ts` headroom under its 60 s
+  per-case limit on hosted Linux") at its opening, then drop this capture. Until then the next run is its one rerun;
+  the same case failing again returns to the Owner.
+
+- _Captured during:_ `cutover-flip` (Owner, 2026-11-27 1:47 pm CT); routed by `project-manager.ARC` from
+  `~/dev/agents/arc-framework/runs/cutover-flip/captures-for-pm.md` entry 42.
+
 ## Work Unit
 
 ### `[ ]` **Start the right-sizing design from what verification through integration must keep**
