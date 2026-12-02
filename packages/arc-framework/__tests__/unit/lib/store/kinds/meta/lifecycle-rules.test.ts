@@ -149,6 +149,18 @@ describe("archive admission", () => {
     expect(broken?.remedy.text).toContain(`arc errand close ${other}`);
     expect(broken?.remedy.text).toContain("arc archive example");
   });
+  it("names every other holder's repair in a mixed clash, so no step renames the prepared generation", async () => {
+    const cohortUid = "00000000-0000-4000-8000-0000000000bb";
+    const cohort = ruleRecord("cohort/document", "example", cohortUid, "# Cohort: example\n").reference;
+    const candidates = [generation(uid).reference, generation(other).reference, cohort];
+    const lookups: RuleLookups = new Map([["slug:example", { status: "refused", refusal: { code: "ambiguous-match", class: "recoverable", candidates,
+      tie: { liveness: "live", name: "current" }, condition: "The lookup matches more than one record generation.", remedy: { text: "Rename the cohort holder." } } }]]);
+    const [broken] = await checkMetaArchiveInventory(admission([], lookups));
+    expect(broken?.remedy.text).toContain(`arc rename ${other} <new-slug>`);
+    expect(broken?.remedy.text).toContain(`arc rename ${cohortUid} <new-slug>`);
+    expect(broken?.remedy.text).not.toContain(`arc rename ${uid}`);
+    expect(broken?.remedy.text).toContain("arc archive example");
+  });
   it("refuses when the slug selects another generation outright", async () => {
     const lookups: RuleLookups = new Map([["slug:example", { status: "ok", result: { reference: generation(other).reference } }]]);
     expect(await checkMetaArchiveInventory(admission([], lookups))).toMatchObject([{ rule: "meta.archive-inventory",

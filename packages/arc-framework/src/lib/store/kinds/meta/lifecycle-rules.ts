@@ -24,7 +24,7 @@ export async function checkMetaArchiveInventory(input: WriteCheckInput): Promise
   return checkArchiveSlugHolder(input);
 }
 
-/** Refuse once the subject's slug selects anything but the prepared generation; a work-unit clash renames the others. */
+/** Refuse once the subject's slug selects anything but the prepared generation; the repair moves every other holder off it. */
 async function checkArchiveSlugHolder(input: WriteCheckInput): Promise<readonly BrokenRule[]> {
   const { name } = input.reference.owner, uid = holderUid(input.reference), retry = `retry \`arc archive ${name}\``;
   const held = await input.before.lookup({ kind: "slug", slug: name });
@@ -36,10 +36,13 @@ async function checkArchiveSlugHolder(input: WriteCheckInput): Promise<readonly 
   const others = held.refusal.candidates.filter(reference => holderUid(reference) !== uid);
   return [brokenRule("meta.archive-inventory",
     `The slug \`${name}\` now selects more than one live generation, not only \`${uid}\`, the one this archive prepared.`,
-    others.every(reference => reference.kind === "work-item/meta")
-      ? `Keep \`${name}\` on \`${uid}\`: rename ${others.length === 1 ? "the other holder" : "each other holder"} with ${others
-        .map(reference => `\`arc rename ${holderUid(reference) ?? "<uid>"} <new-slug>\``).join(" and ")}, then ${retry}.`
-      : `${held.refusal.remedy.text} Then ${retry}.`)];
+    `Keep \`${name}\` on \`${uid}\`: ${others.map(holderRepair).join(", and ")}; then ${retry}.`)];
+}
+/** The repair that moves one other holder off the slug, never the archive's own generation. */
+function holderRepair(reference: RecordReference): string {
+  const holder = holderUid(reference) ?? "<uid>";
+  return reference.kind === "work-item/record" ? `close the Errand holder with \`arc errand close ${holder}\``
+    : `rename the ${reference.kind === "cohort/document" ? "cohort" : "work-unit"} holder with \`arc rename ${holder} <new-slug>\``;
 }
 function holderUid(reference: RecordReference): string | undefined {
   return reference.owner.type === "person" ? undefined : reference.owner.uid;
