@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished } from "vitest";
 
 import { canonicalDigest } from "../../../../../src/lib/kernel/index.js";
 import { responsePolicyRequestFixture } from "../../../../fixtures/review-response-policy.js";
@@ -281,32 +281,22 @@ it("validates pending Candidate authority from stored outcomes and approved evid
 });
 
 async function storedFrontlineCandidateApproval(boundCandidateId?: `sha256:${string}`) {
-  const { createFrontlineMappingFixture } = await import("../../../../fixtures/review-mapping.js");
+  const { completeNativeFrontlineReview, nativeFrontlineReview } = await import("../../../../fixtures/native-frontline-review.js");
   const { approvedRecord } = await import("../../../../fixtures/review-response-proof.js");
-  const { createReviewHarness } = await import("../../../../helpers/store/review-harness.js");
-  const { lifecycleSuccess } = await import("../../../../helpers/store/lifecycle-harness.js");
-  const { mapReviewRecords } = await import("../../../../../src/lib/store/kinds/review/mapping.js");
-  const candidate = candidateRecord(), projectId = "123e4567-e89b-42d3-a456-426614174099";
-  const h = createReviewHarness();
-  await h.seedProject(projectId);
-  const owner = (await h.seedMeta("example")).reference.owner;
-  if (owner.type !== "work-item" || owner.uid === undefined) throw new Error("Expected work-item generation");
-  const { fixture, input } = await createFrontlineMappingFixture(projectId, "findings",
-    boundCandidateId ?? candidate.attestation.candidateId);
+  const { createNativeReviewApprovalEvidence } = await import("../../../../../src/scripts/review-gate/runtime/native-review-approval.js");
+  const { currentApprovedDispositionNode } = await import("../../../../../src/scripts/review-gate/core/advisory-records.js");
+  const candidate = candidateRecord();
+  const h = await nativeFrontlineReview("findings", boundCandidateId ?? candidate.attestation.candidateId);
+  onTestFinished(h.cleanup);
+  const { fixture, primary: { reference: { owner } }, ports } = h;
+  const outcome = await completeNativeFrontlineReview(h);
   const producer = await fixture.reader.readResult(fixture.admission.operationId);
   const initial = approvedRecord(producer, [{ sourceVerification: "verified", verifiedSeverity: "major", disposition: "fix" }]);
   const original = ApprovedDispositionRecordSchema.parse({ ...initial,
     candidate: { workUnit: "example", candidateId: candidate.attestation.candidateId },
-    deliveryMember: fixture.outcomeRecord.responseBinding?.deliveryMember,
-    approvedDispositionLineage: initial.approvedDispositionLineage.map(node => ({ ...node,
-      fixAuthorization: createFixAuthorization({ dispositionState: node.approvedDisposition, oldTarget: producer.target }) })) });
-  input.workItems = [{ kind: "work-unit", slug: "example", uid: owner.uid, live: true }];
-  input.gate.push({ path: `arc/review-gate/evidence/disposition-${canonicalDigest({ operationId: original.operationId }).slice(7)}.json`,
-    bytes: new TextEncoder().encode(JSON.stringify(original)) });
-  const mapped = mapReviewRecords(input);
-  lifecycleSuccess(await h.store.batch({ writes: mapped.records.map(({ reference, contents }) => ({
-    action: "put", reference, expected: null, content: contents[0]!,
-  })), provenance: { verb: "review", lifecycleAction: "create" } }));
+    deliveryMember: fixture.outcomeRecord.responseBinding?.deliveryMember });
+  await ports.evidence.create(createNativeReviewApprovalEvidence(original, currentApprovedDispositionNode(original),
+    outcome, "2026-10-20T12:02:00Z"));
   return { h, owner, candidate, producer, original };
 }
 
@@ -320,7 +310,7 @@ async function readStoredPendingAuthority(boundCandidateId?: `sha256:${string}`)
     candidate: stored.candidate }) };
 }
 
-it("selects pending authority from an imported frontline command outcome with no run record", async () => {
+it("selects pending authority from a stored frontline command outcome without a run record", async () => {
   const { candidate, producer, original, result } = await readStoredPendingAuthority();
   expect(result).toEqual({ status: "selected", candidateId: candidate.attestation.candidateId,
     operationId: original.operationId, reviewedHead: producer.target.headSha, reviewedTarget: producer.target });

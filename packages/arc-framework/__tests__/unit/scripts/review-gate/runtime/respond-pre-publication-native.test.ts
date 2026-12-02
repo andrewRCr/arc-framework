@@ -1,6 +1,5 @@
-/** Pre-publication response actions select portable producer outcomes for native and imported reviews. */
+/** Pre-publication response actions select portable producer outcomes for a stored local review. */
 import { expect, it, onTestFinished } from "vitest";
-import { createNativeReviewApprovalFixture } from "../../../../fixtures/native-review-approval.js";
 import { storedCandidateApproval } from "../../../../fixtures/review-family-access.js";
 import { candidateFixture } from "../../../../helpers/store/tracked-write-fixture.js";
 import { createReviewCheckout } from "../../../../helpers/store/review-checkout.js";
@@ -23,13 +22,10 @@ import { bindReviewPolicyEvidence } from "../../../../../src/scripts/review-gate
 import { deriveReviewNextPassContext } from "../../../../../src/scripts/review-gate/policy/review-next-pass.js";
 import { scriptRawGitExec } from "../../../../helpers/git-exec-fake.js";
 
-it.each(["native", "imported"] as const)("responds to the %s local outcome named by a pre-publication action", async origin => {
+it("responds to the stored local outcome named by a pre-publication action", async () => {
   const candidate = candidateFixture();
-  const native = origin === "native" ? await createNativeReviewApprovalFixture("local", "fix",
-    { kind: "candidate", candidateId: candidate.attestation.candidateId }) : null;
-  const imported = origin === "imported" ? await storedCandidateApproval(candidate) : null;
-  const harness = native?.h ?? imported!.harness, owner = native?.primary.reference.owner ?? imported!.owner;
-  const producerId = native?.outcome.attemptId ?? imported!.producer.producerId;
+  const { harness, owner, producer } = await storedCandidateApproval(candidate);
+  const producerId = producer.producerId;
   const checkout = await createReviewCheckout(harness);
   onTestFinished(checkout.cleanup);
   const invocation = { cwd: checkout.cwd, exec: checkout.exec, store: harness.store, workItem: owner };
@@ -40,7 +36,7 @@ it.each(["native", "imported"] as const)("responds to the %s local outcome named
   if (outcome === null || outcome.value.local === undefined) throw new Error("Expected portable local facts");
   expect(result.localSourceRef).toBe(outcome.value.local.sourceDigest);
   const record = await context.family.ports.dispositions.readDispositionRecord(producerId);
-  if (origin === "imported") expect(record?.source).toHaveProperty("localSourceRef", outcome.value.local.sourceDigest);
+  expect(record?.source).toHaveProperty("localSourceRef", outcome.value.local.sourceDigest);
   const progress = await readLaneProgress(context.family.ports.inFlight, { lane: "standard",
     repositoryId: result.repositoryId, headSha: result.target.headSha, lineage: result.admission.lineage });
   if (progress.status !== "recorded") throw new Error("Expected the outcome's durable progress");

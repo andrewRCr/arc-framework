@@ -4,7 +4,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { handleReviewPrePublication } from "../../../src/handlers/review.js";
 import { CandidateManagedRecordV1Schema, createCandidateAttestation, createCandidateSubjectSnapshot, createCandidateReviewResponseEvidence } from "../../../src/lib/work-unit/candidate-attestation.js";
-import { PrePublicationReplayInputSchema, replayTokenFromAction, decodePrePublicationReplayV2, encodePrePublicationReplayV2 } from "../../../src/scripts/review-gate/policy/pre-publication-replay.js";
+import { replayTokenFromAction, decodePrePublicationReplayV2, encodePrePublicationReplayV2 } from "../../../src/scripts/review-gate/policy/pre-publication-replay.js";
 import { canonicalDigest, SlugSchema, type CanonicalDigest } from "../../../src/lib/kernel/index.js";
 import type { OwnerIdentity } from "../../../src/lib/store/identity.js";
 import { IntegrationBoundaryLocusV2Schema } from "../../../src/scripts/review-gate/policy/integration-boundary-locus-v2.js";
@@ -34,7 +34,6 @@ import { ReviewOutcomeSchema } from "../../../src/lib/store/kinds/review/outcome
 import { localOutcome } from "../../fixtures/review-outcome.js";
 import { createHostedHandleFixture } from "../../fixtures/hosted-review.js";
 import { reviewDecisionKey } from "../../../src/lib/store/kinds/review/decision/key.js";
-import { mapReviewReplayDecisions } from "../../../src/lib/store/kinds/review/mapping-replay-decisions.js";
 import { prepareNativeReviewTerminus } from "../../../src/scripts/review-gate/runtime/native-terminus-write.js";
 import { buildPrePublicationResumeCommand } from "../../../src/handlers/review-pre-publication-replay.js";
 import { resolveNativeExtraPassJudgment } from "../../../src/scripts/review-gate/runtime/native-extra-pass.js";
@@ -497,24 +496,15 @@ it.each(["ceilingOverride", "additionalPassAuthorization"] as const)("records an
 });
 
 
-it.each([null, "recorded-owner"])("resolves an imported native terminus with author %s through the default readiness path", async author => {
+it.each([null, "recorded-owner"])("resolves a stored headless terminus with author %s through the default readiness path", async author => {
   const h = await fixture(), owner = await h.seedCandidate();
   const snapshot = await readSubmissionBoundaryVersioned(h.cwd, "example", { store: h.store, owner });
   if (snapshot.boundary?.candidateSubjectDigest === null || snapshot.boundary === null) throw new Error("expected Candidate boundary");
   const { candidateId, candidateSubjectDigest } = snapshot.boundary;
-  const token = Buffer.from(JSON.stringify(PrePublicationReplayInputSchema.parse({ candidateId, candidateSubjectDigest,
-    lanes: { standard: { terminus: { mode: "owner-accepted" } } } })), "utf8").toString("base64url");
-  const original = projectCandidateReviewResumeBoundary({ workUnit: "example", candidateId, candidateSubjectDigest,
-    reservation: null, postAttestContinuation: { projectionDisposition: "keep-staged-until-publication", reviewedHead: "a".repeat(40), nextAction: {
-      kind: "continue-pre-publication-review", command: `arc review pre-publication example --resume ${token}`,
-      interactionText: "Resume the retained review judgment." } } });
-  if (original.schemaVersion !== 1) throw new Error("expected original replay boundary");
-  const mapped = mapReviewReplayDecisions(original, () => 2);
-  const imported = mapped.find(value => value.choice.kind === "terminus");
-  if (imported === undefined) throw new Error("expected imported terminus");
-  const decision = author === null ? imported : { ...imported, decidedBy: author };
   const port = createReviewDecisionPort(h.store, owner);
-  const recorded = await port.create(decision);
+  const recorded = await port.create({ schemaVersion: 1,
+    subject: { lineage: { kind: "candidate", candidateId }, headSha: null, subjectDigest: candidateSubjectDigest },
+    lane: "standard", choice: { kind: "terminus" }, decidedBy: author, decidedAt: null, basis: { passCount: 2 } });
   const key = reviewDecisionKey(recorded.value);
   await writeFile(join(h.cwd, ".arc/system/arc-config.yml"), "branch.base: main\nreview.standard_sources: [delegated-agent]\n");
   const result = await h.run(true);

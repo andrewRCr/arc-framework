@@ -1,54 +1,58 @@
-/** Native respond accepts the response source an imported boundary carries, from a checkout naming no work item. */
+/** Native respond accepts the response source a stored boundary carries, from a checkout naming no work item. */
 import { expect, it, onTestFinished } from "vitest";
 import { createReviewHarness } from "../../../../helpers/store/review-harness.js";
 import { createReviewCheckout } from "../../../../helpers/store/review-checkout.js";
-import { lifecycleSuccess } from "../../../../helpers/store/lifecycle-harness.js";
+import { bindNativeReviewPorts } from "../../../../helpers/store/native-review-ports.js";
 import { scriptRawGitExec } from "../../../../helpers/git-exec-fake.js";
-import { createLocalMappingFixture } from "../../../../fixtures/review-mapping.js";
-import { mappingBoundaryFixture } from "../../../../fixtures/review-mapping-boundary.js";
-import { approvedRecord } from "../../../../fixtures/review-response-proof.js";
+import { storedLocalProducer } from "../../../../fixtures/stored-local-producer.js";
+import { boundaryV2Fixture } from "../../../../fixtures/review-boundary.js";
+import { candidateFixture } from "../../../../helpers/store/tracked-write-fixture.js";
 import { withReviewReport } from "../../../../fixtures/review-report-input.js";
-import { mapReviewRecords } from "../../../../../src/lib/store/kinds/review/mapping.js";
+import { RepositoryGitCommonStatePublisher } from "../../../../../src/lib/git-common-state.js";
+import { writeCandidateRecord } from "../../../../../src/lib/store/kinds/review/candidate/access.js";
+import { readSubmissionBoundary, writeSubmissionBoundary } from "../../../../../src/lib/store/kinds/review/integration-boundary/access.js";
+import { bindReviewSourceReference } from "../../../../../src/scripts/review-gate/core/review-source-reference.js";
+import { StoredReviewResultReader } from "../../../../../src/scripts/review-gate/hosts/local/stored-result-reader.js";
+import { encodePrePublicationReplayV2 } from "../../../../../src/scripts/review-gate/policy/pre-publication-replay.js";
 import { IntegrationBoundaryLocusV2Schema } from "../../../../../src/lib/store/kinds/review/integration-boundary/schema.js";
-import { IntegrationBoundaryLocusSchema } from "../../../../../src/scripts/review-gate/policy/integration-boundary-locus.js";
 import { resolveReviewSourceInvocation } from "../../../../../src/scripts/review-gate/runtime/source-invocation.js";
 import { createRespondDependencies } from "../../../../../src/scripts/review-gate/runtime/respond-composition.js";
 import { respondToReviewCommand } from "../../../../../src/scripts/review-gate/runtime/respond-command.js";
 
-it("responds natively to the local source a mapped pre-publication action names", async () => {
+it("responds natively to the local source named by a stored pre-publication action", async () => {
   const projectId = "123e4567-e89b-42d3-a456-426614174099";
   const h = createReviewHarness();
   await h.seedProject(projectId);
+  const candidate = candidateFixture(), { candidateId } = candidate.attestation;
   const primary = await h.seedMeta("example"), owner = primary.reference.owner;
-  if (owner.type !== "work-item" || owner.uid === undefined) throw new Error("Expected work-item generation");
-  const { input: base, boundary } = mappingBoundaryFixture("candidate-fix-pending");
-  const fixture = await createLocalMappingFixture({ repositoryId: projectId,
-    lineage: { kind: "candidate", candidateId: boundary.candidateId }, vehicle: { kind: "work-unit", identity: "example" },
-    imported: { workItems: [{ kind: "work-unit", slug: "example", uid: owner.uid, live: true }],
-      candidates: base.candidates.map(candidate => ({ ...candidate, workItem: owner.uid! })) } });
-  await fixture.conclude();
-  const producer = await fixture.resultReader.readResult(fixture.state.operationId);
-  if (producer.kind !== "attested-local") throw new Error("Expected a local producer");
-  const approval = approvedRecord(producer, [{ sourceVerification: "verified", verifiedSeverity: "major", disposition: "defer" }]);
-  if (approval.source.kind !== "attested-local") throw new Error("Expected a local producer source");
-  const input = fixture.input();
-  input.candidates[0]!.boundary = JSON.stringify(IntegrationBoundaryLocusSchema.parse({ ...boundary,
-    nextAction: { kind: "continue-pre-publication-review", command: "arc review respond -", interactionText: "Respond.",
-      responseOperationId: producer.producerId,
-      responseSource: { kind: "attested-local", receiptRef: approval.source.receiptRef },
-      resumeCommand: `arc review pre-publication example --resume ${Buffer.from("{}").toString("base64url")}` } }));
-  const mapped = mapReviewRecords(input);
-  lifecycleSuccess(await h.store.batch({ writes: mapped.records.map(({ reference, contents }) => ({
-    action: "put", reference, expected: null, content: contents[0]!,
-  })), provenance: { verb: "review", lifecycleAction: "create" } }));
-  const mappedBoundary = IntegrationBoundaryLocusV2Schema.parse(JSON.parse(mapped.records
-    .find(({ reference }) => reference.kind === "review/integration-boundary")!.contents[0]!));
-  if (mappedBoundary.nextAction.kind !== "continue-pre-publication-review"
-    || mappedBoundary.nextAction.responseSource?.kind !== "attested-local") throw new Error("Expected a mapped local response");
-  const source = mappedBoundary.nextAction.responseSource;
   const checkout = await createReviewCheckout(h);
   onTestFinished(checkout.cleanup);
+  const storeOptions = { store: h.store, owner };
+  await writeCandidateRecord(checkout.cwd, "example", candidate, null, storeOptions);
+  const publisher = new RepositoryGitCommonStatePublisher(checkout.exec, checkout.cwd);
+  const ports = bindNativeReviewPorts({ ...storeOptions, publisher, projectId: h.projectId });
+  const fixture = storedLocalProducer({ repositoryId: projectId, publisher, operations: ports.inFlight,
+    lineage: { kind: "candidate", candidateId }, vehicle: { kind: "work-unit", identity: "example" } });
+  const state = await fixture.prepare();
+  await fixture.conclude(state);
+  const producer = await new StoredReviewResultReader({ ...ports, readProjectId: h.projectId }).readResult(state.operationId);
+  if (producer.kind !== "attested-local") throw new Error("Expected a local producer");
+  const candidateSubjectDigest = candidate.subject.subjectDigest;
+  const token = encodePrePublicationReplayV2({ candidateId, candidateSubjectDigest });
+  const receiptRef = bindReviewSourceReference({ kind: "attested-local", repositoryId: projectId, workItem: owner,
+    operationId: producer.producerId, durableRef: producer.receiptRef });
+  const boundary = IntegrationBoundaryLocusV2Schema.parse({ ...boundaryV2Fixture("candidate-fix-pending"),
+    candidateId, candidateSubjectDigest, nextAction: { kind: "continue-pre-publication-review", command: "arc review respond -",
+      interactionText: "Respond.", responseOperationId: producer.producerId, responseSource: { kind: "attested-local", receiptRef },
+      resumeCommand: `arc review pre-publication example --resume ${token}` } });
+  await writeSubmissionBoundary(checkout.cwd, boundary, null, storeOptions);
 
+  const action = (await readSubmissionBoundary(checkout.cwd, "example", storeOptions))?.nextAction;
+  if (action?.kind !== "continue-pre-publication-review" || action.responseSource?.kind !== "attested-local") {
+    throw new Error("Expected a stored local response");
+  }
+  expect(action).toMatchObject({ responseOperationId: producer.producerId, responseSource: { receiptRef } });
+  const source = action.responseSource;
   const selected = await resolveReviewSourceInvocation({ cwd: checkout.cwd, exec: checkout.exec, store: h.store,
     projectId: h.projectId }, source.receiptRef, "attested-local");
   expect(selected.invocation.workItem).toEqual(owner);

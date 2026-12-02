@@ -1,14 +1,10 @@
 /** Portable frontline results retain original approval identities without launch coordinates. */
-import { expect, it } from "vitest";
-import { createFrontlineMappingFixture } from "../../../../../fixtures/review-mapping.js";
+import { expect, it, onTestFinished } from "vitest";
+import { completeNativeFrontlineReview, nativeFrontlineReview } from "../../../../../fixtures/native-frontline-review.js";
 import { approvedRecord } from "../../../../../fixtures/review-response-proof.js";
-import { createReviewHarness } from "../../../../../helpers/store/review-harness.js";
-import { lifecycleSuccess } from "../../../../../helpers/store/lifecycle-harness.js";
-import { canonicalDigest } from "../../../../../../src/lib/kernel/index.js";
-import { mapReviewRecords } from "../../../../../../src/lib/store/kinds/review/mapping.js";
-import { createReviewOutcomePort } from "../../../../../../src/lib/store/kinds/review/outcome/access.js";
-import { createReviewEvidencePort } from "../../../../../../src/lib/store/kinds/review/evidence/access.js";
-import { createReviewResponsePort } from "../../../../../../src/lib/store/kinds/review/evidence-root-selection/responses.js";
+import { createNativeReviewApprovalEvidence, publishNativeReviewApproval } from
+  "../../../../../../src/scripts/review-gate/runtime/native-review-approval.js";
+import { composeReviewDispositionRecord } from "../../../../../../src/lib/store/kinds/review/evidence/composed-record.js";
 import { StoredReviewResultReader } from "../../../../../../src/scripts/review-gate/hosts/local/stored-result-reader.js";
 import { validateApprovedDispositionRecordForResult } from "../../../../../../src/scripts/review-gate/core/review-result-disposition.js";
 import { currentApprovedDispositionNode } from "../../../../../../src/scripts/review-gate/core/advisory-records.js";
@@ -18,24 +14,19 @@ import { createReviewTarget } from "../../../../../../src/scripts/review-gate/co
 import { FrontlineExecutionOutcomeSchema } from "../../../../../../src/scripts/review-gate/policy/frontline-outcome.js";
 
 async function portableFrontline(result: "clean" | "findings" = "findings") {
-  const h = createReviewHarness(), projectId = "123e4567-e89b-42d3-a456-426614174099";
-  await h.seedProject(projectId);
-  const primary = await h.seedMeta("example");
-  if (primary.reference.owner.type !== "work-item" || primary.reference.owner.uid === undefined) throw new Error("Expected work-item generation");
-  const { fixture, input } = await createFrontlineMappingFixture(projectId, result);
+  const h = await nativeFrontlineReview(result);
+  onTestFinished(h.cleanup);
+  const { primary, fixture, ports } = h;
+  const outcome = await completeNativeFrontlineReview(h);
   const original = await fixture.reader.readResult(fixture.admission.operationId);
-  input.workItems = [{ kind: "work-unit", slug: "example", uid: primary.reference.owner.uid, live: true }];
   if (result === "findings") {
     const approved = approvedRecord(original, [{ sourceVerification: "verified", verifiedSeverity: "minor", disposition: "defer" }]);
-    input.gate.push({ path: `arc/review-gate/evidence/disposition-${canonicalDigest({ operationId: original.producerId }).slice(7)}.json`,
-      bytes: new TextEncoder().encode(JSON.stringify(approved)) });
+    const now = () => "2026-10-20T12:02:00Z";
+    const value = createNativeReviewApprovalEvidence(approved, currentApprovedDispositionNode(approved), outcome, now());
+    const record = composeReviewDispositionRecord(outcome, [value], primary.reference.owner);
+    await publishNativeReviewApproval({ ...ports, record, readProjectId: h.projectId, now });
   }
-  const mapped = mapReviewRecords(input);
-  lifecycleSuccess(await h.store.batch({ writes: mapped.records.map(({ reference, contents }) => ({
-    action: "put", reference, expected: null, content: contents[0]!,
-  })), provenance: { verb: "review", lifecycleAction: "create" } }));
-  return { h, primary, fixture, original, outcomes: createReviewOutcomePort(h.store, primary.reference.owner),
-    evidence: createReviewEvidencePort(h.store, primary.reference.owner), responses: createReviewResponsePort(h.store, primary.reference.owner) };
+  return { h, primary, fixture, original, ...ports };
 }
 
 it("reads the original frontline verdict and composed approval from portable facts alone", async () => {
