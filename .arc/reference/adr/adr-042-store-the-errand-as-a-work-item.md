@@ -40,12 +40,11 @@ Source paths in this section are relative to `packages/arc-framework/src/`.
    paragraph's Git-history tracking and item 2's derived lifecycle, and [ADR-012][adr-012] Part 2's commit-footer
    completion record for Errands in this mode.
 3. **Full protection gives held entries a home in the Errand's description.** Starting from an inbox moves the
-   entry into `errand-<slug>.md`, where it lives while the Errand holds it. An entry edited while the start runs also
-   stays in its inbox, as § Operational behavior describes. This replaces [ADR-021][adr-021]'s
-   prohibition on an `errand-*` file and its rule keeping the goal in the inbox until completion. It replaces
-   [ADR-027][adr-027] item 1's absence of durable context and its pause and resume from the branch diff and
-   originating capture, and item 3's records-only ref. ARC projects the description and keeps the machine record
-   in the store.
+   entry into `errand-<slug>.md`, where it lives while the Errand holds it. An entry edited after the start reads it
+   also stays in its inbox, as § Operational behavior describes. This replaces [ADR-021][adr-021]'s prohibition on an
+   `errand-*` file and its rule keeping the goal in the inbox until completion. It replaces [ADR-027][adr-027] item 1's
+   absence of durable context and its pause and resume from the branch diff and originating capture, and item 3's
+   records-only ref. ARC projects the description and keeps the machine record in the store.
 4. **Both modes give each person an ordered Errand queue of inbox references.** A queue member points to an entry by
    inbox and ID. Queuing claims nothing. This replaces [ADR-021][adr-021]'s prohibition on a queue.
 5. **Promotion changes the work-item type in one store write under the same UID.** The write settles the record.

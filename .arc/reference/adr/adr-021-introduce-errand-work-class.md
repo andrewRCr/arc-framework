@@ -256,8 +256,8 @@ qualified inbox entry ID. Both protection modes support an ordered personal queu
 through `arc errand queue set` (`setErrandQueue` in `lib/inbox/queue.ts`). Queuing claims nothing, and in either mode a
 reference re-ranked after the start reads the queue stays queued. On full-protection start from an inbox,
 `prepareErrandAdoption` in `lib/inbox/errand-adoption.ts` prepares the move into `errand-<slug>.md` and drops the
-starter's queue reference when present, in the same batch as opening. An entry edited while the start runs keeps its
-changed version, and abandon names the repair for the resulting ID collision. Abandon returns held entries through
+starter's queue reference when present, in the same batch as opening. An entry edited after the start reads it keeps
+its changed version, and abandon names the repair for the resulting ID collision. Abandon returns held entries through
 `prepareErrandReturn` in `lib/inbox/errand-return.ts`.
 
 Under partial protection the origin stays in the inbox on start or abandon. `completePartialQueueDrop` in
