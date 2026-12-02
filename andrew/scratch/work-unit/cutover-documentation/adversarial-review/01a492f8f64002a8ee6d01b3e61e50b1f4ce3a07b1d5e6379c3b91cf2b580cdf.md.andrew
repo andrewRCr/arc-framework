@@ -1,0 +1,67 @@
+```yaml
+findings:
+  - title: A live citation can still escape the search after both projection checks pass
+    severity: major
+    axis: closure
+    locus: review-inputs/current/notes-cutover-documentation.md § At landing, Publication, lines 1440–1464 and task 5.R8.a
+    evidence: >-
+      In packages/arc-framework/src/lib/store/projection/change-detection.ts, projectionFileStat classifies
+      directories as other. With a usable index, materializeForSync in sync-materialization.ts restores only
+      selected deleted files. shouldRestoreFile and deletedIndexedFile in materialization-selection.ts omit a
+      directory at the expected file path. collectEntries in engine-walk.ts descends into that directory,
+      and planProjectionRefresh in refresh-plan.ts leaves the unchanged, settled record alone.
+      handleStoreProjectStatus in packages/arc-framework/src/handlers/status/views.ts builds its report from
+      stored records. The routed probe replaced a live note's projected file with an empty directory. Sync
+      reported successful state publication, conflict status listed no conflicts or warnings, and project
+      status listed the sole work unit under the current identity with view mine and no warnings. Neither
+      sync nor project status emitted a projection diagnostic. The note was absent from the filesystem search
+      and the citation still existed in both the local and published test stores.
+    rationale: >-
+      The two stderr checks can pass while a record with an unrepointed citation is missing from the searched
+      files, allowing the cohort reminder to be removed.
+      Require positive evidence that each in-scope live record was searched, by checking the file set against
+      the store-backed inventory or searching the stored content directly.
+    fails: Round 5 finding 1 and the landing success criterion requiring every live stored citation of removed or moved check-doc text to be re-pointed.
+
+  - title: The restoration explanation treats every empty Markdown file as deleted
+    severity: minor
+    axis: behavioral grounding
+    locus: review-inputs/current/notes-cutover-documentation.md lines 1441–1445
+    evidence: >-
+      classify and settledVerdict in packages/arc-framework/src/lib/store/projection/read-gate.ts distinguish a
+      recent zero-byte file, which is pending, from a settled zero-byte Markdown file, which is treated as
+      deleted. deletedIndexedFile in materialization-selection.ts requires the no-edit verdict for restoration.
+      The routed probe restored the settled empty file. With a future mtime to keep the file within the settle
+      window, sync published state, emitted the pending-empty diagnostic, and left the file empty with its
+      stored content intact.
+    rationale: >-
+      The new explanation says sync restores an empty file whenever the stored record is unchanged. It should
+      specify settled empty Markdown and account for the editor save that is still pending.
+    fails: No success criterion fails on this case alone because the pending diagnostic stops the landing search.
+
+withstood:
+  - >-
+    A20 handles the original held-lock reproduction. recordProjectionLockSkip in
+    packages/arc-framework/src/lib/store/projection/engine.ts and createProjectionReporter in report.ts exposed
+    the sync skip even though the next project status appeared clean. Repeating sync after releasing the lock
+    restored the unchanged deleted note. The notes give the retry order, task 5.R8 records it, and A20
+    carries it into terminal verification.
+  - >-
+    A21 qualifies the historical A18 row consistently with task outcomes 3.R7 and 4.R6, both shipped strategy
+    pairs, and ADR-021 and ADR-042. prepareErrandAdoption in packages/arc-framework/src/lib/inbox/errand-adoption.ts
+    prepares the inbox move only under full protection, chooseEntries in lib/store/concurrency/entry-merge.ts
+    preserves the edit made after the read, and removePartialOrigin in lib/inbox/partial-origin.ts binds partial
+    close to the version start observed. The tracked tree matches the prior round, so the repair introduces no
+    shipped citation, anchor, pinned assertion change, or Accepted ADR edit.
+
+verdict: The held-lock guard and Errand clarification hold. The landing search can still miss a live citation.
+```
+
+**coverage**
+
+- `review-inputs/round5/spec-cutover-documentation.md` and `review-inputs/current/spec-cutover-documentation.md` — read both in full through the shared text and both sides of every diff hunk.
+- `review-inputs/round5/tasks-cutover-documentation.md` and `review-inputs/current/tasks-cutover-documentation.md` — read both in full the same way, including the Success Criteria.
+- `review-inputs/round5/notes-cutover-documentation.md` and `review-inputs/current/notes-cutover-documentation.md` — read both in full the same way, including the publication procedure and the scheduled saves.
+- Read the account, round five report, orientation briefs, and upstream cutover-documentation draft in full. Read relevant passages from the historical cohort records and the storage-contract, ref-backend, seam-locus, projection-substrate, projection-worktrees, projection-team-scale, and cutover-flip specs. Checked the affected ADR, strategy, workflow, and install-recipe passages, the audience and ADR amendment rules, and the governing amendment and verification passages. The tracked tree matches `c94f52cf1d`.
+- Four probes in `review-probes/fixcheck6/behavior.test.ts` passed through arc-offload (`5ee301c445074b6c8a7c62dc1f30590c`). They used the registered CLI, a real temporary Git checkout, and the repository's reference-store fixture with an in-memory state remote. The initial probe incorrectly expected the settled empty-file restoration to emit no diagnostic. Another 44 focused tests passed across four existing test files (`90fcf24dfddb40a49c00a0c6776c05c2`) after the initial local placement lacked `tsx`.
+- The live planning-store originals, landing checkout, and state remote were unavailable. The probes establish which outcomes the documented checks can admit without asserting that the live checkout has the obstruction.
