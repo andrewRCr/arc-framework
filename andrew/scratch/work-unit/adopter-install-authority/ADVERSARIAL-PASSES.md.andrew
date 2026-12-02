@@ -845,3 +845,104 @@
   `b48938d40f687c756692cfa0199670ed194c88f8e57da9db6ba4308134118dc1` (unchanged).
 - **Next:** a fresh generate-tasks review loop (cap 2) with Loop 3's findings as labeled context — a separate Owner
   ask.
+
+## Loop 4 — generate-tasks, fresh loop after re-entry (`planning-review`, artifact: task list)
+
+- **Independent offer:** recommended at `Heavy` (fresh cap 2); Owner approved (2026-12-02).
+- **Prior findings:** Loop 3's findings, without their settlements, supplied to pass 1 as labeled context
+  (`review-inputs/prior/LOOP3-FINDINGS.md` in the review clone).
+
+### Pass 1 of 2 — 2026-12-02
+
+- **Artifacts:** tasks `15aeaf7315565bc234c7b89b26ccdbec64f1e922e2b0c38feacc4551a931fd2c`; spec
+  `14634a612981e71e118bb656399673962d619727336be614a6abb86081389400`; notes
+  `b48938d40f687c756692cfa0199670ed194c88f8e57da9db6ba4308134118dc1` (as kept; the live copies differ only in the
+  `arc-base` line).
+- **Rubric:** `task-audit` at `full` depth with its `source-grounding` floor, plus executability, over the spec and the
+  finished suite.
+- **Runner:** independent (headless Codex through `codex-run review`, fresh disposable clone at `ad454f95b3`); no
+  author-side session files.
+- **Look files:** prompt `b25664af980aba3f4c9e9c7d633d85aae7fea83505079cde3f290440e0c6ad83`.
+- **Report:** `48f30a3a5a6021a575f672dab5734842e5da095732ab7fcdd84ca30c9efc8836` (`adversarial-review/`); the reviewer's
+  probe outputs and the author's reproductions (`numeric.mjs`, `wrapped-undefined.mjs`) are kept in the run folder.
+- **Settled after fixes:** tasks `0b3b585705a5de34e79f3b510c46084f01616d6902951f0f4f766d17a193f04c`; spec
+  `bf57a048fb153f4121fd5ada4b8ec6020c72b4ce84a34c612f35c269824cfbb6`; notes unchanged.
+- **Findings, accounts, actions** (origin: original artifact):
+    - L4-1 🟠 major (reviewer: critical) — § 5.1's enumerated exceptions miss a token at the start of a line: a name of
+      digits plus the package's `. ` opens a list and exposes a wrapped link the sample render hides in a code block
+      (author probe reproduces; no package token sits at a line start). Name-boundary cause, third look with material
+      findings since the Owner's option A. Owner decision, option A at the cause: § 5.1 states the boundary generally —
+      a name can combine with the package text around its token and change how the Markdown parses, the three
+      placements named as examples, closure under the sample not carried there — with no new refusal (§ 5.1; Task 4.2).
+    - L4-2 🟠 major — a wrapped full reference whose label no definition carries passes every check: the placeholder
+      candidates were only labels the source defines. FIX (local correction): placeholders also for every label written
+      as `][label]` in the output's text (§ 5.3, Testing; Task 4.4 bullet and test).
+    - L4-3 🟠 major — the runtime listing's read-error behavior was unspecified; a partial listing plans removals that
+      `applyChangePlan` deletes, and `listArcFiles` skips unreadable entries and `system/.internal/`. FIX (local
+      correction): the walk fails on any entry it cannot read (§ 2.3, Testing; Task 1.3.c bullet and test).
+    - L4-4 🟡 minor (reviewer: major) — output paths that collide as file and directory, or with the installer's
+      manifest. REJECT: no package file is shaped that way; as Loop 3's F16 and RC7.
+    - L4-5 🟠 major — `framework-sync.test.ts:372` asserts the File Inventory row Task 3.4 removes. FIX (local
+      correction): the inventory's count and row assertions retire together (§ 6.3; Task 2.4.d).
+    - L4-6 🟡 minor (reviewer: major) — `arc join` does not refuse an ambiguous skill claim. REJECT: ambiguity blocks
+      class selection, which join never makes; generation and removal stay correct.
+    - L4-7 🟡 minor (reviewer: major) — the UTF-8 text read could match an edited copy containing invalid bytes. REJECT:
+      that needs a recorded render containing U+FFFD; no package file holds one and every package file is valid UTF-8.
+    - L4-8 🟠 major — § 8.2 said a held Configurable file with a missing baseline refuses the update;
+      `resolveMissingBaselines` recovers it when the new render matches the recorded hash and passes it when the copy
+      equals the new render. FIX (local correction, at the shared cause below): § 8.2 defers to the existing
+      Configurable path; Task 5.3's refusal fixture needs copy, last render, and new render all different (§ 8.2,
+      Testing; Task 5.3 bullet and test).
+    - L4-9 🟠 major — § 8.2 said an entry with no hash is taken over only through a migration; a hashless Configurable
+      entry's clean merge records a hash. FIX (local correction): the sentence names the Scaffolded case and the
+      Configurable merge (§ 8.2, Testing; Task 5.2 test).
+    - L4-10 🟡 minor (reviewer: major) — the config migration makes a Configurable takeover's current side differ from
+      its baseline. REJECT: the only migration is `system/arc-config.yml`'s, Configurable in every manifest ARC has
+      written and in the claims table, and a raise to Framework overwrites without merging.
+- **Shared cause:** L4-8 and L4-9, with Loop 3's R3-6 and R3-7 — § 8.2 restated outcomes of the existing Configurable
+  path instead of deferring to it; fixed at the cause.
+- **Spec-review over the changed footprint:** one correction (the hashless sentence now excludes a conflicted merge);
+  otherwise clean (author).
+- **Trend:** baseline — fresh-loop pass 1: 6 material (verified).
+- **Decisions:** option A for L4-1, 5 fixes, 4 rejects, and fix check round 1 since pass 1 approved (2026-12-02).
+
+#### Fix check, round 1 since pass 1
+
+- **Versions:** tasks `15aeaf7315565bc234c7b89b26ccdbec64f1e922e2b0c38feacc4551a931fd2c` →
+  `0b3b585705a5de34e79f3b510c46084f01616d6902951f0f4f766d17a193f04c`; spec
+  `14634a612981e71e118bb656399673962d619727336be614a6abb86081389400` →
+  `bf57a048fb153f4121fd5ada4b8ec6020c72b4ce84a34c612f35c269824cfbb6`; notes unchanged.
+- **Runner:** independent (headless Codex through `codex-run fix-check`, fresh clone); no session files loaded.
+- **Look files:** prompt `8e8da55e28b1dc174a680d662f53ede3a5027268d9abaa8dd167ebe3e3a78bf4`.
+- **Report:** `2f9b4f8a23451f7c6423651d0ca2324226555b5a4e09b9039b6e35ed45122a4b`; the reviewer's probes and the author's
+  reproduction (`fc1-false-positive.mjs`) are kept in the run folder.
+- **Settled after fixes:** tasks `1ff8917154233f3058b85133beca4f38bc2369c98f5c94ef7d8436e895be49fc`; spec
+  `4b58bfca5199155a245af3844fcdf67f9844747f5fbb38231c5954631def4ee4`; notes unchanged.
+- **Findings, accounts, actions:**
+    - L4-FC1 🟠 major (origin: L4-2 fold) — labels taken from `][label]` text manufacture references: a code-span example
+      `][draft]` makes an unrelated `[draft]` a shortcut reference refused as undefined, and a `^` label's placeholder
+      parses as a footnote and trips the open-block test (author probe reproduces). Shared cause with Loop 3's re-parse
+      chain (P2-3, FC-1, R2-3, R3-1): extending the placeholder pass. REVERSES L4-2's fix (Owner): placeholders return
+      to source-defined labels, and § 5.3 states that a wrapped `[text][label]` whose label the source never defines is
+      plain text to both the parser and the hook and lies outside the check (§ 5.3, Testing; Task 4.4).
+    - L4-FC2 🟠 major (origin: L4-2 fold) — neither success-criteria list named the new case. Resolved by the reversal;
+      no criteria change.
+    - L4-FC3 🟠 major (origin: L4-3 fold) — the walk's refusal had no § 9 remedy and no refuse-then-succeed test, and
+      "`listArcFiles` skips such entries" overstated it (it lists a file whose contents cannot be read). FIX (local
+      correction): "a directory it cannot list or an entry it cannot examine" with the path named (§ 2.3; Task 1.3.c),
+      a § 9 remedy, and an `arc update` refusal test that leaves files and manifest unchanged and completes once
+      readable (Testing; Task 2.4.b). REJECT the part on a package file whose contents fail to read during apply: update
+      already renders templates there today, so this change does not introduce it; no capture.
+- **Spec-review over the changed footprint:** clean (author).
+- **Trend:** fresh-loop pass 1: 6 → 3.
+- **Decisions:** the reversal, the L4-FC3 fix and partial reject, and fix check round 2 since pass 1 approved
+  (2026-12-02).
+
+#### Fix check, round 2 since pass 1
+
+- **Versions:** tasks `0b3b585705a5de34e79f3b510c46084f01616d6902951f0f4f766d17a193f04c` →
+  `1ff8917154233f3058b85133beca4f38bc2369c98f5c94ef7d8436e895be49fc`; spec
+  `bf57a048fb153f4121fd5ada4b8ec6020c72b4ce84a34c612f35c269824cfbb6` →
+  `4b58bfca5199155a245af3844fcdf67f9844747f5fbb38231c5954631def4ee4`; notes unchanged.
+- **Runner:** independent (headless Codex through `codex-run fix-check`, fresh clone); no session files loaded.
+- **Look files:** prompt `450a411f30cf34ca54c892a8bf2ee3fb7f4e2be04c5865c98bfefdad3edf3731`.
