@@ -50,41 +50,11 @@ folder at every segment, with the remedy named.
   remedy named, and decodes to no reference; only the identity root's `.internal/` stays machine-local, in the key check
   and in every reader of the machine-local rule.
 
-    - `MACHINE_LOCAL_PATHS` (`lib/store/registry.ts`) drops `<identity>/*/.internal/**`, and `malformedKeyProblem`
-      (`lib/store/ref/path-admission.ts`) checks every segment of a personal key rather than its first two.
-    - The rule's readers take the narrowed pattern through `isMachineLocalProjectionPath` and `isExcludedProjectionPath`
-      (`lib/store/projection/discovery-exclusions.ts`) with no edit of their own: the projection walk
-      (`walkProjectionRoots`, `engine-walk.ts`), the retirement check (`observeUnprojectedPersonalFiles`,
-      `removal-residual.ts`), the desired paths, the admission check, the laid paths (`laidProjectionPaths`), the
-      explicit edit and save operand inspection (`edit-path.ts`), and the archived-file inspection
-      (`archive-inspection.ts`), which gains no personal case. Only the memory test double's `machineLocalPersonalPath`
-      (`helpers/store/refusals.ts`) needs code: it widens to refuse a `.internal` folder at every segment, as the key
-      check does.
-    - `checkRefKey` attaches one remedy to every `malformedKeyProblem` condition, and `storedKeyProblem`
-      (`lib/store/ref/path-admission.ts`, which `decodeReference` in `codec.ts` calls) returns only a string, so naming
-      the `.internal` remedy needs the problem to say which condition it is; the memory double's text matches it.
-    - The tests that pin the old pattern change with it: `integration/store/projection/engine-walk.test.ts` (its
-      private-root case, `work/.internal/secret.md`, whose probe throws on any `.internal` folder and narrows to the
-      identity root's, so the case can assert the nested folder is walked), `unit/store/projection/removal-residual.test.ts`,
-      `integration/store/projection/materialization.test.ts` (`scratch/.internal/machine.md`), the contract suite's
-      records (`helpers/store/suite-records.ts`), and `unit/lib/store/reference-personal-boundary.test.ts`, which runs
-      on the memory backend.
-    - The existing key cases live in `unit/lib/store/ref-key-admission.test.ts`,
-      `integration/store-ref-key-admission.test.ts`, `unit/lib/store/reference-personal-boundary.test.ts`, and
-      `unit/lib/store/registry.test.ts`.
-    - Build `test-first` (one behavior at a time):
-        - `scratch/a/.internal/x` is refused when written, as `scratch/.internal/x` is, and so is `scratch/a/.internal`,
-          a key whose last segment is `.internal`, as `scratch/.internal` is; the refusal says to keep private files
-          outside the repository, since `.internal/` at the identity root is ARC's.
-        - A stored personal key with a `.internal` segment below its second refuses when read (`checkRefKey`) and
-          decodes to nothing (`storedKeyProblem` through `decodeReference`).
-        - `MACHINE_LOCAL_PATHS` holds `<identity>/.internal/**` and no `<identity>/*/.internal/**`, and the projection
-          stops treating a `.internal` folder in `scratch/` as machine-local (`isMachineLocalProjectionPath`,
-          `lib/store/projection/discovery-exclusions.ts`).
-        - A file placed under `scratch/.internal/` is refused with the remedy named when write-back takes it in, rather
-          than staying local unannounced.
-        - A `.internal` folder below an identity's first-level folder is walked as personal files, and a file in one
-          counts as unindexed when a checkout carrying its ownership marker retires (`observeUnprojectedPersonalFiles`).
+- _Outcome:_ `MACHINE_LOCAL_PATHS` keeps only `<identity>/.internal/**`, and `malformedKeyProblem` refuses a personal
+  key with a `.internal` segment anywhere, the last included, when written, read (`checkRefKey`), or decoded
+  (`storedKeyProblem`), its problem naming its kind so the refusal carries the remedy; the memory double matches. The
+  projection walks a nested `.internal` folder, write-back refuses its files with the remedy and keeps their bytes, and
+  retirement counts them as unindexed. Commit `35fd7b9f53`.
 
 ## **Phase 2:** The one-time cutover machinery
 
