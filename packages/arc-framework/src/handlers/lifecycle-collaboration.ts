@@ -86,12 +86,11 @@ export async function handleHandover(slug: string | undefined, opts: { to?: stri
  * @param executor - Same bound operational store used by the handler.
  * @param baseBranch - Configured base branch.
  * @param slug - Optional explicit work-unit slug.
- * @param opts - Legacy here flag, rejected with a materialize continuation.
  * @returns Nothing.
  */
-export async function handleStoreResume(base: VerbBase, executor: BoundExecutor, baseBranch: string, slug?: string, opts: { here?: boolean } = {}): Promise<void> {
+export async function handleStoreResume(base: VerbBase, executor: BoundExecutor, baseBranch: string, slug?: string): Promise<void> {
   const name = await target(base, executor, slug); if (name === null) return;
-  const result = await runResumePaused(collaborationContext(base, executor, baseBranch), { name, ...opts });
+  const result = await runResumePaused(collaborationContext(base, executor, baseBranch), { name });
   if (result.status === "rejected") { rejected(result); return; }
   p.log.success(`Resumed ${result.name}.`);
 }

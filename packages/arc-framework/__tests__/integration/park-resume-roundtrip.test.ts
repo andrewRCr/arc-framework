@@ -246,7 +246,7 @@ describe("resume a parked work unit against real worktrees", () => {
     expect(await readWorktreeLock(makeGitExec(h.repo), resumeWt)).toBe(PROJECTION_LOCK_REASON);
   });
 
-  it("resume --here in a checkout another tool placed leaves that checkout unlocked", async () => {
+  it("runResume with inPlace: true leaves a checkout placed by another tool unlocked", async () => {
     await seedParkedFixture(h);
     const placed = join(dirname(h.repo), `${basename(h.repo)}.placed`);
     h.spawned.push(placed);
@@ -304,7 +304,7 @@ describe("resume a parked work unit against real worktrees", () => {
     });
     let result;
     try {
-      result = await runHandlerAt(h.repo, () => handleResume(SLUG, {},
+      result = await runHandlerAt(h.repo, () => handleResume(SLUG,
         makeInteractionContext({ noInput: true, yes: "compatibility" })));
     } finally { factory.mockRestore(); }
     const output = result.stdout + result.stderr;
@@ -393,7 +393,7 @@ describe("resume a parked work unit against real worktrees", () => {
     expect(await readFile(notes, "utf8")).toBe("Retained after the failed resume.\n");
   });
 
-  it("round-trip (--here): resume defers the checkout; commit then checkout re-attaches with no orphan", async () => {
+  it("runResume with inPlace: true defers checkout until after the pointer removal can be committed", async () => {
     await seedParkedFixture(h);
 
     const result = await runResume({ executor: executorFor(h), fs: parkResumeFs() }, { name: SLUG, inPlace: true });

@@ -65,7 +65,6 @@ import type {
 import type {
   PromoteOptions,
   StubOptions,
-  ResumeOptions,
   MaterializeOptions,
   ActivateOptions,
   PublishOptions,
@@ -531,11 +530,10 @@ program
 program
   .command("resume [slug]")
   .description("Clear a work unit's pause in the ref store")
-  .option("--here", "Unsupported by the ref store. Use arc materialize <slug> --here to bind this checkout")
   .action(withInteractionContext(
     {},
-    async (context, slug: string | undefined, opts: ResumeOptions) => {
-      await (await import("./handlers/lifecycle.js")).handleResume(slug, opts, context);
+    async (context, slug: string | undefined) => {
+      await (await import("./handlers/lifecycle.js")).handleResume(slug, context);
     },
   ));
 

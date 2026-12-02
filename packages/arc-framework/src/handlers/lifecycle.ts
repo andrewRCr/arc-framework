@@ -320,7 +320,7 @@ export const DemoteCommandInputSchema = z.object({ slug: SlugSchema.optional() }
 
 const OptionalLifecycleTargetSchema = z.object({ slug: SlugSchema.optional() }).strict();
 
-export const ResumeCommandInputSchema = OptionalLifecycleTargetSchema.extend({ here: z.boolean().optional() });
+export const ResumeCommandInputSchema = OptionalLifecycleTargetSchema;
 export const MaterializeCommandInputSchema = OptionalLifecycleTargetSchema.extend({ here: z.boolean().optional() });
 export const DeactivateCommandInputSchema = OptionalLifecycleTargetSchema.extend({});
 export const AbandonCommandInputSchema = OptionalLifecycleTargetSchema.extend({});
@@ -426,7 +426,7 @@ export const lifecycleCommandInputRegistrations = [
   {
     commandPath: "resume",
     schema: ResumeCommandInputSchema,
-    schemaFields: { "operand.slug": "slug", "option.here": "here" },
+    schemaFields: { "operand.slug": "slug" },
   },
   {
     commandPath: "materialize",
@@ -888,12 +888,6 @@ function parkResumeFsSeam(): ParkResumeFs {
   };
 }
 
-/** Options for `arc resume`. */
-export interface ResumeOptions {
-  /** Re-attach in the current worktree instead of spawning a new one. */
-  here?: boolean;
-}
-
 /** Options for `arc materialize`. */
 export interface MaterializeOptions {
   /** Check out the remote-only WU in the current worktree instead of spawning a new one. */
@@ -901,18 +895,17 @@ export interface MaterializeOptions {
 }
 
 /**
- * `arc resume <slug>` — re-attach a parked WU's preserved branch. Spawns a fresh
- * worktree by default; `--here` re-attaches in the current checkout (no spawn).
+ * Clear a work unit's pause in the ref store, or re-attach a parked branch in a
+ * fresh worktree for the in-repo store.
  */
 export async function handleResume(
   slug: string | undefined,
-  opts: ResumeOptions = {},
   context?: InteractionContext,
 ): Promise<void> {
   p.intro("arc resume");
   const input = parseLifecycleCommand(
     ResumeCommandInputSchema,
-    { slug: slug?.trim() || undefined, ...opts },
+    { slug: slug?.trim() || undefined },
     ["resume"],
   );
   if (input === null) return;
@@ -920,10 +913,9 @@ export async function handleResume(
   if (base === null) return;
   const bound = await buildExecutor(base);
   if (usesOffBranchState(bound.executor.store)) {
-    await handleStoreResume(base, bound.executor, bound.settings["branch.base"], input.slug, { here: input.here });
+    await handleStoreResume(base, bound.executor, bound.settings["branch.base"], input.slug);
     return;
   }
-
 
   const target = await resolveVerbTargetOrReport("resume", input.slug, base.cwd, false, base.store);
   if (target === null) return;
@@ -931,29 +923,6 @@ export async function handleResume(
   const { executor, settings } = await buildExecutor(base);
   const composed = await resolveTransformComposition(base, settings);
   const ctx = { executor, fs: parkResumeFsSeam(), composed };
-
-  // In place (`--here`): no fresh worktree, so the spawn config (location
-  // template / repo) isn't needed — the preserved branch is checked out here.
-  if (input.here) {
-    const result = await runResume(ctx, { name: target, inPlace: true });
-    if (result.status === "rejected") {
-      refuse(result.reason);
-      return;
-    }
-    reportOutcome(
-      "Resumed (in place)",
-      [
-        `Work unit: ${target}`,
-        `Meta:      ${result.metaPath}`,
-        ``,
-        `Pointer-record removed (staged, not committed). Commit it on the tracked branch,`,
-        `then continue in this checkout:  git checkout ${result.branch} && `
-          + `arc wu reconcile ${target} --apply --json`,
-      ],
-      result.outcome,
-    );
-    return;
-  }
 
   const primaryWorktreePath = await resolvePrimaryWorktreePath(base.io.exec);
   if (primaryWorktreePath === null) {

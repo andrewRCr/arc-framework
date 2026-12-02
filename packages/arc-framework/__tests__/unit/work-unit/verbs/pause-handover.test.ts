@@ -47,10 +47,9 @@ it("refuses first pause without a reason and refuses a stub with start remedy", 
   await seedMeta("stub", { state: "Planning", currentWorkflow: null }, { kind: "backlog", commitment: "planned" });
   expect(await runPause(context(store), { name: "stub", identity: "andrew", reason: "Wait." })).toMatchObject({ status: "rejected", reason: expect.stringContaining("arc start stub") });
 });
-it("resume clears only the section, repairs malformed structure, and refuses --here", async () => {
+it("resume clears only the section and repairs malformed structure", async () => {
   const { store, seedMeta } = createLifecycleHarness(); const record = await seedMeta("example"); const ctx = context(store);
   expect(await runPause(ctx, { name: "example", identity: "andrew", reason: "Wait." })).toMatchObject({ status: "paused" });
-  expect(await runResumePaused(ctx, { name: "example", here: true })).toMatchObject({ status: "rejected", remedy: { argv: ["arc", "materialize", "example", "--here"] } });
   expect(await runResumePaused(ctx, { name: "example" })).toMatchObject({ status: "resumed" });
   expect(lifecycleSuccess(await store.read({ reference: record.reference })).content).toBe(record.content);
   const stored = [...store.state.records.values()][0]!;

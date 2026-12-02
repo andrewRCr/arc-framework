@@ -73,13 +73,11 @@ function requestedWait(params: PauseParams, previous: MetaPause["waitsOn"]): Met
 
 /** Clear the whole pause without moving state, placement, or checkout.
  * @param ctx - Store invocation context.
- * @param params - Selected work unit and optional legacy here flag.
- * @returns Resumption or the materialize continuation.
+ * @param params - Selected work unit.
+ * @returns Resumption or an actionable refusal.
  */
-export async function runResumePaused(ctx: PauseHandoverContext, params: { name: string; here?: boolean }): Promise<ResumePausedResult> {
+export async function runResumePaused(ctx: PauseHandoverContext, params: { name: string }): Promise<ResumePausedResult> {
   if (ctx.store === undefined || !usesOffBranchState(ctx.store)) return { status: "rejected", code: "unsupported", reason: `arc resume of a paused work unit is unsupported before the storage flip. ${resumeParkedStep(params.name)}` };
-  if (params.here) return { status: "rejected", reason: `arc resume --here is unsupported; use arc materialize ${params.name} --here.`,
-    remedy: { text: "Materialize the work unit into this checkout.", argv: ["arc", "materialize", params.name, "--here"] } };
   const read = await readWorkUnit(ctx.store, params.name);
   if (read.status === "refused") return { status: "rejected", reason: read.refusal.condition, refusal: read.refusal };
   const record = read.result;
