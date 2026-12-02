@@ -101,89 +101,15 @@ _Design decisions:_ `notes-cutover-tracked-state-removal.md` § Removal rules, �
   (`--to`, `--trial`, `--leave-source`, and the reconcile with no target) behave as before, and no remedy names the
   option.
 
-- _Note:_ The transform and its wiring are one task, landing in one commit, since `migrate-layout-build.ts` and
-  `ref/commands.ts` import the transform (`notes-cutover-tracked-state-removal.md` § Removal order).
-
-    - `lib/store/ref/import/`, with `integration/store-ref-import-*.test.ts`,
-      `e2e/store-import-errands.e2e.test.ts`, and the `helpers/store/import-*.ts` helpers.
-    - Code that only the transform still reaches goes with it, found by the sweep for code a deletion leaves without a
-      caller (`notes-cutover-tracked-state-removal.md` § Removal mechanics). If the notes-specific sync was removed
-      first, the notes helpers the transform imports are among what it checks: `mergeCrossWuFromNotes`,
-      `projectManifest`, the notes-ref readers it uses (`notePathToCommit` among them), and `isAllowedFile`,
-      `MAX_FILE_SIZE`, and `isSafeManifestPath` (`lib/git/user-sync.ts`); and so are the notes writers the import's and
-      the window tooling's suites seed notes with, `runUserSave` and `runUserLoad` (`commands/user/save-load.ts`, used
-      by `saveImportPersonal` in `helpers/store/import-fixture.ts`, `store-ref-import-notes.test.ts`, and
-      `store-ref-import-personal-layout.test.ts`, and until task 2.1 by `integration/cutover-window-fixture.test.ts`),
-      with the notes code they reach, when those suites are their last callers (§ 2.7). That code includes the note
-      writer and reader of `UserIOContext` (`writeNote` and `readNote`, `commands/user/types.ts`), which
-      `store-ref-import-notes.test.ts` and `store-ref-import-annotated-commit-loss.test.ts` also write notes through
-      directly (`makeUserIO` in `helpers/integration.ts`). The dormant in-repo backend's `pushInRepo` and `pullInRepo`
-      (`lib/store/in-repo/`) call both writers, and so do the in-repo sync leg (`handlers/sync.ts`),
-      `commands/user/paired-push.ts`, and `commands/user/push-fetch.ts`; the writers and the note ports stay while any
-      production path calls them, found by a fresh caller sweep, and `UserIOContext.readNote` keeps its own coverage in
-      `integration/git-executor.test.ts`. The seal's calls in the two writers
-      go with them, and so do the cases notes removal left that drive those calls, in `store-imported-seal.test.ts`,
-      `unit/sync.test.ts`, and `e2e/user.e2e.test.ts`: they test the writers' own seal, so they do not count as callers
-      (§ 2.8).
-    - Six surviving suites carry import cases among others, and only those cases go:
-      `integration/store-ref-failed-acquisition.test.ts`, `store-ref-persistent-configuration.test.ts` (its import
-      publication recovery case, with its `--import` remedy assertion; the ordinary pull recovery case stays),
-      `store-ref-reader-lifetime.test.ts`, `store-ref-stray-history.test.ts` (the import destination),
-      `store-ref-transaction-lock.test.ts` (the import landing lock), and `store-ref-remote-restart.test.ts` (the
-      `refs/arc/tmp/migrate/import/kept/` ref it plants and asserts kept, in both variants of the cleanup case, which
-      keeps its interrupted-cleanup and later-migration assertions).
-    - What stays: `helpers/store/migrate-command.ts` and `integration/store-ref-migrate-command-line-capacity.test.ts`,
-      which drive `--to`, `--leave-source`, and the reconcile with no target; the store-imported seal with its tests
-      (`store-imported-seal.test.ts`, `errand-store-imported-cli.test.ts`, `unit/lib/store/store-imported.test.ts`),
-      less the writers' seal cases when the writers go; and `readRepositoryIdentity` and
-      `readRepositoryCandidateSupersessionChain` (§ 2.7).
-    - The option, registered hidden (`cli.ts`, `option.import` in `commands/store-input.ts`), the `import` field
-      (`lib/store/commands.ts`), its dispatch and the validation messages that name it
-      (`lib/store/ref/commands.ts`), `runStoreMigrate`'s import-source branch (`lib/store/create.ts`), and the
-      handler's copy of the option and mapping injection in `migratePorts` (`commands/store-migrate.ts`).
-    - The contract parts only the import fills: `MigrateReportSchema`'s `move: "import"`, `reviewMapping`,
-      `differingNotes`, `refused`, and `brokenChains`, which the layout move, the remote copy's report
-      (`remoteCopyReport`, `lib/store/ref/migrate-report.ts`), and the report's fallback write empty and
-      `combineMigrateReports` (`lib/store/commands.ts`) concatenates, all narrowed with the schema;
-      the `import-refused` code and its handling (`commands/store-remote.ts`, `lib/store/ref/commands.ts`); and
-      `RefStorePorts.importSource` and `reviewMapping` with their mapping types (`lib/store/ports.ts`).
-    - The narrowed `MigrateReportSchema` parses no report stored before this change, since the layout move and the
-      fallback wrote the removed fields empty: the move record, the copied report, which `prepareRemoteGathering` keeps
-      until a new owner takes it, and the pending and accounted copy journals, all under `refs/arc/tmp/migrate/`. No
-      reader for the old form is added, under the project's pre-release posture. Before the commit, list the refs under
-      `refs/arc/tmp/migrate/` on each of the owner's clones, in the common code Git directory, where a move's control
-      refs stay (`lib/store/ref/migrate-record.ts`), and in any separate state Git directory, for the import's landing
-      residue; if any is there, the import's kept refs among them, stop for the Owner, since deleting refs is the
-      Owner's call (as in task 5.6).
-    - The two constants `lib/store/ref/migrate-layout-build.ts` imports from the transform, with its exclusion of
-      the import's transient refs.
-    - The remedy that meets a checkout whose base branch still tracks state (`trackedStateRefusal`,
-      `lib/store/selection.ts`) names the hand migration, run on the base branch (move the personal files under
-      `.arc/user/` out of the repository, since moving `.arc/` takes them to a path no ignore rule covers; move `.arc/`
-      to `.arc-legacy/`, the name task 2.1.b's steps look for, and commit the move, since `arc init` meets the same
-      refusal until it is committed; install ARC fresh with `arc init` and commit the install, since `runInit` commits
-      nothing; carry the wanted state across; and publish the base with `git push` and the store with `arc sync`, which
-      pushes the branch only where `arc.pushInterlock` is not `manual`, its default (`decideWorktree`,
-      `handlers/sync.ts`), before the branches of other clones recover onto them), and neither the import nor the build
-      that wrote that state (§ 2.7). Its check of whether the base still tracks state lists the state roots in the
-      base's tip fetched by name (`git ls-tree -r --full-tree --name-only FETCH_HEAD -- <state roots>` after
-      `git fetch origin refs/heads/<base>`), with the `<base>` placeholder, looked up by its exact name and fetched at
-      the listed commit as task 2.1.b's steps pin it, since a clone's fetch settings can leave `origin/<base>` stale or
-      absent and a branch named like a full ref matches the short name. Its case in
-      `integration/store-selection-tracked-state.test.ts` follows the remedy on the base branch, which holds a personal
-      file under `.arc/user/`: the move's commit holds no personal file and moves `.arc/` to `.arc-legacy/`, `arc init`
-      and then `arc status` succeed, the install's commit tracks nothing under the state roots, and after `git push` and
-      `arc sync`, under the default `arc.pushInterlock`, a second clone's checkout of the base holds `.arc-legacy/` and
-      tracks nothing under the state roots, and its pull brings the store's registry, with no work unit.
-    - Help text that names the import: `arc errand close`'s description in `cli.ts` ("Import moves a unique title
-      match from the inbox into the Errand description"). The help summary and `QUICK-REFERENCE`, in both copies,
-      already name no import, and `integration/command-surface-documentation.test.ts`'s check that no shipped example
-      passes `--import` stays.
-    - Tests that assert a removed report or refusal part: `e2e/store-commands.e2e.test.ts`, whose help case shows only
-      that the option is hidden, so its removal is checked by the parser refusing `--import`,
-      `integration/store-ref-layout-move.test.ts`, `unit/lib/store/migrate-notices.test.ts`,
-      `integration/store-ref-follow-copy-handoff.test.ts` (`import-refused`), and the `ref/import/branch-tip.ts` row
-      in `unit/eslint-ref-completed-failure.test.ts`.
+- _Outcome:_ `lib/store/ref/import/` and its 39 suites, the hidden `--import` option, its dispatch and ports
+  (`importSource`, `reviewMapping`, and `fs.readBytes`, which only the transform used), the import-only report fields
+  and `import-refused` code, and the two transform constants in `migrate-layout-build.ts` are gone; migrate's other
+  modes and their suites are unchanged. Notes sync is still registered, so the notes helpers and writers keep their
+  callers and stay, and the review mapping stays for task 2.3. `refs/arc/tmp/migrate/` held no ref in the one clone
+  before the commit. The tracked-state refusal's arm for a base that still tracks state checks the base by its exact
+  name and prints the hand migration, which its case follows to a second clone pulling the registry; that case
+  commits the install with hooks off, since a fresh install fails its own link check until capture `68a0714a` is
+  placed. Commit `5b3c4c3fd6`.
 
 ### `[ ]` **2.3 The review mapping only the import reaches — § 2.7**
 
