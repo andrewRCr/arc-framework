@@ -293,12 +293,12 @@ in `lib/store/ref/fetch.ts`). Session-init pulls when `session.remote_sync` is o
 `lib/session-init/store-user-pull.ts`). Every state push pulls first, so `arc sync` pulls before it publishes
 (`runStateLeg`), and `arc archive` pulls as it publishes the archive (`publishArchive` in
 `lib/work-unit/verbs/archive-store.ts`, `pullPushBasis` in `lib/store/ref/push.ts`). The full-protection Errand runtime
-pulls before it reads its basis (`readBasis` in `lib/errand/store-runtime.ts`), and so do opening an Errand from an
-inbox entry and promoting one (`prepareHandlerErrandAdoption` in `handlers/errand-entry-storage.ts`,
-`promoteStoreErrandAtRuntime` in `lib/errand/promote-store-runtime.ts`); a UID operand resolves against local records
-first, so a UID no pull has brought yet is refused with a pull-and-retry remedy (`resolveSubjectOperand` in
-`lib/store/subject-operand.ts`). `arc init` pulls a designated state remote, `arc join` pulls the joining person's state
-(`pullJoinStore` in `handlers/join.ts`), and a status view asked to fetch pulls first (`pullStoreStatus` in
+pulls before it reads its basis (`readBasis` in `lib/errand/store-runtime.ts`), and so do opening or linking an Errand
+and promoting one (`prepareHandlerErrandAdoption` in `handlers/errand-entry-storage.ts`, `promoteStoreErrandAtRuntime`
+in `lib/errand/promote-store-runtime.ts`); a UID operand resolves against local records first, so a UID no pull has
+brought yet is refused with a pull-and-retry remedy (`resolveSubjectOperand` in `lib/store/subject-operand.ts`).
+`arc init` pulls a designated state remote, `arc join` pulls the joining person's state (`pullJoinStore` in
+`handlers/join.ts`), and a status view asked to fetch pulls first (`pullStoreStatus` in
 `handlers/status/store-locus.ts`). A read that lacks a history's objects pulls once more with that history added
 (`readStateHistory` in `lib/handoff/state-history.ts`, `pullHistoryForRetry` in `lib/store/pull-consumption.ts`); a
 handoff's opening status probe can take that retry (`deriveStoreRestateCandidates` in `lib/handoff/restate-store.ts`),

@@ -254,11 +254,11 @@ Capture a concern with `arc route --to personal --section Errand`, supplying the
 launches through `runErrandOpenHandler` in `handlers/errand.ts`. To start from a capture, pass `--from-inbox` with the
 qualified inbox entry ID. Both protection modes support an ordered personal queue of inbox and entry ID references
 through `arc errand queue set` (`setErrandQueue` in `lib/inbox/queue.ts`). Queuing claims nothing, and in either mode a
-reference re-ranked while a start runs stays queued. On full-protection start from an inbox, `prepareErrandAdoption` in
-`lib/inbox/errand-adoption.ts` prepares the move into `errand-<slug>.md` and drops the starter's queue reference when
-present, in the same batch as opening. An entry edited while the start runs keeps its changed version, and abandon names
-the repair for the resulting ID collision. Abandon returns held entries through `prepareErrandReturn` in
-`lib/inbox/errand-return.ts`.
+reference re-ranked after the start reads the queue stays queued. On full-protection start from an inbox,
+`prepareErrandAdoption` in `lib/inbox/errand-adoption.ts` prepares the move into `errand-<slug>.md` and drops the
+starter's queue reference when present, in the same batch as opening. An entry edited while the start runs keeps its
+changed version, and abandon names the repair for the resulting ID collision. Abandon returns held entries through
+`prepareErrandReturn` in `lib/inbox/errand-return.ts`.
 
 Under partial protection the origin stays in the inbox on start or abandon. `completePartialQueueDrop` in
 `handlers/errand-entry-storage.ts` drops the starter's queue reference after opening. Close removes the version

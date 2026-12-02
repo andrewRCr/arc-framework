@@ -67,16 +67,17 @@ The work classes, [ADR-037][adr-037]'s record test for choosing between them, an
 
 ### Operational behavior
 
-- **Start from an inbox.** `prepareErrandAdoption` in `lib/inbox/errand-adoption.ts` prepares removal of the
-  starter's own queue reference to the named entry when present. In full protection, one batch opens the stored
-  Errand, moves the entry into its description, and drops the reference, removing both at the versions start read.
-  When the entry changed meanwhile, the inbox's entry merge keeps the changed version
-  (`chooseEntries` in `lib/store/concurrency/entry-merge.ts`): the Errand holds the version start read, and abandon
-  refuses the resulting ID collision with the `arc route` repair it names. In partial protection, the entry stays in
-  the inbox and `completePartialQueueDrop` in `handlers/errand-entry-storage.ts` writes the queue change after the
-  Errand opens. If that write is refused, start reports an error with the Errand open and the reference still
-  queued. `setErrandQueue` and `listErrandQueue` in `lib/inbox/queue.ts` replace the whole queue and list it in
-  rank order, respectively.
+- **Start from an inbox.** `prepareErrandAdoption` in `lib/inbox/errand-adoption.ts` reads the queue and prepares
+  removal of the starter's own queue reference to the named entry when present, at the version it read. The queue
+  merges as an entry list (`chooseEntries` in `lib/store/concurrency/entry-merge.ts`), so in either mode a reference
+  re-ranked after start reads the queue stays queued. In full protection, one batch opens the stored Errand, moves the
+  entry into its description, and drops the reference, removing both at the versions start read. When the entry
+  changed meanwhile, the inbox's entry merge keeps the changed version: the Errand holds the version start read, and
+  abandon refuses the resulting ID collision with the `arc route` repair it names. In partial protection, the entry
+  stays in the inbox and `completePartialQueueDrop` in `handlers/errand-entry-storage.ts` writes the queue change after
+  the Errand opens. If that write is refused, start reports an error with the Errand open and the reference still
+  queued. `setErrandQueue` and `listErrandQueue` in `lib/inbox/queue.ts` replace the whole queue and list it in rank
+  order, respectively.
 - **Close or abandon under full protection.** `prepareMutation` in `lib/errand/store-runtime.ts` places both records at
   `completed`, which includes them in the quarterly archive. A close proves either a merged pull request or an unchanged
   base. `resolveCloseChangeRequest` in `lib/errand/close-runtime.ts` uses pull-request proof for an Errand awaiting
