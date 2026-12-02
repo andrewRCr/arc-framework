@@ -88,8 +88,8 @@ const RenameMoveReplaySchema = z.strictObject({
 });
 const RenameMoveResidueSchema = z.strictObject({
   oldSlug: z.string(), newSlug: z.string(), branch: z.string().nullable(), head: z.string(), from: z.string(), to: z.string(),
-  remedy: RenameMoveCommandSchema,
-  actions: z.tuple([RenameMoveCommandSchema, RenameMoveReplaySchema]),
+  remedy: z.union([RenameMoveCommandSchema, RenameMoveReplaySchema]),
+  actions: z.union([z.tuple([RenameMoveCommandSchema, RenameMoveReplaySchema]), z.tuple([RenameMoveReplaySchema])]),
 });
 
 /** Complete cleanup advisory with exact-evidence authorization constraints. */

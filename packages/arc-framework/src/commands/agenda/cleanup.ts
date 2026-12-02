@@ -26,7 +26,7 @@ function currentHuskSurface(input: AgendaCompileInput): OrientationSurface | nul
   if (!slot?.ok || slot.value === null) return null;
   const { subject, branch, stamp, worktreePath } = slot.value;
   if (stamp.kind === "manual-only") return { id: "husk", steps: [{ type: "render", surface: "husk",
-    text: `**Husk:** ${stamp.reason}. ${manualHuskCleanup(worktreePath)}` }] };
+    text: `**Husk:** ${stamp.reason}. ${manualHuskCleanup(worktreePath, saveCommand(input))}` }] };
   const argv = ["arc", "teardown", subject.uid ?? subject.name, "--husk", worktreePath];
   const command = `${workUnitTeardownAction(subject.uid ?? subject.name).text} --husk ${quoteShellArgument(worktreePath)}`;
   const authorization = stamp.authorization;
@@ -72,7 +72,8 @@ function retirementSurface(input: AgendaCompileInput): OrientationSurface | null
   const choices: OfferChoice[] = [];
   for (const report of reports) {
     if (report.status === "blocked") {
-      lines.push(`- \`${report.subject.slug}\` (\`${report.subject.branch}\`) — ${report.reason}; surfaced without an action`);
+      const repair = report.repair === undefined ? "" : `: ${report.repair}`;
+      lines.push(`- \`${report.subject.slug}\` (\`${report.subject.branch}\`) — ${report.reason}${repair}; surfaced without an action`);
       continue;
     }
     const { subject, successorReadiness } = report.lifecycle;
@@ -99,7 +100,9 @@ function renameMovesSurface(input: AgendaCompileInput): OrientationSurface | nul
   const choices: OfferChoice[] = [];
   for (const move of moves) {
     lines.push(`- \`${move.from}\` → \`${move.to}\`; ${move.remedy.text}`);
-    if (checkout !== null && checkout !== move.from) {
+    if (move.actions.length === 1) {
+      choices.push(cleanupActionChoice(input, move.remedy.text, [{ ...move.actions[0], checkout: move.to }]));
+    } else if (checkout !== null && checkout !== move.from) {
       const [gitMove, replay] = move.actions;
       choices.push(cleanupActionChoice(input, move.remedy.text, [
         { ...gitMove, checkout }, { ...replay, checkout: move.to },
@@ -124,7 +127,7 @@ function staleWorktreeSurface(input: AgendaCompileInput): OrientationSurface | n
   const lines = [`**Stale worktrees:** ${reports.length} shipped worktree(s) or stamped husk(s) linger:`];
   const choices: OfferChoice[] = [];
   for (const report of reports) {
-    lines.push(worktreeReportLine(report));
+    lines.push(worktreeReportLine(report, false, saveCommand(input)));
     choices.push(...worktreeCommands(report, false).map(action => cleanupChoice(input, action)));
   }
   return cleanupSurface("stale-worktrees", lines.join("\n"), choices);
@@ -141,20 +144,26 @@ function worktreeCommands(report: WorktreeReport, linked: boolean): PublishedCom
   return worktreeRemedies(report).flatMap(action => action.argv === undefined ? [] : [{ ...action, argv: action.argv }]);
 }
 
-function worktreeReportLine(report: WorktreeReport, linked = false): string {
-  const remedies = worktreeRemedies(report).map(action => `\`${action.text}\``).join("; ");
+function worktreeReportLine(report: WorktreeReport, linked: boolean, save: string): string {
+  const remedies = worktreeRemedies(report).map(action => report.decision.action === "external" && action.checkout !== undefined
+    ? `\`${action.text}\` in \`${action.checkout}\`` : `\`${action.text}\``).join("; ");
   const label = linked ? `\`${report.worktreePath}\` — ${worktreeLabel(report)}` : worktreeLabel(report);
   const manual = report.kind === "husk" && (report.stamp.kind === "manual-only" || report.decision.action === "outside"
     || report.subject.kind === "errand" || (linked && report.subject.kind === "branch"));
   return `- ${label} — ${worktreeDisposition(report, linked)}${remedies === "" ? "" : `; ${remedies}`}`
-    + (manual ? `; ${manualHuskCleanup(report.worktreePath)}` : "");
+    + (manual ? `; ${manualHuskCleanup(report.worktreePath, save)}` : "");
 }
 
-function manualHuskCleanup(worktreePath: string): string {
+function manualHuskCleanup(worktreePath: string, save: string): string {
   const path = quoteShellArgument(worktreePath);
-  return "Inspect this husk before making a manual decision to remove it. Before manual cleanup, run `arc user save`"
-    + " in the husk, then from the primary checkout have its lock's owner run "
+  return `Inspect this husk before making a manual decision to remove it. Before manual cleanup, run \`${save}\``
+    + " in the husk and continue only once it succeeds, then from the primary checkout have its lock's owner run "
     + `\`git worktree unlock ${path}\` if locked, followed by \`git worktree remove ${path}\`.`;
+}
+
+/** The personal-state save the active backend accepts; the retired notes command refuses once state lives in the store. */
+function saveCommand(input: AgendaCompileInput): string {
+  return input.entry.store?.capabilities.stateOffBranch === true ? "arc save" : "arc user save";
 }
 
 function worktreeLabel(report: WorktreeReport): string {
@@ -182,7 +191,9 @@ function worktreeDisposition(report: WorktreeReport, linked: boolean): string {
   switch (decision.action) {
     case "removable": return removableWorktreeDisposition(report, linked);
     case "blocked": return `${blockedReasonText(decision.reason, report.kind === "husk")}; surfaced, not removed`;
-    case "external": return "externally-managed (no ARC marker); remove manually if desired";
+    case "external": return report.kind !== "husk" && (report.actions?.length ?? 0) > 0
+      ? "ARC-marked with no cleanup driver here; release it from its own checkout rather than removing it"
+      : "externally-managed (no ARC marker); remove manually if desired";
     case "outside": return "untrusted terminal evidence; surfaced for manual-only cleanup";
   }
 }
@@ -202,10 +213,19 @@ function missingFoldersSurface(input: AgendaCompileInput): OrientationSurface | 
 
 function orphanBranchesSurface(input: AgendaCompileInput): OrientationSurface | null {
   const slot = input.envelope.orphanBranchSweep;
-  if (!enteringCheckout(input)?.primary || !slot?.ok || slot.value.orphans.length === 0) return null;
-  const reports = slot.value.orphans;
-  return cleanupSurface("branch-orphans", [`**Branch orphans:** ${reports.length} stale local branch(es) with a deleted upstream linger:`,
-    ...reports.map(orphanReportLine)].join("\n"), reports.flatMap(report => orphanCommands(report).map(action => cleanupChoice(input, action))));
+  if (!enteringCheckout(input)?.primary || !slot?.ok) return null;
+  const reports = slot.value.orphans, warnings = orphanSweepWarnings(input);
+  if (reports.length === 0 && warnings.length === 0) return null;
+  const heading = reports.length > 0 ? `**Branch orphans:** ${reports.length} stale local branch(es) with a deleted upstream linger:`
+    : "**Branch orphans:** the sweep could not finish, so stale branches may be unlisted:";
+  return cleanupSurface("branch-orphans", [heading, ...reports.map(orphanReportLine), ...warnings].join("\n"),
+    reports.flatMap(report => orphanCommands(report).map(action => cleanupChoice(input, action))));
+}
+
+/** A completed orphan sweep's warnings, which name a repair even when no orphan row is listed. */
+function orphanSweepWarnings(input: AgendaCompileInput): string[] {
+  const slot = input.envelope.orphanBranchSweep;
+  return slot?.ok ? (slot.value.warnings ?? []).map(warning => `- Orphan sweep warning: ${warning}`) : [];
 }
 
 function orphanRemedies(report: OrphanBranchReport): readonly { text: string; argv?: readonly string[]; checkout?: string }[] {
@@ -240,10 +260,12 @@ function linkedResiduesSurface(input: AgendaCompileInput): OrientationSurface | 
   const sweep = input.envelope.sweep, orphanSweep = input.envelope.orphanBranchSweep;
   const reports = sweep?.ok ? sweep.value.worktrees : [];
   const orphans = orphanSweep?.ok ? orphanSweep.value.orphans : [];
-  const count = reports.length + orphans.length;
-  if (count === 0) return null;
-  const lines = [`**Cleanup residues:** ${count} sibling husk(s) or orphan ref(s) linger:`,
-    ...reports.map(report => worktreeReportLine(report, true)), ...orphans.map(orphanReportLine)];
+  const count = reports.length + orphans.length, warnings = orphanSweepWarnings(input);
+  if (count === 0 && warnings.length === 0) return null;
+  const heading = count > 0 ? `**Cleanup residues:** ${count} sibling husk(s) or orphan ref(s) linger:`
+    : "**Cleanup residues:** the orphan-branch sweep could not finish, so orphan refs may be unlisted:";
+  const save = saveCommand(input);
+  const lines = [heading, ...reports.map(report => worktreeReportLine(report, true, save)), ...orphans.map(orphanReportLine), ...warnings];
   const commands = [...reports.flatMap(report => worktreeCommands(report, true)), ...orphans.flatMap(orphanCommands)];
   return cleanupSurface("cleanup-residues", lines.join("\n"), commands.map(action => cleanupChoice(input, action)));
 }

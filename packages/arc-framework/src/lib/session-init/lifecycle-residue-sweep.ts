@@ -43,7 +43,8 @@ export interface RenameMoveRemedy {
   text: string;
 }
 
-interface RenameMoveReplay {
+/** The settlement that records a completed checkout move. */
+export interface RenameMoveReplay {
   argv: readonly ["arc", "rename", string, string] | readonly ["arc", "rename", string, string, "--settle-move", CanonicalDigest];
   text: string;
 }
@@ -56,8 +57,9 @@ export interface RenameMoveResidue {
   head: string;
   from: string;
   to: string;
-  remedy: RenameMoveRemedy;
-  actions: [RenameMoveRemedy, RenameMoveReplay];
+  /** The Git move then the settlement, or only the settlement once the checkout already moved. */
+  remedy: RenameMoveRemedy | RenameMoveReplay;
+  actions: [RenameMoveRemedy, RenameMoveReplay] | [RenameMoveReplay];
 }
 
 /** Ordinary CLI action offered for one structurally proven landed retirement. */
@@ -117,7 +119,8 @@ export interface RunLandedRetirementSweepOptions {
  * @param marker - Validated marker read result
  * @param topology - Complete registered topology used to reject ambiguity and occupied targets
  * @param storeBacked - Whether rename selects work units by their store identity
- * @returns An exact outside-worktree remedy, or `null` when any stamped fact is stale
+ * @returns An exact outside-worktree remedy, only the settlement when the checkout already moved, or `null` when any
+ * stamped fact is stale
  */
 export function projectRenameMoveRemedy(
   worktree: RegisteredWorktree,
@@ -135,19 +138,26 @@ export function projectRenameMoveRemedy(
     || worktree.detached !== (pending.branch === null)
     || worktree.branch !== pending.branch
     || worktree.head !== pending.head
-    || worktree.path !== pending.from
   ) {
     return null;
   }
-  const branchRegistrations = topology.filter((entry) => pending.branch === null ? entry.path === pending.from : entry.branch === pending.branch);
+  // A session that ended after the Git move leaves the marker pending at the destination; only its settlement remains.
+  const moved = worktree.path === pending.to && !topology.some((entry) => entry.path === pending.from);
+  if (!moved && worktree.path !== pending.from) return null;
+  const branchRegistrations = topology.filter((entry) => pending.branch === null ? entry.path === worktree.path : entry.branch === pending.branch);
   if (
     branchRegistrations.length !== 1
-    || topology.some((entry) => entry.path === pending.to)
+    || (!moved && topology.some((entry) => entry.path === pending.to))
   ) {
     return null;
   }
   const operand = storeBacked ? marker.marker.createdFor.uid : pending.oldSlug;
   if (operand === undefined || (storeBacked && marker.bytes === undefined)) return null;
+  if (moved) {
+    const settle = renameMoveReplay(operand, pending.newSlug, storeBacked ? marker.bytes : undefined);
+    return { ...pending, remedy: { argv: settle.argv, text: `The checkout already moved; run ${settle.text} in ${quoteShellArgument(pending.to)} to settle the move.` },
+      actions: [settle] };
+  }
   const move: RenameMoveRemedy = {
     argv: ["git", "worktree", "move", "-f", "-f", pending.from, pending.to],
     text: `git worktree move -f -f ${quoteShellArgument(pending.from)} ${quoteShellArgument(pending.to)}`,

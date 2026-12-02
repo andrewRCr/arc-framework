@@ -85,6 +85,30 @@ describe("agenda work-unit resume", () => {
     expect((await compile(value)).steps.at(-1)).toEqual({ type: "gate", kind: "proceed", autoProceed: true });
   });
 
+  it("withholds automatic proceed when the projected meta holds an earlier handoff than the saved one", async () => {
+    const value = await input({}, { next: true }, true);
+    const f = createReferenceFixture(ENTRY_CONFIGS, createKindRegistry(PRODUCTION_REGISTRATIONS));
+    const reference = recordReferences["work-item/meta"](OwnerIdentitySchema.parse({ type: "work-item", name: "work" }));
+    const fixture = makeMetaFixture("work", { currentWorkflow: "process-task-loop" });
+    const record = await seed(f, reference, writeMetaSessionContext(fixture, "Ready to resume."));
+    const baseline = success(await f.store.version());
+    const earlier = writeMetaStateAtHandoff(writeMetaSessionContext(fixture, "Ready to resume."), baseline);
+    const current = writeMetaStateAtHandoff(writeMetaSessionContext(fixture,
+      "### Blockers\n\nWait for the owner to review the migration."), baseline);
+    success(await f.store.write({ ...update(f, record, current), provenance: { verb: "handoff-write", lifecycleAction: "handoff" } }));
+    value.entry.store = f.store;
+    value.read.read = async path => path === ".arc/active/meta-work.md" ? earlier : current;
+    const lagging = await compile(value);
+    expect(lagging.steps).toContainEqual({ type: "note", surface: "mismatch",
+      text: expect.stringContaining("The projected .arc/active/meta-work.md does not hold the saved handoff's Session Context") });
+    expect(lagging.steps.at(-1)).toEqual({ type: "gate", kind: "proceed", autoProceed: false });
+
+    value.read.read = async () => current;
+    const matching = await compile(value);
+    expect(matching.steps).not.toContainEqual(expect.objectContaining({ surface: "mismatch" }));
+    expect(matching.steps.at(-1)).toEqual({ type: "gate", kind: "proceed", autoProceed: true });
+  });
+
   it.each(["partialPushMarker", "compactionAdvisory", "retiredSubdirs"] as const)("auto-proceeds on a clean --next resume when %s fails", async slot => {
     const agenda = await compile(await input({
       [slot]: async () => { throw new Error("Retired notes probe failed"); },

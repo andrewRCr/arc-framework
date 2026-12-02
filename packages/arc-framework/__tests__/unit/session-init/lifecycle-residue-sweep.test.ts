@@ -141,6 +141,17 @@ describe("projectRenameMoveRemedy", () => {
     });
   });
 
+  it("offers only the settlement once the checkout already moved to its destination", () => {
+    const moved = registered({ path: "/wt/project.new-name" });
+    expect(projectRenameMoveRemedy(moved, pendingMarker(), [moved])).toEqual({ oldSlug: "old-name", newSlug: "new-name",
+      branch: "feat/new-name", head: HEAD, from: "/wt/project.old-name", to: "/wt/project.new-name",
+      remedy: { argv: ["arc", "rename", "old-name", "new-name"],
+        text: "The checkout already moved; run arc rename 'old-name' 'new-name' in '/wt/project.new-name' to settle the move." },
+      actions: [{ argv: ["arc", "rename", "old-name", "new-name"], text: "arc rename 'old-name' 'new-name'" }] });
+    expect(projectRenameMoveRemedy(moved, pendingMarker(), [moved, registered({ path: "/wt/project.old-name", branch: "feat/other" })]))
+      .toBeNull();
+  });
+
   it.each([
     ["wrong branch", registered({ branch: "feat/other" }), [registered({ branch: "feat/other" })]],
     ["moved HEAD", registered({ head: "1".repeat(40) }), [registered({ head: "1".repeat(40) })]],
