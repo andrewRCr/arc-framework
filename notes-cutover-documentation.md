@@ -1346,9 +1346,10 @@ both decided.
   Owner's approval (12:29 pm CT 12-02). A directory at a record's path hides it from the landing search with no
   diagnostic; it is accepted as a residual rather than patched, since every round since the second has found another
   unreported way the checkout can differ from the store, and a citation the search misses stays correctable later. The
-  restoration explanation now limits it to an empty file past the settle window. The reviewer's final message failed on
-  a provider filter after it had written and checked its report, which was taken from its probe folder. No further round
-  runs; the post-settle coherence re-read follows.
+  restoration explanation now says the sync restores an emptied file only once it has passed the settle window. The
+  reviewer's final message failed on a provider filter after it had written and checked its report, which was taken from
+  its probe folder. No further round runs. The post-settle coherence re-read found the settled amendments coherent, and
+  the landing procedure now also names A11's accepted residual (12:33 pm CT).
 
 - **Phase 4's records:** each of tasks 4.1–4.3 also wrote the closing read's added rows for its own ADRs, one dated
   amendment per ADR, so task 4.4.a took only ADR-001 and ADR-005. Twenty-two ADRs changed; only Status lines were
@@ -1466,13 +1467,13 @@ both decided.
   ended, a sync with its confirmation, read-back, and conflict check, then the status run; a second skip, or any other
   diagnostic, stops for the Owner. Another identity's Errands, which no command lists with their owners, stay a residual
   accepted with the dispositions, in a repository with one identity. So does a record file altered outside ARC in a way
-  no command reports, such as a directory at its path, which no restoration replaces and no check above names (A22).
-  Then search `.arc/backlog/` and `.arc/active/` for the check-doc's removed and moved section names and principle
-  numbers, as task 5.4.b did: a citation not among the saves takes the same rule as a further save, an archived record
-  keeping its citation as written (A8), and one whose rule is unclear stops for the Owner. Once the push confirms, the
-  records read back clean, and the search finds nothing outstanding, one more save removes the cohort line, and
-  `arc sync` publishes that removal, confirmed, read back, and checked for conflicts the same way. The capture stays
-  until the remote holds the saves.
+  no command reports, such as a directory at its path, which no restoration replaces and no check above names (A22), and
+  so does a citation saved after the search, which the final sync can still merge (A11). Then search `.arc/backlog/` and
+  `.arc/active/` for the check-doc's removed and moved section names and principle numbers, as task 5.4.b did: a
+  citation not among the saves takes the same rule as a further save, an archived record keeping its citation as written
+  (A8), and one whose rule is unclear stops for the Owner. Once the push confirms, the records read back clean, and the
+  search finds nothing outstanding, one more save removes the cohort line, and `arc sync` publishes that removal,
+  confirmed, read back, and checked for conflicts the same way. The capture stays until the remote holds the saves.
 - **Conditions:** a save whose condition fails is not made, and the session stops for the Owner. An item § 5 names
   that its unit's plan has not taken comes back to the Owner, and so does the append-only transfer while
   `history-policy`'s draft still assigns the change elsewhere or that unit has moved past its draft; the row stays as
