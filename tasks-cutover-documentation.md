@@ -379,17 +379,17 @@ _Design decisions:_ The rules every rewrite follows are in `notes-cutover-docume
     - `[x]` **3.R4.c The base-branch comment**
         - Both copies of `arc-config.yml` say that promoting an Errand branches from the Errand's tip.
 
-### `[ ]` **3.R5 The shipped passages the second fix check found — § 1, § 2**
+### `[x]` **3.R5 The shipped passages the second fix check found — § 1, § 2**
 
 - _Goal:_ The work-organization and work-planning strategies describe spec finalization for a single spec, and the
   work-organization strategy says that a queue reference re-ranked during an Errand's start stays queued (A12).
 
-    - `[ ]` **3.R5.a Spec finalization**
+    - `[x]` **3.R5.a Spec finalization**
         - In both copies, work-organization § `Design` field value semantics scopes finalization to a single spec and
           names a layered design's `spec-{name}-prd.md` and `spec-{name}-rfc.md` pair, and work-planning's two
           finalization sentences name a single spec.
 
-    - `[ ]` **3.R5.b The Errand queue**
+    - `[x]` **3.R5.b The Errand queue**
         - In both copies, work-organization § Entry path says that, in either mode, a reference re-ranked while a start
           runs stays queued.
 
