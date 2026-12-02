@@ -95,8 +95,7 @@ with no claim. Unless `git config --local --get-all arc.inflightPin` already lis
 cannot project it, so run the cut from one that does, such as the primary checkout. Keep each pin this cut added until
 the cut lands or is discarded, so a resumed cut finds it too, then remove only that pin with
 `git config --local --unset arc.inflightPin '^<slug>$'`, leaving pins set before the cut. If it refuses because another
-cut added the same pin too, reduce the entries to one with
-`git config --local --replace-all arc.inflightPin <slug> '^<slug>$'` and leave that one for the other cut.
+cut added the same pin too, leave the entries for the cuts still using them, and remove them by hand once none does.
 
 ## 3. Write the additive batch
 

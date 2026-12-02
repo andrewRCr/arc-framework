@@ -427,7 +427,8 @@ describe("decompose workflow contract", () => {
     expect(map).toContain("`git config --local --unset arc.inflightPin '^<slug>$'`");
     expect(map).toMatch(softWrappedPattern(/unless\s+`git config --local --get-all arc.inflightPin`\s+already\s+lists\s+it/iu));
     expect(map).toMatch(softWrappedPattern(
-      /another\s+cut\s+added\s+the\s+same\s+pin[^.]*`git config --local --replace-all arc.inflightPin <slug> '\^<slug>\$'`[^.]*leave\s+that\s+one/u));
+      /another\s+cut\s+added\s+the\s+same\s+pin[^.]*leave\s+the\s+entries\s+for\s+the\s+cuts\s+still\s+using\s+them/u));
+    expect(map).not.toContain("--replace-all");
     expect(map).toMatch(softWrappedProse("remove only that pin"));
   });
 
