@@ -7,6 +7,7 @@
 - [Neighboring flaws and their homes](#neighboring-flaws-and-their-homes)
 - [Coordination with other work units](#coordination-with-other-work-units)
 - [Implementation reminders](#implementation-reminders)
+- [Activation dispositions](#activation-dispositions)
 
 ---
 
@@ -96,3 +97,13 @@ Pre-routed as `USER-INBOX § Work Unit` captures on 2026-10-23; each target's ne
   not-installed ledger; a real case of one reopens that alternative.
 - Probe scripts from the planning reviews (closure timing, hook-versus-parser link cases, the no-pristine-store merge)
   lived in a session scratchpad and are not retained; rebuild them from the spec's Testing cases.
+
+## Activation dispositions
+
+Owner's pass at activation, 2026-12-02: each entry naming this unit folds into it, covered by its own change.
+
+| Entry      | Source list                         | Version               | Outcome | Covered by                                                                                                                                                                                                                                      |
+| ---------- | ----------------------------------- | --------------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `50abd0c3` | inbound (adopter-install-authority) | `v1:da69e6d433897566` | fold    | D2, Task 2.4.a: the six unclaimed targets are claimed and `strategy-team-coordination.md` installs unconditionally; if `park-work-unit.md` leaves the package while installed text still links it, the closure check (Phase 4) refuses the link |
+| `e26cdc32` | inbound (adopter-install-authority) | `v1:d182078a01dc03e8` | fold    | § 3.3, Task 3.2: the planning-module guide separates what `pm.mode: arc-in-git` adds from what every install creates                                                                                                                            |
+| `277c8de7` | personal (andrew) § Work Unit       | `v1:8c3ddf059c382955` | fold    | D2, Task 2.4.a: `park-work-unit.md`, `promote-work-unit.md` and `reopen-work-unit.md` are among the eleven files claimed; the coverage check (Task 4.1) refuses the next unclaimed file                                                         |
