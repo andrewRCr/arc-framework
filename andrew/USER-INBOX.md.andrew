@@ -3609,6 +3609,24 @@
   dispositions 2026-11-27 4:57 pm CT); routed by `project-manager.ARC` from
   `~/dev/agents/arc-framework/runs/cutover-flip/captures-for-pm.md` entry 48.
 
+### `[ ]` **Correct the tests the flip moved onto the ref store (56 minors)**
+- _Created:_ `2026-12-02`
+- _Id:_ `35ae4e32`
+
+- _Observation:_ 64 test minors, none major (Home `capture C tests`,
+  `~/dev/agents/arc-framework/runs/cutover-flip/review-residue.md`); 8 review-suite rows go with the review-suite
+  speed-up capture, leaving 56, of which F56, F57 and F250 are the in-repo helpers' and leave with
+  `cutover-in-repo-removal`. By group: `matrix-fixtures` 10, `test-override-helpers` 8, `workflow-text-tests` 7,
+  `moved-suites-lifecycle` 5, `moved-suites-session` 5, `moved-suite-coverage` 4, `install-recipe-tests` 3,
+  `landing-link-tests` 3, `fence-harness` 2, `spawn-helper-tests` 2, and singles.
+
+- _Approach:_ an Errand or two by group, after the follow-ons that delete tests in the same suites have landed or
+  with their task lists checked; drop rows whose tests a follow-on removes.
+
+- _Captured during:_ `cutover-flip`'s formal review (standard lane, pass 1, at `fd089311b1`; the Owner's
+  dispositions 2026-11-27 4:57 pm CT); routed by `project-manager.ARC` from
+  `~/dev/agents/arc-framework/runs/cutover-flip/captures-for-pm.md` entry 49.
+
 ## Work Unit
 
 ### `[ ]` **Start the right-sizing design from what verification through integration must keep**
