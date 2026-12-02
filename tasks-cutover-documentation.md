@@ -701,12 +701,12 @@ text points at exists, and both totals match the recipe.
           search can still merge with the final sync, a residual accepted with the dispositions.
         - _Amended in:_ 5.R5 (A14)
 
-### `[ ]` **5.R5 The landing search the second fix check found — § 7, § 8**
+### `[x]` **5.R5 The landing search the second fix check found — § 7, § 8**
 
 - _Goal:_ The landing search follows a re-projection under a view that shows every live work unit, and stops for the
   Owner when the view or the status listing cannot show that (A14).
 
-    - `[ ]` **5.R5.a The landing search**
+    - `[x]` **5.R5.a The landing search**
         - The search runs after the ARC commands that re-project the checkout, with no view switch; it requires an
           effective view of unset, `mine`, or `all`, and a project status with no `warnings` and only this identity's
           units, and another identity's Errands stay an accepted residual.
