@@ -541,16 +541,16 @@ table settles which record replaces which clause; the notes' § Closing read add
         - The amendment cites the file at `67904787ca`, whose Principle 1 kept Git-tracked assumptions out of workflow
           logic, and the later Principle 2 at `c2d3569eb3`, which states the rule for records.
 
-### `[ ]` **4.R4 The ADR records the second fix check found — § 3, § 4**
+### `[x]` **4.R4 The ADR records the second fix check found — § 3, § 4**
 
 - _Goal:_ ADR-021 and the notes' record of an inbox start say that a re-ranked queue reference stays queued, and the
   notes' fetch entry names the pull on Errand open and promotion (A13).
 
-    - `[ ]` **4.R4.a The queue reference**
+    - `[x]` **4.R4.a The queue reference**
         - ADR-021's amendment says that, in either mode, a reference re-ranked while a start runs stays queued, and the
           notes' record of an inbox start says the same, citing the entry merge.
 
-    - `[ ]` **4.R4.b The notes' fetch entry**
+    - `[x]` **4.R4.b The notes' fetch entry**
         - The entry names opening an Errand from an inbox entry and promoting one among the pull points.
 
 ## **Phase 5:** The project's own strategies, the citations, and the saves at landing
