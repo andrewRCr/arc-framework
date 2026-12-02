@@ -484,3 +484,6 @@ None. What the landed head changes is settled by § 9, and a marked sentence tha
 - **A18** — 2026-12-02 — task: the shipped strategies, ADR-021, ADR-042 and the notes' record say that an inbox entry
   stays in its inbox only when edited after an Errand's start reads it. _Supersedes:_ none. _Trigger:_ 6.1 terminal.
   _Work:_ 3.R7, 4.R6. _Revalidated:_ pending → 6.1.
+- **A19** — 2026-12-02 — task: the landing search requires that the status run before it carries no projection
+  diagnostic for this checkout or a path in it. _Supersedes:_ none. _Trigger:_ 6.1 terminal. _Work:_ 5.R7.
+  _Revalidated:_ pending → 6.1.
