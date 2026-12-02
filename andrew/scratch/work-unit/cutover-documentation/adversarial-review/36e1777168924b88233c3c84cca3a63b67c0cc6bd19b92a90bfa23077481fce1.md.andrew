@@ -1,0 +1,72 @@
+Andrew, I saved the fix check in [report.md](/home/andrew/dev/agents/arc-framework/runs/cutover-documentation/review-clone/review-probes/fixcheck5/report.md).
+
+```yaml
+findings:
+  - title: A clean project status can still leave a live citation out of the landing search
+    severity: major
+    axis: closure
+    locus: review-inputs/current/notes-cutover-documentation.md § At landing, Publication; task 5.R7.a; spec A19
+    evidence: >-
+      In packages/arc-framework/src/lib/store/projection/engine-start.ts, startUnderLease walks existing files.
+      refreshProjectionRoot in refresh.ts and planProjectionRefresh in refresh-plan.ts refresh pending or changed
+      records. A deleted file with a settled index entry and an unchanged stored record can fall outside both paths.
+      restoreSyncProjection in sync-materialization.ts rebuilds deleted files, but returns when the lock skip leaves
+      no bound projection root. prepareSyncRoot and finishStoreSync in packages/arc-framework/src/handlers/sync.ts
+      allow the state leg to proceed after that skip. In the routed probe, the sync restoration skipped under a held
+      lock. After release, status --project --json ran through the registered hooks and handleProjectStatus in
+      handlers/status/views.ts. It listed the sole work unit under the current identity with view mine, an empty
+      warnings list, and no projection diagnostic. The projected note was still absent and the stored note
+      still held the removed-section citation. Running sync restoration with the lock free restored the note.
+    rationale: >-
+      The procedure checks the later status run's stderr, so a skipped restoration in the preceding sync can go
+      unaddressed. The search can return no hits and let the cohort reminder be removed while a live citation still
+      needs a save. Require positive evidence that the search covers the stored records, including after a skipped
+      restoration.
+    fails: Round 4 finding 1 and the landing criterion that every live stored citation is re-pointed and the saves are published.
+
+  - title: The Errand clarification leaves an unqualified amendment for terminal verification
+    severity: minor
+    axis: propagation and completeness
+    locus: review-inputs/current/spec-cutover-documentation.md § Amendments, A18; task outcomes 3.R7 and 4.R6
+    evidence: >-
+      Both new outcomes scope the preserved goals to the full-protection move, as the account specifies. The spec's
+      A18 row still says an entry stays in its inbox only when edited after the read and remains pending at 6.1
+      without a spec-level qualification. prepareErrandAdoption in
+      packages/arc-framework/src/lib/inbox/errand-adoption.ts prepares an inbox move only in full protection.
+      The outcomes also say a partial entry stays until close. The probe left the entry on partial start, removed
+      it independently with removeInboxEntry in lib/inbox/removal.ts, and got absent from removePartialOrigin in
+      lib/inbox/partial-origin.ts, the result ADR-042 decision 6 already describes.
+    rationale: >-
+      Terminal verification has a qualified task outcome and an unqualified amendment for the same obligation.
+      A forward clarification can preserve the historical goals and A18 while specifying the full-protection
+      exception and the partial start's own effect on the inbox.
+    fails: Round 4 finding 2 and the verification criterion for the Errand ADR's six statements and four behaviors.
+
+withstood:
+  - >-
+    A19 catches the symlink omission from round 4. The routed probe saw a not-a-file diagnostic and its remedy even
+    with project JSON warnings empty. reportProjectionLinks and createProjectionReporter in
+    packages/arc-framework/src/lib/store/projection/report.ts produce that stderr output. The command-hook tests
+    also covered moved-on copies reported by reportProjectionCopy. createProjectionReporter prints one-line notices
+    separately, including the timing notices supplied by reportProjectionTripwires in timings.ts.
+  - >-
+    The revised queue summary says a post-read re-rank survives. chooseEntries in
+    packages/arc-framework/src/lib/store/concurrency/entry-merge.ts preserves the changed member against a stale
+    removal. completePartialQueueDrop in handlers/errand-entry-storage.ts separately accounts for a refused drop
+    after partial open. The revised summary allows both outcomes.
+  - >-
+    The diff adds the 5.R7 references and commit-map entry in the internal planning records. The affected shipped
+    strategy pairs match byte for byte, and the diff adds no installed citation, anchor change, or Accepted ADR edit.
+
+verdict: The repairs catch the reported symlink case, but a live citation can still escape the landing search and A18 remains unqualified in the spec.
+```
+
+**coverage**
+
+- Read in full each kept pair under `review-inputs/round4/` and `review-inputs/current/` by reading the shared text and both sides of every changed hunk.
+  - `spec-cutover-documentation.md`
+  - `tasks-cutover-documentation.md`
+  - `notes-cutover-documentation.md`
+- Read the account, round 4 report, and orientation briefs in full. Read the relevant passages of the upstream storage-contract, ref-backend, locus, projection-substrate, projection-worktrees, and cutover-flip specs from Git, plus the affected ADR and strategy passages, both copies of the two workflow passages, the install recipe, the audience and ADR amendment rules, and the relevant implementation and verification rules. Confirmed the tracked tree matches `c94f52cf1d`.
+- Three independent probes in `review-probes/fixcheck5/behavior.test.ts` passed through arc-offload (`3052951bfb6a41f6823624c10bfb296a`). Another 44 focused tests passed across five existing files (`02a867674dfa40dbbb6bd99138749175`). The initial local placement lacked Vitest dependencies, and the first routed version of the lock probe mishandled Git's unset-config exit. The passing run explicitly configured and checked `mine`.
+- The live planning-store originals, landing checkout, and state remote were unavailable. The notes identify `d104a9b9` for Launch mode, and the account says the capture also names drain-inbox. The capture itself was unavailable for verification.
