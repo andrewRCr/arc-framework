@@ -13,6 +13,7 @@
 - [Inventory at the landed head](#inventory-at-the-landed-head)
 - [Closing read](#closing-read)
 - [Build progress](#build-progress)
+- [Verification at the final head](#verification-at-the-final-head)
 - [Writing the shipped text](#writing-the-shipped-text)
 - [At landing](#at-landing)
 
@@ -1375,6 +1376,54 @@ both decided.
     - 3.R7: `f0d93b14c5`; 4.R6: `c94f52cf1d`
     - 5.R7: no tracked change
     - 5.R8: no tracked change
+
+## Verification at the final head
+
+- **Subject:** the change from `c2d3569eb3` to `c94f52cf1d`, 87 files and 6,989 changed lines. `arc review changeset
+  resolve` returned `consider-chunks`, tripped by lines (target `sha256:b4556ab0…2d5c34`); the independent passes ran
+  over three contract-cohesive chunks and one seam and aggregate call that together cover every file, and the criteria
+  walk read the complete diff and tree.
+- **Step 1:** the personal and inbound inbox listings are clear. The notes and the task list carry no temporal markers.
+  The author check found nothing to fix: the delta since its first run at `8ad206cecf` is the review fixes alone, each
+  shipped file matches its copy, and the configurable files differ only in this repository's own settings. The forced
+  merge gate passed at `c94f52cf1d`, 21 checks with the five CI-only checks not selected.
+- **Criteria walk:** the complete work-unit diff and tree, with no Delivery Plan.
+
+| #  | Digest             | State | Evidence                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| -- | ------------------ | ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1  | `6b11826427ced37e` | `[x]` | Task 5.5's re-run held at `8ad206cecf`. The term search over every line added since finds two hits, both historical citations named by commit under A8: ADR-022's amendment and the storage-substrate analysis.                                                                                                                                                                                                                                                   |
+| 2  | `84f122f7d8f9dd5c` | `[x]` | The shipped strategies' remaining mentions are commitment-sense commits, the tracked spec review copy, `STATUS.USER` and ROADMAP as views rendered on demand, and the `SESSION-NOTES` anchor, which describes the meta.                                                                                                                                                                                                                                           |
+| 3  | `17656e8eae967e9c` | `[x]` | Each of the five strategies links `strategy-state-storage.md` once in both copies, and `init-recipe.json` installs it.                                                                                                                                                                                                                                                                                                                                            |
+| 4  | `ffa547477cbb34cd` | `[x]` | ADR-042 reads `Accepted (2026-12-01)`, with six decision statements and four operational behaviors, each checked in source (§ Sources for the Errand ADR). Departures from spec § 3 take the criterion's Deviation note.                                                                                                                                                                                                                                          |
+| 5  | `bd7f1bb131839ff9` | `[x]` | 1,487 marks accounted for at task 1.3; every ADR with rows carries one dated amendment holding them, and the passes and fix checks grounded the later edits to ADR-019, 020, 021, 022, 025, 035, and 042.                                                                                                                                                                                                                                                         |
+| 6  | `82bc7e7866b8165b` | `[x]` | No link to § Auto-Merge Lane and neither named workflow phrase remains; what names the lane is the merge-gate recipe's own text, left for its removal by § 6. The lock's links resolve to `strategy-integration.md` § Draft-State Merge Lock, and the notes strategy opens with § 5's note.                                                                                                                                                                       |
+| 7  | `2588589df6c37828` | `[x]` | Both copies of the `storage.backing_repository` and `branch.protection` comments and the join message read as § 1 says; the pinned unit tests passed in the merge gate, and the join E2E test in hosted CI.                                                                                                                                                                                                                                                       |
+| 8  | `a6776dd80b76df10` | `[x]` | The check-doc keeps the Self-Check and Principles 5–14 under their numbers; Principle 4's rule is in `strategy-pm-composition-evolution.md` § Interim Boundaries. Every remaining citation of removed text is an Accepted ADR's original sentence with a dated amendment naming the commit, or names one.                                                                                                                                                         |
+| 9  | `8c6973e19b80676e` | `[x]` | The manifest gives 104 Framework, 43 Configurable, and 2 Scaffolded files, 149 installed, as `strategy-package-project-sync.md` states in both places.                                                                                                                                                                                                                                                                                                            |
+| 10 | `99289c8f559806ae` | `[~]` | Superseded by A8: the next criterion narrows the citations to live stored records, since archived records keep theirs as written.                                                                                                                                                                                                                                                                                                                                 |
+| 11 | `4832eab9e452acfb` | `[~]` | Deferred by the Success Criteria's note to the saves § At landing lists, which run after this change merges.                                                                                                                                                                                                                                                                                                                                                      |
+| 12 | `5593b9f1ac7e795d` | `[x]` | The forced merge gate passed. CI run `46948732051`, dispatched at `c94f52cf1d` with the Windows and macOS pair and no diagnostic input, passed on attempt 2: attempt 1 failed only two `candidate-lineage-settlement.e2e.test.ts` cases at their 30 s limit, and the rerun under the Owner's time-limit rule passed them at 28.5 and 28.2 s (captures `89628c1a`, `6bd28353`). Every Windows and macOS shard passed, so none of capture `0d976dd5`'s cases arose. |
+| 13 | `6e3400fca90dcb0c` | `[x]` | Every other criterion is met or recorded as superseded or deferred.                                                                                                                                                                                                                                                                                                                                                                                               |
+
+- **Independent companion:** two passes, the cap for a Heavy unit, on gpt-6.2-astra, then six fix-check rounds on
+  gpt-6.2-sol after pass 2, each through the registry's route on a push-disabled clone. Findings: pass 1, 20; pass 2,
+  17; rounds 1 to 6, 11, 5, 5, 3, 2, and 2. Each set, its accounts, and its actions are in § Build progress and the
+  kept reports. The Owner stopped the rounds after round 6, its major accepted as a residual (A22), and the post-settle
+  coherence re-read followed.
+- **Pass records:** passes 1 and 2 are recorded as verification passes 1 and 2. Pass 2's record was written when its
+  dispositions were approved, before the rounds, and the record verb writes each pass once, so the rounds' sets are
+  recorded here and in § Build progress. Every prompt and report is kept by its hash in this unit's
+  `adversarial-review/` folder, and the kept versions each round reviewed are in its `runs/` folder in the agents
+  repository.
+- **A21 delta** (criterion 4, `[x]`, supplemental): ADR-021, ADR-042, and both copies of the work-organization and
+  planning-module strategies state the edited-entry exception inside the full-protection move, and a partial start
+  never moves the entry (`prepareErrandAdoption` prepares the move only for a full start).
+- **A22 delta** (criterion 11, `[~]`, supplemental): § At landing names the residual beside A11's and A14's; the
+  criterion stays deferred to the saves at landing.
+- **Delivery integrity:** the pinned tests and `lint:arc:links` fail if the rewritten text or its links regress, and
+  `framework-sync.test.ts` if the installed set does. What only the landing can show, the saves and their publication,
+  has its forcing event in this change's merge and its owner in this unit's integration, by § At landing, with the
+  capture and the cohort line holding it until then.
 
 ## Writing the shipped text
 
