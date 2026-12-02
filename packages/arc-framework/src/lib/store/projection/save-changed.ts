@@ -8,6 +8,7 @@ import { commitProjectionIndex, readProjectionIndex } from "./index-file.js";
 import { observeAsideCopy } from "./aside-copies.js";
 import { recordProjectionLockSkip } from "./engine.js";
 import { loadedProjectionGroups, loadProjectionGroups, replaceLoadedProjectionEntries } from "./index-memory.js";
+import { reportRebuildMarksLeftBySave } from "./rebuild-notice.js";
 
 /** Clear accepted changed marks under a fresh lease, preserving unsent and uncertain saved copies. */
 export async function saveProjectionChanges(store: Store): Promise<ProjectionSaveResult> {
@@ -23,6 +24,7 @@ export async function saveProjectionChanges(store: Store): Promise<ProjectionSav
         condition: `Projection index is ${disk.cause}.`,
         remedy: { text: "Restore a readable projection index, then retry arc save; changed marks have been preserved." } } };
       const index = await clearAcceptedMarks(root, disk.index);
+      reportRebuildMarksLeftBySave(root, index);
       const version = await versionResult(store);
       if (version.status === "refused") return version;
       await session.step();

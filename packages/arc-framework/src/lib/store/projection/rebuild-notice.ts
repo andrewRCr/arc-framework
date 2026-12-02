@@ -3,20 +3,41 @@ import type { ProjectionIndex } from "./index-schema.js";
 import { projectionProcessState, type ProjectionRootState } from "./process-state.js";
 import { selectProjectedMarkdown } from "./selection.js";
 
+/** Rebuilt paths a running `arc save` may still clear, held until it settles. */
+const awaitingSave = new WeakMap<ProjectionRootState, Set<string>>();
+
 /**
  * Name the Markdown files a rebuild marked changed that `arc selection --changed` would list, and the save that clears
- * them. `arc save` clears them itself, so it reports nothing.
+ * them. Under `arc save`, which clears accepted marks itself, the paths wait for {@link reportRebuildMarksLeftBySave}.
  * @param paths - The paths this pass rebuilt; every indexed path when the whole index was rebuilt.
  */
 export function reportRebuildMarks(root: ProjectionRootState, index: ProjectionIndex, paths?: readonly string[]): void {
-  if (projectionProcessState().command?.mode === "save") return;
+  const marked = selectableMarks(root, index, paths);
+  if (marked.length === 0) return;
+  if (projectionProcessState().command?.mode !== "save") { report(root, marked.length); return; }
+  const held = awaitingSave.get(root) ?? new Set<string>();
+  for (const path of marked) held.add(path);
+  awaitingSave.set(root, held);
+}
+
+/** Once a save has cleared what it accepts, report the rebuild marks it left selectable, such as a pending file's. */
+export function reportRebuildMarksLeftBySave(root: ProjectionRootState, index: ProjectionIndex): void {
+  const held = awaitingSave.get(root);
+  if (held === undefined) return;
+  awaitingSave.delete(root);
+  const left = selectableMarks(root, index, [...held]);
+  if (left.length > 0) report(root, left.length);
+}
+
+function selectableMarks(root: ProjectionRootState, index: ProjectionIndex, paths?: readonly string[]): readonly string[] {
   const entries = paths === undefined ? index.entries : Object.fromEntries(paths.flatMap(path => {
     const entry = index.entries[path];
     return entry === undefined ? [] : [[path, entry] as const];
   }));
-  const marked = selectProjectedMarkdown(entries, root.identity, { changed: true })
-    .filter(path => root.blockedByLink(path) === null).length;
-  if (marked === 0) return;
+  return selectProjectedMarkdown(entries, root.identity, { changed: true }).filter(path => root.blockedByLink(path) === null);
+}
+
+function report(root: ProjectionRootState, marked: number): void {
   root.context.report?.({ path: root.checkout, copy: null, mark: {
     reason: `The projection index was rebuilt with none usable, so ${marked} Markdown ${marked === 1 ? "file is" : "files are"} `
       + "marked changed until the next arc save: a rebuild cannot tell which files this checkout changed since then.",
