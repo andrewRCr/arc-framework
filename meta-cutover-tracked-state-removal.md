@@ -13,7 +13,7 @@
 - **Review Rubric:** [none]
 
 - **Current Workflow:** `process-task-loop`
-- **Blockers:** waits on `cutover-flip` landing (`Depends On`); Task 1.1's census runs at that landing
+- **Blockers:** [none]
 
 - **Next Action:** Start Task 1.1.a — Confirm the window has closed
 
