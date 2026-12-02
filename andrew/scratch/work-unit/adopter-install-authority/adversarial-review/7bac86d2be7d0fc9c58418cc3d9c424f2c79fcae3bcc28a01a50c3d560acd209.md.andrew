@@ -1,0 +1,108 @@
+You are performing one fresh adversarial-review pass.
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` and a meta's session context carry that context; read them only where this prompt
+names them.
+
+Rubric:
+Fix check of the repairs made to a task list and its spec after the previous fix-check round. Attack only what the changes
+changed, reading the whole artifacts and the code for context, on four axes:
+- closure — does each repair resolve the finding it answers?
+- behavioral grounding — `source-grounding` at `fold` scope, probe-backed: every claim a repair makes about shipped code
+  holds in that code (read `.arc/system/methods/source-grounding.md`);
+- propagation and completeness — `source-grounding`'s propagation sweep: the repaired rule reaches every site in the
+  task list and spec that states or depends on it;
+- new failure — did a repair introduce a defect, contradiction, or unexecutable task?
+Map each finding into `critical` | `major` | `minor` per source-grounding's severity interpretation.
+
+Artifacts (paths relative to the repository root — read them directly before forming any finding):
+- Settled versions:
+  - `.arc/active/current/tasks-adopter-install-authority.md` (task list)
+  - `.arc/active/current/spec-adopter-install-authority.md` (spec)
+  - `.arc/active/current/notes-adopter-install-authority.md` (notes, unchanged)
+- Reviewed versions, as the previous round read them:
+  - `review-inputs/reviewed/tasks-adopter-install-authority.md`
+  - `review-inputs/reviewed/spec-adopter-install-authority.md`
+  - `review-inputs/reviewed/notes-adopter-install-authority.md`
+- Upstream chain: the spec and notes above, plus the code under `packages/arc-framework/` at the checked-out commit.
+- The previous round's findings as reported: `review-inputs/round1-findings.md`.
+
+The `.arc/active/current/` files and `review-inputs/` were copied into this clone and are not tracked by Git. The first
+line of each planning file is a storage marker that differs between versions; ignore it. If a behavior claim needs a
+probe, write it only under `review-probes/`. The clone has no `node_modules`; a probe that needs dependencies installs
+them under `review-probes/`.
+
+Orientation (paths — read them directly before forming any finding):
+- `.arc/reference/briefs/AGENT-BRIEF.ARC.md`
+- `.arc/reference/briefs/AGENT-BRIEF.PROJECT.md`
+
+Read the complete current artifacts, their upstream chain, and the four-axis rubric.
+Derive the change from both kept versions of each touched artifact, then check the
+findings' approved actions and the listed corrections and other approved changes
+against that diff. Attack the change in its whole-artifact context for closure,
+grounding, propagation, completeness, and new failure. The change, not the account,
+is the search frontier. If kept versions are unavailable, scope from the account
+alone and state that limitation in the report.
+
+Prior findings and fixes:
+Each finding in `review-inputs/round1-findings.md`, in its reported order and by its reported title, with its approved
+action.
+1. "The formatter exclusion is missing from the end-to-end commit criterion" — fix: Phase 6's exit criterion and Success
+   Criterion 10, in the spec and the task list, add "along with any `format:tables` line the assertion prints"; Task 6.4
+   claims its scratch source Framework under `arc/reference/adr/`, where the `.arc/reference/adr/**/*.md` glob selects
+   its copy.
+2. "The formatter repair names the wrong diagnostic for rendered copies" — fix: spec § 6.3 cites `routeOrThrow` and
+   `markdown.wrong-direction`; Task 6.2 cites `routeOrThrow`.
+3. "A later merge read can still replace an unreadable held copy" — rejected; no change.
+4. "The raised-copy remedy cannot recover a directory at the file path" — fix: spec § 2.3 and Task 5.3 say a copy whose
+   read reports that it does not exist (`ENOENT`), a dangling link included, is missing, and that any other read
+   failure, a directory at its path among them, stops the command; the § 9 remedy adds moving aside whatever other than
+   a file stands at the path; Testing and Task 5.3 add the directory case to the refusal-and-retry test.
+5. "Reconfigure writes the local role before the new refusal can run" — fix: spec § 2.3 and Task 5.3 say the command
+   stops before it writes an installed file or the manifest.
+6. "The timing task precedes an integration test it is meant to measure" — fix: Task 6.1.c is removed and its timing
+   moves to Task 6.4; the Performance bullet no longer lists the added integration cases.
+
+Other changes: the edited paragraphs are re-wrapped, and a code span in Task 6.3 that a line break split is rejoined.
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings:
+if the artifact holds up, say that plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the
+artifact is correct, complete, or cleared. Include it only where the absence of a finding
+is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result.
+Do not decide loop state, continuation, or authorization.
+
+Return exactly this report shape:
+
+```yaml
+findings:
+  - title:      # one line
+    severity:   # critical | major | minor
+    locus:      # the specific passage, file, symbol, or diff region at issue
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently
+    fails:      # supplied rubric item it fails, in the review's terms; none with its reason
+
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+
+verdict:        # one line keyed to the fix check, naming the scope and the runner
+                # (author | separation-failure | independent) per source-grounding's runner rule,
+                # and any session files you loaded yourself
+```
+
+For each finding, include source-grounded evidence. The primary will verify every
+finding against source before acting on it.
