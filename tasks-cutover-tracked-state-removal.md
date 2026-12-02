@@ -151,90 +151,15 @@ reaches and every reference to it.
           `runResume` unit cases are unchanged. Commit `63d415ff79`.
 
     - `[ ]` **3.1.b Remove the verb, the code only it reaches, and its references and tests**
-        - The registration (`cli.ts`); `handlePark` with its helpers, `ParkCommandInputSchema`, and its registration
-          (`handlers/lifecycle.ts`); and `createInRepoParkPlanningRetirementContext`
-          (`lib/work-unit/direct-retirement-driver.ts`).
-        - `runPark` with its park-only helpers and types (`lib/work-unit/verbs/park-resume.ts`), among them
-          `ParkContext.planningRetirement` with `ParkPlanningRetirementContext`; `runResume`, `ParkResumeFs`,
-          `parkResumeFsSeam` (which `handleResume` uses), and the resume types stay. So does `ParkContext` but its
-          `removal` field, and `ParkResumeFs` but `writeFile` and `mkdir`, which only park used: `runResume` reads
-          `ctx.composed`, `ctx.executor`, and `fs.rm`, `fs.readdir`, and `fs.rmdir`. The four places that build a
-          `ParkResumeFs` narrow with it: `resumeFs` in `handlers/start.ts`, the one in `handlers/lifecycle.ts`,
-          `integration/park-resume-roundtrip.test.ts`, and the shared fixture in `unit/work-unit/verbs/park-resume.test.ts`;
-          the `runResume` member of the shared mock in `unit/handlers/lifecycle-verbs.test.ts` stays.
-        - `lib/work-unit/pointer-record.ts`, and the landing half of `lib/work-unit/park-planning-landing.ts`
-          (`landParkPlanningTransition`, `createInRepoParkPlanningLandingContext`, and their landing-only helpers and
-          types), with `validateCommittedParkPlanningTransition`, which only tests call. Its strict form stays for
-          `git-retirement-authorization-context.ts`, with `lib/change-facts.ts`'s classification of the module and the
-          historical `park-planning` evidence teardown still reads. In `integration/work-unit/park-planning-landing.test.ts`,
-          the landing cases (`describe("landParkPlanningTransition", …)`) go, and the "committed park transition
-          validation" cases stay, calling the strict form, since they are its only direct tests and their fixture
-          (`committedPark`) builds the commit with Git alone. The unrelated-change case expects the strict form's
-          thrown error ("touches a path outside its result", `assertAllowedTransitionPatch`), which the wrapper turned
-          into a returned rejection; the other six keep their expectations, the later commit's included, since its
-          empty source group returns a rejection before `assertMatchingRelocation` runs; the suite's row in the portability
-          list (`lib/local-vitest-runner.ts`) stays with it.
-        - `prepareGitRefVerification` (`lib/io-context.ts`), whose only production caller is `handlePark`, with its two
-          cases in `integration/git-executor.test.ts` and its mock in `unit/handlers/lifecycle-verbs.test.ts`.
-        - The lifecycle table (`lib/work-unit/lifecycle-transitions.ts`): `"park"` leaves `VERBS` with its `TRANSITIONS`
-          rows and both `illegalCells("park", …)` blocks in `MARKED_ILLEGAL`, and the three rows that name park as their
-          inverse (resume from parked, and start from planned and from parked) take `inverse: null`; the doc comment
-          calling `start` park's inverse goes, and so do the module's other park mentions (the `park` ⊥ `resume`
-          pairing, the park@Active and park@Planning example, and "mirroring `park@Planning`"). With it go
-          `DISPATCH_MODE.park` and `"park"` in `CONTEXT_DEFAULTING_VERBS` (`lib/work-unit/verbs/dispatch.ts`), the
-          `"park"` retirement label, and `"park-planning"` in `DirectTransitionConfig.transition`
-          (`lib/work-unit/direct-retirement-driver.ts`).
-        - Help (`lib/cli-help-content.ts`, `lib/cli-help-summaries.ts`), the input policy
-          (`command-input-infrastructure-policies.ts`), `fixtures/command-input/no-input-matrix.ts`, and the `"park"`
-          command paths in `unit/command-input/repository-inventory.test.ts`.
-        - The store arm's `resume` case in `handleStoreStart` (`handlers/start-store.ts`) stays, since the start
-          dispatch still types that arm, and its refusal stops naming parking.
-        - Lint: `pointer-record.ts` in an `eslint.config.js` file set, its suppression entry, the recorded counts for
-          `park-resume.ts` and `park-planning-landing.ts`, and the `runPark` arm of
-          `eslint/projection-removal-binding.ts` with its row in `unit/eslint-projection-removal-binding.test.ts`.
-        - Tests: `unit/work-unit/pointer-record.test.ts`; park's own cases in `park-resume.test.ts`,
-          `integration/park-resume-roundtrip.test.ts` ("park@Active preserves the branch…"),
-          `e2e/lifecycle-exit.e2e.test.ts`, `integration/work-unit/park-planning-landing.test.ts`,
-          `unit/handlers/lifecycle-verbs.test.ts` (the `handlePark` block and its mocks of `park-resume.js` and
-          `park-planning-landing.js`), `unit/work-unit/verbs/dispatch.test.ts`,
-          `unit/work-unit/lifecycle-transitions.test.ts`, and `unit/work-unit/lifecycle-executor.test.ts` ("park@Active
-          does NOT write the field…" among them); and `e2e/retirement-removal-check.e2e.test.ts`'s run of `arc park`
-          under the override.
-        - The cases that use park only as a stand-in for shared code move to a surviving verb and keep what they test,
-          park's own text and the expected values that name its states following the surviving verb:
-            - to `deactivate`, which also acts from Active and defaults to the current work unit: the
-              `resolveVerbTargetOrReport("park")` cases in `unit/handlers/lifecycle.test.ts` and
-              `unit/work-unit/store-read-consumers.test.ts`, the `selectVerbTarget("park", …)` cases in
-              `dispatch.test.ts`, and "rejects a non-creation verb against a nonexistent slug" in
-              `lifecycle-executor.test.ts`;
-            - to `demote`, which declares a relocate leg from Planned, its fixture meta moving to Planned: "rejects
-              before any mutation when a required leg operand is missing" in `lifecycle-executor.test.ts`;
-            - to `abandon`, a verb with several from-states: "spans every valid from-state for a multi-source verb" in
-              `dispatch.test.ts`, and "orders groups by the verb's valid from-state order" there on a two-entry index
-              of its own whose slug order reverses `abandon`'s from-state order (`a-parked` and `z-provisional`), so
-              it expects `Provisional` before `Parked` and fails if the groups follow the slugs;
-            - to `runAbandon`, which shares the lint rule's arm with `runPark`: "rejects an opaque or absent context"
-              in `unit/eslint-projection-removal-binding.test.ts`.
-        - Park uses that set up a test of other code: "fails closed when historical abandon evidence does not bind the
-          retiring branch" in `e2e/lifecycle-exit.e2e.test.ts` runs `arc park` only to reach a parked state, so it keeps
-          its case and seeds that state through task 3.1.a's helper; "full-protection park commit round-trips to a
-          stamped planning husk" there keeps its teardown, its `teardown --husk` replay, and the replay's refusal once
-          the parked bytes change ("retirement evidence mismatch"), the only test of that replay against a changed base
-          (`validateCommittedParkPlanningTransitionStrict` and the park retirement proof, reached through
-          `git-retirement-authorization-context.ts`), on a planning commit built with Git that makes the relocation
-          `arc park` made, as `committedPark` builds one, landed with a merge and torn down without `--force` (task
-          3.6); "partial-protection park landing preserves receipt-free teardown authority" keeps its teardown on the
-          same kind of Git-built commit, with its `origin` remote, its planned result committed on the base directly
-          rather than merged, since that reaches the retirement check's remote-source relation, also torn down without
-          `--force`; and the three seeds that write `provenance: { verb: "park", … }` take `promote`'s, which also lands
-          a work unit in backlog/planned (`unit/handlers/view-store.test.ts`,
-          `unit/lib/decompose/revision-starter.test.ts`, and `integration/store-ref-withdraw-generic-format.test.ts`).
-        - Titles and comments in kept tests and code that give park as their fixture's rationale take the transition's
-          own terms, keeping their assertions: `unit/work-unit/mutators/reconcile-branch.test.ts`,
-          `unit/work-unit/mutators/relocate-artifacts.test.ts`, and the examples in
-          `lib/work-unit/lifecycle-executor.ts`.
-        - The pre-flip remedies that name `arc park` in dormant code stay, with the tests asserting them
-          (`commands/store-command-support.ts`, `lib/locus/release.ts`, `lib/work-unit/verbs/pause-handover.ts`).
+        - The registration, `handlePark`, `runPark` and its park-only helpers, `pointer-record.ts`, the landing half of
+          `park-planning-landing.ts` with the non-strict validator, `prepareGitRefVerification`, park's lifecycle rows
+          and dispatch entries, help, input policy, matrix row and lint arm are gone; `runResume`, its narrowed
+          `ParkResumeFs`, and the strict validator stay. Stand-in cases moved to `deactivate`, `demote`, and `abandon`,
+          and the teardown cases build their relocation with Git and pass without `--force`. Beyond the named files,
+          park comments in the branch, worktree, resolver, deactivate, and teardown modules took the transition's terms,
+          the work-organization strategy's park bullet went (both copies), the documented-surface test exempts
+          `pause-handover.ts`'s dormant `arc park` remedy, and the no-input matrix's pinned counts dropped with its row.
+          Commit `6df4f4ea43`.
 
 ### `[ ]` **3.2 `arc resume --here`, `arc user open`, and `arc user close` — § 2.1**
 
