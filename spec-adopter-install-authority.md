@@ -411,8 +411,7 @@ therefore runs a pass of its own beside `auditLinks`, outside it, so the reposit
   that does not shows the output ends inside a block the rendering left open, such as a code fence whose closing line an
   `arc:if` block removed, and that output is refused. This finds the references the hook's line patterns miss, such as
   one whose link text wraps a line, and collapsed and shortcut references, which the parser shows as text once their
-  definition is gone. A wrapped `[text][label]` whose label the source never defines is plain text to both the parser
-  and the hook: it shows as written, breaks no link, and lies outside the check.
+  definition is gone.
 - **Name-dependent links.** In a package Markdown source, the check refuses a `{{TOKEN}}` placeholder inside a link,
   image, or definition target, and inside a reference label on either side. A link whose fragment, decoded as
   `auditLinks` decodes it, resolves to an anchor its output has under § 5.1's first sample and lacks under the second
@@ -727,8 +726,8 @@ Every failure names the offending file and what fixes it:
     - The executable-path rule holds through `arc reconfigure` as well as `arc init` and `arc update`, including a
       Scaffolded script the command adds.
     - Integration: the § 6.2 changes; an unprefixed project skill in a harness directory survives skill generation and
-      `arc join`; `arc update` over a package directory it cannot list refuses, leaving the installed files and the
-      manifest unchanged, and completes once the directory is readable.
+      `arc join`; `arc update` over a package directory it cannot list, and over one holding an entry it cannot
+      examine, refuses, leaving the installed files and the manifest unchanged, and completes once access is restored.
     - Each refusal is tested both refusing and succeeding once its remedy is applied (`DEV-RULES.PROJECT.md` §
       Engineering Standards, recovery-complete refusals).
 - **Migration and rollout.** ARC is pre-public, so the recipe format, classification module, and manifest change in
