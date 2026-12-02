@@ -116,9 +116,6 @@ _Design decisions:_ `notes-cutover-tracked-state-removal.md` ยง Removal rules, ย
 - _Goal:_ The surviving review tests write their stored records into the store directly and assert what they asserted
   before, and the mapping modules only the import reached are gone.
 
-- _Note:_ This is the one task in the phase that is not deletion: the seeding is rewritten first, with the surviving
-  tests passing while the mapping still exists (`notes-cutover-tracked-state-removal.md` ยง Removal rules).
-
     - `[ ]` **2.3.a Seed stored review records into the store directly**
         - `storedLocalApproval` and `storedCandidateApproval` prepare and conclude their review through the stored review
           ports (a new `fixtures/stored-local-producer.ts`), publish the approval natively, and write the Candidate with
@@ -128,28 +125,14 @@ _Design decisions:_ `notes-cutover-tracked-state-removal.md` ยง Removal rules, ย
           test passed with the mapping still present. Commit `d1f855a31d`.
 
     - `[ ]` **2.3.b Delete the mapping modules only the import reached**
-        - In `lib/store/kinds/review/`: `mapping`, `mapping-boundary`, `mapping-boundary-actions`,
-          `mapping-boundary-decisions`, `mapping-candidates`, `mapping-decisions`, `mapping-evidence`,
-          `mapping-evidence-performance`, `mapping-operations`, `mapping-readiness`, `mapping-replay-decisions`,
-          `mapping-response-source`, `mapping-result`, `mapping-source-listing`, `mapping-terminus-count`, and
-          `mapping-work-items`, with their unit tests (`unit/lib/store/kinds/review/mapping*.test.ts`).
-        - What only those modules reached: `mapping-listing` whole (`collectReviewMappingSources`,
-          `reviewMappingListingEntry`, and the `ReviewMappingSource` type); `indexReviewMappingSources` with its private
-          helpers (`decodeReviewMappingSource`, `indexOperation`, `indexFrontline`, and `indexReceipts`) and
-          `mappingLegacyDurableRef` (`mapping-sources.ts`); and `mapping-types`, whose types the kept test helpers read
-          (`ReviewMappingInput` and `ReviewMappingResult`) move into `fixtures/review-mapping.ts`.
-        - The modules live review code reaches stay, through `mapReviewAttempt` (`mapping-outcomes`, called by
-          `scripts/review-gate/lane-progress-outcomes.ts`): `mapping-outcomes`, `mapping-hosted`, `mapping-frontline`,
-          `mapping-sources` (`ReviewMappingSources`, `mappingFrontlineOutcome`, and `mappingLocalOperation`), and
-          `mapping-error`. The live outcome tests in
-          `unit/scripts/review-gate/hosts/local/in-flight-state-store.test.ts`, which import `mapReviewAttempt` and
-          `mapHostedAttempt`, stay. The mapping suites that go took `mapReviewSource`'s coverage, so it takes a direct
-          test of its own: it wraps a step's failure in a `ReviewMappingSourceError` naming the source, with its joins
-          as a property when supplied, and passes an existing one through.
-        - `fixtures/review-mapping.ts` stays for `fixtures/native-frontline-review.ts` and
-          `unit/handlers/review-next-pass-context.test.ts`, and `helpers/store/assert-review-mapping.ts` for
-          `evidence/performance.test.ts`; `fixtures/review-mapping-boundary.ts` goes once nothing uses it. The review
-          records' README (`lib/store/kinds/review/README.md`) describes the mapping that remains.
+        - The sixteen import-only modules, `mapping-listing`, and `mapping-types` went with their fourteen suites and
+          `fixtures/review-mapping-boundary.ts`; `indexReviewMappingSources` and `mappingLegacyDurableRef` left
+          `mapping-sources.ts`, whose sources now take a flat receipt list, and the two types moved into
+          `fixtures/review-mapping.ts`. `mapReviewAttempt` and its modules stay, `mapReviewSource` has its own test,
+          and the README describes the remaining mapping. Commit `794f86a716`.
+
+- _Outcome:_ The surviving review tests passed both with the mapping present (`d1f855a31d`) and after its removal
+  (`794f86a716`).
 
 ## **Phase 3:** The command surface
 
