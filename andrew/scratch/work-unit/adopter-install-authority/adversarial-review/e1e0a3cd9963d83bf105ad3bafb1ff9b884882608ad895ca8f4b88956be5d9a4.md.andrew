@@ -1,0 +1,45 @@
+```yaml
+findings:
+  - title: The obstruction cases lose their successful-retry assertions
+    severity: major
+    locus: ".arc/active/current/tasks-adopter-install-authority.md:634 and .arc/active/current/spec-adopter-install-authority.md:743"
+    evidence: >-
+      The edited test cases require a successful retry only for the permission-only copy failure.
+      Spec Testing still requires each refusal to succeed after its remedy, and
+      .arc/system/rules/DEV-RULES.PROJECT.md:175 requires verification of successful continuation.
+      In review-probes/fold-read-retry-8AYWVD/check.mjs, moving a parent obstruction aside and restoring
+      the named copy still left a sibling deletion. Restoring a readable copy over a staged deletion
+      also left the preflight blocked. Both fixtures passed `refuseUnsafePlanWrites` after their
+      remaining Git changes were repaired. The check covers every planned merge and both staged
+      and unstaged changes (`packages/arc-framework/src/lib/manifest/preflight.ts:52` and
+      `packages/arc-framework/src/lib/manifest/uncommitted.ts:24`).
+    rationale: >-
+      An implementer can satisfy the Task 5.3 bullet with refusal-only tests for both obstruction
+      layouts. Require each fixture to complete a retry after its own repair, preserving the
+      displaced content and resolving any staged or sibling changes the obstruction caused.
+    fails: "Propagation and completeness. The edited cases no longer carry the spec's recovery verification requirement."
+
+  - title: The revised diagnostics still lack an actionable remedy for descriptor exhaustion
+    severity: major
+    locus: ".arc/active/current/spec-adopter-install-authority.md:611 and Tasks 2.4.b and 5.3"
+    evidence: >-
+      `createIOContext` delegates reads to Node's `readFile`
+      (`packages/arc-framework/src/lib/io-context.ts:559`). Running
+      review-probes/fold-read-retry-8AYWVD/check.mjs with `--fds` under a low descriptor limit
+      produced `EMFILE` for both a readable copy and a listable directory. Both operations
+      succeeded after one descriptor was closed, with permissions and contents unchanged.
+      Spec § 9 tells the reader to resolve the reported error and gives only path or package
+      repairs as examples. The project rule at .arc/system/rules/DEV-RULES.PROJECT.md:175
+      requires an actionable remedy for a recoverable refusal.
+    rationale: >-
+      Including `EMFILE` identifies the cause, but the proposed guidance leaves the reader to
+      infer how to recover. Give descriptor exhaustion a process-level retry action and
+      condition file or package repairs on the errors those actions can resolve.
+    fails: "Closure and behavioral grounding. The repair reports the process error but still leaves its recovery action unspecified."
+
+withstood:
+  - Removing `git restore` removes the prescribed command that could overwrite a neighboring edit or recreate a committed directory obstruction. A disposable fixture preserved the committed directory's contents after moving it aside, and the Scaffolded skip passed preflight and apply.
+  - Real directory-listing and entry-examination permission failures caused `listArcFiles` to return an incomplete listing. Restoring access recovered both cases. A separate probe verified that `buildChangePlan` and `applyChangePlan` turn a missing Framework path in the listing into a disk removal.
+
+verdict: "Round 3 fix check at source-grounding fold scope for the settled task list and spec. Independent runner. No session files loaded."
+```
