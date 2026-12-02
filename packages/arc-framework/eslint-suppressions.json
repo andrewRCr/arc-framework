@@ -1759,7 +1759,7 @@
   },
   "src/lib/user-sync/inbox-writer.ts": {
     "arc/surface-names": {
-      "count": 8
+      "count": 7
     },
     "sonarjs/cognitive-complexity": {
       "count": 1

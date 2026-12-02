@@ -510,41 +510,6 @@ function* entryHeadingLines(
 }
 
 /**
- * List bold titles of managed entries under `## Errand` and `## Work Unit`.
- *
- * @param content - The `USER-INBOX` file's full text.
- * @returns Entry titles in document order (duplicates preserved if present).
- */
-export function listInboxEntryTitles(content: string): string[] {
-  const titles: string[] = [];
-  for (const { line } of entryHeadingLines(content.split("\n"))) {
-    const title = matchInboxEntryTitle(line);
-    if (title !== null) titles.push(title);
-  }
-  return titles;
-}
-
-/**
- * Resolve `title` against live managed entries, preferring an exact match then
- * a trim match. Throws when no live capture matches.
- *
- * @param content - The `USER-INBOX` file's full text.
- * @param title - Operand title (may still carry outer whitespace).
- * @returns The live title string to use as the origin back-pointer.
- */
-export function requireLiveInboxTitle(content: string, title: string): string {
-  const liveTitles = listInboxEntryTitles(content);
-  const match = liveTitles.find((entry) => entry === title || entry === title.trim());
-  if (match === undefined) {
-    throw new Error(
-      `No live USER-INBOX capture titled '${title.trim()}'. `
-      + "Pass the inner bold title (not the full H3 heading line).",
-    );
-  }
-  return match;
-}
-
-/**
  * Remove the title-matched H3 entry from a `USER-INBOX` file.
  *
  * Scans the `## Errand` and `## Work Unit` sections for the first entry whose bold

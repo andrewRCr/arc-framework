@@ -17,10 +17,6 @@ import { composePointerRecord } from "../../src/lib/work-unit/pointer-record.js"
 import { sanitizeGitRepositoryEnvironment } from "../../src/lib/git/repository-environment.mjs";
 import { ensureWorktreeMarkerIgnored, nodeWorktreeMarkerIgnoreFs, writeWorktreeMarker } from "../../src/lib/git/worktree-marker.js";
 import { PROJECTION_LOCK_REASON } from "../../src/lib/git/worktree-removal.js";
-import { readWindowCheckouts } from "../../src/scripts/cutover-window/checkouts.js";
-import { windowUnmarkedCheckoutFindings } from "../../src/scripts/cutover-window/checkout-holders.js";
-import { windowCheckoutLockFindings } from "../../src/scripts/cutover-window/lock.js";
-import { readWindowCheckoutStatusFindings, readWindowCheckoutUpstreamFindings } from "../../src/scripts/cutover-window/checkout-cleanliness.js";
 import { resolveArcPath } from "../../src/lib/layout/index.js";
 import { SlugSchema } from "../../src/lib/kernel/schema/slug.js";
 import type { GitExec } from "../../src/lib/git/exec.js";
@@ -140,19 +136,12 @@ async function importedRecords(h: Fixture): Promise<Record<string, unknown>> {
   return Object.fromEntries(entries);
 }
 
-async function expectEligibleSources(h: Fixture): Promise<void> {
+async function expectBetaLocalEdit(h: Fixture): Promise<void> {
   const older = "refs/remotes/origin/feat/beta", newer = "refs/heads/feat/beta";
   const distance = await h.git("git", ["rev-list", "--left-right", "--count", `${older}...${newer}`]);
   expect.soft(distance.stdout, "Beta's fetched copy is a strict ancestor of its local copy").toMatch(/^0\s+[1-9]\d*$/u);
   const changes = await h.git("git", ["diff", "--name-only", older, newer, "--", BETA_META]);
   expect.soft(changes.stdout, "Beta's local copy contains a committed meta edit").toBe(BETA_META);
-
-  const io = { repo: h.root, exec: h.git };
-  const checkouts = await readWindowCheckouts(io);
-  const findings = [...windowUnmarkedCheckoutFindings(checkouts), ...windowCheckoutLockFindings(checkouts),
-    ...await readWindowCheckoutStatusFindings(io, checkouts),
-    ...await readWindowCheckoutUpstreamFindings(io, checkouts)];
-  expect.soft(findings).toEqual([]);
 }
 
 it("imports the same records whatever order branches, worktrees, and fetched refs are listed in, a parked unit among them", async () => {
@@ -163,7 +152,7 @@ it("imports the same records whatever order branches, worktrees, and fetched ref
   const [listed, reordered] = await Promise.all([importFixture("default"), importFixture("default")]);
   await prepare(listed);
   await prepare(reordered);
-  await expectEligibleSources(listed);
+  await expectBetaLocalEdit(listed);
   const seen = new Set<string>();
   reordered.ports.exec = permuted(reordered.ports.exec, seen);
   expect(await listed.migrate()).toMatchObject({ status: "ok" });

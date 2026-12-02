@@ -15,11 +15,9 @@ import {
   inboxEntrySourceDigest,
   inspectInboxEntry,
   listExecuteBoundInboxEntries,
-  listInboxEntryTitles,
   mutateInboxEntries,
   removeInboxEntry,
   removeInspectedInboxEntry,
-  requireLiveInboxTitle,
 } from "../../src/lib/user-sync/inbox-writer.js";
 
 /** A realistic inbox: two `## Errand` entries, one `## Work Unit` entry, a trailing tombstone. */
@@ -532,58 +530,5 @@ describe("inspectInboxEntry", () => {
       ...inspectInboxEntry(INBOX, "First atomic"),
       executeBound: true,
     });
-  });
-});
-
-describe("listInboxEntryTitles", () => {
-  it("collects titles from both ## Errand and ## Work Unit in document order", () => {
-    expect(listInboxEntryTitles(INBOX)).toEqual([
-      "First atomic",
-      "Second atomic",
-      "A backlog item",
-    ]);
-  });
-
-  it("stops collection after a --- section boundary", () => {
-    const content = `## Errand
-
-### \`[ ]\` **Live**
-
-- _Observation:_ keep.
-
----
-
-### \`[ ]\` **Past boundary**
-
-- _Observation:_ not managed.
-`;
-    expect(listInboxEntryTitles(content)).toEqual(["Live"]);
-  });
-
-  it("preserves duplicate titles in returned order", () => {
-    const content = `## Errand
-
-### \`[ ]\` **Same title**
-
-- _Observation:_ one.
-
-### \`[ ]\` **Same title**
-
-- _Observation:_ two.
-`;
-    expect(listInboxEntryTitles(content)).toEqual(["Same title", "Same title"]);
-  });
-});
-
-describe("requireLiveInboxTitle", () => {
-  it("returns the live title when present", () => {
-    expect(requireLiveInboxTitle(INBOX, "First atomic")).toBe("First atomic");
-    expect(requireLiveInboxTitle(INBOX, "  Second atomic  ")).toBe("Second atomic");
-  });
-
-  it("throws when no live capture matches", () => {
-    expect(() => requireLiveInboxTitle(INBOX, "Missing capture")).toThrow(
-      /No live USER-INBOX capture titled 'Missing capture'/,
-    );
   });
 });

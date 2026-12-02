@@ -90,7 +90,7 @@ describe("store seeding helper", () => {
     expect(await composedStore(root).read({ reference }))
       .toMatchObject({ status: "refused", refusal: { code: "tracked-state" } });
 
-    const refusal = /tracked-state.*\.arc\/active\/.*git fetch origin/su;
+    const refusal = /tracked-state.*\.arc\/active\/.*git fetch --no-tags --refmap= origin/su;
     await expect.soft(readStoreRecord(root, identity, reference)).rejects.toThrow(refusal);
     await expect.soft(removeStoreRecord(root, identity, reference)).rejects.toThrow(refusal);
 
