@@ -9,11 +9,15 @@ import { sortByCanonicalBytes } from "../kernel/canonical/canonical-json.js";
 import { decomposeApplyAuthority } from "./apply-authority.js";
 import type { DecomposeRetirementPlan } from "./retirement-plan.js";
 import type { DecomposeExtractionPlan } from "./extraction.js";
+import type { CutMap } from "./cut-map-schema.js";
+
+/** A source unit the cut drops, with the reason its stored map records, shown beside what the cut transfers. */
+const DecomposeDropSchema = z.strictObject({ sourceId: CanonicalDigestSchema, reason: z.string().min(1) });
 
 /** A complete retirement write preview and the authority required to apply it. */
 export const DecomposeRetirementPreviewSchema = z.strictObject({ kind: z.literal("preview"), mode: z.literal("retirement-finish"),
   origin: CutMapMachineSchema.shape.origin, applyAuthority: CanonicalDigestSchema, lineage: LineageRecordSchema,
-  removals: z.array(RecordReferenceSchema), writes: z.array(MutationSchema),
+  removals: z.array(RecordReferenceSchema), drops: z.array(DecomposeDropSchema), writes: z.array(MutationSchema),
 });
 /** Distribution approval packet for a prepared retirement. */
 export type DecomposeRetirementPreview = z.infer<typeof DecomposeRetirementPreviewSchema>;
@@ -22,7 +26,7 @@ export type DecomposeRetirementPreview = z.infer<typeof DecomposeRetirementPrevi
 export const DecomposeExtractionPreviewSchema = z.strictObject({ kind: z.literal("preview"), mode: z.literal("extraction-finish"),
   origin: CutMapMachineSchema.shape.origin, applyAuthority: CanonicalDigestSchema,
   artifacts: z.array(z.strictObject({ basename: CutBasenameSchema, reference: RecordReferenceSchema, retainedContent: z.string().nullable() })),
-  writes: z.array(MutationSchema),
+  drops: z.array(DecomposeDropSchema), writes: z.array(MutationSchema),
 });
 /** Distribution approval packet for a prepared extraction. */
 export type DecomposeExtractionPreview = z.infer<typeof DecomposeExtractionPreviewSchema>;
@@ -33,7 +37,7 @@ export function reportDecomposeExtractionPreview(plan: DecomposeExtractionPlan):
   return DecomposeExtractionPreviewSchema.parse({ kind: "preview", mode, origin,
     applyAuthority: decomposeApplyAuthority({ mode, origin, records: plan.records, writes: plan.writes }),
     artifacts: plan.thinning.artifacts.map(({ basename, record, retainedContent }) => ({ basename, reference: record.reference, retainedContent })),
-    writes: sortByCanonicalBytes(plan.writes),
+    drops: droppedSources(plan.input.map), writes: sortByCanonicalBytes(plan.writes),
   });
 }
 
@@ -44,7 +48,14 @@ export function reportDecomposeRetirementPreview(plan: DecomposeRetirementPlan):
     applyAuthority: decomposeApplyAuthority({ mode, origin, records: plan.records, writes: plan.writes }),
     lineage: plan.lineage.lineage, writes: sortByCanonicalBytes(plan.writes),
     removals: sortByCanonicalBytes(plan.writes.flatMap(write => write.action === "remove" ? [write.reference] : [])),
+    drops: droppedSources(plan.input.map),
   });
+}
+
+/** Read drops from the stored map the preview's authority observes, so approval shows what that authority applies. */
+function droppedSources(map: CutMap): z.infer<typeof DecomposeDropSchema>[] {
+  return map.authoring.sourceAllocations.flatMap(({ sourceId, disposition }) =>
+    disposition.kind === "drop" ? [{ sourceId, reason: disposition.reason }] : []);
 }
 
 /** Successful terminal persistence, with independently retryable physical cleanup when needed. */

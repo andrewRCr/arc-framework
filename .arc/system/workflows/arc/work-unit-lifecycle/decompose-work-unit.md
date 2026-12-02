@@ -90,9 +90,10 @@ derive machine facts from prose.
 Before the additive batch, confirm that this checkout projects every existing home the map allocates into: its targeted
 files appear in `arc selection`. A started home this checkout's view leaves out is absent until pinned, such as one
 outside the cohort of this checkout's own work unit under `arc.inflightView` `cohort`, or any started home in a checkout
-with no claim. Pin it with `git config --local --add arc.inflightPin <slug>` and run `arc selection` again; if it is
-still absent, this checkout cannot project it, so run the cut from one that does, such as the primary checkout. Keep
-each pin this cut added until the cut lands or is discarded, so a resumed cut finds it too, then remove it with
+with no claim. Unless `git config --local --get-all arc.inflightPin` already lists it, pin it with
+`git config --local --add arc.inflightPin <slug>`; run `arc selection` again; if it is still absent, this checkout
+cannot project it, so run the cut from one that does, such as the primary checkout. Keep each pin this cut added until
+the cut lands or is discarded, so a resumed cut finds it too, then remove only that pin with
 `git config --local --unset arc.inflightPin '^<slug>$'`, leaving pins set before the cut.
 
 ## 3. Write the additive batch
@@ -173,8 +174,10 @@ Branch on the result's `kind`:
   origin, the result does not say whether the earlier apply finished removing or releasing the origin's checkout and its
   work branch: from a surviving checkout of the same repository with a live projection, such as the primary checkout,
   run `arc teardown <uid>` with the reported origin's `uid`, the cleanup an `applied` result's `continuation` names,
-  which finishes without removing anything when none remains, and run every later step from there. Continue with any
-  outstanding extraction reconciliation and applicable cohort upkeep in step 6, then check readiness in step 7.
+  which finishes without removing anything when none remains, and run every later step from there. That teardown passes
+  over a stamped husk: if the origin's checkout survives as one, finish it with `arc teardown <uid> --husk <path>`,
+  taking the husk's path from `arc locus`. Continue with any outstanding extraction reconciliation and applicable cohort
+  upkeep in step 6, then check readiness in step 7.
 - **`preview`** writes nothing. It reports the terminal batch with its `applyAuthority`, the `lineage` record and
   `removals` for retirement or each thinned artifact's `retainedContent` for extraction (`null` where the file goes),
   and each record in `writes`. Continue to the review and approval below.
@@ -198,9 +201,9 @@ preview again.
 > [!IMPORTANT]
 > `workflow-interlock`: Stop after the preview. Surface the distributed authority, dependency effects, topology, the
 > preview's lineage record and removals or retained content, and the increment result. Beside what the cut transfers,
-> list every source unit the current map drops, each `sourceAllocations` entry whose disposition is `drop`, with its
-> recorded `reason`, read from the current map: the last revised map applied, or the completed map when none was, or on
-> resume the map `--revise` recovers. Await approval before proceeding to the terminal batch.
+> list every source unit the cut drops from the preview's `drops`: each `sourceAllocations` entry whose disposition is
+> `drop`, with its recorded `reason`, as the stored map the preview's authority binds records it. Await approval before
+> proceeding to the terminal batch.
 
 This is the sole semantic distribution approval, and it authorizes the terminal batch. Use the preview's values
 verbatim and never re-derive them from records.
@@ -261,10 +264,11 @@ Reuse completed reviews for unchanged content. If review leads to edits, check a
 The terminal batch is the landing: no commit, push, pull request, or merge follows.
 
 - **`applied`** reports the `members` and any `notices`. A retirement removes the checkout holding a started origin, or
-  releases it where the origin was started in place; a `continuation` names a cleanup step that did not complete — run
-  its `argv`. When the retirement removed the checkout this session ran in, or left it without its projection, move
-  first to a surviving checkout of the same repository with a live projection, such as the primary checkout, and run the
-  continuation and every later step from there.
+  releases it where the origin was started in place; a `continuation` names a cleanup step that did not complete, which
+  can itself remove or release the checkout this session runs in. Before running its `argv`, and whenever the retirement
+  removed the checkout this session ran in or left it without its projection, move to a surviving checkout of the same
+  repository with a live projection, such as the primary checkout, and run the continuation and every later step from
+  there.
 - **`landed`** reports a cut that had already landed, with its members, as a replayed apply does once the first one
   landed. For a retirement of a started origin, finish its cleanup as a `landed` preview result does in step 5. Continue
   with any outstanding work below.

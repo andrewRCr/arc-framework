@@ -425,6 +425,8 @@ describe("decompose workflow contract", () => {
     expect(map).toMatch(softWrappedPattern(/still\s+absent[^.]*run\s+the\s+cut\s+from\s+one\s+that\s+does/u));
     expect(map).toMatch(softWrappedPattern(/keep\s+each\s+pin\s+this\s+cut\s+added\s+until\s+the\s+cut\s+lands\s+or\s+is\s+discarded/iu));
     expect(map).toContain("`git config --local --unset arc.inflightPin '^<slug>$'`");
+    expect(map).toMatch(softWrappedPattern(/unless\s+`git config --local --get-all arc.inflightPin`\s+already\s+lists\s+it/iu));
+    expect(map).toMatch(softWrappedProse("remove only that pin"));
   });
 
   it("compares reviewed destination specifications before the first distribution approval", () => {
@@ -438,11 +440,33 @@ describe("decompose workflow contract", () => {
 
   it("surfaces each dropped source unit with its reason at the distribution stop", () => {
     const stop = section("`workflow-interlock`: Stop after the preview", "This is the sole semantic distribution approval");
-    expect(stop).toMatch(softWrappedProse("list every source unit the current map drops"));
+    expect(stop).toMatch(softWrappedProse("list every source unit the cut drops"));
     expect(stop).toMatch(softWrappedProse("whose disposition is `drop`, with its recorded `reason`"));
-    expect(stop).toMatch(softWrappedProse("the last revised map applied, or the completed map when none was"));
+    expect(stop).toMatch(softWrappedProse("from the preview's `drops`"));
     const reconcile = section("### Reconcile the landed cut", "## 7. Confirm lifecycle readiness");
     expect(reconcile).toMatch(softWrappedProse("approved transfer and drop set surfaced at the distribution stop"));
+  });
+
+  it("shows each dropped source unit and its reason in the terminal preview", async () => {
+    const h = await createDecomposeTerminalFixture({ withHome: true });
+    h.ctx.executor.locusPorts = { ...createDefaultLocusPorts(), findHoldingCheckout: async () => ({ kind: "none" as const }) };
+    const home = lifecycleSuccess(await readWorkUnit(h.store, "home"));
+    const draft = lifecycleSuccess(await h.store.read({ reference: recordReferences["work-item/draft"](home.reference.owner) }));
+    await h.handEdit(draft, `${draft.content}\n## Scope\n\nOwned work.\n`);
+    const preview = async () => {
+      const result = await runStoreDecomposeFinish(h.ctx, "origin");
+      if (result.status === "refused") throw new Error(JSON.stringify(result));
+      return result.result;
+    };
+    expect(await preview()).toMatchObject({ kind: "preview", drops: [] });
+    const revised = structuredClone(h.map);
+    revised.authoring.shape = "symmetric";
+    revised.authoring.destinations = revised.authoring.destinations.filter(destination => destination.destinationId !== "z-home");
+    const allocation = revised.authoring.sourceAllocations[0];
+    if (allocation === undefined) throw new Error("Expected a source allocation.");
+    allocation.disposition = { kind: "drop", reason: "The home already covers it." };
+    await applyRevision(h.ctx, revised);
+    expect(await preview()).toMatchObject({ kind: "preview", drops: [{ sourceId: allocation.sourceId, reason: "The home already covers it." }] });
   });
 
   it("finishes a landed retirement's cleanup before readiness", () => {
@@ -452,6 +476,7 @@ describe("decompose workflow contract", () => {
     expect(landed).toMatch(softWrappedProse("run `arc teardown <uid>` with the reported origin's `uid`"));
     expect(landed).toMatch(softWrappedPattern(
       /from\s+a\s+surviving\s+checkout[^.]*live\s+projection[^.]*run\s+`arc teardown <uid>`[^.]*every\s+later\s+step\s+from\s+there/u));
+    expect(landed).toMatch(softWrappedPattern(/stamped\s+husk[^.]*`arc teardown <uid> --husk <path>`[^.]*`arc locus`/u));
     const replayed = section("- **`landed`** reports a cut that had already landed", "### Reconcile the landed cut");
     expect(replayed).toMatch(softWrappedPattern(/retirement\s+of\s+a\s+started\s+origin[^.]*cleanup\s+as\s+a\s+`landed`\s+preview/u));
   });
@@ -460,7 +485,7 @@ describe("decompose workflow contract", () => {
     const applied = section("- **`applied`**", "- **`landed`** reports a cut that had already landed");
     expect(applied).toMatch(softWrappedPattern(/removed\s+the\s+checkout\s+this\s+session\s+ran\s+in[^.]*surviving\s+checkout/u));
     expect(applied).toMatch(softWrappedPattern(
-      /without\s+its\s+projection[^.]*move\s+first[^.]*live\s+projection[^.]*run\s+the\s+continuation\s+and\s+every\s+later\s+step/u));
+      /before\s+running\s+its\s+`argv`[^.]*without\s+its\s+projection[^.]*live\s+projection[^.]*run\s+the\s+continuation\s+and\s+every\s+later\s+step/iu));
   });
 
   it("reports every applied revision's dependency settlements at discard", () => {
