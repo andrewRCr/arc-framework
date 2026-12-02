@@ -158,8 +158,9 @@ function worktreeReportLine(report: WorktreeReport, linked: boolean, save: strin
 function manualHuskCleanup(worktreePath: string, save: string): string {
   const path = quoteShellArgument(worktreePath);
   return `Inspect this husk before making a manual decision to remove it. Before manual cleanup, run \`${save}\``
-    + " in the husk; it saves only the records projected there, so also check"
-    + ` \`git -C ${path} status --ignored\` for files to keep. Then from the primary checkout have its lock's owner run `
+    + " in the husk; it saves only the records projected there, so list every other file with"
+    + ` \`git -C ${path} status --ignored --untracked-files=all\` and keep any you want before removing it. Then from the`
+    + " primary checkout have its lock's owner run "
     + `\`git worktree unlock ${path}\` if locked, followed by \`git worktree remove ${path}\`.`;
 }
 
@@ -171,7 +172,9 @@ function saveCommand(input: AgendaCompileInput): string {
 /** An ARC-marked checkout publishes its own commands, which are alternatives; only an unmarked one is left to manual removal. */
 function externalDisposition(report: WorktreeReport): string {
   const remedies = worktreeRemedies(report);
-  if (report.kind === "husk" || remedies.length === 0) return "externally-managed (no ARC marker); remove manually if desired";
+  if (report.kind === "husk" || remedies.length === 0) {
+    return "externally managed or anchored, with no ARC cleanup command here; inspect it before any manual removal";
+  }
   const release = remedies.some(action => action.argv?.[1] === "locus" && action.argv[2] === "release")
     ? " (`arc locus release` gives up the checkout and removes one ARC created)" : "";
   return `ARC-marked with no cleanup driver here; use one of its commands rather than removing it by hand${release}`;

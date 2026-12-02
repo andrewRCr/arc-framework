@@ -190,7 +190,7 @@ describe("agenda stale worktree cleanup", () => {
       { ...work, worktreePath: "/repo/outside", decision: { action: "outside", reason: "untrusted-marker" }, actions: undefined },
       huskReport({ kind: "errand", slug: "reserved" }),
     ] })));
-    expect(steps[0]).toMatchObject({ type: "render", surface: "stale-worktrees", text: expect.stringContaining("externally-managed") });
+    expect(steps[0]).toMatchObject({ type: "render", surface: "stale-worktrees", text: expect.stringContaining("externally managed or anchored") });
     expect(steps[0]).toMatchObject({ text: expect.stringContaining("pre-store-husk") });
     expect(steps[0]).toMatchObject({ text: expect.stringContaining("untrusted") });
     expect(steps[0]).toMatchObject({ text: expect.stringContaining("reserved") });
@@ -206,7 +206,7 @@ describe("agenda stale worktree cleanup", () => {
     if (render?.type !== "render") throw new Error("Expected manual cleanup guidance");
     expect(render.text).toContain(`git worktree unlock ${quotedPath}`);
     expect(render.text).toContain(`git worktree remove ${quotedPath}`);
-    expect(render.text).toMatch(/arc user save[\s\S]*saves only the records projected there[\s\S]*status --ignored[\s\S]*primary checkout/u);
+    expect(render.text).toMatch(/arc user save[\s\S]*saves only the records projected there[\s\S]*status --ignored --untracked-files=all[\s\S]*primary checkout/u);
     expect(steps.every(step => step.type === "render")).toBe(true);
   });
 });
@@ -309,7 +309,8 @@ describe("agenda cleanup guidance that names its own boundary", () => {
     expect(anchored).toContain("ARC-marked with no cleanup driver here; use one of its commands rather than removing it by hand; `arc teardown anchored`");
     expect(anchored).not.toContain("arc locus release");
     for (const line of [unbound, anchored]) expect(line).not.toContain("remove manually");
-    expect(external).toContain("externally-managed (no ARC marker); remove manually if desired");
+    expect(external).toContain("externally managed or anchored, with no ARC cleanup command here; inspect it before any manual removal");
+    expect(external).not.toContain("no ARC marker");
     expect(offers(steps)).toEqual([]);
   });
 

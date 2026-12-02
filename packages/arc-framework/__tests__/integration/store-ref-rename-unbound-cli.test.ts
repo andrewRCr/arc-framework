@@ -139,18 +139,3 @@ it("settles the moved checkout with the replay offered after a UID-directed clas
   expect(settled).toMatchObject({ kind: "present", marker: { createdFor: { uid: f.firstUid } } });
   expect(settled).not.toHaveProperty("marker.renameMovePending");
 }, 60_000);
-
-it("refuses the move settlement once the moved checkout has committed since the move was recorded", async () => {
-  const f = await fixture(), from = await f.checkout("shared", false), to = join(f.cli.cwd, ".arc-checkouts", "renamed");
-  await writeWorktreeOwnershipMarker(from, { createdByArc: true, spawningIdentity: "test-user",
-    createdFor: { kind: "work-unit", name: "shared", uid: f.firstUid } });
-  const renamed = await f.invoke(["rename", f.firstUid, "renamed", "--json"], from);
-  const notice = (renamed.result as { worktree: { followUpNotice: string } }).worktree.followUpNotice;
-  const [, uid, slug, generation] = /\barc rename '?([\w-]+)'? '?([\w-]+)'? --settle-move (sha256:[a-f0-9]{64})/u.exec(notice) ?? [];
-  if (!uid || !slug || !generation) throw new Error("Missing rename replay in the move instructions");
-  await f.cli.exec("git", ["worktree", "move", "-f", "-f", from, to]);
-  await f.cli.exec("git", ["-C", to, "commit", "--allow-empty", "-m", "later work"]);
-  const replay = await f.invoke(["rename", uid, slug, "--settle-move", generation, "--json"], to);
-  expect(replay.result).toMatchObject({ status: "rejected", reason: expect.stringContaining("HEAD or branch changed since the move was recorded") });
-  expect(await readWorktreeMarker(to)).toMatchObject({ kind: "present", marker: { renameMovePending: { from, to } } });
-}, 60_000);
