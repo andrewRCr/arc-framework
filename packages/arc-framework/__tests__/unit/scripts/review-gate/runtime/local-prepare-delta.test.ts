@@ -41,7 +41,11 @@ it("lets an incremental check cancelled at an earlier head stop binding its pass
   const complete = await fixture.moveHead("f", { requestedCoverage: "complete" });
   expect(complete).toMatchObject({ logicalPass: 2, coverageAdmission: { requestedCoverage: "complete" } });
   expect(fixture.laneProgress()?.attempts.map(attempt => attempt.outcome)).toEqual(["clean", "terminal-failure", "pending"]);
-  const replayed = await fixture.prepare({ requestedCoverage: "complete" });
-  expect(replayed).toMatchObject({ operationId: complete.operationId, coverageAdmission: { requestedCoverage: "complete" } });
+  const replayed = await prepareLocalReview({ ...fixture.input, coverageAdmission: { requestedCoverage: "complete" } },
+    fixture.dependencies);
+  expect(replayed).toMatchObject({ state: "ready", payload: { operationId: complete.operationId } });
+  const stored = [...fixture.operations.values()].map(({ state }) => state)
+    .find(state => state.kind === "local-review" && state.operationId === complete.operationId);
+  expect(stored).toMatchObject({ coverageAdmission: { requestedCoverage: "complete" } });
   expect(fixture.laneProgress()?.attempts).toHaveLength(3);
 });
