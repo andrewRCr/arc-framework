@@ -1023,8 +1023,8 @@ the free primary and refuses when that checkout is unavailable. Allocation prese
 The [run-errand][run-errand] workflow uses the primary or spawned transient locus returned by the entry verb.
 A full-protection Errand starts with a description for the concern or takes an entry from an inbox. Inbox entry
 moves into the description in the same store batch as the new Errand and removal of the starter's matching queue
-reference. If the entry is edited while the start runs, the edited version stays in its inbox and the Errand holds the
-version the start read.
+reference. If the entry is edited after the start reads it, the edited version stays in its inbox and the Errand holds
+the version the start read.
 
 In partial protection the entry stays in its inbox while the Errand runs. Once entry succeeds, ARC drops the
 starter's matching queue reference in its own write. If that write is refused, the Errand stays open, the reference

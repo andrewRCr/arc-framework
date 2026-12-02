@@ -61,7 +61,7 @@ routes a deferred atomic entry here after confirmation. An atomic concern can al
 retained in the personal inbox by explicit choice. The anti-rider concern-identity test limits incorporation to work the
 receiving change already covers. Activation clears only source entries already incorporated into the work unit's spec or
 task list. Independent concerns can run as Errands. The Errand workflow moves the source entry at start under full
-protection, unless it is edited while the start runs, and removes it at completion under partial protection if its
+protection, unless it is edited after the start reads it, and removes it at completion under partial protection if its
 version still matches. The store records deletions, and routing receipts record moves into and out of the inboxes.
 Spec-worthy work routes to a work unit.
 
