@@ -159,7 +159,8 @@ tracked-state removal, and batch-verified.
         - `SessionInitUserProbeValue` and `SessionHandoffResult`'s `user` (`commands/status/types.ts`) narrow to the
           store value or `null`, and `SessionUserValueSchema` (`commands/user/session-init-schema.ts`) and
           `SessionUserValue` go, since only the handoff's notes enrichment this task removes used them;
-          `UserSessionInitStatusResultSchema` stays for `arc user status` until Task 3.2.
+          `UserSessionInitStatusResultSchema` stays until Task 3.2 removes it with `arc user status --session-init`,
+          which returns it.
         - `arc user status` keeps what it still uses until Task 3.2: `runUserSessionInitStatus` and
           `buildUserSessionInitStatusSummary`, which its `--session-init` path calls, and `commands/user/drift.ts` and
           `commands/user/sync-status.ts`.
@@ -312,6 +313,10 @@ and handlers, so the user-visible surface goes and the machinery behind it loses
     - `runUserStatus`, `runUserSessionInitStatus`, and the rest of `commands/user/sync-status.ts` go, with
       `commands/user/drift.ts` and `commands/user/format.ts`'s `buildUserStatusSummary` and
       `buildUserSessionInitStatusSummary`, `unit/user-status.test.ts`, and the drift cases.
+    - `UserSessionInitStatusResultSchema` (`commands/user/session-init-schema.ts`) and `UserSessionInitStatusResult`
+      (`commands/user/types.ts`) go with their last producer, with `commands/user.ts`'s re-export and every remaining
+      reference in the same commit: among them `unit/status/schema.test.ts`'s import of the schema and its cases, and
+      `unit/session-envelope/type-authority.test.ts`'s entry for the type, which it looks up by name.
     - `integration/user.test.ts` and `integration/multi-clone.test.ts` stop calling `runUserSessionInitStatus`, with the
       assertions it fed, and `unit/lib/cli-help-coverage.test.ts`'s `user` groups drop `status`.
     - Among what else still reaches the two status surfaces, in the same commit: `unit/status-format.test.ts`'s full
@@ -369,11 +374,11 @@ dormant path reads or writes notes state except through the pieces held for the 
         - A capability-false worktree inspection failure writes an audit entry with no `notes` record, which the
           narrowed `SyncOutcomeSchema` accepts.
         - `unit/git/pushability.test.ts`'s shared cases, the happy path and rebase detection, move to the worktree
-          target; its cases for the `notes` and `both` targets go, the notes-target alignment cases among them; and its
-          worktree cases stay as they are. The release suites' valid audit outcomes (`unit/release/schema.test.ts`,
-          `unit/release/audit-log.test.ts`) carry no `notes` token.
-          `unit/validation-surfaces/projection-fidelity.test.ts`'s sync audit parity cases accept the worktree-only
-          outcome in place of the notes-only one.
+          target; its other cases for the `notes` and `both` targets go, the notes-target alignment cases among them,
+          with the `CONFIG_GET_ORIGIN_URL` constant only one of them uses; and its worktree cases stay as they are. The
+          release suites' valid audit outcomes (`unit/release/schema.test.ts`, `unit/release/audit-log.test.ts`) carry
+          no `notes` token. `unit/validation-surfaces/projection-fidelity.test.ts`'s sync audit parity cases accept the
+          worktree-only outcome in place of the notes-only one.
 
     - `[ ]` **4.1.b Remove the notes leg from `handlers/sync.ts`**
         - The matrix's notes action (`decideNotes`) and the notes half of every cell; the paired push
@@ -712,9 +717,10 @@ caller outside § 1's classes, and no clone of the owner's or `origin` holds a n
           `serializeSplitUserManifest`) and the retired-subdirectory reconcile's among them.
         - `e2e/race-worker.ts`'s `notes` arm and its `notesRef` import, with `e2e/state-ref-race.e2e.test.ts`'s two
           notes-write cases; the notes lock keeps its own suite (`unit/user-sync-notes-lock.test.ts`).
-        - `e2e/wu-reconcile.e2e.test.ts`'s managed-user-target case drops its `arc user save` setup and its comparisons
-          of the notes ref and the materialized-baseline stamp, and keeps its session recommendation, inspect and apply,
-          inbox edit, and working-memory and session-notes assertions.
+        - `e2e/wu-reconcile.e2e.test.ts`'s case "reconciles managed user targets without advancing notes or the
+          materialized baseline" drops its `arc user save` setup, its comparisons of the notes ref and the
+          materialized-baseline stamp, and the clause of its title that names them, and keeps its session
+          recommendation, inspect and apply, inbox edit, and working-memory and session-notes assertions.
         - `unit/locus/user-sync-exclusion.test.ts` goes whole, since it tests the serializer, and leaves the portability
           suite list (`PORTABILITY_SUITES`, `lib/local-vitest-runner.ts`), whose entries
           `unit/vitest-controller-logic.test.ts` requires to name existing files;
@@ -785,11 +791,13 @@ caller outside § 1's classes, and no clone of the owner's or `origin` holds a n
           replacement objects disabled (`git --no-replace-objects …`), as `readImportNotesTip` does
           (`lib/store/ref/import/personal-recent-notes.ts`), so a replacement ref cannot change a ref's object or what
           it peels to.
-        - Before anything else, stop and show the owner any clone that is shallow or has grafts
-          (`git rev-parse --is-shallow-repository`, `<common Git directory>/info/grafts`), any linked worktree holding a
-          private ref (`refs/worktree/`, `refs/bisect/`, or `refs/rewritten/`, listed in each worktree
-          `git worktree list` names), or an `origin` whose push URL differs from its fetch URL
-          (`git remote get-url --push origin`): the step is written for clones with none of these.
+        - Before anything else, stop and show the owner any Git directory the step walks below, a clone's own or one
+          under its `<common Git directory>/arc/`, that is shallow or has grafts
+          (`git rev-parse --is-shallow-repository`, its `info/grafts`); any linked worktree holding a private ref
+          (`refs/worktree/`, `refs/bisect/`, or `refs/rewritten/`, listed in each worktree that `git worktree list`
+          names); and an `origin` whose push URLs (`git remote get-url --push --all origin`) are anything but its one
+          fetch URL. When it lists `origin` below, stop too on any ref it selects that `git ls-remote --symref origin`
+          shows as a symbolic ref. The step is written for clones and an `origin` with none of these.
         - First list every ref `origin` advertises, with its tip (`git ls-remote origin`), tags peeled, and select by
           name those in the notes namespaces.
         - Then, before any clone is listed, build the list of notes-era commits: `git rev-list` in each of the owner's
@@ -798,9 +806,9 @@ caller outside § 1's classes, and no clone of the owner's or `origin` holds a n
           history covers and a leftover temporary ref can be the only ref in a clone that still reaches an old lineage;
           and over the tip of each `origin` ref selected by name, fetched into one of the clones without making a ref
           there (`git fetch --refmap= --no-tags --no-prune --no-prune-tags origin <ref>`, which writes only
-          `FETCH_HEAD`), each fetched tip compared with the one `origin` listed; a ref that changed is listed and
-          approved again. A compaction pushes its backup of the old tip to `origin` alone, so a clone can hold a ref at
-          that tip, or at a commit before it, without the backup.
+          `FETCH_HEAD`), each fetched tip compared with the one `origin` listed; a ref that changed stops the step,
+          which shows the owner its listed and current IDs. A compaction pushes its backup of the old tip to `origin`
+          alone, so a clone can hold a ref at that tip, or at a commit before it, without the backup.
         - Check the list before using it. No commit in it may be reachable, in any clone, from a branch, a
           remote-tracking branch, a tag whose tip, peeled to a commit, is not itself in the list, a ref under
           `refs/arc-remotes/`, or a ref under `refs/arc/` outside `refs/arc/tmp/` and the notes namespaces, and none may
@@ -833,9 +841,9 @@ caller outside § 1's classes, and no clone of the owner's or `origin` holds a n
         - Delete each clone's listed refs, each only at the raw object ID the owner approved
           (`git update-ref --no-deref -d <ref> <ID>` in its Git directory), and its listed files and setting; delete any
           notes-era ref on `origin` only with the owner approving that push, and only at its approved ID
-          (`git push --force-with-lease=<ref>:<ID> origin :<ref>`). A ref that changed since its listing is listed and
-          approved again. Re-run the listing against the kept commit list and rejected refs, and record both runs in the
-          notes.
+          (`git push --force-with-lease=<ref>:<ID> origin :<ref>`). A deletion refused because its ref changed since its
+          listing stops the step: show the owner the ref, its listed and current IDs, and what has been deleted so far.
+          Re-run the listing against the kept commit list and rejected refs, and record both runs in the notes.
 
 ### `[ ]` **6.4 Nothing notes-era left** — validate exit criterion at segment scope
 
