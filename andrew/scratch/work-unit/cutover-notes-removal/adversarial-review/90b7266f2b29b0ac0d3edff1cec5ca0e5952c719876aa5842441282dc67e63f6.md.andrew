@@ -1,0 +1,172 @@
+```yaml
+findings:
+  - title: "Task 2.2 leaves two notes-publish calls in the retained lock-release suite"
+    severity: major
+    locus: "Task 2.2.a and Task 4.1's removal of store-notes-merge-lock-release.test.ts"
+    evidence: >-
+      packages/arc-framework/src/lib/store/in-repo/sync.ts:21–38 saves and
+      reconciles notes before publishing the transient families. In
+      packages/arc-framework/__tests__/integration/store-notes-merge-lock-release.test.ts,
+      line 22 uses the store push to seed the remote. Line 45 also uses it
+      to drive the injected merge and lock-release failures in callback
+      mode, and lines 83–86 use it to publish and verify repaired notes in
+      both modes. A read-only substitution of the setup call left the
+      latter two calls intact.
+    rationale: >-
+      The prescribed setup change restores the remote tip. The transient
+      push cannot trigger the notes merge or publish the repaired manifest.
+      Task 2.2 needs to migrate those two paths to the retained save and
+      reconcile functions as well, preserving both lock interfaces through
+      Task 4.1. The new search accepts a named file even when the named edit
+      covers only one of its three consumers.
+    fails: "F2 closure, propagation, and integration test behavior at the Task 2.2 boundary."
+
+  - title: "Task 4.1 leaves a type reference to the deleted notes outcome in the store-arm E2E file"
+    severity: major
+    locus: "Task 4.1's sync-purity.e2e.test.ts edit and notes § Removed-surface search"
+    evidence: >-
+      packages/arc-framework/src/handlers/sync.ts:364–370 declares
+      SyncOutcome.notes, which Task 4.1.b removes. In
+      packages/arc-framework/__tests__/e2e/sync-purity.e2e.test.ts:24,31–36,
+      the shared PureEnvelope type indexes SyncOutcome["notes"] outside
+      the describe beginning at line 190. A read-only slice removing that
+      describe retained the indexed access.
+      packages/arc-framework/tsconfig.test.json includes the E2E file.
+    rationale: >-
+      Deleting the describe and the production field as specified leaves
+      an invalid indexed access in the surviving file. Assign the shared
+      type and import cleanup to 4.1 alongside the describe deletion.
+      The search term for envelope.notes reaches the deleted describe and
+      misses the shared type.
+    fails: "F6 propagation and the same-parent test type check."
+
+  - title: "Task 6.2 leaves a portability selector for the deleted serializer suite"
+    severity: major
+    locus: "Task 6.2.a and notes § Removed-surface search"
+    evidence: >-
+      packages/arc-framework/src/lib/local-vitest-runner.ts:378,417–418
+      passes the exact unit/locus/user-sync-exclusion.test.ts selector to
+      the portability tier.
+      packages/arc-framework/__tests__/unit/vitest-controller-logic.test.ts:128–135
+      enumerates current test paths and requires one exact file for each
+      package-relative selector. A read-only inventory probe excluding the
+      slated file returned zero matches.
+    rationale: >-
+      The new suite deletion requires a same-parent edit to the production
+      portability inventory. The removed-surface search only scans
+      __tests__/ and has no term for this selector. The reference sweep
+      can find it if it includes removed test paths, so name this selector
+      in that sweep and pair the two edits at 6.2.
+    fails: "Propagation through a test inventory and the surviving unit guard at the Task 6.2 boundary."
+
+  - title: "Task 6.3 can retain an exact alias of a known remote notes backup"
+    severity: major
+    locus: "Task 6.3.a and spec § 5's origin classification"
+    evidence: >-
+      packages/arc-framework/src/lib/user-sync/compaction.ts:126–155,290–309
+      pushes the old notes tip directly to an origin backup, then replaces
+      the local and remote canonical tips with a parentless snapshot.
+      packages/arc-framework/__tests__/integration/user-notes-compaction.test.ts:206–218
+      pins a one-commit canonical history and a remote backup at
+      preCompactionTip. The snapshot manifest separately records that
+      exact OID via compaction-manifest.ts:25–30,41–55.
+      A read-only check of the revised predicate classified the remote
+      backup for removal while retaining a peeled tag advertising the
+      identical old tip when the clone's only anchored notes history was
+      the snapshot.
+    rationale: >-
+      The remote listing itself establishes the alias's provenance in
+      this case. The new predicate uses clone histories for tip matches
+      and applies the name match only to the backup. If the backup was
+      never fetched, the specified local rev-list omits its tip. The
+      post-delete checks can then report success while leaving the alias.
+      Specify how confirmed remote notes tips feed the before-delete
+      evidence and the alias classification.
+    fails: "F8 closure, propagation across ref namespaces, and completeness against Success Criterion 10."
+
+  - title: "The remote backup prefix admits unrelated refs to the deletion list"
+    severity: major
+    locus: "Task 6.3.a–b, spec § 5, and D8"
+    evidence: >-
+      packages/arc-framework/src/lib/user-sync/compaction.ts:422–426
+      constructs a specific identity-scoped compaction backup name.
+      packages/arc-framework/src/commands/user/compact.ts:346–367
+      likewise limits backup pruning to the identity's compaction prefix.
+      The revised plan treats every refs/backup/ name as notes-era.
+      A read-only ref-name and predicate probe accepted
+      refs/backup/pre-rebase-main pointing to a code commit.
+    rationale: >-
+      A generic backup prefix authorizes listing a code backup for removal
+      even when the available tip evidence places it outside notes history.
+      D8 concerns copies of notes and sync-state history, and the shipped
+      writer does not establish ownership of the broader namespace. The
+      approval step receives an already misclassified list. Reconcile the
+      namespace rule with the notes-only deletion scope.
+    fails: "Behavioral grounding and new scope expansion beyond D8."
+
+  - title: "The removed-surface search misstates what the checks select"
+    severity: major
+    locus: "notes § Removed-surface search, opening paragraph"
+    evidence: >-
+      .arc/system/arc-checks.yml:397–413,614–627 gives test:changed and
+      test:e2e:local different input rules.
+      packages/arc-framework/src/lib/local-vitest-runner.ts:60–78 uses
+      Vitest related selection for changed unit tests. Lines 208–261
+      select local E2E by supplied paths, widening to the full tier after
+      deletions or for support-file inputs.
+      packages/arc-framework/__tests__/integration/local-e2e-check.test.ts:51–85
+      pins that widening. .arc/system/arc-checks.yml:511–547 also declares
+      the local integration content run and the commit-gated integration
+      contracts, and Task 5.3 explicitly invokes the content run.
+    rationale: >-
+      A source-only CLI edit does not select consumer E2E files through an
+      import graph. Deleting an E2E file can run every surviving E2E file at
+      that parent. Integration coverage can also execute before Task 5.5.
+      State these selection boundaries so the sweep and the same-parent
+      evidence requirements reflect the checks the implementer can see.
+    fails: "Behavioral grounding and verification coverage at parent boundaries."
+
+  - title: "Task 4.2 counts calls that do not survive Task 4.1"
+    severity: minor
+    locus: "Task 4.2's direct handleSync caller bullet"
+    evidence: >-
+      A read-only count found four explicit handleSync option literals
+      with yes: true in the surviving Errand describe in
+      packages/arc-framework/__tests__/integration/multi-clone.test.ts:411,477,554,620.
+      The direct unit call at
+      packages/arc-framework/__tests__/unit/sync-orchestrator.test.ts:1382–1419
+      belongs to the paired-notes adapter case removed in 4.1. The earlier
+      multi-clone call at line 134 belongs to a notes describe also
+      removed in 4.1.
+    rationale: >-
+      The intended option edit is inferable. Identify the four surviving
+      sites and keep their explicit noInput contexts. The unit case has
+      already left by the time this task executes.
+    fails: "F7 grounding of the caller inventory at the stated task boundary."
+
+withstood:
+  - >-
+    The two status E2E edits follow distinct producers. Task 2.1 removes
+    the in-repo session-init notes lookup while its mixed test retains
+    branch generation, object availability, Errand discovery, and ref
+    mutation checks. Task 3.2 removes the composite-status notes probe
+    and matching help sentence while retaining the registry assertions.
+  - >-
+    The named user-sync dynamic import and four paired-push-related
+    module-mocking suite departures match their inventory edits. The
+    production callers of reportUserFetchOutcome all leave at 3.1.
+    appendRemovalTombstones is independently removable at 5.1 while
+    appendRemovalTombstonesFromEntries still serves the held save core.
+  - >-
+    The multiple-merge-base and no-remote Errand cases can lose their
+    marker reads while retaining reconcile and recovery assertions.
+    The projection command-hooks fixture has an independent root save
+    assertion, and both agenda cleanup cases can drop the retired step
+    while retaining the manual cleanup boundary.
+  - >-
+    The retention deadline for the cleanup evidence now extends through
+    the terminal flat Success Criteria walk. Task 6.4 also explicitly
+    consumes that same retained list.
+
+verdict: "At 2cbfb446f3 the task list is not ready for implementation. Same-parent test consumers and the remote cleanup rule have material gaps. Scope fold, runner independent, no author-side session files loaded. Tests were inspected without execution. Report saved to review-probes/task-audit-fold.yaml."
+```
