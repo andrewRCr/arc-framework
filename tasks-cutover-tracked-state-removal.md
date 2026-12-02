@@ -120,29 +120,12 @@ _Design decisions:_ `notes-cutover-tracked-state-removal.md` § Removal rules, �
   tests passing while the mapping still exists (`notes-cutover-tracked-state-removal.md` § Removal rules).
 
     - `[ ]` **2.3.a Seed stored review records into the store directly**
-        - Rewrite `storedLocalApproval` and `storedCandidateApproval` (`__tests__/fixtures/review-family-access.ts`) to
-          run their review through the stored review ports (`bindNativeReviewPorts`,
-          `helpers/store/native-review-ports.ts`) rather than mapping legacy gate files through `mapReviewRecords`, so
-          the evidence, outcome, and decision records are the ones a store-backed review writes, as
-          `fixtures/native-local-review.ts` (`prepareLocalReview` over the stored ports) and
-          `fixtures/native-review-approval.ts` (approved dispositions composed as evidence) do. Candidate and
-          integration-boundary records go through the review-kind writers, `writeCandidateRecord`
-          (`lib/store/kinds/review/candidate/access.ts`) and `writeSubmissionBoundary`
-          (`lib/store/kinds/review/integration-boundary/access.ts`), not the `lib/work-unit/` functions of the same
-          names. The shape they return stays.
-        - Move every surviving test that imports a removable mapping module onto the same seeding; the set is the
-          fixture and 21 test files under `integration/`, `unit/handlers/`, `unit/lib/`, and
-          `unit/scripts/review-gate/`. The tests that call a converter take a literal record: `mapReviewReplayDecisions`
-          in `unit/handlers/review-pre-publication-store.test.ts` and `native-extra-pass.test.ts`, and
-          `mapReviewBoundaryAction` in `native-extra-pass.test.ts` and `pre-publication-native-delivery.test.ts`.
-        - Each test keeps what it asserts, an assertion on a value only the mapping produced following the native
-          record, and passes with the mapping still in place.
-        - The two runtime tests that compare producer sources seed the source coordinate and boundary-action linkage
-          each asserts (`unit/scripts/review-gate/runtime/respond-pre-publication-native.test.ts`, which tells a
-          native local outcome from an imported one, and `respond-mapped-source-native.test.ts`). If direct seeding
-          leaves two rows identical at the reader boundary (`localSourceRef`,
-          `lib/store/kinds/review/evidence/composed-record.ts`), the surviving case keeps the source-coordinate
-          assertion and the duplicate row goes.
+        - `storedLocalApproval` and `storedCandidateApproval` prepare and conclude their review through the stored review
+          ports (a new `fixtures/stored-local-producer.ts`), publish the approval natively, and write the Candidate with
+          `writeCandidateRecord`; their shape is unchanged. The tests that mapped gate files, among them the frontline,
+          hosted, and lane-policy cases, run through native lane transitions, and the converter callers take literal
+          records. The response-source case's duplicate origin row went, its source-coordinate assertions kept. Every
+          test passed with the mapping still present. Commit `d1f855a31d`.
 
     - `[ ]` **2.3.b Delete the mapping modules only the import reached**
         - In `lib/store/kinds/review/`: `mapping`, `mapping-boundary`, `mapping-boundary-actions`,
