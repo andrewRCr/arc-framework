@@ -3495,6 +3495,31 @@
   capture, no change before the window); routed by `project-manager.ARC` from
   `~/dev/agents/arc-framework/runs/cutover-flip/captures-for-pm.md` entry 37.
 
+### `[ ]` **Bring the review suites' run time and limits back down on the ref store, and tighten their weak cases**
+- _Created:_ `2026-12-02`
+- _Id:_ `64ed229e`
+
+- _Observation:_ with 29 of its 41 cases on the ref store, `integration/review-fan-out-lifecycle.test.ts` took 554 s
+  on hosted Linux against 283 s on the in-repo store, and `integration/review-member-full-final.test.ts` 132 s
+  against 26 s (CI runs 46050034915 and 46029530780). The flip raised the limits (lifecycle cases 120 s, its
+  eight-member conjunction 300 s, full-final cases 180 s), adding about six minutes to each integration run. Locally
+  the slowest are the conjunction (36 s), "settles a verified member fix and scopes the required local correction"
+  (16 s) and "keeps a clean member fix check open until complete review and excludes a later plain commit from delta
+  checks" (15 s); hosted Linux is about four times slower. Also: "responds to changed-head incremental findings
+  after a performed prior fix" passes with its prior verified fix unseeded (it asserts incremental coverage, not use
+  of the performed predecessor).
+
+- _Approach:_ find whether the time is the harness's (a store composed per call) or the review flow's own on the ref
+  store, then split or speed the cases and bring the limits back down. Fix the weak case's assertion. Take the
+  formal review's review-suite rows here too (the Owner, 2026-11-27 1:08 pm CT): groups `moved-suites-review` (F111,
+  F113–F115, F160, F161) and `review-fan-out-fixture` (F79, F80) in
+  `~/dev/agents/arc-framework/runs/cutover-flip/review-residue.md`. Related: § Work Unit `6bd28353` (limits from
+  measured hosted durations).
+
+- _Captured during:_ `cutover-flip` (Owner, 2026-11-27 1:08 pm CT: raise the limits now, capture the speed-up);
+  routed by `project-manager.ARC` from `~/dev/agents/arc-framework/runs/cutover-flip/captures-for-pm.md` entries 39,
+  40 and 49.
+
 ## Work Unit
 
 ### `[ ]` **Start the right-sizing design from what verification through integration must keep**
