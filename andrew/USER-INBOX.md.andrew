@@ -3606,27 +3606,6 @@
 
 - _Captured during:_ `projection-team-scale` pre-publication review, after complete pass 33.
 
-### `[ ]` **Close the auto-merge classification and lifecycle hook rows after the merge, not at archive**
-
-- _WU_Target:_ `cutover-tracked-state-removal`
-
-- _Shapes:_ its notes' § At archive, which closes the register rows "Auto-merge planning classification by tracked
-  prefix" and "Lifecycle hook checks" at archive.
-
-- _Observation:_ after the flip, `archive.cadence: with-integration` runs `arc archive` in `integrate-work-unit.md`
-  Step 8, before the merge approval in Step 10, and that approval can be redirected and leave the pull request
-  unmerged. A closure saved at archive can then read done while `main` still has the classifier and the hooks.
-  `cutover-documentation`'s task-list review found the same in its own plan (graded critical by the reviewer).
-
-- _Approach:_ for this unit's plan to decide. `cutover-documentation` moved its saves to Step 11, after the merge and
-  before `arc teardown`, each closure naming the merge commit (Owner, 6:07 pm CT 2026-11-25).
-
-- _Created:_ `2026-11-25`
-- _Id:_ `97a8500b`
-
-- _Captured during:_ `cutover-documentation` generate-tasks, the task list's review pass 1 (Owner approved the capture,
-  7:26 pm CT 2026-11-25).
-
 ### `[ ]` **Close a cohort at archive only when its closeout criteria hold, not when its last member leaves**
 
 - _WU_Target:_ `TBD`
