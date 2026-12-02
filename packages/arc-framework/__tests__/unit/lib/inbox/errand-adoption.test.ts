@@ -71,3 +71,11 @@ it("keeps a conflicted generation's refusal, and a cohort's, in a completed tie"
   tie:{liveness:"completed",name:"current"},condition:"The lookup matches more than one record generation.",remedy:{text:"Name the intended owner by UID, then repeat the lookup."}}});
  expect(await prepareErrandAdoption({slug:"work-item-shared",intent:"Fresh intent"},h.context)).toMatchObject({status:"refused",refusal:{code:"ambiguous-match"}});
 });
+it("keeps a conflicted Errand's refusal behind the shipped work unit a lookup selects",async()=>{
+ const h=createInboxHarness();await h.inbox("personal");
+ const ended=await h.errand("held","",true);await h.workUnit("held","test-user","completed");
+ const read=h.context.store.read.bind(h.context.store),conflict=recordReferences["work-item/conflict-record"](ended.reference.owner,"review-conflict");
+ vi.spyOn(h.context.store,"read").mockImplementation(async input=>{const result=await read(input);
+  return result.status==="ok"&&sameReference(result.result.reference,ended.reference)?{...result,result:{...result.result,conflicts:[conflict]}}:result;});
+ expect(await prepareErrandAdoption({slug:"work-item-held",intent:"Fresh intent"},h.context)).toMatchObject({status:"refused",refusal:{code:"record-conflicted"}});
+});
