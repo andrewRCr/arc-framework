@@ -19,3 +19,21 @@
 
 - _Captured during:_ `generate-tasks.CTSR`'s scratch run of CineXplorer's migration steps, 2026-12-01; routed by
   `project-manager.ARC`.
+
+### `[ ]` **Correct the planning-module strategy's account of what arc-in-git installs**
+- _Created:_ `2026-12-02`
+- _Id:_ `e26cdc32`
+- _Routed from:_ personal (andrew) § Errand
+
+- _Observation:_ `strategy-planning-module.md`'s "Layer" paragraph says everything it describes installs only when
+  `pm.mode: arc-in-git` is active, and its "What It Installs" table lists `USER-INBOX.md` among those artifacts, yet
+  `runPostInitSetup` (`lib/setup.ts`) seeds `USER-INBOX.md` for every identity in every mode. Once the strategy installs
+  in every configuration, every project reads that claim.
+
+- _Approach:_ describe what the mode adds separately from what every install creates, and check the rest of the table
+  against where each artifact now lives.
+
+- _Files:_ `packages/arc-framework/arc/reference/strategies/arc/strategy-planning-module.md` and its `.arc/` copy.
+
+- _Captured during:_ `adopter-install-authority` task-list review.
+
