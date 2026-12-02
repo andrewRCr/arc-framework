@@ -176,7 +176,32 @@ with `assess-design-proportionality`, `design-audit` and `source-grounding` at `
   the positive read is the laid file itself after `arc status`, whose command start takes in pending edits
   (`startProjection`). F2's seam case was narrowed: a landed seam is guarded, and only a design element breaks
   silently.
-- **Owner decisions:** all seven fixes.
+- **Owner decisions:** all seven fixes, and fix-check round 2.
 - **Kept files:** `spec-fixcheck-loop2-pass1-r1.md` (and the evaluator's own copy,
   `spec-fixcheck-loop2-pass1-r1-probe.yaml`, with its probe script `spec-fixcheck-loop2-pass1-r1-probes.mjs`),
   `spec-loop2-pass1-r1-folded.md`.
+
+### Fresh loop, pass 1 — fix check, round 2 — 2026-12-02
+
+- **Evaluator:** headless Codex `gpt-6.2-sol` at `xhigh`, fresh context on a disposable clone at `8e7757afc8`, reading
+  round 1's reviewed and folded versions with round 1's report and the account of its seven fixes.
+- **Result:** 2 major after source verification; F1 graded major (reviewer: critical), since the edit stays on disk.
+  F1: a lock skip (`recordProjectionLockSkip`) or a link at the path (`leftToLaterPass`) passes the three-part check
+  with nothing stored. F2: an ownerless index entry at the new path goes through adoption, not write-back, and a
+  directory holds the arrival as not-a-file (`guardReplacement`). The rebuild remedy, the `amend-design` rule, the
+  install-hash split, the store-listing inventory and the `wu reconcile` pattern withstood.
+- **Trend:** sustained non-convergence. One cause, confirming that a held inbox edit reached the store before the old
+  file is deleted, drew a major finding in three looks (pass 1, rounds 1 and 2); the occupied-path cause drew material
+  findings in two.
+- **Owner decision on the cause (2026-12-02):** the held-file recovery promises no loss, not proof of storage, and
+  the spec stops enumerating occupied-path cases it does not change; the cause's look count restarts here. Rejected:
+  a new stored-read surface (new mechanism outside the Non-Goals) and a return to discovery.
+- **Fixes:** § 6's recovery is copy, save, delete; the projection takes an edit in or holds its file
+  (`recheck` in `replace-guard.ts`), a skipped command leaves edits in their files, and what does not land is reported
+  with a remedy. Landing step 2 reads both records back through `Store.read`. Goal 2, § 6 and the rollout take success
+  criterion 3's vacancy condition, and anything else at a new path keeps the projection's existing handling.
+- **Author fold grounding:** landing step 2 cites `projectionSaveResult` itself, since § 6 no longer states it; the
+  absent-inbox bullet cites `inspectProjectionAdoption` in place of the removed adoption detail.
+- **Owner decisions:** option A, both fixes, and fix-check round 3.
+- **Kept files:** `spec-fixcheck-loop2-pass1-r2-prompt.md`, `spec-fixcheck-loop2-pass1-r2.md` (and the evaluator's own
+  copy, `spec-fixcheck-loop2-pass1-r2-probe.yaml`), `spec-loop2-pass1-r2-folded.md`.
