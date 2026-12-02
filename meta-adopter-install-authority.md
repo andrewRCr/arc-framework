@@ -15,10 +15,10 @@
 - **Current Workflow:** `process-task-loop`
 - **Blockers:** [none]
 
-- **Next Action:** activate-work-unit Step 4 — Publish the work branch
-  Complete activate-work-unit Step 4 for origin branch plan/adopter-install-authority at ad6ecfdfb8370954fd1ff409e6dc81bbeb06c366.
+- **Next Action:** Start Task 1.1 — One evaluator for `arc:if` predicates and claim conditions
 
-- **Commit at Handoff:** `7d9081ffb`
+- **State at Handoff:** `584a255e8989033316ea8af56a201e9a5b08a087`
+- **Commit at Handoff:** `ad454f95b3cb02c83942576669e7c87b3cfe2f62`
 
 - **PR URL:** [none]
 - **Completed:** [none]
@@ -33,21 +33,30 @@
 
 [none]
 
+### Blockers
+
+[none]
+
 ### Additional Context
 
-- Run generate-tasks now, before the storage cutover lands: the Owner's direction (2026-10-23, answering this work
-  unit's sequencing) is to finish planning through the task list before the flip so implementation starts the day it
-  lands. The meta's `Depends On: storage-cutover` holds implementation only, not task generation.
-- The Origin's failure still reproduces on the 2026-11-01 base (`main` at `a0c89b59c9`). A fresh `arc init` in a
-  disposable repository failed its first commit's link check, with hooks on, on 26 links to the same ten files (the
-  rehearsal saw 28). It committed once those ten files were added from the package source. The E2E install fixtures
-  commit with `core.hooksPath=/dev/null` (`sync-purity.e2e.test.ts`), so CI never meets it. The PM has it on Gate B's
-  watch list: no fresh install falls before the cutover, so it stays here, and the claim is pulled forward only if a
-  pre-flip install comes up. Found by `projection-substrate`'s worktree-lock check.
-- Re-point this unit's `Depends On` off the retired `storage-cutover` (PM, 2026-11-05). The cut (#1256, `edab1210f0`,
-  2026-11-03) retired that slug, moving the thirteen dependents on `main` to `cutover-flip`; this branch
-  (`7d9081ffb9`, 2026-10-23) predates it, so the edge names a unit that will never land. Merge base first
-  (session-init does), then re-point, proposed to `cutover-flip`, which carries #32 (removing the projected-root
-  install entries, resting on this unit's D1, D2 and D6); confirm against the spec before writing it.
+- **Build order (project-manager.ARC, 2026-12-02 3:59 pm CT, answering this unit's activation):** build Phase 1 now;
+  it shares nothing with `cutover-documentation`. Merge `main` after `cutover-documentation` lands and before Tasks 2.1
+  and 2.4 and Phase 3: that unit edits the same strategies (work-planning, work-organization,
+  configurability-architecture, planning-module, file-classification, package-project-sync, both copies),
+  `STRATEGY-INDEX.md`, `.arc/system/.internal/manifest.json` and `init-recipe.json`. Merge `main` before Task 2.5 if
+  Errand `0d976dd5` (`join` first) has landed, since it may edit `handlers/join.ts`.
+- **Beside `cutover-tracked-state-removal`, no hold:** whichever lands second re-derives. Shared files (this unit's
+  task against that unit's): `init-recipe.json` and `manifest.json` (1.3, 2.1, 2.4, 4.7 against 5.2, 6.1),
+  `lib/template/files.ts` (4.1 against 4.3), `commands/init.ts` (2.4 against 4.3), `commands/update.ts` (5.3 against
+  4.3), `lib/setup.ts` (3.2 against 3.2, 4.3, 5.6), `init.test.ts` (several against 4.3), `arc-config.yml` (3.2 against
+  4.2), `strategy-file-classification.md` (3.4 against 3.2), `strategy-work-organization.md` (3.2 against 4.1, 5.2),
+  `DEV-RULES.PROJECT.md` (3.4 against 5.3), `production-schema-ids.ts` (1.2 against 5.1). That unit removes inert verbs,
+  options and the merge-gate recipe entries, so keep Task 2.4.a's derivation and scratch comparison re-runnable over a
+  changed recipe. `cutover-notes-removal` (not yet active) overlaps lightly under the same rule (`format-plan.ts`,
+  `config/index.ts`, `commands/update.ts`, `arc-config.yml`, `STRATEGY-INDEX.md`, `production-schema-ids.ts`), and
+  `naming-conventions` renames the `park`, `promote` and `reopen` workflows that Task 2.4.a claims.
+- **Meta Branch cell:** after `arc activate` the meta's Branch cell still reads `plan/adopter-install-authority`; the
+  stored branch link is `feat/adopter-install-authority` (`arc active in-flight`), and the old remote `plan/` branch is
+  deleted. Not hand-edited; reported for capture.
 
 ---
