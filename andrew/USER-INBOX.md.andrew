@@ -4178,3 +4178,26 @@
 - _Captured during:_ the Owner's placement decision with `project-manager.ARC`, 2026-12-02 9:30 am CT; source
   `~/dev/agents/arc-framework/runs/cutover-flip/captures-for-pm.md` entry 46.
 
+### `[ ]` **Let a fresh install's first commit pass its own pre-commit link check**
+- _WU_Target:_ `TBD`
+- _Shapes:_ `related to "Give every shipped-but-uninstalled file a recipe disposition", which covers the same drift`
+- _Created:_ `2026-12-02`
+- _Id:_ `68a0714a`
+
+- _Observation:_ on `37a9701d4f`'s build, `arc --no-input init --tools ""` in a new repository installs pages whose
+  links the installed pre-commit hook's link check (`validate-links.sh --staged`) refuses, so the install's first
+  commit fails. Sixteen installed pages link to eight files the install leaves out
+  (`strategy-team-coordination.md`, `strategy-planning-module.md`, `template-workflow.md`, `branch-format.md`,
+  `setup-release-wrapper.md`, `promote-work-unit.md`, `reopen-work-unit.md`, `park-work-unit.md`), all present in
+  `packages/arc-framework/arc/`, and `AGENT-BRIEF.CONTRIBUTOR.md` links to the ignored `user/README.md`. Every new
+  project meets it, and so does the hand migration the tracked-state refusal names, which commits a fresh install.
+
+- _Approach:_ give each linked file a recipe disposition or drop the link where the install omits its target by
+  configuration (team mode, `arc-in-git`); then a test that commits a fresh install through its installed hooks. The
+  test suite commits its fixtures with `core.hooksPath=/dev/null`, so nothing exercises this today.
+
+  from the recipe's side; the drain may merge them.
+
+- _Captured during:_ `cutover-tracked-state-removal` task generation, a runtime check of the hand migration on a
+  scratch project (2026-12-02).
+
