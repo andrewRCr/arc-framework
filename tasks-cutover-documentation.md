@@ -165,6 +165,7 @@ _Design decisions:_ The rules every rewrite follows are in `notes-cutover-docume
         - § Cohorts, § Work Character, § WU Artifact Headers, § Spec-Flow Invariants, and § Branch Protection Modes
           follow the store; § Work Categories points to `strategy-state-storage.md`. The locus and decomposition assertions
           hold where they were.
+        - _Amended in:_ 3.R5 (A12)
 
 ### `[x]` **3.2 The auto-merge lane retired and the draft-state lock's model moved — § 6**
 
@@ -266,6 +267,7 @@ _Design decisions:_ The rules every rewrite follows are in `notes-cutover-docume
           assertions hold unchanged.
         - _Amended in:_ 3.R (A1)
         - _Amended in:_ 3.R3 (A5)
+        - _Amended in:_ 3.R5 (A12)
 
     - `[x]` **3.6.b `TECHNICAL-OVERVIEW.md` and the root `README.md`**
         - § Cross-Machine User State names the identity's ref, its projection, `arc save`, and `arc sync`, with handoff
@@ -372,9 +374,24 @@ _Design decisions:_ The rules every rewrite follows are in `notes-cutover-docume
     - `[x]` **3.R4.b The work-organization and planning-module strategies**
         - The work-organization strategy gives an item an owner once assigned and keeps an entry edited during an
           Errand's start in its inbox, and the planning-module strategy says the same of the start, in both copies.
+        - _Amended in:_ 3.R5 (A12)
 
     - `[x]` **3.R4.c The base-branch comment**
         - Both copies of `arc-config.yml` say that promoting an Errand branches from the Errand's tip.
+
+### `[ ]` **3.R5 The shipped passages the second fix check found — § 1, § 2**
+
+- _Goal:_ The work-organization and work-planning strategies describe spec finalization for a single spec, and the
+  work-organization strategy says that a queue reference re-ranked during an Errand's start stays queued (A12).
+
+    - `[ ]` **3.R5.a Spec finalization**
+        - In both copies, work-organization § `Design` field value semantics scopes finalization to a single spec and
+          names a layered design's `spec-{name}-prd.md` and `spec-{name}-rfc.md` pair, and work-planning's two
+          finalization sentences name a single spec.
+
+    - `[ ]` **3.R5.b The Errand queue**
+        - In both copies, work-organization § Entry path says that, in either mode, a reference re-ranked while a start
+          runs stays queued.
 
 ## **Phase 4:** The ADR records
 
@@ -513,14 +530,28 @@ table settles which record replaces which clause; the notes' § Closing read add
     - `[x]` **4.R3.a ADR-035's fetch points**
         - The amendment keeps the pull points that hold, the full-protection Errand runtime pulling before it reads its
           basis; the identity-check, read-only-remote, and Errand-handoff claims are gone, and the notes' entry follows.
+        - _Amended in:_ 4.R4 (A13)
 
     - `[x]` **4.R3.b ADR-042 and ADR-021**
         - Both tie the abandon collision to an entry edited during the start, with no re-ranked reference, and the
           notes' record of an inbox start names the surviving edit.
+        - _Amended in:_ 4.R4 (A13)
 
     - `[x]` **4.R3.c ADR-022**
         - The amendment cites the file at `67904787ca`, whose Principle 1 kept Git-tracked assumptions out of workflow
           logic, and the later Principle 2 at `c2d3569eb3`, which states the rule for records.
+
+### `[ ]` **4.R4 The ADR records the second fix check found — § 3, § 4**
+
+- _Goal:_ ADR-021 and the notes' record of an inbox start say that a re-ranked queue reference stays queued, and the
+  notes' fetch entry names the pull on Errand open and promotion (A13).
+
+    - `[ ]` **4.R4.a The queue reference**
+        - ADR-021's amendment says that, in either mode, a reference re-ranked while a start runs stays queued, and the
+          notes' record of an inbox start says the same, citing the entry merge.
+
+    - `[ ]` **4.R4.b The notes' fetch entry**
+        - The entry names opening an Errand from an inbox entry and promoting one among the pull points.
 
 ## **Phase 5:** The project's own strategies, the citations, and the saves at landing
 
@@ -668,6 +699,17 @@ text points at exists, and both totals match the recipe.
         - Before the search, `arc status --project --json` shows no active unit outside this identity, or the search runs
           under the `all` view; each conflict check also requires an empty `warnings` list. A citation saved after the
           search can still merge with the final sync, a residual accepted with the dispositions.
+        - _Amended in:_ 5.R5 (A14)
+
+### `[ ]` **5.R5 The landing search the second fix check found — § 7, § 8**
+
+- _Goal:_ The landing search follows a re-projection under a view that shows every live work unit, and stops for the
+  Owner when the view or the status listing cannot show that (A14).
+
+    - `[ ]` **5.R5.a The landing search**
+        - The search runs after the ARC commands that re-project the checkout, with no view switch; it requires an
+          effective view of unset, `mine`, or `all`, and a project status with no `warnings` and only this identity's
+          units, and another identity's Errands stay an accepted residual.
 
 ### `[x]` **5.5 The inventory, the rows, and the citations exhausted** — validate exit criterion at segment scope
 
@@ -683,6 +725,9 @@ text points at exists, and both totals match the recipe.
     - _Amended in:_ 3.R4 (A9)
     - _Amended in:_ 4.R3 (A10)
     - _Amended in:_ 5.R4 (A11)
+    - _Amended in:_ 3.R5 (A12)
+    - _Amended in:_ 4.R4 (A13)
+    - _Amended in:_ 5.R5 (A14)
 
 - _Outcome:_ Both parts of the inventory, run by three readers at `7bbf48f627`, left nine findings that held, corrected
   in task 3.R (A1) and re-checked at `8ad206cecf`, and eleven explained by the recorded reasons. All 56 ADR rows hold
