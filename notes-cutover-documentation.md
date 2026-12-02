@@ -149,11 +149,12 @@
       settlement, `handlers/errand.ts` 291–301, 1442); abandon leaves the entry (`handlers/errand.ts` 1610).
       `promoteOrdinaryErrand` refuses outside full protection (`lib/errand/promote.ts` 82–83). Holds.
 - **§ 3, the four behaviors.**
-    - Starting from an inbox: either mode drops the starter's own queue reference; a full start moves the entry in the
-      same batch as the Errand's creation (`lib/errand/store-runtime.ts` 116), and an entry edited while it runs keeps
-      its edited version in its inbox (`chooseEntries`, `lib/store/concurrency/entry-merge.ts`); a partial start leaves
-      it, and `completePartialQueueDrop` (`handlers/errand-entry-storage.ts` 44–49) writes the drop after the open and,
-      refused, reports `locus.errand-open.inbox` with the Errand open. Holds.
+    - Starting from an inbox: either mode drops the starter's own queue reference, and a reference re-ranked while the
+      start runs stays queued, since the queue merges as an entry list (`chooseEntries`,
+      `lib/store/concurrency/entry-merge.ts`); a full start moves the entry in the same batch as the Errand's creation
+      (`lib/errand/store-runtime.ts` 116), and an entry edited while it runs keeps its edited version in its inbox by
+      the same merge; a partial start leaves it, and `completePartialQueueDrop` (`handlers/errand-entry-storage.ts`
+      44–49) writes the drop after the open and, refused, reports `locus.errand-open.inbox` with the Errand open. Holds.
     - Close and abandon under full protection: both at `completed`; an `awaiting-merge` Errand takes the change-request
       proof with no base comparison, and an `open` one takes the unchanged-base proof when its branch equals the local
       base and the fetched remote base, else a merged change request (`resolveCloseChangeRequest`,
@@ -1281,10 +1282,11 @@ Code paths beginning with `lib/`, `commands/`, or `handlers/` are relative to `p
   background fetches never pull state or print state-ref updates; a separate Git directory for the store is ARC's own
   and may carry one.” The storage contract and the ref backend’s specification call for a fetch or push at every firing
   point, while the shipped handoff syncs only under its sync interlock and `arc handoff write` runs local maintenance.
-  ADR-035's 2026-12-01 amendment now lists where ARC pulls state: session-init under remote sync, every state push (`arc
-  sync`'s and the archive's publication), the full-protection Errand runtime, `arc init` and `arc join`, a status view
-  asked to fetch, and a read missing a history's objects, which the handoff's opening probe and a rename can take, and a
-  pull merges what the publishing remote returns.
+  ADR-035's 2026-12-01 amendment now lists where ARC pulls state: session-init under remote sync, every state push
+  (`arc sync`'s and the archive's publication), the full-protection Errand runtime, opening an Errand from an inbox
+  entry and promoting one, `arc init` and `arc join`, a status view asked to fetch, and a read missing a history's
+  objects, which the handoff's opening probe and a rename can take, and a pull merges what the publishing remote
+  returns.
 
 1,487 marks accounted for · 60 in new rows · 325 under the specification’s rows · 1,100 left alone · 2 for the Owner,
 both decided.
@@ -1405,16 +1407,20 @@ both decided.
   blocked push that can be retried, retry `arc sync` alone, never the saves; a refusal that offers reconciliation
   choices, as diverged remote history does (`publishRefAttempt` in `lib/store/ref/push.ts`), stops for the Owner with
   the saves and the cohort line in place. A skipped push means no state remote is designated, and stops for the Owner.
-  Before the cohort line is removed, confirm that `arc status --project --json` lists no active work unit owned by
-  another identity or by none, since the checkout's default view projects only this identity's
-  (`interpretProjectionView` in `lib/store/projection/view-settings.ts`); if one is listed, set `arc.inflightView` to
-  `all` with `git config --local` for the search and restore it after. Then search the synchronized live records this
-  checkout projects (`.arc/backlog/`, `.arc/active/`) for the check-doc's removed and moved section names and principle
-  numbers, as task 5.4.b did: a citation not among the saves takes the same rule as a further save, an archived record
-  keeping its citation as written (A8), and one whose rule is unclear stops for the Owner. Once the push confirms, the
-  records read back clean, and the search finds nothing outstanding, one more save removes the cohort line, and `arc
-  sync` publishes that removal, confirmed, read back, and checked for conflicts the same way. The capture stays until
-  the remote holds the saves.
+  Before the cohort line is removed, search the live records this checkout projects. Every ARC command re-projects the
+  checkout as it ends (`registerProjectionHooks` in `lib/store/projection/command-hooks.ts`), so after the commands
+  above the projection holds what the sync pulled. Two conditions hold first, or the session stops for the Owner:
+  `git config --get arc.inflightView` prints nothing, `mine`, or `all`, since a `cohort` view projects only the
+  cohort's units (`matchesView` in `lib/store/projection/view-selection.ts`); and `arc status --project --json` reports
+  an empty `warnings` list, with every work unit it lists owned by this identity, since the default view projects only
+  this identity's (`interpretProjectionView` in `lib/store/projection/view-settings.ts`). Another identity's Errands,
+  which no command lists with their owners, stay a residual accepted with the dispositions, in a repository with one
+  identity. Then search `.arc/backlog/` and `.arc/active/` for the check-doc's removed and moved section names and
+  principle numbers, as task 5.4.b did: a citation not among the saves takes the same rule as a further save, an
+  archived record keeping its citation as written (A8), and one whose rule is unclear stops for the Owner. Once the push
+  confirms, the records read back clean, and the search finds nothing outstanding, one more save removes the cohort
+  line, and `arc sync` publishes that removal, confirmed, read back, and checked for conflicts the same way. The capture
+  stays until the remote holds the saves.
 - **Conditions:** a save whose condition fails is not made, and the session stops for the Owner. An item § 5 names
   that its unit's plan has not taken comes back to the Owner, and so does the append-only transfer while
   `history-policy`'s draft still assigns the change elsewhere or that unit has moved past its draft; the row stays as
