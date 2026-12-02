@@ -1,0 +1,61 @@
+findings:
+  - title: Literal Markdown can create a false undefined-reference diagnostic
+    severity: major
+    locus: "Spec § 5.3 Undefined references and Task 4.4's placeholder pass"
+    evidence: >-
+      `review-probes/repair-behavior.mts:70` exercised the GFM parser used by
+      `packages/arc-framework/src/scripts/audit-links.ts:51` and the shipped `validate-links.sh`.
+      Both accepted `Status [draft].` followed by an inline code span containing `][draft]`.
+      Appending the prescribed `[draft]: #` turned the unrelated `[draft]` in the first line into a shortcut reference.
+      The probe at line 78 also showed that `[^note]: #`, derived from a literal `][^note]`, parses as a footnote
+      definition and would trigger the open-block diagnostic in a document with no open block.
+    rationale: >-
+      A literal syntax example can fail the commit gate. The output-derived candidate needs to be confirmed as the
+      label of a full reference at its own occurrence. The existing source-defined-label pass can still detect
+      collapsed and shortcut references whose definitions rendering removed.
+    fails: "Behavioral grounding and new failure. The new candidate rule can manufacture the reference it diagnoses."
+
+  - title: The new undefined-reference case is missing from both completion checklists
+    severity: major
+    locus: "Spec Success Criterion 2 and the task list's second Success Criterion"
+    evidence: >-
+      Spec § 5.3, Spec Testing, and Task 4.4 add the case where a wrapped full reference's label was never defined.
+      Both Success Criteria sections still enumerate only undefined references left by `arc:if`.
+      `review-probes/repair-behavior.mts:60` confirmed that the shipped GFM parser returns no reference node for the
+      new case until a definition is supplied. `.arc/system/workflows/arc/work-unit-lifecycle/verify-work-unit.md:98`
+      takes its work-unit criteria from the task list's flat Success Criteria section.
+    rationale: >-
+      Evidence for a definition removed during rendering can satisfy both checklists without exercising the new
+      candidate source. Add the never-defined case to both completion criteria.
+    fails: "Propagation and completeness. The repair reached the implementation test but stopped short of the completion criteria."
+
+  - title: The runtime-read fixture stops short of the update boundary it protects
+    severity: major
+    locus: "Task 1.3.c, Task 2.4.b, and Spec §§ 2.3 and 9 and Testing"
+    evidence: >-
+      Task 1.3.c and Spec Testing prescribe only a directory-listing failure. In
+      `packages/arc-framework/src/lib/fs.ts:210`, `listArcFiles` skips `readdir` and `stat` failures. It still lists
+      a file whose contents cannot be read. `review-probes/repair-behavior.mts:103` verified both cases.
+      The probe also showed that passing the partial listing to `buildChangePlan` and `applyChangePlan` deletes
+      the installed Framework file, while deferring a kept file's content read to `applyChangePlan` can leave an
+      earlier file updated before the read fails. Spec § 9 gives no remedy for either read failure.
+    rationale: >-
+      The listing fixture can pass while the command mishandles a listing error or first reads a package file
+      during apply. Specify a command-level refusal and successful retry for both failure modes, with assertions
+      that refusal preserves the installed files and manifest and identifies how to restore package readability.
+    fails: "Closure, behavioral grounding, and propagation. The task overstates what `listArcFiles` skips and leaves the command-level refusal and recovery unverified."
+
+withstood:
+  - >-
+    The numeric-name case falls within the revised project-name boundary. The shipped renderer and GFM parser
+    exposed the wrapped link with `1` and left it in a code block with `Widget(Test)`. The shipped hook passed both.
+  - >-
+    The File Inventory repair reaches all four assertions that depend on the deleted inventory. The probe confirmed
+    that replacing the inventory removes the three count matches and the named row. The trigger-row assertions
+    read separate strategy files.
+  - >-
+    The revised Configurable baseline fixture refused through `runUpdate` with three distinct versions and no pristine
+    store. The update succeeded when upstream matched the copy. Separate probes confirmed that a nonconflicting
+    hashless Configurable merge records the new render's hash and that a Scaffolded skip preserves its hashless entry.
+
+verdict: "Andrew, fold-scope fix check of the task list and spec at ad454f95 found three findings. Runner independent. Session files loaded none. The update probe was rerun with Git bound to the disposable fixture after the sandbox blocked the initial attempt to write checkout Git config."
