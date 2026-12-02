@@ -16,7 +16,7 @@ export async function checkMetaArchiveInventory(input: WriteCheckInput): Promise
   if (input.writer.kind !== "verb" || input.writer.verb !== "archive" || input.next === undefined
     || input.purpose === "sync-observation" || !input.writer.archiveInventory) return [];
   const fail = (condition: string): readonly BrokenRule[] => [brokenRule("meta.archive-inventory", condition,
-    `Resolve the named conflicts or repair the reported inventory, then ${RETRY}.`)];
+    `Resolve the named conflicts or repair the reported inventory, then ${archiveRetry(input.reference.owner.name)}.`)];
   const listing = await listLifecycleIndex(input.before);
   if (listing.status === "refused") return fail(listing.refusal.condition);
   try { requireCompleteInventory({ capabilities: { stateOffBranch: true } }, listing.result); }
@@ -24,20 +24,23 @@ export async function checkMetaArchiveInventory(input: WriteCheckInput): Promise
   return checkArchiveSlugHolder(input);
 }
 
-/** The retry that keeps the archive's own options, such as its pull-request URL and completion date. */
-const RETRY = "retry the same `arc archive` command with its original options";
+/** The retry that selects the prepared generation by its own slug, not an operand another generation may now hold, and
+ * keeps the archive's other options, such as its pull-request URL and completion date. */
+function archiveRetry(name: string): string {
+  return `retry \`arc archive ${name}\` with the original command's other options`;
+}
 
 /** Refuse once the subject's slug selects anything but the prepared generation; the repair moves every other holder off it. */
 async function checkArchiveSlugHolder(input: WriteCheckInput): Promise<readonly BrokenRule[]> {
   const subject = input.reference, { name } = subject.owner, uid = holderUid(subject);
   const isSubject = (reference: RecordReference): boolean => reference.owner.type === subject.owner.type && holderUid(reference) === uid;
-  const keep = (others: readonly RecordReference[]): string => `Keep \`${name}\` on \`${uid}\`: ${others.map(holderRepair).join(", and ")}; then ${RETRY}.`;
+  const keep = (others: readonly RecordReference[]): string => `Keep \`${name}\` on \`${uid}\`: ${others.map(holderRepair).join(", and ")}; then ${archiveRetry(name)}.`;
   const held = await input.before.lookup({ kind: "slug", slug: name });
   if (held.status === "ok") return isSubject(held.result.reference) ? [] : [brokenRule("meta.archive-inventory",
     `The slug \`${name}\` now selects \`${holderUid(held.result.reference) ?? held.result.reference.kind}\`, not \`${uid}\`, the generation this archive prepared.`,
     keep([held.result.reference]))];
   if (held.refusal.code !== "ambiguous-match") return [brokenRule("meta.archive-inventory", held.refusal.condition,
-    `${held.refusal.remedy.text} Then ${RETRY}.`)];
+    `${held.refusal.remedy.text} Then ${archiveRetry(name)}.`)];
   return [brokenRule("meta.archive-inventory",
     `The slug \`${name}\` now selects more than one live generation, not only \`${uid}\`, the one this archive prepared.`,
     keep(held.refusal.candidates.filter(reference => !isSubject(reference))))];

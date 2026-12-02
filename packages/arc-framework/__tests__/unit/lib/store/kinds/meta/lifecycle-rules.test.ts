@@ -142,12 +142,12 @@ describe("archive admission", () => {
     expect(broken).toMatchObject({ rule: "meta.archive-inventory", condition: expect.stringContaining("more than one live generation") });
     expect(broken?.remedy.text).toContain(`arc rename ${other} <new-slug>`);
     expect(broken?.remedy.text).not.toContain(`arc rename ${uid}`);
-    expect(broken?.remedy.text).toContain("retry the same `arc archive` command with its original options");
+    expect(broken?.remedy.text).toContain("retry `arc archive example` with the original command's other options");
   });
   it("relays the repair that closes a live Errand holding the subject's slug", async () => {
     const [broken] = await checkMetaArchiveInventory(admission([ruleRecord("work-item/record", "example", other)]));
     expect(broken?.remedy.text).toContain(`arc errand close ${other}`);
-    expect(broken?.remedy.text).toContain("retry the same `arc archive` command with its original options");
+    expect(broken?.remedy.text).toContain("retry `arc archive example` with the original command's other options");
   });
   it("names every other holder's repair in a mixed clash, so no step renames the prepared generation", async () => {
     const cohortUid = "00000000-0000-4000-8000-0000000000bb";
@@ -159,7 +159,7 @@ describe("archive admission", () => {
     expect(broken?.remedy.text).toContain(`arc rename ${other} <new-slug>`);
     expect(broken?.remedy.text).toContain(`arc rename ${cohortUid} <new-slug>`);
     expect(broken?.remedy.text).not.toContain(`arc rename ${uid}`);
-    expect(broken?.remedy.text).toContain("retry the same `arc archive` command with its original options");
+    expect(broken?.remedy.text).toContain("retry `arc archive example` with the original command's other options");
   });
   it("refuses when the slug selects another generation outright", async () => {
     const lookups: RuleLookups = new Map([["slug:example", { status: "ok", result: { reference: generation(other).reference } }]]);
