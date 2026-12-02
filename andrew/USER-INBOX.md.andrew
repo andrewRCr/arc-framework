@@ -3419,6 +3419,20 @@
 
 - _Captured during:_ `cutover-documentation`'s verification (Owner, 2:17 pm CT 2026-12-02).
 
+### `[ ]` **Make the post-merge saves of `cutover-documentation`**
+- _Remind:_ `true`
+- _Created:_ `2026-12-02`
+- _Id:_ `880610e5`
+
+- _Observation:_ after `cutover-documentation` merges, `notes-cutover-documentation.md` § At landing lists the saves to
+  make in `integrate-work-unit.md` Step 11 before `arc teardown`: the cutover cohort's record, the storage cohort's
+  register, and the stored drafts' citations, then their publication with `arc sync`, read back and checked for
+  conflicts. Its line in `cohort-storage-cutover.md` § Coordination stands until that publication confirms.
+
+- _Approach:_ follow that section from its start; remove this capture once the remote holds the saves.
+
+- _Captured during:_ `cutover-documentation`'s verification.
+
 ## Work Unit
 
 ### `[ ]` **Start the right-sizing design from what verification through integration must keep**
