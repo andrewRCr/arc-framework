@@ -298,6 +298,39 @@ surface in the inventory. Task 1.1 re-runs the census from `37a9701d4f` and reco
   decomposition families edit the files of tasks 3.3, 3.4, and 3.5; those tasks re-ground against `main` when they
   start.
 
+### Task 1.1, at `96e0ee0276`
+
+- **Clones:** the owner holds one clone, this box's, with its worktrees (Owner, 2026-12-02); the runner copies
+  `arc-offload` keeps are not the owner's clones.
+- **The window (1.1.a):** `cutover-flip` merged as `62ebc321b8` (#1410), on `main` and in this branch. The window ran in
+  that one clone; its close ran and passed with no findings, and `git for-each-ref refs/arc-window/ refs/notes/` lists
+  nothing. The held delivery work's import, separately: `arc status delivery-rebuild-continuity` resolves the work unit
+  from the store (Planning, create-spec), and `arc view meta|draft|spec --for delivery-rebuild-continuity` each render
+  the stored record, the three planning records its branch held at the window (its compared tip `7ead3e3bf7`); `tasks`
+  and `notes` print "not present", and the branch held neither.
+- **The census (1.1.b):** `main` merged in with `arc base merge` at `96e0ee0276`, cleanly, bringing #1419–#1429. Of the
+  census classes' files the merge changed only `commands/agenda/cleanup.ts` and `context.ts`, which register nothing,
+  and no change it brought names a removed command, option, check, or key. Every member held, none joined or left, and
+  the list needs no amendment. The correction Errands that edit tasks 3.3–3.5's files landed (#1421, #1424–#1426), so
+  those tasks ground at this head. The inbox-title help task 1.1.b named (`errand open`'s example and note, "Remove a
+  title-matched inbox entry") is already gone, so task 3.3.b gains no site. Re-measured, every test that spawns a
+  removed verb or passes a removed option is named by its task or a glob it gives, or is an absence check, a pin of
+  dormant text § 1 exempts (`LAST_COMPLETED_REMEDY`, `locus release`'s `arc park` remedy, `arc user close`'s
+  continuation argv), or the old decomposition machine's (`decompose-v3-refusal.test.ts`).
+- **The store facts (1.1.c):** one personal ref exists, `refs/arc/user/andrew/personal` at `71c3b507a4`, the same tip
+  locally, as its copy under `refs/arc-remotes/origin/`, and on `origin` (`git ls-remote origin
+  'refs/arc/user/*/personal*'`), in the same-repository layout, with no graft file or replacement ref. A scan that
+  walks raw parent lines (`git --no-replace-objects cat-file commit`) and reads each commit's own tree
+  (`git --no-replace-objects ls-tree -r`) found no stored path with a `.internal` or `.internal.<person>` segment:
+  217 commits and 80,555 paths, none unreadable, locally, and the same in a disposable bare repository that fetched the
+  remote ref by explicit refspec, its tip the advertised one and not shallow. The scanner flags a key planted only in
+  history. No checkout holds a `.internal` folder below an identity root (the task's `find` in each of the 18
+  worktrees' `.arc/user/`); the primary's empty `.arc/user/.internal/` sits at the user root, outside the rule.
+  `cohort.member-sections`' unit test passes (16 cases). In a disposable clone with its push URL disabled, a hand edit
+  adding an `orphan-not-a-member` section under the cohort record's Members refused at write-back, naming the slug and
+  the remedy, with the cohort's ref unchanged, and a hand edit inside the completed member `cutover-flip`'s section was
+  taken in, the ref advancing with it.
+
 ## Removal rules
 
 - **An option goes with its input field.** Its registration, its field in the command's input schema, its option
