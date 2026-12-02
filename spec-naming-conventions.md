@@ -70,8 +70,11 @@ _Editable in place until activation, then frozen; changes after that append: `Am
   the new grammar would lose its entries.
 - **Internal-dev prose and tooling:**
     - ADR bodies, project strategies, this repository's own filled-in configurable files and the sections it owns in
-      mirrored Configurable files, and backlog and active records keep their wording. Only a renamed path or name they
-      cite is updated, so it still resolves (§ 7).
+      mirrored Configurable files keep their wording. Only a renamed path or name they cite is updated, so it still
+      resolves (§ 7).
+    - Stored records (backlog and active records, inbound records and the inboxes) keep their text, apart from this
+      unit's own task list and two inbox lines. The landing inventory gives their owners every renamed reference they
+      hold (§ 7, § 10).
     - Unshipped tooling and its documentation keep their wording on the same terms: `scripts/`,
       `packages/arc-framework/eslint/`, `eslint.config.js`, `eslint-suppressions.json`, the `tsconfig.shard-*.json`
       files, `.github/CODEOWNERS`, and the READMEs under `packages/arc-framework/src/`.
@@ -374,54 +377,59 @@ added field changes none of them.
 
 - **An existing inbox record** is laid at its new path and its old file retired.
 - **An absent project inbox** stays absent; a project inbox is still created by its first route, as now.
-- **An old file with unsaved edits** is held back at its old path. The reprojection stays pending, and the old file
-  retires on a later command once its edit is saved. A removal that cannot complete stays marked pending
-  (`removeObsoleteProjectionPaths` in `lib/store/projection/refresh-removals.ts`).
+- **An old file with unsaved edits** is held at its old path, never overwritten or removed. The removal guard first
+  tries to take the edit in (`guardReplacement` in `lib/store/projection/replace-guard.ts`), and the new build refuses
+  it, since its layout no longer lays the record at that path (`matchesIndexedProjectionAddress` in
+  `admission-address.ts`). The held file's entry stays pending, and later commands retry it
+  (`removeObsoleteProjectionPaths` in `refresh-removals.ts`; `refresh-plan.ts` keeps pending entries). The new layout
+  is still acknowledged once its arrivals are installed: `reprojectProjectionRoot` does not let a held file it did not
+  move hold the setting.
+
+**The held file's refusal names its recovery.** Today that address mismatch shares one refusal with other malformed
+requests in `checkProjectionAdmission` (`admission-check.ts`), and its remedy, "Restore the projected path…", cannot be
+followed here. The sweep gives the address case its own condition and remedy: the path is no longer laid for that
+record, so copy the edit into the record's current file, which the remedy names, save it there, and delete the old
+file. Once the old file is gone, the next command completes the pending removal, since the guard treats an absent file
+as settled (`checkChange` in `change-detection.ts` reports `absent`). This meets `DEV-RULES.PROJECT`'s recovery-complete
+refusals without a migration reader, and serves any later layout change.
 
 A command run with `--skip-projection` starts no projection (`engine.ts`). An index unusable for another reason takes
-the existing rebuild path, and its old inbox file is deleted by hand once saved. Re-laying adds one landing step: save
-before updating, so no unsaved edit is held back at the old path.
+the existing rebuild path, which holds its old inbox file as ownerless; it is recovered the same way. Re-laying adds
+one landing step: save before updating, so no unsaved edit is held at the old path.
 
 ### 7. Records outside the source
 
-**Edit rights decide what the sweep can change.**
+**Tracked files change on the branch; stored records keep their text.** Stored records (backlog and active drafts,
+specs, notes, metas and task lists, inbound records, and the inboxes) held 1,184 occurrences of the renamed paths and
+names across about 240 records in a scan of the store on 2026-12-01. About half are provenance, such as "Routed from:
+`USER-INBOX § Work Unit`" in an inbound record, which a rewrite would make false. Telling the rest apart is the same
+per-occurrence judgment as prose, at about the size of the whole sweep's. So, like the stored names in § Non-Goals,
+stored records keep their text, with three exceptions:
 
-- **Writable from any checkout:** a backlog design unit in Planning, its task list included (`workUnitRights` in
-  `lib/store/projection/rights.ts`).
-- **Writable only from the unit's own checkout:** an active design unit's meta and task list (`checkoutRights`).
+- **This unit's own task list.** Its verification task names `verify-work-unit.md`, which segment 2 renames. The unit's
+  own checkout writes its task list (`checkoutRights` in `lib/store/projection/rights.ts`) and is the only one that
+  executes it, so it updates that pointer in segment 2. This unit's spec and notes quote the old terms by design.
+- **The project inbox's H1**, `# Atomic Inbox` → `# Project Inbox`, written at landing (§ 10).
+- **The personal inbox's opening-note pointer** to § INBOX.USER, written at landing for this repository's identity.
+  Each other identity's inbox is listed in the landing inventory, and that identity updates its own pointer (§ 8).
 
-**Tracked files change on the branch; stored records change at landing.** A save to the store is visible to every
-checkout at once, while renamed tracked files reach a checkout only when it updates past the merge. If a stored record
-named `verify-design-unit.md` before the merge, a checkout still on the old build would read a pointer to a file it
-lacks. So the segments change tracked files only. Every edit to a stored record is one landing step after the merge
-(§ 10):
-
-- the project inbox's H1;
-- the personal inbox's opening-note pointer to § INBOX.USER;
-- renamed references in the backlog records and active records the sweep can write.
-
-Because the rewrite follows the merge, the renamed files are on the base whenever a checkout reads a rewritten pointer.
-A planned unit executes its task list only after activation, which creates a detached or on-base checkout's work branch
-at the base's tip (`activate-work-unit.md`). A checkout still behind the base updates between sessions (§ 8). The entry
+The two inbox lines change only after the merge, so the renamed strategy heading is on the base when they do. The entry
 parser keeps the personal inbox's note verbatim without reading it (`parseEntryList` decodes only entries), so capture
 and listing on an older build are unaffected. A reader there briefly sees a pointer to § INBOX.USER while that
 checkout's strategy copy still says § USER-INBOX; this was accepted. Open metas need nothing, and the personal inbox's
 sections keep their names.
 
-**References in internal-dev records.** A renamed path or name that is meant to resolve today is updated wherever the
-sweep can edit it: a link, an instruction, or a statement of how things are now. A name inside a dated statement of
-what was true then stays, since rewriting it would change the fact. For example, ADR-012 records that a personal
-`user/{identity}/ATOMIC-INBOX.md` was introduced, which is not today's project inbox. The records covered:
+Every other stored record's renamed references reach its owner through the landing inventory (§ 8, § 10).
+
+**References in tracked internal-dev files.** A renamed path or name that is meant to resolve today is updated: a link,
+an instruction, or a statement of how things are now. A name inside a dated statement of what was true then stays,
+since rewriting it would change the fact. For example, ADR-012 records that a personal `user/{identity}/ATOMIC-INBOX.md`
+was introduced, which is not today's project inbox. The files covered:
 
 - the ADRs (44 lines in 11 files at `8e7757afc8`);
 - the project strategies;
 - `QUICK-REFERENCE.md`, `TECHNICAL-OVERVIEW.md`, `PROJECT-PRD.md`, and this repository's `AGENT-BRIEF.PROJECT` and
-  `DEV-RULES.PROJECT`;
-- backlog records and the active records the sweep can write, at landing (above).
-
-**Protected records.** An active design unit's meta and task list, which only its own checkout can write, keep their
-references until the owning session updates them. That session updates every renamed path or name in them in its
-first session after updating, not only the verification pointer (§ 8).
+  `DEV-RULES.PROJECT`.
 
 **ADR-022.** Its § Coordination names this unit by its earlier slug, `doc-naming-convention`, and assigns it
 `WORKING-MEMORY → MEMORY.USER`. The sweep corrects the slug as an editorial fix. It adds a dated amendment recording
@@ -441,14 +449,18 @@ keeps a customized Configurable file at its old path for review and installs the
 (`lib/manifest/apply.ts`). Three renamed files are Configurable: `AGENT-BRIEF.PROJECT`, `classify-work-unit.md` and
 `test-first.md` (`CONFIGURABLE_FILES`).
 
-`arc update` keeps every removed Configurable path for review without comparing it to the old default, so even an
-installation that never customized these files keeps the old brief and both old method files.
+`arc update` keeps every removed Configurable path for review without comparing it to the old default, and drops that
+path from the new manifest and pristine store (`applyChangePlan` in `lib/manifest/apply.ts`), so the old default is no
+longer at hand. Even an installation that never customized these files keeps the old brief and both old method files.
 
 Another installation, when it updates, makes these changes by hand, and as development state:
 
-- for each old path kept for review, it compares the file with that path's old default and deletes it if unchanged;
-- otherwise it moves the content to the new path, and for a method sets `name:` to the new basename and renames the
-  `## <name>.override` and `## <name>.default` headings to match;
+- for each renamed method kept for review, it carries only its own content onto the newly installed default: the body
+  of its `## <old-name>.override` section, under the new `## <new-name>.override` heading, with its `override-active`
+  and `override-mode` frontmatter; the new default stays as installed;
+- for the project brief, which is project content throughout, it carries the old file's content to the new path; the
+  brief's template holds no renamed term;
+- it then deletes the old paths;
 - it updates every reference in its own content to a renamed path or method, in files that move and files that do not:
     - `arc.methods` entries, `related:` lists and links;
     - documents copied from a starter template, such as `template-contributing.md`, which names the contributor
@@ -462,15 +474,14 @@ calls `auditLoadSet`, which stops with `load-set-drift` when the fresh load set 
 transition it explains, such as an archival relocation, accounts for the difference. Checkouts update between
 sessions. A session whose seed predates the update starts fresh rather than recovering.
 
-**The landing notice.** Every task list ends with a task naming `verify-work-unit.md` (`generate-tasks` and
-`template-tasks.md`), and an active unit's meta or task list may cite other renamed paths. The sweep rewrites those it
-can edit at landing (§ 7). For the protected records it cannot edit, the landing notice, addressed to their owners,
-names each affected active unit and the renamed references its records hold. The owning session updates them in its
-first session after updating.
-
-The notice's list is taken at landing, after the merge, from the store's active records for every owner, not from a
-checkout's laid files: a checkout's view (`mine` by default, `lib/store/projection/view-settings.ts`) lays only some
-units' records. A record that cannot be read is reported as unreadable, not counted as clean.
+**The landing inventory.** At landing, the owners of stored records receive one inventory of the renamed references
+their records hold, carried by the landing notice (§ 10). Each owner updates a current reference (a link, an
+instruction, a statement of how things are now) when they next work that record, and leaves dated history as it is.
+Executable task-list pointers come first: a task list whose verification task names `verify-work-unit.md` is updated
+before that unit's verification, by the unit's own checkout when it is active. A reference inside a parent task's Goal
+stays as written when the task list has a bound delivery plan, since the plan hashes Goal text
+(`extractTaskGoalInventory` in `lib/delivery/task-inventory.ts`) and refuses a changed landed member
+(`landed-member-changed` in `lib/delivery/amendment.ts`).
 
 ### 9. Segments and order
 
@@ -491,7 +502,8 @@ feedback passing. Each changes the tests that pin its surface, so no segment wai
       `scripts/audit-method-triggers.ts` takes method IDs from file names) pass at the segment's close;
     - recipe and manifest entries, lint and check configuration, skills and scripts;
     - every reference to a renamed path in tracked shipped and internal-dev files (§ 7);
-    - the layout version (§ 6);
+    - the layout version (§ 6) and the held file's refusal (§ 6);
+    - this unit's own task list's verification pointer (§ 7);
     - the tests that pin them, such as the end-to-end test that opens `USER-INBOX.md`.
 3. **Shipped prose in both copies:**
     - the vocabulary substitutions (§ 1);
@@ -501,7 +513,8 @@ feedback passing. Each changes the tests that pin its surface, so no segment wai
     - the two root `README.md` occurrences;
     - the ADR deliverables (§ 11).
 
-Edits to stored records are not part of any segment; they are one landing step after the merge (§ 7).
+Stored records are not part of any segment, apart from this unit's own task list in segment 2. The two inbox lines and
+the landing inventory are one landing step after the merge (§ 7, § 10).
 
 **Enumeration.** The counts in this spec are at `8e7757afc8`, before the four removals land. The task list may be
 generated before they land, so it names each segment's surface by its § 10 patterns rather than by a frozen list of
@@ -520,8 +533,8 @@ The check is a one-off script run at verification. It does not ship and is not c
 unit's notes record, so anyone with the repository's state can rerun it. Its output is recorded in the task list's
 verification record, which exists whether verification closes with a commit or with `--state-only`
 (`verify-work-unit.md` § Verification Record). Its terms, surfaces and allow-list are fixed here, and each segment's
-re-enumeration uses the same patterns (§ 9). It scans tracked files; stored records change after the merge, and the
-landing step checks them (below).
+re-enumeration uses the same patterns (§ 9). It scans tracked files; stored records keep their text, and the landing
+step lists theirs (below).
 
 **Old terms.**
 
@@ -596,15 +609,20 @@ result at any later head counts:
 - `packages/arc-framework/audits/`, whose manifest names old spellings as search patterns.
 
 **The landing step.** After the terminal merge and the integration workflow's post-merge cleanup, this unit's session
-runs the stored-record rewrites of § 7 from the primary checkout once it is on the merged base. No lifecycle step
-changes. Its script is kept in this unit's notes beside the check. It applies the same path and name patterns to the
-store's active and backlog records and to both inboxes, rewrites what the checkout may write, and lists what remains:
+runs the landing step from the primary checkout once it is on the merged base. No lifecycle step changes. Its script is
+kept in this unit's notes beside the check:
 
-- the protected records of active units, with the renamed references each holds, which become the landing notice
-  (§ 8);
-- any record it could not read, reported as unreadable.
+1. `arc sync`, so the store holds what the designated remote holds.
+2. Write the project inbox's H1 and this identity's personal-inbox pointer (§ 7), and save.
+3. Apply the path and name patterns to every stored record this clone holds, and list each match by record, owner and
+   state, executable task-list pointers first. A record that cannot be read is listed as unreadable, not counted as
+   clean. This list is the landing inventory, which the landing notice carries to the records' owners (§ 8).
+4. `arc sync` again, and report the push result with the inventory; a failed, blocked or skipped push is reported, not
+   passed over (`runStateLeg` in `handlers/sync-state-leg.ts`).
 
-A rerun applies the patterns again and changes only what remains, so an interrupted step resumes by running again.
+A save reaches this clone's checkouts at once, but another clone only through its own sync, so the inventory covers this
+clone after step 1. A record held only in an unsynchronized clone is its owner's to check with the same patterns. A
+rerun repeats each step and changes nothing already done.
 
 ### 11. ADR dispositions and deliverables
 
@@ -624,13 +642,13 @@ Each decision's disposition:
 - **ADR-022's earlier slug and its `MEMORY.USER` assignment:** a Tier 1 correction plus a Tier 2 amendment to
   ADR-022, which stays rename-agnostic.
 - **The small renames, and keeping `extend`:** **none**. They are tactical naming choices, and no contract changes.
-- **No stored-data migration, the landing step's record rewrites, the hand update for installations, and the owning
-  sessions' updates:** **none**. They apply the pre-release compatibility posture in `DEV-RULES.PROJECT` and meet none
+- **No stored-data migration, the landing inventory for stored records' owners, and the hand update for
+  installations:** **none**. They apply the pre-release compatibility posture in `DEV-RULES.PROJECT` and meet none
   of the five criteria.
-- **Stored and machine-read names wait for the identifier rename:** **none**. The choice is temporary, and the ADR-021
-  amendment states the reach it bounds.
-- **The leftover-term check as unshipped evidence, Title Case H1s, and comments and test titles keeping their
-  wording:** **none**. They are tactical choices.
+- **Stored and machine-read names wait for the identifier rename, and stored records keep their text:** **none**.
+  The choice is temporary, and the ADR-021 amendment states the reach it bounds.
+- **The leftover-term check as unshipped evidence, the held file's refusal naming its recovery, Title Case H1s, and
+  comments and test titles keeping their wording:** **none**. They are tactical choices.
 - **The layout version in the projection settings:** **none**. It is obvious from the code: one more setting the
   existing reprojection compares.
 - **One unit, the deferred style entries, and identifiers after the deadline:** **none**. They are planning and
@@ -704,8 +722,16 @@ The decision returns to the Owner if this spec reaches about 1,500 lines of its 
     - **Discarding the index.** Rejected, since it loses what the index records.
 - **Resolver indirection for the inbox names.** Not needed. The stored ref paths do not change, so each laid name
   changes atomically with its literals.
-- **Rewriting stored records on the branch, segment by segment.** Rejected. A save reaches every checkout at once,
-  so a checkout still on the old build would read pointers to files it does not have (§ 7).
+- **Rewriting stored records, on the branch or at landing.** Rejected. Before the merge, a save reaches this clone's
+  checkouts at once, so one still on the old build would read pointers to files it does not have. At landing, about
+  half of the 1,184 occurrences are provenance a rewrite would falsify, and telling the rest apart is a per-occurrence
+  judgment about the size of the whole sweep's, outside the boundary forecast (§ 7).
+- **Rewriting only executable task-list pointers at landing.** Rejected. One live task list held one when measured;
+  its owner updates it from the inventory, without the write-rights and bound-Goal rules a rewrite would need.
+- **Accepting a retired inbox name on write-back.** Rejected. It is a migration reader, which the pre-release posture
+  forbids (§ 6).
+- **A recovery described only in the landing notice.** Rejected. The refusal would still name a remedy that cannot be
+  followed (§ 6).
 - **The repository's coupling audit (`npm run audit:coupling`) as the leftover-term check.** Rejected. It classifies a
   whole-repository corpus for a different question, at far greater cost. A literal scan plus a line scan with a
   reviewed allow-list gives the evidence verification needs.
@@ -721,8 +747,11 @@ with behavior unchanged is part of the success signal. The layout version gets i
 - an index without `layoutVersion` reprojects;
 - an index with the current version does not;
 - for each inbox, a reprojection under the new version lays an existing record at its new path and retires the old
-  file; an absent project inbox stays absent; and an old file with unsaved edits is held back, the reprojection stays
-  pending, and a later command retires it once the edit is saved;
+  file, and an absent project inbox stays absent;
+- the new layout is acknowledged once its arrivals are installed, while an old file with unsaved edits is held and its
+  entry stays pending;
+- through a command, an edited old file is never overwritten or removed, its refusal names the record's current file
+  and the recovery, and once the recovery is followed the next command completes the removal;
 - fan-out skips an ordinary sibling checkout whose recorded `layoutVersion` differs, while the writer's own checkout
   and a spawned checkout keep their current handling.
 
@@ -736,14 +765,14 @@ project's phase-close portability runs.
 
 There is no stored-data migration. Rollout:
 
-- **Before the merge:** the branch changes tracked files only.
+- **Before the merge:** the branch changes tracked files, and this unit's own task list (§ 7).
 - **At landing, after the merge:**
-    - the landing step rewrites the stored records the sweep can write (§ 7, § 10);
-    - the landing notice names each active unit whose protected records still hold a renamed reference, with those
-      references, taken from the store for every owner (§ 8);
+    - the landing step writes the two inbox lines and produces the landing inventory, which the landing notice carries
+      to the records' owners (§ 10);
     - each checkout's owner saves before updating.
-- **After updating:** each checkout re-lays its inbox records on its first projecting command (§ 6), and each owning
-  session updates its unit's protected records in its first session.
+- **After updating:** each checkout re-lays its inbox records on its first projecting command (§ 6). Each owner updates
+  current references in its stored records when it next works them, executable task-list pointers before that unit's
+  verification (§ 8).
 - **Other installations:** they follow § 8 by hand. Today only this repository's checkouts are on the store.
   CineXplorer moves onto it by hand, installing ARC fresh and carrying its state across, as the tracked-state removal
   specifies; a move after this landing carries its inbox content to the new names.
@@ -787,8 +816,8 @@ None. No trust boundary, permission or data flow changes.
    paths, and `framework-sync.test.ts` passes.
 3. After updating, the first command that runs projection in a checkout with a usable index lays the current identity's
    existing personal inbox record as `INBOX.USER.md` and an existing project inbox record as `INBOX.PROJECT.md`, and
-   retires their old files. An absent project inbox stays absent. An old file with unsaved edits is held back and
-   retired by a later command once saved.
+   retires their old files. An absent project inbox stays absent. An old file with unsaved edits is held, never
+   overwritten or removed, and its refusal names the recovery; once that is followed, the next command retires it.
 4. An index whose `layoutVersion` differs from the build's is never rebuilt from no index on that account.
 5. `strategy-file-classification.md` states the `{TYPE}.{QUALIFIER}` rule with its no-qualifier cases and explorer
    sort. The new ADR, the ADR-021 amendment and the ADR-022 correction and amendment are present.
