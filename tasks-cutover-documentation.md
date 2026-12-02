@@ -571,17 +571,17 @@ table settles which record replaces which clause; the notes' § Closing read add
         - The entry names opening an Errand from an inbox entry and promoting one among the pull points.
         - _Amended in:_ 4.R5 (A16)
 
-### `[ ]` **4.R5 The ADR records the third fix check found — § 3, § 4**
+### `[x]` **4.R5 The ADR records the third fix check found — § 3, § 4**
 
 - _Goal:_ ADR-021, ADR-042 and the notes' record of an inbox start say that, in either mode, a queue reference
   re-ranked after the start reads the queue stays queued, and ADR-035 and the notes' fetch entry name the pull on every
   Errand open and link (A16).
 
-    - `[ ]` **4.R5.a The queue reference**
+    - `[x]` **4.R5.a The queue reference**
         - ADR-021's amendment, ADR-042 § Operational behavior, and the notes' record of an inbox start keep a reference
           re-ranked after the start reads the queue, in either mode, citing the entry merge.
 
-    - `[ ]` **4.R5.b The pull on Errand open and link**
+    - `[x]` **4.R5.b The pull on Errand open and link**
         - ADR-035's amendment and the notes' fetch entry say that opening or linking an Errand pulls, citing
           `prepareHandlerErrandAdoption`.
 
