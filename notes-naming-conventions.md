@@ -37,6 +37,68 @@ The captures routed into the design at its owner's pass (2026-12-01):
   `commit-message-conventions` (P3, `Light`); `367c9188`, `c9d595ec`, `f20b63ab`, `2bd7d354`, `5ca48309`, `0e05ebda`
   and `f8dce46d` to `prose-conventions` (P2, `Heavy`). Each is held in its unit's inbound list.
 
+## Execution rules
+
+Every task in `tasks-naming-conventions.md` applies these; a task points here rather than restating them.
+
+1. **Enumerate at the head; never trust a frozen list.** Each segment takes its sites from its enumeration task's run
+   of the leftover-term check, at that segment's head with the four removals on the base. The spec's site lists and
+   counts at `8e7757afc8` are a baseline. Ground each cited symbol at that head. A symbol the spec names may have been
+   deleted or moved by a removal, such as `lib/user-sync/`, most of `commands/user/` or the repository-backed
+   decomposition, so check it against what those removals' specs delete.
+2. **Apply spec § 1's rule occurrence by occurrence.** The stored and machine-read names in § Non-Goals stay. So do
+   comments, TSDoc and test titles in the CLI's source and tests. A change that touches a kept name is a finding, not
+   a fix.
+3. **A renamed file or folder name changes with its rename, never earlier.** A literal or prose line whose old term is
+   a path or name that a Phase 2 or Phase 3 task renames changes in that task, so no commit names a file that does not
+   exist yet. Examples are `verify-work-unit.md`, `USER-INBOX`, `reference/briefs/` and `classify-work-unit`.
+4. **Show the judgment calls.** Each completion report for a substitution batch lists every occurrence that became
+   "work item" (meaning either type), and every `WU` expanded, with its file and line, so review reads the calls
+   rather than the whole diff.
+5. **Both copies.** A Framework file is edited in `packages/arc-framework/arc/`, and the `.arc/` mirror takes the same
+   edit. A Configurable file takes targeted edits in each copy, never `cp`, and a section this repository owns keeps
+   its wording. A `.template.md` file is edited in the package, and its rendered `.arc/` copy takes the rendered change.
+6. **Install hashes, in the same change.** Every Framework or Configurable entry in
+   `.arc/system/.internal/manifest.json` whose default the change alters takes, as its `pristine_hash`, the hash of that
+   default as `renderTemplate` (`lib/manifest/apply.ts`) renders it for this installation. That is the hash
+   `buildManifestFiles` (`lib/classification.ts`) computes. Compute it with a scratch script, since no script writes
+   it. A Scaffolded entry (`PROJECT-PRD`, `TECHNICAL-OVERVIEW`) keeps its hash.
+7. **Re-wrap, then run the Markdown and reference gates.** A longer term pushes a line past 120 columns, and a shorter
+   one leaves it short. Re-wrap the paragraph. Run `lint:md` and `lint:md:underwrap` on the changed files. Where a
+   link, a § reference or a method ID changes, also run `lint:arc:links`, `lint:arc:section-refs` and
+   `lint:arc:triggers`.
+8. **This checkout runs its own build.** `arc agenda session-init` loads the briefs and workflows by the paths source
+   names, and the projection lays this checkout's inboxes. After a commit that moves a loaded path (tasks 3.1, 3.5) or
+   an inbox's laid name (task 2.3), rebuild with `npm run build:fast`. Start the next session fresh rather than
+   recovering across that commit, since a seed taken before it stops on `load-set-drift` (`auditLoadSet` in
+   `lib/recover/audit.ts`). Before building task 2.3, run `arc save`, then settle anything `arc status` lists for an
+   inbox file.
+
+## Rename family checklist
+
+Each Phase 3 task, and task 2.3 for the inboxes, changes one rename family in one increment. Moving a file without
+everything that names it breaks the build or a check, so the increment covers:
+
+- the move, with `git mv`, in every copy that carries the file: the package and its `.arc/` mirror, or the package alone
+  for a package-only file;
+- the `init-recipe.json` entries naming it, and the matching keys of `.arc/system/.internal/manifest.json`, which
+  `framework-sync.test.ts` holds to the recipe's output paths, with the hashes of § Execution rules 6;
+- source literals and path-building calls naming it (spec § 2.4), and `CONFIGURABLE_FILES` (`lib/classification.ts`)
+  where it lists the file;
+- for a method: its `name:`, its `## <name>.override` and `## <name>.default` headings, and every `arc.methods`,
+  `related:` entry, link and link definition naming it, so `lint:arc:triggers` passes;
+- references that are meant to resolve today, in tracked shipped files (prose, skills under `system/.internal/skills/`,
+  shipped scripts and hooks) and tracked internal-dev files (the ADRs, the project strategies, `QUICK-REFERENCE`,
+  `TECHNICAL-OVERVIEW`, `PROJECT-PRD`, `AGENT-BRIEF.PROJECT`, `DEV-RULES.PROJECT`); a name inside a dated statement
+  of what was true then stays (spec § 7);
+- configuration naming the path: the `.arc/system/arc-checks.yml` selectors and exclusions, and
+  `.markdownlint-cli2.jsonc`;
+- CLI visible text naming the file or folder;
+- the tests that pin the path.
+
+The increment is done when the check's path-and-name run finds none of the family's old names outside the allow-list,
+and `framework-sync.test.ts`, `lint:arc:links`, `lint:arc:section-refs` and `lint:arc:triggers` pass.
+
 ## Design review
 
 The draft's adversarial review loop: design review (`draft-readiness`), cap 2 at `Heavy`, fold verification on. Each
