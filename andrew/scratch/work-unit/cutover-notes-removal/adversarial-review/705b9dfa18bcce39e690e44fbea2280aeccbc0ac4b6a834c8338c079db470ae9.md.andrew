@@ -1,0 +1,128 @@
+```yaml
+findings:
+  - title: "The compaction backup wildcard can put unrelated code refs on the deletion list"
+    severity: major
+    locus: "Task 6.3.a and spec § 5, remote ref classification"
+    evidence: >-
+      packages/arc-framework/src/lib/user-sync/compaction.ts:126–135,422–426
+      publishes a backup with a numeric generation, a created timestamp,
+      and a unique token. lib/git/ref-tree.ts:71–74 supplies the numeric
+      process ID and counter for that token. A read-only Git probe accepted
+      refs/backup/arc-user-test-user-compaction-golden-code as a valid ref
+      name. The task's g* pattern matched it, and the new same-tip rule also
+      selected refs/heads/main when both advertised the code HEAD.
+    rationale: >-
+      The narrower namespace still accepts names the writer could never
+      produce. Under the new rule, one false name match also classifies
+      every advertised ref at its tip and adds that code commit to the
+      retained cleanup evidence. Use the writer's emitted name shape for
+      name-only classification so the approval list stays within D8.
+    fails: "G5 closure and behavioral grounding, with a new scope expansion through G4."
+
+  - title: "Task 6.3 adds remote tips after constructing the clone deletion lists"
+    severity: major
+    locus: "Task 6.3.a–b, Task 6.4, and spec § 5's retained commit list"
+    evidence: >-
+      Task 6.3.a first lists clone residue, then reads origin and adds
+      name-selected tips to the kept list. Task 6.3.b deletes from the
+      original lists and uses the kept list for the re-listing.
+      packages/arc-framework/src/lib/user-sync/compaction.ts:126–155,290–309
+      publishes the old tip to a remote-only backup and replaces the
+      canonical ref with a parentless snapshot. A predicate probe modeled
+      that snapshot as the only local history root and a local tag at the
+      old tip. The first clone list missed the tag and the retained set
+      found it. A separate git rev-list probe returned exit 128 when given
+      an advertised-tip surrogate absent from the local object database.
+    rationale: >-
+      A clone can hold an arbitrary alias without holding the backup ref.
+      If the combined tip set first applies during the re-listing, that
+      alias survives the only prescribed deletion pass. Build the set
+      before preparing either approval list, walking clone histories
+      locally and adding the remote tips as raw OIDs, then use it for both
+      the initial listings and verification.
+    fails: "G4 propagation to the clone deletion boundary and executability of Success Criterion 10."
+
+  - title: "Two integration suites still rely on the personal publish at Task 2.2"
+    severity: major
+    locus: "Task 2.2.a and notes § Removed-surface search, Task 2.2 terms"
+    evidence: >-
+      packages/arc-framework/src/lib/store/in-repo/sync.ts:21–38 saves
+      and publishes notes before the transient publish.
+      packages/arc-framework/__tests__/integration/store-sync-batch.test.ts:15–44
+      uses that push to make the notes ref exist, then uses rev-parse
+      to compare it before and after the surviving batch refusal.
+      integration/store-sync-derived-status.test.ts:13–33 uses the same push
+      and reads the published manifest in its only case. The read-only
+      syncNotesRef sweep found both files. Neither is named at Task 2.2.
+    rationale: >-
+      The two remaining notes-ref reads fail at the Task 2.2 boundary.
+      The batch suite needs a fixture and assertions independent of a
+      notes publish, while the publication-only suite belongs in the
+      same-parent deletions.
+    fails: "G1 propagation under the new per-hit search rule and surviving integration behavior at Task 2.2."
+
+  - title: "The revised check summary still leaves out real selections"
+    severity: major
+    locus: "Notes § Removed-surface search, opening paragraph, and Tasks 4.1, 5.3, and 5.5"
+    evidence: >-
+      packages/arc-framework/src/lib/local-vitest-runner.ts:65–96 adds
+      isolated-mock-files.guard.test.ts after related selection when unit
+      paths are supplied. A read-only probe returned that guard for
+      unit/sync-orchestrator.test.ts, which Task 4.1 edits.
+      .arc/system/arc-checks.yml:614–627 lists the local E2E script and
+      check declaration as inputs outside the E2E tree. Passing the script
+      to selectLocalE2eSpecifications selected the whole tier in the probe.
+      .arc/system/arc-checks.yml:484–547 declares the separate reach-based
+      store check, the content check, and the commit-gated ARC contracts.
+      local-vitest-runner.ts:108–129,409–413 excludes reach-declared store
+      suites from the integration run and filters the ARC-contracts run to
+      ARC_CONTRACT_SUITES.
+    rationale: >-
+      The paragraph can make a parent task treat the unit inventory guard
+      and integration contracts as deferred and can make Task 5.3's
+      content run look like coverage of the store integration suites.
+      Name the extra guard, the E2E support inputs, and the distinct
+      contracts, integration, and store selections where the plan relies
+      on their results.
+    fails: "G6 closure, behavioral grounding, and verification coverage at parent boundaries."
+
+  - title: "The E2E purity edit leaves its in-repo override import without a caller"
+    severity: minor
+    locus: "Task 4.1's sync-purity.e2e.test.ts edit"
+    evidence: >-
+      packages/arc-framework/__tests__/e2e/sync-purity.e2e.test.ts:21
+      imports useInRepoStoreForEach, whose only call is at line 193
+      inside the removed describe. Applying the specified deletions in
+      memory left one occurrence of the binding, its import. The test
+      type-check config explicitly turns off noUnusedLocals, and the
+      SyncOutcome indexed-access search does not find the orphaned import.
+    rationale: >-
+      The repaired indexed type and type import are correctly assigned
+      to Task 4.1. The same edit needs ordinary unused-import cleanup for
+      the override, which becomes unused at that boundary and is
+      inferable from the describe deletion.
+    fails: "Propagation of the G2 edit to its remaining import."
+
+withstood:
+  - >-
+    The lock-release suite now leaves with the in-repo personal push.
+    Its store-push setup, callback-mode failure path, and repaired
+    publication all go together. A tracked reference sweep found no
+    selector for the suite that needs a companion edit.
+  - >-
+    The purity edit removes the only test-side SyncOutcome indexed
+    access. The removed serializer suite's exact portability selector is
+    paired with its deletion, as required by the selector guard.
+  - >-
+    Removing the two user-notes describes leaves exactly four direct
+    yes-bearing handleSync calls in the Errand describe. Each already
+    supplies noInput in its interaction context. The unit literal
+    belongs to the disappearing paired-notes case.
+  - >-
+    With a genuine remote compaction backup, the revised tip rule
+    selects an exact remote alias even when the clone's canonical history
+    contains only the compacted snapshot. The approved rule leaves
+    unrelated tips outside the set.
+
+verdict: "At 2cbfb446f3 the task list is not ready for implementation. Remote ref classification and same-parent test coverage have material gaps. Source-grounding scope fold, runner independent, no author-side session files loaded. Tests inspected without execution. Report saved to review-probes/task-audit-fold.yaml."
+```
