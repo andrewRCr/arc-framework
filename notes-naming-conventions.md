@@ -205,3 +205,24 @@ with `assess-design-proportionality`, `design-audit` and `source-grounding` at `
 - **Owner decisions:** option A, both fixes, and fix-check round 3.
 - **Kept files:** `spec-fixcheck-loop2-pass1-r2-prompt.md`, `spec-fixcheck-loop2-pass1-r2.md` (and the evaluator's own
   copy, `spec-fixcheck-loop2-pass1-r2-probe.yaml`), `spec-loop2-pass1-r2-folded.md`.
+
+### Fresh loop, pass 1 — fix check, round 3 — 2026-12-02
+
+- **Evaluator:** headless Codex `gpt-6.2-sol` at `xhigh`, fresh context on a disposable clone at `8e7757afc8`, reading
+  round 2's reviewed and folded versions with round 2's report and the account of its two fixes and the Owner's
+  decision.
+- **Result:** 1 critical and 2 minor after source verification; F2 and F3 minor (reviewer: major). The landing
+  read-back and the occupied-path rule withstood.
+- **Findings:** F1, a link at the new path aliasing the old file turns copy, save, delete into loss of the only copy,
+  since write-back skips link-blocked paths (`engine-files.ts`). F2, an edit that does not land can be kept in an aside
+  copy rather than the current file (`settleAsideCopy`; `second-check.test.ts`). F3, Goal 2, the rollout and the
+  mixed-build paragraph lacked criterion 3's usable-index and vacancy conditions.
+- **Trend:** discovering; rounds narrowing (5, 2, 1 material). The no-loss promise's count restarted at the Owner's
+  decision, so this is its first look.
+- **Fixes:** the old file is deleted only once the current path holds a regular file of its own with the edit, and
+  the remedy states the condition; the refusal test covers it (F1). An unlanded edit stays in the current file or an
+  aside copy, listed under `copies` (F2). Goal 2 and the rollout take both conditions, and each build in the
+  mixed-build paragraph re-lays where nothing else is at its paths (F3).
+- **Owner decisions:** all three fixes, and fix-check round 4.
+- **Kept files:** `spec-fixcheck-loop2-pass1-r3-prompt.md`, `spec-fixcheck-loop2-pass1-r3.md` (and the evaluator's own
+  copy, `spec-fixcheck-loop2-pass1-r3-probe.yaml`), `spec-loop2-pass1-r3-folded.md`.
