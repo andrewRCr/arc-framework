@@ -172,6 +172,53 @@
       included, so that one case changes its expectation.
     - § 2.9: the census reads trees with replacement objects ignored too. Task 1.1.c's checkout census is one `find`,
       run in `.arc/user/` where it exists, which passes on an empty one.
+- Changes at the fresh loop's pass 2 (Owner, 2026-12-02, 8:33 am CT), made before activation:
+    - § 2.7 and task 2.1.b: the take of `.arc/` and `.arc-legacy/` is committed, on its own where the base's merge met
+      no conflict and committed itself; the host and base tips are fetched by name and pinned from `FETCH_HEAD`, and
+      task 2.2's check of whether the base still tracks state lists the base fetched the same way, since a single-branch
+      clone resolves neither `@{upstream}` nor `origin/<branch>` and a branch started from `origin/main` has the base as
+      its upstream; the removal is forced, since a squash merge leaves its result staged and `git rm` then refuses; the
+      archive check compares trees with `git diff-tree`, since `git diff --quiet` takes a configured driver's exit code;
+      and the listing follows every parent (`--full-history`), since a listing limited to paths drops a side branch
+      whose state edit a merge discarded. Run with Git 2.55 on scratch histories: where the base's merge stopped on
+      rename/delete conflicts and where it met none, the steps left nothing tracked under the roots, both tips
+      ancestors, and the trees equal to the base's; with a squash configured, the removal went through and the ancestry
+      check reported the host tip missing.
+    - The carry reads the refused checkout's index too (`git diff --cached --name-only`, `git show :<path>`), which
+      leaves that index byte for byte as it was, since a staged version can differ from both the commit and the file.
+      The pull runs on every attempt and is confirmed by its warnings, since the store is the repository's and outlives
+      the worktree (`readRefRepository`), and a store a hand migration has just published can hold no work unit to
+      resolve; removing the worktree undoes an attempt in Git only. Publishing to the host branch's name keeps its pull
+      request, where `arc sync` pushes under the new branch's name (`pushWorktreeBranch`).
+    - The hand migration names `.arc-legacy/`, commits the fresh install, since `runInit` commits nothing, and pushes
+      the base before other branches recover; each test builds its own base the same way.
+    - The first test keeps its real sparse cone and assume-unchanged edit and drops the skip-worktree edit, since a
+      sparse checkout clears that flag on every file present; the third, a full checkout, keeps it, and each test first
+      shows its hidden edits hidden.
+    - Task 3.1.b keeps the park round trip's teardown, `--husk` replay, and changed-bytes refusal, the only test of that
+      replay against a changed base, on a planning commit built with Git.
+    - Not adopted: a test that carries a staged version into a record, since what to carry is the user's choice; feeding
+      task 2.2's test output into task 2.1.b's tests, since both now build the same base; and comparing the imported
+      version of a held record (task 1.1.a), declined at the fix check, since `presentStoreArtifact` runs only on a
+      found record.
+- Changes at the fix check on pass 2 (Owner, 2026-12-02, 9:30 am CT), made before activation:
+    - The recovery's command lines are settled by task 2.1.b's tests, not by further planning review. Three looks after
+      the 4:51 pm decision each found printed commands meeting a setup they did not anticipate, while the refused
+      checkout's guarantee held, and a failed attempt loses nothing and is retried. Task 2.1.b keeps the probed commands
+      as its starting point and lists every setup found as one the steps handle; a setup found while building them is
+      handled in that task. An `arc` recovery command was considered and not taken: new design for the few projects
+      migrated by hand, before release.
+    - The hand migration publishes the base and the store with `arc sync`, since `runInit` pushes nothing. The pull is
+      confirmed by the refusal's opening line as well as its warnings, since `pullStoreStatus` says nothing where there
+      was no store to pull; the refusal is thrown in `registerProjectionHooks` before the projection starts, so running
+      it again writes nothing.
+    - The host lookup uses `git ls-remote --exit-code` and an exact name, since a failed lookup prints nothing and a
+      branch named `refs/heads/<branch>` matches the short pattern; publication uses full ref names, since a tag can
+      share the branch's name; the listing shows each merge against each parent (`-m`), since `--cc` shows no hunk for a
+      merge that keeps one parent's side of one hunk and the other's of another; the index read lists stages
+      (`git ls-files -s`), since `git show :<path>` fails on a conflicted entry; and pins use `git branch -f`, so a
+      retry re-pins.
+    - Task 3.1.b also keeps the partial-protection park case's teardown, landed on the base without a merge.
 
 ## Census before task generation
 
