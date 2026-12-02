@@ -305,8 +305,8 @@ removal deletes (§ Non-Goals). They keep the notes code they import until they 
   variant becomes one that carries the worktree leg alone, which this arm then records. The token's encoding in
   `handlers/sync-audit.ts` goes too. The store arm's skipped `state` records stay.
 
-The arm keeps the rebuild, the branch leg it shares with the store path (`pushBranch`, `pullBranchInbound`), and the
-Errand reconcile leg (`reconcileErrandLeg`). Each cell names the worktree action alone:
+The arm keeps the branch leg it shares with the store path (`pushBranch`, `pullBranchInbound`) and the Errand reconcile
+leg (`reconcileErrandLeg`). Each cell names the worktree action alone:
 
 - a worktree push reports `worktree-only`, or `worktree-only-with-upstream-init`;
 - an inbound pull reports `inbound-pull`;
@@ -564,8 +564,9 @@ following from each of the owner's clones that holds them, after the window has 
       `refs/backup/arc-user-<id>-compaction-g<generation>-created-<milliseconds>-<process ID>-<counter>`
       (`backupRefFor`, `lib/user-sync/compaction.ts`), or without the `-created-<milliseconds>` field from the first
       writer, which did not record the creation time. Only the removed `arc user compact` prunes them, listing them by
-      the prefix `refs/backup/arc-user-<id>-compaction-g` (`pruneExpiredBackupRefs`, `commands/user/compact.ts`). The
-      compaction pushes each one to `origin` and writes none locally, so a clone holds one only if it was fetched;
+      the pattern `refs/backup/arc-user-<id>-compaction-g*`, which matches no name with a further `/`
+      (`pruneExpiredBackupRefs`, `commands/user/compact.ts`). The compaction pushes each one to `origin` and writes none
+      locally, so a clone holds one only if it was fetched;
     - the temporary refs the notes code leaves, in its current version or an earlier one, when its best-effort cleanup
       fails:
         - the status inspection's `refs/arc-sync-temp/<id>_…` (`inspectUserSyncRefsDetailed`, `TEMP_SYNC_REF_PREFIX`,
@@ -573,12 +574,13 @@ following from each of the owner's clones that holds them, after the window has 
         - the sync-state merge's tracking refs, `refs/arc/user/<id>/sync-state__incoming__…` (`reconcileTrees`,
           `lib/user-sync/sync-state-merge.ts`), and before `64d273ff14` the bare
           `refs/arc/user/<id>/sync-state__incoming`;
-        - the copies beside the notes ref, `refs/notes/arc/user/<id>__<kind>_…`: the fetch's `__fetch_`
-          (`runUserFetch`, `commands/user/push-fetch.ts`), the notes merge's `__incoming_` (`incomingNotesRef`,
-          `lib/user-sync/notes-merge.ts`), the branch-bounded export's `__publication_`
-          (`planBranchBoundedNotesExport`, `lib/user-sync/branch-bounded-notes-export.ts`), and the compaction's
-          `__compact_adopt_` (`lib/user-sync/compaction.ts`); before `77801faa93` the notes merge and the fetch used
-          the bare `__incoming`, and before `51bfa99a07` the branch-bounded export used `__branch_export_<token>`;
+        - the copies beside the notes ref, `refs/notes/arc/user/<id>__<kind>_…`: the fetch's `__fetch_` (`runUserFetch`,
+          `commands/user/push-fetch.ts`), the notes merge's `__incoming_` (`incomingNotesRef`,
+          `lib/user-sync/notes-merge.ts`), the branch-bounded export's `__publication_` (`planBranchBoundedNotesExport`,
+          `lib/user-sync/branch-bounded-notes-export.ts`), and the compaction's `__compact_adopt_`
+          (`lib/user-sync/compaction.ts`); before `77801faa93` the notes merge's `incomingNotesRef` gave the bare
+          `__incoming`, which the push's reconcile fetched into (`reconcileAndRepush`, `commands/user/push-fetch.ts`),
+          and before `51bfa99a07` the branch-bounded export used `__branch_export_<token>`;
 - every notes-era machine-local file, wherever the notes code wrote it:
     - the local sync-state file `.sync-state.json`, its lock `.sync-state.lock`, and that lock's break lock
       `.sync-state.lock.break` (`acquireAdvisoryLock`, `lib/advisory-lock.ts`), in each checkout's identity
@@ -605,30 +607,59 @@ approving that push.
 
 The step finds notes-era refs through the namespaces only the notes code wrote, for any identity, rather than through
 exact shapes: every ref under `refs/notes/arc/user/` (the notes ref, `USER_NOTES_REF` in `lib/user-sync/notes-ref.ts`,
-and the copies beside it) or `refs/arc-sync-temp/`, every ref beginning `refs/arc/user/<id>/sync-state`
-(`syncStateRef`), and every ref beginning `refs/backup/arc-user-<id>-compaction-g`. A remote listing gives only names
-and tips, so a ref on `origin` is notes-era when its name lies in those namespaces. It is notes-era too when its tip,
-peeled to a commit, is a notes-era commit: one reachable in one of the owner's clones from a ref in those namespaces or
-one the list above names, every one of them, since a compaction starts a parentless lineage that no single history
-covers and a leftover temporary ref can be the only one in a clone that still reaches an old lineage; or the tip of an
-`origin` ref its name made notes-era, with its history in any clone that holds it, so a ref at a compaction backup's tip
-is caught even when no clone fetched the backup. No other ref on `origin` is notes-era, another tool's notes or backups
-among them: the notes code pushed to no other name, and the sealing guard refuses every notes operation it guards.
+and the copies beside it) or `refs/arc-sync-temp/`; every ref beginning `refs/arc/user/<id>/sync-state`
+(`syncStateRef`); and every ref directly under `refs/backup/` whose name, with no further `/`, begins
+`arc-user-<id>-compaction-g`, the pattern the compaction's pruner lists them by. A remote listing gives only names and
+tips, so a ref on `origin` is notes-era when its name lies in those namespaces and the repository owner has not rejected
+it (below). Any other ref is notes-era only when its tip, peeled to a commit, is a notes-era commit: one reachable in
+one of the owner's clones from a ref in those namespaces or one the list above names, every one of them, since a
+compaction starts a parentless lineage that no single history covers and a leftover temporary ref can be the only one in
+a clone that still reaches an old lineage; or one reachable from the tip of an `origin` ref its name made notes-era,
+which the step fetches into a clone to walk without making a ref there, so a ref at a compaction backup's tip or at a
+commit before it is caught even when no clone fetched the backup. A copy of a notes-era ref outside those namespaces,
+such as one a store migration's fetch leaves under `refs/arc/tmp/` (`fetchMigrationRemote`,
+`lib/store/ref/migrate-remote-fetch.ts`), is caught this way while the lineage it holds is still reached from them or
+from a ref the list above names; a lineage that only such a copy still reaches is not found, which leaves residue but
+deletes nothing. No other ref on `origin` is notes-era, another tool's notes or backups among them: the notes code
+pushed to no other name, and the sealing guard refuses every notes operation it guards.
 
-The step builds that list of notes-era commits before it lists any clone, and checks it first. Notes history shares no
-commit with code or store history: on 2026-12-02 the primary clone's 11,687 notes-era commits included none of the
-18,589 reachable from its branches, remote-tracking branches, and store refs, and none reachable from a tag. So no
-commit in the list may be reachable in a clone from a branch, a remote-tracking branch, or a ref under `refs/arc/`
-outside those namespaces, or be the tip of such a branch or ref on `origin`; a hit means a ref was taken as notes-era
-that is not, and the step stops and shows the repository owner that ref before it lists anything. It then tests each
-clone's refs, each tip peeled to a commit, against the list as well as `origin`'s: a compaction pushes its backup of the
-old tip to `origin` alone, so a clone can hold a ref at that tip without the backup. The list is what notes-era means
-for the step and for Success Criterion 10, since a lineage no such ref still reaches cannot be told from other history.
-The step keeps it until that criterion is checked, since the check runs after the local notes-era refs are gone. On
-2026-11-17 the primary clone held the old notes ref, still at `refs/notes/arc/user/andrew`, the four residue refs, the
-sync-state ref, and the three hand-made backups, and no compaction backup or temporary ref. It also had `arc.notesPush`
-set to `manual`, 12 checkouts held a `.sync-state.json`, and the primary held four notes-load backup files. The step
-works from the rules above, not from these counts.
+Before anything else, the step stops and shows the repository owner any clone that is shallow or has grafts, any linked
+worktree holding a private ref (`refs/worktree/`, `refs/bisect/`, or `refs/rewritten/`), and an `origin` whose push URL
+differs from its fetch URL: it is written for clones with none of these, as the owner's one clone was on 2026-12-02
+(Owner, 2026-12-02). The step builds that list of notes-era commits before it lists any clone, and checks it first.
+Notes history shares no commit with code or store history: on 2026-12-02 the primary clone's 11,687 notes-era commits
+included none of the 18,667 reachable from its branches, remote-tracking branches, refs under `refs/arc-remotes/`, and
+refs under `refs/arc/` outside `refs/arc/tmp/` and those namespaces, and none reachable from a tag. So no commit in the
+list may be reachable in a clone from such a ref or from a tag whose tip, peeled to a commit, is not itself in the list,
+or be the tip of such a branch or ref on `origin`; a tag at a notes-era commit is residue, listed by its tip. A hit
+means a ref was taken as notes-era that is not, and the step stops and shows the repository owner that ref before it
+lists anything. The check leaves out `refs/arc/tmp/`, where the store's temporary copies can hold a copy of the
+sync-state ref. The step walks, checks, and tests the refs in the clone and in every Git directory under its
+`<common Git directory>/arc/`: the store kept in a Git directory of its own, `arc/store` (`readRefRepository`,
+`lib/store/ref/repository.ts`), and the build and set-aside copies an unfinished layout move leaves beside it,
+`arc/store-migrate-build` and `arc/store-migrate-old` (`moveHeldLayout`, `lib/store/ref/migrate-layout.ts`). The store's
+refs live there, and before `2b6645b2c7` a store layout move (`layoutRefs`, `lib/store/ref/migrate-layout-build.ts`)
+could carry the sync-state ref there. It runs the `origin` listing and fetches in the clone itself, and every git
+command with replacement objects disabled (`git --no-replace-objects`), as `readImportNotesTip` does
+(`lib/store/ref/import/personal-recent-notes.ts`), so a replacement ref cannot change a ref's object or what it peels
+to. The check cannot see a ref wrongly taken as notes-era when nothing it protects shares that ref's history, so the
+step shows, for each ref it lists, its raw object ID and what selected it: its namespace, its name among the known
+members above, or the walked refs whose history holds its tip. The repository owner's approval of each list decides. A
+ref the owner rejects as not notes-era is not notes-era, whatever its name. The rejection names the Git directory (a
+clone's own, one under its `<common Git directory>/arc/`, or `origin`), the ref, and its raw object ID as listed, and
+covers that ref at that value alone: the step no longer seeds the list from it or selects it by name or by tip, rebuilds
+the list without it, checks it again, and lists every clone and `origin` again. It deletes each approved ref only at the
+raw object ID the owner approved, with `git update-ref --no-deref -d` in its Git directory and
+`git push --force-with-lease` on `origin`, and compares each `origin` ref it fetches for the walk with the tip `origin`
+listed; a ref that changed is listed and approved again. The step then tests each clone's refs, each tip peeled to a
+commit, against the list as well as `origin`'s: a compaction pushes its backup of the old tip to `origin` alone, so a
+clone can hold a ref at that tip, or at a commit before it, without the backup. The list, with the refs the owner
+rejected, is what notes-era means for the step and for Success Criterion 10; a lineage no such ref still reaches is not
+found. The step keeps both until that criterion is checked, since the check runs after the local notes-era refs are
+gone. On 2026-11-17 the primary clone held the old notes ref, still at `refs/notes/arc/user/andrew`, the four residue
+refs, the sync-state ref, and the three hand-made backups, and no compaction backup or temporary ref. It also had
+`arc.notesPush` set to `manual`, 12 checkouts held a `.sync-state.json`, and the primary held four notes-load backup
+files. The step works from the rules above, not from these counts.
 
 ### 6. The census
 
@@ -780,7 +811,9 @@ Settled 2026-11-17 unless marked otherwise.
   (§ 5), so a hand step with the owner present removes them, with no shipped code. Deleting the old notes ref rests on
   ADR-035's item 8 as the flip amends it. Every older copy of the notes and sync-state history goes too, the hand-made
   backups among them (Owner, 2026-11-19): item 8 as amended deletes even the newest copy, the moved-aside ref, so no
-  older copy is kept. _ADR:_ `none`, temporary: a one-time cleanup.
+  older copy is kept. A copy outside the notes namespaces is found by its tip while a ref in them, or one § 5 names,
+  still reaches its history; one that no such ref still reaches, such as a store migration's leftover copy of the
+  sync-state ref, is not found and stays (Owner, 2026-12-02; § 5). _ADR:_ `none`, temporary: a one-time cleanup.
 - **D9. `arc status` drops its user section** (§ 2.6). The plain `arc status` fills that section from `runUserStatus`
   on both arms, the store's included. Among the commands that survive this change, that is the one notes reader on the
   live path that the flip leaves. Its whole content is notes portability state: the disk against the saved snapshot,
