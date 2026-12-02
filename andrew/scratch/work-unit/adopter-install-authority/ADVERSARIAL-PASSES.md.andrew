@@ -706,3 +706,91 @@
 - **Trend:** five of seven majors (FC-1, 3, 4, 5, 6) concern conditions nothing in the package triggers today. Name
   boundary: no material finding this look.
 - **Decisions:** 10 fixes and round 2 since pass 2 approved.
+
+#### Fix check, round 2 since pass 2
+
+- **Versions:** tasks `3ca0f58a3b70d654e2ddb04ec99d195fc15eb0fe1b87410aae26790f4aee317e`; spec
+  `59811ea1a5b8ee53c99b4146d0aa83dd2ef600183ea5e35296cfa4224ab15a13`; notes
+  `650d789df0273e5749121724cae8855f96c608ae159afb8f61ce367e36acc468`.
+- **Settled after fixes:** tasks `58b9246adf389e46559f78ecc50f46699db6bbde38fcdf6bca114c96ff2a4e85`; spec
+  `7c5155a651b2ebcd7326246e4c3bcb52f261306f629f23a0c70b25374588abff`; notes
+  `b48938d40f687c756692cfa0199670ed194c88f8e57da9db6ba4308134118dc1` (storage marker only).
+- **Runner:** independent (headless Codex `gpt-6.2-sol` through `codex-run fix-check`); no session files loaded. Probes
+  kept in the run folder.
+- **Look files:** prompt `326686ce8c15520107188fa38cb924f47754c1406ea469c59323e2668363460f`; report
+  `a84d8d5da6b8d57be60bfc47f4070a65b3466b1b5cfb4a61f3c37ad289422bb9`.
+- **Sustained non-convergence:** six fix chains reached a third look with material findings — npm (P2-2 → FC-3 →
+  R2-1), ignore rules (P2-4 → FC-4 → R2-2), re-parse (P2-3 → FC-1 → R2-3), labels (P2-3 → FC-2 → R2-4), line endings
+  (P2-6 → FC-6 → R2-5), reports (P2-9 → FC-7 → R2-6). Routed to the Owner as design questions D1–D5, nothing applied
+  before the answer. Cause for D1: each fix claimed equality with a system ARC does not control (npm's packing rules,
+  Git's ignore sources).
+- **Findings, accounts, actions:**
+    - R2-1 🟠 major (FC-3) — npm also omits symlinks and names holding `*`, and packs a nested `node_modules` (author
+      probe reproduces). D1: REVERSES FC-3's refusal (§ 4 item 9, its remedy, Task 4.1.b); the packing test proves
+      agreement at the pull request; Goal 3 amended.
+    - R2-2 🟠 major (FC-4) — projection's exclude adds `.arc/system/.local/`; a package file can render an ignore file.
+      D1: placement over `ARC_GITIGNORE_ENTRIES` and `projectionExcludePatterns` (local correction); a standing
+      first-commit integration test (new design; proportionality: proportionate — Goal 3 and Success Criterion 3
+      trace to it, the one-time evidence it replaces cannot catch later drift, and it costs about 10 s in the
+      integration tier); Success Criterion 3 amended; the project's own ignore rules named in Trust and safety.
+    - R2-3 🟠 major (FC-1) — prepended placeholders displace a byte-order mark. D3: refuse a fence split by an `arc:if`
+      block (new design; proportionality: proportionate — the same split breaks the hook's `sanitize`; a source-side
+      comparison is more elaborate and a BOM clause leaves the hook failure); placeholders appended again, REVERSING
+      FC-1's placement.
+    - R2-4 🟠 major (FC-2) — the code-span test still accepted different labels. FIX: same plain text. FC-2 regraded
+      major: its fix missed this test line.
+    - R2-5 🟠 major (FC-6) — a mixed-ending render converted by checkout matches no candidate. D2: claim bounded
+      (§ 8.1, § 8.3), residual in Trust and safety, a held test case; no fourth variant.
+    - R2-6 🟠 major (FC-7) — reports predicted outcomes the plan cannot know. D4: report the holding condition and the
+      standing rule; REVERSES FC-7's prediction; Non-Goals sentence and Task 5.3's Goal amended; § 8.2 convergence,
+      Success Criterion 6, and the tasks' success criteria follow.
+    - R2-7 🟡 minor (FC-10) — moving a source leaves its literal claim. FIX: remedies retarget or remove it.
+- **Also changed:** § 6.2 retitled "Install tests"; Performance restated (hook about 3.3 s per install, pack about
+  1.6 s, measured on the planning machine); § 6.4 points at the first-commit test. Author checks: a change under `arc/`
+  or to `init-recipe.json` classifies heavy in the reviewed lane, which runs the integration tier.
+- **Spec-review over the changed footprint:** clean (author).
+- **Trend:** pass 1, 11; rounds 1–7, 6 → 5 → 1 → 1 → 2 → 1 → 3; pass 2, 10; since pass 2, 7 → 6.
+- **Name-boundary cause:** no material finding this look; R2-5 also reproduces through a CRLF YAML override, so it is
+  not counted.
+- **Decisions:** the Owner approved D1–D5 as recommended, with the named reversals and pre-commitment amendments, and
+  one fix check scoped to them. If a cause recurs, the next step is re-entry or `assess-boundary-fit`, not round 4.
+
+#### Fix check, round 3 since pass 2 (scoped to D1–D5)
+
+- **Versions:** tasks `58b9246adf389e46559f78ecc50f46699db6bbde38fcdf6bca114c96ff2a4e85`; spec
+  `7c5155a651b2ebcd7326246e4c3bcb52f261306f629f23a0c70b25374588abff`; notes
+  `b48938d40f687c756692cfa0199670ed194c88f8e57da9db6ba4308134118dc1`.
+- **Runner:** independent (headless Codex `gpt-6.2-sol` through `codex-run fix-check`); no session files loaded. The
+  author re-ran the reviewer's probes (`probe.mts`, `ci-probe.mjs`) and an npm re-include probe; all reproduce. Probes
+  kept in the run folder.
+- **Look files:** prompt `ff5fdded5062e8df32ee60f3f28a3c0976435653b8170a848769cf29019f8004`; report
+  `b4890c9da82408fa66f1017e4a587a35150ac30b9be9996bd9ffbd2da6cb866f`.
+- **Findings** (all spec-origin; verified; no action taken):
+    - R3-1 🟠 major (D3) — rendering can open a fence the source parse never had (an `arc:if` block removing an HTML
+      block's opening tag); the appended placeholder parses as code. The split-fence refusal misses it.
+    - R3-2 🟠 major (D1) — Trust and safety and Task 4.4's Goal still promise commit-time closure over ignore rules a
+      package file can render; the boundary did not propagate.
+    - R3-3 🟠 major (D1) — the first-commit test has no inventory rule; a normal install has ignored generated files
+      (`pristine.json`, harness skill copies).
+    - R3-4 🟠 major (D1) — CI's verified-tree cache keys ordinary packaged Markdown by path and mode, so a recipe-only
+      pull request after a base-side Markdown edit runs light and skips the integration tier. The author's CI check
+      tested single-path classification only.
+    - R3-5 🟠 major (D1) — the standing test contradicts the Non-Goal "the shell link validator does not run in tests",
+      the rejected alternative "Run the shell validator in tests" (6–7 s per install), and Goal 5 ("the integration
+      tier gets faster"). The Owner's D1 approval named none of these; the author missed them.
+    - R3-6 🟠 major (D2) — a held Configurable file is merged (conflict markers) or refused on a missing baseline, so
+      "a hold overwrites nothing" and the always-reported claim are false; Alternatives and the Phase 5 exit criterion
+      keep the old guarantee.
+    - R3-7 🟠 major (D4) — a hashless entry can match the last render yet stays held, contradicting the standing rule.
+    - R3-8 🟠 major (D1) — a nested `.npmignore` can re-include `.gitignore` and `.npmrc`; the § 2.3 examples call them
+      never packed.
+    - R3-9 🟡 minor (FC-10) — moving a glob's sole match out of `arc/` leaves the glob empty.
+- **Withstood:** the labels chain (R2-4) and the convergence-commit rule (R2-6's preflight part) closed; the npm
+  refusal's removal held.
+- **Trend:** since pass 2, 7 → 6 → 8 material. Causes recurring at a fourth look: re-parse, ignore rules, line
+  endings, reports, npm.
+- **Author disclosure:** the 3.3 s hook cost was measured over a copy of the package tree, not an `arc init` install,
+  and disagrees with the spec's 6–7 s.
+- **Stop:** non-converged. Per the Owner's round-2 decision, a recurring cause goes to re-entry or `assess-boundary-fit`,
+  not round 4; the choice is with the Owner. Clean point before D1–D5: spec `59811ea1…`, tasks `3ca0f58a…`, notes
+  `650d789d…` (kept).
