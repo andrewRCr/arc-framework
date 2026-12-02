@@ -1437,15 +1437,15 @@ both decided.
   cohort's units (`matchesView` in `lib/store/projection/view-selection.ts`); `arc status --project --json` reports an
   empty `warnings` list, with every work unit it lists owned by this identity, since the default view projects only this
   identity's (`interpretProjectionView` in `lib/store/projection/view-settings.ts`); and that run's error output carries
-  no projection diagnostic for this checkout or a path in it, a `projection:` line followed by an indented remedy, since
-  only there does projection say that it skipped the checkout because its lock was held (`recordProjectionLockSkip` in
-  `lib/store/projection/engine.ts`), left a path unwritten, such as a symlink at a record's path
-  (`reportProjectionLinks`), or kept a copy aside (`reportProjectionCopy`), all written in that form by
-  `createProjectionReporter` in `lib/store/projection/report.ts`; its one-line notices, the timing marks among them, are
-  not diagnostics. A run skipped for a held lock is repeated once the lock's holder has ended; a second skip, or any
-  other diagnostic, stops for the Owner. Another identity's Errands, which no command lists with their owners, stay a
-  residual accepted with the dispositions, in a repository with one identity. Then search `.arc/backlog/` and
-  `.arc/active/` for the check-doc's removed and moved section names and principle numbers, as task 5.4.b did: a
+  no projection diagnostic for this checkout or a path in it, a `projection:` line followed by an indented remedy.
+  `createProjectionReporter` in `lib/store/projection/report.ts` writes these in that form, and the run's JSON reports
+  none of them: a checkout skipped because its projection lock was held (`recordProjectionLockSkip` in
+  `lib/store/projection/engine.ts`), a path left unwritten, such as a symlink at a record's path
+  (`reportProjectionLinks`), and a copy kept aside (`reportProjectionCopy`). The one-line notices, the timing marks
+  among them, are not diagnostics. A run skipped for a held lock is repeated once the lock's holder has ended; a second
+  skip, or any other diagnostic, stops for the Owner. Another identity's Errands, which no command lists with their
+  owners, stay a residual accepted with the dispositions, in a repository with one identity. Then search `.arc/backlog/`
+  and `.arc/active/` for the check-doc's removed and moved section names and principle numbers, as task 5.4.b did: a
   citation not among the saves takes the same rule as a further save, an archived record keeping its citation as written
   (A8), and one whose rule is unclear stops for the Owner. Once the push confirms, the records read back clean, and the
   search finds nothing outstanding, one more save removes the cohort line, and `arc sync` publishes that removal,
