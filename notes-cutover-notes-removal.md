@@ -92,6 +92,65 @@ place of both the run against the flip's branch head and the settling run the sp
 `UserIOContext.readNote` has a case in `integration/git-executor.test.ts`, and `makeUserIO`
 (`__tests__/helpers/integration.ts`) builds the note writer and reader both; they change with Task 6.2.
 
+## Removed-surface search
+
+Each task that removes code changes, in the same commit, every test, helper, fixture, golden, and inventory under
+`packages/arc-framework/__tests__/` that reaches what it removes, and keeps their assertions on what survives. A file
+reaches a removed surface through an import, a mock, or a dynamic import; a typed literal of a removed field or option;
+a built-CLI run of a removed command or option; a trace, help, or output string only removed code produces; an exact
+inventory of modules, files, or commands; or a disk or ref state only removed code writes. The type checks catch the
+first two at a task's end. The changed-test and local E2E selections follow imports, and the integration tier runs on
+CI only at Task 5.5, so the rest are found by searching for what the task removes.
+
+A task's search passes when every file it finds is named by that task or an earlier one; is named by the later task that
+removes the code it reaches, which stays until then; asserts the surface absent; or holds the term as data no removed
+code reads or produces: a foreign-ref fixture, a path a classifier sorts, or an argv the agenda schema checks. Task 1.1
+re-runs every search at activation and amends the files each task names; each task re-runs its own before its commit.
+The terms, as regular expressions over file contents:
+
+- **Task 2.1:** `partialPushMarker`, `compactionAdvisory`, `retiredSubdirs`, `recommendedCombinedPrompt`,
+  `notes-compaction-advisory`, `partial-push-marker-surface`, `retired-subdir-detection`,
+  `NOTES_COMPACTION_NUDGE_MARKER`, `inferRetiredSubdirs`, `composeNotesPromptText`, `composeCombinedPrompt`,
+  `resolveCleanArmNotesVerdict`, `NotesSessionInitUserValueSchema`, `isNotesSessionUser`, `userSessionInit\(`, and
+  `ls-remote origin refs/notes`.
+- **Task 2.2:** `pullPersonal`, `notesPublish`, `sync-io`, `notesIO`, `publishes\[1\]`, `toHaveLength\(2\)`,
+  `"pushed", "pushed"`, `syncNotesRef`, and `\.push\(\)` in a suite that selects the in-repo store.
+- **Task 3.1:** `handleUser(Load|Push|Fetch|Pull|Compact|Sync)`, `decideSyncAction`, `handlers/user-sync`,
+  `UserSyncOptions`, `userPullOverwritePromptSite`, `userSyncCommandInputPolicyDeclarations`, `runUserCompact`,
+  `commands/user/compact`, `UserCompactResult`, `buildUserCompactSummary`, `isUserFetch(Outcome|Success)`,
+  `reportUserFetchOutcome`, `"user",\s*"(load|push|fetch|pull|compact|sync)"`,
+  `user (load|push|fetch|pull|compact|sync)\b`, `local-notes`, and `unit/sync\.test`.
+- **Task 3.2:** `handleUserStatus` imported from `handlers/user.js`, `runUserStatus`, `buildUserStatusSummary`,
+  `runUserSessionInitStatus`, `buildUserSessionInitStatusSummary`, `user/sync-status`, `user/drift`,
+  `inspectUserSyncRefs`, `"user",\s*"status"`, `user status\b`, `ls-remote origin refs/notes`, and
+  `bare status[^.]*notes ref`.
+- **Task 3.3:** `handleUserInboxList` and `inbox-list`.
+- **Task 4.1:** `decideNotes\b`, `executePaired`, `pairedNotesAdapter`, `publishMarkerAdapter`,
+  `publishSyncStateMarker`, `performSave`, `completeNotesLeg`, `pushNotesLeg`, `pushBranchBoundedNotesExport`,
+  `pushNotesWithReconcile`, `[Ss]yncNotesPush`, `retryOffer`, `dryRunNotesAction`, `describeNotesAction`,
+  `renderPairedNotesOutcome`, `partialPublishRecoveryLine`, `paired-push`, `push-recovery`, `notes-push-retry`,
+  `push-fetch`, `branch-bounded-notes-export`, `reconcileNotesPush`, `runUser(Fetch|Pull|Push)`,
+  `(record|clear)ErrandPartialPushMarker`, `partialPushErrand`, `marker-not-recorded`, `marker-clear-failed`,
+  `save-only`, `notes-prompt`, `notes-only`, `save\+push`, and `envelope\.notes`.
+- **Task 4.2:** `handleSync\([^)]*yes`, `"sync"[^\n]*"(--yes|-y)"`, `SyncOptions`, and `notesPush` in an interlock
+  state.
+- **Task 4.3:** `syncStateRef`, `sync-state-(ref|marker|merge|publish)`, `compaction-marker`,
+  `(record|clear)PartialPushMarker`, `getOrCreateMachineIdAtCommonDir`, `getOrCreateMachineId` imported from
+  `user-sync`, and `refs/arc/user/[^/]+/sync-state`.
+- **Task 4.4:** `notes_push`, `init_pull\.notes`, `init_load\.notes`, `notesPush`, `migrateUserSyncPush`,
+  `translateLegacyNotesPushValue`, `resolveNotesPushPolicy`, and `NOTES_PUSH_GIT_CONFIG_KEY`.
+- **Task 5.1:** the paths of the modules it removes, among them `compaction-advisory`, `compaction-retention`,
+  `user-sync/inference`, `note-set-relation`, `notes-merge`, `notes-publication-proof`, `cas-retry`,
+  `ancestry-message`, `relative-time`, and `user/format`; `appendRemovalTombstones`, `matchInboxEntryTitle`,
+  `NOTES_GUIDANCE`, `buildLoadSummary`; and each other export the sweep removes.
+- **Task 6.2:** `save-load`, `runUser(Save|Load)`, `handleUserSave`,
+  `user-sync/(notes-ref|compaction-manifest|orphan-classification|retired-subdir)\b`,
+  `user-sync/(materialized-baseline|current-wu|compaction)\b`, `projectManifest`, `resolveCurrentWuName`,
+  `\bnotesRef\b`, `isAllowedFile`, `MAX_FILE_SIZE`, `isSafeManifestPath`, `git/user-sync`, `removeStaleUserWuSubdir`,
+  `(read|write)LocalSyncState`, `LOCAL_SYNC_STATE_FILENAME`, `PersistedLocalSyncStateSchema`, `local-sync-state`,
+  `localSyncState`, `(read|write)(Git)?Note`, `UserSave(Verification)?Error`, `hashSyncManifest`,
+  `serializeSplitUserManifest`, `"user",\s*"save"`, and `user save\b`.
+
 ## Spec grounding at task generation
 
 An independent source-grounding run over the whole spec, at `2cbfb446f3` against the flip's `8dcf8562e3`, found no
