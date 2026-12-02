@@ -29,7 +29,7 @@ it("replays a completed delta with its admitted coverage when no new coverage is
   expect(fixture.laneProgress()?.attempts).toHaveLength(2);
 });
 
-it("lets a fix check cancelled at an earlier head stop binding its pass's coverage", async () => {
+it("lets an incremental check cancelled at an earlier head stop binding its pass's coverage", async () => {
   const fixture = await createLocalDeltaFixture();
   const delta = await fixture.moveHead("e");
   expect(delta).toMatchObject({ logicalPass: 2, coverageAdmission: { requestedCoverage: "incremental" } });
@@ -41,4 +41,7 @@ it("lets a fix check cancelled at an earlier head stop binding its pass's covera
   const complete = await fixture.moveHead("f", { requestedCoverage: "complete" });
   expect(complete).toMatchObject({ logicalPass: 2, coverageAdmission: { requestedCoverage: "complete" } });
   expect(fixture.laneProgress()?.attempts.map(attempt => attempt.outcome)).toEqual(["clean", "terminal-failure", "pending"]);
+  const replayed = await fixture.prepare({ requestedCoverage: "complete" });
+  expect(replayed).toMatchObject({ operationId: complete.operationId, coverageAdmission: { requestedCoverage: "complete" } });
+  expect(fixture.laneProgress()?.attempts).toHaveLength(3);
 });
