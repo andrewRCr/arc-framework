@@ -240,6 +240,12 @@
       Its install commit met a separate defect, a fresh install failing its own pre-commit link check, captured for
       later.
 
+## Activation
+
+- Folded at activation (Owner, 2026-12-02, 12:33 pm CT; project-manager.ARC agreed): personal-inbox capture `97a8500b`,
+  version `v1:5029288f65d0ca03`, "Close the auto-merge classification and lifecycle hook rows after the merge, not at
+  archive", into § After the merge.
+
 ## Census before task generation
 
 Run 2026-11-17 against the flip's branch head (`9d7f885774`), before its switch to the ref backend and its help-text
@@ -451,7 +457,14 @@ Calls the task list's grounding audit settled, each the one the spec allows:
   legacy local requirement for pull request #932, which no store record holds (D11), is parsed separately. Task 5.1.c
   records the script's command, the counts by kind, and the #932 result here.
 
-## At archive
+## After the merge
+
+Save these in `cohort-state-storage.md` at `integrate-work-unit.md` Step 11, after the merge and before `arc teardown`,
+each closure naming the merge commit. Under `archive.cadence: with-integration` the archive runs at Step 8, before the
+merge approval, which can be redirected and leave the pull request unmerged; a closure saved there would read done while
+`main` still holds what it closes. Personal-inbox capture `4c1d9cca` ("Archive after the merge under `with-integration`,
+closing the archived-but-unmerged interval") makes this the rule for every work unit; once it lands, the closures return
+to the archive and this step goes.
 
 - Close the storage-coupling register rows whose last share this change completes, each with a witness to the row's
   whole fate (`cohort-storage-cutover.md` § Register shares):
