@@ -44,6 +44,7 @@ export async function createLocalContinuationFixture(scopeMode: "whole-target" |
     const prepared = await prepareLocalReview({ ...input, ...(coverageAdmission === undefined ? {} : { coverageAdmission }) }, fixture.dependencies);
     const state = fixture.published();
     if (prepared.state !== "ready" || state?.kind !== "local-review") throw new Error("local admission not ready");
+    if (prepared.payload.operationId !== state.operationId) throw new Error("ready response names another operation");
     return state;
   }
   const original = await prepare();
