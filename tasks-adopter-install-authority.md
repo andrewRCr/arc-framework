@@ -201,9 +201,9 @@ shipped text that matches them.
             - a fresh install writes exactly the resolved set with resolved classes
             - an ambiguous package file refuses `arc init` and `arc update` with the file named
             - a new file under a glob-claimed directory installs with no table edit
-            - `arc update` over a package directory the walk cannot list refuses with the path and the spec § 9
-              remedy, leaves the installed files and the manifest unchanged, and completes once the directory is
-              readable
+            - `arc update` over a package directory the walk cannot list, and over one holding an entry it cannot
+              examine, refuses with the path and the spec § 9 remedy, leaves the installed files and the manifest
+              unchanged, and completes once access is restored
 
     - `[ ]` **2.4.c Markdown authority from resolution**
         - `createMarkdownAuthority` and `loadMarkdownAuthorityContext` (`lib/markdown/authority.ts`) select sources
