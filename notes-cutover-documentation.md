@@ -1324,13 +1324,19 @@ both decided.
   stays queued; the notes name the pull on Errand open; and the landing search drops its view switch for two conditions
   that stop for the Owner, another identity's Errands staying an accepted residual.
 - **Fix check, round 3 since pass 2 (A15–A17):** the same route; one major and four minor findings, all fixed with the
-  Owner's approval (8:32 am CT 12-02). Draft cleanup is scoped to a single spec; a queue reference survives a start only
-  when re-ranked after the start reads the queue, now in ADR-042 too, and spec § 3's drop rule takes the same Deviation
-  note; the pull on Errand open covers every open and link; and the landing search adds a third condition, no skipped
-  projection in the status run's error output. A fourth round follows the repairs.
+  Owner's approval (8:32 am CT 12-02). Draft cleanup is scoped to a single spec; a queue reference re-ranked after the
+  start reads the queue stays queued, now in ADR-042 too, and spec § 3's drop rule takes the same Deviation note; the
+  pull on Errand open covers every open and link; and the landing search adds a third condition, no skipped projection
+  in the status run's error output. A fourth round follows the repairs.
 - **The edited entry (A18):** found in the author's pass after round 3 and fixed with the Owner's approval (9:30 am CT
   12-02) before round 4. Five passages kept an inbox entry edited "while the start runs"; start reads the entry just
-  before the queue (`prepareErrandAdoption`), so only an edit after that read stays in its inbox, as they now say.
+  before the queue (`prepareErrandAdoption`), so under full protection only an edit after that read keeps the entry in
+  its inbox, as they now say; a partial start never moves it.
+- **Fix check, round 4 since pass 2 (A19):** the same route; one major and two minor findings, all taken with the
+  Owner's approval (10:41 am CT 12-02). The landing search's third condition covers every projection diagnostic, not
+  only a skipped checkout; these records scope the A18 exception to the full-protection move, and tasks 3.R7 and 4.R6
+  record it as their outcome; and `run-errand.md`'s Launch mode, which the spec leaves unedited, is captured
+  (`d104a9b9`). A fifth round follows the repairs.
 - **Phase 4's records:** each of tasks 4.1–4.3 also wrote the closing read's added rows for its own ADRs, one dated
   amendment per ADR, so task 4.4.a took only ADR-001 and ADR-005. Twenty-two ADRs changed; only Status lines were
   edited, and everything else was added.
@@ -1353,6 +1359,7 @@ both decided.
     - 3.R5: `f023c55480`; 4.R4: `78e688ab45`; 5.R5: no tracked change
     - 3.R6: `dcbe0a9dfb`; 4.R5: `c514efa092`; 5.R6: no tracked change
     - 3.R7: `f0d93b14c5`; 4.R6: `c94f52cf1d`
+    - 5.R7: no tracked change
 
 ## Writing the shipped text
 
@@ -1429,12 +1436,15 @@ both decided.
   `git config --get arc.inflightView` prints nothing, `mine`, or `all`, since a `cohort` view projects only the
   cohort's units (`matchesView` in `lib/store/projection/view-selection.ts`); `arc status --project --json` reports an
   empty `warnings` list, with every work unit it lists owned by this identity, since the default view projects only this
-  identity's (`interpretProjectionView` in `lib/store/projection/view-settings.ts`); and that run's error output names
-  no projection skipped or refused for this checkout, since a command that finds the projection lock held runs with
-  projection disabled and says so only there (`recordProjectionLockSkip` in `lib/store/projection/engine.ts`, written by
-  `createProjectionReporter` in `lib/store/projection/report.ts`). A skipped run is repeated once the lock's holder has
-  ended, and a second skip stops for the Owner. Another identity's Errands, which no command lists with their owners,
-  stay a residual accepted with the dispositions, in a repository with one identity. Then search `.arc/backlog/` and
+  identity's (`interpretProjectionView` in `lib/store/projection/view-settings.ts`); and that run's error output carries
+  no projection diagnostic for this checkout or a path in it, a `projection:` line followed by an indented remedy, since
+  only there does projection say that it skipped the checkout because its lock was held (`recordProjectionLockSkip` in
+  `lib/store/projection/engine.ts`), left a path unwritten, such as a symlink at a record's path
+  (`reportProjectionLinks`), or kept a copy aside (`reportProjectionCopy`), all written in that form by
+  `createProjectionReporter` in `lib/store/projection/report.ts`; its one-line notices, the timing marks among them, are
+  not diagnostics. A run skipped for a held lock is repeated once the lock's holder has ended; a second skip, or any
+  other diagnostic, stops for the Owner. Another identity's Errands, which no command lists with their owners, stay a
+  residual accepted with the dispositions, in a repository with one identity. Then search `.arc/backlog/` and
   `.arc/active/` for the check-doc's removed and moved section names and principle numbers, as task 5.4.b did: a
   citation not among the saves takes the same rule as a further save, an archived record keeping its citation as written
   (A8), and one whose rule is unclear stops for the Owner. Once the push confirms, the records read back clean, and the
