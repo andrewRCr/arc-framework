@@ -31,8 +31,8 @@ otherwise touch (§ Cross-cutting Considerations, Dependencies).
 
 1. Every visible term in scope reads as decided. That covers CLI help and output, shipped file and folder names,
    shipped prose in both copies, and the root `README.md`. Names that are stored or machine-read are the exception.
-2. The inboxes are laid under the convention's names, and every existing checkout with nothing else at the new paths
-   re-lays itself on its first projecting command after it updates, with no manual move (§ 6).
+2. The inboxes are laid under the convention's names, and every existing checkout with a usable index and nothing else
+   at the new paths re-lays itself on its first projecting command after it updates, with no manual move (§ 6).
 3. The convention is codified where file naming is taught, and the vocabulary decision is recorded in ADRs.
 4. Behavior is unchanged. The full test suite passes, and no stored data is migrated.
 5. Completeness is shown. A leftover-term check over every surface class returns nothing outside a reviewed
@@ -366,7 +366,8 @@ deletes it.
 **Checkouts on different builds:**
 
 - **An older build in a checkout whose index has `layoutVersion`** sees different settings and re-lays that checkout
-  under its own names. This is correct for that build, and the new build re-lays it again after the update.
+  under its own names, where nothing else is at the paths it lays. This is correct for that build, and the new build
+  re-lays it again after the update on the same terms.
 - **Fan-out between checkouts on different builds skips the mismatched checkout.** `eligibleTarget` in
   `lib/store/projection/fan-out.ts` refuses a checkout that was not spawned and whose recorded settings differ from the
   expected ones. That checkout refreshes itself on its own next command, so no checkout is rebuilt from no index or has
@@ -408,12 +409,17 @@ So the sweep checks the address first. Write-back preparation captures the file'
 retired path with its own condition and remedy. Store admission keeps its check, with the same condition and remedy.
 
 The remedy: the path is no longer laid for that record, so copy the edit into the record's current file, which the
-remedy names, save, and then delete the old file. Deleting it loses nothing once the edit is in the current file. The
-projection takes an edit in or holds its file, never overwriting or removing it (`recheck` in
-`lib/store/projection/replace-guard.ts`), and a command whose projection is skipped leaves unsent edits in their files
-(`recordProjectionLockSkip` in `engine.ts`). An edit that does not land stays in the current file, and the projection
-reports why, with a remedy: `arc status` lists a refused or pending file, and each command reports a skipped projection
-or a link at the path. The recovery therefore promises no loss, not proof that the store holds the edit, which no
+remedy names, save, and then delete the old file. The old file is deleted only once the current path holds a regular
+file of its own with the edit in it, and the remedy states that condition. A link or anything else at the current path
+blocks the arrival, which each command reports (`reportProjectionLinks` in `report.ts`), and a link back to the old
+file would make the copy and the old file one file. So the old file stays until that is removed and the record is laid
+there. With the edit in a file of its own, deleting the old file loses nothing. The projection takes an edit in or
+holds its file, never overwriting or removing it (`recheck` in `lib/store/projection/replace-guard.ts`), and a command
+whose projection is skipped leaves unsent edits in their files (`recordProjectionLockSkip` in `engine.ts`). An edit
+that does not land stays in the current file, or in an aside copy the projection keeps when a later save takes the
+path (`settleAsideCopy` in `aside-copies.ts`). The projection reports why, with a remedy: `arc status` lists a refused
+or pending file under `files` and an aside copy under `copies`, and each command reports a skipped projection or a
+link at the path. The recovery therefore promises no loss, not proof that the store holds the edit, which no
 command shows while the file is laid (`presentStoreArtifact` in `lib/view-artifact.ts` renders the laid file). The next
 command then completes the pending removal, since the guard treats an absent file as settled (`checkChange` in
 `change-detection.ts` reports `absent`). This meets `DEV-RULES.PROJECT`'s recovery-complete refusals without a
@@ -846,7 +852,8 @@ with behavior unchanged is part of the success signal. The layout version gets i
 - the new layout is acknowledged once its arrivals are installed, while an old file with unsaved edits is held and its
   entry stays pending;
 - through a command, an edited old file is never overwritten or removed, its refusal names the record's current file
-  and the recovery, and once the recovery is followed the next command completes the removal;
+  and the recovery with its condition that the current path hold a regular file of its own, and once the recovery is
+  followed the next command completes the removal;
 - an edit at the old path that the record parser would reject, and one that conflicts with a changed record, each get
   that recovery refusal, and the old file is left byte for byte;
 - a rebuild from no index withholds an edited old inbox file and never removes it, and its remedy tells the reader to
@@ -869,9 +876,9 @@ There is no stored-data migration. Rollout:
     - the landing step writes the two inbox lines and produces the landing inventory, which the landing notice carries
       to the records' owners (§ 10);
     - each checkout's owner saves before updating.
-- **After updating:** each checkout with nothing else at the new paths re-lays its inbox records on its first projecting
-  command (§ 6). Each owner updates current references in its stored records when it next works them, executable
-  task-list pointers before that unit's verification (§ 8).
+- **After updating:** each checkout with a usable index and nothing else at the new paths re-lays its inbox records on
+  its first projecting command (§ 6). Each owner updates current references in its stored records when it next works
+  them, executable task-list pointers before that unit's verification (§ 8).
 - **Other installations:** they follow § 8 by hand. Today only this repository's checkouts are on the store.
   CineXplorer moves onto it by hand, installing ARC fresh and carrying its state across, as the tracked-state removal
   specifies; a move after this landing carries its inbox content to the new names.
