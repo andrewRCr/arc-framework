@@ -109,8 +109,11 @@ it("keeps an incomplete rebuild retryable while installing unrelated records", a
 it("materializes a fresh linked worktree's stamped own files and scratch folder without changed marks", async () => {
   const target = await fixture();
   const version = success(await target.h.store.version());
+  const reported = projectionProcessState().diagnostics.length;
   const result = await materialize(target);
   expect(projectionProcessState().roots.get(target.checkout)?.ready).toBe(true);
+  expect(projectionProcessState().diagnostics.slice(reported).map(each => each.mark.reason))
+    .not.toContainEqual(expect.stringContaining("rebuilt with none usable"));
   expect(result).toMatchObject({ status: "done", value: { kind: "materialized", index: {
     state: version, projectedUnder: { identity: "andrew", claim: "work-item-one", layoutActive: "nested" },
     ignoreGuard: expect.any(Object), ignoreFiles: expect.any(Array),
@@ -782,7 +785,11 @@ it("selects every editable rebuilt Markdown file as changed until save accepts i
   const target = await fixture();
   await materialize(target);
   await rm(join(target.location.stateDir, "index"));
+  const reported = projectionProcessState().diagnostics.length;
   await startProjection({ checkout: target.checkout, store: target.h.store });
+  expect(projectionProcessState().diagnostics.slice(reported)).toContainEqual({ path: target.checkout, copy: null, mark: {
+    reason: expect.stringMatching(/^The projection index was rebuilt with none usable, so \d+ files are marked changed until the next arc save/u),
+    remedy: { text: expect.stringContaining("Run arc save before the next increment check") } } });
   const selected = await projectionSelectionResult(target.h.store, target.checkout, { changed: true });
   expect(selected).toEqual({ status: "ok", result: { paths: [".arc/active/current/meta-work-item-one.md", ".arc/active/current/notes-work-item-one.md"] } });
   await endProjection({ checkout: target.checkout, store: target.h.store });

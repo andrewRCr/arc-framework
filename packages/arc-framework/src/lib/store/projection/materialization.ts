@@ -142,9 +142,21 @@ export async function materializeProjectionRoot(input: ProjectionMaterialization
       && projectionArrivalsInstalled(index, arrivals) ? input.version : input.index?.state ?? null }, startedAt),
     checkpoint: root.context.checkpoint });
   reportProjectionTripwires(root, index);
+  if (input.index === null) reportRebuildMarks(root, index);
   await refreshMaterializationLinks(root, selection.links);
   root.ready = true;
   return { kind: "materialized", index };
+}
+
+/** Name the changed marks a rebuild with no usable index left for the next save, and when to clear them. */
+function reportRebuildMarks(root: ProjectionMaterializationInput["root"], index: ProjectionIndex): void {
+  const marked = Object.values(index.entries).filter(entry => entry.kind === "record" && entry.changed && !entry.withheld).length;
+  if (marked === 0) return;
+  root.context.report?.({ path: root.checkout, copy: null, mark: {
+    reason: `The projection index was rebuilt with none usable, so ${marked} ${marked === 1 ? "file is" : "files are"} marked `
+      + "changed until the next arc save: a rebuild cannot tell which files this checkout changed since then.",
+    remedy: { text: "Run arc save before the next increment check, so its Markdown checks select only later edits. Edits "
+      + "made since the last save leave that selection too; lint any of them by path." } } });
 }
 
 function materializationTimings(input: ProjectionMaterializationInput, index: ProjectionIndex, startedAt: number): ProjectionIndex {
