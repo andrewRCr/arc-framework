@@ -68,6 +68,17 @@ export function localAttemptCoverageAdmission(input: {
   });
 }
 
+/**
+ * Keep the attempts that bind their logical pass's coverage at this head. One that failed at another head produced no
+ * review of the current target, so the pass's next attempt may take whatever coverage the policy now admits.
+ */
+export function coverageBindingAttempts<Attempt extends { readonly outcome: string; readonly headSha: string }>(
+  attempts: readonly Attempt[],
+  headSha: string,
+): Attempt[] {
+  return attempts.filter((attempt) => attempt.outcome !== "terminal-failure" || attempt.headSha === headSha);
+}
+
 /** One logical pass has one exact requested scope across hosted and local evaluators. */
 export function sharedLogicalPassCoverageMatches(
   attempts: readonly {

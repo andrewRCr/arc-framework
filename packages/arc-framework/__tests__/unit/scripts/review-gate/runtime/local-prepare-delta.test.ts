@@ -2,6 +2,7 @@
 import { expect, it } from "vitest";
 import { createLocalDeltaFixture } from "../../../../fixtures/local-review-delta.js";
 import { prepareLocalReview } from "../../../../../src/scripts/review-gate/runtime/local-prepare.js";
+import { cancelLocalReviewCommand } from "../../../../../src/scripts/review-gate/runtime/local-cancel-command.js";
 
 it.each([false, true])("publishes the admitted delta scope or explicit complete=%s", async explicitComplete => {
   const fixture = await createLocalDeltaFixture();
@@ -26,4 +27,18 @@ it("replays a completed delta with its admitted coverage when no new coverage is
   expect(await prepareLocalReview(fixture.input, fixture.dependencies)).toMatchObject({ state: "review-complete",
     payload: { operationId: delta.operationId, target: delta.target } });
   expect(fixture.laneProgress()?.attempts).toHaveLength(2);
+});
+
+it("lets a fix check cancelled at an earlier head stop binding its pass's coverage", async () => {
+  const fixture = await createLocalDeltaFixture();
+  const delta = await fixture.moveHead("e");
+  expect(delta).toMatchObject({ logicalPass: 2, coverageAdmission: { requestedCoverage: "incremental" } });
+  expect(await cancelLocalReviewCommand({ schemaVersion: 1, operationId: delta.operationId }, {
+    withLocalReviewLock: fixture.dependencies.withLocalReviewLock, operationStore: fixture.dependencies.operationStore,
+    receiptStore: { readReceipts: async () => ({ ledgerVersion: 0, receipts: [] }) },
+    releaseMaterialization: async () => undefined, now: fixture.dependencies.now,
+  })).toMatchObject({ state: "cancelled" });
+  const complete = await fixture.moveHead("f", { requestedCoverage: "complete" });
+  expect(complete).toMatchObject({ logicalPass: 2, coverageAdmission: { requestedCoverage: "complete" } });
+  expect(fixture.laneProgress()?.attempts.map(attempt => attempt.outcome)).toEqual(["clean", "terminal-failure", "pending"]);
 });
