@@ -363,7 +363,8 @@ a fresh install writes the same ref. Each kind gets a remedy it can follow:
   Its remedy names the hand migration above, run on the base branch, and no longer the import, which no project known
   to meet it can run. Moving `.arc/` takes the personal files kept ignored under `.arc/user/` to a path no ignore rule
   covers, so the remedy moves them out of the repository first, and the move's commit holds none.
-- **The base branch** continues in a new worktree at the updated base, by the steps below.
+- **The base branch** takes the steps below as any live branch does, with the updated base as its host tip, so a
+  commit only the checkout holds is kept.
 - **Any other live branch** was cut before its base moved: this repository has none left, and a project migrated by
   hand keeps its open branches, such as CineXplorer's. Its steps stop naming the window's branch comparison and
   checkout steps, which read the window's hold under `refs/arc-window/` (`readWindowHold`) and so refuse on any build
@@ -378,44 +379,54 @@ placeholder the user fills in, usually `main`: a branch cut before a hand migrat
 it from, and the configuration reader supplies `main` for an absent `branch.base` (`lib/config/schema.ts`), so a guess
 could name a branch that never migrated. In order:
 
-1. **Pin the tips.** After `git fetch`, pin the local tip, the host tip where the branch has one, and the base's tip
-   under names no later fetch moves, a branch each, and use those names in every later step. A branch with no host tip
-   skips that merge.
-2. **Integrate in a new worktree**, a full checkout on a new branch at the pinned local tip, or at the base's pinned tip
-   for the base branch, which merges nothing. Merge the host tip; remove every tracked path under the state roots and
-   commit the removal; then merge the base. An unmerged path under the state roots resolves by deletion, since its
-   content is in history and in the refused checkout. On a project migrated by hand, `.arc/` and `.arc-legacy/` take the
-   base's content, among them the rename/delete the move leaves at each path it took out of the roots, and the branch's
-   own edits there stay in history; removing state before the base's merge keeps a state file from following the move
-   into the archive. Every other conflict is an ordinary one.
+1. **Pin the tips.** After `git fetch`, pin the local tip, the host tip, and the base's tip under names no later fetch
+   moves, a branch each, and use those names in every later step. The host tip is the branch's upstream where one is
+   set, or else the remote's branch of the same name where one exists; a branch with neither skips that merge.
+2. **Integrate in a new worktree**, a full checkout on a new branch at the pinned local tip. A new worktree takes the
+   refused checkout's sparse settings, under which the removal below leaves a state file outside the cone tracked, so
+   the new worktree turns them off first, leaving the refused checkout's own in place. Merge the host tip; remove every
+   tracked path under the state roots and commit the removal; then merge the base. An unmerged path under the state
+   roots, at either merge, resolves by deletion, since its content is in history and in the refused checkout. On a
+   project migrated by hand, `.arc/` and `.arc-legacy/` take the base's content whole once the base is merged, since a
+   branch's edit to a legacy file outside the roots follows the move into `.arc-legacy/` without a conflict and the
+   move leaves a rename/delete at each path it took out of the roots; a conflict there at the host's merge, which brings
+   the move where the host tip holds it, as the base branch's does, resolves the same way. The branch's own edits there
+   stay in history. Every other conflict is an ordinary one.
 3. **Check.** `HEAD` tracks nothing under the state roots; the pinned local and host tips are ancestors of `HEAD`, so a
    merge option such as a configured squash cannot leave one out unnoticed; and, on a project migrated by hand, `.arc/`
    and `.arc-legacy/` match the base's. A failed check is met by removing the worktree and its branch and starting
    again.
 4. **Finish there.** Where the clone holds no store, pull it without publishing
    (`arc status --fetch --skip-projection`): `git fetch` with its default refspec does not bring the store's refs, and
-   `arc sync` also pushes the branch and the store (`finishStoreSync`, `handlers/sync.ts`). Run the refused command in
-   the new worktree, following the remedy any further refusal names. Carry the wanted changes into the store's records:
-   committed ones from history, listed by commit over the state roots and `.arc/user/` (`git log -p <base>..<local tip>`
-   and `<local tip>..<host tip>`) rather than by comparing tips, which hides a change a later commit reverts; and
-   uncommitted ones from the refused checkout's files. Publishing the branch is a separate decision; its push
-   fast-forwards the host branch, keeping the branch's history and pull request. The refused checkout is retired once
-   nothing in it is wanted.
+   `arc sync` also pushes the branch and the store (`finishStoreSync`, `handlers/sync.ts`). That pull exits 0 even when
+   it is incomplete, so a work unit known to be stored is then resolved there (`arc status <slug>`), which publishes
+   nothing. Carry the wanted changes into the store's records: committed ones from history, listed by commit over the
+   state roots and `.arc/user/` (`git log -p --cc <base>..<local tip>` and `<local tip>..<host tip>`) rather than by
+   comparing tips, which hides a change a later commit reverts, and with merges shown, since a plain listing hides a
+   change a merge alone made; and uncommitted ones from the refused checkout's files. The steps end there. Running the
+   refused command in the new worktree, following the remedy any further refusal names, and publishing the branch are
+   separate decisions, since the refused command can itself publish: `arc sync`, refused over tracked state like any
+   other command, pushes the branch and the store. The branch's push fast-forwards the host branch, keeping its history
+   and pull request. The refused checkout is retired once nothing in it is wanted.
 
 Its tests, none of which has a `refs/arc-window/` ref, each follow the steps as the refusal prints them, with the
 placeholders filled:
 
-- a live branch of a project migrated by hand, in a clone with no store. The base moved `.arc/` aside, committed the
-  move, and ran `arc init`; the branch edits several state files and adds one; a host-only commit adds a state file and
-  tracks a file at a path the refused checkout ignores. The refused checkout holds an edit the assume-unchanged flag
-  hides, one the skip-worktree flag hides, a staged edit that differs from the working tree, an untracked and an
-  ignored file under the roots, a personal file under `.arc/user/`, and a pending edit outside the roots. After the
-  steps the refused checkout is byte for byte as it was, its files, ignored ones included, and its index; no remote ref
-  moved; and in the new worktree `HEAD` tracks no state, both tips are ancestors, `.arc/` and `.arc-legacy/` match the
-  base's, and the refused command, `arc status`, succeeds;
-- the same branch with a squash merge configured for it, where the check reports the host tip missing;
-- a base checkout behind its update, holding an edit the skip-worktree flag hides and an ignored file under the roots:
-  the checkout is unchanged, and `arc status` succeeds in the new worktree;
+- a live branch of a project migrated by hand, in a clone with no store, whose state remote holds a known work unit.
+  The base moved `.arc/` aside, committed the move, and ran `arc init`; the branch edits several state files, adds
+  one, and edits a legacy file outside the roots; a host-only commit adds a state file and tracks a file at a path the
+  refused checkout ignores. The refused checkout is sparse, its cone leaving out a state file the branch tracks, and
+  holds an edit the assume-unchanged flag hides, one the skip-worktree flag hides, a staged edit that differs from the
+  working tree, an untracked and an ignored file under the roots, a personal file under `.arc/user/`, and a pending
+  edit outside the roots. After the steps the refused checkout is byte for byte as it was, its files, ignored ones
+  included, its index, and its sparse settings; no remote ref moved; and in the new worktree `HEAD` tracks no state,
+  both tips are ancestors, `.arc/` and `.arc-legacy/` match the base's, the known work unit resolves, and the refused
+  command, `arc status`, then succeeds;
+- the same branch with a squash merge configured for the new branch, where the check reports the host tip missing;
+- a base checkout of a project migrated by hand, behind its update and holding a commit of its own that edits a state
+  file, adds one, and edits a legacy file outside the roots, with an edit the skip-worktree flag hides and an ignored
+  file under the roots: the checkout is unchanged, and in the new worktree `HEAD` tracks no state, both tips are
+  ancestors, `.arc/` and `.arc-legacy/` match the base's, and `arc status` succeeds;
 - a project whose base branch still tracks state, whose remedy names the hand migration and not the import; following
   it on the base branch, which holds a personal file under `.arc/user/`, the move's commit holds no personal file, and
   `arc init` and then `arc status` succeed.
@@ -465,7 +476,8 @@ census reads each commit's tree with Git rather than through a store listing, wh
 refuses, and decodes each personal document's stored path to its key, whose last segment carries the owner's suffix
 (`<person>/<key>.<person>`, `lib/store/registry.ts`), before checking every segment. It walks each ref's history
 through the parent lines of the raw commit objects (`git --no-replace-objects cat-file commit`) and reads each
-commit's tree from its own `tree` line, since a graft file or a replacement ref rewrites the history Git's own walk
+commit's tree from its own `tree` line, ignoring replacement objects there too (`git --no-replace-objects ls-tree`),
+since a graft file or a replacement ref rewrites the history Git's own walk
 reports while the repository still reports full history; a parent it cannot read, as in a shallow copy, leaves the
 census incomplete. A checkout still on a build from before this change can store such a key until it merges base; no
 store-arm writer places a `.internal` folder below the identity root's own, so that gap is accepted. Before the flip,
