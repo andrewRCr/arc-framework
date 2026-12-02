@@ -158,9 +158,10 @@ function worktreeReportLine(report: WorktreeReport, linked: boolean, save: strin
 function manualHuskCleanup(worktreePath: string, save: string): string {
   const path = quoteShellArgument(worktreePath);
   return `Inspect this husk before making a manual decision to remove it. Before manual cleanup, run \`${save}\``
-    + " in the husk; it saves only the records projected there, so list every other file with"
-    + ` \`git -C ${path} status --ignored --untracked-files=all\` and keep any you want before removing it. Then from the`
-    + " primary checkout have its lock's owner run "
+    + " in the husk; it saves only the records projected there, and if it refuses there, copy out by hand the files you"
+    + ` want. List every other file with \`git -C ${path} status --ignored --untracked-files=all\` and every commit only`
+    + ` its HEAD holds with \`git -C ${path} log --oneline HEAD --not --branches --remotes\`, and keep any you want, a`
+    + " commit by creating a branch for it, before removing it. Then from the primary checkout have its lock's owner run "
     + `\`git worktree unlock ${path}\` if locked, followed by \`git worktree remove ${path}\`.`;
 }
 
