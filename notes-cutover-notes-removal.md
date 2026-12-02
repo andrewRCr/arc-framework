@@ -124,8 +124,8 @@ as regular expressions over file contents:
   `reportUserFetchOutcome`, `"user",\s*"(load|push|fetch|pull|compact|sync)"`,
   `user (load|push|fetch|pull|compact|sync)\b`, `local-notes`, and `unit/sync\.test`.
 - **Task 3.2:** `handleUserStatus` imported from `handlers/user.js`, `runUserStatus`, `buildUserStatusSummary`,
-  `runUserSessionInitStatus`, `buildUserSessionInitStatusSummary`, `user/sync-status`, `user/drift`,
-  `inspectUserSyncRefs`, `"user",\s*"status"`, `user status\b`, `ls-remote origin refs/notes`, and
+  `runUserSessionInitStatus`, `buildUserSessionInitStatusSummary`, `UserSessionInitStatusResult`, `user/sync-status`,
+  `user/drift`, `inspectUserSyncRefs`, `"user",\s*"status"`, `user status\b`, `ls-remote origin refs/notes`, and
   `bare status[^.]*notes ref`.
 - **Task 3.3:** `handleUserInboxList` and `inbox-list`.
 - **Task 4.1:** `decideNotes\b`, `executePaired`, `pairedNotesAdapter`, `publishMarkerAdapter`,
