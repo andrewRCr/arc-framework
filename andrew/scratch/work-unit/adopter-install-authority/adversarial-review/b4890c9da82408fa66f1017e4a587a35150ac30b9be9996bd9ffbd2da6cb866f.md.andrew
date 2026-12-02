@@ -1,0 +1,166 @@
+```yaml
+findings:
+  - title: Rendering can open a fence that swallows the appended definitions
+    severity: major
+    locus: Spec § 5.3 and § 9, Task 4.4
+    evidence: >-
+      In `review-probes/fold-r3/probe.mts`, the GFM parser used by `src/scripts/audit-links.ts`
+      found a wrapped reference and its definition in the source, with no fenced code node.
+      `renderConditionals` removed the block containing the definition and an opening HTML
+      tag, exposing a backtick fence that ran to EOF. Even with a blank separator, the
+      appended placeholder parsed as code. Both `auditLinks` and the shipped staged
+      `validate-links.sh` passed. The same parser detected the reference when the
+      placeholder was placed ahead of the rendered text.
+    rationale: >-
+      A source-only check for split delimiter pairs misses a fence created by rendering.
+      The new acceptance cases can all pass while the commit check misses an undefined
+      reference in an installed configuration.
+    fails: Closure, behavioral grounding, and new failure in placeholder placement.
+
+  - title: The commit-time ignore guarantee still includes rules checked only in integration
+    severity: major
+    locus: Spec § 4 item 6 and Trust and safety, Phase 4 Purpose and Task 4.4 Goal
+    evidence: >-
+      Task 4.1.b names `ARC_GITIGNORE_ENTRIES` and `projectionExcludePatterns`. In
+      `review-probes/fold-r3/probe.mts`, `resolveTemplateOutputPath` mapped a shipped
+      `.template.gitignore` fixture to `.arc/.gitignore`, and `runInit` wrote it. It
+      ignored `.arc/masked.md`, a path outside both lists. With the proposed
+      existence-only I/O, `auditLinks` passed the link to that file, while
+      `validate-links.sh --staged` refused it.
+    rationale: >-
+      The ignore file came from package content. Trust and safety still assigns ARC's
+      own ignore rules to § 4, and Task 4.4 says a commit-check pass guarantees the
+      first commit will pass. Those passages need the same boundary as Goal 3 and
+      Task 6.1.c, including the shipped ignore rules that the real-install test exercises.
+    fails: Propagation and completeness of the approved commit-versus-integration boundary.
+
+  - title: The first-commit test leaves its path inventory undefined
+    severity: major
+    locus: Spec § 6.2 and Success Criterion 3, Task 6.1.c and its success criterion
+    evidence: >-
+      `runInit` records claimed outputs in `filesWritten`, then writes state and
+      harness copies separately before calling `writeArcIgnoreBlocks`. In the isolated
+      Git install in `review-probes/fold-r3/probe.mts`, `git check-ignore --no-index`
+      found both the generated `pristine.json` and a generated harness `SKILL.md`.
+      The neighboring whole-tree test explicitly filters generated state. The new
+      first-commit test gives no equivalent inventory rule.
+    rationale: >-
+      An implementation that walks all files ARC wrote fails on a normal install.
+      One that derives the candidates from what Git stages has already lost the
+      ignored files it needs to detect. The test needs a pre-stage inventory of
+      claimed outputs with a defined boundary for generated files.
+    fails: Completeness and executability of the new integration test.
+
+  - title: The standing integration proof can be skipped for a different merged tree
+    severity: major
+    locus: Spec Goal 3 and § 6.2, Task 6.1.c Goal
+    evidence: >-
+      `review-probes/fold-r3/ci-probe.mjs` ran the shipped `scripts/classify-change.sh`
+      against a recipe-only PR before and after a base-side edit to ordinary packaged
+      Markdown. The Git tree changed, but `identityBytes` in `src/lib/change-facts.ts`
+      records that Markdown by path and mode, giving both trees the same verified
+      cache key. The PR still classified as `reviewed`, `light`, and
+      `integration_target=false` with a cache hit. That combination skips the
+      integration job in `.github/workflows/ci.yml:596`.
+    rationale: >-
+      The earlier run tested different Markdown bytes. When a base-side edit
+      interacts with a new claim, the current merged install can go untested even
+      though the PR reaches `init-recipe.json`. Adding the tests to the existing
+      tier alone does not give the stated PR coverage.
+    fails: Behavioral grounding and completeness of the integration guarantee.
+
+  - title: The spec both requires and rejects running the validator in tests
+    severity: major
+    locus: Spec Non-Goals, Goal 5, Alternatives & Rationale, § 6.2 and Performance
+    evidence: >-
+      Non-Goals forbids running the shell validator in tests, and Alternatives
+      assigns it to the release rehearsal. Section 6.2 and Task 6.1.c require
+      the shipped `validate-links.sh --staged` in standing integration tests.
+      The shipped pre-commit hook invokes that script at line 462. Goal 5 also
+      retains the earlier faster-integration target, while the revised
+      Performance estimate adds about ten seconds.
+    rationale: >-
+      A builder following the frozen Non-Goals would omit the test that now
+      carries part of the acceptance proof. The performance target likewise
+      needs to reflect the approved test cost.
+    fails: Propagation of the test placement and cost changes.
+
+  - title: A mixed-ending hold can write the file or refuse before reporting it
+    severity: major
+    locus: Spec §§ 8.1–8.3 and Alternatives & Rationale, Phase 5 exit criterion
+    evidence: >-
+      `review-probes/fold-r3/probe.mts` rendered a mixed-ending Configurable YAML
+      fixture through `renderTemplate`, normalized it through Git, and confirmed
+      that none of the three hashes matched. For the held Configurable merge
+      specified in § 8.2, `applyChangePlan` wrote conflict markers with the
+      pristine baseline present. With it absent, `resolveMissingBaselines`
+      returned the path in `edits`. `runUpdate` and `runReconfigure` check that
+      result before apply or the hold summary.
+    rationale: >-
+      The mixed-ending rule correctly keeps the old class. It cannot promise that
+      the hold writes nothing or always reaches the report while preserving existing
+      Configurable merge and refusal behavior. The Alternatives claim that the
+      comparison works in every checkout, and the phase exit criterion's
+      unqualified converted-copy wording, also retain the earlier guarantee.
+    fails: Behavioral grounding and propagation of the mixed-ending boundary.
+
+  - title: The new takeover message promises a transition a hashless entry cannot make
+    severity: major
+    locus: Spec Non-Goals and §§ 8.1, 8.2 and 8.4, Task 5.3 Goal and report bullet
+    evidence: >-
+      `applyChangePlan` omits `pristine_hash` when it adds a Scaffolded file and
+      preserves the entry on a skip. `review-probes/fold-r3/probe.mts` added a
+      Scaffolded file, confirmed it was byte-identical to its last render, and
+      confirmed the skip kept its hash absent. Section 8.1 and Task 5.1 require
+      holding that entry even when the bytes match.
+    rationale: >-
+      The report says matching the last installed version is sufficient for
+      takeover, yet the hashless copy can already match and remain held
+      indefinitely. The standing rule needs to distinguish a match ARC can verify
+      from a byte match for which the manifest has no evidence.
+    fails: Closure and behavioral grounding of the hold guidance.
+
+  - title: npm can pack two names the revised examples call universally excluded
+    severity: major
+    locus: Spec § 2.3 and Task 4.1.d
+    evidence: >-
+      With the shipped package manifest, `npm pack --dry-run --json --ignore-scripts`
+      in `review-probes/fold-r3/probe.mts` included `arc/sub/.gitignore` and
+      `arc/sub/.npmrc` when a nested `.npmignore` re-included them. The same run
+      omitted the symlink and the name containing `*`.
+    rationale: >-
+      The integration comparison correctly lets npm determine the inventory.
+      The examples still describe configurable exclusions as names npm never
+      packs anywhere, which gives the wrong expectation for a valid pack result.
+    fails: Behavioral grounding of the packing examples.
+
+  - title: The amended move remedy can still leave an empty glob claim
+    severity: minor
+    locus: Spec § 9 placement and unprefixed-skill remedies, § 4 item 4, Tasks 4.1.a–b
+    evidence: >-
+      The new remedy repairs literal claims. A claim such as `system/.local/*.md`
+      can match only `system/.local/guide.md`. Its output is under a directory
+      returned by `projectionExcludePatterns`. Moving that sole source out of
+      `arc/` leaves the glob empty, which § 4 item 4 and Task 4.1.a refuse.
+    rationale: >-
+      The advertised passing repair also needs to account for a glob when the
+      moved file was its last match.
+    fails: Completeness of the amended relocation remedy.
+
+withstood:
+  - >-
+    The code-span acceptance case now requires the same plain label on both sides.
+    The staged validator passed matching plain labels and refused different plain labels.
+  - >-
+    The npm-specific commit refusal and its remedy were removed. The packing
+    comparison still detected the fixture's tracked omissions.
+  - >-
+    The convergence case now requires a commit and passing write checks. The probe
+    confirmed that a converged merge refreshes the hash and that the rewritten
+    manifest remains visible to the write preflight until committed.
+  - >-
+    Both changed relocation diagnostics now account for a literal claim left behind
+    by a move. The settled notes matched the reviewed notes after the storage marker.
+
+verdict: "Andrew, the independent fold-scope fix check of the kept task list, spec, and notes against ad454f95b3cb02c83942576669e7c87b3cfe2f62 found eight major findings and one minor finding. No author-side session files loaded."
+```
