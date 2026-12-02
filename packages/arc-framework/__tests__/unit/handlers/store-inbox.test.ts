@@ -5,7 +5,6 @@ import { handleInbox } from "../../../src/handlers/inbox.js";
 import { handleRoute } from "../../../src/handlers/route.js";
 import { handleErrandQueue, handleErrandQueueSet } from "../../../src/handlers/errand-queue.js";
 import { handleUserInboxList } from "../../../src/handlers/user-inbox-list.js";
-import { handleUserInboxMarkExecuteBound } from "../../../src/handlers/user.js";
 import type { InboxHandlerPorts } from "../../../src/handlers/inbox-runtime.js";
 import type { Store } from "../../../src/lib/store/contract.js";
 import { InboxResultSchema } from "../../../src/lib/inbox/types.js";
@@ -101,13 +100,11 @@ describe("store entry command adapters", () => {
     const show = sink(); await handleErrandQueue({ json: true }, undefined, { ...ports, output: show.output });
     expect(JSON.parse(show.value().stdout)).toMatchObject({ state: "listed", members: [{ id: routed.entryId, inbox: "personal" }] });
   });
-  it("retires the title-keyed listing and mark writer before reading their inputs", async () => {
-    const h = createInboxHarness(); const listing = sink(), marking = sink();
-    const ports: InboxHandlerPorts = { store: h.context.store, identity: "test-user", cwd: "/repo", readStdin: async () => { throw new Error("Retired commands consume no request"); } };
+  it("refuses the title-keyed listing on the store and names its replacement", async () => {
+    const h = createInboxHarness(); const listing = sink();
+    const ports: InboxHandlerPorts = { store: h.context.store, identity: "test-user", cwd: "/repo" };
     await handleUserInboxList({ target: "example", json: true }, undefined, { ...ports, output: listing.output });
     expect(JSON.parse(listing.value().stdout)).toMatchObject({ state: "refused", code: "unsupported", remedy: expect.stringContaining("arc inbox personal --target") });
-    await handleUserInboxMarkExecuteBound("-", undefined, { ...ports, output: marking.output });
-    expect(JSON.parse(marking.value().stdout)).toMatchObject({ state: "refused", code: "unsupported", diagnostics: [expect.stringContaining("arc errand queue set")] });
   });
 });
 it("removes a listed entry by ID/version and refuses title-file removal before reading it",async()=>{

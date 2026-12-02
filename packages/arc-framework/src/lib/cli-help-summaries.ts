@@ -141,7 +141,6 @@ export const COMMAND_SUMMARIES: Readonly<Record<string, string>> = {
   "user": "Manage user directories and portable notes",
   "user add": "Create a team member's user directory",
   "user inbox-list": "List inbox captures naming a work unit",
-  "user inbox-mark-execute-bound": "Mark and order execute-bound inbox entries",
   "user inbox-remove": "Remove a personal inbox entry by ID and version",
   "user save": "Save the user directory to Git notes",
   "user load": "Restore the user directory from Git notes",

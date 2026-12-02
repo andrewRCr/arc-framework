@@ -1384,19 +1384,6 @@ userCmd
   ));
 
 userCmd
-  .command("inbox-mark-execute-bound")
-  .description("Atomically mark and order the complete execute-bound USER-INBOX queue as JSON")
-  .usage("<file | ->")
-  .argument("<input>", "Versioned JSON request file, or - for stdin")
-  .addHelpText("after", '\nRequest JSON:\n  {"schemaVersion":1,"orderedTitles":["First","Second"]}\n')
-  .action(withInteractionContext(
-    { machineReadable: () => true },
-    async (context, input: string) => {
-      await (await import("./handlers/user.js")).handleUserInboxMarkExecuteBound(input, context);
-    },
-  ));
-
-userCmd
   .command("inbox-list")
   .description("List the inbox captures whose WU_Target names a work unit, held or not")
   .requiredOption("--target <slug>", "Work unit slug the captures name")

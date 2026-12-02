@@ -12,7 +12,6 @@ import {
   runInboxState,
 } from "../../../src/lib/session-init/inbox-state.js";
 import { extractReminderEntries } from "../../../src/lib/session-init/inbox-reminders.js";
-import { markInboxEntriesExecuteBoundInOrder } from "../../../src/lib/user-sync/inbox-writer.js";
 
 const atomicEntry = (title: string): string =>
   ["### `[ ]` **" + title + "**", "", "- _Created:_ `2026-05-30`", "- A routable atomic capture.", ""].join("\n");
@@ -131,14 +130,13 @@ describe("runInboxState", () => {
     expect(runInboxState({ content })).toEqual({ routableCount: 0, executeBoundCount: 2, housekeepNeeded: false });
   });
 
-  it("clears retain-only fields when a held entry becomes execute-bound", () => {
+  it("excludes a queued capture from housekeeping and reminders", () => {
     const content = [
       "## Errand",
       "",
       "### `[ ]` **held atomic**",
       "",
-      "- _Hold:_   `true`",
-      "- _Created:_   `2026-06-01`",
+      "- _Disposition:_ `execute-bound`",
       "",
       "- A retained capture.",
       "",
@@ -146,26 +144,21 @@ describe("runInboxState", () => {
       "",
     ].join("\n");
 
-    const marked = markInboxEntriesExecuteBoundInOrder(content, ["held atomic"]);
-
-    expect(marked.content).toContain("- _Disposition:_ `execute-bound`");
-    expect(marked.content).not.toContain("_Hold:_");
-    expect(marked.content).not.toContain("_Created:_");
-    expect(runInboxState({ content: marked.content })).toEqual({
+    expect(runInboxState({ content })).toEqual({
       routableCount: 0,
       executeBoundCount: 1,
       housekeepNeeded: false,
     });
-    expect(extractReminderEntries({ content: marked.content }).entries).toEqual([]);
+    expect(extractReminderEntries({ content }).entries).toEqual([]);
   });
 
-  it("preserves an independent reminder when a held entry becomes execute-bound", () => {
+  it("offers an independent reminder for a queued capture", () => {
     const content = [
       "## Errand",
       "",
       "### `[ ]` **reminded atomic**",
       "",
-      "- _Hold:_ `true`",
+      "- _Disposition:_ `execute-bound`",
       "- _Remind:_ `true`",
       "- _Created:_ `2026-06-01`",
       "",
@@ -175,30 +168,24 @@ describe("runInboxState", () => {
       "",
     ].join("\n");
 
-    const marked = markInboxEntriesExecuteBoundInOrder(content, ["reminded atomic"]);
-
-    expect(marked.content).not.toContain("_Hold:_");
-    expect(marked.content).toContain("- _Remind:_ `true`");
-    expect(marked.content).toContain("- _Created:_ `2026-06-01`");
-    expect(extractReminderEntries({ content: marked.content }).entries).toEqual([
+    expect(extractReminderEntries({ content }).entries).toEqual([
       { key: "reminded atomic", created: "2026-06-01" },
     ]);
   });
 
-  it("normalizes retain fields in CRLF inbox content", () => {
+  it("finds reminders in queued captures with CRLF source lines", () => {
     const content = [
       "## Errand",
       "",
       "### `[ ]` **held atomic**",
       "",
-      "- _Hold:_ `true`",
-      "- _Created:_ `2026-06-01`",
+      "- _Disposition:_ `execute-bound`",
       "",
       "- A retained capture.",
       "",
       "### `[ ]` **reminded atomic**",
       "",
-      "- _Hold:_ `true`",
+      "- _Disposition:_ `execute-bound`",
       "- _Remind:_   `true`",
       "- _Created:_   `2026-06-02`",
       "",
@@ -206,15 +193,12 @@ describe("runInboxState", () => {
       "",
       "## Work Unit",
       "",
-    ].join("\r\n");
+    ].join("\r\n").replaceAll(
+      "\r\n\r\n- _Disposition:_ `execute-bound`\r\n",
+      "\r\n\n- _Disposition:_ `execute-bound`\n",
+    );
 
-    const marked = markInboxEntriesExecuteBoundInOrder(content, ["held atomic", "reminded atomic"]);
-
-    expect(marked.content).not.toContain("_Hold:_");
-    expect(marked.content).not.toContain("2026-06-01");
-    expect(marked.content).toContain("- _Remind:_   `true`\r\n");
-    expect(marked.content).toContain("- _Created:_   `2026-06-02`\r\n");
-    expect(extractReminderEntries({ content: marked.content }).entries).toEqual([
+    expect(extractReminderEntries({ content }).entries).toEqual([
       { key: "reminded atomic", created: "2026-06-02" },
     ]);
   });

@@ -12,10 +12,9 @@ import { runStoreUserReferenceReconcileCommand } from "./user-reference-store.js
 import type { StoreRefusal } from "../lib/store/refusal.js";
 
 
-import { createStore, createDefaultStorePorts } from "../lib/store/index.js";
 import { refuseWriteIfStoreImported } from "../lib/store/store-imported.js";
-import { inboxOutput, type InboxHandlerPorts } from "./inbox-runtime.js";
-import { access, readFile } from "node:fs/promises";
+import type { InboxHandlerPorts } from "./inbox-runtime.js";
+import { access } from "node:fs/promises";
 
 import * as p from "../lib/terminal.js";
 import { z } from "zod";
@@ -25,7 +24,6 @@ export { UserInboxRemoveInputSchema, type UserInboxRemoveOptions } from "./user-
 
 import {
   runUserCompact,
-  markCurrentInboxEntriesExecuteBound,
   runUserInboxRemove,
   runUserSave, runUserLoad, runUserAdd, runUserPush, runUserFetch, runUserPull,
   runUserSessionInitStatus, runUserStatus,
@@ -38,11 +36,9 @@ import {
 } from "../commands/user.js";
 import { isRefusalCondition } from "../lib/git/index.js";
 import { normalizeCommandIdentity } from "../lib/command-input/identity.js";
-import { assertNever, CanonicalDigestSchema, SlugSchema } from "../lib/kernel/index.js";
+import { assertNever, SlugSchema } from "../lib/kernel/index.js";
 import {
-  declareCliOperandSite,
   declareCliOptionSite,
-  declareInteractionSite,
   declarePromptSite,
   type CommandInputDeclaration,
 } from "../lib/command-input/declaration.js";
@@ -277,167 +273,6 @@ export async function handleUserInboxRemove(
   }
 
   p.outro("Done.");
-}
-
-const UserInboxMarkExecuteBoundCommandInputSchema = z.strictObject({
-  input: z.string().min(1),
-});
-
-export const UserInboxMarkExecuteBoundRequestSchema = z.strictObject({
-  schemaVersion: z.literal(1),
-  orderedTitles: z.array(z.string().trim().min(1)).min(1).max(500),
-}).superRefine((value, refinement) => {
-  if (new Set(value.orderedTitles).size !== value.orderedTitles.length) {
-    refinement.addIssue({ code: "custom", path: ["orderedTitles"], message: "Titles must be unique." });
-  }
-});
-
-const InboxMutationOutcomeSchema = z.strictObject({
-  title: z.string().min(1),
-  state: z.enum(["applied", "already-applied"]),
-});
-
-export const UserInboxMarkExecuteBoundResultSchema = z.discriminatedUnion("state", [
-  z.strictObject({
-    schemaVersion: z.literal(1),
-    mode: z.literal("user-inbox-mark-execute-bound"),
-    state: z.enum(["applied", "unchanged"]),
-    nextAction: z.literal("none"),
-    diagnostics: z.array(z.string()).length(0),
-    payload: z.strictObject({
-      changed: z.boolean(),
-      orderedTitles: z.array(z.string().min(1)).min(1),
-      outcomes: z.array(InboxMutationOutcomeSchema).min(1),
-      postImageDigest: CanonicalDigestSchema,
-    }),
-  }),
-  z.strictObject({
-    schemaVersion: z.literal(1),
-    mode: z.literal("user-inbox-mark-execute-bound"),
-    state: z.literal("invalid-input"),
-    nextAction: z.literal("correct-input"),
-    diagnostics: z.array(z.string()).min(1),
-    payload: z.null(),
-  }),
-  z.strictObject({
-    schemaVersion: z.literal(1),
-    mode: z.literal("user-inbox-mark-execute-bound"),
-    state: z.literal("refused"),
-    code: z.literal("unsupported").optional(),
-    nextAction: z.literal("stop"),
-    diagnostics: z.array(z.string()).min(1),
-    payload: z.null(),
-  }),
-]);
-
-type UserInboxMarkExecuteBoundResult = z.infer<typeof UserInboxMarkExecuteBoundResultSchema>;
-
-/** Mark and physically order one exact execute-bound queue through the user-notes lock. */
-export async function handleUserInboxMarkExecuteBound(
-  input: string,
-  context?: InteractionContext,
-  ports: InboxHandlerPorts = {},
-): Promise<void> {
-  const store = ports.store ?? createStore(createDefaultStorePorts({ checkoutRoot: ports.cwd ?? process.cwd(), exec: createGitExec(context?.subprocess) }));
-  if (store.capabilities.stateOffBranch) {
-    const result = { schemaVersion: 1, mode: "user-inbox-mark-execute-bound", state: "refused", nextAction: "stop", code: "unsupported", diagnostics: ["This title-keyed queue write is unsupported; use arc errand queue set."], payload: null };
-    const output = inboxOutput(ports);
-    output.exit(1); output.stdout(`${JSON.stringify(UserInboxMarkExecuteBoundResultSchema.parse(result))}\n`);
-    return;
-  }
-  const operand = UserInboxMarkExecuteBoundCommandInputSchema.safeParse({ input });
-  if (!operand.success) {
-    emitUserInboxMarkExecuteBound({
-      schemaVersion: 1,
-      mode: "user-inbox-mark-execute-bound",
-      state: "invalid-input",
-      nextAction: "correct-input",
-      diagnostics: [z.prettifyError(operand.error)],
-      payload: null,
-    });
-    return;
-  }
-
-  let request: z.infer<typeof UserInboxMarkExecuteBoundRequestSchema>;
-  try {
-    const content = operand.data.input === "-"
-      ? await readUserInboxMarkExecuteBoundStdin()
-      : await readFile(operand.data.input, "utf8");
-    request = UserInboxMarkExecuteBoundRequestSchema.parse(JSON.parse(content));
-  } catch (error) {
-    emitUserInboxMarkExecuteBound({
-      schemaVersion: 1,
-      mode: "user-inbox-mark-execute-bound",
-      state: "invalid-input",
-      nextAction: "correct-input",
-      diagnostics: [error instanceof Error ? error.message : String(error)],
-      payload: null,
-    });
-    return;
-  }
-
-  const cwd = resolveArcRoot(process.cwd());
-  if (!cwd) {
-    emitUserInboxMarkExecuteBound({
-      schemaVersion: 1,
-      mode: "user-inbox-mark-execute-bound",
-      state: "refused",
-      nextAction: "stop",
-      diagnostics: ["ARC project root is unavailable."],
-      payload: null,
-    });
-    return;
-  }
-
-  try {
-    const identity = await resolveUserIdentity(createGitExec(context?.subprocess));
-    const result = await markCurrentInboxEntriesExecuteBound({
-      cwd,
-      io: createUserIOContext(context?.subprocess),
-      identity,
-      titles: request.orderedTitles,
-    });
-    if (result.postImage.state !== "present") throw new Error("USER-INBOX is missing.");
-    emitUserInboxMarkExecuteBound({
-      schemaVersion: 1,
-      mode: "user-inbox-mark-execute-bound",
-      state: result.changed ? "applied" : "unchanged",
-      nextAction: "none",
-      diagnostics: [],
-      payload: {
-        changed: result.changed,
-        orderedTitles: request.orderedTitles,
-        outcomes: result.outcomes,
-        postImageDigest: result.postImage.digest,
-      },
-    });
-  } catch (error) {
-    emitUserInboxMarkExecuteBound({
-      schemaVersion: 1,
-      mode: "user-inbox-mark-execute-bound",
-      state: "refused",
-      nextAction: "stop",
-      diagnostics: [error instanceof UserFacingError
-        ? formatError(error)
-        : error instanceof Error ? error.message : String(error)],
-      payload: null,
-    });
-  }
-}
-
-function emitUserInboxMarkExecuteBound(result: UserInboxMarkExecuteBoundResult): void {
-  const parsed = UserInboxMarkExecuteBoundResultSchema.parse(result);
-  process.stdout.write(`${JSON.stringify(parsed)}\n`);
-  if (parsed.state === "invalid-input") process.exitCode = 64;
-  if (parsed.state === "refused") process.exitCode = 1;
-}
-
-async function readUserInboxMarkExecuteBoundStdin(): Promise<string> {
-  const chunks: Buffer[] = [];
-  for await (const chunk of process.stdin as AsyncIterable<Buffer | string>) {
-    chunks.push(typeof chunk === "string" ? Buffer.from(chunk) : chunk);
-  }
-  return Buffer.concat(chunks).toString("utf8");
 }
 
 // --- Save ---
@@ -728,11 +563,6 @@ export const UserPullInputSchema = z.object({ identity: SlugSchema.optional() })
 export const userCommandInputRegistrations = [
   { commandPath: "user add", schema: UserAddInputSchema, schemaFields: { "operand.identity": "identity" } },
   {
-    commandPath: "user inbox-mark-execute-bound",
-    schema: UserInboxMarkExecuteBoundCommandInputSchema,
-    schemaFields: { "operand.input": "input" },
-  },
-  {
     commandPath: "user inbox-remove",
     schema: UserInboxRemoveInputSchema,
     schemaFields: {
@@ -758,31 +588,6 @@ export const userPullOverwritePromptSite = declarePromptSite("prompt.user-pull.o
 /** Command-owned policy that syntax cannot express for user-state acquisition. */
 export const userCommandInputPolicyDeclarations = [{
   commandPath: "user add", aliases: [], sites: [userAddIdentityInUsePromptSite],
-}, {
-  commandPath: "user inbox-mark-execute-bound",
-  aliases: [],
-  sites: [
-    declareCliOperandSite("input", {
-      acquisition: "handler-required",
-      schemaOwnership: "owned",
-      schemaField: "input",
-      cancellation: "not-applicable",
-      automation: { noInput: "read-explicit-stdin", flags: [], acceptedSyntax: ["<json-path>", "-"] },
-      mutationBoundary: "execute-bound queue request validation",
-      subprocess: "explicit-stdin",
-    }),
-    declareInteractionSite(
-      { file: "handlers/user.ts", kind: "explicit-stdin", callee: "process.stdin", occurrence: 1 },
-      {
-        acquisition: "explicit-stdin",
-        schemaOwnership: "none",
-        cancellation: "not-applicable",
-        automation: { noInput: "read-explicit-stdin", flags: [], acceptedSyntax: ["-"] },
-        mutationBoundary: "execute-bound queue request read",
-        subprocess: "explicit-stdin",
-      },
-    ),
-  ],
 }, {
   commandPath: "user pull",
   aliases: [],

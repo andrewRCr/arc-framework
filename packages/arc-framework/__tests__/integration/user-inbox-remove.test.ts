@@ -13,7 +13,6 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 
 import {
-  markCurrentInboxEntriesExecuteBound,
   runUserInboxMutation,
   runUserInboxRemove,
   unmarkCurrentInboxEntry,
@@ -46,6 +45,11 @@ const INBOX = `# User Inbox
 
 - _Observation:_ unrelated capture.
 `;
+
+const MARKED_INBOX = INBOX.replace(
+  "### `[ ]` **Keep me**",
+  "### `[ ]` **Keep me**\n\n- _Disposition:_ `execute-bound`",
+);
 
 let cwd: string;
 let inboxPath: string;
@@ -155,10 +159,11 @@ describe("runUserInboxRemove", () => {
 
 describe("runUserInboxMutation", () => {
   it("preserves replacement and release failures, leaves the preimage intact, and permits retry", async () => {
+    await writeFile(inboxPath, MARKED_INBOX, "utf8");
     const operation = new Error("atomic inbox replacement failed");
     const release = new Error("inbox lock release reported a failure");
     const mutation = {
-      kind: "mark" as const, title: "Keep me", sourceDigest: inboxEntrySourceDigest(INBOX, "Keep me"),
+      kind: "unmark" as const, title: "Keep me", sourceDigest: inboxEntrySourceDigest(INBOX, "Keep me"),
     };
     const options = { cwd, io: io(), identity: IDENTITY, mutations: [mutation] };
     let lockPath: string | undefined;
@@ -178,9 +183,9 @@ describe("runUserInboxMutation", () => {
 
     expect(failure).toBeInstanceOf(AggregateError);
     expect(failure).toMatchObject({ errors: [operation, release], message: operation.message, cause: operation });
-    expect(await readFile(inboxPath, "utf8")).toBe(INBOX);
+    expect(await readFile(inboxPath, "utf8")).toBe(MARKED_INBOX);
     await expect(runUserInboxMutation(options)).resolves.toMatchObject({ changed: true });
-    expect(await readFile(inboxPath, "utf8")).toContain("- _Disposition:_ `execute-bound`");
+    expect(await readFile(inboxPath, "utf8")).toBe(INBOX);
   });
 
   it("digests an exact locked post-image without interpreting its contents", async () => {
@@ -200,60 +205,10 @@ describe("runUserInboxMutation", () => {
     });
   });
 
-  it("atomically marks an exact batch and returns the bytes that reached disk", async () => {
-    const titles = ["Fix the flaky log assertion", "Keep me"];
-
-    const result = await markCurrentInboxEntriesExecuteBound({ cwd, io: io(), identity: IDENTITY, titles });
-
-    expect(result.changed).toBe(true);
-    expect(result.outcomes).toEqual(titles.map((title) => ({ title, state: "applied" })));
-    expect(result.postImage.state).toBe("present");
-    if (result.postImage.state !== "present") throw new Error("expected a present post-image");
-    expect(await readFile(inboxPath, "utf-8")).toBe(result.postImage.content);
-    expect(result.postImage.content.match(/- _Disposition:_ `execute-bound`/g)).toHaveLength(2);
-  });
-
-  it("uses the requested batch order as the file-ordered execution queue", async () => {
-    const titles = ["Keep me", "Fix the flaky log assertion"];
-
-    const result = await markCurrentInboxEntriesExecuteBound({ cwd, io: io(), identity: IDENTITY, titles });
-
-    expect(result.changed).toBe(true);
-    const after = await readFile(inboxPath, "utf-8");
-    expect(after.indexOf("### `[ ]` **Keep me**")).toBeLessThan(
-      after.indexOf("### `[ ]` **Fix the flaky log assertion**"),
-    );
-  });
-
-  it("serializes concurrent mark and remove writers without losing either update", async () => {
-    const markDigest = inboxEntrySourceDigest(INBOX, "Keep me");
-    const removeDigest = inboxEntrySourceDigest(INBOX, "Fix the flaky log assertion");
-
-    const [marked, removed] = await Promise.all([
-      runUserInboxMutation({
-        cwd,
-        io: io(),
-        identity: IDENTITY,
-        mutations: [{ kind: "mark", title: "Keep me", sourceDigest: markDigest }],
-      }),
-      runUserInboxMutation({
-        cwd,
-        io: io(),
-        identity: IDENTITY,
-        mutations: [{ kind: "remove", title: "Fix the flaky log assertion", sourceDigest: removeDigest }],
-      }),
-    ]);
-
-    expect(marked.changed).toBe(true);
-    expect(removed.changed).toBe(true);
-    const content = await readFile(inboxPath, "utf-8");
-    expect(content).not.toContain("Fix the flaky log assertion");
-    expect(content).toContain("- _Disposition:_ `execute-bound`");
-  });
-
   it("leaves the preimage intact when atomic replacement fails and releases the lock for retry", async () => {
+    await writeFile(inboxPath, MARKED_INBOX, "utf8");
     const mutation = {
-      kind: "mark" as const,
+      kind: "unmark" as const,
       title: "Keep me",
       sourceDigest: inboxEntrySourceDigest(INBOX, "Keep me"),
     };
@@ -262,25 +217,16 @@ describe("runUserInboxMutation", () => {
       { cwd, io: io(), identity: IDENTITY, mutations: [mutation] },
       { atomicReplace: async () => { throw new Error("replacement failed"); } },
     )).rejects.toThrow("replacement failed");
-    expect(await readFile(inboxPath, "utf-8")).toBe(INBOX);
+    expect(await readFile(inboxPath, "utf-8")).toBe(MARKED_INBOX);
 
     const retry = await runUserInboxMutation({ cwd, io: io(), identity: IDENTITY, mutations: [mutation] });
     expect(retry.changed).toBe(true);
-    expect(await readFile(inboxPath, "utf-8")).toContain("- _Disposition:_ `execute-bound`");
+    expect(await readFile(inboxPath, "utf-8")).toBe(INBOX);
   });
 
   it("clears only the execute-bound flag and keeps the capture", async () => {
-    const title = "Fix the flaky log assertion";
-    await runUserInboxMutation({
-      cwd,
-      io: io(),
-      identity: IDENTITY,
-      mutations: [{
-        kind: "mark",
-        title,
-        sourceDigest: inboxEntrySourceDigest(INBOX, title),
-      }],
-    });
+    await writeFile(inboxPath, MARKED_INBOX, "utf8");
+    const title = "Keep me";
 
     const cleared = await unmarkCurrentInboxEntry({
       cwd,

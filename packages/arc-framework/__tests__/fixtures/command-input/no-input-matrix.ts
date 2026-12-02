@@ -117,7 +117,6 @@ export const NO_INPUT_MATRIX: readonly NoInputMatrixCase[] = Object.freeze([
   { commandPath: "sync", args: ["sync", "--json"], expected: { exitCode: 0, outputIncludes: "\"cell\": \"state-only\"" } },
   { commandPath: "teardown", args: ["teardown", "matrix"], expected: { exitCode: 1 } },
   { commandPath: "update", args: ["update", "--quiet"], expected: { exitCode: 0, outputIncludes: "Update complete" } },
-  { commandPath: "user inbox-mark-execute-bound", args: ["user", "inbox-mark-execute-bound", "-"], stdin: "{\"schemaVersion\":1,\"orderedTitles\":[\"Matrix errand\"]}\n", fixture: "bare", expected: { exitCode: 1, outputIncludes: "\"state\":\"refused\"" } },
   { commandPath: "user pull", promptSite: "prompt.user-pull.overwrite", args: ["user", "pull", "--identity", "matrix"], setup: "local-notes", preservesWorktree: true, store: "in-repo", expected: { exitCode: 1, outputIncludes: "Local notes would be overwritten; re-run with --yes to authorize the pull." } },
   { commandPath: "user reconcile-references", args: ["user", "reconcile-references", "--json"], expected: { exitCode: 0 } },
   { commandPath: "view", args: ["view"], expected: { exitCode: 1, outputIncludes: "No work-unit claim resolved for this checkout." } },

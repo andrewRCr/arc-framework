@@ -13,7 +13,6 @@ export {
 } from "./user/inbox-list.js";
 export { runUserInboxRemove } from "./user/inbox-remove.js";
 export {
-  markCurrentInboxEntriesExecuteBound,
   removeCurrentInboxEntry,
   unmarkCurrentInboxEntry,
   runUserInboxMutation,

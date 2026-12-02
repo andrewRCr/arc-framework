@@ -106,7 +106,7 @@
   },
   "src/cli.ts": {
     "arc/surface-names": {
-      "count": 3
+      "count": 2
     },
     "max-lines": {
       "count": 1
@@ -243,7 +243,7 @@
       "count": 1
     },
     "arc/surface-names": {
-      "count": 4
+      "count": 3
     }
   },
   "src/commands/user/paired-push.ts": {
@@ -605,7 +605,7 @@
       "count": 1
     },
     "arc/surface-names": {
-      "count": 4
+      "count": 3
     },
     "jsdoc/require-jsdoc": {
       "count": 6
@@ -1753,7 +1753,7 @@
   },
   "src/lib/user-sync/inbox-writer.ts": {
     "arc/surface-names": {
-      "count": 7
+      "count": 3
     },
     "sonarjs/cognitive-complexity": {
       "count": 1

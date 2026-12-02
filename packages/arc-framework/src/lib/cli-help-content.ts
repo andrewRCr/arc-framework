@@ -30,7 +30,7 @@ export const HELP_GROUPS: Readonly<Record<string, readonly (readonly [string, re
   user: [
     ["Inspect and synchronize:", ["status", "sync", "save", "load", "push", "fetch", "pull"]],
     ["Manage user directories:", ["add"]],
-    ["Maintain notes and inbox:", ["compact", "reconcile-references", "inbox-list", "inbox-mark-execute-bound", "inbox-remove"]],
+    ["Maintain notes and inbox:", ["compact", "reconcile-references", "inbox-list", "inbox-remove"]],
   ],
   errand: [
     ["Find and open work:", ["queue", "next", "check", "open", "link", "materialize"]],
@@ -65,7 +65,6 @@ const automaticRequestPaths = [
   "merge lock resolve",
   "merge lock hold",
   "merge lock release",
-  "user inbox-mark-execute-bound",
   "delivery authoring locate",
   "delivery authoring rematerialize",
   "delivery authoring rebind",

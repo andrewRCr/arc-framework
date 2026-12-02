@@ -55,33 +55,20 @@ const INBOX = `# User Inbox
 - _Removed:_ 2026-06-01T00:00:00.000Z
 `;
 
+const FIRST_MARKED = INBOX.replace(
+  "### `[ ]` **First atomic**",
+  "### `[ ]` **First atomic**\n\n- _Disposition:_ `execute-bound`",
+);
+const BOTH_MARKED = FIRST_MARKED.replace(
+  "### `[ ]` **Second atomic**",
+  "### `[ ]` **Second atomic**\n\n- _Disposition:_ `execute-bound`",
+);
+
 describe("mutateInboxEntries", () => {
-  it("marks an exact batch as one visible execute-bound queue", () => {
-    const firstDigest = inboxEntrySourceDigest(INBOX, "First atomic");
-    const secondDigest = inboxEntrySourceDigest(INBOX, "Second atomic");
-
-    const result = mutateInboxEntries(INBOX, [
-      { kind: "mark", title: "First atomic", sourceDigest: firstDigest },
-      { kind: "mark", title: "Second atomic", sourceDigest: secondDigest },
-    ]);
-
-    expect(result.changed).toBe(true);
-    expect(result.outcomes).toEqual([
-      { title: "First atomic", state: "applied" },
-      { title: "Second atomic", state: "applied" },
-    ]);
-    expect(result.content.match(/- _Disposition:_ `execute-bound`/g)).toHaveLength(2);
-    expect(result.content).not.toContain("_Dispatch:_");
-    expect(result.digest).toMatch(/^sha256:[0-9a-f]{64}$/);
-  });
-
   it("projects the visible execute-bound disposition for an Errand adoption read", () => {
     const sourceDigest = inboxEntrySourceDigest(INBOX, "First atomic");
-    const marked = mutateInboxEntries(INBOX, [
-      { kind: "mark", title: "First atomic", sourceDigest },
-    ]);
 
-    expect(inspectInboxEntry(marked.content, "First atomic")).toEqual({
+    expect(inspectInboxEntry(FIRST_MARKED, "First atomic")).toEqual({
       title: "First atomic",
       sourceDigest,
       executeBound: true,
@@ -91,12 +78,8 @@ describe("mutateInboxEntries", () => {
   it("lists all execute-bound captures in stable file order", () => {
     const firstDigest = inboxEntrySourceDigest(INBOX, "First atomic");
     const secondDigest = inboxEntrySourceDigest(INBOX, "Second atomic");
-    const marked = mutateInboxEntries(INBOX, [
-      { kind: "mark", title: "First atomic", sourceDigest: firstDigest },
-      { kind: "mark", title: "Second atomic", sourceDigest: secondDigest },
-    ]);
 
-    expect(listExecuteBoundInboxEntries(marked.content)).toEqual({
+    expect(listExecuteBoundInboxEntries(BOTH_MARKED)).toEqual({
       entries: [
         { title: "First atomic", sourceDigest: firstDigest },
         { title: "Second atomic", sourceDigest: secondDigest },
@@ -105,18 +88,9 @@ describe("mutateInboxEntries", () => {
     });
   });
 
-  it("replays an exact mark, unmark, and removal without widening the write", () => {
+  it("replays an exact unmark and removal without widening the write", () => {
     const sourceDigest = inboxEntrySourceDigest(INBOX, "First atomic");
-    const marked = mutateInboxEntries(INBOX, [
-      { kind: "mark", title: "First atomic", sourceDigest },
-    ]);
-    const markReplay = mutateInboxEntries(marked.content, [
-      { kind: "mark", title: "First atomic", sourceDigest },
-    ]);
-    expect(markReplay).toMatchObject({ changed: false, content: marked.content });
-    expect(markReplay.outcomes).toEqual([{ title: "First atomic", state: "already-applied" }]);
-
-    const unmarked = mutateInboxEntries(marked.content, [
+    const unmarked = mutateInboxEntries(FIRST_MARKED, [
       { kind: "unmark", title: "First atomic", sourceDigest },
     ]);
     expect(unmarked.content).toBe(INBOX);
@@ -124,7 +98,7 @@ describe("mutateInboxEntries", () => {
       { kind: "unmark", title: "First atomic", sourceDigest },
     ])).toMatchObject({ changed: false, content: INBOX });
 
-    const removed = mutateInboxEntries(marked.content, [
+    const removed = mutateInboxEntries(FIRST_MARKED, [
       { kind: "remove", title: "First atomic", sourceDigest },
     ]);
     expect(removed.content).not.toContain("First atomic");
@@ -133,21 +107,15 @@ describe("mutateInboxEntries", () => {
     ])).toMatchObject({ changed: false, content: removed.content });
   });
 
-  it("keeps a held entry generation stable across marking and replay", () => {
+  it("removes a marked entry using the digest of its held generation", () => {
     const held = INBOX.replace(
       "- _Observation:_ first.",
       "- _Hold:_ `true`\n- _Created:_ `2026-06-01`\n\n- _Observation:_ first.",
     );
     const sourceDigest = inboxEntrySourceDigest(held, "First atomic");
-    const marked = mutateInboxEntries(held, [
-      { kind: "mark", title: "First atomic", sourceDigest },
-    ]);
 
-    expect(inspectInboxEntry(marked.content, "First atomic").sourceDigest).toBe(sourceDigest);
-    expect(mutateInboxEntries(marked.content, [
-      { kind: "mark", title: "First atomic", sourceDigest },
-    ])).toMatchObject({ changed: false, content: marked.content });
-    expect(mutateInboxEntries(marked.content, [
+    expect(inspectInboxEntry(FIRST_MARKED, "First atomic").sourceDigest).toBe(sourceDigest);
+    expect(mutateInboxEntries(FIRST_MARKED, [
       { kind: "remove", title: "First atomic", sourceDigest },
     ]).content).not.toContain("First atomic");
   });
@@ -155,10 +123,10 @@ describe("mutateInboxEntries", () => {
   it("rejects changed, missing, duplicate, and malformed entry preimages", () => {
     const sourceDigest = inboxEntrySourceDigest(INBOX, "First atomic");
     expect(() => mutateInboxEntries(INBOX.replace("first.", "changed."), [
-      { kind: "mark", title: "First atomic", sourceDigest },
+      { kind: "unmark", title: "First atomic", sourceDigest },
     ])).toThrow(/source digest changed/);
     expect(() => mutateInboxEntries(INBOX, [
-      { kind: "mark", title: "Missing", sourceDigest },
+      { kind: "unmark", title: "Missing", sourceDigest },
     ])).toThrow(/Missing USER-INBOX entry/);
 
     const duplicate = INBOX.replace(
@@ -166,12 +134,12 @@ describe("mutateInboxEntries", () => {
       "### `[ ]` **First atomic**\n\n- _Observation:_ duplicate.\n\n## Work Unit",
     );
     expect(() => mutateInboxEntries(duplicate, [
-      { kind: "mark", title: "First atomic", sourceDigest },
+      { kind: "unmark", title: "First atomic", sourceDigest },
     ])).toThrow(/Duplicate USER-INBOX entry title/);
 
     const malformed = INBOX.replace("### `[ ]` **First atomic**", "### `[ ]` First atomic");
     expect(() => mutateInboxEntries(malformed, [
-      { kind: "mark", title: "Second atomic", sourceDigest: inboxEntrySourceDigest(INBOX, "Second atomic") },
+      { kind: "unmark", title: "Second atomic", sourceDigest: inboxEntrySourceDigest(INBOX, "Second atomic") },
     ])).toThrow(/Malformed USER-INBOX entry heading/);
   });
 
@@ -181,7 +149,7 @@ describe("mutateInboxEntries", () => {
 
     try {
       mutateInboxEntries(INBOX.replace("first.", "changed."), [
-        { kind: "mark", title: "First atomic", sourceDigest },
+        { kind: "unmark", title: "First atomic", sourceDigest },
       ]);
     } catch (error) {
       thrown = error;
@@ -201,7 +169,7 @@ describe("mutateInboxEntries", () => {
 
     try {
       mutateInboxEntries(duplicate, [
-        { kind: "mark", title: "First atomic", sourceDigest },
+        { kind: "unmark", title: "First atomic", sourceDigest },
       ]);
     } catch (error) {
       thrown = error;
@@ -215,7 +183,7 @@ describe("mutateInboxEntries", () => {
     const sourceDigest = inboxEntrySourceDigest(INBOX, "First atomic");
 
     expect(() => mutateInboxEntries(INBOX, [
-      { kind: "mark", title: "First atomic", sourceDigest },
+      { kind: "remove", title: "First atomic", sourceDigest },
       { kind: "unmark", title: "First atomic", sourceDigest },
     ])).toThrow(/Duplicate USER-INBOX mutation title/);
   });
@@ -224,29 +192,21 @@ describe("mutateInboxEntries", () => {
     const firstDigest = inboxEntrySourceDigest(INBOX, "First atomic");
     const secondDigest = inboxEntrySourceDigest(INBOX, "Second atomic");
 
-    const result = mutateInboxEntries(INBOX, [
+    const result = mutateInboxEntries(BOTH_MARKED, [
       { kind: "remove", title: "First atomic", sourceDigest: firstDigest },
-      { kind: "mark", title: "Second atomic", sourceDigest: secondDigest },
+      { kind: "unmark", title: "Second atomic", sourceDigest: secondDigest },
     ]);
 
     expect(result.content).not.toContain("First atomic");
     expect(inspectInboxEntry(result.content, "Second atomic")).toEqual({
       title: "Second atomic",
       sourceDigest: secondDigest,
-      executeBound: true,
+      executeBound: false,
     });
   });
 
-  it("preserves unrelated bytes and rejects malformed or legacy disposition fields", () => {
+  it("rejects malformed or legacy disposition fields", () => {
     const sourceDigest = inboxEntrySourceDigest(INBOX, "First atomic");
-    const marked = mutateInboxEntries(INBOX, [
-      { kind: "mark", title: "First atomic", sourceDigest },
-    ]);
-    expect(marked.content.replace(
-      "\n\n- _Disposition:_ `execute-bound`",
-      "",
-    )).toBe(INBOX);
-
     const malformed = INBOX.replace(
       "### `[ ]` **First atomic**",
       "### `[ ]` **First atomic**\n- _Disposition:_ `execute-bound`",
@@ -255,7 +215,7 @@ describe("mutateInboxEntries", () => {
       { kind: "remove", title: "First atomic", sourceDigest },
     ])).toThrow(/Malformed USER-INBOX disposition fields/);
 
-    const legacy = marked.content.replace(
+    const legacy = FIRST_MARKED.replace(
       "- _Disposition:_ `execute-bound`",
       "- _Disposition:_ `execute-bound`\n- _Dispatch:_ `dispatch-7`",
     );
@@ -266,10 +226,6 @@ describe("mutateInboxEntries", () => {
   });
 
   it("names the offending descriptor and rule for each disposition-grammar defect", () => {
-    const sourceDigest = inboxEntrySourceDigest(INBOX, "First atomic");
-    const marked = mutateInboxEntries(INBOX, [
-      { kind: "mark", title: "First atomic", sourceDigest },
-    ]).content;
     /** The one diagnostic `listExecuteBoundInboxEntries` reports for a malformed first entry. */
     const defect = (content: string): string => {
       const [first] = listExecuteBoundInboxEntries(content).diagnostics;
@@ -278,7 +234,7 @@ describe("mutateInboxEntries", () => {
 
     // The recurring field defect: a descriptor added ahead of the managed field displaces it from
     // body line 1. Naming only the entry is not actionable, so the key and the move are both stated.
-    expect(defect(marked.replace(
+    expect(defect(FIRST_MARKED.replace(
       "\n\n- _Disposition:_ `execute-bound`",
       "\n\n- _Blocked by:_ something\n\n- _Disposition:_ `execute-bound`",
     ))).toBe(
@@ -286,12 +242,12 @@ describe("mutateInboxEntries", () => {
       + "'_Disposition:_' at body line 1; move '_Blocked by:_' after the disposition.",
     );
 
-    expect(defect(marked.replace(
+    expect(defect(FIRST_MARKED.replace(
       "- _Disposition:_ `execute-bound`",
       "- _Disposition:_ `execute-bound`\n\n- _Disposition:_ `execute-bound`",
     ))).toContain("'_Disposition:_' appears 2 times at body lines 1, 3; keep exactly one");
 
-    expect(defect(marked.replace(
+    expect(defect(FIRST_MARKED.replace(
       "- _Disposition:_ `execute-bound`",
       "- _Disposition:_ `execute-bound`\n- _Dispatch:_ `dispatch-7`",
     ))).toContain("'_Dispatch:_' at body line 2 cannot accompany '_Disposition:_'; remove it");
@@ -306,21 +262,16 @@ describe("mutateInboxEntries", () => {
       "### `[ ]` **First atomic**\n- _Disposition:_ `execute-bound`\n",
     ))).toContain("the heading must be followed by one blank line, but body line 0 is");
 
-    expect(defect(marked.replace(
+    expect(defect(FIRST_MARKED.replace(
       "- _Disposition:_ `execute-bound`",
       "- _Disposition:_ `deferred`",
     ))).toContain("must read exactly - _Disposition:_ `execute-bound`, but body line 1 is");
   });
 
   it("keeps well-formed execute-bound entries when a sibling heading is malformed", () => {
-    const firstDigest = inboxEntrySourceDigest(INBOX, "First atomic");
     const secondDigest = inboxEntrySourceDigest(INBOX, "Second atomic");
-    const marked = mutateInboxEntries(INBOX, [
-      { kind: "mark", title: "First atomic", sourceDigest: firstDigest },
-      { kind: "mark", title: "Second atomic", sourceDigest: secondDigest },
-    ]);
     // Corrupt only the first heading; the second entry stays byte-identical.
-    const corrupted = marked.content.replace("### `[ ]` **First atomic**", "### `[ ]` First atomic");
+    const corrupted = BOTH_MARKED.replace("### `[ ]` **First atomic**", "### `[ ]` First atomic");
 
     const listing = listExecuteBoundInboxEntries(corrupted);
 
@@ -521,12 +472,7 @@ describe("inspectInboxEntry", () => {
   });
 
   it("keeps the source generation stable across execute-bound marking", () => {
-    const marked = INBOX.replace(
-      "### `[ ]` **First atomic**",
-      "### `[ ]` **First atomic**\n\n- _Disposition:_ `execute-bound`",
-    );
-
-    expect(inspectInboxEntry(marked, "First atomic")).toEqual({
+    expect(inspectInboxEntry(FIRST_MARKED, "First atomic")).toEqual({
       ...inspectInboxEntry(INBOX, "First atomic"),
       executeBound: true,
     });
