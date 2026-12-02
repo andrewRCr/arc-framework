@@ -1409,3 +1409,20 @@ survive, and the census's history completeness at three (R4, RF4, N4).
   0 on an incomplete pull; `arc view --path` exits 1 for a stored record with no projection). Two are the author's
   own: the strict-validator claim was not checked case by case, and the census guard was dropped for line length.
   No finding concerns data loss in the refused checkout.
+- **Dispositions:** all 12 FIX, finding 8 in part (the reviewer's version comparison not adopted, since the held work
+  has been edited since the import). Owner approved at 6:11 pm CT, with pass 2 of 2 directly after the folds.
+- **Correction to the verification above:** finding 3 holds for one case, not two. Run against the strict validator at
+  `37a9701d4f`, "rejects unrelated changes in the park commit" throws (`assertAllowedTransitionPatch`); "rejects a
+  later commit" resolves a rejection, since its source group is empty and the complete-group check returns before
+  `assertMatchingRelocation` runs; the other five pass. Task 3.1.b changes that one expectation. Evidence in the run
+  folder's `loop2-fixes-probes/` (`strict-probe.test.ts`, `strict-probe-result.txt`).
+- **Finding 5, completed:** in a scratch project migrated by hand, a stale base holding a commit of its own takes the
+  live-branch steps with the updated base as its host tip; that host merge brings the move and stops on conflicts under
+  `.arc/` and `.arc-legacy/` (a file-location conflict from the move's directory rename, and a content conflict at a
+  path the fresh install rewrote). `git restore --source` refuses an unmerged path the base does not hold, so both
+  folders are removed (`git rm -r -f`) and checked out from the base's tip, at either merge, and the removal is
+  committed only when it removed something; nothing then stayed tracked under the roots, both tips were ancestors, and
+  both folders matched the base's. Evidence: `loop2-fixes-probes/f5-*.sh`.
+- **Folds** (6:21 pm CT): § 2.7's base-branch arm, steps 1, 2, and 4, and its tests; § 2.9's tree read; tasks 1.1.a,
+  1.1.c, 2.1.b, and 3.1.b; the notes' "Changes at the fresh loop's fix check". Criterion 9 unchanged. Lint clean;
+  spec-review over the changed footprint clean.
