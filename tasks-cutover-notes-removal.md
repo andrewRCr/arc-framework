@@ -195,11 +195,10 @@ tracked-state removal, and batch-verified.
           `integration/store-sync-transient-observation.test.ts`, and `integration/store-sync-captured-tree.test.ts`,
           reads it as the only publish.
         - The suites that reach the personal publish through the store's push follow it too:
-          `integration/store-notes-merge-observation.test.ts`, `integration/store-notes-push-observation.test.ts`, and
-          `integration/store-notes-tip-observation.test.ts` go whole, since the store's push is their only way to the
-          notes publish; `integration/store-sync.test.ts` keeps its absent-identity case, with no `personal` among its
-          families, and loses its two notes cases; and `integration/store-notes-merge-lock-release.test.ts` creates its
-          remote notes tip without the store's push, until Task 4.1 removes it whole.
+          `integration/store-notes-merge-observation.test.ts`, `integration/store-notes-push-observation.test.ts`,
+          `integration/store-notes-tip-observation.test.ts`, and `integration/store-notes-merge-lock-release.test.ts` go
+          whole, since the store's push is how each reaches the notes publish; and `integration/store-sync.test.ts`
+          keeps its absent-identity case, with no `personal` among its families, and loses its two notes cases.
         - The transient publish runs Git at the checkout root when the process runs elsewhere.
 
     - `[ ]` **2.2.b Remove the personal legs**
@@ -397,18 +396,19 @@ dormant path reads or writes notes state except through the pieces held for the 
       with the notes result types in `commands/user/types.ts` that import from them, `unit/paired-push.test.ts`,
       `unit/push-recovery.test.ts`, `unit/notes-push-retry.test.ts`, `unit/push-fetch.test.ts`,
       `unit/notes-reconcile-push.test.ts`, and `integration/branch-bounded-notes-export.test.ts`.
-    - Among what else still reaches them, in the same commit: `integration/user-notes-interleaving.test.ts` and
-      `integration/store-notes-merge-lock-release.test.ts` whole, which drive `reconcileNotesPush`;
-      `integration/multi-clone.test.ts`'s two user-notes describes, whose harness and Errand describes stay;
-      `integration/user.test.ts`'s `pushNotesWithReconcile` cases; the `runUserFetch`, `runUserPull`, and `runUserPush`
-      cases in `integration/notes-writer-refusal.test.ts` and `integration/store-imported-seal.test.ts`; and the
-      `handlers/push-recovery.ts` mocks in `unit/sync-orchestrator.test.ts`, `unit/user-handlers.test.ts`, and
-      `unit/sync-store-leg.test.ts`, with the assertions they feed. `e2e/sync-state-producer.e2e.test.ts` goes whole,
-      with the paired push whose marker it produces.
-    - `e2e/sync-purity.e2e.test.ts`'s "notes cells over the in-repo store" describe goes, and its store-arm purity
-      cases stay; `e2e/user.e2e.test.ts`'s "sync orchestrator" describe, which checks the note `arc sync` saves, goes;
-      and the isolated-tier list (`helpers/isolated-unit-mock-files.ts`) drops the four module-mocking unit suites this
-      task removes (`unit/paired-push.test.ts`, `unit/push-recovery.test.ts`, `unit/push-fetch.test.ts`, and
+    - Among what else still reaches them, in the same commit: `integration/user-notes-interleaving.test.ts` whole, which
+      drives `reconcileNotesPush`; `integration/multi-clone.test.ts`'s two user-notes describes, whose harness and
+      Errand describes stay; `integration/user.test.ts`'s `pushNotesWithReconcile` cases; the `runUserFetch`,
+      `runUserPull`, and `runUserPush` cases in `integration/notes-writer-refusal.test.ts` and
+      `integration/store-imported-seal.test.ts`; and the `handlers/push-recovery.ts` mocks in
+      `unit/sync-orchestrator.test.ts`, `unit/user-handlers.test.ts`, and `unit/sync-store-leg.test.ts`, with the
+      assertions they feed. `e2e/sync-state-producer.e2e.test.ts` goes whole, with the paired push whose marker it
+      produces.
+    - `e2e/sync-purity.e2e.test.ts`'s "notes cells over the in-repo store" describe goes, and its store-arm purity cases
+      stay, with `PureEnvelope` losing its `notes` field (`SyncOutcome["notes"]`) and the file its `SyncOutcome` import;
+      `e2e/user.e2e.test.ts`'s "sync orchestrator" describe, which checks the note `arc sync` saves, goes; and the
+      isolated-tier list (`helpers/isolated-unit-mock-files.ts`) drops the four module-mocking unit suites this task
+      removes (`unit/paired-push.test.ts`, `unit/push-recovery.test.ts`, `unit/push-fetch.test.ts`, and
       `unit/notes-reconcile-push.test.ts`).
     - Task 4.1's removed-surface search (`notes-cutover-notes-removal.md` § Removed-surface search) passes.
     - Prune what this task left unused in the size gate's record: `lint:ts` names it, `lint:ts --prune-suppressions`
@@ -434,7 +434,8 @@ dormant path reads or writes notes state except through the pieces held for the 
       the same name stays until Task 4.4. `e2e/materializing-fetch.e2e.test.ts` runs `sync --json --dry-run` without
       `--yes`, so the expected retry argv it derives from those args drops it too.
     - The direct `handleSync` calls that pass `yes: true` drop it and keep their non-interactive interaction contexts:
-      five in `integration/multi-clone.test.ts`'s Errand describe and one in `unit/sync-orchestrator.test.ts`.
+      the four in `integration/multi-clone.test.ts`'s Errand describe ("errand-ref cross-clone sync regression") that
+      Task 4.1 leaves, in its reconcile, remote-only record, ambiguous-history, and unavailable-remote cases.
     - Task 4.2's removed-surface search (`notes-cutover-notes-removal.md` § Removed-surface search) passes.
     - Prune what this task left unused in the size gate's record: `lint:ts` names it, `lint:ts --prune-suppressions`
       removes it, and the shrunk `eslint-suppressions.json` lands in the task's commit.
@@ -691,10 +692,12 @@ caller outside § 1's classes, and no clone of the owner's or `origin` holds a n
           `serializeSplitUserManifest`) and the retired-subdirectory reconcile's among them.
         - `e2e/race-worker.ts`'s `notes` arm and its `notesRef` import, with `e2e/state-ref-race.e2e.test.ts`'s two
           notes-write cases; the notes lock keeps its own suite (`unit/user-sync-notes-lock.test.ts`).
-        - `unit/locus/user-sync-exclusion.test.ts` goes whole, since it tests the serializer;
-          `integration/store/projection/command-hooks.test.ts`'s case for both saves keeps its root `arc save` half;
-          and the agenda's husk-cleanup guidance (`manualHuskCleanup`, `commands/agenda/cleanup.ts`) stops telling the
-          user to run `arc user save` in the husk, with its two cases in `unit/agenda/cleanup.test.ts`.
+        - `unit/locus/user-sync-exclusion.test.ts` goes whole, since it tests the serializer, and leaves the portability
+          suite list (`PORTABILITY_SUITES`, `lib/local-vitest-runner.ts`), whose entries
+          `unit/vitest-controller-logic.test.ts` requires to name existing files;
+          `integration/store/projection/command-hooks.test.ts`'s case for both saves keeps its root `arc save` half; and
+          the agenda's husk-cleanup guidance (`manualHuskCleanup`, `commands/agenda/cleanup.ts`) stops telling the user
+          to run `arc user save` in the husk, with its two cases in `unit/agenda/cleanup.test.ts`.
         - Task 5.3's reference sweep, re-run for what this task removes: among them `strategy-session-operations.md`'s
           two mentions of `arc user save`, in both copies, where only the reference goes.
 
@@ -744,14 +747,17 @@ caller outside § 1's classes, and no clone of the owner's or `origin` holds a n
           compaction nudge marker, the legacy checkout-local `.machine-id`, and `materialized-baseline.json`); and the
           clone's `arc.notesPush`. The notes lock's `.notes.lock` and its `.break` stay, since the lock survives.
         - On `origin`, list every advertised ref with its tip (`git ls-remote origin`), tags peeled. A ref there is
-          notes-era if its tip is in a notes-era history the owner's clones keep (the notes refs and their backups, the
-          residue refs, the moved-aside ref, and the sync-state ref, every one of them, since a compaction starts a
-          parentless lineage that no single history covers), or if its name is one the notes code pushed to: under
-          `refs/notes/`, under `refs/backup/`, or `refs/arc/user/<id>/sync-state`. No other ref on `origin` is
-          notes-era.
-        - Before anything is deleted, keep the list of notes-era commits (`git rev-list` over those refs) as a file
-          outside the clones until verification has checked the Success Criterion on the owner's clones and `origin`;
-          the re-listing, Task 6.4, and that check test against it, since its refs are gone by then.
+          notes-era if its name is one the notes code pushed to, for any identity: a notes ref
+          (`refs/notes/arc/user/<id>`), a compaction backup (`refs/backup/arc-user-<id>-compaction-g*`), or the
+          sync-state ref (`refs/arc/user/<id>/sync-state`). It is notes-era too if its tip is a notes-era commit: one in
+          a notes-era history the owner's clones keep (the notes refs and their backups, the residue refs, the
+          moved-aside ref, and the sync-state ref, every one of them, since a compaction starts a parentless lineage
+          that no single history covers), or the tip of an `origin` ref its name made notes-era. No other ref on
+          `origin` is notes-era, another tool's notes or backups among them.
+        - Before anything is deleted, keep the list of notes-era commits (`git rev-list` over those refs, with the tips
+          of the `origin` refs selected by name) as a file outside the clones until verification has checked the Success
+          Criterion on the owner's clones and `origin`; the re-listing, Task 6.4, and that check test against it, since
+          its refs are gone by then.
 
     - `[ ]` **6.3.b Remove it, with the owner's approval**
         - Delete each clone's listed refs, files, and setting; delete any notes-era ref on `origin` only with the owner
