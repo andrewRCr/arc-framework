@@ -836,6 +836,16 @@ text points at exists, and both totals match the recipe.
 
 ### `[ ]` **6.1 Complete verification** — load and follow `verify-work-unit.md`
 
+- _Quality gates:_ the forced merge gate passed at `c94f52cf1d`, 21 checks with the five CI-only checks not selected.
+  CI run `46948732051`, dispatched at that head with the Windows and macOS pair and no diagnostic input, passed on its
+  second attempt; the first failed only two `candidate-lineage-settlement.e2e.test.ts` cases at their 30 s limit, rerun
+  once under the Owner's time-limit rule (captures `89628c1a` and `6bd28353`). Every Windows and macOS shard passed.
+- _Success criteria:_ 13 criteria: 11 met, one with a Deviation note, and 2 superseded, the first landing criterion by
+  A8 and the live one deferred to the saves at landing. The walk, the A21 and A22 deltas, and the independent review's
+  record are in `notes-cutover-documentation.md` § Verification at the final head.
+- _Independent review:_ two passes, the cap, then six fix-check rounds after pass 2, which the Owner stopped after round
+  6 with its major accepted as a residual (A22); amendments A2–A22 are revalidated here.
+
 ---
 
 ## Success Criteria
@@ -846,40 +856,51 @@ merges. Verification marks it `[~]`, deferred by this recorded decision to the s
 section from its start. The criterion stays `[~]` in the archived list; the saved records, each closure naming the
 merge commit, and their publication are its evidence.
 
-- `[ ]` Neither part of the inventory, the term search or the concept read, leaves an unexplained hit at the final head.
+- `[x]` Neither part of the inventory, the term search or the concept read, leaves an unexplained hit at the final head.
 
-- `[ ]` No shipped strategy tells a reader to commit state, read it through Git, push notes, or hand-render a status
+- `[x]` No shipped strategy tells a reader to commit state, read it through Git, push notes, or hand-render a status
   file.
 
-- `[ ]` `strategy-work-organization.md`, `strategy-concurrent-work.md`, `strategy-session-operations.md`,
+- `[x]` `strategy-work-organization.md`, `strategy-concurrent-work.md`, `strategy-session-operations.md`,
   `strategy-planning-module.md`, and `strategy-team-coordination.md` each point to `strategy-state-storage.md`, and a
   project installed from the recipe receives it.
 
-- `[ ]` The Errand ADR reads `Accepted` with its six statements and four behaviors, each checked at the landed head.
+- `[x]` The Errand ADR reads `Accepted` with its six statements and four behaviors, each checked at the landed head.
 
-- `[ ]` Every sentence the closing read marks has a row or a stated reason in the notes, and every row carries its
+  **Deviation (spec § 3's departures):** ADR-042 records three departures from spec § 3, each true of the code: an
+  Errand has an owner once one is assigned; under full protection an entry edited after the start reads it keeps its
+  edited version in its inbox, and a partial start never moves the entry (A18, A21); and a queue reference re-ranked
+  after the start reads the queue stays queued (A15, A16).
+
+- `[x]` Every sentence the closing read marks has a row or a stated reason in the notes, and every row carries its
   record in its ADR.
 
-- `[ ]` No heading the shipped text points at is missing, no in-scope text links to § Auto-Merge Lane, no workflow
+- `[x]` No heading the shipped text points at is missing, no in-scope text links to § Auto-Merge Lane, no workflow
   phrase § 6 names still names the lane, the lock's links resolve, and the notes-concurrency strategy opens with § 5's
   note while notes sync still ships.
 
-- `[ ]` `arc join`'s message and both configuration comments read as § 1 says, and the tests that pin the rewritten
+- `[x]` `arc join`'s message and both configuration comments read as § 1 says, and the tests that pin the rewritten
   text pass on it.
 
-- `[ ]` `strategy-storage-evolution.md` holds the Self-Check and Principles 5–14 under their numbers, Principle 4 holds
+- `[x]` `strategy-storage-evolution.md` holds the Self-Check and Principles 5–14 under their numbers, Principle 4 holds
   in `strategy-pm-composition-evolution.md`, and no tracked citation names text that was removed or moved.
 
-- `[ ]` The Framework total and the installed-files total match the recipe at the final head.
+- `[x]` The Framework total and the installed-files total match the recipe at the final head.
 
-- `[ ]` At landing, the isolation row and the append-only row of the storage-coupling register are closed, the second
+- `[~]` At landing, the isolation row and the append-only row of the storage-coupling register are closed, the second
   by its transfer to `history-policy`, the doctrine and ADR rows name only what is outstanding, every stored record's
   citation of removed or moved check-doc text is re-pointed, and the saves are published to the state remote.
 
-- `[ ]` At landing, the isolation row and the append-only row of the storage-coupling register are closed, the second
+  **Superseded (A8):** The next criterion replaces this one. Archived records keep their citations as written, so only
+  live stored records' citations are re-pointed.
+
+- `[~]` At landing, the isolation row and the append-only row of the storage-coupling register are closed, the second
   by its transfer to `history-policy`, the doctrine and ADR rows name only what is outstanding, every live stored
   record's citation of removed or moved check-doc text is re-pointed, and the saves are published to the state remote.
 
-- `[ ]` All quality gates pass (tests, linting, type checking)
+  **Superseded (deferred to landing):** Deferred by the note above to the saves `notes-cutover-documentation.md`
+  § At landing lists, which run after this change merges; this criterion stays `[~]` in the archived list.
 
-- `[ ]` Ready for integration
+- `[x]` All quality gates pass (tests, linting, type checking)
+
+- `[x]` Ready for integration
