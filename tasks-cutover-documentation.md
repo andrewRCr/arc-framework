@@ -834,7 +834,7 @@ text points at exists, and both totals match the recipe.
 
 ## **Phase 6:** Verification
 
-### `[ ]` **6.1 Complete verification** — load and follow `verify-work-unit.md`
+### `[x]` **6.1 Complete verification** — load and follow `verify-work-unit.md`
 
 - _Quality gates:_ the forced merge gate passed at `c94f52cf1d`, 21 checks with the five CI-only checks not selected.
   CI run `46948732051`, dispatched at that head with the Windows and macOS pair and no diagnostic input, passed on its
