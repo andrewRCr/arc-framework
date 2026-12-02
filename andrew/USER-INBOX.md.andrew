@@ -3569,6 +3569,25 @@
   dispositions 2026-11-27 4:57 pm CT); row F2 in `~/dev/agents/arc-framework/runs/cutover-flip/review-residue.md`;
   routed by `project-manager.ARC` from `~/dev/agents/arc-framework/runs/cutover-flip/captures-for-pm.md` entry 46.
 
+### `[ ]` **Correct the workflow and reference text the flip's formal review deferred (49 minors)**
+- _Created:_ `2026-12-02`
+- _Id:_ `c3858e1e`
+
+- _Observation:_ 45 workflow-text minors (Home `capture A workflow text`) and 4 reference-text minors (Home `capture
+  D docs`), none major, in `~/dev/agents/arc-framework/runs/cutover-flip/review-residue.md`. By group:
+  `routing-workflows` 8, `decompose-workflow` 6, `setup-and-team-text` 7, `handoff-workflow` 4,
+  `lifecycle-workflows` 4, `quick-reference-text` 4, `task-loop-text` 4, `verify-workflow` 4, `activation-workflow`
+  3, `integrate-workflow` 3, `archive-workflow` 2. None is under `docs/`. Rows marked CD sit in files
+  `cutover-documentation` also edits.
+
+- _Approach:_ open after `cutover-documentation` lands; drop rows its text already settled, and rows in workflow
+  text a live follow-on (`cutover-tracked-state-removal`, `cutover-notes-removal`, `cutover-decompose-removal`)
+  rewrites; split by group if the review weight calls for it.
+
+- _Captured during:_ `cutover-flip`'s formal review (standard lane, pass 1, at `fd089311b1`; the Owner's
+  dispositions 2026-11-27 4:57 pm CT); routed by `project-manager.ARC` from
+  `~/dev/agents/arc-framework/runs/cutover-flip/captures-for-pm.md` entries 47 and 50.
+
 ## Work Unit
 
 ### `[ ]` **Start the right-sizing design from what verification through integration must keep**
