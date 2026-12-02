@@ -400,9 +400,9 @@ added field changes none of them.
 - **Anything else already at a new path**, whether a file, a link, a directory or an index entry another build left,
   keeps the projection's existing handling for an occupied laid path, which this change does not alter.
 - **An arrival an existing projection guard defers**, such as one under a projected root Git does not ignore
-  (`guardProjectionIgnores` in `ignore-guard.ts`), stays pending, and each command reports the guard's refusal with its
-  remedy. Reprojection stays pending until its arrivals are installed (`reprojectProjectionRoot`), so a later command
-  lays the inbox once the cause is repaired.
+  (`guardProjectionIgnores` in `ignore-guard.ts`), stays pending; the ignore guard, for one, reports its refusal and
+  remedy on each command (`engine-start.ts`). Reprojection stays pending until its arrivals are installed
+  (`reprojectProjectionRoot`), so a later command lays the inbox once the cause is repaired.
 
 **The held file's refusal names its recovery.** Today that address mismatch shares one refusal with other malformed
 requests in `checkProjectionAdmission` (`admission-check.ts`), and its remedy, "Restore the projected path…", cannot be
@@ -414,24 +414,26 @@ So the sweep checks the address first. Write-back preparation captures the file'
 retired path with its own condition and remedy. Store admission keeps its check, with the same condition and remedy.
 
 The remedy: the path is no longer laid for that record, so copy the edit into the record's current file, which the
-remedy names, and save. Then recover any aside copy kept for the old path, which `arc status` lists under `copies`: copy
-what is wanted into the current file and delete the copy, since a copy left there can be linked back to the old path
-once that is absent (`sweepCopy` in `sweep.ts`), and the refusal returns. Last, delete the old file, but only once the
-current path holds a regular file of its own with the edit in it. The remedy states these steps and that condition. A
-link at the current path blocks the arrival (`leftToLaterPass` in `refresh.ts`), which each command reports
-(`reportProjectionLinks` in `report.ts`), and a link back to the old file would make the copy and the old file one file,
-so the old file stays until the link is removed and the record is laid there. With the edit in a file of its own,
-deleting the old file loses nothing. The projection takes an edit in or holds its file, never overwriting or removing it
-(`recheck` in `lib/store/projection/replace-guard.ts`), and a command whose projection is skipped leaves unsent edits in
-their files (`recordProjectionLockSkip` in `engine.ts`). An edit that does not land stays in the current file, or in an
-aside copy the projection keeps when a later save takes the path (`settleAsideCopy` in `aside-copies.ts`). The
-projection reports why, with a remedy: `arc status` lists a refused or pending file under `files` and an aside copy
-under `copies`, and each command reports a skipped projection or a link at the path. The recovery therefore promises no
-loss, not proof that the store holds the edit, which no command shows while the file is laid (`presentStoreArtifact` in
-`lib/view-artifact.ts` renders the laid file). Once the old file and its copies are gone, the next command completes the
-pending removal, since the guard treats an absent file as settled (`checkChange` in `change-detection.ts` reports
-`absent`). This meets `DEV-RULES.PROJECT`'s recovery-complete refusals without a migration reader, and serves any later
-layout change.
+remedy names, and save. Then recover any aside copy kept for the old path, which `arc status` lists under `copies`, or
+each command's report names when the index does not record it (`takeOverUnrecorded` in `sweep.ts`): copy what is wanted
+into the current file and delete the copy, since a copy left there can be linked back to the old path once that is
+absent (`sweepCopy` in `sweep.ts`), and the refusal returns. Last, delete the old file, but only once the current path
+holds a regular file of its own with the edit in it. The remedy states these steps and that condition. A link at the
+current path blocks the arrival (`leftToLaterPass` in `refresh.ts`), which a command reports when its startup walk finds
+the link (`reportProjectionLinks` in `report.ts`), and a link back to the old file would make the copy and the old file
+one file, so the old file stays until the link is removed and the record is laid there. With the edit in a file of its
+own, deleting the old file loses nothing. The projection takes an edit in or holds its file, never overwriting or
+removing it (`recheck` in `lib/store/projection/replace-guard.ts`), and a command whose projection is skipped leaves
+unsent edits in their files (`recordProjectionLockSkip` in `engine.ts`). An edit that does not land stays in the current
+file, or in an aside copy the projection keeps when a later save takes the path (`settleAsideCopy` in
+`aside-copies.ts`). The projection reports why, with a remedy: `arc status` lists a refused or pending file under
+`files` and an aside copy under `copies`, and a command reports a skipped projection or a link its walk finds. The
+recovery therefore promises no loss, not proof that the store holds the edit, which no command shows while the file is
+laid (`presentStoreArtifact` in `lib/view-artifact.ts` renders the laid file). Once the old file and its copies are
+gone, the pending removal completes as for any retired path: the guard treats an absent file as settled (`checkChange`
+in `change-detection.ts` reports `absent`), and the entry is dropped once no copy is recorded for it
+(`dropRemovedEntries` in `swap.ts`). This meets `DEV-RULES.PROJECT`'s recovery-complete refusals without a migration
+reader, and serves any later layout change.
 
 A command run with `--skip-projection` starts no projection (`engine.ts`). An index unusable for another reason takes
 the existing rebuild path, which withholds the old inbox file as ownerless (`recordUnknownFiles` in
@@ -861,7 +863,7 @@ with behavior unchanged is part of the success signal. The layout version gets i
   entry stays pending;
 - through a command, an edited old file is never overwritten or removed, its refusal names the record's current file
   and the recovery with its condition that the current path hold a regular file of its own, and once the recovery is
-  followed, an aside copy kept for the old path included, the next command completes the removal;
+  followed, recorded and unrecorded aside copies of the old path included, the next command completes the removal;
 - an edit at the old path that the record parser would reject, and one that conflicts with a changed record, each get
   that recovery refusal, and the old file is left byte for byte;
 - a rebuild from no index withholds an edited old inbox file and never removes it, and its remedy tells the reader to
@@ -932,7 +934,7 @@ None. No trust boundary, permission or data flow changes.
    paths and no existing projection guard deferring the arrival lays the current identity's existing personal inbox
    record as `INBOX.USER.md` and an existing project inbox record as `INBOX.PROJECT.md`, and retires their old files. An
    absent project inbox stays absent. An old file with unsaved edits is held, never overwritten or removed, and its
-   refusal names the recovery; once that is followed, the next command retires it.
+   refusal names the recovery; once that is followed, a later command retires it.
 4. An index whose `layoutVersion` differs from the build's is never rebuilt from no index on that account.
 5. `strategy-file-classification.md` states the `{TYPE}.{QUALIFIER}` rule with its no-qualifier cases and explorer
    sort. The new ADR, the ADR-021 amendment and the ADR-022 correction and amendment are present.
