@@ -96,14 +96,15 @@ through the shared evaluator.
           directory carries the `arc-` prefix, read with no configuration; unprefixed names belong to project skills
           (the skills README), so generation and removal never reach one.
         - The runtime listing walks the package's `arc/` directory (`getArcTemplatePath`, `lib/paths.ts`) into sorted
-          POSIX paths of files only, and fails on a directory it cannot list or an entry it cannot examine, naming the path,
-          rather than returning part of the tree, since update plans a missing file's removal; `listArcFiles`
-          (`lib/fs.ts`) skips both and leaves out `system/.internal/`, so it is not the walk.
+          POSIX paths of files only, and fails on a directory it cannot list or an entry it cannot examine, naming the
+          path and the error, rather than returning part of the tree, since update plans a missing file's removal;
+          `listArcFiles` (`lib/fs.ts`) skips both and leaves out `system/.internal/`, so it is not the walk.
         - Build `test-first` (one behavior at a time):
             - the claimed skill set lists every matched skill source by name
             - a claimed skill source without the `arc-` prefix is left out of the claimed skill set
             - the listing returns files only, sorted, with POSIX separators
             - a directory the walk cannot list, and an entry it cannot examine, each fail the listing, naming the path
+              and the error
 
 ## **Phase 2:** One install authority
 
@@ -202,8 +203,8 @@ shipped text that matches them.
             - an ambiguous package file refuses `arc init` and `arc update` with the file named
             - a new file under a glob-claimed directory installs with no table edit
             - `arc update` over a package directory the walk cannot list, and over one holding an entry it cannot
-              examine, refuses with the path and the spec § 9 remedy, leaves the installed files and the manifest
-              unchanged, and completes once access is restored
+              examine, refuses with the path, the error, and the spec § 9 remedy, leaves the installed files and the
+              manifest unchanged, and completes once access is restored
 
     - `[ ]` **2.4.c Markdown authority from resolution**
         - `createMarkdownAuthority` and `loadMarkdownAuthorityContext` (`lib/markdown/authority.ts`) select sources
@@ -598,8 +599,10 @@ changed so it plans, behaves the same.
       read their current copies once, before the write preflight, and pass the same copies to both `buildChangePlan`
       calls (`update.ts` and `reconfigure.ts` plan once, recover baselines, and plan again), so the write preflight
       checks the plan that is applied. With both commands passing them, the copies input to `buildChangePlan` becomes
-      required. A copy that does not exist is missing; one that exists but cannot be read stops the command before it
-      writes, with the path and the spec § 9 remedy (spec § 2.3).
+      required. A copy whose read reports that it does not exist (`ENOENT`), a dangling link included, is missing; any
+      other read failure, such as a copy it cannot read, a directory at its path, or a file where a directory above it
+      belongs, stops the command before it writes an installed file or the manifest, with the path, the error, and the
+      spec § 9 remedy (spec § 2.3).
     - A held Scaffolded file is not a merge, so `resolveMissingBaselines` never reaches it; a held Configurable file
       goes through baseline recovery and the merge unchanged, with the same outcomes as a Configurable file no claim
       raised, a `manifest.baseline-missing` refusal among them. A takeover is a merge
@@ -627,8 +630,9 @@ changed so it plans, behaves the same.
           without `--dry-run`
         - a raised script recorded Scaffolded and missing from disk is held, and `arc update` completes, reports it, and
           does not write it
-        - a raised file's copy that exists but cannot be read refuses `arc update` with the path and the spec § 9
-          remedy, leaves the installed files and the manifest unchanged, and completes once it is readable
+        - a raised file's copy it cannot read, a directory at a raised file's path, and a file where a directory above
+          one belongs each refuse `arc update` with the path, the error, and the spec § 9 remedy, leaving the installed
+          files and the manifest unchanged; the unreadable copy completes once it is readable again
         - a held Configurable file whose edit the next package version ships is merged by one update and, once that
           update is committed, taken over by the next
         - each held file is reported with the condition that held it: an edited copy, a missing copy, and an entry
@@ -651,7 +655,8 @@ _Mode:_ `slice` — closes on derived-configuration install tests and a new Fram
 
 _Exit criterion:_ The derived-configuration block runs three installs asserting whole-tree equality and Markdown byte
 identity with the closure render, and a new Framework Markdown source commits once `render:framework` writes its copy
-and the printed manifest entry is added, while a new file of another kind is refused with the hand-placed-copy remedy.
+and the printed manifest entry is added, along with any `format:tables` line the assertion prints, while a new file of
+another kind is refused with the hand-placed-copy remedy.
 
 ### `[ ]` **6.1 Derived-configuration install membership tests — D6**
 
@@ -672,10 +677,6 @@ and the printed manifest entry is added, while a new file of another kind is ref
           whole-tree assertion subsumes its planning-module and projected-root assertions and the no-completed-atomic
           test.
 
-    - `[ ]` **6.1.c Time the integration tier**
-        - Run the integration tier on one runner at the work unit's base commit and at this phase's head; the report
-          gives both times, and Goal 5 holds when the second is lower.
-
 ### `[ ]` **6.2 Framework-sync assertions follow the claims table — D6**
 
 - _Goal:_ This repository's own checks fail with a printed fix when its manifest or its `format:tables` inputs drift
@@ -685,7 +686,7 @@ and the printed manifest entry is added, while a new file of another kind is ref
       entry a missing file needs — its class and the hash of its `.arc/` copy.
     - A new assertion: the `format:tables` `inputs` select every `.arc/` copy with a package counterpart that
       `routeMarkdownFormatting` (`lib/markdown/authority.ts`) routes `format-direct`, and no copy with a package
-      counterpart that it refuses, whether through a literal entry or a glob, since `explicitFormatWritePaths`
+      counterpart that it refuses, whether through a literal entry or a glob, since `routeOrThrow`
       (`lib/markdown/format-plan.ts`) refuses such an operand; a failure prints the line to add or remove — for a
       refused copy, its literal entry or an exclusion for the glob that selects it.
     - A Framework copy that the `.arc/reference/adr/**/*.md` glob selects fails the assertion, printing the exclusion to
@@ -706,8 +707,9 @@ and the printed manifest entry is added, while a new file of another kind is ref
       (`git check-ignore`), and walks it through its nearest existing ancestor rather than the absent file
       (`validateExplicitMarkdownPaths`), keeping the containment and symbolic-link refusals; `planFrameworkProjection`
       plans an absent original as changed.
-    - Every other consumer, `format:tables` among them, keeps the refusal, naming `render:framework
-      <package-source.md>` for Framework Markdown and a hand-placed copy for any other class or file type.
+    - Every other consumer, `format:tables` among them, keeps the refusal, naming
+      `render:framework <package-source.md>` for Framework Markdown and a hand-placed copy for any other class or file
+      type.
     - Build `test-first` (one behavior at a time):
         - `render:framework` writes the copy of a pending Framework Markdown source, including a new skill whose
           `.arc/` skill directory does not exist yet
@@ -720,6 +722,11 @@ and the printed manifest entry is added, while a new file of another kind is ref
 
 - _Goal:_ The exit criterion holds by adding a scratch Framework Markdown source and committing it through the gate,
   then removing it.
+
+    - Claim the scratch source Framework under `arc/reference/adr/`, where the `.arc/reference/adr/**/*.md` glob
+      selects its copy, so its commit also takes the exclusion the `format:tables` assertion prints.
+    - Time the integration tier on one runner at the work unit's base commit and at this head; the report gives both
+      times, and Goal 5 holds when the second is lower.
 
 ## **Phase 7:** Verification
 
@@ -756,8 +763,9 @@ and the printed manifest entry is added, while a new file of another kind is ref
 - `[ ]` No skill source carries a relative link target, and every link in a harness skill copy resolves.
 - `[ ]` The shipped-text changes in § 2.8 and § 3.3 are made, and `verify-integrity.sh` has no install-condition logic.
 - `[ ]` A new Framework Markdown source commits after `render:framework` writes its copy and the printed manifest entry
-  is added; another kind of new file is refused with the hand-placed-copy remedy; the alignment test prints a missing
-  manifest entry; the `format:tables` assertion passes with every missing copy added.
+  is added, along with any `format:tables` line the assertion prints; another kind of new file is refused with the
+  hand-placed-copy remedy; the alignment test prints a missing manifest entry; the `format:tables` assertion passes with
+  every missing copy added.
 - `[ ]` The commit-gate check declares the § 6.1 inputs with the default widening, and on a changed-scope request is
   selected on a change to one of them and not on a change another check's inputs cover with no widening trigger; it
   refuses a partially staged change to its own source, and as a cold process over every derived configuration costs
