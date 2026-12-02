@@ -1426,3 +1426,44 @@ survive, and the census's history completeness at three (R4, RF4, N4).
 - **Folds** (6:21 pm CT): § 2.7's base-branch arm, steps 1, 2, and 4, and its tests; § 2.9's tree read; tasks 1.1.a,
   1.1.c, 2.1.b, and 3.1.b; the notes' "Changes at the fresh loop's fix check". Criterion 9 unchanged. Lint clean;
   spec-review over the changed footprint clean.
+- **Finding 3's narrowing** approved by the Owner (6:24 pm CT): only the unrelated-change case changes its
+  expectation. The inline corrections to findings 2 and 5 were named in the same report. Response performance
+  complete; fix check round 2 declined in favor of pass 2 (6:11 pm CT).
+
+## Fresh loop, pass 2 of 2 (limit reached)
+
+- **Authorization:** Owner, 6:11 pm CT, all twelve fix-check fixes and then pass 2 of 2 directly; finding 3's
+  narrowing approved at 6:24 pm CT.
+- **Artifact reviewed:** `tasks-cutover-tracked-state-removal.md`, with the spec and notes, as settled after the fix
+  check's folds, against `37a9701d4f`.
+- **Rubric:** as pass 1 (task-audit at full depth with its source-grounding floor, executability, coverage).
+- **Reviewer:** one fresh whole-target reviewer, headless Codex (gpt-6.2-astra, xhigh) on the disposable clone with
+  push disabled; prior findings were pass 1's, the ad hoc review's, and the fix check's, with their approved actions
+  and the author's corrections.
+- **Kept reviewed versions** (`.arc/user/andrew/.internal/reviewed-versions/cutover-tracked-state-removal/`):
+    - `00d3adb4d353d071969ba8a53e11520510111f783458fb4321ceb76175da4d24.md`: the task list.
+    - `9c7a5afde8b39c60af5227962ef8da5d47d7c3602cbd78cfa1e8495cf2fa1895.md`: the spec.
+    - `065dea6f2125aa87c7ce75c7209b5ec154e3cc0f1b6be10d312f4a54999f0407.md`: the notes.
+- **Kept looks:**
+    - `34eec1eea906c486f7ec52a101b6fccb487501c99dc68553066e114113d29092.md`: prompt, pass 2, as sent (6:25 pm CT).
+    - `9bdcf06f97ac2c88481943d61ebd99aa3ae23a60f1314b377b9d079f3d9fffd1.md`: report, pass 2, the run's report file
+      (received 6:38 pm CT).
+- **Verdict:** not ready; 1 critical, 12 major at the reviewer's grades. Verified at 9 major and 4 minor, one of them
+  (the imported version) proposed for rejection. Runner: independent; no session files loaded. Probes copied to the
+  run folder's `loop2-pass2-probes/`, with the author's `p2-verify.sh` and `p2-fixes.sh`.
+- **Verification** (Git 2.55, scratch repositories): a clean base merge auto-commits and the take then sits uncommitted,
+  so the match check fails until it is committed; a single-branch clone resolves neither `@{upstream}` nor
+  `origin/<branch>` while `git ls-remote` lists the hosted branch, and `git checkout -b <branch> origin/main` sets the
+  upstream to the base, while fetching `refs/heads/<branch>` by name pins the hosted tip in both; a squash merge leaves
+  its result staged and `git rm` refuses it, while `git rm -f` reaches the ancestry check, which reports the host tip
+  missing; with a diff driver set to `true` and `trustExitCode`, `git diff --quiet` passes different trees and
+  `git diff-tree --quiet` does not; a merge that discards a side branch's state edit hides it from `git log -p --cc`,
+  and `--full-history` shows it; under a sparse checkout Git clears skip-worktree on every present file, in the cone or
+  out, while assume-unchanged holds, and skip-worktree hides a present edit in a full checkout. At source:
+  `presentStoreArtifact` runs only on a found store record; the park round trip's husk replay and its
+  `retirement evidence mismatch` refusal are the in-repo teardown's (`teardown.ts`), dormant on the store path, and
+  the in-repo arm defaults an unshipped unit to the abandoned mode without `--force`; `arc status --fetch` reports a
+  failed pull among its warnings while exiting 0 (`status-store-refresh-cli.test.ts`); `arc init` commits nothing.
+- **Signal:** the recovery's printed Git commands have drawn material findings at both looks since the Owner's
+  4:51 pm decision (fix check round 1 and this pass), each from a Git setup or history the steps did not anticipate;
+  the refused checkout's guarantee drew none.
