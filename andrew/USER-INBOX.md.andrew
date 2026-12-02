@@ -3588,6 +3588,27 @@
   dispositions 2026-11-27 4:57 pm CT); routed by `project-manager.ARC` from
   `~/dev/agents/arc-framework/runs/cutover-flip/captures-for-pm.md` entries 47 and 50.
 
+### `[ ]` **Fix the flip's code corner cases from its formal review, as a series (83 minors)**
+- _Created:_ `2026-12-02`
+- _Id:_ `06c82176`
+
+- _Observation:_ 83 minors, none major (Home `capture B flip code`,
+  `~/dev/agents/arc-framework/runs/cutover-flip/review-residue.md`). Nearly all need a race, a reused name,
+  per-worktree identities or a hand-made repository state to reach. By group: `tracked-state-guard` 11, `cli-help`
+  6, `agenda-cleanup` 4, `archive-store` 4, `cohort-member-rule` 4, `init-designation` 4, three each for
+  `activation-store`, `active-status`, `checkout-location`, `integration-checkpoint`, `orphan-branch-sweep`,
+  `orphan-sweep`, `personal-paths`, `rename-settlement`; two each for `agenda-reads`, `rename-store`,
+  `repoint-design`, `teardown-store`; and 18 singles.
+
+- _Approach:_ a series of small Errands by group. Before each, drop the rows whose code a follow-on removes
+  (`tracked-state-guard` and `cli-help` likely leave with `cutover-tracked-state-removal`), and merge rows with
+  captures already placed for the same code (the archive and slug captures of 2026-12-02, `88b4e48d`, `252d29ff`,
+  `8ab08864`, `53043086`, `14ea0441`).
+
+- _Captured during:_ `cutover-flip`'s formal review (standard lane, pass 1, at `fd089311b1`; the Owner's
+  dispositions 2026-11-27 4:57 pm CT); routed by `project-manager.ARC` from
+  `~/dev/agents/arc-framework/runs/cutover-flip/captures-for-pm.md` entry 48.
+
 ## Work Unit
 
 ### `[ ]` **Start the right-sizing design from what verification through integration must keep**
