@@ -21,6 +21,7 @@ import { isEvidenceHeldEntry, prepareMaterializationFile, projectionEntryForReco
 import { readReference } from "./change-detection.js";
 import { withProjectionEntry } from "./index-memory.js";
 import { commitProjectionIndex } from "./index-file.js";
+import { reportRebuildMarks } from "./rebuild-notice.js";
 import { markStoreRefusal } from "./refusal-mark.js";
 import { swapBatch, type SwapFile } from "./swap.js";
 import { findProjectionArrivals, projectionArrivalsInstalled } from "./ownership-handoff.js";
@@ -98,6 +99,11 @@ export async function applyProjectionRefresh(input: ProjectionRefreshInput, plan
   index = { ...index, state: complete && options.advanceState !== false ? version : input.index.state };
   if (input.publication !== "caller") index = await commitProjectionIndex({ location: root.location, checkout: root.checkout,
     index, checkpoint: root.context.checkpoint });
+  // Files a held rebuild left to this pass take the rebuild's changed mark here, after the rebuild's own report.
+  if (planned.rebuild === true) reportRebuildMarks(root, index, [...laid.keys()].filter(path => {
+    const prior = input.index.entries[path];
+    return prior !== undefined && isEvidenceHeldEntry(prior);
+  }));
   root.ready = true;
   return { index, complete };
 }

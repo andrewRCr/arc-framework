@@ -44,6 +44,8 @@ export interface ProjectionCommandBinding {
   readonly store: Store;
   readonly checkout: string;
   readonly mint?: ProjectionStubMintPort;
+  /** Whether the command is `arc save`, which clears accepted changed marks itself. */
+  readonly mode?: "save" | "write-back";
 }
 
 /** Per-worktree bindings and copy bookkeeping owned by this command. */
