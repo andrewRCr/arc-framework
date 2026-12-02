@@ -120,8 +120,8 @@ async function finishLocal(h: Awaited<ReturnType<typeof fixture>>) {
   const attempt = endedLane.attempts[0];
   if (attempt === undefined) throw new Error("Expected actual pending attempt");
   const outcome = mapReviewAttempt(attempt, endedLane,
-    h.lane.updatedAt, { operations: new Map([[h.local.operationId, h.local]]), discarded: new Map(),
-      operationVersions: new Map(), frontline: new Map(), receipts: [{ source: "receipt", receipts: [receipt] }] });
+    h.lane.updatedAt, { operations: new Map([[h.local.operationId, h.local]]),
+      frontline: new Map(), receipts: [receipt] });
   await h.outcomes.create(outcome);
   return outcome;
 }

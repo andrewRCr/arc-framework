@@ -20,7 +20,7 @@ export function mapReviewAttempt(attempt: LaneAttempt, lane: LaneProgressState, 
   if (lane.lane !== "standard" || lane.repositoryId !== state.repositoryId
     || !laneSubjectOwnerMatches(lane.lineage, state.lineage)) throw new Error("Local producer lane owner mismatch.");
   if (!localAttemptMatchesState(attempt, state)) throw new Error(`Local attempt does not match admission ${state.operationId}.`);
-  const receipts = sources.receipts.flatMap((ledger) => ledger.receipts).filter((receipt) => receipt.requestId === state.requestId);
+  const receipts = sources.receipts.filter((receipt) => receipt.requestId === state.requestId);
   if (receipts.length > 1) throw new Error(`Ambiguous receipts for ${state.requestId}.`);
   const receipt = receipts[0];
   return {

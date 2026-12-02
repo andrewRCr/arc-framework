@@ -9,14 +9,43 @@ import { ReviewOperationStoreRecordSchema } from "../../src/scripts/review-gate/
 import type { ReviewOperationState } from "../../src/scripts/review-gate/core/operation-state-schema.js";
 import type { LaneSubjectLineage } from "../../src/scripts/review-gate/core/lane-admission.js";
 import type { LocalReviewAuthority } from "../../src/scripts/review-gate/core/local-review-authority.js";
-import type { ReviewMappingInput } from "../../src/lib/store/kinds/review/mapping-types.js";
+import type { RecordReference } from "../../src/lib/store/identity.js";
 import { DeliveryReviewMemberVehicleSchema } from "../../src/lib/delivery/review-vehicle.js";
 import { canonicalDigest } from "../../src/lib/kernel/index.js";
 
-export const mappingErrand = { kind: "errand" as const, slug: "review-errand", claimId: "claim-live",
+/** Work-item identity and liveness used by the fixture. */
+type ReviewMappingWorkItem =
+  | { slug: string; kind: "work-unit"; uid: string; live: boolean }
+  | { slug: string; kind: "errand"; uid: string; live: boolean; claimId: string };
+
+/** Source bytes and imported identities, supplied without filesystem access. */
+export interface ReviewMappingInput {
+  projectId: string;
+  gate: { path: string; bytes: Uint8Array }[];
+  candidates: {
+    workItem: string;
+    versions: { commit: string; content: string }[];
+    current: string | null;
+    boundary: string | null;
+  }[];
+  workItems: ReviewMappingWorkItem[];
+}
+
+/** Complete source accounting and oldest-first versions for each mapped record. */
+export interface ReviewMappingResult {
+  records: { reference: RecordReference; contents: string[] }[];
+  listing: {
+    source: string;
+    outcome: "mapped" | "left-behind" | "in-flight";
+    reason?: string;
+    records: RecordReference[];
+  }[];
+}
+
+const mappingErrand = { kind: "errand" as const, slug: "review-errand", claimId: "claim-live",
   uid: "123e4567-e89b-42d3-a456-426614174000", live: true };
 
-export function mappingOperation(state: ReviewOperationState, version = 1) {
+function mappingOperation(state: ReviewOperationState, version = 1) {
   const record = ReviewOperationStoreRecordSchema.parse({ schemaVersion: 1, semanticsVersion: "review-operation-store/v1",
     operationId: state.operationId, version, state });
   return { path: `arc/review-gate/operations/operation-${canonicalDigest({ operationId: state.operationId }).slice(7)}.json`,
@@ -120,48 +149,4 @@ export async function createFrontlineMappingFixture(repositoryId = "repo-1", res
     gate: [mappingOperation(fixture.lane), { path: "arc/review-gate/outcomes/frontline-outcome.json",
       bytes: new TextEncoder().encode(JSON.stringify(record)) }] };
   return { fixture, input };
-}
-
-export async function createHostedMappingFixture(kind: "errand" | "delivery-member" = "errand", repositoryId = "repo-1") {
-  const { createHostedHandleFixture, createHostedTerminalAttemptFixture } = await import("./hosted-review.js");
-  const { recordLaneAttempt } = await import("../../src/scripts/review-gate/lane-progress.js");
-  const member = DeliveryReviewMemberVehicleSchema.parse({ kind: "delivery-member", workUnitId: "example",
-    planId: "123e4567-e89b-42d3-a456-426614174002", deliverableId: canonicalDigest({ member: "example" }), head: "c".repeat(40) });
-  const handle = createHostedHandleFixture(kind === "delivery-member" ? { vehicle: member, repositoryId } : {
-    repositoryId, lineage: { kind: "head-bound", vehicleKind: "errand", vehicleIdentity: mappingErrand.claimId, headSha: "c".repeat(40) },
-  });
-  const ended = createHostedTerminalAttemptFixture({ admission: handle.admission, outcome: "findings", findings: [{
-    findingId: "hosted-finding", origin: "review-thread", commentId: "comment-1", threadId: "thread-1",
-    settlement: "reply-and-resolve", severity: "major", locus: "src/example.ts:3",
-    url: "https://example.invalid/finding-1", sourceOrdinal: 1,
-  }] });
-  const operations = new Map<string, { version: number; state: ReviewOperationState }>();
-  const store = {
-    readOperationSnapshot: async () => ({ status: "complete" as const, records: [...operations.values()] }),
-    readOperation: async (operationId: string) => operations.get(operationId) ?? { version: 0, state: null },
-    publishOperation: async (state: ReviewOperationState, expectedVersion: number) => {
-      const current = operations.get(state.operationId)?.version ?? 0;
-      if (current !== expectedVersion) throw new Error("version-conflict");
-      const version = current + 1;
-      operations.set(state.operationId, { state, version });
-      return { version };
-    },
-  };
-  const lane = await recordLaneAttempt(store, { lane: "standard", repositoryId: handle.admission.repositoryId,
-    changeRequestId: `pull/${handle.target.pullRequest}`, headSha: handle.target.headSha, lineage: handle.admission.lineage,
-    logicalPass: handle.admission.logicalPass, retryGeneration: 0, attemptId: ended.attemptId, sourceId: handle.provider,
-    outcome: "findings", consumedPass: true, hosted: ended.hosted, now: "2026-10-19T13:00:00Z" });
-  const resultReader = new LocalReviewResultReader({
-    operationIndex: { readOperationSnapshot: async () => ({ status: "complete", records: [...operations.values()] }) },
-    receiptIndex: { readReceiptEntries: async () => [], readReceiptReference: async () => null },
-    sourceStore: { readSource: async () => null, appendSource: async () => { throw new Error("Unexpected source write"); } },
-    outcomeStore: { readOutcome: async () => ({ version: 0, record: null, outcomeRef: null }),
-      appendOutcome: async () => { throw new Error("Unexpected outcome write"); } },
-  });
-  function input(): ReviewMappingInput {
-    return { projectId: handle.admission.repositoryId, candidates: [],
-      workItems: kind === "errand" ? [mappingErrand] : [{ kind: "work-unit", slug: member.workUnitId, uid: mappingErrand.uid, live: true }],
-      gate: [...operations.values()].map(({ state, version }) => mappingOperation(state, version)) };
-  }
-  return { handle, ended, member, operations, store, lane, resultReader, input };
 }

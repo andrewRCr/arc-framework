@@ -28,8 +28,8 @@ export async function publishEndedLaneOutcome(store: ReviewLaneTransitionStore, 
   const local = input.local;
   const value = mapReviewAttempt(input.attempt, input.lane, input.endedAt, {
     operations: new Map(local === undefined ? [] : [[local.state.operationId, local.state]]),
-    discarded: new Map(), operationVersions: new Map(), frontline: new Map(),
-    receipts: local?.receipt === undefined ? [] : [{ source: "local-review", receipts: [local.receipt] }],
+    frontline: new Map(),
+    receipts: local?.receipt === undefined ? [] : [local.receipt],
   });
   await store.outcomeWriter.create({ ...value,
     ...(input.attempt.admittedBy === undefined ? {} : { admittedBy: input.attempt.admittedBy }) });

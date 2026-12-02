@@ -3,7 +3,7 @@ import { expect } from "vitest";
 import { createKindRegistry } from "../../../src/lib/store/registry.js";
 import { PRODUCTION_REGISTRATIONS } from "../../../src/lib/store/kinds/registrations.js";
 import { StoreRecordSchema, type StoreRecord } from "../../../src/lib/store/index.js";
-import type { ReviewMappingResult } from "../../../src/lib/store/kinds/review/mapping-types.js";
+import type { ReviewMappingResult } from "../../fixtures/review-mapping.js";
 import { ruleView } from "./rule-view.js";
 
 export async function assertReviewMapping(result: ReviewMappingResult): Promise<void> {

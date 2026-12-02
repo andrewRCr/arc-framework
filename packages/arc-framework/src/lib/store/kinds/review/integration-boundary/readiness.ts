@@ -14,7 +14,7 @@ export interface ReadinessInFlightAttempt {
   hosted?: { admission: { admissionId: string } };
 }
 /** Completeness evidence plus only the stored fields the canonical binding reads. */
-export type ReviewReadinessListing = Exclude<ListingOutcome, { status: "complete" }>
+type ReviewReadinessListing = Exclude<ListingOutcome, { status: "complete" }>
   | (Omit<Extract<ListingOutcome, { status: "complete" }>, "records"> & {
     records: readonly Pick<StoreRecord, "reference" | "content">[];
   });
