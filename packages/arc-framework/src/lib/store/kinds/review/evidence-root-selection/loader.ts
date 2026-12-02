@@ -35,8 +35,8 @@ export function createReviewSelectionLoader(store: Store, owner: OwnerIdentity) 
     async selector(producerId: string, asOf: StateVersion) {
       try { return await selectors.read(reviewEvidenceRootSelectionKey(owner, producerId), asOf); }
       catch (error) {
-        // Any malformed read of the selector, a saved state's included, is the selector's to restore.
         if (!(error instanceof StoreRefusalError) || error.refusal.code !== "record-malformed") throw error;
+        if (!["review.record-conflict", "review.record-schema"].includes(error.refusal.rule)) throw await selectorListingRefusal(store, owner, asOf, error);
         const conflict = error.refusal.rule === "review.record-conflict";
         throw new StoreRefusalError({ ...error.refusal, remedy: { text: conflict
           ? reviewRootSelectionPreviewRemedy(owner, producerId)
@@ -48,6 +48,16 @@ export function createReviewSelectionLoader(store: Store, owner: OwnerIdentity) 
       return selectedProducer(owner, producerId, records, selector, outcome);
     },
   };
+}
+
+/**
+ * A point read cannot tell a selector's malformed content from a newer stored format. The selector listing classifies
+ * them as its own read would: content takes the selector's restore remedy, and a format keeps its own.
+ * @returns The listing's refusal, or the read's own when the listing completes.
+ */
+export async function selectorListingRefusal(store: Store, owner: OwnerIdentity, asOf: StateVersion, refused: unknown): Promise<unknown> {
+  try { await readSelectorSnapshot(store, owner, asOf); } catch (error) { return error; }
+  return refused;
 }
 
 async function readSelectorSnapshot(store: Store, owner: OwnerIdentity, asOf: StateVersion): Promise<ReviewFactSnapshot<ReviewEvidenceRootSelection>> {
