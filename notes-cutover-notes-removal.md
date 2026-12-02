@@ -100,11 +100,8 @@ reaches a removed surface through an import, a mock, or a dynamic import; a type
 a built-CLI run of a removed command or option; a trace, help, or output string only removed code produces; an exact
 inventory of modules, files, or commands; or a disk or ref state only removed code writes. The type checks catch an
 import, a dynamic import, and a typed literal at a task's end, but not a mock, which names its module by a string. The
-other checks reach less than a full run: `test:changed` runs the unit tests that import a changed file and never reaches
-the integration or E2E tiers; `test:e2e:local` takes only files under the E2E tree, so a source change selects no E2E
-test, a changed specification selects itself, and a changed helper or a deleted E2E file runs the whole tier; and the
-integration tier runs whole only when requested (`arc check run test:integration:content --range`, which Task 5.3 runs)
-and on CI from Task 5.5's dispatch. So the rest are found by searching for what the task removes.
+test checks a task runs at its end select tests from what the task changed, not from what still reaches what it removed,
+so the rest are found by searching for what the task removes.
 
 A task's search passes when every hit it finds, counted one by one rather than by file, is in a change that task or an
 earlier one names; is in a change the later task that removes the code it reaches names, and stays until then; asserts
