@@ -91,11 +91,13 @@ Before the additive batch, confirm that this checkout projects every existing ho
 files appear in `arc selection`. A started home this checkout's view leaves out is absent until pinned, such as one
 outside the cohort of this checkout's own work unit under `arc.inflightView` `cohort`, or any started home in a checkout
 with no claim. Unless `git config --local --get-all arc.inflightPin` already lists it, pin it with
-`git config --local --add arc.inflightPin <slug>`; run `arc selection` again; if it is still absent, this checkout
-cannot project it, so run the cut from one that does, such as the primary checkout. Keep each pin this cut added until
-the cut lands or is discarded, so a resumed cut finds it too, then remove only that pin with
-`git config --local --unset arc.inflightPin '^<slug>$'`, leaving pins set before the cut. If it refuses because another
-cut added the same pin too, leave the entries for the cuts still using them, and remove them by hand once none does.
+`git config --local --add arc.inflightPin <slug>`, then run `arc selection` again. A targeted file whose edit is
+withheld, or that carries conflict markers, is left out too: repair it in this checkout by the remedy reported for it,
+then check again. If a home is still absent, this checkout cannot project it. A stub origin's cut can run from a
+checkout that does, such as the primary checkout; a started origin's cut runs only in its own checkout, so stop there
+and report the absent home. Leave every pin in place when the cut ends, since another cut may use the same entry; once
+no cut in this repository allocates into that home, remove it by hand with
+`git config --local --unset-all arc.inflightPin '^<slug>$'`.
 
 ## 3. Write the additive batch
 
@@ -173,11 +175,11 @@ Branch on the result's `kind`:
 
 - **`landed`** reports an already landed cut. Skip preview approval and terminal apply. For a retirement of a started
   origin, the result does not say whether the earlier apply finished removing or releasing the origin's checkout and its
-  work branch: from a surviving checkout of the same repository with a live projection, such as the primary checkout,
-  run `arc teardown <uid>` with the reported origin's `uid`, the cleanup an `applied` result's `continuation` names,
-  which finishes without removing anything when none remains, and run every later step from there. A stamped husk it
-  passes over stays: session start lists the husk with its exact cleanup, so leave it to that offer. Continue with any
-  outstanding extraction reconciliation and applicable cohort upkeep in step 6, then check readiness in step 7.
+  work branch, so do not repeat that cleanup here. Session start lists a checkout still holding the retired origin, or
+  a stamped husk, with its exact cleanup, so leave those to its offer; a work branch left without a checkout stays until
+  its owner removes it. Run every later step from a surviving checkout of the same repository with a live projection,
+  such as the primary checkout. Continue with any outstanding extraction reconciliation and applicable cohort upkeep in
+  step 6, then check readiness in step 7.
 - **`preview`** writes nothing. It reports the terminal batch with its `applyAuthority`, the `lineage` record and
   `removals` for retirement or each thinned artifact's `retainedContent` for extraction (`null` where the file goes),
   and each record in `writes`. Continue to the review and approval below.
@@ -213,8 +215,10 @@ A rejection runs the discard instead, and a revision the revision:
 - **Discard.** `arc decompose <origin> --discard` previews removing each member still a stub, the cohort documents the
   cut created, and the stored map. Its `leftEdited` lists existing homes and surviving cohort coordination targeted
   by the current map, including untouched destinations. Also surface known authoring edits that would survive and any
-  dependency settlements identified from the additive report's `records` and from the writes of every revision applied
-  since.
+  dependency settlements identified from the additive report's `records` and from the writes of each revision this
+  session applied. A revision applied from another session may have settled dependencies this session never saw, so
+  also check the `Depends On` of each work unit that names the origin or a member, and surface any edge that survives
+  the discard.
 - **Revision.** `arc decompose <origin> --revise > <scratch-revision-starter>` emits a `carried` result, the complete
   revised map, or a `reauthor` result, a fresh starter with the stored authoring beside it and the first place to
   reauthor as its `reason` and `locus`. Author the revised map as step 2 does; then
@@ -242,7 +246,7 @@ arc decompose <origin> --revise <revised-map> --apply <applyAuthority>
 
 After a discard, report `leftEdited` as the surviving destinations targeted by the current map. Separately report known
 surviving authoring edits, including edits to former targets, and dependency settlements identified from the additive
-report's `records` and from every applied revision's writes. The cut has ended.
+report's `records`, from each revision this session applied, and by the `Depends On` check above. The cut has ended.
 
 After a revision, rerun the read-only `--revise` from step 1 to recover `previousMaps`. On `carried`, resume step 4
 from the approved revised map and the earlier allocations. Review, check, and save the affected documents in step 4.
@@ -270,8 +274,8 @@ The terminal batch is the landing: no commit, push, pull request, or merge follo
   repository with a live projection, such as the primary checkout, and run the continuation and every later step from
   there.
 - **`landed`** reports a cut that had already landed, with its members, as a replayed apply does once the first one
-  landed. For a retirement of a started origin, finish its cleanup as a `landed` preview result does in step 5. Continue
-  with any outstanding work below.
+  landed. For a retirement of a started origin, leave any unfinished cleanup to session start, as step 5's `landed`
+  result does. Continue with any outstanding work below.
 
 ### Reconcile the landed cut
 
