@@ -4158,3 +4158,25 @@
 
 - _Captured during:_ the inbox-drain-corrections Errand's review (complete pass 1 and its fix check).
 
+### `[ ]` **Carry the flip's decomposition findings F16, F17 and F23 into `384df645`'s work unit**
+- _Created:_ `2026-12-02`
+- _Id:_ `7c726e75`
+
+- _Observation:_ `cutover-flip`'s formal review assigned three findings to the decomposition hardening cohort
+  (`decompose-core-hardening`), which has no member unit and whose closure moves to `cutover-decompose-removal`
+  (`f45d4d7d`):
+  - F16 `5.5/wu-revision-cut-history`: merged history can supply revisions from a different cut;
+  - F17 `5.5/wu-revision-destination-identity`: former allocations lose their destination identities;
+  - F23 `5.7/decompose-resume-member-identity`: resuming authoring can edit a different work unit that took a member's
+    name.
+
+  The cohort's stated remedy for all three: a cut map that carries member UIDs and per-cut history. The Owner
+  (2026-12-02 9:30 am CT, "yes, that works") made Work Unit capture `384df645` ("Make the decompose CLI report what
+  approval and recovery need", which already names them as related and folds `4f431bed`) their home.
+
+- _Approach:_ merge into `384df645` at its placement: one work unit owns per-cut identity and history (F16, F17, F23,
+  `4f431bed`) and what the CLI reports for approval and recovery. Drop this capture then.
+
+- _Captured during:_ the Owner's placement decision with `project-manager.ARC`, 2026-12-02 9:30 am CT; source
+  `~/dev/agents/arc-framework/runs/cutover-flip/captures-for-pm.md` entry 46.
+
