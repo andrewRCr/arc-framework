@@ -17,7 +17,7 @@
 
 - **Next Action:** Start Task 1.1 — One evaluator for `arc:if` predicates and claim conditions
 
-- **State at Handoff:** `584a255e8989033316ea8af56a201e9a5b08a087`
+- **State at Handoff:** `0bb4f01060f8dc0e7e73b659081a2a609cebb1ab`
 - **Commit at Handoff:** `ad454f95b3cb02c83942576669e7c87b3cfe2f62`
 
 - **PR URL:** [none]
@@ -55,8 +55,8 @@
   changed recipe. `cutover-notes-removal` (not yet active) overlaps lightly under the same rule (`format-plan.ts`,
   `config/index.ts`, `commands/update.ts`, `arc-config.yml`, `STRATEGY-INDEX.md`, `production-schema-ids.ts`), and
   `naming-conventions` renames the `park`, `promote` and `reopen` workflows that Task 2.4.a claims.
-- **Meta Branch cell:** after `arc activate` the meta's Branch cell still reads `plan/adopter-install-authority`; the
-  stored branch link is `feat/adopter-install-authority` (`arc active in-flight`), and the old remote `plan/` branch is
-  deleted. Not hand-edited; reported for capture.
+- **Meta Branch cell:** it still reads `plan/adopter-install-authority`; the stored branch link is
+  `feat/adopter-install-authority`. This branch's build activated it without `016baac994` (on `main`, "keep the meta's
+  Branch cell on the work branch"), so no capture; session-init does not read the cell.
 
 ---
