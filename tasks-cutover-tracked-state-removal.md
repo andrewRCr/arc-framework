@@ -189,23 +189,10 @@ reaches and every reference to it.
   (`notes-cutover-tracked-state-removal.md` § Census at the flip's landing).
 
     - `[ ]` **3.3.a `arc user inbox-mark-execute-bound`**
-        - The registration (`cli.ts`), its handler, schemas, and policies (`handlers/user.ts`),
-          `markCurrentInboxEntriesExecuteBound` (`commands/user/inbox-mutation.ts`, re-exported from
-          `commands/user.ts`), and `markInboxEntriesExecuteBoundInOrder` (`lib/user-sync/inbox-writer.ts`), which only
-          it reached. That function builds the only production `"mark"` mutation, so the `mark` variant and its branches
-          in `mutateInboxEntries` go with it, with their direct cases in `unit/user-sync-inbox-writer.test.ts`; a case
-          that marks only to set up a read, unmark, or lock assertion keeps that assertion over literal marked content,
-          and the normalization the shared digest uses stays.
-        - Help, its row in `no-input-matrix.ts`, its command in the "Maintain notes and inbox:" group of
-          `unit/lib/cli-help-coverage.test.ts`, `e2e/user-inbox-mark-execute-bound.e2e.test.ts`, the handler's case in
-          `unit/handlers/store-inbox.test.ts`, and the mark cases in `integration/user-inbox-remove.test.ts`,
-          "serializes concurrent mark and remove writers" among them.
-        - Tests that marked an entry only to set up their fixture write the mark directly:
-          `e2e/agenda-passivity.e2e.test.ts`'s fixture entry carries the ``- _Disposition:_ `execute-bound` `` line
-          itself, so `--errand --next` still offers it; and the three cases in `unit/session-init/inbox-state.test.ts`
-          that call `markInboxEntriesExecuteBoundInOrder` take literal marked content and keep their `runInboxState` and
-          `extractReminderEntries` assertions, while their assertions on the mark's own normalization (Hold dropped,
-          Remind kept, line endings) go with the function.
+        - The command, its handler, schemas, policies, help and matrix row, `markCurrentInboxEntriesExecuteBound`,
+          `markInboxEntriesExecuteBoundInOrder`, and the `mark` mutation are gone with their tests; the fixture cases mark
+          their entries literally, and the two lock-failure cases that marked now exercise unmarking with their failure
+          and retry assertions. Commit `0ba223d7f6`.
 
     - `[ ]` **3.3.b The title operands**
         - `arc user inbox-remove`'s `[title]` positional (`operand.title`), `--inbox-title-file`, and
