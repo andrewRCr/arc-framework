@@ -1397,18 +1397,19 @@ survive, and the census's history completeness at three (R4, RF4, N4).
 - **Folds:** pass 1's N4, N7 (in part), N8, N9; § 2.7's recovery moved to a new worktree, answering N1–N3, N5, N6 and
   the ad hoc review's findings 4, 6–9, 11–13, 15, 16 (1–3, 5, 10, 14 concern only the unadopted proposal); Criterion 9
   and its task-list mirror.
-- **Prompt:** `14b8741b977478ad1840a6d24300c3ac621c87c0b7f83f3b665c4bac9233b632.md` (sent 4:56 pm CT); settled versions in the run folder's
-  `loop2-fixcheck1-settled-*.md`; runner headless Codex fix-check route (gpt-6.2-sol, xhigh) on the disposable clone.
+- **Prompt:** `14b8741b977478ad1840a6d24300c3ac621c87c0b7f83f3b665c4bac9233b632.md` (sent 4:56 pm CT); settled versions
+  in the run folder's `loop2-fixcheck1-settled-*.md`; runner headless Codex fix-check route (gpt-6.2-sol, xhigh) on the
+  disposable clone.
 - **Result** (5:03 pm CT): 4 critical, 6 major, 2 minor at the reviewer's grades; verified 1 critical, 7 major, 4 minor,
-  every finding holding. Report kept as `686c6b432dbe849b489291bd0951514582c1f912becca51c7264b7d4b9371403.md`; probes in the run folder's `loop2-fixcheck1-probes/`. Verified by
-  probe (sparse checkout inherited by `git worktree add`, and `git sparse-checkout disable` there fixing removal;
-  a clean-merged edit carried into `.arc-legacy/`, and `git restore --source=<base>` over both trees fixing it;
-  `git log -p` omitting a merge-only change, and `--cc` showing it; the census loop failing on an empty
-  `.arc/user/`) and at source (`assertMatchingRelocation` and `assertAllowedTransitionPatch` throw under the strict
-  validator; `registerProjectionHooks` refuses every command, `arc sync` included, over tracked state; status exits
-  0 on an incomplete pull; `arc view --path` exits 1 for a stored record with no projection). Two are the author's
-  own: the strict-validator claim was not checked case by case, and the census guard was dropped for line length.
-  No finding concerns data loss in the refused checkout.
+  every finding holding. Report kept as `686c6b432dbe849b489291bd0951514582c1f912becca51c7264b7d4b9371403.md`; probes in
+  the run folder's `loop2-fixcheck1-probes/`. Verified by probe (sparse checkout inherited by `git worktree add`, and
+  `git sparse-checkout disable` there fixing removal; a clean-merged edit carried into `.arc-legacy/`, and
+  `git restore --source=<base>` over both trees fixing it; `git log -p` omitting a merge-only change, and `--cc` showing
+  it; the census loop failing on an empty `.arc/user/`) and at source (`assertMatchingRelocation` and
+  `assertAllowedTransitionPatch` throw under the strict validator; `registerProjectionHooks` refuses every command,
+  `arc sync` included, over tracked state; status exits 0 on an incomplete pull; `arc view --path` exits 1 for a stored
+  record with no projection). Two are the author's own: the strict-validator claim was not checked case by case, and the
+  census guard was dropped for line length. No finding concerns data loss in the refused checkout.
 - **Dispositions:** all 12 FIX, finding 8 in part (the reviewer's version comparison not adopted, since the held work
   has been edited since the import). Owner approved at 6:11 pm CT, with pass 2 of 2 directly after the folds.
 - **Correction to the verification above:** finding 3 holds for one case, not two. Run against the strict validator at
@@ -1467,3 +1468,92 @@ survive, and the census's history completeness at three (R4, RF4, N4).
 - **Signal:** the recovery's printed Git commands have drawn material findings at both looks since the Owner's
   4:51 pm decision (fix check round 1 and this pass), each from a Git setup or history the steps did not anticipate;
   the refused checkout's guarantee drew none.
+- **Dispositions** (Owner, 2026-12-02, 8:33 am CT, "yes, and yes to pass 2", read as the twelve fixes, the one
+  rejection, and the recommended fix check on them; a third pass would exceed the cap):
+    1. Clean base merge leaves the take uncommitted: FIX, major. The take is committed, with the merge where it stopped
+       and on its own where the merge committed itself.
+    2. Host-tip lookup: FIX, major. The host and base tips are fetched by name and pinned from `FETCH_HEAD`; a branch
+       `git ls-remote` does not list skips the host merge.
+    3. Squash test dies at `git rm`: FIX, major. The removal is forced.
+    4. Diff driver fools the archive check: FIX, minor. `git diff-tree --quiet`.
+    5. Listing drops a merge-discarded side edit: FIX, major. `--full-history`.
+    6. Staged-only version: FIX, major. The carry reads the refused index without changing it; no carry test.
+    7. Hand migration's interface: FIX in part, major. `.arc-legacy/` named, the install committed, the base pushed; the
+       tests build their bases the same way; no chaining of tests across tasks.
+    8. Zero-work-unit store: FIX, major. The pull is confirmed by its warnings; the third test's store holds none.
+    9. Store writes outlive the worktree: FIX, major. The guarantee says Git side; every attempt pulls.
+    10. Push of the new branch: FIX, minor. Publish to the host branch by name.
+    11. Sparse fixture with a skip-worktree edit: FIX, major. Moved to the third test; each test shows its hidden edits
+        hidden first.
+    12. Imported version: REJECT, minor. `presentStoreArtifact` runs only on a found record; the version comparison was
+        declined at the fix check.
+    13. Park round trip's teardown checks: FIX, minor. Kept on a Git-built park commit, torn down without `--force`.
+- **Folds** (8:39–8:41 am CT): spec § 2.7 (the hand migration, the guarantee, steps 1–4, the tests), tasks 2.1.b, 2.2,
+  and 3.1.b, and the notes' record of the pass. Run first on scratch histories (`loop2-pass2-fixes-probes/`): where
+  the base's merge stopped on rename/delete conflicts and where it met none, the revised steps left nothing tracked,
+  both tips ancestors, and the trees equal to the base's; under a configured squash the forced removal went through
+  and the ancestry check reported the host tip missing; `--full-history` listed the discarded side edit; reading the
+  staged version left the refused index byte for byte. Inline corrections carrying out approved actions: task 2.2's
+  check of whether the base still tracks state lists the base fetched by name (finding 2's cause, at that site: a
+  single-branch clone has no `origin/<base>`); the warning claim is grounded at `pullStoreStatus`
+  (`handlers/status/store-locus.ts`). Lint, line length, and underfill clean; spec-review over the changed footprint
+  clean after the grounding fold.
+
+## Fresh loop, pass 2: fix check round 1
+
+- **Authorization:** Owner, 2026-12-02, 8:33 am CT, with pass 2's dispositions.
+- **Scope:** the folds since pass 2's kept reviewed versions, with the author's two inline corrections; rubric
+  closure, behavioral grounding (`source-grounding` at `fold` scope, probe-backed), propagation and completeness, new
+  failure.
+- **Prompt:** `045bb4e514374c9bb1202480c892ee67392c10c8367e3044e0d6605bd9fa3f8a.md` (sent 8:44 am CT); settled
+  versions in the run folder's `loop2-p2fixcheck1-settled-*.md`; runner headless Codex fix-check route (gpt-6.2-sol,
+  xhigh) on the disposable clone with push disabled.
+- **Result** (8:51 am CT): 7 major, 1 minor at the reviewer's grades; verified 2 major, 6 minor, every finding holding.
+  Report kept as `6afa054fb8f669428e4f63fc445fea6f008083972e5916bc642a044beb9700cb.md`; reviewer probes in the run
+  folder's `loop2-p2fixcheck1-probes/`, the author's in `loop2-p2fixcheck1-verify/`. Verified by probe: `git ls-remote`
+  matches `refs/heads/refs/heads/feature` for `refs/heads/feature` and `git fetch` takes it, while `--exit-code` returns
+  2 for an absent ref and 128 for a failed lookup; a push to a short name that is both a tag and a branch fails; `--cc`
+  shows no hunk for a merge that keeps one side's hunk from each parent, where `-m` shows both; `git show :<path>` exits
+  128 for an unmerged entry, while `git ls-files -s` and `git show :3:<path>` read it with the index unchanged; a
+  repeated `git branch <pin>` exits 128. At source: `runInit` mints the registry and pushes nothing; `pullStoreStatus`
+  warns on neither `no-remote` nor `noop`; the second park case lands without a merge and has an `origin` remote,
+  reaching the remote-source relation in `git-retirement-authorization-context.ts`, dormant on the store path.
+- **Signal:** the third look since the Owner's 4:51 pm decision with material findings in § 2.7's printed steps, each
+  a setup the steps did not anticipate (here the hand migration's unpublished store and a confirmation an empty pull
+  satisfies); per-site repairs have not closed the cause, so it goes to the Owner before another round. The command
+  findings themselves (lookup, push, listing, index stages, pins) verified minor; the guarantee drew none.
+- **Dispositions and the cause** (Owner, 2026-12-02, 9:30 am CT, "yes, agreed as recommended"): all eight FIX (1 and 2
+  major; 3–8 minor). On the cause, option (a): task 2.1.b's tests settle the recovery's command lines, not further
+  planning review; the task keeps the probed commands as its starting point and lists every setup found as one the
+  steps handle. Not taken: an `arc` recovery command. Fix check round 2 approved, with that decision in its prompt.
+- **Folds** (9:31–9:33 am CT): spec § 2.7 (the hand migration publishes the base and the store with `arc sync`; step
+  1's exact-name lookup and failed-lookup stop; step 3's fresh pins; step 4's confirmation by the warnings and the
+  refusal's store line, `-m`, every staged version, full ref names; the tests, with a no-store case), tasks 2.1.b
+  (`git branch -f`, `git ls-remote --exit-code`, the confirmation, `-m`, `git ls-files -s`, full ref names, the setups
+  list, four cases) and 2.2 (the remedy publishes with `arc sync`; its test reads the store from a second clone), task
+  3.1.b (the partial-protection park case's teardown kept), and the notes. Probed first: `-m --full-history` lists both
+  the discarded side edit and the merge that keeps one parent's side of each hunk; `git ls-files -s` over an absent
+  `.arc/user` exits 0; the refusal is thrown in `registerProjectionHooks` before `startProjection`, after only
+  read-only port setup. Inline correction: "before anything reads the store" narrowed to "before the projection
+  starts", since the refusal reads the registry ref itself. Lint, line length, and underfill clean; spec-review over
+  the changed footprint clean after that correction.
+
+## Fresh loop, pass 2: fix check round 2
+
+- **Authorization:** Owner, 2026-12-02, 9:30 am CT, with the round 1 dispositions and the decision on the cause.
+- **Scope:** the folds since round 1's settled versions (now this round's reviewed versions), with the author's
+  corrections and the command-line decision stated as an approved change; rubric as round 1.
+- **Prompt:** `143b8241a5a18c1761111f4469d46bf6a0545247e4a0e941352954602a4c246f.md` (sent 9:34 am CT); settled
+  versions in the run folder's `loop2-p2fixcheck2-settled-*.md`; runner as round 1.
+- **Result** (9:40 am CT): 5 major, 2 minor at the reviewer's grades; verified 2 major, 5 minor, every finding holding.
+  Report kept as `0aa42cda3d26001798943542923e7afc47cebfb3af3d9013e7f44e0c8222b82b.md`; reviewer probes in the run
+  folder's `loop2-p2fixcheck2-probes/`. At source: the push interlock defaults to `manual` (`DEFAULT_PUSH_INTERLOCK`),
+  under which `arc sync` skips the branch (`skip-not-configured`) and pushes only the store; a ref that fails to update
+  reaches status as a `pull-notice` (`tracking-update-failed`, `fetch-check.ts`), not `pull-incomplete`. By probe: `-m`
+  follows `log.diffMerges` (one hunk under `first-parent`, none under `off`), where `--diff-merges=separate` shows both.
+  The spec's no-store case was joined to the case before it by the author's rewrap. Findings 3 and 4 need a branch named
+  like a full ref on the host, with the exact ref absent or deleted in between: minor, and a setup task 2.1.b already
+  lists under the 9:30 am decision.
+- **Signal:** both majors are closure gaps in round 1's folds for its findings 1 and 2, each resting on an ARC default
+  the fold did not ground (`arc sync`'s branch leg, the pull's notice class); the command findings fall under the
+  9:30 am decision.
