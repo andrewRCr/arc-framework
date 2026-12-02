@@ -45,7 +45,6 @@ export const COMMAND_SUMMARIES: Readonly<Record<string, string>> = {
   "task": "Close or defer work-unit tasks",
   "task close": "Close tasks and capture their commits",
   "task defer": "Defer an open task",
-  "park": "Park a started work unit",
   "resume": "Clear a work unit's pause",
   "materialize": "Give owned in-flight work a local checkout",
   "activate": "Activate a planning work unit",

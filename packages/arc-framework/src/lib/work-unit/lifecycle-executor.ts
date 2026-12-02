@@ -414,8 +414,7 @@ export type TransitionOutcome =
       /**
        * The meta `Branch` field value the executor projected from the edge's
        * branch-affecting leg, or `null` when the edge establishes no branch the
-       * field tracks (a worktree-only preserve, e.g. park@Active, whose Branch is
-       * owned by the pointer-record).
+       * field tracks, such as when a transition only tears down a worktree.
        */
       branchFieldWritten: string | null;
       /** The ephemeral next-step suggestion, surfaced not persisted. */
@@ -1082,16 +1081,13 @@ function effectiveMetaPath(
  *
  * - `reconcile-branch` `rename` → the rotated `toBranch` (`activate` /
  *   `deactivate`).
- * - `reconcile-branch` `delete` → the `[none]` sentinel (`park@Planning` /
- *   `abandon` tear the branch down in place). The merge-gated `archive` ship
- *   clears the field via `clearBranchField` instead (logical-only, no git op).
+ * - `reconcile-branch` `delete` → the `[none]` sentinel. The merge-gated
+ *   `archive` clears the field via `clearBranchField` without deleting the branch.
  * - `reconcile-work-unit-worktree` `spawn` → the spawned/attached branch — graduate cuts
  *   `plan/<slug>` and resume re-attaches the preserved branch here, since branch
  *   birth/attach rides the worktree leg (the co-occurring `create` branchOp is a
  *   no-op carrying no name).
- * - otherwise (a worktree-only `teardown` / `preserve`, e.g. park@Active) →
- *   `null`: the edge establishes no branch the field should track. park@Active's
- *   `Branch` is owned by its pointer-record, not this projection.
+ * - otherwise → `null`. A worktree-only teardown leaves the branch field untouched.
  *
  * Exported so the encoding-consistency table-walk can assert the projected
  * `Branch` *field* per edge (not only the branch *category*) against synthesized

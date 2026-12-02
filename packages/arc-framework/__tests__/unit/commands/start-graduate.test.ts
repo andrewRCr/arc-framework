@@ -95,7 +95,7 @@ interface MetaSpec {
   closingRule?: boolean;
 }
 
-/** Build an injectable index fs over a fixed set of metas (mirrors the park/resume harness). */
+/** Build an injectable index fs over a fixed set of metas. */
 function buildIndexFs(metas: MetaSpec[], root = CWD): LifecycleIndexFs {
   const normalizedRoot = fixturePath(normalize(root));
   const dirs = new Map<string, DirEntry[]>();

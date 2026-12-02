@@ -1,7 +1,7 @@
 /**
  * The shared verb-dispatch core — target resolution and bare-invocation candidates.
  *
- * Every transition-targeting verb (`park` / `resume` / `activate` / … ) needs the
+ * Every transition-targeting verb (`resume` / `activate` / …) needs the
  * same two decisions before it can run: *which* work unit does it act on, and —
  * when that can't be answered — *what could it have acted on*. This module is the
  * pure, CLI-free core of both:
@@ -35,7 +35,7 @@ import { TRANSITIONS, type Verb } from "../lifecycle-transitions.js";
  * worktree's WU — a slug only names a *different* target. None is destructive,
  * and each has a safe current-WU reading.
  */
-export const CONTEXT_DEFAULTING_VERBS = ["park", "publish", "reopen", "archive", "activate", "deactivate"] as const;
+export const CONTEXT_DEFAULTING_VERBS = ["publish", "reopen", "archive", "activate", "deactivate"] as const;
 
 /**
  * The transition-targeting verbs that always require an explicit slug — either no
@@ -54,7 +54,6 @@ export type DispatchMode = "context-defaulting" | "slug-required";
 
 /** The per-verb dispatch mode — the bare-invocation default policy. */
 export const DISPATCH_MODE: Record<TransitionVerb, DispatchMode> = {
-  park: "context-defaulting",
   publish: "context-defaulting",
   reopen: "context-defaulting",
   archive: "context-defaulting",

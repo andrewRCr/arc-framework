@@ -25,8 +25,7 @@
  *   rollback-only path), gated on a clean worktree (`isWorktreeClean`). When the
  *   transition is tearing down the very worktree it executes from
  *   (self-teardown), the agent's process locus is hopped to the primary
- *   checkout *first* — otherwise `park@Active` / `abandon` of the current WU
- *   would saw off the branch it stands on.
+ *   checkout before removing the worktree, so the process retains a valid cwd.
  * - `move` — relocate a registered linked worktree with `git worktree move`,
  *   hopping the process locus after a successful self-move and returning an
  *   actionable follow-up when an occupied-directory platform refusal occurs.

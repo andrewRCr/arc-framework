@@ -89,7 +89,6 @@ vi.mock("../../../src/lib/io-context.js", () => ({
       mkdir: vi.fn(),
     };
   },
-  prepareGitRefVerification: vi.fn(),
   readGitBlobBytes: vi.fn(),
   readGitObjectBytes: vi.fn(),
 }));
@@ -131,17 +130,6 @@ vi.mock("../../../src/lib/paths.js", () => ({
 vi.mock("../../../src/lib/git/worktree-roster.js", async (importOriginal) => ({
   ...await importOriginal<typeof import("../../../src/lib/git/worktree-roster.js")>(),
   resolvePrimaryWorktreePath: async () => "/repos/myrepo",
-  resolveWorktreePathsByBranch: async () => new Map<string, string>(),
-  runWorktreeRoster: async () => ({ entries: [], warnings: [] }),
-}));
-
-vi.mock("../../../src/lib/git/write-context.js", () => ({
-  resolveWriteContext: async () => ({
-    verdict: "proceed",
-    currentBranch: "main",
-    baseBranch: "main",
-    primaryWorktreePath: "/repo",
-  }),
 }));
 
 const mockParseMetaRecord = vi.fn((): {
@@ -276,17 +264,9 @@ vi.mock("../../../src/lib/work-unit/verbs/promote-demote.js", () => ({
   runDemote: (...a: unknown[]) => mockRunDemote(...a),
 }));
 
-const mockRunPark = vi.fn();
 const mockRunResume = vi.fn();
 vi.mock("../../../src/lib/work-unit/verbs/park-resume.js", () => ({
-  runPark: (...a: unknown[]) => mockRunPark(...a),
   runResume: (...a: unknown[]) => mockRunResume(...a),
-}));
-
-const mockLandParkPlanningTransition = vi.fn();
-vi.mock("../../../src/lib/work-unit/park-planning-landing.js", () => ({
-  createInRepoParkPlanningLandingContext: () => ({ kind: "landing-context" }),
-  landParkPlanningTransition: (...a: unknown[]) => mockLandParkPlanningTransition(...a),
 }));
 
 const mockRunMaterialize = vi.fn();
@@ -414,7 +394,6 @@ const {
   handleStub,
   handlePromote,
   handleDemote,
-  handlePark,
   handleResume,
   handleMaterialize,
   handleActivate,
@@ -563,16 +542,6 @@ beforeEach(async () => {
   ]));
   mockRunPromote.mockResolvedValue({ status: "moved", outcome: okOutcome, metaPath: ".arc/backlog/planned/foo/meta-foo.md" });
   mockRunDemote.mockResolvedValue({ status: "moved", outcome: okOutcome, metaPath: ".arc/backlog/provisional/foo/meta-foo.md" });
-  mockRunPark.mockResolvedValue({
-    status: "parked",
-    outcome: { ...okOutcome, from: { phase: "Active", location: "active" } },
-    metaPath: ".arc/backlog/planned/foo/meta-foo.md",
-  });
-  mockLandParkPlanningTransition.mockResolvedValue({
-    status: "landed",
-    commit: "abc123",
-    plannedPaths: [".arc/backlog/planned/foo/meta-foo.md"],
-  });
   mockRunResume.mockResolvedValue({ status: "resumed", outcome: okOutcome, metaPath: ".arc/active/meta-foo.md" });
   mockRunMaterialize.mockResolvedValue({
     status: "materialized",
@@ -1264,30 +1233,6 @@ describe("handlePromote / handleDemote", () => {
     expect(mockRunPromote).not.toHaveBeenCalled();
     expect(mockLogError).toHaveBeenCalledWith(expect.stringContaining("usage `arc promote <slug>`"));
     expect(process.exitCode).toBe(1);
-  });
-});
-
-describe("handlePark", () => {
-  // Park and its `--land` arm run only on the pre-flip build; over the store `arc park` refuses for `arc pause`.
-  selectInRepoArmForEach();
-
-  it("dispatches runPark with the reason, resolved worktree path, and current locus", async () => {
-    await handlePark("foo", { reason: "shelving for a higher-priority pivot" });
-    expect(mockRunPark).toHaveBeenCalledTimes(1);
-    expect(mockRunPark.mock.calls[0]?.[1]).toMatchObject({
-      name: "foo",
-      reason: "shelving for a higher-priority pivot",
-      worktreePath: "/repo",
-      currentLocus: "/repo",
-    });
-  });
-
-  it("routes --land through the partial-protection landing arm without re-running park", async () => {
-    await handlePark("foo", { land: "abc123" });
-
-    expect(mockLandParkPlanningTransition).toHaveBeenCalledTimes(1);
-    expect(mockRunPark).not.toHaveBeenCalled();
-    expect(mockNote).toHaveBeenCalledWith(expect.stringContaining("abc123"), "Park result landed");
   });
 });
 

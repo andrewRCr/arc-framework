@@ -52,22 +52,22 @@ describe("dispatch mode table", () => {
 
 describe("selectVerbTarget — explicit slug", () => {
   it("resolves to the explicit slug regardless of mode", () => {
-    expect(selectVerbTarget("park", "widget", null)).toEqual({ kind: "resolved", slug: "widget" });
+    expect(selectVerbTarget("deactivate", "widget", null)).toEqual({ kind: "resolved", slug: "widget" });
     expect(selectVerbTarget("resume", "widget", null)).toEqual({ kind: "resolved", slug: "widget" });
   });
 
   it("trims surrounding whitespace and ignores the current-WU default", () => {
-    expect(selectVerbTarget("park", "  widget  ", "current")).toEqual({ kind: "resolved", slug: "widget" });
+    expect(selectVerbTarget("deactivate", "  widget  ", "current")).toEqual({ kind: "resolved", slug: "widget" });
   });
 });
 
 describe("selectVerbTarget — context-defaulting, no slug", () => {
   it("falls back to the current worktree's WU when one resolved", () => {
-    expect(selectVerbTarget("park", undefined, "current-wu")).toEqual({ kind: "resolved", slug: "current-wu" });
+    expect(selectVerbTarget("deactivate", undefined, "current-wu")).toEqual({ kind: "resolved", slug: "current-wu" });
   });
 
   it("needs candidates when no current WU resolved", () => {
-    expect(selectVerbTarget("park", undefined, null)).toEqual({ kind: "needs-candidates" });
+    expect(selectVerbTarget("deactivate", undefined, null)).toEqual({ kind: "needs-candidates" });
   });
 
   it("treats a whitespace-only slug as absent", () => {
@@ -91,7 +91,6 @@ describe("validFromStates — read off the transition table", () => {
     expect(validFromStates("deactivate")).toEqual(["active"]);
     expect(validFromStates("publish")).toEqual(["active"]);
     expect(validFromStates("reopen")).toEqual(["integrating"]);
-    expect(validFromStates("park")).toEqual(["active", "planning"]);
     expect(validFromStates("archive")).toEqual(["active", "integrating"]);
     expect(validFromStates("abandon")).toEqual(["provisional", "planned", "planning", "active", "parked"]);
   });
@@ -109,9 +108,12 @@ describe("findVerbCandidates — the bare-invocation actionable set", () => {
   });
 
   it("spans every valid from-state for a multi-source verb", () => {
-    expect(findVerbCandidates(everyState, "park")).toEqual([
+    expect(findVerbCandidates(everyState, "abandon")).toEqual([
+      { slug: "a-provisional", state: "provisional" },
+      { slug: "b-planned", state: "planned" },
       { slug: "c-planning", state: "planning" },
       { slug: "d-active", state: "active" },
+      { slug: "f-parked", state: "parked" },
     ]);
   });
 
@@ -137,8 +139,9 @@ describe("formatVerbCandidates — non-interactive surface", () => {
   });
 
   it("orders groups by the verb's valid from-state order", () => {
-    expect(formatVerbCandidates("park", findVerbCandidates(everyState, "park"))).toBe(
-      "Active: `d-active` · Planning: `c-planning` · usage `arc park <slug>`",
+    const index = indexOf(entry("a-parked", "Active", "planned"), entry("z-provisional", "Planning", "provisional"));
+    expect(formatVerbCandidates("abandon", findVerbCandidates(index, "abandon"))).toBe(
+      "Provisional: `z-provisional` · Parked: `a-parked` · usage `arc abandon <slug>`",
     );
   });
 

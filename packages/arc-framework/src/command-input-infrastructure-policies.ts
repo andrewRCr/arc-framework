@@ -126,7 +126,6 @@ const rawGitCommandPaths = [
   "integrate merge",
   "publish",
   "materialize",
-  "park",
   "pause",
   "promote",
   "rename",
@@ -173,10 +172,6 @@ export const infrastructureCommandInputPolicyDeclarations = [{
     )),
     declareInteractionSite(
       { file: "lib/git/push-worktree.ts", kind: "subprocess", callee: "execa", occurrence: 1 },
-      terminalSubprocessPolicy,
-    ),
-    declareInteractionSite(
-      { file: "lib/io-context.ts", kind: "subprocess", callee: "execa", occurrence: 1 },
       terminalSubprocessPolicy,
     ),
   ],

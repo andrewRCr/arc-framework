@@ -29,7 +29,6 @@ import {
   type ArtifactSlugMap,
 } from "./mutators/relocate-artifacts.js";
 import type { AbandonRetirementContext } from "./verbs/abandon.js";
-import type { ParkPlanningRetirementContext } from "./verbs/park-resume.js";
 
 const ROADMAP_PATH = resolveArcPath({ kind: "project-document", document: "roadmap" });
 
@@ -78,8 +77,8 @@ interface SnapshotBinding {
 }
 
 interface DirectTransitionConfig {
-  transition: "abandon" | "park-planning" | "rename";
-  label: "abandon" | "park" | "rename";
+  transition: "abandon" | "rename";
+  label: "abandon" | "rename";
 }
 
 interface DirectTransitionRetirementContext {
@@ -333,24 +332,6 @@ export function createInRepoAbandonRetirementContext(
       direct.completeTransition(source, expectedAuthorityVersion, additionalStagedPaths),
     rollbackRefusedCommit: (source) => rollbackRefusedDirectCommit(direct, source, "Abandon"),
     readTransitionPatch: (source) => direct.readTransitionPatch(source),
-  };
-}
-
-/** Build the direct-transition binding used by park-at-Planning. */
-export function createInRepoParkPlanningRetirementContext(
-  deps: InRepoDirectRetirementDeps,
-): ParkPlanningRetirementContext {
-  const direct = createInRepoDirectRetirementContext(deps, {
-    transition: "park-planning",
-    label: "park",
-  });
-  return {
-    authority: direct.authority,
-    captureSource: (params) => direct.captureSource(params),
-    stageTransition: (source) => direct.stageTransition(source),
-    rollbackTransition: (source) => direct.rollbackTransition(source),
-    completeTransition: (source, expectedAuthorityVersion) =>
-      direct.completeTransition(source, expectedAuthorityVersion),
   };
 }
 

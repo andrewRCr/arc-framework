@@ -51,7 +51,7 @@ export async function handleStoreStart(input: Input, ctx: StoreStartContext): Pr
       refuse(await startedPlanningReason(view.result.entries, selected, ctx) ?? dispatch.reason);
       return;
     }
-    case "resume": refuse("Use arc materialize for an in-flight work unit; parking is unavailable with store-backed state."); return;
+    case "resume": refuse("Use arc materialize for an in-flight work unit."); return;
     case "create-new": await create(selectedInput, ctx); return;
     case "graduate": await graduate(selectedInput, ctx); return;
   }

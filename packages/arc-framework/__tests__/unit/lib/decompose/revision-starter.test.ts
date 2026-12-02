@@ -173,7 +173,7 @@ it("returns the decode rule's locus when a source-kind change no longer admits t
   const h = await createDecomposeExtractionFixture();
   const origin = lifecycleSuccess(await readWorkUnit(h.store, "origin"));
   lifecycleSuccess(await h.store.write({ ...recordPut(origin, { placement: { kind: "backlog", commitment: "planned" } }),
-    provenance: { verb: "park", lifecycleAction: "park" } }));
+    provenance: { verb: "promote", lifecycleAction: "promote" } }));
   expect(await revision(h.ctx)).toMatchObject({ status: "reauthor", reason: "source-shape", locus: "machine.sourceKind",
     starter: { machine: { sourceKind: "backlog-stub", sourceUnits: h.map.machine.sourceUnits } }, storedAuthoring: h.map.authoring });
 });

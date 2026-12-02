@@ -29,19 +29,17 @@
 import type { LifecyclePosition, Location, Phase } from "./lifecycle-state.js";
 
 /**
- * The work-unit lifecycle verbs — the fully inverse-paired edge set.
+ * The work-unit lifecycle verbs — the legal edges and their inverses where available.
  *
  * Phase-axis: `activate` ⊥ `deactivate`, `reopen` ⊥ `publish`. Location-axis:
- * `park` ⊥ `resume`, `promote` ⊥ `demote`. Forward / terminal / destructive:
- * `stub` ⊥ `abandon`, `decompose`, and `archive` (irreversible). `start` is
- * the state-dispatching entry verb (the inverse of `park` at its headline cell).
+ * `promote` ⊥ `demote`. Creation and removal pair `stub` with `abandon` for
+ * backlog stubs. `decompose` and `archive` are irreversible.
  *
  * Declared as a runtime array (the totality walk's verb axis) with {@link Verb}
  * derived from it, so the type and the enumerable list never drift.
  */
 export const VERBS = [
   "start",
-  "park",
   "resume",
   "activate",
   "deactivate",
@@ -128,9 +126,8 @@ export type WorktreeMutation = "spawn" | "teardown";
  *
  * `setPhase` is a flag — its direction is implied by `to.phase`. `artifacts`,
  * `reconcileBranch`, and `reconcileWorkUnitWorktree` carry their operation explicitly
- * because it is not a pure function of the position pair (e.g. `park@Active`
- * preserves the branch while `park@Planning` deletes it; a creation edge
- * scaffolds where a location-mover relocates).
+ * because the operation depends on the verb as well as the positions. For example,
+ * a creation edge scaffolds where a location move relocates.
  */
 export interface MutatorSpec {
   /** The artifact-set leg — relocate / scaffold / remove; omitted = untouched. */
@@ -431,40 +428,6 @@ export const TRANSITIONS: readonly TransitionRecord[] = [
     softFields: { nextTask: "input", nextAction: { reset: NONE }, lastCompleted: "leave", blockers: "leave" },
   },
 
-  // -- Location axis: park / resume (park is phase-polymorphic), promote / demote --
-  {
-    // park@Active preserves the pushed branch as the durable shelf and renders a
-    // fresh pointer-record on the tracked branch (verb-orchestrated, not a git-mv
-    // relocate — the authoritative artifacts ride the preserved branch, never
-    // moved off `active/`). Only the worktree is torn down.
-    verb: "park",
-    from: ACTIVE,
-    to: PARKED,
-    inverse: "resume",
-    guards: [],
-    fromFlip: { artifacts: "keep", nextAction: "leave", sideEffects: [], git: "none" },
-    encodingUpdates: { reconcileWorkUnitWorktree: "teardown" },
-    sideEffects: withRender("user-workspace"),
-    softFields: PRESERVE_SOFT,
-  },
-  {
-    // park@Planning relocates the codeless WU's artifacts to `backlog/planned/`
-    // in-verb (staged + committed with the park), but its `plan/<name>` branch +
-    // worktree teardown is **out-of-band**: it runs post-action via
-    // `arc teardown --force`, not an in-verb leg. Firing teardown here tripped the
-    // mutator cleanliness check on the verb's own staged tree and, in-place, targeted
-    // the un-removable primary worktree — so this edge declares neither the
-    // teardown legs nor that guard (mirroring `decompose@planning`).
-    verb: "park",
-    from: PLANNING,
-    to: PLANNED,
-    inverse: "start",
-    guards: [],
-    fromFlip: { artifacts: "relocate", nextAction: "leave", sideEffects: [], git: "none" },
-    encodingUpdates: { artifacts: "relocate" },
-    sideEffects: withRender("user-workspace"),
-    softFields: PRESERVE_SOFT,
-  },
   {
     // resume re-attaches the preserved branch in a fresh worktree (the
     // authoritative artifacts ride it back); the tracked-branch pointer-record is
@@ -472,7 +435,7 @@ export const TRANSITIONS: readonly TransitionRecord[] = [
     verb: "resume",
     from: PARKED,
     to: ACTIVE,
-    inverse: "park",
+    inverse: null,
     guards: ["worktree-occupancy"],
     fromFlip: { artifacts: "keep", nextAction: "leave", sideEffects: [], git: "none" },
     encodingUpdates: { reconcileWorkUnitWorktree: "spawn" },
@@ -551,7 +514,7 @@ export const TRANSITIONS: readonly TransitionRecord[] = [
     verb: "start",
     from: PLANNED,
     to: PLANNING,
-    inverse: "park",
+    inverse: null,
     guards: ["class-resolved", "worktree-occupancy"],
     fromFlip: { artifacts: "relocate", nextAction: "leave", sideEffects: [], git: "before" },
     encodingUpdates: { artifacts: "relocate", reconcileBranch: "create", reconcileWorkUnitWorktree: "spawn" },
@@ -565,7 +528,7 @@ export const TRANSITIONS: readonly TransitionRecord[] = [
     verb: "start",
     from: PARKED,
     to: ACTIVE,
-    inverse: "park",
+    inverse: null,
     guards: ["worktree-occupancy"],
     fromFlip: { artifacts: "keep", nextAction: "leave", sideEffects: [], git: "before" },
     encodingUpdates: { reconcileWorkUnitWorktree: "spawn" },
@@ -677,7 +640,7 @@ export const TRANSITIONS: readonly TransitionRecord[] = [
     // an in-verb leg. Firing teardown here tripped the mutator cleanliness check on the
     // verb's own staged removal and, in-place, targeted the un-removable primary
     // worktree — so these edges declare neither the teardown legs nor that guard
-    // (mirroring `park@Planning` / `decompose@planning`). PARKED likewise
+    // (as with decomposition from Planning). PARKED likewise
     // preserves its branch until the pointer removal and retirement receipt land;
     // the backlog stubs remove only artifacts.
     verb: "abandon",
@@ -750,16 +713,6 @@ export const MARKED_ILLEGAL: readonly IllegalCell[] = [
     "reopen",
     [PROVISIONAL, PLANNED, PLANNING, ACTIVE, PARKED, SHIPPED],
     "reopen withdraws an integrating WU from review; only an `integrating` WU qualifies",
-  ),
-  ...illegalCells(
-    "park",
-    [INTEGRATING],
-    "withdraw the PR via reopen before parking an integrating WU",
-  ),
-  ...illegalCells(
-    "park",
-    [PROVISIONAL, PLANNED, PARKED, SHIPPED],
-    "park shelves an in-progress WU; only `planning` / `active` qualify",
   ),
   ...illegalCells(
     "resume",

@@ -13,9 +13,8 @@
  *   that exact plan in the ceremony's staged write batch.
  * - **`deactivate`** (`Active → Planning`) undoes a *premature* activation: the
  *   working branch rotates back to `plan/<name>`, the phase drops to `Planning`, and
- *   the just-set `Next Task` / `Next Action` clear. Narrow by design — shelving in-progress work is
- *   `park@Active`, destructive teardown is `abandon`, and there is no merged corner
- *   (post-merge rework is a new origin-linked WU; ADR-026 amendment).
+ *   the just-set `Next Task` / `Next Action` clear. Abandon handles destructive
+ *   teardown. Post-merge rework starts a new origin-linked work unit.
  *
  * Each verb stays thin: it reads the current working branch from the meta, composes
  * the branch-rotation operand (and, for `activate`, the soft-field inputs), and

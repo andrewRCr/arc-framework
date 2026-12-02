@@ -1003,8 +1003,6 @@ step, so these need no separate discipline:
 - **Deactivation** (`active/` abandoned) — drops the WU from the render set.
 - **Decomposition** (`active/` → a cohort of `backlog/planned/<cohort>/<member>/` stubs, the origin meta
   retired) — drops the origin from In Flight and lands its members in the backlog render set.
-- **Park / resume** (`active/` ↔ `backlog/planned/`, `State: Active` preserved) — park moves the WU from In
-  Flight into Parked; resume returns it to In Flight.
 
 Because each re-renders from current state, these ceremonies also **self-heal** any manual trigger
 missed since the previous one.

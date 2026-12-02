@@ -458,9 +458,6 @@
     "arc/store-raw-state": {
       "count": 5
     },
-    "arc/surface-names": {
-      "count": 1
-    },
     "max-lines": {
       "count": 1
     },
@@ -468,7 +465,7 @@
       "count": 1
     },
     "sonarjs/cognitive-complexity": {
-      "count": 2
+      "count": 1
     }
   },
   "src/handlers/plan.ts": {
@@ -2189,7 +2186,7 @@
       "count": 3
     },
     "arc/work-unit-paths": {
-      "count": 7
+      "count": 3
     },
     "sonarjs/cognitive-complexity": {
       "count": 1
@@ -2211,11 +2208,6 @@
       "count": 1
     },
     "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
-  "src/lib/work-unit/pointer-record.ts": {
-    "arc/store-raw-state": {
       "count": 1
     }
   },
@@ -2349,13 +2341,13 @@
       "count": 1
     },
     "arc/work-unit-paths": {
-      "count": 4
+      "count": 1
     },
     "max-lines-per-function": {
       "count": 1
     },
     "sonarjs/cognitive-complexity": {
-      "count": 3
+      "count": 1
     }
   },
   "src/lib/work-unit/verbs/promote-demote.ts": {

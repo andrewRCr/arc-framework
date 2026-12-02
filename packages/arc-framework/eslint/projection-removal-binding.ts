@@ -25,7 +25,7 @@ export const projectionRemovalBindingRule: Rule.RuleModule = {
         let bound: boolean;
         if (name === "reconcileWorkUnitWorktree" || name === "checkoutMove") {
           bound = property(node.arguments[0], "projectionRemovalSlots") !== undefined;
-        } else if (name === "runPark" || name === "runAbandon") {
+        } else if (name === "runAbandon") {
           bound = property(property(node.arguments[0], "removal")?.value, "check") !== undefined;
         } else return;
         if (!bound) context.report({ node, messageId: "missing" });

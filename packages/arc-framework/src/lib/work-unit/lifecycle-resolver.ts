@@ -27,11 +27,11 @@ import type { LifecyclePosition, Location } from "./lifecycle-state.js";
  *
  * - `nonexistent` — the slug is in no tier (never existed, or `abandoned`).
  * - `provisional` — `(Planning, provisional)`.
- * - `planned` — `(Planning, planned)`; park@Planning collapses here.
+ * - `planned` — `(Planning, planned)`.
  * - `planning` — `(Planning, active)`, graduated onto a `plan/` branch.
  * - `active` — `(Active, active)`.
  * - `integrating` — `(Integrating, active)`.
- * - `parked` — `(Active, planned)`, park@Active (derived, never stored).
+ * - `parked` — `(Active, planned)` (derived, never stored).
  * - `shipped` — `(Shipped, completed)`.
  */
 export type LifecycleState =

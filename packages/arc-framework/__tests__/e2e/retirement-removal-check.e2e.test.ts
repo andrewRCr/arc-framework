@@ -1,4 +1,4 @@
-/** Real CLI refusal before abandonment or Planning park records retirement. */
+/** Real CLI refusals before retirement or activation mutate the checkout. */
 import { afterEach, describe, expect, it } from "vitest";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -96,15 +96,5 @@ describe("retirement checkout removal check", () => {
     expect(await git(h.cwd, ["rev-parse", "HEAD"])).toBe(head);
     expect(await git(h.cwd, ["diff", "--cached", "--name-only"])).toBe("");
     expect(await readFile(h.path, "utf8")).toBe(content);
-  });
-  it("refuses dirty Planning park before relocation or staging", async () => {
-    useInRepoStore();
-    const h = await prepare();
-    const result = await runArc(["park", "demo", "--reason", "pause"], h.cwd);
-    expect(result.exitCode).toBe(1);
-    expect(result.stdout + result.stderr).toContain("dirty-file");
-    expect(await readFile(h.path, "utf8")).toBe(h.content);
-    expect(await git(h.cwd, ["diff", "--cached", "--name-only"])).toBe("");
-    expect(await git(h.cwd, ["rev-parse", "HEAD"])).toBe(h.head);
   });
 });

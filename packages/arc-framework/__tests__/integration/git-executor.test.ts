@@ -1,5 +1,5 @@
 import { execPath } from "node:process";
-import { chmod, mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -9,7 +9,6 @@ import {
   createUserIOContext,
   gitExec,
   gitExecInput,
-  prepareGitRefVerification,
   readGitBlobBytes,
   readGitBlobEntry,
 } from "../../src/lib/io-context.js";
@@ -326,50 +325,6 @@ describe("process-backed IO adapters", () => {
     expect(new TextDecoder().decode(result.stdout)).toBe("seed.txt\n");
     const ordinary = await raw(["diff", "--cached", "--name-only"]);
     expect(ordinary.stdout).toHaveLength(0);
-  });
-
-  it("preserves terminal execa failures from prepared ref verification", async () => {
-    const root = await createGitRepo("arc-ref-verification-failure-");
-    const { stdout: head } = await gitExec("git", ["rev-parse", "HEAD"], { cwd: root });
-    const { stdout: ref } = await gitExec("git", ["symbolic-ref", "HEAD"], { cwd: root });
-    const hook = join(root, ".git", "hooks", "reference-transaction");
-    await writeFile(hook, [
-      "#!/bin/sh",
-      'if [ "$1" = "prepared" ]; then',
-      "  echo 'reference transaction denied' >&2",
-      "  exit 1",
-      "fi",
-      "",
-    ].join("\n"), "utf8");
-    await chmod(hook, 0o755);
-
-    await expect(prepareGitRefVerification(root, ref, head)).rejects.toSatisfy((error: unknown) => {
-      return isGitProcessError(error)
-        && error.kind === "nonzero-exit"
-        && error.cause !== undefined
-        && error.stderr.includes("reference transaction denied");
-    });
-  });
-
-  it("holds a prepared ref verification lock until release", async () => {
-    const root = await createGitRepo("arc-ref-verification-");
-    const { stdout: first } = await gitExec("git", ["rev-parse", "HEAD"], { cwd: root });
-    await writeFile(join(root, "seed.txt"), "next", "utf8");
-    await gitExec("git", ["commit", "-am", "next"], { cwd: root });
-    const { stdout: second } = await gitExec("git", ["rev-parse", "HEAD"], { cwd: root });
-    const { stdout: ref } = await gitExec("git", ["symbolic-ref", "HEAD"], { cwd: root });
-    await gitExec("git", ["reset", "--hard", first], { cwd: root });
-
-    const lease = await prepareGitRefVerification(root, ref, first);
-    try {
-      await expect(gitExec("git", ["update-ref", ref, second, first], { cwd: root })).rejects.toThrow();
-      await expect(gitExec("git", ["rev-parse", ref], { cwd: root })).resolves.toMatchObject({ stdout: first });
-    } finally {
-      await lease.release();
-    }
-
-    await expect(gitExec("git", ["update-ref", ref, second, first], { cwd: root })).resolves.toBeDefined();
-    await expect(gitExec("git", ["rev-parse", ref], { cwd: root })).resolves.toMatchObject({ stdout: second });
   });
 
   it("preserves arbitrary index and tree blob bytes while distinguishing absence from invalid refs", async () => {

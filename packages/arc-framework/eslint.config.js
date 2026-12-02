@@ -89,7 +89,7 @@ const architectureBans = [
     })),
   },
   {
-    files: ["lib/errand/promote.ts", "lib/git/worktree-scaffold.ts", "lib/work-unit/pointer-record.ts",
+    files: ["lib/errand/promote.ts", "lib/git/worktree-scaffold.ts",
       "lib/work-unit/verbs/park-resume.ts", "lib/work-unit/verbs/stub.ts"].map(src),
     syntax: symbolSyntax("/^(MetaProjectionOverrides|renderMetaProjectionFile)$/", "Produce complete semantic meta records"),
   },

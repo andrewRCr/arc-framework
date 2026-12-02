@@ -165,7 +165,7 @@ it("opens a work-unit claim through a fresh read of its own placement", async ()
     const result = await read(input);
     if (!moved && result.status === "ok" && result.result.reference.kind === "work-item/meta") {
       moved = true;
-      lifecycleSuccess(await f.store.write({ ...recordPut(result.result, { placement: { kind: "backlog", commitment: "planned" } }), provenance: { verb: "park", lifecycleAction: "park" } }));
+      lifecycleSuccess(await f.store.write({ ...recordPut(result.result, { placement: { kind: "backlog", commitment: "planned" } }), provenance: { verb: "promote", lifecycleAction: "promote" } }));
     }
     return result;
   };

@@ -43,12 +43,12 @@ async function checkoutClaim(name: string, uid?: string) {
 afterEach(() => { vi.restoreAllMocks(); process.exitCode = undefined; });
 it("context-defaulting resolves a held store identity without a local meta", async () => {
   const h = createLifecycleHarness(); const record = await h.seedMeta("demo");
-  expect(await resolveVerbTargetOrReport("park", undefined, await checkoutClaim("demo", boundWorkUnitSubject(record).uid), false, h.store)).toBe("demo");
+  expect(await resolveVerbTargetOrReport("deactivate", undefined, await checkoutClaim("demo", boundWorkUnitSubject(record).uid), false, h.store)).toBe("demo");
 });
 it("explicit former slug resolves to the selected work-unit identity", async () => {
   const h = createLifecycleHarness(); const old = await h.seedMeta("former");
   lifecycleSuccess(await h.store.write({ action: "put", reference: { ...old.reference, owner: { ...old.reference.owner, name: SlugSchema.parse("demo") } }, expected: old.version, content: old.content.replaceAll("former", "demo"), placement: { kind: "active" }, provenance: { verb: "rename", lifecycleAction: "rename" } }));
-  expect(await resolveVerbTargetOrReport("park", "former", "/absent", false, h.store)).toBe("demo");
+  expect(await resolveVerbTargetOrReport("deactivate", "former", "/absent", false, h.store)).toBe("demo");
 });
 it("occupancy rejects a foreign held store unit without consulting the legacy reader", async () => {
   const h = createLifecycleHarness(); const record = await h.seedMeta("other");
@@ -89,7 +89,7 @@ it("legacy reads use the bound store and preserve foreign occupancy", async () =
   await writeFile(join(cwd, ".arc/active/meta-demo.md"), makeMetaFixture("demo"));
   const forbiddenGit = async () => { throw new Error("Read must not invoke Git"); };
   const store = inRepoStore(testStorePorts(cwd, forbiddenGit, forbiddenGit));
-  expect(await resolveVerbTargetOrReport("park", undefined, cwd, false, store)).toBe("demo");
+  expect(await resolveVerbTargetOrReport("deactivate", undefined, cwd, false, store)).toBe("demo");
   const reader = vi.fn(async () => ({ layout: "full" as const, candidates: [], warnings: [] }));
   const guard = makeWorktreeOccupancyGuard({ cwd, store, readActiveMetaCandidates: reader });
   expect(await guard({ slug: "other", index: buildLifecycleIndexFromRecords([]), position: null, inputs: {} })).toMatchObject({ ok: false, message: expect.stringContaining("demo") });

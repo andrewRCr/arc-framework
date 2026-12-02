@@ -8,8 +8,8 @@
  * leg keys on direction alone, never the protection mode.
  *
  * It owns the **standalone** branch operations: the `plan/ → <type>/` rotate at
- * `activate`, the preserve at `park@Active`, and the merged-safe local delete the
- * post-merge teardown verb uses. Branch *creation* is not a standalone op here —
+ * `activate`, preservation of an existing ref, and the merged-safe local delete
+ * used by post-merge teardown. Branch *creation* is not a standalone op here —
  * `reconcile-work-unit-worktree` owns branch birth in both placement modes (spawn via
  * `git worktree add -b`, in-place via `git checkout -b`); `create` is a no-op in
  * this leg.
@@ -42,8 +42,7 @@ export interface ReconcileBranchContext {
  *   never touches the remote ref itself, since preservation may rest on that ref
  *   alone — the teardown verb owns the remote-head cleanup, gated on the
  *   stricter landed-in-base proof (see {@link deleteRemoteBranch}).
- * - `preserve` — leave the branch untouched (`park@Active` keeps the pushed
- *   branch as the durable shelf).
+ * - `preserve` — leave the branch untouched.
  * - `create` — a no-op here; `reconcile-work-unit-worktree` creates the branch (spawn via
  *   `git worktree add -b`, in-place via `git checkout -b`).
  */

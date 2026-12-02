@@ -89,7 +89,6 @@ export const NO_INPUT_MATRIX: readonly NoInputMatrixCase[] = Object.freeze([
   { commandPath: "handover", args: ["handover", "matrix", "--to", "other"], expected: { exitCode: 1 } },
   { commandPath: "task close", args: ["task", "close"], expected: { exitCode: 1 } },
   { commandPath: "task defer", args: ["task", "defer", "1.1"], expected: { exitCode: 1 } },
-  { commandPath: "park", args: ["park", "matrix"], expected: { exitCode: 1 } },
   { commandPath: "promote", args: ["promote", "matrix"], setup: "provisional-stub", preservesWorktree: true, expected: { exitCode: 1, outputIncludes: "Missing required input: --class <value>" } },
   { commandPath: "release commit", args: ["release", "commit"], expected: { exitCode: 11, outputIncludes: "interlock-not-authorized" } },
   { commandPath: "rename", args: ["rename"], expected: { exitCode: 1 } },

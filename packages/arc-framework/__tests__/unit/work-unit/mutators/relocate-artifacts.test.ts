@@ -139,7 +139,7 @@ describe("relocateArtifacts", () => {
     expect(result.moved).toEqual(SORTED_SET);
   });
 
-  it("moves the set active → backlog/planned (the park@Active relocation)", async () => {
+  it("moves the artifact set from active to backlog/planned", async () => {
     const { ctx, mkdirs, moves } = buildCtx(ACTIVE_DIR, FULL_SET);
 
     const result = await relocateArtifacts(ctx, {

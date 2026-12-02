@@ -121,7 +121,7 @@ function buildIndexFs(metas: MetaSpec[]): LifecycleIndexFs {
 
 const SHIPPED_META: MetaSpec = { slug: "demo", tier: "completed", state: "Shipped", subdir: "2026-q2/01_demo" };
 const ACTIVE_META: MetaSpec = { slug: "demo", tier: "active", state: "Active" };
-/** A parked origin — `Active` phase, `backlog/planned/` location (the `park@Planning` shelf). */
+/** A parked origin with Active phase and its pointer under `backlog/planned/`. */
 const PARKED_META: MetaSpec = { slug: "demo", tier: "backlog", state: "Active", subdir: "planned/demo" };
 const SHIPPED_RESULT_DIGEST = metaFixtureDigest(SHIPPED_META);
 

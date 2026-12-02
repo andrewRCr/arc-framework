@@ -1,6 +1,6 @@
 /**
  * E2E for the work-unit exit choreography through the built CLI — `arc decompose`,
- * `arc park`, `arc abandon`, and the generalized `arc teardown --force`, in real git
+ * `arc abandon`, and `arc teardown`, in real Git
  * repos across the **in-place** and **linked** worktree models.
  *
  * This is the coverage the unit/integration tiers structurally could not give: the
@@ -10,12 +10,13 @@
  * teardown-ordering defect shipped uncaught. These tests drive the verbs through the
  * CLI seam and assert on-disk outcomes — never on core call-args.
  *
- * The post-reframe contract under test: `decompose` / `park@Planning` /
+ * The exit contract under test: `decompose` and
  * `abandon@{Planning,Active}` retire (remove / relocate) the origin's artifacts in-verb
  * but defer its branch + worktree teardown out-of-band to a post-action
  * `arc teardown <slug> --force`. The force mode's four behaviors — dirty-tree refusal,
  * self-husk preservation, in-place primary-switch, and authorized exact-ref cleanup — are
- * asserted here in the real repos that produce them.
+ * asserted here in the real repos that produce them. Historical planning relocations
+ * also exercise receipt-free teardown and husk replay.
  */
 
 import { execFile } from "node:child_process";
@@ -47,6 +48,7 @@ import {
   removeGitBackedDir,
   unwrapPresentationOutput,
 } from "./helpers.js";
+import { seedParkedWorkUnit } from "../helpers/parked-work-unit.js";
 import { useInRepoStoreForEach } from "../helpers/in-repo-store-override.js";
 import { readStoreRecord } from "../helpers/store/seed-store.js";
 import { seededWorkUnitSubject, seedWorkUnit } from "../helpers/store/seed-work-unit.js";
@@ -143,27 +145,27 @@ async function branchExists(cwd: string, branch: string): Promise<boolean> {
 }
 
 /** A minimal but schema-valid `meta-<slug>.md` for a started (`Planning`) WU. */
-function startedMeta(slug: string, cohort = "[none]"): string {
+function startedMeta(slug: string): string {
   return (
     `# Metadata: ${slug}\n\n` +
     `| **State** | **Owner** | **Branch** | **Class** | **Priority** |\n` +
     `| --------- | --------- | ----------- | --------- | ------------ |\n` +
     `| \`Planning\` | \`test-user\` | \`plan/${slug}\` | \`Novel\` | \`P1\` |\n\n` +
-    `- **Cohort:** ${cohort}\n` +
+    `- **Cohort:** [none]\n` +
     `- **Depends On:** [none]\n\n` +
     `- **Origin:** [internal]\n` +
     `- **Design:** \`draft-${slug}.md\`\n\n---\n`
   );
 }
 
-/** A minimal active WU whose preserved branch can be parked from the base checkout. */
+/** A minimal active WU with a branch that outlives the checkout. */
 function activeMeta(slug: string): string {
   return startedMeta(slug)
     .replace("`Planning`", "`Active`")
     .replace(`\`plan/${slug}\``, `\`feat/${slug}\``);
 }
 
-/** Produce the real cross-worktree shape consumed by park@Active. */
+/** Scaffold the preserved branch and worktree for an Active unit. */
 async function scaffoldActiveWu(repo: string, slug: string): Promise<{ worktree: string; branch: string }> {
   const branch = `feat/${slug}`;
   const dir = join(repo, ".arc", "active");
@@ -189,9 +191,8 @@ async function scaffoldActiveWu(repo: string, slug: string): Promise<{ worktree:
 
 /**
  * Scaffold a started (`Planning`) WU on disk in `active/` plus its real
- * `plan/<slug>` branch carrying an **unmerged** commit (so the merged-safe reap
- * would refuse it and only `--force` deletes). Returns once the origin commit on
- * `main` and the plan branch both exist.
+ * `plan/<slug>` branch carrying an unmerged commit. Returns once the origin
+ * commit on `main` and the plan branch both exist.
  *
  * `model`:
  * - `in-place` — the primary worktree is left checked out on `plan/<slug>`.
@@ -202,11 +203,10 @@ async function scaffoldStartedWu(
   repo: string,
   slug: string,
   model: "in-place" | "linked",
-  cohort = "[none]",
 ): Promise<{ worktree?: string }> {
   const dir = join(repo, ".arc", "active");
   await mkdir(dir, { recursive: true });
-  await writeFile(join(dir, `meta-${slug}.md`), startedMeta(slug, cohort));
+  await writeFile(join(dir, `meta-${slug}.md`), startedMeta(slug));
   await writeFile(join(dir, `draft-${slug}.md`), `# Draft: ${slug}\n\n- **Purpose:** —\n\n---\n`);
   await commitFixtureBypassingHooks(repo, `scaffold origin ${slug}`);
 
@@ -226,46 +226,14 @@ async function scaffoldStartedWu(
   return { worktree };
 }
 
-/** Produce one committed, genuine park transition while leaving base conflict-free. */
-async function scaffoldCommittedParkTransition(
-  repo: string,
-  slug: string,
-  cohort = "[none]",
-  options: {
-    fault?: "planned-content" | "incomplete" | "source-survivor" | "invalid-roadmap";
-  } = {},
-): Promise<{ worktree: string; transition: string }> {
-  const { worktree } = await scaffoldStartedWu(repo, slug, "linked", cohort);
-  expect(worktree).toBeDefined();
-
-  // The planning branch owns the live artifacts; the base has no competing
-  // projection of this slug when the transition is materialized.
-  await rm(join(repo, `.arc/active/meta-${slug}.md`));
-  await rm(join(repo, `.arc/active/draft-${slug}.md`));
-  await commitFixtureBypassingHooks(repo, `remove in-flight ${slug} from base`);
-
-  const park = await runArc(
-    ["park", slug, "--reason", "pivoting to a dependency first"],
-    worktree!,
-  );
-  expect(park.exitCode, park.stdout + park.stderr).toBe(0);
-  const plannedDir = cohort === "[none]"
-    ? join(worktree!, ".arc/backlog/planned", slug)
-    : join(worktree!, ".arc/backlog/planned", cohort, slug);
-  const plannedDraft = join(plannedDir, `draft-${slug}.md`);
-  if (options.fault === "planned-content") await writeFile(plannedDraft, "# edited after relocation\n");
-  if (options.fault === "incomplete") await rm(plannedDraft);
-  if (options.fault === "source-survivor") {
-    const activeDir = join(worktree!, ".arc/active");
-    await mkdir(activeDir, { recursive: true });
-    await writeFile(join(activeDir, `draft-${slug}.md`), await readFile(plannedDraft));
-  }
-  if (options.fault === "invalid-roadmap") {
-    await writeFile(join(worktree!, ".arc/backlog/ROADMAP.md"), "# forged roadmap\n");
-  }
-  await commitFixtureBypassingHooks(worktree!, `park ${slug}`);
-  const transition = await git(worktree!, ["rev-parse", "HEAD"]);
-  return { worktree: worktree!, transition };
+/** Commit the exact relocation of a planning branch's artifact group. */
+async function commitPlanningRelocation(worktree: string, slug: string): Promise<string> {
+  const planned = `.arc/backlog/planned/${slug}`;
+  await mkdir(join(worktree, planned), { recursive: true });
+  await git(worktree, ["mv", `.arc/active/meta-${slug}.md`, `${planned}/meta-${slug}.md`]);
+  await git(worktree, ["mv", `.arc/active/draft-${slug}.md`, `${planned}/draft-${slug}.md`]);
+  await commitFixtureBypassingHooks(worktree, `relocate planning artifacts for ${slug}`);
+  return git(worktree, ["rev-parse", "HEAD"]);
 }
 
 /** Encode the public canonical JSON wire shape without importing CLI internals. */
@@ -383,10 +351,9 @@ async function repositorySnapshot(cwd: string): Promise<{
   };
 }
 
-// Decomposition, parking, and abandonment here stage their artifacts' removal and a transition record on the work unit's
-// own branch, and teardown reads the retirement from that history, only in the in-repo store; the store retires with one
-// record write from any checkout and cleans up in the same command (below), and the flip build refuses a checkout whose
-// head tracks the meta.
+// The in-repo store stages artifact changes on the work unit's branch. Teardown
+// reads its authority from Git history. The ref-store cases below exercise retirement
+// and cleanup through a single command.
 describe("lifecycle exit choreography (CLI seam)", () => {
   useInRepoStoreForEach();
   let repo: string;
@@ -402,7 +369,7 @@ describe("lifecycle exit choreography (CLI seam)", () => {
       repo,
     );
     expect(init.exitCode).toBe(0);
-    // The in-repo park landing carries a ROADMAP the install no longer writes.
+    // Seed the tracked ROADMAP used by the in-repo lifecycle.
     await mkdir(join(repo, ".arc", "backlog"), { recursive: true });
     await writeFile(join(repo, ".arc", "backlog", "ROADMAP.md"), "# Roadmap\n");
     await commitFixtureBypassingHooks(repo, "arc init");
@@ -782,67 +749,12 @@ describe("lifecycle exit choreography (CLI seam)", () => {
     expect(executed.stdout).not.toContain("finalize-with-continuation");
   }, 240_000);
 
-  // -------------------------------------------------------------------------
-  // arc park@Planning (CLI) — relocate in-verb, defer teardown out-of-band
-  // -------------------------------------------------------------------------
-
-  it("arc park@Planning relocates to backlog/planned/ and defers branch + worktree teardown", async () => {
-    const { worktree } = await scaffoldStartedWu(repo, "solo", "linked");
-    expect(worktree).toBeDefined();
-    if (worktree !== undefined) worktrees.push(worktree);
-
-    const result = await runArc(
-      ["park", "solo", "--reason", "pivoting to a dependency first"],
-      worktree!,
-    );
-
-    expect(result.exitCode, result.stdout + result.stderr).toBe(0);
-    // Relocation is staged without retirement history; the branch + worktree
-    // linger for the post-action reap.
-    expect(await pathExists(join(worktree!, ".arc/backlog/planned/solo/meta-solo.md"))).toBe(true);
-    expect(await pathExists(join(worktree!, ".arc/active/meta-solo.md"))).toBe(false);
-    const staged = await git(worktree!, ["diff", "--cached", "--name-only"]);
-    expect(staged).toContain(".arc/backlog/planned/solo/meta-solo.md");
-    expect(staged).not.toContain("retirement-receipts");
-    expect(staged).not.toContain(".arc/system/.internal/transitions/solo.json");
-    expect(await pathExists(join(worktree!, ".arc/system/.internal/transitions/solo.json"))).toBe(false);
-    expect(await branchExists(repo, "plan/solo")).toBe(true);
-    expect(await pathExists(worktree!)).toBe(true);
-    expect(result.stdout + result.stderr).toMatch(/`arc teardown solo`/);
-  });
-
-  it("arc park --land stages the exact planning result on a partial-protection base", async () => {
-    const { worktree, transition } = await scaffoldCommittedParkTransition(repo, "solo");
-    worktrees.push(worktree);
-
-    const land = await runArc(["park", "solo", "--land", transition], repo);
-
-    expect(land.exitCode, land.stdout + land.stderr).toBe(0);
-    const plannedPath = ".arc/backlog/planned/solo/meta-solo.md";
-    const staged = await git(repo, ["diff", "--cached", "--name-only"]);
-    expect(staged).toContain(plannedPath);
-    expect(staged).not.toContain("retirement-receipts");
-    expect(await readFile(join(repo, plannedPath))).toEqual(await readFile(join(worktree!, plannedPath)));
-    expect(await git(repo, ["rev-parse", `:${plannedPath}`])).toBe(
-      await git(worktree, ["rev-parse", `${transition}:${plannedPath}`]),
-    );
-    expect(land.stdout + land.stderr).not.toContain("Receipt:");
-  });
-
-  it("arc park --land preserves nested cohort placement", async () => {
-    const cohort = "portfolio/subgroup";
-    const { worktree, transition } = await scaffoldCommittedParkTransition(repo, "solo", cohort);
-    worktrees.push(worktree);
-
-    const land = await runArc(["park", "solo", "--land", transition], repo);
-
-    expect(land.exitCode, land.stdout + land.stderr).toBe(0);
-    const plannedPath = `.arc/backlog/planned/${cohort}/solo/meta-solo.md`;
-    expect(await git(repo, ["diff", "--cached", "--name-only"])).toContain(plannedPath);
-    expect(await readFile(join(repo, plannedPath))).toEqual(await readFile(join(worktree, plannedPath)));
-  });
-
-  it("full-protection park commit round-trips to a stamped planning husk", async () => {
+  // Historical planning relocations remain valid teardown evidence.
+  it("full-protection planning relocation round-trips to a stamped planning husk", async () => {
+    const configPath = join(repo, ".arc", "system", "arc-config.yml");
+    const config = await readFile(configPath, "utf8");
+    await writeFile(configPath, config.replace("branch.protection: partial", "branch.protection: full"));
+    await commitFixtureBypassingHooks(repo, "set full branch protection");
     const { worktree } = await scaffoldStartedWu(repo, "solo", "linked");
     if (worktree !== undefined) worktrees.push(worktree);
     await writeWorktreeOwnershipMarker(worktree!, {
@@ -850,12 +762,11 @@ describe("lifecycle exit choreography (CLI seam)", () => {
       createdFor: { kind: "work-unit", name: "solo" },
       spawningIdentity: "test-user",
     });
-    const park = await runArc(["park", "solo", "--reason", "later"], worktree!);
-    expect(park.exitCode, park.stdout + park.stderr).toBe(0);
-    await commitFixtureBypassingHooks(worktree!, "park solo");
+    await commitPlanningRelocation(worktree!, "solo");
     await git(repo, ["merge", "--no-ff", "plan/solo", "-m", "land parked solo"]);
+    await git(repo, ["push", "origin", "main"]);
 
-    const teardown = await runArc(["teardown", "solo", "--force"], worktree!);
+    const teardown = await runArc(["teardown", "solo"], worktree!);
 
     expect(teardown.exitCode, teardown.stdout + teardown.stderr).toBe(0);
     expect(await branchExists(repo, "plan/solo")).toBe(false);
@@ -867,6 +778,7 @@ describe("lifecycle exit choreography (CLI seam)", () => {
     const plannedMeta = join(repo, ".arc/backlog/planned/solo/meta-solo.md");
     await writeFile(plannedMeta, `${await readFile(plannedMeta, "utf8")}\n`);
     await commitFixtureBypassingHooks(repo, "change parked bytes");
+    await git(repo, ["push", "origin", "main"]);
 
     const changedReplay = await runArc(["teardown", "solo", "--husk", worktree!], worktree!);
     expect(changedReplay.exitCode, changedReplay.stdout + changedReplay.stderr).toBe(1);
@@ -874,123 +786,35 @@ describe("lifecycle exit choreography (CLI seam)", () => {
     expect(await pathExists(worktree!)).toBe(true);
   });
 
-  it("partial-protection park landing preserves receipt-free teardown authority", async () => {
+  it("partial-protection planning relocation preserves receipt-free teardown authority", async () => {
     const origin = `${repo}-origin.git`;
     await execFileAsync("git", ["init", "--bare", "--initial-branch=main", origin]);
     await git(repo, ["remote", "set-url", "origin", origin]);
     await git(repo, ["push", "-u", "origin", "main"]);
     try {
-      const { worktree, transition } = await scaffoldCommittedParkTransition(repo, "solo");
-      worktrees.push(worktree);
-      await writeWorktreeOwnershipMarker(worktree, {
+      const { worktree } = await scaffoldStartedWu(repo, "solo", "linked");
+      expect(worktree).toBeDefined();
+      worktrees.push(worktree!);
+
+      // The base receives the exact planned tree without merging the planning branch.
+      await git(repo, ["rm", ".arc/active/meta-solo.md", ".arc/active/draft-solo.md"]);
+      await commitFixtureBypassingHooks(repo, "remove in-flight solo from base");
+      const transition = await commitPlanningRelocation(worktree!, "solo");
+      await writeWorktreeOwnershipMarker(worktree!, {
         createdByArc: true,
         createdFor: { kind: "work-unit", name: "solo" },
         spawningIdentity: "test-user",
       });
-      const land = await runArc(["park", "solo", "--land", transition], repo);
-      expect(land.exitCode, land.stdout + land.stderr).toBe(0);
-      await commitFixtureBypassingHooks(repo, "land parked solo locally");
+      await git(repo, ["restore", "--source", transition, "--staged", "--worktree", "--", ".arc/backlog/planned/solo"]);
+      await commitFixtureBypassingHooks(repo, "land planning relocation locally");
 
-      const teardown = await runArc(["teardown", "solo", "--force"], worktree);
+      const teardown = await runArc(["teardown", "solo"], worktree!);
 
       expect(teardown.exitCode, teardown.stdout + teardown.stderr).toBe(0);
       expect(await branchExists(repo, "plan/solo")).toBe(false);
     } finally {
       await removeGitBackedDir(origin);
     }
-  });
-
-  it("arc park --land refuses a non-tip transition without writing the base", async () => {
-    const { worktree, transition } = await scaffoldCommittedParkTransition(repo, "solo");
-    worktrees.push(worktree);
-    await writeFile(join(worktree, "later.txt"), "later\n");
-    await commitFixtureBypassingHooks(worktree, "advance planning tip");
-
-    const land = await runArc(["park", "solo", "--land", transition], repo);
-
-    expect(land.exitCode).toBe(1);
-    expect(land.stdout + land.stderr).toMatch(/not the exact local tip/);
-    expect(await pathExists(join(repo, ".arc/backlog/planned/solo/meta-solo.md"))).toBe(false);
-  });
-
-  it("arc park --land refuses a planning branch without a registered owner", async () => {
-    const { worktree, transition } = await scaffoldCommittedParkTransition(repo, "solo");
-    worktrees.push(worktree);
-    await git(repo, ["worktree", "remove", worktree]);
-
-    const land = await runArc(["park", "solo", "--land", transition], repo);
-
-    expect(land.exitCode).toBe(1);
-    expect(land.stdout + land.stderr).toMatch(/not owned by a registered worktree/);
-    expect(await pathExists(join(repo, ".arc/backlog/planned/solo/meta-solo.md"))).toBe(false);
-  });
-
-  it("arc park --land refuses a broken direct-transition relation", async () => {
-    const { worktree } = await scaffoldCommittedParkTransition(repo, "solo");
-    worktrees.push(worktree);
-    await writeFile(join(worktree, "later.txt"), "later\n");
-    await commitFixtureBypassingHooks(worktree, "advance beyond the transition");
-    const descendant = await git(worktree, ["rev-parse", "HEAD"]);
-
-    const land = await runArc(["park", "solo", "--land", descendant], repo);
-
-    expect(land.exitCode).toBe(1);
-    expect(await pathExists(join(repo, ".arc/backlog/planned/solo/meta-solo.md"))).toBe(false);
-  });
-
-  it("arc park --land refuses an outside transition path without writing the base", async () => {
-    const { worktree } = await scaffoldStartedWu(repo, "solo", "linked");
-    expect(worktree).toBeDefined();
-    worktrees.push(worktree!);
-    await rm(join(repo, ".arc/active/meta-solo.md"));
-    await rm(join(repo, ".arc/active/draft-solo.md"));
-    await commitFixtureBypassingHooks(repo, "remove in-flight solo from base");
-    const park = await runArc(["park", "solo", "--reason", "pivoting"], worktree!);
-    expect(park.exitCode, park.stdout + park.stderr).toBe(0);
-    await writeFile(join(worktree!, "outside.txt"), "outside\n");
-    await commitFixtureBypassingHooks(worktree!, "park solo with an outside path");
-    const transition = await git(worktree!, ["rev-parse", "HEAD"]);
-
-    const land = await runArc(["park", "solo", "--land", transition], repo);
-
-    expect(land.exitCode).toBe(1);
-    expect(land.stdout + land.stderr).toMatch(/outside its result/);
-    expect(await pathExists(join(repo, ".arc/backlog/planned/solo/meta-solo.md"))).toBe(false);
-  });
-
-  it.each([
-    ["edited planned bytes", "planned-content"],
-    ["an incomplete planned group", "incomplete"],
-    ["a surviving source artifact", "source-survivor"],
-    ["an invalid ROADMAP transition", "invalid-roadmap"],
-  ] as const)("arc park --land refuses %s without writing the base", async (_label, fault) => {
-    const { worktree, transition } = await scaffoldCommittedParkTransition(
-      repo,
-      "solo",
-      "[none]",
-      { fault },
-    );
-    worktrees.push(worktree);
-
-    const land = await runArc(["park", "solo", "--land", transition], repo);
-
-    expect(land.exitCode).toBe(1);
-    expect(await pathExists(join(repo, ".arc/backlog/planned/solo/meta-solo.md"))).toBe(false);
-    expect(await git(repo, ["diff", "--cached", "--name-only"])).toBe("");
-  });
-
-  it("arc park --land refuses a conflicting base slug without a partial write", async () => {
-    const { worktree, transition } = await scaffoldCommittedParkTransition(repo, "solo");
-    worktrees.push(worktree);
-    const conflictDir = join(repo, ".arc/backlog/provisional/solo");
-    await mkdir(conflictDir, { recursive: true });
-    await writeFile(join(conflictDir, "meta-solo.md"), startedMeta("solo"));
-
-    const land = await runArc(["park", "solo", "--land", transition], repo);
-
-    expect(land.exitCode).toBe(1);
-    expect(land.stdout + land.stderr).toMatch(/conflicting work-unit result/);
-    expect(await pathExists(join(repo, ".arc/backlog/planned/solo/meta-solo.md"))).toBe(false);
   });
 
   // -------------------------------------------------------------------------
@@ -1006,12 +830,10 @@ describe("lifecycle exit choreography (CLI seam)", () => {
       spawningIdentity: "test-user",
     });
 
-    const park = await runArc(["park", "mono", "--reason", "superseded"], repo);
-    expect(park.exitCode, park.stdout + park.stderr).toBe(0);
+    await seedParkedWorkUnit({ repo, slug: "mono", worktree, reason: "superseded" });
     expect(await pathExists(worktree)).toBe(false);
     expect(await branchExists(repo, branch)).toBe(true);
     expect(await pathExists(join(repo, ".arc/backlog/planned/mono/meta-mono.md"))).toBe(true);
-    await commitFixtureBypassingHooks(repo, "park active mono");
 
     const sessionNotes = join(repo, ".arc", "user", "test-user", "mono", "SESSION-NOTES.md");
     await mkdir(dirname(sessionNotes), { recursive: true });
@@ -1032,10 +854,7 @@ describe("lifecycle exit choreography (CLI seam)", () => {
     expect(await pathExists(sessionNotes)).toBe(true);
   });
 
-  it.each([
-    ["abandon", "commit"], ["abandon", "discard"],
-    ["park", "commit"], ["park", "discard"],
-  ] as const)("%s names staged paths and retries after %s repair", async (verb, repair) => {
+  it.each(["commit", "discard"] as const)("abandon names staged paths and retries after %s repair", async (repair) => {
     await scaffoldStartedWu(repo, "mono", "in-place");
     const paths = ["staged one.txt", "staged-two.txt"];
     for (const path of paths) await writeFile(join(repo, path), "unrelated change\n");
@@ -1046,7 +865,7 @@ describe("lifecycle exit choreography (CLI seam)", () => {
     const draftPath = join(repo, ".arc/active/draft-mono.md");
     const meta = await readFile(metaPath, "utf8");
     const draft = await readFile(draftPath, "utf8");
-    const args = verb === "park" ? ["park", "mono", "--reason", "paused"] : ["abandon", "mono", "--yes"];
+    const args = ["abandon", "mono", "--yes"];
 
     const refused = await runArc(args, repo);
     const output = refused.stdout + refused.stderr;
@@ -1068,7 +887,6 @@ describe("lifecycle exit choreography (CLI seam)", () => {
     expect(retried.exitCode, retried.stdout + retried.stderr).toBe(0);
     expect(await pathExists(metaPath)).toBe(false);
     expect(await pathExists(draftPath)).toBe(false);
-    if (verb === "park") expect(await pathExists(join(repo, ".arc/backlog/planned/mono/meta-mono.md"))).toBe(true);
     for (const path of paths) {
       if (repair === "commit") expect(await readFile(join(repo, path), "utf8")).toBe("unrelated change\n");
       else expect(await pathExists(join(repo, path))).toBe(false);

@@ -77,7 +77,7 @@ describe("reconcileBranch", () => {
     expect(calls).toEqual([]);
   });
 
-  it("preserves the branch at park@Active (no git invocation)", async () => {
+  it("preserves the branch without invoking Git", async () => {
     const { ctx, calls } = buildCtx();
 
     await reconcileBranch(ctx, { mutation: "preserve" });
