@@ -1,8 +1,8 @@
 # Metadata: adopter-install-authority
 
-| **State**  | **Owner** | **Branch**                       | **Class** | **Priority** |
-| ---------- | --------- | -------------------------------- | --------- | ------------ |
-| `Planning` | `andrew`  | `plan/adopter-install-authority` | `Heavy`   | `P1`         |
+| **State** | **Owner** | **Branch**                       | **Class** | **Priority** |
+| --------- | --------- | -------------------------------- | --------- | ------------ |
+| `Active`  | `andrew`  | `plan/adopter-install-authority` | `Heavy`   | `P1`         |
 
 - **Cohort:** [none]
 - **Depends On:** [none]
@@ -12,10 +12,11 @@
 - **Task List:** `tasks-adopter-install-authority.md`
 - **Review Rubric:** [none]
 
-- **Current Workflow:** `generate-tasks`
+- **Current Workflow:** `process-task-loop`
 - **Blockers:** [none]
 
-- **Next Action:** Task list finalized — ready to activate
+- **Next Action:** activate-work-unit Step 4 — Publish the work branch
+  Complete activate-work-unit Step 4 for origin branch plan/adopter-install-authority at ad6ecfdfb8370954fd1ff409e6dc81bbeb06c366.
 
 - **Commit at Handoff:** `7d9081ffb`
 
