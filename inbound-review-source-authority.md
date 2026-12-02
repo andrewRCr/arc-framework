@@ -767,3 +767,20 @@
 
 - _Captured during:_ the project manager's look at Codex's CodeRabbit retries (Owner-approved capture, 2026-11-13).
 
+### `[ ]` **Say what a recorded planning pass binds for a paired or layered design, and where fix-check rounds attach**
+- _Shapes:_ `what a recorded pass binds for a PRD and RFC pair or a layered design, and where its fix-check rounds`
+- _Created:_ `2026-12-02`
+- _Id:_ `06909a7f`
+
+- _Observation:_ two majors from the flip's formal review: F10 `5.3/paired-design-pass-record`
+  (`arc/system/methods/planning-review.md:134`): the mandatory planning pass record cannot represent a supported
+  paired design (a PRD and RFC pair); F18 `5.6/layered-design-cannot-record-pass`
+  (`arc/system/methods/adversarial-review.md:527`): the pass-record instruction covers supported layered designs,
+  but its verb requires a single stored spec.
+
+  attach; the review named this draft as the owner.
+
+- _Captured during:_ `cutover-flip`'s formal review (standard lane, pass 1, at `fd089311b1`; the Owner's
+  dispositions 2026-11-27 4:57 pm CT); rows in `~/dev/agents/arc-framework/runs/cutover-flip/review-residue.md`;
+  routed by `project-manager.ARC` from `~/dev/agents/arc-framework/runs/cutover-flip/captures-for-pm.md` entry 46.
+
