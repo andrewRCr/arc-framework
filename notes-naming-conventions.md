@@ -226,3 +226,25 @@ with `assess-design-proportionality`, `design-audit` and `source-grounding` at `
 - **Owner decisions:** all three fixes, and fix-check round 4.
 - **Kept files:** `spec-fixcheck-loop2-pass1-r3-prompt.md`, `spec-fixcheck-loop2-pass1-r3.md` (and the evaluator's own
   copy, `spec-fixcheck-loop2-pass1-r3-probe.yaml`), `spec-loop2-pass1-r3-folded.md`.
+
+### Fresh loop, pass 1 — fix check, round 4 — 2026-12-02
+
+- **Evaluator:** headless Codex `gpt-6.2-sol` at `xhigh`, fresh context on a disposable clone at `8e7757afc8`, reading
+  round 3's reviewed and folded versions with round 3's report and the account of its three fixes.
+- **Result:** 1 major and 2 minor after source verification; F2 and F3 minor (reviewer: major). The regular-file
+  deletion condition, the aside-copy wording and the usable-index condition withstood.
+- **Findings:** F1, round 3's text said anything at the current path blocks the arrival and is reported; only a link
+  does (`leftToLaterPass`, `reportProjectionLinks`), and a regular file is adopted. F2, a leftover aside copy of the old
+  path is linked back once the old file is deleted (`sweepCopy`; `sweep.test.ts`), so the refusal returns. F3, an
+  existing projection guard, such as an unignored root (`guardProjectionIgnores`), defers the arrival past the first
+  command.
+- **Trend:** discovering. Since the Owner's decision after round 2, § 6 restating existing projection behavior has drawn
+  material findings in two looks (rounds 3 and 4); a third look's material instance stops for the Owner.
+- **Fixes:** the blocking sentence is limited to a link (F1). The remedy recovers any aside copy of the old path before
+  deleting the old file, removal completes once the old file and its copies are gone, and the refusal test covers a
+  leftover copy (F2). Goal 2 and the rollout drop their condition lists for "through its ordinary projection"; § 6
+  gains a bullet for an arrival an existing guard defers; the existing-record bullet, the mixed-build bullet and
+  criterion 3 carry the guard condition, and the index paragraph says the first command starts reprojecting (F3).
+- **Owner decisions:** all three fixes, and fix-check round 5.
+- **Kept files:** `spec-fixcheck-loop2-pass1-r4-prompt.md`, `spec-fixcheck-loop2-pass1-r4.md` (and the evaluator's own
+  copy, `spec-fixcheck-loop2-pass1-r4-probe.yaml`), `spec-loop2-pass1-r4-folded.md`.
