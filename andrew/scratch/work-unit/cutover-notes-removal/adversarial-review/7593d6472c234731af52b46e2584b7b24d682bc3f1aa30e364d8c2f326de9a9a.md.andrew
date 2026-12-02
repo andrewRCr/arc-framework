@@ -1,0 +1,211 @@
+```yaml
+findings:
+  - title: "Task 2.1 leaves a built-CLI test requiring the notes probe it removes"
+    severity: major
+    locus: "Tasks 2.1.b–c and spec § 2.5"
+    evidence: >-
+      Under packages/arc-framework, src/handlers/status.ts:290–298,414–424
+      routes the capability-false user probe to runUserSessionInitStatus.
+      That function calls inspectUserSyncRefsDetailed
+      (src/commands/user/sync-status.ts:298–322,1509–1519,1701–1706), which
+      issues the notes ls-remote. The mixed in-repo generation case in
+      __tests__/e2e/session-init.e2e.test.ts:1709–1780 requires that exact
+      command at lines 1769–1771 alongside its branch and Errand assertions.
+      Task 2.1 assigns the agenda probe overrides and envelope goldens
+      and omits this built-CLI assertion.
+    rationale: >-
+      Returning getStoreUser() on the capability-false arm eliminates the
+      required trace entry. Update the E2E case at 2.1 and preserve its
+      all-heads generation, availability batch, Errand discovery, and
+      code-ref mutation assertions.
+    fails: "RC1 propagation across session-init consumers and the same-parent E2E check."
+
+  - title: "Task 2.2 misses direct consumers of the personal store publish"
+    severity: major
+    locus: "Tasks 2.2.a–b and Task 4.1's store-notes-merge-lock-release.test.ts deletion"
+    evidence: >-
+      Under packages/arc-framework, src/lib/store/in-repo/sync.ts:14–38
+      independently emits a personal result and a transient result.
+      __tests__/integration/store-sync.test.ts:12–57 opts into the in-repo
+      store and checks personal in the no-identity families, the two-result
+      array, and a note on the remote. In the same directory,
+      store-notes-merge-observation.test.ts:69–85,
+      store-notes-push-observation.test.ts:24–40, and
+      store-notes-tip-observation.test.ts:11–49 call store.push() and require
+      effects or failures of its personal leg. These suites use the real
+      store through __tests__/helpers/store/sync-fixture.ts:35–54.
+      store-notes-merge-lock-release.test.ts:20–24,42–54,80–86 also creates
+      the remote notes tip via store.push(), even in the modes that later
+      call reconcileNotesPush directly. The plan names that suite at 4.1.
+    rationale: >-
+      The conformance declarations and transient index edits leave these
+      callers unchanged. After 2.2 the expected personal results, remote
+      notes setup, and injected notes faults disappear. Assign the
+      absent-identity and transient assertions in store-sync.test.ts and
+      the notes-only cases to 2.2. The lock-release suite needs its
+      store-dependent setup addressed there even if direct producer
+      coverage remains until 4.1.
+    fails: "RC2 closure, propagation to direct integration tests, and ordering between Tasks 2.2 and 4.1."
+
+  - title: "Whole-suite and handler deletion leave exact test inventories out of sync"
+    severity: major
+    locus: "Tasks 3.1 and 4.1, same-commit consumer lists"
+    evidence: >-
+      Under packages/arc-framework, src/cli.ts:1550–1558 is the CLI's dynamic
+      import of handlers/user-sync.js. __tests__/unit/cli-loading-boundary.test.ts:55,195–197,218–222
+      requires it in two exact module-set comparisons.
+      __tests__/helpers/isolated-unit-mock-files.ts:59–62,74–76 lists
+      unit/sync.test.ts and four notes suites that 4.1 removes.
+      __tests__/unit/isolated-mock-files.guard.test.ts:44–51 compares the
+      list exactly to existing module-mocking files. Neither parent
+      assigns these inventory edits.
+    rationale: >-
+      The CLI loading and isolated-mock guards survive the removals.
+      Removing the user sync handler and suite makes both exact inventories
+      fail at 3.1. The isolated list must also lose the four affected paths
+      at 4.1. A later reference sweep leaves those parent checks failing.
+    fails: "Propagation through dynamic-import and test registries, and unit checks at each parent boundary."
+
+  - title: "Task 3.2 leaves bare-status E2E assertions for the removed notes read"
+    severity: major
+    locus: "Task 3.2 same-commit status consumer list and spec § 2.6"
+    evidence: >-
+      Under packages/arc-framework,
+      __tests__/e2e/session-init-remote-boundary.e2e.test.ts:90–118 expects
+      status --local --json to trace ls-remote of the test identity's notes
+      ref and expects status --help to describe that read.
+      src/handlers/status/session.ts:235–248 supplies runUserStatus as
+      the composite probe. src/lib/cli-help-content.ts:155–162 supplies
+      the matching help sentence. Task 3.2 removes both producers and
+      omits this mixed E2E case.
+    rationale: >-
+      The new user-handler and subdirectory edits cover arc user status.
+      The bare-status trace and help assertions fail at the same parent.
+      The case also checks that explicit session-init fetches the registry,
+      so it needs a same-task edit that preserves the surviving remote
+      boundary coverage.
+    fails: "RC3 propagation across both status surfaces and the same-parent E2E check."
+
+  - title: "Task 4.1 keeps real-clone cases that require Errand marker writes"
+    severity: major
+    locus: "Task 4.1.c and Task 4.1's instruction to retain the Errand describes"
+    evidence: >-
+      Under packages/arc-framework, src/handlers/sync.ts:658–749 writes a
+      marker on failure and clears it on success. The retained
+      __tests__/integration/multi-clone.test.ts Errand describe begins at
+      line 333. Its multiple-merge-base case reads partialPushErrand after
+      failure and after repair (lines 561–588). Its no-remote case requires
+      partialPushErrand after a reported failure (lines 596–637).
+      The newly listed unit mocks and marker suites do not cover these
+      disk assertions.
+    rationale: >-
+      Removing the writer leaves neither failure path able to create
+      the required marker. Adapt the real-clone cases at 4.1 to retain
+      their collision, repair, remote outage, and reconcile assertions
+      while removing the marker setup and reads.
+    fails: "RC4 closure and propagation from deleted marker mutators into surviving integration coverage."
+
+  - title: "Task 4.1 leaves built-CLI tests for deleted sync cells and notes writes"
+    severity: major
+    locus: "Tasks 4.1.a–b and 4.4.b"
+    evidence: >-
+      Under packages/arc-framework,
+      __tests__/e2e/sync-purity.e2e.test.ts:190–273 asserts paired-push,
+      save-only, and notes-prompt cells on the in-repo arm, including a
+      notes leg and a retry-with-yes diagnostic. Its latter two cases
+      mention user.notes_push, so the 4.4 sweep reaches them several
+      parents later. The separate sync-orchestrator describe in
+      __tests__/e2e/user.e2e.test.ts:207–243 invokes plain sync and checks
+      for the notes manifest it writes. The task list assigns neither
+      E2E surface to 4.1.
+    rationale: >-
+      Removing the notes action from the matrix and its write and render
+      paths breaks these tests immediately. Change the notes-specific
+      cases in 4.1 and preserve the separate store-arm JSON purity
+      coverage.
+    fails: "Propagation of the revised capability-false outcome list and ordering before the configuration sweep."
+
+  - title: "Task 4.2 removes SyncOptions.yes while retained integration callers still pass it"
+    severity: major
+    locus: "Task 4.2 option and fixture edits"
+    evidence: >-
+      Under packages/arc-framework, src/handlers/sync.ts:112–117 declares
+      yes on SyncOptions. In the Errand describe that Task 4.1 keeps,
+      __tests__/integration/multi-clone.test.ts:411–412,477–478,554–555,620–621
+      passes fresh handleSync option literals with yes: true and supplies
+      separate interaction contexts with noInput: true.
+      Task 4.2 covers CLI binding, retry argv, and interlock fixtures
+      and omits those direct typed calls.
+    rationale: >-
+      After the option leaves, TypeScript rejects the extra property on
+      the surviving option literals. Adjust the direct calls at 4.2,
+      retaining the non-interactive context and Errand behaviors.
+    fails: "Propagation of the option contract and executability at the test type-check boundary."
+
+  - title: "A differently named local branch can clear a notes-era remote alias"
+    severity: major
+    locus: "Task 6.3.a and spec § 5 local branch history rule"
+    evidence: >-
+      packages/arc-framework/src/lib/user-sync/compaction.ts:126–143 pushes
+      a pre-compaction tip directly to an origin backup and switches
+      the canonical notes ref to a new commit. Lines 290–309 create the
+      new snapshot without a parent. The artifact already allows old
+      lineages absent from the clones' known notes refs. A read-only Git
+      ancestry probe with synthetic ref names and existing commit objects
+      confirmed that a candidate remote tag's tip passes the amended
+      branch-history check when that tip is also under a differently named
+      local branch. A local branch whose tip descends from the candidate
+      passes too.
+    rationale: >-
+      An owner who retained an old notes lineage under a local recovery
+      branch can have that branch treated as proof of code provenance.
+      The remote alias then bypasses the unresolved list that § 5 routes
+      to the owner. The branch-history basis needs provenance independent
+      of the refs being classified, including differently named local
+      copies, for the any-namespace rule to be checkable.
+    fails: "RC9 closure, behavioral grounding of the branch-history rule, and completeness against Success Criterion 10."
+
+  - title: "The task plan permits dropping the cleanup baseline before final verification"
+    severity: major
+    locus: "Tasks 6.3.a, 6.4, and 7.1 versus spec § 5 and Success Criterion 10"
+    evidence: >-
+      Task 6.3.a keeps the pre-delete notes commit list until Task 6.4.
+      Task 6.4 is a segment verifier, and Task 7.1 separately invokes
+      verify-work-unit.md. The formatting strategy at lines 427–435 makes
+      the segment verifier an evidence record, and
+      .arc/system/workflows/arc/work-unit-lifecycle/verify-work-unit.md:92–104,119–122,143–145
+      places the flat Success Criteria walk in terminal verification.
+      The revised spec at lines 602–604 expressly keeps the list until
+      Success Criterion 10 is checked.
+    rationale: >-
+      An executor following the task plan can discard the list after the
+      segment check. Terminal verification then lacks the evidence needed
+      to classify any ref that appears or changes after 6.4. Retain and
+      reference the same baseline through the criterion check in 7.1.
+    fails: "RC9 propagation from the revised specification to the task consuming the evidence, and new ordering failure."
+
+withstood:
+  - >-
+    The amended agenda fixture list covers all six newly named
+    userSessionInit users. The remaining occurrences are in the shared
+    fixture or in the status and agenda suites already assigned to 2.1.
+    The three fixture-index amendments for identity, transient observation,
+    and captured tree select the surviving publish from pushInRepo.
+  - >-
+    The revised audit parity work assigns the outcome change to 4.1,
+    the snapshot change to 4.2, and local sync-state registry removal to 6.2.
+    The resolved notes policy remains distinct from the audit snapshot
+    until the 4.4 key sweep. The restored list entries leave the test and
+    registration steps readable.
+  - >-
+    The held buildLoadSummary assertion is assigned to 5.1 while the
+    restore assertions remain. The direct stale-directory case and barrel
+    move with the helper at 6.2. The shared UserSaveError branch and both
+    error exports have the same removal boundary as the held save core.
+  - >-
+    The delegated-implementation note records the supplied Owner approval
+    and keeps validation, gates, and commits with the primary, consistent
+    with DEV-RULES.ARC § Sub-agent scope.
+
+verdict: "The revised task list fails the implementation-readiness gate at 2cbfb446f3. Parent checks and the ref-cleanup evidence still have gaps. Scope fold, runner independent, no author-side session files loaded. Report saved to review-probes/task-audit-fold.yaml."
+```
