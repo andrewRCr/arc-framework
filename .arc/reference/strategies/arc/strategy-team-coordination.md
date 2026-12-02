@@ -88,7 +88,8 @@ rotation, workload rebalancing, or specialization change. Distinct from normal s
 (same person, different session) in that the _reader changes_, not just the time boundary.
 
 Follow [session-handoff][session-handoff] and [session-init][session-init]. A cross-clone transfer requires a shared
-work branch and publication of the store state containing the new Owner and Session Context.
+work branch when the work unit has one, and publication of the store state containing the new Owner and Session
+Context.
 
 ### Outgoing Responsibilities
 
@@ -102,23 +103,23 @@ The outgoing developer runs a standard session handoff with these additions:
      dead ends
    - **Priority guidance** — if multiple tasks remain, what ordering matters and why
 
-2. **Transfer ownership and publish it.** Share the work branch and run `arc handover <slug> --to <identity>`.
-   After it succeeds, publish the change with `arc sync --json` per the session-handoff workflow. If
-   `state.push.result` is `success` or `noop`, run `arc status <slug> --json --skip-projection` to read the store after
-   the pull. Confirm transfer only if the JSON `owner` names the recipient and there is no conflict for this work
-   unit's meta. Status refuses a work unit whose meta has unresolved conflicts. If the manual interlock skips sync or
-   the state push is `blocked`, `failed`, or `skipped`, report the transfer as pending. Also report it as pending if
-   status fails, `owner` differs from the recipient, or sync reports a conflict for that meta. Give the observed reason
-   and any reported remedy. Resolve the condition, retry handover if the Owner change needs to be reapplied, then run
-   or retry `arc sync --json` and repeat the check.
+2. **Transfer ownership and publish it.** Share the work branch when the work unit has one, and run
+   `arc handover <slug> --to <identity>`. After it succeeds, publish the change with `arc sync --json` per the
+   session-handoff workflow. If `state.push.result` is `success` or `noop`, run
+   `arc status <slug> --json --skip-projection` to read the store after the pull. Confirm transfer only if the JSON
+   `owner` names the recipient and there is no conflict for this work unit's meta. Status refuses a work unit whose meta
+   has unresolved conflicts. If the manual interlock skips sync or the state push is `blocked`, `failed`, or `skipped`,
+   report the transfer as pending. Also report it as pending if status fails, `owner` differs from the recipient, or
+   sync reports a conflict for that meta. Give the observed reason and any reported remedy. Resolve the condition, retry
+   handover if the Owner change needs to be reapplied, then run or retry `arc sync --json` and repeat the check.
 
 ### Incoming Bootstrap
 
 The incoming developer runs a standard session-init with these additions:
 
-1. **Refresh the clone.** Fetch the shared work branch and pull store state through session-init. If session-init
-   skips the pull, run `arc sync --json` and check its state pull. Resolve a stopped pull or missing designation
-   using the reported remedy, then retry.
+1. **Refresh the clone.** Fetch the shared work branch when the work unit has one, and pull store state through
+   session-init. If session-init skips the pull, run `arc sync --json` and check its state pull. Resolve a stopped
+   pull or missing designation using the reported remedy, then retry.
 
 2. **Verify the transfer.** Check the work unit's stored `Owner` and `Session Context`. If the owner is still the
    outgoing developer or their handoff context is missing, confirm publication with them and pull again before

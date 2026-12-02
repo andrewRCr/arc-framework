@@ -379,7 +379,8 @@ the names at the time of the decision and are preserved as historical record.
 **Amendment (2026-12-01):** [ADR-035][adr-035] items 3 and 4 replace Part 2's branch scope for work-unit
 specifications. The authored specification is the unit's `work-item/spec` record. With
 `storage.track_design_docs: specs`, `exportWorkUnitSpec` in `lib/work-unit/design-export.ts` reads that record and
-stages a one-way copy on the work branch for review. The copy is removed before merge.
+stages a one-way copy on the work branch for review. The integration cleanup removes the copy before merge; an early
+merge can leave it on base for an ordinary change to remove.
 
 Item 3 also replaces § 7d's conditional standalone status commit. `arc handoff write` uses `runHandoffWrite` in
 `lib/handoff/write.ts` to save `Session Context`, the next action, and the state and commit anchors in the work unit's
