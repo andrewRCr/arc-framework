@@ -290,3 +290,25 @@ with `assess-design-proportionality`, `design-audit` and `source-grounding` at `
   (the primary advised against another full pass), then Gate 1.
 - **Kept files:** `spec-review-loop2-pass2-prompt.md`, `spec-review-loop2-pass2.md` (and the evaluator's own copy,
   `spec-review-loop2-pass2-probe.yaml`), `spec-loop2-pass2-reviewed.md`, `spec-loop2-pass2-folded.md`.
+
+### Fresh loop, pass 2, fix-check round 1 — 2026-12-02
+
+- **Evaluator:** headless Codex `gpt-6.2-sol` at `xhigh`, fresh context on a disposable clone at `8e7757afc8`, over
+  pass 2's eight fixes.
+- **Result:** 1 major and 5 minor after source verification; FC1, FC2, FC4 and FC6 minor (reviewer: major each). It
+  confirmed the pinned inventory version and the component-joined path scan (pass 2's F4 and F7).
+- **Major:** FC3, the retired-path definition used the direct lookup alone, which returns `null` for a live file
+  recognized only under a work-item container, such as a backlog `inbound-<slug>.md`.
+- **Fixes:** the definition requires that no lookup `matchesIndexedProjectionAddress` makes recognize a record at the
+  path, and Testing adds a container-recognized live path (FC3). A record file an older build withheld reports the
+  retired-path condition and remedy (FC1). Old files are retired where the old path holds a regular file; anything else
+  keeps the existing removal handling, with no retry promised (FC2). Before an older build, a checkout saves and then
+  settles what `arc status` lists for an inbox file (FC4). Testing adds the two-name Markdown exclusion over a pending
+  old inbox (FC5). The Performance entry states the repeat while arrivals are pending, the reuse of one capture, and the
+  timing coverage that does and does not apply (FC6).
+- **Trend:** converging. § 6's behavior narration drew only minor findings in round 5, pass 2 and this round; the
+  retired-path definition drew a major in pass 2 and here.
+- **Owner decisions:** all six fixes and fix-check round 2.
+- **Kept files:** `spec-fixcheck-loop2-pass2-r1-prompt.md`, `spec-fixcheck-loop2-pass2-r1.md` (and the evaluator's own
+  copy, `spec-fixcheck-loop2-pass2-r1-probe.yaml`, with `spec-fixcheck-loop2-pass2-r1-probes.mjs`),
+  `spec-loop2-pass2-r1-folded.md`.
