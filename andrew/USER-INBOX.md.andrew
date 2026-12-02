@@ -3477,6 +3477,24 @@
 - _Captured during:_ `archive-slug-fence`'s review, Sol fix check after Astra pass 2, finding F4 (Owner, 3:01 pm CT
   2026-12-02, "Fix F3, defer F1/F2/F4").
 
+### `[ ]` **Decide whether a performed record-only review response is replaceable on the ref store**
+- _Shapes:_ `whether a performed record-only response should be replaceable; if not, a typed refusal with a remedy.`
+- _Created:_ `2026-12-02`
+- _Id:_ `c66eb008`
+
+- _Observation:_ `publishNativeReviewSuccessor` (`scripts/review-gate/runtime/native-review-successor.ts`) refuses a
+  successor disposition whose predecessor has a performed response with a thrown error surfaced as
+  `unexpected-failure` ("The predecessor already has a performed response; replay that response or obtain a new
+  review result."). The in-repo store admitted the successor and kept the performance. No test asserts the refusal.
+
+  The case "retains record-only response performance across a local disposition successor"
+  (`integration/review-fan-out-lifecycle.test.ts`) selects the in-repo store until this lands, so land it before
+  `cutover-in-repo-removal` removes that arm, or that unit moves the case.
+
+- _Captured during:_ moving a review suite onto the ref store in `cutover-flip` (Owner, 2026-11-27 11:54 am CT:
+  capture, no change before the window); routed by `project-manager.ARC` from
+  `~/dev/agents/arc-framework/runs/cutover-flip/captures-for-pm.md` entry 37.
+
 ## Work Unit
 
 ### `[ ]` **Start the right-sizing design from what verification through integration must keep**
