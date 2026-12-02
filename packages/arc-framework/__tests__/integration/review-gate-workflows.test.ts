@@ -10,8 +10,10 @@ import { RespondVerifiedFixSchema } from "../../src/scripts/review-gate/runtime/
 import { indexOfSoftWrappedProse, softWrappedPattern, softWrappedProse } from "../helpers/soft-wrapped-prose.js";
 
 const root = resolve(import.meta.dirname, "../../../..");
-const read = async (name: string): Promise<string> => readFile(resolve(root, ".github/workflows", name), "utf8");
-const readRepositoryFile = async (path: string): Promise<string> => readFile(resolve(root, path), "utf8");
+/** Read a file with the LF line endings the repository stores; a Windows checkout may convert them to CRLF. */
+const readText = async (path: string): Promise<string> => (await readFile(path, "utf8")).replaceAll("\r\n", "\n");
+const read = async (name: string): Promise<string> => readText(resolve(root, ".github/workflows", name));
+const readRepositoryFile = async (path: string): Promise<string> => readText(resolve(root, path));
 
 function jobValue(workflow: string, name: string): Record<string, unknown> {
   const parsed = load(workflow) as { jobs?: Record<string, unknown> };
