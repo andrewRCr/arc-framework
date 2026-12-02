@@ -145,13 +145,10 @@ reaches and every reference to it.
   outside dormant code names it, and `runResume` with its tests works without `runPark`.
 
     - `[ ]` **3.1.a Seed `runResume`'s tests without `runPark`**
-        - `integration/park-resume-roundtrip.test.ts`'s `parkAndShip`, which parks through `runPark`, becomes a test
-          helper that writes what `runPark` left in a repository: the work unit's worktree torn down, its branch kept,
-          and the pointer meta committed as `parkAndShip` commits it, written by the helper since `composePointerRecord`
-          goes too. The roundtrip's resume cases keep their assertions, and task 3.1.b's E2E case seeds its parked state
-          through the same helper.
-        - The `runResume` cases in `unit/work-unit/verbs/park-resume.test.ts` already seed a parked state directly
-          (`PARKED`) and stay as they are.
+        - `seedParkedWorkUnit` (`helpers/parked-work-unit.ts`) removes the work unit's worktree, keeps its branch, and
+          commits the pointer meta, byte-identical to `composePointerRecord`'s, with the rendered ROADMAP, as
+          `parkAndShip` committed them; the roundtrip's resume cases seed through it and keep their assertions, and the
+          `runResume` unit cases are unchanged. Commit `63d415ff79`.
 
     - `[ ]` **3.1.b Remove the verb, the code only it reaches, and its references and tests**
         - The registration (`cli.ts`); `handlePark` with its helpers, `ParkCommandInputSchema`, and its registration
