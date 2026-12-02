@@ -596,12 +596,12 @@ table settles which record replaces which clause; the notes' § Closing read add
         - ADR-035's amendment and the notes' fetch entry say that opening or linking an Errand pulls, citing
           `prepareHandlerErrandAdoption`.
 
-### `[ ]` **4.R6 The edited inbox entry in the ADR records — § 3, § 4**
+### `[x]` **4.R6 The edited inbox entry in the ADR records — § 3, § 4**
 
 - _Goal:_ ADR-021, ADR-042 and the notes' record of an inbox start say that an inbox entry stays in its inbox only when
   edited after the start reads it (A18).
 
-    - `[ ]` **4.R6.a The edited entry**
+    - `[x]` **4.R6.a The edited entry**
         - ADR-021's amendment, ADR-042's third decision, and the notes' record of an inbox start keep an entry edited
           after the start reads it.
 
