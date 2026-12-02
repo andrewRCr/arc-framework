@@ -3423,6 +3423,20 @@
 
 - _Captured during:_ the session-start-corrections Errand's advisory complete pass (2026-12-01, F2).
 
+### `[ ]` **Show a manual husk's moved HEAD before offering its removal**
+- _Created:_ `2026-12-02`
+- _Id:_ `2f79d90a`
+
+- _Observation:_ For an Errand husk or a linked branch husk, `worktreeDisposition` in `commands/agenda/cleanup.ts`
+  returns before the sweep's `head-moved` reason is shown, so the manual cleanup guidance can lead to
+  `git worktree remove` on a husk whose detached HEAD holds commits no ref reaches. The guidance now asks for
+  `git log HEAD --not --branches --remotes`, but the report itself still hides that the HEAD moved.
+
+- _Approach:_ Surface `head-moved` on a manual husk's report line and withhold the removal step until those commits are
+  kept or dismissed; test a clean husk with a unique detached commit.
+
+- _Captured during:_ the session-start-corrections Errand's advisory complete pass (2026-12-01, F1).
+
 ## Work Unit
 
 ### `[ ]` **Start the right-sizing design from what verification through integration must keep**
