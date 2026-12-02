@@ -12,10 +12,10 @@
 - **Task List:** `tasks-cutover-documentation.md`
 - **Review Rubric:** [none]
 
-- **Current Workflow:** `process-task-loop`
+- **Current Workflow:** `prepare-work-unit`
 - **Blockers:** `cutover-flip`'s window, until it closes; the task list review's round 3 dispositions await approval
 
-- **Next Action:** Task 1.1.a — Confirm the prerequisites
+- **Next Action:** Run or resume the typed pre-publication review procedure.
 
 - **Commit at Handoff:** `94d471c071`
 
