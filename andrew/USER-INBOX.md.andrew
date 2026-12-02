@@ -3364,22 +3364,6 @@
 
 - _Captured during:_ the decomposition-corrections Errand's third local fix check (finding local-4-F1, deferred).
 
-### `[ ]` **Keep Errand queue conflicts unless a repair names them**
-- _Created:_ `2026-12-02`
-- _Id:_ `bd4b7267`
-
-- _Observation:_ `arc errand queue set` passes every conflict stored on the queue record as `resolves`, so an ordinary
-  append or reorder settles another session's disputed order as a side effect. The listing does not show conflicts,
-  and the queue's version covers its content but not its conflicts, so a guarded set with a current `expectedVersion`
-  still resolves conflicts its caller never saw.
-
-- _Approach:_ Preserve unresolved conflicts on an ordinary set, surface them in the listing, and settle a conflict only
-  when the request names it as a repair.
-
-- _Files:_ `src/lib/inbox/queue.ts` (`setErrandQueue`), `src/lib/inbox/queue-storage.ts`.
-
-- _Captured during:_ the inbox-drain-corrections Errand's local review (finding local-1-F2, deferred as pre-existing).
-
 ### `[ ]` **Make an inbox entry edit conflict with a concurrent removal**
 - _Created:_ `2026-12-02`
 - _Id:_ `03f47f2f`
