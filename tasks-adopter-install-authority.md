@@ -605,10 +605,10 @@ changed so it plans, behaves the same.
       spec § 9 remedy (spec § 2.3).
     - A held Scaffolded file is not a merge, so `resolveMissingBaselines` never reaches it; a held Configurable file
       goes through baseline recovery and the merge unchanged, with the same outcomes as a Configurable file no claim
-      raised, a `manifest.baseline-missing` refusal among them. A takeover is a merge
-      with its baseline, so the write preflight (`refuseUnsafePlanWrites`) refuses an uncommitted change `git status`
-      reports to its copy, as it does for every merge: in `runUpdate` after its first plan, and in `runReconfigure`
-      before its removal prompt and again after it.
+      raised, a `manifest.baseline-missing` refusal among them. A takeover is a merge with its baseline, so the write
+      preflight (`refuseUnsafePlanWrites`) refuses an uncommitted change `git status` reports to its copy, as it does
+      for every merge: in `runUpdate` after its first plan, and in `runReconfigure` before its removal prompt and again
+      after it.
     - The reports name each held file with its recorded and claimed classes and the Task 5.1 condition that held it —
       its copy differs from the recorded hash, its copy is missing, or its entry has no hash — and state the standing
       rule: an update takes a held file over once its copy matches its recorded hash, and otherwise taking it over needs
