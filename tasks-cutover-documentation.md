@@ -376,6 +376,7 @@ _Design decisions:_ The rules every rewrite follows are in `notes-cutover-docume
         - The work-organization strategy gives an item an owner once assigned and keeps an entry edited during an
           Errand's start in its inbox, and the planning-module strategy says the same of the start, in both copies.
         - _Amended in:_ 3.R5 (A12)
+        - _Amended in:_ 3.R7 (A18)
 
     - `[x]` **3.R4.c The base-branch comment**
         - Both copies of `arc-config.yml` say that promoting an Errand branches from the Errand's tip.
@@ -406,6 +407,15 @@ _Design decisions:_ The rules every rewrite follows are in `notes-cutover-docume
 
     - `[x]` **3.R6.b The Errand queue**
         - In both copies, work-organization § Entry path keeps a reference re-ranked after a start reads the queue.
+
+### `[ ]` **3.R7 The edited inbox entry in the shipped strategies — § 1, § 2**
+
+- _Goal:_ The work-organization and planning-module strategies say that an inbox entry stays in its inbox only when
+  edited after an Errand's start reads it (A18).
+
+    - `[ ]` **3.R7.a The edited entry**
+        - In both copies, work-organization § Entry path and the planning-module strategy keep an entry edited after the
+          start reads it.
 
 ## **Phase 4:** The ADR records
 
@@ -552,6 +562,7 @@ table settles which record replaces which clause; the notes' § Closing read add
           notes' record of an inbox start names the surviving edit.
         - _Amended in:_ 4.R4 (A13)
         - _Amended in:_ 4.R5 (A16)
+        - _Amended in:_ 4.R6 (A18)
 
     - `[x]` **4.R3.c ADR-022**
         - The amendment cites the file at `67904787ca`, whose Principle 1 kept Git-tracked assumptions out of workflow
@@ -584,6 +595,15 @@ table settles which record replaces which clause; the notes' § Closing read add
     - `[x]` **4.R5.b The pull on Errand open and link**
         - ADR-035's amendment and the notes' fetch entry say that opening or linking an Errand pulls, citing
           `prepareHandlerErrandAdoption`.
+
+### `[ ]` **4.R6 The edited inbox entry in the ADR records — § 3, § 4**
+
+- _Goal:_ ADR-021, ADR-042 and the notes' record of an inbox start say that an inbox entry stays in its inbox only when
+  edited after the start reads it (A18).
+
+    - `[ ]` **4.R6.a The edited entry**
+        - ADR-021's amendment, ADR-042's third decision, and the notes' record of an inbox start keep an entry edited
+          after the start reads it.
 
 ## **Phase 5:** The project's own strategies, the citations, and the saves at landing
 
@@ -772,6 +792,8 @@ text points at exists, and both totals match the recipe.
     - _Amended in:_ 3.R6 (A15)
     - _Amended in:_ 4.R5 (A16)
     - _Amended in:_ 5.R6 (A17)
+    - _Amended in:_ 3.R7 (A18)
+    - _Amended in:_ 4.R6 (A18)
 
 - _Outcome:_ Both parts of the inventory, run by three readers at `7bbf48f627`, left nine findings that held, corrected
   in task 3.R (A1) and re-checked at `8ad206cecf`, and eleven explained by the recorded reasons. All 56 ADR rows hold
