@@ -792,11 +792,11 @@ text points at exists, and both totals match the recipe.
           skip or any other diagnostic stops for the Owner.
         - _Amended in:_ 5.R8 (A20)
 
-### `[ ]` **5.R8 The landing search the fifth fix check found — § 7, § 8**
+### `[x]` **5.R8 The landing search the fifth fix check found — § 7, § 8**
 
 - _Goal:_ The landing search requires of the last `arc sync` before it what A19 requires of the status run (A20).
 
-    - `[ ]` **5.R8.a The landing search**
+    - `[x]` **5.R8.a The landing search**
         - The third condition covers the last `arc sync` run's error output as well as the status run's, since that
           sync's restoration, not the re-projection each command ends with, lays again a record file missing from the
           checkout; a sync skipped for a held lock is repeated with its checks, then the status run, once the holder has
