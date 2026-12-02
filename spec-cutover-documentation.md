@@ -491,3 +491,5 @@ None. What the landed head changes is settled by § 9, and a marked sentence tha
   status run. _Supersedes:_ none. _Trigger:_ 6.1 terminal. _Work:_ 5.R8. _Revalidated:_ pending → 6.1.
 - **A21** — 2026-12-02 — task: A18's exception holds for the full-protection move; a partial start leaves the entry in
   its inbox until close. _Supersedes:_ none. _Trigger:_ 6.1 terminal. _Work:_ none. _Revalidated:_ pending → 6.1.
+- **A22** — 2026-12-02 — task: a record file altered outside ARC in a way no command reports stays a residual of the
+  landing search. _Supersedes:_ none. _Trigger:_ 6.1 terminal. _Work:_ none. _Revalidated:_ pending → 6.1.
