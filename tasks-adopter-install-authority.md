@@ -96,11 +96,14 @@ through the shared evaluator.
           directory carries the `arc-` prefix, read with no configuration; unprefixed names belong to project skills
           (the skills README), so generation and removal never reach one.
         - The runtime listing walks the package's `arc/` directory (`getArcTemplatePath`, `lib/paths.ts`) into sorted
-          POSIX paths of files only.
+          POSIX paths of files only, and fails on a directory it cannot list or an entry it cannot examine, naming the path,
+          rather than returning part of the tree, since update plans a missing file's removal; `listArcFiles`
+          (`lib/fs.ts`) skips both and leaves out `system/.internal/`, so it is not the walk.
         - Build `test-first` (one behavior at a time):
             - the claimed skill set lists every matched skill source by name
             - a claimed skill source without the `arc-` prefix is left out of the claimed skill set
             - the listing returns files only, sorted, with POSIX separators
+            - a directory the walk cannot list, and an entry it cannot examine, each fail the listing, naming the path
 
 ## **Phase 2:** One install authority
 
@@ -198,6 +201,9 @@ shipped text that matches them.
             - a fresh install writes exactly the resolved set with resolved classes
             - an ambiguous package file refuses `arc init` and `arc update` with the file named
             - a new file under a glob-claimed directory installs with no table edit
+            - `arc update` over a package directory the walk cannot list refuses with the path and the spec § 9
+              remedy, leaves the installed files and the manifest unchanged, and completes once the directory is
+              readable
 
     - `[ ]` **2.4.c Markdown authority from resolution**
         - `createMarkdownAuthority` and `loadMarkdownAuthorityContext` (`lib/markdown/authority.ts`) select sources
@@ -216,7 +222,8 @@ shipped text that matches them.
           under `__tests__/`, from `unit/template/recipe.test.ts` to the harness-hook integrations; find them by the
           retired names.
         - In `framework-sync.test.ts`, the recipe-membership assertions in the per-file shipping tests retire, as do the
-          assertions pinning `strategy-package-project-sync.md` § File Inventory's counts, which the new claims change;
+          assertions pinning `strategy-package-project-sync.md` § File Inventory — its counts, which the new claims
+          change, and the `assess-evidence-applicability.md` row, which Task 3.4 removes with the list;
           their pristine-content and trigger-row assertions stay, and the alignment test resolves through the table.
         - Tests that pin mode-dependent membership by behavior rather than by a retired name change with it:
           `init.test.ts` "excludes arc-in-git files when pm.mode=none" and `__tests__/e2e/reconfigure.e2e.test.ts`,
@@ -370,9 +377,9 @@ and costs about one configuration's audit as a cold process.
       `config_key`; take the cross product. Answers outside it are fixed: `tools`, and a fixed `project_name`, a sample
       holding `(` and no space that `arc init` accepts as a project name, under which Task 4.4 refuses the
       name-dependent links spec § 5.1 and § 5.3 list; Markdown syntax a project writes into its own name, and the
-      constructions spec § 5.1 names as outside the check, stay outside the guarantee. A second accepted sample, whose
-      heading slug differs from the first's, renders each output carrying a token a second time for Task 4.4's anchor
-      rule.
+      placements where spec § 5.1 says a name can change how the surrounding Markdown parses, stay outside the
+      guarantee. A second accepted sample, whose heading slug differs from the first's, renders each output carrying a
+      token a second time for Task 4.4's anchor rule.
     - The CLI never reads the table's prompts, so a parity test holds them to the answers it accepts. It enumerates
       every `ProjectManagementModeSchema.options` value (`commands/init-input.ts`) with each `teamMode` value through
       `buildConfigMap`; the table's `select` and `confirm` prompts name exactly the keys it sets other than `tools`, and
@@ -420,10 +427,10 @@ and costs about one configuration's audit as a cold process.
       folding depends on its locale (a Turkish locale does not pair `I` with `i`) while identical text matches in every
       locale. A label holding a code span is refused too: `sanitize` masks every code span to one placeholder, so two
       different code-span labels match in the hook while the parser leaves the reference as text.
-    - Undefined references: parse each audited output again with a placeholder definition appended, after a blank
-      line, for every definition label its package source carries and the output lacks; a link or image reference
-      resolved only through a placeholder is refused as undefined. The hook's line patterns miss link text that wraps a
-      line, and the parser shows a collapsed or shortcut reference as text once its definition is gone.
+    - Undefined references: parse each audited output again with a placeholder definition appended, after a blank line,
+      for every definition label its package source carries and the output lacks; a link or image reference resolved
+      only through a placeholder is refused as undefined. The hook's line patterns miss link text that wraps a line, and
+      the parser shows a collapsed or shortcut reference as text once its definition is gone.
     - Each placeholder must parse back as a definition node, identified by its position after the output's end; one
       that does not shows the output ends inside a block the rendering left open, and that output is refused with the
       spec § 9 remedy.
@@ -572,7 +579,7 @@ changed so it plans, behaves the same.
         - a held Configurable merge records Configurable and refreshes `pristine_hash`; a conflicted one keeps the old
           entry
         - a held Configurable merge whose result is the new render records a hash the next plan matches, and that plan
-          takes the file over
+          takes the file over, including one whose entry had no hash
         - an unedited file raised to Configurable ends with the new bytes, a matching `pristine_hash`, and the new
           render in the pristine store
         - an unedited file raised to Framework is overwritten with a matching `pristine_hash`
@@ -588,9 +595,9 @@ changed so it plans, behaves the same.
       calls (`update.ts` and `reconfigure.ts` plan once, recover baselines, and plan again), so the write preflight
       checks the plan that is applied. With both commands passing them, the copies input to `buildChangePlan` becomes
       required.
-    - A held Scaffolded file is not a merge, so `resolveMissingBaselines` does not refuse it; a held Configurable file
-      whose baseline is missing meets baseline recovery as any Configurable merge does, and the update refuses it
-      (`manifest.baseline-missing`) unless the person keeps it local. A takeover is a merge
+    - A held Scaffolded file is not a merge, so `resolveMissingBaselines` never reaches it; a held Configurable file
+      goes through baseline recovery and the merge unchanged, with the same outcomes as a Configurable file no claim
+      raised, a `manifest.baseline-missing` refusal among them. A takeover is a merge
       with its baseline, so the write preflight (`refuseUnsafePlanWrites`) refuses an uncommitted change `git status`
       reports to its copy, as it does for every merge: in `runUpdate` after its first plan, and in `runReconfigure`
       before its removal prompt and again after it.
@@ -618,8 +625,8 @@ changed so it plans, behaves the same.
           update is committed, taken over by the next
         - each held file is reported with the condition that held it: an edited copy, a missing copy, and an entry
           with no hash
-        - a held Configurable file whose baseline is missing makes `arc update` refuse with `manifest.baseline-missing`
-          and no hold report
+        - a held Configurable file with no pristine store, whose copy, last installed render, and new render all
+          differ, makes `arc update` refuse with `manifest.baseline-missing` and no hold report
 
 ### `[ ]` **5.4 Hold and take over through real updates** — validate exit criterion at segment scope
 
