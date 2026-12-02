@@ -39,6 +39,7 @@ import { PROJECTION_INDEX_FORMAT, type ProjectionIndex, type RefusedMark } from 
 import type { StateVersion } from "../identity.js";
 import { ensureProjectionScratch } from "./scratch-folder.js";
 import { reportUnknownArchivedFiles } from "./archive-report.js";
+import { reportRebuildMarks } from "./rebuild-notice.js";
 import type { TakeInPort } from "./take-in-port.js";
 
 /** Inputs observed by the lease-owning caller. */
@@ -146,17 +147,6 @@ export async function materializeProjectionRoot(input: ProjectionMaterialization
   await refreshMaterializationLinks(root, selection.links);
   root.ready = true;
   return { kind: "materialized", index };
-}
-
-/** Name the changed marks a rebuild with no usable index left for the next save, and when to clear them. */
-function reportRebuildMarks(root: ProjectionMaterializationInput["root"], index: ProjectionIndex): void {
-  const marked = Object.values(index.entries).filter(entry => entry.kind === "record" && entry.changed && !entry.withheld).length;
-  if (marked === 0) return;
-  root.context.report?.({ path: root.checkout, copy: null, mark: {
-    reason: `The projection index was rebuilt with none usable, so ${marked} ${marked === 1 ? "file is" : "files are"} marked `
-      + "changed until the next arc save: a rebuild cannot tell which files this checkout changed since then.",
-    remedy: { text: "Run arc save before the next increment check, so its Markdown checks select only later edits. Edits "
-      + "made since the last save leave that selection too; lint any of them by path." } } });
 }
 
 function materializationTimings(input: ProjectionMaterializationInput, index: ProjectionIndex, startedAt: number): ProjectionIndex {

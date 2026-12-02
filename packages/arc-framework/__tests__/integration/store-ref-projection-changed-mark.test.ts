@@ -160,6 +160,18 @@ it("clears the mark through registered save after the file's edit lands", async 
   expect(await changed(projected.location, path)).toBe(false);
 });
 
+it("leaves the rebuild notice out of arc save, which clears a rebuild's marks itself", async () => {
+  const { f, projected } = await createAdoptionFixture({ placement: { kind: "active" }, ownLayout: "nested" });
+  const path = Object.keys(projected.index.entries)[0];
+  if (path === undefined) throw new Error("No projected metadata");
+  await unlink(join(projected.location.stateDir, "index"));
+  let errors = "";
+  const stderr = vi.spyOn(process.stderr, "write").mockImplementation(chunk => { errors += String(chunk); return true; });
+  try { expect(await save(f.store, f.root)).toMatchObject({ status: "ok" }); } finally { stderr.mockRestore(); }
+  expect(errors).not.toContain("rebuilt with none usable");
+  expect(await changed(projected.location, path)).toBe(false);
+});
+
 it("keeps marks when save's clearing lock is held and clears them on the same command's retry", async () => {
   const { f, projected } = await createAdoptionFixture({ placement: { kind: "active" }, ownLayout: "nested" });
   const path = Object.keys(projected.index.entries)[0];

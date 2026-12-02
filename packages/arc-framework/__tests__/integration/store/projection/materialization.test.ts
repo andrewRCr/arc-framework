@@ -363,6 +363,9 @@ it("holds files a no-index rebuild cannot place and settles them after a read-on
   }
   expect(parseStampedFile(await readFile(join(target.checkout, HELD.arriving), "utf8")).content).toBe(personal.content);
   expect(await startProjection({ checkout: target.checkout, store: target.h.store })).toMatchObject({ kind: "ready" });
+  // The settled files take the rebuild's changed mark at this start, so this start reports them.
+  expect(projectionProcessState().diagnostics.map(each => each.mark.reason)).toContainEqual(
+    expect.stringMatching(/^The projection index was rebuilt with none usable, so 2 Markdown files are marked changed/u));
   const settled = await settledIndex(target);
   expect(settled.state).toBe(version);
   expect(settled.entries[HELD.notes]).toMatchObject({ kind: "record", withheld: false });
@@ -785,10 +788,9 @@ it("selects every editable rebuilt Markdown file as changed until save accepts i
   const target = await fixture();
   await materialize(target);
   await rm(join(target.location.stateDir, "index"));
-  const reported = projectionProcessState().diagnostics.length;
   await startProjection({ checkout: target.checkout, store: target.h.store });
-  expect(projectionProcessState().diagnostics.slice(reported)).toContainEqual({ path: target.checkout, copy: null, mark: {
-    reason: expect.stringMatching(/^The projection index was rebuilt with none usable, so \d+ files are marked changed until the next arc save/u),
+  expect(projectionProcessState().diagnostics).toContainEqual({ path: target.checkout, copy: null, mark: {
+    reason: expect.stringMatching(/^The projection index was rebuilt with none usable, so 2 Markdown files are marked changed until the next arc save:/u),
     remedy: { text: expect.stringContaining("Run arc save before the next increment check") } } });
   const selected = await projectionSelectionResult(target.h.store, target.checkout, { changed: true });
   expect(selected).toEqual({ status: "ok", result: { paths: [".arc/active/current/meta-work-item-one.md", ".arc/active/current/notes-work-item-one.md"] } });

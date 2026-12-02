@@ -166,7 +166,7 @@ it("corrects owned and shared archive records across native worktrees, then repa
   expect(refusal).toMatchObject({ kind: "unobservable", detail: expect.stringContaining("arc sync") });
   // Repairing the damaged partition rebuilds the index, which marks the checkout's files until its next save.
   await command(correction, ["sync"], [
-    /^projection: .+: The projection index was rebuilt with none usable, so \d+ files are marked changed until the next arc save:/u,
+    /^projection: .+: The projection index was rebuilt with none usable, so 1 Markdown file is marked changed until the next arc save:/u,
     /^ {2}Run arc save before the next increment check/u,
   ]);
   expect((await index(correction)).index.entries[meta]).not.toHaveProperty("opened");

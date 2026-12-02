@@ -50,7 +50,8 @@ export async function startProjection(command: ProjectionCommandInput): Promise<
   // Synchronous, so the command's state exists before a concurrent reader can look for it.
   const input = { ...command, checkout: canonicalCheckoutSync(command.checkout) };
   const state = beginProjectionCommand();
-  state.command = { store: input.store, checkout: input.checkout, ...(input.mint === undefined ? {} : { mint: input.mint }) };
+  state.command = { store: input.store, checkout: input.checkout, ...(input.mint === undefined ? {} : { mint: input.mint }),
+    ...(input.mode === undefined ? {} : { mode: input.mode }) };
   // The store keys its capability by the root it was built over, the caller's spelling.
   recordEngineStoreCapability(command.checkout, input.store.capabilities.stateOffBranch);
   const skip = switchedOffSkip(input);
