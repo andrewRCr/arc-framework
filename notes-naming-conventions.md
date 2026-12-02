@@ -312,3 +312,24 @@ with `assess-design-proportionality`, `design-audit` and `source-grounding` at `
 - **Kept files:** `spec-fixcheck-loop2-pass2-r1-prompt.md`, `spec-fixcheck-loop2-pass2-r1.md` (and the evaluator's own
   copy, `spec-fixcheck-loop2-pass2-r1-probe.yaml`, with `spec-fixcheck-loop2-pass2-r1-probes.mjs`),
   `spec-loop2-pass2-r1-folded.md`.
+
+### Fresh loop, pass 2, fix-check round 2 — 2026-12-02
+
+- **Evaluator:** headless Codex `gpt-6.2-sol` at `xhigh`, fresh context on a disposable clone at `8e7757afc8`, over
+  round 1's six fixes.
+- **Result:** 0 major and 4 minor after source verification; the reviewer graded all four major. Each needs a rare or
+  hand-made state or concerns cost wording, and none loses an edit.
+- **Findings and fixes:** R2-1, round 1's mark fix reached only the command's report, while `arc status`, `arc edit`
+  and the removal refusal read the entry's recorded mark; the new build now records the retired-path mark in place of
+  the older build's, and the test checks `arc status` too. R2-2, after the owner replaces a link at an old path with a
+  regular file, the next change to that inbox record retires it (`removeRelocatedEntries`), and until then an edit
+  there takes the retired-path refusal. R2-3, the build-switch steps and rollout also settle an aside copy that only a
+  command's report names. R2-4, the Performance entry adds one capture where preparation ends before submission, and
+  the timing notices fire only when a median crosses its bound.
+- **Trend:** converging; major-or-worse per look in pass 2's rounds ran 2, 1, 0. On the reviewer's grades, § 6's
+  narration of rare projection states would have drawn majors in three looks, the sustained non-convergence stop; on
+  the primary's it does not. This was disclosed with the dispositions.
+- **Owner decisions:** all four fixes, no round 3, then Gate 1.
+- **Kept files:** `spec-fixcheck-loop2-pass2-r2-prompt.md`, `spec-fixcheck-loop2-pass2-r2.md` (and the evaluator's
+  own notes, `spec-fixcheck-loop2-pass2-r2-probe.md`, with `spec-fixcheck-loop2-pass2-r2-probes.mjs`),
+  `spec-loop2-pass2-r2-folded.md`.
