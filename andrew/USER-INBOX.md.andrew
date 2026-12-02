@@ -2869,22 +2869,6 @@
 - _Captured during:_ `adopter-install-authority` task-list review, whose closure check refuses such labels to agree
   with the hook as it stands.
 
-### `[ ]` **Correct the planning-module strategy's account of what arc-in-git installs**
-- _Created:_ `2026-12-01`
-- _Id:_ `e26cdc32`
-
-- _Observation:_ `strategy-planning-module.md`'s "Layer" paragraph says everything it describes installs only when
-  `pm.mode: arc-in-git` is active, and its "What It Installs" table lists `USER-INBOX.md` among those artifacts, yet
-  `runPostInitSetup` (`lib/setup.ts`) seeds `USER-INBOX.md` for every identity in every mode. Once the strategy installs
-  in every configuration, every project reads that claim.
-
-- _Approach:_ describe what the mode adds separately from what every install creates, and check the rest of the table
-  against where each artifact now lives.
-
-- _Files:_ `packages/arc-framework/arc/reference/strategies/arc/strategy-planning-module.md` and its `.arc/` copy.
-
-- _Captured during:_ `adopter-install-authority` task-list review.
-
 ### `[ ]` **Scope the increment's Markdown checks under `--changed` to the change's own records**
 - _Created:_ `2026-12-01`
 - _Id:_ `9ef41e47`
