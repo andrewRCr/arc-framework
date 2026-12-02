@@ -230,6 +230,13 @@ or this reread, then save:
 arc save
 ```
 
+If `arc save` refuses, apply its reported remedy and continue once the edits are saved. After a successful save, inspect
+`arc status --json`. Before the `Class` write, require a ready projection with no `files` or `copies` entries for the
+draft or any other record edited here and no unresolved ARC conflict blocks in those files. Report outstanding
+conditions, finish pending edits, and apply any reported remedies. Recover the intended edits from each aside copy
+before removing it. Resolve conflict blocks in place and remove their markers and any resolve-by-hand line. Then repeat
+the check, save, and status check.
+
 Persist the resolved `Class` with `arc set-class <Class> <slug>`. The `Class` decision is live from the entry read —
 it drove this stage's depth immediately — but its write lands here, at the capture.
 

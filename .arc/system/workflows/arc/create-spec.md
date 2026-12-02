@@ -81,13 +81,19 @@ route-discovered-work:
   host: this work unit
 ```
 
-Show each outcome and its `_Shapes:_`, any Owner-decided pair, and the coupled target's horizon advisory at the
-Owner's pass. On confirmation, execute through the binding and leave the dispositions table; no entry stays held at
-this ready-making pass. Remove each routed capture with `arc user inbox-remove --id <id> --expected-version <version>`,
-taking both from its listed row, or rewrite it in place when its outcome is itself a capture. Re-run both listings,
-and continue only once the personal listing reports `clear` and the inbound list's pending count is zero. Then assess
-formalization-readiness via the [assess-draft-readiness][assess-draft-readiness] method; on **not-ready**, surface the
-returned gaps and resolve them inline (or return to drafting) before investing in spec writing.
+Show each outcome and its `_Shapes:_`, any Owner-decided pair, and the coupled target's horizon advisory at the Owner's
+pass. On confirmation, execute through the binding and leave the dispositions table; no entry stays held at this
+ready-making pass. Run `arc check increment` and `arc save` before removing any capture whose disposition edited a
+record here. If `arc save` refuses, apply its reported remedy and continue once the disposition and its edits are saved.
+After a successful save, inspect `arc status --json`. Require a ready projection with no `files` or `copies` entries for
+the records those dispositions edited and no unresolved ARC conflict blocks in them. Report outstanding conditions,
+finish pending edits, and apply any reported remedies. Recover the intended edits from each aside copy before removing
+it. Resolve conflict blocks in place and remove their markers and any resolve-by-hand line. Then repeat the check, save,
+and status check. Only then remove each routed capture with `arc user inbox-remove`, taking its `--id` and
+`--expected-version` from its listed row, or rewrite it in place when its outcome is itself a capture. Re-run both
+listings, and continue only once the personal listing reports `clear` and the inbound list's pending count is zero. Then
+assess formalization-readiness via the [assess-draft-readiness][assess-draft-readiness] method; on **not-ready**,
+surface the returned gaps and resolve them inline (or return to drafting) before investing in spec writing.
 
 The resolved form is this stage's default — re-selectable, never below the derivation floor; it selects the
 discovery pass below and the template at Write and save. The `**Class:**` decision is live from this read but

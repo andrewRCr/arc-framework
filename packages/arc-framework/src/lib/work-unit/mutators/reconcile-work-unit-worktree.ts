@@ -356,6 +356,8 @@ export interface ProvisionSpawnedWorktreeOp {
   now?: number;
   /** A store-backed spawn's claim, established before setup and retained unchanged. */
   markerGeneration?: Buffer;
+  /** Leave the projection to the caller, which lays it once the marker carries the owner's UID. */
+  deferMaterialization?: boolean;
 }
 
 /**
@@ -384,7 +386,7 @@ export async function provisionSpawnedWorktree(
     spawningIdentity: op.spawningIdentity,
     now: op.now,
   });
-  await materializeSpawnedProjection(op.worktreePath);
+  if (op.deferMaterialization !== true) await materializeSpawnedProjection(op.worktreePath);
   return setup.postCreateNotice ?? null;
 }
 
@@ -513,7 +515,10 @@ async function reconcileWorkUnitWorktreeUnlocked(
     try {
       if (offBranch) markerGeneration = await claimSpawnedWorktree(worktreePath, op);
       if (spawnCoordinate !== undefined) await requireSpawnedCheckoutCoordinate(ctx.exec, worktreePath, spawnCoordinate);
-      const postCreateNotice = await provisionSpawnedWorktree(ctx, { ...op, worktreePath, markerGeneration });
+      // A creation claim has no owner UID until creation stamps one, so its command lays the projection after that;
+      // laid here, it would be laid again in full under the stamped claim.
+      const postCreateNotice = await provisionSpawnedWorktree(ctx, { ...op, worktreePath, markerGeneration,
+        deferMaterialization: op.holder?.kind === "creation" });
       return {
         mutation: "spawn",
         worktreePath,

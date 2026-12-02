@@ -264,9 +264,6 @@ On the **spec-depth and design arms** the capture — log row, revision tasks, b
 and the `Class` ratchet where the depth read requires one — lands **before corrective work begins**, saved at the stop
 where the Owner authorized it, so the point-in-time design is recoverable from the records' history.
 
-Write the `Class` ratchet with `arc finalize amend-design --class <Class>` rather than editing the meta by hand:
-the capture is a planning ceremony and that verb performs the write with no lifecycle guard.
-
 Run [planning-review's post-settle reread][planning-reread] as the final review before the capture save, or the
 task or review-fix increment's save, on every arm.
 
@@ -275,6 +272,16 @@ Run `arc check increment` over the amendment's authored text before the capture 
 ```bash
 arc save
 ```
+
+If `arc save` refuses, apply its reported remedy and continue once the capture is saved. After a successful save,
+inspect `arc status --json`. Before the `Class` ratchet and before corrective work begins, require a ready projection
+with no `files` or `copies` entries for the design record, task list, or notes the capture edited and no unresolved ARC
+conflict blocks in those files. Report outstanding conditions, finish pending edits, and apply any reported remedies.
+Recover the intended edits from each aside copy before removing it. Resolve conflict blocks in place and remove their
+markers and any resolve-by-hand line. Then repeat the check, save, and status check.
+
+Once the check passes, write the `Class` ratchet with `arc finalize amend-design --class <Class>` rather than editing
+the meta by hand: the capture is a planning ceremony and that verb performs the write with no lifecycle guard.
 
 On the **task arm** nothing in the record's body changes — the row is the one write, and a record rather than
 pre-commitment text — so the row and the revision tasks ride the increment's save and reach the ordinary completion

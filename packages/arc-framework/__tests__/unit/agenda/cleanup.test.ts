@@ -17,6 +17,9 @@ import { compileCleanupOrientation } from "../../../src/commands/agenda/cleanup.
 import { orderOrientationSurfaces } from "../../../src/commands/agenda/orientation.js";
 import { type AgendaStep } from "../../../src/commands/agenda/schema.js";
 import type { WorktreeMarkerReadResult } from "../../../src/lib/git/worktree-marker.js";
+import type { Store } from "../../../src/lib/store/contract.js";
+
+const refStore = { capabilities: { stateOffBranch: true } } as Store;
 
 async function huskInput(kind: "current" | "manual-only", primary = true) {
   const original = workUnitRow(false, true);
@@ -66,14 +69,17 @@ describe("agenda current husk cleanup", () => {
   });
 });
 
-async function sweepInput(overrides: Partial<StaleWorktreeSweepResult>, linked = false, orphans: OrphanBranchReport[] = []) {
+async function sweepInput(overrides: Partial<StaleWorktreeSweepResult>, linked = false, orphans: OrphanBranchReport[] = [],
+  extra: { orphanWarnings?: string[]; storeBacked?: boolean } = {}) {
   const sweep = StaleWorktreeSweepResultSchema.parse({ remoteEvidence: "exact", missingFolders: [], worktrees: [],
     renameMoves: [], retirements: [], warnings: [], ...overrides });
   const original = workUnitRow();
   const row = { ...original, checkout: { ...original.checkout, primary: !linked, path: linked ? "/repo/work" : "/repo" } };
-  return createAgendaFixtureInput(await sessionInitFixture({ derivedLocusState: async () => frameWithRow(row),
+  const input = createAgendaFixtureInput(await sessionInitFixture({ derivedLocusState: async () => frameWithRow(row),
     worktreeIdentity: async () => linked ? { kind: "linked", path: "/repo/work" } : { kind: "primary" },
-    sweep: async () => sweep, orphanBranchSweep: async () => ({ remoteEvidence: "exact", orphans }) }), { signals: { next: true, seed: "-literal seed" } });
+    sweep: async () => sweep, orphanBranchSweep: async () => ({ remoteEvidence: "exact", orphans,
+      ...(extra.orphanWarnings === undefined ? {} : { warnings: extra.orphanWarnings }) }) }), { signals: { next: true, seed: "-literal seed" } });
+  return extra.storeBacked ? { ...input, entry: { ...input.entry, store: refStore } } : input;
 }
 function actionableRetirement(candidates: string[] = []) {
   const pending = { status: "pending" as const };
@@ -184,7 +190,7 @@ describe("agenda stale worktree cleanup", () => {
       { ...work, worktreePath: "/repo/outside", decision: { action: "outside", reason: "untrusted-marker" }, actions: undefined },
       huskReport({ kind: "errand", slug: "reserved" }),
     ] })));
-    expect(steps[0]).toMatchObject({ type: "render", surface: "stale-worktrees", text: expect.stringContaining("externally-managed") });
+    expect(steps[0]).toMatchObject({ type: "render", surface: "stale-worktrees", text: expect.stringContaining("externally managed or anchored") });
     expect(steps[0]).toMatchObject({ text: expect.stringContaining("pre-store-husk") });
     expect(steps[0]).toMatchObject({ text: expect.stringContaining("untrusted") });
     expect(steps[0]).toMatchObject({ text: expect.stringContaining("reserved") });
@@ -200,7 +206,7 @@ describe("agenda stale worktree cleanup", () => {
     if (render?.type !== "render") throw new Error("Expected manual cleanup guidance");
     expect(render.text).toContain(`git worktree unlock ${quotedPath}`);
     expect(render.text).toContain(`git worktree remove ${quotedPath}`);
-    expect(render.text).toMatch(/arc user save[\s\S]*primary checkout/u);
+    expect(render.text).toMatch(/arc user save[\s\S]*saves only the records projected there[\s\S]*if it refuses there, copy out by hand[\s\S]*status --ignored --untracked-files=all[\s\S]*log --oneline HEAD --not --branches --remotes[\s\S]*creating a branch for it[\s\S]*primary checkout/u);
     expect(steps.every(step => step.type === "render")).toBe(true);
   });
 });
@@ -281,5 +287,78 @@ describe("agenda linked cleanup residues", () => {
     ]);
     expect(choices?.every(choice => choice.kind === "actions" && choice.then.kind === "recompile")).toBe(true);
     expect(steps.every(step => !("marker" in step))).toBe(true);
+  });
+});
+
+describe("agenda cleanup guidance that names its own boundary", () => {
+  it("renders a marked checkout's commands as alternatives in its own checkout and keeps markerless removal guidance", async () => {
+    const steps = orderOrientationSurfaces(compileCleanupOrientation(await sweepInput({ worktrees: [
+      { kind: "branched", branch: "feat/unbound", worktreePath: "/repo/unbound", decision: { action: "external" }, actions: [
+        { text: "arc materialize unbound --here", argv: ["arc", "materialize", "unbound", "--here"], checkout: "/repo/unbound" },
+        { text: "arc locus release", argv: ["arc", "locus", "release"], checkout: "/repo/unbound" }] },
+      { kind: "branched", branch: "feat/anchored", worktreePath: "/repo/anchored", decision: { action: "external" },
+        teardown: { text: "arc teardown anchored", argv: ["arc", "teardown", "anchored"] } },
+      { kind: "branched", branch: "other", worktreePath: "/repo/external", decision: { action: "external" } },
+    ] })));
+    const render = steps[0];
+    if (render?.type !== "render") throw new Error("Expected stale worktree guidance");
+    const [unbound, anchored, external] = render.text.split("\n").slice(1);
+    expect(unbound).toContain("ARC-marked with no cleanup driver here; use one of its commands rather than removing it by hand");
+    expect(unbound).toContain("(`arc locus release` gives up the checkout and removes one ARC created)");
+    expect(unbound).toContain("`arc materialize unbound --here` in `/repo/unbound` or `arc locus release` in `/repo/unbound`");
+    expect(anchored).toContain("ARC-marked with no cleanup driver here; use one of its commands rather than removing it by hand; `arc teardown anchored`");
+    expect(anchored).not.toContain("arc locus release");
+    for (const line of [unbound, anchored]) expect(line).not.toContain("remove manually");
+    expect(external).toContain("externally managed or anchored, with no ARC cleanup command here; inspect it before any manual removal");
+    expect(external).not.toContain("no ARC marker");
+    expect(offers(steps)).toEqual([]);
+  });
+
+  it.each([false, true])("names the store's save before manual husk cleanup (linked: %s)", async linked => {
+    const report = huskReport(linked ? { kind: "branch", ref: "feat/manual" } : { kind: "errand", slug: "manual" }, linked);
+    const steps = orderOrientationSurfaces(compileCleanupOrientation(await sweepInput({ worktrees: [report] }, linked, [], { storeBacked: true })));
+    const render = steps[0];
+    if (render?.type !== "render") throw new Error("Expected manual cleanup guidance");
+    expect(render.text).toMatch(/`arc save` in the husk; it saves only the records projected there[\s\S]*status --ignored[\s\S]*git worktree remove/u);
+    expect(render.text).not.toContain("arc user save");
+  });
+
+  it("names the store's save for the current husk", async () => {
+    const value = await huskInput("manual-only");
+    const steps = orderOrientationSurfaces(compileCleanupOrientation({ ...value, entry: { ...value.entry, store: refStore } }));
+    expect(steps).toEqual([expect.objectContaining({ type: "render", surface: "husk", text: expect.stringContaining("`arc save` in the husk") })]);
+    expect(steps[0]).not.toMatchObject({ text: expect.stringContaining("arc user save") });
+  });
+
+  it("renders a blocked retirement's repair once without offering teardown", async () => {
+    const repair = "The work-unit lineage has unresolved conflicts: {\"kind\":\"lineage/transition\"}. Resolve the named conflict records, then retry checkout cleanup.";
+    const steps = orderOrientationSurfaces(compileCleanupOrientation(await sweepInput({ retirements: [{ status: "blocked", worktreePath: "/repo/old",
+      subject: { slug: "old", branch: "feat/old" }, reason: "repair-required", repair, actions: [{ text: repair }] }] })));
+    expect(steps).toEqual([{ type: "render", surface: "retirements",
+      text: expect.stringContaining(`\`old\` (\`feat/old\`) — repair-required: ${repair}; surfaced without an action`) }]);
+    expect(steps[0]?.type === "render" && steps[0].text.split(repair).length).toBe(2);
+  });
+
+  it.each([false, true])("renders an unfinished orphan sweep's warning when it lists no orphan (linked: %s)", async linked => {
+    const warning = "Branch claims are incomplete; restore complete claims and retry session status.";
+    const failed = orderOrientationSurfaces(compileCleanupOrientation(await sweepInput({}, linked, [], { orphanWarnings: [warning] })));
+    expect(failed).toEqual([{ type: "render", surface: linked ? "cleanup-residues" : "branch-orphans",
+      text: expect.stringContaining(`- Orphan sweep warning: ${warning}`) }]);
+    expect(orderOrientationSurfaces(compileCleanupOrientation(await sweepInput({}, linked, [])))).toEqual([]);
+  });
+
+  it("offers only the settlement for a checkout that already moved", async () => {
+    const to = "/repo/new-name";
+    const worktree = { path: to, head: "a".repeat(40), branch: "feat/new-name", detached: false, primary: false, folderPresent: true };
+    const move = projectRenameMoveRemedy(worktree, { kind: "present", marker: { spawnedByArc: true, wuName: "new-name",
+      createdFor: { kind: "work-unit", name: "new-name" }, spawningIdentity: "andrew", createdAt: "2026-11-01T00:00:00Z",
+      renameMovePending: { oldSlug: "old-name", newSlug: "new-name", branch: worktree.branch, head: worktree.head, from: "/repo/old-name", to },
+    } }, [worktree]);
+    if (move === null) throw new Error("Expected a moved rename fixture");
+    const steps = orderOrientationSurfaces(compileCleanupOrientation(await sweepInput({ renameMoves: [move] }, true)));
+    expect(steps[0]).toMatchObject({ type: "render", surface: "rename-moves", text: expect.stringContaining("already moved") });
+    expect(offers(steps)).toEqual([expect.objectContaining({ choices: [expect.objectContaining({ kind: "actions",
+      actions: [{ argv: ["arc", "rename", "old-name", "new-name"], text: "arc rename 'old-name' 'new-name'", checkout: to }],
+      then: expect.objectContaining({ kind: "recompile" }) })] })]);
   });
 });
