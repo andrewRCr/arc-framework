@@ -289,6 +289,10 @@ external-integration step, and no shipped text describes a strategy as present o
       removes the external-integration setup step; `team.mode` installs the same file set in every configuration
       while setting `team.mode` in `arc-config.yml` and `user.notes_push` (`buildConfigKeyOverrides`,
       `lib/config/index.ts`), and keeps its runtime consumers.
+    - `strategy-planning-module.md`'s "Layer" paragraph, its `USER-INBOX.md` sentence under "What It Installs", and
+      "Relationship to Core ARC" separate what `pm.mode: arc-in-git` adds from what every install creates:
+      `runPostInitSetup` (`lib/setup.ts`) seeds `USER-INBOX.md` and `WORKING-MEMORY.md` for a resolved identity in every
+      mode.
 
 ### `[ ]` **3.3 Retire install-condition logic from `verify-integrity.sh` — D3**
 
@@ -594,7 +598,8 @@ changed so it plans, behaves the same.
       read their current copies once, before the write preflight, and pass the same copies to both `buildChangePlan`
       calls (`update.ts` and `reconfigure.ts` plan once, recover baselines, and plan again), so the write preflight
       checks the plan that is applied. With both commands passing them, the copies input to `buildChangePlan` becomes
-      required.
+      required. A copy that does not exist is missing; one that exists but cannot be read stops the command before it
+      writes, with the path and the spec § 9 remedy (spec § 2.3).
     - A held Scaffolded file is not a merge, so `resolveMissingBaselines` never reaches it; a held Configurable file
       goes through baseline recovery and the merge unchanged, with the same outcomes as a Configurable file no claim
       raised, a `manifest.baseline-missing` refusal among them. A takeover is a merge
@@ -620,7 +625,10 @@ changed so it plans, behaves the same.
           reports it
         - `arc init --reconfigure` prints a held file as held and a planned class change as reclassified, with and
           without `--dry-run`
-        - a raised script missing from disk is held, and `arc update` completes and reports it
+        - a raised script recorded Scaffolded and missing from disk is held, and `arc update` completes, reports it, and
+          does not write it
+        - a raised file's copy that exists but cannot be read refuses `arc update` with the path and the spec § 9
+          remedy, leaves the installed files and the manifest unchanged, and completes once it is readable
         - a held Configurable file whose edit the next package version ships is merged by one update and, once that
           update is committed, taken over by the next
         - each held file is reported with the condition that held it: an edited copy, a missing copy, and an entry
@@ -664,6 +672,10 @@ and the printed manifest entry is added, while a new file of another kind is ref
           whole-tree assertion subsumes its planning-module and projected-root assertions and the no-completed-atomic
           test.
 
+    - `[ ]` **6.1.c Time the integration tier**
+        - Run the integration tier on one runner at the work unit's base commit and at this phase's head; the report
+          gives both times, and Goal 5 holds when the second is lower.
+
 ### `[ ]` **6.2 Framework-sync assertions follow the claims table — D6**
 
 - _Goal:_ This repository's own checks fail with a printed fix when its manifest or its `format:tables` inputs drift
@@ -672,8 +684,12 @@ and the printed manifest entry is added, while a new file of another kind is ref
     - The alignment test ("keeps the self-hosting manifest aligned…") stays strict and, on failure, prints the manifest
       entry a missing file needs — its class and the hash of its `.arc/` copy.
     - A new assertion: the `format:tables` `inputs` select every `.arc/` copy with a package counterpart that
-      `routeMarkdownFormatting` (`lib/markdown/authority.ts`) routes `format-direct`, and every literal `.arc/` entry
-      in them is such a copy; a failure prints the line to add or remove.
+      `routeMarkdownFormatting` (`lib/markdown/authority.ts`) routes `format-direct`, and no copy with a package
+      counterpart that it refuses, whether through a literal entry or a glob, since `explicitFormatWritePaths`
+      (`lib/markdown/format-plan.ts`) refuses such an operand; a failure prints the line to add or remove — for a
+      refused copy, its literal entry or an exclusion for the glob that selects it.
+    - A Framework copy that the `.arc/reference/adr/**/*.md` glob selects fails the assertion, printing the exclusion to
+      add, and passes once it is added.
     - Add the copies the inputs miss — at this writing `disposition-report`, `pull-request-format`, `read-load-set`,
       `assess-start-readiness`, `discover-next-work`, `assess-parallel-fit`, and `branch-format`.
 
@@ -725,7 +741,8 @@ and the printed manifest entry is added, while a new file of another kind is ref
   files (`npm pack --dry-run --json --ignore-scripts` in the package directory) equal the tracked ones, run once as
   completion evidence.
 - `[ ]` The derived-configuration block in `init.test.ts` runs three installs, each asserting whole-tree equality and
-  Markdown byte identity with the closure render.
+  Markdown byte identity with the closure render. The integration tier runs faster than at the base commit, both timed
+  on the same runner.
 - `[ ]` `include_files`, `SCAFFOLDED_FILES`, `CONFIGURABLE_FILES`, `CANONICAL_SKILLS`, `EXECUTABLE_GITHOOKS`,
   `strategy_expected`, `validateRecipe`, `evaluateCondition`'s parser, `fileLayer`, and the manifest's `layer` field are
   gone, and one parsed claims table feeds `arc init`, `arc update`, `arc init --reconfigure`, `arc join`, skill
