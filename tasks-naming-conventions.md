@@ -15,15 +15,19 @@ _Mode:_ `replication` — closes when the CLI's visible text and its command gro
 _Exit criterion:_ The leftover-term check over `packages/arc-framework/src/` literals finds no vocabulary term and no
 `wu` command path outside its allow-list, apart from the paths and names Phases 2 and 3 rename, and the suite passes.
 
+_Design decisions:_ Each substitution batch (1.3–1.6) applies notes § Execution rules 1–4, and reviews the existing
+"work item" literals 1.1.d assigns it under § 1's sense rule. A literal whose old term is a renamed path or name stays
+for its Phase 2 or 3 task. A batch is done when the check's source-literal run over its areas reports only kept names
+and those renamed-path terms, and the tests that pin its literals pass.
+
 ### `[ ]` **1.1 The leftover-term check, self-checked at `8e7757afc8` — § 10, § 9, § 1**
 
 - _Goal:_ One script finds every old term § 10 names, on every surface class it names, and is proven by reporting each
   known instance at `8e7757afc8`. Its runs give each segment its sites and give § 1's sense review the existing uses of
   "work item" and "design unit(s)" as they stood before any substitution.
 
-- _Note:_ The script does not ship and is not committed. Its text lives in `notes-naming-conventions.md` § Leftover-term
-  check and runs from a scratch `.mts` under `packages/arc-framework`, which loads as ESM with the package's
-  `typescript`. With no tracked change, the task closes with `arc task close 1.1 --state-only` after the save.
+- _Note:_ The check lives and runs as `notes-naming-conventions.md` § Execution rules 9 states. With no tracked change,
+  the task closes with `arc task close 1.1 --state-only` after the save.
 
     - `[ ]` **1.1.a Write the check into the notes**
         - Terms: the vocabulary terms, with Markdown soft-line-break matching; the path and name terms, with `wu` as a
@@ -50,15 +54,15 @@ _Exit criterion:_ The leftover-term check over `packages/arc-framework/src/` lit
           template paths, and the bare workflow name in ADR-024. Fix a miss in the script before any later run counts.
 
     - `[ ]` **1.1.c Snapshot the existing uses of the new terms**
+        - First confirm with `arc status` that all four removals have shipped; stop if one has not.
         - Every "work item" and "design unit(s)" in source literals and shipped prose, with its file, line and sense, in
           notes § Existing uses of the new terms. Segment 3's list is taken now, since segment 2's paths add
           `design-unit` to the prose.
 
     - `[ ]` **1.1.d Enumerate segment 1 at its head**
-        - First confirm with `arc status` that all four removals have shipped; stop if one has not.
-        - Assign every visible-text site and every `wu` group site to exactly one of tasks 1.2–1.6, by the areas their
-          bodies name, with any site outside 1.3–1.5's areas going to 1.6. Record counts per task in notes
-          § Enumerations.
+        - Assign every visible-text site, every `wu` group site and every CLI entry of 1.1.c's snapshot to exactly one
+          of tasks 1.2–1.6, by the areas their bodies name, with any site outside 1.3–1.5's areas going to 1.6. Record
+          counts per task in notes § Enumerations.
 
 ### `[ ]` **1.2 `arc wu reconcile` becomes `arc design-unit reconcile` — § 2.2**
 
@@ -82,10 +86,6 @@ _Exit criterion:_ The leftover-term check over `packages/arc-framework/src/` lit
 
 - _Goal:_ Every visible literal in the lifecycle verbs, the work-item store kinds and the commands that start or list
   work reads in the decided terms, and the tests that pin those literals assert the new text.
-
-- _Note:_ Every Phase 1 substitution batch applies notes § Execution rules 1–4. A literal whose old term is a renamed
-  path or name stays for its Phase 2 or 3 task. A batch is done when the check's source-literal run over its areas
-  reports only kept names and those renamed-path terms, and the tests that pin its literals pass.
 
     - `[ ]` 1.3.a `lib/work-unit/`
 
@@ -322,8 +322,7 @@ its personal inbox as `INBOX.USER.md` with no `USER-INBOX.md` left, and the suit
 ### `[ ]` **3.6 The file and folder segment closed** — validate exit criterion at segment scope
 
 - _Goal:_ Phase 3's exit criterion holds at this head. The evidence is the check's path-and-name runs, this checkout's
-  laid inbox, the full suite, `framework-sync.test.ts`, and the hosted Windows and macOS run of Phases 2 and 3's changed
-  tests, since file renames and paths are platform-sensitive.
+  laid inbox, the full suite and `framework-sync.test.ts`.
 
 ## **Phase 4:** Shipped prose vocabulary
 
@@ -333,11 +332,16 @@ occurrence. The definitions come first, so later batches use the terms as define
 _Mode:_ `replication` through Phase 5 — closes when shipped prose, the root `README.md` and the decision record read in
 the decided terms, batch-verified.
 
+_Design decisions:_ Each prose batch (4.2–4.5) applies notes § Execution rules 1–7. A batch is done when the check's
+shipped-file run over its files finds no vocabulary term outside the allow-list, and
+`arc check run test:integration:content --range` passes, since content tests read shipped prose.
+
 ### `[ ]` **4.1 Segment 3's sites enumerated at its head, and the generic uses of the new terms reworded — § 1, § 9**
 
-- _Goal:_ Every vocabulary site in shipped prose is assigned to exactly one of tasks 4.2–4.5. Each generic use of "work
-  item" or "design units" in 1.1.c's snapshot that does not mean the family or a design unit is reworded, so it no
-  longer reads as the new term.
+- _Goal:_ Every vocabulary site in shipped prose is assigned to exactly one of tasks 4.2–4.5, and the root `README.md`'s
+  to 5.2. Each prose entry of 1.1.c's snapshot takes § 1's sense review: a use meaning the family stays, one where only
+  a design unit is admissible becomes "design unit", and a generic use is reworded so it no longer reads as the new
+  term.
 
     - § 1 names the known generic uses: `DEV-RULES.ARC` § Context quality, `session-loop.md`,
       `02_define-project.template.md`, `deactivate-design-unit.md`, the "New work item" label in
@@ -348,10 +352,6 @@ the decided terms, batch-verified.
 
 - _Goal:_ `AGENT-BRIEF.ARC` § Vocabulary defines "Design unit", "Work item" and the errand as § 1 words them. The rules,
   READMEs, templates, skills, hooks and the comments in shipped scripts and configuration read in the decided terms.
-
-- _Note:_ Every Phase 4 batch applies notes § Execution rules 1–7. A batch is done when the check's shipped-file run
-  over its files finds no vocabulary term outside the allow-list, and `arc check run test:integration:content --range`
-  passes, since content tests read shipped prose.
 
     - `[ ]` **4.2.a The definitions**
         - The "Work unit (WU)" entry becomes "Design unit", a "Work item" entry names the family, and the errand entry
@@ -431,8 +431,7 @@ and its coverage search comes back empty. The convention and the three ADR chang
   merge, with the notice they feed. A read-only rehearsal shows the inventory lists matches by record, owner and state,
   with executable pointers first, and reports an unreadable record as such.
 
-- _Note:_ The run follows the terminal merge and the integration workflow's post-merge cleanup, so no task here can
-  close it. The integrating session runs it as its last act, and its handoff names the run if it cannot.
+- _Note:_ The run itself is owed after the merge, as notes § Execution rules 10 records, so no task here closes it.
 
     - `[ ]` **5.4.a The script, in notes § Landing step**
         - `arc sync`; write and read back both inbox lines through `Store.read`; take the inventory at one store version
@@ -472,11 +471,10 @@ and its coverage search comes back empty. The convention and the three ADR chang
   deferring the arrival, the first projecting command lays an existing personal inbox as `INBOX.USER.md` and an
   existing project inbox as `INBOX.PROJECT.md`, and retires each old regular file. An absent project inbox stays
   absent. An old file with unsaved edits is held, never overwritten or removed, its refusal names the recovery, and once
-  the recovery is followed a later command retires it. The layout tests pass, and this checkout re-laid its own
-  personal inbox on its first command after the change.
+  the recovery is followed a later command retires it. The layout tests pass, and this checkout's own laid personal
+  inbox is `INBOX.USER.md`, with no `USER-INBOX.md` beside it.
 
-- `[ ]` An index whose `layoutVersion` differs from the build's is never rebuilt from no index on that account, and
-  fan-out skips such a sibling checkout instead.
+- `[ ]` An index whose `layoutVersion` differs from the build's is never rebuilt from no index on that account.
 
 - `[ ]` `strategy-file-classification.md` states the `{TYPE}.{QUALIFIER}` rule with its no-qualifier cases and explorer
   sort, and the new ADR, the ADR-021 amendment, and the ADR-022 correction and amendment are present.
