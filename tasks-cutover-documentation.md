@@ -395,16 +395,16 @@ _Design decisions:_ The rules every rewrite follows are in `notes-cutover-docume
           runs stays queued.
         - _Amended in:_ 3.R6 (A15)
 
-### `[ ]` **3.R6 The shipped passages the third fix check found — § 1, § 2**
+### `[x]` **3.R6 The shipped passages the third fix check found — § 1, § 2**
 
 - _Goal:_ The work-planning strategy scopes draft cleanup to a single spec, and the work-organization strategy says that
   a queue reference re-ranked after an Errand's start reads the queue stays queued (A15).
 
-    - `[ ]` **3.R6.a Draft cleanup**
+    - `[x]` **3.R6.a Draft cleanup**
         - In both copies, work-planning § Zombie drafts uses the design transition that removes the draft for a single
           spec only.
 
-    - `[ ]` **3.R6.b The Errand queue**
+    - `[x]` **3.R6.b The Errand queue**
         - In both copies, work-organization § Entry path keeps a reference re-ranked after a start reads the queue.
 
 ## **Phase 4:** The ADR records
