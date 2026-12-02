@@ -1,0 +1,105 @@
+```yaml
+findings:
+  - title: A clean landing preflight can leave a live citation out of the projection
+    severity: major
+    axis: closure
+    locus: review-inputs/current/notes-cutover-documentation.md:1416, task 5.R5.a, and spec amendment A14
+    evidence: >-
+      In packages/arc-framework/src/lib/store/projection/, registerProjectionHooks in command-hooks.ts continues
+      the command after startProjection returns a skip. recordProjectionLockSkip in engine.ts records the held lock
+      and createProjectionReporter in report.ts emits it on stderr. handleStoreProjectStatus in
+      packages/arc-framework/src/handlers/status/views.ts writes the store-derived view to stdout independently.
+      The registered CLI probe held the real projection lock. Both status commands returned empty JSON warnings,
+      the project facts named only the current identity's work unit, and its stored note with a removed-section
+      citation was absent from the checkout. The next project status after lock release projected the note.
+    rationale: >-
+      The two preflight conditions can pass and the search can miss a citation already in the store. Require
+      evidence that the search projection completed before removing the cohort reminder.
+    fails: Round 2 findings 1 and 2 and the live stored citations and publication criterion.
+
+  - title: The draft cleanup advice still sends layered designs through single-spec finalization
+    severity: minor
+    axis: propagation and completeness
+    locus: Both copies of strategy-work-planning.md:314, Anti-Patterns, Zombie drafts
+    evidence: >-
+      The two amended lifecycle paragraphs scope retirement to a single spec, but Zombie drafts still directs
+      readers to use the design transition to remove the draft when finalizing the spec, with no layered exception.
+      The linked create-spec.md Step 4 uses arc repoint-design spec-finalized. In
+      packages/arc-framework/src/lib/work-unit/verbs/repoint-design.ts, readStoredSpec requires work-item/spec.
+      The ref-store probe saved both companions and found that finalization asks for spec-paired.md and leaves the
+      draft in place. The refusal held both from create-spec and when the Design field already named the pair.
+    rationale: >-
+      A layered author following the cleanup advice reaches the same refusal the scoped paragraphs avoid. Carry
+      the single-spec qualification into the cleanup instruction.
+    fails: Round 2 finding 3 and the final-head concept-read criterion.
+
+  - title: Queue survival starts at the queue read
+    severity: minor
+    axis: behavioral grounding
+    locus: Both copies of strategy-work-organization.md:1036, ADR-021:257, and the notes' inbox-start grounding
+    evidence: >-
+      prepareErrandAdoption in packages/arc-framework/src/lib/inbox/errand-adoption.ts prepares removal from the
+      queue version it reads. mergeRefMutation and chooseEntries in lib/store/ref/write-merge.ts and
+      lib/store/concurrency/entry-merge.ts preserve a changed member against a stale removal. The registered
+      Errand open probe re-ranked the target inside the command. A rank changed just before the queue read was
+      observed and dropped. A rank changed after the read and before the batch survived. Both modes behaved this way.
+    rationale: >-
+      The new promise covers the entire running command. Describe survival relative to the queue version the
+      start observed so readers know when a re-ranked reference can still be consumed.
+    fails: Round 2 finding 4 and the Errand ADR's four-behaviors criterion.
+
+  - title: The queue exception did not reach the governing Errand behavior
+    severity: minor
+    axis: propagation and completeness
+    locus: ADR-042:70 and review-inputs/current/spec-cutover-documentation.md:155 and A13
+    evidence: >-
+      The spec still says both modes drop a present reference. A13 records the edits to ADR-021 and the notes
+      without qualifying the spec's rule. ADR-042 still describes the full-protection drop and names a refused
+      write as the partial-mode survival case. prepareErrandAdoption in packages/arc-framework/src/lib/inbox/errand-adoption.ts
+      prepares the same versioned queue put in both modes. completePartialQueueDrop in handlers/errand-entry-storage.ts
+      submits it after the partial open. In the probe a re-rank after that observation survived successful opens in both modes.
+    rationale: >-
+      ADR-042 is the record ADR-021 defers to. Record the successful-open survivor there and qualify the spec's
+      corresponding behavior through its amendment or deviation record.
+    fails: Round 2 finding 4 and the Errand ADR's four-behaviors criterion.
+
+  - title: The closing-read fetch record still omits Errand adoption pulls
+    severity: minor
+    axis: propagation and completeness
+    locus: review-inputs/current/notes-cutover-documentation.md:1286 and ADR-035:296
+    evidence: >-
+      The notes now name inbox-based open and promotion, matching the ADR. In
+      packages/arc-framework/src/handlers/errand.ts, both runErrandOpenHandler and handleErrandLink call
+      prepareHandlerErrandAdoption in handlers/errand-entry-storage.ts. That helper attempts the pull regardless
+      of whether an inbox operand was supplied, before resolving it. The routed errand-entry-storage.test.ts exercises a
+      free-text open plan stopped by a failed pull. This path also runs for a free-text partial start. Link gets
+      the adoption pull before its full-protection runtime reads its basis.
+    rationale: >-
+      The amended timing inventory still understates where a store pull can stop Errand entry or linking.
+      Name the adoption pull for ref-backed open and link.
+    fails: The closing-read criterion for A-035.50 and B-035.57. Round 2 finding 5's inbox-open case is present.
+
+withstood:
+  - >-
+    The landing procedure no longer writes a lower-precedence view setting after status.
+    readProjectionConfiguration uses Git's last effective value, and matchesView selects same-identity units
+    in mine and all in-flight units in all. Project status surfaces lifecycle-list diagnostics on its own inputs.
+  - >-
+    The amended single-spec paragraphs agree with repointThroughStore, which atomically updates Design and
+    removes the draft after reading the saved spec. The paired filenames agree with checkMetaDesignEntry and
+    integration Step 4.
+  - >-
+    The installed strategy pairs match byte for byte. The edits add no internal citations and change no anchors.
+    ADR-021's edit stays inside the December 1 amendment introduced on this branch. The accepted version at
+    c2d3569eb3 predates that amendment.
+
+verdict: The repairs do not hold as a set. The landing search can miss a stored citation, and the finalization and Errand repairs still have gaps.
+```
+
+**coverage**
+
+- Read in full the tracked `.arc/reference/adr/adr-021-introduce-errand-work-class.md` and both the `.arc/reference/strategies/arc/` and `packages/arc-framework/arc/reference/strategies/arc/` copies of `strategy-work-organization.md` and `strategy-work-planning.md`. Compared each against `a913b52b19` and checked the strategy copies for byte equality.
+- Read in full each kept pair under `review-inputs/round2/` and `review-inputs/current/`: `spec-cutover-documentation.md`, `tasks-cutover-documentation.md`, and `notes-cutover-documentation.md`. Used the shared text and every kept-version diff hunk. Read the account and the round 2 report in full.
+- Read the orientation briefs, audience boundary and ADR amendment rules, ADR-042, ADR-035's relevant decisions and amendments, and the relevant passages of the historical storage and projection specs, shipped workflows, install recipe, and implementation.
+- Ran 198 existing tests in 14 files through arc-offload (`ee806b59d0c2402186eac911aaa60cb6`, `16f55966051449ef99e44568e62a3b46`). Five targeted probe cases passed across `500a285ae0094772b02f5b75d218aae1` and `a6259352281249759495a6d12642ab2c`. The initial local placement lacked `tsx` and the routed retry passed. The three-file installed-layout link audit (`67e9978112bf4ddaa25a42fc1b3fa7ea`) and `git diff --check` passed.
+- The clone has no live planning-store originals. The actual landing checkout's projection and identity inventory, capture records, and publication remain unverified.
