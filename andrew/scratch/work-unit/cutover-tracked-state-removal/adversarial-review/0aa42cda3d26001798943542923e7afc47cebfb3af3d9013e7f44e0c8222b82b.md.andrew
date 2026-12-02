@@ -1,0 +1,73 @@
+findings:
+  - title: Default `arc sync` can publish the store and leave the hosted base unmigrated
+    severity: major
+    locus: Spec § 2.7 hand migration, task 2.2, task 2.1.b’s migrated-base fixture, and notes line 212.
+    evidence: >-
+      `resolvePushInterlock` in `src/lib/config/resolved-settings.ts:85` defaults to `manual`. In `src/handlers/sync.ts:267`, `decideWorktree` selects `skip-not-configured` under that policy. `finishStoreSync` runs the state leg, and `executeBranchLeg` reports the branch skip as non-failing. The two-leg test in `__tests__/e2e/sync-purity.e2e.test.ts:108` explicitly sets `arc.pushInterlock` to `on-sync`.
+    rationale: >-
+      A default installation can follow the hand migration, get a successful sync, and let the second clone acquire the registry while the hosted base still tracks legacy state. Task 2.2’s second-clone assertion would pass in that case, while task 2.1.b needs both published outputs.
+    fails: Closure of finding 1, behavioral grounding, and verification of the dependency between tasks 2.2 and 2.1.b.
+
+  - title: A retained local registry can make an empty pull pass both checks
+    severity: major
+    locus: Spec § 2.7 step 4, task 2.1.b’s pull confirmation and negative fixture, and notes lines 212–215.
+    evidence: >-
+      `storeImportedHere` in `src/lib/store/store-imported.ts:64` checks only whether the shared local registry ref resolves. In `review-probes/fold2/git.py`, a state-ref wildcard fetch from a remote without a registry exited 0 with zero rows, and the refusal’s Git lookup still found the pre-existing local ref. `projectPull` and `pullStoreStatus` let `noop` and `no-remote` pass without `pull-incomplete`. They also surface individual ref failures as `pull-notice`, including `tracking-update-failed` and `history-diverged` from `src/lib/store/ref/fetch-check.ts:35`. `prepareStateRemote` in `src/commands/init.ts:356` checks registry-specific notices separately.
+    rationale: >-
+      The empty-clone negative case establishes that an absent local registry fails confirmation. A retry can already hold a registry from an earlier attempt, and then both checks can pass while the current pull acquires nothing or leaves the registry ref behind. The task needs evidence tied to the intended state source and a negative case with a registry already present locally.
+    fails: Closure of finding 2, behavioral grounding, and completeness at the retry boundary.
+
+  - title: The exact-ref check stops short of the fetched host and base tips
+    severity: major
+    locus: Spec § 2.7 step 1 and tasks 2.1.b and 2.2’s `FETCH_HEAD` instructions.
+    evidence: >-
+      In `review-probes/fold2/git.py` with Git 2.55.0, an exact host ref appeared in `ls-remote`, then was removed before the fetch. `git fetch origin refs/heads/feature` exited 0 and put the tip of `refs/heads/refs/heads/feature` in `FETCH_HEAD`. The base lookup has no exact-name check. With only `refs/heads/refs/heads/main` hosted, task 2.2’s fetch succeeded and its tree listing classified the nested branch’s state.
+    rationale: >-
+      The host check validates a listing, then accepts an unbound fetch result. The base check still accepts a suffix match directly. Later ancestry and tree checks can certify the wrong commit because they compare against those pins.
+    fails: Closure of finding 3, behavioral grounding, and propagation of the exact-ref requirement to the base lookup.
+
+  - title: A full push refspec can still update the wrong hosted branch
+    severity: major
+    locus: Spec § 2.7 step 4’s publication guarantee and task 2.1.b’s full-ref push.
+    evidence: >-
+      In `review-probes/fold2/git.py`, the full refspec distinguished a same-named tag from `refs/heads/feature`. With both `refs/heads/feature` and `refs/heads/refs/heads/feature` hosted, it failed with an ambiguous destination. After removal of the exact ref, the same push exited 0 and advanced `refs/heads/refs/heads/feature`. `git show-ref --exists refs/heads/feature` still reported the intended destination absent.
+    rationale: >-
+      The task already names branches whose names look like full refs as a supported setup. A separately authorized publication can report success against a different branch if the exact destination disappears. The publication check needs to bind success to advancement of the original host ref.
+    fails: Behavioral grounding and new failure in the publication fold.
+
+  - title: The carry log lets Git configuration suppress merge patches
+    severity: major
+    locus: Spec § 2.7 step 4, task 2.1.b’s history carry, and notes lines 218–219.
+    evidence: >-
+      In `review-probes/fold2/git.py`, a merge chose one hunk from each parent and produced a blob distinct from both. The prescribed `git log -p -m --full-history` showed both parent-relative patches by default. With `log.diffMerges=first-parent` it showed one, and with `log.diffMerges=off` it showed neither. An explicit separate merge-diff mode showed both with the same configuration.
+    rationale: >-
+      The settled rule promises a view against each parent. A default-only fixture can pass while the printed instructions omit the very merge version the fold was added to expose.
+    fails: Closure of finding 5 and behavioral grounding of the parent-by-parent carry.
+
+  - title: The rollback description still covers refs that survive removal
+    severity: minor
+    locus: Spec § 2.7 abandonment guarantee at lines 377–382 and the retry sentence in step 3.
+    evidence: >-
+      In `review-probes/fold2/git.py`, removing the recovery worktree and deleting its branch left the pin ref in place. A second `git branch -f` successfully moved the surviving pin to the new tip.
+    rationale: >-
+      The retry works with surviving pins, while the guarantee still says that removing the worktree and branch undoes the attempt in Git. The rollback description should account for those refs.
+    fails: Propagation of finding 8’s retry behavior to the abandonment guarantee.
+
+  - title: The spec folds the negative pull case into the positive case’s list item
+    severity: minor
+    locus: Spec § 2.7 test list at lines 447–453 and task 2.1.b’s fourth fixture.
+    evidence: >-
+      The settled spec places `; - the same base checkout with no store` on the positive fixture’s closing line. In Markdown that dash is part of the existing list item. Task 2.1.b gives the negative fixture its own list item.
+    rationale: >-
+      The task preserves the obligation, but the spec’s test list obscures the separate stopped-path case.
+    fails: Propagation and completeness of the negative test in the upstream record.
+
+withstood:
+  - >-
+    The index carry exposed stages 1, 2, and 3 in a conflicted entry and read their distinct blobs with `git show :<stage>:<path>`. The index remained byte-identical.
+  - >-
+    `registerProjectionHooks` throws the tracked-state refusal before `startProjection`, so the repeated refusal reaches neither projection write-back nor the command action.
+  - >-
+    Task 3.1.b preserves teardown with the planned result committed directly on the base and the retiring tip outside its ancestry. `validateParkRetirementProofStrict` compares the two committed planned projections, and `runTeardown` selects abandoned mode without `--force` when the selected base holds no completed record.
+
+verdict: "Andrew, the folds leave material gaps in publication, acquisition, and exact-ref handling before save and activation at 37a9701d4f. Fold scope, independent runner, no session files loaded."
