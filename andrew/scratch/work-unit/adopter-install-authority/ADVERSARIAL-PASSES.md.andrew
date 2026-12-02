@@ -1030,3 +1030,34 @@
 - **Runner:** headless Codex through `codex-run review`, fresh disposable clone at `ad454f95b3`; prior findings given
   findings-only, with approved actions and no reasons.
 - **Look files:** prompt `bc30fe301577122614df87a7152984bd6235830b7ca0632257475270e91cf76e`.
+- **Report:** `56ff9af982e804d9b847796e6ef60e84e8b374d2af8c6f09866c25d460abb14e`; the reviewer's probes are kept in the
+  run folder.
+- **Runner as reported:** `independent`; no session files loaded.
+- **Findings, verified (labels in decision order; reviewer's order in brackets):**
+    - L4-P2-1 🟠 major [6] — Goal 2's "every full reference has a definition" reads as covering a wrapped
+      `[text][label]` whose mistyped label nothing defines; parser text, hook silent, no placeholder (facts verified).
+      Same cause as L4-2, L4-FC1, L4-FC2-1, L4-FC3-1; re-raises the round-2 decision to leave Goal 2. Owner decision.
+    - L4-P2-2 🟠 major [3] — the raised-copy read has no outcome for a copy that exists but cannot be read; Task 5.1's
+      "absent from the copies is missing from disk" leaves two builds. Sibling of L4-3, L4-FC3, L4-FC2-2 (a read failure
+      must stop the command, not read as absence): fourth look with an instance. Pre-existing beside it:
+      `applyChangePlan`'s Configurable branch writes over a copy it cannot read, and `resolveMissingBaselines` skips it
+      (verified). The missing-script test also needs a Scaffolded recorded class: a held Configurable script is
+      recreated, contradicting the spec's "completes without touching". Owner decision.
+    - L4-P2-3 🟠 major [1] — Task 6.2's `format:tables` assertion checks literal entries only; a Framework copy under the
+      `.arc/reference/adr/**/*.md` glob would be selected and refused (`markdown.authority-refusal`) at commit
+      (verified: package ships `arc/reference/adr/` and `strategies/project/`; refuse route throws).
+    - L4-P2-4 🟠 major (reviewer: minor) [7] — `strategy-planning-module.md`'s Layer paragraph and "No `USER-INBOX.md`"
+      are false for every mode once Task 3.2 installs it unconditionally; a site Task 3.2's rule never reached. The
+      inbox capture `e26cdc32` holds the same item.
+    - L4-P2-5 🟠 major (reviewer: minor) [8] — the Performance bullet's "only byte comparisons added" is false since the
+      plan adds integration cases (the `arc update` refusals, the project-skill case); Goal 5's integration half has no
+      measurement or criterion. Origin: L4-FC3 fold, in part.
+    - L4-P2-6 🟠 major [2] — `assertIndexedMarkdownCheckerAlignment` compares raw bytes, so a CRLF checkout of a `.ts`
+      dependency refuses (reviewer probe; `.gitattributes` forces LF only for `.md` and `.sh`). Pre-existing: the same
+      helper already guards `lint:md:staged` and `lint:md:underwrap`.
+    - L4-P2-7 🟠 major [4] — `headingAnchors` collects `<a id>` markup inside HTML comments (verified at
+      `audit-links.ts`). Pre-existing helper behind every `auditLinks` anchor check; no package Markdown has an HTML
+      anchor.
+    - L4-P2-8 🟡 minor (reviewer: major) [5] — `scripts/link-skills.mjs` (dev-only `npm run setup`) enumerates the
+      installed skills folder and replaces a harness folder holding only generated names. Not a reader of the retired
+      list, not shipped, and this repository's installed skills folder holds only `arc-*` skills.
