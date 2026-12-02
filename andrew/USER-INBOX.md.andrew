@@ -3342,6 +3342,22 @@
 - _Captured during:_ `archive-slug-fence`'s review, Astra pass 1 finding F2 (Owner, 1:31 pm CT 2026-12-02, "Fix
   F1+F3, capture F2").
 
+### `[ ]` **Make the indexed-checker alignment check follow Git's line-ending conversion**
+- _Created:_ `2026-12-02`
+- _Id:_ `ea606bf1`
+
+- _Observation:_ `assertIndexedMarkdownCheckerAlignment` (`lib/markdown/checker-alignment.ts`) compares a checker's raw
+  working-tree bytes with its indexed blob. With `core.autocrlf=true`, `.ts` files (`* text=auto`; `.gitattributes`
+  forces LF only for `.md` and `.sh`) check out with CRLF while the index holds LF, so an unedited checker refuses with
+  `markdown.checker-misaligned`, and the printed remedy, stage or revert, cannot clear it. It already guards
+  `lint:md:staged` and `lint:md:underwrap` at the commit gate, and `adopter-install-authority`'s closure check will use
+  it too.
+
+- _Approach:_ compare what Git would store for the working-tree file (`git hash-object --path=<path>`, or the clean
+  conversion) with the indexed blob instead of raw bytes; test a clean CRLF checkout, then a real partially staged edit.
+
+- _Captured during:_ `adopter-install-authority` task-list review, pass 2.
+
 ## Work Unit
 
 ### `[ ]` **Start the right-sizing design from what verification through integration must keep**
