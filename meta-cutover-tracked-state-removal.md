@@ -17,7 +17,7 @@
 
 - **Next Action:** Start Task 1.1.a — Confirm the window has closed
 
-- **State at Handoff:** `d490d3800a728f5480b17496737791c5664411fb`
+- **State at Handoff:** `8ee2ca7753e3a2e843bcc11a6eab34786ab40895`
 - **Commit at Handoff:** `37a9701d4f05ff8de3a317e304c2a024eabcf7ef`
 
 - **PR URL:** [none]
@@ -36,7 +36,8 @@
    it again; the work branch already contains that tip:
 
    ```bash
-   git push --force-with-lease=refs/heads/plan/cutover-tracked-state-removal:d60762cd931771f7428ea9b747b7300853857a26      origin --delete plan/cutover-tracked-state-removal
+   git push --force-with-lease=refs/heads/plan/cutover-tracked-state-removal:d60762cd931771f7428ea9b747b7300853857a26 \
+     origin --delete plan/cutover-tracked-state-removal
    ```
 
 2. Return to Task 1.1.a — Confirm the window has closed.
