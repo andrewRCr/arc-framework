@@ -153,3 +153,30 @@ with `assess-design-proportionality`, `design-audit` and `source-grounding` at `
 - **Kept files:** `spec-review-loop2-pass1-prompt.md`, `spec-review-loop2-pass1.md` (and the evaluator's own copy,
   `spec-review-loop2-pass1-probe.yaml`), `spec-loop2-pass1-reviewed.md`, `spec-loop2-pass1-folded.md`,
   `spec-fixcheck-loop2-pass1-r1-prompt.md`.
+
+### Fresh loop, pass 1 — fix check, round 1 — 2026-12-02
+
+- **Evaluator:** headless Codex `gpt-6.2-sol` at `xhigh`, fresh context on a disposable clone at `8e7757afc8`, reading
+  the reviewed and folded versions with pass 1's report and the account of its fifteen fixes.
+- **Result:** 5 major and 2 minor after source verification; F1 graded major (reviewer: critical), F6 and F7 minor
+  (reviewer: major). All seven fixed as local corrections, each in the section its fix changed. Trend: discovering;
+  every finding is incomplete closure of a pass-1 fix in the rollout sections, which have now drawn majors in two
+  looks since the re-entry.
+- **Fixes:** the old file is deleted only once `arc status --json` (which takes in pending edits first) lists nothing
+  for the current file, and that file exists, shows the edit and holds no conflict block; landing step 2 confirms the
+  same way (F1). An activated spec changes only as `amend-design` directs, and a followed frozen reference is corrected
+  forward through it (F2). A Framework or Configurable entry takes the renderer's hash; a Scaffolded entry such as
+  `PROJECT-PRD` keeps its own (F3). Landing step 3 reads open owner-written kinds, companions and Errand descriptions
+  included, from `Store.list` rather than the laid files (F4). The patterns gain the command path `wu reconcile`, with
+  an enumerator instance (F5). The rebuild's remedy reapplies a record's edit conditionally, and the landing notice
+  names the inboxes' new files (F6). The occupied-path condition reaches Goal 2, § 6 and the rollout, with link,
+  unindexed file and indexed file distinguished (F7).
+- **Author fold grounding:** one correction to the approved F1 action. `arc view inbox` renders the laid file
+  whenever one exists (`presentStoreArtifact` in `lib/view-artifact.ts`), so it is not a read of the stored record;
+  the positive read is the laid file itself after `arc status`, whose command start takes in pending edits
+  (`startProjection`). F2's seam case was narrowed: a landed seam is guarded, and only a design element breaks
+  silently.
+- **Owner decisions:** all seven fixes.
+- **Kept files:** `spec-fixcheck-loop2-pass1-r1.md` (and the evaluator's own copy,
+  `spec-fixcheck-loop2-pass1-r1-probe.yaml`, with its probe script `spec-fixcheck-loop2-pass1-r1-probes.mjs`),
+  `spec-loop2-pass1-r1-folded.md`.
