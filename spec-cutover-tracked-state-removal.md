@@ -433,9 +433,9 @@ migrated. In order:
    publish: `arc sync`, refused over tracked state like any other command, pushes the store, and the branch too unless
    `arc.pushInterlock` is `manual`, under the new branch's own name (`pushWorktreeBranch`, `lib/git/push-worktree.ts`),
    which leaves the host branch and its pull request where they were. Pushed to the host branch by its full ref name
-   instead, the new branch fast-forwards it, keeping its history and pull request, once the exact-name lookup shows the
-   host branch holding the new branch's tip, since a push to a full ref name that has gone can update a branch named
-   like it. The refused checkout is retired once nothing in it is wanted.
+   instead, the new branch fast-forwards it, keeping its history and pull request; the exact-name lookup then confirms
+   that the host branch holds the new branch's tip, since a push to a full ref name that has gone can update a branch
+   named like it. The refused checkout is retired once nothing in it is wanted.
 
 Its tests, none of which has a `refs/arc-window/` ref, each first show that every edit a flag hides is hidden from
 `git status`, then follow the steps as the refusal prints them, with the placeholders filled:
