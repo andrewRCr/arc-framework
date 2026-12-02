@@ -11,7 +11,7 @@ import { SlugSchema } from "../../../src/lib/kernel/index.js";
 import { recordReferences } from "../../../src/lib/store/identity.js";
 import { readProjectionEditRights } from "../../../src/lib/store/projection/rights.js";
 import { createInboxHarness, entry } from "../../helpers/inbox-harness.js";
-import { softWrappedProse } from "../../helpers/soft-wrapped-prose.js";
+import { softWrappedPattern, softWrappedProse } from "../../helpers/soft-wrapped-prose.js";
 import { success } from "../../helpers/store/suite-tools.js";
 
 const root = resolve(import.meta.dirname, "../../../../..");
@@ -165,7 +165,7 @@ describe("routing workflow contract", () => {
     expect(workflow).toMatch(softWrappedProse("no branch, pull request, or merge carries it"));
     expect(workflow).toContain("`retriage` offer `arc inbox <list> --json` reports");
     expect(workflow).toContain("`arc errand queue set <file | ->`");
-    expect(workflow).toMatch(softWrappedProse("pass `personal:<id>` to `run-errand` as its `--from-inbox` selector"));
+    expect(workflow).toMatch(softWrappedProse("pass the confirmed member's qualified selector unchanged"));
     for (const retired of ["arc review planning-grooming resolve", "arc review planning-lane", "gh pr", "arc merge lock",
       "`integration-interlock`", "arc housekeep check", "inbox-mark-execute-bound", "ATOMIC-INBOX", "USER-INBOX",
       "owner-adoption", "named wait", "--inbox-entry-file"]) {
@@ -208,6 +208,54 @@ describe("routing workflow contract", () => {
     expect.soft(reads).toMatch(/queue[^.]*\binbox\b[^.]*\bID\b/iu);
     expect.soft(reads).toMatch(/\bqueued\b[^.]*\b(?:triaged|classif\w+)\b/iu);
     expect.soft(dispatch).toMatch(/\b(?:remove|replace|update)\b[^.]*\breference\b[^.]*\b(?:confirmed|approved)\b/iu);
+  });
+
+  it("leaves an entry a running partial Errand holds out of classification and completion", async () => {
+    const workflow = await shipped(drain);
+    const classify = section(workflow, "### 2. First-pass classification", "**Method fire-point**");
+    expect(classify).toMatch(softWrappedPattern(/running\s+partial\s+Errand[^.]*`arc locus --json`[^.]*`origin\.entry`/u));
+    expect(section(workflow, "### 6. Confirm the drain is complete", "---")).toMatch(softWrappedPattern(/\*\*in\s+flight\*\*[^.]*partial\s+Errand's\s+origin/u));
+    expect(classify).toMatch(softWrappedPattern(/`sourceDigest`\s+instead\s+of\s+a\s+`version`[^:]*:\s+leave\s+out\s+the\s+entry\s+with\s+that\s+title[^.]*ask\s+the\s+Owner/u));
+    const route = section(workflow, "### 4. Route", "Before removing the capture");
+    expect(route).toMatch(softWrappedPattern(/just\s+before\s+each\s+concern's\s+first\s+write[^:]*`arc locus --json`[^:]*:[^.]*partial\s+Errand\s+now\s+holds[^.]*skip\s+its\s+write/iu));
+  });
+
+  it("confirms a fold or mint is stored, checked, and conflict-free before removing its capture", async () => {
+    const route = section(await shipped(drain), "### 4. Route", "Split a capture");
+    expect(route).toMatch(softWrappedPattern(/before\s+removing\s+the\s+capture\s+of\s+a\s+fold\s+or\s+a\s+mint[^.]*`arc check increment`/iu));
+    expect(route).toMatch(softWrappedPattern(/moves\s+and\s+removals\s+the\s+verbs\s+write\s+need\s+no\s+increment\s+check/iu));
+    expect(route).toMatch(softWrappedPattern(/`arc status --json`[^.]*no\s+`files`\s+or\s+`copies`[^.]*conflict\s+blocks/u));
+    expect(route).toMatch(softWrappedPattern(/retry[^.]*already\s+landed[^.]*outstanding\s+work/iu));
+  });
+
+  it("binds a split's hand edit to the row the Owner reviewed", async () => {
+    const split = section(await shipped(drain), "Split a capture", "- **Survivor**");
+    expect(split).toMatch(softWrappedPattern(/before\s+the\s+edit[^.]*ID,\s+section,\s+and\s+version[^.]*approved\s+source/iu));
+    expect(split).toMatch(softWrappedPattern(/changed\s+after\s+the\s+Owner\s+reviewed\s+it[^.]*new\s+decision/u));
+  });
+
+  it("keeps a remedy that writes early or changes the approved effect for its own decision", async () => {
+    const workflow = await shipped(drain);
+    const reads = section(workflow, "### 1. Read the inbox", "### 2.");
+    expect(reads).toMatch(softWrappedPattern(/remedy\s+that\s+only\s+reads[^.]*at\s+once/u));
+    expect(reads).toMatch(softWrappedPattern(/remedy\s+that\s+would\s+write\s+before[^.]*separate\s+decision/u));
+    expect(reads).toMatch(softWrappedPattern(/just\s+before\s+running\s+a\s+confirmed\s+repair,\s+read\s+again[^.]*another\s+session\s+repaired\s+it[^.]*instead\s+of\s+writing/iu));
+    const split = section(workflow, "Split a capture", "- **Survivor**");
+    expect(split).toMatch(softWrappedPattern(/remedy\s+that\s+changes\s+it[^.]*`arc reopen`[^.]*own\s+decision/u));
+  });
+
+  it("guards a queue set with the version of the listing its members came from", async () => {
+    const dispatch = section(await shipped(drain), "### 5. Execution transition", "For a refused read");
+    expect(dispatch).toMatch(softWrappedPattern(/queue\s+read\s+taken\s+just\s+before\s+the\s+set[^.]*`version`\s+as\s+`expectedVersion`/u));
+    expect(dispatch).toMatch(softWrappedPattern(/`queue-changed`[^.]*another\s+session[^:]*:\s+read\s+it\s+again[^.]*keeping\s+that\s+session's\s+changes/u));
+    expect(dispatch).toContain('"expectedVersion":"<listed-version>"');
+  });
+
+  it("dispatches a repaired project member by its own selector and resumes the queue at its head", async () => {
+    const dispatch = section(await shipped(drain), "For each **execute-now** atomic", "**The drain does not wait");
+    expect(dispatch).toMatch(softWrappedPattern(/qualified\s+selector\s+unchanged[^.]*`project:<id>`/u));
+    expect(dispatch).not.toMatch(softWrappedProse("pass `personal:<id>` to `run-errand` as its `--from-inbox` selector"));
+    expect(dispatch).toMatch(softWrappedProse("resume each via `arc-session --errand --next` later"));
   });
 
   it("continues after a reported remedy performs the refused queue read or write", async () => {
