@@ -15,7 +15,7 @@
 - **Current Workflow:** `prepare-work-unit`
 - **Blockers:** [none]
 
-- **Next Action:** prepare-work-unit Step 1 — resolve the Candidate preparation locus, then Step 2's pre-publication review
+- **Next Action:** Candidate review pending — run pre-publication review
 
 - **State at Handoff:** `8540d90763db965e4b1e88bf68aa8273e3464280`
 - **Commit at Handoff:** `9989320de8d4a813637afcfe5af977ef5e1cbbd0`
