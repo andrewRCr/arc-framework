@@ -199,6 +199,11 @@ tracked-state removal, and batch-verified.
           `integration/store-notes-tip-observation.test.ts`, and `integration/store-notes-merge-lock-release.test.ts` go
           whole, since the store's push is how each reaches the notes publish; and `integration/store-sync.test.ts`
           keeps its absent-identity case, with no `personal` among its families, and loses its two notes cases.
+        - The suites that read the published notes ref after the store's push follow it as well:
+          `integration/store-sync-derived-status.test.ts` goes whole, since its one case reads the published notes
+          manifest; `integration/store-sync-batch.test.ts` drops its seeding push and the notes ref's before-and-after
+          comparison around the refused batch, and keeps its tracked, personal, and identity checks; and `syncNotesRef`
+          leaves `helpers/store/sync-fixture.ts`, since every suite that reads it loses that read in this task.
         - The transient publish runs Git at the checkout root when the process runs elsewhere.
 
     - `[ ]` **2.2.b Remove the personal legs**
@@ -332,6 +337,11 @@ and handlers, so the user-visible surface goes and the machinery behind it loses
       `integration/work-unit/activation-capture-order.test.ts` checks its capture in the inbox file it wrote instead of
       listing it through `arc user inbox-list`; and `unit/lib/cli-help-coverage.test.ts`'s `user` groups drop
       `inbox-list`.
+    - `arc inbox`'s in-repo refusal stops naming the command: `inboxListStep`'s two targeted branches
+      (`lib/store/pre-flip-steps.ts`) send the reader to the personal inbox file, as its untargeted branch does, for the
+      captures whose `WU_Target` names the target, and the work-unit branch keeps its sentence on the draft's Inbound
+      Buffer; the two cases in `unit/lib/store/pre-flip-steps.test.ts` that expect `arc user inbox-list` expect the
+      file.
     - Task 3.3's removed-surface search (`notes-cutover-notes-removal.md` § Removed-surface search) passes.
     - Prune what this task left unused in the size gate's record: `lint:ts` names it, `lint:ts --prune-suppressions`
       removes it, and the shrunk `eslint-suppressions.json` lands in the task's commit.
@@ -405,9 +415,10 @@ dormant path reads or writes notes state except through the pieces held for the 
       assertions they feed. `e2e/sync-state-producer.e2e.test.ts` goes whole, with the paired push whose marker it
       produces.
     - `e2e/sync-purity.e2e.test.ts`'s "notes cells over the in-repo store" describe goes, and its store-arm purity cases
-      stay, with `PureEnvelope` losing its `notes` field (`SyncOutcome["notes"]`) and the file its `SyncOutcome` import;
-      `e2e/user.e2e.test.ts`'s "sync orchestrator" describe, which checks the note `arc sync` saves, goes; and the
-      isolated-tier list (`helpers/isolated-unit-mock-files.ts`) drops the four module-mocking unit suites this task
+      stay, with `PureEnvelope` losing its `notes` field (`SyncOutcome["notes"]`) and the file both its `SyncOutcome`
+      import and the `useInRepoStoreForEach` import only that describe calls, which `lint:ts` would otherwise fail as
+      unused; `e2e/user.e2e.test.ts`'s "sync orchestrator" describe, which checks the note `arc sync` saves, goes; and
+      the isolated-tier list (`helpers/isolated-unit-mock-files.ts`) drops the four module-mocking unit suites this task
       removes (`unit/paired-push.test.ts`, `unit/push-recovery.test.ts`, `unit/push-fetch.test.ts`, and
       `unit/notes-reconcile-push.test.ts`).
     - Task 4.1's removed-surface search (`notes-cutover-notes-removal.md` § Removed-surface search) passes.
@@ -696,8 +707,14 @@ caller outside § 1's classes, and no clone of the owner's or `origin` holds a n
           suite list (`PORTABILITY_SUITES`, `lib/local-vitest-runner.ts`), whose entries
           `unit/vitest-controller-logic.test.ts` requires to name existing files;
           `integration/store/projection/command-hooks.test.ts`'s case for both saves keeps its root `arc save` half; and
-          the agenda's husk-cleanup guidance (`manualHuskCleanup`, `commands/agenda/cleanup.ts`) stops telling the user
-          to run `arc user save` in the husk, with its two cases in `unit/agenda/cleanup.test.ts`.
+          the agenda's husk-cleanup guidance (`manualHuskCleanup`, `commands/agenda/cleanup.ts`) names `arc save`
+          whatever the backend: `saveCommand` loses its `arc user save` arm, and the two cases in
+          `unit/agenda/cleanup.test.ts` that expect `arc user save` where no store is passed ("keeps manual-only cleanup
+          subject to inspection and saving personal state" and "quotes manual husk commands and keeps them
+          non-executable") expect `arc save`. The in-repo store's refusal of `arc save` and its hand-written handoff
+          stop naming `arc user save`: `projectionSaveStep` and `handoffWriteStep` (`lib/store/pre-flip-steps.ts`) lose
+          that clause, so the refusal names only the commit of edited tracked files, and the two cases in
+          `unit/lib/store/pre-flip-steps.test.ts` that expect it expect it absent.
         - Task 5.3's reference sweep, re-run for what this task removes: among them `strategy-session-operations.md`'s
           two mentions of `arc user save`, in both copies, where only the reference goes.
 
@@ -739,25 +756,32 @@ caller outside § 1's classes, and no clone of the owner's or `origin` holds a n
   6.3.b removes it only on that word.
 
     - `[ ]` **6.3.a List the residue on each clone**
-        - By § 5's rules, not its counts: every ref whose tip is a commit made on a notes ref or the sync-state ref (the
+        - First list every ref `origin` advertises, with its tip (`git ls-remote origin`), tags peeled, and select by
+          name those the notes code pushed to, for any identity: a notes ref (`refs/notes/arc/user/<id>`); a compaction
+          backup, in a shape a notes writer used,
+          `^refs/backup/arc-user-[^/]+-compaction-g[0-9]+(-created-[0-9]+)?-[0-9]+-[0-9]+$` (the identity, in which the
+          writer leaves no slash; the generation; the creation time in milliseconds, which the first writer did not
+          record; the process ID; and a counter); or the sync-state ref (`refs/arc/user/<id>/sync-state`).
+        - Then, before any clone is listed, build the list of notes-era commits: `git rev-list` in each of the owner's
+          clones over every ref there that § 5 lists by name or shape (the notes refs, the moved-aside ref, the residue
+          refs, the sync-state ref, the hand-made backups, any fetched compaction backup, and every temporary copy:
+          `refs/arc-sync-temp/<id>_…`, `refs/arc/user/<id>/sync-state__incoming__…`, and
+          `refs/notes/arc/user/<id>__<kind>_…`), every one of them, since a compaction starts a parentless lineage that
+          no single history covers and a leftover temporary copy can be the only ref in a clone that still reaches an
+          old lineage; and the tip of each `origin` ref selected by name, added as it is and walked as well in any clone
+          that holds it. A compaction pushes its backup of the old tip to `origin` alone, so a clone can hold a ref at
+          that tip without the backup. Keep the list as a file outside the clones until verification has checked the
+          Success Criterion on the owner's clones and `origin`; the listing, its re-run, Task 6.4, and that check all
+          test against it, since its refs are gone by then.
+        - Then list each clone's residue by § 5's rules, not its counts: every ref whose tip is in that list (the
           moved-aside notes ref, the residue refs, the sync-state ref, the hand-made backups, any fetched compaction
           backup, and any temporary copy); every notes-era machine-local file (`.sync-state.json`, its lock
           `.sync-state.lock` and that lock's `.sync-state.lock.break`, the staging files the atomic writes leave beside
           `.sync-state.json` and `materialized-baseline.json` (`.<name>.<hex>.tmp`), the notes-load backups, the
           compaction nudge marker, the legacy checkout-local `.machine-id`, and `materialized-baseline.json`); and the
           clone's `arc.notesPush`. The notes lock's `.notes.lock` and its `.break` stay, since the lock survives.
-        - On `origin`, list every advertised ref with its tip (`git ls-remote origin`), tags peeled. A ref there is
-          notes-era if its name is one the notes code pushed to, for any identity: a notes ref
-          (`refs/notes/arc/user/<id>`), a compaction backup (`refs/backup/arc-user-<id>-compaction-g*`), or the
-          sync-state ref (`refs/arc/user/<id>/sync-state`). It is notes-era too if its tip is a notes-era commit: one in
-          a notes-era history the owner's clones keep (the notes refs and their backups, the residue refs, the
-          moved-aside ref, and the sync-state ref, every one of them, since a compaction starts a parentless lineage
-          that no single history covers), or the tip of an `origin` ref its name made notes-era. No other ref on
-          `origin` is notes-era, another tool's notes or backups among them.
-        - Before anything is deleted, keep the list of notes-era commits (`git rev-list` over those refs, with the tips
-          of the `origin` refs selected by name) as a file outside the clones until verification has checked the Success
-          Criterion on the owner's clones and `origin`; the re-listing, Task 6.4, and that check test against it, since
-          its refs are gone by then.
+        - On `origin`, the notes-era refs are those selected by name and every other ref whose tip is in the list. No
+          other ref on `origin` is notes-era, another tool's notes or backups among them.
 
     - `[ ]` **6.3.b Remove it, with the owner's approval**
         - Delete each clone's listed refs, files, and setting; delete any notes-era ref on `origin` only with the owner
