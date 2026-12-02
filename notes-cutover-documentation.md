@@ -1342,6 +1342,14 @@ both decided.
   too, since that sync's restoration, not the re-projection each command ends with, lays again a record file missing
   from the checkout, and a sync skipped for a held lock restores nothing; A21 scopes A18's exception to the
   full-protection move, with no corrective work and no tracked change. A sixth round follows the repairs.
+- **Fix check, round 6 since pass 2 (A22):** the same route; one major and one minor finding, dispositioned with the
+  Owner's approval (12:29 pm CT 12-02). A directory at a record's path hides it from the landing search with no
+  diagnostic; it is accepted as a residual rather than patched, since every round since the second has found another
+  unreported way the checkout can differ from the store, and a citation the search misses stays correctable later. The
+  restoration explanation now limits it to an empty file past the settle window. The reviewer's final message failed on
+  a provider filter after it had written and checked its report, which was taken from its probe folder. No further round
+  runs; the post-settle coherence re-read follows.
+
 - **Phase 4's records:** each of tasks 4.1–4.3 also wrote the closing read's added rows for its own ADRs, one dated
   amendment per ADR, so task 4.4.a took only ADR-001 and ADR-005. Twenty-two ADRs changed; only Status lines were
   edited, and everything else was added.
@@ -1438,29 +1446,32 @@ both decided.
   the saves and the cohort line in place. A skipped push means no state remote is designated, and stops for the Owner.
   Before the cohort line is removed, search the live records this checkout projects. Every ARC command re-projects the
   checkout as it ends (`registerProjectionHooks` in `lib/store/projection/command-hooks.ts`), but that re-projection
-  reads a record file missing from the checkout, deleted or left empty with its record unchanged, as no edit and leaves
-  it missing; `arc sync` lays such a file again before it pulls (`restoreSyncProjection` in
-  `lib/store/projection/sync-materialization.ts`). So after the commands above the projection holds what the sync
-  pulled, unless a run skipped it. Three conditions hold first, or the session stops for the Owner:
-  `git config --get arc.inflightView` prints nothing, `mine`, or `all`, since a `cohort` view projects only the cohort's
-  units (`matchesView` in `lib/store/projection/view-selection.ts`); `arc status --project --json` reports an empty
-  `warnings` list, with every work unit it lists owned by this identity, since the default view projects only this
-  identity's (`interpretProjectionView` in `lib/store/projection/view-settings.ts`); and neither that run's error output
-  nor the last `arc sync`'s carries a projection diagnostic for this checkout or a path in it, a `projection:` line
-  followed by an indented remedy. `createProjectionReporter` in `lib/store/projection/report.ts` writes these in that
-  form, and the status run's JSON reports none of them: a checkout skipped because its projection lock was held
-  (`recordProjectionLockSkip` in `lib/store/projection/engine.ts`), a path left unwritten, such as a symlink at a
-  record's path (`reportProjectionLinks`), and a copy kept aside (`reportProjectionCopy`). The one-line notices, the
-  timing marks among them, are not diagnostics. A sync whose projection was skipped restores nothing, so a missing file
-  stays missing while the status run after it reports clean. A run skipped for a held lock is repeated once the lock's
-  holder has ended, a sync with its confirmation, read-back, and conflict check, then the status run; a second skip, or
-  any other diagnostic, stops for the Owner. Another identity's Errands, which no command lists with their owners, stay
-  a residual accepted with the dispositions, in a repository with one identity. Then search `.arc/backlog/` and
-  `.arc/active/` for the check-doc's removed and moved section names and principle numbers, as task 5.4.b did: a
-  citation not among the saves takes the same rule as a further save, an archived record keeping its citation as written
-  (A8), and one whose rule is unclear stops for the Owner. Once the push confirms, the records read back clean, and the
-  search finds nothing outstanding, one more save removes the cohort line, and `arc sync` publishes that removal,
-  confirmed, read back, and checked for conflicts the same way. The capture stays until the remote holds the saves.
+  reads a record file missing from the checkout, deleted or left empty for longer than the 50 ms an edit is given to
+  settle, with its record unchanged, as no edit and leaves it missing; `arc sync` lays such a file again before it pulls
+  (`restoreSyncProjection` in `lib/store/projection/sync-materialization.ts`). A file emptied within that window is a
+  pending edit, which the run reports as a diagnostic (`SETTLE_WINDOW_NS` in `lib/store/projection/read-gate.ts`). So
+  after the commands above the projection holds what the sync pulled, unless a run skipped it. Three conditions hold
+  first, or the session stops for the Owner: `git config --get arc.inflightView` prints nothing, `mine`, or `all`, since
+  a `cohort` view projects only the cohort's units (`matchesView` in `lib/store/projection/view-selection.ts`);
+  `arc status --project --json` reports an empty `warnings` list, with every work unit it lists owned by this identity,
+  since the default view projects only this identity's (`interpretProjectionView` in
+  `lib/store/projection/view-settings.ts`); and neither that run's error output nor the last `arc sync`'s carries a
+  projection diagnostic for this checkout or a path in it, a `projection:` line followed by an indented remedy.
+  `createProjectionReporter` in `lib/store/projection/report.ts` writes these in that form, and the status run's JSON
+  reports none of them: a checkout skipped because its projection lock was held (`recordProjectionLockSkip` in
+  `lib/store/projection/engine.ts`), a path left unwritten, such as a symlink at a record's path
+  (`reportProjectionLinks`), and a copy kept aside (`reportProjectionCopy`). The one-line notices, the timing marks
+  among them, are not diagnostics. A sync whose projection was skipped restores nothing, so a missing file stays missing
+  while the status run after it reports clean. A run skipped for a held lock is repeated once the lock's holder has
+  ended, a sync with its confirmation, read-back, and conflict check, then the status run; a second skip, or any other
+  diagnostic, stops for the Owner. Another identity's Errands, which no command lists with their owners, stay a residual
+  accepted with the dispositions, in a repository with one identity. So does a record file altered outside ARC in a way
+  no command reports, such as a directory at its path, which no restoration replaces and no check above names (A22). Then search `.arc/backlog/` and `.arc/active/` for the check-doc's removed and moved section names
+  and principle numbers, as task 5.4.b did: a citation not among the saves takes the same rule as a further save, an
+  archived record keeping its citation as written (A8), and one whose rule is unclear stops for the Owner. Once the push
+  confirms, the records read back clean, and the search finds nothing outstanding, one more save removes the cohort
+  line, and `arc sync` publishes that removal, confirmed, read back, and checked for conflicts the same way. The capture
+  stays until the remote holds the saves.
 - **Conditions:** a save whose condition fails is not made, and the session stops for the Owner. An item § 5 names
   that its unit's plan has not taken comes back to the Owner, and so does the append-only transfer while
   `history-policy`'s draft still assigns the change elsewhere or that unit has moved past its draft; the row stays as
