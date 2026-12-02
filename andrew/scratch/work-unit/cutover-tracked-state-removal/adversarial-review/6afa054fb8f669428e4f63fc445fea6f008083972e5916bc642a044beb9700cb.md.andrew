@@ -1,0 +1,80 @@
+findings:
+  - title: The hand migration leaves the new store unpublished
+    severity: major
+    locus: Spec § 2.7 hand migration, task 2.2, and task 2.1.b's recovery fixtures.
+    evidence: >-
+      `runInit` in `commands/init.ts` prepares the remote and calls `mintProjectIdentity`, which writes the registry locally. `integration/store-ref-init-designation.test.ts` explicitly calls `store.push()` before asserting that the remote holds `refs/arc/project/registry`. In a Git probe, pushing the base branch advanced `refs/heads/main` and left the local registry ref unpublished.
+    rationale: >-
+      Following the hand migration can give other clones the fresh installation without the registry or carried records. Both recovery fixtures supply a populated state remote as a precondition the printed producer steps never establish. Specify the state publication and verify it from a second clone, including when there are zero work units.
+    fails: Closure of finding 7 and propagation of the hand-migration contract.
+
+  - title: A warning-free status report can confirm a pull that never happened
+    severity: major
+    locus: Spec § 2.7 step 4, task 2.1.b's registry-only case, and the corresponding pass 2 notes.
+    evidence: >-
+      `pullStoreStatus` in `handlers/status/store-locus.ts` emits no `pull-incomplete` warning for `no-remote` or `noop`. `projectPull` in `lib/store/operational-sync-bindings.ts` returns `no-remote` when no source pulled, and `handleCompositeStatus` omits the JSON `warnings` field when empty. The unit test `unit/handlers/status/store-locus-pull.test.ts` pins that behavior. `runInit` separately checks for a notice affecting the registry ref.
+    rationale: >-
+      In the zero-work-unit case, the proposed check has no positive evidence that this clone acquired the intended registry. It can pass with no state source and no local registry. Check the acquired project identity against the expected one and exercise the missing-source or missing-registry case.
+    fails: Closure of finding 8 and behavioral grounding of the acquisition check.
+
+  - title: The host-tip lookup can pin a different branch
+    severity: major
+    locus: Spec § 2.7 step 1, task 2.1.b's host lookup, and task 2.2's base lookup.
+    evidence: >-
+      With only `refs/heads/refs/heads/feature` on a scratch remote, Git 2.55 returned that ref from `git ls-remote origin refs/heads/feature`. `git fetch origin refs/heads/feature` then exited 0 and put the nested branch's tip in `FETCH_HEAD`. A separate probe returned empty stdout for both an absent ref and a failed remote lookup, with exit codes 0 and 128 respectively.
+    rationale: >-
+      The ancestry check can certify a different ref, and an output-only lookup can skip the real host merge after a transport failure. Require a successful lookup, match the full advertised ref exactly, and tie the pinned object to that observation. Apply the same rule where task 2.2 identifies the base.
+    fails: Closure of finding 2, behavioral grounding, and propagation.
+
+  - title: The publication command can leave the existing host branch unchanged
+    severity: major
+    locus: Spec § 2.7 step 4 and task 2.1.b's `git push origin <new branch>:<branch>`.
+    evidence: >-
+      In a scratch remote with both `refs/heads/feature` and `refs/tags/feature`, the recovery tip descended from the hosted branch. `git push origin recovery:feature` failed with `dst refspec feature matches more than one`. The push with `refs/heads/recovery:refs/heads/feature` advanced the intended branch.
+    rationale: >-
+      The remedy promises publication to the existing pull request's branch. The short destination is ambiguous even when the required fast-forward is available. Give the source and destination as full branch refs.
+    fails: Closure of finding 10 and behavioral grounding of the publication command.
+
+  - title: The carry log can list a merge while hiding the version it created
+    severity: major
+    locus: Spec § 2.7 step 4 and task 2.1.b's `git log -p --cc --full-history` carry instructions.
+    evidence: >-
+      In a scratch history, both parents edited two distant hunks of `.arc/active/f`. The merge chose the first parent's version for one hunk and the second parent's for the other, creating a blob distinct from both parents. The prescribed log printed the merge subject with no patch. `git show --diff-merges=separate` exposed both parent-relative changes.
+    rationale: >-
+      `--full-history` restores the omitted side commit, but the dense combined diff can still hide a state version created by the merge alone. The carry needs a way to inspect parent-relative changes or the exact merge blob.
+    fails: Propagation and completeness of the changed history rule.
+
+  - title: The index carry cannot read an unresolved staged version
+    severity: major
+    locus: Spec § 2.7 step 4, task 2.1.b's index commands, and the pass 2 notes.
+    evidence: >-
+      After a conflicting `git stash apply` in a scratch checkout, `git diff --cached --name-only` listed `.arc/active/wanted`, but `git show :.arc/active/wanted` exited 128. `git show :3:.arc/active/wanted` returned the stash-side bytes, distinct from both branch history and the subsequently edited working file. These reads left the index byte-identical. `findTrackedStateRoots` in `lib/store/selection.ts` reads `HEAD` and imposes no clean-index precondition.
+    rationale: >-
+      A checkout covered by the remedy can hold a wanted version in an unmerged index entry. The given commands identify the path but provide no way to inspect that version before retirement. Enumerate conflict stages and allow read-only inspection of each available blob.
+    fails: Closure of finding 6 and completeness of the index carry.
+
+  - title: The park fold leaves a second surviving teardown case slated for deletion
+    severity: major
+    locus: Task 3.1.b's park test inventory and its retained teardown fixture.
+    evidence: >-
+      `e2e/lifecycle-exit.e2e.test.ts` also has `partial-protection park landing preserves receipt-free teardown authority`. It lands the planned result in a separate base commit, then checks that teardown removes `plan/solo`. The folded replay fixture lands by merging `plan/solo`, making its tip a base ancestor. `createGitRetirementAuthorizationContext` and `validateParkRetirementProofStrict` still authorize retirement by comparing the committed planned projections, including when that tip is outside base ancestry.
+    rationale: >-
+      The restored replay covers the merged topology. Deleting the adjacent case loses CLI coverage for a distinct surviving authorization path. Seed its separately landed projection with Git and keep the teardown assertion.
+    fails: Propagation and completeness of the rule that keeps tests of surviving behavior.
+
+  - title: Removing the recovery worktree leaves its pin branches behind
+    severity: minor
+    locus: Spec § 2.7's abandonment guarantee and task 2.1.b's retry instructions.
+    evidence: >-
+      In a Git probe, removing the worktree and deleting its recovery branch left all three pin branches. Repeating `git branch <name> <tip>` with the original pin name exited 128 because that branch already existed.
+    rationale: >-
+      The revised rollback description accounts for shared store writes and overlooks the pin refs. A retry can use fresh pin names, reuse validated pins, or clean up its own pins, but the printed restart currently leaves that choice unstated.
+    fails: Closure of finding 9 at the Git retry boundary.
+
+withstood:
+  - The archive take reached HEAD in both the clean-merge and conflict-stopped probes. `git diff-tree --quiet` detected differing archive contents under a trusted external diff driver that made `git diff --quiet` return success.
+  - Forced removal passed the staged squash result and reached the host-ancestry check. The sparse assume-unchanged edit and the full-checkout skip-worktree edit stayed hidden in their respective probes.
+  - `--full-history` recovered the discarded side-branch commit from finding 5. The remaining history finding concerns the patch for the merge commit itself.
+  - The restored planning-husk replay has a surviving source path, and `runTeardown` defaults to abandoned mode when the selected base has no completed record. `presentStoreArtifact` also requires a found record before choosing its display source, which supports the approved presence check in task 1.1.a.
+
+verdict: "Andrew, the folds leave material gaps before save and activation at 37a9701d4f. Fold scope, independent runner, no session files loaded."
