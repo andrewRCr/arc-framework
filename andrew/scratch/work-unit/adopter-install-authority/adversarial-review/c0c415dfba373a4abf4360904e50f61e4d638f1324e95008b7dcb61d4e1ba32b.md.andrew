@@ -1,0 +1,11 @@
+```yaml
+findings: []
+
+withstood:
+  - >-
+    Deleting the exemption in spec § 5.3 resolves both wrapped-reference findings. The probe confirmed that a definition exposed by rendering reaches `auditLinks`, and that the shipped hook's `validate_file` can reject an undefined reference on the continuation line even when the parser sees text. Task 4.4 still requires both checks on rendered output. The placeholder pass still detects wrapped, collapsed, and shortcut references whose source definition was removed. `review-probes/fold-round4/markdown.mts`
+  - >-
+    Task 2.4.b and spec Testing now require both update failures to preserve installed files and the manifest and to succeed after access is restored. Task 2.4.b also requires the failing path and the § 9 remedy. The probe exercised separate directory-listing and entry-examination failures. Feeding either partial result from `listArcFiles` to shipped `runUpdate` through its recipe removed the fixture file and its manifest entry. With access restored, the complete listing enabled a successful update. `review-probes/fold-round4/update.mts`
+
+verdict: "Independent fold-scope fix check of the settled task list and spec against both kept versions. No findings. No author-side session files loaded."
+```
