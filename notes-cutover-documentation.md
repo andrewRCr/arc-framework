@@ -149,8 +149,8 @@
       settlement, `handlers/errand.ts` 291–301, 1442); abandon leaves the entry (`handlers/errand.ts` 1610).
       `promoteOrdinaryErrand` refuses outside full protection (`lib/errand/promote.ts` 82–83). Holds.
 - **§ 3, the four behaviors.**
-    - Starting from an inbox: either mode drops the starter's own queue reference, and a reference re-ranked while the
-      start runs stays queued, since the queue merges as an entry list (`chooseEntries`,
+    - Starting from an inbox: either mode drops the starter's own queue reference at the version start read, and a
+      reference re-ranked after that read stays queued, since the queue merges as an entry list (`chooseEntries`,
       `lib/store/concurrency/entry-merge.ts`); a full start moves the entry in the same batch as the Errand's creation
       (`lib/errand/store-runtime.ts` 116), and an entry edited while it runs keeps its edited version in its inbox by
       the same merge; a partial start leaves it, and `completePartialQueueDrop` (`handlers/errand-entry-storage.ts`
@@ -1283,10 +1283,10 @@ Code paths beginning with `lib/`, `commands/`, or `handlers/` are relative to `p
   and may carry one.” The storage contract and the ref backend’s specification call for a fetch or push at every firing
   point, while the shipped handoff syncs only under its sync interlock and `arc handoff write` runs local maintenance.
   ADR-035's 2026-12-01 amendment now lists where ARC pulls state: session-init under remote sync, every state push
-  (`arc sync`'s and the archive's publication), the full-protection Errand runtime, opening an Errand from an inbox
-  entry and promoting one, `arc init` and `arc join`, a status view asked to fetch, and a read missing a history's
-  objects, which the handoff's opening probe and a rename can take, and a pull merges what the publishing remote
-  returns.
+  (`arc sync`'s and the archive's publication), the full-protection Errand runtime, opening or linking an Errand and
+  promoting one (`prepareHandlerErrandAdoption` pulls before it checks for an inbox operand), `arc init` and `arc join`,
+  a status view asked to fetch, and a read missing a history's objects, which the handoff's opening probe and a rename
+  can take, and a pull merges what the publishing remote returns.
 
 1,487 marks accounted for · 60 in new rows · 325 under the specification’s rows · 1,100 left alone · 2 for the Owner,
 both decided.
@@ -1322,6 +1322,11 @@ both decided.
   (6:11 pm CT). Spec finalization is described for a single spec; a queue reference re-ranked during an Errand's start
   stays queued; the notes name the pull on Errand open; and the landing search drops its view switch for two conditions
   that stop for the Owner, another identity's Errands staying an accepted residual.
+- **Fix check, round 3 since pass 2 (A15–A17):** the same route; one major and four minor findings, all fixed with the
+  Owner's approval (8:32 am CT 12-02). Draft cleanup is scoped to a single spec; a queue reference survives a start only
+  when re-ranked after the start reads the queue, now in ADR-042 too, and spec § 3's drop rule takes the same Deviation
+  note; the pull on Errand open covers every open and link; and the landing search adds a third condition, no skipped
+  projection in the status run's error output. A fourth round follows the repairs.
 - **Phase 4's records:** each of tasks 4.1–4.3 also wrote the closing read's added rows for its own ADRs, one dated
   amendment per ADR, so task 4.4.a took only ADR-001 and ADR-005. Twenty-two ADRs changed; only Status lines were
   edited, and everything else was added.
@@ -1414,18 +1419,21 @@ both decided.
   the saves and the cohort line in place. A skipped push means no state remote is designated, and stops for the Owner.
   Before the cohort line is removed, search the live records this checkout projects. Every ARC command re-projects the
   checkout as it ends (`registerProjectionHooks` in `lib/store/projection/command-hooks.ts`), so after the commands
-  above the projection holds what the sync pulled. Two conditions hold first, or the session stops for the Owner:
+  above the projection holds what the sync pulled. Three conditions hold first, or the session stops for the Owner:
   `git config --get arc.inflightView` prints nothing, `mine`, or `all`, since a `cohort` view projects only the
-  cohort's units (`matchesView` in `lib/store/projection/view-selection.ts`); and `arc status --project --json` reports
-  an empty `warnings` list, with every work unit it lists owned by this identity, since the default view projects only
-  this identity's (`interpretProjectionView` in `lib/store/projection/view-settings.ts`). Another identity's Errands,
-  which no command lists with their owners, stay a residual accepted with the dispositions, in a repository with one
-  identity. Then search `.arc/backlog/` and `.arc/active/` for the check-doc's removed and moved section names and
-  principle numbers, as task 5.4.b did: a citation not among the saves takes the same rule as a further save, an
-  archived record keeping its citation as written (A8), and one whose rule is unclear stops for the Owner. Once the push
-  confirms, the records read back clean, and the search finds nothing outstanding, one more save removes the cohort
-  line, and `arc sync` publishes that removal, confirmed, read back, and checked for conflicts the same way. The capture
-  stays until the remote holds the saves.
+  cohort's units (`matchesView` in `lib/store/projection/view-selection.ts`); `arc status --project --json` reports an
+  empty `warnings` list, with every work unit it lists owned by this identity, since the default view projects only this
+  identity's (`interpretProjectionView` in `lib/store/projection/view-settings.ts`); and that run's error output names
+  no projection skipped or refused for this checkout, since a command that finds the projection lock held runs with
+  projection disabled and says so only there (`recordProjectionLockSkip` in `lib/store/projection/engine.ts`, written by
+  `createProjectionReporter` in `lib/store/projection/report.ts`). A skipped run is repeated once the lock's holder has
+  ended, and a second skip stops for the Owner. Another identity's Errands, which no command lists with their owners,
+  stay a residual accepted with the dispositions, in a repository with one identity. Then search `.arc/backlog/` and
+  `.arc/active/` for the check-doc's removed and moved section names and principle numbers, as task 5.4.b did: a
+  citation not among the saves takes the same rule as a further save, an archived record keeping its citation as written
+  (A8), and one whose rule is unclear stops for the Owner. Once the push confirms, the records read back clean, and the
+  search finds nothing outstanding, one more save removes the cohort line, and `arc sync` publishes that removal,
+  confirmed, read back, and checked for conflicts the same way. The capture stays until the remote holds the saves.
 - **Conditions:** a save whose condition fails is not made, and the session stops for the Owner. An item § 5 names
   that its unit's plan has not taken comes back to the Owner, and so does the append-only transfer while
   `history-policy`'s draft still assigns the change elsewhere or that unit has moved past its draft; the row stays as
