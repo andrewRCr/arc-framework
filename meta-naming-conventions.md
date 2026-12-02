@@ -9,10 +9,10 @@
   `cutover-tracked-state-removal`
 
 - **Origin:** [internal]
-- **Design:** `draft-naming-conventions.md`
+- **Design:** `spec-naming-conventions.md`
 - **Task List:** [none]
 
-- **Current Workflow:** `create-spec`
+- **Current Workflow:** `generate-tasks`
 - **Last Completed:** Provisional stub captured from Worktree Foundation planning (2026-05-24): the
   `TYPE.QUALIFIER` convention + scope ladder, inbox collapse, and the `STATUS` / `MEMORY` / `NOTES`
   renames.
