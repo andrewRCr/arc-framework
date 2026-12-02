@@ -1204,3 +1204,29 @@
   `3fb7ce1a0afed9e6b149957c4e8b5cd603db6f7ae567cb06f4f9dec5ee9e2151`; notes unchanged.
 - **Runner:** headless Codex through `codex-run fix-check`, fresh clone; brief lists approved actions only.
 - **Look files:** prompt `f1652dea9cc25430f4b68329ac09fe419b0c8760df14de0becc96360ca402002`.
+- **Report:** `e1e0a3cd9963d83bf105ad3bafb1ff9b884882608ad895ca8f4b88956be5d9a4`; the reviewer's probe is kept in the run
+  folder.
+- **Runner as reported:** `independent`; no session files loaded.
+- **Findings, verified:**
+    - L4-P2FC4-1 🟠 major (origin: the Owner's option 1) — the obstruction layouts are tested refusing only; the
+      reviewer reads the spec's "each refusal is tested both refusing and succeeding" per layout. Facts hold (a moved
+      obstruction leaves sibling or staged deletions that the write check then refuses, with its own commit-or-stash
+      remedy). Proposed REJECT: one refusal, one code path, tested continuing after repair in the permission case, as
+      `DEV-RULES.PROJECT` § Engineering Standards asks per refusal; the Owner chose this boundary.
+    - L4-P2FC4-2 🟠 major (origin: the Owner's option 1) — `EMFILE` gets "resolve the reported error, then retry" with
+      file and package examples. Facts hold. Proposed REJECT: the refusal names `EMFILE` and the remedy's retry
+      recovers it; errno-specific remedies are the per-case path (option 2) the Owner declined.
+- **Shared cause:** read-failure recovery wording, first look since the Owner's decision; both re-open it.
+- **Actions:** REJECT L4-P2FC4-1 and L4-P2FC4-2 (Owner); artifacts unchanged.
+- **Trend:** task-list pass 2: 7 → 4 → 2 → 5 → 2; rounds since pass 2 converge on approved rejects.
+- **Decisions:** 2 rejects approved, then the post-settle reread and `arc check increment` (2026-12-02).
+
+### Loop 4 close
+
+- **Stop reason:** converged at pass 2 (limit reached): the last fix check's two findings were rejected, leaving the
+  artifacts unchanged. Every fold in the loop was a local correction.
+- **Owner decisions on recurring causes:** pass 1's project-name boundary (option A); the reference boundary at Goal 2
+  (pass 2); the read-failure rule (pass 2) and its recovery wording (round 3 since pass 2, option 1).
+- **Settled:** tasks `183157e53e43be8ec01d216d303a34a55c6b6449c1f42259c3e9294383c638d5`; spec
+  `3fb7ce1a0afed9e6b149957c4e8b5cd603db6f7ae567cb06f4f9dec5ee9e2151`; notes
+  `b48938d40f687c756692cfa0199670ed194c88f8e57da9db6ba4308134118dc1`.
