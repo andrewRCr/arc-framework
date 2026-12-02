@@ -35,8 +35,8 @@ export function createReviewSelectionLoader(store: Store, owner: OwnerIdentity) 
     async selector(producerId: string, asOf: StateVersion) {
       try { return await selectors.read(reviewEvidenceRootSelectionKey(owner, producerId), asOf); }
       catch (error) {
-        if (!(error instanceof StoreRefusalError) || error.refusal.code !== "record-malformed"
-          || !["review.record-conflict", "review.record-schema"].includes(error.refusal.rule)) throw error;
+        // Any malformed read of the selector, a saved state's included, is the selector's to restore.
+        if (!(error instanceof StoreRefusalError) || error.refusal.code !== "record-malformed") throw error;
         const conflict = error.refusal.rule === "review.record-conflict";
         throw new StoreRefusalError({ ...error.refusal, remedy: { text: conflict
           ? reviewRootSelectionPreviewRemedy(owner, producerId)

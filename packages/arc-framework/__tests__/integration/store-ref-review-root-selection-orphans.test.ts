@@ -36,7 +36,8 @@ it.each(cases)("refuses $fault and resumes after exact forward restoration ($lay
   for (const read of [() => f.nativeB.evidence.readDispositionRecord(f.outcome.attemptId),
     () => f.nativeB.evidence.listDispositionRecords(), () => f.nativeB.responses.read(f.outcome.attemptId, "authority"),
     () => f.nativeB.responses.list()]) {
-    await expect(read()).rejects.toMatchObject({ refusal: { code: "record-malformed", class: "recoverable" } });
+    await expect(read()).rejects.toMatchObject({ refusal: { code: "record-malformed", class: "recoverable",
+      ...fault === "malformed-selector" ? { remedy: { text: expect.stringContaining("Restore the exact selector content") } } : {} } });
   }
   const refused = await runReviewRootRepair({ store: f.b.store, now, request });
   expect(refused).toMatchObject({ status: "refused", refusal: { code: "record-malformed", class: "recoverable" } });

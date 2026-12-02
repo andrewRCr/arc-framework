@@ -6,6 +6,7 @@ import { plantRef } from "../helpers/store/ref-plant.js";
 import { createExecaRawGitExec } from "../../src/lib/git/process-executor.js";
 import { SlugSchema } from "../../src/lib/kernel/schema/slug.js";
 import { makeMetaFixture } from "../helpers/meta-fixture.js";
+import { readStoreConflicts } from "../../src/lib/status/store-conflicts.js";
 
 const uid = "12345678-1234-4234-8234-123456789abc";
 const otherUid = "abcdef12-1234-4234-8234-123456789abc";
@@ -94,6 +95,15 @@ describe.each(["files", "reftable"] as const)("ref namespace diagnostics (%s)", 
     const first = await f.store.read({ reference });
     expect(first).toMatchObject({ status: "ok", result: { content: "kept" } });
     expect(await f.store.read({ reference })).toEqual(first);
+  });
+  it("reports a malformed record to a listing of its own kind, not to one of another kind", async () => {
+    const f = await createRefReadFixture(format), key = `review/candidate-${uid}.json`;
+    await plantRef(f.root, ref, [{ path: `metadata-${uid}.json`, content: canonicalize(metadata) }, { path: key, content: "{}\n" }]);
+    expect(await f.store.list({ family: "review", kind: "review/candidate" })).toMatchObject({ status: "ok", result: { status: "complete",
+      diagnostics: [expect.objectContaining({ kind: "malformed", key })] } });
+    expect(await f.store.list({ family: "review", kind: "review/conflict-record" })).toMatchObject({ status: "ok", result: { status: "absent" } });
+    expect(await readStoreConflicts({ store: f.store, identity: "test-user" })).toMatchObject({ status: "ok",
+      result: { conflicts: [], warnings: [], incomplete: false } });
   });
   it("lists an entry whose name is not UTF-8 as one malformed diagnostic and refuses to rewrite its tree", async () => {
     const f = await createRefReadFixture(format);

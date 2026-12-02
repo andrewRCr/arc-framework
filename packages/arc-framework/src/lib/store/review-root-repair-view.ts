@@ -32,7 +32,7 @@ export async function readReviewRootRepairView(store: Store, input: Coordinates)
     "outcome", "Restore the one exact immutable producer outcome before previewing root repair.");
   const reference = recordReferences["review/evidence-root-selection"](input.workItem,
     reviewEvidenceRootSelectionKey(input.workItem, input.producerId));
-  const selector = await readRawRecord(store, reference, snapshot.asOf);
+  const selector = await readSelectorRecord(store, input, reference, snapshot.asOf);
   const selection = selector === null ? null : decodeSelection(selector.content, input, reference);
   const alternatives: SelectorAlternative[] = [];
   for (const conflict of selector?.conflicts ?? []) {
@@ -80,6 +80,15 @@ async function requireExactRepairOwner(store: Store, input: Coordinates, asOf: S
     || primary.reference.owner.uid !== input.workItem.uid) throw new StoreRefusalError({ code: "identity-mismatch", class: "recoverable",
       expected, actual: primary.reference, condition: "The repair request names another work-item generation or current name.",
       remedy: { text: "Use the exact current work-item name and UID, then preview again." } }, true);
+}
+
+/** Read the selector itself; a malformed one is the selector's to restore, whichever read meets it first. */
+async function readSelectorRecord(store: Store, input: Coordinates, reference: RecordReference, asOf: StateVersion): Promise<StoreRecord | null> {
+  try { return await readRawRecord(store, reference, asOf); }
+  catch (error) {
+    if (!(error instanceof StoreRefusalError) || error.refusal.code !== "record-malformed") throw error;
+    throw new StoreRefusalError({ ...error.refusal, remedy: { text: selectionSourceRemedy(input, reference) } }, true);
+  }
 }
 
 async function readRawRecord(store: Store, reference: RecordReference, asOf: StateVersion): Promise<StoreRecord | null> {
