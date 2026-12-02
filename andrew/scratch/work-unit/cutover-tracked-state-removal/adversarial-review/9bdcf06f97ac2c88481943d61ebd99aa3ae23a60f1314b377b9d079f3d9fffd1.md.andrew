@@ -1,0 +1,124 @@
+findings:
+  - title: A clean base merge leaves the archive correction outside HEAD
+    severity: critical
+    locus: Task 2.1.b, integrating in the new worktree and checking the result. Spec § 2.7 steps 2–3 and Success Criterion 9.
+    evidence: >-
+      In a Git probe, the base tracked state, moved `.arc/` to `.arc-legacy/`, and committed a fresh `.arc/`. A branch edit to `.arc/policy` followed the rename. The base merge exited 0 with no unmerged entries. The prescribed `git rm` and `git checkout <base tip> -- .arc .arc-legacy` then staged `M .arc-legacy/policy`. Both ancestry checks passed and the state-root listing was empty, but `git diff --quiet <base tip> HEAD -- .arc .arc-legacy` exited 1.
+    rationale: >-
+      The merge had already committed the branch's policy bytes. The two recovery commands changed the index and working tree, while the acceptance check reads the commit. Starting again reproduces the failure. Specify when to commit a changed index after a clean merge and exercise this path with a legacy edit that follows a rename without conflict.
+    fails: Full-depth executability. A valid live branch cannot reach the required result by following the printed steps.
+
+  - title: The host-tip lookup can silently omit an existing hosted branch
+    severity: major
+    locus: Task 2.1.b, pinning the host tip. Spec § 2.7 step 1.
+    evidence: >-
+      In a `--single-branch --branch main` clone with a local `feature` branch, `git fetch` succeeded. Both `@{upstream}` and `origin/feature` failed to resolve, while `git ls-remote origin refs/heads/feature` returned the host-only commit. The configured fetch refspec covered only `main`. A second probe also confirmed that a local `feature` can track `origin/main` while a distinct hosted `feature` exists.
+    rationale: >-
+      The first case skips both the host merge and its ancestry check. The second can check the wrong tip. Identify the intended remote and branch, fetch and pin its advertised tip, and distinguish confirmed absence from a limited fetch or a failed lookup.
+    fails: Source-grounding and Success Criterion 9. All specified checks can pass while the recovered history omits the open branch's hosted commits.
+
+  - title: The squash test stops before the ancestry check it must exercise
+    severity: major
+    locus: Task 2.1.b, second remedy test and the state-removal command. Spec § 2.7, second test.
+    evidence: >-
+      With `branch.recovery.mergeoptions=--squash` and the required host-only `.arc/active/host-only.md`, `git merge host` exited 0 and staged that file as an addition. The next prescribed `git rm -r -q --ignore-unmatch -- .arc/active/` exited 1 because the file had changes staged in the index.
+    rationale: >-
+      The repaired configuration now exercises a real squash. Its first observable failure is at removal, so the test cannot demonstrate the promised missing-host-tip report. Check host ancestry immediately after the host merge, or specify how to handle the staged squash result before continuing.
+    fails: Full-depth executability and test strategy. The stated negative case cannot reach its required diagnostic.
+
+  - title: The archive equality check can pass for different committed trees
+    severity: major
+    locus: Task 2.1.b, `git diff --quiet <base tip> HEAD -- .arc .arc-legacy`.
+    evidence: >-
+      A Git probe assigned a diff driver to `.arc-legacy/*` and configured `diff.archive.command=true` and `diff.archive.trustExitCode=true`. The prescribed check exited 0 for different committed file contents. The two `.arc-legacy` tree IDs differed, and the same diff with `--no-ext-diff` exited 1.
+    rationale: >-
+      This check certifies the wholesale restoration that protects a hand-migrated project. Compare the committed entries for both directory names, including their tree IDs and presence, so project diff settings cannot certify a mismatch.
+    fails: Source-grounding and verification quality. The third check does not establish the tree identity required by Success Criterion 9.
+
+  - title: The recovery log still hides committed state changes on merged branches
+    severity: major
+    locus: Task 2.1.b, carrying committed changes. Spec § 2.7 step 4.
+    evidence: >-
+      In `review-probes/pass2_git.py`, a side branch changed `.arc/active/f` and added code. Its merge kept the code and restored the first parent's version of `f`. `git log -p --cc base..main -- .arc/active/` printed nothing. The side commit was reachable in that range, and `git log --full-history -m` over the same range and path listed it.
+    rationale: >-
+      `--cc` controls how merge patches appear. Path-limited history simplification can still omit an entire parent containing wanted changes. Enumerate the pinned commit ranges without that pruning and inspect changes against the relevant parents. Include a merge that discards a side's state edit in the test.
+    fails: Source-grounding and coverage of § 2.7's requirement to surface committed changes even when later history reverses them.
+
+  - title: The carry step overlooks a wanted version held only in the refused index
+    severity: major
+    locus: Task 2.1.b, carrying changes and retiring the refused checkout. Spec § 2.7 step 4 and first test.
+    evidence: >-
+      The first test requires a staged edit that differs from the working file. In a probe, `git show HEAD:.arc/active/f`, `git show :.arc/active/f`, and the file on disk returned three distinct values. The remedy reads commit history and the checkout's files. Its test checks that the original index survives, with no assertion that the staged version can be selected and carried.
+    rationale: >-
+      The new worktree preserves the staged bytes until retirement, but the inventory used to decide what is still wanted does not show them. Include read-only inspection of staged blobs and exercise selection of a staged-only value into a stored record.
+    fails: Coverage and acceptance criteria. Preserving the input checkout does not prove that the carry step accounts for each wanted version.
+
+  - title: Hand migration does not establish the committed base that branch recovery consumes
+    severity: major
+    locus: Task 2.2, hand-migration remedy and test, feeding task 2.1.b. Spec § 2.7.
+    evidence: >-
+      Task 2.2 commits the move, runs `arc init`, carries state, and checks local status. `runInit` in `commands/init.ts` writes the fresh installation to the working tree. `initializeMatrixRepository` in `e2e/command-input-no-input.e2e.test.ts` explicitly stages and commits it afterward. In a second worktree at the move-only commit, `git checkout <base> -- .arc .arc-legacy` exited 1 because `.arc` was absent. Task 2.2 also says only to move `.arc/` “aside”, while 2.1.b recognizes the migration by the precise name `.arc-legacy/`.
+    rationale: >-
+      Local status can succeed before another clone can obtain the required installation. Specify the archive name, the commit containing the fresh install, and when that base and its store become available to other clones. Exercise the output of the hand-migration test as the input to branch recovery.
+    fails: Hidden ordering dependency and unspecified interface between tasks. The producer's passing test does not supply the consumer's prerequisites.
+
+  - title: A successfully acquired store can contain no work unit to use as proof
+    severity: major
+    locus: Task 2.1.b, confirming the store pull before carrying branch changes. Spec § 2.7 step 4.
+    evidence: >-
+      `runInit` in `commands/init.ts` calls `mintProjectIdentity` without creating a work unit. A hand-migrated base can therefore publish a valid registry while its first wanted work unit exists only on the old branch. `resolveSlugQuery` in `lib/work-unit/lifecycle-query.ts` returns `nonexistent` for an absent slug. The recovery test always seeds a known work unit on the remote.
+    rationale: >-
+      For this store, no slug can satisfy the required check before replay. Specify how to confirm acquisition against the expected project registry and pull result when the remote has zero work units, and test that case separately from a failed pull.
+    fails: Unexposed precondition and full-depth executability for hand-migrated projects.
+
+  - title: Removing the recovery worktree does not undo store changes made through it
+    severity: major
+    locus: Spec § 2.7's abandonment guarantee and task 2.1.b's restart instructions.
+    evidence: >-
+      `readRefRepository` and `writeRefRepository` in `lib/store/ref/repository.ts` select the common Git directory or its shared `arc/store`. `pullRefStore` in `lib/store/ref/pull.ts` explicitly reports that earlier ref merges remain applied on timeout. `storeImportedHere` checks the registry in that common location. A Git probe also confirmed that a shared ref written from a linked worktree survives deletion of its worktree and branch.
+    rationale: >-
+      An attempt abandoned during acquisition or replay can leave a registry and partially carried records. A retry can then take the “store present” path and skip acquisition. Define the rollback boundary at the first shared-store write and specify how to resume from partial acquisition or replay.
+    fails: Source-grounding and failure behavior. The stated undo operation does not restore the state that determines the next attempt.
+
+  - title: Publishing the new branch does not automatically update the existing pull request
+    severity: major
+    locus: Spec § 2.7 step 4, “The branch's push fast-forwards the host branch”, and the end of task 2.1.b.
+    evidence: >-
+      Recovery creates a differently named branch. `pushBranch` in `handlers/sync.ts` passes that worktree branch to `pushWorktreeBranch` in `lib/git/push-worktree.ts`, which invokes `git push origin <branch>`. In a probe, pushing `recover-feature` created `refs/heads/recover-feature` and left `refs/heads/feature` at its old commit despite valid ancestry.
+    rationale: >-
+      The recovery can finish without publishing as intended. For a later, separately authorized publication to advance the existing pull request, the instructions must identify its original destination ref explicitly. Ancestry alone establishes only that a fast-forward is possible.
+    fails: Source-grounding of the promised post-recovery behavior and coverage of the existing pull request.
+
+  - title: The first sparse fixture cannot demonstrate its claimed hidden edit
+    severity: major
+    locus: Task 2.1.b, first recovery test. Spec § 2.7, first test.
+    evidence: >-
+      With Git 2.55.0 and a real sparse cone, an absent excluded file showed `S` in `git ls-files -v`. After placing edited bytes at that path and setting `--skip-worktree`, the next read showed `H` and `git status --porcelain` reported the modification. The same occurred for a present edited file inside the cone.
+    rationale: >-
+      Setting the bit during setup does not establish that it hides the edit when recovery begins. Keep the real cone and an absent skipped entry in the first fixture. Exercise a genuinely hidden present-file edit in the full-checkout fixture and assert each precondition before running the printed steps.
+    fails: Full-depth executability and test strategy. The fixture can appear to pass while the edit it claims was hidden is visible.
+
+  - title: The held-work check proves record presence but cannot identify the imported version
+    severity: major
+    locus: Task 1.1.a and the cleanup prerequisite in task 5.6. Spec § 2.10.
+    evidence: >-
+      `presentStoreArtifact` in `lib/view-artifact.ts` checks that a record exists, then selects its projection when the path exists. `integration/view-store-cli.test.ts` explicitly expects plain `arc view` to print `Projected content.` in that case. Git also contains distinct blobs for the held spec at the same path, `2eb91582` at `1a7fd66be7` and `401eba89` immediately before the tracked-state deletion at `437d8be992`.
+    rationale: >-
+      A stale record of the correct kind satisfies the test, and the displayed bytes can come from disk. Before cleanup, compare store-backed evidence with the held branch's expected planning artifacts, allowing for the import's representation. This clone has no store refs from which to conclude which version was actually imported.
+    fails: Verification quality for § 2.10. The proposed prerequisite can authorize cleanup without establishing the import it names.
+
+  - title: Removing the park round-trip test also deletes a surviving teardown replay check
+    severity: major
+    locus: Task 3.1.b, `e2e/lifecycle-exit.e2e.test.ts`, “full-protection park commit round-trips to a stamped planning husk”.
+    evidence: >-
+      The case successfully replays `teardown --husk`, changes the committed planned meta, then requires replay to refuse with `retirement evidence mismatch` and leave the worktree present. `validateGitTransitionRetirementEvidenceStrict` in `lib/work-unit/git-retirement-authorization-context.ts` still recomputes that evidence against the selected base. The retained strict-validator cases inspect the original transition commit and do not exercise this later base change.
+    rationale: >-
+      The park command supplied the fixture. The final assertions protect a surviving command's decision about retiring a worktree. Seed the historical transition with Git and retain the successful replay and changed-bytes refusal through `teardown --husk`.
+    fails: Test strategy for shared code and the removal boundary in spec § 1.
+
+withstood:
+  - Task 1.1.c's raw-parent walk reads the parent and tree IDs from each commit with replacements disabled. Reading that exact tree the same way and stopping at an unreadable parent addresses the graft, replacement, and shallow-history failures raised in pass 1.
+  - Task 3.1.b correctly distinguishes the strict park validator's thrown unrelated-path error from its returned structural rejections. The remaining teardown finding concerns replay against a changed base.
+  - Task 5.3.a accounts for all four `lane == 'reviewed'` job conditions in `.github/workflows/ci.yml`, the two flip overrides, and the separate `portability-timing` dependency of `ci-ok`.
+
+verdict: "Andrew, the whole task list is not ready to save and activate at 37a9701d4f. The recovery sequence fails on valid Git histories, and the held-work and teardown checks leave material gaps. Artifact scope, independent runner, no session files loaded."
