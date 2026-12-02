@@ -155,3 +155,33 @@
 
 - _Captured during:_ CTSR's pre-activation re-audit, 2026-12-01; placed here by `project-manager.ARC`.
 
+### `[ ]` **Retire the in-repo test arm's override helper, and move six review lifecycle cases onto the ref store**
+- _Created:_ `2026-12-02`
+- _Id:_ `9c5a2968`
+
+- _Observation:_ (1) `__tests__/helpers/in-repo-store-override.ts` sets one environment variable for the process:
+  `useInRepoStoreForEach` keeps a single restore callback, so two concurrent tests in a file leave the override set,
+  a throwing `afterEach` skips the restore, and an overlapping `withoutInRepoStore` clears a pending
+  `withInRepoStore`. No importing file runs tests concurrently today; until the helper leaves with the in-repo arm,
+  a file that adopts concurrent tests must not use it. (2) Six cases in
+  `integration/review-fan-out-lifecycle.test.ts` test shared behavior only on the in-repo store (the flip's spec,
+  A36): "keeps public local receipts and one-pass histories separate for sibling members at one head", "keeps
+  prospective next-pass consent out of the terminal response policy" and "completes a failed public local rerun once
+  under a new native generation" read in-repo records (a fix check's probes passed them with ref-store assertions);
+  "lets an exact-head Owner terminus preempt moved-target applicability without provider spend", "composes member
+  status across a state-bound terminal below the current Candidate head" and "drives production composition through
+  fallback, carry, selection, settlement, and conjunction" build through in-repo fixtures, the first and third
+  failing on the ref store at the helper's direct call of the native binder ("Approve the exact hosted finding
+  actions before binding their settlement"), not shown to be a fixture fault. Six more cases there select the
+  in-repo store for pre-flip subjects and leave with it.
+
+- _Approach:_ when the in-repo arm leaves, remove the helper and its in-repo siblings
+  (`helpers/store/in-repo-ports.ts`, `helpers/store/import-fixture.ts`; review rows F56, F57, F250), move the six
+  shared-behavior cases onto the ref store (finding first whether the binder failure is the fixture's), and delete
+  the pre-flip-only cases. The record-only successor case in the same file waits on its own Errand capture ("Decide
+  whether a performed record-only review response is replaceable on the ref store").
+
+- _Captured during:_ `cutover-flip`'s fix checks (Owner, 2026-11-27 11:24 am and 12:27 pm CT); probes kept with the
+  flip's evidence (`fix-check-7.R2/`); routed by `project-manager.ARC` from
+  `~/dev/agents/arc-framework/runs/cutover-flip/captures-for-pm.md` entries 36 and 38.
+
