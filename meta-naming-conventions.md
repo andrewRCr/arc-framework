@@ -21,8 +21,8 @@
 
 - **Next Action:** [begin current workflow]
 
-- **State at Handoff:** `c48f8a15152a48790f944b73f4da9986e7d7b091`
-- **Commit at Handoff:** `bfb248e451d042341aee12e6711de9c250452536`
+- **State at Handoff:** `a4757629b7446723ee9836ba66aa9ee2b8cd0409`
+- **Commit at Handoff:** `8e7757afc8c09a8f7504f8c18e38849abedaed2b`
 
 ## Session Context
 
@@ -40,11 +40,6 @@
 
 ### Additional Context
 
-- Open question for the Owner, raised at draft approval (2026-12-01) and not yet answered: whether to tell
-  project-manager.ARC now that the landing notice must name the active units whose task list still points at
-  `verify-work-unit.md` (draft § How the renames land), or leave it to the spec and task list to carry.
-- The draft's boundary return condition, "if the spec forecasts about 1,500 lines", predates the design review and is
-  ambiguous (the spec's own length, or the judgment substitutions); confirm its meaning with the Owner when create-spec
-  carries the boundary forward.
+[none]
 
 ---
