@@ -28,64 +28,21 @@ folder at every segment, with the remedy named.
   task re-runs the census from that head and records what changed since in the same section.
 
     - `[ ]` **1.1.a Confirm the window has closed**
-        - `cutover-flip` is merged on `main`, and this branch has `main` merged in.
-        - In the clone that ran the window, its close has run, so no hold remains under `refs/arc-window/`, and Git
-          notes are retired. An empty `refs/arc-window/` in another clone proves nothing: the hold exists only where the
-          window ran, and `closeWindow` passes as cleanup-only when there is none.
-        - The window imported the planning artifacts of the delivery work held at planning
-          (`delivery-rebuild-continuity`): `arc status delivery-rebuild-continuity` resolves the work unit from the
-          store, and each planning record it held reads from the store by kind
-          (`arc view <kind> --for delivery-rebuild-continuity` shows the record, not "<kind> is not present.", which
-          it prints with exit 0 for a missing record; `--path` exits 1 for a stored record with no projected file, so
-          it proves nothing here). Record the window's close separately from both.
-        - Otherwise stop: the removals wait for the window, and tasks 3.1 and 4.3 need task 2.1's removal of the tooling
-          first.
+        - `cutover-flip` merged as `62ebc321b8`, and `main` is merged in at `96e0ee0276`. In the one clone, where the
+          window ran, its close passed and no `refs/arc-window/` or `refs/notes/` ref remains; separately, the held
+          delivery work resolves from the store, and its meta, draft, and spec each read from the store by kind
+          (`notes-cutover-tracked-state-removal.md` § Task 1.1, at `96e0ee0276`).
 
     - `[ ]` **1.1.b Re-run the census and amend this list**
-        - Walk every class § 2.11 lists at this branch's head once `main` is merged in, against the flip's merge for
-          what the flip changed and the earlier census for its members.
-        - Judge what the earlier run left open: `arc sync`'s options, the rows traced only through the flip's tables,
-          `runUserOpen`'s reach (§ 2.1), the classifiers' shipped callers and the recipe's onboarding offer where the
-          flip's rewrite leaves them, and any help that still describes an inbox entry title (the `errand open` example
-          and note in `lib/cli-help-content.ts`, and "Remove a title-matched inbox entry" in
-          `lib/cli-help-summaries.ts`), which joins task 3.3.b.
-        - Re-measure the CLI-spawning tests of removed surfaces, which now run the store arm, and the tests that pass a
-          removed option to the in-repo arm under the override.
-        - A new member joins its rule's task, a member that has gone leaves it, and a member no rule covers stops for
-          the spec. Record the census in the notes.
+        - Every member held at `96e0ee0276`: the merge of #1419–#1429 changed no census class's surface and added no
+          reference to a removed one, so the list needs no amendment. The inbox-title help is already gone, and the
+          correction Errands that edit tasks 3.3–3.5's files have landed (§ Task 1.1).
 
     - `[ ]` **1.1.c Confirm the store facts**
-        - Scan every personal ref for a key with a `.internal` segment in every commit's tree, at its tip and through
-          its history (§ 2.9): `refs/arc/user/<identity>/personal*` and their copies under `refs/arc-remotes/<remote>/`,
-          read in the store's Git directory for each layout (`<commonDir>/arc/store` under the separate layout,
-          `lib/store/ref/designation.ts`), on the state remote and in each of the owner's clones. Read each tree with
-          Git (`git --no-replace-objects ls-tree -r <tree>`), not through a store listing, which skips a key the widened
-          check refuses, and decode each personal document's stored path to its key (`<person>/<key>.<person>`,
-          `lib/store/registry.ts`) before checking every segment, the last included, since the owner's suffix hides a
-          final `.internal`.
-        - An ARC fetch does not cover every personal ref (`fetchRefRemote`, `lib/store/ref/fetch.ts`): an ordinary
-          fetch takes only the configured identity's, a `read`-role fetch takes no personal refs, and only an explicit
-          history request adds patterns. So for the state remote, list its personal refs
-          (`git ls-remote <remote> 'refs/arc/user/*/personal*'`), fetch exactly those refs with their history into a
-          disposable repository by explicit refspec, and confirm each fetched tip matches the advertised one before
-          scanning. A ref or object that cannot be fetched leaves the census incomplete, which is a stop.
-        - Walk each ref's history through the parent lines of its raw commit objects
-          (`git --no-replace-objects cat-file commit <oid>`), in each store Git directory and the disposable repository
-          alike, and read each commit's tree from its own `tree` line, not through `git rev-list` or `git log`, whose
-          walk a graft file (`.git/info/grafts`) or a replacement ref rewrites while the repository still reports full
-          history. A parent object that cannot be read, as in a shallow copy, leaves the census incomplete, which is a
-          stop.
-        - On each of the owner's checkouts, list every `.internal` folder below an identity root, skipping the identity
-          root's own, which stays machine-local, among them any the integration checkpoint left under
-          `<identity>/<work-unit>/.internal/` before the flip (§ 2.9), by running in `.arc/user/`, where it exists:
-          `find . -path './*/.internal' ! -path './*/*/.internal' -prune -o -type d -name .internal -print`.
-        - Confirm that `cohort.member-sections` (`checkCohortMemberSections`, which resolves names through
-          `observeDirectMemberNames`) refuses a hand edit whose `## Members` names a slug that is not a member of the
-          cohort and passes a verb's write (§ 2.2), by its unit test (`unit/lib/store/kinds/cohort/member-sections.test.ts`)
-          and one hand edit taken in by write-back, made in a disposable clone that cannot push state, so a refusal that
-          fails publishes nothing. The hand edit names an orphan in a real member heading, and a completed member's
-          heading passes.
-        - Record each command and its result in the notes; a finding otherwise is a design question for the spec.
+        - No personal ref holds a key with a `.internal` segment, at its tip or in its history, locally or on `origin`,
+          and no checkout holds a `.internal` folder below an identity root. `cohort.member-sections` refuses an orphan
+          hand edit with nothing written, admits a completed member's section, and lets a verb's write through
+          (§ Task 1.1).
 
 ### `[ ]` **1.2 A personal key with a `.internal` folder at any depth is refused — § 2.9, D4**
 
