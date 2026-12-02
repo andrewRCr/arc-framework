@@ -1318,6 +1318,10 @@ both decided.
   missing paired arm is captured (`29b60419`); spec § 3's departures, an owner once assigned and an edited entry left in
   its inbox, are recorded as a Deviation note when the Errand ADR's criterion is marked; a citation saved after the
   landing search is an accepted residual; and a second round follows the repairs.
+- **Fix check, round 2 since pass 2 (A12–A14):** the same route; five findings, all fixed with the Owner's approval
+  (6:11 pm CT). Spec finalization is described for a single spec; a queue reference re-ranked during an Errand's start
+  stays queued; the notes name the pull on Errand open; and the landing search drops its view switch for two conditions
+  that stop for the Owner, another identity's Errands staying an accepted residual.
 - **Phase 4's records:** each of tasks 4.1–4.3 also wrote the closing read's added rows for its own ADRs, one dated
   amendment per ADR, so task 4.4.a took only ADR-001 and ADR-005. Twenty-two ADRs changed; only Status lines were
   edited, and everything else was added.
@@ -1337,6 +1341,7 @@ both decided.
     - 3.R2: `5dc755bb3d`; 4.R: `a220be6fc0`; 5.R.a: `f0391f7241`; 5.R.b and 5.R.c: no tracked change
     - 3.R3: `234df46b7e`; 4.R2: `983fb57abd`; 5.R2: no tracked change
     - 5.R3: `0a5cfb7dda`; 3.R4: `72737eb818`; 4.R3: `a913b52b19`; 5.R4: no tracked change
+    - 3.R5: `f023c55480`; 4.R4: `78e688ab45`; 5.R5: no tracked change
 
 ## Writing the shipped text
 
