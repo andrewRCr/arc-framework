@@ -1,0 +1,123 @@
+You are performing one fresh adversarial-review pass.
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` and a meta's session context carry that context; read them only where this prompt
+names them.
+
+Rubric:
+Fix check of the repairs and design narrowing made to a task list and its spec after the previous fix-check round. Attack
+only what the changes changed,
+reading the whole artifacts and the code for context, on four axes:
+- closure — does each repair resolve the finding it answers?
+- behavioral grounding — `source-grounding` at `fold` scope, probe-backed: every claim a repair makes about shipped code
+  holds in that code (read `.arc/system/methods/source-grounding.md`);
+- propagation and completeness — `source-grounding`'s propagation sweep: the repaired rule reaches every site in the
+  task list and spec that states or depends on it;
+- new failure — did a repair introduce a defect, contradiction, or unexecutable task?
+Map each finding into `critical` | `major` | `minor` per source-grounding's severity interpretation.
+
+Artifacts (paths relative to the repository root — read them directly before forming any finding):
+- Settled versions:
+  - `.arc/active/current/tasks-adopter-install-authority.md` (task list)
+  - `.arc/active/current/spec-adopter-install-authority.md` (spec)
+  - `.arc/active/current/notes-adopter-install-authority.md` (notes)
+- Reviewed versions, as the previous round read them:
+  - `review-inputs/reviewed/tasks-adopter-install-authority.md`
+  - `review-inputs/reviewed/spec-adopter-install-authority.md`
+  - `review-inputs/reviewed/notes-adopter-install-authority.md`
+- Upstream chain: the spec and notes above, plus the code under `packages/arc-framework/` at the checked-out commit.
+- The previous round's findings as reported: `review-inputs/round2-findings.md`.
+
+The `.arc/active/current/` files and `review-inputs/` were copied into this clone and are not tracked by Git. The first
+line of each planning file is a storage marker that differs between versions; ignore it. If a behavior claim needs a
+probe, write it only under `review-probes/`.
+
+Orientation (paths — read them directly before forming any finding):
+- `.arc/reference/briefs/AGENT-BRIEF.ARC.md`
+- `.arc/reference/briefs/AGENT-BRIEF.PROJECT.md`
+
+Read the complete current artifacts, their upstream chain, and the four-axis rubric.
+Derive the change from both kept versions of each touched artifact, then check the
+findings' approved actions and the listed corrections and other approved changes
+against that diff. Attack the change in its whole-artifact context for closure,
+grounding, propagation, completeness, and new failure. The change, not the account,
+is the search frontier. If kept versions are unavailable, scope from the account
+alone and state that limitation in the report.
+
+Prior findings and fixes:
+Each finding in `review-inputs/round2-findings.md` (the previous round's report), by its reported title, with its
+approved action. Several actions narrow what the commit-time checks claim and move proof to integration tests; the
+Owner approved those narrowings and the amended Goal 3, Success Criterion 3, the Non-Goals hold sentence, and Task 5.3's
+Goal.
+1. "The pack exclusion rule still lets the commit check count files npm omits" — action: the commit check no longer
+   models what npm packs. The coverage refusal of names npm never packs is removed (spec § 4's former item 9 and its
+   § 9 remedy; Task 4.1.b). Goal 3 says a disagreement with what npm packs or what Git ignores in a real install fails
+   the pull request's integration tests instead. Spec § 2.3 names examples without claiming a complete list; the
+   packing test stays (spec § 6.2; Task 4.1.d).
+2. "The placement rule misses ARC's projection-local exclude and rendered ignore files" — action: the placement refusal
+   covers `ARC_GITIGNORE_ENTRIES` and `projectionExcludePatterns` (spec § 4 item 6, § 9; Task 4.1.b); ignore rules a
+   project's own Git configuration adds are outside the check and named in Trust and safety. A standing first-commit
+   integration test installs each derived configuration into a new Git repository, requires that Git ignores no
+   installed file, and runs the shipped hook over the staged install (spec § 6.2, § 6.4, Success Criterion 3; Task
+   6.1.c; the tasks' success criteria).
+3. "Prepending definitions can turn fenced code into a reference" — action: a fenced code block with one delimiter line
+   inside an `arc:if` block and the other outside it is refused in package Markdown sources, and the placeholder
+   definitions are appended again (spec § 5.3, § 9, Testing; Task 4.4 bullets and tests).
+4. "The code-span acceptance test still allows a repair that leaves two different labels" — fix: the Task 4.4
+   code-span case passes only once both labels are the same plain text.
+5. "The hash variants still miss a checkout that normalizes a mixed-ending render" — action: no further comparison
+   variant. Spec § 8.1 bounds the claim to renders with one line ending throughout; a converted mixed-ending render is
+   held and reported; § 8.3 and Trust and safety name the residual; Testing and Task 5.1 add a held case.
+6. "The hold reports still prescribe migration for cases with different outcomes" — action: the reports name the
+   file, both classes, and which of Task 5.1's three conditions held it, and state the standing rule (an update takes a
+   held file over once its copy matches the version last installed; otherwise taking it over needs a migration), with
+   no prediction about a later run. The convergence bullet in spec § 8.2 makes takeover follow the merge's commit and
+   that update's write checks. Spec Non-Goals, § 8.4, Testing, Success Criterion 6; Task 5.3 Goal, bullet, and tests;
+   the tasks' success criteria.
+7. "Moving a source out of the package can leave its literal claim failing coverage" — fix: the placement and
+   unprefixed-skill remedies add retargeting or removing a literal claim on the file (spec § 9).
+
+Other changes: spec § 6.2 retitled "Install tests"; the Performance bullet restated with the added integration cost;
+several spec paragraphs re-wrapped.
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings:
+if the artifact holds up, say that plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the
+artifact is correct, complete, or cleared. Include it only where the absence of a finding
+is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result.
+Do not decide loop state, continuation, or authorization.
+
+Return exactly this report shape:
+
+```yaml
+findings:
+  - title:      # one line
+    severity:   # critical | major | minor
+    locus:      # the specific passage, file, symbol, or diff region at issue
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently
+    fails:      # supplied rubric item it fails, in the review's terms; none with its reason
+
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+
+verdict:        # one line keyed to the fix check, naming the scope and the runner
+                # (author | separation-failure | independent) per source-grounding's runner rule,
+                # and any session files you loaded yourself
+```
+
+For each finding, include source-grounded evidence. The primary will verify every
+finding against source before acting on it.
