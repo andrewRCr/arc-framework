@@ -112,3 +112,24 @@ with `assess-design-proportionality`, `design-audit` and `source-grounding` at `
   them, then a fresh loop with a fresh cap taking this loop's findings as context.
 - **Kept files:** `spec-review-pass2-prompt.md`, `spec-review-pass2.md`, `spec-pass2-reviewed.md`,
   `spec-pass2-folded.md`.
+
+### Re-entry over the rollout sections — 2026-12-02
+
+- **Measurement:** a scan of the store's work records on 2026-12-01 found 1,184 occurrences of the renamed paths and
+  names across about 240 records (105 inbound, 97 drafts, 21 metas, 6 specs, 5 notes, 4 task lists, a few machine
+  records); about half are provenance lines such as "Routed from: `USER-INBOX § Work Unit`". Of the four task lists,
+  three belong to the prerequisite removals; one live list (`adopter-install-authority`) holds a verification pointer.
+- **Owner decision:** stored records keep their text, like stored names. The landing step writes only the project
+  inbox's H1 and this identity's inbox-note pointer, with `arc sync` before and after, and produces a landing inventory
+  of every stored record holding a renamed reference, by record, owner and state, executable pointers first; owners
+  update current references when they next work a record. This drops the draft's commitment that the sweep updates the
+  verification pointer wherever it can edit the list.
+- **Folded with it:** F2 (the held file's refusal gets its own condition and remedy naming the recovery), F3 (layout
+  acknowledged on arrival; the held entry stays pending), F4 (this unit's own task list in segment 2), F5 (Goals under
+  a bound delivery plan stay), F6 (the inventory lists every record, so no write-rights question), F7 (one-clone
+  claim; `arc sync` before and after), F12 (carry only the project's own content onto the new default).
+- **Grounding:** an absent old file lets the pending removal complete (`checkChange` reports `absent`, and the guard
+  then removes the entry); `applyChangePlan` drops removed Configurables from the new manifest and pristine store.
+- **Readiness:** `spec-review` over the changed footprint; one correction (other identities' inbox pointers reach them
+  through the inventory). Proportionality: the redesign removes the bulk rewrite and adds one split refusal, traced to
+  the recovery-complete-refusals rule.
