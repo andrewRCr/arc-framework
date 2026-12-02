@@ -206,16 +206,18 @@ Resolution replaces `resolveFileList` and `classifyFile`. `arc init`, `arc updat
 At runtime the listing is a walk of the installed package's `arc/` directory, which the package publishes (`files` in
 its `package.json`) except for what npm leaves out, which its version and any `.npmignore` decide — by default
 `.gitignore`, `.npmrc`, symlinks, and names holding `*`, among others. The commit checks do not model that list; Success
-Criterion 3 compares the packed `arc/` files with the tracked ones once, at completion. The walk, and the read of each
-raised file's current copy (§ 8.2), treat only a path that does not exist as absent. A directory the walk cannot list,
-an entry it cannot examine, or a raised file's copy that exists but cannot be read stops the command before it writes,
-with its path named and the installed files and the manifest unchanged: a listing missing part of the tree would plan
-its installed files as removals (`buildChangePlan`), and `applyChangePlan` deletes a Framework removal; a copy taken as
-missing would hold its file on a false condition, and `applyChangePlan` treats a Configurable copy it cannot read as
-missing and writes the new version. A listed file no claim matches does not install; an ambiguous file makes the command
-refuse with the package defect named. The coverage check (§ 4) and the closure check (§ 5) read the tracked listing
-instead — the Git index the gate supplies (§ 6.1), which is what a commit records — and the coverage check keeps
-unclaimed files, ambiguous files, and duplicate claims out of what a clean checkout publishes.
+Criterion 3 compares the packed `arc/` files with the tracked ones once, at completion. The walk and the read of each
+raised file's current copy (§ 8.2) treat only a path that does not exist as absent: a copy whose read reports `ENOENT`,
+a dangling link included, is missing. Any other failure — a directory the walk cannot list, an entry it cannot examine,
+or a raised file's copy it cannot read, whether its access forbids it, a directory stands at its path, or a file stands
+where a directory above it belongs — stops the command before it writes an installed file or the manifest, naming its
+path and the error it met: a listing missing part of the tree would plan its installed files as removals
+(`buildChangePlan`), and `applyChangePlan` deletes a Framework removal; a copy taken as missing would hold its file on a
+false condition, and `applyChangePlan` treats a Configurable copy it cannot read as missing and writes the new version.
+A listed file no claim matches does not install; an ambiguous file makes the command refuse with the package defect
+named. The coverage check (§ 4) and the closure check (§ 5) read the tracked listing instead — the Git index the gate
+supplies (§ 6.1), which is what a commit records — and the coverage check keeps unclaimed files, ambiguous files, and
+duplicate claims out of what a clean checkout publishes.
 
 #### 2.4 Conditions
 
@@ -499,12 +501,12 @@ what it received.
 - The assertions pinning § File Inventory's counts and rows retire.
 - A new assertion checks the `format:tables` inputs: they select every `.arc/` copy with a package counterpart that
   `routeMarkdownFormatting` (`lib/markdown/authority.ts`) routes `format-direct`, and no copy with a package counterpart
-  that it refuses, whether through a literal entry or a glob, since `explicitFormatWritePaths`
-  (`lib/markdown/format-plan.ts`) refuses such an operand (`markdown.authority-refusal`). A failure prints the line to
-  add or remove: the entry a missing copy needs, or, for a refused copy, its literal entry or an exclusion for the glob
-  that selects it. The inputs gain every such copy they miss — at this writing seven methods: `disposition-report`,
-  `pull-request-format`, `read-load-set`, `assess-start-readiness`, `discover-next-work`, and `assess-parallel-fit`,
-  installed today, and `branch-format`, claimed by § 2.5.
+  that it refuses, whether through a literal entry or a glob, since the formatter refuses such an operand
+  (`routeOrThrow`, `lib/markdown/format-plan.ts`), with `markdown.wrong-direction` for a rendered Framework copy. A
+  failure prints the line to add or remove: the entry a missing copy needs, or, for a refused copy, its literal entry or
+  an exclusion for the glob that selects it. The inputs gain every such copy they miss — at this writing seven methods:
+  `disposition-report`, `pull-request-format`, `read-load-set`, `assess-start-readiness`, `discover-next-work`, and
+  `assess-parallel-fit`, installed today, and `branch-format`, claimed by § 2.5.
 
 #### 6.4 Release time
 
@@ -547,9 +549,9 @@ without one (`buildEntry` in `applyChangePlan`).
 #### 8.2 Mechanics
 
 - `arc update` and `arc reconfigure` read the current copy of each file whose claim raises ownership once, before their
-  write checks, stopping as § 2.3 states on a copy that exists but cannot be read, and pass the same copies to both of
-  their `buildChangePlan` calls, before and after baseline recovery, so the write checks cover the plan that is applied.
-  `buildChangePlan` stays pure and makes the comparison in § 8.1.
+  write checks, stopping as § 2.3 states on any failure to read a copy other than its absence, and pass the same copies
+  to both of their `buildChangePlan` calls, before and after baseline recovery, so the write checks cover the plan that
+  is applied. `buildChangePlan` stays pure and makes the comparison in § 8.1.
 - A takeover is a planned write: a raised file planned as Configurable or Framework is a merge, so
   `refuseUnsafePlanWrites` refuses an uncommitted change `git status` reports to its copy, as it does for every file
   the plan writes — in `arc update` after its first plan, and in `arc reconfigure` before its removal prompt and again
@@ -605,9 +607,10 @@ Every failure names the offending file and what fixes it:
 - an unclaimed file: add a claim, or move the file out of `arc/`;
 - a claim that matches nothing: remove it, or point it at a source;
 - an ambiguously matched file: give it a literal claim;
-- a package directory the walk cannot list, or an entry it cannot examine: restore read access to the installed
-  package, or reinstall it;
-- a raised file's copy that exists but cannot be read: restore read access to it;
+- a package directory the walk cannot list, or an entry it cannot examine: resolve the reported error, for example by
+  restoring read access to the installed package or reinstalling it, then retry;
+- a raised file's copy the command cannot read: resolve the reported error at that path, for example by restoring read
+  access or moving aside what stands at or above the path, then retry;
 - two claims with the same target: merge them into one;
 - a method carrying `override-active` under another class: claim it Configurable;
 - a method claimed Configurable without `override-active`: declare the key, or claim the method otherwise;
@@ -697,11 +700,10 @@ Every failure names the offending file and what fixes it:
   `.gitignore`, and a file npm leaves out after completion can each leave an installed link broken that the checks pass.
 - **Performance.** The integration tier gets faster: about eleven fewer real installs at about 110–135 ms each — six
   per-file tests in the default block, two arc-in-git tests, and three of the six recipe arms — against the integration
-  cases this change adds: the `arc update` refusals and the project-skill case. Success Criterion 4 compares the tier's
-  run time at the base commit and with the change, on one runner. The commit gate gains one check, which `arc check`
-  selects by its inputs — the package `arc/` tree, the claims table, and CLI source — and the gate's default widening,
-  about 1.7 s as a cold process today and about 1.3 s once the § 5.4 changes land. The repository link audit gets faster
-  too.
+  cases this change adds. Success Criterion 4 compares the tier's run time at the base commit and with the change, on
+  one runner. The commit gate gains one check, which `arc check` selects by its inputs — the package `arc/` tree, the
+  claims table, and CLI source — and the gate's default widening, about 1.7 s as a cold process today and about 1.3 s
+  once the § 5.4 changes land. The repository link audit gets faster too.
 - **Testing.**
     - Unit: the schema; resolution precedence, ambiguity, and conditions; the shared evaluator's `==` and `!=`; each
       coverage refusal with its remedy text; configuration derivation over `select`, `confirm`, a multi-select key, an
@@ -737,13 +739,15 @@ Every failure names the offending file and what fixes it:
       Configurable file merged as Configurable, and one whose missing baseline refuses the update, its copy, last
       installed render, and new render all different; each held file reported with the condition that held it, a missing
       copy and an entry with no hash included; a held Scaffolded script missing from disk, which `arc update` reports
-      and completes without touching; and a raised file's copy that exists but cannot be read, which refuses the update,
-      leaving the installed files and the manifest unchanged, and completes once it is readable.
+      and completes without touching; and a raised file's copy it cannot read, a directory at a raised file's path, and
+      a file where a directory above one belongs, each of which refuses the update with the path and the error named,
+      leaving the installed files and the manifest unchanged, the unreadable copy completing once it is readable again.
     - The executable-path rule holds through `arc reconfigure` as well as `arc init` and `arc update`, including a
       Scaffolded script the command adds.
     - Integration: the § 6.2 changes; an unprefixed project skill in a harness directory survives skill generation and
-      `arc join`; `arc update` over a package directory it cannot list, and over one holding an entry it cannot
-      examine, refuses, leaving the installed files and the manifest unchanged, and completes once access is restored.
+      `arc join`; `arc update` over a package directory it cannot list, and over one holding an entry it cannot examine,
+      refuses with the path and the error named, leaving the installed files and the manifest unchanged, and completes
+      once access is restored.
     - Each refusal is tested both refusing and succeeding once its remedy is applied (`DEV-RULES.PROJECT.md` §
       Engineering Standards, recovery-complete refusals).
 - **Migration and rollout.** ARC is pre-public, so the recipe format, classification module, and manifest change in
@@ -784,8 +788,9 @@ Every failure names the offending file and what fixes it:
 8. No skill source carries a relative link target, and every link in a harness skill copy resolves.
 9. The shipped-text changes in § 2.8 and § 3.3 are made, and `verify-integrity.sh` contains no install-condition logic.
 10. Self-hosting: a new Framework Markdown source commits once `render:framework` has written its copy and the printed
-    manifest entry is added; a new file of any other kind is refused with the hand-placed-copy remedy; the alignment
-    test prints a missing manifest entry; the `format:tables` assertion passes with every missing copy added.
+    manifest entry is added, along with any `format:tables` line the assertion prints; a new file of any other kind is
+    refused with the hand-placed-copy remedy; the alignment test prints a missing manifest entry; the `format:tables`
+    assertion passes with every missing copy added.
 11. The commit-gate check declares the inputs in § 6.1 and keeps the default widening; on a changed-scope request it is
     selected on a change to one of them and not on a change another check's inputs cover with no widening trigger; run
     as a cold process over all derived configurations, it costs about one configuration's audit.
