@@ -473,3 +473,11 @@ None. What the landed head changes is settled by § 9, and a marked sentence tha
   _Revalidated:_ pending → 6.1.
 - **A14** — 2026-12-01 — task: the landing search reads a fresh projection under a view that shows every live work unit,
   or stops for the Owner. _Supersedes:_ none. _Trigger:_ 6.1 terminal. _Work:_ 5.R5. _Revalidated:_ pending → 6.1.
+- **A15** — 2026-12-02 — task: the shipped strategies scope draft cleanup to a single spec, and say that a queue
+  reference re-ranked after an Errand's start reads the queue stays queued. _Supersedes:_ none. _Trigger:_ 6.1 terminal.
+  _Work:_ 3.R6. _Revalidated:_ pending → 6.1.
+- **A16** — 2026-12-02 — task: ADR-021, ADR-042 and the notes' records say that a queue reference re-ranked after an
+  Errand's start reads the queue stays queued in either mode, and ADR-035 and the notes name the pull on every Errand
+  open and link. _Supersedes:_ none. _Trigger:_ 6.1 terminal. _Work:_ 4.R5. _Revalidated:_ pending → 6.1.
+- **A17** — 2026-12-02 — task: the landing search requires that the status run before it reports no skipped projection.
+  _Supersedes:_ none. _Trigger:_ 6.1 terminal. _Work:_ 5.R6. _Revalidated:_ pending → 6.1.
