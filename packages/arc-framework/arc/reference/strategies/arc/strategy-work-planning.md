@@ -178,8 +178,8 @@ and projects its draft with the in-flight work. See [State Storage][state-storag
 - Create a draft when the work needs exploration before it can become a spec, and revise it as understanding deepens.
 - When the spec captures the binding design, preserve supplemental execution context in the work unit's notes.
   The [create-spec workflow][create-spec] governs saving the spec and updating the design pointer. For a started
-  Planning unit, `arc repoint-design spec-finalized` points to the saved spec and removes the work unit's draft.
-  A pre-start stub keeps its draft available until start.
+  Planning unit with a single spec, `arc repoint-design spec-finalized` points to the saved spec and removes the work
+  unit's draft. A pre-start stub keeps its draft available until start.
 - Multiple drafts can inform one spec, and one draft can inform several specs if discovery reveals natural scope
   boundaries. Each work unit has its own design record.
 
@@ -270,7 +270,7 @@ detached or base checkout and selecting the work branch as described in [Work Or
   [Work Organization][work-org] § Validation contract.
 
 **Relationship to drafts.** The spec captures the binding conclusions of exploration. Save supplemental context
-in the work unit's notes when it has execution value. Spec finalization repoints a started unit's design and
+in the work unit's notes when it has execution value. Finalizing a single spec repoints a started unit's design and
 removes its draft from the store. Activation also removes a draft that the work unit's Design field omits. One
 draft can inform multiple specs when exploration reveals distinct deliverables, dependencies, or review boundaries.
 

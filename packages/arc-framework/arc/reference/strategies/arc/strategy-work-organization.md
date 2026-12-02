@@ -732,9 +732,9 @@ carries the spec for that WU.
 ### `Design` field value semantics
 
 `**Design:**` points to the work unit's ARC-owned design artifacts. On draft creation the pointer gains
-`draft-{name}.md`. Spec finalization replaces that entry with `spec-{name}.md` and removes the stored draft.
-Additional design entries, such as a layered spec, stay in the pointer. A spec's weight is expressed in its H1
-and template. Consumers follow the pointer for every spec form.
+`draft-{name}.md`. Finalizing a single spec replaces that entry with `spec-{name}.md` and removes the stored draft. A
+layered design's pointer names its `spec-{name}-prd.md` and `spec-{name}-rfc.md` pair. A spec's weight is expressed in
+its H1 and template. Consumers follow the pointer for every spec form.
 
 **Orthogonal to `Origin`.** The two fields answer different questions: `Origin` is _what prompted
 the work_, `Design` is _what defines it_. `**Design:**` names an ARC-owned artifact only; an
@@ -1032,8 +1032,9 @@ stays queued, and ARC reports the error. For entry by ID, close removes the orig
 recorded at start. It leaves and reports an entry edited since start and reports an entry that is already gone.
 Abandon leaves the entry in the inbox.
 
-In either mode a person's Errand queue is an ordered list of inbox references and makes no claim on the entries.
-`arc errand queue` lists the references in rank order. `arc errand queue set` replaces the whole queue.
+In either mode a person's Errand queue is an ordered list of inbox references and makes no claim on the entries. A
+reference re-ranked while a start runs stays queued. `arc errand queue` lists the references in rank order.
+`arc errand queue set` replaces the whole queue.
 
 ### Batch execution — the sequential drain
 
