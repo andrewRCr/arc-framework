@@ -15,8 +15,8 @@ import { parseCohortDocument } from "../../../src/lib/store/kinds/cohort/parser.
 export function registerRecordAssertions(context: SuiteContext): void {
   registerPrimaryRoleAssertions(context);
   registerCohortClosePlacement(context);
-  for (const key of [".internal/request.json", "work-unit/.internal/checkpoint.json"]) {
-    assertion(context, "personal", `machine-local-path:${key}`, async (fixture) => {
+  for (const key of [".internal/request.json", "work-unit/.internal/checkpoint.json", "scratch/a/.internal/x", "scratch/a/.internal"]) {
+    assertion(context, "personal", `reserved-internal-path:${key}`, async (fixture) => {
       const record = await seed(fixture, fixture.reference("personal/document"));
       const excluded = RecordReferenceSchema.parse({ ...record.reference, key });
       const before = await fixture.settle();

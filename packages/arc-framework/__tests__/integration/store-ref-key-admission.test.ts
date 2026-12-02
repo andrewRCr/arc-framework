@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest";
 import { RecordReferenceSchema, type RecordReference, type Mutation, type StoreResult } from "../../src/lib/store/index.js";
 import { createRefFixture, type RefConformanceFixture } from "../helpers/store/ref-fixture.js";
 import { fixtureGit } from "../helpers/store/ref-fixture-git.js";
+import { plantRef } from "../helpers/store/ref-plant.js";
 import { seed, success, testProvenance, update } from "../helpers/store/suite-tools.js";
 import { ArchiveQuarterSchema } from "../../src/lib/kernel/index.js";
+import { expandStoredPath } from "../../src/lib/store/stored-path.js";
 
 const document = (key: string) => RecordReferenceSchema.parse({ owner: { type: "person", name: "test-user" }, kind: "personal/document", key });
 const put = (reference: RecordReference, content = "text"): Mutation => ({ action: "put", reference, content, expected: null });
@@ -46,7 +48,7 @@ describe.each(["default", "separate"] as const)("ref key admission (%s)", (layou
       const fixture = await createRefFixture({}, layout);
       const root = await seed(fixture, fixture.reference("work-item/meta"));
       const before = await refs(fixture);
-      const malformed = [document("STATUS.USER.md"), document(".internal/notes.md"), document("work/.internal/notes.md"), document("scratch/bad\n.md")];
+      const malformed = [document("STATUS.USER.md"), document("scratch/bad\n.md")];
       for (const key of ["a/b", "a\0b", "a\nb"]) {
         malformed.push(RecordReferenceSchema.parse({ owner: root.reference.owner, kind: "review/evidence", key }));
         malformed.push(RecordReferenceSchema.parse({ owner: root.reference.owner, kind: "review/evidence-root-selection", key }));
@@ -57,7 +59,14 @@ describe.each(["default", "separate"] as const)("ref key admission (%s)", (layou
           .toMatchObject({ status: "refused", refusal: { code: "record-malformed", reference } });
         expect(await refs(fixture)).toBe(before);
       }
-      success(await apply(fixture, operation, put(document("scratch/STATUS.USER.md"))));
+      for (const key of ["scratch/a/.internal/x", "scratch/a/.internal", "scratch/.internal/x", "scratch/.internal", ".internal/notes.md"]) {
+        const reference = document(key);
+        expect(await apply(fixture, operation, put(reference)), key).toMatchObject({ status: "refused", refusal: {
+          code: "record-malformed", reference,
+          remedy: { text: "Keep private files outside the repository. The identity root's .internal/ is reserved for ARC." } } });
+        expect(await refs(fixture)).toBe(before);
+      }
+      success(await apply(fixture, operation, put(document("scratch/.internal-notes/STATUS.USER.md"))));
     });
     it(`refuses either stored file/folder collision through ${operation} and admits replacement after removal`, async () => {
       const fixture = await createRefFixture({}, layout);
@@ -164,5 +173,26 @@ describe.each(["default", "separate"] as const)("ref key admission (%s)", (layou
     fixture.identity("test-user");
     await seed(fixture, document("scratch/STATUS.USER.md"), "kept");
     expect(success(await fixture.store.read({ reference: document("scratch/STATUS.USER.md") })).content).toBe("kept");
+  });
+
+  it("refuses to read or decode stored personal keys with a deep .internal segment", async () => {
+    const fixture = await createRefFixture({}, layout);
+    const reference = document("scratch/a/.internal/x");
+    const home = expandStoredPath(reference);
+    const terminal = expandStoredPath(document("scratch/a/.internal"));
+    const allowed = expandStoredPath(document("scratch/a/.hidden/kept.txt"));
+    await plantRef(fixture.root, home.ref, [
+      { path: home.metadataPath, content: '{"formatVersion":1,"formats":{}}' },
+      { path: home.path, content: "private bytes" },
+      { path: terminal.path, content: "reserved name" },
+      { path: allowed.path, content: "ordinary scratch bytes" },
+    ], { gitDir: fixture.gitDir });
+    expect.soft(await fixture.store.read({ reference })).toMatchObject({ status: "refused", refusal: {
+      code: "record-malformed", reference,
+      remedy: { text: "Keep private files outside the repository. The identity root's .internal/ is reserved for ARC." } } });
+    expect(await fixture.store.list({ family: "personal", kind: "personal/document" })).toMatchObject({
+      status: "ok", result: { status: "complete", records: [{ content: "ordinary scratch bytes" }], missed: true,
+        diagnostics: expect.arrayContaining([home.path, terminal.path].map(key => expect.objectContaining({ key, kind: "malformed" }))) },
+    });
   });
 });

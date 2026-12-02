@@ -10,7 +10,7 @@ import { bindSpawnMaterialization, materializeSpawnedProjection } from "../../..
 import { ProjectionPartitionMismatch } from "../../../../src/lib/store/projection/index-memory.js";
 import { acquireAdvisoryLock, releaseAdvisoryLockConfirmed, type AdvisoryLockHandle } from "../../../../src/lib/advisory-lock.js";
 import { ADVISORY_LEASE_DURATION_MS } from "../../../../src/lib/renewable-lease.js";
-import { access, chmod, constants, mkdtemp, mkdir, readdir, readFile, rm, stat, symlink, writeFile } from "node:fs/promises";
+import { access, chmod, constants, mkdtemp, mkdir, readdir, readFile, rename, rm, stat, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, expect, it } from "vitest";
@@ -765,7 +765,7 @@ it("shares one holder roster while rendering several work units entirely from it
 });
 
 
-it.each(["scratch/.internal/machine.md", "scratch/.DS_Store"])("leaves excluded stored and local bytes alone at %s", async key => {
+it.each([".internal/machine.md", "scratch/.DS_Store"])("leaves excluded stored and local bytes alone at %s", async key => {
   const target = await fixture();
   const record = key.includes(".internal") ? null : await seed(target.h, RecordReferenceSchema.parse({ ...target.h.reference("personal/document"), key }));
   const path = `.arc/user/andrew/${key}`;
@@ -776,6 +776,30 @@ it.each(["scratch/.internal/machine.md", "scratch/.DS_Store"])("leaves excluded 
   if (record !== null) expect(success(await target.h.store.read({ reference: record.reference })).content).toBe(record.content);
   if (result.status !== "done") throw new Error("Materialization did not run");
   expect(result.value.index.entries[path]).toBeUndefined();
+});
+
+it("refuses a scratch file below .internal during write-back and takes in the corrected path", async () => {
+  const target = await fixture();
+  expect(await materialize(target)).toMatchObject({ status: "done", value: { kind: "materialized" } });
+  const path = ".arc/user/andrew/scratch/.internal/machine.md", file = join(target.checkout, path);
+  const content = "Local content.\n", before = success(await target.h.store.version());
+  await mkdir(dirname(file), { recursive: true });
+  await writeFile(file, content);
+  const command = { checkout: target.checkout, store: target.h.store };
+  expect(await startProjection(command)).toMatchObject({ kind: "ready" });
+  expect((await settledIndex(target)).entries[path]).toMatchObject({ kind: "ownerless", refused: {
+    remedy: { text: "Keep private files outside the repository. The identity root's .internal/ is reserved for ARC." } } });
+  expect(await readFile(file, "utf8")).toBe(content);
+  expect(success(await target.h.store.version())).toBe(before);
+  await endProjection(command);
+
+  const key = "scratch/machine.md";
+  await rename(file, join(target.checkout, ".arc/user/andrew", key));
+  expect(await startProjection(command)).toMatchObject({ kind: "ready" });
+  const reference = RecordReferenceSchema.parse({ ...target.h.reference("personal/document"), key });
+  expect(success(await target.h.store.read({ reference })).content).toBe(content);
+  expect((await settledIndex(target)).entries[path]).toBeUndefined();
+  await endProjection(command);
 });
 
 it("selects every editable rebuilt Markdown file as changed until save accepts its anchor", async () => {

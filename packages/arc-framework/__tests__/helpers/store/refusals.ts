@@ -2,7 +2,6 @@
 
 import { type RecordReference, type StoreRefusal, type StoreResult, type LookupInput } from "../../../src/lib/store/index.js";
 import { IDENTITY_STATUS_FILENAME } from "../../../src/lib/user-surfaces.js";
-import { MACHINE_LOCAL_PATHS } from "../../../src/lib/store/registry.js";
 import { canonicalReference, ownerNameKey, recordKey, type MemoryState } from "./model.js";
 
 /** Wrap a successful operation payload.
@@ -86,8 +85,9 @@ export function recordAdmission(state: MemoryState, reference: RecordReference, 
     remedy: { text: "Use the status producer to regenerate the derived view, or choose a stored personal path and retry." },
   };
   if (machineLocalPersonalPath(reference)) return {
-    ...malformed(reference, "This personal path names excluded machine-local state."),
-    remedy: { text: "Choose a stored personal path outside the machine-local directories, then retry with that reference." },
+    code: "record-malformed", class: "recoverable", reference, rule: "store.key",
+    condition: "The personal key contains a reserved .internal path segment.",
+    remedy: { text: "Keep private files outside the repository. The identity root's .internal/ is reserved for ARC." },
   };
   const fault = state.faults.get(recordKey(canonicalReference(state, reference)));
   if (fault?.kind === "identity-mismatch") return {
@@ -99,11 +99,8 @@ export function recordAdmission(state: MemoryState, reference: RecordReference, 
 }
 
 function machineLocalPersonalPath(reference: RecordReference): boolean {
-  if (reference.kind !== "personal/document" || typeof reference.key !== "string") return false;
-  const segments = reference.key.split("/");
-  return MACHINE_LOCAL_PATHS.some((path) => path.root === "user"
-    && path.pattern.split("/").slice(1, -1).every((segment, index) =>
-      segment === "*" ? segments[index] !== undefined : segments[index] === segment));
+  return reference.kind === "personal/document" && typeof reference.key === "string"
+    && reference.key.split("/").includes(".internal");
 }
 
 /** Refuse operations whose shared record index cannot be trusted.
