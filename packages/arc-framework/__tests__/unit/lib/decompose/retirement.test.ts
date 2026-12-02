@@ -160,12 +160,20 @@ it("revalidates authored destination content without putting it and names a fres
   expect(lifecycleSuccess(await h.store.read({ reference: authored.reference }))).toEqual(authored);
 });
 
-it("lets a landed retirement's teardown retry finish when its cleanup already completed", async () => {
+it("lets a landed retirement's teardown retry finish without repeating its cleanup", async () => {
   const h = await createDecomposeRetirementFixture({ held: true });
   const uid = boundWorkUnitSubject(h.meta).uid;
+  const teardown = h.ctx.storeTeardown!, markerPath = resolveWorktreeMarkerPath("/repo"), removed: string[] = [];
+  const readMarker = teardown.readMarker!, worktreeFs = teardown.worktreeFs!;
+  teardown.readMarker = async (path) => path === "/repo" && removed.includes(markerPath) ? { kind: "absent" } : readMarker(path);
+  teardown.worktreeFs = { ...worktreeFs, removeFile: async (path) => { removed.push(path); } };
+  h.ctx.removal = { ...h.ctx.removal!, readMarker: teardown.readMarker };
   const applied = await runStoreDecomposeRetirement(h.ctx, "demo");
   if (applied.status === "refused") throw Error(JSON.stringify(applied));
   expect(applied.result.outcome.continuation).toBeUndefined();
-  expect(await runStoreTeardown(h.ctx.storeTeardown!, { subject: { kind: "slug", slug: uid }, base: "main" })).toMatchObject({
+  expect(removed).toContain(markerPath);
+  const cleaned = { removed: [...removed], mutations: h.state().mutations.length, current: h.state().current };
+  expect(await runStoreTeardown(teardown, { subject: { kind: "slug", slug: uid }, base: "main" })).toMatchObject({
     status: "torn-down", branchDeleted: false, remoteBranchDeleted: false });
+  expect({ removed, mutations: h.state().mutations.length, current: h.state().current }).toEqual(cleaned);
 });
