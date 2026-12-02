@@ -69,8 +69,9 @@ _Editable in place until activation, then frozen; changes after that append: `Am
   (`destinationSection`, `appendEntry`, `splitEntryList`) would not list those captures, and a past version read under
   the new grammar would lose its entries.
 - **Internal-dev prose and tooling:**
-    - ADR bodies, project strategies, this repository's own filled-in configurable files, and backlog and active
-      records keep their wording. Only a renamed path or name they cite is updated, so it still resolves (§ 7).
+    - ADR bodies, project strategies, this repository's own filled-in configurable files and the sections it owns in
+      mirrored Configurable files, and backlog and active records keep their wording. Only a renamed path or name they
+      cite is updated, so it still resolves (§ 7).
     - Unshipped tooling and its documentation keep their wording on the same terms: `scripts/`,
       `packages/arc-framework/eslint/`, `eslint.config.js`, `eslint-suppressions.json`, the `tsconfig.shard-*.json`
       files, `.github/CODEOWNERS`, and the READMEs under `packages/arc-framework/src/`.
@@ -85,6 +86,8 @@ _Editable in place until activation, then frozen; changes after that append: `Am
     - commit-message and footer conventions;
     - the evaluate-only renames `Owner` → `DRI`, `housekeep` → `housekeeping` and "specification".
 - **The frontmatter `type` and file-name-prefix question.**
+- **The work-unit short-name field** for multi-dependency display, which `roadmap-tooling` takes (its inbound entry
+  `1fbdde6f`).
 - **Names that stay:**
     - `WORKING-MEMORY.md`;
     - `override-mode: extend`;
@@ -227,21 +230,14 @@ literals that name a laid file change with them:
 The stored ref paths in `lib/store/registry.ts` keep their spelling, so each rename changes atomically with its
 literals and needs no resolver indirection.
 
-**The pre-flip tracked layout keeps the old names.** A pre-flip installation moves onto the store with
-`arc store migrate --import`, which reads its tracked records through the in-repo backend
-(`lib/store/ref/import/source.ts`). That backend finds the inboxes by asking the layout resolver:
-
-- `recordPath` in `lib/store/in-repo/paths.ts` resolves the project inbox;
-- `personalSingletonKey` in `lib/store/in-repo/personal-paths.ts` takes the personal inbox's file name, and
-  `personalFileReference`, which the import's personal pass calls, matches against it.
-
-A pre-flip tree can only ever carry `ATOMIC-INBOX.md` and `USER-INBOX.md`. If those lookups followed the rename, an
-import would miss the project inbox and store the personal inbox as a generic personal document. So both lookups name
-the historical files directly instead of asking the current resolver. The in-repo backend is otherwise reached only
-under the `ARC_IN_REPO_STORE` override (`selectStore` in `lib/store/create.ts`), so no live checkout is affected.
-`shapeForFile` in `lib/user-sync/parser.ts` also keeps `USER-INBOX.md`. After the notes removal its only caller is
-the surface migration of pre-flip personal files (`lib/user-surface-migration.ts`). A test imports a pre-flip tree with
-old-named inboxes and finds both stored as the inboxes.
+**Dormant in-repo code is left as it is.** After the four removals, the in-repo store (`lib/store/in-repo/`) and the
+user-surface migration (`lib/user-surface-migration.ts`, with the `shapeForFile` it imports from
+`lib/user-sync/parser.ts`) remain only for dormant code paths, which `cutover-in-repo-removal` deletes. No store
+checkout reaches them: `selectStore` in `lib/store/create.ts` builds the in-repo store only under the
+`ARC_IN_REPO_STORE` override, and both callers of the surface migration skip it on a store checkout
+(`usesOffBranchState`). The in-repo store finds the inboxes through the layout resolver (`recordPath` in
+`lib/store/in-repo/paths.ts`, `personalSingletonKey` in `lib/store/in-repo/personal-paths.ts`), so it follows the
+rename unchanged. `shapeForFile`'s `USER-INBOX.md` stays under the allow-list's dormant-code entry (§ 10).
 
 **Configuration that excludes the personal inbox** must exclude `INBOX.USER.md` instead:
 
@@ -434,7 +430,9 @@ that `WORKING-MEMORY.md` kept its name, pointing to the new ADR.
 **This repository's install manifest.** In `.arc/system/.internal/manifest.json`, the 23 keys naming moved files take
 their new paths. `framework-sync.test.ts` holds those keys to the recipe's output paths. If a key were left at its old
 path, a later `arc update` would treat a moved, customized file as an addition onto an occupied path
-(`findOccupiedPaths` in `lib/manifest/occupied.ts`).
+(`findOccupiedPaths` in `lib/manifest/occupied.ts`). Every shipped default whose content the sweep changes, moved or
+not, also takes its new `pristine_hash`, which `framework-sync.test.ts` checks against the packaged file, as for
+`route-discovered-work.md`. No script writes the hash; it is updated with the edit, as method edits already do.
 
 ### 8. Existing installations and sessions across the update
 
@@ -482,11 +480,12 @@ feedback passing. Each changes the tests that pin its surface, so no segment wai
 1. **The CLI:**
     - visible text (§ 2.1), including the existing "work item" sense review (§ 1);
     - the CLI group (§ 2.2);
-    - the inbox's visible text (§ 3);
     - the tests that pin them, such as the session probe's `arc wu reconcile` argv.
 2. **File and folder names:**
     - the renames in § 2.3;
-    - their source literals (§ 2.4), laid inbox names and the pre-flip layout's fixed names (§ 3);
+    - their source literals (§ 2.4) and laid inbox names (§ 3);
+    - text that names an inbox file, whether written out or taken from the layout resolver, such as the housekeep
+      offer `routes.ts` builds from `resolveArcPath` (§ 3);
     - every method ID, `arc.methods` and `related:` entry, `name:` field, method heading and link that names a moved
       method or workflow, so that checks such as `lint:arc:triggers` (`enumerateMethods` in
       `scripts/audit-method-triggers.ts` takes method IDs from file names) pass at the segment's close;
@@ -509,6 +508,12 @@ generated before they land, so it names each segment's surface by its § 10 patt
 sites. Each segment's first task re-runs those patterns at that segment's head and enumerates its sites from the
 result. The removals must have landed by then (§ Cross-cutting Considerations, Dependencies).
 
+Segments 1 and 3 also list, at their heads, the existing uses of "work item" and "design unit(s)" in their surface, for
+§ 1's sense review. These are review inputs, not leftover-term failures.
+
+**Install hashes.** Each segment refreshes, in the same change, this repository's install-manifest `pristine_hash` for
+every shipped default whose content it changes, moved or not (§ 7).
+
 ### 10. Verification: the leftover-term check
 
 The check is a one-off script run at verification. It does not ship and is not committed. Its text is kept in this
@@ -527,7 +532,8 @@ landing step checks them (below).
     - `USER-INBOX`, `ATOMIC-INBOX`;
     - `reference/briefs`, and `briefs/` as a path component that names ARC's briefs folder;
     - `work-unit-lifecycle`, `templates/arc/work-unit`, and `work-unit/` as a path component;
-    - `*-work-unit.md`, `classify-work-unit`, `clean-work-unit`;
+    - each renamed workflow and method name (`*-work-unit`, `classify-work-unit`, `clean-work-unit`), with or without
+      `.md`;
     - the H1 `# Atomic Inbox`;
     - `test-first` in its method sense;
     - `arc wu`, and `wu` as a whole literal.
@@ -539,7 +545,9 @@ result at any later head counts:
   package prose;
 - `briefs/` at lines 18, 28, 38 and 62 of the package `maintain-project-docs.md` (`system/workflows/arc/supplemental/`)
   and line 27 of `packages/arc-framework/arc/README.md`;
-- the 23 `# Atomic Inbox` lines in `packages/arc-framework/__tests__/integration/`.
+- the 23 `# Atomic Inbox` lines in `packages/arc-framework/__tests__/integration/`;
+- the bare workflow name "the `decompose-work-unit` **workflow**" at line 98 of
+  `adr-024-cohort-decomposition-model.md`, one of 13 such lines in the ADRs and project strategies.
 
 **Surfaces and method.**
 
@@ -558,7 +566,9 @@ result at any later head counts:
     - `init-recipe.json`;
     - the root `README.md`.
 
-  These are scanned as lines for every old term.
+  These are scanned as lines for every old term, except a section this repository owns inside a mirrored
+  Configurable file, such as the `assess-boundary-fit.override` section, which follows the internal-dev rule below
+  (§ Non-Goals).
 - **Configuration:** `.markdownlint-cli2.jsonc`, `.arc/system/arc-checks.yml`, `eslint/architecture-imports.ts` and the
   install manifest, scanned for the path and name terms.
 - **Tests, tracked internal-dev records and tooling:** `packages/arc-framework/__tests__/`, the tracked records § 7
@@ -576,12 +586,12 @@ result at any later head counts:
 - The stored and machine-read names § Non-Goals lists. These include whitespace-free codes, kinds and schema keys, the
   stored ref paths in `lib/store/registry.ts`, the `scratch/work-unit/` personal-layout key, the `wu-reconcile` verb
   label, and the old spellings `SURFACE_NAME` keeps.
-- The pre-flip tracked layout's fixed names in the in-repo backend and `shapeForFile` (§ 3).
 - Quoted history: in an internal-dev record, a name inside a dated statement of what was true then (§ 7).
 - `test-first` where it names the approach or the task-list marker (§ 4).
 - Tests that deliberately use an old name, such as a fixture asserting that `USER-INBOX.md` is no longer recognized.
-- Dormant code that a later removal deletes and that the sweep leaves unrenamed: the `ROADMAP` render arms and the
-  migration removing leftover `STATUS.USER.md` files, if still present. The store's live refusal of a personal record
+- Dormant code that a later removal deletes and that the sweep leaves unrenamed: the in-repo store and the
+  user-surface migration with `shapeForFile` (§ 3), the `ROADMAP` render arms, and the migration removing leftover
+  `STATUS.USER.md` files, if still present. The store's live refusal of a personal record
   named `STATUS.USER.md` (`path-admission.ts`) and the projection's exclusion of that derived file stay unchanged.
 - `packages/arc-framework/audits/`, whose manifest names old spellings as search patterns.
 
@@ -617,8 +627,6 @@ Each decision's disposition:
 - **No stored-data migration, the landing step's record rewrites, the hand update for installations, and the owning
   sessions' updates:** **none**. They apply the pre-release compatibility posture in `DEV-RULES.PROJECT` and meet none
   of the five criteria.
-- **The in-repo backend keeping the pre-flip inbox names:** **none**. That backend describes a fixed historical layout,
-  so naming its files directly records a fact rather than a choice.
 - **Stored and machine-read names wait for the identifier rename:** **none**. The choice is temporary, and the ADR-021
   amendment states the reach it bounds.
 - **The leftover-term check as unshipped evidence, Title Case H1s, and comments and test titles keeping their
@@ -696,9 +704,6 @@ The decision returns to the Owner if this spec reaches about 1,500 lines of its 
     - **Discarding the index.** Rejected, since it loses what the index records.
 - **Resolver indirection for the inbox names.** Not needed. The stored ref paths do not change, so each laid name
   changes atomically with its literals.
-- **Letting the store import follow the renamed resolver, and importing every pre-flip installation first.**
-  Rejected. It ties this landing to another repository's schedule and leaves any later import of a pre-flip tree
-  unable to find its inboxes (§ 3).
 - **Rewriting stored records on the branch, segment by segment.** Rejected. A save reaches every checkout at once,
   so a checkout still on the old build would read pointers to files it does not have (§ 7).
 - **The repository's coupling audit (`npm run audit:coupling`) as the leftover-term check.** Rejected. It classifies a
@@ -721,10 +726,8 @@ with behavior unchanged is part of the success signal. The layout version gets i
 - fan-out skips an ordinary sibling checkout whose recorded `layoutVersion` differs, while the writer's own checkout
   and a spawned checkout keep their current handling.
 
-Other tests:
-
-- importing a pre-flip tree with `ATOMIC-INBOX.md` and `USER-INBOX.md` stores both as the inboxes (§ 3);
-- a paused unit's session envelope still swaps the renamed reconcile command for resume guidance (§ 2.2).
+A further test covers the CLI group: a paused unit's session envelope still swaps the renamed reconcile command for
+resume guidance (§ 2.2).
 
 `framework-sync.test.ts` holds the manifest to the recipe. Platform-sensitive surfaces (paths, file renames) take the
 project's phase-close portability runs.
@@ -742,15 +745,15 @@ There is no stored-data migration. Rollout:
 - **After updating:** each checkout re-lays its inbox records on its first projecting command (§ 6), and each owning
   session updates its unit's protected records in its first session.
 - **Other installations:** they follow § 8 by hand. Today only this repository's checkouts are on the store.
-  CineXplorer's import onto it works before or after this landing, since the in-repo backend keeps the pre-flip
-  names (§ 3).
+  CineXplorer moves onto it by hand, installing ARC fresh and carrying its state across, as the tracked-state removal
+  specifies; a move after this landing carries its inbox content to the new names.
 
 ### User-facing impact
 
 People see new words, a renamed CLI group and renamed files. Their behavior does not change:
 
 - `arc wu reconcile` is gone, with no alias;
-- `arc design-unit reconcile` replaces it with identical options and output;
+- `arc design-unit reconcile` replaces it with identical options and behavior; its messages read in the new terms;
 - people and scripts that open `USER-INBOX.md` or `ATOMIC-INBOX.md` by path must use the new names after updating.
 
 ### Dependencies
@@ -759,7 +762,8 @@ The sweep lands after four removals. Each is an expected contract with an availa
 landed on `main`.
 
 - **Tracked-state removal:** removes surfaces that read as live once state left the branch, including the
-  `arc user open|close` verbs.
+  `arc user open|close` verbs and the one-time import (`arc store migrate --import`). It leaves the in-repo store as
+  dormant code for `cutover-in-repo-removal`.
 - **Notes removal:** removes the Git-notes layer for personal state, including `commands/user/drift.ts` and part of
   `lib/user-sync/parser.ts`. It keeps the inbox writer and mutation commands.
 - **Decompose removal:** removes repository-backed decomposition and keeps store decomposition, its workflow and
