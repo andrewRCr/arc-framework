@@ -123,8 +123,9 @@ _Editable in place until activation, then frozen; changes after that append: `Am
   Configurable three-way merge stay as they are, except for the one case § 8.3 changes: a reclaimed file verified
   unedited takes the new version outright.
 - **No install migrations.** Config-key migrations are not added, and no reclassification takes over a file the project
-  had edited when the command read it; a held file is reported with the condition that held it and the rule under
-  which a later update takes it over, and otherwise needs a migration.
+  had edited when the command read it; a held file is reported with the condition that held it and the takeover rule:
+  an update takes it over once its copy matches the version last installed, and otherwise taking it over needs a
+  migration.
 - **Existing update and init refusals unchanged.** `arc update` and `arc reconfigure` refuse uncommitted changes
   `git status` reports in the files their change plan writes and in the manifest, a write through a link, an addition
   over a file ARC did not put at its path (`refuseUnsafePlanWrites`, `lib/manifest/preflight.ts`), and a customized
@@ -207,10 +208,9 @@ At runtime the listing is a walk of the installed package's `arc/` directory, wh
 its `package.json`) except for what npm never packs wherever it sits, such as `.gitignore`, `.npmrc`, a symlink, or a
 name holding `*`; npm's version decides that list. An integration test holds the packed `arc/` files equal to the
 tracked ones (§ 6.2). A listed file no claim matches does not install; an ambiguous file makes the command refuse with
-the package defect named. The coverage check (§ 4) and the
-closure check (§ 5) read the tracked listing instead — the Git index the gate supplies (§ 6.1), which is what a commit
-records — and the coverage check keeps unclaimed files, ambiguous files, and duplicate claims out of what a clean
-checkout publishes.
+the package defect named. The coverage check (§ 4) and the closure check (§ 5) read the tracked listing instead — the
+Git index the gate supplies (§ 6.1), which is what a commit records — and the coverage check keeps unclaimed files,
+ambiguous files, and duplicate claims out of what a clean checkout publishes.
 
 #### 2.4 Conditions
 
@@ -466,12 +466,12 @@ what it received.
 
 #### 6.2 Install tests
 
-- In `init.test.ts`, the "fresh membership across recipe arms" block iterates the closure check's derived configurations — three today,
-  where it runs six — and each install asserts two things: the installed tree, as `listFiles` lists it with its paths
-  normalized to POSIX and without per-user directories and the installer's generated state (the manifest, the pristine
-  store, and the editor schemas under `system/.internal/schemas/`, which the test fixture does not write), equals the
-  resolved set; and each installed Markdown output is byte-identical to the closure check's render of it from the same
-  answers the install used. Together these carry the closure result to what `arc init` writes, at the cost of a
+- In `init.test.ts`, the "fresh membership across recipe arms" block iterates the closure check's derived configurations
+  — three today, where it runs six — and each install asserts two things: the installed tree, as `listFiles` lists it
+  with its paths normalized to POSIX and without per-user directories and the installer's generated state (the manifest,
+  the pristine store, and the editor schemas under `system/.internal/schemas/`, which the test fixture does not write),
+  equals the resolved set; and each installed Markdown output is byte-identical to the closure check's render of it from
+  the same answers the install used. Together these carry the closure result to what `arc init` writes, at the cost of a
   comparison rather than a second audit.
 - The default-configuration block's per-file "installs X" tests retire. Its per-user seed test gains the byte-for-byte
   comparison against the internal templates that the arc-in-git block's seed test makes, and the arc-in-git seed test
@@ -479,9 +479,10 @@ what it received.
 - The team-mode block, which asserts configuration values, stays. In the arc-in-git block, the `pm.mode` configuration
   assertion stays, and the whole-tree assertion subsumes its planning-module and projected-root assertions and the
   no-completed-atomic test.
-- A first-commit test, for each derived configuration, runs `arc init` into a new Git repository, stages the install,
-  and requires that Git ignores no installed file (`git check-ignore` over the installed paths) and that the shipped
-  hook's link check (`validate-links.sh --staged`) passes. A packing test runs `npm pack --dry-run --json
+- A first-commit test, for each derived configuration, runs `arc init` into a new Git repository with Git's global and
+  system configuration isolated, requires that Git ignores no installed file (`git check-ignore --no-index` over the
+  installed paths), stages the install, and requires that the shipped hook's link check (`validate-links.sh --staged`
+  over every staged Markdown file) passes. A packing test runs `npm pack --dry-run --json
   --ignore-scripts` in the package directory and requires its files under `arc/` to equal the tracked listing. Both run
   in the integration tier, which CI runs on every pull request whose change reaches the package's `arc/` tree or
   `init-recipe.json`; they prove at the pull request what the commit check does not model (Goal 3).
@@ -535,8 +536,9 @@ to LF, or with LF expanded to CRLF. The recorded hash covers the render exactly 
 LF for Markdown and shell sources (`.gitattributes`) and follows the publishing checkout for others, so an install whose
 render used one line ending throughout is recognized as unedited whether the checkout kept or converted it. A render
 that mixed line endings, converted by a checkout, cannot be recovered from its hash, so it is held and reported: Goal 4
-forbids a silent takeover, and a hold overwrites nothing. An entry with no `pristine_hash` is held: `arc init` hashes every class (`buildManifestFiles`), but the updater
-writes Scaffolded entries without one (`buildEntry` in `applyChangePlan`).
+forbids a silent takeover, and a hold overwrites nothing. An entry with no `pristine_hash` is held: `arc init` hashes
+every class (`buildManifestFiles`), but the updater writes Scaffolded entries without one (`buildEntry` in
+`applyChangePlan`).
 
 #### 8.2 Mechanics
 
@@ -578,13 +580,12 @@ then converted (Cross-cutting Considerations, Trust and safety), which is held a
 
 The update and reconfigure reports name each held file with its recorded and claimed classes and the condition that held
 it — its copy differs from the recorded hash, its copy is missing, or its entry has no recorded hash (§ 8.1) — and state
-the standing rule: an update takes a held file over once its copy matches the version last installed, and taking it
-over otherwise needs a migration. The reports predict nothing about a later run. Both also print the plan's class
-changes, which never include a held file. The
-reconfigure dry run's report (`formatDryRunReport`, `handlers/init.ts`), which lists only additions, removals, and
-merges today, prints both too. The guard covers `arc update` and `arc reconfigure`, which both plan through
-`buildChangePlan`; a fresh `arc init` has no stored manifest and installs by its claims. The comment above
-`SCAFFOLDED_FILES` retires with the list.
+the standing rule: an update takes a held file over once its copy matches the version last installed, and taking it over
+otherwise needs a migration. The reports predict nothing about a later run. Both also print the plan's class changes,
+which never include a held file. The reconfigure dry run's report (`formatDryRunReport`, `handlers/init.ts`), which
+lists only additions, removals, and merges today, prints both too. The guard covers `arc update` and `arc reconfigure`,
+which both plan through `buildChangePlan`; a fresh `arc init` has no stored manifest and installs by its claims. The
+comment above `SCAFFOLDED_FILES` retires with the list.
 
 ### 9. Diagnostics
 
@@ -597,11 +598,11 @@ Every failure names the offending file and what fixes it:
 - a method carrying `override-active` under another class: claim it Configurable;
 - a method claimed Configurable without `override-active`: declare the key, or claim the method otherwise;
 - a claim into a path ARC has Git ignore: move the file so it installs outside the lifecycle roots, every directory
-  under `.arc/user/`, `.arc/system/.local/`, and the ignored state files, or move it out of `arc/`, and remove or
-  retarget its claim;
+  under `.arc/user/`, `.arc/system/.local/`, and the ignored state files, or move it out of `arc/`, and retarget or
+  remove a literal claim on it;
 - a conditioned skill claim: drop the condition;
 - a claimed skill source without the `arc-` prefix: rename its directory with the prefix, or move it out of `arc/`, and
-  retarget or remove its claim;
+  retarget or remove a literal claim on it;
 - a skills README mismatch: add or remove the printed skill line;
 - a referenced key no `select` or `confirm` prompt sets: condition on a key one does, or add such a prompt and the
   matching CLI answer;
@@ -679,11 +680,13 @@ Every failure names the offending file and what fixes it:
   raised claim holds it — the same safe direction. The closure guarantee covers ARC's own ignore rules (§ 4); a
   project's own Git configuration, such as its global excludes or a nested `.gitignore`, can still ignore an installed
   file.
-- **Performance.** The integration tier gets faster: about eleven fewer real installs at about 110–135 ms each — six
-  per-file tests in the default block, two arc-in-git tests, and three of the six recipe arms — and only byte
-  comparisons added. The commit gate gains one check, which `arc check` selects by its inputs — the package `arc/`
-  tree, the claims table, and CLI source — and the gate's default widening, about 1.7 s as a cold process today and
-  about 1.3 s once the § 5.4 changes land. The repository link audit gets faster too.
+- **Performance.** The integration tier sheds about eleven real installs at about 110–135 ms each — six per-file tests
+  in the default block, two arc-in-git tests, and three of the six recipe arms — and adds byte comparisons, the
+  first-commit test's three installs, each with one hook run (about 3.3 s over a tree the size of the package's `arc/`
+  on the planning machine), and one `npm pack --dry-run` (about 1.6 s), so it gains about 10 s overall. The commit gate
+  gains one check, which `arc check` selects by its inputs — the package `arc/` tree, the claims table, and CLI source —
+  and the gate's default widening, about 1.7 s as a cold process today and about 1.3 s once the § 5.4 changes land. The
+  repository link audit gets faster too.
 - **Testing.**
     - Unit: the schema; resolution precedence, ambiguity, and conditions; the shared evaluator's `==` and `!=`; each
       coverage refusal with its remedy text; configuration derivation over `select`, `confirm`, a multi-select key, an
@@ -692,16 +695,15 @@ Every failure names the offending file and what fixes it:
       executable-path rule; the guard in plan and apply.
     - The hook-pattern cases include a broken link inside an HTML comment, a `~~~` fence, an indented code block, a
       fence nested in a list, and escaped brackets; an undefined reference left by an `arc:if` block, including one
-      whose link text carries inline markup, one whose link text wraps a line, and a collapsed reference; a fenced
-      code block with one delimiter inside an `arc:if` block, including one whose opening line follows a byte-order
-      mark; a reference label holding a regular-expression
-      metacharacter, one holding a code span, and one differing from its definition only by case; a known and an
-      unknown token in a link target, and a token in a reference label; a link to an anchor a heading or HTML anchor
-      carrying a token produces, including a percent-encoded fragment, each refused and passing once its remedy is
-      applied, beside a link to a fixed heading or anchor whose text holds the sample's slug, which passes; a same-file
-      anchor whose heading an `arc:if` block removes, including one whose link text spans a line, one whose heading
-      stays, and a bare `#` definition; a link to an installed directory, which passes both this pass and `auditLinks`;
-      and a relative target in a skill found by each source.
+      whose link text carries inline markup, one whose link text wraps a line, and a collapsed reference; a fenced code
+      block with one delimiter inside an `arc:if` block, including one whose opening line follows a byte-order mark; a
+      reference label holding a regular-expression metacharacter, one holding a code span, and one differing from its
+      definition only by case; a known and an unknown token in a link target, and a token in a reference label; a link
+      to an anchor a heading or HTML anchor carrying a token produces, including a percent-encoded fragment, each
+      refused and passing once its remedy is applied, beside a link to a fixed heading or anchor whose text holds the
+      sample's slug, which passes; a same-file anchor whose heading an `arc:if` block removes, including one whose link
+      text spans a line, one whose heading stays, and a bare `#` definition; a link to an installed directory, which
+      passes both this pass and `auditLinks`; and a relative target in a skill found by each source.
     - The `auditLinks` cases include the skip test, cache sharing across calls, and one parse serving anchors.
     - The declared check refuses a partially staged change to its own source; on a changed-scope request it runs on a
       change to one of its inputs and on a global-input change, and not on a change another check's inputs cover with no
@@ -753,7 +755,8 @@ Every failure names the offending file and what fixes it:
 6. Guard tests show, for each raise direction, that an edited file keeps its recorded class across two consecutive
    updates and is reported; that an unedited file takes its claimed class and the new bytes, with `pristine_hash`
    matching the disk; that an entry with no hash is held; that a held file whose copy a merge leaves equal to the new
-   version is taken over at the next update; and that `arc reconfigure` behaves the same.
+   version is taken over by a later update once that merge is committed; that each held file is reported with the
+   condition that held it; and that `arc reconfigure` behaves the same.
 7. A hook added under `system/.internal/githooks/` installs executable without being listed anywhere.
 8. No skill source carries a relative link target, and every link in a harness skill copy resolves.
 9. The shipped-text changes in § 2.8 and § 3.3 are made, and `verify-integrity.sh` contains no install-condition logic.
