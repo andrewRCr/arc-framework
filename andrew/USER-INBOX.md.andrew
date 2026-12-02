@@ -3398,6 +3398,22 @@
 
 - _Captured during:_ the inbox-drain-corrections Errand's local review (finding local-1-F2, deferred as pre-existing).
 
+### `[ ]` **Make an inbox entry edit conflict with a concurrent removal**
+- _Created:_ `2026-12-02`
+- _Id:_ `03f47f2f`
+
+- _Observation:_ The entry merge keeps an edited row when another session removed it concurrently, without recording a
+  conflict. A drain that splits a capture can therefore restore one another session dismissed between the split's
+  re-list and its save; dismissal writes no routing receipt, so the restored part carries no `survivor` mark and its
+  parts can be dispatched as if never dismissed.
+
+- _Approach:_ Record a conflict, or refuse the edit, when the base row was removed by a concurrent write, so the split
+  surfaces the removal before dispatch.
+
+- _Files:_ `src/lib/store/concurrency/entry-merge.ts`, `src/lib/inbox/survivors.ts`.
+
+- _Captured during:_ the inbox-drain-corrections Errand's local review (finding local-1-F6, deferred as pre-existing).
+
 ## Work Unit
 
 ### `[ ]` **Start the right-sizing design from what verification through integration must keep**
