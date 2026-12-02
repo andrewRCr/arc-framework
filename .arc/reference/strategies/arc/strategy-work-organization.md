@@ -732,9 +732,10 @@ carries the spec for that WU.
 ### `Design` field value semantics
 
 `**Design:**` points to the work unit's ARC-owned design artifacts. On draft creation the pointer gains
-`draft-{name}.md`. Finalizing a single spec replaces that entry with `spec-{name}.md` and removes the stored draft. A
-layered design's pointer names its `spec-{name}-prd.md` and `spec-{name}-rfc.md` pair. A spec's weight is expressed in
-its H1 and template. Consumers follow the pointer for every spec form.
+`draft-{name}.md`. Finalizing a single spec in a started work unit replaces that entry with `spec-{name}.md` and
+removes the stored draft; a pre-start stub keeps its draft until start. A layered design's pointer names its
+`spec-{name}-prd.md` and `spec-{name}-rfc.md` pair. A spec's weight is expressed in its H1 and template. Consumers
+follow the pointer for every spec form.
 
 **Orthogonal to `Origin`.** The two fields answer different questions: `Origin` is _what prompted
 the work_, `Design` is _what defines it_. `**Design:**` names an ARC-owned artifact only; an
@@ -939,7 +940,8 @@ UID, a slug in the shared namespace, a lifecycle location, and, once assigned, a
 
 - **Character layer (universal).** The record test applies in every protection mode.
 - **Mechanism layer (mode-scaled).** Partial protection delivers the Errand as a direct base commit, which is its
-  completion record. It uses a local occupancy marker and has no stored work-item record, description, or lifecycle.
+  completion record when the Errand made one; an Errand closed without a commit leaves no completion record. It uses a
+  local occupancy marker and has no stored work-item record, description, or lifecycle.
   Full protection gives the Errand a stored record and an `errand-<slug>.md` description. The record tracks the
   lifecycle and becomes the completion record on close. A PR remains the source of merge status.
 

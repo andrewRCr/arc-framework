@@ -317,7 +317,9 @@ For item 4, `exportWorkUnitSpec` in `lib/work-unit/design-export.ts` writes and 
 merge. With `merge.lock: draft`, `mergeIntegration` in `scripts/integration/merge.ts` releases the draft lock before
 merging the checkpointed head. The shipped merge-gate recipe requires `ci-ok` for CI results alone. The cleanup
 procedure and configured draft hold guard the copy's removal. An early merge can leave the copy on base for an
-ordinary change to remove. See `spec-seam-delivery-review.md` § 12.5 and § 13 item 6.
+ordinary change to remove. The cleanup removes the copy from base's tree, not from its history: under a merge or
+rebase strategy, base history keeps the commits that added and deleted it, and the store holds the authoritative
+spec. See `spec-seam-delivery-review.md` § 12.5 and § 13 item 6.
 
 For item 6, `registerProjectionHooks` in `lib/store/projection/command-hooks.ts` starts projection before a command's
 action, including `arc save`. The primary and eligible ARC-claimed checkouts project the shared backlog and archive,

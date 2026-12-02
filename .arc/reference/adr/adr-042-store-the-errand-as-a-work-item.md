@@ -52,15 +52,16 @@ Source paths in this section are relative to `packages/arc-framework/src/`.
    `lib/errand/promote.ts` requires full protection. This replaces [ADR-033][adr-033]'s commit before settlement,
    its retention of the identity record until inbox settlement, and its use of the committed receipt as replay
    authority. The receipt still identifies the originating Errand generation during recovery.
-6. **Partial protection uses the base-branch commit as the Errand's completion record.** The Errand has no stored
-   work-item record, description, or lifecycle. Close verifies that the checkout matches the remote base and can
-   also close an Errand that made no commit. Start leaves an originating entry in the inbox. Close removes it at
-   the version that start observed and reports `removed` in its JSON result. It keeps an edited entry and reports
-   `retained`, or reports a missing entry as `absent`. Abandon leaves the entry in place. This replaces the clauses
-   named in items 1–3 for partial protection and [ADR-021][adr-021]'s notes-synced origin entry. `openOrdinaryErrand`
-   in `lib/errand/open.ts` supplies the observed version to the checkout marker. `settlePartialErrandAtRuntime`
-   in `lib/errand/partial-settle-runtime.ts` passes it to `removePartialOrigin` in `lib/inbox/partial-origin.ts`.
-   For an origin recorded by ID and version, that function calls `removeInboxEntry` in `lib/inbox/removal.ts`.
+6. **Partial protection uses the base-branch commit, when the Errand makes one, as its completion record.** The Errand
+   has no stored work-item record, description, or lifecycle. Close verifies that the checkout matches the remote base
+   and can also close an Errand that made no commit, which leaves no completion record. Start leaves an originating
+   entry in the inbox. Close removes it at the version that start observed and reports `removed` in its JSON result. It
+   keeps an edited entry and reports `retained`, or reports a missing entry as `absent`. Abandon leaves the entry in
+   place. This replaces the clauses named in items 1–3 for partial protection and [ADR-021][adr-021]'s notes-synced
+   origin entry. `openOrdinaryErrand` in `lib/errand/open.ts` supplies the observed version to the checkout marker.
+   `settlePartialErrandAtRuntime` in `lib/errand/partial-settle-runtime.ts` passes it to `removePartialOrigin` in
+   `lib/inbox/partial-origin.ts`. For an origin recorded by ID and version, that function calls `removeInboxEntry` in
+   `lib/inbox/removal.ts`.
 
 The work classes, [ADR-037][adr-037]'s record test for choosing between them, and the review path remain unchanged.
 

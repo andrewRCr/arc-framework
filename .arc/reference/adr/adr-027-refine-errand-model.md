@@ -161,8 +161,9 @@ The description supplies context for the same concern under the existing one-sit
 Under full protection, `transitionStoreErrand` in `lib/errand/store-runtime.ts` stores lifecycle state under
 a project-scoped UID in the work-item family. The linked pull request supplies merge status, and close archives
 the completion record with the landing commit when present. Under partial protection, the base commit
-records completion, and the checkout marker holds the origin binding during execution.
-`settlePartialErrandAtRuntime` in `lib/errand/partial-settle-runtime.ts` settles that binding on close.
+records completion when the Errand made one, and an Errand closed without a commit leaves no completion record. The
+checkout marker holds the origin binding during execution. `settlePartialErrandAtRuntime` in
+`lib/errand/partial-settle-runtime.ts` settles that binding on close.
 
 In item 3, ARC projects the description and keeps the machine record in the store. `desiredProjectionPaths`
 in `lib/store/projection/desired-paths.ts` lays the description, and `arc sync` publishes it with project

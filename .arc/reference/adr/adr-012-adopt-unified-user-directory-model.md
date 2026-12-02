@@ -431,8 +431,9 @@ The registry's `KIND_MECHANISMS` defines personal inbox and working-memory recor
 [ADR-042][adr-042] items 2 and 6 replace Part 2's canonical commit footer for Errand completion. Under full protection,
 `prepareMutation` in `lib/errand/store-runtime.ts` places a closed Errand in `completed`. The archived record is the
 completion record. `readCloseLandingCommit` in `lib/errand/close-store-landing.ts` supplies the landing commit when
-there is one. Under partial protection the base-branch commit remains the completion record. An Errand that made no
-commit can still close through `settlePartialErrandAtRuntime` in `lib/errand/partial-settle-runtime.ts`.
+there is one. Under partial protection the base-branch commit remains the completion record when the Errand made one.
+An Errand that made no commit can still close through `settlePartialErrandAtRuntime` in
+`lib/errand/partial-settle-runtime.ts`, and leaves no completion record.
 
 For Part 4, `arc stub` creates backlog metadata in the store through `runStoreStub` in `lib/work-unit/verbs/stub.ts`.
 `arc route` moves or inserts an entry through `routeEntry` in `lib/inbox/route.ts`. Cross-member transfer can use the
