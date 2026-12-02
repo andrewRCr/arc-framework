@@ -11,6 +11,17 @@ import { ARC_IGNORE_BLOCK } from "../helpers/arc-ignore-block.js";
 import { createLifecycleHarness } from "../helpers/store/lifecycle-harness.js";
 import { personalReference } from "../helpers/store/personal-fixture.js";
 
+/** A host-qualified fixture root: on Windows the layout accepts only a drive-qualified root. */
+const PROJECT = process.platform === "win32" ? "C:\\project" : "/project";
+/** File each native path under the POSIX key the fixtures and assertions name. */
+const key = (path: string): string => path.replace(/^[A-Za-z]:/u, "").replaceAll("\\", "/");
+
+/** The shared ignore-file fake, reached through the same POSIX keys. */
+function keyedIgnoreSetup(store: Map<string, string>): ReturnType<typeof virtualIgnoreSetup> {
+  const ignore = virtualIgnoreSetup(store);
+  return { ...ignore, lstat: path => ignore.lstat(key(path)), exclusiveCreate: (path, content) => ignore.exclusiveCreate(key(path), content) };
+}
+
 // --- Test Helpers ---
 
 /** Build stub canonical skill files for a template directory. */
@@ -36,10 +47,10 @@ function mockIO(files: Record<string, string> = {}): JoinIOContext {
   const store = new Map(Object.entries(files));
 
   return {
-    ...virtualIgnoreSetup(store),
+    ...keyedIgnoreSetup(store),
     writeEditorDocuments: async () => ({ ok: true, documents: [] }),
     readFile: vi.fn(async (path: string) => {
-      const content = store.get(path);
+      const content = store.get(key(path));
       if (content === undefined) {
         const err = new Error(`ENOENT: ${path}`);
         (err as NodeJS.ErrnoException).code = "ENOENT";
@@ -48,12 +59,12 @@ function mockIO(files: Record<string, string> = {}): JoinIOContext {
       return content;
     }),
     writeFile: vi.fn(async (path: string, content: string) => {
-      store.set(path, content);
+      store.set(key(path), content);
     }),
     mkdir: vi.fn(async () => undefined),
     exec: vi.fn(async () => ({ stdout: "", stderr: "" })),
     access: vi.fn(async (path: string) => {
-      if (!store.has(path)) {
+      if (!store.has(key(path))) {
         const err = new Error(`ENOENT: ${path}`);
         (err as NodeJS.ErrnoException).code = "ENOENT";
         throw err;
@@ -67,7 +78,7 @@ const DEFAULT_PROMPTS = { role: "maintainer" as const, tools: ["claude"] };
 function baseOptions(io: JoinIOContext): JoinOptions {
   return {
     store: createLifecycleHarness().store,
-    cwd: "/project",
+    cwd: PROJECT,
     io,
     templateDir: "/templates",
     internalTemplateDir: "/internal-templates",
@@ -189,7 +200,7 @@ describe("runJoin", () => {
 
     const writeCalls = (io.writeFile as ReturnType<typeof vi.fn>).mock.calls as [string, string][];
     const gitignoreWrite = writeCalls.find(
-      (c) => c[0] === "/project/.gitignore",
+      (c) => key(c[0]) === "/project/.gitignore",
     );
     expect(gitignoreWrite).toBeDefined();
     expect(gitignoreWrite![1]).toContain("# ARC Framework (managed by arc cli)");
@@ -260,7 +271,7 @@ describe("runJoinReconfigure", () => {
 
   function buildReconfigureOpts(overrides?: Partial<JoinReconfigureOptions>): JoinReconfigureOptions {
     return {
-      cwd: "/project",
+      cwd: PROJECT,
       io,
       templateDir: "/templates",
       prompts: { role: "maintainer", tools: ["cursor"] },
@@ -292,9 +303,9 @@ describe("runJoinReconfigure", () => {
     addSkillFiles(store, ".claude/skills");
 
     io = {
-      ...virtualIgnoreSetup(store),
+      ...keyedIgnoreSetup(store),
       readFile: vi.fn(async (path: string) => {
-        const content = store.get(path);
+        const content = store.get(key(path));
         if (content === undefined) {
           const err = new Error(`ENOENT: ${path}`);
           (err as NodeJS.ErrnoException).code = "ENOENT";
@@ -303,12 +314,12 @@ describe("runJoinReconfigure", () => {
         return content;
       }),
       writeFile: vi.fn(async (path: string, content: string) => {
-        store.set(path, content);
+        store.set(key(path), content);
       }),
       mkdir: vi.fn(async () => undefined),
       exec: vi.fn(async () => ({ stdout: "", stderr: "" })),
       access: vi.fn(async (path: string) => {
-        if (!store.has(path)) {
+        if (!store.has(key(path))) {
           const err = new Error(`ENOENT: ${path}`);
           (err as NodeJS.ErrnoException).code = "ENOENT";
           throw err;
@@ -318,16 +329,16 @@ describe("runJoinReconfigure", () => {
 
     removeIO = {
       access: vi.fn(async (path: string) => {
-        if (!store.has(path)) {
+        if (!store.has(key(path))) {
           const err = new Error(`ENOENT: ${path}`);
           (err as NodeJS.ErrnoException).code = "ENOENT";
           throw err;
         }
       }),
       unlink: vi.fn(async (path: string) => {
-        if (store.has(path)) {
-          store.delete(path);
-          removedPaths.push(path);
+        if (store.has(key(path))) {
+          store.delete(key(path));
+          removedPaths.push(key(path));
         } else {
           const err = new Error(`ENOENT: ${path}`);
           (err as NodeJS.ErrnoException).code = "ENOENT";
@@ -363,7 +374,7 @@ describe("runJoinReconfigure", () => {
     // Verify new skill files were written to the universal dir (cursor is universal)
     const writeCalls = (io.writeFile as ReturnType<typeof vi.fn>).mock.calls as [string, string][];
     const skillWrites = writeCalls.filter(
-      (c) => c[0].includes("/skills/arc-") && c[0].endsWith("SKILL.md"),
+      (c) => key(c[0]).includes("/skills/arc-") && c[0].endsWith("SKILL.md"),
     );
     // Should have written skills for cursor (resolves to .agents/skills/)
     expect(skillWrites.length).toBe(CANONICAL_SKILLS.length);
@@ -379,7 +390,7 @@ describe("runJoinReconfigure", () => {
     expect(result.removedSkills.length).toBeGreaterThan(0);
     // Each removed path should be under .claude/skills/arc-*
     for (const p of result.removedSkills) {
-      expect(p).toMatch(/^\.claude\/skills\/arc-/);
+      expect(key(p)).toMatch(/^\.claude\/skills\/arc-/);
     }
   });
 
