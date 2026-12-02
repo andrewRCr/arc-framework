@@ -487,3 +487,7 @@ None. What the landed head changes is settled by § 9, and a marked sentence tha
 - **A19** — 2026-12-02 — task: the landing search requires that the status run before it carries no projection
   diagnostic for this checkout or a path in it. _Supersedes:_ none. _Trigger:_ 6.1 terminal. _Work:_ 5.R7.
   _Revalidated:_ pending → 6.1.
+- **A20** — 2026-12-02 — task: the landing search requires of the last `arc sync` before it what A19 requires of the
+  status run. _Supersedes:_ none. _Trigger:_ 6.1 terminal. _Work:_ 5.R8. _Revalidated:_ pending → 6.1.
+- **A21** — 2026-12-02 — task: A18's exception holds for the full-protection move; a partial start leaves the entry in
+  its inbox until close. _Supersedes:_ none. _Trigger:_ 6.1 terminal. _Work:_ none. _Revalidated:_ pending → 6.1.
