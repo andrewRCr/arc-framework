@@ -408,12 +408,12 @@ _Design decisions:_ The rules every rewrite follows are in `notes-cutover-docume
     - `[x]` **3.R6.b The Errand queue**
         - In both copies, work-organization § Entry path keeps a reference re-ranked after a start reads the queue.
 
-### `[ ]` **3.R7 The edited inbox entry in the shipped strategies — § 1, § 2**
+### `[x]` **3.R7 The edited inbox entry in the shipped strategies — § 1, § 2**
 
 - _Goal:_ The work-organization and planning-module strategies say that an inbox entry stays in its inbox only when
   edited after an Errand's start reads it (A18).
 
-    - `[ ]` **3.R7.a The edited entry**
+    - `[x]` **3.R7.a The edited entry**
         - In both copies, work-organization § Entry path and the planning-module strategy keep an entry edited after the
           start reads it.
 
