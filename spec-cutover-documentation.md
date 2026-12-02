@@ -445,51 +445,51 @@ None. What the landed head changes is settled by § 9, and a marked sentence tha
 - **A1** — 2026-12-01 — task: eight rewritten passages and one lane citation the inventory re-run found read true.
   _Supersedes:_ none. _Trigger:_ 5.5 segment. _Work:_ 3.R. _Revalidated:_ 5.5.
 - **A2** — 2026-12-01 — task: six shipped passages the verification review found false or pointing nowhere read true.
-  _Supersedes:_ none. _Trigger:_ 6.1 terminal. _Work:_ 3.R2. _Revalidated:_ pending → 6.1.
+  _Supersedes:_ none. _Trigger:_ 6.1 terminal. _Work:_ 3.R2. _Revalidated:_ 6.1.
 - **A3** — 2026-12-01 — task: the ADR records of fetch timing, Errand close, and planning start read true of the code.
-  _Supersedes:_ none. _Trigger:_ 6.1 terminal. _Work:_ 4.R. _Revalidated:_ pending → 6.1.
+  _Supersedes:_ none. _Trigger:_ 6.1 terminal. _Work:_ 4.R. _Revalidated:_ 6.1.
 - **A4** — 2026-12-01 — task: historical citations pin the cited version, and the landing saves re-check and witness.
-  _Supersedes:_ none. _Trigger:_ 6.1 terminal. _Work:_ 5.R. _Revalidated:_ pending → 6.1.
+  _Supersedes:_ none. _Trigger:_ 6.1 terminal. _Work:_ 5.R. _Revalidated:_ 6.1.
 - **A5** — 2026-12-01 — task: five shipped passages the second verification pass found false of the store read true.
-  _Supersedes:_ none. _Trigger:_ 6.1 terminal. _Work:_ 3.R3. _Revalidated:_ pending → 6.1.
+  _Supersedes:_ none. _Trigger:_ 6.1 terminal. _Work:_ 3.R3. _Revalidated:_ 6.1.
 - **A6** — 2026-12-01 — task: the ADR records of fetch points, inbox start, assignment, and a removed rule read true.
-  _Supersedes:_ none. _Trigger:_ 6.1 terminal. _Work:_ 4.R2. _Revalidated:_ pending → 6.1.
+  _Supersedes:_ none. _Trigger:_ 6.1 terminal. _Work:_ 4.R2. _Revalidated:_ 6.1.
 - **A7** — 2026-12-01 — task: the landing saves search the store, prove each save and publication, and pin save 22.
-  _Supersedes:_ none. _Trigger:_ 6.1 terminal. _Work:_ 5.R2. _Revalidated:_ pending → 6.1.
+  _Supersedes:_ none. _Trigger:_ 6.1 terminal. _Work:_ 5.R2. _Revalidated:_ 6.1.
 - **A8** — 2026-12-01 — spec-depth: archived records keep their citations as written; tracked ones name a commit in
-  text. _Supersedes:_ § 7, the re-pointing bullet. _Trigger:_ F14 review. _Work:_ 5.R3. _Revalidated:_ pending → 6.1.
+  text. _Supersedes:_ § 7, the re-pointing bullet. _Trigger:_ F14 review. _Work:_ 5.R3. _Revalidated:_ 6.1.
 - **A9** — 2026-12-01 — task: the paired spec's filenames, an Errand start's survivors, an item's owner, and Errand
   promotion's branch read true in the shipped strategies and comments. _Supersedes:_ none. _Trigger:_ 6.1 terminal.
-  _Work:_ 3.R4. _Revalidated:_ pending → 6.1.
+  _Work:_ 3.R4. _Revalidated:_ 6.1.
 - **A10** — 2026-12-01 — task: ADR-035's fetch points, ADR-042's and ADR-021's start collision, and ADR-022's citation
-  claim only what holds. _Supersedes:_ none. _Trigger:_ 6.1 terminal. _Work:_ 4.R3. _Revalidated:_ pending → 6.1.
+  claim only what holds. _Supersedes:_ none. _Trigger:_ 6.1 terminal. _Work:_ 4.R3. _Revalidated:_ 6.1.
 - **A11** — 2026-12-01 — task: the landing search covers every live record, and each conflict check requires a complete
-  listing. _Supersedes:_ none. _Trigger:_ 6.1 terminal. _Work:_ 5.R4. _Revalidated:_ pending → 6.1.
+  listing. _Supersedes:_ none. _Trigger:_ 6.1 terminal. _Work:_ 5.R4. _Revalidated:_ 6.1.
 - **A12** — 2026-12-01 — task: the shipped strategies describe spec finalization for a single spec, and say that a queue
   reference re-ranked during an Errand's start stays queued. _Supersedes:_ none. _Trigger:_ 6.1 terminal. _Work:_ 3.R5.
-  _Revalidated:_ pending → 6.1.
+  _Revalidated:_ 6.1.
 - **A13** — 2026-12-01 — task: ADR-021 and the notes' records say that a re-ranked queue reference survives an Errand's
   start, and the notes name the pull on Errand open. _Supersedes:_ none. _Trigger:_ 6.1 terminal. _Work:_ 4.R4.
-  _Revalidated:_ pending → 6.1.
+  _Revalidated:_ 6.1.
 - **A14** — 2026-12-01 — task: the landing search reads a fresh projection under a view that shows every live work unit,
-  or stops for the Owner. _Supersedes:_ none. _Trigger:_ 6.1 terminal. _Work:_ 5.R5. _Revalidated:_ pending → 6.1.
+  or stops for the Owner. _Supersedes:_ none. _Trigger:_ 6.1 terminal. _Work:_ 5.R5. _Revalidated:_ 6.1.
 - **A15** — 2026-12-02 — task: the shipped strategies scope draft cleanup to a single spec, and say that a queue
   reference re-ranked after an Errand's start reads the queue stays queued. _Supersedes:_ none. _Trigger:_ 6.1 terminal.
-  _Work:_ 3.R6. _Revalidated:_ pending → 6.1.
+  _Work:_ 3.R6. _Revalidated:_ 6.1.
 - **A16** — 2026-12-02 — task: ADR-021, ADR-042 and the notes' records say that a queue reference re-ranked after an
   Errand's start reads the queue stays queued in either mode, and ADR-035 and the notes name the pull on every Errand
-  open and link. _Supersedes:_ none. _Trigger:_ 6.1 terminal. _Work:_ 4.R5. _Revalidated:_ pending → 6.1.
+  open and link. _Supersedes:_ none. _Trigger:_ 6.1 terminal. _Work:_ 4.R5. _Revalidated:_ 6.1.
 - **A17** — 2026-12-02 — task: the landing search requires that the status run before it reports no skipped projection.
-  _Supersedes:_ none. _Trigger:_ 6.1 terminal. _Work:_ 5.R6. _Revalidated:_ pending → 6.1.
+  _Supersedes:_ none. _Trigger:_ 6.1 terminal. _Work:_ 5.R6. _Revalidated:_ 6.1.
 - **A18** — 2026-12-02 — task: the shipped strategies, ADR-021, ADR-042 and the notes' record say that an inbox entry
   stays in its inbox only when edited after an Errand's start reads it. _Supersedes:_ none. _Trigger:_ 6.1 terminal.
-  _Work:_ 3.R7, 4.R6. _Revalidated:_ pending → 6.1.
+  _Work:_ 3.R7, 4.R6. _Revalidated:_ 6.1.
 - **A19** — 2026-12-02 — task: the landing search requires that the status run before it carries no projection
   diagnostic for this checkout or a path in it. _Supersedes:_ none. _Trigger:_ 6.1 terminal. _Work:_ 5.R7.
-  _Revalidated:_ pending → 6.1.
+  _Revalidated:_ 6.1.
 - **A20** — 2026-12-02 — task: the landing search requires of the last `arc sync` before it what A19 requires of the
-  status run. _Supersedes:_ none. _Trigger:_ 6.1 terminal. _Work:_ 5.R8. _Revalidated:_ pending → 6.1.
+  status run. _Supersedes:_ none. _Trigger:_ 6.1 terminal. _Work:_ 5.R8. _Revalidated:_ 6.1.
 - **A21** — 2026-12-02 — task: A18's exception holds for the full-protection move; a partial start leaves the entry in
-  its inbox until close. _Supersedes:_ none. _Trigger:_ 6.1 terminal. _Work:_ none. _Revalidated:_ pending → 6.1.
+  its inbox until close. _Supersedes:_ none. _Trigger:_ 6.1 terminal. _Work:_ none. _Revalidated:_ 6.1.
 - **A22** — 2026-12-02 — task: a record file altered outside ARC in a way no command reports stays a residual of the
-  landing search. _Supersedes:_ none. _Trigger:_ 6.1 terminal. _Work:_ none. _Revalidated:_ pending → 6.1.
+  landing search. _Supersedes:_ none. _Trigger:_ 6.1 terminal. _Work:_ none. _Revalidated:_ 6.1.
