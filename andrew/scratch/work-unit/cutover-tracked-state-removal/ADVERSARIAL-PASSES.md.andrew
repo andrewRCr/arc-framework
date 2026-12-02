@@ -1557,3 +1557,14 @@ survive, and the census's history completeness at three (R4, RF4, N4).
 - **Signal:** both majors are closure gaps in round 1's folds for its findings 1 and 2, each resting on an ARC default
   the fold did not ground (`arc sync`'s branch leg, the pull's notice class); the command findings fall under the
   9:30 am decision.
+- **Dispositions** (Owner, 2026-12-02, 10:40 am CT, "yes, agreed"): all seven FIX (1 and 2 major; 3–7 minor), then
+  option (a): no fix check round 3; a run of this branch's build on a scratch project migrated by hand checks folds 1
+  and 2, and the loop closes at `cap-exhausted` with the residual named.
+- **Folds** (10:41–10:45 am CT): spec § 2.7 (the hand migration pushes the base with `git push` and the store with
+  `arc sync`, grounded in `decideWorktree` and `DEFAULT_PUSH_INTERLOCK`; the abandonment guarantee names the pins; step
+  1 binds each fetched tip to its exact-name lookup, the base's included; step 4's pull is confirmed by a report with no
+  warning, `--diff-merges=separate`, publication confirmed by the exact lookup; the tests, the no-store case its own
+  item and a retry case added), tasks 2.1.b (the same, the setups list extended, five cases) and 2.2 (the remedy and its
+  second-clone test, the base lookup), and the notes. Grounded first: a ref that fails to update leaves the pull
+  `pulled` or `noop` with a notice (`checkRefFetchUpdates`, `ref/pull.ts`). Lint, line length, and underfill clean;
+  spec-review over the changed footprint clean.
