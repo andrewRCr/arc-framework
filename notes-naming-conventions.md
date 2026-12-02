@@ -1,5 +1,42 @@
 # Notes: Naming Conventions
 
+## Neighboring units
+
+Where the concerns this unit leaves out are held, as recorded when the design was settled (2026-12-01):
+
+- **`shared-inbox-model`** keeps the project inbox's posture; the `ATOMIC-INBOX` → `INBOX.PROJECT` surface rename
+  stays here.
+- **`roadmap-tooling`** takes the work-unit short-name field (its inbound entry `1fbdde6f`); after the flip it no longer
+  renames `ROADMAP`.
+- **`goal-aware-direction`** names `VECTOR.{PROJECT,USER}` per the convention, and its draft records the choice. Its
+  coordination still names this unit for the short-name field and the `Owner` → `DRI` question; an inbound entry there
+  names their new owners.
+- **`prose-conventions` and `commit-message-conventions`**, planned in `doc-conventions`, hold the deferred style
+  entries in their inbound lists. `prose-conventions` depends on this unit and lands after it, which the cohort
+  record's Coordination states.
+- **`idiomatic-alignment`**'s draft carries the frontmatter `type` and file-name-prefix question.
+- **`cutover-in-repo-removal`** removes the dormant `ROADMAP` and `STATUS.USER.md` code; it is not a dependency.
+- Re-laying on a layout change is this unit's; the capture that proposed it for a later unit was folded here.
+
+## Capture dispositions
+
+The captures routed into the design at its owner's pass (2026-12-01):
+
+- **Folded:** `7b293174` and `9304706a` (the rename map and inbox names, re-grounded after the flip); `7ee7c50c` (the
+  terms, the per-occurrence rule, the definitions and the ADR-021 amendment); `ea2ed7fe` (`DU` spelled out on
+  user-facing surfaces); `3fafdbb1` ("written" in the errand definition); `e286aef8` (the scope, and ADR-022's stale
+  slug); `b9bf2f7c` (Title Case H1s); `85326440` (`agent-briefs/`); `3d657837` (`test-sequencing`); `8b0c0658` (no
+  resolver indirection); `eb9aea4a` (the Non-Goals).
+- **Split:** `25b8e4e7` — explorer sort folded into the convention; the `VECTOR` naming dismissed, recorded in
+  `goal-aware-direction`'s draft; the short-name field held for `roadmap-tooling` as `1fbdde6f`.
+- **Dismissed:** `b83bd954`, since ADR-038 retired the Extensions it collided with, so `extend` stays; `2ee92958` and
+  `86979dbb`, since `retire-extension-points` removed the extensions and ADR-038 keeps the
+  `{pre|post}-{lifecycle-event}` rule; `653a24cf` and `56532d9b`, since `arc sync` now fast-forwards a remote-ahead
+  worktree (`autoPull` in `handlers/sync.ts`).
+- **New stubs:** `c91aa93f`, `e3fb85ac`, `7a936105`, `d0ebe1f4`, `b1830542`, `38089718`, `6550fe72` and `fbbf8b83` to
+  `commit-message-conventions` (P3, `Light`); `367c9188`, `c9d595ec`, `f20b63ab`, `2bd7d354`, `5ca48309`, `0e05ebda`
+  and `f8dce46d` to `prose-conventions` (P2, `Heavy`). Each is held in its unit's inbound list.
+
 ## Design review
 
 The draft's adversarial review loop: design review (`draft-readiness`), cap 2 at `Heavy`, fold verification on. Each
