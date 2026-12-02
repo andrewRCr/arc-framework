@@ -1,0 +1,85 @@
+```yaml
+findings:
+  - title: The restore command can discard an edit to a different file
+    severity: major
+    locus: "Spec § 9, `git restore -- <path>`"
+    evidence: >-
+      In `review-probes/recovery-check-y5FD5Y/check.mjs`, `buildChangePlan` accepted both
+      `Guide[1].md` and `Guide1.md`. Passing the first path as a single argument to `git restore`
+      restored both files and erased an unstaged edit to `Guide1.md`. Adding `--literal-pathspecs`
+      preserved the edit. ARC already uses that option in `findUncommittedPaths`
+      (`packages/arc-framework/src/lib/manifest/uncommitted.ts:45`).
+    rationale: >-
+      The diagnostic promises recovery of one named copy. Use a literal Git pathspec and test that
+      an edited neighboring file survives the remedy.
+    fails: "New failure and behavioral grounding. The prescribed command can overwrite unrelated project content."
+
+  - title: Restoring the named file leaves sibling deletions after a parent obstruction
+    severity: major
+    locus: "Spec § 9 and Testing, and Task 5.3’s parent-obstruction retry"
+    evidence: >-
+      `packages/arc-framework/init-recipe.json` includes both `source-grounding.md` and `spec-review.md`
+      under `system/methods/`. Replacing that directory with a file produced `ENOTDIR`. After moving the
+      obstruction aside and restoring only `source-grounding.md`, its committed bytes were readable.
+      `refuseUnsafePlanWrites` still returned `manifest.uncommitted-changes` for `spec-review.md`.
+      Restoring that sibling made the same preflight pass. `plannedWritePaths` includes every merge
+      (`packages/arc-framework/src/lib/manifest/uncommitted.ts:24`).
+    rationale: >-
+      One obstruction displaced both files. The parent-path remedy needs to put the affected subtree
+      back, preserving project edits. A retry fixture with two planned writes exposes the gap.
+    fails: "Closure and completeness. The stated retry condition was met while the same obstruction still blocked the update."
+
+  - title: The restore command cannot recover a tracked copy whose deletion was staged
+    severity: major
+    locus: "Spec § 9’s committed-copy remedy and Task 5.3’s tracked Configurable retry"
+    evidence: >-
+      In a disposable repository, a directory replaced a committed Configurable file and `git add -u`
+      staged the resulting deletion. After the directory was moved aside, `git restore -- <path>`
+      exited 1 because the index had no entry for the path. The file still existed in `HEAD`.
+      `refuseUnsafePlanWrites` reported `manifest.uncommitted-changes` for that same file
+      (`packages/arc-framework/src/lib/manifest/preflight.ts:59`).
+    rationale: >-
+      Plain `git restore` reads the index. Distinguish a clean index from a staged change and give
+      the user a way to preserve or deliberately resolve the staged work before retrying.
+    fails: "Behavioral grounding and closure. The prescribed command cannot retrieve the committed copy in this state."
+
+  - title: A committed directory can make the remedy recreate the original obstruction
+    severity: major
+    locus: "Spec § 9’s instruction to restore the committed copy, applied to a raised Scaffolded entry"
+    evidence: >-
+      `runInit` records files from rendered install output (`packages/arc-framework/src/commands/init.ts:302`).
+      A project can later commit a directory at a recorded Scaffolded path. In the probe, moving aside
+      the committed `PROJECT-PRD.md/` directory produced `ENOENT`, and `refuseUnsafePlanWrites` accepted
+      the Scaffolded skip. `git restore -- <path>` then exited successfully, recreated the directory
+      and made `createIOContext().readFile` return `EISDIR` again.
+    rationale: >-
+      A manifest entry does not establish that the current commit contains a regular file there.
+      Condition the restore instruction on a recoverable file. For a project-owned Scaffolded path,
+      preserving the directory elsewhere and leaving the path absent permits the hold specified in § 8.2.
+    fails: "New failure and completeness. Following the new restore step can put the retry back into the same refusal."
+
+  - title: The catch-all read refusal gives a file-repair remedy for process errors
+    severity: major
+    locus: "Spec §§ 2.3 and 9, and Task 5.3’s remedy for every non-ENOENT read failure"
+    evidence: >-
+      `createIOContext().readFile` delegates to Node’s `readFile`
+      (`packages/arc-framework/src/lib/io-context.ts:559`). In
+      `review-probes/recovery-check-y5FD5Y/fd-limit.mjs`, it returned `EMFILE` for a readable committed
+      file when the process reached its descriptor limit. Closing one descriptor made the same read
+      succeed with the file untouched.
+    rationale: >-
+      Keep the early refusal for every non-ENOENT error. Report the underlying error and reserve the
+      access and Git remedies for failures those actions can fix.
+    fails: "Closure and behavioral grounding. The stop rule covers this failure, but its required remedy cannot address the cause."
+
+withstood:
+  - >-
+    Spec §§ 2.3 and 8.2 and Task 5.3 agree on the initial read decision. The Linux probe returned
+    `ENOENT` for both a missing file and a dangling link, `EACCES` for denied read access, `EISDIR`
+    for a directory at the file path, and `ENOTDIR` for a regular file at its parent.
+  - >-
+    For a single tracked Configurable copy with a clean index, moving the replacement directory
+    aside left the merge blocked. Restoring the file from the index made the shipped preflight pass.
+
+verdict: "Andrew, this independent fold-scope fix check found five defects in the recovery guidance. No author-side session files were loaded."
+```
