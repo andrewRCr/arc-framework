@@ -3,9 +3,9 @@ import { describe, expect, it } from "vitest";
 import { checkMetaArchiveInventory, checkMetaStage, checkMetaPrepareTasks } from "../../../../../../src/lib/store/kinds/meta/lifecycle-rules.js";
 import { parseMetaRecord } from "../../../../../../src/lib/active/meta-reader.js";
 import { ArchiveQuarterSchema, ArchiveSequenceSchema } from "../../../../../../src/lib/kernel/index.js";
-import type { ReadPlacement, WriteCheckInput } from "../../../../../../src/lib/store/index.js";
+import type { ReadPlacement, StoreRecord, WriteCheckInput } from "../../../../../../src/lib/store/index.js";
 import { META_RULE_CONTENT as content, META_RULE_UID as uid, metaRuleInput } from "../../../../../helpers/store/meta-rule-input.js";
-import { ruleRecord, ruleView } from "../../../../../helpers/store/rule-view.js";
+import { ruleRecord, ruleView, type RuleLookups } from "../../../../../helpers/store/rule-view.js";
 
 const active: ReadPlacement = { kind: "active" };
 const planned: ReadPlacement = { kind: "backlog", commitment: "planned" };
@@ -131,17 +131,31 @@ describe("metadata task preparation", () => {
 describe("archive admission", () => {
   const other = "00000000-0000-4000-8000-0000000000aa";
   const generation = (owner: string, placement: ReadPlacement = active) => ruleRecord("work-item/meta", "example", owner, content, parseMetaRecord(content), placement);
-  function admission(...others: ReturnType<typeof generation>[]): WriteCheckInput {
+  function admission(others: readonly StoreRecord[], lookups?: RuleLookups): WriteCheckInput {
     const input = metaRuleInput(content, content, { kind: "verb", verb: "archive", archiveInventory: true });
-    input.before = ruleView([generation(uid), ...others]);
+    input.before = ruleView([generation(uid), ...others], lookups);
     return input;
   }
-  it("refuses once a second live generation holds the subject's slug", async () => {
-    expect(await checkMetaArchiveInventory(admission(generation(other)))).toMatchObject([{ rule: "meta.archive-inventory",
-      condition: expect.stringContaining("more than one live generation"), remedy: { text: expect.stringContaining("arc archive example") } }]);
+  it("refuses once a second live work unit holds the subject's slug, keeping the slug on the prepared generation", async () => {
+    const [broken, ...rest] = await checkMetaArchiveInventory(admission([generation(other)]));
+    expect(rest).toEqual([]);
+    expect(broken).toMatchObject({ rule: "meta.archive-inventory", condition: expect.stringContaining("more than one live generation") });
+    expect(broken?.remedy.text).toContain(`arc rename ${other} <new-slug>`);
+    expect(broken?.remedy.text).not.toContain(`arc rename ${uid}`);
+    expect(broken?.remedy.text).toContain("arc archive example");
+  });
+  it("relays the repair that closes a live Errand holding the subject's slug", async () => {
+    const [broken] = await checkMetaArchiveInventory(admission([ruleRecord("work-item/record", "example", other)]));
+    expect(broken?.remedy.text).toContain(`arc errand close ${other}`);
+    expect(broken?.remedy.text).toContain("arc archive example");
+  });
+  it("refuses when the slug selects another generation outright", async () => {
+    const lookups: RuleLookups = new Map([["slug:example", { status: "ok", result: { reference: generation(other).reference } }]]);
+    expect(await checkMetaArchiveInventory(admission([], lookups))).toMatchObject([{ rule: "meta.archive-inventory",
+      condition: expect.stringContaining(`no longer selects \`${uid}\``) }]);
   });
   it("admits while the slug selects the subject alone, beside a completed generation", async () => {
     const completed: ReadPlacement = { kind: "completed", quarter: ArchiveQuarterSchema.parse("2026-q4"), sequence: ArchiveSequenceSchema.parse("01") };
-    expect(await checkMetaArchiveInventory(admission(generation(other, completed)))).toEqual([]);
+    expect(await checkMetaArchiveInventory(admission([generation(other, completed)]))).toEqual([]);
   });
 });

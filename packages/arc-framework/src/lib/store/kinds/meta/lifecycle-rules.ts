@@ -1,7 +1,7 @@
 /** Metadata lifecycle consistency is judged against the resulting record placement. */
 import { posix } from "node:path";
 import { resolveArcPath } from "../../../layout/index.js";
-import { recordReferences } from "../../identity.js";
+import { recordReferences, type RecordReference } from "../../identity.js";
 import { resolveTaskListCursor } from "../../../task-list/cursor.js";
 import { checkCurrentWorkflowConsistency } from "../../../active/current-workflow-consistency.js";
 import { listLifecycleIndex } from "../../lifecycle-index.js";
@@ -11,7 +11,7 @@ import { metaFieldChanged, metaFieldVersions } from "./check-support.js";
 import type { BrokenRule, WriteCheckInput } from "../../write-check.js";
 
 /** Require the lifecycle inventory that authorized archive to be complete at write admission, and the subject's slug to
- * select one live generation still: a second one arriving by pull changes no record the prepared batch observed. */
+ * select the prepared generation still: a second one arriving by pull changes no record the prepared batch observed. */
 export async function checkMetaArchiveInventory(input: WriteCheckInput): Promise<readonly BrokenRule[]> {
   if (input.writer.kind !== "verb" || input.writer.verb !== "archive" || input.next === undefined
     || input.purpose === "sync-observation" || !input.writer.archiveInventory) return [];
@@ -21,10 +21,28 @@ export async function checkMetaArchiveInventory(input: WriteCheckInput): Promise
   if (listing.status === "refused") return fail(listing.refusal.condition);
   try { requireCompleteInventory({ capabilities: { stateOffBranch: true } }, listing.result); }
   catch (error) { return fail(error instanceof Error ? error.message : String(error)); }
-  const name = input.reference.owner.name, held = await input.before.lookup({ kind: "slug", slug: name });
-  return held.status === "refused" && held.refusal.code === "ambiguous-match" ? [brokenRule("meta.archive-inventory",
-    `The slug \`${name}\` now selects more than one live generation, so the prepared archive cannot tell which it names.`,
-    `${held.refusal.remedy.text} Then retry \`arc archive ${name}\`.`)] : [];
+  return checkArchiveSlugHolder(input);
+}
+
+/** Refuse once the subject's slug selects anything but the prepared generation; a work-unit clash renames the others. */
+async function checkArchiveSlugHolder(input: WriteCheckInput): Promise<readonly BrokenRule[]> {
+  const { name } = input.reference.owner, uid = holderUid(input.reference), retry = `retry \`arc archive ${name}\``;
+  const held = await input.before.lookup({ kind: "slug", slug: name });
+  if (held.status === "ok") return holderUid(held.result.reference) === uid ? [] : [brokenRule("meta.archive-inventory",
+    `The slug \`${name}\` no longer selects \`${uid}\`, the generation this archive prepared.`,
+    `Check which generation \`arc status ${name}\` names, then ${retry}.`)];
+  if (held.refusal.code !== "ambiguous-match") return [brokenRule("meta.archive-inventory", held.refusal.condition,
+    `${held.refusal.remedy.text} Then ${retry}.`)];
+  const others = held.refusal.candidates.filter(reference => holderUid(reference) !== uid);
+  return [brokenRule("meta.archive-inventory",
+    `The slug \`${name}\` now selects more than one live generation, not only \`${uid}\`, the one this archive prepared.`,
+    others.every(reference => reference.kind === "work-item/meta")
+      ? `Keep \`${name}\` on \`${uid}\`: rename ${others.length === 1 ? "the other holder" : "each other holder"} with ${others
+        .map(reference => `\`arc rename ${holderUid(reference) ?? "<uid>"} <new-slug>\``).join(" and ")}, then ${retry}.`
+      : `${held.refusal.remedy.text} Then ${retry}.`)];
+}
+function holderUid(reference: RecordReference): string | undefined {
+  return reference.owner.type === "person" ? undefined : reference.owner.uid;
 }
 
 /** Check a changed in-flight state/workflow/design tuple.

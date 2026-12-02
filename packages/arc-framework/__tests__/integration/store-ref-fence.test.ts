@@ -407,6 +407,6 @@ it("refuses an archive whose slug gains a second live generation before admissio
   expect(success(await f.store.read({ reference: subject.reference })).placement).toEqual({ kind: "active" });
   if (arrival === undefined) throw new Error("The second generation never arrived");
   await renameWorkUnit(f.store, success(await f.store.read({ reference: arrival })), "subject-arrival");
-  await archiveWriter(plan, f.root).run(f.store);
+  expect(await archiveWriter(plan, f.root).run(f.store)).toMatchObject({ status: "archived" });
   expect(success(await f.store.read({ reference: subject.reference })).placement).toMatchObject({ kind: "completed" });
 }, 60_000);
