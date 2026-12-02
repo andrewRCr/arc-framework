@@ -3,6 +3,7 @@ import { SlugSchema, ArchiveQuarterSchema } from "../kernel/index.js";
 import type { Store } from "../store/contract.js";
 import { OwnerIdentitySchema, recordReferences, sameReference } from "../store/identity.js";
 import type { StoreRecord } from "../store/read.js";
+import { isCompletedWorkItemTie, readSlugHistory, type SlugTie } from "../store/slug-history.js";
 import type { Links } from "../store/links.js";
 import type { Mutation } from "../store/write.js";
 import { createProjectIdentityReader, resolveProjectIdentity } from "../store/project-identity.js";
@@ -25,6 +26,8 @@ export interface ErrandStoreOptions {
   provenanceVerb?: string;
   companionWrites?: readonly Mutation[];
   landingCommit?: NonNullable<Links["landingCommit"]>;
+  /** Whether the read serves `arc errand open`, which may take a slug that only completed work items hold. */
+  opening?: boolean;
 }
 /** Exact readable active record, or an actionable expected failure. */
 export type StoreErrandRead = { kind: "ready"; record: TransientIdentityRecord | null }
@@ -39,7 +42,7 @@ type Basis = { kind: "ready"; saved: StoreRecord | null; record: OrdinaryErrandR
  * @returns Valid owned Errand, absence, or refusal.
  */
 export async function readStoreErrand(options: ErrandStoreOptions, slug: string, claimId?: string): Promise<StoreErrandRead> {
-  const basis = await readBasis(options, slug, claimId);
+  const basis = await readBasis(options, slug, claimId, false, options.opening === true);
   return basis.kind === "ready" ? { kind: "ready", record: basis.record } : basis;
 }
 /** Apply today's pure ordinary transition once against the version observed through the store.
@@ -50,7 +53,7 @@ export async function readStoreErrand(options: ErrandStoreOptions, slug: string,
 export async function transitionStoreErrand(options: ErrandStoreOptions, request: OrdinaryErrandTransition): Promise<IdentityTransactionOutcome<OrdinaryErrandRecord | null>> {
   const slug = request.kind === "create" ? request.record.slug : request.previous.slug;
   const claimId = request.kind === "create" ? undefined : request.previous.claimId;
-  const basis = await readBasis(options, slug, claimId, request.kind === "retire");
+  const basis = await readBasis(options, slug, claimId, request.kind === "retire", request.kind === "create");
   if (basis.kind !== "ready") return transactionFailure(basis);
   if (request.kind === "retire" && basis.saved?.placement?.kind === "completed") return { kind: "idempotent", value: null, tip: null };
   const owned = request.kind === "create" ? { ...request, record: { ...request.record, owner: SlugSchema.parse(options.identity) } } : request;
@@ -71,7 +74,7 @@ export async function transformStoreErrand(options: ErrandStoreOptions, previous
   if (retire && basis.kind === "ready" && basis.saved?.placement?.kind === "completed") return { kind: "idempotent", value: null, tip: null };
   return basis.kind === "ready" ? applyTransform(options, previous.slug, basis, transform, retire ? previous : undefined) : transactionFailure(basis);
 }
-async function readBasis(options: ErrandStoreOptions, slug: string, claimId?: string, completed = false): Promise<Basis> {
+async function readBasis(options: ErrandStoreOptions, slug: string, claimId?: string, completed = false, opening = false): Promise<Basis> {
   const pulled = consumePull(await (options.sync ?? bindStoreSyncPort(options.store)).pull());
   writePullNotices(pulled.notices, options.writeNotice);
   if (pulled.kind === "stop") return { kind: "refused", reason: pulled.reason };
@@ -79,19 +82,30 @@ async function readBasis(options: ErrandStoreOptions, slug: string, claimId?: st
     ? await options.store.lookup(claimId === undefined ? { kind: "slug", slug: SlugSchema.parse(slug) }
       : { kind: "claim", claim: { kind: "errand", slug: SlugSchema.parse(slug), claimId } })
     : { status: "ok" as const, result: { reference: options.selectedRecord.reference } };
-  // A slug only completed generations hold is history, which a new Errand may take; a completed one is read by its claim.
-  if (found.status === "refused") return found.refusal.code === "not-found" || (found.refusal.code === "ambiguous-match"
-    && found.refusal.tie?.liveness === "completed" && claimId === undefined && !completed) ? { kind: "ready", saved: null, record: null }
-    : { kind: "refused", reason: formatRefusal(found.refusal) };
+  if (found.status === "refused") {
+    if (found.refusal.code === "not-found") return { kind: "ready", saved: null, record: null };
+    return opening && claimId === undefined && isCompletedWorkItemTie(found.refusal) ? openOverHistory(options, found.refusal)
+      : { kind: "refused", reason: formatRefusal(found.refusal) };
+  }
   const read = await options.store.read({ reference: found.result.reference });
   if (read.status === "refused" && read.refusal.code === "not-found" && options.selectedRecord !== undefined) return { kind: "ready", saved: null, record: null };
   if (read.status === "refused") return { kind: "refused", reason: formatRefusal(read.refusal) };
-  return decodeBasis(read.result, slug, options.identity, completed);
+  return decodeBasis(read.result, slug, options.identity, completed, opening);
 }
-function decodeBasis(saved: StoreRecord, slug: string, identity: string, completed: boolean): Basis {
+/** Several completed work items under the slug are history an opening Errand may take, unless one still has conflicts. */
+async function openOverHistory(options: ErrandStoreOptions, tie: SlugTie): Promise<Basis> {
+  const history = await readSlugHistory(options.store, tie);
+  if (history.status === "refused") return { kind: "refused", reason: formatRefusal(history.refusal) };
+  for (const record of history.result) {
+    const conflict = errandConflict(record);
+    if (conflict !== null) return conflict;
+  }
+  return { kind: "ready", saved: null, record: null };
+}
+function decodeBasis(saved: StoreRecord, slug: string, identity: string, completed: boolean, opening = false): Basis {
   const conflict = errandConflict(saved);
   if (conflict !== null) return conflict;
-  if (saved.reference.kind !== "work-item/record") return saved.placement?.kind === "completed" && !completed ? { kind: "ready", saved: null, record: null }
+  if (saved.reference.kind !== "work-item/record") return opening && saved.placement?.kind === "completed" ? { kind: "ready", saved: null, record: null }
     : { kind: "refused", reason: `The slug ${slug} belongs to a work unit; choose another Errand slug.` };
   if (saved.placement?.kind !== "active" && !(completed && saved.placement?.kind === "completed")) return { kind: "ready", saved: null, record: null };
   const decoded = deserializeTransientIdentityRecord(saved.content, saved.reference.owner.name);

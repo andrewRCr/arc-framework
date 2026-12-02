@@ -7,7 +7,7 @@ import { ordinaryErrandTransform } from "../../../src/lib/errand/identity-transi
 import { createMemoryRemote } from "../../helpers/store/sync.js";
 import { ReferenceBackend } from "../../helpers/store/reference-backend.js";
 import { TransientIdentityRecordV3Schema } from "../../../src/lib/errand/identity-record.js";
-import { OwnerIdentitySchema, recordReferences } from "../../../src/lib/store/identity.js";
+import { OwnerIdentitySchema, recordReferences, sameReference } from "../../../src/lib/store/identity.js";
 import { createStoreSyncPort } from "../../../src/lib/store/operational-sync.js";
 import { PullResultSchema } from "../../../src/lib/store/sync.js";
 import { authorizeOrdinaryErrandResume } from "../../../src/lib/errand/open-runtime.js";
@@ -251,20 +251,44 @@ it.each([false, true])("shows the designation question once while retaining the 
     "Remote backup needs a store designation. Choose the backup role. arc store remote backup push"]);
 });
 it("opens a new Errand over completed generations, reads a live one beside them, and keeps a live work unit's slug", async () => {
-  const h = createLifecycleHarness(), options = { store: h.store, identity: "alice" };
+  const h = createLifecycleHarness(), options = { store: h.store, identity: "alice" }, opening = { ...options, opening: true };
   const quarter = ArchiveQuarterSchema.parse("2026-q4"), owner = OwnerIdentitySchema.parse({ type: "work-item", name: "fix-it" });
   const ended = [];
   for (const claimId of ["b".repeat(32), "c".repeat(32)]) ended.push(await h.seed(recordReferences["work-item/record"](owner),
     JSON.stringify({ ...record(), claimId, owner: "alice" }), { kind: "completed", quarter }));
-  expect(await readStoreErrand(options, "fix-it")).toEqual({ kind: "ready", record: null });
+  expect(await readStoreErrand(opening, "fix-it")).toEqual({ kind: "ready", record: null });
+  // Close, abandon, leave and link read without opening, so the completed tie stays their refusal.
+  expect(await readStoreErrand(options, "fix-it")).toMatchObject({ kind: "refused", reason: expect.stringContaining("ambiguous-match") });
   expect(await transitionStoreErrand({ ...options, projectId: async () => "repo" }, { kind: "create", record: record() }))
     .toMatchObject({ kind: "applied", value: { claimId: "a".repeat(32), owner: "alice" } });
   const live = lifecycleSuccess(await h.store.lookup({ kind: "slug", slug: SlugSchema.parse("fix-it") })).reference;
   for (const generation of ended) expect(live.owner).not.toEqual(generation.reference.owner);
   expect(await readStoreErrand(options, "fix-it")).toMatchObject({ kind: "ready", record: { claimId: "a".repeat(32) } });
   await h.seedMeta("shipped", { state: "Shipped" }, { kind: "completed", quarter });
-  expect(await readStoreErrand(options, "shipped")).toEqual({ kind: "ready", record: null });
+  expect(await readStoreErrand(opening, "shipped")).toEqual({ kind: "ready", record: null });
+  expect(await readStoreErrand(options, "shipped")).toMatchObject({ kind: "refused", reason: expect.stringContaining("belongs to a work unit") });
   await h.seedMeta("held");
   expect(await readStoreErrand(options, "held")).toMatchObject({ kind: "refused", reason: expect.stringContaining("belongs to a work unit") });
 });
-
+it("keeps a conflicted generation's refusal, and a cohort's, when opening over a completed tie", async () => {
+  const h = createLifecycleHarness(), opening = { store: h.store, identity: "alice", opening: true };
+  const quarter = ArchiveQuarterSchema.parse("2026-q4"), owner = OwnerIdentitySchema.parse({ type: "work-item", name: "fix-it" });
+  const ended = [];
+  for (const claimId of ["b".repeat(32), "c".repeat(32)]) ended.push(await h.seed(recordReferences["work-item/record"](owner),
+    JSON.stringify({ ...record(), claimId, owner: "alice" }), { kind: "completed", quarter }));
+  const [first, second] = ended;
+  if (first === undefined || second === undefined) throw new Error("Expected two completed generations");
+  const read = h.store.read.bind(h.store);
+  const conflicted = vi.spyOn(h.store, "read").mockImplementation(async input => {
+    const result = await read(input);
+    return result.status === "ok" && sameReference(result.result.reference, first.reference)
+      ? { ...result, result: { ...result.result, conflicts: [second.reference] } } : result;
+  });
+  expect(await readStoreErrand(opening, "fix-it")).toMatchObject({ kind: "refused", reason: expect.stringContaining("unresolved conflicts") });
+  conflicted.mockRestore();
+  const cohort = recordReferences["cohort/document"](OwnerIdentitySchema.parse({ type: "cohort", name: "fix-it" }));
+  vi.spyOn(h.store, "lookup").mockResolvedValue({ status: "refused", refusal: { code: "ambiguous-match", class: "recoverable",
+    candidates: [first.reference, cohort], tie: { liveness: "completed", name: "current" },
+    condition: "The lookup matches more than one record generation.", remedy: { text: "Name the intended owner by UID, then repeat the lookup." } } });
+  expect(await readStoreErrand(opening, "fix-it")).toMatchObject({ kind: "refused", reason: expect.stringContaining("ambiguous-match") });
+});

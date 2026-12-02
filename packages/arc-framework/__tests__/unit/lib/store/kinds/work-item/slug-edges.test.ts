@@ -94,3 +94,12 @@ describe("slug edge protection over several completed generations", () => {
     expect(await checkSlugEdges(change(generations, []))).toEqual([]);
   });
 });
+describe("slug edge protection over a completed tie holding a cohort", () => {
+  it("keeps the unresolvable prior owner a refusal", async () => {
+    const holder = completedErrand(other), cohort = ruleRecord("cohort/document", "reused", "00000000-0000-4000-8000-000000000005");
+    const lookups = new Map([["slug:reused", { status: "refused" as const, refusal: { code: "ambiguous-match" as const, class: "recoverable" as const,
+      candidates: [holder.reference, cohort.reference], tie: { liveness: "completed" as const, name: "current" as const },
+      condition: "The lookup matches more than one record generation.", remedy: { text: "Name the intended owner by UID, then repeat the lookup." } } }]]);
+    expect(await checkSlugEdges({ ...change([holder], []), before: ruleView([holder], lookups) })).toMatchObject([{ rule: "work-item.slug-edges" }]);
+  });
+});

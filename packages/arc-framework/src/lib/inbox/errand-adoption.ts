@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { OwnerIdentitySchema, recordReferences } from "../store/identity.js";
 import { drawEntryId, writeEntryFields } from "../store/kinds/entry-fields.js";
 import type { Mutation } from "../store/write.js";
+import { isCompletedWorkItemTie, readSlugHistory } from "../store/slug-history.js";
 import { resolveEntryList, resolveWorkItemList, failure, withProvenance, type ResolvedEntryList } from "./lists.js";
 import { rowsInList } from "./listing.js";
 import { prepareEntryMove, type PreparedEntryMove } from "./mover.js";
@@ -57,14 +58,13 @@ async function prepareCaptureMove(slug: string, source: ResolvedEntryList, entry
 
 async function descriptionFor(slug: string, context: InboxContext): Promise<InboxOutcome<ResolvedEntryList>> {
   const existing = await resolveWorkItemList(slug, context);
-  // A slug only completed records hold, an Errand's or a work unit's, is history: the new Errand takes a fresh UID.
-  if (existing.status === "ok" ? existing.result.primary?.placement?.kind === "completed" : completedOnly(existing.refusal)) {
-    const reference = newDescriptionReference(slug);
-    return { status: "ok", result: { selector: slug, reference, kind: "work-item/description", saved: null,
-      primary: null, owner: context.identity, state: "open", inbox: null } };
+  if (existing.status === "ok") {
+    // A completed holder, an Errand's or a work unit's, is history: the new Errand takes a fresh UID.
+    if (existing.result.primary?.placement?.kind === "completed") return freshDescription(slug, context);
+    return existing.result.kind === "work-item/description" ? existing
+      : failure("invalid-destination", `${slug} is a work unit.`, "Choose an Errand slug.");
   }
-  if (existing.status === "ok") return existing.result.kind === "work-item/description" ? existing
-    : failure("invalid-destination", `${slug} is a work unit.`, "Choose an Errand slug.");
+  if (existing.refusal.code === "ambiguous-match") return historyDescription(slug, existing.refusal, context);
   if (existing.refusal.code !== "not-found") return existing;
   const reference = newDescriptionReference(slug);
   const read = await context.store.read({ reference });
@@ -72,10 +72,22 @@ async function descriptionFor(slug: string, context: InboxContext): Promise<Inbo
   return { status: "ok", result: { selector: slug, reference, kind: "work-item/description", saved: read.status === "ok" ? read.result : null, primary: null, owner: context.identity, state: "open", inbox: null } };
 }
 
-/** Whether a slug lookup matched several generations that have all completed. */
-function completedOnly(refusal: InboxRefusal): boolean {
-  const cause = refusal.provenance;
-  return cause !== undefined && "code" in cause && cause.code === "ambiguous-match" && cause.tie?.liveness === "completed";
+/** Several completed work items under the slug are history too, unless one still carries conflicts to resolve. */
+async function historyDescription(slug: string, refusal: InboxRefusal, context: InboxContext): Promise<InboxOutcome<ResolvedEntryList>> {
+  const tie = refusal.provenance;
+  if (tie === undefined || !("code" in tie) || !isCompletedWorkItemTie(tie)) return { status: "refused", refusal };
+  const history = await readSlugHistory(context.store, tie);
+  if (history.status === "refused") return { status: "refused", refusal: withProvenance(history.refusal) };
+  const conflicts = history.result.flatMap(record => record.conflicts);
+  return conflicts.length === 0 ? freshDescription(slug, context) : failure("record-conflicted",
+    `The work-item primary has unresolved conflicts: ${conflicts.map(reference => JSON.stringify(reference)).join(", ")}.`,
+    "Resolve the named conflict records, then retry the entry command.");
+}
+
+function freshDescription(slug: string, context: InboxContext): InboxOutcome<ResolvedEntryList> {
+  const reference = newDescriptionReference(slug);
+  return { status: "ok", result: { selector: slug, reference, kind: "work-item/description", saved: null,
+    primary: null, owner: context.identity, state: "open", inbox: null } };
 }
 
 function newDescriptionReference(slug: string) {

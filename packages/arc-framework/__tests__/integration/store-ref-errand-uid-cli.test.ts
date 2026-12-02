@@ -134,6 +134,15 @@ it.each([["no record holds the slug", []], ["the slug's earlier generation has c
     expect(branch).toBe(`chore/${slug}-${record.owner.uid.slice(0, 8)}`);
   }, 60_000);
 
+it.each([["a shipped work unit alone holds the slug", ["work-unit"]], ["two completed Errand generations hold it", ["errand", "errand"]]] as const)(
+  "refuses close rather than reporting a finalized Errand when %s", async (_case, holders) => {
+    const f = await fixture(), slug = SlugSchema.parse("fresh");
+    for (const [index, kind] of holders.entries()) await completedHolder(f, slug, kind, String(index).repeat(32));
+    const closed = await invoke(f, f.root, ["errand", "close", slug, "--json"]);
+    expect(closed.stdout).not.toContain("already finalized");
+    expect(closed, JSON.stringify(closed)).toMatchObject({ result: { outcome: "refused" } });
+  }, 60_000);
+
 it("refuses a write naming a UID no owner holds when the write creates no record for that owner", async () => {
   const f = await fixture(), before = success(await f.store.version());
   const owner = OwnerIdentitySchema.parse({ type: "work-item", name: "unheld", uid: "abcdef03-2345-4678-9abc-def012345678" });

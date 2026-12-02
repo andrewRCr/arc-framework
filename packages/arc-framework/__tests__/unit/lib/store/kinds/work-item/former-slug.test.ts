@@ -72,3 +72,12 @@ describe("former slug over several generations of the name", () => {
     expect(await checkFormerSlug(change("shared", before))).toMatchObject([{ rule: "work-item.former-slug" }]);
   });
 });
+describe("former slug over a completed tie holding a cohort", () => {
+  it("refuses, since a cohort's name is not work-item history", async () => {
+    const holder = generation(other, true), cohort = ruleRecord("cohort/document", "shared", third);
+    const before = ruleView([holder], new Map([["slug:shared", { status: "refused" as const, refusal: { code: "ambiguous-match" as const,
+      class: "recoverable" as const, candidates: [holder.reference, cohort.reference], tie: { liveness: "completed" as const, name: "current" as const },
+      condition: "The lookup matches more than one record generation.", remedy: { text: "Name the intended owner by UID, then repeat the lookup." } } }]]));
+    expect(await checkFormerSlug(change("shared", before))).toMatchObject([{ rule: "work-item.former-slug" }]);
+  });
+});
