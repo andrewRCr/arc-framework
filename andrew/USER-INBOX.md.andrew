@@ -3470,6 +3470,23 @@
 - _Captured during:_ `completed-slug-reuse`'s review, Astra complete pass 2, finding F2 (Owner, 2:41 pm CT
   2026-12-02, "Defer both, PR + stop offer").
 
+### `[ ]` **Make archive's retry after a publication failure select the archived generation, not the slug**
+- _Created:_ `2026-12-02`
+- _Id:_ `252d29ff`
+
+- _Observation:_ when archive's write persists and publication then fails, ARC directs the operator to rerun
+  `arc archive <slug>`. Once the archived unit is completed, a live generation that once held the slug outranks it by
+  that former name (live former outranks completed current), so the rerun can select and archive that other unit. It
+  arises after a slug clash is repaired by renaming the other holder, and on `main` whenever a live unit once held the
+  name.
+
+- _Approach:_ have the post-write recovery name the archived generation (its UID) or resume the persisted archive by
+  its recorded identity rather than re-resolving the slug; cover a publication failure after a clash repair and check
+  the renamed holder stays active (`integration/store-ref-fence.test.ts` beside the clash case).
+
+- _Captured during:_ `archive-slug-fence`'s review, Astra complete pass 2, finding F1 (Owner, 2:44 pm CT 2026-12-02,
+  "Fix F3-F5, defer F1+F2").
+
 ## Work Unit
 
 ### `[ ]` **Start the right-sizing design from what verification through integration must keep**
