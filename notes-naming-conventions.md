@@ -89,3 +89,26 @@ with `assess-design-proportionality`, `design-audit` and `source-grounding` at `
 - **Stop reason:** none; the Owner approved pass 2.
 - **Kept files** (evaluator run folder): `spec-review-pass1-prompt.md`, `spec-review-pass1.md`,
   `spec-pass1-reviewed.md`, `spec-pass1-folded.md`.
+
+### Pass 2 — 2026-12-01 (limit reached; loop ended as re-entered)
+
+- **Evaluator:** as pass 1, on a fresh clone, with pass 1's findings and fixes as context.
+- **Result:** 1 critical, 11 major, 3 minor after source verification; F13 graded minor (reviewer: major). Material
+  findings held at 12 with a critical again; 8 trace to pass 1's fixes, 3 of them to its new-design folds.
+- **F1 reverts pass 1's F6 fold:** the tracked-state removal deletes `arc store migrate --import`, and the in-repo store
+  and user-surface migration stay only as dormant code, so the sweep leaves them as they are (Owner). Pass 1's
+  verification had checked source at `8e7757afc8` but not the four predecessor specs; every pass-2 fix's symbols were
+  checked against them.
+- **Signal:** the sustained non-convergence test is not met (only F2's fix is new design), but the rollout locus has
+  needed new design at every look: the draft loop's re-entry, spec pass 1 F6 and F8, and pass 2 F2.
+- **Owner decisions:** all fifteen fixes; F2's held-file refusal names the recovery; return to discovery over the
+  rollout sections, folding the eight non-rollout fixes now (F1, F8–F11, F13–F15).
+- **Re-entry scope:** § 6's held files, § 7–§ 8's landing step, notice and installation update, § 10's landing step,
+  and Migration and rollout. Starting proposals: F2 refusal names the recovery; F3 settings acknowledged on arrival,
+  the held file's entry retried; F4 this unit's own task list excepted; F5 Goals under a bound delivery plan kept;
+  F6 every readable unwritable match listed by record and owner; F7 one-clone claim, `arc sync` before and after;
+  F12 carry only the project's own content onto the new default.
+- **Stop reason:** re-entered. `Class` stays `Heavy`. Next: discovery over the rollout sections, `spec-review` over
+  them, then a fresh loop with a fresh cap taking this loop's findings as context.
+- **Kept files:** `spec-review-pass2-prompt.md`, `spec-review-pass2.md`, `spec-pass2-reviewed.md`,
+  `spec-pass2-folded.md`.
