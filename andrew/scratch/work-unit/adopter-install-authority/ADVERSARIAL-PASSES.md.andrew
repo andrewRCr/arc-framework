@@ -1061,3 +1061,146 @@
     - L4-P2-8 🟡 minor (reviewer: major) [5] — `scripts/link-skills.mjs` (dev-only `npm run setup`) enumerates the
       installed skills folder and replaces a harness folder holding only generated names. Not a reader of the retired
       list, not shipped, and this repository's installed skills folder holds only `arc-*` skills.
+- **Actions:**
+    - L4-P2-1 FIX (local correction, Owner): Goal 2 reads "every reference the parser or the hook reads as one has a
+      definition"; the check is unchanged.
+    - L4-P2-2 FIX (local correction at the cause, Owner): § 2.3 states the read rule once for the reads this change adds
+      (the package walk and raised files' copies): only a path that does not exist is absent; any other failure stops
+      the command before it writes, path named, files and manifest unchanged. § 8.2 refers to it; § 9 remedy; Testing
+      and Task 5.3 refusal-and-retry test; the missing-script test is recorded Scaffolded. The two existing reads that
+      swallow errors are captured (`544966ad`).
+    - L4-P2-3 FIX (local correction): the `format:tables` assertion also refuses a selected copy the router refuses,
+      literal or glob, printing its entry or the glob's exclusion (§ 6.3; Task 6.2 bullet and test).
+    - L4-P2-4 FIX (local correction): § 3.3 and Task 3.2 gain the planning-module guide's three passages; inbox
+      `e26cdc32` moves to this unit's inbound record at the save.
+    - L4-P2-5 FIX (local correction): Performance counts the added integration cases; Success Criterion 4 (spec and task
+      list) adds the tier timing against the base commit on one runner; Task 6.1.c runs it. The baseline is the base
+      commit rather than mid-branch, since Phases 2 and 5 add integration cases before Task 6.1.
+    - L4-P2-6, L4-P2-7, L4-P2-8 REJECT, captured as Errands `ea606bf1`, `76cb27f6`, `da9ae65c`.
+- **Shared causes:** L4-P2-1 closes the reference-boundary cause at Goal 2; L4-P2-2 closes the read-failure cause at
+  its rule. Both decided by the Owner; their looks count afresh from here.
+- **Settled after fixes:** tasks `231c2e3337e393199fe2ab336654e48c597dcaf9f56400b589fa8d6ebdeef24e`; spec
+  `d3e4fee15bbc62a64d5ff65959a53db68e09715449cfdef5d81b07ec7fbd48a4`; notes unchanged.
+- **Spec-review over the changed footprint:** clean (author).
+- **Trend:** task-list pass 1: 6 → 3 → 2 → 0; pass 2: 7.
+- **Decisions:** F1 and F2 as recommended, 3 fixes, 3 rejects with 4 captures, and fix check round 1 since pass 2
+  approved (2026-12-02).
+
+#### Fix check, round 1 since pass 2
+
+- **Versions:** tasks `b27ca6d46436816a6a91043c2544fc87bb974584257cc4e71ecbeeae3777ea66` →
+  `231c2e3337e393199fe2ab336654e48c597dcaf9f56400b589fa8d6ebdeef24e`; spec
+  `11800c08790e287ac900358942e784a70f8b8b5024b881685c60462936369711` →
+  `d3e4fee15bbc62a64d5ff65959a53db68e09715449cfdef5d81b07ec7fbd48a4`; notes unchanged.
+- **Runner:** headless Codex through `codex-run fix-check`, fresh clone; brief lists approved actions only.
+- **Look files:** prompt `7be1a08b372e0f2212c60cff00dcb42942166839c2a0dde5378c7ac007771995`.
+- **Report:** `a502d9f4aa06a2f63e320007b7d339738d9a00a5a775f4e8c26327c4e54dbb8f`; the reviewer's probes are kept in the
+  run folder.
+- **Runner as reported:** `independent`; no session files loaded.
+- **Findings, verified (decision order; reviewer's order in brackets):**
+    - L4-P2FC1-1 🟠 major [1] (origin: L4-P2-3 fold) — Phase 6's exit criterion, Success Criterion 10 (both), and Task
+      6.4 still promise a commit after rendering and the manifest entry alone; a copy a `format:tables` glob selects
+      also needs the printed exclusion, and a scratch source outside the globs never exercises it.
+    - L4-P2FC1-2 🟠 major [4] (origin: L4-P2-2 fold) — the raised-copy refusal's only remedy, restoring read access,
+      cannot clear a directory at the copy's path (`EISDIR`); "a path that does not exist" is unclear for a dangling
+      link, which reads `ENOENT`.
+    - L4-P2FC1-3 🟠 major [6] (origin: L4-P2-5 fold) — Task 6.1.c times the tier before Tasks 6.2–6.3 add integration
+      cases (`framework-sync.test.ts` is in the integration project, `vitest.config.ts`); the Performance list of
+      added cases is incomplete.
+    - L4-P2FC1-4 🟠 major [3] (origin: L4-P2-2 fold) — `applyChangePlan` reads a held Configurable copy again and writes
+      over it on a read error, so a copy that turns unreadable between the plan's read and apply loses its edit
+      (reviewer probe on the shipped apply path). The existing read the Owner chose to capture (`544966ad`).
+    - L4-P2FC1-5 🟡 minor [2] (origin: L4-P2-3 fold) — § 6.3 names `markdown.authority-refusal`; `routeOrThrow` throws
+      the route diagnostic, `markdown.wrong-direction`, for a rendered Framework copy (verified).
+    - L4-P2FC1-6 🟡 minor [5] (origin: L4-P2-2 fold) — "stops the command before it writes" overclaims:
+      `handleReconfigure` writes `arc.role` before loading the recipe (verified at `init.ts`).
+- **Actions:** FIX (local correction) L4-P2FC1-1 (exit criterion, Success Criterion 10 in both artifacts — Owner-approved
+  wording — and Task 6.4's fixture under `arc/reference/adr/`), L4-P2FC1-2 (`ENOENT` and dangling link as missing; a
+  directory at the path refuses; § 9 remedy adds moving it aside; test), L4-P2FC1-3 (timing moves from Task 6.1.c to
+  Task 6.4; Performance drops its list), L4-P2FC1-5 (`routeOrThrow`, `markdown.wrong-direction`), L4-P2FC1-6 ("before it
+  writes an installed file or the manifest"). REJECT L4-P2FC1-4: the existing apply read the Owner chose to capture
+  (`544966ad`); only a mid-run permission change reaches it. Other change: a code span in Task 6.3 split by an earlier
+  rewrap is rejoined.
+- **Shared causes:** L4-P2FC1-2, -4, -6 are the read-failure cause, first look since the Owner's pass-2 decision.
+  L4-P2FC1-1, -3, -5 are propagation gaps in pass-2 folds.
+- **Settled after fixes:** tasks `8b52f019aedc20879374575090314f7365181d9ba997c8725b353dee3af0a25f`; spec
+  `7de3f40ee1c08242fda7a02e1bd7cc36af143a10fadb0050388fd9e413ffdaa3`; notes unchanged.
+- **Spec-review over the changed footprint:** clean (author).
+- **Trend:** task-list pass 2: 7 → 4.
+- **Decisions:** 5 fixes including the exit-criterion and Success Criterion 10 wording, 1 reject, and fix check round 2
+  since pass 2 approved (2026-12-02).
+
+#### Fix check, round 2 since pass 2
+
+- **Versions:** tasks `231c2e3337e393199fe2ab336654e48c597dcaf9f56400b589fa8d6ebdeef24e` →
+  `8b52f019aedc20879374575090314f7365181d9ba997c8725b353dee3af0a25f`; spec
+  `d3e4fee15bbc62a64d5ff65959a53db68e09715449cfdef5d81b07ec7fbd48a4` →
+  `7de3f40ee1c08242fda7a02e1bd7cc36af143a10fadb0050388fd9e413ffdaa3`; notes unchanged.
+- **Runner:** headless Codex through `codex-run fix-check`, fresh clone; brief lists approved actions only.
+- **Look files:** prompt `7bac86d2be7d0fc9c58418cc3d9c424f2c79fcae3bcc28a01a50c3d560acd209`.
+- **Report:** `8b80d2a2c03c1690eeae6594e5bd71b892ded4b1222102c3e4881ec630a1257e`; the reviewer's probe is kept in the run
+  folder.
+- **Runner as reported:** `independent`; no session files loaded.
+- **Findings, verified:**
+    - L4-P2FC2-1 🟠 major (origin: L4-P2FC1-2 fold) — after a directory at a tracked Configurable copy's path is moved
+      aside, Git reports the copy deleted; the held merge is a planned write (`plannedWritePaths`), so the retry stops
+      at `manifest.uncommitted-changes` instead of completing, and the test's "completes once moved aside" is false for
+      that class.
+    - L4-P2FC2-2 🟠 major (origin: L4-P2FC1-2 fold) — a file where a directory above the copy belongs reads `ENOTDIR`;
+      Task 5.3 stops on it, but spec §§ 2.3 and 8.2 speak of "a copy that exists but cannot be read" and § 9 has no
+      remedy for it.
+- **Shared cause:** the read-failure rule, second look with instances since the Owner's pass-2 decision; per-case
+  remedies keep missing layouts.
+- **Actions:** FIX (local correction) both: § 9's raised-copy remedy becomes one step for every class and layout (make
+  the committed copy readable at its path again: restore read access, or move aside what stands in the way and
+  `git restore -- <path>`), and the retry test completes on that, a tracked Configurable copy included; §§ 2.3 and 8.2
+  state the task's rule (`ENOENT` is missing, any other failure stops) with the three layouts as examples, and Task
+  5.3's bullet and test add the parent-path case.
+- **Settled after fixes:** tasks `3ee51b7632c77797ebd6057b503dcee36002f4448fe27bc14f5028ee22b04d6b`; spec
+  `8786edd9b252f033fea27db72029dc9c6a54ece7a259f867190dc7eee74bb5df`; notes unchanged.
+- **Spec-review over the changed footprint:** clean (author).
+- **Trend:** task-list pass 2: 7 → 4 → 2.
+- **Decisions:** 2 fixes and fix check round 3 since pass 2 approved (2026-12-02).
+
+#### Fix check, round 3 since pass 2
+
+- **Versions:** tasks `8b52f019aedc20879374575090314f7365181d9ba997c8725b353dee3af0a25f` →
+  `3ee51b7632c77797ebd6057b503dcee36002f4448fe27bc14f5028ee22b04d6b`; spec
+  `7de3f40ee1c08242fda7a02e1bd7cc36af143a10fadb0050388fd9e413ffdaa3` →
+  `8786edd9b252f033fea27db72029dc9c6a54ece7a259f867190dc7eee74bb5df`; notes unchanged.
+- **Runner:** headless Codex through `codex-run fix-check`, fresh clone; brief lists approved actions only.
+- **Look files:** prompt `c118b8e93d3c6096e739c4f9ebc6845eee0e91891f35a6b4ff991395c22ddf1b`.
+- **Report:** `205c461321655c30dae0d647e68ee18a101ea653338217edbe5bef67fcf54628`; the reviewer's probes are kept in the
+  run folder.
+- **Runner as reported:** `independent`; no session files loaded.
+- **Findings, verified (all origin: L4-P2FC2 folds, § 9's restore remedy and the catch-all rule):**
+    - L4-P2FC3-1 🟠 major — `git restore -- <path>` reads the path as a pattern: restoring `G[1].md` also restored
+      `G1.md` over an unstaged edit (author reproduction).
+    - L4-P2FC3-2 🟠 major — after a parent-path obstruction, restoring the named file leaves its siblings deleted, and
+      the write check still refuses them (`plannedWritePaths` holds every merge).
+    - L4-P2FC3-3 🟠 major — with the deletion staged, `git restore -- <path>` fails: it restores from the index
+      (author reproduction).
+    - L4-P2FC3-4 🟠 major — a directory committed at a recorded Scaffolded path is recreated by the restore, so the
+      retry meets the same refusal.
+    - L4-P2FC3-5 🟠 major — the catch-all stop covers process errors such as `EMFILE`, which the file-repair remedy
+      cannot fix.
+- **Shared cause:** the read-failure rule's recovery wording, third look with material instances since the Owner's
+  pass-2 decision (rounds 1, 2, 3). Sustained non-convergence: stop for the Owner's decision; no fixes applied.
+- **Owner decision on the cause (option 1 of 3, the others being per-case Git steps or a return to shaping):** stop
+  prescribing recovery steps. Every read refusal names its path and the error it met; § 9's remedies say to resolve the
+  reported error, with examples, then retry; the `git restore` instruction and the every-layout completion claim go.
+  Applied to § 2.3, § 9, Testing, and Tasks 1.3.c, 2.4.b, 5.3. Looks on this cause count afresh from here.
+- **Settled after fixes:** tasks `183157e53e43be8ec01d216d303a34a55c6b6449c1f42259c3e9294383c638d5`; spec
+  `3fb7ce1a0afed9e6b149957c4e8b5cd603db6f7ae567cb06f4f9dec5ee9e2151`; notes unchanged.
+- **Spec-review over the changed footprint:** clean (author).
+- **Trend:** task-list pass 2: 7 → 4 → 2 → 5 (all on the read-failure recovery wording).
+- **Decisions:** option 1 and fix check round 4 since pass 2 approved (2026-12-02).
+
+#### Fix check, round 4 since pass 2
+
+- **Versions:** tasks `3ee51b7632c77797ebd6057b503dcee36002f4448fe27bc14f5028ee22b04d6b` →
+  `183157e53e43be8ec01d216d303a34a55c6b6449c1f42259c3e9294383c638d5`; spec
+  `8786edd9b252f033fea27db72029dc9c6a54ece7a259f867190dc7eee74bb5df` →
+  `3fb7ce1a0afed9e6b149957c4e8b5cd603db6f7ae567cb06f4f9dec5ee9e2151`; notes unchanged.
+- **Runner:** headless Codex through `codex-run fix-check`, fresh clone; brief lists approved actions only.
+- **Look files:** prompt `f1652dea9cc25430f4b68329ac09fe419b0c8760df14de0becc96360ca402002`.
