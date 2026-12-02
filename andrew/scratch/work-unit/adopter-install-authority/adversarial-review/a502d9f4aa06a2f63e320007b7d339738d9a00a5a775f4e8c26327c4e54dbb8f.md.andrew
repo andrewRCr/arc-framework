@@ -1,0 +1,90 @@
+```yaml
+findings:
+  - title: The formatter exclusion is missing from the end-to-end commit criterion
+    severity: major
+    locus: "Task 6.4, the Phase 6 exit criterion, and Success Criterion 10 in both artifacts"
+    evidence: >-
+      Spec § 6.3 and Task 6.2 now require an exclusion when a formatter glob selects a rendered Framework copy.
+      In a disposable repository, `matchTreeInputs` selected a new `.arc/reference/adr/probe-framework.md` through
+      `.arc/system/arc-checks.yml:16`. `prepareExplicitMarkdownFormat` refused the copy even with its package source
+      also supplied. Adding the exclusion removed the copy from selection and left the package source selected.
+      Task 6.4 still permits any scratch Framework source, and both completion criteria still promise a commit
+      after rendering and adding the manifest entry alone.
+    rationale: >-
+      A fixture outside the glob can satisfy Task 6.4 without exercising the repaired commit path. Require the
+      glob-selected fixture there and carry the exclusion step into both completion criteria.
+    fails: "Closure and propagation. The new requirement reaches the assertion but misses the end-to-end proof."
+
+  - title: The formatter repair names the wrong diagnostic for rendered copies
+    severity: minor
+    locus: "Spec § 6.3"
+    evidence: >-
+      The spec names `markdown.authority-refusal`. `routeOrThrow` in `src/lib/markdown/format-plan.ts:90`
+      preserves the diagnostic from `createMarkdownRouteDiagnostic`. The `rendered-framework` branch in
+      `src/lib/markdown/contracts.ts:180` emits `markdown.wrong-direction`, which the formatter probe returned.
+    rationale: >-
+      The refusal is real, but the cited code would make a diagnostic assertion fail for the motivating case.
+    fails: "Behavioral grounding. The shipped refusal has a different diagnostic code."
+
+  - title: A later merge read can still replace an unreadable held copy
+    severity: major
+    locus: "Spec §§ 2.3 and 8.2 and Tasks 5.2–5.3"
+    evidence: >-
+      The two plans share the early read, but § 8.2 and Task 5.3 retain the existing Configurable apply path for a
+      held file. `applyChangePlan` in `src/lib/manifest/apply.ts:208–223` reads the file again and treats any read
+      error as absence. In a disposable repo, a committed edited copy passed `refuseUnsafePlanWrites`. After its
+      permissions changed to write-only, the apply read returned `EACCES` and the shipped apply path replaced
+      the edit with the package render.
+    rationale: >-
+      The early refusal test passes with an implementation that still discards an edit if the apply read fails.
+      Carry the raised-copy rule into the downstream read or specify how apply uses the already verified content
+      without turning a later read failure into a reinstall.
+    fails: "Propagation and completeness. The new refusal reaches plan acquisition but leaves the destructive read path intact."
+
+  - title: The raised-copy remedy cannot recover a directory at the file path
+    severity: major
+    locus: "Spec §§ 2.3 and 9 and Task 5.3's refusal-and-retry test"
+    evidence: >-
+      The amended contract covers every existing copy that cannot be read. Its only remedy is to restore read
+      access. A disposable fixture with a readable directory at the copy path gave `EISDIR` from the same
+      `readFile` operation used through `CoreIO`. A dangling symlink also existed according to `lstat` while
+      `readFile` returned `ENOENT`.
+    rationale: >-
+      Permissions cannot turn a directory into the expected file, and a read error alone cannot establish path
+      absence. Specify the remedy for a wrong-kind entry and distinguish true absence from a broken link when
+      acquiring the copies.
+    fails: "Completeness and failure recovery. The prescribed retry remedy covers a narrower set than the refusal."
+
+  - title: Reconfigure writes the local role before the new refusal can run
+    severity: minor
+    locus: "Spec §§ 2.3 and 8.2 and Task 5.3's before-write guarantee"
+    evidence: >-
+      `handleReconfigure` in `src/handlers/init.ts:182–189,263–277,299–307` accepts an unset role and writes
+      `arc.role=maintainer` before loading the recipe or calling `runReconfigure`. A disposable dry-run fixture
+      with an unreadable recipe confirmed that the role was written before the refusal and the manifest stayed
+      unchanged.
+    rationale: >-
+      The planned read can preserve installed files and the manifest as stated. The broader promise that the
+      command stops before writing also covers the earlier Git config mutation. State the intended boundary or
+      move the role write behind the refusal.
+    fails: "Behavioral grounding. The wording overstates the no-write guarantee."
+
+  - title: The timing task precedes an integration test it is meant to measure
+    severity: major
+    locus: "Task 6.1.c, Task 6.2, spec Performance, and Success Criterion 4"
+    evidence: >-
+      Task 6.1.c asks for a timing at the phase head before Task 6.2 adds the formatter assertion and its regression
+      case to `__tests__/integration/framework-sync.test.ts`. `packages/arc-framework/vitest.config.ts:109–115`
+      includes that file in the integration tier. The task loop requires each checkbox to be completed and reported
+      before advancing. The Performance paragraph also omits the formatter regression from its list of added cases.
+    rationale: >-
+      An on-order run measures an intermediate workload. Move the head measurement after the integration changes
+      and account for the formatter case in the stated comparison.
+    fails: "Closure and completeness. The task adds a measurement without placing it where it can verify the final workload."
+
+withstood:
+  - "Goal 2 matches the settled reference boundary. The shipped hook accepted the wrapped typo and the GFM parser read it as text. In the paired case, rendering removed a source definition and the placeholder restored the reference node for the closure check to detect."
+  - "The planning-guide repair distinguishes personal seeding from mode-specific backlog behavior. `runInit` calls `runPostInitSetup` independently of `pm.mode`, and the disposable setup probe seeded both personal files for a resolved identity in all three modes."
+
+verdict: "Fold fix check by an independent runner found remaining defects in the settled task list and spec. No session files were loaded."
+```
