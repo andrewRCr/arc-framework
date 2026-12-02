@@ -756,32 +756,36 @@ caller outside § 1's classes, and no clone of the owner's or `origin` holds a n
   6.3.b removes it only on that word.
 
     - `[ ]` **6.3.a List the residue on each clone**
+        - The notes namespaces, which only the notes code wrote, for any identity: every ref under
+          `refs/notes/arc/user/` or `refs/arc-sync-temp/`; every ref beginning `refs/arc/user/<id>/sync-state`; and
+          every ref beginning `refs/backup/arc-user-<id>-compaction-g`, the prefix the compaction's own pruner lists its
+          backups by (`pruneExpiredBackupRefs`, `commands/user/compact.ts`). They hold every temporary ref § 5 lists,
+          in its current shape and its earlier ones.
         - First list every ref `origin` advertises, with its tip (`git ls-remote origin`), tags peeled, and select by
-          name those the notes code pushed to, for any identity: a notes ref (`refs/notes/arc/user/<id>`); a compaction
-          backup, in a shape a notes writer used,
-          `^refs/backup/arc-user-[^/]+-compaction-g[0-9]+(-created-[0-9]+)?-[0-9]+-[0-9]+$` (the identity, in which the
-          writer leaves no slash; the generation; the creation time in milliseconds, which the first writer did not
-          record; the process ID; and a counter); or the sync-state ref (`refs/arc/user/<id>/sync-state`).
+          name those in the notes namespaces.
         - Then, before any clone is listed, build the list of notes-era commits: `git rev-list` in each of the owner's
-          clones over every ref there that § 5 lists by name or shape (the notes refs, the moved-aside ref, the residue
-          refs, the sync-state ref, the hand-made backups, any fetched compaction backup, and every temporary copy:
-          `refs/arc-sync-temp/<id>_…`, `refs/arc/user/<id>/sync-state__incoming__…`, and
-          `refs/notes/arc/user/<id>__<kind>_…`), every one of them, since a compaction starts a parentless lineage that
-          no single history covers and a leftover temporary copy can be the only ref in a clone that still reaches an
-          old lineage; and the tip of each `origin` ref selected by name, added as it is and walked as well in any clone
-          that holds it. A compaction pushes its backup of the old tip to `origin` alone, so a clone can hold a ref at
-          that tip without the backup. Keep the list as a file outside the clones until verification has checked the
-          Success Criterion on the owner's clones and `origin`; the listing, its re-run, Task 6.4, and that check all
-          test against it, since its refs are gone by then.
-        - Then list each clone's residue by § 5's rules, not its counts: every ref whose tip is in that list (the
-          moved-aside notes ref, the residue refs, the sync-state ref, the hand-made backups, any fetched compaction
-          backup, and any temporary copy); every notes-era machine-local file (`.sync-state.json`, its lock
-          `.sync-state.lock` and that lock's `.sync-state.lock.break`, the staging files the atomic writes leave beside
-          `.sync-state.json` and `materialized-baseline.json` (`.<name>.<hex>.tmp`), the notes-load backups, the
-          compaction nudge marker, the legacy checkout-local `.machine-id`, and `materialized-baseline.json`); and the
-          clone's `arc.notesPush`. The notes lock's `.notes.lock` and its `.break` stay, since the lock survives.
-        - On `origin`, the notes-era refs are those selected by name and every other ref whose tip is in the list. No
-          other ref on `origin` is notes-era, another tool's notes or backups among them.
+          clones over every ref there in the notes namespaces and over the moved-aside ref, the residue refs, and the
+          hand-made backups § 5 names, every one of them, since a compaction starts a parentless lineage that no single
+          history covers and a leftover temporary ref can be the only ref in a clone that still reaches an old lineage;
+          and the tip of each `origin` ref selected by name, added as it is and walked as well in any clone that holds
+          it. A compaction pushes its backup of the old tip to `origin` alone, so a clone can hold a ref at that tip
+          without the backup.
+        - Check the list before using it. No commit in it may be reachable, in any clone, from a branch, a
+          remote-tracking branch, or a ref under `refs/arc/` outside the notes namespaces, and none may be the tip of
+          such a branch or ref that `origin` advertises. Notes history shares no commit with them, so a hit means a ref
+          was taken as notes-era that is not: stop, and show the owner the ref whose walk reached it before anything is
+          listed. Keep the list as a file outside the clones until verification has checked the Success Criterion on
+          the owner's clones and `origin`; the listing, its re-run, Task 6.4, and that check all test against it, since
+          its refs are gone by then.
+        - Then list each clone's residue by § 5's rules, not its counts: every ref whose tip, peeled to a commit as
+          `origin`'s listing peels its tags (`git rev-parse <ref>^{commit}`), is in that list, the refs walked among
+          them; every notes-era machine-local file (`.sync-state.json`, its lock `.sync-state.lock` and that lock's
+          `.sync-state.lock.break`, the staging files the atomic writes leave beside `.sync-state.json` and
+          `materialized-baseline.json` (`.<name>.<hex>.tmp`), the notes-load backups, the compaction nudge marker, the
+          legacy checkout-local `.machine-id`, and `materialized-baseline.json`); and the clone's `arc.notesPush`. The
+          notes lock's `.notes.lock` and its `.break` stay, since the lock survives.
+        - On `origin`, the notes-era refs are those selected by name and every other ref whose peeled tip is in the
+          list. No other ref on `origin` is notes-era, another tool's notes or backups among them.
 
     - `[ ]` **6.3.b Remove it, with the owner's approval**
         - Delete each clone's listed refs, files, and setting; delete any notes-era ref on `origin` only with the owner
