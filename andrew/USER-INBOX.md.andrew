@@ -3437,6 +3437,21 @@
 
 - _Captured during:_ the session-start-corrections Errand's advisory complete pass (2026-12-01, F1).
 
+### `[ ]` **Read only the resuming owner's personal history in resume's freshness check**
+- _Created:_ `2026-12-02`
+- _Id:_ `cdbc495c`
+
+- _Observation:_ Resume's freshness note filters other identities' personal records only after `store.changes`
+  returns (`commands/agenda/context.ts`). With an identity configured, the ref backend reads changed personal refs for
+  every identity in the manifest (`lib/store/ref/changes.ts`), and the first unavailable history window refuses the
+  whole comparison, so another person's unreadable ref hides the owner's project changes and blocks the automatic
+  proceed.
+
+- _Approach:_ Restrict the personal windows to the resuming owner before reading them; test that an unavailable foreign
+  window leaves a project change visible and that the owner's own unavailable window still warns.
+
+- _Captured during:_ the session-start-corrections Errand's advisory complete pass (2026-12-01, F4).
+
 ## Work Unit
 
 ### `[ ]` **Start the right-sizing design from what verification through integration must keep**
