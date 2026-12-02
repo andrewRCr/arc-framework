@@ -1,0 +1,158 @@
+findings:
+  - title: A rendered Framework copy selected by a formatter glob still blocks its own commit
+    severity: major
+    locus: "Tasks 6.2–6.4, spec §§6.3 and 7.2, and Success Criterion 10"
+    evidence: >-
+      The `format:tables` declaration in `.arc/system/arc-checks.yml` selects
+      `.arc/reference/adr/**/*.md` and excludes its existing `README.md` individually.
+      Using the Git pathspecs produced by `src/lib/checks/matching.ts`, I confirmed that
+      `.arc/reference/adr/packaged-guide.md` is selected. Once that copy is rendered from a
+      claimed Framework source, `routeMarkdownFormatting` in `src/lib/markdown/authority.ts`
+      refuses it as `wrong-direction`. `explicitFormatWritePaths` in `src/lib/markdown/format-plan.ts`
+      routes every supplied operand, including when the package source is supplied alongside the copy.
+      Task 6.2 checks excess literal entries but misses excess selections made by globs.
+    rationale: >-
+      Fix-before-starting. A contributor can render the copy, add the correct manifest entry, satisfy
+      the proposed alignment assertion, and still fail the commit gate. Check the effective formatter
+      selection in both directions over package-backed copies. Exercise Task 6.4 with a new Framework
+      source under an existing positive glob so the test reaches this refusal.
+    fails: "Source-grounding propagation sweep and test strategy. The proposed assertion does not establish the promised commit path."
+
+  - title: A clean CRLF checkout fails the new check’s source-alignment preflight
+    severity: major
+    locus: "Tasks 4.6–4.8 and spec §§6.1 and 9"
+    evidence: >-
+      `assertIndexedMarkdownCheckerAlignment` in `src/lib/markdown/checker-alignment.ts:124`
+      compares raw working-tree bytes with indexed bytes. The root `.gitattributes` specifies
+      `* text=auto` and forces LF for Markdown and shell files only. In a disposable checkout with
+      those attributes and `core.autocrlf=true`, Git reported `i/lf w/crlf attr/text=auto` for
+      `packages/arc-framework/src/scripts/audit-links.ts`. `git diff --name-only` was empty, the byte
+      comparison failed, and staging the file again left the comparison unequal.
+    rationale: >-
+      Fix-before-starting. The check can refuse an unedited dependency on every cold run, and its
+      prescribed stage-or-revert remedy cannot clear the refusal. Specify how the executing checker
+      and its relative imports obtain the required byte presentation. Test a clean CRLF checkout
+      followed by a real partially staged edit.
+    fails: "Unexposed environmental assumption and recovery-complete test strategy on a supported platform."
+
+  - title: An unreadable raised copy has no safe outcome in the plan-input contract
+    severity: major
+    locus: "Tasks 5.1 and 5.3, raised-copy acquisition before the write preflight"
+    evidence: >-
+      Task 5.1 assigns one meaning to absence from the copies input: the file is missing. Task 5.3
+      does not distinguish `ENOENT` from an error reading an existing installed copy. The nearby
+      readers are unsafe precedents for that distinction. `resolveMissingBaselines` in
+      `src/lib/manifest/baseline.ts:61` continues after any current-copy read error, and the
+      Configurable branch of `applyChangePlan` in `src/lib/manifest/apply.ts:211` treats any such
+      error as absence and writes the new render. A missing held Scaffolded file instead goes
+      through `plan.skipped` and receives no write.
+    rationale: >-
+      Fix-before-starting. Two implementations can pass the missing-file tests while one reports an
+      unreadable edited file as missing and can replace it if writing is permitted. Require a
+      non-absence read error on a raised copy to stop planning with the path and remedy. Verify that
+      installed content and the manifest survive refusal and that retry succeeds after access returns.
+      Identify the recorded class in the missing-script fixture, since it determines whether the
+      existing apply path recreates the file.
+    fails: "Interface contract, failure behavior, and test strategy for the ownership guard."
+
+  - title: A commented-out HTML anchor can satisfy the new same-file anchor check
+    severity: major
+    locus: "Task 4.4, same-file and name-dependent anchors, and spec §5.3"
+    evidence: >-
+      `headingAnchors` in `src/scripts/audit-links.ts:89` scans the entire value of every mdast
+      `html` node for anchor markup. I rendered a fixture where `arc:if` removes the live
+      `<a id="setup"></a>` and a documentation comment still quotes that markup. With the condition
+      false, the shipped parser produced an HTML comment node and `headingAnchors` still returned
+      `setup`. The remaining `[Setup](#setup)` has no rendered destination. The shipped hook skips
+      fragment-only targets.
+    rationale: >-
+      Fix-before-starting. Task 4.4 relies on this helper to establish whether the destination
+      survived rendering. Require the anchor collector used for closure to distinguish live HTML
+      anchors from examples inside comments. Test the same link with the conditional anchor
+      present and absent while leaving the comment in both outputs.
+    fails: "Source-grounding behavior check. The prescribed anchor set can certify a destination that rendering removed."
+
+  - title: The self-hosting setup command can still replace an unprefixed project skill
+    severity: major
+    locus: "Tasks 1.3.c and 2.5, claimed skill names and the project-skill ownership boundary"
+    evidence: >-
+      The root `package.json` runs `scripts/link-skills.mjs` during `npm run setup`.
+      Its `canonicalSkills` enumerates the installed `.arc/system/.internal/skills/` directory,
+      accepting every child with a `SKILL.md`. Its `linkSkill` replaces an existing harness
+      directory containing only generated filenames. In a disposable fixture with an unclaimed
+      `project-guide` in that tree and a different `.claude/skills/project-guide/SKILL.md`, the
+      shipped script reported replacement and the harness subsequently read the installed-tree text.
+    rationale: >-
+      Fix-before-starting. Moving the CLI generation and join paths to the claimed set leaves a
+      documented self-hosting harness writer able to replace the very project skill the tasks
+      promise to preserve. Carry claimed-name selection into that writer while retaining its
+      checkout-local link destinations. Test an unprefixed harness skill containing only `SKILL.md`.
+    fails: "Source-grounding propagation sweep. A writer governed by the skill ownership boundary is absent from the task list."
+
+  - title: Goal 2 still promises a definition for a wrapped reference the settled checker accepts
+    severity: major
+    locus: "Spec Goal 2 versus §5.3, Task 4.4, and Success Criterion 2"
+    evidence: >-
+      For a two-line `[installation` / `guide][guied]` usage, the GFM parser used by
+      `src/scripts/audit-links.ts` returned text. The shipped `validate-links.sh` exited zero
+      with `[guide]: #` present elsewhere in the file. The package source never defines the mistyped
+      `guied`, so Task 4.4 appends no placeholder for it. Goal 2 still says every full reference
+      has a definition.
+    rationale: >-
+      Fix-before-starting. The repaired algorithm and its acceptance tests have a determinate
+      boundary, but a verifier applying Goal 2 literally will expect this fixture to fail. Align
+      the goal with the hook-detected usages and source-defined labels the settled design checks.
+      That wording change preserves the reversal of the output-derived placeholder rule.
+    fails: "Propagation and missing acceptance criteria. The repair reached the algorithm but left a broader upstream guarantee."
+
+  - title: The newly unconditional planning guide gives the wrong inbox guidance for two modes
+    severity: minor
+    locus: "Task 3.2 and spec §3.3, shipped descriptions of what each mode provides"
+    evidence: >-
+      `packages/arc-framework/arc/reference/strategies/arc/strategy-planning-module.md:244`
+      explicitly says projects using `none` or `external` have no `USER-INBOX.md`. Its opening
+      also says everything described there installs only under `arc-in-git`. `runPostInitSetup`
+      in `src/lib/setup.ts` seeds personal records for a resolved identity independently of
+      `pm.mode`, and Task 6.1.b itself relies on the default-mode inbox seed. Task 3.2 updates
+      the index and referring strategies but omits this guide.
+    rationale: >-
+      Carry-as-context for Task 3.2. Correct the mode comparison in the guide and its Framework
+      copy so the newly served audience can distinguish personal capture, available across modes,
+      from routing into a shared backlog.
+    fails: "Source-grounding propagation sweep over the shipped mode descriptions."
+
+  - title: The integration-tier speed goal has no measurement task
+    severity: minor
+    locus: "Spec Goal 5 and Performance, Tasks 4.5, 4.8, and 6.1"
+    evidence: >-
+      The `beforeEach` in `__tests__/integration/init.test.ts:61` performs a real init, so retiring
+      per-file cases saves real installs. The plan also adds command-level refusal and recovery
+      cases, including the two package-walk failures in Task 2.4.b. The only before-and-after
+      timing Task 4.5 requests is for the link audit. Task 6.1 counts three configurations but
+      does not measure the integration tier whose speed Goal 5 claims improves.
+    rationale: >-
+      Carry-as-context for verification. Capture a comparable baseline before changing the tests
+      and measure the final integration workload on the same runner, or narrow the performance
+      claim to the reduction in installs that the task actually demonstrates.
+    fails: "Missing acceptance criteria for the integration-tier half of the cost goal."
+
+withstood:
+  - >-
+    The current recipe has 147 unconditional paths. Comparing its union of conditional and
+    unconditional paths with the 162 tracked package files yielded exactly the twelve omissions
+    named in the spec. All twelve have byte-identical project copies.
+  - >-
+    Tasks 1.3.c and 2.4.b now distinguish failure to list a package directory from failure to
+    examine an entry. Both reach the update boundary with unchanged-file, unchanged-manifest,
+    and successful-retry requirements before a partial inventory can become Framework removals.
+  - >-
+    The revised baseline-refusal fixture and hashless Configurable transition agree with
+    `resolveMissingBaselines` and `applyChangePlan` for an ordinary unmigrated file. Three
+    distinct versions with no stored baseline can refuse, while a nonconflicting merge that
+    leaves the new render records a hash the next plan can match.
+  - >-
+    Task 2.4.d now retires the literal File Inventory row assertion along with the count
+    assertions before Task 3.4 removes the inventory. The separate trigger-row and
+    pristine-content checks remain executable.
+
+verdict: "Not ready for implementation as written. Full task-audit, artifact scope over the complete task list, spec, and notes at ad454f95b3. Runner independent. No session files loaded."
