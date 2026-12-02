@@ -1568,3 +1568,25 @@ survive, and the census's history completeness at three (R4, RF4, N4).
   second-clone test, the base lookup), and the notes. Grounded first: a ref that fails to update leaves the pull
   `pulled` or `noop` with a notice (`checkRefFetchUpdates`, `ref/pull.ts`). Lint, line length, and underfill clean;
   spec-review over the changed footprint clean.
+- **Runtime check** (completed 11:11 am CT): this branch's build on a scratch project migrated by hand, under the
+  default `arc.pushInterlock`. `arc sync` alone published the store's two refs and left the hosted base on its
+  pre-migration commit; `git push` and then `arc sync` published both, and a second clone's base held `.arc-legacy/`,
+  tracked nothing under the roots, and its `arc status --fetch --skip-projection --json` exited 0 with no warning and
+  brought the registry. On a retry with the registry already pulled, a stub written from the first clone and a stale
+  `.lock` beside its tracking ref left status exiting 0 with a `pull-notice` naming the lock; with the lock removed,
+  the next pull carried no warning and updated the ref. The fixture's install was committed with hooks off (Owner's
+  direction, 11:10 am CT), since a fresh install fails its own pre-commit link check: captured as `68a0714a`. Evidence
+  in the run folder's `r2-proof/`.
+
+## Fresh loop end (2026-12-02)
+
+- **Stop reason:** `cap-exhausted`, at pass 2 of 2 after two fix-check rounds; no round 3 (Owner, 10:40 am CT).
+- **Readiness:** every fold since pass 2 is a local correction to a named mechanism, so the stage may advance.
+- **Residual:** the recovery's command lines stay with task 2.1.b's tests under the 9:30 am decision, among them round
+  2's findings 3 and 4 (a branch named like a full ref); round 2's folds 3–7 were checked by the author only, and 1
+  and 2 by the runtime check. Until `68a0714a` is placed, a hand migration's install commit meets the fresh install's
+  failing link check.
+- **Response performance:** pass 1's N1–N9 folded (N1–N3, N5, N6 through the worktree redesign) and checked by its fix
+  check; that round's twelve folded and checked by pass 2; pass 2's twelve folded and checked by rounds 1 and 2; round
+  1's eight checked by round 2; round 2's seven folded, 1 and 2 checked at runtime.
+- **Consumption:** every approved pass and round ran; round 3 was not taken.
