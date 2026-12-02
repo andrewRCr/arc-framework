@@ -223,8 +223,8 @@ _Design decisions:_ `notes-cutover-tracked-state-removal.md` ยง Removal rules, ย
               the branch are separate decisions, since `arc sync`, refused like any other command, pushes the store, and
               the branch too unless `arc.pushInterlock` is `manual`, under the new branch's name;
               `git push origin refs/heads/<new branch>:refs/heads/<branch>` publishes to the host branch instead,
-              fast-forwarding it and keeping its pull request, once the exact-name lookup lists the new branch's tip
-              there. Retire the refused checkout once nothing in it is wanted.
+              fast-forwarding it and keeping its pull request; the exact-name lookup then confirms the new branch's tip
+              is there. Retire the refused checkout once nothing in it is wanted.
         - The commands above are where the steps start, and the tests below settle them (ยง 2.7); a setup found while
           building them is handled here. The steps handle each of these: a sparse refused checkout; a clone whose fetch
           refspec covers one branch, and a branch whose upstream is the base; a remote lookup that fails, and a branch
@@ -264,8 +264,8 @@ _Design decisions:_ `notes-cutover-tracked-state-removal.md` ยง Removal rules, ย
               flag hides and an ignored file under the roots, and whose state remote holds the fresh install's registry
               and no work unit: the host's merge stops on conflicts under `.arc/` and `.arc-legacy/`, the checkout stays
               unchanged, and in the new worktree `HEAD` tracks no state, both tips are ancestors, `.arc/` and
-              `.arc-legacy/` match the base's, the pull's `warnings` name no failure and the refusal, run again, says
-              the repository holds a store, and `arc status` succeeds;
+              `.arc-legacy/` match the base's, the pull's report carries no warning and the refusal, run again, says the
+              repository holds a store, and `arc status` succeeds;
             - the same base checkout with no store on its state remote, whose pull reports nothing: the refusal, run
               again in the refused checkout, still says no store is present, so the confirmation fails and the steps
               stop there;
