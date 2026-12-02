@@ -1,0 +1,88 @@
+You are performing a fix check: one independent review of the repairs made after the previous fix-check round. It is
+not a pass.
+
+Do the work yourself; do not delegate it or start other agents. Advisor: none.
+
+Use only the context supplied in this prompt plus source files you inspect directly. Do not rely on the primary
+agent's intent, unstated assumptions, or prior session context. Personal files under `.arc/user/` carry that context;
+do not read them.
+
+The working directory is a disposable, push-disabled clone of the ARC framework repository, detached at
+`c94f52cf1d1a9fee9fa052014c7e83a0d4b632f3`. The code and every tracked file are read-only to you; you may write only
+under `review-probes/`, and you may run checks through `arc-offload` (for example
+`arc-offload npm run -s test:file -- <repository-relative test file>`). The store-projected planning records are not
+in this clone; the copies this check needs are in `review-inputs/`.
+
+## Rubric
+
+Four axes, over what changed since the previous round reviewed `c94f52cf1d` and the planning records in
+`review-inputs/round4/`:
+
+- **closure** — does each fix resolve its finding?
+- **behavioral grounding** — is each changed claim true of the code it describes? Check it against source, with probes
+  where a claim is behavioral.
+- **propagation and completeness** — did each change reach every place that states the same thing (both copies of a
+  shipped file, other strategies, ADRs, the spec, the task list, and the notes), and is nothing left stating the old
+  version?
+- **new failure** — did a change introduce a defect: a false statement, a broken link or anchor, a contradiction, a
+  pinned test or check that no longer matches, or a breach of the project's rules for what installed text may say and
+  cite (`.arc/system/rules/DEV-RULES.PROJECT.md` § Audience Boundaries) and for amending Accepted ADRs
+  (`.arc/reference/strategies/arc/strategy-adr-methodology.md`)?
+
+The work unit's success criteria (`## Success Criteria` in `review-inputs/current/tasks-cutover-documentation.md`)
+are context for what the change must keep true; name one where a finding fails it.
+
+## Artifacts
+
+- The tracked change: none. No tracked file has changed since `c94f52cf1d`, where this clone is detached.
+- Two kept versions of each planning record the change touched: `review-inputs/round4/` (as the previous round
+  reviewed them) and `review-inputs/current/` (as they stand): `spec-cutover-documentation.md`,
+  `tasks-cutover-documentation.md`, `notes-cutover-documentation.md`.
+- The previous round's findings as reported: `review-inputs/round4-report.md`.
+- The account: `review-inputs/account.md`.
+
+## Orientation
+
+- `.arc/reference/briefs/AGENT-BRIEF.ARC.md`
+- `.arc/reference/briefs/AGENT-BRIEF.PROJECT.md`
+
+Read the complete current artifacts, their upstream chain, and the four-axis rubric.
+Derive the change from both kept versions of each touched artifact, then check the
+findings' approved actions and the listed corrections and other approved changes
+against that diff. Attack the change in its whole-artifact context for closure,
+grounding, propagation, completeness, and new failure. The change, not the account,
+is the search frontier. If kept versions are unavailable, scope from the account
+alone and state that limitation in the report.
+
+Attack the change against the rubric. Try to break it. Do not manufacture findings: if it holds up, say that plainly
+and specifically. Ground every claim about behavior in the code with a file and symbol.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the change is correct, complete,
+or cleared. Include it only where the absence of a finding is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result. Do not decide loop state,
+continuation, or authorization.
+
+## Return
+
+Write your report to `review-probes/fixcheck5/report.md` and end your final message with the same report. Use exactly
+this shape, in YAML inside one fenced block:
+
+```yaml
+findings:
+  - title:      # one line
+    severity:   # critical | major | minor
+    axis:       # closure | behavioral grounding | propagation and completeness | new failure
+    locus:      # the specific passage, file, symbol, or diff region at issue
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it matters
+    fails:      # the finding it fails to close or the criterion it breaks; none with its reason
+
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+
+verdict:        # one line: do the repairs hold?
+```
+
+After the block, give `coverage`: each changed file and kept-version pair, marked read in full or in part (say which
+part), and anything you could not settle.
