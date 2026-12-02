@@ -13,7 +13,7 @@
 - **Review Rubric:** [none]
 
 - **Current Workflow:** `prepare-work-unit`
-- **Blockers:** `cutover-flip`'s window, until it closes; the task list review's round 3 dispositions await approval
+- **Blockers:** [none]
 
 - **Next Action:** prepare-work-unit Step 1 — resolve the Candidate preparation locus, then Step 2's pre-publication review
 
