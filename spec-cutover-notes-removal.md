@@ -591,13 +591,17 @@ following from each of the owner's clones that holds them, after the window has 
 
 The notes lock's file and its break lock stay, since the lock survives (D3).
 
-`origin` holds no notes-era ref: on 2026-11-19 it held only `HEAD`, branches, tags, pull-request refs, and the Errand
-identity ref `refs/arc/user/<id>/errands` (`git ls-remote`). So nothing is expected to be removed remotely. The step
-repeats that check when it runs, and a notes-era ref it finds on `origin` goes there too, by the same rule, with the
-repository owner approving that push. A remote listing gives only names and tips, so the step tests every advertised
-tip, branches and tags included, against every notes-era history the owner's clones keep, since a compaction starts a
-parentless lineage that no single history covers. It shows the owner any tip it can place neither there nor in the
-repository's own branch history, rather than deleting on inference, and the owner settles each before the step closes.
+`origin` holds no notes-era ref: on 2026-12-01 it advertised `HEAD`, 14 branches, 8 tags, 1,418 pull-request refs, and
+378 store refs under `refs/arc/` (`git ls-remote`), none under `refs/notes/` or `refs/backup/` and none whose tip is a
+notes-era commit the primary clone keeps. So nothing is expected to be removed remotely. The step repeats that check
+when it runs, and a notes-era ref it finds on `origin` goes there too, by the same rule, with the repository owner
+approving that push. A remote listing gives only names and tips, so a ref there is notes-era when its tip is in a
+notes-era history the owner's clones keep, tested against every one of them since a compaction starts a parentless
+lineage that no single history covers, or when its name is one the notes code pushed to: under `refs/notes/`, under
+`refs/backup/`, where a compaction pushed its backup, or the sync-state ref. No other ref on `origin` is notes-era: the
+notes code pushed to no other name, and the sealing guard refuses every notes operation it guards. The step keeps the
+list of notes-era commits it tested against until Success Criterion 10 is checked, since that check runs after the
+local notes-era refs are gone.
 On 2026-11-17 the primary clone held the old notes ref, still at `refs/notes/arc/user/andrew`, the four residue refs,
 the sync-state ref, and the three hand-made backups, and no compaction backup or temporary ref. It also had
 `arc.notesPush` set to `manual`, 12 checkouts held a `.sync-state.json`, and the primary held four notes-load backup
