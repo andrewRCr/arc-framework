@@ -234,9 +234,7 @@ literals that name a laid file change with them:
 
 - seeding in `lib/setup.ts`;
 - `lib/view-artifact.ts`;
-- the display path in `handlers/status.ts`;
-- the selection glob in `lib/markdown/selection.ts`;
-- `isMarkdownPathExcluded` in `lib/markdown/authority.ts`.
+- the display path in `handlers/status.ts`.
 
 The stored ref paths in `lib/store/registry.ts` keep their spelling, so each rename changes atomically with its
 literals and needs no resolver indirection.
@@ -250,11 +248,15 @@ checkout reaches them: `selectStore` in `lib/store/create.ts` builds the in-repo
 `lib/store/in-repo/paths.ts`, `personalSingletonKey` in `lib/store/in-repo/personal-paths.ts`), so it follows the
 rename unchanged. `shapeForFile`'s `USER-INBOX.md` stays under the allow-list's dormant-code entry (§ 10).
 
-**Configuration that excludes the personal inbox** must exclude `INBOX.USER.md` instead:
+**Configuration and code that exclude the personal inbox** from Markdown checks add `INBOX.USER.md` and keep their
+`USER-INBOX.md` exclusion. An old inbox file held at its old path (§ 6) is a pending record file, which
+`selectProjectedMarkdown` in `lib/store/projection/selection.ts` still selects, so the old exclusion keeps it out of
+`lint:md:selection`. The exclusions are in:
 
 - `.markdownlint-cli2.jsonc`;
 - the six exclusions in `.arc/system/arc-checks.yml`;
-- `isMarkdownPathExcluded`.
+- the selection glob in `lib/markdown/selection.ts` (`MARKDOWN_SELECTION`);
+- `isMarkdownPathExcluded` in `lib/markdown/authority.ts`.
 
 The `surface-names` lint ratchet keeps laid surface names inside the layout resolver (`SURFACE_NAME` in
 `packages/arc-framework/eslint/architecture-imports.ts`). It gains `INBOX\.USER` and `INBOX\.PROJECT`. It keeps the old
@@ -367,7 +369,10 @@ deletes it.
 
 - **An older build in a checkout whose index has `layoutVersion`** sees different settings and re-lays that checkout
   under its own names, on the same terms as a re-lay under the new build (below). This is correct for that build, and
-  the new build re-lays it again after the update.
+  the new build re-lays it again after the update. The reverse move is clean only when the inbox files hold no unsaved
+  edit. An edit left in a new-name inbox file meets that build's own write-back, which can draw a conflict into the file
+  (`drawCheckoutClash`) or give its generic refusal (`checkProjectionAdmission`), not the recovery below. So a checkout
+  saves before it runs an older build, as before an update.
 - **Fan-out between checkouts on different builds skips the mismatched checkout.** `eligibleTarget` in
   `lib/store/projection/fan-out.ts` refuses a checkout that was not spawned and whose recorded settings differ from the
   expected ones. That checkout refreshes itself on its own next command, so no checkout is rebuilt from no index or has
@@ -386,7 +391,8 @@ added field changes none of them.
 **What the first command does to each inbox:**
 
 - **An existing inbox record** is laid at its new path and its old file retired, when nothing else is at that path and
-  no existing guard defers the arrival (below).
+  no existing guard defers the arrival (below). A link at an old path is not retired: its removal stays pending
+  (`removeObsoleteProjectionPaths`), with the projection's existing link remedy.
 - **An absent project inbox** stays absent. A project inbox is still created by its first route, as now, or by
   adopting a regular file someone puts at its new path (`inspectProjectionAdoption` in `adoption-verdict.ts`).
 - **An old file with unsaved edits** is held at its old path, never overwritten or removed. Each command's write-back,
@@ -412,6 +418,12 @@ or conflicting edit at the old path would first be told to repair the old file, 
 So the sweep checks the address first. Write-back preparation captures the file's local address
 (`captureProjectionLocal`) and applies the same check before base selection, parsing or conflict drawing, and refuses a
 retired path with its own condition and remedy. Store admission keeps its check, with the same condition and remedy.
+
+A path is retired when the index binds the file to a record that the current layout lays elsewhere, and the current
+layout lays nothing at that path (`identifyArcFileAddress` returns `null` for it). Only that state takes the new
+condition and remedy; the old inbox paths meet it once the layout no longer names them, with no list of old names. Any
+other mismatch, such as a live path like `WORKING-MEMORY.md` bound to the inbox record, keeps the existing refusal and
+its binding remedy.
 
 The remedy: the path is no longer laid for that record, so copy the edit into the record's current file, which the
 remedy names, and save. Then recover any aside copy kept for the old path, which `arc status` lists under `copies`, or
@@ -443,8 +455,11 @@ attached, so it cannot name the file the edit belongs in. Its remedy for a withh
 file and reapply the edit after it is projected again." to "Copy out anything wanted, then delete the withheld file. If
 it held an edit to a record, reapply the edit in that record's file once it is projected." This reads the same for a
 record that did not move, and promises nothing for a file that held no record's edit. The landing notice names the
-inboxes' new files (§ 10). Re-laying adds one landing step: save before updating, so no unsaved edit is held at the old
-path.
+inboxes' new files (§ 10). A file an older build already withheld keeps the mark that build recorded, and the new build
+reports that mark rather than the new refusal (`engine-files.ts` reports a withheld entry's recorded refusal). Its edit
+is recovered the same way: copy it out, delete the withheld file, and reapply the edit in the inbox's current file,
+which the landing notice names. Re-laying adds one landing step: save before updating, so no unsaved edit is held at the
+old path.
 
 ### 7. Records outside the source
 
@@ -652,6 +667,8 @@ result at any later head counts:
 - the 23 `# Atomic Inbox` lines in `packages/arc-framework/__tests__/integration/`;
 - the command path `wu reconcile` at line 153 of `command-input-infrastructure-policies.ts`, one of four such literals
   in `packages/arc-framework/src/`;
+- the cohort template path joined from separate components at lines 271–278 of `handlers/decompose.ts`, and the task
+  template path joined the same way at lines 123–132 of `__tests__/e2e/init.e2e.test.ts`;
 - the bare workflow name "the `decompose-work-unit` **workflow**" at line 98 of
   `adr-024-cohort-decomposition-model.md`, one of 13 such lines in the ADRs and project strategies.
 
@@ -664,6 +681,9 @@ result at any later head counts:
     - literals containing whitespace are checked for every old term;
     - literals without whitespace, and regular expressions, are checked for the path and name terms only;
     - comments are not scanned.
+- **Path-building calls** in source and tests: each call to `join` or `resolve`, found through the TypeScript
+  compiler API, is checked for the path and name terms as its string-literal arguments joined with `/`. A path built
+  from separate components, such as `join("templates", "arc", "work-unit")`, is found this way.
 - **Shipped files** in both copies:
     - prose and templates: `packages/arc-framework/arc/`, `packages/arc-framework/templates/`, and their `.arc/`
       mirror;
@@ -691,7 +711,7 @@ result at any later head counts:
 - Internal identifiers and module paths (§ Non-Goals).
 - The stored and machine-read names § Non-Goals lists. These include whitespace-free codes, kinds and schema keys, the
   stored ref paths in `lib/store/registry.ts`, the `scratch/work-unit/` personal-layout key, the `wu-reconcile` verb
-  label, and the old spellings `SURFACE_NAME` keeps.
+  label, the old spellings `SURFACE_NAME` keeps, and the `USER-INBOX.md` Markdown exclusions § 3 keeps.
 - Quoted history: in an internal-dev record, a name inside a dated statement of what was true then (§ 7).
 - `test-first` where it names the approach or the task-list marker (§ 4).
 - Tests that deliberately use an old name, such as a fixture asserting that `USER-INBOX.md` is no longer recognized.
@@ -710,8 +730,10 @@ kept in this unit's notes beside the check:
    records back from the store (`Store.read` in `lib/store/contract.ts`) and confirm that each holds its new line,
    since `arc save` exits 0 even while an edit stays pending or refused (`projectionSaveResult` in
    `lib/store/projection/save.ts`).
-3. Read the records to scan from the store's own listing (`Store.list` in `lib/store/contract.ts`), not from the
-   checkout's laid files, whose view can leave active records out (`view-selection.ts`). They are:
+3. Take one store version after step 2's writes. Read the records to scan from the store's own listing at that version,
+   not from the checkout's laid files, whose view can leave active records out (`view-selection.ts`). Every listing and
+   read passes that version (`Store.list` and `Store.read` in `lib/store/contract.ts`, with `asOf`, as
+   `readProjectionInventory` does), so the inventory covers one state. The records are:
     - every owner-written work-item kind in open work, that is, not completed: metas, drafts, specs, notes, task lists,
       companions, Errand descriptions and inbound records;
     - cohort documents;
@@ -866,6 +888,8 @@ with behavior unchanged is part of the success signal. The layout version gets i
   followed, recorded and unrecorded aside copies of the old path included, the next command completes the removal;
 - an edit at the old path that the record parser would reject, and one that conflicts with a changed record, each get
   that recovery refusal, and the old file is left byte for byte;
+- a live path bound to the wrong record, such as `WORKING-MEMORY.md` bound to the inbox record, keeps the existing
+  refusal and its binding remedy, not the retired-path recovery;
 - a rebuild from no index withholds an edited old inbox file and never removes it, and its remedy tells the reader to
   reapply a record's edit in that record's file, without promising that the withheld path is projected again;
 - fan-out skips an ordinary sibling checkout whose recorded `layoutVersion` differs, while the writer's own checkout
@@ -885,7 +909,7 @@ There is no stored-data migration. Rollout:
 - **At landing, after the merge:**
     - the landing step writes the two inbox lines and produces the landing inventory, which the landing notice carries
       to the records' owners (§ 10);
-    - each checkout's owner saves before updating.
+    - each checkout's owner saves before updating, and before running an older build in an updated checkout (§ 6).
 - **After updating:** each checkout re-lays its inbox records through its ordinary projection (§ 6). Each owner updates
   current references in its stored records when it next works them, executable task-list pointers before that unit's
   verification (§ 8).
@@ -918,6 +942,15 @@ landed on `main`.
 The README and documentation-site work follows this sweep. The projected-inbox posture and the inbox's shared model
 stay as they are; only the inbox's surface name changes here.
 
+### Performance
+
+The layout change costs one reprojection per checkout, at its first projecting command after updating. That is the same
+inventory and re-lay any settings change already runs (`planProjectionSelection` in
+`lib/store/projection/selection-plan.ts` reads the non-completed inventory). The early address check classifies one
+path for each edited file that write-back prepares, from the local address write-back already captures. Both stay
+inside the projection's existing timing bounds (`projectionPerformanceBounds` in `lib/store/projection/timings.ts`), and
+no new benchmark is added.
+
 ### Security and privacy
 
 None. No trust boundary, permission or data flow changes.
@@ -932,9 +965,9 @@ None. No trust boundary, permission or data flow changes.
    paths, and `framework-sync.test.ts` passes.
 3. After updating, the first command that runs projection in a checkout with a usable index, nothing else at the new
    paths and no existing projection guard deferring the arrival lays the current identity's existing personal inbox
-   record as `INBOX.USER.md` and an existing project inbox record as `INBOX.PROJECT.md`, and retires their old files. An
-   absent project inbox stays absent. An old file with unsaved edits is held, never overwritten or removed, and its
-   refusal names the recovery; once that is followed, a later command retires it.
+   record as `INBOX.USER.md` and an existing project inbox record as `INBOX.PROJECT.md`, and retires their old files
+   unless a link stands at an old path. An absent project inbox stays absent. An old file with unsaved edits is held,
+   never overwritten or removed, and its refusal names the recovery; once that is followed, a later command retires it.
 4. An index whose `layoutVersion` differs from the build's is never rebuilt from no index on that account.
 5. `strategy-file-classification.md` states the `{TYPE}.{QUALIFIER}` rule with its no-qualifier cases and explorer
    sort. The new ADR, the ADR-021 amendment and the ADR-022 correction and amendment are present.
