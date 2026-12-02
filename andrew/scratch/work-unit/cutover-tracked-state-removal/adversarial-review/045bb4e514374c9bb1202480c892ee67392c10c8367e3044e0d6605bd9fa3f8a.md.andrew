@@ -1,0 +1,145 @@
+You are performing one fresh adversarial-review pass.
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` and a meta's session context carry that context; read them only where this prompt
+names them.
+
+Rubric (a fix check over the folds landed since the reviewed versions; four axes):
+
+- closure — does each fix resolve its finding?
+- behavioral grounding — `source-grounding` (`.arc/system/methods/source-grounding.md`) at `fold` scope,
+  probe-backed: each changed claim about shipped code or Git behavior holds at this head.
+- propagation and completeness — `source-grounding`'s sweep: every place in the three records, and in source they
+  cite, that states or depends on a changed rule agrees with it.
+- new failure — did a fix introduce a defect: a contradiction with the spec or between records, a task that can no
+  longer execute as written in the order given, a commit that can no longer pass the gates it names, or a lost
+  obligation.
+- Severity: map findings into `critical` / `major` / `minor` as `.arc/system/methods/task-audit.md` § Severity
+  interpretation and `.arc/system/methods/adversarial-review.md` § Severity model define them.
+- Gate question: do the folds close the findings they answer, hold at this head, reach everywhere they must, and
+  leave the task list, with its spec and notes, ready to save and activate?
+
+Artifacts (paths relative to the clone root — read them directly before forming any finding):
+
+- Settled versions, the work unit's stored records copied into this clone (Git does not track them):
+    - `.arc/active/current/spec-cutover-tracked-state-removal.md` — the spec, the upstream authority.
+    - `.arc/active/current/tasks-cutover-tracked-state-removal.md` — the task list.
+    - `.arc/active/current/notes-cutover-tracked-state-removal.md` — the notes companion the tasks cite.
+- Reviewed versions, as the loop's pass 2 read them:
+    - `review-kept/pass2-reviewed-spec-cutover-tracked-state-removal.md`
+    - `review-kept/pass2-reviewed-tasks-cutover-tracked-state-removal.md`
+    - `review-kept/pass2-reviewed-notes-cutover-tracked-state-removal.md`
+- The findings the folds answer, as reported (context, not targets): `review-kept/pass2-report.md` — the loop's
+  pass 2, thirteen findings.
+
+The clone is detached at `37a9701d4f`, the head both the reviewed and the settled versions were written against.
+It has the repository's branches but not its `refs/arc/*` store refs, and no ARC build: judge ARC's behavior from
+source, and Git's by running Git. In the three records, a source path without a repository-root prefix is relative
+to `packages/arc-framework/src/`, and a test path to `packages/arc-framework/__tests__/`.
+
+Key files, not necessarily complete: `packages/arc-framework/src/cli.ts`, `packages/arc-framework/src/handlers/`,
+`packages/arc-framework/src/lib/`, `packages/arc-framework/src/scripts/`, `packages/arc-framework/__tests__/`,
+`packages/arc-framework/arc/` (shipped content, mirrored under `.arc/`), `packages/arc-framework/init-recipe.json`,
+`.arc/system/workflows/arc/process-task-loop.md`, `.arc/system/rules/DEV-RULES.PROJECT.md`,
+`.arc/system/arc-checks.yml`, `.arc/reference/strategies/arc/strategy-task-list-formatting.md`,
+`.github/workflows/ci.yml`, and `.github/CODEOWNERS`.
+
+Orientation (paths — read them directly before forming any finding):
+
+- `.arc/reference/briefs/AGENT-BRIEF.ARC.md`
+- `.arc/reference/briefs/AGENT-BRIEF.PROJECT.md`
+
+Read the complete current artifacts, their upstream chain, and the four-axis rubric.
+Derive the change from both kept versions of each touched artifact, then check the
+findings' approved actions and the listed corrections and other approved changes
+against that diff. Attack the change in its whole-artifact context for closure,
+grounding, propagation, completeness, and new failure. The change, not the account,
+is the search frontier. If kept versions are unavailable, scope from the account
+alone and state that limitation in the report.
+
+Prior findings and fixes:
+
+Approved actions, pass 2's findings (numbered by their order in `review-kept/pass2-report.md`):
+
+- 1 (a clean base merge leaves the archive correction outside `HEAD`): the take of `.arc/` and `.arc-legacy/` is
+  committed, with the merge where the merge stopped, and on its own where the merge met no conflict and committed
+  itself.
+- 2 (the host-tip lookup omits or mistakes the hosted branch): the host tip and the base's tip are fetched from the
+  remote by branch name and pinned from `FETCH_HEAD`, whatever the clone's fetch settings or the branch's upstream; a
+  branch the remote does not list skips the host merge.
+- 3 (the squash test stops at the removal): the removal is forced (`git rm -r -f`).
+- 4 (a diff driver can pass the archive check): the check compares trees with `git diff-tree --quiet`.
+- 5 (the listing hides a side branch's state edit a merge discarded): the listing adds `--full-history`.
+- 6 (a version held only in the refused index): fix in part. The carry reads the refused checkout's index without
+  changing it. Not adopted: a test that carries a staged version into a record, since what to carry is the user's
+  choice, not the remedy's behavior.
+- 7 (the hand migration does not establish the base recovery consumes): fix in part. The hand migration names
+  `.arc-legacy/`, commits the move and the fresh install, and pushes the base before other clones' branches recover,
+  and the tests build their bases the same way. Not adopted: feeding task 2.2's test output into task 2.1.b's tests.
+- 8 (a store with no work unit to resolve): the pull is confirmed by its report, with no incomplete pull among its
+  warnings; a known work unit is still resolved where there is one; the third test's state remote holds the fresh
+  install's registry and no work unit.
+- 9 (removing the worktree does not undo store writes): the guarantee says removal undoes an attempt in Git, while
+  what a pull brought and any carried record stay; every attempt pulls.
+- 10 (pushing the new branch does not update the pull request): publishing to the host branch by name keeps its pull
+  request; `arc sync` pushes under the new branch's name.
+- 11 (the sparse fixture cannot keep a skip-worktree edit hidden): the first test keeps its real cone and its
+  assume-unchanged edit and drops the skip-worktree edit, which the third test, a full checkout, keeps; each test
+  first shows its hidden edits hidden.
+- 12 (the held-work check cannot identify the imported version): rejected. `presentStoreArtifact`
+  (`lib/view-artifact.ts`) runs only on a record the store found, which is what task 1.1.a needs; comparing the
+  imported version was declined at an earlier fix check.
+- 13 (removing the park round trip drops a teardown replay check): task 3.1.b keeps the case's teardown, its
+  `teardown --husk` replay, and the replay's changed-bytes refusal, on a planning commit built with Git, as
+  `committedPark` builds one, landed with a merge and torn down without `--force`.
+
+Author's corrections while grounding the fixes:
+
+- Task 2.2: the remedy's check of whether the base still tracks state fetches the base by name and lists
+  `FETCH_HEAD`, since a single-branch clone of another branch has no `origin/<base>` (finding 2's cause, at a
+  further site).
+- Spec § 2.7 step 4 and task 2.1.b: the pull's warning is grounded at `pullStoreStatus`
+  (`handlers/status/store-locus.ts`).
+- Line reflows with no change of wording in the touched paragraphs, and the notes' record of this pass.
+
+Other changes approved since the reviewed versions: none.
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings:
+if the artifact holds up, say that plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the
+artifact is correct, complete, or cleared. Include it only where the absence of a finding
+is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result.
+Do not decide loop state, continuation, or authorization. You may write scratch files only under `review-probes/`.
+
+Return exactly this report shape:
+
+```yaml
+findings:
+  - title:      # one line
+    severity:   # critical | major | minor
+    locus:      # the specific passage, file, symbol, or diff region at issue
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently
+    fails:      # supplied rubric item it fails, in the review's terms; none with its reason
+
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+
+verdict:        # one line keyed to the fire-point's gate question
+```
+
+For each finding, include source-grounded evidence. The primary will verify every
+finding against source before acting on it.
