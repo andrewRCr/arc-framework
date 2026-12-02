@@ -137,10 +137,13 @@ happened, never from its own estimate of how far it was influenced. The first ca
 Otherwise the runner is `independent`: the agent had only the supplied artifacts, upstream chain, and orientation.
 A separate session or manual fresh-session pass takes its runner by the same facts.
 
-The fix check always requires independence. An `author` or `separation-failure` report does not count: the Owner
-reruns it or skips it with a note, never the author alone. An `independent` report that names loaded session files
-counts, and the Owner may still require a rerun. Where no fresh context can run, follow
-[DEV-RULES.ARC § Sub-agent scope][sub-agent-scope]; the stage's own grounding still runs.
+The fix check requires independence. An `author` report does not count: the Owner reruns it or skips it with a note,
+never the author alone. A `separation-failure` report does not count either unless the Owner accepts it. Rerunning is
+the default; the Owner may instead skip it with a note, or accept it as counting with a note naming what author
+reasoning reached the reviewer, so later readers can weigh it. An accepted report keeps its `separation-failure` runner
+and is never relabelled `independent`, and its findings are still checked at source. Neither choice is the author's
+alone. An `independent` report that names loaded session files counts, and the Owner may still require a rerun. Where no
+fresh context can run, follow [DEV-RULES.ARC § Sub-agent scope][sub-agent-scope]; the stage's own grounding still runs.
 
 ---
 
