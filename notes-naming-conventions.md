@@ -268,3 +268,25 @@ with `assess-design-proportionality`, `design-audit` and `source-grounding` at `
 - **Owner decisions:** all three fixes; round 6 skipped (minor-only repairs); pass 2 launches next.
 - **Kept files:** `spec-fixcheck-loop2-pass1-r5-prompt.md`, `spec-fixcheck-loop2-pass1-r5.md` (and the evaluator's own
   copy, `spec-fixcheck-loop2-pass1-r5-probe.yaml`), `spec-loop2-pass1-r5-folded.md`.
+
+### Fresh loop, pass 2 — 2026-12-02 (limit reached; loop ends as cap-exhausted)
+
+- **Evaluator:** headless Codex `gpt-6.2-astra` at `xhigh`, fresh context on a disposable clone at `8e7757afc8`, with
+  pass 1's findings and fixes and fix-check rounds 1–5 as context. Recorded as store key 4.
+- **Result:** 2 major and 6 minor after source verification; F1, F2, F4, F5 and F6 minor (reviewer: major each). Stop
+  reason `cap-exhausted`. Trend: converging; complete passes ran 8 then 2 critical-or-major.
+- **Majors:** F3, § 6 never said what makes a path "retired", and `matchesIndexedProjectionAddress` fails for any
+  mismatch, so a live file bound to the wrong record could be told to be deleted. F7, § 10's patterns miss a path
+  built from separate components (`join(..., "templates", "arc", "work-unit", ...)` in `handlers/decompose.ts` and two
+  e2e tests); `"work-unit"` alone matches 1,426 literals, so it cannot be a term.
+- **Fixes:** § 6 defines a retired path (bound to a record laid elsewhere, at a path the layout lays nothing at), and
+  Testing pins a live wrong-record path keeping the existing refusal (F3). § 10 checks `join` and `resolve` calls as
+  their joined arguments, with two known instances (F7). § 6 covers a mark an older build recorded (F1), a link at an
+  old path (F2) and the reverse move with unsaved edits (F5); landing step 3 reads at one store version (F4); § 3
+  keeps the `USER-INBOX.md` exclusions beside the new ones (F6); a Performance entry (F8).
+- **Author fold grounding:** `identifyArcFileAddress` returns `null` where the layout lays nothing; `decompose-store.ts`
+  uses one path string; `readProjectionInventory` pins listings with `asOf`.
+- **Owner decisions:** all eight fixes, a fix-check round over them, the loop ends at the cap with no over-cap pass
+  (the primary advised against another full pass), then Gate 1.
+- **Kept files:** `spec-review-loop2-pass2-prompt.md`, `spec-review-loop2-pass2.md` (and the evaluator's own copy,
+  `spec-review-loop2-pass2-probe.yaml`), `spec-loop2-pass2-reviewed.md`, `spec-loop2-pass2-folded.md`.
