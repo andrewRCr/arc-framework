@@ -17,7 +17,7 @@
 
 - **Next Action:** Start Task 1.1.a — Confirm the window has closed
 
-- **State at Handoff:** `a3a8cd1e7faa092577962b201cc2eb8162b21ee8`
+- **State at Handoff:** `d490d3800a728f5480b17496737791c5664411fb`
 - **Commit at Handoff:** `37a9701d4f05ff8de3a317e304c2a024eabcf7ef`
 
 - **PR URL:** [none]
@@ -33,8 +33,12 @@
 
 1. Activation Step 4's old-branch deletion, handed to the Owner as a `!` command (2026-12-02), since the session's
    classifier blocks it. If `git ls-remote origin refs/heads/plan/cutover-tracked-state-removal` still lists it, offer
-   again: `git push --force-with-lease=refs/heads/plan/cutover-tracked-state-removal:d60762cd931771f7428ea9b747b7300853857a26 origin --delete plan/cutover-tracked-state-removal`.
-   The work branch already contains that tip.
+   it again; the work branch already contains that tip:
+
+   ```bash
+   git push --force-with-lease=refs/heads/plan/cutover-tracked-state-removal:d60762cd931771f7428ea9b747b7300853857a26      origin --delete plan/cutover-tracked-state-removal
+   ```
+
 2. Return to Task 1.1.a — Confirm the window has closed.
 
 ### Blockers
