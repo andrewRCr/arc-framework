@@ -37,6 +37,8 @@ import {
 } from "../helpers/integration.js";
 import { initInTempRepo, getInternalTemplatePath } from "../helpers/init-temp-repo.js";
 import { hashSyncManifest, serializeSplitUserManifest } from "../../src/commands/user/save-load.js";
+import { runUserClose } from "../../src/commands/user/close.js";
+import { removeStaleUserWuSubdir, runUserOpen } from "../../src/commands/user/open.js";
 import { buildLoadSummary } from "../../src/commands/user/format.js";
 import { runRetiredSubdirDetection } from "../../src/lib/session-init/retired-subdir-detection.js";
 import { inferRetiredSubdirs } from "../../src/lib/session-init/recommended-action.js";
@@ -45,13 +47,7 @@ import {
   runUserLoad,
   findNearestUserNote,
   runUserAdd,
-  runUserClose,
-  runUserOpen,
   runUserRenameWorkspace,
-  findStaleUserWuSubdirs,
-  listUserWuSubdirContents,
-  removeStaleUserWuSubdir,
-  reconcileRetiredSubdirsStandalone,
   runUserPush,
   runUserPull,
   runUserSessionInitStatus,
@@ -1213,66 +1209,6 @@ describe("user load — retired-subdir reconciliation", () => {
       await readFile(join(userDir, ".internal", preLoad!), "utf-8"),
     ) as { files: Record<string, string> };
     expect(backup.files["old-wu/scratch.py"]).toBe("print('keep me')");
-  });
-
-  it("reconcileRetiredSubdirsStandalone removes a shipped subdir and backs it up (the open entry point)", async () => {
-    const io = makeUserIO(tempDir);
-    const userDir = join(tempDir, ".arc", "user", "test-user");
-
-    await writeFile(join(userDir, "WORKING-MEMORY.md"), "# Cross-WU", "utf-8");
-    await runUserSave({ cwd: tempDir, io, identity: "test-user" });
-
-    await mkdir(join(userDir, "old-wu"), { recursive: true });
-    await writeFile(join(userDir, "old-wu", "SESSION-NOTES.md"), "# Old WU notes", "utf-8");
-    await markShippedOnOrigin("old-wu");
-
-    const reconciled = await reconcileRetiredSubdirsStandalone({ cwd: tempDir, io, identity: "test-user" });
-
-    expect(reconciled.has("old-wu")).toBe(true);
-    expect(await readdir(userDir)).not.toContain("old-wu");
-
-    const backups = await listBackupFiles(userDir);
-    const preLoad = backups.find((name) => /^\.pre-load-backup-.*\.json$/u.test(name));
-    expect(preLoad).toBeDefined();
-    const backup = JSON.parse(
-      await readFile(join(userDir, ".internal", preLoad!), "utf-8"),
-    ) as { files: Record<string, string> };
-    expect(backup.files["old-wu/SESSION-NOTES.md"]).toBe("# Old WU notes");
-  });
-
-  it("reconcileRetiredSubdirsStandalone preserves an unresolvable (not-shipped) subdir", async () => {
-    const io = makeUserIO(tempDir);
-    const userDir = join(tempDir, ".arc", "user", "test-user");
-
-    await writeFile(join(userDir, "WORKING-MEMORY.md"), "# Cross-WU", "utf-8");
-    await runUserSave({ cwd: tempDir, io, identity: "test-user" });
-
-    // Never shipped on origin/main → unresolvable → must survive (the prompt's residual case).
-    await mkdir(join(userDir, "live-wu"), { recursive: true });
-    await writeFile(join(userDir, "live-wu", "SESSION-NOTES.md"), "# Live WU", "utf-8");
-
-    const reconciled = await reconcileRetiredSubdirsStandalone({ cwd: tempDir, io, identity: "test-user" });
-
-    expect(reconciled.has("live-wu")).toBe(false);
-    expect(await readdir(userDir)).toContain("live-wu");
-  });
-
-  it("reconcileRetiredSubdirsStandalone writes no backup when nothing reconciles", async () => {
-    const io = makeUserIO(tempDir);
-    const userDir = join(tempDir, ".arc", "user", "test-user");
-
-    await writeFile(join(userDir, "WORKING-MEMORY.md"), "# Cross-WU", "utf-8");
-    await runUserSave({ cwd: tempDir, io, identity: "test-user" });
-
-    // Not shipped → nothing reconciles → the recoverable-removal backup is never needed.
-    await mkdir(join(userDir, "live-wu"), { recursive: true });
-    await writeFile(join(userDir, "live-wu", "SESSION-NOTES.md"), "# Live WU", "utf-8");
-
-    const reconciled = await reconcileRetiredSubdirsStandalone({ cwd: tempDir, io, identity: "test-user" });
-
-    expect(reconciled.size).toBe(0);
-    const backups = await listBackupFiles(userDir);
-    expect(backups.some((name) => /^\.pre-load-backup-.*\.json$/u.test(name))).toBe(false);
   });
 });
 
@@ -2841,7 +2777,7 @@ describe("user status", () => {
   });
 });
 
-describe("user open", () => {
+describe("runUserOpen and retired workspace cleanup", () => {
   // The per-work-unit workspace is the pre-flip build's, which builds the in-repo store.
   useInRepoStoreForEach();
   let tempDir: string;
@@ -2923,47 +2859,6 @@ describe("user open", () => {
     expect(await readFile(seedPath, "utf-8")).toBe(customContent);
   });
 
-  it("findStaleUserWuSubdirs returns other WU subdirs sorted, excluding the target", async () => {
-    const io = makeUserIO(tempDir);
-    const tplDir = getInternalTemplatePath();
-
-    await runUserOpen({ cwd: tempDir, io, identity: "test-user", wuName: "alpha", internalTemplateDir: tplDir });
-    await runUserOpen({ cwd: tempDir, io, identity: "test-user", wuName: "bravo", internalTemplateDir: tplDir });
-
-    const stale = await findStaleUserWuSubdirs({
-      cwd: tempDir, io, identity: "test-user", wuName: "alpha",
-    });
-    expect(stale).toEqual(["bravo"]);
-  });
-
-  it("findStaleUserWuSubdirs returns [] when no other WU subdirs exist", async () => {
-    const io = makeUserIO(tempDir);
-
-    await runUserOpen({
-      cwd: tempDir, io, identity: "test-user", wuName: "alpha",
-      internalTemplateDir: getInternalTemplatePath(),
-    });
-
-    const stale = await findStaleUserWuSubdirs({
-      cwd: tempDir, io, identity: "test-user", wuName: "alpha",
-    });
-    expect(stale).toEqual([]);
-  });
-
-  it("listUserWuSubdirContents returns the subdir's file entries", async () => {
-    const io = makeUserIO(tempDir);
-
-    await runUserOpen({
-      cwd: tempDir, io, identity: "test-user", wuName: "alpha",
-      internalTemplateDir: getInternalTemplatePath(),
-    });
-
-    const entries = await listUserWuSubdirContents({
-      cwd: tempDir, io, identity: "test-user", subdir: "alpha",
-    });
-    expect(entries.map((e) => e.name)).toContain("SESSION-NOTES.md");
-  });
-
   it("removeStaleUserWuSubdir removes the subdir recursively", async () => {
     const io = makeUserIO(tempDir);
 
@@ -2983,7 +2878,7 @@ describe("user open", () => {
   });
 });
 
-describe("user close", () => {
+describe("runUserClose", () => {
   // The per-work-unit workspace is the pre-flip build's, which builds the in-repo store.
   useInRepoStoreForEach();
   let tempDir: string;
@@ -2996,7 +2891,7 @@ describe("user close", () => {
     await cleanupTempDir(tempDir);
   });
 
-  it("removes user/{identity}/<wu-name>/ recursively for the same WU as `arc user open`", async () => {
+  it("recursively removes the workspace created for the same work unit", async () => {
     const io = makeUserIO(tempDir);
 
     await runUserOpen({

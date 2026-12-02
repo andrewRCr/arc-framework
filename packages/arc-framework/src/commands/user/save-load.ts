@@ -1165,52 +1165,6 @@ async function removeReconciledSubdirs(params: {
 }
 
 /**
- * Reconcile the local user tree's retired per-WU subdirs — the reversible cleanup
- * `arc user open` runs *before* its stale-subdir prompt, so a shipped, drift-free
- * subdir is removed (recoverable from the backup) with no confirm: its shipped
- * status is proof, not a decision the operator must make.
- *
- * The same reconcile the load path performs inline, minus the note
- * materialization — usable from any entry point that holds only `cwd` / `io` /
- * `identity`. The pre-removal backup is written only once a removal is actually
- * pending, so a no-op open (nothing reconcilable) leaves no snapshot behind.
- * No-ops cleanly when the user dir is absent or empty.
- *
- * @returns Names of the reconciled (removed) subdirs; empty when nothing qualified.
- */
-export async function reconcileRetiredSubdirsStandalone(params: {
-  cwd: string;
-  io: UserIOContext;
-  identity: string;
-}): Promise<Set<string>> {
-  const { cwd, io, identity } = params;
-  const userDir = join(cwd, ".arc", "user", identity);
-
-  let localManifest: SyncManifest;
-  try {
-    localManifest = (await serialize(userDir, io.readDir, io.readFile)).manifest;
-  } catch {
-    return new Set();
-  }
-  const localFiles = localManifest.files;
-  if (Object.keys(localFiles).length === 0) return new Set();
-
-  const reconcile = await resolveReconcilableSubdirs({ cwd, io, localFiles });
-  if (reconcile.length === 0) return new Set();
-
-  // Back up only once a removal is pending: the snapshot exists to make the
-  // reconcile recoverable, so a no-op open writes nothing.
-  await writeTimestampedBackup(
-    getUserInternalDir(cwd, identity),
-    io,
-    localManifest,
-    await getNotesLockPath(io.exec, cwd, identity),
-  );
-
-  return removeReconciledSubdirs({ cwd, identity, reconcile });
-}
-
-/**
  * Render one orphan classification to a user-facing notice string. The seam where
  * the structured classification ({@link classifyOrphans}) flattens to a string;
  * a later drift tier adds classification kinds, not new call sites.

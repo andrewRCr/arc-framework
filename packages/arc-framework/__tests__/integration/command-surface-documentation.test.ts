@@ -30,6 +30,14 @@ const REFERENCES = [
   { label: "package", path: resolve(root, "packages/arc-framework/arc/reference/QUICK-REFERENCE.template.md") },
 ] as const;
 
+// Dormant in-repo arms still emit these commands. Remove each entry with its arm.
+const DORMANT_EMITTED_COMMANDS = new Set([
+  "lib/work-unit/verbs/pause-handover.ts: arc park",
+  "handlers/lifecycle.ts: arc user close",
+  "lib/work-unit/lifecycle-executor.ts: arc user close",
+  "lib/work-unit/verbs/archive.ts: arc user close",
+]);
+
 function referenceSection(content: string, heading: string): string {
   return content.split(/^#{2,3} /mu).find((part) => part.startsWith(`${heading}\n`)) ?? "";
 }
@@ -263,10 +271,9 @@ describe("documented command surface", () => {
       .toEqual(expect.arrayContaining(["arc review pre-publication", "arc publish", "arc attest"]));
 
     const unregistered = emitted
-      // Pause's dormant in-repo arm still names the former command.
-      .filter(({ file, invocation }) => file !== "lib/work-unit/verbs/pause-handover.ts" || invocation.line !== "arc park")
       .filter(({ invocation }) => resolveCommandPath(invocation.words, registered, operandCommands) === null)
-      .map(({ file, invocation }) => `${file}: ${invocation.line}`);
+      .map(({ file, invocation }) => `${file}: ${invocation.line}`)
+      .filter((site) => !DORMANT_EMITTED_COMMANDS.has(site));
 
     expect(unregistered).toEqual([]);
   });

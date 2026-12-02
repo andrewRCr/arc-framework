@@ -10,12 +10,11 @@ import { execFile } from "node:child_process";
 import { access, mkdir, readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { promisify } from "node:util";
-import { describe, it, expect, beforeEach, afterEach, onTestFinished } from "vitest";
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { runArc, runArcNoTty, createTempRepo, cleanupTempDir } from "./helpers.js";
 import { initializedRepository } from "../helpers/initialized-repository.js";
 import { useInRepoStoreForEach } from "../helpers/in-repo-store-override.js";
 import { expectPersonalFileSet, expectStoredPersonalFileSet } from "./personal-file-set.js";
-import { removeGitBackedDirs } from "../helpers/temp-repo.js";
 import { storeImportedRefusal } from "../../src/lib/store/store-imported.js";
 import { LocalSyncStateSchema } from "../../src/lib/user-sync/sync-state.js";
 
@@ -298,123 +297,5 @@ describe("user push/pull portability", () => {
     // Verify files are present in the clone
     const userDir = join(cloneDir, ".arc", "user", "test-user");
     expect(await pathExists(join(userDir, "WORKING-MEMORY.md"))).toBe(true);
-  });
-});
-
-describe("user open / close lifecycle", () => {
-  // The per-work-unit workspace is the in-repo store's: the store refuses `arc user open` and holds a work unit's
-  // session context in its meta.
-  useInRepoStoreForEach();
-  let tmpDir: string;
-  const directories: string[] = [];
-
-  beforeEach(async () => {
-    tmpDir = await initializedRepository("initialized");
-    directories.push(tmpDir);
-  });
-
-  afterEach(async () => {
-    await removeGitBackedDirs(directories.splice(0));
-  });
-
-  it("opens a per-WU subdir and seeds SESSION-NOTES.md from template", async () => {
-    const result = await runArc(["user", "open", "feature-x"], tmpDir);
-
-    expect(result.exitCode).toBe(0);
-    const subdir = join(tmpDir, ".arc", "user", "test-user", "feature-x");
-    expect(await pathExists(subdir)).toBe(true);
-    expect(await pathExists(join(subdir, "SESSION-NOTES.md"))).toBe(true);
-  });
-
-  it("idempotent on second open — preserves in-flight SESSION-NOTES edits", async () => {
-    const first = await runArc(["user", "open", "feature-x"], tmpDir);
-    expect(first.exitCode).toBe(0);
-
-    const seedPath = join(tmpDir, ".arc", "user", "test-user", "feature-x", "SESSION-NOTES.md");
-    const { writeFile, readFile } = await import("node:fs/promises");
-    const customContent = "# Custom session notes\n\nIn-flight edits.\n";
-    await writeFile(seedPath, customContent, "utf-8");
-
-    const second = await runArc(["user", "open", "feature-x"], tmpDir);
-    expect(second.exitCode).toBe(0);
-
-    expect(await readFile(seedPath, "utf-8")).toBe(customContent);
-  });
-
-  it("closes a per-WU subdir, removing it recursively", async () => {
-    const open = await runArc(["user", "open", "feature-x"], tmpDir);
-    expect(open.exitCode).toBe(0);
-    const subdir = join(tmpDir, ".arc", "user", "test-user", "feature-x");
-    expect(await pathExists(subdir)).toBe(true);
-
-    const close = await runArc(["user", "close", "feature-x"], tmpDir);
-    expect(close.exitCode).toBe(0);
-
-    expect(await pathExists(subdir)).toBe(false);
-  });
-
-  it("close is idempotent — no error when the subdir is already absent", async () => {
-    const result = await runArc(["user", "close", "never-opened"], tmpDir);
-    expect(result.exitCode).toBe(0);
-  });
-
-  it("keeps an unresolvable stale subdir under non-TTY and still opens — never hangs or aborts", async () => {
-    const { writeFile, mkdir } = await import("node:fs/promises");
-    const userDir = join(tmpDir, ".arc", "user", "test-user");
-
-    // A prior WU's subdir that never shipped → unresolvable; pre-fix this hung the
-    // non-TTY clack prompt and aborted the open.
-    await mkdir(join(userDir, "prior-wu"), { recursive: true });
-    await writeFile(join(userDir, "prior-wu", "SESSION-NOTES.md"), "# Prior WU\n", "utf-8");
-
-    const result = await runArcNoTty(["user", "open", "feature-x"], tmpDir);
-
-    expect(result.exitCode).toBe(0);
-    // Non-destructive default under non-TTY: the subdir survives and the new WU opens.
-    expect(await pathExists(join(userDir, "prior-wu", "SESSION-NOTES.md"))).toBe(true);
-    expect(await pathExists(join(userDir, "feature-x", "SESSION-NOTES.md"))).toBe(true);
-  });
-
-  it("reconciles a shipped stale subdir on open — removes it recoverably, exits cleanly", async () => {
-    const { writeFile, mkdir, readdir } = await import("node:fs/promises");
-    const userDir = join(tmpDir, ".arc", "user", "test-user");
-    const noHooks = ["-c", "core.hooksPath=/dev/null"];
-
-    // A lingering subdir from a prior WU that has shipped on origin/main.
-    await mkdir(join(userDir, "old-wu"), { recursive: true });
-    await writeFile(join(userDir, "old-wu", "SESSION-NOTES.md"), "# Old WU\n", "utf-8");
-
-    // Stand up a bare remote and publish `main`, then archive old-wu into
-    // origin/main's `completed/` tree (the shipped oracle) and drop it locally.
-    const bareDir = `${tmpDir}-bare.git`;
-    directories.push(bareDir);
-    onTestFinished(async () => {
-      expect(await pathExists(tmpDir), tmpDir).toBe(false);
-      expect(await pathExists(bareDir), bareDir).toBe(false);
-    });
-    await git(["init", "--bare", bareDir], tmpDir);
-    await git(["remote", "add", "origin", bareDir], tmpDir);
-    await git(["add", "."], tmpDir);
-    await git([...noHooks, "commit", "-m", "setup"], tmpDir);
-    await git(["push", "origin", "HEAD:main"], tmpDir);
-
-    const rel = join(".arc", "completed", "2026-q2", "01_old-wu");
-    await mkdir(join(tmpDir, rel), { recursive: true });
-    await writeFile(join(tmpDir, rel, "meta-old-wu.md"), "# old-wu\n", "utf-8");
-    await git(["add", rel], tmpDir);
-    await git([...noHooks, "commit", "-m", "archive old-wu"], tmpDir);
-    await git(["push", "origin", "HEAD:main"], tmpDir);
-    await git(["rm", "-r", rel], tmpDir);
-    await git([...noHooks, "commit", "-m", "drop archive"], tmpDir);
-
-    const result = await runArc(["user", "open", "feature-x"], tmpDir);
-
-    expect(result.exitCode).toBe(0);
-    // Shipped + drift-free → reconciled away with no prompt; the new WU opens.
-    expect(await pathExists(join(userDir, "old-wu"))).toBe(false);
-    expect(await pathExists(join(userDir, "feature-x", "SESSION-NOTES.md"))).toBe(true);
-    // Removal is recoverable — a timestamped backup captured the subdir.
-    const backups = await readdir(join(userDir, ".internal"));
-    expect(backups.some((n) => /^\.pre-load-backup-.*\.json$/u.test(n))).toBe(true);
   });
 });

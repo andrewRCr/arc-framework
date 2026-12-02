@@ -24,11 +24,9 @@ import { UserInboxRemoveInputSchema, type UserInboxRemoveOptions } from "./user-
 export { UserInboxRemoveInputSchema, type UserInboxRemoveOptions } from "./user-inbox-remove-input.js";
 
 import {
-  findStaleUserWuSubdirs, listUserWuSubdirContents, removeStaleUserWuSubdir,
-  reconcileRetiredSubdirsStandalone,
   runUserCompact,
   markCurrentInboxEntriesExecuteBound,
-  runUserClose, runUserInboxRemove, runUserOpen,
+  runUserInboxRemove,
   runUserSave, runUserLoad, runUserAdd, runUserPush, runUserFetch, runUserPull,
   runUserSessionInitStatus, runUserStatus,
   buildSaveSummary, buildLoadSummary, buildUserCompactSummary,
@@ -37,7 +35,6 @@ import {
   hasSaveWarnings,
   UserPushBlockedError,
   type UserCompactResult,
-  type UserIOContext,
 } from "../commands/user.js";
 import { isRefusalCondition } from "../lib/git/index.js";
 import { normalizeCommandIdentity } from "../lib/command-input/identity.js";
@@ -215,169 +212,6 @@ export async function handleUserAdd(
     spinner.stop(`Inbox and working memory are ready for ${identity}.`);
   } catch (err) {
     spinner.stop("Failed.");
-    if (isHandledError(err)) return;
-    throw err;
-  }
-
-  p.outro("Done.");
-}
-
-// --- Open ---
-
-/**
- * Open a per-WU user workspace subdir at `user/{identity}/{wuName}/`.
- *
- * Shipped, drift-free retired subdirs are reconciled away up front (reversibly,
- * via {@link reconcileRetiredSubdirsStandalone}) with no prompt — their shipped
- * status is proof, not a decision. Any residual unresolvable subdir (not shipped,
- * or carrying local drift) is surfaced for a keep/remove choice that defaults to
- * the non-destructive keep and never aborts the open: under a non-interactive
- * environment it auto-skips to keep rather than hanging on a cancellable prompt.
- */
-export async function handleUserOpen(
-  wuName: string,
-  context: InteractionContext,
-  selectedStore?: Store,
-): Promise<void> {
-  p.intro("arc user open");
-  const output = createSyncOutput(false);
-  const target = SlugSchema.safeParse(wuName);
-  if (!target.success) {
-    p.log.error("Invalid work-unit name.");
-    process.exitCode = 1;
-    return;
-  }
-
-  let identity: string;
-  try {
-    identity = await resolveUserIdentity(createGitExec());
-  } catch (err) {
-    if (isHandledError(err)) return;
-    throw err;
-  }
-
-  const io = createUserIOContext(context.subprocess);
-  const cwd = requireArcProjectRoot();
-  if (!cwd) return;
-
-  const store = selectedStore ?? openDefaultStore(cwd, io.exec);
-  if (store.capabilities.stateOffBranch) {
-    p.log.error("unsupported: use the work unit's meta session context, which arc handoff write writes.");
-    process.exitCode = 1;
-    return;
-  }
-
-  const reconciled = await reconcileRetiredSubdirsStandalone({ cwd, io, identity });
-  for (const subdir of reconciled) {
-    p.log.info(`Reconciled retired subdir user/${identity}/${subdir}/ (shipped; backed up).`);
-  }
-
-  const staleSubdirs = await findStaleUserWuSubdirs({ cwd, io, identity, wuName: target.data });
-  for (const stale of staleSubdirs) {
-    await resolveResidualStaleSubdir({ cwd, io, identity, stale, context });
-  }
-
-  try {
-    await runWithSpinner(
-      output,
-      `Opening user workspace for ${target.data}...`,
-      () => runUserOpen({
-        cwd, io, identity, wuName: target.data, internalTemplateDir: getInternalTemplatePath(),
-      }),
-      `User workspace opened at user/${identity}/${target.data}/.`,
-    );
-  } catch (err) {
-    if (isHandledError(err)) return;
-    throw err;
-  }
-
-  p.outro("Done.");
-}
-
-/**
- * Decide what to do with a residual stale subdir the reconcile couldn't clear
- * (not shipped, or carrying local drift). Never aborts the open and never
- * default-deletes: the default is the non-destructive keep, removal is explicit,
- * and a non-interactive environment auto-skips to keep rather than hanging on a
- * cancellable prompt. `inspect` lists contents and re-prompts.
- */
-async function resolveResidualStaleSubdir(options: {
-  cwd: string;
-  io: UserIOContext;
-  identity: string;
-  stale: string;
-  context: InteractionContext;
-}): Promise<void> {
-  const { cwd, io, identity, stale, context } = options;
-
-  if (context.interaction === "forbidden") {
-    p.log.info(`Keeping stale subdir user/${identity}/${stale}/ (non-interactive).`);
-  }
-
-  for (;;) {
-    const answer = await prompt(staleSubdirPromptSite, context, {
-      message: `Stale subdir user/${identity}/${stale}/ from prior WU.`,
-      initialValue: "keep",
-      runtimeDefault: "keep",
-      options: [
-        { value: "keep", label: "keep — leave it in place" },
-        { value: "remove", label: "remove — delete the subdir" },
-        { value: "inspect", label: "inspect — list subdir contents" },
-      ],
-    });
-    if (answer.kind !== "answered" || answer.value === "keep") return;
-    const choice = answer.value;
-    if (choice === "remove") {
-      await removeStaleUserWuSubdir({ cwd, identity, subdir: stale });
-      return;
-    }
-    const entries = await listUserWuSubdirContents({ cwd, io, identity, subdir: stale });
-    if (entries.length === 0) {
-      p.log.info(`(user/${identity}/${stale}/ is empty)`);
-    } else {
-      p.note(
-        entries.map((e) => `  ${e.name} (${e.size} bytes)`).join("\n"),
-        `Contents of user/${identity}/${stale}/`,
-      );
-    }
-  }
-}
-
-// --- Close ---
-
-/**
- * Close a per-WU user workspace subdir at `user/{identity}/{wuName}/`.
- * Recursive remove; idempotent on absent subdir.
- */
-export async function handleUserClose(wuName: string): Promise<void> {
-  p.intro("arc user close");
-  const output = createSyncOutput(false);
-  const target = SlugSchema.safeParse(wuName);
-  if (!target.success) {
-    p.log.error("Invalid work-unit name.");
-    process.exitCode = 1;
-    return;
-  }
-
-  let identity: string;
-  try {
-    identity = await resolveUserIdentity(createGitExec());
-  } catch (err) {
-    if (isHandledError(err)) return;
-    throw err;
-  }
-
-  const cwd = requireArcProjectRoot();
-  if (!cwd) return;
-
-  try {
-    await runWithSpinner(
-      output,
-      `Closing user workspace for ${target.data}...`,
-      () => runUserClose({ cwd, identity, wuName: target.data }),
-      `User workspace closed (user/${identity}/${target.data}/).`,
-    );
-  } catch (err) {
     if (isHandledError(err)) return;
     throw err;
   }
@@ -894,16 +728,6 @@ export const UserPullInputSchema = z.object({ identity: SlugSchema.optional() })
 export const userCommandInputRegistrations = [
   { commandPath: "user add", schema: UserAddInputSchema, schemaFields: { "operand.identity": "identity" } },
   {
-    commandPath: "user open",
-    schema: z.object({ wuName: SlugSchema }).strict(),
-    schemaFields: { "operand.wu-name": "wuName" },
-  },
-  {
-    commandPath: "user close",
-    schema: z.object({ wuName: SlugSchema }).strict(),
-    schemaFields: { "operand.wu-name": "wuName" },
-  },
-  {
     commandPath: "user inbox-mark-execute-bound",
     schema: UserInboxMarkExecuteBoundCommandInputSchema,
     schemaFields: { "operand.input": "input" },
@@ -931,25 +755,9 @@ export const userPullOverwritePromptSite = declarePromptSite("prompt.user-pull.o
     mutationBoundary: "local notes overwrite", subprocess: "none",
   });
 
-/** Non-destructive disposition of a residual stale user workspace. */
-export const staleSubdirPromptSite = declarePromptSite("prompt.stale-subdir", "select",
-  { file: "handlers/user.ts", symbol: "staleSubdirPromptSite" }, {
-    acquisition: "safe-default",
-    schemaOwnership: "none",
-    defaultSource: "keep",
-    cancellation: "safe-default",
-    automation: { noInput: "use-default", flags: [], acceptedSyntax: [] },
-    mutationBoundary: "stale user subdirectory removal",
-    subprocess: "none",
-  });
-
 /** Command-owned policy that syntax cannot express for user-state acquisition. */
 export const userCommandInputPolicyDeclarations = [{
   commandPath: "user add", aliases: [], sites: [userAddIdentityInUsePromptSite],
-}, {
-  commandPath: "user open",
-  aliases: [],
-  sites: [staleSubdirPromptSite],
 }, {
   commandPath: "user inbox-mark-execute-bound",
   aliases: [],

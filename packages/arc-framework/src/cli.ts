@@ -1384,24 +1384,6 @@ userCmd
   ));
 
 userCmd
-  .command("open <wu-name>")
-  .description("Unsupported by the ref store. Use arc handoff write to save session context in the work unit's meta")
-  .action(withInteractionContext(
-    {},
-    async (context, wuName: string) => {
-      await (await import("./handlers/user.js")).handleUserOpen(wuName, context);
-    },
-  ));
-
-userCmd
-  .command("close <wu-name>")
-  .description("Close per-WU user workspace subdir (removes user/{identity}/<wu-name>/ recursively)")
-  .action(withInteractionContext({}, async (context, wuName: string) => {
-    void context;
-    await (await import("./handlers/user.js")).handleUserClose(wuName);
-  }));
-
-userCmd
   .command("inbox-mark-execute-bound")
   .description("Atomically mark and order the complete execute-bound USER-INBOX queue as JSON")
   .usage("<file | ->")

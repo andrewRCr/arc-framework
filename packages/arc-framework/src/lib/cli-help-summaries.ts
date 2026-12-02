@@ -140,8 +140,6 @@ export const COMMAND_SUMMARIES: Readonly<Record<string, string>> = {
   "diff": "Compare installed and latest framework files",
   "user": "Manage user directories and portable notes",
   "user add": "Create a team member's user directory",
-  "user open": "Use arc handoff write for work-unit session context",
-  "user close": "Remove a work-unit user workspace",
   "user inbox-list": "List inbox captures naming a work unit",
   "user inbox-mark-execute-bound": "Mark and order execute-bound inbox entries",
   "user inbox-remove": "Remove a personal inbox entry by ID and version",

@@ -159,8 +159,8 @@ when authoring or editing a template:
   | Accepted | Deprecated}`). This is the dominant convention — prefer it for any
   value the author fills in.
 - **`{{TOKEN}}` — render-engine token.** A double-brace mustache token the CLI substitutes
-  programmatically at `arc init` / `arc user open` time (e.g. `{{short-hash}}`). Not
-  author-edited; produced by the render pipeline. See § Template suffix.
+  programmatically during `arc init` (e.g. `{{short-hash}}`). Not author-edited; produced by the
+  render pipeline. See § Template suffix.
 - **`[lowercase-sentinel]` — literal empty-value marker.** A bracketed lowercase token that is
   itself the value, not a slot to replace: `[none]`, `[internal]`, `[standalone]`. It stays in
   the rendered file to signal "intentionally empty / not applicable."

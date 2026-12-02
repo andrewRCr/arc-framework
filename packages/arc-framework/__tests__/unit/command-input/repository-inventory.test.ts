@@ -86,14 +86,6 @@ describe("repository command-input inventory", () => {
         schemaField: "teamMode",
       }),
       expect.objectContaining({
-        identity: "user open:prompt.stale-subdir",
-        origin: "prompt",
-        liveSource: expect.objectContaining({ callee: "prompt", declaredId: "prompt.stale-subdir" }),
-        acquisition: "safe-default",
-        cancellation: "safe-default",
-        noInput: "use-default",
-      }),
-      expect.objectContaining({
         identity: "user sync:prompt.user-sync.conflict",
         acquisition: "safe-default",
         noInput: "use-default",
@@ -281,7 +273,7 @@ describe("repository command-input inventory", () => {
   });
 
   it("routes value-bearing human-output commands through the interaction adapter", () => {
-    for (const path of ["user close", "config validate", "release setup print-patterns", "log standalone"]) {
+    for (const path of ["config validate", "release setup print-patterns", "log standalone"]) {
       const command = snapshot.source.commands.find((entry) => entry.path === path);
       expect(command?.action?.interactionContext, path).toBe(true);
     }

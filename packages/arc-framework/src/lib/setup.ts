@@ -143,9 +143,8 @@ async function setLocalGitConfigWithRetry(
 /**
  * Cross-WU per-user instance files seeded into `user/{identity}/` at user-directory
  * creation (`arc init` / `arc join` via {@link runPostInitSetup}, and `arc user add`).
- * SESSION-NOTES is intentionally excluded — it is per-WU and seeded lazily by
- * `arc user open` once a work unit is anchored. Every creation path must seed the same
- * set in the legacy filesystem arm, so both loops read this single source.
+ * Work-unit session notes are seeded when a legacy workspace is created.
+ * Every user-directory creation path in the legacy filesystem arm seeds this same set.
  */
 export const CROSS_WU_INSTANCE_FILES = [
   "WORKING-MEMORY.md",
@@ -169,10 +168,8 @@ export interface PostInitSetupOptions extends PersonalIdentitySetupOptions {
  * cross-WU instance files (WORKING-MEMORY, USER-INBOX) seeded from the
  * internal templates. With off-branch state, confirmation precedes identity
  * changes and only absent personal records are created in the selected Store.
- * SESSION-NOTES is per-WU and seeded lazily by `arc user open` in legacy
- * workspaces once a work unit is anchored — there is no anchored WU
- * at init time. Per-user files seed cross-PM-mode (R65b) — `pm.mode` no
- * longer gates user-directory seeding.
+ * Legacy workspaces seed SESSION-NOTES when they are created for a work unit.
+ * Per-user files are seeded across project management modes.
  * @returns Whether personal setup selected off-branch state.
  */
 export async function runPostInitSetup(

@@ -6,7 +6,7 @@ import type { UserAddOptions } from "./types.js";
  *
  * Populates with the cross-WU instance file set (WORKING-MEMORY.md,
  * USER-INBOX.md) seeded from the internal templates. SESSION-NOTES is
- * per-WU and seeded lazily by `arc user open` once a work unit is anchored.
+ * per-WU and seeded when a legacy workspace is created.
  * Per R65b, the personal-workspace surface is cross-PM-mode — `pm.mode`
  * does not gate user-directory seeding. The wildcard gitignore block
  * written at `arc init` covers all user directories; no per-identity

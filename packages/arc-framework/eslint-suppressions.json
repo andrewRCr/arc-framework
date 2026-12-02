@@ -610,9 +610,6 @@
     "jsdoc/require-jsdoc": {
       "count": 6
     },
-    "max-lines": {
-      "count": 1
-    },
     "sonarjs/cognitive-complexity": {
       "count": 2
     }
