@@ -72,7 +72,16 @@ Every task in `tasks-naming-conventions.md` applies these; a task points here ra
    an inbox's laid name (task 2.3), rebuild with `npm run build:fast`. Start the next session fresh rather than
    recovering across that commit, since a seed taken before it stops on `load-set-drift` (`auditLoadSet` in
    `lib/recover/audit.ts`). Before building task 2.3, run `arc save`, then settle anything `arc status` lists for an
-   inbox file.
+   inbox file. This checkout lays its own personal files, but identity-global paths (`resolvePersonalPaths` in
+   `lib/personal-paths.ts`) point at the primary checkout's, which keep the old names until the primary runs a build
+   with the change. A display path naming an `INBOX.USER.md` the primary does not have yet is that split, not a defect.
+9. **The leftover-term check.** Its text lives in § Leftover-term check, which task 1.1 writes. It runs from a scratch
+   `.mts` under `packages/arc-framework`, which loads as ESM with the package's `typescript`, and is never committed.
+   Every enumeration task (1.1, 2.1, 4.1), every segment verifier (1.7, 3.6, 5.5) and verification run it from there.
+10. **The landing step is owed after the merge.** Task 5.4 writes it in § Landing step. It runs after the terminal merge
+    and the integration workflow's post-merge cleanup, from the primary checkout on the merged base (spec § 10), so no
+    task closes it. The integrating session runs it as its last act. If it cannot, its handoff names the run as the
+    next action.
 
 ## Rename family checklist
 
