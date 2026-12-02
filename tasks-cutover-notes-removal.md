@@ -156,6 +156,10 @@ tracked-state removal, and batch-verified.
         - `NotesSessionInitUserValueSchema` (`commands/user/session-init-schema.ts`), so `SessionInitUserValueSchema`
           admits `StoreSessionInitUserValueSchema` or `null`; `isNotesSessionUser`; and `commands/status/format.ts`'s
           call to `buildUserSessionInitStatusSummary`.
+        - `SessionInitUserProbeValue` and `SessionHandoffResult`'s `user` (`commands/status/types.ts`) narrow to the
+          store value or `null`, and `SessionUserValueSchema` (`commands/user/session-init-schema.ts`) and
+          `SessionUserValue` go, since only the handoff's notes enrichment this task removes used them;
+          `UserSessionInitStatusResultSchema` stays for `arc user status` until Task 3.2.
         - `arc user status` keeps what it still uses until Task 3.2: `runUserSessionInitStatus` and
           `buildUserSessionInitStatusSummary`, which its `--session-init` path calls, and `commands/user/drift.ts` and
           `commands/user/sync-status.ts`.
@@ -355,8 +359,7 @@ dormant path reads or writes notes state except through the pieces held for the 
 ### `[ ]` **4.1 `arc sync`'s notes leg with the capability false — § 2.4, D1**
 
 - _Goal:_ With the capability false, `arc sync` saves and pushes no notes and records no notes outcome: it keeps the
-  rebuild, the branch leg it shares with the store path, and the Errand reconcile leg, and each cell names the worktree
-  action alone.
+  branch leg it shares with the store path and the Errand reconcile leg, and each cell names the worktree action alone.
 
     - `[ ]` **4.1.a Pin the arm's remaining result**
         - The capability-false cases in the sync suite (`unit/sync-orchestrator.test.ts`) assert
@@ -365,10 +368,12 @@ dormant path reads or writes notes state except through the pieces held for the 
           the notes action leaves the matrix.
         - A capability-false worktree inspection failure writes an audit entry with no `notes` record, which the
           narrowed `SyncOutcomeSchema` accepts.
-        - `unit/git/pushability.test.ts`'s cases move to the worktree target, rebase detection among them, and the
-          release suites' valid audit outcomes (`unit/release/schema.test.ts`, `unit/release/audit-log.test.ts`) carry
-          no `notes` token. `unit/validation-surfaces/projection-fidelity.test.ts`'s sync audit parity cases accept the
-          worktree-only outcome in place of the notes-only one.
+        - `unit/git/pushability.test.ts`'s shared cases, the happy path and rebase detection, move to the worktree
+          target; its cases for the `notes` and `both` targets go, the notes-target alignment cases among them; and its
+          worktree cases stay as they are. The release suites' valid audit outcomes (`unit/release/schema.test.ts`,
+          `unit/release/audit-log.test.ts`) carry no `notes` token.
+          `unit/validation-surfaces/projection-fidelity.test.ts`'s sync audit parity cases accept the worktree-only
+          outcome in place of the notes-only one.
 
     - `[ ]` **4.1.b Remove the notes leg from `handlers/sync.ts`**
         - The matrix's notes action (`decideNotes`) and the notes half of every cell; the paired push
@@ -472,10 +477,12 @@ dormant path reads or writes notes state except through the pieces held for the 
 
     - `[ ]` **4.3.b Remove the partial-push markers and the wrappers**
         - `recordPartialPushMarker` and `clearPartialPushMarker` (`lib/user-sync/sync-state.ts`), whose callers left
-          with the paired push, and `getOrCreateMachineId` and `getOrCreateMachineIdAtCommonDir`, whose callers moved in
-          Task 1.2, with the legacy readers they adopt from and their barrel exports (`lib/user-sync/index.ts`). The
-          cases that call the two marker helpers go from `unit/save-load.test.ts` and
-          `integration/local-sync-state.test.ts`. Their re-exports leave `commands/user.ts` too.
+          with the paired push, and `getOrCreateMachineId` and `getOrCreateMachineIdAtCommonDir`, whose callers are gone
+          once Task 1.2 has moved the production actors, 4.3.a has removed the publisher (`sync-state-publish.ts`), and
+          the race worker's `machine-id` arm has moved below, with the legacy readers they adopt from and their barrel
+          exports (`lib/user-sync/index.ts`). The cases that call the two marker helpers go from
+          `unit/save-load.test.ts` and `integration/local-sync-state.test.ts`. Their re-exports leave `commands/user.ts`
+          too.
         - `MachineIdOptions.candidate` (`lib/store/machine-id.ts`), which only the wrappers set, with its cases in
           `unit/lib/store/machine-id.test.ts`; that suite's shared-ID case that goes through a wrapper calls the store
           module instead.
@@ -498,8 +505,8 @@ dormant path reads or writes notes state except through the pieces held for the 
           session-recover envelopes, and `arc agenda session-init`'s `residual.config` carry none of the three keys; the
           wire-compatibility goldens (`e2e/session-envelope-compat.e2e.test.ts`, the recovery-audit goldens among them)
           change with them.
-        - `arc config validate` on a configuration setting `user.notes_push` warns "Unknown key: 'user.notes_push'
-          (possible typo?)" and still loads.
+        - A configuration setting each of the three keys still loads, and `arc config validate` warns "Unknown key:
+          '<key>' (possible typo?)" for each.
 
     - `[ ]` **4.4.b Remove the keys and their readers**
         - Their schema entries (`lib/config/schema.ts`); `ConfigSessionInitSettingsSchema` (`commands/config/status.ts`)
@@ -514,9 +521,10 @@ dormant path reads or writes notes state except through the pieces held for the 
           (`lib/markdown/format-plan.ts`) write no notes key; their cases change with it.
         - Every test and fixture that names a retired key or the resolved policy drops it, or loses the case that pins
           it: a search of `__tests__/` for `notes_push`, `init_pull.notes`, `init_load.notes`, and `notesPush` finds
-          nothing outside 4.4.a's unknown-key case and the migrator's cases Task 4.4.c removes. Among them are the
-          shared configuration cases (`fixtures/config/cases.ts`) and their readers, the session-envelope goldens, the
-          resolved settings the release handler and release suites build, the `arc.notesPush` override cases, and
+          nothing outside 4.4.a's unknown-key cases, the migrator's cases Task 4.4.c removes, and assertions that a
+          surface carries none of them, such as Task 4.2's `notesPush` check. Among them are the shared configuration
+          cases (`fixtures/config/cases.ts`) and their readers, the session-envelope goldens, the resolved settings the
+          release handler and release suites build, the `arc.notesPush` override cases, and
           `e2e/config-validate.e2e.test.ts`'s `user.notes_push` line.
 
     - `[ ]` **4.4.c Remove the migrator and the configuration entries**
@@ -676,9 +684,10 @@ caller outside § 1's classes, and no clone of the owner's or `origin` holds a n
     - `[ ]` **6.2.a The save/load core**
         - `arc user save`: its registration, input declaration, help, and `handleUserSave`, with its cases in
           `unit/user-handlers.test.ts` and `e2e/user.e2e.test.ts` and its place in
-          `unit/lib/cli-help-coverage.test.ts`'s `user` groups; `arc user --help` then lists none of the nine. The save
-          summary it prints goes with it (`buildSaveSummary`, `hasSaveWarnings`), and with them what remains of
-          `commands/user/format.ts` and its barrel entries.
+          `unit/lib/cli-help-coverage.test.ts`'s `user` groups; `arc user --help` then lists none of the nine, and
+          running `arc user save` fails with `unknown command 'save'`, as `e2e/cli-help.e2e.test.ts` pins for a removed
+          command. The save summary it prints goes with it (`buildSaveSummary`, `hasSaveWarnings`), and with them what
+          remains of `commands/user/format.ts` and its barrel entries.
         - `commands/user/save-load.ts` whole, with the sealing guard's calls in `runUserSave` and `runUserLoad`, and the
           notes code only they reach, which Task 5.1's note lists: the notes-ref readers with the compaction manifest,
           `projectManifest`, orphan classification, the retired-subdirectory reconcile, the materialized-baseline stamp,
@@ -703,6 +712,9 @@ caller outside § 1's classes, and no clone of the owner's or `origin` holds a n
           `serializeSplitUserManifest`) and the retired-subdirectory reconcile's among them.
         - `e2e/race-worker.ts`'s `notes` arm and its `notesRef` import, with `e2e/state-ref-race.e2e.test.ts`'s two
           notes-write cases; the notes lock keeps its own suite (`unit/user-sync-notes-lock.test.ts`).
+        - `e2e/wu-reconcile.e2e.test.ts`'s managed-user-target case drops its `arc user save` setup and its comparisons
+          of the notes ref and the materialized-baseline stamp, and keeps its session recommendation, inspect and apply,
+          inbox edit, and working-memory and session-notes assertions.
         - `unit/locus/user-sync-exclusion.test.ts` goes whole, since it tests the serializer, and leaves the portability
           suite list (`PORTABILITY_SUITES`, `lib/local-vitest-runner.ts`), whose entries
           `unit/vitest-controller-logic.test.ts` requires to name existing files;
@@ -758,45 +770,79 @@ caller outside § 1's classes, and no clone of the owner's or `origin` holds a n
     - `[ ]` **6.3.a List the residue on each clone**
         - The notes namespaces, which only the notes code wrote, for any identity: every ref under
           `refs/notes/arc/user/` or `refs/arc-sync-temp/`; every ref beginning `refs/arc/user/<id>/sync-state`; and
-          every ref beginning `refs/backup/arc-user-<id>-compaction-g`, the prefix the compaction's own pruner lists its
-          backups by (`pruneExpiredBackupRefs`, `commands/user/compact.ts`). They hold every temporary ref § 5 lists,
-          in its current shape and its earlier ones.
+          every ref directly under `refs/backup/` whose name, with no further `/`, begins `arc-user-<id>-compaction-g`,
+          the pattern the compaction's own pruner lists its backups by (`pruneExpiredBackupRefs`,
+          `commands/user/compact.ts`). They hold every temporary ref § 5 lists, in its current shape and its earlier
+          ones. Any other ref, a copy the store leaves under `refs/arc/tmp/` among them, is notes-era only by its tip,
+          as below.
+        - Run the walk that builds the list, the check, and the listing below in the clone and in every Git directory
+          under its `<common Git directory>/arc/` (`git --git-dir=<it> …`): the store kept in a Git directory of its
+          own, `arc/store` (`readRefRepository`, `lib/store/ref/repository.ts`), and the build and set-aside copies an
+          unfinished layout move leaves beside it, `arc/store-migrate-build` and `arc/store-migrate-old`
+          (`moveHeldLayout`, `lib/store/ref/migrate-layout.ts`). The store's refs live there, and before `2b6645b2c7` a
+          store layout move (`layoutRefs`, `lib/store/ref/migrate-layout-build.ts`) could carry the sync-state ref
+          there. The `origin` listing and fetches run in the clone itself. Run every git command in the step with
+          replacement objects disabled (`git --no-replace-objects …`), as `readImportNotesTip` does
+          (`lib/store/ref/import/personal-recent-notes.ts`), so a replacement ref cannot change a ref's object or what
+          it peels to.
+        - Before anything else, stop and show the owner any clone that is shallow or has grafts
+          (`git rev-parse --is-shallow-repository`, `<common Git directory>/info/grafts`), any linked worktree holding a
+          private ref (`refs/worktree/`, `refs/bisect/`, or `refs/rewritten/`, listed in each worktree
+          `git worktree list` names), or an `origin` whose push URL differs from its fetch URL
+          (`git remote get-url --push origin`): the step is written for clones with none of these.
         - First list every ref `origin` advertises, with its tip (`git ls-remote origin`), tags peeled, and select by
           name those in the notes namespaces.
         - Then, before any clone is listed, build the list of notes-era commits: `git rev-list` in each of the owner's
           clones over every ref there in the notes namespaces and over the moved-aside ref, the residue refs, and the
           hand-made backups § 5 names, every one of them, since a compaction starts a parentless lineage that no single
           history covers and a leftover temporary ref can be the only ref in a clone that still reaches an old lineage;
-          and the tip of each `origin` ref selected by name, added as it is and walked as well in any clone that holds
-          it. A compaction pushes its backup of the old tip to `origin` alone, so a clone can hold a ref at that tip
-          without the backup.
+          and over the tip of each `origin` ref selected by name, fetched into one of the clones without making a ref
+          there (`git fetch --refmap= --no-tags --no-prune --no-prune-tags origin <ref>`, which writes only
+          `FETCH_HEAD`), each fetched tip compared with the one `origin` listed; a ref that changed is listed and
+          approved again. A compaction pushes its backup of the old tip to `origin` alone, so a clone can hold a ref at
+          that tip, or at a commit before it, without the backup.
         - Check the list before using it. No commit in it may be reachable, in any clone, from a branch, a
-          remote-tracking branch, or a ref under `refs/arc/` outside the notes namespaces, and none may be the tip of
-          such a branch or ref that `origin` advertises. Notes history shares no commit with them, so a hit means a ref
-          was taken as notes-era that is not: stop, and show the owner the ref whose walk reached it before anything is
-          listed. Keep the list as a file outside the clones until verification has checked the Success Criterion on
-          the owner's clones and `origin`; the listing, its re-run, Task 6.4, and that check all test against it, since
-          its refs are gone by then.
+          remote-tracking branch, a tag whose tip, peeled to a commit, is not itself in the list, a ref under
+          `refs/arc-remotes/`, or a ref under `refs/arc/` outside `refs/arc/tmp/` and the notes namespaces, and none may
+          be the tip of such a branch or ref that `origin` advertises; a tag at a notes-era commit is residue, listed by
+          its tip. Notes history shares no commit with them, so a hit means a ref was taken as notes-era that is not:
+          stop, and show the owner the ref whose walk reached it before anything is listed. The check cannot see a ref
+          wrongly taken as notes-era when nothing it protects shares that ref's history, so the listing shows what
+          selected each ref, and the owner's approval of each list decides. A ref the owner rejects as not notes-era is
+          not notes-era, whatever its name. The rejection names the Git directory (a clone's own, one under its
+          `<common Git directory>/arc/`, or `origin`), the ref, and its raw object ID as listed, and covers that ref at
+          that value alone: it no longer seeds the list and is selected neither by name nor by tip, and the list is
+          rebuilt without it, checked again, and every clone and `origin` listed again. Keep the list the approved
+          listings were built from, with the rejected refs, as a file outside the clones until verification has checked
+          the Success Criterion on the owner's clones and `origin`; the listing, its re-run, Task 6.4, and that check
+          all test against both, since the list's refs are gone by then.
         - Then list each clone's residue by § 5's rules, not its counts: every ref whose tip, peeled to a commit as
-          `origin`'s listing peels its tags (`git rev-parse <ref>^{commit}`), is in that list, the refs walked among
-          them; every notes-era machine-local file (`.sync-state.json`, its lock `.sync-state.lock` and that lock's
-          `.sync-state.lock.break`, the staging files the atomic writes leave beside `.sync-state.json` and
-          `materialized-baseline.json` (`.<name>.<hex>.tmp`), the notes-load backups, the compaction nudge marker, the
-          legacy checkout-local `.machine-id`, and `materialized-baseline.json`); and the clone's `arc.notesPush`. The
-          notes lock's `.notes.lock` and its `.break` stay, since the lock survives.
+          `origin`'s listing peels its tags (`git --no-replace-objects rev-parse <ref>^{commit}`), is in that list, less
+          any the owner rejected, the refs walked among them, each with its raw object ID and what selected it: its
+          namespace, its name in § 5, or the walked refs whose history holds its tip; every notes-era machine-local file
+          (`.sync-state.json`, its lock `.sync-state.lock` and that lock's `.sync-state.lock.break`, the staging files
+          the atomic writes leave beside `.sync-state.json` and `materialized-baseline.json` (`.<name>.<hex>.tmp`), the
+          notes-load backups, the compaction nudge marker, the legacy checkout-local `.machine-id`, and
+          `materialized-baseline.json`); and the clone's `arc.notesPush`. The notes lock's `.notes.lock` and its
+          `.break` stay, since the lock survives.
         - On `origin`, the notes-era refs are those selected by name and every other ref whose peeled tip is in the
-          list. No other ref on `origin` is notes-era, another tool's notes or backups among them.
+          list, less any the owner rejected, each shown with what selected it as on the clones. No other ref on `origin`
+          is notes-era, another tool's notes or backups among them.
 
     - `[ ]` **6.3.b Remove it, with the owner's approval**
-        - Delete each clone's listed refs, files, and setting; delete any notes-era ref on `origin` only with the owner
-          approving that push. Re-run the listing against the kept commit list, and record both runs in the notes.
+        - Delete each clone's listed refs, each only at the raw object ID the owner approved
+          (`git update-ref --no-deref -d <ref> <ID>` in its Git directory), and its listed files and setting; delete any
+          notes-era ref on `origin` only with the owner approving that push, and only at its approved ID
+          (`git push --force-with-lease=<ref>:<ID> origin :<ref>`). A ref that changed since its listing is listed and
+          approved again. Re-run the listing against the kept commit list and rejected refs, and record both runs in the
+          notes.
 
 ### `[ ]` **6.4 Nothing notes-era left** — validate exit criterion at segment scope
 
 - _Goal:_ Phase 6's exit criterion holds at the phase's head, with the scenario run and its result recorded.
 
     - Request `arc check segment`; run the `src/` search for `refs/notes/` and sync-state ref reads and writes, the
-      census, and Task 6.3's listing against the kept commit list.
+      census, and Task 6.3's listing against the kept commit list and rejected refs.
 
 ## **Phase 7:** Verification
 
