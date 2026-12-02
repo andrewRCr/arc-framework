@@ -100,9 +100,9 @@ engineering rather than an established standard.
 1. **One authority.** Every file under the package's `arc/` tree has exactly one effective install claim — a class and
    an optional condition — in one data table that every consumer reads.
 2. **Closed installs.** In every supported configuration, every link the package's content carries into installed
-   Markdown resolves to an installed file and anchor, or to a directory holding an installed file, and every full
-   reference has a definition — apart from reference templates, whose links are written for where a project copies them.
-   § 5.1 states the boundary for the project name.
+   Markdown resolves to an installed file and anchor, or to a directory holding an installed file, and every reference
+   the parser or the hook reads as one has a definition — apart from reference templates, whose links are written for
+   where a project copies them. § 5.1 states the boundary for the project name.
 3. **Fail closed at commit, with the fix in the message.** An unclaimed file, a claim matching nothing, an ambiguous
    claim, a class contradicting a file's own override contract, or a broken installed link fails a commit-gate check
    whose output names the remedy. The check reads the tracked package and models the ignore patterns ARC's code writes
@@ -206,13 +206,16 @@ Resolution replaces `resolveFileList` and `classifyFile`. `arc init`, `arc updat
 At runtime the listing is a walk of the installed package's `arc/` directory, which the package publishes (`files` in
 its `package.json`) except for what npm leaves out, which its version and any `.npmignore` decide — by default
 `.gitignore`, `.npmrc`, symlinks, and names holding `*`, among others. The commit checks do not model that list; Success
-Criterion 3 compares the packed `arc/` files with the tracked ones once, at completion. A directory the walk cannot
-list, or an entry it cannot examine, stops the command with its path named: a listing missing part of the tree would
-plan its installed files as removals (`buildChangePlan`), and `applyChangePlan` deletes a Framework removal. A listed
-file no claim matches does not install; an ambiguous file makes the command refuse with the package defect named. The
-coverage check (§ 4) and the closure check (§ 5) read the tracked listing instead — the Git index the gate supplies (§
-6.1), which is what a commit records — and the coverage check keeps unclaimed files, ambiguous files, and duplicate
-claims out of what a clean checkout publishes.
+Criterion 3 compares the packed `arc/` files with the tracked ones once, at completion. The walk, and the read of each
+raised file's current copy (§ 8.2), treat only a path that does not exist as absent. A directory the walk cannot list,
+an entry it cannot examine, or a raised file's copy that exists but cannot be read stops the command before it writes,
+with its path named and the installed files and the manifest unchanged: a listing missing part of the tree would plan
+its installed files as removals (`buildChangePlan`), and `applyChangePlan` deletes a Framework removal; a copy taken as
+missing would hold its file on a false condition, and `applyChangePlan` treats a Configurable copy it cannot read as
+missing and writes the new version. A listed file no claim matches does not install; an ambiguous file makes the command
+refuse with the package defect named. The coverage check (§ 4) and the closure check (§ 5) read the tracked listing
+instead — the Git index the gate supplies (§ 6.1), which is what a commit records — and the coverage check keeps
+unclaimed files, ambiguous files, and duplicate claims out of what a clean checkout publishes.
 
 #### 2.4 Conditions
 
@@ -302,6 +305,11 @@ install-condition logic remains in bash.
   file set in every configuration while setting `team.mode` in `arc-config.yml`, and `user.notes_push` to `prompt` when
   on and to its default when off (`buildConfigKeyOverrides`, `lib/config/index.ts`). `team.mode` also keeps its runtime
   consumers (status views, the stale-worktree sweep, in-flight filtering).
+- `strategy-planning-module.md`, which now installs in every configuration, says in its "Layer" paragraph that
+  everything it describes installs only under `pm.mode: arc-in-git`, says under "What It Installs" that `USER-INBOX.md`
+  belongs to that mode's capture model, and says under "Relationship to Core ARC" that projects without the mode have no
+  `USER-INBOX.md`. Those passages separate what the mode adds from what every install creates: `runPostInitSetup`
+  (`lib/setup.ts`) seeds `USER-INBOX.md` and `WORKING-MEMORY.md` for a resolved identity in every mode.
 - The PRD and technical-overview templates' header comments "(per `classification.ts`)",
   `strategy-file-classification.md`'s pointer to a complete file inventory with layer annotations in a project strategy,
   and `DEV-RULES.PROJECT.md` § Package-Project Sync's file-inventory pointer name the claims table or the self-hosting
@@ -490,10 +498,13 @@ what it received.
   assertions stay.
 - The assertions pinning § File Inventory's counts and rows retire.
 - A new assertion checks the `format:tables` inputs: they select every `.arc/` copy with a package counterpart that
-  `routeMarkdownFormatting` (`lib/markdown/authority.ts`) routes `format-direct`, and every literal `.arc/` entry in
-  them is such a copy. A failure prints the line to add or remove. The inputs gain every such copy they miss — at
-  this writing seven methods: `disposition-report`, `pull-request-format`, `read-load-set`, `assess-start-readiness`,
-  `discover-next-work`, and `assess-parallel-fit`, installed today, and `branch-format`, claimed by § 2.5.
+  `routeMarkdownFormatting` (`lib/markdown/authority.ts`) routes `format-direct`, and no copy with a package counterpart
+  that it refuses, whether through a literal entry or a glob, since `explicitFormatWritePaths`
+  (`lib/markdown/format-plan.ts`) refuses such an operand (`markdown.authority-refusal`). A failure prints the line to
+  add or remove: the entry a missing copy needs, or, for a refused copy, its literal entry or an exclusion for the glob
+  that selects it. The inputs gain every such copy they miss — at this writing seven methods: `disposition-report`,
+  `pull-request-format`, `read-load-set`, `assess-start-readiness`, `discover-next-work`, and `assess-parallel-fit`,
+  installed today, and `branch-format`, claimed by § 2.5.
 
 #### 6.4 Release time
 
@@ -536,8 +547,9 @@ without one (`buildEntry` in `applyChangePlan`).
 #### 8.2 Mechanics
 
 - `arc update` and `arc reconfigure` read the current copy of each file whose claim raises ownership once, before their
-  write checks, and pass the same copies to both of their `buildChangePlan` calls, before and after baseline recovery,
-  so the write checks cover the plan that is applied. `buildChangePlan` stays pure and makes the comparison in § 8.1.
+  write checks, stopping as § 2.3 states on a copy that exists but cannot be read, and pass the same copies to both of
+  their `buildChangePlan` calls, before and after baseline recovery, so the write checks cover the plan that is applied.
+  `buildChangePlan` stays pure and makes the comparison in § 8.1.
 - A takeover is a planned write: a raised file planned as Configurable or Framework is a merge, so
   `refuseUnsafePlanWrites` refuses an uncommitted change `git status` reports to its copy, as it does for every file
   the plan writes — in `arc update` after its first plan, and in `arc reconfigure` before its removal prompt and again
@@ -595,6 +607,7 @@ Every failure names the offending file and what fixes it:
 - an ambiguously matched file: give it a literal claim;
 - a package directory the walk cannot list, or an entry it cannot examine: restore read access to the installed
   package, or reinstall it;
+- a raised file's copy that exists but cannot be read: restore read access to it;
 - two claims with the same target: merge them into one;
 - a method carrying `override-active` under another class: claim it Configurable;
 - a method claimed Configurable without `override-active`: declare the key, or claim the method otherwise;
@@ -683,10 +696,12 @@ Every failure names the offending file and what fixes it:
   file a package source renders, a project's own Git configuration, such as its global excludes or a nested
   `.gitignore`, and a file npm leaves out after completion can each leave an installed link broken that the checks pass.
 - **Performance.** The integration tier gets faster: about eleven fewer real installs at about 110–135 ms each — six
-  per-file tests in the default block, two arc-in-git tests, and three of the six recipe arms — and only byte
-  comparisons added. The commit gate gains one check, which `arc check` selects by its inputs — the package `arc/` tree,
-  the claims table, and CLI source — and the gate's default widening, about 1.7 s as a cold process today and about 1.3
-  s once the § 5.4 changes land. The repository link audit gets faster too.
+  per-file tests in the default block, two arc-in-git tests, and three of the six recipe arms — against the integration
+  cases this change adds: the `arc update` refusals and the project-skill case. Success Criterion 4 compares the tier's
+  run time at the base commit and with the change, on one runner. The commit gate gains one check, which `arc check`
+  selects by its inputs — the package `arc/` tree, the claims table, and CLI source — and the gate's default widening,
+  about 1.7 s as a cold process today and about 1.3 s once the § 5.4 changes land. The repository link audit gets faster
+  too.
 - **Testing.**
     - Unit: the schema; resolution precedence, ambiguity, and conditions; the shared evaluator's `==` and `!=`; each
       coverage refusal with its remedy text; configuration derivation over `select`, `confirm`, a multi-select key, an
@@ -716,13 +731,14 @@ Every failure names the offending file and what fixes it:
       converted, with no pristine store — a held entry with no hash, a conflicted merge, `arc reconfigure`, an
       uncommitted change made to a raised file while it waits on its removal prompt, refused by the existing write check
       and held once committed and run again, and a held file reported as held and not as reclassified, in the
-      reconfigure dry run as well; an unchanged install whose render carried CRLF, taken over as read and checked out
-      as LF, and one whose render mixed line endings, held once checked out as LF; a held file whose merge leaves the
-      new version, taken over by a later update once that merge is committed, one whose entry had no hash included; a held
+      reconfigure dry run as well; an unchanged install whose render carried CRLF, taken over as read and checked out as
+      LF, and one whose render mixed line endings, held once checked out as LF; a held file whose merge leaves the new
+      version, taken over by a later update once that merge is committed, one whose entry had no hash included; a held
       Configurable file merged as Configurable, and one whose missing baseline refuses the update, its copy, last
-      installed render, and new render all different; each held file reported with the condition that
-      held it, a missing copy and an entry with no hash included; and a held script missing from disk, which
-      `arc update` reports and completes without touching.
+      installed render, and new render all different; each held file reported with the condition that held it, a missing
+      copy and an entry with no hash included; a held Scaffolded script missing from disk, which `arc update` reports
+      and completes without touching; and a raised file's copy that exists but cannot be read, which refuses the update,
+      leaving the installed files and the manifest unchanged, and completes once it is readable.
     - The executable-path rule holds through `arc reconfigure` as well as `arc init` and `arc update`, including a
       Scaffolded script the command adds.
     - Integration: the § 6.2 changes; an unprefixed project skill in a harness directory survives skill generation and
@@ -753,7 +769,8 @@ Every failure names the offending file and what fixes it:
    over its rendered tree, and the packed `arc/` files (`npm pack --dry-run`) equal the tracked ones, run once as
    completion evidence.
 4. Each derived-configuration install in `init.test.ts` asserts whole-tree equality and Markdown byte identity with the
-   closure render, and the block runs three installs where it ran six.
+   closure render, and the block runs three installs where it ran six. The integration tier runs faster than at the base
+   commit, both timed on the same runner.
 5. `include_files`, `SCAFFOLDED_FILES`, `CONFIGURABLE_FILES`, `CANONICAL_SKILLS`, `EXECUTABLE_GITHOOKS`,
    `strategy_expected`, `validateRecipe`, `evaluateCondition`'s parser, `fileLayer`, and the manifest's `layer` field no
    longer exist; one parsed claims table feeds `arc init`, `arc update`, `arc reconfigure`, `arc join`, skill generation
