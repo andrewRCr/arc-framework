@@ -479,11 +479,12 @@ alone and state that limitation in the report.
 ```
 
 **Runner label.** With fold verification on, the serialized report schema's `verdict` names the runner by
-`source-grounding`'s rule in every pass report and every fix-check report. An `author` or `separation-failure`
-fix-check report does not count; the Owner reruns it or skips it with a note, never the author alone. An
-`independent` report that names session files the runner loaded itself counts, and the Owner may still require a
-rerun. A separate session or manual fresh-session pass that [DEV-RULES.ARC § Sub-agent scope][sub-agent-scope] admits
-as fresh context takes its runner label by the same rule.
+`source-grounding`'s rule in every pass report and every fix-check report. An `author` fix-check report does not count;
+the Owner reruns it or skips it with a note, never the author alone. A `separation-failure` fix-check report counts only
+when the Owner accepts it, with a note naming what author reasoning reached the reviewer; rerunning stays the default,
+and the report keeps its runner label. An `independent` report that names session files the runner loaded itself counts,
+and the Owner may still require a rerun. A separate session or manual fresh-session pass that
+[DEV-RULES.ARC § Sub-agent scope][sub-agent-scope] admits as fresh context takes its runner label by the same rule.
 
 **Rounds and recommendation.** Propose each further round beside that round's complete disposition set. Each round
 checks the previous round's repairs and the rules they rest on, runs only with Owner approval, and is declinable;
