@@ -744,11 +744,11 @@ text points at exists, and both totals match the recipe.
           units, and another identity's Errands stay an accepted residual.
         - _Amended in:_ 5.R6 (A17)
 
-### `[ ]` **5.R6 The landing search the third fix check found — § 7, § 8**
+### `[x]` **5.R6 The landing search the third fix check found — § 7, § 8**
 
 - _Goal:_ The landing search requires that the status run before it reports no skipped projection (A17).
 
-    - `[ ]` **5.R6.a The landing search**
+    - `[x]` **5.R6.a The landing search**
         - A third condition requires that the error output of the status run names no projection skipped or refused for
           this checkout; a skip is retried once its lock's holder has ended, and a second skip stops for the Owner.
 
