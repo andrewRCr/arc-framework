@@ -9,13 +9,13 @@
 
 - **Origin:** [internal]
 - **Design:** `spec-adopter-install-authority.md`
-- **Task List:** [none]
+- **Task List:** `tasks-adopter-install-authority.md`
 - **Review Rubric:** [none]
 
 - **Current Workflow:** `generate-tasks`
 - **Blockers:** [none]
 
-- **Next Action:** [begin current workflow]
+- **Next Action:** Task list finalized — ready to activate
 
 - **Commit at Handoff:** `7d9081ffb`
 
