@@ -1,0 +1,89 @@
+Andrew, I saved the fix check in [report.md](/home/andrew/dev/agents/arc-framework/runs/cutover-documentation/review-clone/review-probes/fixcheck4/report.md).
+
+```yaml
+findings:
+  - title: Landing status can still leave a live citation out of the search
+    severity: major
+    axis: closure
+    locus: review-inputs/current/notes-cutover-documentation.md § At landing, Publication; task 5.R6.a; spec amendment A17
+    evidence: >-
+      In packages/arc-framework/src/lib/store/projection/refresh.ts, prepareIndexedFile leaves a path unresolved
+      when leftToLaterPass finds a symlink. startUnderLease in engine-start.ts can still return ready, and
+      reportProjectionLinks in report.ts emits a per-path not-a-file diagnostic. handleStoreProjectStatus in
+      packages/arc-framework/src/handlers/status/views.ts supplies its JSON warnings from the store's project
+      view. In the registered CLI probe, the view was mine, the one unit belonged to the current identity,
+      status exited zero with warnings empty, and stderr named the path as not-a-file without a checkout
+      skip or refusal. The stored note contained a removed-section citation that the path did not render.
+      Removing the link and rerunning status rendered the citation.
+    rationale: >-
+      The third condition catches a held lock. A command that runs projection can still omit a record the
+      landing search needs. Require evidence that the relevant records were rendered, and stop on per-path
+      omissions before removing the cohort reminder.
+    fails: Round 3 finding 1 and the live stored citations and publication criterion.
+
+  - title: The repair summaries overstate when an Errand leaves an entry or queue reference in place
+    severity: minor
+    axis: new failure
+    locus: Spec A18, task goals 3.R7 and 4.R6, and notes § Build progress, A15–A18 entries
+    evidence: >-
+      A18 and its task goals say an inbox entry stays only when edited after the start reads it.
+      prepareErrandAdoption in packages/arc-framework/src/lib/inbox/errand-adoption.ts prepares an inbox
+      move only in full protection. The partial adoption and queue-drop probe left the entry in the inbox
+      when the edit preceded the read. The A15–A17 progress entry also says a queue reference survives only when
+      re-ranked after the queue read. completePartialQueueDrop in handlers/errand-entry-storage.ts can
+      return an error after the Errand opens without applying the queue write, as ADR-042 already states.
+    rationale: >-
+      These summaries can make verification apply the full-protection move to a partial start or overlook
+      the failed partial queue drop. Scope the edit exception to the full-protection move and state queue
+      re-ranking as one survival case.
+    fails: The Errand ADR's six-statements and four-behaviors criterion, as represented in its verification inputs.
+
+  - title: The Errand launch and drain workflows still promise unconditional removal
+    severity: minor
+    axis: propagation and completeness
+    locus: Both copies of run-errand.md, Launch mode, and drain-inbox.md, §§ 5–6
+    evidence: >-
+      The workflows under system/workflows/arc/supplemental/ still describe a launch taking its reference
+      off the queue and a full launch moving the entry out of its inbox without either exception.
+      prepareErrandAdoption in packages/arc-framework/src/lib/inbox/errand-adoption.ts submits the observed
+      versions. chooseEntries in lib/store/concurrency/entry-merge.ts preserves a changed member against
+      the stale removal. The routed ref-store probes preserved the post-read rank in both modes and the
+      post-read capture edit in full protection. The supplied records identify no follow-up for these passages.
+    rationale: >-
+      The workflow a reader follows can classify a surviving entry or reference as already consumed.
+      Record the discrepancy as discovered work under the spec's workflow exclusion.
+    fails: "None. The spec excludes editing these workflows and calls for routing false passages as discovered work."
+
+withstood:
+  - >-
+    The held-lock probe reproduced the clean project JSON with a missing note. Stderr named the lock, and
+    the first retry after release rendered the note. A17 covers that specific failure.
+  - >-
+    Zombie drafts now scopes the design transition to a single spec in both copies. readStoredSpec and
+    repointThroughStore in packages/arc-framework/src/lib/work-unit/verbs/repoint-design.ts require the
+    canonical spec and remove the draft in the same batch as the pointer change. The paired-spec gap already
+    has a follow-up in task 3.R4.a.
+  - >-
+    The operative Errand passages use the relevant read boundary. The ref-store probes moved or dropped
+    the pre-read version and preserved the post-read change where the removal was stale. ADR-042 names
+    both queue modes, and the notes identify the queue departure from spec § 3 for the Deviation note at 6.1.
+  - >-
+    ADR-035 and the closing-read notes now include ref-backed open and link.
+    runErrandOpenHandler and handleErrandLink in packages/arc-framework/src/handlers/errand.ts call
+    prepareHandlerErrandAdoption, which calls pull before resolving an optional inbox operand.
+  - >-
+    All three strategy pairs match byte for byte, and the changed prose adds no internal citations or anchor
+    changes. ADR-021 and ADR-035 edits stay within amendments added on this branch, and ADR-042 was absent
+    from the base. Its Accepted status on this branch permits edits until merge under the ADR methodology.
+
+verdict: The repairs close the lock-held case. The landing search can still miss a stored citation, and Errand guidance diverges across artifacts.
+```
+
+**coverage**
+
+- Read in full the current tracked ADRs `adr-021-introduce-errand-work-class.md`, `adr-035-keep-operational-state-in-repository-refs.md`, and `adr-042-store-the-errand-as-a-work-item.md` under `.arc/reference/adr/`. Compared all changed hunks with `78e688ab45` and checked the accepted records against the branch base.
+- Read in full `strategy-planning-module.md`, `strategy-work-organization.md`, and `strategy-work-planning.md` under `.arc/reference/strategies/arc/` and their byte-identical package counterparts under `packages/arc-framework/arc/reference/strategies/arc/`. Compared all changed hunks and checked install-recipe membership.
+- Read in full each kept pair under `review-inputs/round3/` and `review-inputs/current/`: `spec-cutover-documentation.md`, `tasks-cutover-documentation.md`, and `notes-cutover-documentation.md`. Read the shared text and both sides of every difference. Read the account, round 3 findings, and orientation briefs in full.
+- Read the relevant upstream passages of the storage contract, ref backend, locus, and projection specs from Git, plus the relevant workflows, other strategies, audience-boundary and ADR-amendment rules, and implementation.
+- Six focused cases in `review-probes/fixcheck4/behavior.test.ts` passed through arc-offload (`dfe7318eac404e5fa090cb6c01267f4c`). Another 106 existing tests passed across eight files (`4d554ca1a2e343bb9a39e293551dbcd8`, `bef9c362eadc456b83163668e1d1b589`). The three-file installed-layout link audit (`8c064576e9f248a697d1e1b46b467eb5`) and `git diff --check` passed. The local test placement lacked `tsx`, and the probe's first Errand cases used a fixture write without required provenance. The routed runs above used the corrected setup.
+- The live planning-store originals, landing checkout, capture records, and publication were unavailable in the clone. Whether the workflow gaps already have a follow-up outside the supplied records could not be verified.
