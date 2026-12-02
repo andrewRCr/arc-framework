@@ -1,0 +1,100 @@
+You are performing one fresh adversarial-review pass.
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` and a meta's session context carry that context; read them only where this prompt
+names them.
+
+Rubric:
+Task-list review at the task-generation boundary. Run the `task-audit` method at `full` depth over the whole task list,
+with its grounding floor (`source-grounding` at `artifact` scope over the task list and its upstream chain), and check
+executability: whether each task can be carried out as written, in its stated order, against the spec and the code it
+will run in. Read both methods directly:
+- `.arc/system/methods/task-audit.md` (grounding floor, eight-category analysis, severity interpretation, two-tier
+  fix-before-starting / carry-as-context tagging)
+- `.arc/system/methods/source-grounding.md` (behavior check, propagation sweep, runner rule)
+Gate question: is this task list ready for implementation — every claim it makes about shipped code grounded in that
+code, every spec design element and success criterion carried by some task, and every task executable as written in
+the order given?
+Map each finding into the fixed severity enum `critical` | `major` | `minor`, interpreted per task-audit's severity
+interpretation, and state in its rationale whether it is fix-before-starting or carry-as-context.
+
+Artifacts (paths relative to the repository root — read them directly before forming any finding):
+- Artifact under audit: `.arc/active/current/tasks-adopter-install-authority.md`
+- Upstream chain: `.arc/active/current/spec-adopter-install-authority.md` (the design the task list implements) and
+  its companion `.arc/active/current/notes-adopter-install-authority.md`
+- Task-list format reference: `.arc/reference/strategies/arc/strategy-task-list-formatting.md`
+- Key files, not necessarily complete (paths under `packages/arc-framework/`):
+  - `init-recipe.json`
+  - `src/lib/template/recipe.ts`, `src/lib/template/render.ts`, `src/lib/template/files.ts`
+  - `src/lib/manifest/plan.ts`, `apply.ts`, `baseline.ts`, `merge.ts`, `preflight.ts`, `uncommitted.ts`,
+    `occupied.ts`, `store.ts`, `hash.ts`
+  - `src/handlers/init.ts`, `src/handlers/installation.ts`, `src/commands/update.ts`, `src/commands/reconfigure.ts`
+  - `src/lib/markdown/authority.ts`, `src/lib/skills/resolution.ts`, `src/lib/config/index.ts`,
+    `src/lib/install-permissions.ts`
+  - `src/lib/store/projection/excludes.ts`, `src/lib/schema-command/editor-documents.ts`
+  - `arc/system/.internal/scripts/verify-integrity.sh`, `arc/system/.internal/scripts/validate-links.sh`
+  - `__tests__/integration/framework-sync.test.ts`, `__tests__/integration/init.test.ts`
+  - `src/scripts/audit-links.ts`, `src/lib/checks/selection.ts`, `src/commands/init-input.ts`
+  - repository root: `.arc/system/arc-checks.yml`
+
+The three `.arc/active/current/` files above were copied into this clone; they are not tracked by Git here. Everything
+else is the repository at the checked-out commit. Source reading is the primary evidence. If a behavior claim needs a
+probe, write it only under `review-probes/`. The clone has no `node_modules`; a probe that needs dependencies installs
+them under `review-probes/`.
+
+Orientation (paths — read them directly before forming any finding):
+- `.arc/reference/briefs/AGENT-BRIEF.ARC.md`
+- `.arc/reference/briefs/AGENT-BRIEF.PROJECT.md`
+
+Read the complete current artifact and its governing rubric before using prior
+findings. On later passes, re-attack repairs after that read while checking the
+entire artifact for new failures.
+
+Prior findings and fixes:
+This is pass one of a fresh review loop. An earlier loop over this work unit ended when the spec was returned to
+design; its findings, without how they were settled, are in `review-inputs/prior/LOOP3-FINDINGS.md`, labeled as that
+loop's. They were raised against earlier versions of the artifacts and are context, not the search frontier: read the
+complete current artifacts and rubric first, review the whole current task list and spec on their own terms, and do
+not limit the review to the areas those findings name.
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings:
+if the artifact holds up, say that plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the
+artifact is correct, complete, or cleared. Include it only where the absence of a finding
+is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result.
+Do not decide loop state, continuation, or authorization.
+
+Return exactly this report shape:
+
+```yaml
+findings:
+  - title:      # one line
+    severity:   # critical | major | minor
+    locus:      # the specific passage, file, symbol, or diff region at issue
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently
+    fails:      # supplied rubric item it fails, in the review's terms; none with its reason
+
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+
+verdict:        # one line keyed to the gate question, naming the scope and the runner
+                # (author | separation-failure | independent) per source-grounding's runner rule,
+                # and any session files you loaded yourself
+```
+
+For each finding, include source-grounded evidence. The primary will verify every
+finding against source before acting on it.
