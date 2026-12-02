@@ -35,8 +35,9 @@ folder at every segment, with the remedy named.
         - The window imported the planning artifacts of the delivery work held at planning
           (`delivery-rebuild-continuity`): `arc status delivery-rebuild-continuity` resolves the work unit from the
           store, and each planning record it held reads from the store by kind
-          (`arc view <kind> --for delivery-rebuild-continuity --path` exits 0; without `--path`, `arc view` prints
-          "is not present." and exits 0 for a missing record). Record the window's close separately from both.
+          (`arc view <kind> --for delivery-rebuild-continuity` shows the record, not "<kind> is not present.", which
+          it prints with exit 0 for a missing record; `--path` exits 1 for a stored record with no projected file, so
+          it proves nothing here). Record the window's close separately from both.
         - Otherwise stop: the removals wait for the window, and tasks 3.1 and 4.3 need task 2.1's removal of the tooling
           first.
 
@@ -58,10 +59,10 @@ folder at every segment, with the remedy named.
           its history (§ 2.9): `refs/arc/user/<identity>/personal*` and their copies under `refs/arc-remotes/<remote>/`,
           read in the store's Git directory for each layout (`<commonDir>/arc/store` under the separate layout,
           `lib/store/ref/designation.ts`), on the state remote and in each of the owner's clones. Read each tree with
-          Git (`git --no-replace-objects ls-tree -r <tree>`), not through a store listing, which skips a key the
-          widened check refuses, and decode each personal document's stored path to its key
-          (`<person>/<key>.<person>`, `lib/store/registry.ts`) before
-          checking every segment, the last included, since the owner's suffix hides a final `.internal`.
+          Git (`git --no-replace-objects ls-tree -r <tree>`), not through a store listing, which skips a key the widened
+          check refuses, and decode each personal document's stored path to its key (`<person>/<key>.<person>`,
+          `lib/store/registry.ts`) before checking every segment, the last included, since the owner's suffix hides a
+          final `.internal`.
         - An ARC fetch does not cover every personal ref (`fetchRefRemote`, `lib/store/ref/fetch.ts`): an ordinary
           fetch takes only the configured identity's, a `read`-role fetch takes no personal refs, and only an explicit
           history request adds patterns. So for the state remote, list its personal refs
@@ -75,10 +76,9 @@ folder at every segment, with the remedy named.
           history. A parent object that cannot be read, as in a shallow copy, leaves the census incomplete, which is a
           stop.
         - On each of the owner's checkouts, list every `.internal` folder below an identity root, skipping the identity
-          root's own, which stays machine-local
-          (`for d in .arc/user/*; do find "$d" -path "$d/.internal" -prune -o -type d -name .internal -print; done`),
-          among them any the integration checkpoint left under `<identity>/<work-unit>/.internal/` before the flip
-          (§ 2.9).
+          root's own, which stays machine-local, among them any the integration checkpoint left under
+          `<identity>/<work-unit>/.internal/` before the flip (§ 2.9), by running in `.arc/user/`, where it exists:
+          `find . -path './*/.internal' ! -path './*/*/.internal' -prune -o -type d -name .internal -print`.
         - Confirm that `cohort.member-sections` (`checkCohortMemberSections`, which resolves names through
           `observeDirectMemberNames`) refuses a hand edit whose `## Members` names a slug that is not a member of the
           cohort and passes a verb's write (§ 2.2), by its unit test (`unit/lib/store/kinds/cohort/member-sections.test.ts`)
@@ -178,39 +178,52 @@ _Design decisions:_ `notes-cutover-tracked-state-removal.md` § Removal rules, �
           steps meet § 2.7's guarantee, changing nothing in the refused checkout and publishing nothing, in order, as
           commands that run in a POSIX shell and Git Bash without GNU-only options, with the base written as a `<base>`
           placeholder the user fills in, usually `main`:
-            - After `git fetch`, pin the local tip, the host tip (`@{upstream}`, where it resolves), and `origin/<base>`
-              with a branch each; a branch with no upstream skips the host merge.
-            - `git worktree add -b <new branch> <path> <local tip>`, or at the base's tip for the base branch, which
-              merges nothing. In it, merge the host tip; remove tracked state
-              (`git rm -r -q --ignore-unmatch -- <state roots>`) and commit; then merge the base, deleting each unmerged
-              path under the state roots and, where the base holds `.arc-legacy/`, taking the base's `.arc/` and
-              `.arc-legacy/` (checking out the base's version of each conflicted path there and removing any path the
-              base does not track).
+            - After `git fetch`, pin the local tip, the host tip, and `origin/<base>` with a branch each. The host tip
+              is `@{upstream}` where it resolves, or else `origin/<branch>` where it exists, which for the base branch
+              is the updated base; a branch with neither skips the host merge.
+            - `git worktree add -b <new branch> <path> <local tip>`, then `git sparse-checkout disable` in it, which
+              turns off the sparse settings a new worktree takes from the refused checkout, leaves that checkout's in
+              place, and exits 0 where there are none. In it, merge the host tip; remove tracked state
+              (`git rm -r -q --ignore-unmatch -- <state roots>`) and commit, unless it removed nothing; then merge the
+              base. At either merge, delete each unmerged path under the state roots. Where the base holds
+              `.arc-legacy/`, take the base's `.arc/` and `.arc-legacy/` whole once the base is merged, and where the
+              host's merge stops on a conflict there, resolve it the same way before committing that merge:
+              `git rm -r -f -q --ignore-unmatch -- .arc .arc-legacy`, then `git checkout <base tip> -- .arc .arc-legacy`,
+              since `git restore --source` refuses an unmerged path the base does not hold.
             - Check that `git ls-tree -r HEAD -- <state roots>` lists nothing, that `git merge-base --is-ancestor`
               holds for each pinned tip, and, where the base holds `.arc-legacy/`, that
               `git diff --quiet <base tip> HEAD -- .arc .arc-legacy` passes; on a failure, remove the worktree and its
               branch and start again.
-            - Where the clone holds no store, run `arc status --fetch --skip-projection`. Run the refused command in the
-              new worktree, following the remedy any further refusal names; carry the wanted changes into the store from
-              history (`git log -p <base tip>..<local tip>` and `<local tip>..<host tip>`, over the state roots and
-              `.arc/user/`) and from the refused checkout's files; publish the branch only as a separate decision; and
-              retire the refused checkout once nothing in it is wanted.
+            - Where the clone holds no store, run `arc status --fetch --skip-projection`, which exits 0 even when the
+              pull is incomplete, so confirm that `arc status <slug>` resolves a work unit known to be stored. Carry the
+              wanted changes into the store from history (`git log -p --cc <base tip>..<local tip>` and
+              `<local tip>..<host tip>`, over the state roots and `.arc/user/`) and from the refused checkout's files.
+              The steps end there: running the refused command in the new worktree, following the remedy any further
+              refusal names, and publishing the branch are separate decisions, since `arc sync`, refused like any other
+              command, pushes the branch and the store. Retire the refused checkout once nothing in it is wanted.
         - In `integration/store-selection-tracked-state.test.ts`, the remedy cases follow the new text, and three cases
           follow the steps as the refusal prints them, with the placeholders filled and no `refs/arc-window/` refs
           (§ 2.7's tests):
-            - a live branch of a project migrated by hand, in a clone with no store, whose base moved `.arc/` to
-              `.arc-legacy/`, committed the move, and ran `arc init`; the branch edits several state files and adds
-              one, and a host-only commit adds a state file and tracks a file at a path the refused checkout ignores.
-              The refused checkout holds an edit the assume-unchanged flag hides, one the skip-worktree flag hides, a
-              staged edit that differs from the working tree, an untracked and an ignored file under the roots, a
-              personal file under `.arc/user/`, and a pending edit outside the roots. After the steps, the refused
-              checkout's files, ignored ones included, and its index are byte for byte as they were, no remote ref
-              moved, and in the new worktree `HEAD` tracks no state, both tips are ancestors, `.arc/` and
-              `.arc-legacy/` match the base's, and the refused command, `arc status`, succeeds;
-            - the same branch with a squash merge configured for it (`branch.<name>.mergeoptions`), where the ancestry
-              check reports the host tip missing;
-            - a base checkout behind its update, holding an edit the skip-worktree flag hides and an ignored file under
-              the roots, which stays unchanged while `arc status` succeeds in the new worktree.
+            - a live branch of a project migrated by hand, in a clone with no store, whose state remote holds a known
+              work unit, and whose base moved `.arc/` to `.arc-legacy/`, committed the move, and ran `arc init`; the
+              branch edits several state files, adds one, and edits a legacy file outside the roots, and a host-only
+              commit adds a state file and tracks a file at a path the refused checkout ignores. The refused checkout is
+              sparse, with a real cone (`git sparse-checkout set --cone`) that leaves out a state file the branch
+              tracks, and holds an edit the assume-unchanged flag hides, one the skip-worktree flag hides, a staged edit
+              that differs from the working tree, an untracked and an ignored file under the roots, a personal file
+              under `.arc/user/`, and a pending edit outside the roots. After the steps, the refused checkout's files,
+              ignored ones included, and its index are byte for byte as they were, its sparse settings unchanged, no
+              remote ref moved, and in the new worktree `HEAD` tracks no state, both tips are ancestors, `.arc/` and
+              `.arc-legacy/` match the base's, `arc status <slug>` resolves the known work unit, and the refused
+              command, `arc status`, then succeeds;
+            - the same branch with a squash merge configured for the new branch (`branch.<new branch>.mergeoptions`,
+              which Git reads from the branch being merged into), where the ancestry check reports the host tip
+              missing;
+            - a base checkout of a project migrated by hand, behind its update and holding a commit of its own that
+              edits a state file, adds one, and edits a legacy file outside the roots, with an edit the skip-worktree
+              flag hides and an ignored file under the roots: the host's merge stops on conflicts under `.arc/` and
+              `.arc-legacy/`, the checkout stays unchanged, and in the new worktree `HEAD` tracks no state, both tips
+              are ancestors, `.arc/` and `.arc-legacy/` match the base's, and `arc status` succeeds.
         - What stays, while the notes commands are registered (§ 2.8): the sealing guard's call in `runUserLoad`
           (`commands/user/save-load.ts`), which refuses as `store.notes-retired` on the default backend and through the
           imported-store registry under the in-repo override (`lib/store/store-imported.ts`), with its cases in
@@ -394,8 +407,11 @@ reaches and every reference to it.
           `git-retirement-authorization-context.ts`, with `lib/change-facts.ts`'s classification of the module and the
           historical `park-planning` evidence teardown still reads. In `integration/work-unit/park-planning-landing.test.ts`,
           the landing cases (`describe("landParkPlanningTransition", …)`) go, and the "committed park transition
-          validation" cases stay, calling the strict form with the same expectations, since they are its only direct
-          tests and their fixture (`committedPark`) builds the commit with Git alone; the suite's row in the portability
+          validation" cases stay, calling the strict form, since they are its only direct tests and their fixture
+          (`committedPark`) builds the commit with Git alone. The unrelated-change case expects the strict form's
+          thrown error ("touches a path outside its result", `assertAllowedTransitionPatch`), which the wrapper turned
+          into a returned rejection; the other six keep their expectations, the later commit's included, since its
+          empty source group returns a rejection before `assertMatchingRelocation` runs; the suite's row in the portability
           list (`lib/local-vitest-runner.ts`) stays with it.
         - `prepareGitRefVerification` (`lib/io-context.ts`), whose only production caller is `handlePark`, with its two
           cases in `integration/git-executor.test.ts` and its mock in `unit/handlers/lifecycle-verbs.test.ts`.
