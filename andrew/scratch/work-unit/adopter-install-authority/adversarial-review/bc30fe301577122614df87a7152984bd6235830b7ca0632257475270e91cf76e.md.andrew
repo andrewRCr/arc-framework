@@ -1,0 +1,150 @@
+You are performing one fresh adversarial-review pass.
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` and a meta's session context carry that context; read them only where this prompt
+names them.
+
+Rubric:
+Task-list review at the task-generation boundary. Run the `task-audit` method at `full` depth over the whole task list,
+with its grounding floor (`source-grounding` at `artifact` scope over the task list and its upstream chain), and check
+executability: whether each task can be carried out as written, in its stated order, against the spec and the code it
+will run in. Read both methods directly:
+- `.arc/system/methods/task-audit.md` (grounding floor, eight-category analysis, severity interpretation, two-tier
+  fix-before-starting / carry-as-context tagging)
+- `.arc/system/methods/source-grounding.md` (behavior check, propagation sweep, runner rule)
+Gate question: is this task list ready for implementation — every claim it makes about shipped code grounded in that
+code, every spec design element and success criterion carried by some task, and every task executable as written in
+the order given?
+Map each finding into the fixed severity enum `critical` | `major` | `minor`, interpreted per task-audit's severity
+interpretation, and state in its rationale whether it is fix-before-starting or carry-as-context.
+
+Artifacts (paths relative to the repository root — read them directly before forming any finding):
+- Artifact under audit: `.arc/active/current/tasks-adopter-install-authority.md`
+- Upstream chain: `.arc/active/current/spec-adopter-install-authority.md` (the design the task list implements) and
+  its companion `.arc/active/current/notes-adopter-install-authority.md`
+- Task-list format reference: `.arc/reference/strategies/arc/strategy-task-list-formatting.md`
+- Key files, not necessarily complete (paths under `packages/arc-framework/`):
+  - `init-recipe.json`
+  - `src/lib/template/recipe.ts`, `src/lib/template/render.ts`, `src/lib/template/files.ts`
+  - `src/lib/manifest/plan.ts`, `apply.ts`, `baseline.ts`, `merge.ts`, `preflight.ts`, `uncommitted.ts`,
+    `occupied.ts`, `store.ts`, `hash.ts`
+  - `src/handlers/init.ts`, `src/handlers/installation.ts`, `src/commands/update.ts`, `src/commands/reconfigure.ts`
+  - `src/lib/markdown/authority.ts`, `src/lib/skills/resolution.ts`, `src/lib/config/index.ts`,
+    `src/lib/install-permissions.ts`
+  - `src/lib/store/projection/excludes.ts`, `src/lib/schema-command/editor-documents.ts`
+  - `arc/system/.internal/scripts/verify-integrity.sh`, `arc/system/.internal/scripts/validate-links.sh`
+  - `__tests__/integration/framework-sync.test.ts`, `__tests__/integration/init.test.ts`
+  - `src/scripts/audit-links.ts`, `src/lib/checks/selection.ts`, `src/commands/init-input.ts`
+  - repository root: `.arc/system/arc-checks.yml`
+
+The three `.arc/active/current/` files above and `review-inputs/` were copied into this clone; they are not tracked by
+Git here. Everything
+else is the repository at the checked-out commit. Source reading is the primary evidence. If a behavior claim needs a
+probe, write it only under `review-probes/`. The clone has no `node_modules`; a probe that needs dependencies installs
+them under `review-probes/`.
+
+Orientation (paths — read them directly before forming any finding):
+- `.arc/reference/briefs/AGENT-BRIEF.ARC.md`
+- `.arc/reference/briefs/AGENT-BRIEF.PROJECT.md`
+
+Read the complete current artifact and its governing rubric before using prior
+findings. On later passes, re-attack repairs after that read while checking the
+entire artifact for new failures.
+
+Prior findings and fixes:
+This is pass two. The earlier looks' findings as reported, without the reviewers' other notes, are in
+`review-inputs/pass1-findings.md` (pass one) and `review-inputs/round1-findings.md`, `round2-findings.md` and
+`round3-findings.md` (fix checks after pass one; a further fix check reported no findings). Each finding, in its
+reported order and by its reported title, with its approved action:
+
+Pass one:
+1. "An ordinary numeric project name exposes a broken link outside the stated exceptions" — the project-name boundary
+   is stated generally, with no new refusal: spec § 5.1 says a name can combine with the package text around its token
+   and change how the surrounding Markdown parses, names those placements (inside HTML tag syntax, at the start of a
+   line's text, a name of digits followed by the package's `.` or `)` opening a list, a heading whose anchor another
+   name could make collide), and says closure under the sample does not carry to every name there. Task 4.2's bullet
+   follows.
+2. "The placeholder pass misses a wrapped full reference whose label was never defined" — a fix taking placeholder
+   labels from `][label]` text in the output was applied, then reversed (round one, finding 1). Placeholders are
+   appended only for labels the package source defines and the output does not; spec § 5.3 says nothing about other
+   labels.
+3. "A failed package-directory read has no defined outcome before update plans removals" — fix: the runtime walk stops
+   the command, naming the path, on a directory it cannot list or an entry it cannot examine (spec § 2.3; Task 1.3.c
+   bullet and test); spec § 9 gives the remedy; the spec's Testing and Task 2.4.b require an `arc update` test over each
+   failure that refuses, leaves the installed files and the manifest unchanged, and completes once access is restored.
+4. "Uniquely claimed sources can still require incompatible install paths" — rejected; no change.
+5. "A commit-gate assertion still requires an inventory row Task 3.4 deletes" — fix: the File Inventory count and row
+   assertions retire together (spec § 6.3; Task 2.4.d).
+6. "Join can consume claimed skill names without enforcing the package ambiguity refusal" — rejected; no change.
+7. "The existing text reader cannot prove that a raised file's bytes match its recorded hash" — rejected; no change.
+8. "A missing pristine-store entry does not by itself produce a baseline refusal" — fix: spec § 8.2 says a held
+   Configurable file goes through the existing Configurable path unchanged, with the same outcomes as a Configurable
+   file no claim raised, a `manifest.baseline-missing` refusal among them; Task 5.3's refusal test has the copy, the
+   last installed render, and the new render all different, with no pristine store (spec § 8.2, Testing; Task 5.3).
+9. "A hashless Configurable entry can become eligible for takeover without migration" — fix: spec § 8.2's last sentence
+   says a Scaffolded entry written without a hash is carried forward unchanged and taken over only through a migration,
+   while a held Configurable merge that does not conflict records a hash, after which the takeover rule applies (spec
+   § 8.2, Testing; Task 5.2 test).
+10. "A verified raw copy is not always the current side of the Configurable merge" — rejected; no change.
+
+Fix check, round one:
+1. "Literal Markdown can create a false undefined-reference diagnostic" — the fix for pass one's finding 2 was reversed.
+2. "The new undefined-reference case is missing from both completion checklists" — no change after that reversal.
+3. "The runtime-read fixture stops short of the update boundary it protects" — fix: the § 9 remedy and the `arc update`
+   refusal test in pass one's finding 3. The part about a package file whose contents fail to read while the update
+   applies — rejected; no change.
+
+Fix check, round two:
+1. "Rendering can activate a wrapped reference whose label the source never defines" — the § 5.3 sentence it concerns
+   is removed (round three).
+2. "The entry examination failure stops at the listing unit test" — fix: the `arc update` test covers an entry the walk
+   cannot examine as well as a directory it cannot list.
+
+Fix check, round three:
+1. "The shipped hook can flag an undefined wrapped reference" — fix: the spec § 5.3 Undefined references bullet ends at
+   "which the parser shows as text once their definition is gone."
+
+Re-attack these repairs after reading the complete current artifacts and the rubric, and check the entire task list and
+spec for new failures; do not limit the review to the areas these findings name.
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings:
+if the artifact holds up, say that plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the
+artifact is correct, complete, or cleared. Include it only where the absence of a finding
+is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result.
+Do not decide loop state, continuation, or authorization.
+
+Return exactly this report shape:
+
+```yaml
+findings:
+  - title:      # one line
+    severity:   # critical | major | minor
+    locus:      # the specific passage, file, symbol, or diff region at issue
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently
+    fails:      # supplied rubric item it fails, in the review's terms; none with its reason
+
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+
+verdict:        # one line keyed to the gate question, naming the scope and the runner
+                # (author | separation-failure | independent) per source-grounding's runner rule,
+                # and any session files you loaded yourself
+```
+
+For each finding, include source-grounded evidence. The primary will verify every
+finding against source before acting on it.
