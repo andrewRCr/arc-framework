@@ -3535,6 +3535,26 @@
 - _Captured during:_ `cutover-flip` (Owner, 2026-11-27 1:47 pm CT); routed by `project-manager.ARC` from
   `~/dev/agents/arc-framework/runs/cutover-flip/captures-for-pm.md` entry 42.
 
+### `[ ]` **Let `arc sync` publish state when the code remote fails, with the state leg's five minors**
+- _Shapes:_ `keep sync's fetch-before-state order or let the state leg publish past a failed code fetch (the review`
+- _Created:_ `2026-12-02`
+- _Id:_ `37ea7dae`
+
+- _Observation:_ F1 `2.3/sync-code-fetch-gates-state` (`src/handlers/sync.ts:460`, major): a code-remote outage
+  prevents publication to a healthy state remote, since sync fetches code before the state leg. Five minors share
+  the state leg: F72 (`join-store-cancellation.test.ts`: the answered retry cases use roles the real command
+  rejects), F73 (the recovery command for an interrupted rebase fails), F74 (switching branches during the state leg
+  can advance the new branch), F75 (`sync-state-leg.ts:46`: a failed fetch can write receiver-controlled terminal
+  commands to stderr), F76 (`sync-state-leg.ts:68`: a store move first observed during push loses its recovery
+  notice).
+
+  asked which). Related: § Errand `4c846bf6` (publish state when the code worktree's inspection fetch fails); take
+  it together if the order changes.
+
+- _Captured during:_ `cutover-flip`'s formal review (standard lane, pass 1, at `fd089311b1`; the Owner's
+  dispositions 2026-11-27 4:57 pm CT); rows in `~/dev/agents/arc-framework/runs/cutover-flip/review-residue.md`;
+  routed by `project-manager.ARC` from `~/dev/agents/arc-framework/runs/cutover-flip/captures-for-pm.md` entry 46.
+
 ## Work Unit
 
 ### `[ ]` **Start the right-sizing design from what verification through integration must keep**
