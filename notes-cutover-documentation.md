@@ -1466,12 +1466,13 @@ both decided.
   ended, a sync with its confirmation, read-back, and conflict check, then the status run; a second skip, or any other
   diagnostic, stops for the Owner. Another identity's Errands, which no command lists with their owners, stay a residual
   accepted with the dispositions, in a repository with one identity. So does a record file altered outside ARC in a way
-  no command reports, such as a directory at its path, which no restoration replaces and no check above names (A22). Then search `.arc/backlog/` and `.arc/active/` for the check-doc's removed and moved section names
-  and principle numbers, as task 5.4.b did: a citation not among the saves takes the same rule as a further save, an
-  archived record keeping its citation as written (A8), and one whose rule is unclear stops for the Owner. Once the push
-  confirms, the records read back clean, and the search finds nothing outstanding, one more save removes the cohort
-  line, and `arc sync` publishes that removal, confirmed, read back, and checked for conflicts the same way. The capture
-  stays until the remote holds the saves.
+  no command reports, such as a directory at its path, which no restoration replaces and no check above names (A22).
+  Then search `.arc/backlog/` and `.arc/active/` for the check-doc's removed and moved section names and principle
+  numbers, as task 5.4.b did: a citation not among the saves takes the same rule as a further save, an archived record
+  keeping its citation as written (A8), and one whose rule is unclear stops for the Owner. Once the push confirms, the
+  records read back clean, and the search finds nothing outstanding, one more save removes the cohort line, and
+  `arc sync` publishes that removal, confirmed, read back, and checked for conflicts the same way. The capture stays
+  until the remote holds the saves.
 - **Conditions:** a save whose condition fails is not made, and the session stops for the Owner. An item § 5 names
   that its unit's plan has not taken comes back to the Owner, and so does the append-only transfer while
   `history-policy`'s draft still assigns the change elsewhere or that unit has moved past its draft; the row stays as
