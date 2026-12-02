@@ -417,6 +417,10 @@ _Design decisions:_ The rules every rewrite follows are in `notes-cutover-docume
         - In both copies, work-organization § Entry path and the planning-module strategy keep an entry edited after the
           start reads it.
 
+- _Outcome:_ The Goal's "only" holds for the full-protection move: a partial start never moves the entry, which stays
+  in its inbox until close (`prepareErrandAdoption`). Both passages state the exception inside their full-protection
+  sentence or paragraph.
+
 ## **Phase 4:** The ADR records
 
 _Purpose:_ Give every row of the specification's table, and every row the closing read added, its record, then accept
@@ -605,6 +609,10 @@ table settles which record replaces which clause; the notes' § Closing read add
         - ADR-021's amendment, ADR-042's third decision, and the notes' record of an inbox start keep an entry edited
           after the start reads it.
 
+- _Outcome:_ The Goal's "only" holds for the full-protection move: a partial start never moves the entry, which stays
+  in its inbox until close (`prepareErrandAdoption`). Each record states the exception inside its full-protection
+  passage.
+
 ## **Phase 5:** The project's own strategies, the citations, and the saves at landing
 
 _Purpose:_ Cut the storage check-doc to what still points forward, re-point what cited the rest, prepare the saves the
@@ -771,6 +779,17 @@ text points at exists, and both totals match the recipe.
     - `[x]` **5.R6.a The landing search**
         - A third condition requires that the error output of the status run names no projection skipped or refused for
           this checkout; a skip is retried once its lock's holder has ended, and a second skip stops for the Owner.
+        - _Amended in:_ 5.R7 (A19)
+
+### `[ ]` **5.R7 The landing search the fourth fix check found — § 7, § 8**
+
+- _Goal:_ The landing search requires that the status run before it carries no projection diagnostic for this
+  checkout or a path in it (A19).
+
+    - `[ ]` **5.R7.a The landing search**
+        - The third condition requires that the status run's error output carry no projection diagnostic for this
+          checkout or a path in it; a run skipped for a held lock is retried once its holder has ended, and a second
+          skip or any other diagnostic stops for the Owner.
 
 ### `[x]` **5.5 The inventory, the rows, and the citations exhausted** — validate exit criterion at segment scope
 
@@ -794,6 +813,7 @@ text points at exists, and both totals match the recipe.
     - _Amended in:_ 5.R6 (A17)
     - _Amended in:_ 3.R7 (A18)
     - _Amended in:_ 4.R6 (A18)
+    - _Amended in:_ 5.R7 (A19)
 
 - _Outcome:_ Both parts of the inventory, run by three readers at `7bbf48f627`, left nine findings that held, corrected
   in task 3.R (A1) and re-checked at `8ad206cecf`, and eleven explained by the recorded reasons. All 56 ADR rows hold
