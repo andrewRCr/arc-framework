@@ -3364,6 +3364,24 @@
 
 - _Captured during:_ the decomposition-corrections Errand's third local fix check (finding local-4-F1, deferred).
 
+### `[ ]` **Track each decomposition cut's use of a shared in-flight pin**
+- _Created:_ `2026-12-02`
+- _Id:_ `4f431bed`
+
+- _Observation:_ A cut that needs a started home outside its checkout's view adds `arc.inflightPin <slug>` and later
+  removes the entry it added. Two or more overlapping cuts that pin the same destination can each add an entry; the
+  single `git config --local --unset` then refuses on the duplicates, so the entries stay until removed by hand, and
+  collapsing them to one can strip a pin another cut still needs. A leftover pin keeps the destination selected and
+  later shows as a status diagnostic.
+
+- _Approach:_ Give each cut's pin its own ownership (for example, a per-cut key or a pin record the cut's own
+  landing and discard release) so removal takes only that cut's use and keeps pins set before any cut.
+
+- _Files:_ `arc/system/workflows/arc/work-unit-lifecycle/decompose-work-unit.md` (step 2's pin paragraph),
+  `src/lib/store/projection/selection.ts`.
+
+- _Captured during:_ the decomposition-corrections Errand's third local fix check (finding local-4-F2).
+
 ## Work Unit
 
 ### `[ ]` **Start the right-sizing design from what verification through integration must keep**
