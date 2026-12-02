@@ -31,9 +31,8 @@ otherwise touch (§ Cross-cutting Considerations, Dependencies).
 
 1. Every visible term in scope reads as decided. That covers CLI help and output, shipped file and folder names,
    shipped prose in both copies, and the root `README.md`. Names that are stored or machine-read are the exception.
-2. The inboxes are laid under the convention's names, and every existing checkout re-lays itself on its first
-   projecting command after it updates, with no manual move. A file or link already at a new path takes the
-   projection's ordinary handling instead (§ 6).
+2. The inboxes are laid under the convention's names, and every existing checkout with nothing else at the new paths
+   re-lays itself on its first projecting command after it updates, with no manual move (§ 6).
 3. The convention is codified where file naming is taught, and the vocabulary decision is recorded in ADRs.
 4. Behavior is unchanged. The full test suite passes, and no stored data is migrated.
 5. Completeness is shown. A leftover-term check over every surface class returns nothing outside a reviewed
@@ -385,9 +384,9 @@ added field changes none of them.
 
 **What the first command does to each inbox:**
 
-- **An existing inbox record** is laid at its new path and its old file retired.
+- **An existing inbox record** is laid at its new path and its old file retired, when nothing else is at that path.
 - **An absent project inbox** stays absent. A project inbox is still created by its first route, as now, or by
-  adopting a regular file someone puts at its new path (below).
+  adopting a regular file someone puts at its new path (`inspectProjectionAdoption` in `adoption-verdict.ts`).
 - **An old file with unsaved edits** is held at its old path, never overwritten or removed. Each command's write-back,
   which runs before reprojection (`writeBackProjectionFiles`), and the removal guard (`guardReplacement` in
   `lib/store/projection/replace-guard.ts`) both try to take the edit in through write-back's preparation
@@ -396,14 +395,8 @@ added field changes none of them.
   later commands retry it (`removeObsoleteProjectionPaths` in `refresh-removals.ts`; `refresh-plan.ts` keeps pending
   entries). The new layout is still acknowledged once its arrivals are installed: `reprojectProjectionRoot` does not
   let a held file it did not move hold the setting.
-- **A file or link already at a new path** takes the projection's ordinary handling, as at any laid path:
-    - a link blocks the arrival until it is removed, and a later command retries it;
-    - a regular file with no index entry is adopted (`checkFileAtPath` in `engine-files.ts`, `adoptProjectionFile` in
-      `adoption.ts`, `inspectProjectionAdoption`): it is attached to the existing record, or creates the project inbox
-      record when the store holds none;
-    - a file the index already records there is that record's own file and takes ordinary write-back. One example is an
-      edited file an older build held at the new path when the checkout went back to that build
-      (`removeObsoleteProjectionPaths`).
+- **Anything else already at a new path**, whether a file, a link, a directory or an index entry another build left,
+  keeps the projection's existing handling for an occupied laid path, which this change does not alter.
 
 **The held file's refusal names its recovery.** Today that address mismatch shares one refusal with other malformed
 requests in `checkProjectionAdmission` (`admission-check.ts`), and its remedy, "Restore the projected path…", cannot be
@@ -415,17 +408,14 @@ So the sweep checks the address first. Write-back preparation captures the file'
 retired path with its own condition and remedy. Store admission keeps its check, with the same condition and remedy.
 
 The remedy: the path is no longer laid for that record, so copy the edit into the record's current file, which the
-remedy names, and save it there. Delete the old file only once the edit is shown to have landed. `arc save` exits 0
-even while an edit stays pending or refused (`projectionSaveResult` in `lib/store/projection/save.ts`). `arc status`
-lists only files with outstanding state (`snapshot` in `lib/store/projection/status.ts`), so it reads the same for a
-file never written and for one holding a conflict already drawn into it. The edit has landed when all three hold:
-
-- `arc status --json`, which takes in pending edits before it reports (`startProjection` in
-  `lib/store/projection/engine.ts`), shows a ready projection with no `files` or `copies` entry for the current file;
-- that file exists and shows the edit;
-- it holds no ARC conflict block.
-
-The next command then completes the pending removal, since the guard treats an absent file as settled (`checkChange` in
+remedy names, save, and then delete the old file. Deleting it loses nothing once the edit is in the current file. The
+projection takes an edit in or holds its file, never overwriting or removing it (`recheck` in
+`lib/store/projection/replace-guard.ts`), and a command whose projection is skipped leaves unsent edits in their files
+(`recordProjectionLockSkip` in `engine.ts`). An edit that does not land stays in the current file, and the projection
+reports why, with a remedy: `arc status` lists a refused or pending file, and each command reports a skipped projection
+or a link at the path. The recovery therefore promises no loss, not proof that the store holds the edit, which no
+command shows while the file is laid (`presentStoreArtifact` in `lib/view-artifact.ts` renders the laid file). The next
+command then completes the pending removal, since the guard treats an absent file as settled (`checkChange` in
 `change-detection.ts` reports `absent`). This meets `DEV-RULES.PROJECT`'s recovery-complete refusals without a
 migration reader, and serves any later layout change.
 
@@ -700,9 +690,10 @@ runs the landing step from the primary checkout once it is on the merged base. N
 kept in this unit's notes beside the check:
 
 1. `arc sync`, so the store holds what the designated remote holds.
-2. Write the project inbox's H1 and this identity's personal-inbox pointer (§ 7), and save. Confirm both writes as
-   § 6's recovery does before going on: `arc status --json` shows a ready projection with no `files` or `copies` entry
-   for either inbox file, and each file exists, shows its new line and holds no ARC conflict block.
+2. Write the project inbox's H1 and this identity's personal-inbox pointer (§ 7), and save. Before going on, read both
+   records back from the store (`Store.read` in `lib/store/contract.ts`) and confirm that each holds its new line,
+   since `arc save` exits 0 even while an edit stays pending or refused (`projectionSaveResult` in
+   `lib/store/projection/save.ts`).
 3. Read the records to scan from the store's own listing (`Store.list` in `lib/store/contract.ts`), not from the
    checkout's laid files, whose view can leave active records out (`view-selection.ts`). They are:
     - every owner-written work-item kind in open work, that is, not completed: metas, drafts, specs, notes, task lists,
@@ -878,9 +869,9 @@ There is no stored-data migration. Rollout:
     - the landing step writes the two inbox lines and produces the landing inventory, which the landing notice carries
       to the records' owners (§ 10);
     - each checkout's owner saves before updating.
-- **After updating:** each checkout re-lays its inbox records on its first projecting command, unless a file or link is
-  already at a new path (§ 6). Each owner updates current references in its stored records when it next works them,
-  executable task-list pointers before that unit's verification (§ 8).
+- **After updating:** each checkout with nothing else at the new paths re-lays its inbox records on its first projecting
+  command (§ 6). Each owner updates current references in its stored records when it next works them, executable
+  task-list pointers before that unit's verification (§ 8).
 - **Other installations:** they follow § 8 by hand. Today only this repository's checkouts are on the store.
   CineXplorer moves onto it by hand, installing ARC fresh and carrying its state across, as the tracked-state removal
   specifies; a move after this landing carries its inbox content to the new names.
