@@ -577,11 +577,11 @@ arc save
 ```
 
 If `arc save` refuses, apply its reported remedy and continue once the edits are saved. After a successful save, inspect
-`arc status --json`. Require a ready projection with no `files` or `copies` entries for the task list or any companion
-notes edited here and no unresolved ARC conflict blocks in those files. Report outstanding conditions, finish pending
-edits, and apply any reported remedies. Recover the intended edits from each aside copy before removing it. Resolve
-conflict blocks in place and remove their markers and any resolve-by-hand line. Then repeat `arc check increment`, the
-save, and the status check.
+`arc status --json`. Require a ready projection with no `files` or `copies` entries for the task list, the spec when a
+finding was propagated to it, or any companion notes edited here and no unresolved ARC conflict blocks in those files.
+Report outstanding conditions, finish pending edits, and apply any reported remedies. Recover the intended edits from
+each aside copy before removing it. Resolve conflict blocks in place and remove their markers and any resolve-by-hand
+line. Then repeat `arc check increment`, the save, and the status check.
 
 **Update the meta.** For a pre-start stub, persist the resolved Class with `arc set-class <Class> {name}` and stop.
 For a started work unit in `Planning`, verify that `arc locus` shows this checkout holds `{name}`. Then run

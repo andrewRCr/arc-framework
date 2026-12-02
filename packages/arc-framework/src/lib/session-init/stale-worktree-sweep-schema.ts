@@ -86,11 +86,14 @@ const RenameMoveReplaySchema = z.strictObject({
   ]),
   text: z.string().trim().min(1),
 });
-const RenameMoveResidueSchema = z.strictObject({
+const renameMoveFacts = {
   oldSlug: z.string(), newSlug: z.string(), branch: z.string().nullable(), head: z.string(), from: z.string(), to: z.string(),
-  remedy: RenameMoveCommandSchema,
-  actions: z.tuple([RenameMoveCommandSchema, RenameMoveReplaySchema]),
-});
+};
+/** The Git move then the settlement, or only the settlement once the checkout already moved; never a mix of the two. */
+const RenameMoveResidueSchema = z.union([
+  z.strictObject({ ...renameMoveFacts, remedy: RenameMoveCommandSchema, actions: z.tuple([RenameMoveCommandSchema, RenameMoveReplaySchema]) }),
+  z.strictObject({ ...renameMoveFacts, remedy: RenameMoveReplaySchema, actions: z.tuple([RenameMoveReplaySchema]) }),
+]);
 
 /** Complete cleanup advisory with exact-evidence authorization constraints. */
 export const StaleWorktreeSweepResultSchema = withRemoteEvidence({

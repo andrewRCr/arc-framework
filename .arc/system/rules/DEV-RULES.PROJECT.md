@@ -178,6 +178,12 @@ name an actionable remedy, and keep the normal success path reachable after repa
 verification must cover both the refusal and successful continuation after the condition is repaired. Do not add
 guard-only dead ends.
 
+**Execution relaxation** (project-wide; the Owner, 2026-12-01): the implementation work of a work unit's or Errand's
+task list — code, tests, and the documentation that lands with them — may be built by a delegated agent of another
+model. Planning artifacts (drafts, specs, task lists) and every judgment step stay with the primary. Ends at the
+prerelease, when the Owner re-reads it, or sooner if the Owner revokes it. [DEV-RULES.ARC][dev-rules-arc] § Sub-agent
+scope says what the primary still does under it.
+
 **TypeScript standards:**
 
 - Strict mode with `noUncheckedIndexedAccess` — no `any` types except at validated system boundaries

@@ -410,6 +410,120 @@ describe("decompose workflow contract", () => {
     expect(tail).toMatch(softWrappedProse("the record's next hand edit refuses while it stays"));
   });
 
+  it("states the ownership condition where destinations are chosen", () => {
+    const map = section("## 2. Complete the operator-owned map", "## 3. Write the additive batch");
+    expect(map).toMatch(softWrappedPattern(/started\s+home[^.]*needs\s+a\s+home\s+you\s+own/u));
+    expect(map).toMatch(softWrappedPattern(/another\s+owner's\s+started\s+home[^.]*inbound\s+entry[^.]*another\s+destination/u));
+    expect(map).toMatch(softWrappedPattern(/open\s+stub\s+takes\s+allocations\s+whoever\s+owns\s+it/u));
+  });
+
+  it("pins an unprojected existing home before the additive batch", () => {
+    const map = section("## 2. Complete the operator-owned map", "## 3. Write the additive batch");
+    expect(map).toMatch(softWrappedPattern(/before\s+the\s+additive\s+batch[^.]*projects\s+every\s+existing\s+home/iu));
+    expect(map).toContain("`git config --local --add arc.inflightPin <slug>`");
+    expect(map).toMatch(softWrappedPattern(/checkout\s+with\s+no\s+claim/u));
+    expect(map).toMatch(softWrappedPattern(/withheld,\s+or\s+that\s+carries\s+conflict\s+markers,\s+is\s+left\s+out\s+too/u));
+    expect(map).toMatch(softWrappedPattern(/stub\s+origin's\s+cut\s+can\s+run\s+from\s+a\s+checkout\s+that\s+does/u));
+    expect(map).toMatch(softWrappedPattern(/started\s+origin's\s+cut\s+runs\s+only\s+in\s+its\s+own\s+checkout[^.]*report\s+the\s+absent\s+home/u));
+    expect(map).toMatch(softWrappedPattern(/unless\s+`git config --local --get-all arc.inflightPin`\s+already\s+lists\s+it/iu));
+    expect(map).toMatch(softWrappedPattern(/leave\s+every\s+pin\s+in\s+place\s+when\s+the\s+cut\s+ends[^.]*another\s+cut\s+may\s+use\s+the\s+same\s+entry/iu));
+    expect(map).toContain("`git config --local --unset-all arc.inflightPin '^<slug>$'`");
+    expect(map).not.toMatch(/remove\s+only\s+that\s+pin|--replace-all/u);
+  });
+
+  it("compares reviewed destination specifications before the first distribution approval", () => {
+    const beforeStop = section("## 5. Preview and approve the distribution", "`workflow-interlock`: Stop after the preview");
+    expect(beforeStop).toMatch(softWrappedPattern(
+      /before\s+the\s+stop[^.]*compare[^.]*destination\s+specifications[^.]*reviewed\s+in\s+step\s+4/iu));
+    expect(beforeStop).toMatch(softWrappedPattern(/review\s+leads\s+to\s+edits[^.]*preview\s+again/u));
+    expect(beforeStop).toMatch(softWrappedPattern(
+      /every\s+changed\s+destination\s+through\s+step\s+4's\s+check[^.]*even\s+when\s+review\s+leaves\s+it\s+as\s+written/u));
+  });
+
+  it("surfaces each dropped source unit with its reason at the distribution stop", () => {
+    const stop = section("`workflow-interlock`: Stop after the preview", "This is the sole semantic distribution approval");
+    expect(stop).toMatch(softWrappedProse("list every source unit the cut drops"));
+    expect(stop).toMatch(softWrappedProse("with its recorded `reason`"));
+    expect(stop).toMatch(softWrappedProse("from the preview's `drops`, naming each by its `sourceLocator`"));
+    const reconcile = section("### Reconcile the landed cut", "## 7. Confirm lifecycle readiness");
+    expect(reconcile).toMatch(softWrappedProse("approved transfer and drop set surfaced at the distribution stop"));
+  });
+
+  it("shows each dropped source unit and its reason in the terminal preview", async () => {
+    const h = await createDecomposeTerminalFixture({ withHome: true });
+    h.ctx.executor.locusPorts = { ...createDefaultLocusPorts(), findHoldingCheckout: async () => ({ kind: "none" as const }) };
+    const home = lifecycleSuccess(await readWorkUnit(h.store, "home"));
+    const draft = lifecycleSuccess(await h.store.read({ reference: recordReferences["work-item/draft"](home.reference.owner) }));
+    await h.handEdit(draft, `${draft.content}\n## Scope\n\nOwned work.\n`);
+    const preview = async () => {
+      const result = await runStoreDecomposeFinish(h.ctx, "origin");
+      if (result.status === "refused") throw new Error(JSON.stringify(result));
+      return result.result;
+    };
+    expect(await preview()).toMatchObject({ kind: "preview", drops: [] });
+    const revised = structuredClone(h.map);
+    revised.authoring.shape = "symmetric";
+    revised.authoring.destinations = revised.authoring.destinations.filter(destination => destination.destinationId !== "z-home");
+    const allocation = revised.authoring.sourceAllocations[0];
+    if (allocation === undefined) throw new Error("Expected a source allocation.");
+    allocation.disposition = { kind: "drop", reason: "The home already covers it." };
+    await applyRevision(h.ctx, revised);
+    const unit = revised.machine.sourceUnits.find(candidate => candidate.sourceId === allocation.sourceId);
+    expect(await preview()).toMatchObject({ kind: "preview",
+      drops: [{ sourceId: allocation.sourceId, sourceLocator: unit?.sourceLocator, reason: "The home already covers it." }] });
+    expect(unit).toBeDefined();
+  });
+
+  it("shows an extraction's dropped source unit and its reason in the terminal preview", async () => {
+    let droppedId: string | undefined;
+    const h = await createDecomposeTerminalFixture({ started: true, extraction: true, authorMap: map => {
+      const allocation = map.authoring.sourceAllocations.at(-1);
+      if (allocation === undefined || map.authoring.sourceAllocations.length < 2) throw new Error("Expected two source allocations.");
+      allocation.disposition = { kind: "drop", reason: "Covered by the surviving origin." };
+      droppedId = allocation.sourceId;
+    } });
+    const result = await runStoreDecomposeFinish(h.ctx, "origin");
+    if (result.status === "refused") throw new Error(JSON.stringify(result));
+    const unit = h.map.machine.sourceUnits.find(candidate => candidate.sourceId === droppedId);
+    expect(unit).toBeDefined();
+    expect(result.result).toMatchObject({ kind: "preview",
+      drops: [{ sourceId: droppedId, sourceLocator: unit?.sourceLocator, reason: "Covered by the surviving origin." }] });
+  });
+
+  it("leaves a landed retirement's unfinished cleanup to session start", () => {
+    const beforeApproval = section(`${PREVIEW}\n`, "`workflow-interlock`");
+    const landed = beforeApproval.match(/- \*\*`landed`\*\*[\s\S]*?(?=\n- )/u)?.[0];
+    expect(landed).toMatch(softWrappedPattern(/retirement[^.]*checkout[^.]*work\s+branch,\s+so\s+do\s+not\s+repeat\s+that\s+cleanup/u));
+    expect(landed).toMatch(softWrappedPattern(
+      /Session\s+start\s+lists\s+a\s+checkout\s+still\s+holding\s+the\s+retired\s+origin,\s+or\s+a\s+stamped\s+husk,\s+with\s+its\s+exact\s+cleanup/u));
+    expect(landed).toMatch(softWrappedPattern(/every\s+later\s+step\s+from\s+a\s+surviving\s+checkout[^.]*live\s+projection/u));
+    expect(landed).not.toMatch(/arc teardown|--husk/u);
+    const replayed = section("- **`landed`** reports a cut that had already landed", "### Reconcile the landed cut");
+    expect(replayed).toMatch(softWrappedPattern(/retirement\s+of\s+a\s+started\s+origin[^.]*leave\s+any\s+unfinished\s+cleanup\s+to\s+session\s+start/u));
+    expect(replayed).not.toContain("arc teardown");
+  });
+
+  it("continues from a surviving checkout after retirement removes the session's checkout", () => {
+    const applied = section("- **`applied`**", "- **`landed`** reports a cut that had already landed");
+    expect(applied).toMatch(softWrappedPattern(/removed\s+the\s+checkout\s+this\s+session\s+ran\s+in[^.]*surviving\s+checkout/u));
+    expect(applied).toMatch(softWrappedPattern(
+      /before\s+running\s+its\s+`argv`[^.]*without\s+its\s+projection[^.]*live\s+projection[^.]*run\s+the\s+continuation\s+and\s+every\s+later\s+step/iu));
+  });
+
+  it("reports every applied revision's dependency settlements at discard", () => {
+    const preview = section("- **Discard.**", "- **Revision.**");
+    const completion = section("After a discard,", "## 6. Apply the terminal batch");
+    for (const report of [preview, completion]) {
+      expect(report).toMatch(softWrappedPattern(/dependency\s+settlements[^.]*`records`[^.]*revision/u));
+    }
+    expect(preview).toMatch(softWrappedPattern(/each\s+revision\s+this\s+session\s+applied/u));
+    expect(preview).toMatch(softWrappedPattern(
+      /revision\s+applied\s+from\s+another\s+session[^.]*check\s+the\s+`Depends On`[^.]*surface\s+any\s+edge\s+that\s+survives\s+the\s+discard/u));
+    expect(completion).toMatch(softWrappedProse("the `Depends On` check above"));
+    const revision = section("- **Revision.**", "`workflow-interlock`: Stop after a discard or revision preview");
+    expect(revision).toMatch(softWrappedPattern(/keep\s+each\s+applied\s+revision's\s+writes/iu));
+  });
+
   it("keeps package source and the self-hosted project projection byte-equal", () => {
     expect(projectWorkflow).toBe(workflow);
   });

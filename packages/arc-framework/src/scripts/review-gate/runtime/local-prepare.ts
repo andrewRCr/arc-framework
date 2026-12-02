@@ -82,6 +82,7 @@ import {
 import {
   localAttemptCoverageAdmission,
   selectPendingLocalReplayAttempt,
+  coverageBindingAttempts,
   sharedLogicalPassCoverageMatches,
 } from "../policy/local-review-coverage-selection.js";
 import { cleanupExpired, retryLaneOwnerConflicts } from "./local-prepare-retry.js";
@@ -268,11 +269,12 @@ type PendingLocalReplayInput = StablePendingReplayContext & {
 
 function requireSharedLogicalPassCoverage(
   attempts: readonly LocalLaneAttempt[],
+  headSha: string,
   logicalPass: number | undefined,
   coverageAdmission: LocalReviewCoverageAdmission,
 ): void {
   if (logicalPass !== undefined
-    && !sharedLogicalPassCoverageMatches(attempts, logicalPass, coverageAdmission)) {
+    && !sharedLogicalPassCoverageMatches(coverageBindingAttempts(attempts, headSha), logicalPass, coverageAdmission)) {
     throw new LocalPrepareCommandError("local review coverage differs from the shared logical pass");
   }
 }
@@ -291,7 +293,7 @@ async function selectLocalReplayAttempt(input: PendingLocalReplayInput) {
   const attempt = pending.attempt ?? completed[0];
   if (attempt === undefined) return null;
   const coverageAdmission = replayAttemptCoverage(input, attempt);
-  requireSharedLogicalPassCoverage(owner?.attempts ?? [], attempt.logicalPass, coverageAdmission);
+  requireSharedLogicalPassCoverage(owner?.attempts ?? [], input.target.headSha, attempt.logicalPass, coverageAdmission);
   return { attempt, coverageAdmission };
 }
 
@@ -780,7 +782,7 @@ async function settleLocalPreparation(input: LocalAdmissionSettlementInput) {
     const coverageAdmission = policyAdmission.coverageAdmission;
     const selectedInput = { ...input, coverageAdmission, incrementalBasis: policyAdmission.incrementalBasis };
     const logicalPass = policyAdmission.pass;
-    requireSharedLogicalPassCoverage(owner?.attempts ?? [], logicalPass, coverageAdmission);
+    requireSharedLogicalPassCoverage(owner?.attempts ?? [], target.headSha, logicalPass, coverageAdmission);
     if (retryingLocalAttempt !== undefined
       && logicalPass !== retryingLocalAttempt.logicalPass) {
       throw new LocalPrepareCommandError("local review retry changed its admitted logical pass");
