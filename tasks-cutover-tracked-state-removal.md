@@ -167,18 +167,9 @@ reaches and every reference to it.
   `runUserOpen` and `runUserClose` stay for the dormant arms that reach them.
 
     - `[ ]` **3.2.a `arc resume --here`**
-        - The option (`cli.ts`), whose help carries the `arc materialize --here` redirection; the `here` field and its
-          option mapping (`ResumeCommandInputSchema`, `handlers/lifecycle.ts`), with `ResumeOptions.here`,
-          `handleResume`'s in-place branch, which only the field reached, and its doc comment's "`--here` re-attaches in
-          the current checkout"; and the store arm's refusal toward `arc materialize --here`, with the `here` parameter
-          of `runResumePaused` (`lib/work-unit/verbs/pause-handover.ts`) and `handleStoreResume`
-          (`handlers/lifecycle-collaboration.ts`).
-        - `runResume`'s in-place arm stays, with its library tests, since the dormant `arc start --here` reaches it
-          (`resume`, `handlers/start.ts`); those tests' titles that read as CLI coverage name `inPlace: true`
-          instead (`integration/park-resume-roundtrip.test.ts`).
-        - Tests: the `--here` assertion in `unit/work-unit/verbs/pause-handover.test.ts`'s "resume clears only the
-          section, repairs malformed structure, and refuses --here", which keeps its other assertions, and "dispatches
-          an in-place runResume under `--here`" in `unit/handlers/lifecycle-verbs.test.ts`.
+        - The option, the `here` field and mapping, `ResumeOptions`, `handleResume`'s in-place branch, and the store
+          arm's refusal with `runResumePaused`'s and `handleStoreResume`'s `here` parameter are gone; `runResume`'s
+          in-place arm stays with its library tests, whose titles now name `inPlace: true`. Commit `875a54f4dc`.
 
     - `[ ]` **3.2.b `arc user open` and `arc user close`**
         - The registrations (`cli.ts`); `handleUserOpen` with `resolveResidualStaleSubdir`, `staleSubdirPromptSite`, and
