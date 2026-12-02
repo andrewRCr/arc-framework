@@ -10,7 +10,8 @@ import { brokenRule, observeRecord } from "../rule-support.js";
 import { metaFieldChanged, metaFieldVersions } from "./check-support.js";
 import type { BrokenRule, WriteCheckInput } from "../../write-check.js";
 
-/** Require the lifecycle inventory that authorized archive to be complete at write admission. */
+/** Require the lifecycle inventory that authorized archive to be complete at write admission, and the subject's slug to
+ * select one live generation still: a second one arriving by pull changes no record the prepared batch observed. */
 export async function checkMetaArchiveInventory(input: WriteCheckInput): Promise<readonly BrokenRule[]> {
   if (input.writer.kind !== "verb" || input.writer.verb !== "archive" || input.next === undefined
     || input.purpose === "sync-observation" || !input.writer.archiveInventory) return [];
@@ -20,7 +21,10 @@ export async function checkMetaArchiveInventory(input: WriteCheckInput): Promise
   if (listing.status === "refused") return fail(listing.refusal.condition);
   try { requireCompleteInventory({ capabilities: { stateOffBranch: true } }, listing.result); }
   catch (error) { return fail(error instanceof Error ? error.message : String(error)); }
-  return [];
+  const name = input.reference.owner.name, held = await input.before.lookup({ kind: "slug", slug: name });
+  return held.status === "refused" && held.refusal.code === "ambiguous-match" ? [brokenRule("meta.archive-inventory",
+    `The slug \`${name}\` now selects more than one live generation, so the prepared archive cannot tell which it names.`,
+    `${held.refusal.remedy.text} Then retry \`arc archive ${name}\`.`)] : [];
 }
 
 /** Check a changed in-flight state/workflow/design tuple.

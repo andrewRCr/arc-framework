@@ -1,6 +1,8 @@
 /** Lifecycle rules preserve stale fields while checking changes and active placement entry. */
 import { describe, expect, it } from "vitest";
-import { checkMetaStage, checkMetaPrepareTasks } from "../../../../../../src/lib/store/kinds/meta/lifecycle-rules.js";
+import { checkMetaArchiveInventory, checkMetaStage, checkMetaPrepareTasks } from "../../../../../../src/lib/store/kinds/meta/lifecycle-rules.js";
+import { parseMetaRecord } from "../../../../../../src/lib/active/meta-reader.js";
+import { ArchiveQuarterSchema, ArchiveSequenceSchema } from "../../../../../../src/lib/kernel/index.js";
 import type { ReadPlacement, WriteCheckInput } from "../../../../../../src/lib/store/index.js";
 import { META_RULE_CONTENT as content, META_RULE_UID as uid, metaRuleInput } from "../../../../../helpers/store/meta-rule-input.js";
 import { ruleRecord, ruleView } from "../../../../../helpers/store/rule-view.js";
@@ -123,5 +125,23 @@ describe("metadata task preparation", () => {
   });
   it("admits removal", async () => {
     expect(await checkMetaPrepareTasks(metaRuleInput(null))).toEqual([]);
+  });
+});
+
+describe("archive admission", () => {
+  const other = "00000000-0000-4000-8000-0000000000aa";
+  const generation = (owner: string, placement: ReadPlacement = active) => ruleRecord("work-item/meta", "example", owner, content, parseMetaRecord(content), placement);
+  function admission(...others: ReturnType<typeof generation>[]): WriteCheckInput {
+    const input = metaRuleInput(content, content, { kind: "verb", verb: "archive", archiveInventory: true });
+    input.before = ruleView([generation(uid), ...others]);
+    return input;
+  }
+  it("refuses once a second live generation holds the subject's slug", async () => {
+    expect(await checkMetaArchiveInventory(admission(generation(other)))).toMatchObject([{ rule: "meta.archive-inventory",
+      condition: expect.stringContaining("more than one live generation"), remedy: { text: expect.stringContaining("arc archive example") } }]);
+  });
+  it("admits while the slug selects the subject alone, beside a completed generation", async () => {
+    const completed: ReadPlacement = { kind: "completed", quarter: ArchiveQuarterSchema.parse("2026-q4"), sequence: ArchiveSequenceSchema.parse("01") };
+    expect(await checkMetaArchiveInventory(admission(generation(other, completed)))).toEqual([]);
   });
 });

@@ -11,10 +11,11 @@ import { makeMetaFixture } from "../helpers/meta-fixture.js";
 import { dryRun, runFenceCase, type FenceOutcome, type FenceWriter } from "../helpers/store/fence-harness.js";
 import * as fenceHarness from "../helpers/store/fence-harness.js";
 import { archiveWriter, editWriter, runFenceOverRepository } from "../helpers/store/fence-repository.js";
+import { plantRefPrimary } from "../helpers/store/ref-primary-plant.js";
 import { createKindRegistry } from "../../src/lib/store/registry.js";
 import { PRODUCTION_REGISTRATIONS } from "../../src/lib/store/kinds/registrations.js";
 import { ENTRY_CONFIGS } from "../../src/lib/store/kinds/entry-configs.js";
-import { recordReferences, OwnerIdentitySchema, RecordReferenceSchema, sameReference } from "../../src/lib/store/identity.js";
+import { recordReferences, OwnerIdentitySchema, RecordReferenceSchema, sameReference, type RecordReference } from "../../src/lib/store/identity.js";
 import { parseMetaRecord } from "../../src/lib/active/meta-reader.js";
 import { cohortDocumentParent } from "../../src/lib/store/kinds/cohort/check-support.js";
 import { ArchiveQuarterSchema, SlugSchema } from "../../src/lib/kernel/index.js";
@@ -363,7 +364,8 @@ it("rehearses a member joining the closing cohort and a change to the archive su
       subcohortJoined = cohorts.records.some(record => record.reference.owner.name !== "child"
         && record.placement === undefined && cohortDocumentParent(record.content) === "parent");
       const found = await target.lookup({ kind: "slug", slug });
-      resolutionChanged = found.status === "refused" ? ["not-found", "ambiguous-match"].includes(found.refusal.code)
+      // Renaming the subject is the change here that moves its slug; a second live generation refuses, as below.
+      resolutionChanged = found.status === "refused" ? found.refusal.code === "not-found"
         : found.result.reference.owner.name !== slug || !sameReference(found.result.reference, subject.reference);
     });
     if (joined) {
@@ -390,3 +392,21 @@ it("rehearses a member joining the closing cohort and a change to the archive su
   } finally { observer.mockRestore(); }
   expect(exercised).toEqual({ memberJoinedClosingCohort: true, subcohortJoinedParent: true, slugResolutionChanged: true });
 }, 120_000);
+
+it("refuses an archive whose slug gains a second live generation before admission, and archives once the clash is repaired", async () => {
+  const f = await createRefFixture(registry);
+  const subject = await seed(f, workUnit("subject"), makeMetaFixture("subject", { owner: "test-user" }));
+  const plan = { kind: "archive" as const, name: "subject", prUrl: "https://github.com/o/r/pull/1", clock: new Date("2026-10-14T12:00:00Z") };
+  let arrival: RecordReference | undefined;
+  // Another store minted the same slug; its generation arrives by pull and changes no record the batch observed.
+  const outcome = await runFenceCase(f.store, archiveWriter(plan, f.root), async () => {
+    arrival = await plantRefPrimary(f, { kind: "work-item/meta", uid: "abcdef02-2345-4678-9abc-def012345678", name: "subject",
+      content: makeMetaFixture("subject", { owner: "test-user" }) });
+  });
+  expect(outcome).toMatchObject({ kind: "refused", condition: expect.stringContaining("more than one live generation") });
+  expect(success(await f.store.read({ reference: subject.reference })).placement).toEqual({ kind: "active" });
+  if (arrival === undefined) throw new Error("The second generation never arrived");
+  await renameWorkUnit(f.store, success(await f.store.read({ reference: arrival })), "subject-arrival");
+  await archiveWriter(plan, f.root).run(f.store);
+  expect(success(await f.store.read({ reference: subject.reference })).placement).toMatchObject({ kind: "completed" });
+}, 60_000);
