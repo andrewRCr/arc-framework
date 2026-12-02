@@ -98,15 +98,21 @@ Each task that removes code changes, in the same commit, every test, helper, fix
 `packages/arc-framework/__tests__/` that reaches what it removes, and keeps their assertions on what survives. A file
 reaches a removed surface through an import, a mock, or a dynamic import; a typed literal of a removed field or option;
 a built-CLI run of a removed command or option; a trace, help, or output string only removed code produces; an exact
-inventory of modules, files, or commands; or a disk or ref state only removed code writes. The type checks catch the
-first two at a task's end. The changed-test and local E2E selections follow imports, and the integration tier runs on
-CI only at Task 5.5, so the rest are found by searching for what the task removes.
+inventory of modules, files, or commands; or a disk or ref state only removed code writes. The type checks catch an
+import, a dynamic import, and a typed literal at a task's end, but not a mock, which names its module by a string. The
+other checks reach less than a full run: `test:changed` runs the unit tests that import a changed file and never reaches
+the integration or E2E tiers; `test:e2e:local` takes only files under the E2E tree, so a source change selects no E2E
+test, a changed specification selects itself, and a changed helper or a deleted E2E file runs the whole tier; and the
+integration tier runs whole only when requested (`arc check run test:integration:content --range`, which Task 5.3 runs)
+and on CI from Task 5.5's dispatch. So the rest are found by searching for what the task removes.
 
-A task's search passes when every file it finds is named by that task or an earlier one; is named by the later task that
-removes the code it reaches, which stays until then; asserts the surface absent; or holds the term as data no removed
-code reads or produces: a foreign-ref fixture, a path a classifier sorts, or an argv the agenda schema checks. Task 1.1
-re-runs every search at activation and amends the files each task names; each task re-runs its own before its commit.
-The terms, as regular expressions over file contents:
+A task's search passes when every hit it finds, counted one by one rather than by file, is in a change that task or an
+earlier one names; is in a change the later task that removes the code it reaches names, and stays until then; asserts
+the surface absent; or holds the term as data no removed code reads or produces: a foreign-ref fixture, a path a
+classifier sorts, or an argv the agenda schema checks. A task that deletes a test file also searches outside
+`__tests__/` for that file's path, since a source list, such as a portability selector, can name it. Task 1.1 re-runs
+every search at activation and amends the files each task names; each task re-runs its own before its commit. The terms,
+as regular expressions over file contents:
 
 - **Task 2.1:** `partialPushMarker`, `compactionAdvisory`, `retiredSubdirs`, `recommendedCombinedPrompt`,
   `notes-compaction-advisory`, `partial-push-marker-surface`, `retired-subdir-detection`,
@@ -131,7 +137,7 @@ The terms, as regular expressions over file contents:
   `renderPairedNotesOutcome`, `partialPublishRecoveryLine`, `paired-push`, `push-recovery`, `notes-push-retry`,
   `push-fetch`, `branch-bounded-notes-export`, `reconcileNotesPush`, `runUser(Fetch|Pull|Push)`,
   `(record|clear)ErrandPartialPushMarker`, `partialPushErrand`, `marker-not-recorded`, `marker-clear-failed`,
-  `save-only`, `notes-prompt`, `notes-only`, `save\+push`, and `envelope\.notes`.
+  `save-only`, `notes-prompt`, `notes-only`, `save\+push`, `envelope\.notes`, and `SyncOutcome\[`.
 - **Task 4.2:** `handleSync\([^)]*yes`, `"sync"[^\n]*"(--yes|-y)"`, `SyncOptions`, and `notesPush` in an interlock
   state.
 - **Task 4.3:** `syncStateRef`, `sync-state-(ref|marker|merge|publish)`, `compaction-marker`,
