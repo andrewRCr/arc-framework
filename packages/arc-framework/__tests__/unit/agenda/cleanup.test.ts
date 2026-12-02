@@ -206,7 +206,7 @@ describe("agenda stale worktree cleanup", () => {
     if (render?.type !== "render") throw new Error("Expected manual cleanup guidance");
     expect(render.text).toContain(`git worktree unlock ${quotedPath}`);
     expect(render.text).toContain(`git worktree remove ${quotedPath}`);
-    expect(render.text).toMatch(/arc user save[\s\S]*primary checkout/u);
+    expect(render.text).toMatch(/arc user save[\s\S]*saves only the records projected there[\s\S]*status --ignored[\s\S]*primary checkout/u);
     expect(steps.every(step => step.type === "render")).toBe(true);
   });
 });
@@ -291,18 +291,24 @@ describe("agenda linked cleanup residues", () => {
 });
 
 describe("agenda cleanup guidance that names its own boundary", () => {
-  it("renders a marked checkout's release in its own checkout and keeps markerless removal guidance", async () => {
+  it("renders a marked checkout's commands as alternatives in its own checkout and keeps markerless removal guidance", async () => {
     const steps = orderOrientationSurfaces(compileCleanupOrientation(await sweepInput({ worktrees: [
+      { kind: "branched", branch: "feat/unbound", worktreePath: "/repo/unbound", decision: { action: "external" }, actions: [
+        { text: "arc materialize unbound --here", argv: ["arc", "materialize", "unbound", "--here"], checkout: "/repo/unbound" },
+        { text: "arc locus release", argv: ["arc", "locus", "release"], checkout: "/repo/unbound" }] },
       { kind: "branched", branch: "feat/anchored", worktreePath: "/repo/anchored", decision: { action: "external" },
-        actions: [{ text: "arc locus release", argv: ["arc", "locus", "release"], checkout: "/repo/anchored" }] },
+        teardown: { text: "arc teardown anchored", argv: ["arc", "teardown", "anchored"] } },
       { kind: "branched", branch: "other", worktreePath: "/repo/external", decision: { action: "external" } },
     ] })));
     const render = steps[0];
     if (render?.type !== "render") throw new Error("Expected stale worktree guidance");
-    const [anchored, external] = render.text.split("\n").slice(1);
-    expect(anchored).toContain("ARC-marked with no cleanup driver here; release it from its own checkout rather than removing it");
-    expect(anchored).toContain("`arc locus release` in `/repo/anchored`");
-    expect(anchored).not.toContain("remove manually");
+    const [unbound, anchored, external] = render.text.split("\n").slice(1);
+    expect(unbound).toContain("ARC-marked with no cleanup driver here; use one of its commands rather than removing it by hand");
+    expect(unbound).toContain("(`arc locus release` gives up the checkout and removes one ARC created)");
+    expect(unbound).toContain("`arc materialize unbound --here` in `/repo/unbound` or `arc locus release` in `/repo/unbound`");
+    expect(anchored).toContain("ARC-marked with no cleanup driver here; use one of its commands rather than removing it by hand; `arc teardown anchored`");
+    expect(anchored).not.toContain("arc locus release");
+    for (const line of [unbound, anchored]) expect(line).not.toContain("remove manually");
     expect(external).toContain("externally-managed (no ARC marker); remove manually if desired");
     expect(offers(steps)).toEqual([]);
   });
@@ -312,7 +318,7 @@ describe("agenda cleanup guidance that names its own boundary", () => {
     const steps = orderOrientationSurfaces(compileCleanupOrientation(await sweepInput({ worktrees: [report] }, linked, [], { storeBacked: true })));
     const render = steps[0];
     if (render?.type !== "render") throw new Error("Expected manual cleanup guidance");
-    expect(render.text).toMatch(/`arc save` in the husk and continue only once it succeeds[\s\S]*git worktree remove/u);
+    expect(render.text).toMatch(/`arc save` in the husk; it saves only the records projected there[\s\S]*status --ignored[\s\S]*git worktree remove/u);
     expect(render.text).not.toContain("arc user save");
   });
 

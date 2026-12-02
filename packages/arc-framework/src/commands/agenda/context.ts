@@ -60,7 +60,8 @@ export async function compileResumeContext(input: AgendaCompileInput): Promise<A
     steps.splice(meta < 0 ? steps.length : meta + 1, 0, await renderCheckoutHistory(input, "The work unit's meta records no session context."));
   }
   if (override.warning !== null) steps.push(override.warning);
-  const lagging = laggingProjectedHandoff(metaContent, projectedMetaContent, context.metaPath);
+  const lagging = laggingProjectedHandoff(metaContent, projectedMetaContent ?? await readProjectedForComparison(input, context.metaPath),
+    context.metaPath);
   if (lagging !== null) steps.push(lagging);
   const freshness = await fields.freshness();
   if (freshness !== null) steps.push(freshness);
@@ -68,20 +69,26 @@ export async function compileResumeContext(input: AgendaCompileInput): Promise<A
 }
 
 /**
- * Name a projected meta whose Session Context is not the saved handoff's: the agent reads the projected file, so it
+ * Name a projected meta whose handoff fields are not the saved handoff's: the agent reads the projected file, so it
  * would take an earlier handoff, and any blocker only the saved one records, as current. The note withholds proceed.
  */
 function laggingProjectedHandoff(saved: string | null, projected: string | null, metaPath: string): Note | null {
   if (saved === null || projected === null || saved === projected) return null;
-  if (sessionContextOf(saved) === sessionContextOf(projected)) return null;
-  return { type: "note", surface: "mismatch", text: `The projected ${metaPath} does not hold the saved handoff's Session Context, `
-    + "so reading it would miss the current handoff. Run `arc status` to see why the projection lags, bring it current, "
-    + "then run session init again." };
+  if (handoffFieldsOf(saved) === handoffFieldsOf(projected)) return null;
+  return { type: "note", surface: "mismatch", text: `The projected ${metaPath} does not hold the saved handoff's Session Context `
+    + "and Next Action, so reading it would miss the current handoff. Run `arc status` to see why the projection lags, "
+    + "bring it current, then run session init again." };
 }
 
-function sessionContextOf(content: string): string | null {
+function handoffFieldsOf(content: string): string | null {
   const parsed = parseLifecycleMetaContent(content);
-  return parsed.success ? (parsed.data.sessionContext ?? "").trim() : null;
+  return parsed.success ? JSON.stringify([(parsed.data.sessionContext ?? "").trim(), (parsed.data.nextAction ?? "").trim()]) : null;
+}
+
+/** A resume without `--next` reads no projected meta for its context, yet the agent still reads the file it compares. */
+async function readProjectedForComparison(input: AgendaCompileInput, path: string): Promise<string | null> {
+  if (input.entry.store?.capabilities.stateOffBranch !== true || !await input.read.exists(path)) return null;
+  return input.read.read(path).catch(() => null);
 }
 
 async function readProjectedMeta(input: AgendaCompileInput, path: string): Promise<string | null> {

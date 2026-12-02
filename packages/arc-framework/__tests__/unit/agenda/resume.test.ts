@@ -15,7 +15,7 @@ import { resolveTaskListCursor } from "../../../src/lib/task-list/cursor.js";
 import { compileSessionInitAgenda } from "../../../src/commands/agenda/compile.js";
 import { assertSessionInitAgenda, type AgendaSignals, type SessionInitAgenda } from "../../../src/commands/agenda/schema.js";
 import type { AgendaCompileInput } from "../../../src/commands/agenda/compile-input.js";
-import { writeMetaSessionContext, writeMetaStateAtHandoff } from "../../../src/lib/store/kinds/meta/writers.js";
+import { writeMetaNextAction, writeMetaSessionContext, writeMetaStateAtHandoff } from "../../../src/lib/store/kinds/meta/writers.js";
 import { createReferenceFixture } from "../../helpers/store/reference-fixture.js";
 import { seed, success, update } from "../../helpers/store/suite-tools.js";
 import { OwnerIdentitySchema, recordReferences } from "../../../src/lib/store/identity.js";
@@ -100,13 +100,30 @@ describe("agenda work-unit resume", () => {
     value.read.read = async path => path === ".arc/active/meta-work.md" ? earlier : current;
     const lagging = await compile(value);
     expect(lagging.steps).toContainEqual({ type: "note", surface: "mismatch",
-      text: expect.stringContaining("The projected .arc/active/meta-work.md does not hold the saved handoff's Session Context") });
+      text: expect.stringContaining("The projected .arc/active/meta-work.md does not hold the saved handoff's Session Context and Next Action") });
     expect(lagging.steps.at(-1)).toEqual({ type: "gate", kind: "proceed", autoProceed: false });
 
     value.read.read = async () => current;
     const matching = await compile(value);
     expect(matching.steps).not.toContainEqual(expect.objectContaining({ surface: "mismatch" }));
     expect(matching.steps.at(-1)).toEqual({ type: "gate", kind: "proceed", autoProceed: true });
+  });
+
+  it.each([true, false])("notes a projected meta whose Next Action lags the saved handoff (next: %s)", async next => {
+    const value = await input({}, next ? { next: true } : {}, true);
+    const f = createReferenceFixture(ENTRY_CONFIGS, createKindRegistry(PRODUCTION_REGISTRATIONS));
+    const reference = recordReferences["work-item/meta"](OwnerIdentitySchema.parse({ type: "work-item", name: "work" }));
+    const fixture = writeMetaSessionContext(makeMetaFixture("work", { currentWorkflow: "process-task-loop" }), "Ready to resume.");
+    const record = await seed(f, reference, fixture);
+    const baseline = success(await f.store.version());
+    const earlier = writeMetaStateAtHandoff(writeMetaNextAction(fixture, "Start the migration."), baseline);
+    const current = writeMetaStateAtHandoff(writeMetaNextAction(fixture, "Wait for the owner's review before migrating."), baseline);
+    success(await f.store.write({ ...update(f, record, current), provenance: { verb: "handoff-write", lifecycleAction: "handoff" } }));
+    value.entry.store = f.store;
+    value.read.read = async path => path === ".arc/active/meta-work.md" ? earlier : current;
+    const lagging = await compile(value);
+    expect(lagging.steps).toContainEqual({ type: "note", surface: "mismatch", text: expect.stringContaining("Session Context and Next Action") });
+    expect(lagging.steps.at(-1)).toMatchObject({ type: "gate", kind: "proceed", autoProceed: false });
   });
 
   it.each(["partialPushMarker", "compactionAdvisory", "retiredSubdirs"] as const)("auto-proceeds on a clean --next resume when %s fails", async slot => {

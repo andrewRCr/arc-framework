@@ -152,6 +152,19 @@ describe("projectRenameMoveRemedy", () => {
       .toBeNull();
   });
 
+  it("rejects a residue that pairs a settlement-only remedy with the Git move", () => {
+    const worktree = registered({ path: "/wt/project.old-name" });
+    const twoStep = projectRenameMoveRemedy(worktree, pendingMarker(), [worktree]);
+    const moved = registered({ path: "/wt/project.new-name" });
+    const settleOnly = projectRenameMoveRemedy(moved, pendingMarker(), [moved]);
+    if (twoStep === null || settleOnly === null) throw new Error("Expected both rename residues");
+    const parse = (renameMoves: unknown[]) => StaleWorktreeSweepResultSchema.safeParse({ remoteEvidence: "not-applicable", worktrees: [],
+      missingFolders: [], renameMoves, retirements: [], warnings: [] }).success;
+    expect(parse([twoStep, settleOnly])).toBe(true);
+    expect(parse([{ ...twoStep, remedy: settleOnly.remedy }])).toBe(false);
+    expect(parse([{ ...settleOnly, remedy: twoStep.remedy }])).toBe(false);
+  });
+
   it.each([
     ["wrong branch", registered({ branch: "feat/other" }), [registered({ branch: "feat/other" })]],
     ["moved HEAD", registered({ head: "1".repeat(40) }), [registered({ head: "1".repeat(40) })]],

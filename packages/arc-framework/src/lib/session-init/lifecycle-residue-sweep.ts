@@ -50,17 +50,18 @@ export interface RenameMoveReplay {
 }
 
 /** Validated path-lag projection surfaced by the session-entry sweep. */
-export interface RenameMoveResidue {
+interface RenameMoveFacts {
   oldSlug: string;
   newSlug: string;
   branch: string | null;
   head: string;
   from: string;
   to: string;
-  /** The Git move then the settlement, or only the settlement once the checkout already moved. */
-  remedy: RenameMoveRemedy | RenameMoveReplay;
-  actions: [RenameMoveRemedy, RenameMoveReplay] | [RenameMoveReplay];
 }
+
+/** A pending rename move: the Git move then the settlement, or only the settlement once the checkout already moved. */
+export type RenameMoveResidue = RenameMoveFacts & ({ remedy: RenameMoveRemedy; actions: [RenameMoveRemedy, RenameMoveReplay] }
+  | { remedy: RenameMoveReplay; actions: [RenameMoveReplay] });
 
 /** Ordinary CLI action offered for one structurally proven landed retirement. */
 export interface RetirementTeardownRemedy {

@@ -145,8 +145,9 @@ function worktreeCommands(report: WorktreeReport, linked: boolean): PublishedCom
 }
 
 function worktreeReportLine(report: WorktreeReport, linked: boolean, save: string): string {
-  const remedies = worktreeRemedies(report).map(action => report.decision.action === "external" && action.checkout !== undefined
-    ? `\`${action.text}\` in \`${action.checkout}\`` : `\`${action.text}\``).join("; ");
+  const external = report.decision.action === "external";
+  const remedies = worktreeRemedies(report).map(action => external && action.checkout !== undefined
+    ? `\`${action.text}\` in \`${action.checkout}\`` : `\`${action.text}\``).join(external ? " or " : "; ");
   const label = linked ? `\`${report.worktreePath}\` — ${worktreeLabel(report)}` : worktreeLabel(report);
   const manual = report.kind === "husk" && (report.stamp.kind === "manual-only" || report.decision.action === "outside"
     || report.subject.kind === "errand" || (linked && report.subject.kind === "branch"));
@@ -157,13 +158,23 @@ function worktreeReportLine(report: WorktreeReport, linked: boolean, save: strin
 function manualHuskCleanup(worktreePath: string, save: string): string {
   const path = quoteShellArgument(worktreePath);
   return `Inspect this husk before making a manual decision to remove it. Before manual cleanup, run \`${save}\``
-    + " in the husk and continue only once it succeeds, then from the primary checkout have its lock's owner run "
+    + " in the husk; it saves only the records projected there, so also check"
+    + ` \`git -C ${path} status --ignored\` for files to keep. Then from the primary checkout have its lock's owner run `
     + `\`git worktree unlock ${path}\` if locked, followed by \`git worktree remove ${path}\`.`;
 }
 
 /** The personal-state save the active backend accepts; the retired notes command refuses once state lives in the store. */
 function saveCommand(input: AgendaCompileInput): string {
   return input.entry.store?.capabilities.stateOffBranch === true ? "arc save" : "arc user save";
+}
+
+/** An ARC-marked checkout publishes its own commands, which are alternatives; only an unmarked one is left to manual removal. */
+function externalDisposition(report: WorktreeReport): string {
+  const remedies = worktreeRemedies(report);
+  if (report.kind === "husk" || remedies.length === 0) return "externally-managed (no ARC marker); remove manually if desired";
+  const release = remedies.some(action => action.argv?.[1] === "locus" && action.argv[2] === "release")
+    ? " (`arc locus release` gives up the checkout and removes one ARC created)" : "";
+  return `ARC-marked with no cleanup driver here; use one of its commands rather than removing it by hand${release}`;
 }
 
 function worktreeLabel(report: WorktreeReport): string {
@@ -191,9 +202,7 @@ function worktreeDisposition(report: WorktreeReport, linked: boolean): string {
   switch (decision.action) {
     case "removable": return removableWorktreeDisposition(report, linked);
     case "blocked": return `${blockedReasonText(decision.reason, report.kind === "husk")}; surfaced, not removed`;
-    case "external": return report.kind !== "husk" && (report.actions?.length ?? 0) > 0
-      ? "ARC-marked with no cleanup driver here; release it from its own checkout rather than removing it"
-      : "externally-managed (no ARC marker); remove manually if desired";
+    case "external": return externalDisposition(report);
     case "outside": return "untrusted terminal evidence; surfaced for manual-only cleanup";
   }
 }

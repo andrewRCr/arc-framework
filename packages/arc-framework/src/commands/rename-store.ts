@@ -39,6 +39,8 @@ export async function settleStoreRenameMove(command: RenameCheckoutCommand, name
     if (resolve(pending.to) !== resolve(command.cwd)) return settlementRefused(`the move has not landed at ${pending.to}`);
     const exec: GitExec = (commandName, args, options) => command.io.exec(commandName, args, { cwd: command.cwd, ...options });
     const head = (await exec("git", ["rev-parse", "HEAD"])).stdout.trim();
+    const moved = await movedCheckoutChange(exec, pending, head);
+    if (moved !== null) return settlementRefused(moved);
     const checkout = await createNodeRenameWorktreeTransactionDriver({ exec }).rename({
       sourceCheckoutPath: command.cwd, targetCheckoutPath: command.cwd, sourceSlug: pending.oldSlug,
       targetSlug: pending.newSlug, expectedHead: head, expectedMarkerGeneration: expectedGeneration, renameMovePending: null,
@@ -50,6 +52,13 @@ export async function settleStoreRenameMove(command: RenameCheckoutCommand, name
   } catch (error) {
     return settlementRefused(error instanceof Error ? error.message : String(error));
   }
+}
+
+/** A settlement records the move it was offered for; a checkout that has since committed or switched branches is another one. */
+async function movedCheckoutChange(exec: GitExec, pending: WorktreeRenameMovePending, head: string): Promise<string | null> {
+  const branch = (await exec("git", ["symbolic-ref", "--quiet", "--short", "HEAD"]).catch(() => ({ stdout: "" }))).stdout.trim() || null;
+  if (head === pending.head && branch === pending.branch) return null;
+  return `the checkout's HEAD or branch changed since the move was recorded (expected ${pending.branch ?? "detached"} at ${pending.head})`;
 }
 
 function settlementRefused(condition: string): Extract<RunRenameResult, { status: "rejected" }> {
@@ -95,6 +104,10 @@ async function renameCheckout(command: RenameCheckoutCommand, projectionRemovalS
     oldSlug: request.sourceSlug, newSlug: request.targetSlug, currentLocus: cwd, marker: original.marker }) : { status: "in-place" as const };
   const targetPath = plan.status === "move" ? plan.to : request.checkoutPath;
   const head = (await git("git", ["rev-parse", "HEAD"], { cwd: request.checkoutPath })).stdout.trim();
+  const recorded = landed?.marker.renameMovePending;
+  const changed = recorded === undefined ? null
+    : await movedCheckoutChange((name, args, options) => git(name, args, { cwd: request.checkoutPath, ...options }), recorded, head);
+  if (changed !== null) throw new Error(`Checkout move settlement refused: ${changed}`);
   const pending = plan.status === "deferred-self-move" ? await deferredMove(git, request, head, plan.to) : null;
   let worktree: ReconcileWorkUnitWorktreeResult | undefined;
   const move = targetPath === request.checkoutPath ? undefined : checkoutMove({ exec: git, store: command.store, projectionRemovalSlots }, cwd, request.checkoutPath, targetPath, (result) => {
