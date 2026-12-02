@@ -1590,3 +1590,14 @@ survive, and the census's history completeness at three (R4, RF4, N4).
   check; that round's twelve folded and checked by pass 2; pass 2's twelve folded and checked by rounds 1 and 2; round
   1's eight checked by round 2; round 2's seven folded, 1 and 2 checked at runtime.
 - **Consumption:** every approved pass and round ran; round 3 was not taken.
+
+### After the fresh loop (2026-12-02)
+
+- **Recorded** with `arc review adversarial record`: the fresh loop's pass 1 as task-generation pass 2 (version
+  `sha256:954f01c1…`, its ad hoc review and fix check attached) and pass 2 as task-generation pass 3 (version
+  `sha256:d71bed4f…`, stop reason `cap-exhausted`, both fix-check rounds and the runtime check attached).
+- **Kept look renamed:** the ad hoc review's full review, refused by the projection for three links, now names those
+  files in backticks and is kept as `f50e65c574dc490b640388e8a8dcef03915e87577dc61e64617fffed809655bd.md`.
+- **Removed:** the kept reviewed versions under the identity's `.internal/reviewed-versions/` (each hash recorded,
+  copies in the run folder) and the disposable review clone (its kept files and probes copied to the run folder's
+  `review-clone-kept/`).
