@@ -410,3 +410,38 @@ it("refuses an archive whose slug gains a second live generation before admissio
   expect(await archiveWriter(plan, f.root).run(f.store)).toMatchObject({ status: "archived" });
   expect(success(await f.store.read({ reference: subject.reference })).placement).toMatchObject({ kind: "completed" });
 }, 60_000);
+
+it("names the prepared unit's own slug when an archive submitted by a former slug is refused, so the retry archives that unit", async () => {
+  const f = await createRefFixture(registry);
+  await renameWorkUnit(f.store, await seed(f, workUnit("old"), makeMetaFixture("old", { owner: "test-user" })), "current");
+  const subject = success(await f.store.lookup({ kind: "slug", slug: SlugSchema.parse("current") })).reference;
+  expect(success(await f.store.lookup({ kind: "slug", slug: SlugSchema.parse("old") })).reference.owner).toEqual(subject.owner);
+  // `arc archive old` resolved to the unit now named `current`; the plan carries that resolved name.
+  const plan = { kind: "archive" as const, name: "current", prUrl: "https://github.com/o/r/pull/1", clock: new Date("2026-10-14T12:00:00Z") };
+  let clash: RecordReference | undefined, replacement: RecordReference | undefined, arrived = false;
+  // Before the batch, one store's unit takes `current` and another's takes `old`.
+  const racing = fenceHarness.overStore(f.store, { batch: async input => {
+    if (!arrived) {
+      arrived = true;
+      clash = await plantRefPrimary(f, { kind: "work-item/meta", uid: "abcdef03-2345-4678-9abc-def012345678", name: "current",
+        content: makeMetaFixture("current", { owner: "test-user" }) });
+      replacement = await plantRefPrimary(f, { kind: "work-item/meta", uid: "abcdef04-2345-4678-9abc-def012345678", name: "old",
+        content: makeMetaFixture("old", { owner: "test-user" }) });
+    }
+    return f.store.batch(input);
+  } });
+  expect(await archiveWriter(plan, f.root).run(racing)).toMatchObject({ refusal: { rule: "meta.archive-inventory",
+    remedy: { text: expect.stringContaining("retry `arc archive current` with the original command's other options") } } });
+  if (clash === undefined || replacement === undefined) throw new Error("The competing generations never arrived");
+  await renameWorkUnit(f.store, success(await f.store.read({ reference: clash })), "current-arrival");
+  // The submitted operand now selects the replacement; the remedy's slug selects only the prepared unit.
+  expect(success(await f.store.lookup({ kind: "slug", slug: SlugSchema.parse("old") })).reference.owner).toEqual(replacement.owner);
+  expect(success(await f.store.lookup({ kind: "slug", slug: SlugSchema.parse("current") })).reference.owner).toEqual(subject.owner);
+  expect(await archiveWriter(plan, f.root).run(f.store)).toMatchObject({ status: "archived" });
+  const archived = success(await f.store.read({ reference: subject }));
+  expect(archived.placement).toMatchObject({ kind: "completed" });
+  expect(archived.fields).toMatchObject({ prUrl: plan.prUrl, completed: "2026-10-14" });
+  for (const competing of [replacement, { ...clash, owner: { ...clash.owner, name: "current-arrival" } }]) {
+    expect(success(await f.store.read({ reference: RecordReferenceSchema.parse(competing) })).placement).toEqual({ kind: "active" });
+  }
+}, 60_000);
