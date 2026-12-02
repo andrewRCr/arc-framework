@@ -1,0 +1,50 @@
+```yaml
+findings:
+  - title: Rendering can activate a wrapped reference whose label the source never defines
+    severity: major
+    locus: ".arc/active/current/spec-adopter-install-authority.md:415, § 5.3 Undefined references and Goal 2"
+    evidence: >-
+      `review-probes/fold-pass/markdown.mts:38` puts `[hidden]: missing.md` inside a fence in the package
+      template. The source has no `definition` node under the GFM grammar used by `parse`
+      (`packages/arc-framework/src/scripts/audit-links.ts:51`). With `pm.mode=none`, `renderTemplate`
+      (`packages/arc-framework/src/lib/manifest/apply.ts:81`) removes the fence lines and the wrapped usage
+      becomes a full reference. Both `auditLinks` and the shipped hook's `validate_file`
+      (`packages/arc-framework/arc/system/.internal/scripts/validate-links.sh:201`) report `missing.md`
+      as a broken target in the rendered output.
+    rationale: >-
+      Absence of a source definition determines whether to synthesize a placeholder. The rendered output
+      determines whether a real definition and link exist. The new blanket exemption can be read to skip
+      a target the ordinary audit catches. State the placeholder boundary separately from ordinary output
+      auditing and carry that boundary into Goal 2's promise about every full reference.
+    fails: "Behavioral grounding, propagation and completeness, and new failure."
+
+  - title: The entry examination failure stops at the listing unit test
+    severity: major
+    locus: "Task 1.3.c and Task 2.4.b in .arc/active/current/tasks-adopter-install-authority.md, and § 9 and Testing in the spec"
+    evidence: >-
+      `listArcFiles` catches directory-listing and entry-stat errors separately
+      (`packages/arc-framework/src/lib/fs.ts:210`). In `review-probes/fold-pass/update.mts:72`, the directory
+      listed `manual.md` successfully while examining that entry failed with `EACCES`. Feeding the resulting
+      partial list into shipped `runUpdate` deleted the installed Framework file and dropped its manifest
+      entry. Task 1.3.c requires only a path-named listing failure for this case. Task 2.4.b and spec Testing
+      require a command-level refusal and successful retry only for the directory-listing case.
+    rationale: >-
+      The specified cases can pass without verifying that an entry examination error reaches `arc update`
+      with the § 9 remedy, preserves installed state, and allows a retry after directory search access is
+      restored. This leaves one of the two refusal paths at the destructive update boundary outside the
+      recovery verification that spec Testing requires.
+    fails: "Closure and propagation and completeness."
+
+withstood:
+  - >-
+    The source-defined placeholder rule avoids the previous inline-code false positives and still detects
+    the probed wrapped reference whose definition an `arc:if` removes. A bare wrapped usage with no definition
+    in either source or output passed both shipped checks. Both completion checklists match the withdrawal
+    of that case as a required refusal.
+  - >-
+    The directory-listing refusal and retry fixture is executable. A strict listing handoff in the disposable
+    probe preserved the installed file and manifest on refusal, then shipped `runUpdate` updated both after
+    access was restored.
+
+verdict: "Andrew, the fold-scope fix check of the task list and spec at ad454f95 found two findings. Runner independent. Session files loaded none."
+```
