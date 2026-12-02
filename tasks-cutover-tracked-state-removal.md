@@ -172,29 +172,12 @@ reaches and every reference to it.
           in-place arm stays with its library tests, whose titles now name `inPlace: true`. Commit `875a54f4dc`.
 
     - `[ ]` **3.2.b `arc user open` and `arc user close`**
-        - The registrations (`cli.ts`); `handleUserOpen` with `resolveResidualStaleSubdir`, `staleSubdirPromptSite`, and
-          its policy entry, `handleUserClose`, and both commands' input-schema registrations in
-          `userCommandInputRegistrations` (`handlers/user.ts`), with their re-exports in `commands/user.ts`;
-          `findStaleUserWuSubdirs` and `listUserWuSubdirContents` (`commands/user/open.ts`); and
-          `reconcileRetiredSubdirsStandalone` (`commands/user/save-load.ts`).
-        - `runUserOpen`, `runUserClose`, and `removeStaleUserWuSubdir` stay, unless task 1.1 found `runUserOpen` reached
-          only through the verb; so do the mentions of `arc user close` in dormant code: `handleArchive`'s warning
-          (`handlers/lifecycle.ts`), `closeWorkspaceAfterRecords`'s advisory (`lib/work-unit/lifecycle-executor.ts`),
-          and `finishArchiveWorkspace`'s continuation argv (`lib/work-unit/verbs/archive.ts`).
-        - References: help, `strategy-file-classification.md`'s mention in both copies, the comments in
-          `lib/setup.ts`, `commands/user/add.ts`, and `commands/user/save-load.ts`, and `runUserOpen`'s doc comment,
-          whose `{@link findStaleUserWuSubdirs}` names a removed function.
-        - Tests: `integration/user-open-store-cli.test.ts`, which spawns `arc user open` throughout; the open and close
-          cases in `unit/user-handlers.test.ts` and `e2e/user.e2e.test.ts`; the `find` and `list` cases in
-          `integration/user.test.ts`, and its three `reconcileRetiredSubdirsStandalone` cases (removing and backing up
-          a shipped subdir, keeping an unresolvable one, and skipping the backup when nothing reconciles); the
-          `reconcileRetiredSubdirsStandalone` block in `unit/save-load.test.ts`; `user open:prompt.stale-subdir` and
-          `user close` in `repository-inventory.test.ts`; and the user groups in `unit/lib/cli-help-coverage.test.ts`.
-        - The emitted-command scan, "registers emitted corrective commands" in
-          `integration/command-surface-documentation.test.ts`, which reads every source file for the `arc` commands it
-          emits and refuses one that is not registered: it takes a named exemption for those three emitters, each
-          matched by its file and `arc user close`, so it still refuses every other unregistered command. The
-          exemption's comment says the arms are dormant, and each entry goes when its arm is deleted.
+        - Both registrations, `handleUserOpen` with its stale-subdirectory prompt and policy, `handleUserClose`, their
+          input schemas and re-exports, `findStaleUserWuSubdirs`, `listUserWuSubdirContents`, and
+          `reconcileRetiredSubdirsStandalone` are gone with their tests and help; `runUserOpen`, `runUserClose`, and
+          `removeStaleUserWuSubdir` stay for the lifecycle code that reaches them. The documented-surface test keeps one
+          named list of dormant emitters, the three `arc user close` sites and 3.1.b's `arc park` remedy. Commit
+          `2cddc19001`.
 
 ### `[ ]` **3.3 The title-keyed inbox operands and `arc user inbox-mark-execute-bound` — § 2.1**
 
