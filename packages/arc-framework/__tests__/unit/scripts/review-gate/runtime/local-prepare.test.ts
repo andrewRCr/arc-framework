@@ -17,7 +17,7 @@ import { createReviewTarget } from "../../../../../src/scripts/review-gate/core/
 
 import { LocalPrepareRequestSchema, prepareLocalReview } from
   "../../../../../src/scripts/review-gate/runtime/local-prepare.js";
-import { sharedLogicalPassCoverageMatches } from
+import { coverageBindingAttempts, sharedLogicalPassCoverageMatches } from
   "../../../../../src/scripts/review-gate/policy/local-review-coverage-selection.js";
 
 
@@ -65,6 +65,15 @@ describe("local review preparation request", () => {
     expect(sharedLogicalPassCoverageMatches(attempts, 3, {
       requestedCoverage: "complete",
     })).toBe(true);
+  });
+  it("keeps a failed attempt binding its pass's coverage only at its own head", () => {
+    const attempts = [
+      { outcome: "terminal-failure", headSha: objectId("a") },
+      { outcome: "terminal-failure", headSha: objectId("c") },
+      { outcome: "pending", headSha: objectId("a") },
+      { outcome: "findings", headSha: objectId("a") },
+    ];
+    expect(coverageBindingAttempts(attempts, objectId("c"))).toEqual(attempts.slice(1));
   });
   it("accepts exactly the five caller-owned routing facts", () => {
     expect(LocalPrepareRequestSchema.parse({
