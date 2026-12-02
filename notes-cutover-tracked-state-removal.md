@@ -147,6 +147,31 @@
       configuration and the reader supplies `main` for an absent key; and the hand migration moves personal files out
       of the repository first, since moving `.arc/` takes the ignored `.arc/user/` files to a path no ignore rule
       covers, as CineXplorer's `.gitignore` shows. Criterion 9 follows.
+- Changes at the fresh loop's fix check (Owner, 6:11 pm CT), made before activation:
+    - § 2.7 and task 2.1.b: the new worktree turns off the sparse settings it takes from the refused checkout
+      (`git sparse-checkout disable`, which exits 0 where there are none and leaves the refused checkout's own), since
+      under them the removal leaves a state file outside the cone tracked. On a project migrated by hand, `.arc/` and
+      `.arc-legacy/` take the base's content whole, since a branch's edit to a legacy file outside the roots follows
+      the move without a conflict. The host tip falls back to `origin/<branch>` where no upstream is set; the store's
+      pull is confirmed by resolving a known work unit, since `arc status --fetch` exits 0 on an incomplete pull; the
+      commit listing shows merges (`--cc`); and the squash case configures the new branch, whose merge options Git
+      reads.
+    - The base branch takes the same steps, with the updated base as its host tip, since a worktree started at the
+      updated base never passes the ancestry check for a commit only the checkout holds. In a scratch project migrated
+      by hand, the host's merge on a stale base holding such a commit stopped on conflicts under `.arc/` and
+      `.arc-legacy/`: a state file the commit added, which the move's directory rename relocated, and a legacy file the
+      fresh install rewrote. `git restore --source` refused the unmerged path the base does not hold; removing both
+      folders and checking them out from the base's tip resolved them, after which nothing was tracked under the roots,
+      both tips were ancestors, and the folders matched the base's. So that resolution applies at either merge.
+    - The steps end once a known work unit resolves and the wanted changes are carried. Running the refused command
+      and publishing are separate decisions, since the refused command can be `arc sync`, which pushes.
+    - Task 1.1.a reads each held record with plain `arc view`, since `--path` exits 1 for a stored record with no
+      projected file.
+    - Task 3.1.b: run against the strict validator, the unrelated-change case throws ("touches a path outside its
+      result") where the wrapper returned a rejection, and the other six cases pass unchanged, the later commit's
+      included, so that one case changes its expectation.
+    - § 2.9: the census reads trees with replacement objects ignored too. Task 1.1.c's checkout census is one `find`,
+      run in `.arc/user/` where it exists, which passes on an empty one.
 
 ## Census before task generation
 
