@@ -233,6 +233,12 @@
       parent's patch or none.
     - An abandoned attempt is undone by removing the worktree, its branch, and the pins; and the spec's no-store test is
       its own case.
+    - A run of this branch's build on a scratch project migrated by hand, under the default `arc.pushInterlock`,
+      confirmed both: `arc sync` alone left the hosted base on its old commit, and `git push` with `arc sync` published
+      both for a second clone; on a retry with the registry already pulled, a store ref that failed to update behind a
+      stale lock left the pull exiting 0 with a `pull-notice` warning, and the pull came back clean once the lock went.
+      Its install commit met a separate defect, a fresh install failing its own pre-commit link check, captured for
+      later.
 
 ## Census before task generation
 
