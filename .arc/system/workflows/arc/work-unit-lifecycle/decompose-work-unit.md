@@ -94,7 +94,9 @@ with no claim. Unless `git config --local --get-all arc.inflightPin` already lis
 `git config --local --add arc.inflightPin <slug>`; run `arc selection` again; if it is still absent, this checkout
 cannot project it, so run the cut from one that does, such as the primary checkout. Keep each pin this cut added until
 the cut lands or is discarded, so a resumed cut finds it too, then remove only that pin with
-`git config --local --unset arc.inflightPin '^<slug>$'`, leaving pins set before the cut.
+`git config --local --unset arc.inflightPin '^<slug>$'`, leaving pins set before the cut. If it refuses because another
+cut added the same pin too, reduce the entries to one with
+`git config --local --replace-all arc.inflightPin <slug> '^<slug>$'` and leave that one for the other cut.
 
 ## 3. Write the additive batch
 
@@ -174,10 +176,9 @@ Branch on the result's `kind`:
   origin, the result does not say whether the earlier apply finished removing or releasing the origin's checkout and its
   work branch: from a surviving checkout of the same repository with a live projection, such as the primary checkout,
   run `arc teardown <uid>` with the reported origin's `uid`, the cleanup an `applied` result's `continuation` names,
-  which finishes without removing anything when none remains, and run every later step from there. That teardown passes
-  over a stamped husk: if the origin's checkout survives as one, finish it with `arc teardown <uid> --husk <path>`,
-  taking the husk's path from `arc locus`. Continue with any outstanding extraction reconciliation and applicable cohort
-  upkeep in step 6, then check readiness in step 7.
+  which finishes without removing anything when none remains, and run every later step from there. A stamped husk it
+  passes over stays: session start lists the husk with its exact cleanup, so leave it to that offer. Continue with any
+  outstanding extraction reconciliation and applicable cohort upkeep in step 6, then check readiness in step 7.
 - **`preview`** writes nothing. It reports the terminal batch with its `applyAuthority`, the `lineage` record and
   `removals` for retirement or each thinned artifact's `retainedContent` for extraction (`null` where the file goes),
   and each record in `writes`. Continue to the review and approval below.
@@ -201,9 +202,9 @@ preview again.
 > [!IMPORTANT]
 > `workflow-interlock`: Stop after the preview. Surface the distributed authority, dependency effects, topology, the
 > preview's lineage record and removals or retained content, and the increment result. Beside what the cut transfers,
-> list every source unit the cut drops from the preview's `drops`: each `sourceAllocations` entry whose disposition is
-> `drop`, with its recorded `reason`, as the stored map the preview's authority binds records it. Await approval before
-> proceeding to the terminal batch.
+> list every source unit the cut drops from the preview's `drops`, naming each by its `sourceLocator` with its recorded
+> `reason`, as the stored map the preview's authority binds records them. Await approval before proceeding to the
+> terminal batch.
 
 This is the sole semantic distribution approval, and it authorizes the terminal batch. Use the preview's values
 verbatim and never re-derive them from records.

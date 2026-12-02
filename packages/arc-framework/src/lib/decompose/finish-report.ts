@@ -5,14 +5,15 @@ import { RecordReferenceSchema } from "../store/identity.js";
 import { MutationSchema } from "../store/write.js";
 import { LineageRecordSchema } from "../store/kinds/lineage/index.js";
 import { CutMapMachineSchema, CutBasenameSchema } from "./cut-map-machine.js";
+import { CutLocatorSchema } from "./cut-map-locator.js";
 import { sortByCanonicalBytes } from "../kernel/canonical/canonical-json.js";
 import { decomposeApplyAuthority } from "./apply-authority.js";
 import type { DecomposeRetirementPlan } from "./retirement-plan.js";
 import type { DecomposeExtractionPlan } from "./extraction.js";
 import type { CutMap } from "./cut-map-schema.js";
 
-/** A source unit the cut drops, with the reason its stored map records, shown beside what the cut transfers. */
-const DecomposeDropSchema = z.strictObject({ sourceId: CanonicalDigestSchema, reason: z.string().min(1) });
+/** A source unit the cut drops, located and with the reason its stored map records, shown beside what the cut transfers. */
+const DecomposeDropSchema = z.strictObject({ sourceId: CanonicalDigestSchema, sourceLocator: CutLocatorSchema, reason: z.string().min(1) });
 
 /** A complete retirement write preview and the authority required to apply it. */
 export const DecomposeRetirementPreviewSchema = z.strictObject({ kind: z.literal("preview"), mode: z.literal("retirement-finish"),
@@ -54,8 +55,13 @@ export function reportDecomposeRetirementPreview(plan: DecomposeRetirementPlan):
 
 /** Read drops from the stored map the preview's authority observes, so approval shows what that authority applies. */
 function droppedSources(map: CutMap): z.infer<typeof DecomposeDropSchema>[] {
-  return map.authoring.sourceAllocations.flatMap(({ sourceId, disposition }) =>
-    disposition.kind === "drop" ? [{ sourceId, reason: disposition.reason }] : []);
+  const locators = new Map(map.machine.sourceUnits.map(unit => [unit.sourceId, unit.sourceLocator]));
+  return map.authoring.sourceAllocations.flatMap(({ sourceId, disposition }) => {
+    if (disposition.kind !== "drop") return [];
+    const sourceLocator = locators.get(sourceId);
+    if (sourceLocator === undefined) throw new Error(`The stored cut map drops source ${sourceId}, which none of its source units declares.`);
+    return [{ sourceId, sourceLocator, reason: disposition.reason }];
+  });
 }
 
 /** Successful terminal persistence, with independently retryable physical cleanup when needed. */

@@ -426,6 +426,8 @@ describe("decompose workflow contract", () => {
     expect(map).toMatch(softWrappedPattern(/keep\s+each\s+pin\s+this\s+cut\s+added\s+until\s+the\s+cut\s+lands\s+or\s+is\s+discarded/iu));
     expect(map).toContain("`git config --local --unset arc.inflightPin '^<slug>$'`");
     expect(map).toMatch(softWrappedPattern(/unless\s+`git config --local --get-all arc.inflightPin`\s+already\s+lists\s+it/iu));
+    expect(map).toMatch(softWrappedPattern(
+      /another\s+cut\s+added\s+the\s+same\s+pin[^.]*`git config --local --replace-all arc.inflightPin <slug> '\^<slug>\$'`[^.]*leave\s+that\s+one/u));
     expect(map).toMatch(softWrappedProse("remove only that pin"));
   });
 
@@ -441,8 +443,8 @@ describe("decompose workflow contract", () => {
   it("surfaces each dropped source unit with its reason at the distribution stop", () => {
     const stop = section("`workflow-interlock`: Stop after the preview", "This is the sole semantic distribution approval");
     expect(stop).toMatch(softWrappedProse("list every source unit the cut drops"));
-    expect(stop).toMatch(softWrappedProse("whose disposition is `drop`, with its recorded `reason`"));
-    expect(stop).toMatch(softWrappedProse("from the preview's `drops`"));
+    expect(stop).toMatch(softWrappedProse("with its recorded `reason`"));
+    expect(stop).toMatch(softWrappedProse("from the preview's `drops`, naming each by its `sourceLocator`"));
     const reconcile = section("### Reconcile the landed cut", "## 7. Confirm lifecycle readiness");
     expect(reconcile).toMatch(softWrappedProse("approved transfer and drop set surfaced at the distribution stop"));
   });
@@ -466,7 +468,10 @@ describe("decompose workflow contract", () => {
     if (allocation === undefined) throw new Error("Expected a source allocation.");
     allocation.disposition = { kind: "drop", reason: "The home already covers it." };
     await applyRevision(h.ctx, revised);
-    expect(await preview()).toMatchObject({ kind: "preview", drops: [{ sourceId: allocation.sourceId, reason: "The home already covers it." }] });
+    const unit = revised.machine.sourceUnits.find(candidate => candidate.sourceId === allocation.sourceId);
+    expect(await preview()).toMatchObject({ kind: "preview",
+      drops: [{ sourceId: allocation.sourceId, sourceLocator: unit?.sourceLocator, reason: "The home already covers it." }] });
+    expect(unit).toBeDefined();
   });
 
   it("finishes a landed retirement's cleanup before readiness", () => {
@@ -476,7 +481,8 @@ describe("decompose workflow contract", () => {
     expect(landed).toMatch(softWrappedProse("run `arc teardown <uid>` with the reported origin's `uid`"));
     expect(landed).toMatch(softWrappedPattern(
       /from\s+a\s+surviving\s+checkout[^.]*live\s+projection[^.]*run\s+`arc teardown <uid>`[^.]*every\s+later\s+step\s+from\s+there/u));
-    expect(landed).toMatch(softWrappedPattern(/stamped\s+husk[^.]*`arc teardown <uid> --husk <path>`[^.]*`arc locus`/u));
+    expect(landed).toMatch(softWrappedPattern(/stamped\s+husk[^.]*stays[^.]*session\s+start\s+lists\s+the\s+husk\s+with\s+its\s+exact\s+cleanup/u));
+    expect(landed).not.toContain("--husk");
     const replayed = section("- **`landed`** reports a cut that had already landed", "### Reconcile the landed cut");
     expect(replayed).toMatch(softWrappedPattern(/retirement\s+of\s+a\s+started\s+origin[^.]*cleanup\s+as\s+a\s+`landed`\s+preview/u));
   });
