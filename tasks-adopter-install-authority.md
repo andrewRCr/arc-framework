@@ -584,8 +584,8 @@ changed so it plans, behaves the same.
 ### `[ ]` **5.3 Read raised copies in update and reconfigure and report held files — D8**
 
 - _Goal:_ `arc update` and `arc init --reconfigure` feed the plan the copies it compares and tell the person which
-  files they held, under which classes, on which condition, and the rule under which a later update takes one over,
-  without which it needs a migration.
+  files they held, under which classes, and on which condition, with the takeover rule: an update takes a held file
+  over once its copy matches the version last installed, and otherwise taking it over needs a migration.
 
     - Both commands find the raised files by comparing each manifest entry's recorded class with resolution's class,
       read their current copies once, before the write preflight, and pass the same copies to both `buildChangePlan`
@@ -662,8 +662,9 @@ and the printed manifest entry is added, while a new file of another kind is ref
         - _Goal:_ What the commit check does not model — Git's ignore rules in a real repository and the shipped
           hook itself — is proven on a real install at every pull request that reaches `arc/` or `init-recipe.json`.
         - An integration test, for each of Task 4.2's derived configurations, runs `arc init` into a new Git
-          repository with its hooks on, stages the install, and requires that `git check-ignore` reports no installed
-          path and that the shipped `validate-links.sh --staged` passes.
+          repository with Git's global and system configuration isolated, requires that `git check-ignore --no-index`
+          reports no installed path, stages the install, and requires that the shipped `validate-links.sh --staged`
+          passes over every staged Markdown file.
         - Build `test-first` (one behavior at a time):
             - each derived configuration's fresh install stages with no installed file ignored and passes the hook
             - a fixture package whose installed file Git ignores, or whose installed link the hook refuses, fails the
@@ -737,7 +738,8 @@ and the printed manifest entry is added, while a new file of another kind is ref
   generation and removal, and the Markdown authority.
 - `[ ]` Guard tests show each raise direction holding an edited file across two updates with a report, an unedited file
   taking its claimed class and bytes with a matching `pristine_hash`, an entry with no hash held, a held file taken over
-  once a merge leaves the new version, and `arc init --reconfigure` behaving the same.
+  once a merge leaves the new version and that merge is committed, each held file reported with the condition that held
+  it, and `arc init --reconfigure` behaving the same.
 - `[ ]` A hook added under `system/.internal/githooks/` installs executable without being listed anywhere, through
   `arc init`, `arc update`, and `arc init --reconfigure`.
 - `[ ]` No skill source carries a relative link target, and every link in a harness skill copy resolves.
