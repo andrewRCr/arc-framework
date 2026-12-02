@@ -133,3 +133,23 @@ with `assess-design-proportionality`, `design-audit` and `source-grounding` at `
 - **Readiness:** `spec-review` over the changed footprint; one correction (other identities' inbox pointers reach them
   through the inventory). Proportionality: the redesign removes the bulk rewrite and adds one split refusal, traced to
   the recovery-complete-refusals rule.
+
+### Fresh loop, pass 1 — 2026-12-02
+
+- **Evaluator:** headless Codex `gpt-6.2-astra` at `xhigh`, fresh context on a disposable clone at `8e7757afc8`, with
+  the ended loop's 32 findings (not its fixes) as context.
+- **Result:** 8 major and 7 minor after source verification; F1 and F2 graded major (reviewer: critical), F9 minor
+  (reviewer: critical), F10 and F11 minor (reviewer: major). All fifteen fixed as local corrections.
+- **Origins:** the re-entry's rollout text (F1–F5, F8, F9, F11), earlier fixes (F6 install hashes, F10 hand update,
+  F12), and the original text (F7, F13–F15). Trend: 12, 12, 8 material findings, no critical this look; F7 is a new
+  class in text every look read.
+- **Main fixes:** the spec records that keeping stored records' text replaces the draft's commitment (F1); write-back
+  checks a retired path's address before base selection, parsing or conflict drawing (F2); the old file is deleted only
+  once `arc status` shows the current file saved (F3); other identities check their own personal records (F4); frozen
+  and bound text stays as written (F5); rendered templates' install hashes come from the rendering (F6); comments in
+  installed files are shipped text (F7); the landing inventory covers open work records only (F8).
+- **Author fold grounding:** one correction, `projectionSaveResult` cited in `save.ts`.
+- **Owner decisions:** all fifteen fixes; the fix check, and pass 2 once the response is complete.
+- **Kept files:** `spec-review-loop2-pass1-prompt.md`, `spec-review-loop2-pass1.md` (and the evaluator's own copy,
+  `spec-review-loop2-pass1-probe.yaml`), `spec-loop2-pass1-reviewed.md`, `spec-loop2-pass1-folded.md`,
+  `spec-fixcheck-loop2-pass1-r1-prompt.md`.
