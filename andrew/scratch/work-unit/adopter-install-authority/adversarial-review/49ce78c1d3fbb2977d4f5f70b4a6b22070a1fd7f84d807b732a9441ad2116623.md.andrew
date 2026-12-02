@@ -1,0 +1,34 @@
+```yaml
+findings:
+  - title: The shipped hook can flag an undefined wrapped reference
+    severity: major
+    locus: ".arc/active/current/spec-adopter-install-authority.md:415, § 5.3 Undefined references"
+    evidence: >-
+      The `hookOnlyByRender` case in `review-probes/fold-20261202/markdown.mts:41` puts a wrapped
+      reference with second line `with \[bracket][absent]` inside a conditional fence. The staged
+      source passes the shipped validator. `renderTemplate` removes the fence for `pm.mode=none`
+      (`packages/arc-framework/src/lib/manifest/apply.ts:81`). Neither version defines `absent`.
+      The GFM parse yields text and `auditLinks` passes, but `validate_file` matches
+      `[bracket][absent]` on the second line and reports `undefined reference -> [absent]`
+      (`packages/arc-framework/arc/system/.internal/scripts/validate-links.sh:262`).
+    rationale: >-
+      An absent source definition rules out synthesizing a placeholder for that label. Treating the
+      wrapped text as inert to the hook as well can let the closure check pass an output that the
+      shipped hook rejects. The hook-pattern pass in § 5.3 and Task 4.4 must still check that output.
+    fails: "Behavioral grounding and closure. The revised sentence still overstates when wrapped text is inert."
+
+withstood:
+  - >-
+    When rendering exposes a definition that the source parse did not recognize, the wrapped usage
+    becomes a full reference and `auditLinks` reports its missing target. The ordinary wrapped case
+    with no definition and no bracket on the second line passed both shipped checks.
+  - >-
+    Task 2.4.b and spec Testing now require command-level refusal, preservation, and retry for both
+    filesystem failures. In `review-probes/fold-20261202/update.mts:78`, separate permission fixtures
+    caused directory listing and entry examination to fail independently. The probe's strict listing
+    preserved both installed files and the manifest. After access was restored, shipped `runUpdate`
+    updated both files and the manifest. The sandbox blocked a Git config write from the initial
+    probe before it changed the checkout. The successful rerun bound Git to the disposable repository.
+
+verdict: "Andrew, the fold-scope fix check of the task list and spec at ad454f95 found one major finding. Runner separation-failure because the supplied account included the rationale for leaving Goal 2 unchanged. Session files loaded none."
+```
