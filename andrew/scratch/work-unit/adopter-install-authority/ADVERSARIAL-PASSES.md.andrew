@@ -794,3 +794,54 @@
 - **Stop:** non-converged. Per the Owner's round-2 decision, a recurring cause goes to re-entry or `assess-boundary-fit`,
   not round 4; the choice is with the Owner. Clean point before D1–D5: spec `59811ea1…`, tasks `3ca0f58a…`, notes
   `650d789d…` (kept).
+
+### Loop 3 close
+
+- **Stop reason:** `re-entered`. Pass 2 reached the limit non-converged (`cap-exhausted`); after the round-3 look the
+  Owner accepted the re-entry offer (2026-12-01). Signal: derivation — the spec's guarantees for the commit-time link
+  check and for held files kept needing new design, and five causes recurred at a fourth look. All nine round-3
+  findings are spec-origin.
+- **Route:** `create-spec` discovery over two named loci at the resolved form (`detailed` RFC): the link-check
+  guarantee boundary (Goals 3 and 5, the shell-validator Non-Goal, § 4 item 6, § 5.3, § 6.2, § 6.4, Success
+  Criterion 3, Trust and safety) and the hold rule (§§ 8.1–8.4, the Non-Goals hold sentence, Success Criterion 6).
+  Then `spec-review` over the reshaped sections, task-list propagation, and a fresh generate-tasks review loop with a
+  fresh cap; this loop's findings (not its folds) enter its first pass as labeled context.
+- **Owner settlement:** the standing first-commit test returns to the recorded Non-Goal ("the shell link validator
+  does not run in tests"); Success Criterion 3 is one-time completion evidence again. Starting points carried, not
+  applied: a re-parse postcondition (each appended placeholder must parse back as a definition, else the output is
+  refused); takeover stated against the recorded hash only, a hold keeping its recorded class's behaviour.
+- **`Class`:** stays `Heavy` — the design is composed from existing surfaces, not invented.
+- **Pass records:** passes 1 and 2 go through `arc review adversarial record` (`task-generation`) once the task list is
+  stored; the verb reads the stored task list.
+
+## Re-entry — create-spec discovery over two named loci (2026-12-01)
+
+- **Owner decisions:** the reshaped design approved with both recommendations — the packing comparison is one-time
+  completion evidence (Goal 5 unchanged), and an ignore file a package source renders is named outside the check
+  (bounded wording, no new refusal).
+- **Link-check guarantees:** a placeholder postcondition replaces the placement rule and D3's split-fence refusal
+  (spec § 5.3, § 9 remedy; Task 4.4); the check's ignore model is the patterns ARC's code writes for `.arc/` —
+  `ARC_GITIGNORE_ENTRIES`, `projectionExcludePatterns`, and the editor-schema directory (spec § 4 item 6; Task 4.1.b);
+  Goal 3's added sentence, Phase 4's Purpose, Task 4.4's Goal, Trust and safety, and User-facing impact bounded to
+  that model; Task 6.1.c and Task 4.1.d's integration test removed; § 6.2 and § 6.4 restored; Success Criterion 3
+  restored as one-time completion evidence with the packed-versus-tracked comparison added; Performance restored; § 2.3
+  says npm leaves files out by default.
+- **Hold rule:** takeover against the recorded hash only (Non-Goals hold sentence, § 8.2, § 8.4, Task 5.2 Goal, Task
+  5.3 Goal and reports); a hold is planned as its recorded class plans it, a missing-baseline refusal included (§ 8.2;
+  Tasks 5.3); mixed-ending residual bounded (§ 8.1, § 8.3, Alternatives, Trust and safety, Phase 5 exit criterion);
+  hashless entries stated as migration-only.
+- **Author evidence:** the postcondition refuses the FC-1, R2-3, and R3-1 constructions and an unclosed HTML comment,
+  and passes a fence wholly inside an `arc:if` block (`postcondition.mts`); over 142 package Markdown sources in all
+  three `pm.mode` values (426 outputs) it refuses none and no output ends in an open block (`postcondition-sweep.mts`);
+  `applyChangePlan` records the new render's hash on a clean merge, keeps the old entry on a conflict, and records the
+  render's hash when keeping a file local, so no copy carrying an edit matches its recorded hash; today's packed `arc/`
+  files equal the tracked ones (162 each).
+- **Readiness (`spec-review` over the reshaped sections, author):** three corrections inline — the ignore model gains
+  the editor-schema directory (`writeEditorDocuments`), which "the two lists ARC writes" missed; the open-block test
+  case requires a removed definition, since placeholders exist only then; § 8.3's exception list names entries with no
+  hash. Otherwise coherent and grounded.
+- **Settled versions:** tasks `15aeaf7315565bc234c7b89b26ccdbec64f1e922e2b0c38feacc4551a931fd2c`; spec
+  `14634a612981e71e118bb656399673962d619727336be614a6abb86081389400`; notes
+  `b48938d40f687c756692cfa0199670ed194c88f8e57da9db6ba4308134118dc1` (unchanged).
+- **Next:** a fresh generate-tasks review loop (cap 2) with Loop 3's findings as labeled context — a separate Owner
+  ask.
