@@ -623,9 +623,10 @@ from a ref the list above names; a lineage that only such a copy still reaches i
 deletes nothing. No other ref on `origin` is notes-era, another tool's notes or backups among them: the notes code
 pushed to no other name, and the sealing guard refuses every notes operation it guards.
 
-Before anything else, the step stops and shows the repository owner any clone that is shallow or has grafts, any linked
-worktree holding a private ref (`refs/worktree/`, `refs/bisect/`, or `refs/rewritten/`), and an `origin` whose push URL
-differs from its fetch URL: it is written for clones with none of these, as the owner's one clone was on 2026-12-02
+Before anything else, the step stops and shows the repository owner any Git directory it walks that is shallow or has
+grafts, any linked worktree holding a private ref (`refs/worktree/`, `refs/bisect/`, or `refs/rewritten/`), an `origin`
+whose push URLs are anything but its one fetch URL, and any `origin` ref it selects that is a symbolic ref: it is
+written for clones and an `origin` with none of these, as the owner's one clone and its `origin` were on 2026-12-02
 (Owner, 2026-12-02). The step builds that list of notes-era commits before it lists any clone, and checks it first.
 Notes history shares no commit with code or store history: on 2026-12-02 the primary clone's 11,687 notes-era commits
 included none of the 18,667 reachable from its branches, remote-tracking branches, refs under `refs/arc-remotes/`, and
@@ -648,12 +649,13 @@ members above, or the walked refs whose history holds its tip. The repository ow
 ref the owner rejects as not notes-era is not notes-era, whatever its name. The rejection names the Git directory (a
 clone's own, one under its `<common Git directory>/arc/`, or `origin`), the ref, and its raw object ID as listed, and
 covers that ref at that value alone: the step no longer seeds the list from it or selects it by name or by tip, rebuilds
-the list without it, checks it again, and lists every clone and `origin` again. It deletes each approved ref only at the
-raw object ID the owner approved, with `git update-ref --no-deref -d` in its Git directory and
+the list without it, checks it again, and lists every clone and `origin` again. The step then tests each clone's refs,
+each tip peeled to a commit, against the list as well as `origin`'s: a compaction pushes its backup of the old tip to
+`origin` alone, so a clone can hold a ref at that tip, or at a commit before it, without the backup. It deletes each
+approved ref only at the raw object ID the owner approved, with `git update-ref --no-deref -d` in its Git directory and
 `git push --force-with-lease` on `origin`, and compares each `origin` ref it fetches for the walk with the tip `origin`
-listed; a ref that changed is listed and approved again. The step then tests each clone's refs, each tip peeled to a
-commit, against the list as well as `origin`'s: a compaction pushes its backup of the old tip to `origin` alone, so a
-clone can hold a ref at that tip, or at a commit before it, without the backup. The list, with the refs the owner
+listed. A ref that changed since its listing, found by that comparison or by a refused deletion, stops the step, which
+shows the owner the ref, its listed and current IDs, and what it has deleted so far. The list, with the refs the owner
 rejected, is what notes-era means for the step and for Success Criterion 10; a lineage no such ref still reaches is not
 found. The step keeps both until that criterion is checked, since the check runs after the local notes-era refs are
 gone. On 2026-11-17 the primary clone held the old notes ref, still at `refs/notes/arc/user/andrew`, the four residue
