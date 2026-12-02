@@ -781,12 +781,12 @@ text points at exists, and both totals match the recipe.
           this checkout; a skip is retried once its lock's holder has ended, and a second skip stops for the Owner.
         - _Amended in:_ 5.R7 (A19)
 
-### `[ ]` **5.R7 The landing search the fourth fix check found — § 7, § 8**
+### `[x]` **5.R7 The landing search the fourth fix check found — § 7, § 8**
 
 - _Goal:_ The landing search requires that the status run before it carries no projection diagnostic for this
   checkout or a path in it (A19).
 
-    - `[ ]` **5.R7.a The landing search**
+    - `[x]` **5.R7.a The landing search**
         - The third condition requires that the status run's error output carry no projection diagnostic for this
           checkout or a path in it; a run skipped for a held lock is retried once its holder has ended, and a second
           skip or any other diagnostic stops for the Owner.
