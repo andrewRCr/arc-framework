@@ -219,6 +219,20 @@
       (`git ls-files -s`), since `git show :<path>` fails on a conflicted entry; and pins use `git branch -f`, so a
       retry re-pins.
     - Task 3.1.b also keeps the partial-protection park case's teardown, landed on the base without a merge.
+- Changes at the fix check's second round on pass 2 (Owner, 2026-12-02, 10:40 am CT), made before activation:
+    - The hand migration pushes the base with `git push` and publishes the store with `arc sync`, since `arc sync`
+      pushes the branch only where `arc.pushInterlock` is not `manual`, its default (`decideWorktree`); task 2.2's test
+      checks both from a second clone under that default.
+    - The pull is confirmed by a report with no warning at all, since a store ref that failed to update reaches status
+      only as a notice, and on a retry a registry an earlier attempt pulled answers the refusal's line alone; a fifth
+      recovery test retries with a store ref that fails to update.
+    - The exact-name lookup covers the base as well as the host branch, the fetch after it must bring the listed commit,
+      and publication is confirmed by the same lookup, since a branch named like a full ref matches the short name at
+      each.
+    - The history listing uses `--diff-merges=separate`, since `-m` follows `log.diffMerges`, which can show one
+      parent's patch or none.
+    - An abandoned attempt is undone by removing the worktree, its branch, and the pins; and the spec's no-store test is
+      its own case.
 
 ## Census before task generation
 
