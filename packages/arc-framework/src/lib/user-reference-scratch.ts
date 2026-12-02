@@ -1,6 +1,6 @@
 /** Personal scratch follows logical work-unit names without merging people's files. */
 import { describeRecordConflicts } from "./store/conflict-diagnostics.js";
-import { lstat, readdir, rename } from "node:fs/promises";
+import { lstat, readdir, rename, rmdir } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
 import { ParsedMetaRecordSchema } from "./active/meta-schema.js";
@@ -37,12 +37,16 @@ export async function planScratchReconcile(input: ScratchReconcileInput): Promis
   return plan;
 }
 
-/** Re-plan immediately before moving; directory rename refuses any nonempty destination. */
+/** Re-plan immediately before moving; a destination that holds content refuses, and an empty one is replaced. */
 export async function applyScratchReconcile(input: ScratchReconcileInput): Promise<ScratchReconcilePlan> {
   const plan = await planScratchReconcile(input);
   for (const move of plan.moves) {
-    if (await directoryExists(move.to) && (await readdir(move.to)).length > 0) {
-      throw new Error(`Scratch destination ${move.to} now holds content. Combine ${move.from} and ${move.to} manually, then retry.`);
+    if (await directoryExists(move.to)) {
+      if ((await readdir(move.to)).length > 0) {
+        throw new Error(`Scratch destination ${move.to} now holds content. Combine ${move.from} and ${move.to} manually, then retry.`);
+      }
+      // Windows refuses to rename onto any existing directory, even an empty one.
+      await rmdir(move.to);
     }
     await rename(move.from, move.to);
   }
