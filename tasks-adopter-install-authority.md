@@ -312,7 +312,8 @@ external-integration step, and no shipped text describes a strategy as present o
 ## **Phase 4:** Coverage and closure check
 
 _Purpose:_ Gate the commit on one check that proves every package file is claimed and every configuration's install is
-closed under its own links, as the shipped hook would judge it.
+closed under its own links, as the shipped hook would judge it over the tracked package with the ignore patterns ARC's
+code writes for `.arc/` (spec § 4 item 6).
 
 _Mode:_ `slice` — closes on a declared commit-gate check that refuses each defect with its remedy and passes the tree.
 
@@ -343,11 +344,12 @@ and costs about one configuration's audit as a cold process.
             - a method carrying `override-active` under a class other than Configurable
             - a method claimed Configurable without the key; the methods README and non-method Configurable files are
               unchecked
-            - a claim whose `.arc/` output path lies under a path ARC's own rules have Git ignore: an entry in
-              `ARC_GITIGNORE_ENTRIES` (`lib/template/files.ts`) — every directory under `.arc/user/`, including one
-              that is not an identity name (`.arc/user/shared_assets/guide.md`), which `isProjectedPath` misses, and
-              the machine-local `pristine.json` and `worktree-marker.json` — or a pattern `projectionExcludePatterns`
-              returns (`lib/store/projection/excludes.ts`: the lifecycle roots and `.arc/system/.local/`)
+            - a claim whose `.arc/` output path lies under an ignore pattern ARC's code writes for `.arc/`: an entry in
+              `ARC_GITIGNORE_ENTRIES` (`lib/template/files.ts`) — every directory under `.arc/user/`, including one that
+              is not an identity name (`.arc/user/shared_assets/guide.md`), which `isProjectedPath` misses, and the
+              machine-local `pristine.json` and `worktree-marker.json` — or a pattern `projectionExcludePatterns`
+              returns (`lib/store/projection/excludes.ts`: the lifecycle roots and `.arc/system/.local/`), or the
+              editor-schema directory `.arc/system/.internal/schemas/` (`lib/schema-command/editor-documents.ts`)
             - a skill claim carrying a condition
             - a claim matching a skill source whose directory lacks the `arc-` prefix
 
@@ -355,12 +357,6 @@ and costs about one configuration's audit as a cold process.
         - Build `test-first` (one behavior at a time):
             - a "Default skill set" list — one bullet per skill, its name in a code span — missing a claimed skill, or
               naming an unclaimed one, fails with the line to add or remove
-
-    - `[ ]` **4.1.d Packed and tracked listings agree**
-        - npm leaves some files out of a package wherever they sit, though `files` lists `arc` — such as `.gitignore`,
-          `.npmrc`, a symlink, or a name holding `*` — and its version decides the list, so the commit check does not
-          model it. An integration test runs `npm pack --dry-run --json --ignore-scripts` in the package directory and
-          requires its files under `arc/` to equal the tracked listing.
 
 ### `[ ]` **4.2 Derive the configuration matrix from prompts and predicates — D5, D9**
 
@@ -412,9 +408,9 @@ and costs about one configuration's audit as a cold process.
 ### `[ ]` **4.4 Hook-pattern pass and the skill relative-target rule — D5, D9**
 
 - _Goal:_ The check refuses every link the shipped hook would refuse, any relative target in a skill source, and any
-  same-file anchor whose heading is missing, so a tree that passes it cannot fail a project's first commit on a link the
-  package's content carries, within the boundary for the project name that spec § 5.1 states, and every installed
-  anchor resolves.
+  same-file anchor whose heading is missing, comparing each rendered output with the tracked package under the ignore
+  patterns ARC's code writes for `.arc/`, within the boundary for the project name that spec § 5.1 states; an ignore
+  rule outside those lists is outside the check (spec Trust and safety).
 
     - Beside `auditLinks`, not inside it, a pass over each audited output's source text sanitized as
       `arc/system/.internal/scripts/validate-links.sh` sanitizes it, extracting inline links, definitions, and full
@@ -424,14 +420,13 @@ and costs about one configuration's audit as a cold process.
       folding depends on its locale (a Turkish locale does not pair `I` with `i`) while identical text matches in every
       locale. A label holding a code span is refused too: `sanitize` masks every code span to one placeholder, so two
       different code-span labels match in the hook while the parser leaves the reference as text.
-    - Undefined references: parse each audited output again with a placeholder definition appended for every
-      definition label its package source carries and the output lacks; a link or image reference resolved only
-      through a placeholder is refused as undefined. The hook's line patterns miss link text that wraps a line, and the
-      parser shows a collapsed or shortcut reference as text once its definition is gone.
-    - Fences split by `arc:if` blocks: in a package Markdown source, a fenced code block (from the source's Markdown
-      parse) with one delimiter line inside an `arc:if` block and the other outside it is refused, since
-      `renderConditionals` acts on directive lines inside a fence and could leave the rest of an output, appended
-      placeholders included, inside an open fence.
+    - Undefined references: parse each audited output again with a placeholder definition appended, after a blank
+      line, for every definition label its package source carries and the output lacks; a link or image reference
+      resolved only through a placeholder is refused as undefined. The hook's line patterns miss link text that wraps a
+      line, and the parser shows a collapsed or shortcut reference as text once its definition is gone.
+    - Each placeholder must parse back as a definition node, identified by its position after the output's end; one
+      that does not shows the output ends inside a block the rendering left open, and that output is refused with the
+      spec § 9 remedy.
     - Name-dependent links: in a package Markdown source, a `{{TOKEN}}` placeholder inside a link, image, or definition
       target, or inside a reference label on either side, is refused. Render each output carrying a token under both
       of Task 4.2's samples and take `headingAnchors` of each: an anchor present under the first and absent under the
@@ -447,9 +442,10 @@ and costs about one configuration's audit as a cold process.
           escaped brackets is each refused
         - an undefined reference left by an `arc:if` block is refused, including one whose link text carries inline
           markup, one whose link text wraps a line, and a collapsed reference; each passes with its definition kept
-        - a fenced code block whose closing line sits inside an `arc:if` block and opening line outside it is refused,
-          including one whose opening line follows a byte-order mark, and passes once both lines sit on one side; a
-          fence holding a whole `arc:if` block passes
+        - an output an `arc:if` block leaves inside an open code fence or HTML comment after removing a definition is
+          refused — a fence whose closing line the block removes, one after a byte-order mark, and one an HTML block hid
+          in the source whose opening tag the block removes — and passes once the block's lines sit on one side; a fence
+          wholly inside an `arc:if` block passes
         - a reference label holding `(` is refused with its rename remedy, even with a matching definition
         - a usage and a definition whose labels are different code spans are refused, though the hook matches them, and
           pass once both labels are the same plain text
@@ -527,8 +523,8 @@ command read it, through the update and reconfigure paths that plan it.
 _Mode:_ `slice` — closes on update and reconfigure holding edited raised files and taking over unedited ones.
 
 _Exit criterion:_ Over a fixture install with a raised claim, an edited file keeps its recorded class across two
-consecutive updates and is reported, an unedited one — a copy whose line endings the checkout converted included —
-takes the claimed class and new bytes with a matching `pristine_hash`, and `arc init --reconfigure`, with a setting
+consecutive updates and is reported, an unedited one — a copy of a uniform-ending render the checkout converted included
+— takes the claimed class and new bytes with a matching `pristine_hash`, and `arc init --reconfigure`, with a setting
 changed so it plans, behaves the same.
 
 ### `[ ]` **5.1 Plan a raised claim by the file's recorded state — D8**
@@ -560,14 +556,14 @@ changed so it plans, behaves the same.
 
 ### `[ ]` **5.2 Record the planned class and take over unedited files — D8**
 
-- _Goal:_ `applyChangePlan` records the class the plan used, so a hold lasts while the copy differs from the version
-  last installed, and an unedited raised file ends with the new bytes, their hash, and, under Configurable, its new
-  baseline.
+- _Goal:_ `applyChangePlan` records the class the plan used, so a hold lasts until the copy matches its recorded hash,
+  and an unedited raised file ends with the new bytes, their hash, and, under Configurable, its new baseline.
 
     - `buildEntry` takes the planned class instead of re-deriving it from the claim.
     - A held Configurable merge that leaves the new render, because the package now ships the project's edit, records
-      that render's hash, so the next plan finds the copy unedited and takes the file over: nothing remains to
-      preserve.
+      that render's hash, so a later plan finds the copy matching and takes the file over. A clean merge that keeps an
+      edit, a conflicted merge, and a file kept local without its baseline leave a copy that differs from the bytes
+      its recorded hash covers.
     - An unedited file raised to Configurable goes through the existing merge path: base and current match, so
       `mergeFileContents` returns the new render, which is written, hashed, and stored as the baseline. Under
       Framework the ordinary overwrite does this.
@@ -585,25 +581,26 @@ changed so it plans, behaves the same.
 
 - _Goal:_ `arc update` and `arc init --reconfigure` feed the plan the copies it compares and tell the person which
   files they held, under which classes, and on which condition, with the takeover rule: an update takes a held file
-  over once its copy matches the version last installed, and otherwise taking it over needs a migration.
+  over once its copy matches its recorded hash, and otherwise taking it over needs a migration.
 
     - Both commands find the raised files by comparing each manifest entry's recorded class with resolution's class,
       read their current copies once, before the write preflight, and pass the same copies to both `buildChangePlan`
       calls (`update.ts` and `reconfigure.ts` plan once, recover baselines, and plan again), so the write preflight
       checks the plan that is applied. With both commands passing them, the copies input to `buildChangePlan` becomes
       required.
-    - A held Scaffolded file is never a merge, so `resolveMissingBaselines` never refuses it; a takeover is a merge
+    - A held Scaffolded file is not a merge, so `resolveMissingBaselines` does not refuse it; a held Configurable file
+      whose baseline is missing meets baseline recovery as any Configurable merge does, and the update refuses it
+      (`manifest.baseline-missing`) unless the person keeps it local. A takeover is a merge
       with its baseline, so the write preflight (`refuseUnsafePlanWrites`) refuses an uncommitted change `git status`
       reports to its copy, as it does for every merge: in `runUpdate` after its first plan, and in `runReconfigure`
       before its removal prompt and again after it.
     - The reports name each held file with its recorded and claimed classes and the Task 5.1 condition that held it —
       its copy differs from the recorded hash, its copy is missing, or its entry has no hash — and state the standing
-      rule: an update takes a held file over once its copy matches the version last installed, and taking it over
-      otherwise needs a migration. They predict nothing about a later run. They also list the plan's `reclassified`
-      files: `buildUpdateSummary` (`commands/update.ts`) for `arc update`, and `handleReconfigure`
-      (`handlers/init.ts`), which today lists conflicted and kept files beside its counts, for
-      `arc init --reconfigure`, and its dry-run report, `formatDryRunReport`, which today lists only additions,
-      removals, and merges.
+      rule: an update takes a held file over once its copy matches its recorded hash, and otherwise taking it over needs
+      a migration. The reports print when the command completes; a refusal reports itself instead. They also list the
+      plan's `reclassified` files: `buildUpdateSummary` (`commands/update.ts`) for `arc update`, and `handleReconfigure`
+      (`handlers/init.ts`), which today lists conflicted and kept files beside its counts, for `arc init --reconfigure`,
+      and its dry-run report, `formatDryRunReport`, which today lists only additions, removals, and merges.
     - Build `test-first` (one behavior at a time):
         - an edited Scaffolded file raised to Configurable is held and reported, with no `manifest.baseline-missing`
           refusal and no pristine store
@@ -621,6 +618,8 @@ changed so it plans, behaves the same.
           update is committed, taken over by the next
         - each held file is reported with the condition that held it: an edited copy, a missing copy, and an entry
           with no hash
+        - a held Configurable file whose baseline is missing makes `arc update` refuse with `manifest.baseline-missing`
+          and no hold report
 
 ### `[ ]` **5.4 Hold and take over through real updates** — validate exit criterion at segment scope
 
@@ -657,18 +656,6 @@ and the printed manifest entry is added, while a new file of another kind is ref
         - The team-mode block stays; in the arc-in-git block the `pm.mode` configuration assertion stays, and the
           whole-tree assertion subsumes its planning-module and projected-root assertions and the no-completed-atomic
           test.
-
-    - `[ ]` **6.1.c First commit of a real install**
-        - _Goal:_ What the commit check does not model — Git's ignore rules in a real repository and the shipped
-          hook itself — is proven on a real install at every pull request that reaches `arc/` or `init-recipe.json`.
-        - An integration test, for each of Task 4.2's derived configurations, runs `arc init` into a new Git
-          repository with Git's global and system configuration isolated, requires that `git check-ignore --no-index`
-          reports no installed path, stages the install, and requires that the shipped `validate-links.sh --staged`
-          passes over every staged Markdown file.
-        - Build `test-first` (one behavior at a time):
-            - each derived configuration's fresh install stages with no installed file ignored and passes the hook
-            - a fixture package whose installed file Git ignores, or whose installed link the hook refuses, fails the
-              test naming the file
 
 ### `[ ]` **6.2 Framework-sync assertions follow the claims table — D6**
 
@@ -727,9 +714,9 @@ and the printed manifest entry is added, while a new file of another kind is ref
   span, or that differs from its definition's, any `{{TOKEN}}` in a link target or reference label, a link to an anchor
   the project name produces, a same-file anchor whose heading an `arc:if` block removes, a relative skill target, a key
   no `select` or `confirm` prompt sets, and a condition value its key never takes.
-- `[ ]` A standing integration test installs each `pm.mode` fresh into a Git repository, with no installed file
-  ignored and the shipped hook's link check (`validate-links.sh --staged`) passing on its first commit; the packing test
-  holds the packed `arc/` files equal to the tracked ones.
+- `[ ]` A fresh install for each `pm.mode` passes `validate-links.sh` over its rendered tree, and the packed `arc/`
+  files (`npm pack --dry-run --json --ignore-scripts` in the package directory) equal the tracked ones, run once as
+  completion evidence.
 - `[ ]` The derived-configuration block in `init.test.ts` runs three installs, each asserting whole-tree equality and
   Markdown byte identity with the closure render.
 - `[ ]` `include_files`, `SCAFFOLDED_FILES`, `CONFIGURABLE_FILES`, `CANONICAL_SKILLS`, `EXECUTABLE_GITHOOKS`,
