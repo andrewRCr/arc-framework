@@ -1,4 +1,5 @@
 /** Report the changed marks a rebuild with no usable index leaves on files an increment check selects. */
+import { readProjectionIndex } from "./index-file.js";
 import type { ProjectionIndex } from "./index-schema.js";
 import { projectionProcessState, type ProjectionRootState } from "./process-state.js";
 import { selectProjectedMarkdown } from "./selection.js";
@@ -20,12 +21,15 @@ export function reportRebuildMarks(root: ProjectionRootState, index: ProjectionI
   awaitingSave.set(root, held);
 }
 
-/** Once a save has cleared what it accepts, report the rebuild marks it left selectable, such as a pending file's. */
-export function reportRebuildMarksLeftBySave(root: ProjectionRootState, index: ProjectionIndex): void {
+/** Once a save has finished, whatever its outcome, report the rebuild marks the index on disk still holds selectable:
+ * a pending file's after a successful save, or every mark a refused save left. */
+export async function reportRebuildMarksLeftBySave(root: ProjectionRootState): Promise<void> {
   const held = awaitingSave.get(root);
   if (held === undefined) return;
   awaitingSave.delete(root);
-  const left = selectableMarks(root, index, [...held]);
+  const persisted = await readProjectionIndex(root.location, true, { groups: "all", retry: true });
+  if (persisted.kind !== "index") return;
+  const left = selectableMarks(root, persisted.index, [...held]);
   if (left.length > 0) report(root, left.length);
 }
 
