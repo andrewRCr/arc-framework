@@ -312,8 +312,8 @@ that change constantly or miss the actual need. Invest in exploration first.
 define _what_ and _why_; implementation details belong in task planning.
 
 **Zombie drafts.** Resolve the draft's remaining value when finalizing the spec. Carry binding conclusions into
-the spec and useful execution context into the notes, then use the design transition that removes the superseded
-draft from the started work unit.
+the spec and useful execution context into the notes. For a single spec, then use the design transition that removes
+the superseded draft from the started work unit.
 
 **Skipping discovery.** Jumping from "I have an idea" to "here are the requirements" without asking
 the hard questions about scope, alternatives, and risks. The draft stage exists to surface them while

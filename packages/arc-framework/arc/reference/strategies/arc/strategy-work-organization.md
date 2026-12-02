@@ -1033,7 +1033,7 @@ recorded at start. It leaves and reports an entry edited since start and reports
 Abandon leaves the entry in the inbox.
 
 In either mode a person's Errand queue is an ordered list of inbox references and makes no claim on the entries. A
-reference re-ranked while a start runs stays queued. `arc errand queue` lists the references in rank order.
+reference re-ranked after a start reads the queue stays queued. `arc errand queue` lists the references in rank order.
 `arc errand queue set` replaces the whole queue.
 
 ### Batch execution — the sequential drain
