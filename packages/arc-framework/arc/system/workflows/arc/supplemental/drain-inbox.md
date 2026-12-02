@@ -144,10 +144,8 @@ Before removing the capture of a fold or a mint, run `arc check increment` over 
 `arc save`. Moves and removals the verbs write need no increment check. After a successful save, inspect
 `arc status --json` and require a ready projection with no `files` or `copies` entries for the records the fold or mint
 edited and no unresolved ARC conflict blocks in them. Finish pending edits, apply any reported remedy, and repeat the
-check, save, and status check until it holds; only then remove the capture. On a backend that keeps state in the
-checkout's files, where `arc save` refuses as `unsupported` and has no projection to inspect, its persistence remedy is
-the save: once that remedy succeeds and the edited records hold no conflict blocks, remove the capture. On a retry,
-recognize a fold or mint that already landed and finish only its outstanding work.
+check, save, and status check until it holds; only then remove the capture. On a retry, recognize a fold or mint that
+already landed and finish only its outstanding work.
 
 Split a capture by replacing it in its source list with all confirmed parts in one `arc save` before dispatching any
 part. Before the edit, re-list the source and match the row's ID, section, and version to the approved source; if the

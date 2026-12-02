@@ -80,8 +80,8 @@ async function referenceTitles(context: InboxContext): Promise<InboxOutcome<Map<
 /** A set that raced another session's is kept only as a conflict beside that session's members, so it did not take effect. */
 function concurrentSet(): InboxRefusal {
   return { code: "queue-changed",
-    condition: "Another session set the queue at the same time; the queue keeps its members, and this set was recorded only as a conflict.",
-    remedy: { text: "Read the queue again with `arc errand queue --json`, rebuild the members from that listing, and set them with its `version` as `expectedVersion`; that set settles the conflict.",
+    condition: "Another session set the queue at the same time; part of this set may have been published beside the conflict it recorded, so the queue may match neither request.",
+    remedy: { text: "Read the queue again with `arc errand queue --json`, check what it now holds, rebuild the members from that listing, and set them with its `version` as `expectedVersion`; that set settles the conflict.",
       argv: ["arc", "errand", "queue", "--json"] } };
 }
 

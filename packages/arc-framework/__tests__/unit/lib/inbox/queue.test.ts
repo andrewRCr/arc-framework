@@ -156,7 +156,7 @@ describe("Errand queue replacement against a listed version", () => {
     } }) };
     const raced = await setErrandQueue({ ...request("11111111", "33333333"), expectedVersion: first.version }, racing);
     expect(competed).toBe(true);
-    expect(raced).toMatchObject({ state: "refused", code: "queue-changed", reason: expect.stringContaining("recorded only as a conflict"),
+    expect(raced).toMatchObject({ state: "refused", code: "queue-changed", reason: expect.stringContaining("part of this set may have been published"),
       remedy: { argv: ["arc", "errand", "queue", "--json"] } });
     const listed = await listErrandQueue(h.context);
     if (listed.state === "refused") throw new Error(listed.reason);

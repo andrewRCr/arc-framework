@@ -226,7 +226,6 @@ describe("routing workflow contract", () => {
     expect(route).toMatch(softWrappedPattern(/moves\s+and\s+removals\s+the\s+verbs\s+write\s+need\s+no\s+increment\s+check/iu));
     expect(route).toMatch(softWrappedPattern(/`arc status --json`[^.]*no\s+`files`\s+or\s+`copies`[^.]*conflict\s+blocks/u));
     expect(route).toMatch(softWrappedPattern(/retry[^.]*already\s+landed[^.]*outstanding\s+work/iu));
-    expect(route).toMatch(softWrappedPattern(/`arc save`\s+refuses\s+as\s+`unsupported`[^:]*:\s+once\s+that\s+remedy\s+succeeds[^.]*remove\s+the\s+capture/u));
   });
 
   it("binds a split's hand edit to the row the Owner reviewed", async () => {
