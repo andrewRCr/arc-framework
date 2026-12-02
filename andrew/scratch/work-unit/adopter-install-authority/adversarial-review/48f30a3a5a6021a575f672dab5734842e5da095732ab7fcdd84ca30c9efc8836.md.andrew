@@ -1,0 +1,130 @@
+findings:
+  - title: An ordinary numeric project name exposes a broken link outside the stated exceptions
+    severity: critical
+    locus: "Tasks 4.2 and 4.4, spec §§5.1–5.3, Goal 2"
+    evidence: >-
+      `InitCommandInputSchema` in `packages/arc-framework/src/commands/init-input.ts` accepts `1` as a project name.
+      I passed a template beginning `{{PROJECT_NAME}}. item`, followed by a blank line and a four-space-indented, two-line Markdown link, through the shipped renderer and the GFM parser used by `src/scripts/audit-links.ts`.
+      With `Widget(Test` the parser returned a code block. With `1` it returned a list containing a link to `missing.md`.
+      The shipped `validate-links.sh` exited zero on both outputs because the link text wrapped. The outputs are in `review-probes/markdown-audit/sample.md` and `numeric.md`.
+    rationale: >-
+      Fix-before-starting. The package supplies the list punctuation and the link. The project supplies one digit.
+      Neither the HTML-tag exception nor the heading-collision exception applies. The second sample is used only to compare anchors.
+      The design must either constrain token placements that can change Markdown structure or narrow the closure guarantee. Carry that decision into the check and its acceptance fixture.
+    fails: "Source-grounding behavior check and masked design decision. The stated project-name boundary does not support the closed-install guarantee."
+
+  - title: The placeholder pass misses a wrapped full reference whose label was never defined
+    severity: major
+    locus: "Task 4.4, Undefined references, and spec Goal 2"
+    evidence: >-
+      For a two-line `Read [the install` / `guide][guide].` with no definition, the parser used by `packages/arc-framework/src/scripts/audit-links.ts` returned one text node and no reference node.
+      The usage pattern in `arc/system/.internal/scripts/validate-links.sh` works one line at a time and also missed it.
+      Task 4.4 appends placeholders only for labels defined in the package source. Adding `[guide]: real.md` made the same text parse as a link reference.
+    rationale: >-
+      Fix-before-starting. A typo in the label of a wrapped full reference passes every specified check.
+      Give the checker a way to identify candidate labels from full-reference usages as well as source definitions. Test the missing-definition case and its repair.
+    fails: "Source-grounding propagation sweep and test strategy. The algorithm covers a removed definition but does not establish that every full reference has one."
+
+  - title: A failed package-directory read has no defined outcome before update plans removals
+    severity: major
+    locus: "Task 1.3.c runtime listing and Task 2.4.b update planning"
+    evidence: >-
+      `listArcFiles` in `packages/arc-framework/src/lib/fs.ts` silently returns from a directory on `readdir` failure and skips entries on `stat` failure.
+      It also deliberately omits `system/.internal/`. In `src/lib/manifest/plan.ts`, `buildChangePlan` turns paths absent from the new listing into removals.
+      In `src/lib/manifest/apply.ts`, `applyChangePlan` unlinks Framework removals.
+      Task 1.3.c tests sorting, path separators, and file selection only.
+    rationale: >-
+      Fix-before-starting. A scanner that returns a partial inventory can turn an unreadable package subtree into an instruction to delete installed files.
+      Require the package walk to propagate enumeration failures before planning. Exercise a failed subtree read and verify that update leaves the installed files and manifest intact.
+    fails: "Unexposed assumption and interface contract. The destructive consumer needs to know that the inventory is complete."
+
+  - title: Uniquely claimed sources can still require incompatible install paths
+    severity: major
+    locus: "Tasks 1.3.b and 4.1.b, output bindings and placement refusals"
+    evidence: >-
+      I called `resolveTemplateOutputBindings` in `packages/arc-framework/src/lib/layout/template-output.ts` with `guide.template.md` and `guide.md/topic.md`.
+      It returned `guide.md` and `guide.md/topic.md`, requiring `guide.md` to be both a file and a directory.
+      It also accepted `system/.internal/manifest.template.json`, which maps to the tracked installer manifest and matches none of Task 4.1.b's ignore patterns.
+      `runInit` in `src/commands/init.ts` writes package outputs first, then `writeInitState` writes the generated manifest at that same path.
+    rationale: >-
+      Fix-before-starting. All sources can have one valid claim while init either fails partway through its writes or replaces a claimed file with generated state.
+      Validate the resolved output hierarchy against itself and installer-owned destinations before writes. Cover both cases at the commit check and install boundary.
+    fails: "Source-grounding propagation sweep and missing acceptance criteria. The placement checks do not establish that the resolved set can coexist on disk."
+
+  - title: A commit-gate assertion still requires an inventory row Task 3.4 deletes
+    severity: major
+    locus: "Task 2.4.d test retirement and Task 3.4 File Inventory replacement"
+    evidence: >-
+      `packages/arc-framework/__tests__/integration/framework-sync.test.ts:372` checks that the project strategy contains a literal bullet for `system/methods/assess-evidence-applicability.md`.
+      This is separate from both its recipe-membership assertion and its three count assertions, which Task 2.4.d names.
+      Task 3.4 removes the hand-written list. `ARC_CONTRACT_SUITES` in `src/lib/local-vitest-runner.ts` includes `framework-sync`, and `.arc/system/arc-checks.yml` runs that suite at commit.
+    rationale: >-
+      Fix-before-starting. Following the enumerated retirements leaves Task 3.4 with a failing commit gate.
+      Retire the literal inventory-row assertion with the list or replace it with an assertion on the manifest pointer. The pristine-content and trigger-row assertions can stay.
+    fails: "Ordering and dependency risk. A later task removes the evidence an earlier task leaves under enforcement."
+
+  - title: Join can consume claimed skill names without enforcing the package ambiguity refusal
+    severity: major
+    locus: "Tasks 1.3.b–c, 2.4.b, and 2.5, against spec §2.3"
+    evidence: >-
+      Task 1.3.b returns ambiguous files separately and names Tasks 2.4 and 4.1 as the policy consumers. Task 2.5 gives join a configuration-independent set of matched skill names.
+      In `packages/arc-framework/src/commands/join.ts`, `runJoin` generates skills, while `runJoinReconfigure` generates them and calls `removeArcSkills` for former tool directories.
+      Neither entry point currently performs install resolution. The ambiguity tests in Task 2.4.b cover init and update.
+    rationale: >-
+      Fix-before-starting. A join implementation that reads only the specified name set can proceed even when two claims match the same skill or an unrelated package file.
+      Carry the ambiguity result to both join paths and test that the package defect is reported before harness files are generated or removed.
+    fails: "Interface contract and propagation sweep. The runtime refusal in §2.3 does not reach every consumer introduced by the task list."
+
+  - title: The existing text reader cannot prove that a raised file's bytes match its recorded hash
+    severity: major
+    locus: "Tasks 5.1 and 5.3, raised-copy input"
+    evidence: >-
+      `createIOContext` in `packages/arc-framework/src/lib/io-context.ts` reads files as UTF-8 strings. `hashContent` in `src/lib/manifest/hash.ts` hashes a string re-encoded as UTF-8.
+      In a probe, an installed replacement character followed by LF (`EF BF BD 0A`) and an edited file containing `FF 0A` had different raw hashes but identical hashes through this text interface.
+    rationale: >-
+      Fix-before-starting. An edited copy can qualify for Framework overwrite even with no line-ending conversion.
+      Specify a byte-preserving read for the guard and apply the permitted LF/CRLF comparisons to those bytes, or explicitly hold copies that fail strict UTF-8 decoding. Add the byte-distinct case to the guard tests.
+    fails: "Source-grounding behavior check and interface contract. The available read path loses information the takeover decision requires."
+
+  - title: A missing pristine-store entry does not by itself produce a baseline refusal
+    severity: major
+    locus: "Task 5.3, especially the refusal case at lines 622–623, and spec §8.2"
+    evidence: >-
+      I exercised `resolveMissingBaselines` in `packages/arc-framework/src/lib/manifest/baseline.ts` on a held Configurable merge with an empty pristine store.
+      When the new render matched the recorded hash, it recovered the baseline and returned no edits. When the new render equalled the edited copy, it returned neither a recovered baseline nor an edit.
+      Only the distinct, unrecoverable case entered `edits`, which `runUpdate` uses to raise `manifest.baseline-missing`.
+    rationale: >-
+      Fix-before-starting. The listed fixture can legitimately complete and print a hold report.
+      Specify three distinct versions for the refusal case and cover the two successful paths. That preserves the existing recovery behavior the spec requires.
+    fails: "Source-grounding behavior check and test strategy. The prescribed failure has insufficient preconditions."
+
+  - title: A hashless Configurable entry can become eligible for takeover without migration
+    severity: major
+    locus: "Tasks 5.1–5.3 and the final sentence of spec §8.2"
+    evidence: >-
+      `validateManifest` in `packages/arc-framework/src/lib/manifest/store.ts` accepts a Configurable entry without `pristine_hash`.
+      I passed that state through `resolveMissingBaselines` and `applyChangePlan` with the local copy equal to the new render. Recovery returned no edits, the merge succeeded, and `applyChangePlan` recorded a hash matching the copy.
+      Task 5.1 would accept that hash on the next update.
+    rationale: >-
+      Fix-before-starting. The upstream claim that this case requires migration conflicts with Task 5.2's ordinary hash refresh.
+      Distinguish a hashless Scaffolded skip from a hashless Configurable merge and specify the expected class on the second update for each.
+    fails: "Source-grounding propagation sweep. The permanent-hold claim omits a reachable transition that creates the missing hash."
+
+  - title: A verified raw copy is not always the current side of the Configurable merge
+    severity: major
+    locus: "Task 5.2, unedited takeover through the existing merge path, and spec §8.3"
+    evidence: >-
+      In `packages/arc-framework/src/lib/manifest/apply.ts`, `applyChangePlan` computes `current` through `io.migrate` before calling `mergeFileContents`.
+      `runUpdate` in `src/commands/update.ts` supplies `migrateUserSyncPush` for `system/arc-config.yml`.
+      For a verified copy containing `user.sync_push: always`, the merge sees `user.notes_push: on-sync` as current. With the raw verified copy as base and `user.notes_push: prompt` as the new render, the actual `git merge-file` operation returned a conflict.
+    rationale: >-
+      Fix-before-starting. A manifest recording that path as Scaffolded is valid. Raising it to Configurable can therefore conflict despite the promised outright takeover of an unedited copy.
+      Specify how the verified-takeover path accounts for the migration view and test the final bytes, class, hash, and baseline through `runUpdate`.
+    fails: "Source-grounding behavior check. Task 5.2 relies on base and current being equal where the production caller can make them differ."
+
+withstood:
+  - "The tracked inventory agrees with the proposed initial cutover. I found 147 base recipe entries, all three conditional targets, and exactly twelve unclaimed files. All twelve matched their `.arc/` copies byte for byte. The self-hosting manifest records `arc-in-git` with team mode off, consistent with adding the team-coordination strategy."
+  - "The permission-pass distinction is grounded. `buildChangePlan` puts carried-forward Scaffolded files in `skipped` and newly installed Scaffolded files in `additions`, so Task 2.2 can preserve project-owned modes while setting the mode on a newly added script."
+  - "The changed-scope selection criterion accounts for default widening. `resolveCheckSelection` observes shared widening triggers and `selectCheckInputs` applies them. The proposed negative case expressly excludes those triggers."
+
+verdict: "Andrew, the full task list is not ready for implementation. Artifact-scope grounding covered the task list, spec, and notes. Runner: independent. Session files loaded: none."
