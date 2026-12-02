@@ -74,139 +74,26 @@ _Design decisions:_ `notes-cutover-tracked-state-removal.md` § Removal rules, �
   other changes, the sealing guard's reach to `arc user load` and the provenance field on the in-repo composition's
   result, and the build, both type checks, and the test tiers pass without it.
 
-- _Note:_ Tasks 2.1.a and 2.1.b land in one commit: the tracked-state refusal names the window's `compare --branch`
-  step, which task 2.1.a deletes.
-
     - `[ ]` **2.1.a Delete the tooling and its tests**
-        - `src/scripts/cutover-window/`, `__tests__/helpers/cutover-window/`, and the window's tests:
-          `e2e/cutover-window*.e2e.test.ts`, `integration/cutover-window-*.test.ts`, `unit/scripts/cutover-window/`, and
-          `unit/scripts/cutover-window-*.test.ts`.
-        - The root `package.json`'s `cutover-window` script.
-        - What depends on the deleted files: the `createRefStore` allowlist entries for
-          `cutover-window/account-records.ts` and `cutover-window/chain.ts` in
-          `unit/lib/store/command-boundary.test.ts`, which compares every caller; the two window rows in
-          `reach/store-suites.json` (`cutover-window/main.ts` and `cutover-window/executables.ts`); and any suppression
-          entries under the folder.
-        - `integration/store-ref-import-order.test.ts` imports four window modules (`checkouts.ts`,
-          `checkout-holders.ts`, `lock.ts`, and `checkout-cleanliness.ts`) for its setup helper: that dependency and the
-          assertions on it go, and its import-order case stays until task 2.2 deletes the import suites.
+        - `src/scripts/cutover-window/`, its test helpers and tests (180 files, about 13,800 lines), the root
+          `cutover-window` script, the `createRefStore` allowlist entries, the two `store-suites.json` rows, and the
+          import-order suite's reach into window modules are gone. `listInboxEntryTitles` and `requireLiveInboxTitle`
+          (`lib/user-sync/inbox-writer.ts`), which only the tooling reached, went with their cases, and
+          `GIT_OBJECT_ID_PATTERN` and `DecodedWorktreeMarkerOwnership` became private to their modules.
 
     - `[ ]` **2.1.b Remove its lint exemptions and references**
-        - The four `subtree("scripts/cutover-window")` ignores in `eslint.config.js`, on the `store-production`,
-          `store-raw-state`, `surface-names`, and `work-unit-paths` rows, and the two cases pinning them in
-          `unit/eslint-architecture-config.test.ts`.
-        - Search for the folder and the tooling's exported names outside the § 1 exemptions, and read the tooling's
-          merge (`9d5c680661^1..9d5c680661`) for what it landed outside its folder.
-        - The tracked-state refusal (`trackedStateRefusal`, `lib/store/selection.ts`) sends a live branch other than
-          `main` to the window's `compare --branch` step and its checkout steps, which read the window's hold
-          (`readWindowHold`) that its close removed. Its opening line says whether the repository holds a store, not
-          that one was imported, since a fresh `arc init` writes the same registry ref, and it keeps its instructions to
-          run from the top level and clear `GIT_ICASE_PATHSPECS`. For the base branch and any other live branch, the
-          steps meet § 2.7's guarantee, changing nothing in the refused checkout and publishing nothing, in order, as
-          commands that run in a POSIX shell and Git Bash without GNU-only options, with the base written as a `<base>`
-          placeholder the user fills in, usually `main`:
-            - Pin each tip with `git branch -f`, which a retry repeats: the local tip, and the host tip and the base's
-              tip fetched by name and pinned from `FETCH_HEAD` (`git fetch origin refs/heads/<branch>`, then
-              `git branch -f <name> FETCH_HEAD`), which finds the hosted branch whatever the clone's fetch refspec and
-              whatever the branch's upstream, which can name the base. Look each branch up first with
-              `git ls-remote --exit-code origin refs/heads/<branch>`: exit 0 proceeds only where the listed name is
-              exactly `refs/heads/<branch>`, exit 2 skips the host merge, or for the base stops the steps, and any other
-              exit stops them; after the fetch, `FETCH_HEAD` must be the commit the lookup listed, or the steps stop,
-              since the branch can move or go between the two. For the base branch, the host tip is the updated base.
-            - `git worktree add -b <new branch> <path> <local tip>`, then `git sparse-checkout disable` in it, which
-              turns off the sparse settings a new worktree takes from the refused checkout, leaves that checkout's in
-              place, and exits 0 where there are none. In it, merge the host tip; remove tracked state
-              (`git rm -r -f -q --ignore-unmatch -- <state roots>`, forced, since a squash merge leaves its result
-              staged and `git rm` then refuses) and commit, unless it removed nothing; then merge the base. At either
-              merge, delete each unmerged path under the state roots. Where the base holds `.arc-legacy/`, take the
-              base's `.arc/` and `.arc-legacy/` whole once the base is merged and commit the take, with the merge where
-              the merge stopped, or else on its own unless `git diff-index --quiet --cached HEAD -- .arc .arc-legacy`
-              passes, since a merge that met no conflict has committed itself; where the host's merge stops on a
-              conflict there, resolve it the same way before committing that merge:
-              `git rm -r -f -q --ignore-unmatch -- .arc .arc-legacy` and then
-              `git checkout <base tip> -- .arc .arc-legacy`, since `git restore --source` refuses an unmerged path the
-              base does not hold.
-            - Check that `git ls-tree -r HEAD -- <state roots>` lists nothing, that `git merge-base --is-ancestor` holds
-              for each pinned tip, and, where the base holds `.arc-legacy/`, that
-              `git diff-tree --quiet <base tip> HEAD -- .arc .arc-legacy` passes, which compares the commits' trees
-              where `git diff` would take the exit code of a diff driver the project configures; on a failure, remove
-              the worktree and its branch and start again.
-            - On every attempt, run `arc status --fetch --skip-projection --json`, since the store lives in the shared
-              Git directory and outlives a removed worktree, and an earlier attempt may have left a partial pull. It
-              exits 0 even when the pull is incomplete and reports nothing where there was no store to pull, so confirm
-              two things: its report carries no warning, any warning stopping the steps until it is read, since a store
-              ref that failed to update appears only as a notice (`pullStoreStatus`, `handlers/status/store-locus.ts`)
-              and on a retry a registry an earlier attempt pulled answers the second check alone; and the refused
-              command, run again in the refused checkout, which refuses it before the projection starts and so writes
-              nothing (`registerProjectionHooks`), now opens by saying the repository holds a store
-              (`storeImportedHere`); where a work unit is known to be stored, also confirm that `arc status <slug>`
-              resolves it. Carry the wanted changes into the store from history
-              (`git log -p --diff-merges=separate --full-history <base tip>..<local tip>` and `<local tip>..<host tip>`,
-              over the state roots and `.arc/user/`, each merge shown against each parent whatever `log.diffMerges`
-              sets), from the refused checkout's files, and from its index, read without changing it
-              (`git ls-files -s -- <state roots> .arc/user` lists each staged entry with its stage, and
-              `git show :<stage>:<path>` prints one, a conflicted entry's stages included). The steps end there: running
-              the refused command in the new worktree, following the remedy any further refusal names, and publishing
-              the branch are separate decisions, since `arc sync`, refused like any other command, pushes the store, and
-              the branch too unless `arc.pushInterlock` is `manual`, under the new branch's name;
-              `git push origin refs/heads/<new branch>:refs/heads/<branch>` publishes to the host branch instead,
-              fast-forwarding it and keeping its pull request; the exact-name lookup then confirms the new branch's tip
-              is there. Retire the refused checkout once nothing in it is wanted.
-        - The commands above are where the steps start, and the tests below settle them (§ 2.7); a setup found while
-          building them is handled here. The steps handle each of these: a sparse refused checkout; a clone whose fetch
-          refspec covers one branch, and a branch whose upstream is the base; a remote lookup that fails, and a branch
-          named like a full ref, at the host and base lookups, at the fetch after each, and at publication once the
-          exact branch has gone; a squash merge configured for the new branch; a diff driver with a trusted exit code on
-          the archive; a host merge that stops on conflicts under `.arc/` and `.arc-legacy/`, and a base merge that
-          meets none; a merge that discards a side's state edit, and one that keeps one parent's side of one hunk and
-          the other's of another; a staged version that differs from both the commit and the file, and a conflicted
-          index entry; edits the assume-unchanged and skip-worktree flags hide, and ignored files under the roots; a tag
-          with the host branch's name; a store with no work unit, and a state remote with no store; a retry after a
-          failed check or a partial pull, and a retry whose pull fails to update a store ref after an earlier attempt
-          pulled the registry; and `log.diffMerges` set to show one parent's merge patch or none.
-        - In `integration/store-selection-tracked-state.test.ts`, the remedy cases follow the new text, and five cases,
-          each first asserting that `git status --porcelain` lists no edit a flag hides before taking the refused
-          checkout's snapshot, follow the steps as the refusal prints them, with the placeholders filled and no
-          `refs/arc-window/` refs (§ 2.7's tests):
-            - a live branch of a project migrated by hand, in a clone with no store, whose state remote holds a known
-              work unit, and whose base was migrated by hand as task 2.2's remedy prints it, the move to `.arc-legacy/`
-              and the fresh install each committed, the base published with `git push` and the store with `arc sync`
-              under the default `arc.pushInterlock`; the branch edits several state files, adds one, and edits a legacy
-              file outside the roots, and a host-only commit adds a state file and tracks a file at a path the refused
-              checkout ignores. The refused checkout is sparse, with a real cone (`git sparse-checkout set --cone`) that
-              leaves out a state file the branch tracks, and holds an edit the assume-unchanged flag hides (a sparse
-              checkout clears the skip-worktree flag on every file present, so that edit is the third case's), a staged
-              edit that differs from the working tree, an untracked and an ignored file under the roots, a personal file
-              under `.arc/user/`, and a pending edit outside the roots. After the steps, the refused checkout's files,
-              ignored ones included, and its index are byte for byte as they were, its sparse settings unchanged, no
-              remote ref moved, and in the new worktree `HEAD` tracks no state, both tips are ancestors, `.arc/` and
-              `.arc-legacy/` match the base's, the refused command, run again in the refused checkout, says the
-              repository holds a store, `arc status <slug>` resolves the known work unit, and the refused command,
-              `arc status`, then succeeds;
-            - the same branch with a squash merge configured for the new branch (`branch.<new branch>.mergeoptions`,
-              which Git reads from the branch being merged into), where the ancestry check reports the host tip
-              missing;
-            - a base checkout of a project migrated by hand, behind its update and holding a commit of its own that
-              edits a state file, adds one, and edits a legacy file outside the roots, with an edit the skip-worktree
-              flag hides and an ignored file under the roots, and whose state remote holds the fresh install's registry
-              and no work unit: the host's merge stops on conflicts under `.arc/` and `.arc-legacy/`, the checkout stays
-              unchanged, and in the new worktree `HEAD` tracks no state, both tips are ancestors, `.arc/` and
-              `.arc-legacy/` match the base's, the pull's report carries no warning and the refusal, run again, says the
-              repository holds a store, and `arc status` succeeds;
-            - the same base checkout with no store on its state remote, whose pull reports nothing: the refusal, run
-              again in the refused checkout, still says no store is present, so the confirmation fails and the steps
-              stop there;
-            - a retry of the first case's steps after its pull, once another clone has written a record to the store,
-              with a stale `.lock` file beside that record's tracking ref under `refs/arc-remotes/`: the refusal, run
-              again in the refused checkout, still says the repository holds a store, the pull's warnings name the ref,
-              and the steps stop there.
-        - What stays, while the notes commands are registered (§ 2.8): the sealing guard's call in `runUserLoad`
-          (`commands/user/save-load.ts`), which refuses as `store.notes-retired` on the default backend and through the
-          imported-store registry under the in-repo override (`lib/store/store-imported.ts`), with its cases in
-          `integration/store-imported-seal.test.ts`, `unit/sync.test.ts`, and `e2e/user.e2e.test.ts`; and
-          `ComposedLifecycleIndexResult.provenanceBySlug` (`lib/work-unit/composed-lifecycle-index.ts`) with its cases
-          in `unit/work-unit/composed-lifecycle-index.test.ts`, though the tooling was its only reader (§ 2.8). Once the
-          notes commands are deleted, the seal's call and its cases go with `runUserLoad` when task 2.2 removes it.
+        - The four `subtree("scripts/cutover-window")` ignores and their pinning cases are gone, and no reference to
+          the tooling remains. `trackedStateRefusal` opens by saying whether the repository holds a store and prints
+          four steps for the base and any live branch: a `pin_tips` shell block that looks each branch up by its exact
+          name and checks `FETCH_HEAD` and the name again after the fetch; integration in a new worktree with sparse
+          settings off; checks of the state roots, each pinned tip's ancestry, and the archive trees; and a pull
+          confirmed twice before carrying changes from history and the index. The pin block returns rather than exits
+          on failure, so it can run in the reader's own shell, where step 4 reuses its lookup (a fix from review). The
+          five recovery cases, the lookup races, and the lookalike refs run the printed commands, passing on Linux and
+          on Windows under Git Bash. The sealing guard's call in `runUserLoad` and `provenanceBySlug` stay with their
+          cases.
+
+- _Outcome:_ Both subtasks landed in one commit, `ce21133700`.
 
 ### `[ ]` **2.2 The import transform and `arc store migrate --import` — § 2.7**
 
