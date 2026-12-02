@@ -139,4 +139,31 @@ describe("Errand queue replacement against a listed version", () => {
     expect(accepted).toMatchObject({ state: "set", members: [{ id: "11111111" }, { id: "22222222" }, { id: "33333333" }] });
     expect(accepted.state === "set" && accepted.version !== reread.version).toBe(true);
   });
+
+  it("refuses a set that raced another session's, then accepts it rebuilt from the queue as stored", async () => {
+    const h = createInboxHarness();
+    await h.inbox("personal", [entry("11111111", "One"), entry("22222222", "Two"), entry("33333333", "Three")].join("\n\n"));
+    const first = await setErrandQueue({ ...request("11111111"), expectedVersion: null }, h.context);
+    if (first.state === "refused") throw new Error(first.reason);
+    const store = h.context.store, write = store.write.bind(store);
+    let competed = false;
+    const racing = { ...h.context, store: Object.assign(Object.create(store) as typeof store, { write: async (...args: Parameters<typeof write>) => {
+      if (!competed) {
+        competed = true;
+        expect(await setErrandQueue({ ...request("11111111", "22222222"), expectedVersion: first.version }, h.context)).toMatchObject({ state: "set" });
+      }
+      return write(...args);
+    } }) };
+    const raced = await setErrandQueue({ ...request("11111111", "33333333"), expectedVersion: first.version }, racing);
+    expect(competed).toBe(true);
+    expect(raced).toMatchObject({ state: "refused", code: "queue-changed", reason: expect.stringContaining("recorded only as a conflict"),
+      remedy: { argv: ["arc", "errand", "queue", "--json"] } });
+    const listed = await listErrandQueue(h.context);
+    if (listed.state === "refused") throw new Error(listed.reason);
+    expect(listed.members.map(({ id }) => id)).toEqual(["11111111", "22222222"]);
+    const rebuilt = await setErrandQueue({ ...request("11111111", "22222222", "33333333"), expectedVersion: listed.version }, h.context);
+    expect(rebuilt).toMatchObject({ state: "set", members: [{ id: "11111111" }, { id: "22222222" }, { id: "33333333" }] });
+    const settled = await listErrandQueue(h.context);
+    expect(rebuilt.state === "set" && settled.state === "listed" && rebuilt.version === settled.version).toBe(true);
+  });
 });

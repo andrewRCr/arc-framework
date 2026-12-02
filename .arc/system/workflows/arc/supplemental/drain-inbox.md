@@ -38,14 +38,15 @@ classification.
 
 ### 1. Read the inbox
 
-Read the personal inbox in full with `arc inbox personal --json` — both its `Errand` section (errand-class captures)
-and its `Work Unit` section (spec-worthy captures). Each row carries its entry's `id` and `version`, which every
-later write takes. Read `arc errand queue --json` and match queue members to captures by inbox and entry ID when the
-listings provide them. If a read is refused, surface the condition and apply the reported remedy. Use the evidence and
-selectors the remedy supplies when it completes the read, or retry after repair before classifying. Run a remedy that
-only reads, such as another listing, at once. A remedy that would write before § 3, such as replacing a malformed queue
-with `arc errand queue set`, gives the drain no authority of its own: put it in the routing plan as a separate decision
-and run it only once the Owner confirms it.
+Read the personal inbox in full with `arc inbox personal --json` — both its `Errand` section (errand-class captures) and
+its `Work Unit` section (spec-worthy captures). Each row carries its entry's `id` and `version`, which every later write
+takes. Read `arc errand queue --json` and match queue members to captures by inbox and entry ID when the listings
+provide them. If a read is refused, surface the condition and apply the reported remedy. Use the evidence and selectors
+the remedy supplies when it completes the read, or retry after repair before classifying. Run a remedy that only reads,
+such as another listing, at once. A remedy that would write before § 3, such as replacing a malformed queue with
+`arc errand queue set`, gives the drain no authority of its own: put it in the routing plan as a separate decision and
+run it only once the Owner confirms it. Just before running a confirmed repair, read again: if the listing now succeeds,
+another session repaired it, so bring that listing back to the Owner instead of writing.
 
 A row carrying `survivor` goes to the carry step even if it is queued. Treat other matching queued captures as
 already triaged and preserve their execution disposition unless the Owner explicitly asks to revisit it.
@@ -61,9 +62,11 @@ off that member.
 
 Classify each entry except queued captures and survivors handled in § 1, and except an entry a running partial Errand
 holds: read `arc locus --json` and leave out each entry whose qualified ID, such as `personal:<id>`, a roster row's
-`origin.entry` names, since it stays with that Errand until its close. Reclassify a queued capture here if the Owner
-explicitly reopens it and it has no survivor home. Use the **logical model** — _entry · character · home_.
-This pass **makes no writes**. It produces the routing plan the interlock (§ 3) confirms. Resolve, per entry:
+`origin.entry` names, since it stays with that Errand until its close. A row whose `origin` carries a `sourceDigest`
+instead of a `version` comes from an Errand opened before entries had IDs, and its `entry` is the capture's title: leave
+out the entry with that title, and ask the Owner when more than one shares it. Reclassify a queued capture here if the
+Owner explicitly reopens it and it has no survivor home. Use the **logical model** — _entry · character · home_. This
+pass **makes no writes**. It produces the routing plan the interlock (§ 3) confirms. Resolve, per entry:
 
 **Method fire-point** · [route-discovered-work][route-discovered-work], for each capture:
 
@@ -133,14 +136,18 @@ unclear pair, flip an Errand between execute-now and defer, or retain an entry.
 
 Carry out each confirmed concern's outcome through the method's binding, with each entry's ID and version from its
 listing. A move settles its source through `arc route`. For dismissals, folds, and mints, verify the binding's removal
-result after the outcome's writes land. A `retained` removal result leaves a capture pending for another decision.
+result after the outcome's writes land. A `retained` removal result leaves a capture pending for another decision. Just
+before each concern's first write, read `arc locus --json` again: a capture a partial Errand now holds stays with that
+Errand, so skip its write and report it as in flight.
 
 Before removing the capture of a fold or a mint, run `arc check increment` over the prose this drain authored, then
 `arc save`. Moves and removals the verbs write need no increment check. After a successful save, inspect
 `arc status --json` and require a ready projection with no `files` or `copies` entries for the records the fold or mint
 edited and no unresolved ARC conflict blocks in them. Finish pending edits, apply any reported remedy, and repeat the
-check, save, and status check until it holds; only then remove the capture. On a retry, recognize a fold or mint that
-already landed and finish only its outstanding work.
+check, save, and status check until it holds; only then remove the capture. On a backend that keeps state in the
+checkout's files, where `arc save` refuses as `unsupported` and has no projection to inspect, its persistence remedy is
+the save: once that remedy succeeds and the edited records hold no conflict blocks, remove the capture. On a retry,
+recognize a fold or mint that already landed and finish only its outstanding work.
 
 Split a capture by replacing it in its source list with all confirmed parts in one `arc save` before dispatching any
 part. Before the edit, re-list the source and match the row's ID, section, and version to the approved source; if the

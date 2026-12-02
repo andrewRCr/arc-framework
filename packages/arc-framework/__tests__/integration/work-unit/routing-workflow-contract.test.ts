@@ -215,6 +215,9 @@ describe("routing workflow contract", () => {
     const classify = section(workflow, "### 2. First-pass classification", "**Method fire-point**");
     expect(classify).toMatch(softWrappedPattern(/running\s+partial\s+Errand[^.]*`arc locus --json`[^.]*`origin\.entry`/u));
     expect(section(workflow, "### 6. Confirm the drain is complete", "---")).toMatch(softWrappedPattern(/\*\*in\s+flight\*\*[^.]*partial\s+Errand's\s+origin/u));
+    expect(classify).toMatch(softWrappedPattern(/`sourceDigest`\s+instead\s+of\s+a\s+`version`[^:]*:\s+leave\s+out\s+the\s+entry\s+with\s+that\s+title[^.]*ask\s+the\s+Owner/u));
+    const route = section(workflow, "### 4. Route", "Before removing the capture");
+    expect(route).toMatch(softWrappedPattern(/just\s+before\s+each\s+concern's\s+first\s+write[^:]*`arc locus --json`[^:]*:[^.]*partial\s+Errand\s+now\s+holds[^.]*skip\s+its\s+write/iu));
   });
 
   it("confirms a fold or mint is stored, checked, and conflict-free before removing its capture", async () => {
@@ -223,6 +226,7 @@ describe("routing workflow contract", () => {
     expect(route).toMatch(softWrappedPattern(/moves\s+and\s+removals\s+the\s+verbs\s+write\s+need\s+no\s+increment\s+check/iu));
     expect(route).toMatch(softWrappedPattern(/`arc status --json`[^.]*no\s+`files`\s+or\s+`copies`[^.]*conflict\s+blocks/u));
     expect(route).toMatch(softWrappedPattern(/retry[^.]*already\s+landed[^.]*outstanding\s+work/iu));
+    expect(route).toMatch(softWrappedPattern(/`arc save`\s+refuses\s+as\s+`unsupported`[^:]*:\s+once\s+that\s+remedy\s+succeeds[^.]*remove\s+the\s+capture/u));
   });
 
   it("binds a split's hand edit to the row the Owner reviewed", async () => {
@@ -236,6 +240,7 @@ describe("routing workflow contract", () => {
     const reads = section(workflow, "### 1. Read the inbox", "### 2.");
     expect(reads).toMatch(softWrappedPattern(/remedy\s+that\s+only\s+reads[^.]*at\s+once/u));
     expect(reads).toMatch(softWrappedPattern(/remedy\s+that\s+would\s+write\s+before[^.]*separate\s+decision/u));
+    expect(reads).toMatch(softWrappedPattern(/just\s+before\s+running\s+a\s+confirmed\s+repair,\s+read\s+again[^.]*another\s+session\s+repaired\s+it[^.]*instead\s+of\s+writing/iu));
     const split = section(workflow, "Split a capture", "- **Survivor**");
     expect(split).toMatch(softWrappedPattern(/remedy\s+that\s+changes\s+it[^.]*`arc reopen`[^.]*own\s+decision/u));
   });

@@ -47,7 +47,12 @@ export async function setErrandQueue(request: unknown, context: InboxContext): P
     ...(state.result.saved?.conflicts.length ? { resolves: state.result.saved.conflicts } : {}),
     expected: state.result.saved?.version ?? null, provenance: { verb: "errand-queue-set", lifecycleAction: "set" } });
   if (written.status === "refused") return refused(written.refusal);
-  return { schemaVersion: 1, mode: "errand-queue", state: "set", members: rendered.members.map(publicMember), version: written.result.version ?? null };
+  if (written.result.conflicts.length > 0) return refused(concurrentSet());
+  // Report what is stored with its version, so a caller's next guarded set starts from the queue as it is.
+  const stored = await readQueueState(context);
+  if (stored.status === "refused") return refused(stored.refusal);
+  return { schemaVersion: 1, mode: "errand-queue", state: "set", members: stored.result.members.map(publicMember),
+    version: stored.result.saved?.version ?? null };
 }
 /** List the queue in rank order without changing its document.
  * @param context - Identity-bound store.
@@ -70,6 +75,14 @@ async function referenceTitles(context: InboxContext): Promise<InboxOutcome<Map<
     for (const row of rows.result) titles.set(`${selector}:${row.id}`, row.title);
   }
   return { status: "ok", result: titles };
+}
+
+/** A set that raced another session's is kept only as a conflict beside that session's members, so it did not take effect. */
+function concurrentSet(): InboxRefusal {
+  return { code: "queue-changed",
+    condition: "Another session set the queue at the same time; the queue keeps its members, and this set was recorded only as a conflict.",
+    remedy: { text: "Read the queue again with `arc errand queue --json`, rebuild the members from that listing, and set them with its `version` as `expectedVersion`; that set settles the conflict.",
+      argv: ["arc", "errand", "queue", "--json"] } };
 }
 
 /** Refuse a replacement built from a listing another writer has since superseded, so its members are not silently lost. */
