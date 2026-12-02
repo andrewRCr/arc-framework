@@ -1335,3 +1335,38 @@
 - _Captured during:_ `project-manager.ARC`'s review of `projection-worktrees`' post-implementation time, at the
   Owner's request, 2026-11-16.
 
+### `[ ]` **Keep a Candidate applicability selection when `main` moves without touching its residual**
+- _Shapes:_ `whether the carry needs a stored link from the new binding to the Owner's selection, or changes what a`
+- _Created:_ `2026-12-02`
+- _Id:_ `0ec3c87a`
+- _Routed from:_ personal (andrew) § Errand
+
+- _Observation:_ at 3:00 pm CT 2026-11-30 the Owner selected `targeted-check` for `projection-team-scale`'s seven-path
+  residual at head `5672de90c4` over base `62ebc321b8`. `arc candidate applicability resolve` then refused it as
+  `stale-bound-input / reclassify` (`current-base-changed`): #1411 had merged at 2:54 pm, touching only
+  `src/handlers/start-store.ts` and `__tests__/e2e/command-input-no-input.e2e.test.ts`, neither in the residual.
+  Reclassifying over `610f07bc56` gave the same seven paths and verdict but new projection and residual digests, so the
+  Owner had to select again (3:03 pm). A selection binds its `projectionDigest` and `residualDigest`
+  (`review-applicability-resolution.ts`), and any base move changes them. While Errands land one after another, every
+  landing invalidates each pending selection elsewhere and asks the Owner again.
+
+- _Approach:_ carry a selection forward when the base moved disjointly from the residual: same residual paths, the
+  same content at each, and base movement that touches none of them. Reuse the disjoint-drift test that code-review's
+  accepted-risk stop already reads (`arc base drift`, `movement: disjoint`), and record the carry on the selection so a
+  reader can see which base it was made over. A move that touches a residual path still asks again.
+
+  selection binds beyond rebinding its digests. If it does, it is a review-gate design question for
+  `review-orchestration-right-sizing`, beside "Decide whether a review fix may land before the Owner's choice at a bound
+  applicability stop" (`1042abaa`), which has the same cause by another trigger; otherwise it is an Errand.
+
+- _Related:_ "Keep the fix-check chain when an author-check fix lands after a review response" (`6da719f1`), where a
+  settled `targeted-check` selection also fails to carry.
+
+- _Sequencing:_ early among the post-window Errands (`project-manager.ARC`, 2026-11-30): the post-canary batch lands
+  about a dozen Errands while `projection-team-scale` and the follow-ons integrate, so each landing would cost the Owner
+  another selection.
+
+- _Captured during:_ `projection-team-scale`'s integration as canary 2 (Owner, 3:03 pm CT 2026-11-30: "we should also
+  capture … making this less restrictive. if the movement main has no bearing, it shouldn't invalidate"; relayed by
+  `integration.PTS`, triaged by `project-manager.ARC`).
+
