@@ -1347,6 +1347,7 @@ both decided.
     - 3.R3: `234df46b7e`; 4.R2: `983fb57abd`; 5.R2: no tracked change
     - 5.R3: `0a5cfb7dda`; 3.R4: `72737eb818`; 4.R3: `a913b52b19`; 5.R4: no tracked change
     - 3.R5: `f023c55480`; 4.R4: `78e688ab45`; 5.R5: no tracked change
+    - 3.R6: `dcbe0a9dfb`; 4.R5: `c514efa092`; 5.R6: no tracked change
 
 ## Writing the shipped text
 
