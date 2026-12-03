@@ -40,7 +40,8 @@ async function readStatusApplicabilityDecision(
   input: CandidateRefusalInput, effective: Extract<UnrecognizedCandidate, { state: "decision-required" }>,
 ): Promise<RoutedReviewObligation> {
   const baseRevision = await resolveGitCandidateBaseRevision(input);
-  const decision = await projectGitCandidateEffectiveTarget({ ...input, baseRevision });
+  const decision = await projectGitCandidateEffectiveTarget({ ...input,
+    target: { revision: effective.currentTarget.revision, currentBase: baseRevision } });
   if (decision.state !== "decision-required" || decision.currentTarget.revision !== effective.currentTarget.revision) {
     return { state: "blocked", detail: "The Candidate applicability decision is unavailable at the current checkout head and configured base." };
   }

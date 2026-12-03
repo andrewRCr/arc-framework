@@ -211,6 +211,24 @@ describe("pre-publication delta coverage", () => {
     await selectApplicability(fixture.cwd, resolutionSelector, "covered");
   });
 
+  it("resolves status's committed applicability selection with a staged revert", async () => {
+    const fixture = await prepareMovedCandidate(false, true);
+    const head = await fixture.git("rev-parse", "HEAD");
+    const initial = await fixture.status();
+    expect(initial).toMatchObject({ state: "blocked", reason: "candidate-applicability-required", currentBaseOid: fixture.base });
+    await writeFile(join(fixture.cwd, "source.ts"), "export const value = 1;\n");
+    await fixture.git("add", "source.ts");
+    expect(await fixture.git("diff", "--cached", "--name-only")).toBe("source.ts");
+    expect(await fixture.git("rev-parse", "HEAD", "origin/main")).toBe(`${head}\n${fixture.base}`);
+
+    const status = await fixture.status();
+    expect(status).toMatchObject({ state: "blocked", reason: "candidate-applicability-required", currentBaseOid: fixture.base });
+    if (status.state !== "blocked" || !("applicability" in status)) throw new Error("expected an applicability offer");
+    const { resolutionSelector } = CandidateApplicabilityDecisionSelectionSchema.parse(status.applicability);
+    expect(resolutionSelector.currentTarget.revision).toBe(head);
+    await selectApplicability(fixture.cwd, resolutionSelector, "covered");
+  });
+
   it.each([
     ["approved", /pending approved.*respond-verified-fix/u],
     ["unreadable", /candidate-review-fix-response-invalid/u],

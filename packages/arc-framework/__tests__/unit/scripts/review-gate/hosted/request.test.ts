@@ -531,13 +531,13 @@ describe("hosted review request", () => {
           admitted = true;
           throw new Error("admission should not run");
         },
-      })).rejects.toThrow(/requires one exact delivery-member vehicle.*Drop `invocation`.*arc review resolve.*ready result.*action unchanged/u);
+      })).rejects.toThrow(/requires one exact delivery-member vehicle.*Drop `invocation`.*first.*arc review resolve -.*ready \/ hosted-request.*later.*arc review status --target <targetRef>.*review-hosted-request/u);
       expect(admitted).toBe(false);
       expect(dispatched).toBe(false);
     },
   );
 
-  it("carries the resolve route when a hosted request adds an invocation to the Errand action", async () => {
+  it("carries a retry for either Errand pass when a hosted request adds an invocation", async () => {
     const output: string[] = [];
     const exitCodes: number[] = [];
     await handleReviewHostedRequest("-", {
@@ -550,8 +550,8 @@ describe("hosted review request", () => {
     });
     expect(exitCodes).toEqual([1]);
     expect(JSON.parse(output.join(""))).toMatchObject({ error: { code: "invalid-input" },
-      remedy: { argv: ["arc", "review", "resolve", "-"],
-        text: expect.stringMatching(/Drop `invocation`.*arc review resolve.*ready result.*action unchanged/u) } });
+      remedy: { argv: ["arc", "review", "hosted", "request", "-"],
+        text: expect.stringMatching(/Drop `invocation`.*first.*arc review resolve -.*later.*arc review change-request resolve.*arc review status --target <targetRef>.*review-hosted-request/u) } });
   });
 
   it("rechecks delivery-member admission before invoking the hosted adapter", async () => {

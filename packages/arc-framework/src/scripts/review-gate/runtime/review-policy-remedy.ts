@@ -315,12 +315,13 @@ export function localPrepareAdmissionRemedy(error: unknown, submittedRequest?: u
  * Name the review status behind a hosted coverage or policy refusal.
  *
  * @param error - The failure the hosted request raised.
- * @returns The remedy resolving the Errand action or re-reading review status, if one applies.
+ * @returns The remedy for submitting the Errand action or re-reading review status, if one applies.
  */
 export function hostedRequestAdmissionRemedy(error: unknown): SpineRemedy | undefined {
   if (error instanceof ZodError && error.issues.some(issue => issue.code === "custom"
     && issue.path[0] === "invocation" && issue.message === ERRAND_HOSTED_INVOCATION_REFUSAL)) {
-    return spineRemedy(ERRAND_HOSTED_INVOCATION_REFUSAL, "Provide the policy request to", RESOLVE_ARGV);
+    return spineRemedy(ERRAND_HOSTED_INVOCATION_REFUSAL, "Submit the returned action unchanged to",
+      ["arc", "review", "hosted", "request", "-"]);
   }
   if (error instanceof PendingHostedSettlementError) {
     return hostedSettlementRemedy(error.pending, "requesting the hosted review again");
