@@ -3947,6 +3947,20 @@
 
 - _Captured during:_ `cutover-notes-removal` generate-tasks, 2026-12-02 to 2026-12-03.
 
+### `[ ]` **Give the whole-project `lint:ts` run enough heap to prune suppressions**
+- _Created:_ `2026-12-03`
+- _Id:_ `95a8bf0a`
+
+- _Observation:_ pruning the size-gate baseline needs a whole-project `lint:ts` run (`DEV-RULES.PROJECT` § Size and
+  complexity baseline), and on this host `npm run -s lint:ts -- --prune-suppressions` aborted with SIGABRT at a 2372
+  MiB peak, Node's default heap. It completed with `NODE_OPTIONS=--max-old-space-size=5120`. A developer following the
+  documented step meets an out-of-memory crash, not the unused-suppression report the rule promises.
+
+- _Approach:_ set the heap limit in the `lint:ts` script, as the typecheck scripts bound their compilers' memory
+  (`src/scripts/typecheck/memory-bound.ts`), or say in the rule how to run it.
+
+- _Captured during:_ `adopter-install-authority` Task 1.1 (2026-12-02), pruning `render.ts`'s complexity suppression.
+
 ## Work Unit
 
 ### `[ ]` **Re-derive stub launch from ordinary lifecycle status**
