@@ -12,7 +12,7 @@ import { selectStore } from "../../src/lib/store/create.js";
 import { createDefaultStorePorts } from "../../src/lib/store/default-ports.js";
 import { OwnerIdentitySchema, recordReferences } from "../../src/lib/store/identity.js";
 import { useInRepoStore } from "../helpers/in-repo-store-override.js";
-import { makeGitExecInput, makeNotesTreeCommit } from "../helpers/integration.js";
+import { makeGitExecInput } from "../helpers/integration.js";
 import { seedStore } from "../helpers/store/seed-store.js";
 import { seedWorkUnit } from "../helpers/store/seed-work-unit.js";
 import { success } from "../helpers/store/suite-tools.js";
@@ -128,9 +128,9 @@ it("inspects stored work through each entry signal while preserving inspected st
   }
 }, 60_000);
 
-// Git notes, the Errand identity ref, title-keyed queue marks, and the two temporary-ref families fetched from them are
-// the in-repo implementation's; on the store an inspection fetches into neither family.
-it("creates and deletes both temporary-ref families while preserving inspected state", async () => {
+// The Errand identity ref, title-keyed queue marks, and the temporary-ref family fetched from them are the in-repo
+// implementation's; on the store an inspection fetches into no temporary ref.
+it("creates and deletes the transient-discovery temporary refs while preserving inspected state", async () => {
   useInRepoStore();
   repository = await createTempRepo("arc-agenda-passive-");
   origin = await mkdtemp(join(tmpdir(), "arc-agenda-passive-origin-"));
@@ -146,14 +146,6 @@ it("creates and deletes both temporary-ref families while preserving inspected s
   await git(repository, ["remote", "add", "origin", origin]);
   await git(repository, ["push", "-u", "origin", "main"]);
   await seedRemoteErrand(repository);
-  const head = await git(repository, ["rev-parse", "HEAD"]);
-  const notesRef = "refs/notes/arc/user/test-user";
-  const local = await makeNotesTreeCommit(repository, [{ commit: head,
-    content: JSON.stringify({ version: 2, files: { "WORKING-MEMORY.md": "local\n" } }) }], { message: "local notes" });
-  const remote = await makeNotesTreeCommit(repository, [{ commit: head,
-    content: JSON.stringify({ version: 2, files: { "WORKING-MEMORY.md": "remote\n" } }) }], { message: "remote notes" });
-  await git(repository, ["update-ref", notesRef, local.tip]);
-  await git(repository, ["push", "origin", `${remote.tip}:${notesRef}`]);
   await writeFile(join(repository, ".arc/user/test-user/USER-INBOX.md"),
     "# User Inbox\n\n## Errand\n\n### `[ ]` **Queued passive concern**\n\n- Inspect a sample.\n\n---\n");
   const queueInput = join(traceDirectory, "queue.json");
@@ -183,14 +175,13 @@ it("creates and deletes both temporary-ref families while preserving inspected s
     .map(line => JSON.parse(line) as GitTraceEvent);
   const completed = new Set(events.filter(event => event.event === "exit" && event.code === 0).map(event => event.sid));
   const commands = events.filter(event => event.event === "start" && completed.has(event.sid)).map(event => event.argv ?? []);
-  for (const prefix of ["refs/arc/tmp/transient-discovery/", "refs/arc-sync-temp/"]) {
-    const fetched = commands.filter(args => args.includes("fetch")).flatMap(args => args
-      .filter(arg => arg.includes(`:${prefix}`)).map(arg => arg.slice(arg.indexOf(":") + 1)));
-    expect(fetched.length, `No successful fetch into ${prefix}`).toBeGreaterThan(0);
-    for (const ref of fetched) {
-      expect(commands.some(args => args.includes("update-ref") && args.includes("-d") && args.includes(ref)),
-        `No successful deletion of ${ref}`).toBe(true);
-    }
-    expect(await git(repository, ["for-each-ref", "--format=%(refname)", prefix])).toBe("");
+  const prefix = "refs/arc/tmp/transient-discovery/";
+  const fetched = commands.filter(args => args.includes("fetch")).flatMap(args => args
+    .filter(arg => arg.includes(`:${prefix}`)).map(arg => arg.slice(arg.indexOf(":") + 1)));
+  expect(fetched.length, `No successful fetch into ${prefix}`).toBeGreaterThan(0);
+  for (const ref of fetched) {
+    expect(commands.some(args => args.includes("update-ref") && args.includes("-d") && args.includes(ref)),
+      `No successful deletion of ${ref}`).toBe(true);
   }
+  expect(await git(repository, ["for-each-ref", "--format=%(refname)", prefix])).toBe("");
 }, 60_000);
