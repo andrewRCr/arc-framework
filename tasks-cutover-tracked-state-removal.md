@@ -18,7 +18,7 @@ a `.internal` segment, at its tip or in its history, and no checkout of the owne
 identity root's own; `cohort.member-sections` refuses an orphan hand edit; and the key check refuses a `.internal`
 folder at every segment, with the remedy named.
 
-### `[ ]` **1.1 The census at the flip's landing — § 2.11**
+### `[x]` **1.1 The census at the flip's landing — § 2.11**
 
 - _Goal:_ This list removes what the flip, as merged, leaves dead: every surface the census finds sits under a rule here
   or another change's share, the list is amended in place to match, and the store facts the design rests on hold.
@@ -27,18 +27,18 @@ folder at every segment, with the remedy named.
   § Census at the flip's landing, which the pre-activation census filled at `37a9701d4f` with `main` merged in. This
   task re-runs the census from that head and records what changed since in the same section.
 
-    - `[ ]` **1.1.a Confirm the window has closed**
+    - `[x]` **1.1.a Confirm the window has closed**
         - `cutover-flip` merged as `62ebc321b8`, and `main` is merged in at `96e0ee0276`. In the one clone, where the
           window ran, its close passed and no `refs/arc-window/` or `refs/notes/` ref remains; separately, the held
           delivery work resolves from the store, and its meta, draft, and spec each read from the store by kind
           (`notes-cutover-tracked-state-removal.md` § Task 1.1, at `96e0ee0276`).
 
-    - `[ ]` **1.1.b Re-run the census and amend this list**
+    - `[x]` **1.1.b Re-run the census and amend this list**
         - Every member held at `96e0ee0276`: the merge of #1419–#1429 changed no census class's surface and added no
           reference to a removed one, so the list needs no amendment. The inbox-title help is already gone, and the
           correction Errands that edit tasks 3.3–3.5's files have landed (§ Task 1.1).
 
-    - `[ ]` **1.1.c Confirm the store facts**
+    - `[x]` **1.1.c Confirm the store facts**
         - No personal ref holds a key with a `.internal` segment, at its tip or in its history, locally or on `origin`,
           and no checkout holds a `.internal` folder below an identity root. `cohort.member-sections` refuses an orphan
           hand edit with nothing written, admits a completed member's section, and lets a verb's write through
