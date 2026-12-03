@@ -37,6 +37,7 @@ import {
 import { createTempRepoCore, removeGitBackedDir } from "./temp-repo.js";
 import { createExecaGitExec, createExecaGitExecInput } from "../../src/lib/git/process-executor.js";
 import { createUserIOContext } from "../../src/lib/io-context.js";
+import { toForwardSlash } from "../../src/lib/fs.js";
 
 export { commitAll } from "./temp-repo.js";
 
@@ -212,7 +213,8 @@ export async function listFiles(
     }
     for (const entry of entries) {
       const fullPath = join(current, entry);
-      const relPath = relative(dir, fullPath);
+      // Listed with forward slashes on every platform, as the manifest keys them.
+      const relPath = toForwardSlash(relative(dir, fullPath));
       // Skip generated bookkeeping artifacts (not part of the recipe-driven
       // file inventory). Recipe-installed machinery under system/.internal/
       // (githooks, scripts, skills) is real inventory and is still listed.
