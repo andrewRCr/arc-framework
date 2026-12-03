@@ -308,6 +308,7 @@ checks:
     inputs:
       - packages/arc-framework/arc/system/.internal/githooks/**
       - packages/arc-framework/arc/system/.internal/scripts/*.sh
+      - packages/arc-framework/scripts/*.sh
       - scripts/**/*.sh
     runtime_inputs:
       - - shellcheck
