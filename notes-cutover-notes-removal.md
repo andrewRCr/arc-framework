@@ -104,14 +104,22 @@ place of both the run against the flip's branch head and the settling run the sp
 
 ## Held until Task 6.2
 
-These pieces stay until Task 6.2 removes them, once `main` carries the tracked-state removal (§ 4): `runUserSave`,
-`runUserLoad`, and the notes code they reach, which includes `lib/user-sync/notes-ref.ts` with `compaction-manifest.ts`,
-`merge.ts`, `projection.ts`, `orphan-classification.ts`, `retired-subdir.ts`, `materialized-baseline.ts`,
-`current-wu.ts`, `classifier.ts`, the local sync-state file in `sync-state.ts`, `commands/user/shared.ts` (`notesRef`),
-and `lib/git/user-sync.ts`'s manifest code; `compaction.ts`, whose snapshot compactor the import suites call to build
-their histories; `arc user save`, with the save summary it prints (`buildSaveSummary`, `hasSaveWarnings`,
-`commands/user/format.ts`); and `UserIOContext`'s note writer and reader. Phase 5's sweeps leave them whole, their
-branches and remedy text included.
+Spec § 4 holds, until `main` carries the tracked-state removal, the notes code that the import, the window's tooling,
+their suites, and `arc user open`'s reconcile reach (§ 7): `arc user save` with the save summary it prints,
+`runUserSave`, `runUserLoad`, the notes code they reach, the snapshot compactor, and `UserIOContext`'s note writer and
+reader. The hold covers the functions, types, and constants reached, not every export of the modules they lie in. At
+task generation they lay in `lib/user-sync/notes-ref.ts` with `compaction-manifest.ts`, `merge.ts`, `projection.ts`,
+`orphan-classification.ts`, `retired-subdir.ts`, `materialized-baseline.ts`, `current-wu.ts`, `classifier.ts`, the local
+sync-state file in `sync-state.ts`, `commands/user/save-load.ts`, `commands/user/shared.ts` (`notesRef`),
+`commands/user/format.ts` (`buildSaveSummary`, `hasSaveWarnings`), and `lib/git/user-sync.ts`'s manifest code. Two
+members are held whole: `arc user save`, which the window's rehearsal runs through the built CLI, with its registration,
+input declaration, help, and handler; and `lib/user-sync/compaction.ts`, whose snapshot compactor the import suites
+call, and whose adoption writer goes with it in one piece.
+
+Phase 5's sweeps leave the held code and both whole members intact, their branches and remedy text included. Task
+5.1.a's sweep removes what else in those modules it finds no caller for, such as `appendRemovalTombstones` in
+`merge.ts`. Task 6.2 removes the held code, apart from what § 4 keeps for the in-repo implementation's removal, such as
+`mergeCrossWuFile` and `classifyUserSyncPath` with the code they reach.
 
 ## Removed-surface search
 
