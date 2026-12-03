@@ -202,23 +202,11 @@ reaches and every reference to it.
 
 - _Goal:_ Neither command group is registered, and no shipped text tells an agent to run either.
 
-- _Note:_ After this task and tasks 3.1 and 4.1, the write-context guard has no caller; it stays for the in-repo removal
-  (`notes-cutover-tracked-state-removal.md` § Removal rules). Correction Errands not yet landed edit this task's files;
-  re-ground it against `main` when it starts (§ Census at the flip's landing).
-
-    - The registrations (`cli.ts`), `handlers/plan.ts` and `handlers/housekeep.ts`, their registry entries
-      (`command-input-registrations.ts`), help, their entries in `cli-loading-boundary.test.ts` and the suppression
-      record, and their tests (`e2e/plan.e2e.test.ts`, `e2e/housekeep.e2e.test.ts`,
-      `unit/handlers/plan-draft-present.test.ts`, `unit/handlers/off-branch-write-context.test.ts`, and the
-      `resolveDraftPresent` cases in `unit/work-unit/store-read-consumers.test.ts`), with
-      `off-branch-write-context.test.ts`'s entry in the isolated unit-test list (`helpers/isolated-unit-mock-files.ts`).
-    - The tests that use `plan check` beyond its own: `e2e/store-partial-protection-draft.e2e.test.ts` drops its
-      preflight run and verdict assertion and keeps its draft-and-save checks, and
-      `integration/command-surface-documentation.test.ts`'s case that reads the comment above `arc plan check` in both
-      quick references goes with that block.
-    - Shipped text, both copies: `draft-design.md`'s planning-entry preflight and its `proceed` framing, keeping the
-      work-unit check and the start, stub, and errand routes; and `QUICK-REFERENCE`'s `arc plan check` line with the
-      comment above it.
+- _Outcome:_ Both command groups, their handlers, registry entries, help, and tests are gone, with the draft E2E's
+  preflight run and the documented-surface case for the quick references' comment. `draft-design.md` (both copies)
+  checks the work unit with `arc status <slug>` and keeps the start, stub, and Errand routes, its heading now "Planning
+  entry"; both quick references drop the `arc plan check` line. The write-context guard stays for the in-repo removal.
+  Commit `9a456c0b83`.
 
 ### `[ ]` **3.5 `arc decompose --advance-base` and `--finish` given a map — § 2.1**
 
