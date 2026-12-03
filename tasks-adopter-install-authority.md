@@ -51,29 +51,15 @@ through the shared evaluator.
   install, where, and as what — and, for every listed file, the class its deciding claim gives.
 
     - `[ ]` **1.3.a Matching and the deciding claim**
-        - In a glob, `*` matches any run of characters within one path segment except a leading `.`; every other
-          character is literal.
-        - Two literal claims on one file leave it ambiguous, as two globs with no literal do, so no runtime command
-          picks between them.
-        - Build `test-first` (one behavior at a time):
-            - a literal claim decides over every matching glob
-            - one matching glob decides
-            - two matching globs with no literal leave the file ambiguous
-            - two literal claims on one file leave it ambiguous
-            - a file no claim matches is unclaimed
-            - `*` does not cross `/` and does not match a leading `.`
+        - `matchesClaimTarget` and `decideClaim` (`lib/template/claims-resolution.ts`): a `*` stays within one segment
+          and never matches a segment-leading `.`. A literal outranks every glob, and the one matching glob decides
+          otherwise. Two or more literals, or globs with no literal, tie as `ambiguous` with their claim indexes. The
+          deciding claim is chosen without regard to conditions.
 
     - `[ ]` **1.3.b The resolution result**
-        - Installed entries carry template path, output path (through `resolveTemplateOutputBindings`,
-          `lib/layout/template-output.ts`, which already refuses unsafe sources), and class. A file whose deciding
-          claim's condition fails does not install; its deciding class is still reported.
-        - Unclaimed and ambiguous files are reported, not thrown; each consumer applies its own policy (Task 2.4 and
-          Task 4.1).
-        - Build `test-first` (one behavior at a time):
-            - a conditioned claim installs only where its condition holds
-            - a file outside the install set still reports its deciding class
-            - a `.template.md` source installs at its rendered output path
-            - unclaimed and ambiguous files appear in the result, not the installed set
+        - `resolveInstallSet` returns `installed` (template path, output path through `resolveTemplateOutputBindings`,
+          class) in listing order, a `classifications` map holding the deciding class of every decided file whatever
+          its condition, and `unclaimed` and `ambiguous` reports. Layout refusals propagate as thrown errors.
 
     - `[ ]` **1.3.c The claimed skill set and the runtime listing**
         - The claimed skills are the names of the `system/.internal/skills/*/SKILL.md` files a claim matches whose
