@@ -4021,6 +4021,22 @@
 
 - _Captured during:_ the `windows-main-failures` Errand's hosted verification, 2026-12-03.
 
+### `[ ]` **Keep `arc errand close`'s fan-out from failing on the worktree the close just removed**
+- _Created:_ `2026-12-03`
+- _Id:_ `a82b73da`
+
+- _Observation:_ Closing a merged full-protection Errand (`windows-main-failures`, 2026-12-03) printed 60
+  `projection: <sibling>: Fan-out failed: ENOENT: no such file or directory, realpath '<repo>/.git/worktrees/<removed
+  errand checkout>'` warnings across 15 sibling checkouts, each followed by "Other worktrees refresh at their next
+  command; repair the reported destination and retry." The close itself succeeded, and the next command in the primary
+  checkout reported no fan-out failure, so the warnings come from the fan-out still walking the worktree the close had
+  just removed. The remedy text points at a destination that needs no repair.
+
+- _Approach:_ drop the removed worktree from the fan-out set before refreshing siblings, or treat a vanished
+  `.git/worktrees/<name>` entry as already gone rather than a failure.
+
+- _Captured during:_ the `windows-main-failures` Errand's close.
+
 ## Work Unit
 
 ### `[ ]` **Re-derive stub launch from ordinary lifecycle status**
