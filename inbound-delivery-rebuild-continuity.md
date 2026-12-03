@@ -102,3 +102,29 @@
 - _Captured during:_ the Errand `delivery-rename-store`, author check (Owner, 2026-12-01 7:22 am, deferred from that
   Errand as design).
 
+### `[ ]` **Carry the rename source's condition through delivery's inspection; assert the bound reopen on the store**
+- _Shapes:_ `` D4 (member constructor, close-side `rebuild-required`) and D6 (publication reads the attestation) ``
+- _Created:_ `2026-12-03`
+- _Id:_ `e0d8ddaa`
+- _Routed from:_ personal (andrew) § Work Unit
+
+- _Observation:_ off the branch, `GitDeliveryRenameTransitionSource` (`lib/delivery/plan-resolution.ts`) refuses a ref
+  without `.arc/system/.internal/transitions`, with the condition ".arc/system/.internal/transitions is absent at
+  refs/heads/main; with state off the branch, rename transitions are not read from a branch's tree." Plan resolution
+  turns that into `indeterminate`, and `inspectDeliveryEntry` (`lib/delivery/entry-inspection.ts`) refuses
+  `evidence-unavailable` with no cause, so a person reads "Resolve the delivery plan, authoring, task-list, and state
+  evidence conflict before entering delivery." without the condition. A base without the folder, as every base is after
+  the untrack (§ 5.4), sends each delivery inspection there, the reopen permit among them, so `arc reopen` of a bound
+  delivery refuses this way rather than through its coherently-bound route. `session-init.e2e`'s bound-delivery reopen
+  case asserts that text from `5dd515aa83`; the bound route keeps unit coverage (`unit/delivery/entry-inspection`,
+  `unit/handlers/lifecycle-verbs`), and no end-to-end case covers it on the store.
+
+- _Approach:_ pass the source's condition through as the inspection's cause until plan resolution reads the store;
+  once it does, assert the coherently-bound reopen end to end on the store and update that case.
+
+- _See also:_ § Errand, "Read delivery's rename history from the store…", would move that read and carry a refusal's
+  condition. If it lands first, only the bound reopen's end-to-end case is left here.
+
+
+- _Captured during:_ `cutover-flip`, Task 3.4.a.3, moving `session-init.e2e` onto the store.
+
