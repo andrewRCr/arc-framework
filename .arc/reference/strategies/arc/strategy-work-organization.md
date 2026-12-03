@@ -302,12 +302,14 @@ Every cohort has a structured document in the store. The projected `cohort-{name
 file. The record's anatomy starts with the required fields below.
 
 - **H1 + uniform preamble**, scaffolded from `template-cohort.md`.
+- **`Parent`, in a subcohort only** — the parent cohort's name. It records the nesting, and every open member's
+  `Cohort` path must agree with it (§ The nesting cap — one level).
 - **Required Purpose floor** — the one-paragraph expansion of the slug (§ One grouping kind): the minimum that
   makes the file non-vacuous, and the grouping's reality check. It may sharpen into a thesis as the grouping
   tightens.
-- **Optional coordination content, accreting above the floor** — shared contracts (cross-member design no single
-  WU owns), closeout criteria, a parent-cohort pointer (derivable from the `Cohort` path). There is no
-  `Coordinated` flag: coordination is the continuum of how much the doc says, not a mode it switches into.
+- **Optional coordination content, accreting above the floor** — shared contracts (cross-member design no single WU
+  owns) and closeout criteria. There is no `Coordinated` flag: coordination is the continuum of how much the doc says,
+  not a mode it switches into.
 - **Per-member sections keyed by slug** — a _partitioned coordination surface_, not a membership roster. Each
   member edits only its own section, so parallel writers line-merge cleanly.
 
@@ -346,12 +348,12 @@ the same WU genuinely belongs to two closeout definitions, the work is miscut: s
 groupings. Use `### Cross-cohort` for named coordination across boundaries, not shared residence.
 
 **Relocatability and reference hygiene.** `cohort-{name}.md` is a movable `.arc/` artifact, exactly like a WU's
-`meta-* / draft-* / spec-* / tasks-*`. Its projection follows the cohort's placement, from the planned backlog
-to the closeout beside the final member in the archive. The archived doc's `Parent` field preserves nesting context,
-and the archive directory uses the cohort doc's own slug. It adopts the movable-artifact relocatability and
-reference-hygiene invariant wholesale: inbound references to it are backticked-filename-only (no paths, no Markdown
-links), and it carries no outbound relative-path links. Both hold _by construction_ — a cohort doc names sibling
-drafts and specs by filename, and the parent-cohort pointer is derivable from the `Cohort` path.
+`meta-* / draft-* / spec-* / tasks-*`. Its projection follows the cohort's placement, from the planned backlog to the
+closeout beside the final member in the archive. The archived doc's `Parent` field preserves nesting context, and the
+archive directory uses the cohort doc's own slug. It adopts the movable-artifact relocatability and reference-hygiene
+invariant wholesale: inbound references to it are backticked-filename-only (no paths, no Markdown links), and it carries
+no outbound relative-path links. Both hold _by construction_ — a cohort doc names sibling drafts and specs by filename,
+and a subcohort's `Parent` names its parent cohort by name, never by path.
 
 ### The nesting cap — one level
 
@@ -360,11 +362,12 @@ structural anti-sprawl bound, **not** a limit on coordination — both levels ma
 the WU is optional. The required one-paragraph Purpose doubles as a reality check: if you can't expand the slug
 into a sentence distinguishing this cohort from "a pile of loosely-related WUs," it shouldn't exist.
 
-Nesting lives in the **path-valued `Cohort` field** (e.g. `core-platform/auth`), not a distinct artifact type:
-one `cohort-{name}.md` shape at every level, an inner cohort differing from a top-level one only by path depth
-and by how much its doc says. "Sub-cohort" is prose framing, never a `subcohort-*` prefix. The planned backlog
-projection mirrors the stored cohort path in `backlog/planned/<cohort>/<subcohort>/<wu>/`. Membership derives from
-each WU's `Cohort` field.
+Nesting is recorded in two fields that must agree: each member's **path-valued `Cohort` field**
+(e.g. `core-platform/auth`) and the inner cohort's `Parent`. The store refuses a write that would leave them disagreeing
+for an open member. Nesting is not a distinct artifact type: one `cohort-{name}.md` shape at every level, an inner
+cohort differing from a top-level one only by its `Parent`, path depth, and how much its doc says. "Sub-cohort" is prose
+framing, never a `subcohort-*` prefix. The planned backlog projection mirrors the stored cohort path in
+`backlog/planned/<cohort>/<subcohort>/<wu>/`. Membership derives from each WU's `Cohort` field.
 
 ### Decomposition — three arms by parent position
 
@@ -543,9 +546,9 @@ its depth selects — lives downstream of this strategy.
    not a departure from it. `Class`-scaled ceremony varies the artifact's presence and rigor; the structural shape
    stays uniform.
 
-3. **A parseable spec exists in some form before task-list generation.** Spec form varies by mode
-   × `Class` — `brief` / `outline` / `detailed`, or an external tracker entry — but existence
-   does not. Task generation always has something to read.
+3. **A parseable spec exists in some form before task-list generation.** Spec form varies by `Class` — `brief` /
+   `outline` / `detailed` — but in every mode the spec is the work unit's own stored record. An external tracker item is
+   linked from the meta's `Origin` and never stands in for the spec. Task generation always has something to read.
 
 ### Scaling axes
 
@@ -723,11 +726,10 @@ Drafts, specs, and task lists remain **self-describing in isolation**. Their hea
 
 ### `Spec` field generalizability
 
-`**Design:**` names the upstream spec artifact regardless of artifact type. The default ARC
-pipeline pairs each WU with a PRD (`spec-*.md`) as its spec, but the field name does not lock
-to "PRD." Projects may pair WUs with lighter-templated specs — compact PRDs, scope-section
-variants, external-tracker-referenced specs — and `**Design:**` still names whichever artifact
-carries the spec for that WU.
+`**Design:**` names the work unit's own spec whatever template it uses. The default ARC pipeline pairs each WU with a
+PRD (`spec-*.md`) as its spec, but the field name does not lock to "PRD." Projects may pair WUs with lighter-templated
+specs — compact PRDs or scope-section variants — and `**Design:**` still names that stored spec. An external tracker
+item is not a spec; it belongs in `**Origin:**`, as below.
 
 ### `Design` field value semantics
 

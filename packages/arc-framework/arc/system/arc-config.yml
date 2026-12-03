@@ -252,7 +252,7 @@ changeset.advisory_threshold_files: 0
 
 # Project Management (PM) mode. Controls where project management lives.
 #   none       - Core methodology only. No PM artifacts installed. (default)
-#   arc-in-git - ARC's built-in PM suite (backlogs, roadmap, ATOMIC-TASKS)
+#   arc-in-git - ARC's built-in PM suite (backlogs, the project inbox, and the `arc status --project` roadmap)
 #   external   - External tool integration (Jira, Linear, GitHub Issues, etc.)
 # See strategy-configurability-architecture.md § Structural vs. runtime settings.
 pm.mode: arc-in-git
@@ -263,7 +263,7 @@ pm.mode: arc-in-git
 # Behavioral, not structural — the user/{identity}/ directory layout is
 # identical in solo and team modes. Team mode affects:
 #   - user.notes_push default (solo: on-sync, team: prompt), where operational
-#     state is kept in the repository
+#     state is kept on the branch
 #   - Team coordination guidance (task ownership, handoff conventions)
 #   false - Solo mode. Single developer. (default)
 #   true  - Team mode. Multiple developers.
@@ -274,7 +274,7 @@ team.mode: false
 
 # Automatic remote reads during session initialization. Where operational state
 # is kept off the branch, session start pulls it from the remote. Where it is kept
-# in the repository, session-init may fetch/probe remote note state, and pulling
+# on the branch, session-init may fetch/probe remote note state, and pulling
 # user directory content into local files remains explicitly user-confirmed.
 #   enabled  - Session-init may read remote state automatically. (default)
 #   disabled - Skip those reads during session-init.
@@ -285,7 +285,7 @@ session.remote_sync: enabled
 #   prompt - Prompt before pulling. (default)
 # `always` is rejected for this channel — auto-pulling tracked working-tree
 # state silently is too invasive even on clean trees.
-# Where operational state is kept in the repository, worktree and notes
+# Where operational state is kept on the branch, worktree and notes
 # recommendations combine into one offer when both apply.
 # Accepted sync actions are followed by a fresh session-entry compile.
 session.init_pull.worktree: prompt
