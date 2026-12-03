@@ -69,15 +69,6 @@ the five caller-owned judgments plus what `handlers/review.ts` (~1476) supplies 
 `.ts` at the repository root loads as CommonJS and fails on top-level await — then pass the facts unchanged as
 frontline's `changeSet` and the projection as `standardReview`. Never hand-write the projection or its rubric identity.
 
-**Before the cutover, run an `arc decompose` retirement by the procedure in `RELEASE-GATES` § Decomposition until
-the cutover — a procedure for how a cut runs, not a hold on decomposing:**
-_Remove when: `cutover-flip` lands, making a decomposition one store write, and the held decompose Errands in
-`USER-INBOX § Errand` are removed unrun._
-_Id:_ `278685b3`
-
-That section holds the arm's defects, the held Errands, the rehearsal kit and why each workaround takes the Owner's
-direction; read it before any cut.
-
 **Leave `docs/` alone — it is deliberately stale until a holistic pre-1.0 rewrite:**
 _Remove when: `docs-content-sweep` (release-readiness) starts, or `docs/` is otherwise brought current._
 _Id:_ `a0bf8e37`
