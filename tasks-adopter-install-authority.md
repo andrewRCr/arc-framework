@@ -45,7 +45,7 @@ through the shared evaluator.
         - `registerInstallClaimsSchemas` registers `install-claims` v1 as `strict-current` and is composed in
           `createProductionSchemaRegistry`; `PRODUCTION_SCHEMA_IDS` lists it.
 
-### `[ ]` **1.3 Install-set resolution from claims, listing, and configuration — D2**
+### `[x]` **1.3 Install-set resolution from claims, listing, and configuration — D2**
 
 - _Goal:_ One pure function says, for a parsed table, a listing of `arc/`, and an install configuration, which files
   install, where, and as what — and, for every listed file, the class its deciding claim gives.
@@ -61,7 +61,7 @@ through the shared evaluator.
           class) in listing order, a `classifications` map holding the deciding class of every decided file whatever
           its condition, and `unclaimed` and `ambiguous` reports. Layout refusals propagate as thrown errors.
 
-    - `[ ]` **1.3.c The claimed skill set and the runtime listing**
+    - `[x]` **1.3.c The claimed skill set and the runtime listing**
         - `claimedSkillNames` returns the sorted `arc-` names of listed `system/.internal/skills/<name>/SKILL.md`
           sources that any claim matches, without evaluating conditions. `listPackageFiles`
           (`lib/template/package-listing.ts`) walks through an injectable `readdir`/`stat` pair into sorted `/` paths
