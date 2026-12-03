@@ -284,6 +284,9 @@ external-integration step, and no shipped text describes a strategy as present o
 
 - _Goal:_ The exit criterion holds on real installs in scratch repositories, not only in unit tests.
 
+    - Each `pm.mode`'s scratch install, staged, also passes the link check its first commit runs, the installed
+      `.arc/system/.internal/scripts/validate-links.sh --staged`.
+
 ## **Phase 4:** Coverage and closure check
 
 _Purpose:_ Gate the commit on one check that proves every package file is claimed and every configuration's install is
