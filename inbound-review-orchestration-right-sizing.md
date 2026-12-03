@@ -1370,3 +1370,47 @@
   capture … making this less restrictive. if the movement main has no bearing, it shouldn't invalidate"; relayed by
   `integration.PTS`, triaged by `project-manager.ARC`).
 
+### `[ ]` **Start the right-sizing design from what verification through integration must keep**
+- _Shapes:_ `§ Scope (provisional) and the order of the Inbound Buffer's entries`
+- _Created:_ `2026-12-03`
+- _Id:_ `1cfca760`
+- _Routed from:_ personal (andrew) § Work Unit
+
+- _Observation (Owner's impression, not measured, 2026-11-25):_ ARC's strict process after implementation, verification
+  through integration, seems heavier, more rigid and more verbose than stronger models need. It helps weaker models
+  stay on track, and gets in stronger ones' way to some degree. A specific, repeatable, structured process is still
+  wanted. Planning through implementation holds up better, apart from `process-task-loop`'s known autonomy and
+  delegation tweaks.
+
+- _Measured (text and buffer only, at `855b111238`):_ the verify, prepare, integrate and archive workflows with every
+  method they can reach come to 47,873 words; draft-design, create-spec, generate-tasks and process-task-loop come to
+  44,246. These are reachable text, not what a session loads, and the two sets share 22,644 words of methods. The flip's
+  branch is at 47,208, so it does not slim this text, though it removes record commits and the two-PR archive. The
+  buffer holds 49 entries, of which about a fifth, by title, cut or merge anything. The unit's scope is review
+  orchestration only, while the concern runs from verification on.
+
+- _Approach:_
+    - Re-scope to verification through integration. First write the throughline: the few approvals and checks that must
+      hold, and the decisions only the agent can make. Everything else moves into the CLI or into detail loaded when it
+      is needed, and what is left over goes.
+    - Then re-sort the buffer against that throughline: close what the new shape removes, and route the rest.
+    - Measure first: time the first few integrations after the flip, separating procedure, review rounds and waiting,
+      and the cost of records the flip removes from the rest ("Measure review and integration cost from session
+      transcripts").
+    - Judge the stripped version on more than one model tier, which is `workflow-eval-harness`'s job.
+
+- _Open, for the unit's design:_ how much detail, and who chooses it. The project manager suggested one throughline
+  with detail a weaker model loads. The Owner is unsure (not against): a model would have to know whether it needs the
+  detail, and self-assessment looks unreliable. Candidates: one text a little fuller than the strongest models need
+  (the Owner's lean); one text whose detail arrives from the CLI at the step or refusal that needs it, with nothing to
+  choose; or a setting. The Owner also notes that many serious users now keep stronger models orchestrating and weaker
+  ones doing bounded work, so fewer weaker models navigate ARC directly, though not for everyone.
+
+- _Coordination:_ `composable-workflows` owns how the slimmer text is authored; `autonomy-levels` and the delegation
+  Errand own the autonomy side, so nothing about them belongs here.
+
+- _Sequencing:_ after `cutover-flip` lands, and after the first integrations are measured. The Owner moved the design
+  half ahead of the review protocol chain (2026-11-25, RELEASE-GATES `review-exit`); the build stays the closing pass.
+
+- _Captured during:_ the Owner's discussion with the project manager, 2026-11-25.
+
