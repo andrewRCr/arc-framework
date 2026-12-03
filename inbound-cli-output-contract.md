@@ -196,3 +196,18 @@
 
 - _Captured during:_ the Owner's discussion with the project manager, 2026-11-25.
 
+### `[ ]` **Emit the JSON envelope for pre-action refusals, such as the tracked-state refusal**
+- _Shapes:_ `Direction (settled 2026-10-20): Result shape, and Streams and exit codes`
+- _Created:_ `2026-12-03`
+- _Id:_ `c75aa4b8`
+- _Routed from:_ personal (andrew) § Work Unit
+
+- _Observation:_ a `--json` command refused for tracked state prints no JSON. The refusal is thrown in the pre-action
+  hook (`src/lib/store/projection/command-hooks.ts`) and reaches the global handler in `cli.ts`, which prints to
+  stderr; exit 1, with the whole remedy on stderr.
+
+- _Approach:_ the envelope for pre-action refusals across every JSON command is this unit's subject.
+
+- _Captured during:_ `cutover-flip`'s review sweep, `2.2__tracked-state-json-refusal` (Owner, disposition set,
+  2:17 pm CT 2026-11-25); placed by `project-manager.ARC`.
+
