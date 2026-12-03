@@ -320,7 +320,7 @@ export function localPrepareAdmissionRemedy(error: unknown, submittedRequest?: u
 export function hostedRequestAdmissionRemedy(error: unknown): SpineRemedy | undefined {
   if (error instanceof ZodError && error.issues.some(issue => issue.code === "custom"
     && issue.path[0] === "invocation" && issue.message === ERRAND_HOSTED_INVOCATION_REFUSAL)) {
-    return spineRemedy(ERRAND_HOSTED_INVOCATION_REFUSAL, "Submit the returned action unchanged to",
+    return spineRemedy(ERRAND_HOSTED_INVOCATION_REFUSAL, "Resubmit the corrected action to",
       ["arc", "review", "hosted", "request", "-"]);
   }
   if (error instanceof PendingHostedSettlementError) {

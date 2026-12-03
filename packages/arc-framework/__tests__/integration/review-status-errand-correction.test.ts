@@ -1,5 +1,5 @@
 import type { GitExec } from "../../src/lib/git/exec.js";
-import type { ReviewAdditionalPassAuthorization } from "../../src/scripts/review-gate/policy/review-policy-driver.js";
+import { ReviewResolveEnvelopeSchema, type ReviewAdditionalPassAuthorization } from "../../src/scripts/review-gate/policy/review-policy-driver.js";
 import type { ReviewCeilingOverride } from "../../src/scripts/review-gate/policy/review-ceiling-override.js";
 import type { StandardReviewObligationProjection } from "../../src/scripts/review-gate/policy/standard-review-projection-schema.js";
 import { LocalPrepareEnvelopeSchema } from "../../src/scripts/review-gate/core/review-command-envelope.js";
@@ -883,6 +883,41 @@ describe("ordinary resolve next-pass records", () => {
     });
   });
 
+  it("resubmits an authorized Errand hosted action with only invocation removed", async () => {
+    const errand = await fixedErrand({ provider: "codex-pr", severity: "minor", retrigger: "full-final", maxPasses: 1,
+      sources: ["codex-pr", "delegated-agent"], hostedAdmission: true, verification: "full" });
+    const { headSha, repository } = errand.statusTarget;
+    const override = { target: { repository, pullRequest: 42, headSha },
+      lane: "standard", exhaustedPassCount: 1, nextPass: 2 };
+    await withErrandHost(errand, true, async () => {
+      const target = JSON.stringify(errand.statusTarget);
+      const unapproved = await runHandlerAt(errand.root, () => handleReviewStatus({ target, source: "codex-pr" }));
+      expect(unapproved.exitCode, unapproved.stderr || unapproved.stdout).toBe(0);
+      expect(JSON.parse(unapproved.stdout)).toMatchObject({ state: "approval-required" });
+
+      const status = await runHandlerAt(errand.root, () => handleReviewStatus({
+        target, source: "codex-pr", ceilingOverride: JSON.stringify(override),
+      }));
+      expect(status.exitCode, status.stderr || status.stdout).toBe(0);
+      const review = ReviewStatusCommandResultSchema.parse(JSON.parse(status.stdout));
+      if (review.state !== "review-required" || review.nextAction !== "review-hosted-request") {
+        throw new Error(`expected an authorized hosted action: ${status.stdout}`);
+      }
+      expect(review.action.ceilingOverride).toEqual(override);
+      const submit = (action: unknown) => runHandlerAt(errand.root, () => handleReviewHostedRequest("-", {
+        readText: async () => JSON.stringify(action),
+      }));
+      const refused = await submit({ ...review.action, invocation: { mode: "force", sourceId: "codex-pr" } });
+      expect(refused.exitCode, refused.stderr || refused.stdout).toBe(1);
+      const retried = await submit(review.action);
+      expect(retried.exitCode, retried.stderr || retried.stdout).toBe(0);
+      expect(JSON.parse(retried.stdout)).toMatchObject({ state: "requested", handle: { admission: { logicalPass: 2 } } });
+      expect(JSON.parse(refused.stdout)).toMatchObject({ error: { code: "invalid-input" },
+        remedy: { argv: ["arc", "review", "hosted", "request", "-"],
+          text: expect.stringMatching(/Drop `invocation` and submit the action otherwise unchanged to `arc review hosted request -`/u) } });
+    });
+  });
+
   it("selects a full-final Errand's fix check at the ceiling after minor fixes approved for full verification", async () => {
     const errand = await fixedErrand({ provider: "codex-pr", severity: "minor", retrigger: "full-final", maxPasses: 1,
       sources: ["codex-pr", "delegated-agent"], hostedAdmission: true, verification: "full" });
@@ -1116,21 +1151,37 @@ describe("full Errand cadence", () => {
       payload: { operationId: terminal.producerId } });
   });
 
-  it("waits for the PR before the hosted complete successor of a pre-PR local fix check", async () => {
-    const errand = await localFirstErrand(["codex-pr", "delegated-agent"]);
+  it.each([false, true])("follows the pre-PR hosted continuation after a local fix check with forced source=%s", async (forced) => {
+    const errand = await localFirstErrand(forced ? ["delegated-agent", "codex-pr"] : ["codex-pr", "delegated-agent"]);
     const checked = await localFixCheck(errand);
-    const waiting = await resolveErrandReview(errand, checked);
+    const waiting = await resolveErrandReview(errand, checked, null, forced);
+    expect(waiting).toMatchObject({ exitCodes: [],
+      result: {
+        state: "awaiting-change-request", nextAction: "open-change-request", payload: { waitingSources: ["codex-pr"] },
+        diagnostics: expect.arrayContaining([{
+          code: "source-awaits-change-request",
+          message: expect.stringMatching(/requires a pull request\. Once the pull request is open, run `arc review change-request resolve --head-ref <branch> --head-sha <sha>`.*arc review status --target <targetRef>.*review-hosted-request.*action unchanged\.$/u),
+        }]),
+      } });
+    const diagnostic = ReviewResolveEnvelopeSchema.parse(waiting.result).diagnostics
+      .find(entry => entry.code === "source-awaits-change-request");
+    const command = /`arc review status --target <targetRef>(?: --source ([\w-]+))?`/u.exec(diagnostic?.message ?? "");
+    if (command === null) throw new Error(`expected a status command in: ${diagnostic?.message}`);
+    const source = command[1];
     await withErrandHost(errand, true, async () => {
       const { headRef, headSha } = errand.statusTarget;
       const resolved = await runHandlerAt(errand.root, () => handleReviewChangeRequestResolve({ headRef, headSha }));
       expect(resolved.exitCode, resolved.stderr || resolved.stdout).toBe(0);
       const changeRequest = ChangeRequestResolveResultSchema.parse(JSON.parse(resolved.stdout));
       expect(changeRequest.state).toBe("open");
-      const status = await runHandlerAt(errand.root, () => handleReviewStatus({ target: JSON.stringify(changeRequest.targetRef) }));
+      const status = await runHandlerAt(errand.root, () => handleReviewStatus({
+        target: JSON.stringify(changeRequest.targetRef), ...(source === undefined ? {} : { source }),
+      }));
       expect(status.exitCode, status.stderr || status.stdout).toBe(0);
       const review = ReviewStatusCommandResultSchema.parse(JSON.parse(status.stdout));
       expect(review, status.stdout).toMatchObject({ state: "review-required", nextAction: "review-hosted-request",
         action: { provider: "codex-pr", coverage: "complete", target: { headSha, pullRequest: 42 } } });
+      expect(source).toBe(forced ? "codex-pr" : undefined);
       if (review.state !== "review-required" || review.nextAction !== "review-hosted-request") {
         throw new Error("expected the hosted successor action");
       }
@@ -1140,14 +1191,6 @@ describe("full Errand cadence", () => {
       expect(submitted.exitCode, submitted.stderr || submitted.stdout).toBe(0);
       expect(JSON.parse(submitted.stdout)).toMatchObject({ state: "requested", handle: { admission: { logicalPass: 3 } } });
     });
-    expect(waiting).toMatchObject({ exitCodes: [],
-      result: {
-        state: "awaiting-change-request", nextAction: "open-change-request", payload: { waitingSources: ["codex-pr"] },
-        diagnostics: expect.arrayContaining([{
-          code: "source-awaits-change-request",
-          message: expect.stringMatching(/requires a pull request\. Once the pull request is open, run `arc review change-request resolve --head-ref <branch> --head-sha <sha>`.*arc review status --target <targetRef>.*review-hosted-request.*action unchanged\.$/u),
-        }]),
-      } });
   });
 
   it("runs the open-PR hosted material result through a local check to ranked hosted complete closure", async () => {

@@ -133,8 +133,8 @@ async function prepareMovedCandidate(fullFinal: boolean, publication: boolean | 
   }
   await writeFile(join(cwd, "source.ts"), "export const value = 2;\n");
   await git("commit", "-am", "plain successor after convergence");
-  const status = async () => {
-    const target = { repository: "owner/repo", headRef: "feat/example", headSha: await git("rev-parse", "HEAD") };
+  const status = async (headSha?: string) => {
+    const target = { repository: "owner/repo", headRef: "feat/example", headSha: headSha ?? await git("rev-parse", "HEAD") };
     const position = await readBasePosition({ cwd, exec, rawExec: createRawGitExec(cwd), ...target, changeRequest: 42,
       subject: { status: "resolved", workUnitId: "example", member: null } });
     return resolveReviewStatus({ target }, {
@@ -208,6 +208,31 @@ describe("pre-publication delta coverage", () => {
     if (status.state !== "blocked" || !("applicability" in status)) throw new Error("expected an applicability offer");
     const { resolutionSelector } = CandidateApplicabilityDecisionSelectionSchema.parse(status.applicability);
     expect(resolutionSelector.currentBase).toBe(baseTip);
+    await selectApplicability(fixture.cwd, resolutionSelector, "covered");
+  });
+
+  it("withholds an applicability selection while the checkout is ahead of the reviewed head", async () => {
+    const fixture = await prepareMovedCandidate(false, true);
+    await fixture.git("push", "origin", "feat/example");
+    const reviewedHead = await fixture.git("rev-parse", "origin/feat/example");
+    await fixture.git("commit", "--allow-empty", "-m", "unpushed commit");
+    const checkoutHead = await fixture.git("rev-parse", "HEAD");
+
+    const blocked = await fixture.status(reviewedHead);
+    expect(blocked).toMatchObject({ state: "blocked", nextAction: "stop", reason: "status-unavailable",
+      detail: expect.stringMatching(/push.*re-run.*status.*new exact target.*work unit.s checkout.*reviewed head/iu) });
+    if (blocked.state !== "blocked") throw new Error("expected blocked review status");
+    expect(blocked.detail).toContain(checkoutHead);
+    expect(blocked.detail).toContain(reviewedHead);
+    expect(blocked).not.toHaveProperty("applicability");
+    expect(blocked.routedObligation).not.toHaveProperty("applicability");
+
+    await fixture.git("reset", "--keep", reviewedHead);
+    const status = await fixture.status(reviewedHead);
+    expect(status).toMatchObject({ state: "blocked", reason: "candidate-applicability-required" });
+    if (status.state !== "blocked" || !("applicability" in status)) throw new Error("expected an applicability offer");
+    const { resolutionSelector } = CandidateApplicabilityDecisionSelectionSchema.parse(status.applicability);
+    expect(resolutionSelector.currentTarget.revision).toBe(reviewedHead);
     await selectApplicability(fixture.cwd, resolutionSelector, "covered");
   });
 

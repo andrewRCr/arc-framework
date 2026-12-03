@@ -205,8 +205,9 @@ export function createHostedAdmission(
 
 /** Recovery guidance for an invocation attached to an Errand's hosted action. */
 export const ERRAND_HOSTED_INVOCATION_REFUSAL =
-  "a hosted source invocation requires one exact delivery-member vehicle. Drop `invocation`. For the Errand's first "
-  + "whole-target pass, re-run `arc review resolve -` from the Errand's own checkout with the opened pull request's "
+  "a hosted source invocation requires one exact delivery-member vehicle. Drop `invocation` and submit the action "
+  + "otherwise unchanged to `arc review hosted request -`. If you need to obtain an action, for the Errand's first "
+  + "whole-target pass run `arc review resolve -` from the Errand's own checkout with the opened pull request's "
   + "target and use the `ready / hosted-request` action. For a later pass, run "
   + "`arc review change-request resolve --head-ref <branch> --head-sha <sha>` and pass its exact targetRef to "
   + "`arc review status --target <targetRef>`. Use the `review-hosted-request` action.";

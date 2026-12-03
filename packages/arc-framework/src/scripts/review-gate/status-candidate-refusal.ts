@@ -39,10 +39,20 @@ async function readPendingFixRefusal(
 async function readStatusApplicabilityDecision(
   input: CandidateRefusalInput, effective: Extract<UnrecognizedCandidate, { state: "decision-required" }>,
 ): Promise<RoutedReviewObligation> {
+  const { cwd, exec } = input;
+  const revision = (await exec("git", ["rev-parse", "--verify", "HEAD^{commit}"], { cwd, objectAccess: "local-only" })).stdout.trim();
+  const reviewedHead = effective.currentTarget.revision;
+  if (revision !== reviewedHead) {
+    return {
+      state: "blocked",
+      detail: `The checkout head ${revision} differs from the reviewed head ${reviewedHead}. `
+        + "Push the commit and re-run `arc review status` with the new exact target, "
+        + "or run status from the work unit's checkout at the reviewed head.",
+    };
+  }
   const baseRevision = await resolveGitCandidateBaseRevision(input);
-  const decision = await projectGitCandidateEffectiveTarget({ ...input,
-    target: { revision: effective.currentTarget.revision, currentBase: baseRevision } });
-  if (decision.state !== "decision-required" || decision.currentTarget.revision !== effective.currentTarget.revision) {
+  const decision = await projectGitCandidateEffectiveTarget({ ...input, target: { revision, currentBase: baseRevision } });
+  if (decision.state !== "decision-required") {
     return { state: "blocked", detail: "The Candidate applicability decision is unavailable at the current checkout head and configured base." };
   }
   const selector = await readPrePublicationResolutionSelector({ ...input, decision });
