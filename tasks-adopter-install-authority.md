@@ -20,20 +20,13 @@ through the shared evaluator.
 - _Goal:_ Template `arc:if` blocks and claim conditions are decided by one parser and evaluator, so `==` and `!=` mean
   the same in both.
 
-- _Note:_ `renderConditionals` treats an unset key as unequal to every value, while `evaluateCondition` returns false
-  for any unset key. The shared evaluator keeps the template behavior; no current outcome changes, since every
-  predicate the package uses names a prompted key.
-
-    - A shared predicate module beside `lib/template/render.ts` parses `KEY == VALUE` and `KEY != VALUE` and evaluates
-      it over the answers map `buildConfigMap` produces. `renderConditionals` keeps recognizing a directive line as
-      today — a line that does not parse stays text — and decides each directive through the shared evaluator; its doc
-      comment stops saying recipe conditions gate on `==` only.
-    - `evaluateCondition` (`lib/template/recipe.ts`) keeps serving `resolveFileList` until Task 2.4 retires both.
-    - Build `test-first` (one behavior at a time):
-        - `==` and `!=` each hold and fail on a set key
-        - an unset key fails `==` and holds `!=`
-        - parsing a malformed predicate is refused with the predicate quoted
-        - `renderConditionals` output is unchanged for `02_define-project.template.md` under each `pm.mode`
+- _Outcome:_ `lib/template/predicate.ts` adds `parsePredicate`, which returns a result instead of throwing and quotes
+  the text when it refuses, and `evaluatePredicate`, under which an unset key fails `==` and holds `!=`.
+  `renderConditionals` takes each directive's predicate text through both and leaves a line that does not parse as
+  text; `evaluateCondition` is unchanged until Task 2.4. Every package template rendered byte-identically before and
+  after under 18 `pm.mode` × `team.mode` × `tools` configurations, as did about 200,000 generated directive-line
+  variants. One snapshot per `pm.mode` pins `02_define-project.template.md`, and `render.ts`'s complexity
+  suppression, no longer needed, is pruned from the lint baseline.
 
 ### `[ ]` **1.2 Claims-table schema in the schema kernel — D2**
 
