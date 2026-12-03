@@ -4099,25 +4099,6 @@
 - _Created:_ `2026-11-26`
 - _Id:_ `cef89fc0`
 
-### `[ ]` **Scope a linked handoff's working-memory save to the working-memory file**
-
-- _WU_Target:_ `handoff-optimization`
-
-- _Observation:_ for an ordinary linked checkout, the handoff runs `arc check increment` and `arc save` in the
-  primary, which saves every pending projected edit there, and the primary fallback assumes the primary projects the
-  linked checkout's identity.
-
-- _Approach:_ a built, unmerged correction adds `arc save --working-memory <file>`, a file-scoped save (about 114
-  lines). The Owner chose to capture it rather than land it in the flip; the patch is held with the flip's evidence,
-  beside the fix-check report for `cc3b770b95`. If this should land before the unit, an Errand can take the patch.
-
-- _Captured during:_ `cutover-flip`'s review sweep, `5.h__working-memory-checkout` (Owner, 7:24 pm CT 2026-11-25);
-  placed by `project-manager.ARC`.
-
-- _Shapes:_ § Approach and its In scope list
-- _Created:_ `2026-11-26`
-- _Id:_ `98aff2c4`
-
 ### `[ ]` **Carry the work unit's identity in a frontline replay request**
 
 - _WU_Target:_ `review-request-contracts`
