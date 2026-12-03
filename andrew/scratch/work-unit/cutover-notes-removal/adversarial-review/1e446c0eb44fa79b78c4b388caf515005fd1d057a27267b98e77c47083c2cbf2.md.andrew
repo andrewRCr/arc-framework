@@ -1,0 +1,67 @@
+```yaml
+findings:
+  - title: The hold inventory disappears when Task 5.1 closes
+    severity: major
+    locus: Task 5.1 note, Task 5.2 strategy cut, Task 5.3 exemption, and Task 6.2.a
+    evidence: >-
+      .arc/active/current/tasks-cutover-notes-removal.md:562–570 puts the whole-piece hold in a root _Note:_ and
+      lines 620 and 636 point subsequent tasks to it. Line 700 already points Task 6.2.a there.
+      .arc/reference/strategies/arc/strategy-task-list-formatting.md:229–237 and
+      .arc/system/workflows/arc/process-task-loop.md:83–94,106–113 require replacing that descriptor when
+      Task 5.1 closes. Neither the saved goal nor spec § 4:510–525 carries the whole-file exception.
+      packages/arc-framework/src/lib/user-sync/compaction.ts:97–184,187–287 separates the import fixtures' snapshot
+      writer from the adoption writer. The latter has its own removed-command remedy at line 243 and keeps callers
+      in packages/arc-framework/__tests__/unit/user-sync-compaction.test.ts:50,99 through Task 6.2.
+    rationale: >-
+      The normal close procedure takes away the passage that Tasks 5.2 and 5.3 use to decide which writers and
+      remedies to leave. In particular, the specification's snapshot hold alone cannot tell Task 5.3 to leave
+      the adoption writer's `arc user push --force` remedy. The later tasks need a reference that survives
+      Task 5.1's completion.
+    fails: Closure, propagation, and new failure at the Task 5.1 completion boundary.
+
+  - title: The reference sweep leaves the prerequisite's import remedies without a consistent disposition
+    severity: major
+    locus: Task 5.3 reference sweep and exemptions, Phase 5 exit criterion, and spec § 1 references rule
+    evidence: >-
+      packages/arc-framework/src/lib/store/ref/import/source.ts:59 calls `appendImportPersonal`.
+      In packages/arc-framework/src/lib/store/ref/import/personal.ts:61–70,84–87, `comparePersonalFile` emits
+      `disagreementRemedy` for snapshot-only files and disagreements. Two branches tell the operator to run
+      `arc user load`, which Task 3.1 removes. The snapshot-only refusal is exercised in
+      packages/arc-framework/__tests__/integration/store-ref-import-notes.test.ts:69–78. Spec § Non-Goals:88–92
+      and § 4:497–505 assign the import and its suites to the tracked-state removal, and § 1:139–143 scopes
+      reference cleanup to references present at landing. Task 6.1:677–682 allows the import to be present
+      until after Phase 5. Task 5.3:629–636 and the Phase 5 exit criterion:552–554 exempt the held dependencies
+      but give no exception for references in the prerequisite's callers.
+    rationale: >-
+      When the merge happens in Task 6.1, following the Phase 5 sweep requires changing live import recovery
+      text in code the prerequisite will delete. Following the specification's landing boundary leaves that
+      text for the prerequisite and fails the Phase 5 search as written. The plan needs to say how the Phase 5
+      search treats this temporary caller or specify the intended recovery-text change.
+    fails: Propagation and completeness of the changed exemptions across the Phase 5 boundary.
+
+  - title: Task 5.3's goal omits the hold its sweep must respect
+    severity: minor
+    locus: Task 5.3 goal at lines 626–627 and exemption at lines 635–636
+    evidence: >-
+      `runUserLoad` reaches `parseResolvedNoteManifest` through `buildUserLoadManifestSnapshot`
+      (packages/arc-framework/src/commands/user/save-load.ts:295,523,619–632). The corrupt-note diagnostic
+      still names `arc user load` after Task 3.1 removes that command. The new Task 5.3 bullet deliberately
+      exempts the diagnostic until Task 6.2, and the Phase 5 exit criterion at lines 552–554 allows § 4 holds.
+      Task 5.3's goal cites only § 1 exemptions, which do not include this hold.
+    rationale: >-
+      Applying the goal literally requires editing a diagnostic the sweep explicitly preserves. The task's
+      own exemption and the segment criterion make the intended result inferable.
+    fails: Propagation of the hold to the Task 5.3 acceptance condition.
+
+withstood:
+  - >-
+    At the pre-completion boundary, Task 5.1 names compaction.ts as a hold and Task 6.2.a removes it with its
+    unit suite. That accounts for the adoption writer's caller-unique temporary ref and guarded canonical
+    move alongside the snapshot writer, without requiring the import fixtures to change.
+  - >-
+    The Phase 5 sweep instructions explicitly preserve both the `runUserSave` lock-injection branch after
+    Task 2.2 removes its suppliers and the corrupt-note remedy after Task 3.1 removes the command. Task 6.2.a
+    deletes both with save-load.ts. The specification and notes are byte-for-byte unchanged.
+
+verdict: "Andrew, the task list needs a durable hold and consistent Phase 5 reference criteria before implementation. Fold scope, independent runner, no author-side session files loaded. Source probes only. No output path was supplied, so the report is in review-probes/p2fc6-report.md."
+```
