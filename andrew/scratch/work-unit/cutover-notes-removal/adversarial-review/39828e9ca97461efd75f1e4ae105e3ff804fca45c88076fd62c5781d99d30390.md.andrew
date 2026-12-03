@@ -1,0 +1,35 @@
+```yaml
+findings:
+  - title: Git replacement refs can put a code tag on the cleanup list
+    severity: major
+    locus: Task 6.3.a lines 784–801 and spec § 5 lines 627–633 and 647–650
+    evidence: >-
+      Task 6.3.a equates `git rev-parse <ref>^{commit}` with the peel advertised by `git ls-remote origin`.
+      In a Git 2.55.0 probe, the clone and its scratch origin held the same raw annotated code tag.
+      A replacement ref in the clone made ordinary `rev-parse` peel that tag to the sync-state seed.
+      Origin advertised the code commit, which also matched the local peel with `--no-replace-objects`.
+      The previous spec's blanket tag walk stopped on two overlaps. The new tip exemption skipped
+      the tag, found zero overlaps, and listed the code tag as residue. The replacement-free peel
+      kept it. ARC already uses this mode for exact code and notes tip reads in `readImportCodeTip`
+      (`packages/arc-framework/src/lib/store/ref/import/branch-tip.ts:20–35`) and `readImportNotesTip`
+      (`packages/arc-framework/src/lib/store/ref/import/personal-recent-notes.ts:9–23`).
+    rationale: >-
+      The approval list can classify a local code tag as notes residue while keeping the identical
+      tag on origin. Re-running the listing in Task 6.4 or at Success Criterion 10 cannot detect
+      that error after the local tag is removed. Define the seed walk, overlap check, and residue
+      listing over the stored object graph with replacement objects disabled throughout.
+    fails: Behavioral grounding of the stated peel equivalence and new failure in the tag exemption.
+
+withstood:
+  - >-
+    Q1 now includes the named local backups. In a scratch probe, the named sync-state backup
+    selected a migration copy at the same tip with no seed in the local notes namespaces.
+    An origin-only compaction backup reached through `FETCH_HEAD` also selected a matching local copy.
+    `fetchMigrationRemote` fetches `refs/arc/user/*` into the temporary namespace described in § 5.
+  - >-
+    Q2's task and spec agree on ordinary annotated tags in the set-aside store. In a reftable probe,
+    the tag pointing directly to the notes-era seed was residue. A tag pointing to a descendant
+    outside the list stayed protected, and its walk detected the overlap.
+
+verdict: "Andrew, the cleanup needs a consistent Git object identity rule before the task list is ready for implementation at 172b5cb721. Source-grounding scope fold, runner independent, no author-side session files loaded. No test suites run. I used review-probes/fc15-report.md because no output path was supplied."
+```
