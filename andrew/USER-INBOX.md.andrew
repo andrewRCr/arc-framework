@@ -3677,6 +3677,16 @@
 
 - _Captured during:_ the `archived-candidate-parse` Errand's final review pass (finding `archived-candidate-parse-local-5-F1`), deferred on the Owner's approval.
 
+### `[ ]` **Scope a stored path's owner-mismatch diagnostic to listings of its kind**
+- _Created:_ `2026-12-03`
+- _Id:_ `2ef94a77`
+
+- _Observation:_ A kind-filtered store listing leaves records of other kinds unread, but a path whose owner coordinate names another owner (a Candidate filename carrying another owner's UID) is reported before the kind filter, so `readStoreConflicts` returns zero conflicts, two warnings and `incomplete: true` for live and archived owners, and an absent conflict token can read `listing-unreadable`. The mismatch diagnostic records its kind only in its condition text.
+
+- _Approach:_ Have the path decoder return the matched kind with the mismatch, and apply the listing's kind filter to it; the Candidate listing keeps the diagnostic.
+
+- _Captured during:_ the `archived-candidate-parse` Errand's final review pass (finding `archived-candidate-parse-local-5-F2`), deferred on the Owner's approval.
+
 ## Work Unit
 
 ### `[ ]` **Start the right-sizing design from what verification through integration must keep**
