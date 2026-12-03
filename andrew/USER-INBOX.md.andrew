@@ -898,7 +898,11 @@
 - _Captured during:_ `projection-worktrees` standard review pass 2, where three titles ran over.
 
 ### `[ ]` **Clone worktree provisioning copies where the filesystem supports copy-on-write**
+- _Hold:_ `true`
+- _Created:_ `2026-12-02`
 - _Id:_ `40dc7585`
+- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
+  the held pool (Owner, 2026-12-02).
 
 - _Observation:_ the copies a spawn makes, `.worktreeinclude` matches (`copyFileIfAbsent`) and registered harness
   directories (`copyDirectory`), go through Node's `cp` with no copy mode, so they copy bytes even where the
@@ -1033,8 +1037,11 @@
 
 ### `[ ]` **Keep aside-copy paths within Windows' path limit, so teardown can remove a checkout that holds one**
 
-- _Created:_ `2026-11-16`
+- _Hold:_ `true`
+- _Created:_ `2026-12-02`
 - _Id:_ `27bebf53`
+- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
+  the held pool (Owner, 2026-12-02).
 
 - _Observation:_ on Windows, removing a checkout that holds an aside copy fails once the copy's full path passes 260
   characters: `git worktree remove` exits 255 with "Filename too long", and teardown returns `rejected`. The copy's
@@ -1054,8 +1061,11 @@
 
 ### `[ ]` **Make the suites that fail on Windows on unchanged `main` pass, and add each to the hosted Windows list**
 
-- _Created:_ `2026-11-16`
+- _Hold:_ `true`
+- _Created:_ `2026-12-02`
 - _Id:_ `f5265bd8`
+- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
+  the held pool (Owner, 2026-12-02).
 
 - _Observation:_ on the `desktop-windows` runner (arc-offload run `18b04958`, 2026-11-16), six checkout-role suites
   fail on `main`: `unit/locus/subject-meta-projection` (22 cases, `unresolved` where `resolved` is expected),
@@ -1086,8 +1096,11 @@
 
 ### `[ ]` **Run the whole suite on the Windows/macOS pair on `main` after each merge, and record which commits pass**
 
-- _Created:_ `2026-11-16`
+- _Hold:_ `true`
+- _Created:_ `2026-12-02`
 - _Id:_ `22eac32c`
+- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
+  the held pool (Owner, 2026-12-02).
 
 - _Observation:_ the hosted Windows/macOS pair runs a fixed list (`PORTABILITY_SUITES`) on dispatch and weekly, and
   pull requests never run it. A list each change must remember to extend leaves anything off it with no Windows or
@@ -1104,7 +1117,11 @@
   Errand `windows-removal-suite-selection` carries (Owner-approved capture, 2026-11-16).
 
 ### `[ ]` **Make the worktree-mutator unit fixtures portable on Windows**
+- _Hold:_ `true`
+- _Created:_ `2026-12-02`
 - _Id:_ `ac80d838`
+- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
+  the held pool (Owner, 2026-12-02).
 
 - _Observation:_ `__tests__/unit/work-unit/mutators/reconcile-work-unit-worktree.test.ts` fails nine cases on
   unchanged `main` at `e19c713be1` on `desktop-windows`: seven rename-path expectations use POSIX spelling,
@@ -1125,7 +1142,11 @@
 - _Captured during:_ `local-path-dotdot-child`, queue item 2, 2026-11-16.
 
 ### `[ ]` **Wait for the hosted VM's load to settle before the portability timing job measures**
+- _Hold:_ `true`
+- _Created:_ `2026-12-02`
 - _Id:_ `5dfd0fd5`
+- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
+  the held pool (Owner, 2026-12-02).
 
 - _Observation:_ the timing job logs the VM's load just before it measures. On run 44014615219 the macOS VM's
   one-minute load average was 17.9 on 3 CPUs at that point, left over from the build step before it; the bounds still
@@ -1141,7 +1162,11 @@
   capture).
 
 ### `[ ]` **Rename `m4-mini`'s Lima runner from `arc-gates` to the pool's machine naming**
+- _Hold:_ `true`
+- _Created:_ `2026-12-02`
 - _Id:_ `f66a7c46`
+- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
+  the held pool (Owner, 2026-12-02).
 
 - _Observation:_ the pool's runners were renamed to machine names on 2026-10-27 (`m4-mini`, `m4-mini-runner`), but
   `m4-mini`'s Lima instance kept its old name: the registry starts it with `limactl start --tty=false arc-gates`, its
@@ -1161,8 +1186,11 @@
 
 ### `[ ]` **Make `errand.e2e`'s fake `gh` run on Windows, and add `errand.e2e` to the hosted Windows list**
 
-- _Created:_ `2026-11-17`
+- _Hold:_ `true`
+- _Created:_ `2026-12-02`
 - _Id:_ `7c4b7dde`
+- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
+  the held pool (Owner, 2026-12-02).
 
 - _Observation:_ with the E2E anchored-shell helpers' Windows route (#1370), two `errand.e2e` cases reach the
   fixture's fake `gh`, a shell script Windows cannot launch: `gh pr: nonzero-exit (exit 1): 'gh' is not recognized as
@@ -1180,8 +1208,11 @@
 
 ### `[ ]` **Pass a `post_create` hook's quoted arguments through `cmd.exe` intact on Windows**
 
-- _Created:_ `2026-11-17`
+- _Hold:_ `true`
+- _Created:_ `2026-12-02`
 - _Id:_ `6dbbe84b`
+- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
+  the held pool (Owner, 2026-12-02).
 
 - _Observation:_ `postCreateShellCommand` (`lib/git/linked-worktree-setup.ts`) runs the hook as
   `cmd.exe /d /s /c <script>` without `windowsVerbatimArguments`, so Node escapes the script's double quotes as `\"`,
@@ -1198,8 +1229,11 @@
 
 ### `[ ]` **Keep the local-review worktree path within Windows' path limit**
 
-- _Created:_ `2026-11-17`
+- _Hold:_ `true`
+- _Created:_ `2026-12-02`
 - _Id:_ `8840001d`
+- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
+  the held pool (Owner, 2026-12-02).
 
 - _Observation:_ on `desktop-windows`, `arc review local prepare` fails in two `errand.e2e` cases with `git worktree:
   … unable to create file .arc/reference/templates/arc/work-unit/spec/template-spec-detailed-prd.md: Filename too
@@ -1216,8 +1250,11 @@
 
 ### `[ ]` **Let an Errand close remove its spawned checkout on Windows while a shell sits in it**
 
-- _Created:_ `2026-11-17`
+- _Hold:_ `true`
+- _Created:_ `2026-12-02`
 - _Id:_ `34f75ae5`
+- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
+  the held pool (Owner, 2026-12-02).
 
 - _Observation:_ `errand.e2e`'s "removes its occupied spawned checkout before terminal finalization" runs
   `errand close` from inside the spawned checkout. On Windows (hosted run 44111242150, and `desktop-windows`) the close
@@ -1234,8 +1271,11 @@
 
 ### `[ ]` **Run the other anchored E2E files on Windows and fix their fixtures**
 
-- _Created:_ `2026-11-17`
+- _Hold:_ `true`
+- _Created:_ `2026-12-02`
 - _Id:_ `ff895b95`
+- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
+  the held pool (Owner, 2026-12-02).
 
 - _Observation:_ since #1370, the E2E files that use `runArcAnchored` or `runArcAnchoredSequence` no longer exit with
   empty output on Windows, but only `errand.e2e` and `errand-open-provisioning-recovery.e2e` have run there.
@@ -1252,7 +1292,11 @@
 - _Captured during:_ the Errand `e2e-pty-windows-path` (Owner-approved capture, 2026-11-17).
 
 ### `[ ]` **Claim io-context's ref-verification launch under the command that reaches it**
+- _Hold:_ `true`
+- _Created:_ `2026-12-02`
 - _Id:_ `a367c399`
+- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
+  the held pool (Owner, 2026-12-02).
 
 - _Observation:_ the command-input inventory (`command-input-infrastructure-policies.ts`) claims `lib/io-context.ts`'s
   only process launch, the `git update-ref --stdin` in `prepareGitRefVerification`, under `sync`, which never reaches
@@ -1265,7 +1309,11 @@
   (2026-11-17).
 
 ### `[ ]` **Rerun a dev command whose loaded bundle is no longer the published one**
+- _Hold:_ `true`
+- _Created:_ `2026-12-02`
 - _Id:_ `06c1561a`
+- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
+  the held pool (Owner, 2026-12-02).
 
 - _Observation:_ the stale-build guard admits a command on a `fresh` verdict, which reads only the published build
   evidence and sources (`runDevBuildGuard` in `lib/dev-check.ts`). A command that loaded the previous bundle and reads
@@ -1280,8 +1328,11 @@
 
 ### `[ ]` **Make the projection's ignore-guard remedy fit a linked personal directory**
 
-- _Created:_ `2026-11-18`
+- _Hold:_ `true`
+- _Created:_ `2026-12-02`
 - _Id:_ `a2bf46fd`
+- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
+  the held pool (Owner, 2026-12-02).
 
 - _Observation:_ With `.arc/user/<identity>` a symbolic link pointing outside the repository, every command prints two
   projection diagnostics: `not-a-file`, whose remedy rightly says to replace the link, its target never followed; and
@@ -1300,7 +1351,11 @@
 - _Captured during:_ `cutover-flip`, Task 3.R.a's diagnosis of the switch's suspected defects.
 
 ### `[ ]` **Name joining in the remedy for a clone's missing project identity record**
+- _Hold:_ `true`
+- _Created:_ `2026-12-02`
 - _Id:_ `835b4170`
+- _Hold rationale:_ on the Codex Errand runner's queue of 2026-12-02, item 6; it opens as `--from-inbox
+  personal:835b4170`.
 
 - _Observation:_ under the ref default, a clone that has not joined the published store reports "Project identity
   record is missing." in each session-init slot that reads the project ID (`readProjectIdentityBinding`,
@@ -1314,7 +1369,11 @@
   remote-boundary clones met it before their fixtures joined.
 
 ### `[ ]` **Make a test's update mode take effect on a remote arc-offload runner, or say it cannot**
+- _Hold:_ `true`
+- _Created:_ `2026-12-02`
 - _Id:_ `008d816c`
+- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
+  the held pool (Owner, 2026-12-02).
 
 - _Observation:_ `UPDATE_SESSION_ENVELOPE_GOLDENS=1 arc-offload npm run -s test:file -- <e2e file>` placed on
   `linux-box` (run `6b891e9ececb46ea8442b0d51dc90d76`) ran as a comparison: 6 cases failed against the old goldens and
@@ -1332,7 +1391,11 @@
 - _Captured during:_ `cutover-flip`, Task 3.4.a.2's golden capture.
 
 ### `[ ]` **Let a memory-capped local test run start Vitest**
+- _Hold:_ `true`
+- _Created:_ `2026-12-02`
 - _Id:_ `44db84c0`
+- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
+  the held pool (Owner, 2026-12-02).
 
 - _Observation:_ `memcap_gated -m 6G npm run -s test:file -- <file>`, and again with `-m 10G`, failed before any test:
   Rolldown panicked loading `vitest.config.ts` ("The global thread pool has not been initialized", `WouldBlock`). The
@@ -1349,7 +1412,11 @@
 - _Captured during:_ `cutover-flip`, Task 3.4.a.2, trying to capture goldens on this machine outside arc-offload.
 
 ### `[ ]` **Classify a branch a completed work unit links as that work unit's, not as `no-record-or-meta` residue**
+- _Hold:_ `true`
+- _Created:_ `2026-12-02`
 - _Id:_ `4efc9426`
+- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
+  the held pool (Owner, 2026-12-02).
 
 - _Observation:_ the store's in-flight derivation counts a branch as linked only when an active work item links it
   (`addResidue`, `lib/git/in-flight-store.ts`, over `listLifecycleIndex` with `locations: ["active"]`). A Shipped work
@@ -1374,15 +1441,21 @@
 - _Approach:_ measure the store-directory spawns and their time across record counts; if they grow per record, read
   through one listing and one batch per command, and give the large-Candidate case a bound on store reads.
 
-- _Created:_ `2026-11-19`
+- _Hold:_ `true`
+- _Created:_ `2026-12-02`
 - _Id:_ `7e639611`
+- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
+  the held pool (Owner, 2026-12-02).
 
 - _Captured during:_ `cutover-flip`, Task 3.4.a.3, moving `session-init.e2e` onto the store.
 
 ### `[ ]` **Keep Errand allocation retryable after checkout creation fails**
 
-- _Created:_ `2026-11-19`
+- _Hold:_ `true`
+- _Created:_ `2026-12-02`
 - _Id:_ `b1170039`
+- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
+  the held pool (Owner, 2026-12-02).
 
 - _Observation:_ opening the isolated `windows-session-init-wrappers` Errand at `ceadea1dae` failed during
   `git worktree add`: the sandbox refused checkout creation with `Read-only file system`, but Git had already
@@ -1421,8 +1494,11 @@
 
 - _Captured during:_ `cutover-flip` Task 3.4.a.4 (its must-stop became Task 3.R5).
 
-- _Created:_ `2026-11-19`
+- _Hold:_ `true`
+- _Created:_ `2026-12-02`
 - _Id:_ `c4a72f38`
+- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
+  the held pool (Owner, 2026-12-02).
 
 ### `[ ]` **Stop the store teardown's replay summary calling an already-deleted branch "left intact"**
 
@@ -1437,8 +1513,11 @@
 
 - _Captured during:_ `cutover-flip` Task 3.4.b.1 (A20's stop; the Owner chose to capture rather than fix in the flip).
 
-- _Created:_ `2026-11-19`
+- _Hold:_ `true`
+- _Created:_ `2026-12-02`
 - _Id:_ `d29e6a6c`
+- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
+  the held pool (Owner, 2026-12-02).
 
 ### `[ ]` **Decide whether every projected root re-checks a symbolic-link ancestor just before a write**
 
@@ -1487,8 +1566,11 @@
 
 - _Captured during:_ `projection-team-scale`'s prepublication review, at its handoff to the final complete pass.
 
-- _Created:_ `2026-11-20`
+- _Hold:_ `true`
+- _Created:_ `2026-12-02`
 - _Id:_ `5e7a615a`
+- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
+  the held pool (Owner, 2026-12-02).
 
 ### `[ ]` **Name the refused folder, not a nested checkout's `.git` internals, in a retirement refusal**
 
@@ -1520,8 +1602,11 @@
 
 - _Captured during:_ `cutover-flip` Task 3.R7.
 
-- _Created:_ `2026-11-19`
+- _Hold:_ `true`
+- _Created:_ `2026-12-02`
 - _Id:_ `5696d4b0`
+- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
+  the held pool (Owner, 2026-12-02).
 
 ### `[ ]` **Settle the hosted macOS absolute start budget inherited from the worktree projection**
 
@@ -1545,8 +1630,11 @@
 - _Captured during:_ `projection-team-scale` prepublication review, fix check 7 (finding
   `timing-inherited-macos-absolute-start-round8`).
 
-- _Created:_ `2026-11-19`
+- _Hold:_ `true`
+- _Created:_ `2026-12-02`
 - _Id:_ `bf8ed2e5`
+- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
+  the held pool (Owner, 2026-12-02).
 
 ### `[ ]` **Let ARC's pre-commit hook start under the pre-commit framework on Windows**
 
@@ -1562,8 +1650,11 @@
 - _Captured during:_ Windows portability runs for "Let the pre-commit gate check a partly staged file's staged
   content", 2026-11-19 (Owner-approved capture).
 
-- _Created:_ `2026-11-19`
+- _Hold:_ `true`
+- _Created:_ `2026-12-02`
 - _Id:_ `29085403`
+- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
+  the held pool (Owner, 2026-12-02).
 
 ### `[ ]` **Decide whether a store rename refuses a branch held by another work unit's checkout**
 
@@ -1580,8 +1671,11 @@
 
 - _Captured during:_ `cutover-flip` Task 3.4.b.3, moving `e2e/rename.e2e.test.ts` onto the store.
 
-- _Created:_ `2026-11-19`
+- _Hold:_ `true`
+- _Created:_ `2026-12-02`
 - _Id:_ `a9f069e6`
+- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
+  the held pool (Owner, 2026-12-02).
 
 ### `[ ]` **Give a store write without a Git author identity an ARC refusal and remedy**
 
@@ -1598,8 +1692,11 @@
 - _Captured during:_ `cutover-flip` Task 3.4.b.4, probing `e2e/wu-reconcile.e2e.test.ts`'s no-identity case on the
   store.
 
-- _Created:_ `2026-11-19`
+- _Hold:_ `true`
+- _Created:_ `2026-12-02`
 - _Id:_ `0c6f945a`
+- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
+  the held pool (Owner, 2026-12-02).
 
 ### `[ ]` **Name a missing task-list record in the store verbs' refusals**
 
@@ -1617,8 +1714,17 @@
 - _Captured during:_ `cutover-flip` Task 3.4.c.1, moving `e2e/attest.e2e.test.ts`'s missing-task-list case onto the
   store.
 
-- _Created:_ `2026-11-20`
+- _Also (folded from `05dee658` at the 2026-12-02 drain):_ `absentRefRecord` defaults its condition to "The record is
+  not present in local state" with no closing period, and `StoreRefusalError` (`lib/store/refusal.ts`) joins condition
+  and remedy with a space, so delivery's `execution-unavailable` output reads "… in local state Pull state or create the
+  record, then retry." End the default condition with a period, name the record's kind and owner from the reference it
+  holds, check the join's other callers for the same run-on, and update the tests that pin the text.
+
+- _Hold:_ `true`
+- _Created:_ `2026-12-02`
 - _Id:_ `68397ed5`
+- _Hold rationale:_ on the Codex Errand runner's queue of 2026-12-02, item 3; it opens as `--from-inbox
+  personal:68397ed5`.
 
 ### `[ ]` **Name the expected evaluator identity when local attest refuses a mismatch**
 
@@ -1633,8 +1739,11 @@
 
 - _Captured during:_ `projection-team-scale` prepublication review, fix check round 8.
 
-- _Created:_ `2026-11-20`
+- _Hold:_ `true`
+- _Created:_ `2026-12-02`
 - _Id:_ `c64ed2ed`
+- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
+  the held pool (Owner, 2026-12-02).
 
 ### `[ ]` **Count one material finding per cause the triage names in a review round's trend**
 
@@ -1726,8 +1835,11 @@
 - _Captured during:_ `cutover-flip` Task 3.4.c.4, moving `e2e/review-cli-surfaces.e2e.test.ts`'s package-default
   no-op case onto the store (Owner-approved).
 
-- _Created:_ `2026-11-20`
+- _Hold:_ `true`
+- _Created:_ `2026-12-02`
 - _Id:_ `7c831ccd`
+- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
+  the held pool (Owner, 2026-12-02).
 
 ### `[ ]` **Drop the delivery position suite's stale end-to-end case name**
 
@@ -1741,8 +1853,11 @@
 
 - _Captured during:_ `cutover-flip` Task 3.4.d.4, moving the position suites onto the store (Owner-approved).
 
-- _Created:_ `2026-11-20`
+- _Hold:_ `true`
+- _Created:_ `2026-12-02`
 - _Id:_ `e9c9659c`
+- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
+  the held pool (Owner, 2026-12-02).
 
 ### `[ ]` **Keep the fix-check chain when an author-check fix lands after a review response**
 
@@ -1759,8 +1874,11 @@
 
 - _Captured during:_ `projection-team-scale` prepublication review, after complete pass 2's fix round.
 
-- _Created:_ `2026-11-20`
+- _Hold:_ `true`
+- _Created:_ `2026-12-02`
 - _Id:_ `6da719f1`
+- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
+  the held pool (Owner, 2026-12-02).
 
 ### `[ ]` **Keep the store teardown from deleting a remote branch against an unrefreshed base**
 
@@ -1779,8 +1897,11 @@
 
 - _Captured during:_ cutover-flip Task 3.4.f.2, moving `teardown-base-movement` onto the store.
 
-- _Created:_ `2026-11-20`
+- _Hold:_ `true`
+- _Created:_ `2026-12-02`
 - _Id:_ `558d9b28`
+- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
+  the held pool (Owner, 2026-12-02).
 
 ### `[ ]` **Keep the projection's base stamp out of `arc view`'s presented content and line count**
 
@@ -1796,8 +1917,11 @@
 
 - _Captured during:_ cutover-flip Task 3.4.g, moving `e2e/view.e2e.test.ts` onto the store.
 
-- _Created:_ `2026-11-20`
+- _Hold:_ `true`
+- _Created:_ `2026-12-02`
 - _Id:_ `aeabc534`
+- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
+  the held pool (Owner, 2026-12-02).
 
 ### `[ ]` **Name a runnable route in the unreadable retained base's remedy**
 
@@ -1812,8 +1936,11 @@
 - _Captured during:_ `projection-team-scale` prepublication review, fix check 13, the sibling sweep of
   `retained-input-mismatch-recovery-unactionable`.
 
-- _Created:_ `2026-11-20`
+- _Hold:_ `true`
+- _Created:_ `2026-12-02`
 - _Id:_ `46c719c0`
+- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
+  the held pool (Owner, 2026-12-02).
 
 ### `[ ]` **Copy a routed check's captured source four files at a time**
 
@@ -1827,8 +1954,11 @@
   the frozen-file verification as they are, so a failed or changed file still fails the capture. Placed after the
   flip's window (PM, 2026-11-21), since every routed check's evidence rests on this capture.
 
-- _Created:_ `2026-11-21`
+- _Hold:_ `true`
+- _Created:_ `2026-12-02`
 - _Id:_ `a94e6a91`
+- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
+  the held pool (Owner, 2026-12-02).
 
 ### `[ ]` **Share one source capture across the routed checks of one gate request**
 
@@ -1842,8 +1972,11 @@
   check, each keeping its own check identity and record. Measure the wall-clock saving first. Placed after the
   flip's window (PM, 2026-11-21).
 
-- _Created:_ `2026-11-21`
+- _Hold:_ `true`
+- _Created:_ `2026-12-02`
 - _Id:_ `1e5b406d`
+- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
+  the held pool (Owner, 2026-12-02).
 
 ### `[ ]` **Decide with arc-offload whether compatible routed checks on one runner can share a preparation**
 
@@ -1856,8 +1989,11 @@
   above: what one prepared copy may serve, and how each check's identity and evidence stay distinct. Large; not an
   Errand until that is settled.
 
-- _Created:_ `2026-11-21`
+- _Hold:_ `true`
+- _Created:_ `2026-12-02`
 - _Id:_ `28f5bc16`
+- _Hold rationale:_ deferred at the 2026-12-02 drain: a joint decision with arc-offload's sessions before it is an
+  Errand.
 
 ### `[ ]` **Make Ctrl-C during a spinner exit non-zero and run cleanup**
 
@@ -1870,11 +2006,18 @@
   `lib/terminal.ts` own the interrupt: stop the spinner, run the command's cleanup, exit non-zero. Cover the callers
   that start a spinner, `runWithSpinner` included. After the flip's window.
 
-- _Created:_ `2026-11-24`
+- _Hold:_ `true`
+- _Created:_ `2026-12-02`
 - _Id:_ `65c3e82d`
+- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
+  the held pool (Owner, 2026-12-02).
 
 ### `[ ]` **Find why a check-runner unit test timed out once at its 5-second default**
+- _Hold:_ `true`
+- _Created:_ `2026-12-02`
 - _Id:_ `f11770bb`
+- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
+  the held pool (Owner, 2026-12-02).
 
 - _Observation:_ `local-example-inputs.test.ts > keeps a probe's leading byte order mark in known runtime qualification`
   (`packages/arc-framework/__tests__/unit/lib/checks/runner/`) timed out at 5,064 ms against vitest's 5,000 ms default
@@ -1911,8 +2054,11 @@
 - _Captured during:_ `cutover-flip`'s Stage 2 rehearsal (Owner, 2026-11-25, 7:11 am, "yes to all as recommended, capture
   those").
 
-- _Created:_ `2026-11-25`
+- _Hold:_ `true`
+- _Created:_ `2026-12-02`
 - _Id:_ `a0ced5da`
+- _Hold rationale:_ on the Codex Errand runner's queue of 2026-12-02, item 4; it opens as `--from-inbox
+  personal:a0ced5da`.
 
 ### `[ ]` **Name the missing option and its source when `arc delivery plan from-tasks` gets no `--design-inventory`**
 
@@ -1932,8 +2078,11 @@
 
 - _Captured during:_ `cutover-flip`'s Stage 2 rehearsal (Owner, 2026-11-25, 7:11 am).
 
-- _Created:_ `2026-11-25`
+- _Hold:_ `true`
+- _Created:_ `2026-12-02`
 - _Id:_ `7bab1477`
+- _Hold rationale:_ on the Codex Errand runner's queue of 2026-12-02, item 5; it opens as `--from-inbox
+  personal:7bab1477`.
 
 ### `[ ]` **Decide whether a companion saved by mistake needs a verb that removes it**
 
@@ -1954,8 +2103,11 @@
 
 - _Captured during:_ `cutover-flip`'s Stage 2 rehearsal (Owner, 2026-11-25, 7:11 am).
 
-- _Created:_ `2026-11-25`
+- _Hold:_ `true`
+- _Created:_ `2026-12-02`
 - _Id:_ `500576ea`
+- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
+  the held pool (Owner, 2026-12-02).
 
 ### `[ ]` **Retire `strategy-storage-evolution.md` once its last users have landed**
 
@@ -2025,8 +2177,11 @@
 
 - _Captured during:_ `projection-team-scale` pre-publication review, complete pass 33, 2026-11-24.
 
-- _Created:_ `2026-11-25`
+- _Hold:_ `true`
+- _Created:_ `2026-12-02`
 - _Id:_ `714fd67c`
+- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
+  the held pool (Owner, 2026-12-02).
 
 ### `[ ]` **Reproduce, then fix, a held file's resolution token outliving the drawing that showed the other side**
 
@@ -2052,8 +2207,11 @@
 
 - _Captured during:_ #1407's review.
 
-- _Created:_ `2026-11-25`
+- _Hold:_ `true`
+- _Created:_ `2026-12-02`
 - _Id:_ `3c32925a`
+- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
+  the held pool (Owner, 2026-12-02).
 
 ### `[ ]` **Record the storage-seam members' contract changes in the storage cohort's § Shared contracts**
 
@@ -2091,8 +2249,11 @@
 - _Captured during:_ `cutover-flip`'s review sweep (Owner, disposition set, 2:17 pm CT 2026-11-25); placed by
   `project-manager.ARC`.
 
-- _Created:_ `2026-11-26`
+- _Hold:_ `true`
+- _Created:_ `2026-12-02`
 - _Id:_ `c49ae940`
+- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
+  the held pool (Owner, 2026-12-02).
 
 ### `[ ]` **Make `arc errand queue set` refuse a stale write instead of dropping another session's append**
 
@@ -2122,8 +2283,11 @@
 - _Captured during:_ `cutover-flip`'s review sweep (Owner, disposition set, 2:17 pm CT 2026-11-25); placed by
   `project-manager.ARC`.
 
-- _Created:_ `2026-11-26`
+- _Hold:_ `true`
+- _Created:_ `2026-12-02`
 - _Id:_ `d86ae879`
+- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
+  the held pool (Owner, 2026-12-02).
 
 ### `[ ]` **Skip fenced examples when the cohort member-heading rename scans for headings**
 
@@ -2135,8 +2299,11 @@
 - _Captured during:_ `cutover-flip`'s fix builders, beside their fixes (Owner, 4:47 pm CT 2026-11-25); placed by
   `project-manager.ARC`.
 
-- _Created:_ `2026-11-26`
+- _Hold:_ `true`
+- _Created:_ `2026-12-02`
 - _Id:_ `a8735f4f`
+- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
+  the held pool (Owner, 2026-12-02).
 
 ### `[ ]` **Handle a withheld registry at init when the local identity is absent**
 
@@ -2149,8 +2316,11 @@
 - _Captured during:_ `cutover-flip`'s fix builders, beside their fixes (Owner, 4:47 pm CT 2026-11-25); placed by
   `project-manager.ARC`.
 
-- _Created:_ `2026-11-26`
+- _Hold:_ `true`
+- _Created:_ `2026-12-02`
 - _Id:_ `4d6edc15`
+- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
+  the held pool (Owner, 2026-12-02).
 
 ### `[ ]` **Name the cause when acquiring Git's exclude lock times out**
 
@@ -2162,8 +2332,11 @@
 - _Captured during:_ `cutover-flip`'s fix builders, beside their fixes (Owner, 4:47 pm CT 2026-11-25); placed by
   `project-manager.ARC`.
 
-- _Created:_ `2026-11-26`
+- _Hold:_ `true`
+- _Created:_ `2026-12-02`
 - _Id:_ `e1b0d71c`
+- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
+  the held pool (Owner, 2026-12-02).
 
 ### `[ ]` **Tidy four text and fixture leftovers from the flip's fixes**
 
@@ -2179,8 +2352,11 @@
 - _Captured during:_ `cutover-flip`'s fix builders, beside their fixes (Owner, 4:47 pm CT 2026-11-25); placed by
   `project-manager.ARC`.
 
-- _Created:_ `2026-11-26`
+- _Hold:_ `true`
+- _Created:_ `2026-12-02`
 - _Id:_ `e7e9c10e`
+- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
+  the held pool (Owner, 2026-12-02).
 
 ### `[ ]` **Let init continue when a second read source's registry diverges, without trusting a stale ID**
 
@@ -2198,8 +2374,11 @@
 - _Captured during:_ `cutover-flip`'s Thursday correction round (Owner, 8:54 am CT 2026-11-26, capture rather than
   fix); placed by `project-manager.ARC`.
 
-- _Created:_ `2026-11-26`
+- _Hold:_ `true`
+- _Created:_ `2026-12-02`
 - _Id:_ `cebbd524`
+- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
+  the held pool (Owner, 2026-12-02).
 
 ### `[ ]` **Keep a merge route in the rewrite remedy when the local live ref is absent but its history ref exists**
 
@@ -2214,8 +2393,11 @@
 - _Captured during:_ `cutover-flip`'s Thursday correction round (Owner, 8:54 am CT 2026-11-26, capture rather than
   fix); placed by `project-manager.ARC`.
 
-- _Created:_ `2026-11-26`
+- _Hold:_ `true`
+- _Created:_ `2026-12-02`
 - _Id:_ `2b9257d5`
+- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
+  the held pool (Owner, 2026-12-02).
 
 ### `[ ]` **Scope the agenda's integration-boundary stop to work-unit entry**
 
@@ -2227,8 +2409,11 @@
 - _Captured during:_ `cutover-flip`'s Thursday correction round (Owner, 8:54 am CT 2026-11-26, capture rather than
   fix); placed by `project-manager.ARC`.
 
-- _Created:_ `2026-11-26`
+- _Hold:_ `true`
+- _Created:_ `2026-12-02`
 - _Id:_ `2c1ed831`
+- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
+  the held pool (Owner, 2026-12-02).
 
 ### `[ ]` **Give the handover confirmation a stored-Owner read that an unrelated conflict cannot refuse**
 
@@ -2241,8 +2426,11 @@
 - _Captured during:_ `cutover-flip`'s Thursday correction round (Owner, 8:54 am CT 2026-11-26, capture rather than
   fix); placed by `project-manager.ARC`.
 
-- _Created:_ `2026-11-26`
+- _Hold:_ `true`
+- _Created:_ `2026-12-02`
 - _Id:_ `83ff2a89`
+- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
+  the held pool (Owner, 2026-12-02).
 
 ### `[ ]` **Reproduce, then fix, two rename-settlement paths**
 
@@ -2258,8 +2446,11 @@
 - _Captured during:_ `cutover-flip`'s Thursday correction round (Owner, 8:54 am CT 2026-11-26, capture rather than
   fix); placed by `project-manager.ARC`.
 
-- _Created:_ `2026-11-26`
+- _Hold:_ `true`
+- _Created:_ `2026-12-02`
 - _Id:_ `ebe7d380`
+- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
+  the held pool (Owner, 2026-12-02).
 
 ### `[ ]` **Keep verification's close from recording an upstream commit as verification work**
 
@@ -2272,8 +2463,11 @@
 - _Captured during:_ `cutover-flip`'s Thursday correction round (Owner, 8:54 am CT 2026-11-26, capture rather than
   fix); placed by `project-manager.ARC`.
 
-- _Created:_ `2026-11-26`
+- _Hold:_ `true`
+- _Created:_ `2026-12-02`
 - _Id:_ `a6b3687e`
+- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
+  the held pool (Owner, 2026-12-02).
 
 ### `[ ]` **Make the stored branch-link order after activation agree with the checkout**
 
@@ -2287,8 +2481,11 @@
 - _Captured during:_ `cutover-flip`'s correction round (Owner, 9:36 am CT 2026-11-26: activation Step 4's text was
   corrected in the flip; the stored link order is this capture); placed by `project-manager.ARC`.
 
-- _Created:_ `2026-11-26`
+- _Hold:_ `true`
+- _Created:_ `2026-12-02`
 - _Id:_ `cb6023d5`
+- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
+  the held pool (Owner, 2026-12-02).
 
 ### `[ ]` **Publish state when the code worktree's inspection fetch fails**
 
@@ -2302,8 +2499,11 @@
 - _Captured during:_ `cutover-flip`'s preliminary verification walk (criterion on sync's state-first legs); placed by
   `project-manager.ARC`.
 
-- _Created:_ `2026-11-26`
+- _Hold:_ `true`
+- _Created:_ `2026-12-02`
 - _Id:_ `4c846bf6`
+- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
+  the held pool (Owner, 2026-12-02).
 
 ### `[ ]` **Give `candidate-lineage-settlement.e2e.test.ts` headroom under its 60 s per-case limit on hosted Linux**
 
@@ -2316,8 +2516,16 @@
 
 - _Captured during:_ `cutover-flip`'s Task 6.7 CI (Owner, 10:33 am CT 2026-11-26); placed by `project-manager.ARC`.
 
-- _Created:_ `2026-11-26`
+- _Also (folded from `d3b95c83` at the 2026-12-02 drain):_ "executes the persisted plan idempotently against the durable
+  review records" timed out at its 30 s default on E2E shard 4 of CI run 46055408125 (2026-11-27, over the flip's
+  post-deletion tree); the file took 277 s there against 170, 247 and 210 s in three passing runs. Until this lands, the
+  next such run is its one rerun; the same case failing again returns to the Owner (Owner, 2026-11-27 1:47 pm CT).
+
+- _Hold:_ `true`
+- _Created:_ `2026-12-02`
 - _Id:_ `89628c1a`
+- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
+  the held pool (Owner, 2026-12-02).
 
 ### `[ ]` **Admit a renamed unit's checkpoint at merge after a store-only rename**
 
@@ -2331,8 +2539,11 @@
 - _Captured during:_ `cutover-flip`'s verification, Task 7.1 (Owner, 10:54 am CT 2026-11-27, "Yes, agreed": capture,
   no change before the window; finding D6); placed by `project-manager.ARC`.
 
-- _Created:_ `2026-11-27`
+- _Hold:_ `true`
+- _Created:_ `2026-12-02`
 - _Id:_ `70357f26`
+- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
+  the held pool (Owner, 2026-12-02).
 
 ### `[ ]` **Fan out a write made after the writer's checkout was removed**
 
@@ -2345,8 +2556,11 @@
 - _Captured during:_ `cutover-flip`'s verification, Task 7.1 (Owner, 10:54 am CT 2026-11-27, "Yes, agreed": capture,
   no change before the window; finding D8); placed by `project-manager.ARC`.
 
-- _Created:_ `2026-11-27`
+- _Hold:_ `true`
+- _Created:_ `2026-12-02`
 - _Id:_ `d26bd999`
+- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
+  the held pool (Owner, 2026-12-02).
 
 ### `[ ]` **Keep the orphan sweep from offering a teardown by UID when the slug lookup refuses terminally**
 
@@ -2359,8 +2573,11 @@
 - _Captured during:_ `cutover-flip`'s verification, Task 7.1 (Owner, 10:54 am CT 2026-11-27, "Yes, agreed": capture,
   no change before the window; finding D9); placed by `project-manager.ARC`.
 
-- _Created:_ `2026-11-27`
+- _Hold:_ `true`
+- _Created:_ `2026-12-02`
 - _Id:_ `c236cc9a`
+- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
+  the held pool (Owner, 2026-12-02).
 
 ### `[ ]` **Name the obstructed lock path when a projection start times out on the exclude lock**
 
@@ -2372,8 +2589,11 @@
 - _Captured during:_ `cutover-flip`'s verification, Task 7.1 (Owner, 10:54 am CT 2026-11-27, "Yes, agreed": capture,
   no change before the window; finding D10); placed by `project-manager.ARC`.
 
-- _Created:_ `2026-11-27`
+- _Hold:_ `true`
+- _Created:_ `2026-12-02`
 - _Id:_ `00734b64`
+- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
+  the held pool (Owner, 2026-12-02).
 
 ### `[ ]` **Correct two capture-gate wordings in `create-spec`, `activate-work-unit` and `verify-work-unit`**
 
@@ -2391,8 +2611,11 @@
 - _Captured during:_ `cutover-flip`'s verification, Task 7.1 (Owner, 10:54 am CT 2026-11-27, "Yes, agreed": capture,
   no change before the window; finding D11 and D12); placed by `project-manager.ARC`.
 
-- _Created:_ `2026-11-27`
+- _Hold:_ `true`
+- _Created:_ `2026-12-02`
 - _Id:_ `b8cb459b`
+- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
+  the held pool (Owner, 2026-12-02).
 
 ### `[ ]` **Find why two `refresh-path-reuse.test.ts` cases time out at 30 s on hosted Windows**
 
@@ -2410,12 +2633,18 @@
 - _Captured during:_ `cutover-flip`'s verification, Task 7.1 (Owner, 10:54 am CT 2026-11-27, "Yes, agreed": capture,
   no change before the window; finding D17); placed by `project-manager.ARC`.
 
-- _Created:_ `2026-11-27`
+- _Hold:_ `true`
+- _Created:_ `2026-12-02`
 - _Id:_ `ca6e8276`
+- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
+  the held pool (Owner, 2026-12-02).
 
 ### `[ ]` **Record the cutover window's outcomes against `cutover-flip`'s five deferred success criteria**
-- _Created:_ `2026-11-30`
+- _Hold:_ `true`
+- _Created:_ `2026-12-02`
 - _Id:_ `262eeab2`
+- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
+  the held pool (Owner, 2026-12-02).
 
 - _Observation:_ `cutover-flip`'s archived verification record (Task 7.1) lists five success criteria as superseded,
   "deferred to the window", each naming the window step that proves it. The window ran on 2026-11-30 and every step
@@ -2435,8 +2664,11 @@
 - _Captured during:_ `cutover-flip`'s close (Owner, 2026-11-30).
 
 ### `[ ]` **Name the remedy when the Markdown lints refuse a projected record**
-- _Created:_ `2026-11-30`
+- _Hold:_ `true`
+- _Created:_ `2026-12-02`
 - _Id:_ `151c6ff5`
+- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
+  the held pool (Owner, 2026-12-02).
 
 - _Observation:_ After the cutover, `npm run -s lint:md:file -- <projected path>` refuses with
   `markdown.ignored: Markdown path is ignored or excluded`, and `lint:md:underwrap` with
@@ -2453,8 +2685,11 @@
 - _Captured during:_ `cutover-documentation` generate-tasks finalize, 2026-11-30 (Owner-approved friction capture).
 
 ### `[ ]` **Name `arc edit` in the PR URL backfill guidance over the read-only archive**
-- _Created:_ `2026-11-30`
+- _Hold:_ `true`
+- _Created:_ `2026-12-02`
 - _Id:_ `49f0e76c`
+- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
+  the held pool (Owner, 2026-12-02).
 
 - _Observation:_ After an archive run with no PR, `archive-work-unit.md` (package source and its `.arc/` copy, the
   paragraph after `arc archive {name} --pr-url`) and `arc archive`'s warning (`archivePrUrlWarnings` in
@@ -2473,8 +2708,11 @@
   Errand after that unit lands (2026-11-30, 2:46 pm CT: "2 b - agreed as recommended").
 
 ### `[ ]` **Test the shared progress helper's spinner branch**
-- _Created:_ `2026-11-30`
+- _Hold:_ `true`
+- _Created:_ `2026-12-02`
 - _Id:_ `09ec150d`
+- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
+  the held pool (Owner, 2026-12-02).
 
 - _Observation:_ `runWithInteractionProgress` (`packages/arc-framework/src/handlers/shared.ts`) shows a spinner when
   presenters are allowed and a stable line otherwise. Every progress test runs a start with `--no-input`, so the
@@ -2487,8 +2725,11 @@
 - _Captured during:_ the Errand `store-start-progress` (#1411), from a deferred CodeRabbit finding, 2026-11-30.
 
 ### `[ ]` **Offer a commit-keeping close when a task's commit is already on base**
-- _Created:_ `2026-11-30`
+- _Hold:_ `true`
+- _Created:_ `2026-12-02`
 - _Id:_ `13ef528a`
+- _Hold rationale:_ on the Codex Errand runner's queue of 2026-12-02, item 2; it opens as `--from-inbox
+  personal:13ef528a`.
 
 - _Observation:_ When a base refresh finds a task's uncaptured commit already on base, `arc task close` refuses
   `base-emptied-set` (`packages/arc-framework/src/lib/work-unit/verbs/task-close.ts`) with one remedy: rerun with
@@ -2518,8 +2759,11 @@
   out of the Errand `lifecycle-gate-text` because the right instruction needs the ordering established first.
 
 ### `[ ]` **Give integration's persisted-archive recovery a route for an archive written before any pull request**
-- _Created:_ `2026-12-01`
+- _Hold:_ `true`
+- _Created:_ `2026-12-02`
 - _Id:_ `a2ebacc0`
+- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
+  the held pool (Owner, 2026-12-02).
 
 - _Observation:_ `integrate-work-unit` Step 8's persisted-archive recovery returns an open pull request to Step 10 and a
   merged one to the merged-at-head tail, and Step 1's resolver table has a `shipped` row only for an open request. An
@@ -2552,8 +2796,11 @@
   test's missing-task-list case.
 
 ### `[ ]` **Render inbound records that pass markdownlint, so a full-projection lint is not red on store output**
-- _Created:_ `2026-12-01`
+- _Hold:_ `true`
+- _Created:_ `2026-12-02`
 - _Id:_ `0f164190`
+- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
+  the held pool (Owner, 2026-12-02).
 
 - _Observation:_ After the index-format-3 full materialization, `arc selection --changed` listed all 453 projected
   files until the next `arc save`, so `arc check increment` linted every record and failed: 1,630 markdownlint findings
@@ -2568,8 +2815,11 @@
 - _Captured during:_ `cutover-documentation` activation re-audit, 2026-12-01 (Owner-approved friction capture).
 
 ### `[ ]` **Hand activation's old-branch deletion to the person, or retire it, instead of having the agent run a destructive push**
-- _Created:_ `2026-12-01`
+- _Hold:_ `true`
+- _Created:_ `2026-12-02`
 - _Id:_ `356d47c5`
+- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
+  the held pool (Owner, 2026-12-02).
 
 - _Observation:_ `activate-work-unit.md` Step 4 has the agent delete the renamed-away origin branch with raw Git after
   the push succeeds (`git push --force-with-lease=refs/heads/<old>:<old-tip> origin --delete <old>`), raw because `arc
@@ -2594,9 +2844,15 @@
 - _Captured during:_ `cutover-documentation`'s activation, reported by `process-task-loop.CD` 2026-12-01 9:40 am CT;
   placed by `project-manager.ARC`.
 
+- _Related:_ `9e86d6d3` (held in `lifecycle-advancement-provenance`): keep activation's planned branch deletion where a
+  resumed session can trust it. Whichever is picked first reads the other.
+
 ### `[ ]` **Audit a store sync's blocked branch leg as refused**
-- _Created:_ `2026-12-01`
+- _Hold:_ `true`
+- _Created:_ `2026-12-02`
 - _Id:_ `244bbca9`
+- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
+  the held pool (Owner, 2026-12-02).
 
 - _Observation:_ `storeCellName` (`handlers/sync.ts`) names a blocked branch leg `state+blocked-<reason>`, but
   `writeSyncAuditEntry` (`handlers/sync-audit.ts`) matches only the unprefixed names in `REFUSED_SYNC_CELLS`, so the
@@ -2608,8 +2864,11 @@
 - _Captured during:_ the closing read of `cutover-documentation` (Owner-approved capture, 2026-12-01).
 
 ### `[ ]` **Keep duplicate marker claims from stopping the entering checkout's own role**
-- _Created:_ `2026-12-01`
+- _Hold:_ `true`
+- _Created:_ `2026-12-02`
 - _Id:_ `e0cafe2a`
+- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
+  the held pool (Owner, 2026-12-02).
 
 - _Observation:_ `acquireDerivedLocusEvidence` (`lib/locus/derived-evidence.ts`) passes an incomplete work-unit
   inventory into the per-checkout read, and `guardDuplicateMarkerClaims` (`lib/locus/derived-reader.ts`) makes both
@@ -2624,8 +2883,11 @@
 - _Captured during:_ the closing read of `cutover-documentation` (Owner-approved capture, 2026-12-01).
 
 ### `[ ]` **Keep a slug clash's first holder on its projection path**
-- _Created:_ `2026-12-01`
+- _Hold:_ `true`
+- _Created:_ `2026-12-02`
 - _Id:_ `dfa2f066`
+- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
+  the held pool (Owner, 2026-12-02).
 
 - _Observation:_ `desiredProjectionPaths` (`lib/store/projection/desired-paths.ts`) does `files.set(path, record)` per
   candidate and checks duplicate claimants only for the active claim, and `materializeProjectionRoot` can hand an
@@ -2638,8 +2900,11 @@
 - _Captured during:_ the closing read of `cutover-documentation` (Owner-approved capture, 2026-12-01).
 
 ### `[ ]` **Reconcile source-grounding's independence rule with ADR-036**
-- _Created:_ `2026-12-01`
+- _Hold:_ `true`
+- _Created:_ `2026-12-02`
 - _Id:_ `029e4e5a`
+- _Hold rationale:_ deferred at the 2026-12-02 drain, as an Errand siding with ADR-036's stricter rule, so it stays a
+  text correction (Owner, 2026-12-02).
 
 - _Observation:_ the `source-grounding` method lets a runner report `independent` after disclosing incidental exposure to
   author-side session files, keeping `separation-failure` for supplied author reasoning. ADR-036 Decision item 10 and
@@ -2650,8 +2915,11 @@
 - _Captured during:_ the closing read of `cutover-documentation` (Owner-approved capture, 2026-12-01).
 
 ### `[ ]` **Make task close's retry after a base refresh keep capture selection**
-- _Created:_ `2026-12-01`
+- _Hold:_ `true`
+- _Created:_ `2026-12-02`
 - _Id:_ `74f76517`
+- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
+  the held pool (Owner, 2026-12-02).
 
 - _Observation:_ when a base refresh empties a formerly nonempty capture set, `prepareTaskClose`
   (`lib/work-unit/verbs/task-close.ts`) names `arc task close <ids> --state-only`, which skips capture selection even
@@ -2664,8 +2932,11 @@
 - _Captured during:_ the closing read of `cutover-documentation` (Owner-approved capture, 2026-12-01).
 
 ### `[ ]` **Re-point two workflow references to session-operations sections that do not exist**
-- _Created:_ `2026-12-01`
+- _Hold:_ `true`
+- _Created:_ `2026-12-02`
 - _Id:_ `8d379a6a`
+- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
+  the held pool (Owner, 2026-12-02).
 
 - _Observation:_ `session-handoff` (package `session-handoff.template.md`, near line 443) cites
   `strategy-session-operations.md` § Push Toggles, and `session-loop.md` (near line 75) cites its § Focused Sessions.
@@ -2693,8 +2964,11 @@
 - _Captured during:_ `naming-conventions` draft-design, at the capture interlock.
 
 ### `[ ]` **Add a verb that sets a work unit's priority**
-- _Created:_ `2026-12-01`
+- _Hold:_ `true`
+- _Created:_ `2026-12-02`
 - _Id:_ `62f1f57d`
+- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
+  the held pool (Owner, 2026-12-02).
 
 - _Observation:_ `arc set-class` and `arc set-stage` exist, but nothing sets `Priority` after `arc stub --priority`.
   Changing it means editing the meta's table cell by hand and running `arc save`, as `naming-conventions`' move to P1
@@ -2705,29 +2979,34 @@
 - _Captured during:_ `naming-conventions` draft-design.
 
 ### `[ ]` **Keep an entry's fields intact when `arc route` inserts or moves it**
-- _Created:_ `2026-12-01`
+- _Hold:_ `true`
+- _Created:_ `2026-12-02`
 - _Id:_ `6914631c`
+- _Hold rationale:_ deferred at the 2026-12-02 drain; its Created-date half went to `shared-inbox-model`.
 
-- _Observation:_ seen 2026-12-01 carrying out `naming-conventions`' inbound dispositions. On insert from standard
-  input, a Shapes value wrapped onto a second line was cut at the line end and backticked, and its continuation was
-  left stranded below the stamped Created and Id fields. On a move (`arc route <id> --from <list> --to <work item>`),
-  the verb reset the Created date to the move date, so the destination's pending count lost the entry's age, and
-  replaced the entry's existing Routed-from provenance with the source list's raw UUID (`7aac8ba0-… § Inbound`) rather
-  than its slug, stranding that field's continuation lines. The 15 moved entries were restored by hand from their
+- _Observation:_ seen 2026-12-01 carrying out `naming-conventions`' inbound dispositions. On insert from standard input,
+  a Shapes value wrapped onto a second line was cut at the line end and backticked, and its continuation was left
+  stranded below the stamped Created and Id fields. On a move (`arc route <id> --from <list> --to <work item>`), the
+  verb replaced the entry's existing Routed-from provenance with the source list's raw UUID (`7aac8ba0-… § Inbound`)
+  rather than its slug, stranding that field's continuation lines. The 15 moved entries were restored by hand from their
   pre-move text. Separately, an insert whose prose quoted a backticked field marker (the Id field's, mid-sentence) was
   refused as an invalid Id value: prose that names a field is parsed as the field.
 
 - _Approach:_ read a parsed field's wrapped continuation as part of its value (or refuse it with a remedy), and parse
-  fields only at a bullet's start; on a move, keep the Created date and the existing Routed-from line, naming the
-  source by slug if a move line is added at all. Settle whether Created means capture date or arrival date.
+  fields only at a bullet's start; on a move, keep the existing Routed-from line, naming the source by slug if a move
+  line is added at all. What the Created date means, and whether a move keeps it, went to `shared-inbox-model` at the
+  2026-12-02 drain.
 
 - _Files:_ `lib/inbox/route.ts`, `lib/inbox/carry.ts`, `lib/store/kinds/entry-fields.ts`.
 
 - _Captured during:_ `naming-conventions` draft-design, at the owner's pass.
 
 ### `[ ]` **Let a closing checkout's fan-out skip its own removed Git directory**
-- _Created:_ `2026-12-01`
+- _Hold:_ `true`
+- _Created:_ `2026-12-02`
 - _Id:_ `2598ebf7`
+- _Hold rationale:_ on the Codex Errand runner's queue of 2026-12-02, item 7; it opens as `--from-inbox
+  personal:2598ebf7`.
 
 - _Observation:_ When `arc errand close` removed the `delivery-rename-store` checkout (2026-12-01, #1417), the
   projection fan-out that followed failed once for every sibling with `ENOENT: no such file or directory, realpath`
@@ -2744,8 +3023,11 @@
 - _Captured during:_ the Errand `delivery-rename-store`'s close (Owner approved capturing it, 2026-12-01).
 
 ### `[ ]` **Match full-reference labels literally in the shipped link hook**
-- _Created:_ `2026-12-01`
+- _Hold:_ `true`
+- _Created:_ `2026-12-02`
 - _Id:_ `57063f3a`
+- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
+  the held pool (Owner, 2026-12-02).
 
 - _Observation:_ `validate-links.sh` checks a full reference `[text][label]` by inserting the label unescaped into
   `grep -qiE "^\[${ref}\]:"`. A label holding a regular-expression metacharacter is misread: `[x][qa(1)]` with a matching
@@ -2761,8 +3043,11 @@
   with the hook as it stands.
 
 ### `[ ]` **Report a class change only when apply records it**
-- _Created:_ `2026-12-01`
+- _Hold:_ `true`
+- _Created:_ `2026-12-02`
 - _Id:_ `7777b14c`
+- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
+  the held pool (Owner, 2026-12-02).
 
 - _Observation:_ `runUpdate` returns the plan's `reclassified` list and `buildUpdateSummary` prints it as "File
   classification changed" (`commands/update.ts`), but on a merge conflict `applyChangePlan` keeps the old manifest entry
@@ -2774,8 +3059,11 @@
 - _Captured during:_ `adopter-install-authority` task-list review, fix check round 3.
 
 ### `[ ]` **Refuse install writes over changes hidden by Git index flags**
-- _Created:_ `2026-12-01`
+- _Hold:_ `true`
+- _Created:_ `2026-12-02`
 - _Id:_ `de537d9c`
+- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
+  the held pool (Owner, 2026-12-02).
 
 - _Observation:_ `refuseUnsafePlanWrites` finds uncommitted changes through `findUncommittedPaths`, which reads
   `git status` (`lib/manifest/uncommitted.ts`), so an edit to a path whose index entry is marked `assume-unchanged` or
@@ -2787,8 +3075,11 @@
 - _Captured during:_ `adopter-install-authority` task-list review, fix check round 4.
 
 ### `[ ]` **Give amend-design's log row a form for an amendment made before the first task list**
-- _Created:_ `2026-12-01`
+- _Hold:_ `true`
+- _Created:_ `2026-12-02`
 - _Id:_ `f1135c3b`
+- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
+  the held pool (Owner, 2026-12-02).
 
 - _Observation:_ `amend-design.md` § The log defines a closed row grammar that assumes a task list already exists.
   `_Work:_` takes a corrective parent's id, `review-fix`, or `none`, and `none` is defined as "only removes or relaxes
@@ -2803,8 +3094,11 @@
 - _Captured during:_ `cutover-notes-removal`'s amendment A1, before its generate-tasks run (Owner-approved capture).
 
 ### `[ ]` **Point the external-PM inbox routing at a section every external installation has**
-- _Created:_ `2026-12-01`
+- _Hold:_ `true`
+- _Created:_ `2026-12-02`
 - _Id:_ `2ed017b8`
+- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
+  the held pool (Owner, 2026-12-02).
 
 - _Observation:_ `strategy-session-operations.md` § USER-INBOX, the `pm.mode: external` bullet, points to
   `strategy-team-coordination.md` § External Tracker Integration, which `init-recipe.json` installs only under
@@ -2817,8 +3111,11 @@
   2026-12-01).
 
 ### `[ ]` **Stop warning "check out a branch before push/sync" in a checkout that plans detached by design**
-- _Created:_ `2026-12-01`
+- _Hold:_ `true`
+- _Created:_ `2026-12-02`
 - _Id:_ `f7b2aaa0`
+- _Hold rationale:_ on the Codex Errand runner's queue of 2026-12-02, item 1 (the canary); it opens as `--from-inbox
+  personal:f7b2aaa0`.
 
 - _Observation:_ Since the flip, a work unit in planning works detached at base and activation creates its branch.
   Session start still tells such a checkout "**Detached HEAD:** check out a branch before push/sync."
@@ -2919,8 +3216,11 @@
   `runs/projection-timing-bounds/FINDINGS.md`, 2:55 pm and 3:14 pm entries.
 
 ### `[ ]` **Name `arc sync` when a work-unit read finds no store in the clone**
-- _Created:_ `2026-12-01`
+- _Hold:_ `true`
+- _Created:_ `2026-12-02`
 - _Id:_ `d875f932`
+- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
+  the held pool (Owner, 2026-12-02).
 
 - _Observation:_ In a clone with no `refs/arc/*`, before any `arc sync` or session start, `arc view meta --for <slug>`
   refuses with only `Work unit "<slug>" is unavailable in this checkout.` (`unavailableTarget`, `lib/view-artifact.ts`)
@@ -2974,8 +3274,11 @@
   routed with the PM (2026-12-01).
 
 ### `[ ]` **Give spec finalization a paired-spec arm**
-- _Created:_ `2026-12-01`
+- _Hold:_ `true`
+- _Created:_ `2026-12-02`
 - _Id:_ `29b60419`
+- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
+  the held pool (Owner, 2026-12-02).
 
 - _Observation:_ `arc repoint-design spec-finalized` always adds `spec-<name>.md` to `Design` and refuses unless that
   record is stored (`repointedDesign` and `readStoredSpec`, `lib/work-unit/verbs/repoint-design.ts`). Every other layer
@@ -2994,8 +3297,11 @@
   (amendment A9), and this is the code side of the same contract (Owner, 4:47 pm CT 2026-12-01).
 
 ### `[ ]` **Bind every destination specification into decomposition's terminal approval**
+- _Hold:_ `true`
 - _Created:_ `2026-12-02`
 - _Id:_ `05c9d5c1`
+- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
+  the held pool (Owner, 2026-12-02).
 
 - _Observation:_ A decomposition's terminal approval (`applyAuthority`) observes each member's primary record and the
   artifacts its allocations target, and nothing else of a destination. An edit to an untargeted companion
@@ -3099,8 +3405,11 @@
 - _Captured during:_ the session-start-corrections Errand's advisory complete pass (2026-12-01, F4).
 
 ### `[ ]` **Say when an Errand start leaves its inbox entry or queue reference in place**
+- _Hold:_ `true`
 - _Created:_ `2026-12-02`
 - _Id:_ `d104a9b9`
+- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
+  the held pool (Owner, 2026-12-02).
 
 - _Observation:_ `run-errand.md` § Launch mode (both copies) says a full-protection start moves the entry into the
   Errand's description and off the queue, and a partial start takes it off the queue. A start removes what it takes at
@@ -3131,8 +3440,11 @@
   F1+F3, capture F2").
 
 ### `[ ]` **Make the indexed-checker alignment check follow Git's line-ending conversion**
+- _Hold:_ `true`
 - _Created:_ `2026-12-02`
 - _Id:_ `ea606bf1`
+- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
+  the held pool (Owner, 2026-12-02).
 
 - _Observation:_ `assertIndexedMarkdownCheckerAlignment` (`lib/markdown/checker-alignment.ts`) compares a checker's raw
   working-tree bytes with its indexed blob. With `core.autocrlf=true`, `.ts` files (`* text=auto`; `.gitattributes`
@@ -3147,8 +3459,11 @@
 - _Captured during:_ `adopter-install-authority` task-list review, pass 2.
 
 ### `[ ]` **Stop `headingAnchors` from counting anchor markup inside HTML comments**
+- _Hold:_ `true`
 - _Created:_ `2026-12-02`
 - _Id:_ `76cb27f6`
+- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
+  the held pool (Owner, 2026-12-02).
 
 - _Observation:_ `headingAnchors` (`src/scripts/audit-links.ts`) matches `<a id>` and `<a name>` markup in every mdast
   `html` node, comments included, so a link whose only matching anchor is markup quoted in a comment passes the anchor
@@ -3161,8 +3476,11 @@
 - _Captured during:_ `adopter-install-authority` task-list review, pass 2.
 
 ### `[ ]` **Limit the self-hosting `link-skills.mjs` to `arc-*` skills**
+- _Hold:_ `true`
 - _Created:_ `2026-12-02`
 - _Id:_ `da9ae65c`
+- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
+  the held pool (Owner, 2026-12-02).
 
 - _Observation:_ `scripts/link-skills.mjs`, run by the root `npm run setup`, links every folder holding a `SKILL.md`
   under `.arc/system/.internal/skills/` into the harness skill directories, replacing a harness folder that holds only
@@ -3176,8 +3494,11 @@
 - _Captured during:_ `adopter-install-authority` task-list review, pass 2.
 
 ### `[ ]` **Stop update from writing over a Configurable file it cannot read**
+- _Hold:_ `true`
 - _Created:_ `2026-12-02`
 - _Id:_ `544966ad`
+- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
+  the held pool (Owner, 2026-12-02).
 
 - _Observation:_ the Configurable branch of `applyChangePlan` (`lib/manifest/apply.ts`) treats any error reading the
   current copy as a missing file and writes the new render, and `resolveMissingBaselines` (`lib/manifest/baseline.ts`)
@@ -3191,8 +3512,11 @@
 - _Captured during:_ `adopter-install-authority` task-list review, pass 2.
 
 ### `[ ]` **Let an adversarial pass record take the fix-check rounds that follow it**
+- _Hold:_ `true`
 - _Created:_ `2026-12-02`
 - _Id:_ `713661b3`
+- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
+  the held pool (Owner, 2026-12-02).
 
 - _Observation:_ `arc review adversarial record` writes each pass once, under the next number for its activity
   (`recordApprovedAdversarialPass` and `nextPassNumber` in `scripts/review-gate/runtime/adversarial-record-command.ts`),
@@ -3209,8 +3533,11 @@
 
 ### `[ ]` **Make the post-merge saves of `cutover-documentation`**
 - _Remind:_ `true`
+- _Hold:_ `true`
 - _Created:_ `2026-12-02`
 - _Id:_ `880610e5`
+- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
+  the held pool (Owner, 2026-12-02).
 
 - _Observation:_ after `cutover-documentation` merges, `notes-cutover-documentation.md` § At landing lists the saves to
   make in `integrate-work-unit.md` Step 11 before `arc teardown`: the cutover cohort's record, the storage cohort's
@@ -3292,8 +3619,11 @@
 
 ### `[ ]` **Decide whether a performed record-only review response is replaceable on the ref store**
 - _Shapes:_ `whether a performed record-only response should be replaceable; if not, a typed refusal with a remedy.`
+- _Hold:_ `true`
 - _Created:_ `2026-12-02`
 - _Id:_ `c66eb008`
+- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
+  the held pool (Owner, 2026-12-02).
 
 - _Observation:_ `publishNativeReviewSuccessor` (`scripts/review-gate/runtime/native-review-successor.ts`) refuses a
   successor disposition whose predecessor has a performed response with a thrown error surfaced as
@@ -3309,8 +3639,11 @@
   `~/dev/agents/arc-framework/runs/cutover-flip/captures-for-pm.md` entry 37.
 
 ### `[ ]` **Bring the review suites' run time and limits back down on the ref store, and tighten their weak cases**
+- _Hold:_ `true`
 - _Created:_ `2026-12-02`
 - _Id:_ `64ed229e`
+- _Hold rationale:_ deferred at the 2026-12-02 drain: it measures first, and is promoted to a work unit if the cause
+  needs a plan.
 
 - _Observation:_ with 29 of its 41 cases on the ref store, `integration/review-fan-out-lifecycle.test.ts` took 554 s
   on hosted Linux against 283 s on the in-repo store, and `integration/review-member-full-final.test.ts` 132 s
@@ -3350,8 +3683,11 @@
 
 ### `[ ]` **Let `arc sync` publish state when the code remote fails, with the state leg's five minors**
 - _Shapes:_ `keep sync's fetch-before-state order or let the state leg publish past a failed code fetch (the review`
+- _Hold:_ `true`
 - _Created:_ `2026-12-02`
 - _Id:_ `37ea7dae`
+- _Hold rationale:_ deferred at the 2026-12-02 drain: record state publication's ordering in its pull request; split the
+  five minors when it is picked.
 
 - _Observation:_ F1 `2.3/sync-code-fetch-gates-state` (`src/handlers/sync.ts:460`, major): a code-remote outage
   prevents publication to a healthy state remote, since sync fetches code before the state leg. Five minors share
@@ -3369,8 +3705,11 @@
   routed by `project-manager.ARC` from `~/dev/agents/arc-framework/runs/cutover-flip/captures-for-pm.md` entry 46.
 
 ### `[ ]` **Stop an inbound `arc sync` from merging a different remote branch**
+- _Hold:_ `true`
 - _Created:_ `2026-12-02`
 - _Id:_ `06d11042`
+- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
+  the held pool (Owner, 2026-12-02).
 
 - _Observation:_ F2 `2.3/sync-inbound-upstream` (`src/handlers/sync.ts:618`, major): an inbound sync can merge a
   different remote branch than the checkout's own. The defect predates the flip on `main`.
@@ -3383,8 +3722,11 @@
   routed by `project-manager.ARC` from `~/dev/agents/arc-framework/runs/cutover-flip/captures-for-pm.md` entry 46.
 
 ### `[ ]` **Correct the workflow and reference text the flip's formal review deferred (49 minors)**
+- _Hold:_ `true`
 - _Created:_ `2026-12-02`
 - _Id:_ `c3858e1e`
+- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
+  the held pool (Owner, 2026-12-02).
 
 - _Observation:_ 45 workflow-text minors (Home `capture A workflow text`) and 4 reference-text minors (Home `capture
   D docs`), none major, in `~/dev/agents/arc-framework/runs/cutover-flip/review-residue.md`. By group:
@@ -3402,8 +3744,11 @@
   `~/dev/agents/arc-framework/runs/cutover-flip/captures-for-pm.md` entries 47 and 50.
 
 ### `[ ]` **Fix the flip's code corner cases from its formal review, as a series (83 minors)**
+- _Hold:_ `true`
 - _Created:_ `2026-12-02`
 - _Id:_ `06c82176`
+- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
+  the held pool (Owner, 2026-12-02).
 
 - _Observation:_ 83 minors, none major (Home `capture B flip code`,
   `~/dev/agents/arc-framework/runs/cutover-flip/review-residue.md`). Nearly all need a race, a reused name,
@@ -3423,8 +3768,11 @@
   `~/dev/agents/arc-framework/runs/cutover-flip/captures-for-pm.md` entry 48.
 
 ### `[ ]` **Correct the tests the flip moved onto the ref store (56 minors)**
+- _Hold:_ `true`
 - _Created:_ `2026-12-02`
 - _Id:_ `35ae4e32`
+- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
+  the held pool (Owner, 2026-12-02).
 
 - _Observation:_ 64 test minors, none major (Home `capture C tests`,
   `~/dev/agents/arc-framework/runs/cutover-flip/review-residue.md`); 8 review-suite rows go with the review-suite
@@ -3441,8 +3789,11 @@
   `~/dev/agents/arc-framework/runs/cutover-flip/captures-for-pm.md` entry 49.
 
 ### `[ ]` **Keep the author's routing facts when pre-publication re-enters after a Candidate advance**
+- _Hold:_ `true`
 - _Created:_ `2026-12-02`
 - _Id:_ `7080f5ce`
+- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
+  the held pool (Owner, 2026-12-02).
 
 - _Observation:_ After an approved pre-publication fix advances the Candidate (`arc review respond -` with
   `verifiedFix` returns `candidate-advanced`), the retained pre-publication resume token refuses with "The saved
@@ -3527,8 +3878,11 @@
 - _Captured during:_ the `archived-candidate-parse` Errand's final review pass (findings `archived-candidate-parse-local-5-F3` and `-F4`), deferred on the Owner's approval.
 
 ### `[ ]` **Hold a branchless handover while its detached checkout has unshared commits**
-- _Created:_ `2026-12-03`
+- _Hold:_ `true`
+- _Created:_ `2026-12-02`
 - _Id:_ `2ce5237a`
+- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
+  the held pool (Owner, 2026-12-02).
 
 - _Observation:_ A Planning unit has no work branch, but its detached checkout can hold commits beyond base.
   `arc sync` then publishes the store and reports the branch leg `blocked` (`detached-head`), while the
@@ -3543,8 +3897,11 @@
 - _Captured during:_ cutover-documentation's integration movement check (finding M1), 2026-12-02.
 
 ### `[ ]` **Make `unit/init.test.ts`'s fixtures portable on Windows**
-- _Created:_ `2026-12-03`
+- _Hold:_ `true`
+- _Created:_ `2026-12-02`
 - _Id:_ `f6d044f8`
+- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
+  the held pool (Owner, 2026-12-02).
 
 - _Observation:_ 15 of its 65 cases fail on Windows at `main` `3dd4e266b6` (desktop runner, 2026-12-02):
   `isArcInstalled` is called with a POSIX `/project` root and expected to probe `/project/.arc/system/arc-config.yml`,
@@ -3558,15 +3915,92 @@
 
 - _Captured during:_ the Windows main-failures Errand (`0d976dd5`).
 
+### `[ ]` **Test that a fresh install's first commit passes its installed hooks**
+- _Hold:_ `true`
+- _Created:_ `2026-12-02`
+- _Id:_ `00394c9b`
+- _Hold rationale:_ deferred at the 2026-12-02 drain, outside `adopter-install-authority`'s boundary ("The shell link
+  validator does not run in tests; projects keep it as their hook.").
+
+- _Observation:_ the test suite commits its fixtures with `core.hooksPath=/dev/null`, so nothing exercises a fresh
+  install's first commit through its installed hooks. A runtime check found that commit failing its own link check (the
+  capture now held by `adopter-install-authority`).
+
+- _Approach:_ a test that runs `arc init` in a new repository and commits it through the installed hooks.
+
+- _Captured during:_ split from "Let a fresh install's first commit pass its own pre-commit link check" at the
+  2026-12-02 drain.
+
+### `[ ]` **Settle what an inbox entry's Created date means, and keep it across a move**
+- _Shapes:_ § The retention line (what an entry's Created date measures: capture or arrival)
+- _Created:_ `2026-12-02`
+- _Id:_ `c881fe56`
+
+- _Observation:_ on a move (`arc route <id> --from <list> --to <work item>`), the verb resets the Created date to the
+  move date, so the destination's pending count loses the entry's age (seen 2026-12-01 at `naming-conventions`' inbound
+  dispositions). Nothing states whether Created means the capture date or the arrival date in the current list, and the
+  reminder floor reads it either way.
+
+- _Approach:_ decide which it means; if capture, keep it on a move. `project-manager.ARC` routes its capture on Created
+  being stamped from the UTC date beside this one.
+
+- _Captured during:_ split from "Keep an entry's fields intact when `arc route` inserts or moves it" at the
+  2026-12-02 drain.
+
+### `[ ]` **Adopt the Owner's house comment style in arc-framework's own code, never as ARC guidance**
+- _Hold:_ `true`
+- _Created:_ `2026-12-02`
+- _Id:_ `16f3e1a5`
+- _Hold rationale:_ deferred at the 2026-12-02 drain as an Errand series (one rule-and-tooling Errand, then one per
+  area), as its own candidate home says; `project-manager.ARC` ranks the held pool.
+
+- _Candidate home:_ an Errand series, not a work unit: one rule-and-tooling Errand, then one Errand per area.
+
+- _Observation:_ The Owner (2026-12-01, 8:13 and 8:16 am CT) wants the comment style of their other repositories adopted
+  as an internal house style across arc-framework, CineXplorer, TaskFocus and arc-offload: "purely a house style
+  internally, though ARC could enforce that for repo work itself, just not for users/adopters"; and (8:34 am) "I don't
+  want to leave the one largest repo out of step stylistically with every other repo of mine". The style (mod-dev's):
+  code comments and docstrings are lowercase except proper nouns, acronyms and identifiers; a one-sentence or fragment
+  comment has no final period, and a comment of several sentences punctuates all of them; comments say why, not what; no
+  dates or test history. Measured on `main` at c2d3569eb3 (heuristic, one count per comment): about 20,600 `/** */` doc
+  blocks, 3,900 `//` comments and 260 shell comments, about 2% already in style. The bundled `dist/cli.js` keeps
+  comments, so a built-hash check cannot prove a comment-only change.
+
+- _Approach:_
+  - The rule-and-tooling Errand adds the rule to `.arc/system/rules/DEV-RULES.PROJECT.md` § Engineering Standards
+    (internal-dev-facing under its § Audience Boundaries; never in `packages/arc-framework/arc/**`) and the tooling: a
+    token-identity check (source with comments stripped is token-for-token identical, via TypeScript's scanner), a check
+    that flags changed words matching identifiers in the repository, and a custom ESLint final-period rule beside
+    `arc/module-doc-comment`. ESLint's `capitalized-comments`, with an ignore pattern, is switched on per path as each
+    area is swept.
+  - Each area's Errand opens only when no open branch or active task list names that area, and lands one at a time with
+    full Errand review; whether comment-only changes earn a lighter path is `review-orchestration-right-sizing`'s
+    question.
+  - Two calls are the Owner's: `project-manager.ARC` recommends that doc blocks keep their content (the sweep changes
+    case and final periods only, and "why, not what" applies to `//` comments), since lint requires a doc block on every
+    exported function; and whether the shell scripts and Git hooks installed into adopters' checkouts are restyled
+    (their edits go through package source and sync).
+  - A cheaper model makes the edits only as `DEV-RULES.ARC` § Sub-agent scope allows today: under an explicit,
+    user-approved relaxation.
+
+- _Sequencing:_ the rule-and-tooling Errand after the post-canary correction series lands and the Owner settles the
+  doc-block call. The sweep after `naming-conventions`' rename sweep: that sweep is on the release path and is itself
+  repository-wide, so the comment sweep follows it rather than collide, and before then the in-flight branches (the
+  correction series and the four storage follow-ons) cannot absorb a repository-wide comment diff. Ideally before the
+  public release, never gating it. `project-manager.AO` holds the cross-repository plan; the other repositories proceed
+  on their own.
+
+- _Captured during:_ `project-manager.AO`'s cross-repository comment-style plan, 2026-12-01; placed by
+  `project-manager.ARC` at the Owner's ask (8:34 am).
+
 ## Work Unit
 
 ### `[ ]` **Start the right-sizing design from what verification through integration must keep**
 
+- _Shapes:_ § Scope (provisional) and the order of the Inbound Buffer's entries
 - _Created:_ `2026-11-25`
 - `WU_Target: review-orchestration-right-sizing`
 
-- _Shapes:_ § Purpose and § Scope, and the order of every entry in the Inbound Buffer. This is the question the unit's
-  planning starts from, not one more entry to fold in.
 - _Id:_ `1cfca760`
 
 - _Observation (Owner's impression, not measured, 2026-11-25):_ ARC's strict process after implementation, verification
@@ -3609,12 +4043,10 @@
 
 ### `[ ]` **Tighten the text the CLI gives an agent, as well as the text meant for the Owner**
 
+- _Shapes:_ Result shape, and its inbound entries on restated procedure and Owner-facing output
 - _Created:_ `2026-11-25`
 - `WU_Target: cli-output-contract`
 
-- _Shapes:_ "Cut restated procedure from session output; keep state, next step, and recommendations" and "Separate what
-  a command's output says to the Owner from what is record or agent-only", both in the unit's buffer. This widens the
-  first from Owner-facing texts to everything the CLI hands an agent.
 - _Id:_ `57deffe5`
 
 - _Observation (Owner, 2026-11-25):_ the text ARC supplies to the agent from the CLI needs a copy pass that trims and
@@ -3690,12 +4122,11 @@
 
 ### `[ ]` **Evidence: compaction after an approved task close stops recovery on `task-cursor-mismatch`**
 
+- _Shapes:_ its inbound entries on committed task-cursor advancement and recovery-audit stop sensitivity
 - _Created:_ `2026-11-17`
 
 - _WU_Target:_ `recovery-hardening`
 
-- _Shapes:_ the Inbound Buffer items "Distinguish committed task-cursor advancement for fresh verifiers" and
-  "Calibrate recovery-audit stop sensitivity", as a field occurrence and a stop-reason data point, not a new concern.
 - _Id:_ `41b625b4`
 
 - _Observation:_ in-session variant, not a fresh verifier. In `cutover-flip` the compaction seed was written at
@@ -3710,9 +4141,7 @@
 
 - _WU_Target:_ `sync-primitive-discipline`
 
-- _Shapes:_ the storage register's row "The notes lock serializes one machine only …" (`cohort-state-storage.md`),
-  whose fate moves the lock's serializing role, reference reconcile included, onto the contract's per-ref write
-  serialization.
+- _Shapes:_ § Approach; the storage register's notes-lock row in `cohort-state-storage.md`
 - _Id:_ `ff9964f2`
 
 - _Observation:_ after `cutover-notes-removal`, `getNotesLockPath` (`lib/user-sync/notes-lock.ts`, which locates its
@@ -3742,6 +4171,7 @@
 ### `[ ]` **Own ARC's harness hook registration, so a moved hook script cannot silently break sessions**
 
 - _WU_Target:_ `TBD`
+- _Shapes:_ § Scope (routed captures), beside its entry on CLI-managed installers for recovery hooks
 - _Id:_ `1e2c3219`
 
 - _Observation:_ ARC's compaction-recovery hooks register by path into `.arc/system/.internal/harness-hooks/`.
@@ -3765,8 +4195,6 @@
 
 - _WU_Target:_ `delivery-rebuild-continuity`
 
-- _Shapes:_ its D4 and D6 re-scope onto store-carried delivery state (`cohort-state-storage.md`'s register), where
-  `spec-cutover-flip.md` § 4.3 places moving delivery's plan resolution onto store reads.
 
 - _Observation:_ off the branch, `GitDeliveryRenameTransitionSource` (`lib/delivery/plan-resolution.ts`) refuses a ref
   without `.arc/system/.internal/transitions`, with the condition ".arc/system/.internal/transitions is absent at
@@ -3785,6 +4213,7 @@
 - _See also:_ § Errand, "Read delivery's rename history from the store…", would move that read and carry a refusal's
   condition. If it lands first, only the bound reopen's end-to-end case is left here.
 
+- _Shapes:_ D4 (member constructor, close-side `rebuild-required`) and D6 (publication reads the attestation)
 - _Created:_ `2026-11-19`
 - _Id:_ `e0d8ddaa`
 
@@ -3794,8 +4223,6 @@
 
 - _WU_Target:_ `execution-delegation-doctrine`
 
-- _Shapes:_ its Inbound Buffer items on model-tier routing, the Codex arm on native custom roles, and the Errand-runner
-  delegation profile, and any `arc-worker` or reviewer profile it would ship.
 
 - _Observation:_ The Owner put a work-type model registry in place on this host on 2026-11-21 (the host's decision 4):
   sessions ask a local dispatcher which model handles build, review, verify, research, lookup, write or sensitive work.
@@ -3805,6 +4232,7 @@
 - _Approach:_ Hold the doctrine's model-routing and profile pieces until the registry's design settles; the Owner
   deferred them on 2026-11-21. Then design ARC's side as a public surface the registry can call, not a reader of it.
 
+- _Shapes:_ Agent-role taxonomy; its inbound entries on model-tier routing, Codex roles and the Errand runner
 - _Created:_ `2026-11-21`
 - _Id:_ `969719db`
 
@@ -3812,7 +4240,7 @@
 
 - _WU_Target:_ `history-policy`
 
-- _Shapes:_ the Planning posture, § Problem / Motivation, § Scope boundary (Won't Do), and § Coordination.
+- _Shapes:_ the Planning posture, § Problem / Motivation, § Scope boundary (Won't Do) and § Coordination
 - _Id:_ `3eb769a0`
 - _Observation:_ the draft says in all four places that the cutover flips the rule's text or rewrites the rule. At the flip, `DEV-RULES.ARC.md` drops the notes
   rationale and keeps the pushed-branch invariant, and `spec-cutover-flip.md` § 8.16 keeps append-only until the policy
@@ -3822,6 +4250,7 @@
 ### `[ ]` **Decide what look the standard lane offers after a fix round approved at the focused scope**
 
 - _WU_Target:_ `TBD`
+- _Shapes:_ § Scope (provisional)
 - _Id:_ `8a307cd4`
 
 - _Observation:_ After complete pass 33's minor fixes were approved at the `focused` verification scope and their
@@ -3855,6 +4284,7 @@
   it, such as an open-obligation field members save to the cohort record, or stop for the Owner whenever an archive
   would close a cohort whose criteria the CLI cannot evaluate.
 
+- _Shapes:_ "Give a cohort's group-level design a record form of its own" (its closeout assertion)
 - _Created:_ `2026-11-25`
 - _Id:_ `035da73c`
 
@@ -3874,6 +4304,7 @@
 - _Captured during:_ `cutover-flip`'s review sweep, `2.2__tracked-state-json-refusal` (Owner, disposition set,
   2:17 pm CT 2026-11-25); placed by `project-manager.ARC`.
 
+- _Shapes:_ Direction (settled 2026-10-20): Result shape, and Streams and exit codes
 - _Created:_ `2026-11-26`
 - _Id:_ `c75aa4b8`
 
@@ -3890,6 +4321,7 @@
 - _Captured during:_ `cutover-flip`'s review sweep, `S5__planning-pass-history` (Owner, disposition set, 2:17 pm CT
   2026-11-25); placed by `project-manager.ARC`.
 
+- _Shapes:_ § Scope (provisional), beside its held adversarial-pass recording entries
 - _Created:_ `2026-11-26`
 - _Id:_ `bdcccc8f`
 
@@ -3912,6 +4344,7 @@
 - _Captured during:_ `cutover-flip`'s review sweep and corrections, `5.10__` and `5.h__contributor-personal-handoff`
   (Owner, 2:17 pm and 7:24 pm CT 2026-11-25, and 8:54 am CT 2026-11-26); placed by `project-manager.ARC`.
 
+- _Shapes:_ § Alternatives
 - _Created:_ `2026-11-26`
 - _Id:_ `51ef60df`
 
@@ -3946,6 +4379,7 @@
 - _Captured during:_ `cutover-flip`'s review sweep, `5.h__working-memory-checkout` (Owner, 7:24 pm CT 2026-11-25);
   placed by `project-manager.ARC`.
 
+- _Shapes:_ § Approach and its In scope list
 - _Created:_ `2026-11-26`
 - _Id:_ `98aff2c4`
 
@@ -3962,11 +4396,13 @@
 - _Captured during:_ `cutover-flip`'s review sweep, `3.4b__frontline-sibling-refusal` (Owner, 7:24 pm CT
   2026-11-25); placed by `project-manager.ARC`.
 
+- _Shapes:_ § Reachable Request Contracts
 - _Created:_ `2026-11-26`
 - _Id:_ `2259aa3e`
 
 ### `[ ]` **Set test time limits from measured hosted durations, not case by case**
 - _WU_Target:_ `test-suite-contention-hardening`
+- _Shapes:_ § Direction (timeout sizing from measured headroom with a documented margin)
 - _Created:_ `2026-11-30`
 - _Id:_ `6bd28353`
 
@@ -3988,6 +4424,7 @@
 
 ### `[ ]` **Remove machine names, session names, other repositories' names, private folder paths and personal scheduling from what this repository publishes, before the public release**
 - _WU_Target:_ `wu5-public-release`
+- _Shapes:_ § Scope and § Open Questions; its boundary keeps the pre-public history public
 - _Created:_ `2026-11-30`
 - _Id:_ `52a73b5a`
 
@@ -4009,6 +4446,7 @@
 
 ### `[ ]` **Let a fix check name what it re-examines, and let a deferred finding recur under its own ID**
 - _WU_Target:_ `TBD`
+- _Shapes:_ § Scope (provisional)
 - _Created:_ `2026-11-30`
 - _Id:_ `76e6fd86`
 
@@ -4045,6 +4483,7 @@
 
 ### `[ ]` **Address the person by name in what ARC shows them, and keep "the Owner" as the role term in the method**
 - _WU_Target:_ `cli-output-contract`
+- _Shapes:_ Audience fields today (inventory 2026-10-20)
 - _Created:_ `2026-12-01`
 - _Id:_ `a859a0d2`
 
@@ -4064,50 +4503,6 @@
 
 - _Captured during:_ the Owner's question to `project-manager.AO`, 2026-11-30 7:37–7:40 pm CT; placed by
   `project-manager.ARC`.
-
-### `[ ]` **Adopt the Owner's house comment style in arc-framework's own code, never as ARC guidance**
-- _WU_Target:_ `TBD`
-- _Created:_ `2026-12-01`
-- _Id:_ `16f3e1a5`
-
-- _Candidate home:_ an Errand series, not a work unit: one rule-and-tooling Errand, then one Errand per area.
-
-- _Observation:_ The Owner (2026-12-01, 8:13 and 8:16 am CT) wants the comment style of their other repositories adopted
-  as an internal house style across arc-framework, CineXplorer, TaskFocus and arc-offload: "purely a house style
-  internally, though ARC could enforce that for repo work itself, just not for users/adopters"; and (8:34 am) "I don't
-  want to leave the one largest repo out of step stylistically with every other repo of mine". The style (mod-dev's):
-  code comments and docstrings are lowercase except proper nouns, acronyms and identifiers; a one-sentence or fragment
-  comment has no final period, and a comment of several sentences punctuates all of them; comments say why, not what; no
-  dates or test history. Measured on `main` at c2d3569eb3 (heuristic, one count per comment): about 20,600 `/** */` doc
-  blocks, 3,900 `//` comments and 260 shell comments, about 2% already in style. The bundled `dist/cli.js` keeps
-  comments, so a built-hash check cannot prove a comment-only change.
-
-- _Approach:_
-  - The rule-and-tooling Errand adds the rule to `.arc/system/rules/DEV-RULES.PROJECT.md` § Engineering Standards
-    (internal-dev-facing under its § Audience Boundaries; never in `packages/arc-framework/arc/**`) and the tooling: a
-    token-identity check (source with comments stripped is token-for-token identical, via TypeScript's scanner), a check
-    that flags changed words matching identifiers in the repository, and a custom ESLint final-period rule beside
-    `arc/module-doc-comment`. ESLint's `capitalized-comments`, with an ignore pattern, is switched on per path as each
-    area is swept.
-  - Each area's Errand opens only when no open branch or active task list names that area, and lands one at a time with
-    full Errand review; whether comment-only changes earn a lighter path is `review-orchestration-right-sizing`'s
-    question.
-  - Two calls are the Owner's: `project-manager.ARC` recommends that doc blocks keep their content (the sweep changes
-    case and final periods only, and "why, not what" applies to `//` comments), since lint requires a doc block on every
-    exported function; and whether the shell scripts and Git hooks installed into adopters' checkouts are restyled
-    (their edits go through package source and sync).
-  - A cheaper model makes the edits only as `DEV-RULES.ARC` § Sub-agent scope allows today: under an explicit,
-    user-approved relaxation.
-
-- _Sequencing:_ the rule-and-tooling Errand after the post-canary correction series lands and the Owner settles the
-  doc-block call. The sweep after `naming-conventions`' rename sweep: that sweep is on the release path and is itself
-  repository-wide, so the comment sweep follows it rather than collide, and before then the in-flight branches (the
-  correction series and the four storage follow-ons) cannot absorb a repository-wide comment diff. Ideally before the
-  public release, never gating it. `project-manager.AO` holds the cross-repository plan; the other repositories proceed
-  on their own.
-
-- _Captured during:_ `project-manager.AO`'s cross-repository comment-style plan, 2026-12-01; placed by
-  `project-manager.ARC` at the Owner's ask (8:34 am).
 
 ### `[ ]` **Let the person have an agent skip, suspend or bypass an element of ARC when the work needs it, above stated floors**
 - _WU_Target:_ `TBD`
@@ -4211,7 +4606,7 @@
 
 ### `[ ]` **Settle whether an external tracker entry can stand in for an ARC spec**
 - _WU_Target:_ `external-pm-composition`
-- _Shapes:_ `the external tracker binding and what ARC owns of a work unit's design record.`
+- _Shapes:_ 1. ARC fact-and-operation authority map
 - _Created:_ `2026-12-01`
 - _Id:_ `e5e535b5`
 
@@ -4230,6 +4625,7 @@
 
 ### `[ ]` **Scope session start's report to what this session must act on**
 - _WU_Target:_ `TBD`
+- _Shapes:_ Audience fields today (inventory 2026-10-20)
 - _Created:_ `2026-12-01`
 - _Id:_ `f3c07f1d`
 
@@ -4253,8 +4649,12 @@
 
 - _Captured during:_ the Owner's question to `project-manager.ARC`, 2026-12-01 2:28 pm CT.
 
+- _Owner:_ 2026-12-01 2:29 pm CT: "these reconcile notices should not be present in an unrelated design unit's
+  orientation".
+
 ### `[ ]` **Give changelog entries keyed at landing a re-key step at the first release that ships them**
 - _WU_Target:_ `TBD`
+- _Shapes:_ What ARC needs internally (irrespective of release model)
 - _Created:_ `2026-12-01`
 - _Id:_ `50977fd6`
 
@@ -4353,31 +4753,29 @@
   `~/dev/agents/arc-framework/runs/cutover-flip/captures-for-pm.md` entry 46.
 
 ### `[ ]` **Let a fresh install's first commit pass its own pre-commit link check**
-- _WU_Target:_ `TBD`
-- _Shapes:_ `related to "Give every shipped-but-uninstalled file a recipe disposition", which covers the same drift`
+- _WU_Target:_ `adopter-install-authority`
+- _Shapes:_ § 3.1 The closure rule and § 2.5 The initial claim set
 - _Created:_ `2026-12-02`
 - _Id:_ `68a0714a`
 
 - _Observation:_ on `37a9701d4f`'s build, `arc --no-input init --tools ""` in a new repository installs pages whose
-  links the installed pre-commit hook's link check (`validate-links.sh --staged`) refuses, so the install's first
-  commit fails. Sixteen installed pages link to eight files the install leaves out
-  (`strategy-team-coordination.md`, `strategy-planning-module.md`, `template-workflow.md`, `branch-format.md`,
-  `setup-release-wrapper.md`, `promote-work-unit.md`, `reopen-work-unit.md`, `park-work-unit.md`), all present in
-  `packages/arc-framework/arc/`, and `AGENT-BRIEF.CONTRIBUTOR.md` links to the ignored `user/README.md`. Every new
-  project meets it, and so does the hand migration the tracked-state refusal names, which commits a fresh install.
+  links the installed pre-commit hook's link check (`validate-links.sh --staged`) refuses, so the install's first commit
+  fails. Sixteen installed pages link to eight files the install leaves out (`strategy-team-coordination.md`,
+  `strategy-planning-module.md`, `template-workflow.md`, `branch-format.md`, `setup-release-wrapper.md`,
+  `promote-work-unit.md`, `reopen-work-unit.md`, `park-work-unit.md`), all present in `packages/arc-framework/arc/`, and
+  `AGENT-BRIEF.CONTRIBUTOR.md` links to the ignored `user/README.md`. Every new project meets it, and so does the hand
+  migration the tracked-state refusal names, which commits a fresh install.
 
-- _Approach:_ give each linked file a recipe disposition or drop the link where the install omits its target by
-  configuration (team mode, `arc-in-git`); then a test that commits a fresh install through its installed hooks. The
-  test suite commits its fixtures with `core.hooksPath=/dev/null`, so nothing exercises this today.
+- _Approach:_ give each linked file a recipe disposition, or drop the link where the install omits its target by
+  configuration (team mode, `arc-in-git`). A test committing a fresh install through its installed hooks is a separate §
+  Errand capture, outside this unit's boundary.
 
-  from the recipe's side; the drain may merge them.
-
-- _Captured during:_ `cutover-tracked-state-removal` task generation, a runtime check of the hand migration on a
-  scratch project (2026-12-02).
+- _Captured during:_ `cutover-tracked-state-removal` task generation, a runtime check of the hand migration on a scratch
+  project (2026-12-02); split at the 2026-12-02 drain.
 
 ### `[ ]` **Decide how a scale-promoted Errand binds its backfilled plan**
 - _WU_Target:_ `TBD`
-- _Shapes:_ `May the finalize verbs bind a plan to an Active unit promoted from an Errand, or does promotion return`
+- _Shapes:_ § Design Direction (promotion topology and recovery)
 - _Created:_ `2026-12-02`
 - _Id:_ `ce1b8a99`
 
@@ -4393,7 +4791,7 @@
 
 ### `[ ]` **Bind a draft's retirement approval to the version it approved**
 - _WU_Target:_ `TBD`
-- _Shapes:_ `What a retirement approval binds (the draft version it saw), and what a later change to the draft`
+- _Shapes:_ § Direction: lifecycle direction as approval provenance with exact invalidation inputs
 - _Created:_ `2026-12-02`
 - _Id:_ `5be733da`
 
@@ -4409,7 +4807,7 @@
 
 ### `[ ]` **Keep activation's planned branch deletion where a resumed session can trust it**
 - _WU_Target:_ `TBD`
-- _Shapes:_ `Where should activation keep a planned branch deletion so a resumed session can act on it without`
+- _Shapes:_ § Direction: retained direction across re-entry; related § Errand `356d47c5`
 - _Created:_ `2026-12-02`
 - _Id:_ `9e86d6d3`
 
@@ -4443,7 +4841,7 @@
 
 ### `[ ]` **Name the step that creates a discovered candidate's work unit before create-spec**
 - _WU_Target:_ `TBD`
-- _Shapes:_ `Under partial protection, which step creates a newly discovered candidate's unit before create-spec?`
+- _Shapes:_ D1. Extend the exact-set grooming substrate with planned-set minting
 - _Created:_ `2026-12-02`
 - _Id:_ `f3bdcc09`
 
@@ -4459,7 +4857,7 @@
 
 ### `[ ]` **Record a stub's spec approval where a later start can read it**
 - _WU_Target:_ `TBD`
-- _Shapes:_ `Where is a stub's spec approval recorded, so a later start can tell an approved spec from a saved one?`
+- _Shapes:_ § Design Questions: what exact record owns a standing grant, and how it is invalidated
 - _Created:_ `2026-12-02`
 - _Id:_ `46a444af`
 
