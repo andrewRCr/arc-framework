@@ -50,12 +50,12 @@ already advanced `Current Workflow` here.
 
 ## Inbound entry check
 
-Run this before the depth read and again at Finalize, so an entry routed into the work unit after spec work began is
-settled before the plan builds on the spec. List the captures that still name this work unit with
-`arc inbox personal --target {name} --json`, held or not, and its inbound list with `arc inbox <list> --json`, where
-`<list>` is `{name}`, or the work unit's UID when `{name}` is `personal` or `project`; `--target` always takes `{name}`.
-A `refused` listing stops here until its remedy is applied. If the inbound list's pending count is nonzero or the
-personal listing is `named`, run [route-discovered-work][route-discovered-work] at this owner's-pass entry-check
+Run this before the depth read, so an entry routed into the work unit after spec work began is settled before the plan
+builds on the spec; one routed in later waits for activation's pass. List the captures that still name this work unit
+with `arc inbox personal --target {name} --json`, held or not, and its inbound list with `arc inbox <list> --json`,
+where `<list>` is `{name}`, or the work unit's UID when `{name}` is `personal` or `project`; `--target` always takes
+`{name}`. A `refused` listing stops here until its remedy is applied. If the inbound list's pending count is nonzero or
+the personal listing is `named`, run [route-discovered-work][route-discovered-work] at this owner's-pass entry-check
 fire-point:
 
 ```yaml
@@ -480,14 +480,6 @@ the post-settle re-fire of this procedure follows the same rule.
 
 ## Finalize the task list
 
-Run [§ Inbound entry check](#inbound-entry-check) again first. Carry out each confirmed outcome; one that moves its
-entry elsewhere, such as a `hold` into another home, runs now, since its outcome lands outside the task list. Leave the
-check's saves, and the removal of each source settled in place, to the approved save below, so such a source leaves its
-list only once the approved task list holds its outcome; continue once every listed entry has a confirmed outcome. A
-`fold` that adds or changes tasks takes each affected phase through the per-phase loop of [§ Grounding audit & coherent
-revision](#grounding-audit--coherent-revision), stopping where that loop stops, and then through its final
-suite-coherence pass, before the checklist below verifies the list.
-
 By now, `tasks-{name}.md` is already on disk (created during **Structural decomposition**, iterated through the
 content-fill and grounding procedures). Implementation notes, technical context, and design rationale belong in
 the dedicated notes file (`notes-{name}.md`), not in the task list. Finalize verifies the file against the
@@ -611,14 +603,10 @@ arc save
 
 If `arc save` refuses, apply its reported remedy and continue once the edits are saved. After a successful save, inspect
 `arc status --json`. Require a ready projection with no `files` or `copies` entries for the task list, the spec when a
-finding or fold was propagated to it, or any companion notes edited here and no unresolved ARC conflict blocks in those
-files. Report outstanding conditions, finish pending edits, and apply any reported remedies. Recover the intended edits
-from each aside copy before removing it. Resolve conflict blocks in place and remove their markers and any
-resolve-by-hand line. Then repeat `arc check increment`, the save, and the status check.
-
-Then remove each source that Finalize's entry check settled in place, by the removal steps of [create-spec's inbound
-entry check][create-spec-inbound]. Re-run both listings to confirm each of those sources has left; an entry that arrived
-after that check waits for activation's pass, which settles it before activation.
+finding was propagated to it, or any companion notes edited here and no unresolved ARC conflict blocks in those files.
+Report outstanding conditions, finish pending edits, and apply any reported remedies. Recover the intended edits from
+each aside copy before removing it. Resolve conflict blocks in place and remove their markers and any resolve-by-hand
+line. Then repeat `arc check increment`, the save, and the status check.
 
 **Update the meta.** For a pre-start stub, persist the resolved Class with `arc set-class <Class> {name}` and stop.
 For a started work unit in `Planning`, verify that `arc locus` shows this checkout holds `{name}`. Then run

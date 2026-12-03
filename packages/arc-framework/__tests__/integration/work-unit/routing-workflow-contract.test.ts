@@ -58,7 +58,7 @@ describe("routing workflow contract", () => {
     expect(gate).toMatch(/\bre-?run\b[^.]*\bboth\b/iu);
   });
 
-  it("checks a work unit's inbound entries at each planning stage's start and again before it finalizes", async () => {
+  it("checks a work unit's inbound entries at each planning stage's start and again before the spec finalizes", async () => {
     const spec = await shipped("system/workflows/arc/create-spec.md");
     const [tasks, renderedTasks] = await Promise.all([
       readFile(resolve(root, "packages/arc-framework/arc/system/workflows/arc/generate-tasks.template.md"), "utf8"),
@@ -73,29 +73,20 @@ describe("routing workflow contract", () => {
     expect(specStart.indexOf("](#inbound-entry-check)")).toBeGreaterThan(-1);
     expect(tasks.indexOf("## Inbound entry check"), "the entry check runs before the depth read")
       .toBeLessThan(tasks.indexOf("## Resolve depth & Class"));
-    for (const [workflow, finalize, finalizeEnd] of [
-      [spec, "## Finalize", "Run [planning-review's"],
-      [tasks, "## Finalize the task list", "**Verify the file"],
-    ] as const) {
+    for (const workflow of [spec, tasks]) {
       const entryCheck = section(workflow, "Inbound entry check\n", "\n## ");
       expect(entryCheck).toContain("`arc inbox personal --target {name} --json`");
       expect(entryCheck).toContain("`arc inbox <list> --json`");
       expect(entryCheck).toContain("door: owner's planning pass");
       expect(entryCheck, "every entry settles at each check").not.toMatch(/\bdefer/iu);
       expect(entryCheck).toMatch(/\bcontinue\s+only\s+once\b[^.]*`clear`[^.]*\bpending\s+count\s+is\s+zero\b/iu);
-      expect(section(workflow, finalize, finalizeEnd)).toContain("](#inbound-entry-check) again");
     }
-    const taskFinalize = section(tasks, "## Finalize the task list", "**Verify the file");
-    expect(taskFinalize, "a late fold waits for the approved save")
-      .toMatch(/\bsaves\b[^.]*\bremoval\s+of\s+each\s+source\s+settled\s+in\s+place\b[^.]*\bapproved\s+save\b/iu);
-    expect(taskFinalize, "a move runs at the check").toMatch(/\bmoves\s+its\s+entry\b[^.]*\bruns\s+now\b/iu);
-    expect(taskFinalize, "a late check waits for confirmed outcomes, not clear lists")
-      .toMatch(/\bcontinue\s+once\s+every\s+listed\s+entry\s+has\s+a\s+confirmed\s+outcome\b/iu);
-    expect(taskFinalize, "a late fold's tasks take the whole phase loop").toContain("(#grounding-audit--coherent-revision)");
-    expect(taskFinalize).toMatch(/\bsuite-coherence\s+pass\b/iu);
-    const afterSave = section(tasks, "```bash\narc save", "## Task List Format");
-    expect(afterSave).toMatch(/\bremove\s+each\s+source\b/iu);
-    expect(afterSave, "a late arrival waits for activation").toMatch(/\barrived\s+after\b[^.]*\bactivation's\s+pass\b/iu);
+    expect(section(spec, "## Finalize", "Run [planning-review's"), "spec creation checks again before its review")
+      .toContain("](#inbound-entry-check) again");
+    expect(section(tasks, "## Inbound entry check", "## Resolve depth & Class"), "a later arrival waits for activation")
+      .toMatch(/\brouted\s+in\s+later\s+waits\s+for\s+activation's\s+pass\b/iu);
+    expect(section(tasks, "## Finalize the task list", "## Task List Format"), "task generation does not check again")
+      .not.toContain("#inbound-entry-check");
     expect(section(tasks, "## Inbound entry check", "## Resolve depth & Class"), "dispositions outlive the draft")
       .toMatch(/\brejection\s+or\s+dismissal\b[^.]*`notes-\{name\}\.md`/iu);
   });
