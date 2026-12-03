@@ -252,29 +252,11 @@ use, and the ROADMAP conflict remedy with every surface that installs or invokes
   with them.
 
     - `[ ]` **4.1.a Remove the eight checks from the hook**
-        - `CHECK[meta-file-shape]`, `CHECK[cohort-consistency]`, `CHECK[roadmap-regeneration-assert]`,
-          `CHECK[roadmap-regeneration-trigger]`, `CHECK[foreign-write-advisory]`, `CHECK[contributor-protected-files]`,
-          `CHECK[task-list-staging]`, and `CHECK[task-numbering]`, from `arc/system/.internal/githooks/pre-commit` and
-          its `.arc/` copy, kept byte-identical.
-        - With them, the lines that served only them: the `arc_role` read, the contributor notice, and
-          `skip_source_only_check`. `pm_mode` stays until task 4.3 removes its last reader.
-        - The hooks `README.md`, both copies: the removed checks' text, the two warnings it lists for checks nothing
-          implements ("Meta file not advanced when committing a completed parent task" under commit-msg, and "Task list
-          staged with completions but sibling meta file not co-staged" under pre-commit), and § Role-Aware Behavior
-          rewritten to the one role-aware behavior left, the commit-msg contributor footer warning.
-        - The tests that read the hook's text or run the hook, which change with its checks: in
-          `unit/scripts/pre-commit-shell-invocation.test.ts`, the "foreign-write advisory backstop wiring" and "ROADMAP
-          regeneration assert wiring" blocks whole and any other case that selects or quotes a removed block; their
-          cases in `integration/pre-commit-installed-validators.test.ts` over both hook paths ("skips the lifecycle
-          checks…" among them) and `e2e/check-pre-commit-hook.e2e.test.ts`; and in
-          `integration/pre-commit-state-deletion.test.ts`, "selects the cohort check for a staged planned meta" and the
-          deletion case's assertion on the cohort check's output, that case retitled around a commit that dispatches the
-          declared gate and keeping its tree assertion and its Git-selector regression.
-        - Shipped prose that names a removed check, both copies, of which only those words go:
-          `strategy-work-organization.md`'s "caught by the cohort-consistency invariant" and
-          `strategy-concurrent-work.md`'s pointer to the foreign-write backstop. The CodeRabbit sample review body that
-          quotes the retired notices (`fixtures/coderabbit-hosted/colon-count-review-body.txt`, pinned in
-          `unit/scripts/review-gate/hosted/coderabbit-body.test.ts`) stays as a point-in-time sample (§ 1).
+        - The eight checks leave both hook copies with the `arc_role` read, the contributor notice,
+          `skip_source_only_check`, and `task_numbering_mode`; `pm_mode` stays. The hooks `README.md` drops their
+          warnings and the two nothing implemented, and § Role-Aware Behavior describes the contributor footer warning.
+          `strategy-work-organization.md` says an orphan section is refused when the cohort record is edited;
+          `strategy-concurrent-work.md`'s pointer left with `cutover-documentation`'s merge. Commit `969f23d66d`.
 
     - `[ ]` **4.1.b Delete the scripts only they run**
         - `scripts/validate-meta-spec.ts`; `scripts/validate-cohort-consistency.ts` with
