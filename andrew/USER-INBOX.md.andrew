@@ -1092,19 +1092,21 @@
   item "Make session-init E2E's fake `git` and `gh` wrappers run on Windows" covers its fakes (`project-manager.ARC`,
   2026-11-16).
 
-- _Also (2026-12-03):_ the `portability_files` dispatch `47207033442` (`cutover-notes-removal` at `873bfb3e3e`) failed
-  41 Windows cases in four suites with no hosted Windows baseline; none traces to that branch's changes, though none was
-  compared against `main`:
-    - `e2e/session-envelope-compat` (8): session-init and `arc recover audit` print `\`-separated paths where the
-      goldens hold `/`: the load set's `WORKING-MEMORY.md` entry, the stale-work-unit nudge's `markerPath`, and the
-      recovery `seedPath`. That branch removes `compactionAdvisory`, so the same non-canonical path now shows in these
-      fields. The identity-missing case matches as printed and still fails `toBe`, likely a line-ending difference.
-    - `integration/store-in-repo-conformance` item 9 (29): the unreadable-family and diagnostic-unreadable cases read
-      `complete` where `unreadable` is expected; the fixture cannot make a record unreadable on Windows. The in-repo
-      store is due for deletion in `cutover-in-repo-removal`.
-    - `e2e/session-init` (lines 575, 727, 809) and `integration/user.test.ts:330`: 30-second timeouts, and EBUSY
-      removing `arc-prepared-copy-*` temporary directories.
-    - macOS timed out once at 30.2 s in `session-init.e2e:575` and passed on the job's rerun.
+- _Also (2026-12-03):_ `main`'s Windows results at `4d3241edb1` (dispatches `47216705968` and `47221578003`),
+  compared case by case with `cutover-notes-removal`'s `47207033442` at `873bfb3e3e` (both attempts):
+    - Pre-existing, failing the same way on both: `integration/store-in-repo-conformance` item 9 (29 cases; the
+      fixture cannot make a record unreadable on Windows, so the unreadable-family and diagnostic-unreadable cases
+      read `complete`); `e2e/session-envelope-compat` (8 cases; session-init and `arc recover audit` print
+      `\`-separated paths where the goldens hold `/`: the load set's `WORKING-MEMORY.md` entry, the stale-work-unit
+      nudge's `markerPath`, the recovery `seedPath`, plus the identity-missing case, which matches as printed and
+      still fails `toBe`); and `e2e/session-init` lines 575, 727 and 809 (30-second timeouts, then EBUSY removing
+      `arc-prepared-copy-*` temporary directories).
+    - No baseline: `integration/user.test.ts` cannot run on Windows on `main`: its `beforeAll` hook
+      (`prepareNotesTemplates`) timed out at 10 s in both dispatches, skipping all 96 cases.
+    - Intermittent: `integration/notes-export-state-coherence` "projects mixed-uncontested compaction divergence"
+      passed on `main` and once on the branch, and once read `git note out of date` instead of the divergence headline.
+    - On `main` only: one `store-in-repo-conformance` item 2 case and one `session-envelope-compat` timeout.
+    - macOS: one 30.2 s timeout in `session-init.e2e:575` on the branch, passing on the job's rerun.
 
 - _Captured during:_ the Errand `windows-removal-suite-selection` (Owner-approved capture, 2026-11-16).
 
