@@ -80,7 +80,7 @@ export async function runProjectionFanOut(input: ProjectionCommandInput, ownWrit
 async function observeSiblings(writer: string, writerLocation: ProjectionLocation, ports: ProjectionEnginePorts,
   worktrees: readonly { readonly path: string; readonly folderPresent: boolean }[]): Promise<ObservedTarget[]> {
   const observed: ObservedTarget[] = [];
-  let ownGitDir: Promise<string> | undefined;
+  let ownGitDir: Promise<string | null> | undefined;
   for (const worktree of worktrees) {
     if (!worktree.folderPresent) continue;
     // Git's spelling of a sibling can differ from the one its own commands bound and proved it under.
@@ -90,9 +90,14 @@ async function observeSiblings(writer: string, writerLocation: ProjectionLocatio
       // Git lists a primary whose `.git` is a `gitdir:` file at its Git directory, where no projection was laid.
       if (!await holdsGitMarker(checkout, ports.fs)) continue;
       const directories = await readGitDirectories(checkout, ports.fs);
-      if (directories.gitDir === writerLocation.gitDir
-        || await ports.fs.realpath(directories.gitDir) === await (ownGitDir ??= ports.fs.realpath(writerLocation.gitDir))
-        || await readReference(checkout) === null) continue;
+      if (directories.gitDir === writerLocation.gitDir) continue;
+      const siblingGitDir = await ports.fs.realpath(directories.gitDir);
+      // A closing writer may have removed its Git directory before this round.
+      ownGitDir ??= ports.fs.realpath(writerLocation.gitDir).catch((error: unknown) => {
+        if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
+        throw error;
+      });
+      if (siblingGitDir === await ownGitDir || await readReference(checkout) === null) continue;
       const location = { ...directories, primary: directories.gitDir === directories.commonDir,
         stateDir: join(directories.gitDir, PROJECTION_STATE_FOLDER) };
       observed.push(await observeTarget(checkout, location));
