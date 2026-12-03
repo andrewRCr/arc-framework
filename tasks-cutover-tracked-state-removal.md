@@ -224,7 +224,7 @@ reaches and every reference to it.
 - _Goal:_ No option on `arc activate`, `arc publish`, `arc teardown`, `arc active in-flight`, or `arc errand check` is
   accepted and ignored, and no shipped text tells an agent to pass one.
 
-    - `[ ]` **3.6.a `arc activate --task`, `arc publish --last-completed`, and `arc teardown --force`**
+    - `[x]` **3.6.a `arc activate --task`, `arc publish --last-completed`, and `arc teardown --force`**
         - The three options, their schema fields, option types, mapping, and pass-throughs are gone, with the text naming
           them (the teardown refinements and `--branch` refusal, the handler doc comments, the two transition comments,
           both quick references, and `prepare-work-unit.md`); the dormant library parameters and `LAST_COMPLETED_REMEDY`
