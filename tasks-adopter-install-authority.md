@@ -28,12 +28,12 @@ through the shared evaluator.
   variants. One snapshot per `pm.mode` pins `02_define-project.template.md`, and `render.ts`'s complexity
   suppression, no longer needed, is pruned from the lint baseline.
 
-### `[ ]` **1.2 Claims-table schema in the schema kernel — D2**
+### `[x]` **1.2 Claims-table schema in the schema kernel — D2**
 
 - _Goal:_ A malformed claims table fails to parse with an error naming the offending claim, and every consumer receives
   one parsed, typed form.
 
-    - `[ ]` **1.2.a Claim and table schema**
+    - `[x]` **1.2.a Claim and table schema**
         - `InstallClaimsTableSchema` (`lib/template/claims-schema.ts`) is strict `{ prompts, claims }`: prompts keep
           `RecipePrompt`'s shape and `validateRecipe`'s rules (unique ids, `options` on `select` and `multiselect`),
           each refused at its prompt's index. A claim is `{ target, class, condition? }`, and each of its refusals is
@@ -41,7 +41,7 @@ through the shared evaluator.
           form carries a `Predicate` while the schema still projects for input and output. A target refuses empty,
           absolute, backslashed, `..` and `**` forms. `computed_tokens`, `include_files` and `conditions` are refused.
 
-    - `[ ]` **1.2.b Register the schema**
+    - `[x]` **1.2.b Register the schema**
         - `registerInstallClaimsSchemas` registers `install-claims` v1 as `strict-current` and is composed in
           `createProductionSchemaRegistry`; `PRODUCTION_SCHEMA_IDS` lists it.
 
