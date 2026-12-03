@@ -111,10 +111,13 @@ reader. The hold covers the functions, types, and constants reached, not every e
 task generation they lay in `lib/user-sync/notes-ref.ts` with `compaction-manifest.ts`, `merge.ts`, `projection.ts`,
 `orphan-classification.ts`, `retired-subdir.ts`, `materialized-baseline.ts`, `current-wu.ts`, `classifier.ts`, the local
 sync-state file in `sync-state.ts`, `commands/user/save-load.ts`, `commands/user/shared.ts` (`notesRef`),
-`commands/user/format.ts` (`buildSaveSummary`, `hasSaveWarnings`), and `lib/git/user-sync.ts`'s manifest code. Two
-members are held whole: `arc user save`, which the window's rehearsal runs through the built CLI, with its registration,
-input declaration, help, and handler; and `lib/user-sync/compaction.ts`, whose snapshot compactor the import suites
-call, and whose adoption writer goes with it in one piece.
+`commands/user/format.ts` (`buildSaveSummary`, `hasSaveWarnings`), `commands/user/open.ts` (`removeStaleUserWuSubdir`),
+`lib/git/user-sync.ts`'s manifest code, `lib/git/ancestry.ts` (`filterCommitsReachableFromHead`,
+`reduceCommitsToCausallyMaximal`), and, for the note writer and reader, `commands/user/types.ts` (`writeNote`,
+`readNote`) and `lib/io-context.ts` (`writeGitNote`, `readGitNote`). Two members are held whole: `arc user save`, which
+the window's rehearsal runs through the built CLI, with its registration, input declaration, help, and handler; and
+`lib/user-sync/compaction.ts`, whose snapshot compactor the import suites call, and whose adoption writer goes with it
+in one piece.
 
 Phase 5's sweeps leave the held code and both whole members intact, their branches and remedy text included. Task
 5.1.a's sweep removes what else in those modules it finds no caller for, such as `appendRemovalTombstones` in
@@ -182,7 +185,8 @@ its own before its commit. The terms, as regular expressions over file contents:
 - **Task 6.2:** `save-load`, `runUser(Save|Load)`, `handleUserSave`,
   `user-sync/(notes-ref|compaction-manifest|orphan-classification|retired-subdir)\b`,
   `user-sync/(materialized-baseline|current-wu|compaction)\b`, `projectManifest`, `resolveCurrentWuName`,
-  `\bnotesRef\b`, `isAllowedFile`, `MAX_FILE_SIZE`, `isSafeManifestPath`, `git/user-sync`, `removeStaleUserWuSubdir`,
+  `\bnotesRef\b`, `isAllowedFile`, `MAX_FILE_SIZE`, `isSafeManifestPath`, `git/user-sync`, `git/ancestry`,
+  `filterCommitsReachableFromHead`, `reduceCommitsToCausallyMaximal`, `removeStaleUserWuSubdir`,
   `(read|write)LocalSyncState`, `LOCAL_SYNC_STATE_FILENAME`, `PersistedLocalSyncStateSchema`, `local-sync-state`,
   `localSyncState`, `(read|write)(Git)?Note`, `UserSave(Verification)?Error`, `hashSyncManifest`,
   `serializeSplitUserManifest`, `"user",\s*"save"`, and `user save\b`.
