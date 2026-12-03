@@ -1,4 +1,5 @@
 /** Creation binds minted owners after committing records and preserves concurrent markers. */
+import { toForwardSlash } from "../../src/lib/fs.js";
 import { randomUUID } from "node:crypto";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -70,7 +71,7 @@ it.each([false, true])("creation preserves a changed marker and the committed re
   const current = await readWorktreeMarker(path);
   expect(current).toMatchObject({ kind: "present", marker: { createdFor: { kind: "work-unit", name: "created" } } });
   expect(current).not.toHaveProperty("marker.createdFor.uid");
-  expect((await f.exec("git", ["worktree", "list", "--porcelain"])).stdout).toContain(path);
+  expect((await f.exec("git", ["worktree", "list", "--porcelain"])).stdout).toContain(toForwardSlash(path));
   const before = lifecycleSuccess(await h.store.version());
   const recovered = await repairCli({ ...f, cwd: path }, ["materialize", "created", "--here"], { store: h.store });
   expect(recovered.exitCode ?? 0, recovered.stdout + recovered.stderr).toBe(0);

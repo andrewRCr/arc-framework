@@ -28,7 +28,13 @@ function worktreeSurfaces(input: AgendaCompileInput, sync: AgendaSyncState): Ren
   const state = worktreeStateSurface(slot.value, sync.unsynced.has("worktree:pull"));
   if (state !== null) steps.push(state);
   const husk = input.envelope.currentHusk;
-  if (slot.value.branch === null && !(husk?.ok && husk.value !== null)) steps.push(render("detached-head", "**Detached HEAD:** check out a branch before push/sync."));
+  const locus = input.envelope.derivedLocusState;
+  const entering = locus.ok ? locus.value.entering : null;
+  const planning = entering?.kind === "selected" && entering.row.kind === "work-unit"
+    && entering.row.context?.sessionType === "planning";
+  if (slot.value.branch === null && !planning && !(husk?.ok && husk.value !== null)) {
+    steps.push(render("detached-head", "**Detached HEAD:** check out a branch before push/sync."));
+  }
   return steps;
 }
 
