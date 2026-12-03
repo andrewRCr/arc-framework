@@ -2,3 +2,123 @@
 
 ## Queue
 
+### **Fold a work unit's inbound entries at each planning stage's start and before it finalizes, not first at activation**
+- _Inbox:_ `personal`
+- _Rank:_ `a0`
+- _Id:_ `7b6f03ba`
+
+### **Make `arc errand queue set` refuse a stale write instead of dropping another session's append**
+- _Inbox:_ `personal`
+- _Rank:_ `a1`
+- _Id:_ `27c114bc`
+
+### **Say in prepare-work-unit what to do with the spec review copy a convergence attestation exports**
+- _Inbox:_ `personal`
+- _Rank:_ `a2`
+- _Id:_ `aa1dd90d`
+
+### **Refuse a prepared archive when its typed former slug changes holders before admission**
+- _Inbox:_ `personal`
+- _Rank:_ `a3`
+- _Id:_ `88b4e48d`
+
+### **Make archive's retry after a publication failure select the archived generation, not the slug**
+- _Inbox:_ `personal`
+- _Rank:_ `a4`
+- _Id:_ `252d29ff`
+
+### **Let a UID-directed verb select one owner when a cohort and a work unit share a UID**
+- _Inbox:_ `personal`
+- _Rank:_ `a5`
+- _Id:_ `8ab08864`
+
+### **Refuse at write admission a work-item create or rename over conflicted completed history or a completed cohort's name**
+- _Inbox:_ `personal`
+- _Rank:_ `a6`
+- _Id:_ `53043086`
+
+### **Bind an Errand open's description plan to the generation it observed**
+- _Inbox:_ `personal`
+- _Rank:_ `a7`
+- _Id:_ `14ea0441`
+
+### **Let the recovery audit accept a task-cursor advance that its committed progress explains**
+- _Inbox:_ `personal`
+- _Rank:_ `a8`
+- _Id:_ `600914fa`
+
+### **Widen `600914fa`'s explained-progression arm to every close since the seed**
+- _Inbox:_ `personal`
+- _Rank:_ `a9`
+- _Id:_ `177ed4f4`
+
+### **Revalidate a rename move's settlement against its stamped branch and HEAD**
+- _Inbox:_ `personal`
+- _Rank:_ `aA`
+- _Id:_ `345ecbea`
+
+### **Settle a stamped rename move at its destination without deriving the move again**
+- _Inbox:_ `personal`
+- _Rank:_ `aB`
+- _Id:_ `fbf4bdf4`
+
+### **Offer the exact retry for a husk whose projection release did not finish**
+- _Inbox:_ `personal`
+- _Rank:_ `aC`
+- _Id:_ `a2387e0e`
+
+### **Show a manual husk's moved HEAD before offering its removal**
+- _Inbox:_ `personal`
+- _Rank:_ `aD`
+- _Id:_ `2f79d90a`
+
+### **Read only the resuming owner's personal history in resume's freshness check**
+- _Inbox:_ `personal`
+- _Rank:_ `aE`
+- _Id:_ `cdbc495c`
+
+### **Match an archived selector diagnostic only within the requested owner's archive folder**
+- _Inbox:_ `personal`
+- _Rank:_ `aF`
+- _Id:_ `afc28597`
+
+### **Give a refused review root-selection read the selector-restore remedy only when its own content caused the refusal**
+- _Inbox:_ `personal`
+- _Rank:_ `aG`
+- _Id:_ `082a6d4e`
+
+### **Scope a stored path's owner-mismatch diagnostic to listings of its kind**
+- _Inbox:_ `personal`
+- _Rank:_ `aH`
+- _Id:_ `2ef94a77`
+
+### **Recover the exact selector in aggregate review reads for archived and nested selector paths**
+- _Inbox:_ `personal`
+- _Rank:_ `aI`
+- _Id:_ `dce8b4db`
+
+### **Remove a laid work item's folder when the projection retires its last file**
+- _Inbox:_ `personal`
+- _Rank:_ `aJ`
+- _Id:_ `ac713620`
+
+### **Find why a checkout holding a withheld file costs about 1.1 s on every fan-out visit**
+- _Inbox:_ `personal`
+- _Rank:_ `aK`
+- _Id:_ `c4d866c7`
+
+### **Attribute real checkouts' slow fan-outs and repeated multi-second command starts**
+- _Inbox:_ `personal`
+- _Rank:_ `aL`
+- _Id:_ `199f0f58`
+
+### **Split `active/in-flight/` by kind and leave paused items out of the default view**
+- _Inbox:_ `personal`
+- _Rank:_ `aM`
+- _Id:_ `decaa049`
+
+### **Count one material finding per cause the triage names in a review round's trend**
+- _Inbox:_ `personal`
+- _Rank:_ `aN`
+- _Id:_ `a7c8e31a`
+
