@@ -364,13 +364,15 @@ names the inboxes' new files (§ 10), so an owner can place an inbox edit.
 **Checkouts on different builds.** Fan-out refreshes a sibling checkout only when that checkout's index reads as an
 index (`refreshTarget` in `lib/store/projection/fan-out.ts`), so no build lays its names in a checkout whose index is in
 the other format: neither this change's build before the merge, nor an older build after it. A removal or release check
-against such a checkout refuses as unobservable, naming the command that rebuilds it there
-(`unusableProjectionIndexDetail` in `removal-check.ts`, through `checkWorktreeRemoval` in
-`lib/git/worktree-removal.ts`). An older build run in an updated checkout reads format 4 as another format and rebuilds
-under its own names on the same terms, which is why the landing notice says to save before running one. One split
-remains: identity-global paths (`resolvePersonalPaths` in `lib/personal-paths.ts`) point at the primary checkout's
-personal files, so a checkout on an older build names `USER-INBOX.md` there after the primary has moved to
-`INBOX.USER.md`. The inbox's content is in the store either way.
+against such a checkout refuses as unobservable rather than proceeding (`unusableProjectionIndexDetail` in
+`removal-check.ts`, through `checkWorktreeRemoval` in `lib/git/worktree-removal.ts`), and session start's worktree
+sweeps leave it in place. The refusal's remedy, running `arc sync` from that checkout, rebuilds it only once that
+checkout runs the remover's build, so the refusal holds until the checkout is updated and has run a command. An older
+build run in an updated checkout reads format 4 as another format and rebuilds under its own names on the same terms,
+which is why the landing notice says to save before running one. One split remains: identity-global paths
+(`resolvePersonalPaths` in `lib/personal-paths.ts`) point at the primary checkout's personal files, so a checkout on an
+older build names `USER-INBOX.md` there after the primary has moved to `INBOX.USER.md`. The inbox's content is in the
+store either way.
 
 ### 7. Records outside the source
 
@@ -667,7 +669,9 @@ Another identity's personal records are never fetched here, so the landing notic
 The landing notice carries the inventory to the records' owners, with that request to other identities and the inboxes'
 new file names, which a withheld file's remedy relies on (§ 6). It tells each checkout's owner to save and settle before
 updating; that the first command on the new build rebuilds the checkout once; and then to check each old inbox file
-`arc status` lists as withheld, copy any edit into the inbox's new file, save, and delete the old file.
+`arc status` lists as withheld, copy any edit into the inbox's new file, save, and delete the old file. It also says
+that removing or closing a checkout from one on the other build refuses until that checkout is updated and has run a
+command.
 
 ### 11. ADR dispositions and deliverables
 
@@ -786,16 +790,17 @@ The decision returns to the Owner if this spec reaches about 1,500 lines of its 
 ### Testing
 
 Each segment changes the tests that pin its surface and keeps the suite green at its close. The full suite passing
-with behavior unchanged is part of the success signal. The regeneration gets its own tests:
+with behavior unchanged is part of the success signal. Existing tests read the index format from
+`PROJECTION_INDEX_FORMAT` and keep passing at format 4: an older-format index is rebuilt on the next command
+(`index-loading.test.ts`), fan-out skips a sibling whose index is of an older format (`fan-out-refusals.test.ts`), and a
+removal check against a checkout whose index is unusable refuses as unobservable (`removal-check.test.ts`).
+`index-schema.test.ts` adds format 3 to the older formats it refuses to parse. The regeneration's inbox behavior gets
+its own tests:
 
-- an index of the previous format is rebuilt from no index on the first projecting command, and one of the current
-  format is not;
-- for each inbox, that rebuild lays an existing record at its new path, holds the old file, edited or not, as ownerless
-  and withheld, and never removes it, and an absent project inbox stays absent;
+- for each inbox, the rebuild from a format-3 index lays an existing record at its new path, holds the old file,
+  edited or not, as ownerless and withheld, and never removes it, and an absent project inbox stays absent;
 - `arc status` lists a withheld old inbox file under `files` with its remedy, and the remedy tells the reader to reapply
   a record's edit in that record's file, without promising that the withheld path is projected again;
-- fan-out does not refresh a sibling checkout whose index is of the other format, and a removal check against that
-  checkout refuses as unobservable with the remedy that rebuilds it there;
 - each Markdown exclusion § 3 lists excludes both `USER-INBOX.md` and `INBOX.USER.md`.
 
 A further test covers the CLI group: a paused unit's session envelope still swaps the renamed reconcile command for
@@ -808,7 +813,9 @@ project's phase-close portability runs.
 
 There is no stored-data migration. Rollout:
 
-- **Before the merge:** the branch changes tracked files, and this unit's own task list (§ 7).
+- **Before the merge:** the branch changes tracked files, and this unit's own task list (§ 7). The checkout building the
+  change rebuilds once under the new names, and fan-out keeps it and the other checkouts apart until they share a build
+  (§ 6).
 - **At landing, after the merge:**
     - the landing step writes the two inbox lines and produces the landing inventory, which the landing notice carries
       to the records' owners (§ 10);
@@ -828,7 +835,7 @@ People see new words, a renamed CLI group and renamed files. Their behavior does
 
 - `arc wu reconcile` is gone, with no alias;
 - `arc design-unit reconcile` replaces it with identical options and behavior; its messages read in the new terms;
-- people and scripts that open `USER-INBOX.md` or `ATOMIC-INBOX.md` by path must use the new names after updating.
+- people and scripts that open `USER-INBOX.md` or `ATOMIC-INBOX.md` by path must use the new names after updating;
 - each checkout rebuilds its laid files once, on its first command after updating, and holds its old inbox files for
   its owner to check and delete (§ 6).
 
