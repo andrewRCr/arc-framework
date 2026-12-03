@@ -129,8 +129,8 @@ origin WU retires into the cohort, its draft content and buffer distributing per
   shrinks as this WU makes session fields (e.g. the SESSION-NOTES `Session Type:` override) CLI-readable record
   fields the compiler consumes — a real dependency edge; its generated-from-types envelope-schema pilot applies
   ADR-022's managed-records philosophy to documentation and coordinates with this WU's schema-home question.
-- Forward-compat self-check against `strategy-storage-evolution`: the record layer stays storage-agnostic so
-  records lift to the backend tier without reshaping.
+- ADR-035 Decision items 1 and 5 ground the storage-agnostic record layer: records lift to the backend tier
+  without reshaping.
 
 ## Open Questions
 
