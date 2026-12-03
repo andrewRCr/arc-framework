@@ -12,6 +12,7 @@ import { registerSessionEnvelopeSchemas } from "./lib/session-envelope/registry.
 import { registerReviewDomainSchemas } from "./scripts/review-gate/core/register-review-schemas.js";
 import { registerHandoffWriteSchemas } from "./lib/handoff/write-schema.js";
 import { registerReviewRootRepairSchemas } from "./lib/store/review-root-repair-schema.js";
+import { registerInstallClaimsSchemas } from "./lib/template/claims-schema.js";
 
 /**
  * Compose every schema family served by the production CLI.
@@ -22,5 +23,7 @@ export function createProductionSchemaRegistry(): KernelRegistry {
   const registry = registerCheckDeclarationSchemas(registerSchemaCommandSchemas(registerCutMapSchemas(registerDecomposeSchemas(registerSessionEnvelopeSchemas(registerDeliveryAuthoringSchemas(
     registerDeliveryDomainSchemas(registerReviewDomainSchemas(createKernelRegistry())),
   ))))));
-  return registerReviewRootRepairSchemas(registerInboxSchemas(registerHandoffWriteSchemas(registry)));
+  return registerInstallClaimsSchemas(
+    registerReviewRootRepairSchemas(registerInboxSchemas(registerHandoffWriteSchemas(registry))),
+  );
 }
