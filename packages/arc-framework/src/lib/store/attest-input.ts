@@ -8,10 +8,10 @@ import { validateManagedPath, type ManagedPath } from "../kernel/index.js";
 import type { Store } from "./contract.js";
 import type { StoreRecord } from "./read.js";
 import type { Remedy, StoreRefusal } from "./refusal.js";
-import { readWorkUnit, readLifecycleMetaFields, workUnitMetaPath } from "./lifecycle-write.js";
+import { readWorkUnitTaskList, readWorkUnit, readLifecycleMetaFields, workUnitMetaPath } from "./lifecycle-write.js";
 import { checkAdvancingPause } from "./lifecycle-pause.js";
 import { lifecycleRecordPath } from "./lifecycle-record-path.js";
-import { recordReferences, type OwnerIdentity } from "./identity.js";
+import { type OwnerIdentity } from "./identity.js";
 import { describeRecordConflicts, recordConflictRefusal } from "./conflict-diagnostics.js";
 import { resolveLastCompletedTask, resolveTaskListCursor } from "../task-list/cursor.js";
 import { attestArgv, attestNewRootArgv, spineRemedy } from "../../scripts/integration/spine-refusal.js";
@@ -72,7 +72,7 @@ async function readTasks(ports: AttestInputPorts, basis: Metadata, name: string,
     const pause = await checkAdvancingPause(ports.store, name, basis.primary);
     if (pause.status === "rejected") return { status: "rejected", reason: pause.reason,
       remedy: pause.remedy ?? pause.refusal?.remedy ?? { text: "Repair the pause fields, then retry." } };
-    const task = await ports.store.read({ reference: recordReferences["work-item/task-list"](basis.primary.reference.owner) });
+    const task = await readWorkUnitTaskList(ports.store, basis.primary.reference.owner);
     if (task.status === "refused") return { status: "rejected", reason: task.refusal.condition,
       remedy: task.refusal.remedy, refusal: task.refusal };
     if (task.result.conflicts.length > 0) {

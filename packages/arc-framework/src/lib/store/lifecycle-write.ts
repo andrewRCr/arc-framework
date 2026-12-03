@@ -18,6 +18,18 @@ import { workItemArtifactPath, flatWorkItemArtifactPath } from "./lifecycle-stor
  */
 export function usesOffBranchState(store?: Store): boolean { return store?.capabilities.stateOffBranch === true; }
 
+/** Read the selected work unit's task list and explain how to recover an absent record. */
+export async function readWorkUnitTaskList(store: Pick<Store, "read">, owner: OwnerIdentity): Promise<StoreResult<StoreRecord>> {
+  const reference = recordReferences["work-item/task-list"](owner);
+  const read = await store.read({ reference });
+  if (read.status !== "refused" || read.refusal.code !== "not-found") return read;
+  return { status: "refused", refusal: {
+    ...read.refusal, reference,
+    condition: `The task-list record for work unit \`${owner.name}\` is missing.`,
+    remedy: { text: `Restore or recreate the task list for \`${owner.name}\`, then retry.` },
+  } };
+}
+
 /** Read a selected work-unit generation, or resolve its logical slug when no owner is supplied.
  * @param store - Operational store.
  * @param slug - Current or former work-unit slug.
