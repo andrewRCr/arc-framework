@@ -67,7 +67,8 @@ describe("routing workflow contract", () => {
     expect(renderedTasks).toBe(tasks);
     expect(section(tasks, "arc:", "---")).toContain("- route-discovered-work");
     expect(section(spec, "## Resolve depth & Class", "## Conduct discovery")).toContain("### Inbound entry check");
-    expect(section(tasks, "## Inbound entry check", "## Resolve depth & Class")).toBeTruthy();
+    expect(tasks.indexOf("## Inbound entry check"), "the entry check runs before the depth read")
+      .toBeLessThan(tasks.indexOf("## Resolve depth & Class"));
     for (const [workflow, finalize, finalizeEnd] of [
       [spec, "## Finalize", "Run [planning-review's"],
       [tasks, "## Finalize the task list", "**Verify the file"],
