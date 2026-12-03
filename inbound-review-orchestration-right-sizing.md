@@ -274,7 +274,7 @@
   evidence named by the current Candidate or Errand.
 - _Fold-in:_ decide which review records remain live through settlement and replay, when terminal paths collect
   them, and how development-only schema changes reset the repository-common state without compatibility readers.
-  Keep the records storage-agnostic per `strategy-storage-evolution.md`; do not widen the managed-document WU into
+  Keep the records storage-agnostic per ADR-035 Decision items 1 and 5. Do not widen the managed-document WU into
   a second review-orchestration owner.
 
 ### `[ ]` **Give review-lane doctrine a strategy home**
