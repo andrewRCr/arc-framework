@@ -42,18 +42,9 @@ notes.
   alone, so deleting the notes sync-state module strands neither, and a clone with no shared ID mints one under the
   common Git directory without adopting a legacy one.
 
-    - Build `test-first` (one behavior at a time):
-        - The store's default ports (`createDefaultRefStorePorts`' `actor`, `lib/store/default-ports.ts`) return
-          `<identity>@<id>` from an existing `<commonDir>/arc/user/<identity>/.internal/.machine-id`.
-        - With no shared ID, they mint and persist one there, ignoring a checkout-local legacy `.machine-id` and a
-          `.sync-state.json` `machineId`.
-        - The projection's engine ports (`createProjectionEnginePorts`' `actor`, `lib/store/projection/engine-ports.ts`)
-          do both the same way.
-        - `integration/store-ref-legacy-actor.test.ts`, which asserts the adoption today, asserts instead that a legacy
-          `.machine-id` or `.sync-state.json` ID is ignored and a new ID minted.
-    - Both callers already hold the common Git directory; each calls `getOrCreateMachineId` (`lib/store/machine-id.ts`)
-      with it, the identity, its file access, and its exclusive create, and stops importing
-      `getOrCreateMachineIdAtCommonDir` (`lib/user-sync/sync-state.ts`). The wrappers themselves go in Task 4.3.
+- _Outcome:_ Both actors call `getOrCreateMachineId` (`lib/store/machine-id.ts`) with the located common Git directory
+  and no candidate. `integration/store-ref-legacy-actor.test.ts` pins, in both layouts, each actor reading an existing
+  shared ID and minting a fresh one despite a legacy `.machine-id` or `.sync-state.json` ID.
 
 ### `[ ]` **1.3 `arc rename`'s in-repo workspace move, relocated without its notes save — D1**
 
