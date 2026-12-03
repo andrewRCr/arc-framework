@@ -16,6 +16,7 @@ import { getArcTemplatePath, getInternalTemplatePath, loadRecipe } from "../help
 import { inRepoStore } from "../helpers/store/in-repo-ports.js";
 import { createReviewHarness } from "../helpers/store/review-harness.js";
 import { plantRef } from "../helpers/store/ref-plant.js";
+import { dispatchRegisteredCli } from "../helpers/registered-cli.js";
 import { commitAll, removeGitBackedDir } from "../helpers/temp-repo.js";
 
 const exec = promisify(execFile);
@@ -332,6 +333,33 @@ it("keeps one project ID when an init refused after designation runs again", asy
   await init(r);
   expect((await readProjectIdentityBinding(r.store)).id).toBe(minted);
 }, 90_000);
+
+it("names join when a clone lacks the published project identity, then reads it after joining", async () => {
+  const remote = await bareRemote();
+  const publisher = await repository(remote);
+  await init(publisher);
+  const { id } = await readProjectIdentityBinding(publisher.store);
+  expect(await publisher.store.push()).toMatchObject({ status: "ok" });
+
+  const clone = await unpublishedClone(publisher);
+  await git(clone.cwd, "remote", "set-url", "origin", remote);
+  await git(clone.cwd, "config", "remote.origin.arc-state", "push");
+  await expect(readProjectIdentityBinding(clone.store)).rejects.toMatchObject({
+    failure: { reason: "Project identity record is missing.", remedy: { text: expect.stringContaining("arc join") } },
+  });
+
+  const cwd = process.cwd(), exitCode = process.exitCode;
+  try {
+    process.chdir(clone.cwd);
+    process.exitCode = undefined;
+    await dispatchRegisteredCli(["--no-input", "join", "--contributor", "--tools", "", "--identity", "other-user"]);
+    expect(process.exitCode).toBeUndefined();
+  } finally {
+    process.chdir(cwd);
+    process.exitCode = exitCode;
+  }
+  expect((await readProjectIdentityBinding(clone.store)).id).toBe(id);
+}, 60_000);
 
 it("joins without minting a project ID", async () => {
   const initialized = await repository(null);
