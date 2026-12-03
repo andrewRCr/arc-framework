@@ -408,9 +408,10 @@ added field changes none of them.
   that path (`matchesIndexedProjectionAddress` in `admission-address.ts`). The held file's entry stays pending, and
   later commands retry it (`removeObsoleteProjectionPaths` in `refresh-removals.ts`; `refresh-plan.ts` keeps pending
   entries). The new layout is still acknowledged once its arrivals are installed: `reprojectProjectionRoot` does not
-  let a held file it did not move hold the setting. An old file an older build withheld is held the same way, since
-  the removal guard never sends or replaces a withheld file (`guardReplacement`), and it reports the retired-path mark
-  (below).
+  let a held file it did not move hold the setting. A record file an older build withheld at an old path is held the
+  same way, since the removal guard never sends or replaces a withheld file (`guardReplacement`), and it reports the
+  retired-path mark (below). An ownerless file an older build withheld there keeps its recorded mark and remedy, and
+  stays until someone deletes it (`recordUnknownFiles` in `materialization.ts`).
 - **Anything else already at a new path**, whether a file, a link, a directory or an index entry another build left,
   keeps the projection's existing handling for an occupied laid path, which this change does not alter.
 - **An arrival an existing projection guard defers**, such as one under a projected root Git does not ignore
@@ -1005,8 +1006,8 @@ None. No trust boundary, permission or data flow changes.
    paths and no existing projection guard deferring the arrival lays the current identity's existing personal inbox
    record as `INBOX.USER.md` and an existing project inbox record as `INBOX.PROJECT.md`, and retires each old file whose
    old path holds a regular file, unless it is held. An absent project inbox stays absent. An old file with unsaved
-   edits, or one an older build withheld, is held, never overwritten or removed, and its refusal names the recovery;
-   once that is followed, a later command retires it.
+   edits, or a record file an older build withheld, is held, never overwritten or removed, and its refusal names the
+   recovery; once that is followed, a later command retires it.
 4. An index whose `layoutVersion` differs from the build's is never rebuilt from no index on that account.
 5. `strategy-file-classification.md` states the `{TYPE}.{QUALIFIER}` rule with its no-qualifier cases and explorer
    sort. The new ADR, the ADR-021 amendment and the ADR-022 correction and amendment are present.
