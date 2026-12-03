@@ -59,9 +59,9 @@
         { "id": "arc-root-literal", "form": "literal", "value": ".arc/", "caseSensitive": true },
         { "id": "arc-root-join-component", "form": "regex", "value": "(?<=(?<![.$A-Za-z0-9_])(?:(?:path|posix|win32)\\.)?(?:join|resolve)\\s*\\([^\\n)]{0,240})(?:\"\\.arc\"|'\\.arc'|`\\.arc`)", "flags": "u" }
       ],
-      "citations": [{ "path": "strategy-storage-evolution.md", "anchor": "Forward-Compat Principles § 1", "workUnit": "arc-backend" }],
+      "citations": [{ "path": "f28ffd2fc5:.arc/reference/strategies/project/strategy-storage-evolution.md", "anchor": "Forward-Compat Principles § 1", "workUnit": "arc-backend" }],
       "idioms": ["path-literal", "git-tracked-path", "filename-prefix"],
-      "volatility": {"rating":"high","evidence":{"workUnit":"arc-backend","source":"strategy-storage-evolution.md#Forward-Compat Principles § 1; roster=planned; snapshot=2026-07-18"}}
+      "volatility": {"rating":"high","evidence":{"workUnit":"arc-backend","source":"strategy-storage-evolution.md#Forward-Compat Principles § 1 at f28ffd2fc5; roster=planned; snapshot=2026-07-18"}}
     },
     {
       "id": "active-placement",
@@ -315,9 +315,9 @@
       "id": "tracked-planning-git-operations",
       "key": { "kind": "idiom", "value": "git operations over tracked planning paths" },
       "patterns": [{ "id": "git-planning-regex", "form": "regex", "value": "git (?:add|diff|log|mv|rm|show)[^\\n]*(?:\\.arc/|active/|backlog/|completed/)", "flags": "u" }],
-      "citations": [{ "path": "strategy-storage-evolution.md", "anchor": "Forward-Compat Principles § 1", "workUnit": "cli-substrate-adoption" }],
+      "citations": [{ "path": "f28ffd2fc5:.arc/reference/strategies/project/strategy-storage-evolution.md", "anchor": "Forward-Compat Principles § 1", "workUnit": "cli-substrate-adoption" }],
       "idioms": ["git-tracked-path"],
-      "volatility": {"rating":"high","evidence":{"workUnit":"cli-substrate-adoption","source":"strategy-storage-evolution.md#Forward-Compat Principles § 1; roster=planned; snapshot=2026-07-18"}}
+      "volatility": {"rating":"high","evidence":{"workUnit":"cli-substrate-adoption","source":"strategy-storage-evolution.md#Forward-Compat Principles § 1 at f28ffd2fc5; roster=planned; snapshot=2026-07-18"}}
     }
   ],
   "catchAllVectors": [

@@ -29,7 +29,6 @@ documentation.
 - [ROADMAP](#roadmap)
 - [Discovered Work During a WU](#discovered-work-during-a-wu)
 - [Branch Protection Modes](#branch-protection-modes)
-- [Auto-Merge Lane](#auto-merge-lane)
 - [Errand Work Class](#errand-work-class)
 - [Directory Structure](#directory-structure)
 - [Team Coordination](#team-coordination) _(→ dedicated strategy)_
@@ -39,10 +38,9 @@ documentation.
 
 ## Work Categories
 
-Work units are identified by their branch type prefix (`feat`, `fix`, `chore`, etc.) from the
-[`branch-format`][branch-format-method] method's type set. See [§ Branching](#branching) for
-the branch model and [`branch-format`][branch-format-method] for the type set and override
-mechanism.
+ARC identifies a work unit by its stored UID. Its project-wide slug is the name people use in commands and dependency
+edges. The branch type prefix (`feat`, `fix`, `chore`, etc.) classifies the work branch established at activation.
+See [State Storage][state-storage] for the record and checkout model and [§ Branching](#branching) for branch types.
 
 ---
 
@@ -61,22 +59,22 @@ For routing deferred or discovered work — inline fix vs. atomic task vs. new w
 
 ## Work Character
 
-Orthogonal to a work unit's _category_ (its branch-type prefix, above) is its _character_ — whether the work is
-**atomic** or **multi-step**. Character is a routing axis in its own right, and it is _scale-invariant_: the same
-distinction sorts inbox items, individual tasks, and whole work units.
+A work unit's _character_ describes whether the work is **atomic** or **multi-step**. It applies from initial planning
+through delivery, independent of the branch type chosen at activation. The same distinction sorts inbox items,
+individual tasks, and whole work units.
 
 - **atomic** — one **indivisible** self-evident concern, bounded to a single session: no internal stage that needs
   _durable_ decomposition. _Typically_ one review increment and a single commit — but both are incidental, not the
   character. Commit-count is incidental (one concern may land in several commits under the normal atomicity policy
   and stay atomic); review-pass-count is too — a _determinate_ concern may be staged into a bounded few **in-session**
-  review passes (the _extended errand_) for reviewer ergonomics and stay atomic, since the concern is still one
-  indivisible whole tracked by nothing more durable than its own diff. At the **task scale**, atomic work surfacing
-  mid-WU folds into the current commit or routes out (inline, Errand, or capture); at the **item scale**, deferred
-  atomic work is a capture.
+  review passes (the _extended errand_) for reviewer ergonomics and stay atomic. A full-protection Errand keeps its
+  description and operational state while the concern remains indivisible. At the **task scale**, atomic work surfacing
+  mid-WU folds into the current commit or routes out (inline, Errand, or capture). At the **item scale**, deferred atomic
+  work is a capture.
 - **multi-step** — distinct stages needing **durable** decomposition: a task list, tracked across sessions and
   validated against a spec. It needs decomposition before execution and (when for-later) matures through the
   planning pipeline rather than executing as-is. The line from atomic is not pass-count but **durability** — needing
-  a tracked plan that outlives the session, not merely more than one review pass.
+  a plan that outlives the session, not merely more than one review pass.
 
 **Character is not the wrapper floor** — [classify-work-unit][classify-work-unit] boundary test 1 decides
 Errand versus Work Unit by its record test. An Errand is always atomic: one indivisible concern, bounded to a
@@ -164,12 +162,11 @@ promote a WU to `heavy`; the last promotes `heavy → novel` on the derivation a
 
 ### Worked examples
 
-**The wrapper floor, split on the scale axis.** Both of these are one concern that can land across _several
-commits_ — the re-based gate's admission is that commit-count alone no longer forces a WU:
+**The wrapper floor, split on the scale axis.** Each example is one concern that can land across _several commits_.
+The record test determines its work class.
 
-- **Self-evident sweep → Errand.** A doc-grooming pass or a `ROADMAP` re-render cascade: many files or commits, but
-  nothing to author and no substantial grounding a correct plan must navigate. Below floor on both axes — one
-  concern reviewed once, an Errand.
+- **Self-evident sweep → Errand.** A mechanical terminology sweep can touch many files or span several commits.
+  With no design to author and no substantial grounding pass to plan, the sweep stays below the floor on both axes.
 - **Widely-used-symbol rename → `heavy` WU.** A rename whose correct plan must verify call-sites across a broad
   surface clears record question 1: its correct plan cannot name the call sites until the surface is mapped,
   so it is a WU even though the design is determinate.
@@ -221,11 +218,9 @@ signal, not a retrospective effort tally.
 
 ### Readiness rule
 
-A startable work unit carries a _resolved_ `Class`. `[TBD]` is legal only in `backlog/provisional/`; entry into
-`backlog/planned/` — the [readiness-ladder](#readiness-ladder) rung the start decision reads — is the **forcing
-point**, because the weight signal must exist _before_ a WU becomes a start candidate, not at activation (too late:
-the start decision precedes it). The [promote-work-unit][promote-work-unit] workflow performs that rung and forces
-the estimate via the [classify-work-unit][classify-work-unit] method.
+For backlog work, entry into `planned` is the [readiness ladder](#readiness-ladder)'s forcing point for a resolved
+`Class`. The weight signal must exist before the start decision. The [promote-work-unit][promote-work-unit] workflow
+uses the [classify-work-unit][classify-work-unit] method to make the estimate.
 
 ### Planning depth and spec forms
 
@@ -282,9 +277,9 @@ only ever a PRD-idiom traceability convenience:
 ## Cohorts
 
 A **cohort** is a deliberate grouping of sibling work units — the structure a concern takes when it outgrows a
-single WU. Rather than one WU sliced into stacked PRs, the concern becomes a cohort of self-contained,
-single-owner WUs, each with its own `meta-* / spec-* / tasks-*` and one branch — how many PRs a work unit emits
-is a separate axis. The work unit remains the **leaf deliverable**; the cohort is the grouping above it.
+single WU. The concern becomes a cohort of self-contained, single-owner WUs. Each member has its own stored meta and applicable
+design and task records. Activation establishes the member's work branch. The work unit remains the **leaf deliverable**,
+and the cohort is the grouping above it. How many PRs a work unit emits is a separate axis.
 
 This taxonomy complements the [Class Model](#class-model): `Class` is the _weight_ of one WU; a cohort is the
 _shape_ a concern takes when it spans more than one. The planning-time judgment of whether a concern is one WU or
@@ -298,23 +293,23 @@ separate category. Every cohort **carries a `cohort-{name}.md`**, with no except
 _organizes_ carries a Purpose-only doc; one that actively _coordinates_ carries a fuller body. The difference is
 how much the doc says, not what kind of thing the grouping is.
 
-"Theme" survives only as informal prose for a top-level, mostly-organizing cohort — never a distinct schema kind
-and never a doc-less exception. A top-level cohort and an informal "theme" are syntactically identical (both a
-single-segment `Cohort` value); treating them as one kind with a Purpose-floor doc removes the ambiguity.
+"Theme" is informal prose for a top-level, mostly-organizing cohort. Both use a single-segment `Cohort` value and
+carry a document with the same required Purpose.
 
 ### The `cohort-{name}.md` record
 
-Every cohort's doc (§ One grouping kind) is a constitutive structured record, not free-form notes — its presence
-is what marks a directory as a deliberate grouping rather than an incidental parent. The record's anatomy, from
-the required floor upward:
+Every cohort has a structured document in the store. The projected `cohort-{name}.md` gives that record a checkout
+file. The record's anatomy starts with the required fields below.
 
 - **H1 + uniform preamble**, scaffolded from `template-cohort.md`.
+- **`Parent`, in a subcohort only** — the parent cohort's name. It records the nesting, and every open member's
+  `Cohort` path must agree with it (§ The nesting cap — one level).
 - **Required Purpose floor** — the one-paragraph expansion of the slug (§ One grouping kind): the minimum that
   makes the file non-vacuous, and the grouping's reality check. It may sharpen into a thesis as the grouping
   tightens.
-- **Optional coordination content, accreting above the floor** — shared contracts (cross-member design no single
-  WU owns), closeout criteria, a parent-cohort pointer (derivable from the `Cohort` path). There is no
-  `Coordinated` flag: coordination is the continuum of how much the doc says, not a mode it switches into.
+- **Optional coordination content, accreting above the floor** — shared contracts (cross-member design no single WU
+  owns) and closeout criteria. There is no `Coordinated` flag: coordination is the continuum of how much the doc says,
+  not a mode it switches into.
 - **Per-member sections keyed by slug** — a _partitioned coordination surface_, not a membership roster. Each
   member edits only its own section, so parallel writers line-merge cleanly.
 
@@ -353,15 +348,12 @@ the same WU genuinely belongs to two closeout definitions, the work is miscut: s
 groupings. Use `### Cross-cohort` for named coordination across boundaries, not shared residence.
 
 **Relocatability and reference hygiene.** `cohort-{name}.md` is a movable `.arc/` artifact, exactly like a WU's
-`meta-* / draft-* / spec-* / tasks-*`: it relocates with its directory — `backlog/planned/<cohort>[/<subcohort>]/`
-→ `completed/<dated>/<NN>a_cohort-<name>/` when the cohort's last member ships — as a pure `git mv` with no
-content edit. The archived doc's `Parent` field preserves nesting context; the archive directory uses the
-cohort doc's own slug, not the full parent path. It therefore adopts the movable-artifact relocatability and
-reference-hygiene invariant wholesale: inbound references to it are backticked-filename-only
-(no paths, no Markdown links), and it carries no outbound relative-path links. Both hold
-_by construction_ — a cohort doc names sibling drafts and specs by filename, and the parent-cohort pointer is
-derivable from the `Cohort` path — so the position-independence the pure-`git mv` relocation depends on needs no
-special handling.
+`meta-* / draft-* / spec-* / tasks-*`. Its projection follows the cohort's placement, from the planned backlog to the
+closeout beside the final member in the archive. The archived doc's `Parent` field preserves nesting context, and the
+archive directory uses the cohort doc's own slug. It adopts the movable-artifact relocatability and reference-hygiene
+invariant wholesale: inbound references to it are backticked-filename-only (no paths, no Markdown links), and it carries
+no outbound relative-path links. Both hold _by construction_ — a cohort doc names sibling drafts and specs by filename,
+and a subcohort's `Parent` names its parent cohort by name, never by path.
 
 ### The nesting cap — one level
 
@@ -370,11 +362,13 @@ structural anti-sprawl bound, **not** a limit on coordination — both levels ma
 the WU is optional. The required one-paragraph Purpose doubles as a reality check: if you can't expand the slug
 into a sentence distinguishing this cohort from "a pile of loosely-related WUs," it shouldn't exist.
 
-Nesting lives in the **path-valued `Cohort` field** (e.g. `core-platform/auth`), not a distinct artifact type:
-one `cohort-{name}.md` shape at every level, an inner cohort differing from a top-level one only by path depth
-and by how much its doc says. "Sub-cohort" is prose framing, never a `subcohort-*` prefix. **The on-disk
-directory mirrors the path** — `backlog/planned/<cohort>/<subcohort>/<wu>/` — and membership derives from each
-WU's `Cohort` field, never a maintained roster.
+Nesting is recorded in two fields that must agree: each member's **path-valued `Cohort` field** (e.g.
+`core-platform/auth`) and the inner cohort's `Parent`. The store refuses a change to a member's `Cohort` path or to a
+cohort's `Parent` that leaves the two disagreeing for an open member; a save that changes neither does not check them.
+Nesting is not a distinct artifact type: one `cohort-{name}.md` shape at every level, an inner cohort differing from a
+top-level one only by its `Parent`, path depth, and how much its doc says. "Sub-cohort" is prose framing, never a
+`subcohort-*` prefix. The planned backlog projection mirrors the stored cohort path in
+`backlog/planned/<cohort>/<subcohort>/<wu>/`. Membership derives from each WU's `Cohort` field.
 
 ### Decomposition — three arms by parent position
 
@@ -393,8 +387,7 @@ Arms 1–2 preserve the name, and the browsing and narrative references that rid
 "name loss breaks references" worry dissolves across all three arms: dependency edges (`Depends On`) are always
 WU→WU, never group-level, so a downstream WU re-points to the specific delivering pieces regardless of name;
 narrative references are what the preserved name saves in arms 1–2; and in arm 3 the same "these came from one
-concern" fact is carried by a provenance record. `ROADMAP` and `STATUS.USER` render from metas, so regeneration
-handles the WU→cohort shift automatically.
+concern" fact is carried by a provenance record. `ROADMAP` and `STATUS.USER` reflect the stored result when queried.
 
 **At-cap fan-out — grouping as provenance.** Because no cohort node is minted at the cap, the "these came from
 one concern" fact is preserved as **provenance — an immutable past-event record, not live grouping**:
@@ -403,7 +396,7 @@ one concern" fact is preserved as **provenance — an immutable past-event recor
   parent cohort doc, in greppable phrasing: _"Fanned out from `<origin>`: `<m1>`, `<m2>`, `<m3>`."_ It records a
   past event, so it never drifts and needs no guard.
 - Slugs stay content-legible, never ordinal; inter-member order, when it exists, lives in `Depends On`.
-- Coordination for the new siblings rides the parent cohort doc — they are members of it now.
+- The parent cohort doc carries coordination for its new sibling members.
 - **Reality check (judgment, not a gate):** before a lateral fan-out, ask whether hitting the cap signals the
   _parent_ cohort was mis-scoped — calling for a parent restructure — rather than a clean lateral split. A prompt
   only; the cap is never raised to rescue a member that legitimately outgrew itself.
@@ -417,8 +410,8 @@ code in place while retained unbuilt scope stays with the origin and transferred
 members.
 
 The surviving origin is the natural continuation, not a selected successor. Extraction writes no transition
-record or receipt and stores no launch advice or publication packet. New leaves become startable only through their
-landed base metas and ordinary lifecycle resolution.
+record or receipt and stores no launch advice or publication packet. Finishing extraction writes new leaves as planned
+work units in the store. Their stored metas make them startable through ordinary lifecycle resolution.
 
 Splitting an origin's _already-committed_ code across several members — a **full split** — is not an ARC operation;
 there is no `arc decompose` for it. It is the ordinary git task of dividing a branch's history across branches, and
@@ -437,7 +430,7 @@ Git ships no "split this branch for me" command, by design — prevention beats 
 Not every decomposition authors design. Splitting a backlog stub in place, or routing pieces to existing homes (an
 established sibling, a standing doc), is **pure relocation** — no new design written — and runs as a bounded few
 in-session increments rather than a planning ceremony: [Errand](#errand-work-class) _character_ (not a `Class`).
-Decompositions that author member design on a live planning branch stay full lifecycle ceremonies.
+Decompositions that author member design stay full lifecycle ceremonies, including when planning is branchless.
 
 ### WU sizing standard
 
@@ -458,36 +451,34 @@ the sizing standard the `assess-boundary-fit` method consumes:
 
 ## Task Lists and Branches
 
-Task lists are the unit of work planning; branches are the unit of code delivery. The default is **1:1 — one
-task list, one branch, one work unit** (see [§ Single branch per work unit](#single-branch-per-work-unit)): a
-task list is scoped to a single WU and delivers on that WU's one branch.
+Task lists are the unit of work planning, and branches carry code for delivery. A task list belongs to one work unit
+and can be authored during branchless Planning. Activation establishes the work branch that carries its implementation.
+See [§ Single branch per work unit](#single-branch-per-work-unit) for how that branch relates to delivery.
 
-When a concern is too large or too multi-surfaced for one WU, the answer is **decomposition into a
-[cohort](#cohorts)** of self-contained one-branch WUs — not one task list spanning multiple branches. Two
-delivery shapes follow from the cut:
+When a concern outgrows one WU, decompose it into a [cohort](#cohorts) of self-contained members with their own task
+lists. Two delivery shapes follow from the cut:
 
-- **Cohort (parallel):** independent members, each with its own task list, branch, and PR.
-- **Stack (dependency-ordered):** sequentially-dependent members delivered as ordered PRs, each on its own
-  branch, merged in order. The merge/rebase discipline for executing a stack is the
-  [Concurrent Work Strategy][concurrent-work]'s § Branch and rebase discipline.
+- **Cohort (parallel):** independent members, each with its own task list and code delivery.
+- **Stack (dependency-ordered):** sequentially dependent members delivered as ordered PRs, merged in order. See the
+  [Concurrent Work Strategy][concurrent-work] for branch discipline.
 
-**Branch scope:** One work unit per branch. Switching work units implies switching branches.
+**Branch scope.** One work unit occupies a checkout at a time. Switching work units means changing the checkout or its
+occupancy. The unit's branch link, when it has one, identifies its work branch.
 
-**Per-WU meta file behavior on branches.** Each active WU carries its own `meta-{name}.md`
-at `active/`. The file is created by [activate-work-unit][activate-work-unit]
-on the WU's branch and deleted by [archive-work-unit][archive-work-unit] at
-the end of the WU's lifecycle. Parallel WUs on independent branches carry different
-files — no cross-branch mutation conflict is possible at the meta-file layer.
+**Work-unit records.** The stored meta exists from creation and survives lifecycle changes. Each checkout projects
+the unit's files according to the record's placement, the checkout's occupancy, and its view settings. The branch
+carries code and any applicable spec export for review.
 
-Archive triggers when all tasks in the task list are complete, not when any individual branch
-is merged or deleted. Branch cleanup happens independently as PRs merge.
+**Archive eligibility.** The integration workflow checks task completion and composes the closeout. Archival takes a
+work unit in `Integrating` and records it as `Shipped`, with timing set by [§ Archival](#archival). Branch cleanup
+follows delivery closeout and archive completion.
 
 ---
 
 ## Work Unit State
 
-The `**State:**` field on each WU's `meta-{name}.md` is the load-bearing lifecycle marker.
-The four values below trace the WU lifecycle; the workflow that sets each is listed.
+The stored work-unit meta carries the lifecycle phase in its `**State:**` field. The store also records placement.
+The four phase values below trace the work unit's progress.
 
 ### State Enum
 
@@ -498,60 +489,43 @@ The four values below trace the WU lifecycle; the workflow that sets each is lis
 | `Integrating` | [prepare-work-unit][prepare-work-unit] Step 3   | Publication/public integration underway until the archive transition         |
 | `Shipped`     | [archive-work-unit][archive-work-unit]          | Archived final form; the default cadence may retain an incomplete merge tail |
 
-With the default `archive.cadence: with-integration`, archival produces a mergeable `Shipped` candidate before the
-final push and merge. Under `manual`, the work unit stays `Integrating` through merge and becomes `Shipped` when
-archive runs afterward.
+With the default `archive.cadence: with-integration`, archival records `Shipped` before the final push and merge.
+Under `manual`, the work unit stays `Integrating` through merge and becomes `Shipped` when archive runs afterward.
 
 ### Readiness ladder
 
-Before a work unit enters the `State` lifecycle above, it climbs a **readiness ladder** through the backlog:
-`provisional → planned → active`. The rungs are directory positions, not `State` values:
+A work unit's readiness ladder follows its stored location from `provisional` to `planned` to `active`. The backlog
+rungs can carry the same `Planning` phase.
 
-- **`backlog/provisional/`** — pre-commitment thinking; the thesis is not yet one the project commits to.
-  `**Class:**` may be `[TBD]`.
-- **`backlog/planned/`** — startable candidates on the ready list. Entry here is the **forcing point for
-  `Class`**: a planned work unit carries a _resolved_ `**Class:**` (`Light` / `Heavy` / `Novel`); `[TBD]` is
-  legal only in `provisional/`. The [promote-work-unit][promote-work-unit] workflow performs this rung and
-  forces the estimate via the [classify-work-unit][classify-work-unit] method.
-- **`active/`** — execution has a home; the `State` enum above takes over from `Planning` onward.
-  [init-work-unit][init-work-unit] performs `planned → active`.
+- **`provisional`** — pre-commitment thinking, projected under `backlog/provisional/`. `Class` may be `[TBD]`.
+- **`planned`** — candidates for the ready list, projected under `backlog/planned/`. Entry here is the forcing point
+  for a resolved `Class` (`Light` / `Heavy` / `Novel`). The [promote-work-unit][promote-work-unit] workflow uses
+  [classify-work-unit][classify-work-unit] to make that estimate. Dependencies determine readiness.
+- **`active`** — the work unit has started. [init-work-unit][init-work-unit] takes a planned stub to active placement,
+  where the holding checkout projects its files.
 
-The forcing rule has teeth because the start decision — read off the ready list — precedes activation, so the
-weight signal must be present before then.
+Resolve `Class` before the work unit becomes a start candidate, so the weight signal is available before activation.
 
 ### The `(phase, location)` model
 
-The State Enum and the readiness ladder are two orthogonal axes of a single model. A work unit's lifecycle position
-is the pair **(phase, location)**:
+A work unit's lifecycle position is the pair **(phase, location)**. ARC reads both from the store.
 
-- **Phase** — the meta `**State:**` value (`Planning` / `Active` / `Integrating` / `Shipped`): how far the _work_
-  itself has progressed.
-- **Location** — a logical position, `provisional` / `planned` / `active` / `completed`: where the work _lives_ — its
-  backlog readiness rung, its execution home, or the archive. Location normally coincides with the directory the
-  artifacts sit in, but it is a logical value, not the path.
+- **Phase** — `Planning` / `Active` / `Integrating` / `Shipped`, from the meta's `**State:**` field.
+- **Location** — `provisional` / `planned` / `active` / `completed`, from the work item's stored placement. The
+  checkout uses placement to lay out the work unit's files.
 
-The axes move independently. Most positions pair them predictably — the `Planning` / `Active` / `Integrating` phases
-sit in the `active` location, `Shipped` sits in `completed` — but the pairing is not fixed. The sharpest divergence is
-the **parked** position: a work unit whose execution has begun (`**State:** Active` — the phase) but which has been
-set down and relocated to `backlog/planned/` (the `planned` location). Its phase says execution is underway; its
-location says it is back on the ready list. Neither axis names that position alone; the pair does.
+The axes express different facts. `(Planning, active)` is a started work unit authoring its design, and
+`(Shipped, completed)` is an archived work unit. The resolver also recognizes `(Active, planned)` as `parked`.
+In the ref store, a pause instead records waiting context on the work unit's meta while retaining its placement.
 
-**`Active` (phase) is not `active/` (location).** The capitalized `Active` is a `**State:**` value on the phase axis;
-the lowercase `active/` is a directory on the location axis. They coincide in the common case and diverge in the
-parked one — keeping them typographically distinct keeps that divergence legible.
-
-> This "two axes" model is distinct from the **Class** two axes (§ Class Model § The two axes): those decompose a WU's
-> _weight_ (derivation / scale); these decompose its _lifecycle position_. Same phrase, different pair.
+> The [Class Model](#class-model) uses two separate axes, derivation and scale, to describe a work unit's weight.
 
 ### Stub required fields
 
-Creating a backlog stub (`arc stub`) is the lifecycle's create edge — it mints a WU's `meta-{name}.md` directly at a
-backlog rung, with no ceremony. "No ceremony" is not "no inputs": the command **requires the judgment values
-supplied** · `[invariant]` and fabricates none. A stub names its **commitment** (`provisional` or `planned` — the
-readiness rung) and its **priority**; a `planned` stub additionally carries a resolved `**Class:**` — the same
-forcing point the [readiness ladder](#readiness-ladder) names (`[TBD]` is legal only in `provisional`). `Origin`,
-`Design`, and `Cohort` are optional. The command owns the mechanics (path, meta scaffold, ROADMAP regen); the
-commitment, priority, and `Class` calls are judgment it will not invent.
+`arc stub` creates a work unit's stored meta at a backlog rung. Supply the commitment (`provisional` or `planned`)
+and priority. A planned stub also needs a resolved `Class` at creation, as on the [readiness ladder](#readiness-ladder).
+`Origin`, `Design`, and `Cohort` are optional. ARC generates the record and projects its file. The status view reads
+the resulting state on request.
 
 ---
 
@@ -563,12 +537,9 @@ its depth selects — lives downstream of this strategy.
 
 ### Invariants
 
-1. **`meta-*` always exists.** The meta file is the durable identity artifact across the entire
-   WU lifecycle. It is created at WU stub creation (alongside any planning artifact, or alone for
-   external-tracker-origin WUs), persists through every state transition, and lands in the dated
-   archive at integration. Single source of truth for state, owner, dependencies, cohort, and
-   (when applicable) the spec pointer. Workflows, tooling, and renderers consume it across the
-   lifecycle.
+1. **The meta record anchors spec flow.** ARC stores it under the work unit's identity at creation. The projected
+   `meta-{name}.md` exposes the phase, owner, dependencies, cohort, and applicable design pointer. The same record
+   follows the work unit through placement changes into the archive when it ships.
 
 2. **Task list structure is invariant across `Class`.** When a task list exists, its shape is fixed
    — phase headings, leaf task format, completion markers, Success Criteria section. When the task list carries a
@@ -576,17 +547,16 @@ its depth selects — lives downstream of this strategy.
    not a departure from it. `Class`-scaled ceremony varies the artifact's presence and rigor; the structural shape
    stays uniform.
 
-3. **A parseable spec exists in some form before task-list generation.** Spec form varies by mode
-   × `Class` — `brief` / `outline` / `detailed`, or an external tracker entry — but existence
-   does not. Task generation always has something to read.
+3. **A parseable spec exists in some form before task-list generation.** Spec form varies by `Class` — `brief` /
+   `outline` / `detailed` — but in every mode the spec is the work unit's own stored record. An external tracker item is
+   linked from the meta's `Origin` and never stands in for the spec. Task generation always has something to read.
 
 ### Scaling axes
 
 Variation above the invariants happens along two axes:
 
-- **Mode** — `pm.mode` ∈ {`arc-in-git`, `external`, `none`}. Mode determines which capture
-  surfaces and spec-artifact sets the framework installs. The invariants hold equally under all
-  three; the artifact set carrying them differs.
+- **Mode** — `pm.mode` ∈ {`arc-in-git`, `external`, `none`}. Mode guides which planning and tracker workflows a
+  project uses. Work-unit state and inbox records belong to the store. The spec-flow invariants hold in all modes.
 
 - **`Class`** — `light` / `heavy` / `novel`, the WU's recorded weight (see § Class Model and the
   [classify-work-unit][classify-work-unit] method). `Class` scales the design-authoring ceremony a WU
@@ -626,9 +596,8 @@ The invariants supply the structural floor; the guardrails above keep that floor
 
 ## Branching
 
-ARC's branch model uses a type prefix per branch ([Conventional Branch][cb-spec] style) plus a
-`plan/<name>` prefix for the planning life-phase. One work unit owns one branch through its
-entire lifecycle.
+ARC work branches use a type prefix ([Conventional Branch][cb-spec] style). Planning needs no branch. Activation
+establishes the work branch in the checkout holding the work unit.
 
 ### Branch type prefixes
 
@@ -639,69 +608,63 @@ mechanism (every WU branch carries a type prefix) and its composition with the
 axes: each method overrides independently, and commits within a WU may use any type from the
 project's commit-format type set regardless of the branch's prefix.
 
-### Planning branches: `plan/<name>`
+### Planning and activation
 
-Planning work — discovery, draft-doc iteration, PRD authoring, task generation — runs on a
-`plan/<name>` branch. The prefix marks the WU's life-phase, distinct from the execution-phase
-type prefix the WU adopts at activation.
+Discovery, drafting, spec authoring, and task generation can run in a checkout without a work branch. A spawned
+`arc start` claims a new worktree detached at the configured base's tip. `arc start --here` claims the current
+checkout and leaves its `HEAD` where it stands. The partial-protection workflow proceeds from the base checkout.
+See [init-work-unit][init-work-unit] for execution modes.
 
-At activation ([activate-work-unit][activate-work-unit]), the planning branch rotates to its
-execution-phase counterpart via local rename + remote replace:
+At activation ARC creates the requested work branch at the base's tip when the checkout is detached or on base.
+From any other branch, it takes over that branch. A branch already linked to the work unit keeps its name if its
+type matches the requested type, as with a unit returned to Planning by `arc deactivate` or a promoted Errand.
+Otherwise ARC uses the requested name, adopting the current branch as it stands if the names already match and
+renaming it if they differ.
 
-1. `git branch -m plan/<name> <type>/<name>` — local rename
-2. `git push origin <type>/<name>` — push under new name
-3. `git push origin --delete plan/<name>` — drop the old remote
-
-The rotation is the branch-side companion to the meta-file `State: Planning → Active` transition.
-Branch identity persists across the rename; commits, PR, and history carry forward.
+Activation refuses if another local branch holds the target name, if another work item links the branch to be taken
+over, or if a detached checkout holds commits beyond the known base refs. The refusal explains how to preserve the
+work. See [activate-work-unit][activate-work-unit] for the activation workflow.
 
 ### Single branch per work unit
 
-One WU = one branch, from planning through integration. The branch is created at WU inception
-(as `plan/<name>`), rotated at activation (to `<type>/<name>`), and merged to main exactly once
-at integration. WU artifacts (`meta-<name>.md`, `draft-<name>.md` / `spec-<name>.md`,
-`tasks-<name>.md`, companions) live in `active/` on the WU's branch throughout the lifecycle;
-main carries no in-flight WU artifacts.
+The work branch is the work unit's primary branch for code delivery. Branch links associate code with the stored
+work unit. Metas, drafts, specs, task lists, and companions live in the store and project into the holding checkout.
+Other worktrees can see selected sibling views without merging those siblings' code branches.
 
-This shape enables per-worktree isolation (see [§ Per-Worktree Isolation](#per-worktree-isolation)
-below): each WU's artifacts are reachable only on its own branch, so worktrees never see
-siblings' in-flight state.
+A unit decomposed or abandoned before activation can end without a branch or PR.
 
 ---
 
 ## Per-Worktree Isolation
 
-Single-branch-per-WU (see [§ Branching](#branching)) produces a structural invariant across
-worktrees: **each worktree's `active/` contains only its own WU's meta file and that WU's
-companions**. No other in-flight WU's meta file is reachable, because every other WU lives on
-its own branch and no branch carries another WU's `active/` artifacts.
+**`active/current/` holds only this checkout's work item.** A work unit's current projection includes its files and
+copies of the live cohort documents it names, including the parent document for a nested cohort. Selected views
+of other work items have their own `active/in-flight/<slug>/` paths.
 
-The invariant follows from two prior decisions:
-
-- WU artifacts live in `active/` on the WU's branch only — main carries no in-flight WU
-  artifacts between inception and integration.
-- One WU = one branch = one worktree.
+With `layout.active: flat`, this checkout's own item and its cohort copies lie directly in `active/`. The in-flight
+views and the cohort documents' own planned-backlog paths keep their places.
 
 ### Concurrency under worktrees
 
-Per-worktree isolation enables independent concurrent work units. Each WU operates in its own
-worktree without seeing or conflicting with sibling WUs' in-flight planning, status, or task
-lists. Cross-WU coordination (dependency declarations, cohort grouping) materializes through
-fields on the meta file, not through filesystem co-residency.
+Each occupied worktree has its own current projection. The `arc.inflightView` setting selects sibling views by owner
+(`mine`, the default), exact cohort (`cohort`), or all in-flight work (`all`). Individual pins also select items.
+Dependency and cohort fields in the store express coordination across worktrees.
 
 ### Acceptance test
 
-The invariant is enforceable mechanically: spawn a worktree from `main`, assert that `active/`
-contains exactly the spawning WU's meta file plus its companions, and nothing else.
+Spawn a worktree from base with the default nested layout. Assert that `active/current/` contains exactly that work
+unit's files plus a copy of each named cohort document, `active/in-flight/` contains exactly the views selected by
+the configured setting and pins, and the top level of `active/` has no other entries.
 
 ---
 
 ## Main-on-Main Pattern
 
 The **physical primary** — the checkout the repository was cloned into — rests on the configured base while its
-marker is absent. In that state it is the stable reference spawned worktrees use (see
-[§ Per-Worktree Isolation](#per-worktree-isolation)) and the free launchpad for planning entry, cleanup, grooming,
-housekeeping, and Errand allocation (see [§ Errand Work Class](#errand-work-class)).
+marker is absent. In that state it is the free launchpad for planning entry, cleanup, grooming, housekeeping, and
+Errand allocation (see [§ Errand Work Class](#errand-work-class)). A spawned worktree starts from the configured base,
+or from the branch of the work unit or Errand it materializes when one exists, and holds its own current projection
+(see [§ Per-Worktree Isolation](#per-worktree-isolation)).
 
 ARC defines no permanent administrative worktree. Allocation uses the free primary first and, under full
 protection, may provision a transient worktree when the primary is occupied or isolation is requested. The pattern
@@ -710,10 +673,12 @@ launchpad when its derived role is free.
 
 Two disciplines keep the launchpad dependable. **Base with no marker is the resting state:** a transient role may
 occupy the primary as a bounded excursion, and its close returns the checkout to base before removing its marker.
-**WU ownership is exclusive:** full protection spawns WUs by default; explicit `--here` converts the physical primary
-into a WU-owned occupied locus until exact teardown removes the marker and restores the configured base. While
-occupied by a WU, the primary is not available to any transient or another WU. Allocation refuses rather than
-displacing an existing role.
+**WU ownership is exclusive.** Full protection spawns WUs by default. An explicit in-place start in the physical
+primary gives the work unit that checkout's locus until exact teardown or release of the checkout's occupancy.
+Teardown releases the checkout's claim and keeps its files. A clean checkout on a work branch ARC created returns to
+the configured base, detached at its tip when another checkout holds base; a dirty checkout, or one on a branch adopted
+at activation, stays as it is for its owner to switch. While the work unit occupies the primary, allocation refuses any
+other work there.
 
 ### Operational constraint
 
@@ -725,17 +690,14 @@ window rather than machinery to share state across them.
 
 ## WU Artifact Headers
 
-A WU's tracked artifacts form a chain of authority: an `Origin` (the upstream issue, request,
-or discussion that prompted the work), a `Spec` (the artifact defining what to build), a
-`Task List` (the execution surface derived from the spec), and a `PR URL` (the integration
-record). Each non-meta artifact carries a single 1-hop pointer to its immediate upstream;
-`meta-*` carries the full chain.
+A WU's stored artifacts form a chain of authority from the originating request through design, task planning, and
+delivery. Drafts, specs, and task lists carry a one-hop pointer to their immediate upstream. The meta carries the
+full chain, including the PR URL once recorded.
 
 ### Chain of authority
 
-`Origin → Spec → Task List → PR URL`. Each artifact is downstream of its predecessor.
-Downstream artifacts name only their immediate upstream in the header; `meta-*` is the only
-artifact carrying the full chain end-to-end.
+`Origin → Spec → Task List → PR URL`. The draft and spec headers name the origin, and the task-list header names the
+spec. The meta carries the full chain end-to-end.
 
 ### Per-file header fields
 
@@ -749,44 +711,34 @@ artifact carrying the full chain end-to-end.
 
 ### Bounded duplication and drift cost
 
-Each non-meta artifact carries exactly one 1-hop upstream pointer — no two-hop or full-chain
-duplication outside `meta-*`. The pointer values that do appear in more than one place are
-structurally immutable:
+The header fields that appear in more than one place have defined update points.
 
 - `Origin` appears on `meta-*`, `draft-*`, and `spec-*`. The value is set at WU creation and
   effectively never changes.
-- `Spec` appears on `meta-*` and `tasks-*`. The `tasks-*` value is fixed at task-list
-  creation; `meta-*`'s value transitions exactly once (at activation, from `draft-*` to the
-  spec artifact). Both positions are immutable post-set.
+- `Design` appears on `meta-*` and `tasks-*`. The task-list header names the spec it takes as its input.
+  The meta's pointer follows the authoring events for the draft and finalized spec.
 
 Drift risk across the redundant positions is therefore near-zero. `meta-*` retains authority
 as the only artifact holding the full chain at any state of the WU lifecycle — reading
 `meta-*` alone gives a complete trace from origin to delivered PR.
 
-Non-meta artifacts also remain **self-describing in isolation**: opening any of them cold
-tells the reader its immediate authority (`Origin` for plan/prd, `Spec` for tasks) without
-first having to consult `meta-*`.
+Drafts, specs, and task lists remain **self-describing in isolation**. Their headers carry the upstream reference,
+`Origin` for drafts and specs and `Design` for tasks. Notes serve as a companion to the entire work unit.
 
 ### `Spec` field generalizability
 
-`**Design:**` names the upstream spec artifact regardless of artifact type. The default ARC
-pipeline pairs each WU with a PRD (`spec-*.md`) as its spec, but the field name does not lock
-to "PRD." Projects may pair WUs with lighter-templated specs — compact PRDs, scope-section
-variants, external-tracker-referenced specs — and `**Design:**` still names whichever artifact
-carries the spec for that WU.
+`**Design:**` names the work unit's own design records whatever form the spec takes, and the field name does not lock to
+"PRD." The spec may be a `brief`, an `outline`, or a `detailed` PRD or RFC, and a layered design pairs a PRD with an
+RFC; § `Design` field value semantics below gives the value at each stage, from the draft to the finished spec. An
+external tracker item is not a spec; it belongs in `**Origin:**`.
 
 ### `Design` field value semantics
 
-`**Design:**` always points at the work unit's ARC-owned planning artifact, and its value tracks
-the lifecycle State:
-
-- **Planning** — `draft-{name}.md`, the pre-spec planning artifact under iteration.
-- **Active onward** — `spec-{name}.md`, the formalized spec. The value transitions exactly once,
-  at activation (see § Bounded duplication and drift cost).
-
-The `spec-{name}.md` filename is stable regardless of how heavy or light the spec is — a spec's
-weight is expressed in its H1 and template, not in its filename — so consumers resolve the
-pointer the same way for every work unit.
+`**Design:**` points to the work unit's ARC-owned design artifacts. On draft creation the pointer gains
+`draft-{name}.md`. Finalizing a single spec in a started work unit replaces that entry with `spec-{name}.md` and
+removes the stored draft; a pre-start stub keeps its draft until start. A layered design's pointer names its
+`spec-{name}-prd.md` and `spec-{name}-rfc.md` pair. A spec's weight is expressed in its H1 and template. Consumers
+follow the pointer for every spec form.
 
 **Orthogonal to `Origin`.** The two fields answer different questions: `Origin` is _what prompted
 the work_, `Design` is _what defines it_. `**Design:**` names an ARC-owned artifact only; an
@@ -795,301 +747,152 @@ external tracker (issue, ticket, upstream discussion) belongs in `**Origin:**`, 
 
 ### Purpose statement lives on the spec
 
-The WU's purpose statement is substantive content, not an upstream pointer. It lives once on
-the spec artifact (PRD by default) and not on `tasks-*` — duplicating it would carry a prose
-field rather than a 1-hop pointer, a substantially larger drift surface than the
-effectively-immutable pointer values above. Readers of `tasks-*` reach the purpose statement
-via the `**Design:**` pointer.
+The WU's purpose statement lives on the spec artifact. Readers of `tasks-*` reach it via the `**Design:**` pointer,
+which keeps the purpose in one place as the design develops.
 
 ---
 
 ## Archival
 
-WU archival is the file-move ceremony that retires a shipped WU from `active/` to `completed/`.
-Archival rides on the integration PR by default (sweep-as-you-go), keeping the WU's entire
-lifecycle on one branch through one merge.
+`arc archive` records an `Integrating` work unit as `Shipped` and places its records in the store's dated archive.
+The archive operation retains item history and attempts to publish the archived state. The integration workflow
+handles code delivery and physical teardown separately. See [archive-work-unit][archive-work-unit] for the operation
+and its recovery path.
 
 ### Sweep-as-you-go default
 
-`archive.cadence` in `arc-config.yml` controls when the file-move sweep fires:
+`archive.cadence` in `arc-config.yml` sets when the [integrate-work-unit][integrate-work-unit] workflow dispatches the
+same store operation:
 
-- **`with-integration`** (default) — sweep commits ride on the integration PR; the WU's meta
-  file and any companions move from `active/` to `completed/<dated>/<NN>_<wu-name>/` as part of the
-  same merge that ships the code.
-- **`manual`** — sweep fires only on explicit invocation; no automatic ceremony coupling.
-
-Under `with-integration`, the integration PR carries a multi-commit structure: code commits →
-completion content (Release Notes Entry + Completion Notes composed into the meta file) → sweep
-commits (file moves from `active/` to `completed/<dated>/<NN>_<wu-name>/`). Reviewers focus per-commit.
-
-See [integrate-work-unit.md][integrate-work-unit] and [archive-work-unit.md][archive-work-unit]
-for the full ceremony workflows.
+- **`with-integration`** (default) — archive inline after the closeout is composed and saved, before the final push and
+  merge. A work unit can be `Shipped` in the store while its PR awaits merge.
+- **`manual`** — archive on explicit invocation after merge. The unit stays `Integrating` until that invocation
+  records it as `Shipped`.
 
 ### Archive directory shape
 
 ```text
-.arc/completed/<dated>/
-  <NN>_<wu-name>/
+.arc/completed/<YYYY-qN>/
+  <NN>_<slug>/
     meta-*.md, spec-*.md, tasks-*.md, notes-*.md, ...
-  <NN>a_cohort-<cohort-name>/
-    cohort-<cohort-name>.md
+  <NN>a_cohort-<cohort>/
+    cohort-<cohort>.md
+  errand-<slug>.md
 ```
 
-Each shipped WU gets its own subdir directly under the temporal grouping. The `<dated>` segment
-follows a `<YYYY-q*>` convention (e.g., `2026-q2/`); the `<NN>` prefix is a 2-digit completion-order
-index assigned at archival, reset per `<dated>` subdir (the next index after the highest already
-present). It gives a browse-time "by completion order" view — `ls completed/<quarter>/` lists WUs in the
-order they shipped, which a plain alphabetical sort would scramble. The subdir contains all WU artifacts
-that existed at integration time, symmetric with the backlog's per-WU subdir convention (see
-[Planning Module Strategy](strategy-planning-module.md)).
+The store assigns each work unit a quarter and a sequence at archival. Under either cadence, the next work-unit
+sequence follows the highest numbered entry in that quarter, starting at `01` and using more digits as needed.
+The projected folder uses that sequence and the stored slug, and contains the work unit's archived files.
 
-When the archived WU is the final member of its cohort, archival also closes the cohort doc into a lettered
-sidecar of that WU's completion-order entry: `<NN>a_cohort-<cohort-name>/cohort-<cohort-name>.md`. This entry is
-not a WU and carries no `meta-*` file; it is the historical coordination record for the group. The closeout keeps
-`completed/` chronological without retroactively nesting already-shipped WUs under the cohort, and the cohort
-doc's `Parent` field preserves nested-cohort context. If one final WU closes multiple cohort levels, additional
-cohort closeouts use the same ordinal with subsequent letters (`<NN>b_...`, `<NN>c_...`).
+When a work unit closes its cohort, the cohort document projects as a lettered sidecar. It normally shares the final
+member's number. The store uses the highest qualifying member number assigned in the same operation and quarter,
+or the quarter's next number when no such assignment exists. A leaf cohort uses `a`, and a parent cohort uses `b`.
+The payload is the cohort document, whose `Parent` field preserves nested-cohort context. An Errand's archived
+description projects by slug directly under the quarter.
+
+Archive projections are read-only. Use `arc edit` to open an authorized correction and `arc save` to record the
+change and restore read-only access.
 
 ### `Class` and async-merge accommodations
 
-The default is `Class`-uniform and assumes sync merge — the integration PR ships and archival
-completes before the WU's branch is reused for other work. `Class`-scaled sweep ceremony
-variations (lighter archival for `light` WUs; scaled coordination for `heavy`, larger-scope
-WUs) and async-merge accommodations (handoff and cleanup behavior during awaiting-review
-latency) are reserved for codification in adjacent strategy work. The default applies uniformly
-until those land.
+The archive operation is uniform across `Class` values. With inline archival, a saved archive can precede merge
+during a review wait. With manual archival, the integration workflow keeps the checkout after delivery closeout
+until archive and any cohort closeout are complete. Teardown follows those steps and the code landing.
 
 ---
 
 ## ROADMAP
 
-ROADMAP.md is a rendered artifact derived from `active/**` and `backlog/planned/**` meta files — a
-**readiness and dependency view**: what is in flight, what is ready to start, and what is blocked and
-on what. It is **not a priority ordering**. Relative importance and what to pick up next are
-project-governance and session/PM concerns, not properties derivable from meta-file state; the only
-assignment signal the view carries is `**Owner:**`. The meta files are the source of truth for state,
-ownership, dependencies, and cohort membership; ROADMAP is a tiered, dependency-ordered projection of
-those fields, with each WU rendered by its canonical WU-name.
+ROADMAP is the project **readiness and dependency view** rendered by `arc status --project`. It shows work in flight,
+available planned work, and blocked work with its prerequisites. Tier membership expresses readiness. Priority
+orders attention within a tier, and `Owner` shows assignment.
 
 ### Source of truth
 
-`active/meta-<name>.md` and `backlog/planned/**/<wu-name>/meta-<name>.md` carry the
-canonical fields ROADMAP renders from:
+The project view reads the stored work-unit metas and lifecycle placement. It takes each canonical name from the
+record's current slug, the name used in `Depends On` edges, and resolves dependencies through the store's identity
+and lineage evidence. The view reads `State`, `Owner`, `Depends On`, `Cohort`, and `Priority` from the stored meta.
 
-- `**State:**` — lifecycle phase (`Planning | Active | Integrating | Shipped`); surfaced in the **In Flight**
-  tier's **State** column
-- `**Owner:**` — single owner (per WU)
-- `**Depends On:**` — dependency list (bare WU names; `[none]` if independent)
-- `**Cohort:**` — cohort membership (`[none]` for solo WUs)
-- `**Priority:**` — attention level for triaging a multi-in-flight worklist (`P1` top focus / `P2` elevated /
-  `P3` baseline; `P3` default). Feeds the in-flight views' sort so the worklist is priority-ordered, and renders
-  as a column only when the field is present.
+**Priority anti-inflation.** A soft cap on concurrent `P1`s keeps "top focus" meaningful. Use `P2` for elevated
+attention and `P3` for the baseline. The cap is a project discipline.
 
-**Priority anti-inflation.** A soft cap on concurrent `P1`s keeps "top focus" meaningful — if everything is
-top priority, nothing is. This is documentation discipline only: ARC never nags about it and never emits it as a
-render-time signal.
+### Dependency satisfaction
 
-Each WU renders under its **canonical WU-name** — the `<wu-name>` token from its directory and
-`meta-<wu-name>.md` filename, the same token `**Depends On:**` entries reference. Keying on the
-WU-name rather than the meta-file title keeps the render greppable and isomorphic with the source.
-
-ROADMAP's header carries a `Generated from meta files — re-render at ceremony boundaries` note plus
-the commit reference of the last regeneration. Edits to ROADMAP without a corresponding meta-file
-edit drift from the source of truth and should be avoided.
-
-### Dependency satisfaction by absence
-
-A WU's listed dependency is **satisfied** once its target has shipped — resolved at render time by
-the target's **absence** from the `active/` + `backlog/` pipeline (a shipped WU has moved on to
-`completed/`). Two consequences follow from resolving satisfaction this way:
-
-- `**Depends On:**` entries are never pruned when a target ships — the target simply stops appearing
-  in the scanned set, and the next render reflects it.
-- Ceremony workflows never reach into dependents' meta files: a WU shipping flips its dependents from
-  Blocked to Ready at the next regen, with no fan-out edits to shared state.
+A listed dependency is satisfied when its target is verified as shipped. An absent or unresolved target stays
+unsatisfied and produces a diagnostic when evidence is missing. Stored lineage can resolve a retargeted edge.
+Other dispositions can require reconciliation. Archiving a target changes the verdict on the next render while
+the dependents' written edges remain available for reconciliation.
 
 ### Derived state
 
-Each meta's `(phase, location)` pair (§ Work Unit State) projects to a single **derived state** — the name a reader or
-a tool reaches for instead of reciting the pair. The full projection is `nonexistent` / `provisional` / `planned` /
-`planning` / `active` / `integrating` / `parked` / `shipped`, resolved by `arc status <slug>`. The render set
-(`active/**` + `backlog/planned/**`) surfaces five of them — it excludes `nonexistent` (no meta), `provisional`
-(lives in `backlog/provisional/`, outside the scan), and `shipped` (moved to `completed/`, absent):
+`arc status <slug>` resolves the stored `(phase, location)` pair to `nonexistent`, `provisional`, `planned`,
+`planning`, `active`, `integrating`, `parked`, or `shipped`. The project view groups the records by placement,
+phase, dependencies, and any saved pause. Provisional and shipped work normally contribute evidence without rows.
 
-- `planning` / `active` / `integrating` — in `active/**` → **In Flight**.
-- `planned` — in `backlog/planned/**` at `**State:** Planning` → **Ready** or **Blocked**.
-- `parked` — in `backlog/planned/**` at `**State:** Active` → **Parked**. A started WU set down on the ready list:
-  its phase is `Active`, its location `planned`.
+- **In Flight** — unpaused work units in active placement, including started `Planning` units.
+- **Ready** — unpaused planned work in the `Planning` phase with satisfied dependencies.
+- **Blocked** — unpaused planned work in the `Planning` phase whose dependencies keep it from readiness.
+- **Paused** — work units carrying a saved pause, with the reason, what they wait on, whether they are open to takers,
+  and any review or resume mark.
+- **Parked** — unpaused records with the `(Active, planned)` pair. Use the store's pause and resume workflow for
+  setting work aside and clearing the pause.
 
 ### Render algorithm
 
-1. Walk `active/**` and `backlog/planned/**` recursively for `meta-*.md` files — the **render set**.
-   The recursive glob handles both standalone subdirs (`backlog/planned/<wu-name>/`) and
-   cohort-wrapped subdirs (`backlog/planned/<cohort>/<wu-name>/`).
-2. Parse `**State:**`, `**Owner:**`, `**Depends On:**`, `**Cohort:**`, and `**Priority:**` from each meta file.
-3. Resolve each `**Depends On:**` entry against the `active/` + `backlog/` set (planned and
-   provisional): a target still present is unsatisfied; an absent target is satisfied (shipped).
-4. Group into four tiers by derived state (§ Derived state):
-    - **In Flight** — located in `active/**`, regardless of `State:` (a WU is in flight from the moment it
-      lands in `active/`, whether `Planning`, `Active`, or `Integrating`).
-    - **Ready** — `planned`-state work (`backlog/planned/**`, `State: Planning`) with no unsatisfied
-      dependencies (deps all shipped, or none to begin with).
-    - **Blocked** — `planned`-state work with at least one unsatisfied dependency, banded by dependency
-      depth (shallowest first) so each WU follows the deps it waits on.
-    - **Parked** — `parked`-state work: a started WU (`State: Active`) set down on the ready list in
-      `backlog/planned/**`. Held separate from Ready/Blocked (`State: Planning`).
-5. Render each tier as a markdown table per the per-table column sets and sort key in § Render standard,
-   splitting **Blocked** into one table per depth band (`Depth 1`, `Depth 2`, …). Use an em-dash (`—`) for
-   empty cells, and pad columns to shared widths so the raw tables align.
-6. Footer note pointing to `backlog/provisional/` for pre-commitment thinking that hasn't been
-   sequenced.
+1. Read the store's lifecycle inventory and select the standing work-unit records, with diagnostics for unresolved
+   records or names.
+2. Derive readiness using stored dependency verdicts, including shipped targets and applicable lineage.
+3. Group records into the tiers above. Band **Blocked** by the longest unresolved blocked-dependency chain, shallowest
+   first, so the earlier bands show the prerequisites that stand closer to readiness.
+4. Render each tier in table order. The project view points to the provisional backlog for pre-commitment thinking.
 
 ### Render standard
 
-The project readiness view and the user-scoped `STATUS.USER` view (below) share one render standard — the
-durable contract a renderer or a hand-edit must both satisfy. It governs which columns each table carries and
-the order its rows appear in.
+ROADMAP and [`STATUS.USER`](#statususer-view) share the table renderer and row order. Each view prints its rendered
+output on demand.
 
-**Per-table column sets.** Each table renders only the columns that distinguish its rows — **omit any column
-that is constant across that table**:
+- **Project In Flight** — State · Work unit · [Priority] · Owner · Depends on · Cohort
+- **Project Ready, Blocked, and Parked** — Work unit · [Priority] · Owner · Depends on · Cohort
+- **Project Paused** — the In Flight columns plus Reason · Waits on · Open to takers · Mark
+- **`STATUS.USER` In Flight** — Work unit · State · Class · [Priority] · Depends on · Cohort
+- **`STATUS.USER` Ready** — Work unit · Class · [Priority] · Cohort
 
-- **In Flight** — Work unit · State · [Priority] · Owner · Depends on · Cohort
-- **Ready** — Work unit · [Priority] · Owner · Cohort (State is constant `Planning`; Depends on is constant `—`)
-- **Blocked** — Work unit · [Priority] · Owner · Depends on · Cohort (State is constant `Planning`; Depends on
-  names the blocking dep)
-- **Parked** — Work unit · [Priority] · Owner · Depends on · Cohort (State is constant `Active`)
-- **`STATUS.USER` In Flight** — Work unit · State · Class · [Priority] · Depends on · Cohort (Owner is constant
-  `= me`)
-- **`STATUS.USER` Ready** — Work unit · Class · [Priority] · Cohort (Owner is constant `= me`; State is constant
-  `Planning`; Depends on is constant `—`)
+**Sort key.** Rows order by `(priority, cohort, canonical name)` within each tier or depth band. Priority runs
+`P1 → P2 → P3` and a missing value sorts as `P3`. The full cohort path sorts before the canonical name breaks ties.
+Uncohorted work follows named cohorts, and the display shows the cohort's leaf segment.
 
-`[Priority]` is itself conditional — rendered only when at least one row in the table carries a `**Priority:**`
-value; a table of all-default WUs omits the column. `Class`, by contrast, is **not** conditional in the
-`STATUS.USER` tables: it always renders, because its `[TBD]` pre-classification state is itself a value (a
-field-absent WU shows an em-dash). The project readiness view omits `Class` — both its widest tables already sit
-near the max table width.
-
-**Sort key (uniform).** Rows order by `(priority, cohort, wu-name)` — priority first (`P1` → `P2` → `P3`), then
-cohort cluster, then canonical WU-name. A missing `**Priority:**` resolves to `P3`, so an all-default render
-reduces to `(cohort, wu-name)`. WU-name is a total-order tiebreak, so identical inputs always produce
-byte-identical output — no spurious regeneration diffs. **Blocked** additionally groups into dependency-depth
-bands (shallowest first), with the sort key applied within each band.
-
-**Lint exemption.** The rendered tables are exempt from line-length linting (`MD013.tables: false`); padding to
-shared column widths is intentional and would otherwise overflow.
-
-**Provenance (outside the stability contract).** Each view carries a freshness marker, and the byte-stability
-guarantee above covers only the rendered slice (the tables) as a function of meta-state — the marker is stamped
-metadata, outside it. The project readiness view records the commit it rendered against (its inputs are local
-meta files). `STATUS.USER` instead records an `Updated:` timestamp: its inputs include remote refs and open PRs,
-which a local commit hash would not certify as fresh.
+**Column rules.** Priority appears when at least one row supplied to the renderer carries a value. The stored project
+and user Ready rows supply `P3` as the default. Class always renders in the user tables, where an explicit `[TBD]`
+is a value and an absent field uses an em dash. The renderer pads columns to shared widths. Both views derive their
+output from the evidence read for that invocation.
 
 ### Regeneration fire-points
 
-ROADMAP regenerates at the events that change its render inputs — not on every meta-file edit. Each
-regeneration re-reads current state, so a regen reflects whatever changed since the last one.
-
-**Ceremony-wired** — the lifecycle workflow that owns the transition carries a regenerate-ROADMAP
-step, so these need no separate discipline:
-
-- **Initialization** (`backlog/planned/<wu>/` → `active/` relocation, or a fresh meta scaffolded
-  directly into `active/`) — the WU lands in `active/` and enters In Flight.
-- **Activation** (in-place `State: Planning → Active` + branch rename; no directory move) — the WU is
-  already In Flight from initialization, so tier membership doesn't change; the regen self-heals any render
-  drift since the last one.
-- **Integration / archive** (`active/` → `completed/<dated>/<wu>/`, `State: Integrating →
-  Shipped`) — drops the WU from the render set; by the same absence its dependents re-evaluate from
-  Blocked to Ready, with no edits to their meta files.
-- **Deactivation** (`active/` abandoned) — drops the WU from the render set.
-- **Decomposition** (`active/` → a cohort of `backlog/planned/<cohort>/<member>/` stubs, the origin meta
-  retired) — drops the origin from In Flight and lands its members in the backlog render set.
-- **Park / resume** (`active/` ↔ `backlog/planned/`, `State: Active` preserved) — park moves the WU from In
-  Flight into Parked; resume returns it to In Flight.
-
-Because each re-renders from current state, these ceremonies also **self-heal** any manual trigger
-missed since the previous one.
-
-**Manual discipline** — these change a render input but have no ceremony workflow to carry the step,
-so re-render by hand (per § Render algorithm) when you make the change:
-
-- **Backlog membership** — promotion (`backlog/provisional/<wu>/` → `backlog/planned/<wu>/`) adds a
-  WU to the render; demotion (the reverse) and creating a stub directly in `backlog/planned/` likewise
-  change the render set.
-- **Render-field edits** on a planned or active meta — a `**Depends On:**` change re-tiers the WU
-  between Ready and Blocked; `**Owner:**`, `**Cohort:**`, and `**Priority:**` changes alter the owner
-  column, within-tier grouping, and sort order. These are ordinary file edits, not ceremonies, so
-  nothing else prompts the re-render.
-
-A skipped manual re-render is bounded, not permanent: the next ceremony-wired regeneration sweeps the
-ROADMAP back into agreement with meta-file state.
+The view renders when requested. Start, activation, archive, abandonment, decomposition, pause, resume, and backlog
+transitions change its stored inputs. Edits to rendered fields take effect when the store accepts them. The status
+fetch option pulls remote store state before rendering. Address any diagnostic about incomplete evidence.
 
 ### `STATUS.USER` view
 
-`STATUS.USER` is a **user-scoped** rendering of the same source as the project readiness view — a filtered mode,
-not a second generator. It scopes to the two slices that drive _your_ balance decision — what is on your plate,
-and what fits alongside it: the work units **in flight** for you (wherever they live), and the **ready** work you
-could start next (owned by you, unblocked). In-flight is location-based — a WU in `active/**` (equivalently, an
-unmerged WU branch on the remote) is in flight — so the in-flight slice surfaces actively-_planned_ WUs, not only
-executing ones; the ready slice is your `backlog/planned/**` work whose dependencies have all shipped. Each row is
-sized by `Class` so the balance reads at a glance. Everything else stays in the project view.
+`arc status --user` renders **In Flight** and **Ready** for the current identity's work balance. Ready uses the shared
+project readiness rules and selects work owned by the current identity or by no one. In Flight uses active work-unit
+records and includes started Planning work and paused work. Solo mode includes the project's in-flight work. Team mode scopes
+that slice to the current identity and unowned work. Its dependency column shows edges to units in that slice.
+Local checkout and ref evidence describes where work can be found, including work whose record is available locally
+while its checkout is elsewhere.
 
-**Location and storage.** The file lives at resolver-backed identity-global `user/{identity}/STATUS.USER.md`
-(under linked-worktree operation, the primary worktree's `.arc/user/{identity}/STATUS.USER.md`) — gitignored,
-per-machine. It does **not** sync: every machine regenerates it identically from remote refs (and open PRs), so it
-is an optional local cache, never transported content. There is no separate persisted cache — **the rendered file
-is the cache**. Opening it never regenerates it (the passive path: instant, no network read); it is trustworthy
-when opened because the last relevant trigger refreshed it.
-
-**Columns and sort.** Per § Render standard — the two `STATUS.USER` column sets (In Flight and Ready; Owner
-omitted, constant `= me`; `Class` always rendered) and the shared `(priority, cohort, wu-name)` sort key. Each
-table shares the project view's tier ordering, filtered rather than re-sorted.
-
-**Rendered shape.** The file opens with an H1 — `Status (User): {identity}` — and a standing header note (a
-generated, gitignored-local cache refreshed at the triggers below; the single-cache / passive-open invariant
-above). The In Flight table follows, then the Ready table. An `Updated:` provenance footer closes the file. The
-seeded resolver-backed identity-global `STATUS.USER.md` is the canonical worked example a hand-render and the
-render core both reproduce.
-
-**Regeneration triggers.** The in-flight content has two slices with different refresh costs; the ready slice is
-a third, purely-local input that needs no network:
-
-- **Local in-flight slice** — your WUs in flight on _this_ machine (the identity-filtered roster). It regenerates
-  cheaply, with no network read, at every local ceremony: spawn, activate, integrate, shift, and handoff.
-- **Cross-machine in-flight slice** — your WUs in flight only _elsewhere_ (remote-only, no local branch or worktree).
-  Surfacing these needs a network round-trip, so it refreshes only at the subset of triggers where cross-machine
-  truth matters: handoff, an explicit `arc sync`, an explicit view request (`arc status --user`), and a session
-  start with no local active WU. Each network read is bounded by a short timeout and degrades to the last-rendered
-  file when the remote is unreachable.
-- **Ready slice** — your owned, unblocked `backlog/planned/**` work. It reads only local metas, so it is always
-  available: it refreshes at every trigger and never degrades when the remote is unreachable. When the in-flight
-  half degrades to cache, the ready half stays fresh.
-
-**Explicit view request.** `arc status --user` is an active re-render request, not a passive file-open: it
-refreshes the local in-flight slice always and the cross-machine slice via the bounded network read, then renders
-the in-flight slice merged with the always-local ready slice. A `--local` / `--no-fetch` flag skips the network
-read for a fast offline view; the ready slice is unaffected.
-
-**Hand-maintenance procedure.** Refresh the file by hand at the triggers above:
-
-1. Derive your in-flight-mine slice — the render set located in `active/**`, identity-filtered to your WUs. For a
-   cross-machine refresh, also include your remote-only in-flight WUs (a WU branch unmerged on the remote with no
-   local branch or worktree).
-2. Derive your ready slice — `backlog/planned/**` metas owned by you whose dependencies have all shipped (absent
-   from the active + planned + provisional pipeline), each sized by `Class`.
-3. Apply the `STATUS.USER` column sets and the `(priority, cohort, wu-name)` sort key from § Render standard.
-4. Write the resolver-backed identity-global `STATUS.USER.md` — the In Flight and Ready tables, plus the standing
-   header note and `Updated:` footer described above. Because the sort is a total order, the rendered slices match
-   the eventual automated render byte-for-byte; the `Updated:` stamp is the only part that varies.
+Each invocation renders both slices from available local store state by default. A fetch request pulls remote store
+state before rendering, unless the request selects local operation. Inspect the reported warnings when the pull or
+the in-flight evidence is incomplete. Both tables show `Class` and use the shared sort key in § Render standard.
 
 ---
 
 ## Discovered Work During a WU
 
-Unplanned work that surfaces during a WU — inline fixes, atomic tasks, larger out-of-WU concerns —
-routes per [DEV-RULES.ARC][dev-rules-arc] § Discovered Work Routing (inline / errand / capture). The
-concern-identity (not file-identity) anti-rider test and the cheapness of deferring a capture to
-`USER-INBOX` both live there; see [§ Auto-Merge Lane](#auto-merge-lane) below for how a housekeep
-drain packages the resulting PRs.
+Unplanned work that surfaces during a WU — inline fixes, atomic tasks, larger out-of-WU concerns — routes per
+[DEV-RULES.ARC][dev-rules-arc] § Discovered Work Routing (inline / errand / capture). That section defines the
+concern-identity anti-rider test. Defer a concern by capturing it in the personal inbox and saving the entry to the
+store. Use [route-discovered-work][route-discovered-work] to route captured work to its authoritative home.
 
 ---
 
@@ -1098,204 +901,62 @@ drain packages the resulting PRs.
 ARC defines two branch protection modes configured in `.arc/system/arc-config.yml`
 (`branch.protection` setting).
 
-Protection mode governs the **ship layer** — how a change reaches the base branch (through a branch and PR, or by a
-direct commit) — never the **record**. A WU's `(phase, location)` state (§ Work Unit State) and its `meta-{name}.md`
-are identical under either mode: the meta is minted at `init` regardless, and the lifecycle runs the same states and
-transitions. Protection shapes only how the work _ships_, not what the work _is_.
+Protection mode governs how code reaches the base branch. Work-unit planning and lifecycle live in the store in
+both modes. Protection also selects the Errand mechanism described in [§ Errand Work Class](#errand-work-class).
 
 ### Mode Summary
 
-| Mode                              | Planned Work      | Atomic Tasks / Backlog | Direct Base Branch Commits |
-| --------------------------------- | ----------------- | ---------------------- | -------------------------- |
-| **Partially protected** (default) | Branches required | Commit directly        | Documented exceptions only |
-| **Fully protected**               | Branches required | Micro-branches         | Not allowed                |
+| Mode                              | Work-unit code     | Errand code               |
+| --------------------------------- | ------------------ | ------------------------- |
+| **Partially protected** (default) | Work branch        | Direct base commit        |
+| **Fully protected**               | Work branch and PR | Short-lived branch and PR |
 
 ### Partially Protected (Default)
 
-Planned work units require a branch from inception (single-branch-per-WU per
-[§ Branching](#branching)) — "from inception" governs the **tracked** work unit, the one carrying a
-`meta-{name}.md`. Pre-formalization design exploration — a `draft-*` or a spec drafted on the base
-branch before a work unit is initialized — is sanctioned under partial protection: it runs without a
-planning branch, cut when the work formalizes into a tracked WU. Its lack of a `meta-{name}.md` is
-**temporal, not a protection trait** — the meta is minted at `init` under either mode; partial protection
-shapes only the ship layer (branch/PR), never the record. Routine commits may
-go directly to the base branch as documented exceptions:
+The work-unit workflow proceeds from the base checkout, and formal planning can happen there. Activation establishes
+the work branch for work-unit delivery. Routine commits may go directly to the base branch as documented exceptions:
 
 - Framework maintenance: documentation updates, linting fixes
 - Off-work-unit maintenance commits (no associated task list or work-unit branch)
 
 ### Fully Protected
 
-All changes require branches and PR review. No direct base branch commits.
-
----
-
-## Auto-Merge Lane
-
-Under full protection every change ships through a branch and PR — including the planning-path Errands that
-groom `backlog/` and `active/` artifacts. Most of that grooming is low-risk and high-frequency, so the
-mandatory merge-wait is pure friction. The auto-merge lane removes it for a classified set of low-risk paths
-while holding every higher-stakes change in the reviewed lane. It is meaningful only under
-`branch.protection: full`; under partial protection a planning-path Errand is already a direct base-branch
-commit with no merge-wait (see [§ Branch Protection Modes](#branch-protection-modes)).
-
-ARC owns the **classification and a recommended recipe, not enforcement** — the host (GitHub branch
-protection, GitLab merge-request approvals, …) applies the gate. The classification is host-agnostic; a
-concrete GitHub-flavored recipe ships in [`reference/templates/arc/merge-gate/`][merge-gate-templates].
-
-### Path classification
-
-Two lanes, by what the PR touches — classified by artifact **prefix**, not by directory:
-
-- **Auto-merge lane** — per-WU and per-cohort planning content: the movable artifacts `draft-*`, `tasks-*`,
-  `meta-*`, `notes-*`, `research-*`, and `analysis-*`, and the `cohort-*` coordination record, under `active/` or
-  `backlog/`, plus the generated `backlog/ROADMAP.md`, so regenerating readiness does not force a planning change
-  onto the reviewed lane. Merges automatically once required checks pass; no human review required.
-- **Reviewed lane** — everything else. Explicitly: **design-authority** artifacts (`spec-*`, `prd-*`); the
-  **constitutional** surfaces — rules (`DEV-RULES.*`), ADRs (`reference/adr/**`), strategies
-  (`reference/strategies/**`); the **shared project surfaces** — the shared backlog inboxes (a hand-edit to one is
-  reviewed; the between-WUs drain's own disciplined flush is the carve-out below) and a work unit's transition
-  record, which classifies as planning for CI job selection but stays owner-reviewed as authoritative history; any
-  other artifact kind; and all code. Always requires owner review before merge.
-
-**A PR that touches any reviewed-lane path is reviewed-lane as a whole** · `[invariant]` — the lanes never split a
-single PR. Keep grooming PRs path-pure to stay on the auto-merge lane.
-
-The lane classifies by **content type, not concurrency**: it decides whether a change needs a human to read it,
-not whether two branches edit the same artifact at once. Concurrent edits to a shared record — a multi-owner
-coordination doc, say — are a separate axis; gate those with the project's concurrent-work discipline, not this
-lane.
-
-**Orthogonal to the wrapper.** This lane is a **blast-radius** axis — durable surfaces (code, rules, strategies,
-methods, workflows) vs. movable planning artifacts (`draft-*`, `meta-*`, `tasks-*`, stubs, buffers, `ROADMAP`, the
-inboxes) — entirely **independent of the Errand-vs-WU wrapper** ([§ Class Model](#class-model) boundary test #1).
-The wrapper gate (spec-worthiness) does not carry review eligibility; the two axes cross. A determinate dev-rule
-correction is an _Errand_ (below both intrinsic floors) that nonetheless **rides the reviewed lane** because it
-touches a constitutional surface; a `tasks-*` grooming pass is auto-merge-lane whether it is an Errand or a WU's
-own planning increment. Under partial protection there is no review lane for Errands at all — the axis is a
-full-protection concern (see [§ Branch Protection Modes](#branch-protection-modes)).
-
-### The housekeep drain
-
-A between-WUs `arc-housekeep` drain flushes captured work to its homes — routing inbox entries to their stubs,
-scaffolding provisional stubs, flushing homeless items to the shared inbox. Under full protection each such
-write ships as a PR, so the drain follows a packaging discipline.
-
-The drain is **gated and phased** — it classifies with no writes, **stops at a confirmation interlock** for the
-full routing plan, then routes — so the packaging below is decided against a confirmed plan, never mid-write. It
-closes on **no un-triaged entries**: every entry routed, dismissed, flushed, dispatched as an errand, or
-explicitly _retained_ (a per-entry escape-hatch, never the default). The phased steps live in `drain-inbox.md`.
-
-**One PR per lane.** A drain produces _one PR per lane_ — not one per sweep, nor one per destination; lanes
-never mix in a single PR. What bounds a PR is _concern-coherence_, not file or destination count. A
-planning-artifact routing sweep is one coherent concern — "route these entries to their homes," certifiable by
-a reviewer of uniform competence — so it batches into one auto-merge PR. A code-execution errand is one concern
-and takes its own PR (1:1; "one concern" may still span many files). Distinct concerns never share a PR: two
-that happen to touch the same file are still two PRs, sequenced (rebase the second on the first), not merged —
-batching them to dodge a rebase is the rider anti-pattern. This is the concern-identity-not-file-identity rule
-of [DEV-RULES.ARC][dev-rules-arc] § Discovered Work Routing applied to packaging; see it for the rule itself. A freshly
-scaffolded _provisional_ stub auto-merges — it is `meta-*`/`draft-*` under `backlog/` with no design authority.
-When a routing sweep is large enough that one auto-merge PR would exceed a reviewer's reach, split it by
-concern-coherence into multiple same-lane PRs — the split plan surfaces at the drain's confirmation interlock.
-Under partial protection, where routing writes are direct base commits rather than PRs, the split becomes
-coherent commit boundaries.
-
-**The review threshold.** The prefix split above is the fast path; the principle beneath it is a four-condition
-threshold. A planning-artifact change needs review iff it (1) touches a **foreign owner's** artifact, in any
-state; (2) carries **design authority** (`spec-*`/`prd-*`); (3) hits a **constitutional** surface (rules, ADRs,
-strategies); or (4) is an **unverifiable hand-edit of a derived surface**. Otherwise it auto-merges. Conditions
-2–4 are why the reviewed-lane prefixes are what they are; condition 1 is the one a prefix can't see — a `draft-*`
-or `tasks-*` that would auto-merge by prefix is reviewed-lane when its owner is not the author. Condition 4 is a
-_sunset_ trigger: a hand-edit of a rendered surface (`ROADMAP`, and any other source-derived doc) is
-unverifiable only while that surface is hand-maintained; once a renderer produces it with a verify-against-source
-check, the derivation is verifiable and the change auto-merges. The same sunset applies to every derived surface
-as its renderer lands.
-
-**Carve-out.** The drain's own mechanical writes — flushing homeless items to the shared inbox, and a
-disciplined `ROADMAP` regen — auto-merge despite touching shared or derived surfaces: they trip none of the four
-conditions (no foreign owner, no design authority, not constitutional; the ceremony's own discipline and a
-regen-matches-source check stand in for condition 4).
-
-**Foreign edits beyond the in-flight gate.** Condition 1 classifies a foreign-owned artifact as reviewed in any
-state, but the mechanism below catches a foreign edit only while its PR is _in flight_ — the code-owners gate and
-the advisory bot both key on an open PR. Gating a _dormant_ foreign edit — one already merged, or written
-directly to the base branch — is a stewardship question for the project's concurrent-work discipline, not this
-lane: whether it warrants a hard gate or only a notification, and at what granularity, is settled there.
-
-### The mechanism (host-agnostic)
-
-Three conditions compose the lane on any host:
-
-1. A **stable required status check present on every PR** — call it `ci-ok`, since it asserts only that required
-   CI passed, not that the PR may merge. It runs unconditionally, so branch protection always has a check to wait
-   on. This is why the recipe uses a conditional status job and **not** a path-ignored CI workflow: a required
-   check that is path-filtered away never reports, stays _Pending_, and blocks the merge indefinitely.
-2. **Owner review required for reviewed-lane paths only** — a code-owners mapping that names owners for the
-   constitutional surfaces and leaves auto-merge-lane paths unowned, so only reviewed-lane PRs require approval.
-3. **Native auto-merge enabled** — the PR merges itself the moment its required conditions are satisfied
-   (checks green, plus owner review where the lane demands it).
-
-On an armed auto-merge-lane PR, condition 1 reports green and condition 2 demands nothing, so it merges
-unattended; a reviewed-lane PR additionally waits on owner approval. Hosts without these primitives fall back to
-the classification as doctrine plus manual review discipline.
-
-Code-owners patterns are a path-ownership approximation: they cannot express the canonical filename grammar,
-rename/copy identity, or Git type/mode changes. ARC-managed workflows therefore rerun the canonical exact-base/head
-classifier immediately before arming native auto-merge and permit arming only on literal `planning`.
-**Escalation is one-directional** · `[invariant]` — a confidently recognized human-only review condition may move
-that result to reviewed, never the reverse. That classifier gate plus the integration interlock is procedural
-enforcement — never infer merge safety from agent-layer discipline alone. Optional draft-state lock
-(`merge.lock: draft`) is a separate per-PR structural hold on host mergeability; the classifier decision and the
-integration interlock remain the arming and merge authorities.
-
-**Solo repositories.** Condition 2 is a two-party primitive — a sole maintainer cannot approve their own PR, so
-requiring code-owner review would block every reviewed-lane PR. A solo repo instead requires only the stable
-check (condition 1) plus pull requests, and enforces the reviewed lane by _not_ arming auto-merge on those PRs
-— a deliberate manual merge rather than a review gate. CODEOWNERS still documents the boundary and becomes a
-live gate the moment a second contributor can review. An agent code-review bot (CodeRabbit, etc.) composes as
-an advisory reviewer on the reviewed lane — keep its check non-required so it doesn't gate the auto-merge lane;
-for a solo maintainer it stands in for the missing second pair of eyes.
+Code changes require branches and PR review. Work-unit planning and operational edits go to the store. See
+[§ Planning and activation](#planning-and-activation) for branchless entry and work-branch selection.
 
 ---
 
 ## Errand Work Class
 
-ARC defines two work classes that share commit and review machinery but differ in tracking and lifecycle:
+ARC defines two work classes that share commit and review machinery. [classify-work-unit][classify-work-unit]
+boundary test 1 routes the concern.
 
-- **Work Unit (WU)** — a concern that clears [classify-work-unit][classify-work-unit] boundary test 1, with its
-  own branch, `meta-{name}.md`, lifecycle (Planning → Active → Integrating → Shipped), and one PR. Activated via the
-  planning entry point (spawn or cold-start; see [§ Branching](#branching)).
-- **Errand** — a concern below [classify-work-unit][classify-work-unit] boundary test 1. Atomic in character:
-  one indivisible concern bounded to a single session, typically one review increment; a determinate sweep may take
-  bounded in-session review passes and multiple commits. No meta, no WU lifecycle. Tracked by git history
-  (Conventional Commits + the `standalone (...)` context footer; see [commit-footer][commit-footer-method]).
+- **Work Unit (WU)** — a concern that clears the record test. It carries a stored meta and follows the lifecycle from
+  Planning through Active and Integrating to Shipped. Activation establishes its work branch.
+- **Errand** — a concern below the record-test floor. One indivisible concern is bounded to a single session,
+  typically one review increment. A determinate sweep may take several commits or bounded in-session review passes.
+
+In the store, a full-protection Errand and a work unit are two types in one work-item family. Each has a project-scoped
+UID, a slug in the shared namespace, a lifecycle location, and, once assigned, an owner.
 
 ### Two layers — one character, a mode-scaled mechanism
 
-An Errand is one **work character** (off-WU, a single self-evident concern below the wrapper) whose **mechanism is
-a mode-scaled projection** of `branch.protection`:
+- **Character layer (universal).** The record test applies in every protection mode.
+- **Mechanism layer (mode-scaled).** Partial protection delivers the Errand as a direct base commit, which is its
+  completion record when the Errand made one; an Errand closed without a commit leaves no completion record. It uses a
+  local occupancy marker and has no stored work-item record, description, or lifecycle.
+  Full protection gives the Errand a stored record and an `errand-<slug>.md` description. The record tracks the
+  lifecycle and becomes the completion record on close. A PR remains the source of merge status.
 
-- **Character layer (universal).** The record test in [classify-work-unit][classify-work-unit] boundary
-  test 1 is the same judgment in every protection mode, learned once.
-- **Mechanism layer (mode-scaled).** _Partial — the floor:_ a direct base commit tracked by its `standalone (...)`
-  context footer; commit-then-done, no branch, no lifecycle. _Full — the lattice:_ a short-lived branch + PR with a
-  derived lifecycle (see [§ Cheap-branch path](#cheap-branch-path)).
-
-The collapse to a near-zero mechanism under partial protection is the _correct_ treatment, and the guardrail is
-one-directional: no part of the full-protection apparatus is pushed down onto the partial floor for model symmetry.
-What a partial-protection user shares is the **vocabulary** and the light `run-errand` entry (correct footer,
-review-increment discipline) — not the apparatus.
+Both modes share the Errand vocabulary, the [run-errand][run-errand] workflow, and review-increment discipline.
 
 ### Decision matrix
 
-Incidental work you have **committed to do yourself, soon** routes through this matrix, which selects its
-path. Work you are not committing to now is an inbox capture — triaged at a later ceremony, never routed here
-directly (the commitment boundary that gates entry to this matrix lives in [DEV-RULES.ARC][dev-rules-arc]
-§ Discovered Work Routing). A third case sits outside the matrix entirely: work your **own work unit's spec
-already claims** — a coordination write-back it scoped in — is WU scope and rides the WU's PR, never an Errand;
-the matrix governs _incidental_ cross-cutting work only. For that incidental case,
-[classify-work-unit][classify-work-unit] boundary test 1 decides whether the work needs the Work-Unit wrapper;
-**self-contained vs. cross-cutting** decides how an Errand routes.
+Incidental work you have **committed to do yourself, soon** routes through this matrix. Defer other work as an inbox
+capture for later triage under [DEV-RULES.ARC][dev-rules-arc] § Discovered Work Routing. A coordination write-back
+your **own work unit's spec already claims** belongs to that work unit. For incidental work,
+[classify-work-unit][classify-work-unit] boundary test 1 decides whether the concern needs the Work Unit wrapper.
+**Self-contained vs. cross-cutting** decides how an Errand routes.
 
 | Once committed to act ↓             | **Self-contained** (own scope) | **Cross-cutting** (foreign-owned artifact)         |
 | ----------------------------------- | ------------------------------ | -------------------------------------------------- |
@@ -1311,61 +972,74 @@ as a `§ Errand` capture. An owner follows from the wrapper and never decides it
 record question 1 excludes. As a symptom check, re-examine a candidate too large to review in one window against
 the four questions; size alone may describe an extended Errand and never decides the line.
 
-**Self-contained vs. cross-cutting — the Errand-routing axis.** This axis applies once the work resolves to an
-Errand. A **self-contained** Errand touches only artifacts in your own scope and takes the cheap-branch path
-below. A **cross-cutting** Errand targets an artifact owned by another work unit; when that work unit is **in
-flight**, the edit is advisory-gated — coordinate with it, or sequence the Errand after it integrates, rather
-than editing the shared artifact in parallel (parallel edits on an in-flight artifact plant a latent
-cross-branch conflict). The check is **advisory and judgment-based** — it records a caveat, never a hard
-block; when no in-flight work unit owns the target, the Errand proceeds unchanged.
+**Self-contained vs. cross-cutting — the Errand-routing axis.** A self-contained Errand takes the cheap-branch path
+below. A cross-cutting Errand targets a foreign-owned artifact. An in-flight overlap triggers an advisory
+coordination check. Coordinate with the owning work unit or sequence the edit after its work. The advisory check
+surfaces overlap. Store write rules govern who may save the target, including owner and checkout requirements on
+active records.
 
-**Coordination write-backs ride; incidental foreign edits route.** A cross-cutting edit that your _own_ work
-unit's spec scoped in — propagating a decision you are shipping into the downstream artifact it shifts — is a
-_coordination write-back_: it rides your WU's PR, not this matrix. It qualifies on three counts: it is (1)
-scoped into your WU's spec, (2) a mechanical propagation of _your_ decision, and (3) recorded into the foreign
-artifact's own record-of-record. It _routes_ instead — Errand or capture — when it is an unrelated fix that
-merely shares a file (the rider anti-pattern) or requires _foreign design authoring_, a decision that belongs to
-the downstream work unit. This is the same concern-identity-not-file-identity test as the anti-rider rule
-([DEV-RULES.ARC][dev-rules-arc] § Discovered Work Routing), here deciding WU-scope-vs-route rather than
-inline-vs-defer. Gating a _dormant_ foreign edit more broadly is the project's concurrent-work discipline's
-concern, not this matrix's.
+**Coordination write-backs belong to their originating work unit.** A propagation qualifies when the work unit's
+spec scopes it in, it mechanically carries that unit's decision into the downstream artifact, and it lands in
+that artifact's authoritative record. Coordinate with its owner and save through the target record's edit surface.
+An accepted store write settles the operational change. Code and documentation kept in Git follow the ordinary PR
+path. Route unrelated fixes as Errands or captures and leave downstream design decisions with the work unit that owns
+them. See [DEV-RULES.ARC][dev-rules-arc] § Discovered Work Routing and [Concurrent Work][concurrent-work].
 
 ### Cheap-branch path
 
-The cheap-branch mechanism lands an Errand without WU machinery. Behavior depends on protection mode (see
-[§ Branch Protection Modes](#branch-protection-modes)):
+Under partial protection an Errand commits directly to the base branch. Under full protection it uses a short-lived
+branch and, for a code change, a PR. The full-protection branch type defaults to `chore`, with `fix`, `refactor`, and
+`hotfix` available. The store holds the Errand's identity and active placement. The holding checkout projects
+its description, which is the home of any entries held by the Errand.
 
-- **Partially protected:** an Errand commits directly to the base branch (the documented off-WU-maintenance
-  path).
-- **Fully protected:** an Errand uses a short-lived ephemeral branch plus a PR. `arc errand open --type <type>` selects
-  `fix`, `chore`, `refactor`, or `hotfix` for the work's nature, defaulting to `chore`; the identity record determines
-  that it is an Errand. The branch exists only long enough for review and merge, then is torn down. It is not a planning
-  branch, carries no meta, and never enters lifecycle.
+In either mode, write the `Context: standalone (...)` footer. Its vocabulary is
+`maintenance | planning | documentation | refactor`. See [`commit-footer`][commit-footer-method].
 
-Either way, the work is tracked by its commit's `standalone (...)` context footer (vocabulary:
-`maintenance | planning | documentation | refactor`; see [`commit-footer`][commit-footer-method]) rather than
-by an `active/` entry.
+An exact paused WIP head or awaiting-merge change request can outlast local occupancy. The Errand stays active in
+the store, and a later session re-enters the same generation. The saved tail supports operational re-entry for the
+same atomic concern.
 
-Under full protection, a paused exact WIP head or an exact awaiting-merge change request retains the Errand
-identity and exact saved head or change-request evidence after local occupancy ends. These are operational re-entry
-states for the same atomic concern, not a durable plan: they create no WU meta, task list, SESSION-NOTES, or
-planning branch. A later session materializes or resumes the exact generation; unmatched marker or identity
-evidence is residue. Work that needs cross-session decomposition promotes to a WU instead.
+**Close.** Under full protection, close places the Errand at `completed` and archives its description with the record.
+An awaiting-merge Errand takes the merged-PR proof path, even if its branch tip equals base. An open Errand closes on
+unchanged-base proof when the Errand branch, local base, and remote base have the same tip, or otherwise on a verified
+merged PR. A paused Errand resumes before it closes. The merged-PR path records the actual landing commit. An
+unchanged-base close has no landing commit. Closing leaves the inbox untouched.
+
+**Abandon.** Under full protection, abandon also completes the record's placement. It returns each description
+entry to its original list when that list is the project inbox or the abandoner's own personal inbox. Other entries
+go to the abandoner's personal inbox. An entry held by another open Errand stays there. A destination ID collision
+refuses the return and reports how to repair it.
+
+**Promote.** Under full protection, `arc errand promote` changes the item's type from Errand to work unit under one UID
+in a single store write bound to the version it read. The work branch and checkout marker follow that write.
+Retrying the same promotion finds the work-unit meta and reads the Errand record and exact cut commit from store
+history to finish the branch and occupancy steps. It refuses when the target branch points elsewhere, the created
+branch link is missing, or the caller lacks ownership. Partial protection supports ordinary work-unit entry when
+the concern crosses the record-test floor.
 
 ### The cut→occupy invariant
 
-`arc errand open` is the sole Errand entry verb. Under full protection it atomically claims the Errand identity,
-allocates the free primary or a spawned transient worktree, and establishes the role before work begins. Under
-partial protection it occupies only the free primary or refuses. There is no in-place displacement fallback and no
-standalone branch-cut operation: a branch is never exposed without its matching occupied locus.
+`arc errand open` establishes the checkout role before work begins. Full-protection entry records the Errand's
+identity and allocates the free primary or a spawned transient worktree. Partial-protection entry occupies only
+the free primary and refuses when that checkout is unavailable. Allocation preserves any existing work-unit claim.
 
 ### Entry path
 
-An Errand runs through the `run-errand` workflow, dispatched by `arc-session` (via `--errand`, or surfaced at
-between-WU orientation). It may be requested from any locus, but allocation never switches or repurposes a WU-owned
-checkout. The entry verb returns the exact primary or spawned transient locus to use. It does not invoke planning
-entry — WU start scaffolds meta files and lifecycles, which an Errand has neither of. The Errand mints no `active/`
-artifact; it ships, is recorded by git history through its commit footer, and closes through its subject verb.
+The [run-errand][run-errand] workflow uses the primary or spawned transient locus returned by the entry verb.
+A full-protection Errand starts with a description for the concern or takes an entry from an inbox. Inbox entry
+moves into the description in the same store batch as the new Errand and removal of the starter's matching queue
+reference. If the entry is edited after the start reads it, the edited version stays in its inbox and the Errand holds
+the version the start read.
+
+In partial protection the entry stays in its inbox while the Errand runs. Once entry succeeds, ARC drops the
+starter's matching queue reference in its own write. If that write is refused, the Errand stays open, the reference
+stays queued, and ARC reports the error. For entry by ID, close removes the originating entry only at the version
+recorded at start. It leaves and reports an entry edited since start and reports an entry that is already gone.
+Abandon leaves the entry in the inbox.
+
+In either mode a person's Errand queue is an ordered list of inbox references and makes no claim on the entries. A
+reference re-ranked after a start reads the queue stays queued. `arc errand queue` lists the references in rank order.
+`arc errand queue set` replaces the whole queue.
 
 ### Batch execution — the sequential drain
 
@@ -1387,27 +1061,27 @@ adding parallelism.
 
 ```text
 .arc/active/
-  meta-<name>.md         # WU metadata + state (always present)
-  spec-<name>.md         # formalized spec artifact (PRD or RFC form by category)
-  tasks-<name>.md        # execution spec (when WU has a task list)
-  notes-<name>.md        # working context (optional; may carry content graduated from draft-*)
+  current/
+    meta-<slug>.md        # work-unit metadata and phase
+    draft-<slug>.md       # planning synthesis when present
+    spec-<slug>.md        # formalized design when present
+    tasks-<slug>.md       # task list when generated
+    notes-<slug>.md       # optional working context
+  in-flight/<slug>/     # selected views of other work items
 ```
 
-`active/` is flat — per-worktree isolation (see [§ Per-Worktree Isolation](#per-worktree-isolation))
-means each worktree's `active/` carries one WU's artifacts at a time, so per-WU and per-category
-subdirs would be redundant — concurrency comes from more worktrees, not more metas in one `active/`.
-Artifact applicability scales with mode and `Class`; see [§ Spec-Flow Invariants](#spec-flow-invariants)
-for the invariants and scaling axes. `draft-*.md` is the pre-PRD synthesis artifact,
-deleted at PRD creation per `create-spec.md` (with optional graduation of substantive
-persisting content into `notes-*.md`); it never appears in `active/`. Archive-phase
-content (Release Notes Entry, Completion Notes, PR URL, Completed date) composes into
-the meta file at integration — there is no separate `completion-<name>.md` artifact.
+The default nested layout gives the claimed item the `current/` directory. See
+[§ Per-Worktree Isolation](#per-worktree-isolation) for cohort copies, sibling views, and flat layout.
+A full-protection Errand projects `errand-<slug>.md` as its description. A started work unit can project its draft
+alongside the rest of its planning state. Artifact applicability follows [§ Spec-Flow Invariants](#spec-flow-invariants).
+Integration records completion content in the meta, including Release Notes Entry, Completion Notes, PR URL, and
+Completed date.
 
 ### Alignment
 
-Branch name and completed subdirectory share the WU identifier:
-
-- Branch `feat/api-modernization` → completed in `.arc/completed/<dated>/api-modernization/`
+The stored work item supplies the slug for its projected files. A work unit's archive placement supplies the quarter
+and sequence for `.arc/completed/<quarter>/<sequence>_<slug>/`; an archived Errand's description sits directly under
+its quarter as `errand-<slug>.md`. A branch link identifies the code branch independently of those paths.
 
 ---
 
@@ -1427,6 +1101,8 @@ installs, routing and promotion flow, inbox routing, and scaling guidance.
 
 [team-coordination]: strategy-team-coordination.md
 [concurrent-work]: strategy-concurrent-work.md
+[state-storage]: strategy-state-storage.md
+[run-errand]: ../../../system/workflows/arc/supplemental/run-errand.md
 [init-work-unit]: ../../../system/workflows/arc/work-unit-lifecycle/planning/init-work-unit.md
 [promote-work-unit]: ../../../system/workflows/arc/work-unit-lifecycle/promote-work-unit.md
 [classify-work-unit]: ../../../system/methods/classify-work-unit.md
@@ -1439,5 +1115,4 @@ installs, routing and promotion flow, inbox routing, and scaling guidance.
 [commit-footer-method]: ../../../system/methods/commit-footer.md
 [commit-format-method]: ../../../system/methods/commit-format.md
 [cb-spec]: https://conventional-branch.github.io/
-[merge-gate-templates]: ../../templates/arc/merge-gate/README.md
 [route-discovered-work]: ../../../system/methods/route-discovered-work.md

@@ -539,6 +539,7 @@ describe("trusted review-gate workflows", () => {
       codeowners: "reference/templates/arc/merge-gate/CODEOWNERS",
       initial: "system/workflows/arc/initial-setup/01_verify-and-configure.md",
       strategy: "reference/strategies/arc/strategy-work-organization.md",
+      integration: "reference/strategies/arc/strategy-integration.md",
     };
     const entries = await Promise.all(Object.entries(paths).map(async ([name, path]) => {
       const packaged = await readRepositoryFile(`packages/arc-framework/arc/${path}`);
@@ -565,8 +566,8 @@ describe("trusted review-gate workflows", () => {
     expect(documents.readme).toMatch(softWrappedProse("so the integration interlock is the procedural boundary"));
     expect(documents.initial).toMatch(softWrappedPattern(/Draft-state\s+merge\s+lock[\s\S]*merge\.lock:\s*draft/iu));
     expect(documents.initial).toMatch(softWrappedProse("the integration interlock remains the merge authority"));
-    expect(documents.strategy).toMatch(/merge\.lock:\s*draft/iu);
-    expect(documents.strategy).toMatch(softWrappedPattern(/never\s+infer\s+merge\s+safety\s+from\s+agent-layer\s+discipline\s+alone/iu));
+    expect(documents.integration).toMatch(/merge\.lock:\s*draft/iu);
+    expect(documents.integration).toMatch(softWrappedPattern(/never\s+infer\s+merge\s+safety\s+from\s+agent-layer\s+discipline\s+alone/iu));
   });
 
   it("uses typed procedures for the late authoritative base-reconcile mutation site", async () => {

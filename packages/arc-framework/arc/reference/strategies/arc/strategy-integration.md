@@ -53,8 +53,8 @@ For an ordered delivery:
 - provider-native registration, when selected, covers only the non-terminal member set; and
 - members land bottom-up while the top remains outside provider rewrites and absorbs the landed chain.
 
-Review and checks gate members incrementally, but merges run in one post-publication landing window. The
-`Integrating` lifecycle state spans that window, and the top member's merge is the terminal instant. Protected-base
+Review and checks gate members incrementally, but merges run in one post-publication landing window. The work unit
+enters that window in `Integrating`, and the top member's merge is the terminal instant. Protected-base
 movement outside the delivery does not by itself force a refresh; the delivery reobserves and reconciles at the
 landing boundaries that actually need it.
 
@@ -111,16 +111,28 @@ evidence is head-bound unless the host proves stronger currency: before merge, t
 the integration evidence; after merge, base CI is the backstop and should run the same legs that gate a change request.
 A project that omits those base legs knowingly accepts the resulting coverage gap.
 
+## Draft-State Merge Lock
+
+Set `merge.lock: draft` in project config to enable the lock. The default is `none`. With the lock enabled, the
+creation procedure opens work-unit pull requests locked (draft), installing a per-pull-request structural hold on host
+mergeability. The lock releases only at the lifecycle-ready exact-head interlock.
+
+Use `arc merge lock resolve` to determine how a pull request should open, `arc merge lock hold` to lock an open pull
+request at its exact head, and `arc merge lock release` to unlock it after the lifecycle-readiness check at that head.
+The integration interlock remains the merge authority. Never infer merge safety from agent-layer discipline alone.
+
 ## Post-Landing Hand-Back
 
-After the terminal merge, integration hands control back in a fixed order:
+After the terminal merge, `arc delivery closeout` reaps completed delivery residue and retires the exact delivery records.
+It succeeds as a no-op for a work unit with no delivery plan. `arc teardown` then cleans up the merged work-unit branch
+and checkout once archival and any required cohort closeout are complete.
 
-1. retire the work unit's personal session workspace;
-2. close out delivery residue and retire completed delivery records when a delivery exists; and
-3. tear down the merged work-unit branch and worktree through the ordinary lifecycle path.
+Under `archive.cadence: with-integration` (the default), integration archives the work unit before the merge. Under
+`manual`, the checkout stays in place after delivery closeout until the separate archive workflow runs after landing
+and any required cohort closeout is complete. That workflow resumes the integration tail at teardown.
 
-Each step is independently re-runnable so an unattended merge or interrupted tail can converge without reconstructing
-authority from branch names. Delivery closeout is a no-op for a work unit with no delivery plan.
+Closeout and teardown can each be rerun after an interruption using the exact lifecycle evidence described in the
+[Integrate Work Unit] workflow.
 
 ---
 

@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted (2026-11-04).
+Accepted (2026-11-04) (the leaf work unit's branch and PR requirement superseded by ADR-035).
 
 The cohort decomposition model is decided here — one grouping kind (the cohort) with coordination by degree, a
 one-level nesting cap, the three decomposition arms with at-cap provenance, a method/workflow split over a
@@ -176,6 +176,19 @@ surfaces.
 <!-- Reserved for post-implementation learnings per the three-tier amendment model
      (strategy-adr-methodology.md). Append dated annotations as `**Amendment (YYYY-MM-DD):** …`. -->
 
+**Amendment (2026-12-01):** A work unit is the leaf deliverable. Under [ADR-035][adr-035] items 3 and 10 as
+amended, it can plan detached and can end without a work branch or pull request if decomposed or abandoned
+before activation. `runStoreGraduate` in `commands/start-store.ts` can place planning in a detached worktree,
+and `runStoreActivate` in `lib/work-unit/verbs/activate-deactivate-store.ts` creates the work branch from there.
+
+Each subcohort's stored document records its `Parent` in addition to its authored coordination content. A work
+unit's `Cohort` field gives its full membership path, and the projected backlog directory follows that field
+through `desiredProjectionPaths` in `lib/store/projection/desired-paths.ts`. The consistency guard runs on store
+writes. `checkMetaCohort` in `lib/store/kinds/meta/reference-rules.ts` checks a changed membership against the
+cohort documents and parent path. `checkCohortParent` in `lib/store/kinds/cohort/rules.ts` checks the one-level
+cap and agreement with open members' paths on a parent change. `checkCohortMemberSections` in
+`lib/store/kinds/cohort/member-section-rule.ts` checks that hand-edited member sections name direct members.
+
 ---
 
 [adr-019]: adr-019-work-unit-lifecycle-reform.md
@@ -183,3 +196,4 @@ surfaces.
 [adr-021]: adr-021-introduce-errand-work-class.md
 [adr-022]: adr-022-managed-operational-state-documents.md
 [adr-023]: adr-023-class-model-scaled-ceremony.md
+[adr-035]: adr-035-keep-operational-state-in-repository-refs.md

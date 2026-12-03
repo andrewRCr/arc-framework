@@ -4,12 +4,9 @@
 > on the docs site covers when arc-in-git fits, scaling considerations, and the external tracker
 > alternative.
 
-**Purpose:** Overview of what `pm.mode: arc-in-git` adds to an ARC installation — ARC's built-in
-project management layer for capture, work sequencing, and backlog organization.
-
-**Layer:** arc-in-git (`pm.mode: arc-in-git`). Everything described here is installed only when
-this mode is active. Core ARC (`pm.mode: none`) and external tracker mode (`pm.mode: external`)
-work without these artifacts.
+`pm.mode: arc-in-git` selects ARC's built-in planning workflow for capture, backlog organization, and work sequencing.
+ARC stores the records and projects their files under `.arc/` in each checkout. [State Storage][state-storage] explains
+how the store, the checkout, and synchronization fit together.
 
 ---
 
@@ -18,7 +15,7 @@ work without these artifacts.
 - [What It Installs](#what-it-installs) — capture surfaces and directory shape
 - [Inbox Family](#inbox-family) — per-inbox orientation: purpose, lifecycle, write discipline
 - [How Work Flows Through](#how-work-flows-through) — routing by intent, ownership, and character
-- [Shared-Inbox Write Discipline](#shared-inbox-write-discipline) — what writes the shared inbox, and when
+- [Shared-Inbox Write Discipline](#shared-inbox-write-discipline) — routing, removal, and visibility
 - [State-Dir Promotion](#state-dir-promotion) — `provisional/` → `planned/` commitment semantics
 - [Cohort Wrapper Subdirs](#cohort-wrapper-subdirs) — codified sibling sets, backlog-only
 - [When to Use Arc-in-Git](#when-to-use-arc-in-git) — fit and scaling boundaries
@@ -28,25 +25,19 @@ work without these artifacts.
 
 ## What It Installs
 
-Three capture surfaces plus a generated sequencing view, distinguished by **ownership** (personal
-vs. project-shared) and **work character** (atomic vs. multi-step):
+ARC installs this strategy when `pm.mode: arc-in-git` is selected. The module uses two inboxes for deferred capture
+and backlog stubs for work with a durable home. Paths below are relative to `.arc/`.
 
-| Artifact                           | Location           | Scope                | Purpose                                               |
-| ---------------------------------- | ------------------ | -------------------- | ----------------------------------------------------- |
-| `USER-INBOX.md`                    | `user/{identity}/` | Personal, gitignored | Live capture; `## Errand` and `## Work Unit` sections |
-| `ATOMIC-INBOX.md`                  | `backlog/`         | Project-shared       | Homeless atomic entries (committed, tracked)          |
-| `{planned,provisional}/<wu-name>/` | `backlog/`         | Project-shared       | Per-WU subdirs for matured backlog WUs                |
-| `ROADMAP.md`                       | `backlog/`         | Project-shared       | Generated view — sequencing across committed WUs      |
+| Surface        | Path or command                         | Scope    | Use                                 |
+| -------------- | --------------------------------------- | -------- | ----------------------------------- |
+| Personal inbox | `user/<identity>/USER-INBOX.md`         | Personal | Live capture in Errand or Work Unit |
+| Project inbox  | `backlog/ATOMIC-INBOX.md`               | Project  | Deferred atomics without a home     |
+| Work-unit stub | `backlog/{planned,provisional}/<slug>/` | Project  | Meta and any planning companions    |
+| ROADMAP        | `arc status --project`                  | Project  | Readiness and sequencing            |
 
-Per-WU subdirs always carry `meta-<wu-name>.md` and may carry `draft-<wu-name>.md`, `spec-<wu-name>.md`, and other
-companions when present. Meta-file shape lives in [Work Organization Strategy][work-org] § Work Unit State.
-
-ROADMAP is a generated artifact, not a capture surface — it renders from `meta-*.md` files in
-`active/**` and `backlog/planned/**`. See [Work Organization Strategy][work-org] § ROADMAP for
-the render algorithm and regeneration fire-points.
-
-The `backlog/` directory and its contents exist only in arc-in-git installations. `USER-INBOX.md`
-is part of arc-in-git's capture model — it routes to shared backlog destinations at drain time.
+ARC projects each stored stub with its meta and any other records it holds. ROADMAP renders from stored work-unit
+metas, lifecycle placement, and dependency evidence on request. See [Work Organization][work-org] § ROADMAP
+for the source of truth and readiness rules.
 
 ---
 
@@ -55,23 +46,24 @@ is part of arc-in-git's capture model — it routes to shared backlog destinatio
 The capture surfaces split by **ownership** (personal vs. project-shared) and **work character**
 (atomic vs. multi-step):
 
-- **Personal** — resolver-backed identity-global `user/{identity}/USER-INBOX.md`. Live-capture
-  surface; cross-PM-mode (exists outside arc-in-git too). See `strategy-session-operations.md`
-  § USER-INBOX for purpose, lifecycle, and the `## Errand` / `## Work Unit` section semantics.
-- **Project-shared atomic** — `backlog/ATOMIC-INBOX.md` (below). The _only_ shared inbox: multi-step
-  work always has a stub home, so there is no shared multi-step surface.
+- **Personal** — ARC projects the current identity's `user/<identity>/USER-INBOX.md` in each eligible checkout.
+  The identity can capture whenever a concern surfaces. See [Session Operations][session-operations] § USER-INBOX
+  for the lifecycle and entry grammar.
+- **Project-shared atomic** — ARC projects the shared inbox record at `backlog/ATOMIC-INBOX.md`. Multi-step work
+  routes to a work-unit home.
 
-§ How Work Flows Through covers the routing tree; the subsection below covers orientation for the
-shared atomic inbox.
+§ How Work Flows Through covers the routing choices.
 
 ### `backlog/ATOMIC-INBOX.md` — project-shared atomic capture
 
-Committed-tracked queue of Errand-class captures, none of which has a work-unit home. The between-WUs housekeep
-drain _writes_ it, deferring `USER-INBOX § Errand` items here unless they execute or the Owner explicitly retains
-them. Activation and planning-kickoff _read_ it, absorbing only items the work unit's own change already covers,
-by the anti-rider concern-identity test. Independent concerns execute as Errands; completion removes the entry.
-Absorption records its placement in the deletion commit message plus the absorbing artifact. Spec-worthy work
-always takes the routing gate's stub outcome instead.
+This queue holds deferred Errand-class concerns without a work-unit home. Read it with `arc inbox project`. Housekeep
+routes a deferred atomic entry here after confirmation. An atomic concern can also be queued for Errand execution or
+retained in the personal inbox by explicit choice. The anti-rider concern-identity test limits incorporation to work the
+receiving change already covers. When planning incorporates an entry into the work unit's spec or task list,
+activation's cleanup step removes it after the transition; entries not incorporated stay. Independent concerns can run
+as Errands. The Errand workflow moves the source entry at start under full protection, unless it is edited after the
+start reads it, and removes it at completion under partial protection if its version still matches. The store records
+deletions, and routing receipts record moves into and out of the inboxes. Spec-worthy work routes to a work unit.
 
 **Entry shape:** H3 with a `[ ]` checkbox and bold title, followed by italic-descriptor bullets
 — `_Observation:_`, `_Proposed action:_`, `_Scope:_`, `_Branch:_`, `_Captured during:_` (and
@@ -86,179 +78,125 @@ Off-WU work is committed with the `standalone (...)` footer; browse that history
 
 ### Write-discipline summary
 
-Personal capture (`USER-INBOX.md`) accepts writes any time (live capture). The shared
-`backlog/ATOMIC-INBOX.md` is written only at the between-WUs housekeep drain (write isolation),
-trading write immediacy for elimination of multi-writer merge conflicts on the shared file. See
-[DEV-RULES.ARC][dev-rules] § Discovered Work Routing for the constitutional rule statement.
+Capture into the personal record with `arc route --to personal`, selecting its `Errand` or `Work Unit` section.
+Housekeep moves confirmed deferred atomics with `arc route --to project` using the source entry's ID and version.
+Both forms write to the local store. Permitted edits to either projected inbox go through `arc save`. See
+[DEV-RULES.ARC][dev-rules] § Discovered Work Routing for the routing discipline.
 
 ---
 
 ## How Work Flows Through
 
-Routing depends on three axes: **lifecycle intent** (during this WU vs. for later),
-**ownership** (personal vs. project-shared), and **work character** (atomic vs. multi-step):
+Route by urgency and ownership. Apply the anti-rider test to work within the current change. In-scope multi-step work
+goes into the task list, and a same-concern micro-cleanup can fold into the change. Route concerns that belong to a
+different live work unit to its inbound list when admitted, then notify its owner. An urgent, independent atomic
+concern takes the Errand workflow. Capture deferred concerns in the personal inbox.
 
-```text
-New work item
-  ├─ Atomic, during this WU?      → fold into the commit, or spin an Errand
-  ├─ Multi-step, during this WU?  → fold into current task list
-  ├─ Atomic, for later?           → USER-INBOX.md § Errand
-  ├─ Multi-step, for later?       → USER-INBOX.md § Work Unit
-  └─ Quick (< 5 min)?             → fix immediately
-```
-
-Captures land in `USER-INBOX.md` (personal, live). The between-WUs housekeep drain routes them —
-_not_ the integration ceremony: every capture passes through the drain's routing gate. Errand-shaped items have
-no work-unit home and take the homeless-atomic route — execution, shared-inbox deferral, or explicit Owner retention.
-Work-unit-shaped concerns take the gate's existing or new stub outcome under `backlog/{planned,provisional}/`;
-`WU_Target` is a candidate to check, never an existence-based placement. There is no shared Work-Unit inbox.
-Errands execute from their capture; work-unit concerns mature into `draft-<wu-name>.md` and (when ready) a
-`spec-<wu-name>.md`. See [Work Planning Strategy][work-planning] for the draft → spec pipeline.
-
-For the full intent × mode routing table (including `pm.mode: external` and `pm.mode: none`),
-see [DEV-RULES.ARC][dev-rules] § Discovered Work Routing.
+Housekeep normally drains between work units and can run on demand during one. The drain checks each capture's home
+and confirms placement before routing. Errand-shaped items take the execution, project-inbox deferral, or explicit
+retention outcome. Work-unit-shaped concerns route to an existing work unit or a new backlog stub. `WU_Target` names
+a candidate for the routing gate to verify. A stub can hold a draft that develops into a spec when ready. See
+[Discovered Work Routing][route-discovered-work] and [Work Planning][work-planning] for the routing and design rules.
 
 ---
 
 ## Shared-Inbox Write Discipline
 
-The shared `backlog/ATOMIC-INBOX.md` is **written** at one point and **read** at two — never
-continuously multi-writer-edited:
+The [drain workflow][drain-inbox] uses `arc route` to move a confirmed deferred Errand to the project inbox.
+The version check binds the move to the listed source entry. The verb can also insert an entry from standard input,
+and the store accepts authorized edits to the inbox projection. The [routing method][route-discovered-work] governs
+when to use each path.
 
-- **Written by the housekeep drain (between-WUs).** Every Errand-shaped capture has no work-unit home.
-  `§ Errand` items defer to `ATOMIC-INBOX` unless they execute or the Owner explicitly retains them. This is the
-  only write path, and it lives _off_ the integration ceremony. Work-unit-shaped concerns take the routing gate's
-  stub outcomes; there is no shared Work-Unit inbox.
-- **Read at activation** — a WU absorbs only shared-inbox items its own change already covers, by the anti-rider
-  concern-identity test; independent concerns stay put. The same test governs absorption from `USER-INBOX`.
-- **Read at planning-kickoff** — a maintainer's commitment prompts the same own-change coverage check over
-  shared-inbox and provisional-subdir items. Only covered concerns fold into its plan/PRD; sharing a domain
-  alone does not let an independent concern ride the change.
+Planning can incorporate a concern that the work unit's own change covers. Captures that name the work unit and entries
+in its inbound list are settled by their outcomes as planning proceeds, and [activation][activate-work-unit] refuses
+while one remains. A concern taken from the project inbox or from an untargeted personal capture is folded into the spec
+or task list during planning, and activation's cleanup step removes its entry after the transition. The saved work and
+the store's history carry the evidence of incorporation and removal. The source inbox continues to hold independent
+concerns for their own disposition.
 
-**Absorbed entries are deleted, not marked.** The routing record lives in the deletion commit
-message plus the absorbing artifact (task list or WU subdir). Don't leave strikethrough,
-`[absorbed]` tags, or status markers — git history is the audit trail.
-
-Batching writes to the single drain point — rather than continuous multi-writer edits — eliminates
-by construction a class of merge conflicts on the shared file. Live capture lives in
-`USER-INBOX.md`; cross-team and cross-worktree visibility materializes when housekeep next flushes an
-Errand item.
+Saved entries are available to other eligible worktrees sharing the local store as their projections refresh. Teammates
+in other clones see the shared changes after successful publication and pull of state. Concurrent changes are subject
+to the store's merge rules and write checks.
 
 ---
 
 ## State-Dir Promotion
 
-Backlog WUs live in one of two commitment dirs at the backlog root:
+A backlog stub's stored placement has one of two commitment tiers:
 
-- `backlog/planned/<wu-name>/` — committed by a maintainer; sequenced on ROADMAP.
-- `backlog/provisional/<wu-name>/` — drafted but not yet committed; not on ROADMAP.
+- `backlog/planned/<slug>/` projects a committed work unit for sequencing on ROADMAP.
+- `backlog/provisional/<slug>/` projects an idea awaiting commitment, outside ROADMAP's planned-work list.
 
-The axis is **commitment, not maturity.** Whether a WU is `planned` or `provisional` reflects whether a
-maintainer has committed to sequencing it — not how mature, confident, or well-specified the draft is. A
-thoroughly-drafted WU stays `provisional` until committed; a one-line stub is `planned` the moment a maintainer
-commits. The default is **creation-path-keyed**: deliberate planning entry creates `planned`, while a mechanical
-drain of an un-vetted capture creates `provisional` — the no-commitment-yet fallback, promotable at any later
-maintainer commitment.
+Commitment expresses a maintainer's decision to sequence the work. A developed draft can remain provisional, and a
+committed stub can be brief. The drain normally uses provisional for an unvetted new concern. Deliberately committed
+backlog work can start in planned with a resolved `Class`. `arc stub` records the chosen commitment and priority,
+creates the work unit's meta, and projects it in that tier.
 
-Each WU subdir carries `meta-<wu-name>.md` (always) plus `draft-<wu-name>.md` and any other companions when
-present.
-
-**Promotion:** `backlog/provisional/<wu-name>/` → `backlog/planned/<wu-name>/` fires when a
-maintainer commits to the WU. The `git mv` of the WU subdir and the regenerated ROADMAP (which
-now picks up the WU via the `backlog/planned/**` walk) ride the same commit. Symmetric demotion
-is supported.
-
-ROADMAP is the **derived surface**, not the trigger — the trigger is the maintainer commitment;
-ROADMAP regen is the observable effect. The `**State:**` field on the meta file stays
-`Planning` across the promotion; commitment level lives in directory location, not in State.
-See [Work Organization Strategy][work-org] § Work Unit State for the State enum semantics.
+`arc promote` records the move from provisional to planned and requires a resolved `Class`. ARC reprojects the
+stub and its artifacts at the new location. `arc demote` reverses the tier and preserves the resolved Class. The
+meta's `State` remains `Planning` across either move. The next ROADMAP render uses the resulting stored placement
+and applies the usual readiness and ordering rules. See [Work Organization][work-org] § Work Unit State.
 
 ---
 
 ## Cohort Wrapper Subdirs
 
-For codified sibling sets (formally tracked groups of WUs intended to ship together), introduce
-a cohort wrapper inside the commitment dir:
+Formally codified sibling sets use cohort records. The backlog projection uses the member's `Cohort` field
+to nest its folder inside the commitment tier. A standalone stub sits directly under that tier.
 
 ```text
-backlog/planned/<cohort>/<wu-name>/
-backlog/provisional/<cohort>/<wu-name>/
+backlog/planned/<cohort>/<slug>/
+backlog/provisional/<cohort>/<slug>/
 ```
 
-Standalone WUs sit directly at `backlog/{state}/<wu-name>/` — no cohort wrapper.
+`arc stub --cohort` enrolls a new member in the planned tier. Tier changes preserve the cohort path, and ARC
+projects the live cohort documents under the planned backlog. A checkout's own in-flight work projects under
+`active/current/` by default, with copies of its live cohort documents. Other selected in-flight work projects
+under `active/in-flight/<slug>/`. `layout.active: flat` puts the checkout's current work and its cohort copies
+directly in `active/`. See [Concurrent Work][concurrent-work] for the projection layout.
 
-**Constraints:**
-
-- **Backlog-only.** `active/` stays flat — no cohort dirs in `active/`. Cohort membership
-  tracks on the meta file via `**Cohort:**`.
-- **Codified-cohorts only.** Reserve for sibling sets with formal codification; don't wrap
-  ad-hoc groupings.
-- **State-uniform.** All cohort members live in the same state-dir. Partial commitment splits
-  the cohort and is not supported.
-
-ROADMAP rendering handles both subdir shapes (standalone and cohort-wrapped) via the same
-`meta-*.md` walk.
+ROADMAP reads members' stored metas and placement for both standalone and cohort-wrapped backlog entries.
 
 ---
 
 ## When to Use Arc-in-Git
 
-Arc-in-git is designed for solo developers and small teams where keeping everything in git is
-a simplicity win — no external tools, no context-switching, no sync overhead. The backlog,
-planning pipeline, and work tracking all live alongside the code.
+Use arc-in-git when the team wants ARC to hold its shared backlog and readiness view. The store keeps the records under
+`refs/arc/*`, so teammates can exchange backlog updates while planning is detached or implementation branches are
+still in flight. `arc sync` pulls state and publishes eligible changes before its independent branch leg. The shared
+backlog's freshness depends on saving edits, publishing them, and pulling state in the receiving clone.
 
-**Ideal for:**
+Separate records let teammates work on different items in parallel. Concurrent changes to the same record reconcile
+under the store's merge rules, and some edits can require conflict resolution. `arc status --project` renders the
+backlog and readiness from the state the clone holds. Add `--fetch` when you need to pull state before reading it.
 
-- Solo development — no concurrency concerns, backlog always current, zero tool overhead
-- Small teams (2-3) integrating regularly — occasional merge conflicts in shared inboxes are
-  trivial, backlog stays roughly current across branches
-
-**Works with awareness:**
-
-- Medium teams (4-6) with short-lived branches. Shared inboxes may lag behind in-flight work
-  between integrations; `USER-INBOX.md` absorbs captures during branch work, items promote to
-  the shared backlog surface when housekeep next drains. Expect occasional merge conflicts in
-  shared files — manageable if branches integrate often.
-
-**The scaling boundary** is a function of team size, branch lifetime, and integration
-frequency — not a hard headcount threshold. The shared backlog surface (`ATOMIC-INBOX.md`,
-per-WU subdirs, ROADMAP) is tracked in git on the base branch. When multiple
-developers capture work from concurrent feature branches, those edits only converge
-at merge time. Teams that integrate often stay current; teams with long-lived branches
-experience growing staleness and merge friction.
-
-When the global backlog needs to be live, shared, and branch-independent — typically larger
-teams or teams with longer branch lifetimes — an external tracker is the right tool. ARC's
-`pm.mode: external` provides a structured integration path: the tracker owns assignment and
-global status while ARC task lists own execution detail, session context, and quality gates.
-See [Team Coordination][team-coord] § External Tracker Integration for the integration model.
+Choose `pm.mode: external` when the team wants an external tracker to own assignment and global status for its
+issue, board, or sprint workflow. ARC's built-in store supplies the shared, branch-independent backlog in arc-in-git.
+An external tracker can retain its own assignment and status, while ARC owns work-unit execution and quality gates.
+The meta's `Origin` links the external item. Tracker notifications and automated status synchronization require
+project-specific tooling.
 
 ---
 
 ## Relationship to Core ARC
 
-Without arc-in-git (`pm.mode: none` or `external`):
+Core ARC provides work-unit records, the personal inbox, Errands, and the project status view in every PM mode.
+The work-unit workflow uses the same store for planning and execution. A spawned start plans detached at base, an
+in-place start on the checkout's current HEAD. Activation creates the work branch from a detached or base checkout
+and adopts any other branch an in-place start kept. The work unit projects into the active layout for its checkout.
 
-- No `backlog/` directory — no `ATOMIC-INBOX.md`, ROADMAP, per-WU subdirs, or
-  commitment-dir split
-- No `USER-INBOX.md` — for-later routing follows project convention or the external tracker
-- Atomic during-WU work still folds into the commit or spins an Errand — that's Core
-- Plan documents and PRDs (when used) live in `active/` directly; no backlog → active pipeline
-
-The planning module adds structure for teams that want built-in project management without
-external tools. Teams using Jira, Linear, or GitHub Issues use `pm.mode: external` — ARC
-retains `Origin` linkage to tracker items, with no supported lifecycle notification or status-synchronization
-mechanism.
+The planning module adds conventions for using the project inbox for deferred atomics and the backlog tiers for
+spec-worthy work. In `none` or `external` mode, deferred routing follows the project's convention or tracker
+workflow. ARC's underlying store and verbs can still represent backlog and project inbox records.
 
 ---
 
 ## Related Documentation
 
 - [Work Planning][work-planning] — Planning pipeline, spec forms, depth model
-- [Work Organization][work-org] — Branching, archival, ROADMAP render algorithm, state semantics
-- [DEV-RULES.ARC][dev-rules] § Discovered Work Routing — Full intent × mode capture routing table
+- [Work Organization][work-org] — Branching, archival, the ROADMAP readiness view, and work-unit state
+- [DEV-RULES.ARC][dev-rules] § Discovered Work Routing — Capture and placement rules
 - [Process Task Loop][process-loop] § Atomic Task Completion — atomic task execution and routing
-- [Team Coordination][team-coord] § External Tracker Integration — external PM integration model
 
 ---
 
@@ -266,4 +204,9 @@ mechanism.
 [work-org]: strategy-work-organization.md
 [dev-rules]: ../../../system/rules/DEV-RULES.ARC.md
 [process-loop]: ../../../system/workflows/arc/process-task-loop.md
-[team-coord]: strategy-team-coordination.md
+[state-storage]: strategy-state-storage.md
+[session-operations]: strategy-session-operations.md
+[concurrent-work]: strategy-concurrent-work.md
+[route-discovered-work]: ../../../system/methods/route-discovered-work.md
+[drain-inbox]: ../../../system/workflows/arc/supplemental/drain-inbox.md
+[activate-work-unit]: ../../../system/workflows/arc/work-unit-lifecycle/activate-work-unit.md

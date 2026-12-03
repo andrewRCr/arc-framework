@@ -278,7 +278,10 @@ export function buildPostJoinMessage(result: JoinResult): string {
   if (result.identity && result.stateOffBranch) {
     lines.push(
       "",
-      "Use `arc sync` to synchronize your personal records through the store.",
+      `Personal context lives in .arc/user/${result.identity}/ and is stored rather than`,
+      "carried by commits.",
+      "Use `arc sync` to synchronize your personal records through the store. It",
+      "publishes and fetches them only when a state remote is designated.",
       "When you resume a work unit, session-init reads its session context",
       "from the work unit's meta.",
     );

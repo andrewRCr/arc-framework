@@ -4,10 +4,9 @@
 requirements. Covers the full lifecycle: idea → draft documents → specs → task lists, with
 conventions for each stage.
 
-**Layer:** Core with arc-in-git extensions. Draft documents, specs, and task lists are Core
-artifacts available in all PM modes. The backlog directory structure and the backlog → active transitions
-(`provisional → planned → active`) require `pm.mode: arc-in-git`. Sections with arc-in-git-specific
-content are marked below.
+**Layer:** Core with arc-in-git extensions. Drafts, specs, and task lists are stored work-unit records in all PM
+modes. The work unit's stored state and placement govern its lifecycle and projection. The arc-in-git layer
+supplies guidance for using the backlog as the project's planning pipeline.
 
 **Scope:** Planning artifact conventions, discovery guidance, and stage transitions. For backlog
 structure and triage, see [Planning Module][planning-module] **(arc-in-git)**. For active work
@@ -42,9 +41,8 @@ Structure: Informal      Freeform               Template-based        Workflow-g
 Lifespan:  Transient     Ephemeral (deleted)    Semi-permanent        Active → archived
 ```
 
-> **arc-in-git mode** adds a structured first stage: backlog items in bucket files
-> (`BACKLOG-FEATURE.md`, `BACKLOG-TECHNICAL.md`) that capture and triage ideas before they enter
-> the pipeline. See [Planning Module][planning-module] for the full backlog → active model.
+> **arc-in-git mode** uses the project inbox for capture and stored backlog stubs for the pipeline preceding
+> active work. See [Planning Module][planning-module] for the readiness and triage conventions.
 
 **Key principle:** Each stage's documentation should match its fidelity level. Requiring spec-level
 structure in a draft is premature formalization. Leaving a spec at draft fidelity is
@@ -169,25 +167,21 @@ permanent records.
 
 ### Convention
 
-**Naming:** `draft-[descriptor].md` — category conveyed by directory placement.
+**Naming:** `draft-{name}.md`, where `{name}` is the work unit's slug — category conveyed by directory placement.
 
-**Location** (depends on [`arc-config.yml`][arc-config] → `pm.mode`):
-
-- **arc-in-git**: `.arc/backlog/{provisional,planned}/<wu-name>/` while incubating; moves to `.arc/active/`
-  when a planning branch is initialized (see [`init-work-unit.md`][init-work-unit]) and stays
-  there for the duration of the planning session. Disposed at WU activation —
-  absorbed path `git rm`s the draft; shelved path moves it back to `backlog/{provisional,planned}/<wu-name>/`.
-- **none / external**: `.arc/active/` throughout — drafts are co-located with the specs
-  they feed into (no backlog directory).
+**Location.** The draft is a work-unit record. A backlog stub projects its draft beside its meta under
+`.arc/backlog/{provisional,planned}/`, following any cohort path. Starting the work unit claims it for a checkout
+and projects its draft with the in-flight work. See [State Storage][state-storage] for layout.
 
 **Lifecycle:**
 
-- Created when work needs exploration before it can become a spec
-- Evolved iteratively as understanding deepens — expect messiness, dead ends, revisions
-- Disposed at planning-branch integration — absorbed → `git rm` (the spec captures what matters);
-  shelved → moved back to backlog (arc-in-git) or left in active for follow-up (other modes)
-- Multiple drafts can feed a single spec (many-to-one), and a single draft can produce multiple specs
-  (one-to-many) when exploration reveals natural scope boundaries within the problem space
+- Create a draft when the work needs exploration before it can become a spec, and revise it as understanding deepens.
+- When the spec captures the binding design, preserve supplemental execution context in the work unit's notes.
+  The [create-spec workflow][create-spec] governs saving the spec and updating the design pointer. For a started
+  Planning unit with a single spec, `arc repoint-design spec-finalized` points to the saved spec and removes the work
+  unit's draft. A pre-start stub keeps its draft available until start.
+- Multiple drafts can inform one spec, and one draft can inform several specs if discovery reveals natural scope
+  boundaries. Each work unit has its own design record.
 
 **What to capture (guidance, not requirements):**
 
@@ -230,7 +224,7 @@ Drafts may be accompanied by supplemental files in the same directory:
 - `research-*.md` — research synthesis (often moved to `reference/supplemental/research/` for archival)
 - `design-*.md` — design exploration documents
 
-These follow the same ephemeral convention: delete or archive after the work activates.
+Settle draft companions during spec finalization. Preserve material with independent reference value.
 
 ---
 
@@ -257,22 +251,17 @@ the display name is plain prose, matching the `# Metadata:` / `# Task List:` H1s
 which form and the form ↔ `Class` constraints, see [Work Organization][work-org] § Planning depth and spec
 forms.
 
-**Location** (lifecycle position first; `pm.mode` only when nothing is on disk yet — same rule as
-[`create-spec`][create-spec] / [`generate-tasks`][generate-tasks]):
-
-- **After planning init** (`active/meta-{name}.md` present): `.arc/active/` — co-located with the meta and
-  task list. [Activation][activate-work-unit] is a state-flip + branch rename only; it does not relocate
-  these files from backlog.
-- **arc-in-git, still incubating** (pre-start stub / `--plan` grooming only):
-  `.arc/backlog/{provisional,planned}/<wu-name>/` — uncommon; most specs are authored after init.
-- **none / external**: `.arc/active/` throughout.
+**Location.** Save the canonical spec in the store beside the work unit's meta and companions. It projects in the
+backlog for a pre-start stub and in the holding checkout's active projection for a started unit. Spawned planning
+runs detached at base. In-place planning keeps the checkout's existing HEAD. [Activation][activate-work-unit]
+records the move from Planning to Active and establishes the work branch, creating it at the base tip from a
+detached or base checkout and selecting the work branch as described in [Work Organization][work-org].
 
 **Key conventions:**
 
-- **One spec per work unit** — a spec maps to a branch and task list. "I want both a PRD and an RFC" is a
-  decomposition signal, not a two-spec work unit; the [layered exception](#layered-specs) is the one
-  sanctioned multi-spec shape.
-- **Created when work becomes active** — not speculatively during backlog
+- **One spec per work unit** — the task list derives from that unit's spec. A request for both a PRD and an RFC
+  signals decomposition unless the [layered exception](#layered-specs) applies.
+- **Created during planning** — most specs are authored in a started checkout. A pre-start stub can also hold a spec.
 - **Living document with controlled change** — updated as understanding evolves during
   implementation, but changes should be intentional (not scope creep)
 - **Problem-first framing** — lead with why, not what. "Why now" matters as much as "what to build"
@@ -280,11 +269,10 @@ forms.
   `brief` floor's single signal); the task list validates against the form's enumerable substrate. See
   [Work Organization][work-org] § Validation contract.
 
-**Relationship to drafts:** The spec synthesizes and crystallizes what the draft explored. It doesn't
-preserve the exploration — it captures the conclusions. The draft is disposed at planning-branch
-integration via the absorbed path (`git rm`) once all the specs it feeds are active. One draft may
-produce multiple specs when the explored scope splits into distinct work units with different
-deliverables, dependencies, or review boundaries.
+**Relationship to drafts.** The spec captures the binding conclusions of exploration. Save supplemental context
+in the work unit's notes when it has execution value. Finalizing a single spec repoints a started unit's design and
+removes its draft from the store. Activation also removes a draft that the work unit's Design field omits. One
+draft can inform multiple specs when exploration reveals distinct deliverables, dependencies, or review boundaries.
 
 ---
 
@@ -323,9 +311,9 @@ that change constantly or miss the actual need. Invest in exploration first.
 **Kitchen-sink specs.** Specs that try to be both requirements and implementation detail. Requirements
 define _what_ and _why_; implementation details belong in task planning.
 
-**Zombie drafts.** Draft documents that persist past planning-branch integration. The absorbed path
-disposes them via `git rm` once the spec is the authoritative artifact; leaving them around will only
-cause confusion alongside the spec they fed.
+**Zombie drafts.** Resolve the draft's remaining value when finalizing the spec. Carry binding conclusions into
+the spec and useful execution context into the notes. For a single spec, then use the design transition that removes
+the superseded draft from the started work unit.
 
 **Skipping discovery.** Jumping from "I have an idea" to "here are the requirements" without asking
 the hard questions about scope, alternatives, and risks. The draft stage exists to surface them while
@@ -349,16 +337,14 @@ course-correction is still cheap.
 
 [planning-module]: strategy-planning-module.md
 [work-org]: strategy-work-organization.md
-[init-work-unit]: ../../../system/workflows/arc/work-unit-lifecycle/planning/init-work-unit.md
+[state-storage]: strategy-state-storage.md
 [draft-design]: ../../../system/workflows/arc/draft-design.md
 [create-spec]: ../../../system/workflows/arc/create-spec.md
-[generate-tasks]: ../../../system/workflows/arc/generate-tasks.md
 [activate-work-unit]: ../../../system/workflows/arc/work-unit-lifecycle/activate-work-unit.md
 [resolve-planning-depth]: ../../../system/methods/resolve-planning-depth.md
 [classify-work-unit]: ../../../system/methods/classify-work-unit.md
 [template-draft]: ../../templates/arc/work-unit/template-draft.md
 [adr-methodology]: strategy-adr-methodology.md
 [process-loop]: ../../../system/workflows/arc/process-task-loop.md
-[arc-config]: ../../../system/arc-config.yml
 [adversarial-review]: ../../../system/methods/adversarial-review.md
 [source-grounding]: ../../../system/methods/source-grounding.md

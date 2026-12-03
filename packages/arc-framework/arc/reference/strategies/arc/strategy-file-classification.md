@@ -53,9 +53,10 @@ project-specific content. Never touched by framework updates.
 Created by users during project development. Not part of the `.arc/` template system.
 Never included in or affected by framework updates.
 
-**Examples:** ADRs, task lists, specs, notes files, project strategy docs, research docs.
+**Examples:** ADRs, project strategy docs, and reference research.
 
-**Update behavior:** Ignore. CLI never reads or writes these files.
+**Update behavior:** Framework updates leave these documents in place. ARC manages work-unit records such as
+task lists, specs, and notes through the store and its projection. See [State Storage][state-storage].
 
 ---
 
@@ -70,7 +71,8 @@ their own artifacts and recognize what a file is from its name alone.
 They're dashboards, indexes, and governance documents that serve as stable reference points.
 
 Examples: `AGENT-BRIEF.PROJECT.md`, `QUICK-REFERENCE.md`, `DEV-RULES.ARC.md`,
-`STRATEGY-INDEX.md`, `README.md`, `PROJECT-PRD.md`, `ROADMAP.md`
+`STRATEGY-INDEX.md`, `README.md`, and `PROJECT-PRD.md`. For live project status and readiness, use
+`arc status --project`.
 
 **Lowercase with prefix** files are instances of a pattern — files you create _from_ a convention.
 They're work artifacts that follow a naming template.
@@ -95,9 +97,9 @@ you what kind."
 | `adr-`      | Architecture Decision | User/agent       | `adr-001-define-core-identity.md` |
 | `template-` | Copy-ready template   | Framework / user | `template-spec-detailed-prd.md`   |
 
-Work unit artifacts (`meta-`, `draft-`, `spec-`, `tasks-`, `notes-`) share a slug
-across files — the slug is the work unit's identity. `meta-authentication.md`,
-`spec-authentication.md`, and `tasks-authentication.md` all belong to the same work unit.
+Projected work-unit files (`meta-`, `draft-`, `spec-`, `tasks-`, `notes-`) share the work unit's current slug.
+`meta-authentication.md`, `spec-authentication.md`, and `tasks-authentication.md` all belong to the same work unit.
+ARC keys the stored work item by a stable ID that survives a slug change.
 
 The `spec-*` filename is uniform across forms; the spec's **form** is signalled by the H1, not the
 filename — `Spec ({form}): {name}` with the form backticked. The form family is `brief` / `outline` /
@@ -132,9 +134,8 @@ produced from package-source `*.template.md` files with mustache-token replaceme
 have a parallel `reference/templates/arc/**/template-*.md` entry. The package-source `.template`
 file is the canonical template; no second template surface exists for the same file class.
 
-**Governed files:** PROJECT-PRD, TECHNICAL-OVERVIEW, BACKLOG-FEATURE,
-BACKLOG-TECHNICAL, AGENT-BRIEF.PROJECT, QUICK-REFERENCE. The CLI's init / join render
-pipeline is the canonical inventory.
+**Governed files:** PROJECT-PRD, TECHNICAL-OVERVIEW, AGENT-BRIEF.PROJECT, and QUICK-REFERENCE. The CLI's init
+and join render pipeline defines the inventory.
 
 **Distinction from agent-facing templates.** `template-*.md` files in `reference/templates/arc/`
 (e.g., `template-spec-outline.md`, `template-tasks.md`, `template-adr.md`) are copy-ready templates
@@ -159,15 +160,16 @@ when authoring or editing a template:
   | Accepted | Deprecated}`). This is the dominant convention — prefer it for any
   value the author fills in.
 - **`{{TOKEN}}` — render-engine token.** A double-brace mustache token the CLI substitutes
-  programmatically at `arc init` / `arc user open` time (e.g. `{{short-hash}}`). Not
-  author-edited; produced by the render pipeline. See § Template suffix.
+  programmatically when rendering templates, such as `{{PROJECT_NAME}}` at `arc init`. See § Template suffix.
 - **`[lowercase-sentinel]` — literal empty-value marker.** A bracketed lowercase token that is
   itself the value, not a slot to replace: `[none]`, `[internal]`, `[standalone]`. It stays in
   the rendered file to signal "intentionally empty / not applicable."
 
-**Not placeholders:** Markdown reference links (`[text][ref]`) and inline links (`[text](url)`)
-keep their brackets — they are link syntax, not slots. The `[Title Case Phrase]` dialect (e.g.,
-`[Work Name]`) is retired; convert any survivors to `{kebab-token}`.
+Markdown reference links (`[text][ref]`) and inline links (`[text](url)`) keep their brackets as part of the link
+syntax. Use `{kebab-token}` for author-substitution slots.
+
+Personal records project under `.arc/user/<identity>/` from the store. `arc handoff write` records work-unit
+session context in the stored meta.
 
 ### Workflow numbering
 
@@ -184,15 +186,15 @@ step."
 
 ### Directory naming
 
-Lowercase, hyphenated, functional names throughout. In `backlog/` (planned or provisional) before
-activation and in the completed-work location after integration, a work unit occupies a slug-named
-directory: branch `feat/api-modernization` corresponds to an `api-modernization/` subdirectory in
-each. `active/` is **flat** by contrast — a WU's artifacts (`meta-<slug>.md` and companions) sit
-directly in `active/`, not under a per-WU subdir. Branch type prefixes from the
-[`branch-format`][branch-format-method] method (default set: `feat/`, `fix/`, `chore/`,
-`refactor/`, `hotfix/`; plus `plan/` for planning-phase branches) namespace branches, not
-directories. See [Work Organization Strategy](strategy-work-organization.md) § Directory
-Structure for the flat-`active/` rule and its rationale, and § Branching for branch type conventions.
+Use lowercase, hyphenated, functional directory names. Backlog projections use a slug directory beneath the
+tier and any cohort path. Completed work projects beneath `completed/<quarter>/<sequence>_<slug>/`. The default
+nested layout puts the checkout's own item under `active/current/` and selected peers under
+`active/in-flight/<slug>/`. The `flat` setting puts the checkout's own item directly in `active/`. See
+[State Storage][state-storage] for projection and layout.
+
+Spawned planning starts detached at the base tip. Activation establishes the work branch. Branch type prefixes
+such as `feat/`, `fix/`, and `chore/` follow the [branch-format method][branch-format-method]. See
+[Work Organization Strategy][work-org] § Planning and activation for in-place planning and branch selection.
 
 ### Project guidance
 
@@ -263,3 +265,5 @@ See § Directory naming for how a directory is _named_ once its placement is set
 [config-arch-which]: strategy-configurability-architecture.md#which-mechanism-do-i-use
 [branch-format-method]: ../../../system/methods/branch-format.md
 [work-planning]: strategy-work-planning.md
+[work-org]: strategy-work-organization.md
+[state-storage]: strategy-state-storage.md

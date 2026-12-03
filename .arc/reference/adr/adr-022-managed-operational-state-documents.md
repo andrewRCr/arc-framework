@@ -282,7 +282,30 @@ is no longer needed, since nothing renders over prose. §8's interim storage ass
 parsers are built by the storage program as it routes each family through the contract, and `operational-state-docs`
 keeps the conformance gate and its user-surface verbs.
 
+**Amendment (2026-12-01):** The task list in Decision §1 remains authored and also has a CLI write boundary.
+`checkTaskListRecord` in `lib/store/kinds/task-list/check.ts` checks task-list shape, completed-task integrity,
+and authority over closure markers and the delivery-plan region on write. `arc task close` validates the task
+inventory and records closure through `runTaskClose` in `lib/work-unit/verbs/task-close.ts`.
+
+The session-context member in §§1 and 4 now lives in the work unit's meta as `Session Context`. `arc handoff
+write` writes the context and next action plus the store-version and Git HEAD anchors in one meta write
+(`runHandoffWrite` in `lib/handoff/write.ts`). The derived surfaces `ROADMAP` / `STATUS.PROJECT` and
+`STATUS.USER` are command output under [ADR-035][adr-035] item 3. `arc status --project` renders from
+`readStoreProjectViewInput` in `lib/status/store-project-input.ts`. `arc status --user` renders the in-flight
+and ready slices through `handleStoreUserStatus` in `handlers/status/store-user.ts`. Both views are derived on demand.
+
+Decision §3's assignment of instance values to authors applies to author-owned fields such as `Priority`.
+The meta kind checks who is writing and reserves `State`, `Class`, `Current Workflow`, `Owner`, and the
+`Pause` section for verbs. `checkMetaVerbOwnedField` in `lib/store/kinds/meta/authority-rules.ts` also
+reserves meta creation and removal for verbs. The owner or agent supplies the values that require judgment to
+the appropriate verb, such as `arc handover` for an ownership change.
+
+Decision §8 cites `strategy-storage-evolution.md` as it stood at this ADR's commit, `67904787ca`, where Principle 1
+kept "git-tracked" assumptions out of workflow logic. The strategy later stated the rule for records, as Principle 2 at
+commit `c2d3569eb3`. The store now enforces that rule, and the strategy no longer states it.
+
 ---
 
 [adr-019]: adr-019-work-unit-lifecycle-reform.md
 [adr-020]: adr-020-adopt-principle-anchored-scalable-core.md
+[adr-035]: adr-035-keep-operational-state-in-repository-refs.md

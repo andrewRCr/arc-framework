@@ -290,7 +290,7 @@ Composition with GitHub's native stacks was deliberate from the start; the inten
   >
   > The projection layer those contracts require … is **substrate tax, deliberately separable**.
 
-- **Retirement is scheduled.** [Storage evolution][storage-evolution] § Holistic Design: "When operational state
+- **Retirement is scheduled.** Storage evolution § Holistic Design: "When operational state
   materializes off-branch and WU/session identity no longer couples to branch SHAs, replace that projection with
   ordinary interior-ref members, register the complete stack including the top, and permit native restacking end to
   end. Preserve the delivery-typed terminal-authorization arm and member-boundary verification."
@@ -500,7 +500,7 @@ still applies. It is weaker for the **actuator** role, where the engine is commo
 
 ### Storage evolution
 
-[Storage evolution][storage-evolution] is the decisive lens. Layer 3 is storage debt with a written retirement path.
+Storage evolution is the decisive lens. Layer 3 is storage debt with a written retirement path.
 Every heavy investment in layer 3 before the storage change is spent on code the change deletes. Its Principle 5 (WU
 identity decoupled from branch identity) is the precondition for interior-ref members, and its Principle 3
 (version-checked writes) is already honored by delivery's leases and compare-and-swap.
@@ -619,9 +619,9 @@ driver can place member refs at segment boundaries and refuse, with a reorder re
   what they cannot do reliably is decide whether a result is correct and which evidence still applies. The inversion
   gives ARC exactly that job.
 - **It honors the check-docs.** Procedure evolution: deterministic verdicts and remedies in the CLI. Storage
-  evolution Principle 4: external integration stays read-side. PM composition, in spirit: one authority per fact —
-  plan and evidence are ARC's, refs and pull requests are Git's and the host's. PROJECT-PRD: agnostic to adjacent
-  tools — a team already on Graphite or Jujutsu keeps it.
+  evolution Principle 4: external integration stays read-side. PM composition, in spirit: one
+  authority per fact — plan and evidence are ARC's, refs and pull requests are Git's and the host's. PROJECT-PRD:
+  agnostic to adjacent tools — a team already on Graphite or Jujutsu keeps it.
 - **Provider plurality becomes nearly free**, because ARC reads branches rather than driving each tool.
 - **Self-hosting gets easier.** A smaller, less stateful attestor is less exposed to the bootstrap problem of
   delivery machinery delivering its own changes.
@@ -725,12 +725,12 @@ them. The decision is about marginal spend: this work unit and the four queued b
 `research-review-chunking.md`, `cohort-chunked-delivery.md` (current and revision `717dcc0bf`),
 `draft-pr-decomposition.md` (revision `55c247c56`).
 
-**Stable internal documents:** [ADR-024][adr-024], [ADR-025][adr-025], [ADR-034][adr-034], [ADR-035][adr-035],
-[Storage substrate analysis][storage-analysis], [DEV-RULES.ARC][dev-rules-arc], [DEV-RULES.PROJECT][dev-rules-project],
-[Integration strategy][integration], [Concurrent work strategy][concurrent-work], [Storage evolution][storage-evolution],
-[Procedure evolution][procedure-evolution], [Knowledge evolution][knowledge-evolution],
-[PM composition evolution][pm-composition], [Self-hosting delivery recovery][self-hosting-recovery],
-[WU grouping research][research-wu-grouping].
+**Stable internal documents:** [ADR-024][adr-024], [ADR-025][adr-025], [ADR-034][adr-034], [ADR-035][adr-035], [Storage
+substrate analysis][storage-analysis], [DEV-RULES.ARC][dev-rules-arc], [DEV-RULES.PROJECT][dev-rules-project],
+[Integration strategy][integration], [Concurrent work strategy][concurrent-work], Storage evolution
+(`strategy-storage-evolution.md` at `3e405898ff`), [Procedure evolution][procedure-evolution], [Knowledge
+evolution][knowledge-evolution], [PM composition evolution][pm-composition], [Self-hosting delivery
+recovery][self-hosting-recovery], [WU grouping research][research-wu-grouping].
 
 **Code:** `packages/arc-framework/src/lib/delivery/`, `src/handlers/delivery*.ts`,
 `src/scripts/delivery/hosts/github.ts`, `src/scripts/delivery/hosts/github-refresh.ts`, `src/cli.ts`, and
@@ -767,7 +767,6 @@ them. The decision is about marginal spend: this work unit and the four queued b
 [dev-rules-project]: ../../../system/rules/DEV-RULES.PROJECT.md
 [integration]: ../../strategies/arc/strategy-integration.md
 [concurrent-work]: ../../strategies/arc/strategy-concurrent-work.md
-[storage-evolution]: ../../strategies/project/strategy-storage-evolution.md
 [procedure-evolution]: ../../strategies/project/strategy-procedure-evolution.md
 [knowledge-evolution]: ../../strategies/project/strategy-knowledge-evolution.md
 [pm-composition]: ../../strategies/project/strategy-pm-composition-evolution.md

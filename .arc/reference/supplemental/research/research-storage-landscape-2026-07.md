@@ -81,9 +81,9 @@ Key per-tool findings:
 
 ## 2. Multi-writer concurrency evidence
 
-- **[verified]** Unguarded shared-mutable state silently loses concurrent writes: 4 Letta agents
-  appending to one shared memory block lost 18/24 appends to last-writer-wins across six rounds. The
-  loss is _silent_ — no writer learns it happened. Direct empirical support for storage Principle 3
+- **[verified]** Unguarded shared-mutable state silently loses concurrent writes: 4 Letta agents appending to one
+  shared memory block lost 18/24 appends to last-writer-wins across six rounds. The loss is _silent_ — no writer learns
+  it happened. Direct empirical support for storage Principle 3 (`strategy-storage-evolution.md` at `eefabd310d`)
   (version-checked writes; a stale read only causes harm via a later unchecked write).
 - Production, not theory: LangGraph-style shared-state channels produce lost-update bugs in deployed
   apps (ByteDance deer-flow reproduced case; ≥34 third-party repos with concurrent-update error issues).

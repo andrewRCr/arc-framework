@@ -162,6 +162,11 @@
       "layer": "core",
       "pristine_hash": "cbce0d3b249a4388b5de99ecd8d1ef8b1ec0242ae866ff7de27fbf0a2a35e6c2"
     },
+    "reference/strategies/arc/strategy-state-storage.md": {
+      "classification": "Framework",
+      "layer": "core",
+      "pristine_hash": "18f8f3b3cebc03245c91b5f9de27d8acf4fd85b228e819769ef996f776b7e4ae"
+    },
     "reference/strategies/arc/strategy-task-list-formatting.md": {
       "classification": "Framework",
       "layer": "core",

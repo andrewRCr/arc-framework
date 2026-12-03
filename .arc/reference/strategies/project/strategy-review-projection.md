@@ -19,8 +19,8 @@ in a sitting.
 ## The Chunk File
 
 A `[name]` line starts a chunk; every other line that is not blank or a `#` comment is a git pathspec belonging to
-that chunk. Keep the file outside the change set — the work unit's gitignored `.arc/user/{identity}/{slug}/`
-directory is a natural home.
+that chunk. Keep the file outside the change set — the work unit's scratch folder,
+`.arc/user/{identity}/scratch/work-unit/{slug}/`, is a natural home.
 
 ```text
 # Stack order: each chunk after every chunk whose changed declarations it consumes.
@@ -61,8 +61,8 @@ bash scripts/review-projection.sh close <slug>
 - **Chunk k alone per pull request.** Commit k holds the merge base plus chunks 1 through k, and its pull request
   opens against branch k−1.
 - **The top matches the head.** The last commit's tree equals the head's everywhere except `.arc/active/`, which is
-  never projected: a projection branch must not read as a work unit. In-flight discovery also skips every
-  `review-projection/` branch.
+  never projected. In-flight discovery reads work units from the store, never from branches, so a projection branch
+  cannot read as one.
 - **Refusal, not guessing.** A path no chunk covers, a path two chunks claim, and a chunk that covers nothing each
   refuse the build before anything is pushed.
 - **Stable lower chunks.** Commits are dated at the merge base, so a rebuild leaves every chunk below the first
