@@ -121,14 +121,6 @@ it("routes extraction and finish while retaining the origin", async () => {
   expect(await h.store.lookup({ kind: "lineage", origin: "origin" })).toMatchObject({ status: "refused", refusal: { code: "not-found" } });
 });
 
-it.each([{ advanceBase: "absent.json" }, { finish: "absent.json" }])("refuses obsolete store forms with a typed finish action: %o", async options => {
-  const h = await createDecomposeOriginFixture();
-  const before = lifecycleSuccess(await h.store.version());
-  expect(await invoke(h.store, options)).toMatchObject({ status: "refused", reason: options.advanceBase ? "unsupported" : "finish-map-operand",
-    remedy: { argv: ["arc", "decompose", "origin", "--finish"] } });
-  expect(lifecycleSuccess(await h.store.version())).toBe(before);
-});
-
 it("refuses a missing identity through the canonical emitter and admits the same read after configuration", async () => {
   const h = await createDecomposeOriginFixture();
   const configured = state.exec;

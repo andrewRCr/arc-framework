@@ -39,10 +39,7 @@ describe("DecomposeCommandInputSchema", () => {
     { origin, revise: "map.json", apply: authority },
     { origin, discard: true },
     { origin, discard: true, apply: authority },
-    { origin, finish: "map.json" },
-    { origin, finish: "map.json", apply: authority },
-    { origin, advanceBase: "map.json" },
-  ])("accepts a complete repository command mode: %o", (input) => {
+  ])("accepts a complete command mode: %o", (input) => {
     assertSchemaAccepts(DecomposeCommandInputSchema, input);
   });
 
@@ -51,17 +48,14 @@ describe("DecomposeCommandInputSchema", () => {
     { origin, preflight: true, apply: authority },
     { origin, execute: "map.json", apply: authority },
     { origin, extract: "map.json", apply: authority },
-    { origin, advanceBase: "map.json", apply: authority },
     { origin, revise: false },
     { origin, discard: false },
     { origin },
-    { origin, preflight: true, advanceBase: "map.json" },
     { origin, execute: "map.json", extract: "map.json" },
-    { origin, extract: "map.json", finish: "map.json" },
     { origin, apply: true },
     { origin, execute: "map.json", apply: true },
-    { origin, finish: "map.json", apply: true },
-    { origin, finish: "map.json", apply: "not-an-authority" },
+    { origin, finish: true, apply: true },
+    { origin, finish: true, apply: "not-an-authority" },
     { origin, preflight: true, cutMap: "map.json" },
     { origin, cutMap: "map.json" },
     { origin, finalize: `sha256:${"a".repeat(64)}` },
@@ -80,7 +74,7 @@ describe("DecomposeCommandInputSchema", () => {
   });
 
   const forms = [{ preflight: true }, { execute: "map.json" }, { extract: "map.json" }, { finish: true },
-    { revise: true }, { revise: "map.json" }, { discard: true }, { advanceBase: "map.json" }];
+    { revise: true }, { revise: "map.json" }, { discard: true }];
   it.each(forms.flatMap((left, i) => forms.slice(i + 1).filter(right => Object.keys(left)[0] !== Object.keys(right)[0])
     .map(right => ({ origin, ...left, ...right }))))("refuses every mixed mode: %o", input => {
     assertSchemaRefuses(DecomposeCommandInputSchema, input);
@@ -98,11 +92,10 @@ describe("DecomposeCommandInputSchema", () => {
       "finish",
       "revise",
       "discard",
-      "advanceBase",
     ]);
     expect(DECOMPOSE_MACHINE_READABLE_KEYS).toEqual([...DECOMPOSE_MODE_KEYS, "apply"]);
     for (const key of DECOMPOSE_MODE_KEYS) {
-      const value = key === "preflight" ? true : "operand";
+      const value = key === "execute" || key === "extract" ? "map.json" : true;
       expect(isDecomposeMachineReadableInvocation({ [key]: value })).toBe(true);
     }
     expect(isDecomposeMachineReadableInvocation(

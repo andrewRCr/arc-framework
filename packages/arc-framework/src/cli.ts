@@ -453,12 +453,10 @@ program
   .option("--preflight", "Emit a canonical read-only starter map for the storage backend")
   .option("--execute <cut-map>", "Create members and store a cut for retirement with --finish")
   .option("--extract <cut-map>", "Create members and store an extraction that keeps the origin work unit")
-  .option("--finish [cut-map]", "Preview finishing a stored cut with --finish. Apply it with --finish --apply <authority>. "
-    + "The cut-map operand is for the in-repo backend only")
+  .option("--finish", "Preview finishing a stored cut with --finish. Apply it with --finish --apply <authority>.")
   .option("--revise [cut-map]", "Emit a fresh map without an operand, or preview a revision from the supplied map")
   .option("--discard", "Preview discarding a stored cut. Use --apply to land the preview")
   .option("--apply <authority>", "Apply an approved finish, revision, or discard preview authority")
-  .option("--advance-base <cut-map>", "Unsupported for stored cuts. Use --finish to preview the stored cut")
   .action(withInteractionContext(
     {
       machineReadable: isDecomposeMachineReadableInvocation,

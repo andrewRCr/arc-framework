@@ -1,4 +1,4 @@
-/** Built-CLI coverage for decomposition execution and base mobility. */
+/** Built-CLI coverage for staging and landing repository-backed decomposition. */
 
 import { chmod, mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import { delimiter, dirname, join, resolve } from "node:path";
@@ -7,10 +7,6 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { parseMetaRecord, renderMetaFile } from "../../src/lib/active/meta-reader.js";
 import { canonicalize } from "../../src/lib/kernel/canonical/canonical-json.js";
-import {
-  resolveV3DecomposeContentLocator,
-  scanV3DecomposeContent,
-} from "../../src/lib/work-unit/decompose-content.js";
 import {
   cleanupTempDir,
   createTempRepo,
@@ -589,17 +585,11 @@ describe("arc decompose command modes", () => {
     expect(await claimFiles(repo)).toEqual([]);
   });
 
-  it.each(["--execute", "--extract", "--advance-base"] as const)(
+  it.each(["--execute", "--extract"] as const)(
     "%s preserves decoder detail and succeeds after the map is repaired", async (mode) => {
       repo = await startedRepository();
       const cutMapPath = mode === "--extract" ? await writeExtractionCutMap(repo) : await writeCompletedCutMap(repo);
       const validBytes = await readFile(cutMapPath, "utf8");
-      if (mode === "--advance-base") {
-        const executed = await runArcNoTty(["decompose", "origin", "--execute", cutMapPath], repo, { timeout: 60_000 });
-        expect(executed.exitCode, executed.stderr).toBe(0);
-        const staged = JSON.parse(executed.stdout) as { operation: { occupation: { path: string } } };
-        await git(staged.operation.occupation.path, ["commit", "-m", "commit decomposition transition"]);
-      }
       const invalid = JSON.parse(validBytes) as { authoring: { shape: string } };
       invalid.authoring.shape = "bogus";
       const rootExtra = { ...JSON.parse(validBytes) as Record<string, unknown>, extra: true };
@@ -625,11 +615,11 @@ describe("arc decompose command modes", () => {
       await writeFile(cutMapPath, validBytes);
       const retried = await runArcNoTty(["decompose", "origin", mode, cutMapPath], repo, { timeout: 60_000 });
       expect(retried.exitCode, retried.stderr).toBe(0);
-      expect(JSON.parse(retried.stdout)).toMatchObject({ status: mode === "--advance-base" ? "unchanged" : "staged" });
+      expect(JSON.parse(retried.stdout)).toMatchObject({ status: "staged" });
     },
   );
 
-  it("emits one actionable refusal envelope from every selected mode without mutation", async () => {
+  it("emits one actionable refusal envelope from preflight, execute, and extract without mutation", async () => {
     repo = await startedRepository();
     const retirementMap = await writeCompletedCutMap(repo);
     const extractionMap = await writeExtractionCutMap(repo);
@@ -656,31 +646,6 @@ describe("arc decompose command modes", () => {
         args: ["decompose", "origin", "--extract", retirementMap],
         reason: "map:authoring-shape",
         argv: ["arc", "decompose", "origin", "--execute", retirementMap],
-      },
-      {
-        mode: "finish preview",
-        args: ["decompose", "origin", "--finish", retirementMap],
-        reason: "map:authoring-shape",
-        argv: ["arc", "decompose", "origin", "--execute", retirementMap],
-      },
-      {
-        mode: "finish apply",
-        args: [
-          "decompose",
-          "origin",
-          "--finish",
-          retirementMap,
-          "--apply",
-          `sha256:${"a".repeat(64)}`,
-        ],
-        reason: "map:authoring-shape",
-        argv: ["arc", "decompose", "origin", "--execute", retirementMap],
-      },
-      {
-        mode: "advance base",
-        args: ["decompose", "origin", "--advance-base", extractionMap],
-        reason: "map:authoring-shape",
-        argv: ["arc", "decompose", "origin", "--extract", extractionMap],
       },
     ] as const;
 
@@ -725,73 +690,22 @@ describe("arc decompose command modes", () => {
     expect(await repositorySnapshot(repo)).toEqual(before);
   });
 
-  it("accepts an allocated companion when the committed candidate transform is unchanged", async () => {
-    repo = await startedRepository();
-    let cutMapPath = await writeCompletedCutMap(repo);
-    const executed = await runArcNoTty(
-      ["decompose", "origin", "--execute", cutMapPath],
-      repo,
-      { timeout: 60_000 },
-    );
-    expect(executed.exitCode, executed.stderr).toBe(0);
-    const staged = JSON.parse(executed.stdout) as {
-      operation: { occupation: { protection: string; path: string } };
-    };
-    expect(staged.operation.occupation.protection).toBe("full");
-    const candidatePath = staged.operation.occupation.path;
-    await git(candidatePath, ["commit", "-m", "commit decomposition transition"]);
-    const candidateHead = await git(candidatePath, ["rev-parse", "HEAD"]);
-
-    await git(repo, ["switch", "plan/origin"]);
-    const companionPath = ".arc/active/notes-origin.md";
-    await write(repo, companionPath, "# Notes: origin\n\nUnallocated companion content.\n");
-    await git(repo, ["add", companionPath]);
-    await git(repo, ["commit", "-m", "add uncovered source companion"]);
-    await git(repo, ["push", "origin", "plan/origin"]);
-    await git(repo, ["switch", "main"]);
-    cutMapPath = await writeCompletedCutMap(repo);
-    const advanced = await runArcNoTty(
-      ["decompose", "origin", "--advance-base", cutMapPath],
-      repo,
-      { timeout: 60_000 },
-    );
-
-    expect(advanced.exitCode, advanced.stderr).toBe(0);
-    expect(advanced.stderr).toBe("");
-    const envelope = JSON.parse(advanced.stdout) as {
-      status: string;
-      candidateHead: string;
-    };
-    expect(envelope).toMatchObject({
-      status: "unchanged",
-      candidateHead,
-    });
-    expect(await git(candidatePath, ["rev-parse", "HEAD"])).toBe(candidateHead);
-    await expect(git(candidatePath, ["cat-file", "-e", `HEAD:${companionPath}`]))
-      .rejects.toThrow();
-    await expect(git(repo, ["cat-file", "-e", `plan/origin:${companionPath}`]))
-      .resolves.toBe("");
-    expect(await git(candidatePath, ["status", "--porcelain=v1"])).toBe("");
-  });
-
-  it("lands a direct-member extraction with a reasoned drop then durably finishes the source", async () => {
+  it("lands a direct-member extraction with a reasoned drop and keeps the source", async () => {
     repo = await startedRepository();
     const cutMapPath = await writeExtractionCutMap(repo);
     const sourceHeadBefore = await git(repo, ["rev-parse", "plan/origin"]);
     const sourceTreeBefore = await git(repo, ["rev-parse", "plan/origin^{tree}"]);
-    const beforeModeRefusals = await repositorySnapshot(repo);
+    const beforeExecuteRefusal = await repositorySnapshot(repo);
 
-    for (const mode of ["--execute", "--advance-base"] as const) {
-      const refused = await runArcNoTty(["decompose", "origin", mode, cutMapPath], repo, {
-        timeout: 60_000,
-      });
-      expect(refused.exitCode).not.toBe(0);
-      expect(JSON.parse(refused.stdout)).toMatchObject({
-        status: "refused",
-        reason: "map:authoring-shape",
-      });
-      expect(await repositorySnapshot(repo)).toEqual(beforeModeRefusals);
-    }
+    const refused = await runArcNoTty(["decompose", "origin", "--execute", cutMapPath], repo, {
+      timeout: 60_000,
+    });
+    expect(refused.exitCode).not.toBe(0);
+    expect(JSON.parse(refused.stdout)).toMatchObject({
+      status: "refused",
+      reason: "map:authoring-shape",
+    });
+    expect(await repositorySnapshot(repo)).toEqual(beforeExecuteRefusal);
 
     const extracted = await runArcNoTty(
       ["decompose", "origin", "--extract", cutMapPath],
@@ -822,13 +736,6 @@ describe("arc decompose command modes", () => {
     };
     await assertEditorDocumentsProvisioned(result.operation.occupation.path);
     const cutMap = JSON.parse(await readFile(cutMapPath, "utf8")) as {
-      machine: {
-        sourceUnits: Array<{
-          sourceId: string;
-          sourcePath: string;
-          sourceLocator: unknown;
-        }>;
-      };
       authoring: {
         sourceAllocations: Array<{
           sourceId: string;
@@ -903,14 +810,6 @@ describe("arc decompose command modes", () => {
     expect(await git(repo, ["rev-parse", "plan/origin"])).toBe(sourceHeadBefore);
     expect(await git(repo, ["rev-parse", "plan/origin^{tree}"])).toBe(sourceTreeBefore);
 
-    const retainedId = cutMap.authoring.sourceAllocations.find(({ disposition }) =>
-      disposition.kind === "retained-origin")?.sourceId;
-    const retainedSource = cutMap.machine.sourceUnits.find(({ sourceId }) => sourceId === retainedId);
-    if (retainedSource === undefined) throw new Error("extraction fixture needs retained source");
-    const droppedSource = cutMap.machine.sourceUnits.find(({ sourceId }) =>
-      sourceId === dropAllocation.sourceId);
-    if (droppedSource === undefined) throw new Error("extraction fixture needs dropped source");
-
     await git(result.operation.occupation.path, ["commit", "-m", "land additive extraction"]);
     const candidateHead = await git(result.operation.occupation.path, ["rev-parse", "HEAD"]);
     await git(repo, ["merge", "--ff-only", candidateHead]);
@@ -935,121 +834,11 @@ describe("arc decompose command modes", () => {
       ]),
     });
     await git(repo, ["switch", "plan/origin"]);
-    const sourceBytes = new Uint8Array(await readFile(join(repo, retainedSource.sourcePath)));
-    const scan = scanV3DecomposeContent("draft-origin.md", sourceBytes);
-    if (scan.status !== "scanned") throw new Error(scan.reason);
-    const retained = resolveV3DecomposeContentLocator(
-      scan.units,
-      retainedSource.sourceLocator,
-      "draft-origin.md",
-    );
-    if (retained.status !== "resolved") throw new Error(retained.reason);
-
     const beforeTeardownRefusal = await repositorySnapshot(repo);
     const teardown = await runArcNoTty(["teardown", "origin"], repo, { timeout: 60_000 });
     expect(teardown.exitCode).not.toBe(0);
     expect(teardown.stdout + teardown.stderr).toMatch(/retirement evidence is missing/iu);
     expect(await repositorySnapshot(repo)).toEqual(beforeTeardownRefusal);
-
-    const beforePreview = await repositorySnapshot(repo);
-    const preview = await runArcNoTty(
-      ["decompose", "origin", "--finish", cutMapPath],
-      repo,
-      { timeout: 60_000 },
-    );
-    expect(preview.exitCode, preview.stderr).toBe(0);
-    const previewResult = JSON.parse(preview.stdout) as {
-      status: string;
-      preview: { applyAuthority: string };
-    };
-    expect(previewResult).toMatchObject({
-      status: "previewed",
-      preview: {
-        liveBase: {
-          ref: "refs/heads/main",
-          head: candidateHead,
-          destinations: expect.arrayContaining([
-            expect.objectContaining({ path: memberMetaPath, mode: "100644" }),
-          ]),
-        },
-        sources: [expect.objectContaining({
-          path: retainedSource.sourcePath,
-          before: {
-            mode: "100644",
-            contentDigest: expect.stringMatching(/^sha256:[0-9a-f]{64}$/u),
-            byteLength: sourceBytes.byteLength,
-          },
-          after: {
-            kind: "file",
-            mode: "100644",
-            contentBase64: Buffer.from(retained.unit.bytes).toString("base64"),
-          },
-          removedLocators: expect.arrayContaining([droppedSource.sourceLocator]),
-        })],
-      },
-    });
-    expect(await repositorySnapshot(repo)).toEqual(beforePreview);
-    const finished = await runArcNoTty(
-      ["decompose", "origin", "--finish", cutMapPath, "--apply", previewResult.preview.applyAuthority],
-      repo,
-      { timeout: 60_000 },
-    );
-    expect(finished.exitCode, finished.stderr).toBe(0);
-    expect(JSON.parse(finished.stdout)).toEqual({ status: "finished" });
-    expect(new Uint8Array(await readFile(join(repo, retainedSource.sourcePath))))
-      .toEqual(retained.unit.bytes);
-    expect((await git(repo, ["diff", "--cached", "--name-only"])).trim())
-      .toBe(retainedSource.sourcePath);
-
-    const originMetaSourcePath = ".arc/active/meta-origin.md";
-    const originMetaBeforeReconciliation = await readFile(join(repo, originMetaSourcePath), "utf8");
-    const originMetaAfterReconciliation = originMetaBeforeReconciliation.replace(
-      "- **Next Action:** Begin draft-design",
-      "- **Next Action:** Continue retained origin planning",
-    );
-    expect(originMetaAfterReconciliation).not.toBe(originMetaBeforeReconciliation);
-    await writeFile(join(repo, originMetaSourcePath), originMetaAfterReconciliation, "utf8");
-    await git(repo, ["add", "--", retainedSource.sourcePath, originMetaSourcePath]);
-    expect((await git(repo, ["diff", "--name-only", "--", retainedSource.sourcePath, originMetaSourcePath])))
-      .toBe("");
-    expect((await git(repo, ["diff", "--cached", "--name-only", "--no-renames"]))
-      .split("\n")
-      .filter(Boolean)
-      .sort())
-      .toEqual([originMetaSourcePath, retainedSource.sourcePath].sort());
-    await git(repo, [
-      "commit",
-      "-m",
-      "chore(planning): finish source extraction for origin",
-      "-m",
-      "Context: draft-origin.md (planning)",
-    ]);
-    const durableFinishHead = await git(repo, ["rev-parse", "HEAD"]);
-    expect((await git(repo, [
-      "diff-tree",
-      "--no-commit-id",
-      "--name-only",
-      "-r",
-      durableFinishHead,
-    ])).split("\n").filter(Boolean).sort())
-      .toEqual([originMetaSourcePath, retainedSource.sourcePath].sort());
-
-    const repeated = await runArcNoTty(
-      ["decompose", "origin", "--finish", cutMapPath],
-      repo,
-      { timeout: 60_000 },
-    );
-    expect(repeated.exitCode, repeated.stderr).toBe(0);
-    expect(JSON.parse(repeated.stdout)).toEqual({ status: "already-finished" });
-    const committedRepeat = await runArcNoTty(
-      ["decompose", "origin", "--finish", cutMapPath, "--apply", previewResult.preview.applyAuthority],
-      repo,
-      { timeout: 60_000 },
-    );
-    expect(committedRepeat.exitCode, committedRepeat.stderr).toBe(0);
-    expect(JSON.parse(committedRepeat.stdout)).toEqual({ status: "already-finished" });
-    expect(await git(repo, ["rev-parse", "HEAD"])).toBe(durableFinishHead);
-    expect(await git(repo, ["status", "--porcelain=v1", "--untracked-files=no"])).toBe("");
   });
 
   it("refuses destination-owned multi-member direct placement before repository mutation", async () => {

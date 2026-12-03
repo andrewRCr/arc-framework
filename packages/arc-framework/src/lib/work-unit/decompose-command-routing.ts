@@ -8,7 +8,6 @@ export const DECOMPOSE_MODE_KEYS = [
   "finish",
   "revise",
   "discard",
-  "advanceBase",
 ] as const;
 
 /** Mode keys plus non-mode operands that still require machine-readable diagnostics. */
