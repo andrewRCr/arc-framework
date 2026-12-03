@@ -111,7 +111,7 @@ shipped text that matches them.
   2.4.b: no Scaffolded executable path exists until classes come from the claims table, so neither command could show
   them failing first.
 
-### `[ ]` **2.3 Move `run-shellcheck.sh` out of the package tree — D2**
+### `[x]` **2.3 Move `run-shellcheck.sh` out of the package tree — D2**
 
 - _Goal:_ `arc/` holds only installable content: the build script `lint:sh` runs lives outside it and outside the
   published `files`, and `lint:sh` still lints every shell file it did, the runner included.
