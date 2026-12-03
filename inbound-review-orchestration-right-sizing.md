@@ -1504,3 +1504,30 @@
 - _Captured during:_ project-manager.ARC, 2026-12-03, from the Owner's 8:49 to 9:05 am CT remarks on PR #1433's
   CodeRabbit stop.
 
+### `[ ]` **Let a review lane end without another Owner decision once its last pass leaves only approved minor fixes**
+- _Created:_ `2026-12-03`
+- _Id:_ `85478006`
+
+- _Observation:_ on 2026-12-03 two integrations ended standard review by an Owner-accepted stop. On PR #1433 the second
+  complete pass found five minor findings; the Owner approved four fixes and one deferral, and the fixes landed
+  (`859d051308`). At the fixed head ARC returned `approval-required / obtain-ceiling-override`, admitted no fix check,
+  and asked the Owner again: a third complete pass, or an accepted stop. The stop is composed by hand as
+  `lanes.standard.terminus` in `owner-accepted` mode on the pre-publication input, and ARC drops it at the next
+  Candidate advance, so it must be supplied again after the base merge (working-memory `438cc21a`; the terminus
+  defects are recorded in `review-source-authority`'s draft). That decision came on top of two complete passes, a
+  findings round, and the Candidate-applicability and pre-publication re-entry stops (`83aaa373`, `b9194562`,
+  `8923de3e`, `7d2ad8e4`). The `planning-inbound-checks` Errand (#1441) ended the same way: two complete passes (five,
+  then six major findings), then an accepted stop at the ceiling. The Owner, 1:25 pm CT: "this needs to be way more
+  flexible / ergonomic in ARC; as a user encountering all this I'd just abandon using it outright rather than deal
+  with all this".
+
+- _Approach:_ count the Owner decisions a lane needs to end as a design measure, beside passes and waits. A lane whose
+  last pass leaves only minor findings with approved dispositions settles once their fixes are verified, with no
+  ceiling override; an accepted stop is a typed command rather than a hand-composed input, and it survives a Candidate
+  advance. Apply the default-with-override rule (`6632024a`, `483bd6b4`). Decide whether this unit absorbs
+  `review-source-authority`'s terminus defects or waits for them, and measure against the post-flip integration
+  timings (#1433's included).
+
+- _Captured during:_ `cutover-documentation`'s integration (Owner, 1:25 pm CT 2026-12-03, relayed by
+  `integration.CD`); routed by `project-manager.ARC`.
+
