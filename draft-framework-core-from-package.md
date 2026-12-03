@@ -57,6 +57,6 @@ ARC installed to see the core, as tests need `npm install`, and `AGENTS.md` says
 
 - `analysis-storage-substrate-direction.md` § 6.10 (Requirements the spikes set — forward compatibility with
   resolving framework core from the pinned package).
-- `strategy-storage-evolution.md` § Contract Design Touchpoints (Core from the package).
+- `adr-035-keep-operational-state-in-repository-refs.md` Decision items 3 and 6 (tracked machinery, package core, and the projection).
 
 ---
