@@ -1408,23 +1408,6 @@
 
 - _Captured during:_ `cutover-flip`, Task 3.4.a.2's trace of the session envelope goldens on the store.
 
-### `[ ]` **Point a store task cursor's line hint at the projected file's line**
-
-- _Observation:_ on the ref store, session-init's task cursor (`readStoreTaskCursor`, `lib/locus/subject-meta.ts`)
-  computes `lineHint` over the stored task-list content, while the load set names the projected file, which carries its
-  `arc-base` stamp on line 1 (`renderStampedFile`, `lib/store/projection/stamp.ts`) and any notice lines after it. Each
-  hint therefore points at least one line above its heading: in `session-init.e2e`'s seed case the projected `1.1`
-  heading sits on line 20 against hint 19. `read-load-set`'s stale-hint fallback finds the heading by its id, so nothing
-  breaks, but the hint misses.
-
-- _Approach:_ offset the hint by the projected file's stamp and notice lines, or compute it from the projected file;
-  update the seed case's `lineHint`, which locks the offset from `5dd515aa83`.
-
-- _Created:_ `2026-11-19`
-- _Id:_ `309fd493`
-
-- _Captured during:_ `cutover-flip`, Task 3.4.a.3, moving `session-init.e2e` onto the store.
-
 ### `[ ]` **Measure how session-init's store reads grow with the records a person holds**
 
 - _Observation:_ one `arc status --session-init --write-compaction-seed` on the ref store spawned 110 Git commands in
