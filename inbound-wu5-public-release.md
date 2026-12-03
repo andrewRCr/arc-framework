@@ -38,3 +38,25 @@
 
 - _Captured during:_ `project-manager.ARC`, from a quote on validation tiers the Owner shared, 2026-11-16.
 
+### `[ ]` **Remove machine names, session names, other repositories' names, private folder paths and personal scheduling from what this repository publishes, before the public release**
+- _Shapes:_ `§ Scope and § Open Questions; its boundary keeps the pre-public history public`
+- _Created:_ `2026-12-03`
+- _Id:_ `52a73b5a`
+- _Routed from:_ personal (andrew) § Work Unit
+
+- _Observation:_ on 2026-11-30, 100 tracked files on `main` at `1a7c596190` carried such names: 40 under
+  `.arc/backlog`, 38 under `.arc/completed`, 13 under `.arc/system`, 6 under `.arc/reference`, 2 under
+  `packages/arc-framework/arc` and 1 test. After the cutover 22 stay in the tree (the 13, 6, 2 and 1); the other 78 are
+  state records that now sit under `refs/arc/*` on `origin`. The import of 2026-11-30 also published the personal
+  files as they were (Owner: "as is"): the inbox with 71 session-name, 44 other-repository and 20 machine-name
+  mentions and 17 private-folder paths; about 50 more across working memory, session notes and review pass logs; and
+  272 review result files and 38 review records, mostly machine paths. The repository was public with no forks, stars
+  or watchers that day.
+
+- _Approach:_ three parts. (1) An ordinary change cleans the 22 tracked files, shipped content first (the 2 package
+  files). (2) A rule or check so captures and records stop taking such names. (3) A release-readiness decision: scrub
+  forward only, or publish the first public release from fresh history, which is the only way to remove what Git and
+  store history already hold.
+
+- _Captured during:_ `cutover-flip`'s pre-import tidy (Owner, 2026-11-30, 8:27 am).
+
