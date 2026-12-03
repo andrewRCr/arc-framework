@@ -162,10 +162,10 @@ store with several owners and cohorts.
 
 The design holds at these, settled with the Owner on 2026-11-10:
 
-- **Team size: 1, 10, 50, and 150 developers,** with only larger teams deferred. This challenges ADR-035 item 7 and
-  `strategy-storage-evolution.md`, which state an envelope of about ten people running about six sessions each and
+- **Team size: 1, 10, 50, and 150 developers,** with only larger teams deferred. This challenges ADR-035 item 7,
+  which states an envelope of about ten people running about six sessions each and
   defer larger scale to a service backend conceived before the current storage design and not revisited since. This
-  draft designs to the Owner's range; realigning those documents, and re-examining what the service backend is still
+  draft designs to the Owner's range; realigning ADR-035, and re-examining what the service backend is still
   for, is captured for `arc-coordination-service` and was raised to the project-manager session for triage, since the
   store's own costs reach beyond the projection.
 - **Throughput: 23 work units a month per person, 42 at peak,** this repository's measured rate (25 shipped in
