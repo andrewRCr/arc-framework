@@ -1519,37 +1519,6 @@
 - _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
   the held pool (Owner, 2026-12-02).
 
-### `[ ]` **Decide whether every projected root re-checks a symbolic-link ancestor just before a write**
-
-- _Observation:_ Projection writes into `active/` and `backlog/` check for a symbolic-link ancestor only when the
-  command selects the path, through the shipped link boundary (`readProjectionLinkBoundary`). The swap's move into
-  place, a move aside, a folder created, and a mode changed do not check again just before they change the path, so a
-  link made at or above a projected path during a command can redirect that write outside the checkout.
-
-- _Approach:_ `projection-team-scale`'s amendment A2 added that just-before-change check for archive paths only (Owner,
-  2026-11-19 6:48 pm), and its amendment A17 withdrew it, so no projected root has it now. Decide whether the check
-  belongs in the shared change primitives for every projected root, and if so add it there, a refusal stopping the work
-  on that path, reported, while the command finishes its other paths.
-
-- _Scope cut:_ after its review fix check 8, `projection-team-scale` defers here any later finding about a folder link
-  or nested checkout inside the archive, unless it loses an edit or writes outside the checkout (Owner, 2026-11-20
-  10:51 am). Design those refused-path guarantees once, for every projected root, with the change primitives.
-
-- _Files:_ `swap.ts`, `aside-moves.ts`, `lay-folder.ts`, and the mode change in `lib/store/projection/`.
-
-- _Also:_ twelve of the 19 findings open at `projection-team-scale`'s look 32 ask that a denied `stat`, a missing
-  parent, or a directory at a cleanup name hold one path while siblings continue. `main` stops the command with the
-  error and loses nothing. Decide them here with the link-ancestor question (evidence folder
-  `projection-inherited-hazards-2026-11-24`, § Also inherited).
-
-- _Case to decide:_ a refresh's store-read refusal at a moved archive record (`refresh.ts`): whether the old path stays
-  in place until the record can be laid at its destination.
-
-- _Captured during:_ `projection-team-scale`'s design amendment A2 (prepublication review).
-
-- _Created:_ `2026-11-19`
-- _Id:_ `4e331186`
-
 ### `[ ]` **Clear a store-read refusal mark once a lay installs at the path**
 
 - _Observation:_ A store-read refusal that a refresh (`refresh.ts`) writes onto a record entry is not cleared when a
