@@ -1,10 +1,7 @@
 import { describe, it, expect } from "vitest";
 
 import type { LifecycleIndex, LifecycleIndexEntry } from "../../../src/lib/work-unit/lifecycle-index.js";
-import {
-  buildCohortMembership,
-  isArchivalTriggeredWithDescendants,
-} from "../../../src/lib/work-unit/lifecycle-membership.js";
+import { isArchivalTriggeredWithDescendants } from "../../../src/lib/work-unit/lifecycle-membership.js";
 import type { Location, Phase } from "../../../src/lib/work-unit/lifecycle-state.js";
 
 function entry(
@@ -19,34 +16,6 @@ function entry(
 function indexOf(...entries: LifecycleIndexEntry[]): LifecycleIndex {
   return new Map(entries.map((e) => [e.slug, e]));
 }
-
-describe("buildCohortMembership — full cohort→members grouping", () => {
-  it("groups every cohort-bearing entry by its field value, skipping standalone WUs", () => {
-    const index = indexOf(
-      entry("a", "planned", "alpha"),
-      entry("b", "active", "alpha", "Active"),
-      entry("c", "completed", "beta", "Shipped"),
-      entry("solo", "planned", null),
-    );
-
-    const membership = buildCohortMembership(index);
-
-    expect(membership.get("alpha")).toEqual(new Set(["a", "b"]));
-    expect(membership.get("beta")).toEqual(new Set(["c"]));
-    // A standalone WU (null cohort) contributes no key.
-    expect([...membership.keys()].sort()).toEqual(["alpha", "beta"]);
-  });
-
-  it("returns a fresh map per call — no shared mutable state across invocations", () => {
-    const index = indexOf(entry("a", "planned", "alpha"));
-
-    const first = buildCohortMembership(index);
-    const second = buildCohortMembership(index);
-
-    expect(first).not.toBe(second);
-    expect(first.get("alpha")).toEqual(second.get("alpha"));
-  });
-});
 
 describe("isArchivalTriggeredWithDescendants — last-member-shipped detection", () => {
   it("is true when every member resolves under completed/", () => {

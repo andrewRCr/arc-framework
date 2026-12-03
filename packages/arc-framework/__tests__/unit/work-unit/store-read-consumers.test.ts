@@ -13,13 +13,11 @@ import { buildLifecycleIndexFromRecords } from "../../../src/lib/work-unit/lifec
 import { createTestStatusContext } from "../../helpers/status-context.js";
 import { handleLifecycleStatus } from "../../../src/handlers/status/lifecycle.js";
 import type { StoreLifecycleStatusPorts } from "../../../src/handlers/status/store-locus.js";
-import type { Store } from "../../../src/lib/store/contract.js";
 import { inRepoStore, testStorePorts } from "../../helpers/store/in-repo-ports.js";
 import { makeMetaFixture } from "../../helpers/meta-fixture.js";
 import { OwnerIdentitySchema } from "../../../src/lib/store/identity.js";
 import { SlugSchema } from "../../../src/lib/kernel/index.js";
 import { recordReferences } from "../../../src/lib/store/identity.js";
-import { resolveCohortValidationContext, validateFiles } from "../../../src/scripts/validate-cohort-consistency.js";
 import { resolveBacklogStub } from "../../../src/lib/work-unit/backlog-stub.js";
 import { createDefaultLocusPorts } from "../../../src/lib/work-unit/locus-ports.js";
 import { buildExecutorContext } from "../../../src/lib/work-unit/executor-context.js";
@@ -98,45 +96,6 @@ it("status still answers a valid subject when an unrelated stored meta is malfor
   expect(JSON.parse(String(output.mock.calls[0]?.[0]))).toMatchObject({ slug: "demo", state: "active", warnings: [expect.stringContaining("broken")] });
   expect(exec).not.toHaveBeenCalled();
 });
-
-it("cohort validation derives activated membership from stored records instead of checkout files", async () => {
-  const h = createLifecycleHarness();
-  const content = "# Cohort: core\n\n**Purpose:** Group work.\n\n**Parent:** [none]\n\n## Members\n\n### `demo`\n\n_Exposes:_ A surface.\n";
-  await h.seed(recordReferences["cohort/document"](OwnerIdentitySchema.parse({ type: "cohort", name: "core" })), content);
-  await h.seedMeta("demo", { cohort: "core" });
-  const resolved = await resolveCohortValidationContext("/absent", h.store);
-  expect(resolved.diagnostics).toEqual([]);
-  expect(resolved.context?.liveMembersByDir.get("core")).toEqual(new Set(["demo"]));
-  expect(validateFiles([".arc/backlog/planned/core/cohort-core.md"], () => content, resolved.context, true)).toEqual({ pass: true, diagnostics: [] });
-});
-
-it.each(["missed", "diagnostic"])("cohort validation refuses an incomplete %s inventory and succeeds after repair", async (condition) => {
-  const h = createLifecycleHarness();
-  await h.seed(recordReferences["cohort/document"](OwnerIdentitySchema.parse({ type: "cohort", name: "core" })),
-    "# Cohort: core\n\n**Purpose:** Group work.\n\n**Parent:** [none]\n");
-  await h.seedMeta("demo", { cohort: "core" });
-  let repaired = false;
-  const store: Store = new Proxy(h.store, { get(target, key) {
-    if (key === "list") return async (input: Parameters<Store["list"]>[0]) => {
-      const listing = await target.list(input);
-      if (repaired || listing.status !== "ok" || listing.result.status !== "complete") return listing;
-      return { status: "ok" as const, result: { ...listing.result, missed: condition === "missed",
-        diagnostics: condition === "diagnostic" ? [{ kind: "malformed" as const, key: "missing-meta",
-          condition: "A lifecycle record could not be decoded.", remedy: { text: "Repair missing-meta and retry." } }] : [] } };
-    };
-    const value = Reflect.get(target, key, target); return typeof value === "function" ? value.bind(target) : value;
-  } });
-  const refused = await resolveCohortValidationContext("/absent", store);
-  expect(refused.context).toBeUndefined();
-  expect(refused.diagnostics.length).toBeGreaterThan(0);
-  expect(refused.diagnostics.join(" ")).toMatch(/repair.*retry/iu);
-  if (condition === "diagnostic") expect(refused.diagnostics.join(" ")).toContain("Repair missing-meta and retry.");
-  repaired = true;
-  const complete = await resolveCohortValidationContext("/absent", store);
-  expect(complete.diagnostics).toEqual([]);
-  expect(complete.context?.liveMembersByDir.get("core")).toEqual(new Set(["demo"]));
-});
-
 
 it.each(["Not-A-Slug", "parent/child/grandchild", "parent//child"])("diagnoses unprojectable cohort %s and resumes after repair", async (cohort) => {
   const h = createLifecycleHarness();

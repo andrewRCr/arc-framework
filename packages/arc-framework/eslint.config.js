@@ -78,7 +78,7 @@ const architectureBans = [
   },
   {
     files: [`src/${TYPESCRIPT_SCOPE}`],
-    ignores: [src("lib/active/meta-reader.ts"), src("scripts/validate-meta-spec.ts"), subtree("lib/store/kinds/meta")],
+    ignores: [src("lib/active/meta-reader.ts"), subtree("lib/store/kinds/meta")],
     syntax: [{ selector: 'CallExpression[callee.name="parseIdentifierList"]', message: "Read identifier lists through their owner" }],
   },
   {

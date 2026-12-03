@@ -310,9 +310,7 @@ export async function buildLifecycleIndex(
  * files — the synchronous, filesystem-free counterpart to
  * {@link buildLifecycleIndex}. Each `path` is cwd-relative (forward-slash) and
  * supplies the location axis; malformed or unresolvable metas are skipped, never
- * fatal. This lets a synchronous caller (e.g. the cohort-consistency validator,
- * which gathers its own staged-tree files) source membership from the same index
- * projection without duplicating the membership semantics or going async.
+ * fatal.
  *
  * @param metas - Already-read metas as `{ path, content }`, paths cwd-relative.
  * @returns The slug→entry index for every resolvable meta in the set.

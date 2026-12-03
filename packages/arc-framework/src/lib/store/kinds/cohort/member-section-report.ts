@@ -1,15 +1,5 @@
-/** Member headings and advisory orphan reporting over cohort coordination prose. */
+/** Parse member headings in cohort coordination prose. */
 import { fromMarkdown } from "mdast-util-from-markdown";
-
-/** Report member-section slugs that name no supplied member.
- * @param content - Whole cohort document.
- * @param members - Live and staged member identities supplied by the caller.
- * @returns Orphan section slugs in document order, including repeated sections.
- */
-export function reportOrphanCohortMemberSections(content: string, members: Iterable<string>): string[] {
-  const known = new Set(members);
-  return cohortMemberSectionSlugs(content).filter((slug) => !known.has(slug));
-}
 
 /**
  * The per-member section slugs declared under a cohort doc's `## Members`

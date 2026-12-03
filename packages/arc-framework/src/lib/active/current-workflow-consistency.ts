@@ -24,9 +24,7 @@
  *    no lifecycle workflow is live, such as a parked work unit's pointer-record.
  *
  * Pure over its parsed-tuple input (no fs/git side effects): callers parse the
- * meta and pass the three field values. Mirrors {@link checkCohortConsistency}'s
- * diagnostics contract — one string per inconsistency, an empty array when
- * consistent.
+ * meta and pass the three field values.
  *
  * @module
  */

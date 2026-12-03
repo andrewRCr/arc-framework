@@ -13,7 +13,7 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 
-import { resolveActiveWu } from "../../../src/lib/release/wu-resolution.js";
+import { resolveActiveWu, resolveOriginatingMetaPath } from "../../../src/lib/release/wu-resolution.js";
 import { inRepoStoreAt } from "../../helpers/store/in-repo-ports.js";
 
 interface Fixture {
@@ -130,5 +130,23 @@ describe("resolveActiveWu — unrelated status file", () => {
     const result = await resolveActiveWu({ cwd: fixture.root, store: inRepoStoreAt(fixture.root) });
 
     expect(result).toEqual({ status: "none" });
+  });
+});
+
+describe("resolveOriginatingMetaPath", () => {
+  let fixture: Fixture;
+  beforeEach(async () => { fixture = await createFixture(); });
+  afterEach(async () => { await rm(fixture.root, { recursive: true, force: true }); });
+
+  it("returns the active WU meta path when exactly one active meta resolves", async () => {
+    await writeMetaCandidate(fixture.activeDir, "self", "Active");
+
+    await expect(resolveOriginatingMetaPath(fixture.root, inRepoStoreAt(fixture.root)))
+      .resolves.toBe(".arc/active/meta-self.md");
+  });
+
+  it("returns undefined when no active WU resolves", async () => {
+    await expect(resolveOriginatingMetaPath(fixture.root, inRepoStoreAt(fixture.root)))
+      .resolves.toBeUndefined();
   });
 });

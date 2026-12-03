@@ -1,12 +1,4 @@
-/**
- * ROADMAP regeneration assert helpers.
- *
- * The pre-commit check compares the staged ROADMAP blob against a fresh render
- * whose project-tree inputs are read from the Git index. That certifies the
- * commit being made instead of the caller's dirty worktree.
- *
- * @module
- */
+/** Compose the project readiness view from inputs read from the Git index. */
 
 import { isAbsolute, posix, relative, sep } from "node:path";
 
@@ -40,30 +32,6 @@ import { resolveProjectErrandOracleContext } from "./project-oracle-context.js";
 
 /** Repo-relative path to the tracked project readiness view. */
 export const ROADMAP_PATH = resolveArcPath({ kind: "project-document", document: "roadmap" });
-
-/** Command users can run to recreate the tracked readiness view. */
-export const ROADMAP_RERENDER_COMMAND = "arc status --project --staged --write";
-
-/** Shared remediation instruction for hook diagnostics. */
-export const ROADMAP_RERENDER_INSTRUCTION =
-  `Re-render with \`${ROADMAP_RERENDER_COMMAND}\`, then stage \`${ROADMAP_PATH}\`.`;
-
-/** Result of comparing a staged ROADMAP blob with a fresh render. */
-export type RoadmapRegenerationAssertVerdict =
-  | { status: "pass" }
-  | { status: "reject-mismatch"; message: string }
-  | { status: "reject-markers"; message: string }
-  | { status: "warn-and-allow"; message: string };
-
-/** Inputs for {@link assertRoadmapRegenerated}. */
-export interface RoadmapRegenerationAssertInput {
-  /** Exact staged ROADMAP blob content. */
-  stagedContent: string;
-  /** Exact fresh render content, including its trailing newline. */
-  renderedContent: string;
-  /** Whether the fresh render observed changing in-flight inputs. */
-  indeterminate: boolean;
-}
 
 /** Options for {@link createIndexProjectViewFs}. */
 export interface IndexProjectViewFsOptions {
@@ -109,7 +77,6 @@ const TRANSITION_RECORD_PATH_RE = new RegExp(
   `^${escapeRegExp(TRANSITION_RECORD_NAMESPACE)}/[^/]+\\.json$`,
   "u",
 );
-const CONFLICT_MARKER_RE = /^(?:<{7}(?: .*)?|={7}|>{7}(?: .*)?|\|{7}(?: .*)?)$/mu;
 
 /** What a staged-index name is: a directory prefix, a regular file, or another staged entry kind. */
 type IndexEntryKind = "directory" | "file" | "other";
@@ -127,51 +94,6 @@ class IndexDirEntry implements ProjectViewDirEntry {
   isFile(): boolean {
     return this.kind === "file";
   }
-}
-
-/**
- * Compare staged ROADMAP content to the fresh render and produce the hook
- * verdict. Conflict markers always reject before determinacy is considered.
- *
- * @param input - Staged blob, rendered blob, and render determinacy.
- * @returns The block/warn/pass verdict.
- */
-export function assertRoadmapRegenerated(
-  input: RoadmapRegenerationAssertInput,
-): RoadmapRegenerationAssertVerdict {
-  if (CONFLICT_MARKER_RE.test(input.stagedContent)) {
-    return {
-      status: "reject-markers",
-      message: [
-        `${ROADMAP_PATH} contains conflict markers.`,
-        "This file is derived; resolve by regenerating it instead of hand-merging.",
-        ROADMAP_RERENDER_INSTRUCTION,
-      ].join("\n"),
-    };
-  }
-
-  if (input.stagedContent === input.renderedContent) {
-    return { status: "pass" };
-  }
-
-  if (input.indeterminate) {
-    return {
-      status: "warn-and-allow",
-      message: [
-        `${ROADMAP_PATH} does not match a fresh render, but the render observed changing in-flight inputs.`,
-        "Commit is allowed because the snapshot was indeterminate; re-run the render when refs settle.",
-        ROADMAP_RERENDER_INSTRUCTION,
-      ].join("\n"),
-    };
-  }
-
-  return {
-    status: "reject-mismatch",
-    message: [
-      `${ROADMAP_PATH} does not match the rendered project readiness view.`,
-      ROADMAP_RERENDER_INSTRUCTION,
-    ].join("\n"),
-  };
 }
 
 /**
@@ -262,10 +184,8 @@ export async function resolveStagedTransitionOverlays(
 }
 
 /**
- * Render the project readiness view (structured) from staged tree inputs and
- * local refs. This is the shared index-render primitive: the pre-commit assert
- * and `arc status --project --staged` both compose from it, so their output
- * matches by construction.
+ * Render the structured project readiness view from staged tree inputs and
+ * local refs.
  *
  * @param options - Repo root, Git executor, and optional render metadata.
  * @returns The structured readiness view plus source determinacy.

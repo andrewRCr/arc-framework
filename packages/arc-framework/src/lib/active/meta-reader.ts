@@ -47,7 +47,7 @@ import {
   locateMetaFieldBlock,
   readMetaSectionBodies, bulletMarkerRe, extractField, parseCoreTable, stripInlineCode,
 } from "../store/kinds/meta/line-reading.js";
-export { locateMetaCoreTable, stripInlineCode, type MetaCoreTableLocation } from "../store/kinds/meta/line-reading.js";
+export { locateMetaCoreTable, type MetaCoreTableLocation } from "../store/kinds/meta/line-reading.js";
 
 const DEFAULT_ROOT_SEGMENTS = [".arc", "active"] as const;
 const META_PREFIX = "meta-";

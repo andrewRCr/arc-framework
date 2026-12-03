@@ -600,22 +600,6 @@
       "count": 2
     }
   },
-  "src/lib/active/cohort-consistency.ts": {
-    "arc/store-raw-state": {
-      "count": 1
-    },
-    "arc/surface-names": {
-      "count": 1
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
-  "src/lib/active/cohort-live-context.ts": {
-    "arc/store-raw-state": {
-      "count": 1
-    }
-  },
   "src/lib/active/current-workflow-consistency.ts": {
     "sonarjs/cognitive-complexity": {
       "count": 1
@@ -2443,14 +2427,6 @@
       "count": 1
     }
   },
-  "src/scripts/check-foreign-writes.ts": {
-    "arc/store-raw-state": {
-      "count": 2
-    },
-    "arc/surface-names": {
-      "count": 1
-    }
-  },
   "src/scripts/delivery/hosts/github-refresh.ts": {
     "max-depth": {
       "count": 19
@@ -2921,19 +2897,6 @@
     },
     "sonarjs/cognitive-complexity": {
       "count": 3
-    }
-  },
-  "src/scripts/validate-cohort-consistency.ts": {
-    "arc/surface-names": {
-      "count": 1
-    }
-  },
-  "src/scripts/validate-meta-spec.ts": {
-    "arc/store-raw-state": {
-      "count": 1
-    },
-    "arc/surface-names": {
-      "count": 2
     }
   }
 }
