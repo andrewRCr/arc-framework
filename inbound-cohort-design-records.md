@@ -32,3 +32,26 @@
   forward-amendment sections in live and archived specs stay as written.
 
 - _Captured during:_ `cohort-identity-verbs` draft-design pass 3, 2026-10-23.
+
+### `[ ]` **Close a cohort at archive only when its closeout criteria hold, not when its last member leaves**
+- _Shapes:_ `"Give a cohort's group-level design a record form of its own" (its closeout assertion)`
+- _Created:_ `2026-12-03`
+- _Id:_ `035da73c`
+- _Routed from:_ personal (andrew) § Work Unit
+
+- _Observation:_ at the flip's head (`2faaba6c9a`), `prepareObservedCohorts` (`lib/work-unit/verbs/archive-store.ts`)
+  moves a cohort to `completed` once its holdings are empty, and `archive-work-unit.md` Step 3 then writes its Closeout.
+  Nothing reads the cohort's own closeout criteria. `storage-cutover`'s require every register row it owns closed, and
+  some rows close only after a member's merge, so a member archiving before its merge under `with-integration`, or a
+  sibling archiving after it, can close the cohort while those rows stay open. `cutover-documentation`'s task-list fix
+  check found it (graded critical by the reviewer). That unit works around it with a pending line in the cohort record
+  and an Owner stop before the archive that would close the cohort.
+
+- _Approach:_ a design to record, affecting every cohort: let archive read a cohort's closeout state before closing
+  it, such as an open-obligation field members save to the cohort record, or stop for the Owner whenever an archive
+  would close a cohort whose criteria the CLI cannot evaluate.
+
+
+- _Captured during:_ `cutover-documentation` generate-tasks, the task list's fix check round 2 (Owner approved the
+  capture, 8:35 pm CT 2026-11-25).
+
