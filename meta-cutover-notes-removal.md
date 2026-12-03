@@ -15,9 +15,9 @@
 - **Current Workflow:** `process-task-loop`
 - **Blockers:** [none]
 
-- **Next Action:** Start Task 3.1 — `arc user load`, `push`, `fetch`, `pull`, `compact`, and `sync`, once `cutover-tracked-state-removal` lands
+- **Next Action:** Start Task 3.1 (the notes-era `arc user` subcommands) once `cutover-tracked-state-removal` lands
 
-- **State at Handoff:** `aff003a244fc02578fd0b99722edfc0c166da837`
+- **State at Handoff:** `e670a578f7759ea35575e85b904027d2cd2dbff1`
 - **Commit at Handoff:** `873bfb3e3ebe4a3b4f96109e0e20fd756d541586`
 
 - **PR URL:** [none]
