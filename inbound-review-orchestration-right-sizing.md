@@ -1531,3 +1531,27 @@
 - _Captured during:_ `cutover-documentation`'s integration (Owner, 1:25 pm CT 2026-12-03, relayed by
   `integration.CD`); routed by `project-manager.ARC`.
 
+### `[ ]` **Carry the applicability and ceiling choices in the findings round's ask, so no working-memory workaround stands in for ARC**
+- _Created:_ `2026-12-03`
+- _Id:_ `0c9a1d94`
+
+- _Observation:_ since 2026-12-03 two working-memory entries have sessions do by hand what ARC should do itself.
+  `6f4872a6` puts the ceiling choice in a last allowed pass's dispositions ask. The entry the Owner approved at 5:22 pm
+  CT puts the applicability choice for after approved fixes in the findings round's ask, and the session records that
+  answer as the selection when the stop comes, naming the Owner in `selectedBy`. ARC itself still raises each choice as
+  a separate stop: #1433's integration stopped three times for applicability after approved fixes (waits of 69 min,
+  4 h 3 min and 7 min) and once at the ceiling. A rule kept in one person's working memory hides the defect from
+  adopters and from ARC's own record. The Owner, 5:22 pm CT: "we want to make sure ARC as product catches up to these
+  kinds of workarounds, else we're blind to them as product defects".
+
+- _Approach:_ have the findings round's ask carry the applicability choice, and at a lane's last allowed pass the
+  ceiling choice, each with the session's recommendation. Record the answer as the selection when the stop comes,
+  linked to the approval that gave it (the asked-twice case in `1042abaa`), and raise the stop again only when the
+  movement check finds a fix outside the findings' scope, a fix grows past what was approved, or a new finding
+  appears. Done when both working-memory entries can be removed. Read with `85478006` and `1042abaa`; the terminus
+  entry `438cc21a` stays with `review-source-authority`. CD's integration table (33 Owner asks, about 20 at the review
+  gate) is the measure.
+
+- _Captured during:_ `cutover-documentation`'s integration and the Owner's 5:22 pm CT ruling on 2026-12-03; routed by
+  `project-manager.ARC`.
+
