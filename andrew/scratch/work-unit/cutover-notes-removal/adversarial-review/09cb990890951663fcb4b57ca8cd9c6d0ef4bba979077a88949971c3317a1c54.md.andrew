@@ -1,0 +1,103 @@
+```yaml
+findings:
+  - title: A backup-prefix match can seed unrelated history that passes the guard
+    severity: major
+    locus: Task 6.3.a, namespace selection and overlap guard, and spec § 5, lines 607–625
+    evidence: >-
+      `backupRefFor` in `packages/arc-framework/src/lib/user-sync/compaction.ts:422`
+      writes a single ref-name component. `pruneExpiredBackupRefs` in
+      `packages/arc-framework/src/commands/user/compact.ts:346` queries
+      `${prefix}*` and checks parsed creation time and generation before deletion.
+      Git accepted `refs/backup/arc-user-andrew-compaction-g0/archive`. The new
+      textual prefix admits that name, although a read-only `for-each-ref` probe
+      confirmed that the pruner's single `*` does not cross another slash. A
+      second probe used the source clone's independent code lineage rooted at
+      `36ba3dbfc1` and the branch tip `436218f2c2`. With the one tracking ref
+      for that branch omitted from the simulated local inventory, the root had
+      zero overlap with the checked local refs and differed from the advertised
+      branch tip, even though a walk of that branch reached it.
+    rationale: >-
+      A foreign backup under the new prefix can seed the list. The guard misses
+      unrelated history whose only protected remote ref is at a descendant, or
+      whose holders are outside the protected ref classes. Task 6.3.a would
+      present the backup and its aliases for deletion. Namespace discovery needs
+      a way to resolve ambiguous candidates before admitting their commits to
+      the list used for deletion.
+    fails: J1 closure, behavioral grounding, and new failure in the deletion scope.
+
+  - title: The overlap guard can refuse a genuine copy of the old sync-state ref
+    severity: major
+    locus: Task 6.3.a, sync-state roots and overlap guard, and spec § 5, lines 607–625
+    evidence: >-
+      `fetchMigrationRemote` in
+      `packages/arc-framework/src/lib/store/ref/migrate-remote-fetch.ts:25`
+      fetches `+refs/arc/user/*` into `refs/arc/tmp/migrate/remote/<key>/user/*`
+      on complete acquisition. `readGatheringRefs` filters state families only
+      after the fetch writes those refs. The move calls complete acquisition in
+      `migrate-remote-copy.ts:118` and retains gathering while a recorded move
+      stands (`migrate-remote-copy.ts:308`). A read-only Git fetch dry run with
+      the same wildcard mapping confirmed that nested names are copied. The
+      resulting `refs/arc/tmp/migrate/remote/<key>/user/<id>/sync-state` is
+      outside the notes namespaces and carries the same tip as the old ref
+      named by `syncStateRef` (`lib/user-sync/sync-state-ref.ts:26`).
+    rationale: >-
+      With both refs present, the new guard stops on legitimate notes history
+      and declares its selection mistaken. If only the gathering copy remains,
+      it does not seed the walk and can escape the repeated listing. The plan
+      needs to account for these acquired copies and their owning migration
+      before it classifies every overlap under `refs/arc/` as a bad seed.
+    fails: J2 propagation and completeness, and a new failure in the pre-listing guard.
+
+  - title: The retained list can miss an ancestor still reachable from an origin backup
+    severity: major
+    locus: Task 6.3.a and 6.4, spec § 5 lines 612–628, and Success Criterion 10
+    evidence: >-
+      `compactNotesRefSnapshot` in
+      `packages/arc-framework/src/lib/user-sync/compaction.ts:121` pushes the
+      previous tip to a separate backup on `origin`. The snapshot is built with
+      a parentless `commit-tree` call at line 308. The task adds an advertised
+      backup tip but walks it only if an owner's clone has the object. A read-only
+      probe using the actual graph at `436218f2c2` and `36ba3dbfc1` confirmed that
+      a tip-only listing misses an ancestor alias that the walk finds. This
+      models a remote backup at the first object ID and a peeled archive tag at
+      the second when no clone has the backup tip.
+    rationale: >-
+      The ancestor is still reachable from a selected ref on `origin`, contrary
+      to the new justification for treating the retained list as definitive.
+      Removing the backup first leaves the archive tag outside the list, so the
+      rerun and Success Criterion 10 can both pass with the tag still present.
+      Resolve the ancestry of selected remote tips before using the list to
+      certify cleanup, or record verification as incomplete where it cannot
+      be resolved.
+    fails: Propagation and completeness of the revised commit-list rule through verification.
+
+  - title: The spec credits the bare incoming ref to the wrong command
+    severity: minor
+    locus: Spec § 5, lines 577–582
+    evidence: >-
+      At `77801faa93^`, `runUserFetch` in
+      `packages/arc-framework/src/commands/user/push-fetch.ts:159` already used
+      `__fetch_<token>`. Commit `c15d3c9d74` introduced that staging ref. Its
+      predecessor fetched directly into the canonical ref. The separate
+      reconcile fetch used `incomingNotesRef` and the bare `__incoming` suffix
+      until `77801faa93` added a token.
+    rationale: >-
+      The namespace still covers the old ref. The history should attribute the
+      bare suffix to the reconcile fetch inside notes merge and describe the
+      standalone fetch's actual transition.
+    fails: Behavioral grounding of the added historical attribution.
+
+withstood:
+  - >-
+    The four historical names in J2 are all valid Git refs and match the revised
+    namespace rules. The status probe, sync-state reconcile, notes reconcile, and
+    old branch-bounded export used those names at the cited revisions. The
+    current temporary shapes match as well.
+  - >-
+    J3's local comparison resolves the annotated archive tag in this clone to
+    `fa3c10f0e`, matching the peeled entry advertised by `git ls-remote .`.
+    Task 6.4 and criterion 10 reuse that comparison for commits already in the
+    retained list.
+
+verdict: "The task list is not ready for implementation at 172b5cb721 because Task 6.3 can select unrelated history or leave genuine notes copies behind. Source-grounding scope fold, runner separation-failure because the brief supplied the author's primary-clone overlap measurement. No author-side session files were loaded."
+```
