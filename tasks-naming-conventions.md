@@ -152,9 +152,9 @@ its references and batch-verified.
 ### `[ ]` **2.2 The inboxes laid as `INBOX.USER.md` and `INBOX.PROJECT.md` under a new index format — § 3, § 6**
 
 - _Goal:_ After updating, each checkout's first projecting command rebuilds it from no index. The rebuild lays an
-  existing personal inbox record as `INBOX.USER.md` and an existing project inbox record as `INBOX.PROJECT.md`, and holds
-  each old inbox file, edited or not, as withheld, never removing it. An absent project inbox stays absent, and the
-  withheld file's remedy says to reapply a record's edit in that record's file.
+  existing personal inbox record as `INBOX.USER.md` and an existing project inbox record as `INBOX.PROJECT.md`, and
+  holds each old inbox file, edited or not, as withheld, never removing it. An absent project inbox stays absent, and
+  the withheld file's remedy says to reapply a record's edit in that record's file.
 
 - _Rationale:_ The format and the laid names change in one commit. With the names alone, a checkout would keep its old
   index, and an edit to an old inbox file would no longer be recognized as the inbox; the raised format makes the first
@@ -190,15 +190,15 @@ its references and batch-verified.
       `commands/agenda/routes.ts` builds from `resolveArcPath`.
     - Inbox literals are renamed in place. `SURFACE_NAME`'s per-file suppression counts hold only while no new laid
       name appears outside the resolver, and `--suppress-rule` is never re-run to clear the gate.
+    - The format change itself needs no new test: the tests of an older-format index's rebuild
+      (`index-loading.test.ts`), fan-out's skip of an older-format sibling (`fan-out-refusals.test.ts`) and a removal
+      check's refusal on an unusable index (`removal-check.test.ts`) read the format from `PROJECTION_INDEX_FORMAT` and
+      keep passing at format 4. `index-schema.test.ts` adds format 3 to the older formats it refuses to parse.
     - Build `test-first` (one behavior at a time):
-        - an index of the previous format is rebuilt from no index on the first projecting command, and one of the
-          current format is not
-        - for each inbox, that rebuild lays an existing record at its new path and holds the old file, edited or not,
-          as ownerless and withheld, never removing it, and an absent project inbox stays absent
+        - for each inbox, the rebuild from a format-3 index lays an existing record at its new path and holds the old
+          file, edited or not, as ownerless and withheld, never removing it, and an absent project inbox stays absent
         - `arc status` lists the withheld old file with its remedy, which says to reapply a record's edit in that
           record's file once it is projected
-        - fan-out does not refresh a sibling checkout whose index is of the other format, and a removal check against
-          that checkout refuses as unobservable with the remedy that rebuilds it there
 
 ### `[ ]` **2.3 Text, headings and fixtures that name an inbox follow the rename — § 3, § 7**
 
@@ -449,7 +449,8 @@ and its coverage search comes back empty. The convention and the three ADR chang
           one forward through `amend-design` (§ 8).
         - For every checkout: save and settle before updating and before running an older build. The first command on
           the new build rebuilds the checkout once; then check each old inbox file `arc status` lists as withheld, copy
-          any edit into the inbox's new file, save, and delete the old file (§ 6).
+          any edit into the inbox's new file, save, and delete the old file. Removing or closing a checkout from one on
+          the other build refuses until that checkout is updated and has run a command (§ 6).
         - For other installations: § 8's hand update, in the notice or as a pointer to it.
 
     - `[ ]` **5.4.c The read-only rehearsal**
