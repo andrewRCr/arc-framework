@@ -3964,28 +3964,6 @@
 
 ## Work Unit
 
-### `[ ]` **Tighten the text the CLI gives an agent, as well as the text meant for the Owner**
-
-- _Shapes:_ Result shape, and its inbound entries on restated procedure and Owner-facing output
-- _Created:_ `2026-11-25`
-- `WU_Target: cli-output-contract`
-
-- _Id:_ `57deffe5`
-
-- _Observation (Owner, 2026-11-25):_ the text ARC supplies to the agent from the CLI needs a copy pass that trims and
-  tightens it; seen in conversation, it often reads as a wall of text. Since literal models relay results verbatim, text
-  meant for the agent also reaches the Owner.
-
-- _Approach:_ inventory the CLI-composed texts by length and by how often they reach a conversation, using transcripts
-  where possible. Then apply the buffer entry's reading test (does this line change what the reader knows or does?) to
-  each, agent-facing ones included: remedies, offers, prompts, report text and refusals. Slices can land as Errands, as
-  `disposition-report-trim` did, rather than waiting for the contract. Keep what a recoverable refusal must carry: the
-  condition, the remedy and a safe continuation.
-
-- _Sequencing:_ after `cutover-flip` lands, which rewrites many of these texts.
-
-- _Captured during:_ the Owner's discussion with the project manager, 2026-11-25.
-
 ### `[ ]` **Run native pre-commit checks over a partly staged file's staged content**
 
 - _WU_Target:_ `TBD`
