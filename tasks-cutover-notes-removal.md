@@ -550,17 +550,16 @@ on a complete, mechanically checked removal short of the held pieces.
 
 _Exit criterion:_ The build, both type checks, the unit, integration, and E2E tiers, and the link audit pass at the
 phase's head; a reference search outside `docs/` finds a removed surface only where § 1 exempts it, § 4 holds it, or
-§ Non-Goals leaves it to the tracked-state removal; and every module left in `lib/user-sync/` and `commands/user/` is a
-survivor (§ 3) or a held piece (§ 4).
+§ Non-Goals leaves it to the tracked-state removal; and every module left in `lib/user-sync/` and `commands/user/` is
+one § 2.1 keeps or holds code § 4 holds.
 
 ### `[ ]` **5.1 The notes machinery no caller outside the deletion set reaches — § 2.1, § 2.10**
 
-- _Goal:_ What remains of `lib/user-sync/` and `commands/user/` is a survivor (§ 3), a piece held for the tracked-state
-  removal (§ 4), or a piece the in-repo implementation's removal deletes (§ 4), and nothing else in `src/` exists only
-  for the notes code.
+- _Goal:_ What remains of `lib/user-sync/` and `commands/user/` is a module § 2.1 keeps or code § 4 holds, and nothing
+  else in `src/` exists only for the notes code.
 
-- _Note:_ See `notes-cutover-notes-removal.md` § Held until Task 6.2 for the pieces this sweep leaves whole. Kept for
-  the in-repo removal: what `lib/user-surface-migration.ts` imports, the sealing guard, and the Errand helpers (§ 4).
+- _Note:_ See `notes-cutover-notes-removal.md` § Held until Task 6.2 for the code this sweep leaves intact. Kept for the
+  in-repo removal: what `lib/user-surface-migration.ts` imports, the sealing guard, and the Errand helpers (§ 4).
 
 - _Context:_ Surviving suites that call notes-module helpers keep them, and the helpers stay:
   `parseCrossWuEntries` (`unit/lib/store/concurrency/entries.test.ts`, `integration/store-personal-read.test.ts`) and
@@ -652,7 +651,8 @@ survivor (§ 3) or a held piece (§ 4).
 
     - Request `arc check segment` and `arc check run build`; push the phase head and dispatch hosted CI on it
       (`gh workflow run ci.yml --ref <branch>`) for the integration and E2E tiers, recording the run id.
-    - Run the reference search and list what remains in `lib/user-sync/` and `commands/user/` against § 3 and § 4.
+    - Run the reference search and list what remains in `lib/user-sync/` and `commands/user/` against § 2.1's exceptions
+      and § 4.
 
 ## **Phase 6:** The deletions held for the tracked-state removal, and the owner's clones cleaned
 
@@ -693,9 +693,9 @@ caller outside § 1's classes, and no clone of the owner's or `origin` holds a n
           command. The save summary it prints goes with it (`buildSaveSummary`, `hasSaveWarnings`), and with them what
           remains of `commands/user/format.ts` and its barrel entries.
         - `commands/user/save-load.ts` whole, with the sealing guard's calls in `runUserSave` and `runUserLoad`, and the
-          notes code only they reach, which `notes-cutover-notes-removal.md` § Held until Task 6.2 lists: the notes-ref
-          readers with the compaction manifest, `projectManifest`, orphan classification, the retired-subdirectory
-          reconcile, the materialized-baseline stamp, `resolveCurrentWuName`, the tombstone writers, `notesRef`
+          notes code only they reach (`notes-cutover-notes-removal.md` § Held until Task 6.2): the notes-ref readers
+          with the compaction manifest, `projectManifest`, orphan classification, the retired-subdirectory reconcile,
+          the materialized-baseline stamp, `resolveCurrentWuName`, the tombstone writers, `notesRef`
           (`commands/user/shared.ts`), and `lib/git/user-sync.ts`'s manifest, allowlist, size cap, secret exclusions,
           and I/O function types (`isAllowedFile`, `MAX_FILE_SIZE`, `isSafeManifestPath`, `serialize`, `deserialize`,
           `ReadDirFn`, `ReadFileFn`, `WriteFileFn`), with their re-exports in `lib/git/index.ts` and the
