@@ -416,7 +416,8 @@ describe("init integration (fresh mode, pm.mode=none, tools=[claude])", () => {
     expect(verifyIntegrity.isFile()).toBe(true);
   });
 
-  it("sets executable permissions on hooks and scripts", async () => {
+  // Windows keeps no POSIX execute bit.
+  it.skipIf(process.platform === "win32")("sets executable permissions on hooks and scripts", async () => {
     const executableFiles = [
       "system/.internal/githooks/pre-commit",
       "system/.internal/githooks/commit-msg",
