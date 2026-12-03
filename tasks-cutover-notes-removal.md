@@ -549,8 +549,9 @@ to the lock, remove every remaining reference to a removed surface, and add the 
 on a complete, mechanically checked removal short of the held pieces.
 
 _Exit criterion:_ The build, both type checks, the unit, integration, and E2E tiers, and the link audit pass at the
-phase's head; a reference search outside `docs/` finds a removed surface only where § 1 exempts it or § 4 holds it; and
-every module left in `lib/user-sync/` and `commands/user/` is a survivor (§ 3) or a held piece (§ 4).
+phase's head; a reference search outside `docs/` finds a removed surface only where § 1 exempts it, § 4 holds it, or
+§ Non-Goals leaves it to the tracked-state removal; and every module left in `lib/user-sync/` and `commands/user/` is a
+survivor (§ 3) or a held piece (§ 4).
 
 ### `[ ]` **5.1 The notes machinery no caller outside the deletion set reaches — § 2.1, § 2.10**
 
@@ -558,15 +559,8 @@ every module left in `lib/user-sync/` and `commands/user/` is a survivor (§ 3) 
   removal (§ 4), or a piece the in-repo implementation's removal deletes (§ 4), and nothing else in `src/` exists only
   for the notes code.
 
-- _Note:_ Held until Task 6.2: `runUserSave`, `runUserLoad`, and the notes code they reach, which includes
-  `lib/user-sync/notes-ref.ts` with `compaction-manifest.ts`, `merge.ts`, `projection.ts`, `orphan-classification.ts`,
-  `retired-subdir.ts`, `materialized-baseline.ts`, `current-wu.ts`, `classifier.ts`, the local sync-state file in
-  `sync-state.ts`, `commands/user/shared.ts` (`notesRef`), and `lib/git/user-sync.ts`'s manifest code; `compaction.ts`,
-  whose snapshot compactor the import suites call to build their histories; `arc user save`, with the save summary it
-  prints (`buildSaveSummary`, `hasSaveWarnings`, `commands/user/format.ts`); and `UserIOContext`'s note writer and
-  reader. Kept for the in-repo removal: what `lib/user-surface-migration.ts` imports, the sealing guard, and the Errand
-  helpers (§ 4). Phase 5's sweeps leave the pieces held until Task 6.2 whole, their branches and remedy text included,
-  and Task 6.2 removes them.
+- _Note:_ See `notes-cutover-notes-removal.md` § Held until Task 6.2 for the pieces this sweep leaves whole. Kept for
+  the in-repo removal: what `lib/user-surface-migration.ts` imports, the sealing guard, and the Errand helpers (§ 4).
 
 - _Context:_ Surviving suites that call notes-module helpers keep them, and the helpers stay:
   `parseCrossWuEntries` (`unit/lib/store/concurrency/entries.test.ts`, `integration/store-personal-read.test.ts`) and
@@ -616,14 +610,15 @@ every module left in `lib/user-sync/` and `commands/user/` is a survivor (§ 3) 
       arms, `arc rename`'s in-repo workspace move, and the `locks.notes` port), the stale-lock break through
       `lib/advisory-lock.ts`'s break-lock, the break-lock residual, and a review checklist for the lock.
     - The CAS-guarded and lock-free disciplines, the temporary-ref rules, the operating boundaries, and the other
-      residuals go: every mutator they govern is gone, apart from the pieces held until Task 6.2 (Task 5.1's note). A
-      head note the documentation rewrite added goes with them.
+      residuals go: every mutator they govern is gone, apart from the pieces held until Task 6.2
+      (`notes-cutover-notes-removal.md` § Held until Task 6.2). A head note the documentation rewrite added goes with
+      them.
     - The `STRATEGY-INDEX.md` entry consults the strategy before adding or changing a holder of the notes lock.
 
 ### `[ ]` **5.3 The references to the removed surfaces — § 2.11**
 
-- _Goal:_ No tracked file outside `docs/` names a removed command, option, key, slot, or module, except the records § 1
-  exempts, and the link audit passes.
+- _Goal:_ No tracked file outside `docs/` names a removed command, option, key, slot, or module, except where § 1
+  exempts it, § 4 holds it, or § Non-Goals leaves it to the tracked-state removal, and the link audit passes.
 
     - The census's reference sweep at this head, over source, tests, the shipped `arc/` tree, the package's
       configuration, this repository's `.arc/` and `.github/`, and the root `scripts/`: remedy and log text naming
@@ -631,8 +626,10 @@ every module left in `lib/user-sync/` and `commands/user/` is a survivor (§ 3) 
     - `.arc/reference/TECHNICAL-OVERVIEW.md`: § Customization Surfaces' "user-notes push behavior" and the sentence in
       § Cross-Machine User State that has the `arc user` group handle push, pull, and load and `arc sync` orchestrate
       user-notes sync. The rest of that section is the documentation rewrite's.
-    - Exempt: point-in-time records, tests asserting a surface is absent, the dormant code § Non-Goals keeps, the pieces
-      held until Task 6.2 (Task 5.1's note), and doctrine the documentation rewrite owns, where only the reference goes.
+    - Exempt: point-in-time records, tests asserting a surface is absent, the dormant code § Non-Goals keeps, what
+      § Non-Goals leaves to the tracked-state removal, such as the one-time import and the window's tooling, the pieces
+      held until Task 6.2 (`notes-cutover-notes-removal.md` § Held until Task 6.2), and doctrine the documentation
+      rewrite owns, where only the reference goes.
     - Run `lint:arc:links` and the integration content tier (`arc check run test:integration:content --range`), since
       this task edits shipped ARC Markdown the integration tests read.
 
@@ -696,17 +693,17 @@ caller outside § 1's classes, and no clone of the owner's or `origin` holds a n
           command. The save summary it prints goes with it (`buildSaveSummary`, `hasSaveWarnings`), and with them what
           remains of `commands/user/format.ts` and its barrel entries.
         - `commands/user/save-load.ts` whole, with the sealing guard's calls in `runUserSave` and `runUserLoad`, and the
-          notes code only they reach, which Task 5.1's note lists: the notes-ref readers with the compaction manifest,
-          `projectManifest`, orphan classification, the retired-subdirectory reconcile, the materialized-baseline stamp,
-          `resolveCurrentWuName`, the tombstone writers, `notesRef` (`commands/user/shared.ts`), and
-          `lib/git/user-sync.ts`'s manifest, allowlist, size cap, secret exclusions, and I/O function types
-          (`isAllowedFile`, `MAX_FILE_SIZE`, `isSafeManifestPath`, `serialize`, `deserialize`, `ReadDirFn`,
-          `ReadFileFn`, `WriteFileFn`), with their re-exports in `lib/git/index.ts` and the `lib/user-sync/index.ts`
-          exports of what goes; `lib/user-sync/compaction.ts`; `removeStaleUserWuSubdir` (`commands/user/open.ts`), with
-          its direct case in `integration/user.test.ts` and its `commands/user.ts` re-export, when Task 6.1's census
-          found the reconcile its last production caller; and the sealing guard's `save` guidance. What
-          `lib/user-surface-migration.ts` imports stays for the in-repo removal, and so does the guard's
-          `projected-files` guidance, which `arc rename`'s moved workspace move passes.
+          notes code only they reach, which `notes-cutover-notes-removal.md` § Held until Task 6.2 lists: the notes-ref
+          readers with the compaction manifest, `projectManifest`, orphan classification, the retired-subdirectory
+          reconcile, the materialized-baseline stamp, `resolveCurrentWuName`, the tombstone writers, `notesRef`
+          (`commands/user/shared.ts`), and `lib/git/user-sync.ts`'s manifest, allowlist, size cap, secret exclusions,
+          and I/O function types (`isAllowedFile`, `MAX_FILE_SIZE`, `isSafeManifestPath`, `serialize`, `deserialize`,
+          `ReadDirFn`, `ReadFileFn`, `WriteFileFn`), with their re-exports in `lib/git/index.ts` and the
+          `lib/user-sync/index.ts` exports of what goes; `lib/user-sync/compaction.ts`; `removeStaleUserWuSubdir`
+          (`commands/user/open.ts`), with its direct case in `integration/user.test.ts` and its `commands/user.ts`
+          re-export, when Task 6.1's census found the reconcile its last production caller; and the sealing guard's
+          `save` guidance. What `lib/user-surface-migration.ts` imports stays for the in-repo removal, and so does the
+          guard's `projected-files` guidance, which `arc rename`'s moved workspace move passes.
         - The suites whose subject goes: `unit/save-load.test.ts`; the held modules' unit suites
           (`unit/user-sync-notes-ref.test.ts`, `unit/user-sync-compaction-manifest.test.ts`,
           `unit/user-sync-orphan-classification.test.ts`, `unit/user-sync-retired-subdir.test.ts`,
