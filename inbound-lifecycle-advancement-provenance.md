@@ -50,3 +50,19 @@ state must require a fresh interlock. Preserve one-shot mutation execution and o
 concurrency; approval continuity must not make an old operation ID executable or broaden authority to another
 member or head.
 
+### `[ ]` **Bind a draft's retirement approval to the version it approved**
+- _Shapes:_ `§ Direction: lifecycle direction as approval provenance with exact invalidation inputs`
+- _Created:_ `2026-12-03`
+- _Id:_ `5be733da`
+- _Routed from:_ personal (andrew) § Work Unit
+
+- _Observation:_ F12 `5.3/retirement-approval-drift` (`src/lib/work-unit/verbs/repoint-design.ts:171`), a major from
+  the flip's formal review: A changed draft can be removed on the original retirement approval. The landed design
+  does not hold the decision.
+
+  requires; the disposition report has the full entry. Route to the unit that owns the surface, or mint one.
+
+- _Captured during:_ `cutover-flip`'s formal review (standard lane, pass 1, at `fd089311b1`; the Owner's
+  dispositions 2026-11-27 4:57 pm CT); row F12 in `~/dev/agents/arc-framework/runs/cutover-flip/review-residue.md`;
+  routed by `project-manager.ARC` from `~/dev/agents/arc-framework/runs/cutover-flip/captures-for-pm.md` entry 45.
+
