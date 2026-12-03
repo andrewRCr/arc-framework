@@ -16,8 +16,8 @@ Where the concerns this unit leaves out are held, as recorded when the design wa
   record's Coordination states.
 - **`idiomatic-alignment`**'s draft carries the frontmatter `type` and file-name-prefix question.
 - **`cutover-in-repo-removal`** removes the dormant `ROADMAP` and `STATUS.USER.md` code; it is not a dependency.
-- Re-laying checkouts in code on a layout change is held for the first public release in capture `849c6482`; this unit
-  regenerates checkouts instead (spec § 6).
+- Re-laying checkouts in code on a layout change is captured as `849c6482`, sequenced before the first public release;
+  this unit regenerates checkouts instead (spec § 6).
 
 ## Capture dispositions
 
@@ -91,12 +91,12 @@ Every task in `tasks-naming-conventions.md` applies these; a task points here ra
    (`auditLoadSet` in `lib/recover/audit.ts`). Every load set holds the briefs. A verification closeout's,
    prepublication's or integration's holds a lifecycle workflow, apart from integration task work, which holds
    `process-task-loop.md` (`resolveLoadSetManifest`). The inboxes are not in the load set, so 2.2 needs no fresh
-   session. Before building task 2.2, run `arc save` and settle anything `arc status` lists under `files` or `copies`,
-   since this checkout's first command on that build rebuilds it from no index; then check the old inbox files the
-   rebuild holds as withheld, copy any edit across, and delete them. This checkout lays its own personal files, but
-   identity-global paths (`resolvePersonalPaths` in `lib/personal-paths.ts`) point at the primary checkout's, which keep
-   the old names until the primary runs a build with the change. A display path naming an `INBOX.USER.md` the primary
-   does not have yet is that split, not a defect.
+   session. Before task 2.2's first source edit, run `arc save` and settle anything `arc status` lists under `files` or
+   `copies`, since the dev CLI rebuilds a stale build on its own and this checkout's first command after that edit
+   rebuilds it from no index; then check the old inbox files the rebuild holds as withheld, copy any edit across, and
+   delete them. This checkout lays its own personal files, but identity-global paths (`resolvePersonalPaths` in
+   `lib/personal-paths.ts`) point at the primary checkout's, which keep the old names until the primary runs a build
+   with the change. A display path naming an `INBOX.USER.md` the primary does not have yet is that split, not a defect.
 9. **The leftover-term check.** Its text lives in § Leftover-term check, which task 1.1 writes. It runs from a scratch
    `.mts` under `packages/arc-framework`, which loads as ESM with the package's `typescript`, and is never committed.
    Every enumeration task (1.1, 2.1, 4.1), every segment verifier (1.7, 3.6, 5.5) and verification run it from there.
@@ -604,8 +604,8 @@ Each pass is recorded with `arc review adversarial record` once its fix-check ro
   unsaved edit lost, and criterion 4, the layout version's, is dropped. Refined at 1:41 pm CT, with the PM's agreement:
   the commit that renames the laid names raises `PROJECTION_INDEX_FORMAT` from 3 to 4 in place of a hand index deletion.
   Each checkout then rebuilds on its first command, and fan-out, which skips a sibling whose index reads as another
-  format, keeps the two builds' checkouts apart before the merge and after it. Re-laying in code is held for the first
-  public release in capture `849c6482`, returned to the inbox.
+  format, keeps the two builds' checkouts apart before the merge and after it. Re-laying in code is captured as
+  `849c6482`, sequenced before the first public release and returned to the inbox.
 - **Changes:** spec § 6 is rewritten as "Moving existing checkouts to the new names". Goals 2, Non-Goals, § 3's
   exclusion reason, § 9, § 10's landing notice, § 11, Alternatives, Testing, Migration and rollout, User-facing impact,
   Performance and Success Criteria follow it, and criteria 5–7 become 4–6. The task list drops the recovery task: 2.2
@@ -618,3 +618,11 @@ Each pass is recorded with `arc review adversarial record` once its fix-check ro
   proportionate. Phase 2's grounding audit at `full`: one correction, since the format change's own behaviors already
   have tests that read `PROJECTION_INDEX_FORMAT`, so 2.2's test-first list keeps the inbox behaviors only.
 - **Kept files:** `tasks-loop2-reentry.md`, `tasks-loop2-reentry-notes.md`, `tasks-loop2-reentry-spec.md`.
+- **Corrections after the record:** a read against the snapshots found the selection test dropped from 2.2 and Testing,
+  restored with its mechanism under the rebuild (an ownerless file is never offered); § 6's removal remedy is
+  `arc save`, since an other-format index has no header; Testing and 2.2 credit what each existing test exercises, and
+  the removal case gains an other-format run; § 6 restores why saving is not enough without settling, and states that
+  fan-out isolation covers every record, a skipped checkout catching up at its own command; Performance restores the
+  runtime-notice paragraph; 2.2 raises the format as its first edit, and rule 8 settles before that edit, since the dev
+  CLI rebuilds a stale build on its own. `849c6482` is described as captured, not held, since a hold is set only at a
+  drain.
