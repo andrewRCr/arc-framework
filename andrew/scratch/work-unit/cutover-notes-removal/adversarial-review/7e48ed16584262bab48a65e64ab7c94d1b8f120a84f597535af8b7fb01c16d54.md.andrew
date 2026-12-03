@@ -1,0 +1,57 @@
+```yaml
+findings:
+  - title: Spec § 5 still gives a namespace-only reachability rule for migration copies
+    severity: major
+    locus: Spec § 5 lines 615–625, compared with D8 and Task 6.3.a lines 776–783
+    evidence: >-
+      D8 now includes the local refs named by § 5, and § 5's seed rule and Task 6.3.a walk them.
+      The example immediately after § 5's seed rule still says a copy outside the notes namespaces is
+      caught while its lineage is reached “from them.” The tracked retirement record at
+      12686ca092:.arc/completed/2026-q3/18_finalize-parallelism/notes-finalize-parallelism.md:723–724
+      names refs/arc-backup/sync-state-pre-retirement as a local undo ref outside those namespaces.
+      fetchMigrationRemote in packages/arc-framework/src/lib/store/ref/migrate-remote-fetch.ts:28–35
+      can fetch a sync-state ref into refs/arc/tmp/. In a scratch Git probe, the named backup and a
+      temporary copy shared a tip, and the named backup supplied the only seed. Walking it selected
+      the temporary copy. Walking the namespaces yielded an empty seed set.
+    rationale: >-
+      The same case produces different cleanup lists depending on which § 5 sentence governs the
+      example. Apply the full seed set to the example, including the named local backup and the
+      eligible origin seeds, so the procedure and Success Criterion 10 agree with D8.
+    fails: P1 propagation and completeness across the specification's cleanup rule.
+
+  - title: The expanded overlap check omits tags from Task 6.3.a
+    severity: major
+    locus: Task 6.3.a lines 767–788, compared with spec § 5 lines 627–638
+    evidence: >-
+      Spec § 5 protects commits reachable from a tag. Task 6.3.a extends its overlap check to every
+      Git directory under the clone's common arc directory and lists the protected ref classes
+      without tags. switchLayout in
+      packages/arc-framework/src/lib/store/ref/migrate-layout.ts:149–162 renames the entire
+      separate store to store-migrate-old, preserving its refs, before deleteLayoutSource removes
+      the directory at lines 137–143. In a scratch reftable Git directory renamed the same way,
+      an annotated tag pointed to a descendant of the legacy sync-state seed. The task's
+      protected classes yielded zero overlaps. Including the tag yielded one overlap.
+    rationale: >-
+      The tag's peeled tip is outside the seed walk, so the subsequent tip-based listing displays
+      only the sync-state ref and gives the owner no evidence of the protected tag's shared history.
+      The task can proceed where § 5 requires a stop before listing. Carry § 5's tag protection into
+      the task's check in every scanned Git directory.
+    fails: P2 propagation and completeness of the overlap check at the newly covered repositories.
+
+withstood:
+  - >-
+    The local seed walk and listing now cover the installed store, an interrupted build, and a
+    set-aside store. The historical layoutRefs and prepareRefCopy path supports carrying the legacy
+    sync-state ref into a build. The layout-move tests cover interruption before recording and
+    before source cleanup. Keeping the Git directory in the rejection key distinguishes the same
+    ref and raw ID in separate repositories, and Tasks 6.3.b and 6.4 reuse the retained evidence.
+  - >-
+    The origin commands are scoped to the clone. A scratch git ls-remote origin succeeded there
+    and failed in all three separate Git directories. The specified fetch left the clone's ref
+    listing unchanged and made the remote backup tip walkable through FETCH_HEAD.
+  - >-
+    Both kept versions were available. The notes companion is byte-identical and the fold changes
+    only the manual cleanup procedure. No test suites were run.
+
+verdict: "The task list needs the cleanup rules reconciled before implementation at 172b5cb721. Source-grounding scope fold, runner independent, no author-side session files loaded."
+```
