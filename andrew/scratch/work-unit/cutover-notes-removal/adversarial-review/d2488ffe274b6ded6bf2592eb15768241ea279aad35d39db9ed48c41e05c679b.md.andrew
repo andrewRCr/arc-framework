@@ -1,0 +1,59 @@
+```yaml
+findings:
+  - title: A rejected backup still qualifies for deletion on origin
+    severity: major
+    locus: Task 6.3.a lines 783–798, Tasks 6.3.b and 6.4, and spec § 5 lines 619–620 and 635–642
+    evidence: >-
+      `backupRefFor` in `packages/arc-framework/src/lib/user-sync/compaction.ts:422–426`
+      emits a generation and creation token. `pruneExpiredBackupRefs` lists the broader
+      pattern and skips rows without a creation time
+      (`packages/arc-framework/src/commands/user/compact.ts:353–364,388–420`).
+      In a Git 2.55.0 fixture, `refs/backup/arc-user-andrew-compaction-guide` matched
+      that pattern and had disjoint history from the protected branch. Rebuilding
+      without it removed its tip from the commit list. Task 6.3.a and spec § 5 still
+      classify an advertised ref by name independently of that list, so the rejected
+      ref still appeared in the remote inventory.
+    rationale: >-
+      Keeping the rejected ref leaves the rerun and Success Criterion 10 reporting
+      residue. The owner's rejection needs to apply to name and tip classification
+      as well as seeding, and carry through the deletion inventory and verification.
+    fails: L1 closure and propagation through the remote listing and verification.
+
+  - title: Import publication can retain a sync-state copy outside the new namespace
+    severity: major
+    locus: Task 6.3.a lines 760–781 and spec § 5 lines 612–619 and 629–634
+    evidence: >-
+      `fetchMigrationRemote` applies the caller's prefix to the complete `user/*`
+      refspec before `readGatheringRefs` filters the resulting map
+      (`packages/arc-framework/src/lib/store/ref/migrate-remote-fetch.ts:26–43,51–58`).
+      `unpublishedImportClaims` calls it with `complete: true` and the prefix
+      `refs/arc/tmp/migrate/import-published/`, and retains the gathering on
+      acquisition or transport refusal
+      (`packages/arc-framework/src/lib/store/ref/import/transient-publication.ts:39–58`).
+      `packages/arc-framework/__tests__/integration/store-ref-persistent-configuration.test.ts:64–94`
+      asserts that a native failure after the fetch leaves that gathering in both
+      supported layouts. A disposable Git fetch using the same wildcard wrote
+      `refs/arc/tmp/migrate/import-published/user/andrew/sync-state`.
+    rationale: >-
+      When that copy is the only surviving seed, the revised inventory and
+      Success Criterion 10 can miss its lineage. When another seed reaches the same
+      history, the overlap check treats the copy as a protected store ref and
+      stops the cleanup. Cover the retained import-publication copy in both
+      artifacts, and distinguish temporary acquisition from the filtered state
+      used by the migration.
+    fails: L2 behavioral grounding, propagation, and a new omission in the residue inventory.
+
+withstood:
+  - >-
+    The default migration acquisition maps the sync-state ref under one SHA-256
+    key component. The new namespace excludes the live seen-ref keeper from
+    L2. The compaction pattern lists top-level names and excludes nested ones,
+    as the revised wording says.
+  - >-
+    The revised inventory fetch populated FETCH_HEAD in the Git 2.55.0 fixture
+    without importing an unrelated tag or pruning a stale tag or remote-tracking
+    ref, with tag fetching and both forms of pruning enabled in remote config.
+    The fetched history still identified an alias at an older notes commit.
+
+verdict: "The task list is not ready for implementation at 172b5cb721 because the remote listing still selects a rejected ref and the narrowed inventory misses a retained import-publication copy. Source-grounding scope fold, runner independent, no author-side session files loaded."
+```
