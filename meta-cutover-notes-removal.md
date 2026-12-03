@@ -1,8 +1,8 @@
 # Metadata: Cutover Notes Removal
 
-| **State**  | **Owner** | **Branch**                   | **Class** | **Priority** |
-| ---------- | --------- | ---------------------------- | --------- | ------------ |
-| `Planning` | `andrew`  | `plan/cutover-notes-removal` | `Heavy`   | `P1`         |
+| **State** | **Owner** | **Branch**                    | **Class** | **Priority** |
+| --------- | --------- | ----------------------------- | --------- | ------------ |
+| `Active`  | `andrew`  | `chore/cutover-notes-removal` | `Heavy`   | `P1`         |
 
 - **Cohort:** `state-storage/storage-cutover`
 - **Depends On:** `cutover-tracked-state-removal`
@@ -12,10 +12,11 @@
 - **Task List:** `tasks-cutover-notes-removal.md`
 - **Review Rubric:** [none]
 
-- **Current Workflow:** `generate-tasks`
+- **Current Workflow:** `process-task-loop`
 - **Blockers:** generate-tasks waits until `cutover-flip`'s Tasks 3.4, 4.2, and 4.R close (PM, 2026-11-19)
 
-- **Next Action:** Task list finalized — ready to activate
+- **Next Action:** activate-work-unit Step 4 — Publish the work branch
+  Complete activate-work-unit Step 4 for origin branch plan/cutover-notes-removal at 5149ee10e790da08140b2c20ddf592115e3c6f49.
 
 - **Commit at Handoff:** `639c2230dd`
 
