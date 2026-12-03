@@ -13,7 +13,7 @@
 - **Review Rubric:** [none]
 
 - **Current Workflow:** `process-task-loop`
-- **Blockers:** generate-tasks waits until `cutover-flip`'s Tasks 3.4, 4.2, and 4.R close (PM, 2026-11-19)
+- **Blockers:** [none]
 
 - **Next Action:** Start Task 1.1 — The census at activation; 1.1.a merges `main` into the work branch first
 
