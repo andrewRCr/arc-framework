@@ -453,7 +453,7 @@ export async function readRoutedObligation(
       if (!projectedHistorical.ok) return { state: "blocked", detail: projectedHistorical.detail };
       effective = projectedHistorical.effective;
       if (effective.state !== "current") {
-        return await readReviewStatusCandidateRefusal(candidateRefusalInput, effective);
+        return await readReviewStatusCandidateRefusal(candidateRefusalInput, effective, target.headSha);
       }
       const terminalCoordinates = continuationState.members.at(-1)?.coordinates ?? undefined;
       const terminalCoordinateAdvance = await projectGitDeliveryTerminalCoordinateAdvance({
@@ -513,7 +513,7 @@ export async function readRoutedObligation(
       if (!projectedCurrent.ok) return { state: "blocked", detail: projectedCurrent.detail };
       effective = projectedCurrent.effective;
     }
-    if (effective.state !== "current") return await readReviewStatusCandidateRefusal(candidateRefusalInput, effective);
+    if (effective.state !== "current") return await readReviewStatusCandidateRefusal(candidateRefusalInput, effective, target.headSha);
     if (correctiveContinuation === undefined && effective.recognizedTarget.revision !== candidateHead) {
       return { state: "blocked", detail: "The owning work-unit Candidate recognized a different review head." };
     }

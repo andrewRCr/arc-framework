@@ -212,6 +212,11 @@ export const ERRAND_HOSTED_INVOCATION_REFUSAL =
   + "`arc review change-request resolve --head-ref <branch> --head-sha <sha>` and pass its exact targetRef to "
   + "`arc review status --target <targetRef>`. Use the `review-hosted-request` action.";
 
+/** Recovery guidance for an invocation attached to an Errand's hosted await handle. */
+export const ERRAND_HOSTED_AWAIT_INVOCATION_REFUSAL =
+  "a hosted source invocation requires one exact delivery-member vehicle. Drop `invocation` from the handle "
+  + "and resubmit the await action otherwise unchanged to `arc review hosted await -`.";
+
 export const HostedRequestHandleSchema = z.strictObject({
   schemaVersion: z.literal(1),
   provider: HostedProviderIdSchema,
@@ -234,7 +239,7 @@ export const HostedRequestHandleSchema = z.strictObject({
     context.addIssue({
       code: "custom",
       path: ["invocation"],
-      message: ERRAND_HOSTED_INVOCATION_REFUSAL,
+      message: ERRAND_HOSTED_AWAIT_INVOCATION_REFUSAL,
     });
   }
   if (handle.provider !== handle.admission.sourceId

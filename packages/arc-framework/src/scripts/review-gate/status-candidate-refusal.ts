@@ -23,7 +23,6 @@ type UnrecognizedCandidate = Exclude<CandidateEffectiveTargetProjection, { state
 async function readPendingFixRefusal(
   input: CandidateRefusalInput, effective: UnrecognizedCandidate,
 ): Promise<RoutedReviewObligation | null> {
-  if (effective.state !== "decision-required" && effective.state !== "changed" && effective.state !== "staged-change") return null;
   const pending = await readPendingCandidateReviewFixAuthority({ ...input, workUnitId: input.name, candidate: input.record });
   if (pending.status === "refused") {
     return { state: "blocked", detail: `Candidate review-fix authority is unavailable (${pending.reason}).` };
@@ -37,21 +36,11 @@ async function readPendingFixRefusal(
 }
 
 async function readStatusApplicabilityDecision(
-  input: CandidateRefusalInput, effective: Extract<UnrecognizedCandidate, { state: "decision-required" }>,
+  input: CandidateRefusalInput, revision: string,
 ): Promise<RoutedReviewObligation> {
-  const { cwd, exec } = input;
-  const revision = (await exec("git", ["rev-parse", "--verify", "HEAD^{commit}"], { cwd, objectAccess: "local-only" })).stdout.trim();
-  const reviewedHead = effective.currentTarget.revision;
-  if (revision !== reviewedHead) {
-    return {
-      state: "blocked",
-      detail: `The checkout head ${revision} differs from the reviewed head ${reviewedHead}. `
-        + "Push the commit and re-run `arc review status` with the new exact target, "
-        + "or run status from the work unit's checkout at the reviewed head.",
-    };
-  }
   const baseRevision = await resolveGitCandidateBaseRevision(input);
   const decision = await projectGitCandidateEffectiveTarget({ ...input, target: { revision, currentBase: baseRevision } });
+  if (decision.state === "changed") return projectStatusCandidateRefusal(input.name, decision);
   if (decision.state !== "decision-required") {
     return { state: "blocked", detail: "The Candidate applicability decision is unavailable at the current checkout head and configured base." };
   }
@@ -62,22 +51,40 @@ async function readStatusApplicabilityDecision(
   return { state: "blocked", reason: "candidate-applicability-required", detail, remedy: spineRemedy(
     "Review status requires an explicit selection for the Candidate's applicability decision.",
     "Add selectedBy and choice (plus targetedEvidenceRef for targeted-check) to the carried applicability's "
-      + "resolutionSelector, then submit that request to",
+      + "resolutionSelector, then submit that request from the work unit's own checkout to",
     remedy.argv,
   ), applicability: continuation.applicability };
 }
 
-/** Route an unrecognized Candidate, honoring any approved fix before composing a selection or re-root. */
-export async function readReviewStatusCandidateRefusal(
-  input: CandidateRefusalInput, effective: UnrecognizedCandidate,
-): Promise<RoutedReviewObligation> {
-  const pending = await readPendingFixRefusal(input, effective);
-  if (pending !== null) return pending;
-  if (effective.state === "decision-required") return readStatusApplicabilityDecision(input, effective);
+function projectStatusCandidateRefusal(workUnit: string, effective: UnrecognizedCandidate): RoutedReviewObligation {
   const { reason: detail, continuation } = projectBlockedPrePublicationCandidateRead(effective, undefined);
   if (continuation.kind !== "establish-new-root") return { state: "blocked", detail };
-  const { remedy } = prePublicationCandidateRefusal(input.name, continuation);
+  const { remedy } = prePublicationCandidateRefusal(workUnit, continuation);
   return { state: "blocked", reason: "candidate-new-root-required", detail, remedy };
+}
+
+/** Route an unrecognized Candidate, honoring approved fixes and binding other steps to the reviewed head. */
+export async function readReviewStatusCandidateRefusal(
+  input: CandidateRefusalInput, effective: UnrecognizedCandidate, reviewedHead: string,
+): Promise<RoutedReviewObligation> {
+  if (effective.state !== "decision-required" && effective.state !== "changed" && effective.state !== "staged-change") {
+    return projectStatusCandidateRefusal(input.name, effective);
+  }
+  const pending = await readPendingFixRefusal(input, effective);
+  if (pending !== null) return pending;
+  const { cwd, exec } = input;
+  const revision = (await exec("git", ["rev-parse", "--verify", "HEAD^{commit}"], { cwd, objectAccess: "local-only" })).stdout.trim();
+  const projectedHead = effective.currentTarget.revision;
+  if (projectedHead !== reviewedHead || revision !== reviewedHead) {
+    return {
+      state: "blocked",
+      detail: `The projected Candidate head ${projectedHead} and the checkout head ${revision} must both match the reviewed head ${reviewedHead}. `
+        + "Push the commit and re-run `arc review status` with the new exact target, "
+        + "or run status from the work unit's checkout at the reviewed head.",
+    };
+  }
+  if (effective.state === "decision-required") return readStatusApplicabilityDecision(input, reviewedHead);
+  return projectStatusCandidateRefusal(input.name, effective);
 }
 
 interface PublicationRefusalContext {

@@ -15,7 +15,7 @@ import { createRespondDependencies } from "../../src/scripts/review-gate/runtime
 import { createLocalAttestDependencies } from "../../src/scripts/review-gate/runtime/local-attest-composition.js";
 import { prepareLocalReview } from "../../src/scripts/review-gate/runtime/local-prepare.js";
 import { attestLocalReviewCommand } from "../../src/scripts/review-gate/runtime/local-attest-command.js";
-import { handleReviewChangeRequestResolve, handleReviewLocalPrepare, handleReviewLocalAttest, handleReviewHostedRequest,
+import { handleReviewChangeRequestResolve, handleReviewLocalPrepare, handleReviewLocalAttest, handleReviewHostedAwait, handleReviewHostedRequest,
   handleReviewHostedSettle, handleReviewResolve, handleReviewStatus }
   from "../../src/handlers/review.js";
 import type { HostedProcessRunner } from "../../src/scripts/review-gate/hosted/gh-process.js";
@@ -39,7 +39,7 @@ import { ApprovedDispositionRecordSchema } from "../../src/scripts/review-gate/c
 import { createDispositionSet, proposeDispositionSet, approveDispositionState } from
   "../../src/scripts/review-gate/core/dispositions.js";
 import { bindReviewSourceReference } from "../../src/scripts/review-gate/core/review-source-reference.js";
-import { createHostedAdmission, HostedRequestHandleSchema, type HostedRequestHandle } from "../../src/scripts/review-gate/hosted/request.js";
+import { createHostedAdmission, HostedRequestHandleSchema, HostedRequestResultSchema, type HostedRequestHandle } from "../../src/scripts/review-gate/hosted/request.js";
 import type { IncrementalReviewScope } from "../../src/scripts/review-gate/core/incremental-review-scope.js";
 import {
   createReviewRequirement,
@@ -518,6 +518,7 @@ async function withErrandHost<T>(errand: { root: string; statusTarget: { headRef
     `api:repos/owner/repo/branches/main) printf '%s\\n' '{}' ;;`,
     `api:graphql) printf '%s\\n' '${JSON.stringify(hostReview)}' ;;`,
     "api:--paginate) printf '%s\\n' '[[]]' ;;",
+    "api:repos/owner/repo/pulls/42/reviews*|api:repos/owner/repo/issues/42/comments\\?*) printf '%s\\n' '[[]]' ;;",
     `api:repos/owner/repo/issues/42/comments) printf '%s\\n' '${JSON.stringify(comment)}' ;;`,
     '*) echo "unexpected host invocation: $*" >&2; exit 1 ;;', "esac", ""].join("\n"));
   await chmod(script, 0o755);
@@ -915,6 +916,23 @@ describe("ordinary resolve next-pass records", () => {
       expect(JSON.parse(refused.stdout)).toMatchObject({ error: { code: "invalid-input" },
         remedy: { argv: ["arc", "review", "hosted", "request", "-"],
           text: expect.stringMatching(/Drop `invocation` and submit the action otherwise unchanged to `arc review hosted request -`/u) } });
+
+      const requested = HostedRequestResultSchema.parse(JSON.parse(retried.stdout));
+      if (requested.state !== "requested") throw new Error(retried.stdout);
+      const awaitAction = { ...requested.action, timeoutSeconds: 1, initialPollIntervalSeconds: 1 };
+      const wait = (action: unknown) => runHandlerAt(errand.root, () => handleReviewHostedAwait("-", {
+        readText: async () => JSON.stringify(action),
+      }));
+      const refusedAwait = await wait({ ...awaitAction,
+        handle: { ...awaitAction.handle, invocation: { mode: "force", sourceId: "codex-pr" } } });
+      expect(refusedAwait.exitCode, refusedAwait.stderr || refusedAwait.stdout).toBe(1);
+      const retriedAwait = await wait(awaitAction);
+      expect(retriedAwait.exitCode, retriedAwait.stderr || retriedAwait.stdout).toBe(0);
+      expect(JSON.parse(retriedAwait.stdout)).toMatchObject({ state: "pending", handle: awaitAction.handle });
+      expect(JSON.parse(retriedAwait.stdout)).not.toHaveProperty("readFailure");
+      expect(JSON.parse(refusedAwait.stdout)).toMatchObject({ error: { code: "invalid-input",
+        message: expect.stringMatching(/Drop `invocation`.*await action otherwise unchanged to `arc review hosted await -`/u) },
+        remedy: { argv: ["arc", "review", "hosted", "await", "-"], text: expect.stringContaining("Drop `invocation`") } });
     });
   });
 

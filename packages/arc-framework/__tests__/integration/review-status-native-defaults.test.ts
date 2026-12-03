@@ -363,6 +363,38 @@ it("resolves the branch-linked native work unit through default status without a
     target: { headRef: "member-2", headSha: h.heads[1] } });
 }, 60_000);
 
+it.each([false, true])("withholds Candidate steps for a corrective delivery with an unpushed head (staged change: %s)", async staged => {
+  const h = await fixture(false, 1);
+  const continuation = projectDeliveryPublicReviewContinuation({ plan: h.plan, state: h.state, stateRevision: h.stateRevision });
+  if (continuation.status !== "projected") throw new Error(continuation.reason);
+  const { candidateId, candidateSubjectDigest } = h.boundary;
+  if (candidateSubjectDigest === null) throw new Error("Missing published Candidate subject");
+  const { version } = await readSubmissionBoundaryVersioned(h.cwd, "example", h.access);
+  await writeSubmissionBoundary(h.cwd, projectCorrectiveDeliveryStatusBoundary({ workUnit: "example",
+    candidateId, candidateSubjectDigest, supersedesCandidateId: null, sourceBoundary: h.boundary,
+    deliveryContinuation: continuation.continuation }), version, h.access);
+
+  const reviewedHead = await h.git("rev-parse", "origin/member-2");
+  await writeFile(join(h.cwd, "member-2.ts"), "export const member2 = false;\n");
+  await h.git("commit", "-am", "change the terminal member after publication");
+  const checkoutHead = await h.git("rev-parse", "HEAD");
+  if (staged) {
+    await writeFile(join(h.cwd, "member-2.ts"), "export const member2 = null;\n");
+    await h.git("add", "member-2.ts");
+  }
+
+  const blocked = await h.status();
+  expect(blocked).toMatchObject({ state: "blocked", reason: "status-unavailable",
+    target: { headSha: reviewedHead },
+    remedy: { argv: ["arc", "review", "status", "--target", expect.any(String)] },
+    detail: expect.stringMatching(/push.*re-run.*status.*new exact target.*work unit.s checkout.*reviewed head/iu) });
+  if (blocked.state !== "blocked") throw new Error("expected blocked review status");
+  expect(blocked.detail).toContain(checkoutHead);
+  expect(blocked.detail).toContain(reviewedHead);
+  expect(blocked).not.toHaveProperty("applicability");
+  expect(blocked.routedObligation).not.toHaveProperty("remedy");
+}, 60_000);
+
 
 it("records and replays a native member terminus and discharges it through default status", async () => {
   const h = await fixture(false, 1);

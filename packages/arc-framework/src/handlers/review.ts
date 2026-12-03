@@ -387,6 +387,7 @@ import {
   HostedIncrementalCoverageError,
   StaleLaneAttemptsError,
   StaleReviewTargetError,
+  hostedAwaitAdmissionRemedy,
   hostedRequestAdmissionRemedy,
   localPrepareAdmissionRemedy,
   reviewResolveError,
@@ -4026,6 +4027,7 @@ export async function handleReviewHostedAwait(
     resultSchema: HostedAwaitCommandResultSchema,
     dependencies,
     execute: dependencies.awaitResult,
+    remedyFor: hostedAwaitAdmissionRemedy,
   });
 }
 

@@ -194,7 +194,7 @@ describe("pre-publication delta coverage", () => {
   // Each case's Candidate rests on a committed meta and task list, which only the in-repo implementation reads.
   useInRepoStoreForEach();
 
-  it("resolves status's applicability selection after an unrelated base advance", async () => {
+  it.each(["covered", "changed"] as const)("resolves status's %s applicability selection after an unrelated base advance", async choice => {
     const fixture = await prepareMovedCandidate(false, true);
     await fixture.git("switch", "main");
     await writeFile(join(fixture.cwd, "unrelated.txt"), "base advance\n");
@@ -208,7 +208,14 @@ describe("pre-publication delta coverage", () => {
     if (status.state !== "blocked" || !("applicability" in status)) throw new Error("expected an applicability offer");
     const { resolutionSelector } = CandidateApplicabilityDecisionSelectionSchema.parse(status.applicability);
     expect(resolutionSelector.currentBase).toBe(baseTip);
-    await selectApplicability(fixture.cwd, resolutionSelector, "covered");
+    await selectApplicability(fixture.cwd, resolutionSelector, choice);
+    if (choice === "changed") {
+      const { candidateId } = fixture.candidate.attestation;
+      const { subjectDigest } = resolutionSelector.currentTarget.subject;
+      expect(await fixture.status()).toMatchObject({ state: "blocked", reason: "candidate-new-root-required", currentBaseOid: baseTip,
+        remedy: { argv: ["arc", "attest", "example", "--new-root", "--expected-candidate", candidateId,
+          "--expected-subject", subjectDigest, "--json"] } });
+    }
   });
 
   it("withholds an applicability selection while the checkout is ahead of the reviewed head", async () => {
@@ -272,7 +279,7 @@ describe("pre-publication delta coverage", () => {
         detail: expect.stringContaining("Select one explicit authority outcome"),
         applicability: { state: "decision-required", resolutionSelector: expect.any(Object) },
         remedy: { argv: ["arc", "candidate", "applicability", "resolve", "example", "-"],
-          text: expect.stringMatching(/selectedBy.*choice.*targetedEvidenceRef.*resolutionSelector/u) } });
+          text: expect.stringMatching(/selectedBy.*choice.*targetedEvidenceRef.*resolutionSelector.*work unit's own checkout/u) } });
       expect(status).not.toHaveProperty("remedy.stdin");
       return status.state === "blocked" && "applicability" in status ? status.applicability : undefined;
     });
