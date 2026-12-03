@@ -79,6 +79,12 @@ describe("routing workflow contract", () => {
       expect(entryCheck).toMatch(/\bcontinue\s+only\s+once\b[^.]*`clear`[^.]*\bpending\s+count\s+is\s+zero\b/iu);
       expect(section(workflow, finalize, finalizeEnd)).toContain("](#inbound-entry-check) again");
     }
+    const taskFinalize = section(tasks, "## Finalize the task list", "**Verify the file");
+    expect(taskFinalize, "a late fold waits for the approved save").toMatch(/\bsaves\b[^.]*\bremovals\b[^.]*\bapproved\s+save\b/iu);
+    expect(taskFinalize, "a late fold's tasks are audited").toContain("(#audit-the-phase)");
+    expect(section(tasks, "```bash\narc save", "## Task List Format")).toMatch(/\bremove\s+each\s+source\b/iu);
+    expect(section(tasks, "## Inbound entry check", "## Resolve depth & Class"), "dispositions outlive the draft")
+      .toMatch(/\brejection\s+or\s+dismissal\b[^.]*`notes-\{name\}\.md`/iu);
   });
 
   it("reads a work unit's inbound list by its UID when the slug is a reserved inbox name", async () => {

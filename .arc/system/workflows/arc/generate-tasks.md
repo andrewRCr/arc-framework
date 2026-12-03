@@ -66,10 +66,11 @@ route-discovered-work:
 ```
 
 Show the outcomes at the Owner's pass and, on confirmation, carry them out, save their edits, and settle each source by
-the steps of [create-spec's inbound entry check][create-spec-inbound]. A `fold` amends the spec under the
-specification-write reviews above and carries what it changes into the task list and its success criteria. No entry
-stays held at this pass; continue only once the personal listing reports `clear` and the inbound list's pending count is
-zero.
+the steps of [create-spec's inbound entry check][create-spec-inbound]. Its dispositions table retired with the draft, so
+record each rejection or dismissal, with its reason, in the `notes-{name}.md` companion, creating it on first need. A
+`fold` amends the spec under the specification-write reviews above and carries what it changes into the task list and
+its success criteria. No entry stays held at this pass; continue only once the personal listing reports `clear` and the
+inbound list's pending count is zero.
 
 ## Resolve depth & Class
 
@@ -479,8 +480,10 @@ the post-settle re-fire of this procedure follows the same rule.
 
 ## Finalize the task list
 
-Run [§ Inbound entry check](#inbound-entry-check) again first; a `fold` lands in the task list before the checklist
-below verifies it.
+Run [§ Inbound entry check](#inbound-entry-check) again first, but leave its saves and source removals to the approved
+save below, since the task list is saved only after its pre-save approval. A `fold` that adds or changes tasks returns
+each affected phase through [§ Audit the phase](#audit-the-phase) and [§ Revise the phase
+coherently](#revise-the-phase-coherently) before the checklist below verifies the list.
 
 By now, `tasks-{name}.md` is already on disk (created during **Structural decomposition**, iterated through the
 content-fill and grounding procedures). Implementation notes, technical context, and design rationale belong in
@@ -605,10 +608,13 @@ arc save
 
 If `arc save` refuses, apply its reported remedy and continue once the edits are saved. After a successful save, inspect
 `arc status --json`. Require a ready projection with no `files` or `copies` entries for the task list, the spec when a
-finding was propagated to it, or any companion notes edited here and no unresolved ARC conflict blocks in those files.
-Report outstanding conditions, finish pending edits, and apply any reported remedies. Recover the intended edits from
-each aside copy before removing it. Resolve conflict blocks in place and remove their markers and any resolve-by-hand
-line. Then repeat `arc check increment`, the save, and the status check.
+finding or fold was propagated to it, or any companion notes edited here and no unresolved ARC conflict blocks in those
+files. Report outstanding conditions, finish pending edits, and apply any reported remedies. Recover the intended edits
+from each aside copy before removing it. Resolve conflict blocks in place and remove their markers and any
+resolve-by-hand line. Then repeat `arc check increment`, the save, and the status check.
+
+Then remove each source that Finalize's entry check settled, by the removal steps of [create-spec's inbound entry
+check][create-spec-inbound], and re-run both listings as that check does.
 
 **Update the meta.** For a pre-start stub, persist the resolved Class with `arc set-class <Class> {name}` and stop.
 For a started work unit in `Planning`, verify that `arc locus` shows this checkout holds `{name}`. Then run
