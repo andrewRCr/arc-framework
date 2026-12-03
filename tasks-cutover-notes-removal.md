@@ -16,23 +16,23 @@ amended to match and the result recorded; the store's default ports and the proj
 ID from `lib/store/machine-id.ts`; and `arc rename`'s in-repo workspace move lives outside `save-load.ts` and saves no
 notes.
 
-### `[ ]` **1.1 The census at activation — § 6**
+### `[x]` **1.1 The census at activation — § 6**
 
 - _Goal:_ Every removal below starts from the inventory as it stands when implementation begins: each caller into the
   deletion set sits in a class of § 1, a new member joins its rule's task, a member that has gone leaves it, and this
   list matches.
 
-    - `[ ]` **1.1.a Confirm the base**
+    - `[x]` **1.1.a Confirm the base**
         - `main` merged in at `a7cda68d9a` (head `166f589fb4`). `main` does not carry the tracked-state removal, so
           Phase 6's deletions stay held.
 
-    - `[ ]` **1.1.b Re-run the census and amend this list**
+    - `[x]` **1.1.b Re-run the census and amend this list**
         - Re-run at `166f589fb4`: every direct source importer sits in a baseline class, and every task's terms over the
           diff since the baseline find no member, caller, or reference beyond `saveCommand`'s cases, which Task 6.2.a
           already names. No task's files change. Recorded in `notes-cutover-notes-removal.md` § Census at task
           generation.
 
-    - `[ ]` **1.1.c Confirm every clone holds its machine ID under the common Git directory (D4)**
+    - `[x]` **1.1.c Confirm every clone holds its machine ID under the common Git directory (D4)**
         - The owner's only clone holds its ID under the common Git directory, and no checkout holds a legacy ID, so no
           clone mints a new one after Task 1.2.
 
