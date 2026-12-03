@@ -66,3 +66,20 @@ member or head.
   dispositions 2026-11-27 4:57 pm CT); row F12 in `~/dev/agents/arc-framework/runs/cutover-flip/review-residue.md`;
   routed by `project-manager.ARC` from `~/dev/agents/arc-framework/runs/cutover-flip/captures-for-pm.md` entry 45.
 
+### `[ ]` **Keep activation's planned branch deletion where a resumed session can trust it**
+- _Shapes:_ `` § Direction: retained direction across re-entry; related § Errand `356d47c5` ``
+- _Created:_ `2026-12-03`
+- _Id:_ `9e86d6d3`
+- _Routed from:_ personal (andrew) § Work Unit
+
+- _Observation:_ F14 `5.5/wu-activation-delete-authority`
+  (`arc/system/workflows/arc/work-unit-lifecycle/activate-work-unit.md:158`), a major from the flip's formal review:
+  Editable text authorizes a remote branch deletion. The landed design does not hold the decision.
+
+  trusting free text? Related: § Errand `356d47c5` (activation hands the Owner the plan-branch deletion the
+  classifier denies). Route to the unit that owns the surface, or mint one.
+
+- _Captured during:_ `cutover-flip`'s formal review (standard lane, pass 1, at `fd089311b1`; the Owner's
+  dispositions 2026-11-27 4:57 pm CT); row F14 in `~/dev/agents/arc-framework/runs/cutover-flip/review-residue.md`;
+  routed by `project-manager.ARC` from `~/dev/agents/arc-framework/runs/cutover-flip/captures-for-pm.md` entry 45.
+
