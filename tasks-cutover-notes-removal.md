@@ -36,7 +36,7 @@ notes.
         - The owner's only clone holds its ID under the common Git directory, and no checkout holds a legacy ID, so no
           clone mints a new one after Task 1.2.
 
-### `[ ]` **1.2 The machine ID read from the store module — D4**
+### `[x]` **1.2 The machine ID read from the store module — D4**
 
 - _Goal:_ The store's write actor and the projection engine's actor take the machine ID from `lib/store/machine-id.ts`
   alone, so deleting the notes sync-state module strands neither, and a clone with no shared ID mints one under the
