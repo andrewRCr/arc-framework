@@ -8,6 +8,14 @@ export { renderTokens, renderConditionals, renderConfigOverrides } from "./rende
 export { preflightIgnoreFiles } from "./ignore-files.js";
 
 export {
+  parsePredicate,
+  evaluatePredicate,
+  type Predicate,
+  type PredicateOperator,
+  type PredicateParseResult,
+} from "./predicate.js";
+
+export {
   validateRecipe,
   evaluateCondition,
   getInitTokenNames,

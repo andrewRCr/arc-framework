@@ -1670,11 +1670,6 @@
       "count": 1
     }
   },
-  "src/lib/template/render.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
   "src/lib/test-cost/cli.ts": {
     "jsdoc/require-jsdoc": {
       "count": 1
