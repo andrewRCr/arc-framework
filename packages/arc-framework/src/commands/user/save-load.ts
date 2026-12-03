@@ -1,4 +1,4 @@
-import { rename as renamePath, rm, stat } from "node:fs/promises";
+import { rm } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { createHash } from "node:crypto";
 
@@ -44,11 +44,6 @@ import {
 import { resolveUserSurfaceResolver, type UserSurfaceResolver } from "../../lib/user-surfaces.js";
 import { SlugSchema } from "../../lib/kernel/index.js";
 import { readShippedWorkUnitsFromRef } from "../../lib/work-unit/completed-index.js";
-import {
-  reconcileRenameUserWorkspaceDirectory,
-  type RenameUserWorkspaceDirectoryResult,
-  type RenameUserWorkspaceFs,
-} from "../../lib/work-unit/rename-user-workspace.js";
 import { readConfigSettings } from "../../lib/config/status-reader.js";
 import {
   listNoteEntries,
@@ -208,72 +203,6 @@ async function finishUserSave(options: UserSaveOptions, saved: LockedUserSave): 
     warnings: saved.result.warnings,
     ...(saved.bookkeepingWarnings.length > 0 ? { bookkeepingWarnings: saved.bookkeepingWarnings } : {}),
   };
-}
-
-/** Options for moving and immediately saving a work-unit user workspace. */
-export interface UserRenameWorkspaceOptions extends UserSaveOptions {
-  oldWuName: string;
-  newWuName: string;
-}
-
-/** Outcome of a non-interactive workspace move and notes save. */
-export type UserRenameWorkspaceResult =
-  | { status: "absent" }
-  | {
-      status: Exclude<RenameUserWorkspaceDirectoryResult["status"], "absent">;
-      save: UserSaveResult;
-    };
-
-const nodeRenameUserWorkspaceFs: RenameUserWorkspaceFs = {
-  directoryExists: async (path) => {
-    try {
-      return (await stat(path)).isDirectory();
-    } catch (error) {
-      if (error instanceof Error && "code" in error && error.code === "ENOENT") return false;
-      throw error;
-    }
-  },
-  renameDirectory: renamePath,
-};
-
-/**
- * Move a work unit's per-identity directory and save its new manifest under one
- * notes lock. An already-moved directory is re-saved so interruption between
- * the filesystem move and note write remains resumable.
- *
- * @param options - Save dependencies plus old and new work-unit slugs
- * @returns The absent skip or moved-and-saved outcome
- */
-export async function runUserRenameWorkspace(
-  options: UserRenameWorkspaceOptions,
-): Promise<UserRenameWorkspaceResult> {
-  await refuseWriteIfStoreImported(options.cwd, options.io.exec, "projected-files");
-  const oldWuName = SlugSchema.parse(options.oldWuName);
-  const newWuName = SlugSchema.parse(options.newWuName);
-  const resolver = await resolveUserSurfaceResolver({
-    cwd: options.cwd,
-    identity: SlugSchema.parse(options.identity),
-    exec: options.io.exec,
-  });
-  const lock = await acquireAdvisoryLock(
-    await getNotesLockPath(options.io.exec, options.cwd, options.identity),
-  );
-  let directoryResult!: RenameUserWorkspaceDirectoryResult;
-  let saved: LockedUserSave | undefined;
-  try {
-    directoryResult = await reconcileRenameUserWorkspaceDirectory(nodeRenameUserWorkspaceFs, {
-      source: resolver.workUnitRoot(oldWuName),
-      destination: resolver.workUnitRoot(newWuName),
-    });
-    if (directoryResult.status !== "absent") {
-      saved = await saveUserDirectoryUnderHeldLock(options, newWuName, resolver);
-    }
-  } finally {
-    await releaseAdvisoryLock(lock);
-  }
-  if (directoryResult.status === "absent") return directoryResult;
-  if (saved === undefined) throw new Error("renamed user workspace was not saved");
-  return { status: directoryResult.status, save: await finishUserSave(options, saved) };
 }
 
 /**

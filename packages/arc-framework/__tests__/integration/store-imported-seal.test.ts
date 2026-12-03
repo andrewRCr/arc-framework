@@ -6,13 +6,14 @@ import { promisify } from "node:util";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { GitExec } from "../../src/lib/git/exec.js";
 import { storeImported, StoreImportedError, storeImportedRefusal } from "../../src/lib/store/store-imported.js";
-import { runUserLoad, runUserRenameWorkspace, runUserSave } from "../../src/commands/user/save-load.js";
+import { runUserLoad, runUserSave } from "../../src/commands/user/save-load.js";
 import { runUserFetch, runUserPull, runUserPush } from "../../src/commands/user/push-fetch.js";
 import { runUserCompact } from "../../src/commands/user/compact.js";
 import { transactTransientIdentities } from "../../src/lib/errand/identity-transaction.js";
 import { reconcileErrandPush } from "../../src/lib/errand/merge.js";
 import { TransientIdentityRecordV3Schema } from "../../src/lib/errand/identity-record.js";
 import { errandsRef } from "../../src/lib/errand/ref-tree.js";
+import { runUserRenameWorkspace } from "../../src/lib/work-unit/rename-user-workspace.js";
 import { cleanupTempDir, DEFAULT_PROMPTS, makeCommit, makeGitExec, makeGitExecInput, makeUserIO } from "../helpers/integration.js";
 import { initInTempRepo } from "../helpers/init-temp-repo.js";
 import { inRepoStore, testStorePorts } from "../helpers/store/in-repo-ports.js";
@@ -118,7 +119,7 @@ describe("sealed writes", () => {
     const io = { ...makeUserIO(root), exec };
     const options = { cwd: root, io, identity: IDENTITY };
     const writers = [
-      () => runUserRenameWorkspace({ ...options, oldWuName: "alpha", newWuName: "beta" }),
+      () => runUserRenameWorkspace({ cwd: root, exec, identity: IDENTITY, oldWuName: "alpha", newWuName: "beta" }),
       () => runUserLoad(options),
       () => runUserPush(options), () => runUserFetch(options), () => runUserPull(options), () => runUserCompact(options),
     ];

@@ -4,9 +4,10 @@ import { join } from "node:path";
 import { expect, it, onTestFinished } from "vitest";
 import { runUserCompact } from "../../src/commands/user/compact.js";
 import { runUserFetch, runUserPull, runUserPush } from "../../src/commands/user/push-fetch.js";
-import { runUserLoad, runUserRenameWorkspace, runUserSave } from "../../src/commands/user/save-load.js";
+import { runUserLoad, runUserSave } from "../../src/commands/user/save-load.js";
 import { SlugSchema } from "../../src/lib/kernel/index.js";
 import { storeImported } from "../../src/lib/store/store-imported.js";
+import { runUserRenameWorkspace } from "../../src/lib/work-unit/rename-user-workspace.js";
 import type { UserSaveOptions } from "../../src/commands/user/types.js";
 import { git } from "../e2e/helpers.js";
 import { addBareRemote, cleanupTempDir, commitAll, createTempRepo, makeCommit, makeUserIO } from "../helpers/integration.js";
@@ -24,7 +25,8 @@ const projectedFiles = "The projection keeps these files. No replacement step is
 const writers: [string, (options: UserSaveOptions) => Promise<unknown>, string][] = [
   ["save", runUserSave, "Run `arc save` to save personal state."],
   ["load", runUserLoad, projectedFiles],
-  ["workspace rename", (options) => runUserRenameWorkspace({ ...options, oldWuName: "alpha", newWuName: "beta" }),
+  ["workspace rename", ({ cwd, io, identity }) =>
+    runUserRenameWorkspace({ cwd, exec: io.exec, identity, oldWuName: "alpha", newWuName: "beta" }),
     projectedFiles],
   ["push", runUserPush, sync],
   ["push without a checkout path", ({ io }) => runUserPush({ io, identity }), sync],
@@ -40,6 +42,7 @@ it.each(writers)("reports the notes refusal for %s on the default store", async 
   await seedProjectIdentity(cwd, identity);
 
   await expect(write({ cwd, io: makeUserIO(cwd), identity })).rejects.toMatchObject({
+    code: "store.notes-retired",
     message: `${condition} ${guidance}`,
   });
 });

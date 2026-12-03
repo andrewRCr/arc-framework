@@ -12,7 +12,6 @@ import { parseMetaRecord } from "../lib/active/meta-reader.js";
 import { expandActiveInFlight } from "./active.js";
 import { canonicalDigest } from "../lib/kernel/canonical/canonical-json.js";
 import type { UserIOContext } from "./user.js";
-import { runUserRenameWorkspace } from "./user.js";
 import { listArcFiles } from "../lib/fs.js";
 import { getCurrentBranch, type GitExec } from "../lib/git/exec.js";
 import { readWorktreeMarker, type WorktreeSubject } from "../lib/git/worktree-marker.js";
@@ -38,6 +37,7 @@ import {
 import {
   createNodeRenameWorktreeTransactionDriver,
 } from "../lib/work-unit/rename-worktree-transaction.js";
+import { runUserRenameWorkspace } from "../lib/work-unit/rename-user-workspace.js";
 import { renameArtifacts } from "../lib/work-unit/mutators/rename-artifacts.js";
 import { rewriteRenamedMeta } from "../lib/work-unit/mutators/rewrite-renamed-meta.js";
 import {
@@ -320,9 +320,8 @@ async function runInRepoRenameCommand(
     renameUserWorkspace: async (plan) => {
       await runUserRenameWorkspace({
         cwd: command.cwd,
-        io: command.io,
+        exec,
         identity: command.identity,
-        currentWuName: plan.targetSlug,
         oldWuName: plan.sourceSlug,
         newWuName: plan.targetSlug,
       });

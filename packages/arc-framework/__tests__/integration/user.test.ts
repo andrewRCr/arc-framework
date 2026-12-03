@@ -47,7 +47,6 @@ import {
   runUserAdd,
   runUserClose,
   runUserOpen,
-  runUserRenameWorkspace,
   findStaleUserWuSubdirs,
   listUserWuSubdirContents,
   removeStaleUserWuSubdir,
@@ -66,6 +65,7 @@ import {
   type UserLoadResult,
   type UserIOContext,
 } from "../../src/commands/user.js";
+import { runUserRenameWorkspace } from "../../src/lib/work-unit/rename-user-workspace.js";
 import { pushNotesWithReconcile } from "../../src/handlers/push-recovery.js";
 import { decideSyncAction } from "../../src/handlers/user-sync.js";
 import { createSyncOutput } from "../../src/lib/sync-output.js";
@@ -693,7 +693,7 @@ describe("user workspace rename", () => {
     await cleanupTempDir(tempDir);
   });
 
-  it("moves session notes and saves their new manifest path non-interactively", async () => {
+  it("moves session notes non-interactively", async () => {
     const io = makeUserIO(tempDir);
     const userDir = join(tempDir, ".arc", "user", "test-user");
     const oldDir = join(userDir, "old-name");
@@ -703,7 +703,7 @@ describe("user workspace rename", () => {
 
     const result = await runUserRenameWorkspace({
       cwd: tempDir,
-      io,
+      exec: io.exec,
       identity: "test-user",
       oldWuName: "old-name",
       newWuName: "new-name",
@@ -713,11 +713,6 @@ describe("user workspace rename", () => {
     await expect(readFile(join(newDir, "SESSION-NOTES.md"), "utf8"))
       .resolves.toBe("# Preserved continuity\n");
     await expect(readFile(join(oldDir, "SESSION-NOTES.md"), "utf8")).rejects.toMatchObject({ code: "ENOENT" });
-    const head = await readHead(tempDir);
-    const saved = await io.readNote("refs/notes/arc/user/test-user", head);
-    const manifest = JSON.parse(saved ?? "null") as { files: Record<string, string> };
-    expect(manifest.files["new-name/SESSION-NOTES.md"]).toBe("# Preserved continuity\n");
-    expect(manifest.files["old-name/SESSION-NOTES.md"]).toBeUndefined();
   });
 });
 
