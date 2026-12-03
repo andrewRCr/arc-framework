@@ -1,0 +1,96 @@
+```yaml
+findings:
+  - title: The symbolic-ref preflight can miss an alias that the leased push dereferences
+    severity: major
+    locus: Tasks 6.3.a–b and specification § 5, symbolic-ref stop and remote deletion
+    evidence: >-
+      Task 6.3.a:799–801 relies on git ls-remote --symref, and 6.3.b:844–846 leases only the object ID.
+      In a disposable Git 2.55.0 origin, refs/notes/arc/user/probe pointed to refs/other/held.
+      Protocols v0 and v1 reported the notes name and its OID but reported symbolic-ref metadata only for HEAD.
+      The specified fetch returned the listed OID and the specified leased push removed refs/other/held,
+      leaving the alias dangling. Protocol v2 showed the pre-existing alias, but the same deletion succeeded
+      when the ref was direct at the v2 listing and became an alias at the same OID before the push.
+    rationale: >-
+      An owner can reject refs/other/held and approve the notes name. Both cases can still remove the rejected
+      target. The stop needs positive evidence of the selected ref's kind and a deletion boundary that binds
+      that kind through the write. Otherwise the remote deletion must stop.
+    fails: Closure and behavioral grounding of T2, and propagation of the exact-ref approval to deletion.
+
+  - title: Repeated matching push URLs can delete the ref and then report a stale lease
+    severity: major
+    locus: Tasks 6.3.a–b and specification § 5, push URL comparison and changed-ref stop
+    evidence: >-
+      Task 6.3.a:799–801 accepts push URLs equal to the one fetch URL. With that URL configured twice as
+      remote.origin.pushurl in a disposable Git 2.55.0 clone, git remote get-url --push --all origin printed
+      the matching URL twice. The single named-remote push in 6.3.b:845 then reported a successful deletion,
+      attempted the identical receiver again, reported stale info, and exited 1. A read-back showed the ref
+      was absent.
+    rationale: >-
+      Every URL can match and Git can still attempt more than one write. The second attempt sends an otherwise
+      successful cleanup into the changed-ref stop after the first attempt has deleted the ref. Require exactly
+      one push URL entry for the named-remote command, or bind the write to one proven receiver invocation.
+    fails: Behavioral grounding of T1's transport preflight and executability of the T4 stop.
+
+  - title: The cleanup push can publish an unapproved tag
+    severity: major
+    locus: Tasks 6.3.a–b and specification § 5, remote preflight and leased deletion
+    evidence: >-
+      In a disposable Git 2.55.0 clone with one matching fetch and push URL, push.followTags=true, and a local
+      annotated tag on the existing remote main tip, the exact Task 6.3.b:845 command deleted the approved
+      notes ref and created the unlisted tag on origin. The lease applied to the notes ref.
+      packages/arc-framework/src/lib/git/push.ts:63–70 passes --no-follow-tags in pushRefs even with explicit
+      refspecs and leases.
+    rationale: >-
+      The tightened receiver check still permits a remote write outside the owner-approved list. The hand
+      command needs to suppress implicit tag publication on every cleanup push.
+    fails: Behavioral grounding and propagation of the changed preflight's owner-approved remote boundary.
+
+  - title: A remote seed can disappear before the fetched-tip comparison
+    severity: major
+    locus: Task 6.3.a:808–812 and specification § 5:656–659, fetch and changed-ref report
+    evidence: >-
+      The new stop compares a fetched tip with the listed tip. In a disposable Git 2.55.0 origin, deleting a
+      listed notes ref before the exact fetch returned exit 128 and "couldn't find remote ref". There was no
+      fetched tip for that ref to compare. A fresh ls-remote --exit-code for the exact name returned 2 with no
+      matching row. In a separate probe, the same fetch from a shallow origin exited 0 with a rejected-ref
+      warning and left FETCH_HEAD without a resolvable tip.
+    rationale: >-
+      An executor can stop on the Git error alone or try to walk an empty fetch result. The first loses the
+      required listed ID and current absence report. The second has no verified seed for the ancestry walk.
+      Require a resolvable fetched tip for the exact ref before walking, with an explicit stop and read-back
+      when the fetch yields none. Report a missing ref as absent and a failed read-back as unavailable.
+    fails: Closure and behavioral grounding of T4's stop before any deletion.
+
+  - title: Removing the standalone status schema leaves three source declarations unused
+    severity: minor
+    locus: Task 3.2:317–320, commands/user/types.ts and commands/user/session-init-schema.ts
+    evidence: >-
+      packages/arc-framework/src/commands/user/types.ts:3 imports z solely for UserSessionInitStatusResult at
+      line 799. The schema's local freshness and drift declarations in
+      packages/arc-framework/src/commands/user/session-init-schema.ts:5–14 are used only at lines 22–23
+      inside the removed standalone schema. The Task 3.2 search names UserSessionInitStatusResult, so searching
+      its references cannot find these orphaned dependencies. packages/arc-framework/tsconfig.json:27 enables
+      noUnusedLocals.
+    rationale: >-
+      The named schema, type, and reference removals can leave the source type check failing. Assign the
+      type-only z import and the two local schema helpers to the same parent task. The store-user slot
+      schema still has its own callers.
+    fails: Propagation to the Task 3.2 source type-check boundary.
+
+withstood:
+  - >-
+    The per-directory preflight reaches the separate store and layout-migration copies named by
+    readRefRepository and moveHeldLayout. A scratch store under a non-shallow clone independently reported
+    its shallow state, and its own info/grafts changed its rev-list walk.
+  - >-
+    The new URL query exposes a second distinct push destination. For one direct ref at one receiver, an
+    OID change refused the old lease. The folded instructions remove the previous immediate reapproval
+    against the held ancestry list.
+  - >-
+    Task 2.1 preserves the standalone status contract through the last CLI producer. Task 3.2 assigns its
+    schema cases, source-by-name type inventory, and barrel type export to that producer's removal. The
+    removed-surface search matches both symbol names. Task 4.1.a removes CONFIG_GET_ORIGIN_URL with its sole
+    notes-only case, while retaining the shared pushability cases on the worktree target.
+
+verdict: "Andrew, the task list needs corrections before implementation at 172b5cb721. Fold scope, independent runner, zero author-side session files loaded. I chose review-probes/pass4-report.md because the prompt supplied no output filename."
+```
