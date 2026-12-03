@@ -2,7 +2,8 @@
 
 ## Status
 
-Accepted
+Accepted (Status-file updates, dedicated handoff commit, worktree and notes push pairing, and the 2026-05-06
+notes-push policy and cascade superseded by ADR-035)
 
 ## Context
 
@@ -273,6 +274,21 @@ and the integration-interlock remains the merge floor.
 
 This is a release-scope amendment, not a reversal of the decision.
 
+**Amendment (2026-12-01):** [ADR-035][adr-035] item 3 replaces ceremony commits for status updates, including the
+dedicated handoff commit. Project status is derived by `arc status --project` through `readStoreProjectViewInput` in
+`lib/status/store-project-input.ts`. Inside the human-invoked handoff, the workflow checks its edits with
+`arc check increment` and persists them with `arc save`. For a held work unit, `runHandoffWrite` in
+`lib/handoff/write.ts` saves the authored context, next action, and anchors to the stored meta through `arc handoff write`.
+
+Items 2 as amended on 2026-11-17 and 8 replace the paired push and the 2026-05-06 `user.notes_push` cascade. At handoff
+the sync interlock governs invocation of `arc sync`. `finishStoreSync` in `handlers/sync.ts` runs the state leg first
+and reports the branch leg separately. `runStateLeg` in `handlers/sync-state-leg.ts` pulls then publishes state.
+`decideWorktree` in `handlers/sync.ts` applies the push interlock to the branch leg. Store publication runs when the
+push interlock is `manual` as well, subject to the store's own checks. Version checks and entry-level reconciliation,
+including `mergeEntryText` in `lib/store/concurrency/entry-merge.ts`, handle shared-record races that once depended on
+Git-notes push timing.
+
 ---
 
+[adr-035]: adr-035-keep-operational-state-in-repository-refs.md
 [dev-rules-arc]: ../../system/rules/DEV-RULES.ARC.md

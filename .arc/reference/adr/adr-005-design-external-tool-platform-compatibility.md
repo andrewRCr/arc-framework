@@ -463,6 +463,18 @@ host's word. Two facts keep the collision from biting — the review state is al
 screaming case, and the two never occupy the same grammatical position. Recorded so the next reader meets the
 reconciliation rather than the ambiguity.
 
+**Amendment (2026-12-01):** Part 1's default task-completion method uses `arc task close` to write `[x]` in the stored
+task list. `runTaskClose` in `lib/work-unit/verbs/task-close.ts` writes the markers to the task-list record and any
+commit capture links to the work unit's meta record in one store batch. The completion note remains an authored edit
+to the task list.
+
+For Part 2, ARC's default methods write task closure and session context through CLI verbs backed by the store
+defined in [ADR-035][adr-035]. The store checks authority at write time. `checkTaskListClose` in
+`lib/store/kinds/task-list/authority-rules.ts` rejects a hand edit that marks a task complete. `arc handoff write`
+calls `runHandoffWrite` in `lib/handoff/write.ts` to save the `Session Context` section of the current work unit's meta.
+
 ---
 
 Context: tasks-philosophy-configurability.md (Task 5.2)
+
+[adr-035]: adr-035-keep-operational-state-in-repository-refs.md

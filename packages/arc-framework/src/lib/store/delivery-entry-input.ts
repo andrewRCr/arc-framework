@@ -20,7 +20,7 @@ export async function readStoredDeliveryEntryInput(checkoutRoot: string, store: 
   if (fields.status === "refused") return fields;
   if (fields.result.taskList === null || primary.conflicts.length > 0) return { status: "refused", refusal: {
     code: "record-malformed", class: "recoverable", reference: primary.reference, rule: "delivery.task-list-binding",
-    condition: fields.result.taskList === null ? "Task list unavailable" : `Delivery metadata has unresolved conflicts.${describeRecordConflicts(primary.conflicts)}`,
+    condition: fields.result.taskList === null ? "Task list unavailable." : `Delivery metadata has unresolved conflicts.${describeRecordConflicts(primary.conflicts)}`,
     remedy: { text: "Restore the work unit's task-list binding and resolve any named metadata conflicts, then retry inspection." },
   } };
   return { status: "ok", result: { primary, taskListPath: await workItemArtifactPath(checkoutRoot, primary.reference.owner.name, "tasks",

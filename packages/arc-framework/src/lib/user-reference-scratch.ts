@@ -1,6 +1,6 @@
 /** Personal scratch follows logical work-unit names without merging people's files. */
 import { describeRecordConflicts } from "./store/conflict-diagnostics.js";
-import { lstat, readdir, rename } from "node:fs/promises";
+import { chmod, lstat, mkdir, readdir, rename, rmdir } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
 import { ParsedMetaRecordSchema } from "./active/meta-schema.js";
@@ -37,16 +37,35 @@ export async function planScratchReconcile(input: ScratchReconcileInput): Promis
   return plan;
 }
 
-/** Re-plan immediately before moving; directory rename refuses any nonempty destination. */
+/** Re-plan immediately before moving; a destination that holds content refuses, and an empty one is replaced. */
 export async function applyScratchReconcile(input: ScratchReconcileInput): Promise<ScratchReconcilePlan> {
   const plan = await planScratchReconcile(input);
   for (const move of plan.moves) {
-    if (await directoryExists(move.to) && (await readdir(move.to)).length > 0) {
-      throw new Error(`Scratch destination ${move.to} now holds content. Combine ${move.from} and ${move.to} manually, then retry.`);
+    let replacedMode: number | undefined;
+    if (await directoryExists(move.to)) {
+      if ((await readdir(move.to)).length > 0) {
+        throw new Error(`Scratch destination ${move.to} now holds content. Combine ${move.from} and ${move.to} manually, then retry.`);
+      }
+      // Windows refuses to rename onto any existing directory, even an empty one.
+      replacedMode = (await lstat(move.to)).mode;
+      await rmdir(move.to);
     }
-    await rename(move.from, move.to);
+    try { await rename(move.from, move.to); } catch (error) {
+      if (replacedMode !== undefined) await restoreEmptyDestination(move.from, move.to, replacedMode, error);
+      throw error;
+    }
   }
   return plan;
+}
+/** Put back the empty destination a failed move removed, with its permissions, or report both failures. */
+async function restoreEmptyDestination(from: string, to: string, mode: number, moveError: unknown): Promise<void> {
+  try {
+    await mkdir(to);
+    await chmod(to, mode & 0o7777);
+  } catch (restoreError) {
+    const detail = restoreError instanceof Error ? restoreError.message : String(restoreError);
+    throw new AggregateError([moveError, restoreError], `Moving scratch folder ${from} to ${to} failed, and putting back the empty folder it replaced also failed (${detail}). Create ${to} again if it is missing, then retry.`, { cause: restoreError });
+  }
 }
 async function planFolder(store: Store, root: string, name: string, plan: ScratchReconcilePlan): Promise<void> {
   const path = join(root, name);

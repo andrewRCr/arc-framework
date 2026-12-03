@@ -28,11 +28,12 @@ import { checkProjectionRemoval } from "../../../../src/lib/store/projection/rem
 
 type Checkout = ProjectionCommandInput & { identity: Slug };
 
-async function command(input: Checkout, args: readonly string[]) {
+async function command(input: Checkout, args: readonly string[], reported: readonly RegExp[] = []) {
   const { result, diagnostics } = await projectionCommand(input, args);
   // Performance notices share stderr with failures; this scenario asserts correction and recovery, not timing.
   expect(diagnostics.split("\n").filter(line => line !== "" &&
-    !/^projection: .+: (command start|fan-out|full materialization) median \d+\.\d ms exceeds \d+ ms\.$/.test(line))).toEqual([]);
+    !/^projection: .+: (command start|fan-out|full materialization) median \d+\.\d ms exceeds \d+ ms\.$/.test(line)))
+    .toEqual(reported.map(pattern => expect.stringMatching(pattern)));
   return result;
 }
 
@@ -163,7 +164,11 @@ it("corrects owned and shared archive records across native worktrees, then repa
   expect(await readFile(partition, "utf8")).toBe(damaged);
   const refusal = await checkProjectionRemoval(correction.checkout, { store: correction.store, identity: correction.identity });
   expect(refusal).toMatchObject({ kind: "unobservable", detail: expect.stringContaining("arc sync") });
-  await command(correction, ["sync"]);
+  // Repairing the damaged partition rebuilds the index, which marks the checkout's files until its next save.
+  await command(correction, ["sync"], [
+    /^projection: .+: The projection index was rebuilt with none usable, so 1 Markdown file is marked changed until the next arc save:/u,
+    /^ {2}Run arc save before the next increment check/u,
+  ]);
   expect((await index(correction)).index.entries[meta]).not.toHaveProperty("opened");
   expect(await checkProjectionRemoval(correction.checkout, { store: correction.store, identity: correction.identity })).toEqual({ kind: "passes" });
   expect(success(await f.store.read({ reference: h.primary.reference })).content).toBe(content);

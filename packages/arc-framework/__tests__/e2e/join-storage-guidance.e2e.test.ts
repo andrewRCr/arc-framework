@@ -22,6 +22,7 @@ it("explains store sync and work-unit recovery after a ref-backed join", async (
   expect(message).not.toMatch(/git notes|user notes/iu);
   expect(message).toMatch(/\bstore\b/iu);
   expect(message).toContain("arc sync");
+  expect(message).toMatch(/publishes and fetches[\s\S]*only when a state remote is designated/u);
   expect(message).toContain("session-init");
   expect(message).toMatch(/\bmeta\b/iu);
 });

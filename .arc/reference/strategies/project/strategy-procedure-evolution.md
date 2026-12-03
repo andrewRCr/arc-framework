@@ -19,7 +19,7 @@ agent-interpreted markup, or untyped boundaries a later compilation must undo.
 
 **Scope:** Workflow and skill authoring shape, the CLI↔agent boundary, agent-interpreted markup, placement of
 conditional and dispatch logic, correctness machinery for procedural content. One of four sibling check-docs:
-[`strategy-storage-evolution.md`](strategy-storage-evolution.md) owns where state lives,
+[`strategy-storage-evolution.md`](strategy-storage-evolution.md) owns forward compatibility with the state store,
 [`strategy-knowledge-evolution.md`](strategy-knowledge-evolution.md) owns where non-procedural guidance lives,
 [`strategy-pm-composition-evolution.md`](strategy-pm-composition-evolution.md) owns how ARC composes with external PM
 authorities, and this doc owns how procedure executes.
@@ -113,8 +113,7 @@ and closed. No conditionals, loops, or expression syntax in markup the agent eva
 Workflow prose invokes lifecycle verbs (`arc archive <slug>`) and concept names ("the archive"), never narrates the
 file mechanics behind them (a `git mv` into a concrete directory). Concrete paths, layouts, and branch shapes live
 in the CLI and at most one binding surface; every mechanics-narrating line is a coupling site a later structural
-change must pay for. Composes with `strategy-storage-evolution.md` Principle 1 (workflows ask for paths; the
-storage layer provides them).
+change must pay for. For state reads, [State Storage][state-storage] gives workflows projected paths and ARC verbs.
 
 ### 4. Schemas are generated, never hand-written
 
@@ -158,10 +157,15 @@ earns a definition before use.
 - **[`strategy-knowledge-evolution.md`](strategy-knowledge-evolution.md)** — sibling check-doc; it owns the
   _non-procedural_ knowledge layer, this doc the procedural one. Its Principles 5 and 8 (methods mechanism,
   author-for-humans / address-for-agents) are the seam the two share.
+- **[State Storage][state-storage]** — the store contract and projection supply state to workflows.
 - **[`strategy-storage-evolution.md`](strategy-storage-evolution.md)** — sibling check-doc; Principle 3 here
-  composes with its Principles 1 and 6 (storage as abstraction, mode-agnostic workflow logic).
+  composes with its Principle 6 (mode-agnostic workflow logic).
 - **[`strategy-pm-composition-evolution.md`](strategy-pm-composition-evolution.md)** — sibling check-doc for
   external-PM composition; its typed provider verbs, verdicts, and remedies consume this doc's CLI↔agent boundary.
 - **`strategy-workflow-authoring.md`** — the adopter-facing authoring conventions. Principles here that graduate
   to shipped convention land there (verbs-over-mechanics is the first candidate), coordinated with
   `composable-workflows` D1's planned rewrite of that strategy.
+
+---
+
+[state-storage]: ../arc/strategy-state-storage.md#what-the-store-holds

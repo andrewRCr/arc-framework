@@ -140,7 +140,7 @@
     "reference/strategies/arc/strategy-file-classification.md": {
       "classification": "Framework",
       "layer": "core",
-      "pristine_hash": "7a17e6eff400db4220dcdc638d1e6c5290581aeab87af5cb5c1a04c539aa2fe0"
+      "pristine_hash": "4677f73945b38b6f131f54b20e1d7f854bd22494205164660ce1fc254f11d88a"
     },
     "reference/strategies/arc/strategy-integration.md": {
       "classification": "Framework",
@@ -162,6 +162,11 @@
       "layer": "core",
       "pristine_hash": "cbce0d3b249a4388b5de99ecd8d1ef8b1ec0242ae866ff7de27fbf0a2a35e6c2"
     },
+    "reference/strategies/arc/strategy-state-storage.md": {
+      "classification": "Framework",
+      "layer": "core",
+      "pristine_hash": "18f8f3b3cebc03245c91b5f9de27d8acf4fd85b228e819769ef996f776b7e4ae"
+    },
     "reference/strategies/arc/strategy-task-list-formatting.md": {
       "classification": "Framework",
       "layer": "core",
@@ -170,7 +175,7 @@
     "reference/strategies/arc/strategy-work-organization.md": {
       "classification": "Framework",
       "layer": "core",
-      "pristine_hash": "a55efaa1d9f236e81e9a1f866af49a7a9452f0bfff83ed5380cb2b029642f734"
+      "pristine_hash": "686561e5ff4fa5ee849da0cae80f69f4ff6d650beffa92c615197e2987b4a30d"
     },
     "reference/strategies/arc/strategy-work-planning.md": {
       "classification": "Framework",
@@ -525,7 +530,7 @@
     "system/workflows/arc/draft-design.md": {
       "classification": "Framework",
       "layer": "core",
-      "pristine_hash": "8e2c0bca56ebdd700ab595e40fc603ce7aefba0d546b54a3c078d7740dff4425"
+      "pristine_hash": "0c71362b7484f7b71a3430b11c1080609260c3182bd06231c866d72387d52415"
     },
     "system/workflows/arc/initial-setup/01_verify-and-configure.md": {
       "classification": "Framework",

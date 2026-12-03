@@ -22,7 +22,7 @@ it("removes the copied store when the planned edit names an absent record", asyn
   const reference = source.reference("personal/document", "absent");
   await expect(runFenceOverRepository(source.root, [
     { kind: "edit", reference, edit: content => content },
-  ], "test-user")).rejects.toThrow("The edited record is unreadable: The record is not present");
+  ], "test-user")).rejects.toThrow(`The edited record is unreadable: The record \`${reference.kind}\` for ${reference.owner.type} \`${reference.owner.name}\` is not present in local state.`);
   expect(await readdir(scratch)).toEqual([]);
 });
 

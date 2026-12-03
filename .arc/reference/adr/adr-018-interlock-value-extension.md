@@ -217,8 +217,17 @@ secondary because it requires the user to deliberately widen permission, which i
   "permission denied" framing reach for config escalation as the primary remediation; the prompt-vs-bypass framing
   routes them to raw `git` first, which preserves the user's prompt-driven review.
 
+**Amendment (2026-12-01):** The ceremony example under Layer 2 refers to lifecycle state that now lives in the store
+under [ADR-035][adr-035] item 3. `arc activate` records activation through `runStoreActivate` in
+`lib/work-unit/verbs/activate-deactivate-store.ts`. `arc publish` enters integration through `runStorePublish` in
+`lib/work-unit/verbs/publish-store.ts`. The integration workflow's archival step and the standalone sweep use
+`arc archive`, whose `runStoreArchive` in `lib/work-unit/verbs/archive-store.ts` records completed placement.
+`arc handoff write` records the handoff through `runHandoffWrite` in `lib/handoff/write.ts`. Layer 2 governs the Git
+operations the workflows invoke for code delivery.
+
 ---
 
 [adr-016]: adr-016-configurable-autonomy-interlocks-for-session-operations.md
 [adr-017]: adr-017-release-wrapper-trust-model.md
+[adr-035]: adr-035-keep-operational-state-in-repository-refs.md
 [dev-rules-arc]: ../../system/rules/DEV-RULES.ARC.md
