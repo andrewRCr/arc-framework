@@ -62,19 +62,12 @@ through the shared evaluator.
           its condition, and `unclaimed` and `ambiguous` reports. Layout refusals propagate as thrown errors.
 
     - `[ ]` **1.3.c The claimed skill set and the runtime listing**
-        - The claimed skills are the names of the `system/.internal/skills/*/SKILL.md` files a claim matches whose
-          directory carries the `arc-` prefix, read with no configuration; unprefixed names belong to project skills
-          (the skills README), so generation and removal never reach one.
-        - The runtime listing walks the package's `arc/` directory (`getArcTemplatePath`, `lib/paths.ts`) into sorted
-          POSIX paths of files only, and fails on a directory it cannot list or an entry it cannot examine, naming the
-          path and the error, rather than returning part of the tree, since update plans a missing file's removal;
-          `listArcFiles` (`lib/fs.ts`) skips both and leaves out `system/.internal/`, so it is not the walk.
-        - Build `test-first` (one behavior at a time):
-            - the claimed skill set lists every matched skill source by name
-            - a claimed skill source without the `arc-` prefix is left out of the claimed skill set
-            - the listing returns files only, sorted, with POSIX separators
-            - a directory the walk cannot list, and an entry it cannot examine, each fail the listing, naming the path
-              and the error
+        - `claimedSkillNames` returns the sorted `arc-` names of listed `system/.internal/skills/<name>/SKILL.md`
+          sources that any claim matches, without evaluating conditions. `listPackageFiles`
+          (`lib/template/package-listing.ts`) walks through an injectable `readdir`/`stat` pair into sorted `/` paths
+          of regular files, `system/.internal/` and dot-files included. It skips an entry below the root that reports
+          `ENOENT`; any other failure, or any failure at the root, throws `package.listing-failed` naming the path and
+          the error, and the walk never returns a partial list.
 
 ## **Phase 2:** One install authority
 
