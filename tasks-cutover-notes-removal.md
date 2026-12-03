@@ -104,52 +104,21 @@ tracked-state removal, and batch-verified.
   no longer names `personal`, and `PublishOutcomeSchema` keeps only the outcomes the transient publish produces.
 
     - `[ ]` **2.2.a Pin the arms' remaining results**
-        - The in-repo declarations (`helpers/store/in-repo-declarations.ts`) stop listing `personal` among the families
-          the in-repo pull and push sync. The personal family stays served, so the personal kinds' sync assertions
-          that `everyKind` registers (publication, remote movement, concurrent sync) take exclusions saying the in-repo
-          backend no longer pulls or publishes personal files; the `no-identity` exclusion stays. The remote fixture
-          stops pulling notes before its personal reads (`runUserPull`, `helpers/store/in-repo-remote.ts`). The shared
-          pull and publish assertions (`helpers/store/suite-sync.ts`) keep exercising the ref store's personal family.
-        - The in-repo suites lose the cases that pin the personal family's pull and publish, among them
-          `integration/store-pull.test.ts`'s notes cases; its configuration-state and interim-backend maintenance cases
-          stay.
-        - The in-repo store's suites and the differential harnesses keep the cases for the configuration states and the
-          transient publish (`reconcileErrandPush`, `transientPublish`), its `conflict` outcome among them; a configured
-          in-repo pull reports an empty `pulls`.
-        - The in-repo sync suites follow the single transient publish. `integration/store-sync-admission.test.ts` goes,
-          its subject being the notes save; `integration/store-sync-publication.test.ts` and
-          `integration/store-sync-failures.test.ts` lose their notes cases and keep their configuration-state and outage
-          cases; `integration/store-in-repo-fixture-sync.test.ts` keeps its transient cases and drops its personal
-          records and notes cases. Every kept case that reads the transient result as `publishes[1]` or expects two
-          publishes, in those suites and in `integration/store-sync-identity.test.ts`,
-          `integration/store-sync-transient-observation.test.ts`, and `integration/store-sync-captured-tree.test.ts`,
-          reads it as the only publish.
-        - The suites that reach the personal publish through the store's push follow it too:
-          `integration/store-notes-merge-observation.test.ts`, `integration/store-notes-push-observation.test.ts`,
-          `integration/store-notes-tip-observation.test.ts`, and `integration/store-notes-merge-lock-release.test.ts` go
-          whole, since the store's push is how each reaches the notes publish; and `integration/store-sync.test.ts`
-          keeps its absent-identity case, with no `personal` among its families, and loses its two notes cases.
-        - The suites that read the published notes ref after the store's push follow it as well:
-          `integration/store-sync-derived-status.test.ts` goes whole, since its one case reads the published notes
-          manifest; `integration/store-sync-batch.test.ts` drops its seeding push and the notes ref's before-and-after
-          comparison around the refused batch, and keeps its tracked, personal, and identity checks; and `syncNotesRef`
-          leaves `helpers/store/sync-fixture.ts`, since every suite that reads it loses that read in this task.
-        - The transient publish runs Git at the checkout root when the process runs elsewhere.
+        - The in-repo declarations sync `work-item` and `claims` alone, and the personal kinds' sync assertions take
+          exclusions; the remote fixture pulls no notes and seeds a pending Errand commit for its refusing state, so the
+          shared refusal case still meets a rejected push. A configured in-repo pull pins an empty `pulls`. The six
+          suites the task names go whole, the kept sync suites read the transient result as the only publish, and
+          `syncNotesRef` leaves the sync fixture. The transient observation suite pins Git running at the checkout root
+          when the process runs elsewhere.
+        - Kept cases that only the personal publish satisfied now pin the transient publish: the publication suite's
+          missing-identity case seeds a locally ahead Errand ref and recovers by pushing it, and the failure suite's
+          post-merge outage now strikes the reconciled Errand push.
 
     - `[ ]` **2.2.b Remove the personal legs**
-        - `pullPersonal` (`lib/store/in-repo/pull.ts`), which runs `runUserFetch` and then `runUserLoad`.
-        - The personal publish in `pushInRepo` (`lib/store/in-repo/sync.ts`): `runUserSave`, `reconcileNotesPush`, and
-          `notesPublish` (`lib/store/in-repo/sync-outcomes.ts`), with `NotesPushOutcome`'s import.
-        - `notesIO` and `lib/store/in-repo/sync-io.ts`: the transient publish takes Git executors bound to the checkout
-          root straight from the store's ports (`context.ports.exec`, `context.ports.execInput`, with
-          `cwd: checkoutRoot`).
-        - `PublishOutcomeSchema` (`lib/store/sync.ts`) loses `blocked`, `unpublished-history`, `history-diverged`,
-          `compaction-lineage`, and `proof-unavailable`.
-        - `commands/user/push-fetch.ts` stays for the `arc user` handlers and `arc sync`'s push recovery until Task 4.1.
-        - Task 2.2's removed-surface search (`notes-cutover-notes-removal.md` § Removed-surface search) passes.
-        - Prune what this task left unused in the size gate's record: `lint:ts` names it,
-          `lint:ts --prune-suppressions` removes it, and the shrunk `eslint-suppressions.json` lands in the task's
-          commit.
+        - `pullPersonal`, the personal publish in `pushInRepo`, `notesPublish`, and `lib/store/in-repo/sync-io.ts` are
+          gone; the transient publish binds the store's Git ports to the checkout root, and `PublishOutcomeSchema` keeps
+          `conflict` alone beside the measured outcomes. The removed-surface search passes, and the whole-project lint
+          found no suppression left unused.
 
 ## **Phase 3:** The notes-era `arc user` subcommands and `arc status`'s user section
 
