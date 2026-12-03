@@ -41,8 +41,9 @@ checkout projects that state, and how it is saved and synchronized.
   recipe link there.
 - `arc join` says that personal context lives in `.arc/user/<identity>/` and is stored rather than committed, and that
   `arc sync` publishes and fetches it only when a state remote is designated.
-- The `arc-config.yml` comments for the base branch, branch protection, the backing repository, and team mode describe
-  how each works with the store.
+- The `arc-config.yml` comments for the base branch, branch protection, the backing repository, team mode, and session
+  start describe how each works with the store, and the PM mode comment names the project inbox and the
+  `arc status --project` roadmap.
 
 ## Completion Notes
 
@@ -53,7 +54,7 @@ reads, or a hand-rendered ROADMAP. ADR-042 decides the Errand as a stored work i
 commit, when the Errand makes one, as its record under partial protection. Each Accepted ADR the store contradicts names
 the record that now decides in its Status line and carries one dated amendment citing the source that implements it.
 The storage check-doc keeps only its Self-Check and Principles 5 to 14, the draft-state merge lock's doctrine moved to
-the integration strategy, and the join message and two configuration comments describe the store. The join message's
+the integration strategy, and the join message and the configuration comments describe the store. The join message's
 text is the one source change.
 
 The design was amended forward 23 times, mostly to narrow claims the build's adversarial passes found false in source.
@@ -69,5 +70,11 @@ seven comments brought three fixes, two rejections, and two deferrals to capture
 adding one more. The standard lane's second pass, a local Codex review, found five minor findings: four fixed and one
 deferred to an Errand capture, with the layered-design export gap it exposed captured for a work unit. The lane closed
 by Owner acceptance at `859d051308`, where the focused push gate passed for convergence.
+
+Before the merge approval, the landing re-read of the changed documents at `0e3fdd2988` found five false passages, two
+of them major: the spec invariant let a tracker entry stand in for the spec, and the notes configuration comments applied
+to the ref store. All five were fixed in `05e8be1309`. A movement check of that fix found four more, one of them major
+and introduced by the fix itself, in the project inbox's removal path; all four were fixed in `218a287354`, and the
+Candidate's applicability was recorded as a targeted check on that report.
 
 ---
