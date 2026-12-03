@@ -4163,20 +4163,3 @@
 - _Captured during:_ the Owner's placement decision with `project-manager.ARC`, 2026-12-02 9:30 am CT; source
   `~/dev/agents/arc-framework/runs/cutover-flip/captures-for-pm.md` entry 46.
 
-### `[ ]` **Define integration's recovery for a pull request merged on the host before ARC's checkpoint**
-- _WU_Target:_ `TBD`
-- _Shapes:_ `What is the recovery for a pull request merged on the host before ARC took a checkpoint? Route to the`
-- _Created:_ `2026-12-02`
-- _Id:_ `e2a8bf0d`
-
-- _Observation:_ F20 `5.6/merged-resume-requires-nonexistent-checkpoint`
-  (`arc/system/workflows/arc/work-unit-lifecycle/integrate-work-unit.md:651`), a major from the flip's formal
-  review: Recovery from a host-side merge assumes the session can recover an ARC checkpoint or prior merge result.
-  The landed design does not hold the decision.
-
-  unit that owns the surface, or mint one.
-
-- _Captured during:_ `cutover-flip`'s formal review (standard lane, pass 1, at `fd089311b1`; the Owner's
-  dispositions 2026-11-27 4:57 pm CT); row F20 in `~/dev/agents/arc-framework/runs/cutover-flip/review-residue.md`;
-  routed by `project-manager.ARC` from `~/dev/agents/arc-framework/runs/cutover-flip/captures-for-pm.md` entry 45.
-
