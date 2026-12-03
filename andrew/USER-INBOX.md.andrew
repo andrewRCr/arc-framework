@@ -3909,6 +3909,18 @@
 
 - _Captured during:_ `cutover-tracked-state-removal` Phases 1–3.
 
+### `[ ]` **Make the inbound writer leave the blank lines markdownlint requires around its headings**
+- _Created:_ `2026-12-03`
+- _Id:_ `e0ea651b`
+
+- _Observation:_ Inbound records written by the inbound writer leave out the blank lines around headings that
+  markdownlint requires, so other units' inbound records fail `lint:md` whenever a `--changed` selection or a merge of
+  `main` pulls them in, and each session has to filter them out of its own results.
+
+- _Approach:_ emit the blank lines in the inbound renderer, then re-project the existing inbound records.
+
+- _Captured during:_ `cutover-notes-removal` generate-tasks, 2026-12-01 to 2026-12-03.
+
 ## Work Unit
 
 ### `[ ]` **Re-derive stub launch from ordinary lifecycle status**
