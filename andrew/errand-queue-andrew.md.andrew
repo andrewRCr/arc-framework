@@ -2,11 +2,6 @@
 
 ## Queue
 
-### **Fold a work unit's inbound entries at each planning stage's start and before it finalizes, not first at activation**
-- _Inbox:_ `personal`
-- _Rank:_ `a0`
-- _Id:_ `7b6f03ba`
-
 ### **Make `arc errand queue set` refuse a stale write instead of dropping another session's append**
 - _Inbox:_ `personal`
 - _Rank:_ `a1`
