@@ -116,11 +116,9 @@ shipped text that matches them.
 - _Goal:_ `arc/` holds only installable content: the build script `lint:sh` runs lives outside it and outside the
   published `files`, and `lint:sh` still lints every shell file it did, the runner included.
 
-    - Move `packages/arc-framework/arc/system/.internal/scripts/run-shellcheck.sh` to
-      `packages/arc-framework/scripts/run-shellcheck.sh` and delete `.arc/system/.internal/scripts/run-shellcheck.sh`.
-    - Point `lint:sh` in `packages/arc-framework/package.json` and the `lint:sh` check's `inputs` in
-      `.arc/system/arc-checks.yml` at the new path, keeping the runner itself among the linted files.
-    - Confirm `packages/arc-framework/package.json` `files` does not publish `scripts/`; run `lint:sh` from the new path.
+- _Outcome:_ The runner lives at `packages/arc-framework/scripts/run-shellcheck.sh` and its `.arc/` copy is gone.
+  `lint:sh` and the check's `inputs` name `scripts/*.sh`, so the runner stays among the files it lints, and the
+  package's `npm pack` lists nothing under `scripts/`.
 
 ### `[ ]` **2.4 Author the claims table and resolve every install consumer from it — D2, D7**
 
