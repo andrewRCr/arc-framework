@@ -1,0 +1,111 @@
+```yaml
+findings:
+  - title: "The compaction backup predicate can select an unrelated ref for deletion"
+    severity: major
+    locus: "Task 6.3.a, first bullet, and spec § 5, remote backup identification"
+    evidence: >-
+      packages/arc-framework/src/lib/user-sync/compaction.ts:126–135,422–426
+      replaces every slash in the backup suffix with a hyphen before pushing.
+      The CLI resolves its identity through the slug rule in
+      handlers/shared.ts:217–227 and lib/git/identity.ts:73–81.
+      A read-only probe ran the current backupRefFor body and checked the
+      task's regex against the Git-valid ref
+      refs/backup/arc-user-foreign/project-compaction-g1-created-1760000000000-123-1.
+      The regex accepted the slash that the writer always flattens. The
+      probe also ran the writer from 85f62665e7^ and produced
+      refs/backup/arc-user-test-user-compaction-g1-123-1, which the new
+      regex excludes. That version pushed the backup to origin, and
+      today's commands/user/compact.ts:360–364,416–420 skips backups
+      lacking a creation timestamp.
+    rationale: >-
+      The numeric tail closes the previous g* example. The broad identity
+      match still lets a foreign backup add its tip to the shared commit
+      set, so a code branch at that tip can enter the same approval list.
+      Conversely, a surviving pre-timestamp backup whose tip appears only
+      at origin can escape the list. Define the name-only rule using the
+      emitted identity and suffix shapes and account for the older writer
+      in the residue procedure.
+    fails: "H1 closure and behavioral grounding, with propagation into both deletion lists."
+
+  - title: "A temporary ref can hold the only local root of a notes lineage"
+    severity: major
+    locus: "Task 6.3.a, commit-list and clone-list bullets, and spec § 5"
+    evidence: >-
+      packages/arc-framework/src/commands/user/sync-status.ts:1509–1522,
+      1598–1600,1665–1677,2089–2097 shows inspectUserSyncRefsDetailed
+      fetching the remote notes history into refs/arc-sync-temp/<id>_<token>
+      and deleting it best-effort. lib/user-sync/compaction.ts:126–155,
+      290–309 replaces the canonical ref with a parentless snapshot.
+      commands/user/compact.ts:346–380 can later prune a backup. In a
+      read-only predicate probe, with a compacted snapshot as the only
+      named root in the task's build step and no advertised old tip, a
+      leftover inspection ref at the old tip and a tag at its parent were
+      both missed. Walking the inspection ref's tip found both. Task
+      6.3.a names temporary copies only in the later listing bullet.
+      Its build step explicitly walks name-selected origin tips that a
+      clone holds, while spec § 5 explicitly names only the raw tip in
+      its separate origin case.
+    rationale: >-
+      An implementer can reasonably treat the task's first list of
+      histories as the seed list and look for temporary refs only by
+      membership in the resulting set. The deletion pass and both
+      verifiers would then share the same blind spot. State the
+      commit-list roots consistently in the task and spec, including
+      the known local temporary ref shapes and the walk of locally
+      available origin histories.
+    fails: "H2 propagation and completeness across the deletion pass, Task 6.4, and Success Criterion 10."
+
+  - title: "The new in-repo husk save instruction leads to a removed command"
+    severity: major
+    locus: "Task 6.2.a, manualHuskCleanup and saveCommand"
+    evidence: >-
+      packages/arc-framework/src/commands/agenda/cleanup.ts:24–29,123–132,
+      147–170,270–282 routes current, stale, and linked husk guidance
+      through saveCommand and retains a manual copy fallback.
+      handlers/save.ts:23–31 renders the projection result's remedy and
+      sets exit status 1 on refusal. lib/store/projection/save.ts:32–38
+      refuses root arc save with stateOffBranch false and uses
+      projectionSaveStep. lib/store/pre-flip-steps.ts:33–38 tells the
+      caller to save personal files with arc user save, which Task 6.2.a
+      deletes. A read-only probe of the planned renderer and current
+      refusal reproduced the obsolete command. The two adjusted agenda
+      cases render without a store, while unit/lib/store/pre-flip-steps.test.ts:21
+      pins the obsolete text and e2e/projection-save.e2e.test.ts:10–22
+      exercises the in-repo refusal.
+    rationale: >-
+      Changing only the selector makes the in-repo instruction take a
+      guaranteed refusal whose own remedy sends the user to the removed
+      verb. The existing copy fallback gives the user a way forward,
+      while the two renderer expectations can pass with the broken
+      follow-through intact. Carry the guidance change through the
+      refusal and its tests at the same parent boundary.
+    fails: "Behavioral grounding, propagation to the refusal path, and new failure at Task 6.2."
+
+withstood:
+  - >-
+    Task 2.2 reaches all eleven integration readers of syncNotesRef.
+    The batch edit leaves the inbox setup and the direct store write
+    that establishes the identity ref, along with the index and
+    tracked, personal, and identity assertions. The derived-status
+    suite has one case, entirely about the published manifest, and no
+    tracked selector names the suite.
+  - >-
+    Task 4.1 removes the only use of SyncOutcome["notes"] in the tests
+    and the only call of the in-repo override in the purity suite. An
+    in-memory edit left all three store-arm cases in place.
+  - >-
+    The revised notes no longer promise exact tier selections. The
+    commit contracts and supplemental unit inventory guard remain
+    governed by arc-checks.yml and local-vitest-runner.ts. Task 5.3
+    requests the content check for Markdown edits and Task 5.5
+    separately requests hosted CI, whose dispatch includes the store
+    tier.
+  - >-
+    Task 6.3.a now seeds the shared set before the first clone list.
+    A matching current backup adds its raw remote tip even when the
+    object is absent locally, and the task walks its ancestors in
+    a clone that has it. The earlier clone-list ordering defect is
+    resolved for those backup tips and aliases.
+
+verdict: "At 172b5cb721 the task list is not ready for implementation. Ref classification and the in-repo husk remedy have material gaps. Source-grounding scope fold, runner independent, no author-side session files loaded. Source and tests inspected without running the suites. Report saved to review-probes/task-audit-fold.yaml."
+```
