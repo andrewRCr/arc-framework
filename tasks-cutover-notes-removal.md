@@ -53,27 +53,15 @@ notes.
   notes code.
 
     - `[ ]` **1.3.a Pin the move in tests**
-        - Beside `lib/work-unit/rename-user-workspace.ts`'s existing coverage: the move refuses through the sealing
-          guard (`refuseWriteIfStoreImported`, with its `projected-files` guidance), with `store.notes-retired` by
-          default and once the store is imported under the in-repo override; holds the notes lock (`getNotesLockPath`)
-          across the directory move; reports each of the three statuses; and writes no notes ref.
-        - The rename case in `__tests__/integration/user.test.ts` ("user workspace rename") keeps its directory-move
-          assertions and loses its notes-save assertions (the manifest read through `readNote`).
-        - The rename cases in `integration/notes-writer-refusal.test.ts` and `integration/store-imported-seal.test.ts`
-          call the moved function with its narrowed options and keep the two refusals apart: `store.notes-retired` by
-          default, and `store.imported` once the store is imported under the in-repo override.
+        - `integration/rename-user-workspace.test.ts` pins the three statuses, no notes ref after a move, and the move
+          waiting on a held notes lock; the refusal suites pin `store.notes-retired` by default and `store.imported`
+          under the in-repo override; the user suite's rename case keeps only its directory-move assertions.
 
     - `[ ]` **1.3.b Move the function and its adapter**
-        - `runUserRenameWorkspace`, without `saveUserDirectoryUnderHeldLock` and `finishUserSave`, and
-          `nodeRenameUserWorkspaceFs` move from `commands/user/save-load.ts` to
-          `lib/work-unit/rename-user-workspace.ts`, beside `reconcileRenameUserWorkspaceDirectory`. Its result type
-          narrows to the move's status, and its options to what the move uses: the checkout, the Git executor, the
-          identity, and the two slugs.
-        - `commands/rename.ts`'s `renameUserWorkspace` port imports it from there; the `commands/user.ts` barrel stops
-          exporting it.
-        - Prune what this task left unused in the size gate's record: `lint:ts` names it,
-          `lint:ts --prune-suppressions` removes it, and the shrunk `eslint-suppressions.json` lands in the task's
-          commit.
+        - `runUserRenameWorkspace` and `nodeRenameUserWorkspaceFs` live in `lib/work-unit/rename-user-workspace.ts`,
+          taking the checkout, Git executor, identity, and two slugs and returning the directory status alone;
+          `commands/rename.ts` imports it there, and the barrel no longer exports it. The whole-project lint found no
+          suppression left unused, so the size gate's record is unchanged.
 
 ## **Phase 2:** Session-init's notes surfaces and the in-repo store's personal family
 
