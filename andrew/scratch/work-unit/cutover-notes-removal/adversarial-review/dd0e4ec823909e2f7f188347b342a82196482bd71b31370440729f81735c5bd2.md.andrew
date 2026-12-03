@@ -1,0 +1,73 @@
+```yaml
+findings:
+  - title: D8 omits the named local refs that § 5 uses as seeds
+    severity: major
+    locus: Spec § 8 D8 and § 5, Task 6.3.a, and Success Criterion 10
+    evidence: >-
+      D8 lines 803–805 say a copy outside the four notes namespaces stays if no ref inside them reaches its
+      history. Spec § 5 lines 615–620 and Task 6.3.a lines 774–779 also walk the explicitly named local refs,
+      including `refs/arc-backup/sync-state-pre-retirement`. The tracked notes at
+      `12686ca092:.arc/completed/2026-q3/18_finalize-parallelism/notes-finalize-parallelism.md:720`
+      record that backup as an undo anchor. `fetchMigrationRemote`
+      (`packages/arc-framework/src/lib/store/ref/migrate-remote-fetch.ts:25`) can fetch the same tip under
+      `refs/arc/tmp/`. A scratch `git rev-list` probe with the named backup and a temporary copy at the same
+      tip selected both under § 5 and neither under D8's namespace-only condition.
+    rationale: >-
+      If the named backup is the sole remaining seed, § 5 and the task remove the backup and its temporary
+      copy, while D8 says they stay. D8 needs to account for the full seed set used by the procedure and
+      Success Criterion 10.
+    fails: O3 closure and propagation across the specification and its completion criterion.
+
+  - title: An interrupted layout move can leave a named seed outside both scanned Git directories
+    severity: major
+    locus: Spec § 5 separate-store coverage, Tasks 6.3.a–6.4, and Success Criterion 10
+    evidence: >-
+      Before `2b6645b2c7`, `layoutRefs` selected the legacy sync-state ref, and `prepareRefCopy` carried it
+      into the separate store under its original name
+      (`2b6645b2c7^:packages/arc-framework/src/lib/store/ref/migrate-layout-build.ts:21` and
+      `2b6645b2c7^:packages/arc-framework/src/lib/store/ref/migrate-copy.ts:45`).
+      At `172b5cb721`, `layoutRefs` excludes that ref. On a move back to the default layout, `switchLayout`
+      renames the whole source to `<common Git directory>/arc/store-migrate-old` before `deleteLayoutSource`
+      removes it (`packages/arc-framework/src/lib/store/ref/migrate-layout.ts:86`, `:137`, and `:149`).
+      `packages/arc-framework/__tests__/integration/store-ref-layout-move.test.ts:322` covers interruption
+      at that boundary while sync continues in the destination. A read-only Git probe found a sync-state seed
+      in the aside directory and produced an empty result for that lineage when walking only the code and
+      installed-store directories.
+    rationale: >-
+      The aside directory can hold the only ref in the notes namespaces for a lineage. Task 6.3 can miss
+      that ref and any copies it would have identified, and Task 6.4 repeats the same inventory. The cleanup
+      needs an explicit rule for unfinished layout moves before it can verify the criterion.
+    fails: O1 propagation and completeness across the layout recovery path.
+
+  - title: Task 6.3.a can direct the `origin` commands to a Git directory without that remote
+    severity: major
+    locus: Task 6.3.a lines 767–779 and 804–806, compared with spec § 5
+    evidence: >-
+      Task 6.3.a says to run every step below in the separate store, then gives `git ls-remote origin`
+      and a fetch by the name `origin`. `readRefDesignation` reads code remotes from the code Git
+      directory and looks for `backing` in the separate store
+      (`packages/arc-framework/src/lib/store/ref/designation.ts:22`). `buildLayoutMove` initializes
+      the separate repository as bare, and `configureBackingRemote` configures `backing` there
+      (`packages/arc-framework/src/lib/store/ref/migrate-layout-build.ts:54` and
+      `packages/arc-framework/src/lib/store/ref/backing-configuration.ts:14`). In a scratch probe,
+      `ls-remote origin` succeeded from the code Git directory and exited 128 from the bare store.
+    rationale: >-
+      Applying the new instruction literally can stop discovery before the seed walk. The task needs to
+      identify the repository context for the `origin` commands and for the local walk, overlap check,
+      and listing.
+    fails: O1 new failure and executability as written.
+
+withstood:
+  - >-
+    The added walk covers a sync-state seed in the installed `<common Git directory>/arc/store`.
+    The historical selector and copy path support the new `layoutRefs` citation.
+  - >-
+    The rejection key distinguishes the same ref and raw object ID in two Git directories. The remote
+    probe also returned distinct raw tag IDs with the same peeled commit. Task 6.3.a retains the rejection
+    record for relisting, Task 6.4, and terminal verification.
+  - >-
+    Both kept versions of all three artifacts were available. The notes companion is byte-identical,
+    and the fold changes only the manual cleanup procedure. No test suites were run.
+
+verdict: "The task list needs corrections to the cleanup seed rule, Git-directory coverage, and origin command scope before implementation at 172b5cb721. Source-grounding scope fold, runner independent, no author-side session files loaded."
+```
