@@ -179,7 +179,7 @@ reaches and every reference to it.
           named list of dormant emitters, the three `arc user close` sites and 3.1.b's `arc park` remedy. Commit
           `2cddc19001`.
 
-### `[ ]` **3.3 The title-keyed inbox operands and `arc user inbox-mark-execute-bound` — § 2.1**
+### `[x]` **3.3 The title-keyed inbox operands and `arc user inbox-mark-execute-bound` — § 2.1**
 
 - _Goal:_ On the store, a command takes an inbox entry only by its ID, no help describes an entry title,
   `arc agenda --errand` still tells an entry ID from free text, and `arc errand queue set` alone orders execute-bound
@@ -191,7 +191,7 @@ reaches and every reference to it.
           their entries literally, and the two lock-failure cases that marked now exercise unmarking with their failure
           and retry assertions. Commit `0ba223d7f6`.
 
-    - `[ ]` **3.3.b The title operands**
+    - `[x]` **3.3.b The title operands**
         - `arc user inbox-remove`'s title positional and both file options, `runUserInboxRemove` with its types, and the
           title-file options on `arc errand open` and `arc errand link`, with the operand's file and standard-input reads,
           are gone; `UserInboxRemoveInputSchema` requires `--id` and `--expected-version`, `--from-inbox` is required on
