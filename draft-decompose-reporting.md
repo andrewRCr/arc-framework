@@ -50,10 +50,10 @@ Captured as `7c726e75`.
 - _Observation:_ `cutover-flip`'s formal review assigned three findings to the decomposition hardening cohort
   (`decompose-core-hardening`), which has no member unit and whose closure moves to `cutover-decompose-removal`
   (`f45d4d7d`):
-  - F16 `5.5/wu-revision-cut-history`: merged history can supply revisions from a different cut;
-  - F17 `5.5/wu-revision-destination-identity`: former allocations lose their destination identities;
-  - F23 `5.7/decompose-resume-member-identity`: resuming authoring can edit a different work unit that took a member's
-    name.
+    - F16 `5.5/wu-revision-cut-history`: merged history can supply revisions from a different cut;
+    - F17 `5.5/wu-revision-destination-identity`: former allocations lose their destination identities;
+    - F23 `5.7/decompose-resume-member-identity`: resuming authoring can edit a different work unit that took a member's
+      name.
 
   The cohort's stated remedy for all three: a cut map that carries member UIDs and per-cut history. The Owner
   (2026-12-02 9:30 am CT, "yes, that works") made Work Unit capture `384df645` ("Make the decompose CLI report what
