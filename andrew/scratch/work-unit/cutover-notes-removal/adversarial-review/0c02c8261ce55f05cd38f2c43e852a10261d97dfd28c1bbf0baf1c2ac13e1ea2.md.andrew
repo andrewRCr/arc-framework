@@ -1,0 +1,69 @@
+```yaml
+findings:
+  - title: Resolving a remote stop can erase the only evidence of an old notes lineage
+    severity: major
+    locus: Tasks 6.3.a–b and 6.4, spec § 5, and Success Criterion 10
+    evidence: >-
+      The reviewed Task 6.3.a walked name-selected origin tips before removal. Current Task 6.3.a:800–806
+      stops on the name and seeds its commit list only from clone refs. In packages/arc-framework/src/lib/user-sync/compaction.ts:120–155,
+      compactNotesRefSnapshot pushes the old tip to a remote backup and replaces the canonical tip with
+      the snapshot that buildSnapshotCommit creates without a parent at line 308. In a disposable Git
+      2.55.0 probe, the remote backup reached an older commit held by an out-of-namespace ref on origin
+      and another in the clone. The clone's moved-aside snapshot walk reached only the snapshot. After
+      simulating the owner's separate removal of the named backup, the prescribed name and tip tests
+      missed both copies, including on the repeat listing with the kept commit set.
+    rationale: >-
+      The new stop can surface a live source of lineage evidence and then lose that evidence as a direct
+      result of resolving the stop. An executor can return to a clean listing and satisfy the verification
+      literally while both copies survive. Specify what lineage evidence the owner must supply before the
+      read-only check can resume, or narrow the downstream completion claim to the evidence the revised step collects.
+    fails: Propagation of the new remote stop to verification and completeness of the resulting residue inventory.
+
+  - title: The strategy cut drops guidance for notes writers that Task 6.2 still holds
+    severity: major
+    locus: Notes § Inbound dispositions, Task 5.2:615–619, and the boundary with Task 6.2
+    evidence: >-
+      Both new inbound records cite Task 5.2 for the strategy cut. Task 5.2 says every mutator governed
+      by the sections it drops has gone. The strategy at
+      .arc/reference/strategies/project/strategy-user-notes-concurrency.md:109–111 still governs
+      cross-machine retired-subdirectory loads. In packages/arc-framework/src/commands/user/save-load.ts:320–335,
+      runUserLoad backs up and removes reconciled subdirectories, and resolveReconcilableSubdirs at
+      lines 1102–1116 reads the shipped-on-origin oracle and checks same-machine worktrees. The same
+      file's finishUserSave and runUserLoad also still write the local sync-state file at lines 192 and 406.
+      Its separate lock and version-check discipline is documented in the strategy at lines 42–43 and
+      implemented by updateLocalSyncStateRecord in src/lib/user-sync/sync-state.ts:275–299. Tasks 5.1
+      and 6.2 explicitly retain those implementations through Task 5.2.
+    rationale: >-
+      Cutting the strategy and index to the surviving notes-lock holders in Phase 5 removes applicable
+      guidance while the held writers and the rehearsal remain callable. Keep the held-path guidance
+      until Task 6.2 removes those writers, or place the full cut after that removal.
+    fails: Behavioral grounding and propagation of the recorded strategy fold across the Task 5.2 boundary.
+
+  - title: The test type check does not report unused declarations
+    severity: minor
+    locus: Notes § Removed-surface search, lines 121–125
+    evidence: >-
+      packages/arc-framework/src/scripts/typecheck/run.ts:19–27 runs tsconfig.json for source and the
+      shard configs for tests. The source config enables noUnusedLocals at line 27. Every test shard
+      extends tsconfig.shards.json, which extends tsconfig.test.json. The latter turns noUnusedLocals
+      and noUnusedParameters off at lines 5–6, and no shard overrides those settings.
+    rationale: >-
+      The new cleanup rule assigns the right work to the removing task. Correct the stated check coverage
+      so an executor knows that a passing test type check cannot establish that orphaned test imports or
+      locals were cleaned up.
+    fails: Behavioral grounding of the new unused-declaration check claim.
+
+withstood:
+  - >-
+    U1–U4's write and fetch failures are closed by the revised operation. Tasks 6.3.a–b, spec § 5, and D8
+    remove the cleanup push and the seed fetch. The repeat listing and downstream verifiers use the same
+    read-only origin check. A disposable Git probe exposed peeled IDs for annotated tags under
+    refs/tags and custom refs, giving the tip check the expected input where the lineage is in the kept set.
+  - >-
+    U5's actual cleanup is assigned to Task 3.2. The type-only z import in commands/user/types.ts serves
+    only UserSessionInitStatusResult, and freshness and drift serve only the standalone schema that
+    Task 3.2 removes. Task 2.1 preserves that schema for arc user status --session-init, and the store
+    slot keeps its separate callers after Task 3.2.
+
+verdict: "Andrew, the task list needs corrections before implementation at 172b5cb721. Fold scope, independent runner, zero author-side session files loaded. I used review-probes/p2fc3-report.md because the prompt supplied no report filename."
+```
