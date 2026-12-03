@@ -16,11 +16,10 @@ CI) generalizes to adopters.
 
 ## Scope
 
-Open between a shipped/templated feature and adopter-facing guidance only. **Load-bearing framing caveat:** per
-`strategy-storage-evolution` (the arc-backend direction), in-repo tracked markdown won't always be the dominant
-case — design state may materialize from a separate git backing store — but in-repo tracked artifacts will
-always remain an _option_. So any feature/guidance must be **optional / conditional** on the repo actually
-carrying significant tracked-markdown CI cost, never assumed.
+Open between a shipped/templated feature and adopter-facing guidance only. **Load-bearing framing caveat:**
+`strategy-state-storage.md` § What the Store Holds and § Where the Store Lives describe projected planning state,
+including a separate backing repository, alongside tracked project documents and optional design exports. Make
+any feature or guidance optional and conditional on the repository carrying significant tracked-Markdown CI cost.
 
 ## Approach
 
