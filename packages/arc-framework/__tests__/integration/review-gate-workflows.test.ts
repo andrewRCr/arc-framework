@@ -14,6 +14,11 @@ const root = resolve(import.meta.dirname, "../../../..");
 const readText = async (path: string): Promise<string> => (await readFile(path, "utf8")).replaceAll("\r\n", "\n");
 const read = async (name: string): Promise<string> => readText(resolve(root, ".github/workflows", name));
 const readRepositoryFile = async (path: string): Promise<string> => readText(resolve(root, path));
+/**
+ * A file's bytes as Git stores them under the LF attribute, whatever endings the checkout left. Latin-1 maps each byte
+ * to one character, so bytes that are not valid UTF-8 still compare as themselves.
+ */
+const storedBytes = (bytes: Buffer): string => bytes.toString("latin1").replaceAll("\r\n", "\n");
 
 function jobValue(workflow: string, name: string): Record<string, unknown> {
   const parsed = load(workflow) as { jobs?: Record<string, unknown> };
@@ -1020,12 +1025,11 @@ describe("trusted review-gate workflows", () => {
     ];
 
     for (const path of paths) {
-      // Byte identity compares the raw files, line endings included.
       const [packaged, project] = await Promise.all([
-        readFile(resolve(root, `packages/arc-framework/arc/${path}`), "utf8"),
-        readFile(resolve(root, `.arc/${path}`), "utf8"),
+        readFile(resolve(root, `packages/arc-framework/arc/${path}`)),
+        readFile(resolve(root, `.arc/${path}`)),
       ]);
-      expect(project, path).toBe(packaged);
+      expect(storedBytes(project), path).toBe(storedBytes(packaged));
     }
   });
 
