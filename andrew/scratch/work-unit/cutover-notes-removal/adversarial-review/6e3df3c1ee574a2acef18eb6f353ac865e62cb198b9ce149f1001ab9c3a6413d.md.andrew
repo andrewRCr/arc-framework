@@ -1,0 +1,87 @@
+```yaml
+findings:
+  - title: "The backup pattern accepts a generation the compactor never writes"
+    severity: major
+    locus: "Task 6.3.a, origin backup predicate, and spec § 5, backup naming and root selection"
+    evidence: >-
+      packages/arc-framework/src/lib/user-sync/compaction.ts:121–135,422–426
+      passes the manifest generation directly to backupRefFor. In both HEAD
+      and 85f62665e7^, lib/user-sync/compaction-manifest.ts:41–54,78–82,116–117
+      starts at generation 1 and increments only a validated positive generation.
+      A read-only probe ran both backupRefFor bodies. Both emitted forms matched
+      the task regex and the slash-containing counterexample from I1 was
+      rejected. The regex and git check-ref-format both accepted
+      refs/backup/arc-user-test-user-compaction-g0-created-1783504800000-123-1.
+    rationale: >-
+      The generation-zero ref would be listed for deletion by name and added
+      to the shared commit set. An unrelated ref at its tip or a locally
+      available ancestor could then also be listed. Exclude impossible writer
+      fields before a matching name contributes roots to either deletion list.
+    fails: "I1 closure and behavioral grounding, with propagation into both deletion lists."
+
+  - title: "Earlier temporary refs are absent from the notes-history roots"
+    severity: major
+    locus: "Task 6.3.a, local root list, and spec § 5, temporary ref shapes and commit-set definition"
+    evidence: >-
+      At 77801faa93^, packages/arc-framework/src/commands/user/sync-status.ts:1305–1319,1383–1385,1407,1758–1766
+      fetched into refs/arc-sync-temp/<id> with best-effort cleanup. At
+      64d273ff14^, lib/user-sync/sync-state-ref.ts:26–38,121–124 and
+      lib/user-sync/sync-state-merge.ts:143–166,186–193 used
+      refs/arc/user/<id>/sync-state__incoming, also with best-effort cleanup.
+      At 77801faa93^, lib/user-sync/notes-merge.ts:38–46 and
+      commands/user/push-fetch.ts:375–386,418–420 used the bare __incoming
+      suffix beside the notes ref. At 51bfa99a07^,
+      lib/user-sync/branch-bounded-notes-export.ts:226–245,308–342,504–509,595–600
+      used __branch_export_<token>, could write notes commits there, and cleaned
+      it up best-effort. Those revisions are ancestors of main. A read-only
+      probe confirmed Git accepts the historical names and the listed temporary
+      shapes omit them. The bare status and sync-state names also fall outside
+      all the other named roots.
+    rationale: >-
+      An older temporary ref can be the sole surviving root after a parentless
+      compaction or deletion of the canonical or sync-state ref. If the listed
+      roots and advertised tips omit its lineage, the ref and aliases of its
+      commits can survive cleanup. Task 6.4 and Success Criterion 10 would
+      repeat the miss using the same retained commit list. Include the
+      historical shapes in local root selection and verify their aliases
+      through that list.
+    fails: "I2 closure and propagation and completeness across collection, deletion, and verification."
+
+  - title: "The clone comparison can miss annotated tags at seeded notes commits"
+    severity: major
+    locus: "Task 6.3.a, local ref comparison, and spec § 5, application of the shared commit list"
+    evidence: >-
+      Task 6.3.a specifies peeled tags for origin and gives the local procedure
+      only a comparison of each ref's tip against the git rev-list output.
+      A read-only probe on this clone's unrelated archive tag
+      refs/tags/archive/session-locus-model-donor-fa3c10f0e showed that
+      git for-each-ref %(objectname) returns the tag object 3a298d3306,
+      while git rev-list returns its commit fa3c10f0e3. The raw object ID
+      missed the commit set and the peeled commit matched. Git ls-remote
+      provides a separate peeled entry. ADR-035's 2026-11-14 amendment
+      identifies an archive tag as a means of retaining and publishing the
+      old notes ref.
+    rationale: >-
+      An implementer can reasonably peel only the origin listing as written
+      and use raw object IDs for each clone. An annotated alias of a commit
+      recovered from a temporary or backup root then survives in the clone,
+      and verification repeats the comparison after that root is gone.
+      Specify the same commit-tip comparison for local and advertised refs.
+    fails: "Propagation and completeness of the changed commit-set rule at local cleanup and verification."
+
+withstood:
+  - >-
+    The current status, sync-state reconcile, and adjacent notes temporary refs
+    now seed the walk. The task and spec both retain a name-selected origin
+    tip even without a local object and include its ancestors when a clone
+    holds it. The walk precedes the first clone listing.
+  - >-
+    Tasks 3.3 and 6.2 edit the shared refusal helpers at the parent boundaries
+    that remove their commands. The inbox CLI guard and direct library route
+    use inboxListStep. The projection save and both handoff refusal routes
+    share projectionSaveStep and handoffWriteStep with their caller tests.
+    The literal expectations are in pre-flip-steps.test.ts. The husk renderer
+    still tells the reader to copy files by hand if the save refuses.
+
+verdict: "At 172b5cb721 the task list is not ready for implementation because ref selection can include unrelated history and leave notes history behind. Source-grounding scope fold, runner independent, no author-side session files loaded. Source and read-only probes only. Report saved to review-probes/task-audit-fold.yaml."
+```
