@@ -34,25 +34,16 @@ through the shared evaluator.
   one parsed, typed form.
 
     - `[ ]` **1.2.a Claim and table schema**
-        - A strict Zod object: `prompts` in today's `RecipePrompt` shape (`lib/types.ts`) and a list of claims, each
-          with a target (one literal template path or one glob, relative to `arc/`), a class (`Framework`,
-          `Configurable`, `Scaffolded`), and an optional condition parsed by the Task 1.1 parser. Field names are
-          implementation detail. `computed_tokens`, which only `validateRecipe` reads, is not carried.
-        - The schema keeps `validateRecipe`'s prompt rules: unique prompt ids, and `options` on every `select` and
-          `multiselect` prompt.
-        - A target is relative POSIX with no `..` segment and no leading `/`; a glob uses `*` only within a segment and
-          never `**`.
-        - Build `test-first` (one behavior at a time):
-            - a valid table parses to the typed form
-            - an unknown class, an unknown key, and a missing target are each refused with the claim's index
-            - `**`, a `..` segment, and an absolute target are refused
-            - a malformed condition is refused through the shared parser
-            - a duplicate prompt id and a `select` prompt without `options` are each refused
+        - `InstallClaimsTableSchema` (`lib/template/claims-schema.ts`) is strict `{ prompts, claims }`: prompts keep
+          `RecipePrompt`'s shape and `validateRecipe`'s rules (unique ids, `options` on `select` and `multiselect`),
+          each refused at its prompt's index. A claim is `{ target, class, condition? }`, and each of its refusals is
+          reported at `claims.<index>`. The condition decodes through a `z.codec` over `parsePredicate`, so the parsed
+          form carries a `Predicate` while the schema still projects for input and output. A target refuses empty,
+          absolute, backslashed, `..` and `**` forms. `computed_tokens`, `include_files` and `conditions` are refused.
 
     - `[ ]` **1.2.b Register the schema**
-        - Register it as `strict-current` from its own module and compose it in `createProductionSchemaRegistry`
-          (`src/production-schema-registry.ts`), as `registerCutMapSchemas` is; add its identity to
-          `__tests__/helpers/production-schema-ids.ts`.
+        - `registerInstallClaimsSchemas` registers `install-claims` v1 as `strict-current` and is composed in
+          `createProductionSchemaRegistry`; `PRODUCTION_SCHEMA_IDS` lists it.
 
 ### `[ ]` **1.3 Install-set resolution from claims, listing, and configuration — D2**
 
