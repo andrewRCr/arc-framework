@@ -333,3 +333,20 @@
 - _Captured during:_ `cutover-flip` Task 5.5 (the activate-work-unit rewrite), 2026-11-14 (approved capture); widened
   at Task 5.8 (the routing binding), 2026-11-14 (approved capture).
 
+### `[ ]` **Settle what an inbox entry's Created date means, and keep it across a move**
+- _Shapes:_ `§ The retention line (what an entry's Created date measures: capture or arrival)`
+- _Created:_ `2026-12-03`
+- _Id:_ `c881fe56`
+- _Routed from:_ personal (andrew) § Errand
+
+- _Observation:_ on a move (`arc route <id> --from <list> --to <work item>`), the verb resets the Created date to the
+  move date, so the destination's pending count loses the entry's age (seen 2026-12-01 at `naming-conventions`' inbound
+  dispositions). Nothing states whether Created means the capture date or the arrival date in the current list, and the
+  reminder floor reads it either way.
+
+- _Approach:_ decide which it means; if capture, keep it on a move. `project-manager.ARC` routes its capture on Created
+  being stamped from the UTC date beside this one.
+
+- _Captured during:_ split from "Keep an entry's fields intact when `arc route` inserts or moves it" at the
+  2026-12-02 drain.
+
