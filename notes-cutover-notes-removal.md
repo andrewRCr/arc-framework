@@ -210,4 +210,119 @@ claim a settled decision depends on to be false. Its corrections went into the s
 - the native ref actor suite asserts the legacy machine-ID adoption D4 removes (D4); `--all` is `arc user status`'s
   alone (D9); `runStoreActivate` refuses on more than a reconcile conflict, never on a live edge (D2).
 
+## Task-list review
+
+Planning review of `tasks-cutover-notes-removal.md` at generate-tasks' Finalize, with `spec-cutover-notes-removal.md`
+and these notes as its upstream chain: `Class: Heavy` (cap 2), fold verification on, and the independent pass
+recommended and accepted (Owner, 2026-12-01). Each look was one fresh whole-target reviewer, Codex gpt-6.2-astra in a
+headless run against a disposable clone of the work branch, with the `task-audit` method at `full` depth as its rubric.
+The runner was `independent` on every look but the one noted below. The author verified every finding at source before
+its set went to the Owner, and the Owner approved every set as proposed. The two `task-generation` pass records carry
+each finding's account and action, the author's corrections, and the hashes of the versions each look reviewed.
+
+### Pass 1 of 2 (2026-12-01)
+
+- **Returned:** 1 critical, 20 major, 1 minor (F1 to F22). Approved: 21 FIX, and F19 DEFER: no release step re-keys a
+  changelog notice keyed at landing, a gap in the release procedure for every change that adds a notice, captured as
+  personal-inbox entry `50977fd6`.
+- **Fix-check rounds 1 to 15:** every finding FIX, except round 1's FC5, REJECTED because no head that ships carries the
+  import's remedies or the held load message. Critical and major findings per look: 21 → 14 → 9 → 9 → 6 → 4 → 3 → 3 → 3
+  → 3 → 2 → 3 → 3 → 3 → 2 → 1.
+- **Round 8's runner** is `separation-failure`: its brief restated spec § 5's overlap measurement and its sentence on
+  what notes-era means, both already in the text under review. The Owner accepted the round as counting (2026-12-02,
+  12:07 pm CT).
+- **Stop:** Owner-accepted after round 15 (2026-12-02, 3:26 pm CT), with round 16 declined. Residual: R1's repair (every
+  Git command in Task 6.3's step runs with replacement objects disabled) had no fix-check round; pass 2 reviewed it. In
+  the same turn the Owner settled that the primary clone, with its worktrees, is the owner's only clone, and that a
+  finding about a Git state none of the owner's clones holds is answered by a run-time stop for the owner rather than by
+  more written procedure.
+
+### Pass 2 of 2 (2026-12-02, limit reached)
+
+- **Prior findings supplied:** pass 1's and rounds 1 to 15's approved actions and the author's corrections, as context.
+- **Returned:** 7 major, 4 minor (S1 to S11), all FIX; S4, S5, and S7 as run-time stops at the start of Task 6.3.a.
+- **Fix-check rounds 1 to 8:**
+    - Round 1, T1 to T6 (5 major, 1 minor): all FIX, T1 to T4 as run-time stops.
+    - Round 2, U1 to U5 (4 major, 1 minor): the `origin` deletion leg had drawn four majors in each of three looks, so
+      the Owner decided (V1) that the step deletes nothing on `origin` and stops for the owner on any notes-era ref
+      there, which removes the loci of U1 to U4. U5 FIX: a removing task also removes what its removals leave unused
+      (§ Removed-surface search). Round 3 was the first look at § Inbound dispositions, which the Owner approved during
+      round 2.
+    - Round 3, W1 to W3 (2 major, 1 minor): W1 REJECTED, since it needs a notes-era ref on `origin`, the state the step
+      stops on, and `origin` holds none; W2 and W3 FIX.
+    - Round 4, X1 to X4 (3 major, 1 minor): all against W2's interim scope for the strategy cut, fixed by replacing that
+      scope with a corrected claim in Task 5.2.
+    - Round 5, Z1 and Z2 (2 major): FIX; Task 5.2 cites the hold, and Phase 5's sweeps leave it intact.
+    - Round 6, AA1 to AA3 (2 major, 1 minor): FIX; § Held until Task 6.2 replaces Task 5.1's note as the hold's record,
+      and Phase 5 exempts the code § Non-Goals leaves to the tracked-state removal.
+    - Round 7, AB1 and AB2 (2 major as reported, AB2 verified minor): the hold's boundary had drawn findings in five
+      looks running, so under the review method's rule for sustained non-convergence the Owner chose to state the hold
+      by spec § 4's rule, with the file list kept as locations (option 1), and asked for the advisor's read, which
+      shaped the wording. AB2's module clause cites spec § 2.1's keepers rather than § Non-Goals, a change from the
+      approved wording disclosed to the Owner.
+    - Round 8, AC1 and AC2 (1 major, 1 minor): FIX; Task 6.2.a deletes `lib/git/ancestry.ts` with its suite and search
+      terms and takes what else Task 6.1's census finds only the save/load core reaches, and § Held until Task 6.2 names
+      the remaining locations.
+- **Critical and major findings per look:** 7 → 5 → 4 → 2 → 3 → 2 → 2 → 2 → 1, round 7's as reported.
+- **Stop:** Owner-accepted after round 8 (2026-12-03, 8:52 am CT), with no round 9. Residual: round 8's edits had no
+  fix-check round, and a held piece that both § Held until Task 6.2 and Task 6.1's census miss would survive as dead
+  code. The post-settle reread covers the edits.
+
+### Kept looks
+
+Each look's prompt and report are kept in `adversarial-review/` under the unit's scratch folder, named by content hash.
+Pass 2's prompt has two files: the brief and the prior-findings account it supplied.
+
+- Pass 1: prompt `c29abfeba5951974e391aca6a434f11a5ffb30dc2c68d847cfa8a847e6cb26bc.md`; report
+  `d4745e478ef9288a2c58ef4aa0d7664513ad7c01a6670cbeaebda768c889bfba.md`.
+- Pass 1, round 1: prompt `660ffbd35e5837ea62121265b9fe8d9a7eb49d4268c882f6ae9ce7f1fe247502.md`; report
+  `15985c224efcc32b250b1c37193c9b27c5960a99c032022eca62250b2d818d77.md`.
+- Pass 1, round 2: prompt `9ae6cd57e06d36600f36af1bb84a76b24851471e31b205a6dbb023f03be17d14.md`; report
+  `3ed6d7da3772adf8fcec3fdae10fc32041d0808571102187df2b6b5115717b89.md`.
+- Pass 1, round 3: prompt `e80f3849da30217398d8f74997dc1987e18c551f007e2feab4483da7e85cea99.md`; report
+  `7593d6472c234731af52b46e2584b7b24d682bc3f1aa30e364d8c2f326de9a9a.md`.
+- Pass 1, round 4: prompt `bd39876185c234867c1f8ef6ab5e3f093ae4cafa3b95f80eab165dfd78830f55.md`; report
+  `90b7266f2b29b0ac0d3edff1cec5ca0e5952c719876aa5842441282dc67e63f6.md`.
+- Pass 1, round 5: prompt `f647e3c552f278174df40f4913edc1398acd6022b757874505348cddbea95275.md`; report
+  `705b9dfa18bcce39e690e44fbea2280aeccbc0ac4b6a834c8338c079db470ae9.md`.
+- Pass 1, round 6: prompt `74831159abe4fc40a06ffb655f838560646cfb5cc59b3670e67fc8923ad0c0d6.md`; report
+  `ba5756a36cc95f8c8bc298abf2d97fcf18076d3d6fec14072405ca93edb6fdb9.md`.
+- Pass 1, round 7: prompt `c8b3fc7d11edceb9306e3d46b4a4a93cf6201063405c7eb7a3a0c4d071f9710a.md`; report
+  `6e3df3c1ee574a2acef18eb6f353ac865e62cb198b9ce149f1001ab9c3a6413d.md`.
+- Pass 1, round 8: prompt `bc151fb91aecfe1d7e03d6a8c6e270edabf6fe406a966a27fe11b637cb2a3148.md`; report
+  `09cb990890951663fcb4b57ca8cd9c6d0ef4bba979077a88949971c3317a1c54.md`.
+- Pass 1, round 9: prompt `18adbc7e7bdb89eeff94cd8760d7fbb88aa853d6ff6422bc7435c6f9d18622ad.md`; report
+  `3cbc4a9be4e53f2ce2c1aa107889e077fc3cef73827185940f651201c60e9dff.md`.
+- Pass 1, round 10: prompt `4c1351e14276fd2e86cbf4e354fbd6b9c824395bf2fcd6d9e57628aaa9457d79.md`; report
+  `d2488ffe274b6ded6bf2592eb15768241ea279aad35d39db9ed48c41e05c679b.md`.
+- Pass 1, round 11: prompt `31e21b8a066bf5ba782645b774435e931aac503b4a1782df4311c51923a674f1.md`; report
+  `41028cac80fa5f4238b215c9334578641748c8b77ebb80dd7dc3ba1b80841569.md`.
+- Pass 1, round 12: prompt `afcf391a08e6a80d14882525d50a31e778e72f22053f92760298684afcff7aad.md`; report
+  `fbb9dd58533d40daff1db20a0b6fe47a6c097483c64d2942845c8adcf2bd000d.md`.
+- Pass 1, round 13: prompt `2a105e79c477d38cd0967a4a0ee03139bd650f7d09d5e497ad4ad26473960c6d.md`; report
+  `dd0e4ec823909e2f7f188347b342a82196482bd71b31370440729f81735c5bd2.md`.
+- Pass 1, round 14: prompt `cb53ef7bf9674ae320a0d142b5fc0c27e98358e450d19f1d982dc0534c802793.md`; report
+  `7e48ed16584262bab48a65e64ab7c94d1b8f120a84f597535af8b7fb01c16d54.md`.
+- Pass 1, round 15: prompt `98fe1c7658d5662bc0c115cb30989116c353330042e4b25fa47fa19715f72777.md`; report
+  `39828e9ca97461efd75f1e4ae105e3ff804fca45c88076fd62c5781d99d30390.md`.
+- Pass 2: prompt `f20162e7cfb4981d51cbec66b821a94770ca5d00eecdc5986d7099075dc6bc02.md`; prompt
+  `a25d895160ac2963a179455fcb57db10d75eb8accefd89a53a1f4d899241343b.md`; report
+  `cae9853e242ddc7438e843ee26a0589d05e98fa211c3fd1514fec99eec11a3f3.md`.
+- Pass 2, round 1: prompt `508e637ed94659801dd5cd105b9782f0f9c9f8a8ccff9b119ecb22c8b73a016e.md`; report
+  `cb0ed5a17eceb960ad99464994560cda539e400d5437330dba27ead6ef80955f.md`.
+- Pass 2, round 2: prompt `7577ea9c391a73fbe20d8d18edd782fa18797fdcb31e3cf6344d0bff57e63074.md`; report
+  `a54d4ee9cf54701cf4fc971a84add00aaa9539ffdaad69947e222d799ee6f6fa.md`.
+- Pass 2, round 3: prompt `758230484b9420eebe78fe89fe9c7871ac734f7e6ba18f6267e3fc6cd339b1c7.md`; report
+  `0c02c8261ce55f05cd38f2c43e852a10261d97dfd28c1bbf0baf1c2ac13e1ea2.md`.
+- Pass 2, round 4: prompt `2722ee91e8fb362522a0100464b3ddf0e699772841ef4fa272e4cff684651bba.md`; report
+  `a7d4ff3db68ac60f5ec78b08696f88b98e9ebe827b0174f82b9c86e12115f1e4.md`.
+- Pass 2, round 5: prompt `334762d88a1b3c3d0ac474310cbc7506dad761eafff35c8b1e82200f856a0066.md`; report
+  `b99ef3e492747e8a46557b1b5a99b9834672df1c07935e22632982c5a746213a.md`.
+- Pass 2, round 6: prompt `7c931c410348134fd36e68ce73ddbbcbecc5dbbf03920378e9e93ec55284ec6a.md`; report
+  `1e446c0eb44fa79b78c4b388caf515005fd1d057a27267b98e77c47083c2cbf2.md`.
+- Pass 2, round 7: prompt `04be35d97a782f9cfd47aa2809337684139251553e28f61cc55f4d71a1068a1f.md`; report
+  `75503031c07c3a499d6385ced06852fc9c5100eec329c8982fb272b054520544.md`.
+- Pass 2, round 8: prompt `3f95d1bba94ab9ecfebe7b3c23a30ce41cd1582d67bccb7a2e0a6cbf1955434e.md`; report
+  `6500b2fa2791d3d07616872e0a63b731e37dee17f92bd53ae8917da19390876e.md`.
+
 ---
