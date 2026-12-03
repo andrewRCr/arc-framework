@@ -2379,22 +2379,6 @@
 - _Created:_ `2026-11-27`
 - _Id:_ `70357f26`
 
-### `[ ]` **Read delivery's rename source from one snapshot**
-
-- _Observation:_ `GitDeliveryRenameTransitionSource.enumerate` (`lib/delivery/plan-resolution.ts`) checks the transition
-  folder and then enumerates in a second Git read; a ref advanced between them yields an empty list, and a former-name
-  plan resolves `no-match`.
-
-- _Approach:_ read one snapshot for both.
-
-- _Scope:_ after the window. Related: "Read delivery's rename history from the store…".
-
-- _Captured during:_ `cutover-flip`'s verification, Task 7.1 (Owner, 10:54 am CT 2026-11-27, "Yes, agreed": capture,
-  no change before the window; finding D7); placed by `project-manager.ARC`.
-
-- _Created:_ `2026-11-27`
-- _Id:_ `ae6d9438`
-
 ### `[ ]` **Fan out a write made after the writer's checkout was removed**
 
 - _Observation:_ the record lands, the command prints `Fan-out failed: ENOENT` on the removed worktree's Git directory,
