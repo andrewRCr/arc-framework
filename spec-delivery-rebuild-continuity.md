@@ -1469,13 +1469,13 @@ to the newest base, which contains it whenever the top has absorbed the landing.
 **Substrate contracts versus tracked-tier projection.** Coordinate production today normalizes trees against lifecycle
 and Candidate records, because those artifacts ride the work unit's code history, and it reapplies each member's net
 contribution as a fresh commit because a normalized tree is not any commit the branch already has. Both are tracked-tier
-projection, and the storage direction schedules their retirement (`strategy-storage-evolution` § Holistic Design,
-tracked-tier delivery projection retirement): once operational state materializes off-branch, the exclusion set empties,
-members become ordinary interior refs of the work-unit branch, and restacking a published stack passes to the provider.
-What retires is therefore more than a filter — lifecycle normalization, net-contribution reapplication, the absorption
-merges and the attributed resolution that places them, and the commit construction built on them (the derived subject,
-byte-exact authorship, the co-authorship union) all go, because an interior-ref member is an existing commit rather
-than a constructed one.
+projection, and the storage direction schedules their retirement (`cohort-state-storage.md` § Storage-coupling register,
+the stacked-delivery terminal-top row, and ADR-035 Decision items 3 and 9): once operational state materializes
+off-branch, the exclusion set empties, members become ordinary interior refs of the work-unit branch, and restacking a
+published stack passes to the provider. What retires is therefore more than a filter — lifecycle normalization,
+net-contribution reapplication, the absorption merges and the attributed resolution that places them, and the commit
+construction built on them (the derived subject, byte-exact authorship, the co-authorship union) all go, because an
+interior-ref member is an existing commit rather than a constructed one.
 
 What survives is the verb's contract rather than its interior: the typed per-member result, degenerating to cutting and
 binding refs; the member-boundary operand and its seam; the placement operand naming the member a correction belongs to;
