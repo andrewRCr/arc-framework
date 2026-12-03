@@ -155,8 +155,8 @@ pre-flip workspace folders. The old notes are at the local ref `refs/retired-not
 that were held for five live units moved from the inbox to those units' inbound records at the import.
 
 **When a review lane's last allowed pass finishes, put the ceiling choice in the same ask as that pass's dispositions:**
-_Remove when: `review-orchestration-right-sizing` lands a lane that ends without a second Owner decision, or the Owner
-withdraws it._
+_Remove when: `review-orchestration-right-sizing` lands a lane that ends without a second Owner decision (its inbound
+entry `0c9a1d94`), or the Owner withdraws it._
 _Id:_ `6f4872a6`
 
 When a pass is the last its lane's ceiling allows (pass N of N), the findings round's ask also carries the ceiling
@@ -167,8 +167,8 @@ CT, after #1433 needed a second decision at the ceiling once its last pass's min
 
 **When a findings ask approves fixes that will advance the Candidate, put the applicability choice for after them in the
 same ask:**
-_Remove when: `review-orchestration-right-sizing` lands an applicability default that needs no Owner stop, or the Owner
-withdraws it._
+_Remove when: `review-orchestration-right-sizing` lands an applicability default that needs no Owner stop (its inbound
+entry `0c9a1d94`), or the Owner withdraws it._
 _Id:_ `a5444d78`
 
 The findings round's ask also carries the session's applicability recommendation for after the fixes, with its reason:
