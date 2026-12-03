@@ -727,3 +727,18 @@
 
 - _Captured during:_ the `dev-rules-project-condense` Errand's hosted review (Owner-approved capture, 2026-11-12).
 
+### `[ ]` **Carry the work unit's identity in a frontline replay request**
+- _Shapes:_ `§ Reachable Request Contracts`
+- _Created:_ `2026-12-03`
+- _Id:_ `2259aa3e`
+- _Routed from:_ personal (andrew) § Work Unit
+
+- _Observation:_ a replay carried from a sibling checkout whose unit is attested at the same head exits 0 and opens an
+  admission owned by the sibling. The flip strengthens the test to assert the original admission is neither consumed
+  nor replaced.
+
+- _Approach:_ refusing across checkouts changes the request contract, which is this unit's subject.
+
+- _Captured during:_ `cutover-flip`'s review sweep, `3.4b__frontline-sibling-refusal` (Owner, 7:24 pm CT
+  2026-11-25); placed by `project-manager.ARC`.
+
