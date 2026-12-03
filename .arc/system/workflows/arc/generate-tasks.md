@@ -480,10 +480,12 @@ the post-settle re-fire of this procedure follows the same rule.
 
 ## Finalize the task list
 
-Run [§ Inbound entry check](#inbound-entry-check) again first, but leave its saves and source removals to the approved
-save below, since the task list is saved only after its pre-save approval. A `fold` that adds or changes tasks returns
-each affected phase through [§ Audit the phase](#audit-the-phase) and [§ Revise the phase
-coherently](#revise-the-phase-coherently) before the checklist below verifies the list.
+Run [§ Inbound entry check](#inbound-entry-check) again first. Carry out each confirmed outcome, but leave the check's
+saves and source removals to the approved save below, so a source leaves its list only once the approved task list holds
+its outcome; continue once every listed entry has a confirmed outcome. A `fold` that adds or changes tasks takes each
+affected phase through the per-phase loop of [§ Grounding audit & coherent
+revision](#grounding-audit--coherent-revision), stopping where that loop stops, and then through its final
+suite-coherence pass, before the checklist below verifies the list.
 
 By now, `tasks-{name}.md` is already on disk (created during **Structural decomposition**, iterated through the
 content-fill and grounding procedures). Implementation notes, technical context, and design rationale belong in
@@ -614,7 +616,8 @@ from each aside copy before removing it. Resolve conflict blocks in place and re
 resolve-by-hand line. Then repeat `arc check increment`, the save, and the status check.
 
 Then remove each source that Finalize's entry check settled, by the removal steps of [create-spec's inbound entry
-check][create-spec-inbound], and re-run both listings as that check does.
+check][create-spec-inbound]. Re-run both listings, and continue to the meta update only once the personal listing
+reports `clear` and the inbound list's pending count is zero.
 
 **Update the meta.** For a pre-start stub, persist the resolved Class with `arc set-class <Class> {name}` and stop.
 For a started work unit in `Planning`, verify that `arc locus` shows this checkout holds `{name}`. Then run

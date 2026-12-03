@@ -87,8 +87,14 @@ describe("routing workflow contract", () => {
     }
     const taskFinalize = section(tasks, "## Finalize the task list", "**Verify the file");
     expect(taskFinalize, "a late fold waits for the approved save").toMatch(/\bsaves\b[^.]*\bremovals\b[^.]*\bapproved\s+save\b/iu);
-    expect(taskFinalize, "a late fold's tasks are audited").toContain("(#audit-the-phase)");
-    expect(section(tasks, "```bash\narc save", "## Task List Format")).toMatch(/\bremove\s+each\s+source\b/iu);
+    expect(taskFinalize, "a late check waits for confirmed outcomes, not clear lists")
+      .toMatch(/\bcontinue\s+once\s+every\s+listed\s+entry\s+has\s+a\s+confirmed\s+outcome\b/iu);
+    expect(taskFinalize, "a late fold's tasks take the whole phase loop").toContain("(#grounding-audit--coherent-revision)");
+    expect(taskFinalize).toMatch(/\bsuite-coherence\s+pass\b/iu);
+    const afterSave = section(tasks, "```bash\narc save", "## Task List Format");
+    expect(afterSave).toMatch(/\bremove\s+each\s+source\b/iu);
+    expect(afterSave, "the lists are clear before the meta update")
+      .toMatch(/\bmeta\s+update\s+only\s+once\b[^.]*`clear`[^.]*\bpending\s+count\s+is\s+zero\b/iu);
     expect(section(tasks, "## Inbound entry check", "## Resolve depth & Class"), "dispositions outlive the draft")
       .toMatch(/\brejection\s+or\s+dismissal\b[^.]*`notes-\{name\}\.md`/iu);
   });
