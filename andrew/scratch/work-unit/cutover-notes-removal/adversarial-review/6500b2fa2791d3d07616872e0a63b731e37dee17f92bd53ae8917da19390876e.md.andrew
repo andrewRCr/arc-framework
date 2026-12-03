@@ -1,0 +1,61 @@
+```yaml
+findings:
+  - title: The hold inventory omits the load path's Git ancestry helpers
+    severity: major
+    locus: Notes § Held until Task 6.2, Task 5.1 goal, and Task 6.2.a
+    evidence: >-
+      .arc/active/current/notes-cutover-notes-removal.md:108–119 lists the modules
+      containing held code and omits lib/git/ancestry.ts. In
+      packages/arc-framework/src/commands/user/save-load.ts:295,503,919,947,958,
+      runUserLoad reaches resolveNearestUserNote, which calls
+      filterCommitsReachableFromHead and reduceCommitsToCausallyMaximal. A read-only
+      probe confirmed the helpers use rev-list HEAD and merge-base --independent
+      to select candidates. The source sweep found save-load.ts is their sole
+      production caller. src/lib/git/index.ts:109–112 re-exports both, and
+      __tests__/integration/ancestry.test.ts:10–99 tests both through that barrel.
+      Task 6.2.a and its removed-surface search omit the module, exports, and suite.
+    rationale: >-
+      On the late-merge path, import tests still call runUserLoad through Phase 5.
+      Deleting either helper or its re-export during the sweep breaks that path.
+      When Task 6.2 removes save-load.ts, the helpers lose their only production
+      caller and fall under spec § 1's deletion rule. The plan needs to carry them
+      through Phase 5 and include their exports and direct integration suite in Task 6.2.
+    fails: Behavioral grounding and propagation across the Phase 5 and Task 6.2 boundaries.
+
+  - title: The notes omit source locations for code they expressly hold
+    severity: minor
+    locus: Notes § Held until Task 6.2, location list
+    evidence: >-
+      .arc/active/current/notes-cutover-notes-removal.md:108–116 names the open
+      reconcile and the note I/O fields. In packages/arc-framework/src/handlers/user.ts:259–275,
+      handleUserOpen calls reconcileRetiredSubdirsStandalone. The reconcile reaches
+      removeStaleUserWuSubdir through src/commands/user/save-load.ts:1155–1164,1181–1210.
+      A read-only probe confirmed it calls that helper after backing up an eligible
+      subdirectory. The location list omits src/commands/user/open.ts:103, which defines
+      the helper, src/commands/user/types.ts:34–40, which declares the note fields,
+      and src/lib/io-context.ts:574–596,659–673, which implements and wires them.
+    rationale: >-
+      The location list understates the hold's footprint. Tasks 6.1, 6.2.a, and 6.2.c
+      give these locations elsewhere, so the intended deletion order remains inferable.
+    fails: Behavioral grounding of the held-code location list.
+
+withstood:
+  - >-
+    The Phase 5 exit criterion, Task 5.1 goal, and Task 5.5 all admit the § 2.1
+    exceptions. This covers open.ts and close.ts on the late-merge path, including
+    direct lifecycle callers, executor-context mocks, and the dynamic close import
+    in the handoff unit test.
+  - >-
+    The symbol-level rule resolves the earlier ambiguity in merge.ts and projection.ts.
+    Task 5.1 can remove appendRemovalTombstones, its barrel entry, and its direct
+    unit cases while preserving the in-repo migration's path through mergeCrossWuFile
+    and stripTombstoneSections. Both whole holds have source support. The window
+    rehearsal invokes the built user save command, and the import suites call
+    compactNotesRefSnapshot while the compaction unit suite exercises adoptCompactedNotesRef.
+
+verdict: >-
+  Andrew, the task list needs the held-dependency inventory completed before implementation.
+  Source-grounding fold scope, independent runner, no author-side session files loaded.
+  Read-only probes and source inspection completed without running test suites.
+  The brief supplied no output filename, so the report was saved to review-probes/fold-review-report.yaml.
+```
