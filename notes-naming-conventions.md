@@ -71,19 +71,22 @@ Every task in `tasks-naming-conventions.md` applies these; a task points here ra
    it. A Scaffolded entry (`PROJECT-PRD`, `TECHNICAL-OVERVIEW`) keeps its hash.
 7. **Re-wrap, then run the Markdown and reference gates.** A longer term pushes a line past 120 columns, and a shorter
    one leaves it short. Re-wrap the paragraph. Run `lint:md` and `lint:md:underwrap` on the changed files. Where a
-   link, a § reference or a method ID changes, also run `lint:arc:links`, `lint:arc:section-refs` and
-   `lint:arc:triggers`.
+   link or a method ID changes, also run `lint:arc:links`, which checks links and their fragments in the `.arc/` copy,
+   and `lint:arc:triggers`. `framework-sync.test.ts` holds each Framework file's package copy to its `.arc/` copy. No
+   check reads a § pointer in prose, so a task that renames a heading searches the tracked files, both copies
+   included, for the old heading text and its fragment, and finds none.
 8. **This checkout runs its own build.** `arc agenda session-init` loads the briefs and workflows by the paths source
    names, and the projection lays this checkout's inboxes. After a commit that moves a loaded path (tasks 3.1, 3.5) or
    an inbox's laid name (task 2.3), rebuild with `npm run build:fast`. After 3.1 and 3.5, start the next session fresh
    rather than recovering across the commit: a seed whose load set holds a moved path stops on `load-set-drift`
-   (`auditLoadSet` in `lib/recover/audit.ts`). Every load set holds the briefs, and a verification, prepublication or
-   integration session's holds a lifecycle workflow (`resolveLoadSetManifest`). The inboxes are not in the load set, so
-   2.3 needs no fresh session. Before building task 2.3, run `arc save`, then settle anything `arc status` lists for an
-   inbox file and any aside copy a command's report names for one. This checkout lays its own personal files, but
-   identity-global paths (`resolvePersonalPaths` in `lib/personal-paths.ts`) point at the primary checkout's, which keep
-   the old names until the primary runs a build with the change. A display path naming an `INBOX.USER.md` the primary
-   does not have yet is that split, not a defect.
+   (`auditLoadSet` in `lib/recover/audit.ts`). Every load set holds the briefs. A verification closeout's,
+   prepublication's or integration's holds a lifecycle workflow, apart from integration task work, which holds
+   `process-task-loop.md` (`resolveLoadSetManifest`). The inboxes are not in the load set, so 2.3 needs no fresh
+   session. Before building task 2.3, run `arc save`, then settle anything `arc status` lists for an inbox file and any
+   aside copy a command's report names for one. This checkout lays its own personal files, but identity-global paths
+   (`resolvePersonalPaths` in `lib/personal-paths.ts`) point at the primary checkout's, which keep the old names until
+   the primary runs a build with the change. A display path naming an `INBOX.USER.md` the primary does not have yet is
+   that split, not a defect.
 9. **The leftover-term check.** Its text lives in § Leftover-term check, which task 1.1 writes. It runs from a scratch
    `.mts` under `packages/arc-framework`, which loads as ESM with the package's `typescript`, and is never committed.
    Every enumeration task (1.1, 2.1, 4.1), every segment verifier (1.7, 3.6, 5.5) and verification run it from there.
