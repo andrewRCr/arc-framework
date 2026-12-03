@@ -29,6 +29,7 @@ import {
   writeManifest,
 } from "../lib/manifest/index.js";
 import { preflightIgnoreFiles, writeArcIgnoreBlocks, ensureDir } from "../lib/template/index.js";
+import { applyExecutableInstallPermissions } from "../lib/install-permissions.js";
 import { getFrameworkVersion } from "../lib/version.js";
 import { UserFacingError, manifestMissingError } from "../lib/errors.js";
 import { atomicWriteJson } from "../lib/fs.js";
@@ -252,6 +253,9 @@ export async function runReconfigure(
     { readFile: io.readFile, writeFile: io.writeFile, mkdir: io.mkdir },
     renderCtx,
   );
+
+  // Restore executable installation modes, including on files this run adds
+  await applyExecutableInstallPermissions(arcDir, Object.keys(applyResult.newManifestFiles), io.chmod);
 
   // Regenerate skills
   const existingSkillDirs = await detectExistingSkillDirs(cwd, io.access);

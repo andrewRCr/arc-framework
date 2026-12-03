@@ -1,24 +1,23 @@
-/** Executable-mode policy for framework installation and update. */
+/** Executable-mode policy for installing, updating, and reconfiguring the framework. */
 
 import { join } from "node:path";
 
-const EXECUTABLE_GITHOOKS = new Set([
-  "system/.internal/githooks/commit-msg",
-  "system/.internal/githooks/pre-commit",
-  "system/.internal/githooks/pre-push",
-]);
+const GITHOOKS_DIR = "system/.internal/githooks/";
+const GITHOOKS_README = `${GITHOOKS_DIR}README.md`;
 
 /** Filesystem boundary used to apply one installed mode. */
 export type InstallChmod = (path: string, mode: number) => Promise<void>;
 
 /**
- * Whether an ARC-relative path is installed as an executable.
+ * Whether an ARC-relative path is installed as an executable: every file under the Git hooks directory except
+ * its README, and every shell script.
  *
  * @param relativePath - Path relative to the installed `.arc` directory
  * @returns Whether installation owns its executable mode
  */
 export function isExecutableInstallPath(relativePath: string): boolean {
-  return EXECUTABLE_GITHOOKS.has(relativePath) || relativePath.endsWith(".sh");
+  if (relativePath.startsWith(GITHOOKS_DIR)) return relativePath !== GITHOOKS_README;
+  return relativePath.endsWith(".sh");
 }
 
 /**
