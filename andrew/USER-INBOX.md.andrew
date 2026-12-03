@@ -4171,6 +4171,24 @@
 - _Captured during:_ the `review-status-continuations` Errand's fix check (deferred finding; pre-existing in
   pre-publication's own reader).
 
+### `[ ]` **Give a Shipped publication refresh a mode that keeps the Candidate or refuses a changed subject**
+- _Created:_ `2026-12-03`
+- _Id:_ `0c987290`
+
+- _Observation:_ the integration checkpoint's `candidate-publication-required` arm, and review status's publication
+  refresh stop, name `arc attest <wu> --new-root` for a Shipped unit whose publication boundary binds an older subject.
+  Attestation evaluates the staged subject, so with unrelated changes staged the same command returns
+  `attested / re-root` and replaces the Candidate instead of refreshing the boundary. `--expected-candidate` and
+  `--expected-subject` bind only the blocked re-root path, not this refresh.
+
+- _Approach:_ give the refresh a form that keeps the Candidate's identity or refuses when the subject changed (for
+  example the expected guards on the refresh path), and have both callers name it.
+
+- _Files:_ `lib/work-unit/verbs/attest.ts`, `scripts/integration/checkpoint.ts`,
+  `scripts/review-gate/status-candidate-refusal.ts`.
+
+- _Captured during:_ the `review-status-continuations` Errand's fix check (deferred finding).
+
 ## Work Unit
 
 ### `[ ]` **Re-derive stub launch from ordinary lifecycle status**
