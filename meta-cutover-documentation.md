@@ -1,8 +1,8 @@
 # Metadata: Cutover Documentation
 
-| **State**     | **Owner** | **Branch**                    | **Class** | **Priority** |
-| ------------- | --------- | ----------------------------- | --------- | ------------ |
-| `Integrating` | `andrew`  | `chore/cutover-documentation` | `Heavy`   | `P1`         |
+| **State** | **Owner** | **Branch**                    | **Class** | **Priority** |
+| --------- | --------- | ----------------------------- | --------- | ------------ |
+| `Shipped` | `andrew`  | `chore/cutover-documentation` | `Heavy`   | `P1`         |
 
 - **Cohort:** `state-storage/storage-cutover`
 - **Depends On:** [none]
@@ -12,16 +12,14 @@
 - **Task List:** `tasks-cutover-documentation.md`
 - **Review Rubric:** [none]
 
-- **Current Workflow:** `integrate-work-unit`
+- **Current Workflow:** [none]
 - **Blockers:** [none]
 
-- **Next Action:** Candidate review pending — resume integration review
+- **Next Action:** [none]
 
-- **State at Handoff:** `8540d90763db965e4b1e88bf68aa8273e3464280`
-- **Commit at Handoff:** `9989320de8d4a813637afcfe5af977ef5e1cbbd0`
 
-- **PR URL:** [none]
-- **Completed:** [none]
+- **PR URL:** <https://github.com/andrewRCr/arc-framework/pull/1433>
+- **Completed:** 2026-12-03
 
 ## Release Notes Entry
 
@@ -71,28 +69,5 @@ seven comments brought three fixes, two rejections, and two deferrals to capture
 adding one more. The standard lane's second pass, a local Codex review, found five minor findings: four fixed and one
 deferred to an Errand capture, with the layered-design export gap it exposed captured for a work unit. The lane closed
 by Owner acceptance at `859d051308`, where the focused push gate passed for convergence.
-
-## Session Context
-
-### Uncommitted Work
-
-[none]
-
-### Remaining Work Before Returning to Task List
-
-[none]
-
-### Blockers
-
-[none]
-
-### Additional Context
-
-- **Landing markers are placed.** Verification's two markers from `notes-cutover-documentation.md` § At landing were
-  placed after task 6.1 closed: the reminder capture `880610e5` in the Owner's personal inbox and the line in
-  `cohort-storage-cutover.md` § Coordination, published by this handoff's `arc sync`, with the PM told. Do not place
-  them again; integration follows that section from its start.
-- **Owner rejections to carry:** ADR-035 item 7 stays a dated amendment, the brief's work-unit definition stays, and
-  G7's remainder is not taken. Reject a review finding that asks for any of them again unless it brings new evidence.
 
 ---
