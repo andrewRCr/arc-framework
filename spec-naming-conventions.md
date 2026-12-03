@@ -915,8 +915,9 @@ with behavior unchanged is part of the success signal. The layout version gets i
   under the new build, in the command's report and in `arc status`, not its recorded mark, and is left byte for byte;
   a removal check run from another checkout, against one whose index still holds that mark, gives the same condition
   and remedy and leaves that index unchanged;
-- the Markdown selection, run through `selectProjectedMarkdown` over a projection holding a pending old personal inbox
-  file at its old path, excludes both `USER-INBOX.md` and `INBOX.USER.md` from `lint:md:selection`;
+- `lint:md:selection`, over a projection holding a pending old personal inbox file at its old path, selects neither
+  `USER-INBOX.md` nor `INBOX.USER.md`: `selectProjectedMarkdown` still offers the old file, and the check's declared
+  inputs exclude both names (`runProjectedCheck` in `handlers/check/run.ts`);
 - fan-out skips an ordinary sibling checkout whose recorded `layoutVersion` differs, while the writer's own checkout
   and a spawned checkout keep their current handling.
 
