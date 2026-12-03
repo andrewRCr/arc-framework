@@ -4077,6 +4077,20 @@
 
 - _Captured during:_ the `planning-inbound-checks` Errand's second complete review (deferred findings).
 
+### `[ ]` **Refuse UUID-shaped work-unit slugs, which every list selector reads as a UID**
+- _Created:_ `2026-12-03`
+- _Id:_ `f4fef1a8`
+
+- _Observation:_ `src/lib/inbox/lists.ts` (`findPrimary`) resolves a list selector as a generation UID first, but the
+  stub slug schema accepts a lowercase UUID-shaped slug, so `arc inbox <slug>` for such a unit returns a refusal or
+  another generation's inbound list. The workflows name the slug for every work unit except the reserved `personal`
+  and `project`.
+
+- _Approach:_ Refuse UUID-shaped slugs where slugs are minted and validated, so slug and UID selectors cannot
+  collide; add the refusal case beside the existing slug-schema tests.
+
+- _Captured during:_ the `planning-inbound-checks` Errand's second complete review (deferred finding).
+
 ## Work Unit
 
 ### `[ ]` **Re-derive stub launch from ordinary lifecycle status**
