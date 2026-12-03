@@ -27,9 +27,10 @@ notes.
           Phase 6's deletions stay held.
 
     - `[ ]` **1.1.b Re-run the census and amend this list**
-        - Re-run at `166f589fb4`: every outside importer sits in a baseline class, and the diff since the baseline adds
-          no member, caller, or reference beyond `saveCommand`'s cases, which Task 6.2.a already names. No task's files
-          change. Recorded in `notes-cutover-notes-removal.md` § Census at task generation.
+        - Re-run at `166f589fb4`: every direct source importer sits in a baseline class, and every task's terms over the
+          diff since the baseline find no member, caller, or reference beyond `saveCommand`'s cases, which Task 6.2.a
+          already names. No task's files change. Recorded in `notes-cutover-notes-removal.md` § Census at task
+          generation.
 
     - `[ ]` **1.1.c Confirm every clone holds its machine ID under the common Git directory (D4)**
         - The owner's only clone holds its ID under the common Git directory, and no checkout holds a legacy ID, so no
