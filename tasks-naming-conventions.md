@@ -133,94 +133,41 @@ and those renamed-path terms, and the tests that pin its literals pass.
 - _Goal:_ Phase 1's exit criterion holds at this head: the check's source-literal run, the full suite, and a read of
   `arc --help` together with one help page per command group.
 
-## **Phase 2:** The inboxes' laid names and the layout version
+## **Phase 2:** The inboxes' laid names and the index format
 
-_Purpose:_ Segment 2 opens on the one change with behavior at stake. The inboxes are laid under their new names, and
-every checkout re-lays itself through its ordinary projection, with a recovery for an edit held at an old path.
+_Purpose:_ Segment 2 opens on the one change with behavior at stake. The inboxes are laid under their new names, and the
+index format changes with them, so each checkout regenerates its laid files on its first command, losing no unsaved
+edit.
 
 _Mode:_ `replication` through Phase 3 — closes when every renamed path and name, laid or shipped, is exhausted with
 its references and batch-verified.
 
 ### `[ ]` **2.1 Segment 2's sites enumerated at its head — § 9, § 10**
 
-- _Goal:_ Every path and name site segment 2 changes is assigned to exactly one of tasks 2.3, 2.4 and 3.1–3.5, from the
+- _Goal:_ Every path and name site segment 2 changes is assigned to exactly one of tasks 2.2, 2.3 and 3.1–3.5, from the
   check's path-and-name run at this head, with counts per task in notes § Enumerations.
 
 - _Note:_ State-only: closes with `arc task close 2.1 --state-only`.
 
-### `[ ]` **2.2 An edit held at a retired laid path is refused with its recovery — § 6**
+### `[ ]` **2.2 The inboxes laid as `INBOX.USER.md` and `INBOX.PROJECT.md` under a new index format — § 3, § 6**
 
-- _Goal:_ An edit in a file at a path the layout no longer lays for its record is refused before base selection,
-  parsing or conflict drawing. The refusal has its own condition, and its remedy names the record's current file and
-  the recovery's steps with their condition. The file is left byte for byte, and every other address mismatch keeps
-  today's refusal and binding remedy.
+- _Goal:_ After updating, each checkout's first projecting command rebuilds it from no index. The rebuild lays an
+  existing personal inbox record as `INBOX.USER.md` and an existing project inbox record as `INBOX.PROJECT.md`, and holds
+  each old inbox file, edited or not, as withheld, never removing it. An absent project inbox stays absent, and the
+  withheld file's remedy says to reapply a record's edit in that record's file.
 
-- _Approach:_ The inbox names change only in 2.3, so tests make a retired path by binding a record in the index to a
-  path the current layout lays nothing at. The mechanism holds no list of old names.
+- _Rationale:_ The format and the laid names change in one commit. With the names alone, a checkout would keep its old
+  index, and an edit to an old inbox file would no longer be recognized as the inbox; the raised format makes the first
+  command rebuild under the new names instead (`decodeHeader` in `lib/store/projection/index-file.ts`).
 
-    - A path is retired when both of § 6's conditions hold. No lookup `matchesIndexedProjectionAddress`
-      (`admission-address.ts`) makes recognizes any record at the path: the direct lookup, the work-item artifact
-      lookup, the lookup hinted by the bound record's work item, and each candidate container
-      (`projectionCandidateContainers`). And the current layout lays the record the index binds there at another path in
-      this checkout. The first reads the layout alone. Only once it holds does the check read the inventory
-      (`readProjectionInventory`) and take the record's path from `desiredProjectionPaths` (`desired-paths.ts`), less
-      the names `laidProjectionPaths` (`discovery-exclusions.ts`) excludes. A bound record laid nowhere in this
-      checkout, such as a personal document outside `scratch/`, a work item outside the selected view or one whose
-      placement is uncertain, leaves the path unretired. `desiredProjectionPaths` reports claim-clash and view
-      diagnostics as it runs, so the check reports none of them a second time.
-    - The check needs the projection root that builds write-back's context (`bindProjectionRoot` in `engine-binding.ts`;
-      `bindReadOnlyProjectionRoot` in `engine-read-only.ts`). Write-back preparation (`prepareWriteBack`) captures the
-      local address (`captureProjectionLocal`) and checks it first. Submission reuses that capture and keeps its second
-      capture before admission (`prepareStable`). Store admission (`checkProjectionAdmission`) holds no root and runs
-      only after preparation, so it keeps today's refusal.
-    - A withheld entry whose path is retired records the retired-path mark in place of an older build's at command
-      start, as it records an alias refusal (`checkFileAtPath` in `engine-files.ts`), so the command's report,
-      `arc status`, `arc edit` and a removal refusal all give it. A removal check on another checkout reads that
-      checkout's index without writing it (`checkProjectionRemoval` in `removal-check.ts`), so
-      `checkRemovalFileAtPath` (`removal-files.ts`) works out the same mark for a withheld entry at a retired path.
-    - The rebuild's remedy for a withheld file outside the archive (`withheldProjectionMark` in
-      `materialization-file.ts`) takes § 6's new text.
-    - Build `test-first` (one behavior at a time):
-        - an edit at a retired path gets the retired-path refusal, naming the record's current file and the condition
-          that the current path hold a regular file of its own, and the file is left byte for byte
-        - an edit there that the record parser would reject, and one that conflicts with a changed record, get the same
-          refusal, with no conflict block written
-        - following the recovery, with recorded and unrecorded aside copies of the old path, lets the next command
-          complete the removal
-        - a live path bound to the wrong record keeps the existing refusal and binding remedy, both for a directly
-          recognized path (`WORKING-MEMORY.md`) and for one recognized only under a container (a backlog work item's
-          `inbound-<slug>.md`)
-        - a file bound to a record the current layout lays nowhere in this checkout, including one whose placement the
-          projection cannot establish (a work item while two live work items claim the checkout's slug) and one whose
-          computed path projection excludes, keeps the existing refusal and binding remedy
-        - a record file an older build withheld at a retired path reports the retired-path condition and remedy in the
-          command's report and in `arc status`, not its recorded mark, and is left byte for byte
-        - a removal check run from another checkout, against one whose index still holds the older build's mark for
-          that entry, refuses with the retired-path condition and remedy and leaves that index unchanged
-        - a rebuild from no index withholds an edited old file and never removes it, and its remedy says to reapply a
-          record's edit in that record's file once it is projected
-
-### `[ ]` **2.3 The inboxes laid as `INBOX.USER.md` and `INBOX.PROJECT.md` under layout version 1 — § 3, § 6**
-
-- _Goal:_ After updating, in a checkout with a usable index, nothing else at the new paths and no projection guard
-  deferring the arrival, the first projecting command lays an existing personal inbox record as `INBOX.USER.md` and an
-  existing project inbox record as `INBOX.PROJECT.md`, and retires each old file that is a regular file, unless it is
-  held. Anything already at a new path keeps the projection's existing handling. An absent project inbox stays absent,
-  and an old file with unsaved edits, or a record file an older build withheld, is held with 2.2's recovery. No
-  checkout is rebuilt from no index on the layout's account.
-
-- _Rationale:_ The layout version and the laid names change in one commit. If `ARC_LAYOUT_VERSION` landed first, this
-  checkout would record version 1 under the old names and never re-lay (`needsProjectionReprojection` in
-  `lib/store/projection/settings.ts`).
-
-- _Note:_ Save and settle the personal inbox before building this change (notes § Execution rules 8). The rename family
+- _Note:_ Save and settle this checkout before building this change (notes § Execution rules 8). The rename family
   checklist applies to the inboxes' laid names for what a check resolves: source literals and path-building calls, the
   seed template's move, configuration, and the tests that pin them. The inboxes' visible text, headings, references and
-  fixtures are 2.4's, which closes the family's leftover check (notes § Execution rules 3).
+  fixtures are 2.3's, which closes the family's leftover check (notes § Execution rules 3).
 
-    - `lib/layout/projection.ts` exports `ARC_LAYOUT_VERSION = 1`. `projectionSettings` always emits it as
-      `layoutVersion`, and `ProjectedUnderSchema` (`lib/store/projection/index-schema.ts`) declares it optional.
-      `PROJECTION_INDEX_FORMAT` is unchanged.
+    - `PROJECTION_INDEX_FORMAT` in `lib/store/projection/index-schema.ts` goes from 3 to 4, and tests that pin the
+      format value follow it. The rebuild's remedy for a withheld file outside the archive (`withheldProjectionMark` in
+      `materialization-file.ts`) takes § 6's new text.
     - The laid names change in `projectInbox` (`lib/layout/projection.ts`), `identifyArcFileAddress` and `userFiles`
       (`lib/layout/file-identification.ts`), seeding (`lib/setup.ts`), `lib/view-artifact.ts` and the display path in
       `handlers/status.ts`. The stored ref paths in `lib/store/registry.ts`, the in-repo store and `shapeForFile` stay.
@@ -244,34 +191,32 @@ its references and batch-verified.
     - Inbox literals are renamed in place. `SURFACE_NAME`'s per-file suppression counts hold only while no new laid
       name appears outside the resolver, and `--suppress-rule` is never re-run to clear the gate.
     - Build `test-first` (one behavior at a time):
-        - an index without `layoutVersion` reprojects, and one with the current version does not
-        - for each inbox, reprojection lays an existing record at its new path and retires the old regular file, and an
-          absent project inbox stays absent
-        - the layout is acknowledged once its arrivals are installed while an old inbox file with unsaved edits is held
-          with its entry pending, and through a command that file gets 2.2's refusal and recovery
-        - `lint:md:selection`, over a projection holding a pending old personal inbox file, selects neither name:
-          `selectProjectedMarkdown` still offers the old file, and `runProjectedCheck` (`handlers/check/run.ts`)
-          filters it out by the check's declared inputs
-        - fan-out skips an ordinary sibling checkout whose recorded `layoutVersion` differs, while the writer's own
-          checkout and a spawned checkout keep their handling (`eligibleTarget` in `fan-out.ts`)
+        - an index of the previous format is rebuilt from no index on the first projecting command, and one of the
+          current format is not
+        - for each inbox, that rebuild lays an existing record at its new path and holds the old file, edited or not,
+          as ownerless and withheld, never removing it, and an absent project inbox stays absent
+        - `arc status` lists the withheld old file with its remedy, which says to reapply a record's edit in that
+          record's file once it is projected
+        - fan-out does not refresh a sibling checkout whose index is of the other format, and a removal check against
+          that checkout refuses as unobservable with the remedy that rebuilds it there
 
-### `[ ]` **2.4 Text, headings and fixtures that name an inbox follow the rename — § 3, § 7**
+### `[ ]` **2.3 Text, headings and fixtures that name an inbox follow the rename — § 3, § 7**
 
 - _Goal:_ Every visible line, heading, pointer and fixture that names an inbox by file name or H1 reads `INBOX.USER`,
   `INBOX.PROJECT` or `# Project Inbox`, apart from the stored names § Non-Goals keeps. The check's path-and-name run
   then finds no old inbox name outside the allow-list, which closes the inbox family.
 
-    - `[ ]` **2.4.a Visible text**
+    - `[ ]` **2.3.a Visible text**
         - The error and help text in `lib/user-sync/inbox-writer.ts`, `commands/user/inbox-mutation.ts`,
           `handlers/user.ts`, `handlers/errand.ts` and `cli.ts`, as far as each survives the removals, renamed in place
-          as 2.3 describes.
+          as 2.2 describes.
 
-    - `[ ]` **2.4.b The strategy heading and its pointers**
+    - `[ ]` **2.3.b The strategy heading and its pointers**
         - `strategy-session-operations.md` § USER-INBOX becomes § INBOX.USER in both copies, with every § reference to
           it, the seed template's opening-note pointer, and the `arc-inbox` skill's pointer. The seed's H1 stays
           `# User Inbox`.
 
-    - `[ ]` **2.4.c Shipped and internal-dev references, and the fixtures**
+    - `[ ]` **2.3.c Shipped and internal-dev references, and the fixtures**
         - The tree in `user/README.md`, and every other reference to either inbox file meant to resolve today, in both
           copies and the tracked internal-dev files.
         - `# Atomic Inbox` becomes `# Project Inbox` in the store tests' fixtures. A test that asserts an old name is no
@@ -284,8 +229,9 @@ source literal, recipe and manifest entry, method identity, reference and pinnin
 family checklist).
 
 _Exit criterion:_ The leftover-term check finds no path or name term outside its allow-list in source literals,
-path-building calls, shipped files, configuration, tests or tracked internal-dev records. This checkout, rebuilt, lays
-its personal inbox as `INBOX.USER.md` with no `USER-INBOX.md` left, and the suite passes.
+path-building calls, shipped files, configuration, tests or tracked internal-dev records. This checkout, on the new
+build, lays its personal inbox as `INBOX.USER.md`, its withheld `USER-INBOX.md` checked and deleted, and the suite
+passes.
 
 ### `[ ]` **3.1 `reference/briefs/` becomes `reference/agent-briefs/` — § 2.3, § 2.4, § 4**
 
@@ -357,9 +303,10 @@ its personal inbox as `INBOX.USER.md` with no `USER-INBOX.md` left, and the suit
 ### `[ ]` **3.6 The file and folder segment closed** — validate exit criterion at segment scope
 
 - _Goal:_ Phase 3's exit criterion holds at this head. The evidence is the check's path-and-name runs, this checkout's
-  laid inbox, the full suite and `framework-sync.test.ts`, with a path inventory: `git ls-files` compared with § 2.3's
-  table shows, in each copy that carries a file, its old path absent and its new path present, the five files outside
-  the recipe included.
+  laid inbox, the full suite, `arc check segment`, `framework-sync.test.ts`, § Execution rules 7's copy comparison for
+  each changed Configurable file and the four outside the recipe, and a path inventory: `git ls-files` compared with
+  § 2.3's table shows, in each copy that carries a file, its old path absent and its new path present, the five files
+  outside the recipe included.
 
 ## **Phase 4:** Shipped prose vocabulary
 
@@ -372,9 +319,10 @@ the decided terms, batch-verified.
 _Design decisions:_ Each prose batch (4.2–4.5) applies notes § Execution rules 1–7. A batch that renames a heading
 changes every link fragment and § pointer into it in the same commit, in both copies, whichever batch owns the prose
 around them, and 4.1 assigns those sites to it (rule 3). A batch is done when the check's shipped-file run over the
-sites 4.1 assigns it finds no vocabulary term outside the allow-list, the search rule 7 names finds no old text or
-fragment of a heading it renames, and `arc check run test:integration:content --range` passes, since content tests
-read shipped prose. A site in its files that 4.1 assigns to a later batch's heading rename stays for that batch.
+sites 4.1 assigns it finds no vocabulary term outside the allow-list, the search rule 7 names finds no definition,
+§ pointer or fragment of a heading it renames, the copy comparison rule 7 names passes for each Configurable file it
+changed, and `arc check run test:integration:content --range` passes, since content tests read shipped prose. A site in
+its files that 4.1 assigns to a later batch's heading rename stays for that batch.
 
 ### `[ ]` **4.1 Segment 3's sites enumerated at its head, and the generic uses of the new terms reworded — § 1, § 9**
 
@@ -396,12 +344,16 @@ read shipped prose. A site in its files that 4.1 assigns to a later batch's head
 
 ### `[ ]` **4.2 Prose: definitions, rules, briefs, templates and skills — § 1**
 
-- _Goal:_ `AGENT-BRIEF.ARC` § Vocabulary defines "Design unit", "Work item" and the errand as § 1 words them. The rules,
-  READMEs, templates, skills, hooks and the comments in shipped scripts and configuration read in the decided terms.
+- _Goal:_ `AGENT-BRIEF.ARC` § Vocabulary defines "Design unit", "Work item" and the errand as § 1 words them. The
+  shipped briefs, rules, READMEs, templates, skills, hooks and the comments in shipped scripts and configuration read in
+  the decided terms.
 
-    - `[ ]` **4.2.a The definitions**
+    - `[ ]` **4.2.a The briefs, starting with the definitions**
         - The "Work unit (WU)" entry becomes "Design unit", a "Work item" entry names the family, and the errand entry
           reads "An errand is a standalone task: one self-evident concern that needs no written design".
+        - Then the rest of `AGENT-BRIEF.ARC`, `AGENT-BRIEF.CONTRIBUTOR`, the `AGENT-BRIEF.PROJECT` template and the
+          briefs' `README.md`, in both copies, with this repository's filled-in `AGENT-BRIEF.PROJECT` under the
+          internal-dev rule (1.1.a).
 
     - `[ ]` **4.2.b Rules, READMEs, templates, skills, hooks, shipped scripts and configuration comments**
         - `QUICK-REFERENCE.template.md` and `arc-config.yml` are Configurable, so they take targeted edits.
@@ -488,11 +440,16 @@ and its coverage search comes back empty. The convention and the three ADR chang
     - `[ ]` **5.4.b The landing notice**
         - It carries the inventory, the inboxes' new file names, and the request that each other identity update its
           own inbox pointer and check its personal records with the same patterns.
+        - For records held only in a clone that has not synced since step 1: their owner checks them with the same
+          patterns (§ 10).
+        - For live sessions: update each checkout between sessions, and start a session fresh rather than recovering
+          when its seed predates the update (§ 8).
         - For record owners: update a current reference when next working the record, and an executable task-list
           pointer before that unit's verification; leave frozen or bound text as written, and correct a still-followed
           one forward through `amend-design` (§ 8).
-        - For every checkout: save and settle before updating and before running an older build, including an aside
-          copy a command's report names (§ 6).
+        - For every checkout: save and settle before updating and before running an older build. The first command on
+          the new build rebuilds the checkout once; then check each old inbox file `arc status` lists as withheld, copy
+          any edit into the inbox's new file, save, and delete the old file (§ 6).
         - For other installations: § 8's hand update, in the notice or as a pointer to it.
 
     - `[ ]` **5.4.c The read-only rehearsal**
@@ -505,9 +462,9 @@ and its coverage search comes back empty. The convention and the three ADR chang
 
 ### `[ ]` **5.5 The prose segment and the whole check closed** — validate exit criterion at segment scope
 
-- _Goal:_ Phase 5's exit criterion holds at this head. The check runs over every surface class with the coverage
-  search, every allow-list entry names its sense, and the list is reviewed with the change. This run rehearses the one
-  the verification record holds.
+- _Goal:_ Phase 5's exit criterion holds at this head, with `arc check segment`. The check runs over every surface class
+  with the coverage search, every allow-list entry names its sense, and the list is reviewed with the change. This run
+  rehearses the one the verification record holds.
 
 ## **Phase 6:** Verification
 
@@ -525,14 +482,11 @@ and its coverage search comes back empty. The convention and the three ADR chang
   a mirrored file, and in the package for a package-only one. `init-recipe.json` and the install manifest name only the
   new paths, and `framework-sync.test.ts` passes.
 
-- `[ ]` After updating, in a checkout with a usable index, nothing else at the new paths and no projection guard
-  deferring the arrival, the first projecting command lays an existing personal inbox as `INBOX.USER.md` and an existing
-  project inbox as `INBOX.PROJECT.md`, and retires each old regular file, unless it is held. An absent project inbox
-  stays absent. An old file with unsaved edits, or a record file an older build withheld, is held, never overwritten or
-  removed, its refusal names the recovery, and once the recovery is followed a later command retires it. The layout
-  tests pass, and this checkout's own laid personal inbox is `INBOX.USER.md`, with no `USER-INBOX.md` beside it.
-
-- `[ ]` An index whose `layoutVersion` differs from the build's is never rebuilt from no index on that account.
+- `[ ]` After updating, a checkout's first projecting command rebuilds it from no index and lays an existing personal
+  inbox as `INBOX.USER.md` and an existing project inbox as `INBOX.PROJECT.md`; an absent project inbox stays absent. No
+  unsaved edit in an old inbox file is lost: the file is never removed while it holds one, and the rebuild holds it,
+  withheld, with a remedy telling its owner to reapply the edit in the record's file. The regeneration tests pass, and
+  this checkout's own laid personal inbox is `INBOX.USER.md`.
 
 - `[ ]` `strategy-file-classification.md` states the `{TYPE}.{QUALIFIER}` rule with its no-qualifier cases and explorer
   sort, and the new ADR, the ADR-021 amendment, and the ADR-022 correction and amendment are present.
