@@ -85,9 +85,12 @@ describe("routing workflow contract", () => {
     for (const path of ["system/workflows/arc/create-spec.md", "system/workflows/arc/draft-design.md",
       "system/methods/assess-draft-readiness.md", "system/workflows/arc/work-unit-lifecycle/activate-work-unit.md",
       "system/workflows/arc/work-unit-lifecycle/verify-work-unit.md"]) {
-      const reads = (await shipped(path)).split(/\n\n/u).filter(block => /`arc inbox (?:\{name\}|<slug>)/u.test(block));
+      const reads = (await shipped(path)).split(/\n\n/u).filter(block => /`arc inbox (?:\{name\}|<slug>|<list>)/u.test(block));
       expect(reads.length, path).toBeGreaterThan(0);
-      for (const read of reads) expect(read, path).toMatch(/\bUID\b[^.]*`personal`\s+or\s+`project`/u);
+      for (const read of reads) {
+        expect(read, path).toMatch(/\bUID\b[^.]*`personal`\s+or\s+`project`/u);
+        expect(read, `${path}: the capture filter keeps the slug`).not.toMatch(/\bUID\s+in\s+place\s+of\s+`\{name\}`/u);
+      }
     }
   });
 

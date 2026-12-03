@@ -52,10 +52,11 @@ already advanced `Current Workflow` here.
 
 Run this before the depth read and again at Finalize, so an entry routed into the work unit after spec work began is
 settled before the plan builds on the spec. List the captures that still name this work unit with
-`arc inbox personal --target {name} --json`, held or not, and its inbound list with `arc inbox {name} --json`, using the
-work unit's UID in place of `{name}` when its slug is `personal` or `project`; a `refused` listing stops here until its
-remedy is applied. If the inbound list's pending count is nonzero or the personal listing is `named`, run
-[route-discovered-work][route-discovered-work] at this owner's-pass entry-check fire-point:
+`arc inbox personal --target {name} --json`, held or not, and its inbound list with `arc inbox <list> --json`, where
+`<list>` is `{name}`, or the work unit's UID when `{name}` is `personal` or `project`; `--target` always takes `{name}`.
+A `refused` listing stops here until its remedy is applied. If the inbound list's pending count is nonzero or the
+personal listing is `named`, run [route-discovered-work][route-discovered-work] at this owner's-pass entry-check
+fire-point:
 
 ```yaml
 route-discovered-work:

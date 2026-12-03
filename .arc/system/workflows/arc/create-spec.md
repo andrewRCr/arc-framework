@@ -80,10 +80,10 @@ its write defers to Finalize.
 ### Inbound entry check
 
 Run `arc inbox personal --target {name} --json` for the captures that still name this work unit, held or not, and
-`arc inbox {name} --json` for its inbound list, using the work unit's UID in place of `{name}` when its slug is
-`personal` or `project`; a `refused` listing stops here until its remedy is applied. If the inbound list's pending count
-is nonzero or the personal listing is `named`, run [route-discovered-work][route-discovered-work] at this owner's-pass
-entry-check fire-point:
+`arc inbox <list> --json` for its inbound list, where `<list>` is `{name}`, or the work unit's UID when `{name}` is
+`personal` or `project`; `--target` always takes `{name}`. A `refused` listing stops here until its remedy is applied.
+If the inbound list's pending count is nonzero or the personal listing is `named`, run
+[route-discovered-work][route-discovered-work] at this owner's-pass entry-check fire-point:
 
 ```yaml
 route-discovered-work:

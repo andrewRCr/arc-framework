@@ -25,12 +25,13 @@ task. Candidate attestation hands off to [prepare-work-unit][prepare-work-unit] 
 ## Step 1 — Clean, Self-Review, and Run the Merge Quality Gate
 
 Run `arc inbox personal --target {name} --json` for every capture that still names this work unit, including held
-captures, and `arc inbox {name} --json` for its inbound list, using the work unit's UID in place of `{name}` when its
-slug is `personal` or `project`. A successful personal listing must report `clear`. A successful inbound listing must
-report `listed` and `pending.count` is zero. On a failed or refused listing, surface the diagnostic and apply its
-reported remedy. If the remedy completes the listing, use its result to establish whether entries remain. Otherwise
-rerun the listing after repair. Require both checks to confirm no entries remain before cleanup. Route named captures
-and pending inbound entries through the Owner's pass below, then recheck both lists.
+captures, and `arc inbox <list> --json` for its inbound list, where `<list>` is `{name}`, or the work unit's UID when
+`{name}` is `personal` or `project`; `--target` always takes `{name}`. A successful personal listing must report
+`clear`. A successful inbound listing must report `listed` and `pending.count` is zero. On a failed or refused listing,
+surface the diagnostic and apply its reported remedy. If the remedy completes the listing, use its result to establish
+whether entries remain. Otherwise rerun the listing after repair. Require both checks to confirm no entries remain
+before cleanup. Route named captures and pending inbound entries through the Owner's pass below, then recheck both
+lists.
 
 **Method fire-point** · [`route-discovered-work`][route-discovered-work]:
 
