@@ -68,20 +68,20 @@ passes batch verification.
 _Design decisions:_ `notes-cutover-tracked-state-removal.md` § Removal rules, § Removal order, § Removal mechanics, and
 § Removal decisions govern every phase of this segment.
 
-### `[ ]` **2.1 The window's tooling — § 2.8**
+### `[x]` **2.1 The window's tooling — § 2.8**
 
 - _Goal:_ Nothing of the window's tooling remains in source, tests, scripts, or lint configuration except what stays for
   other changes, the sealing guard's reach to `arc user load` and the provenance field on the in-repo composition's
   result, and the build, both type checks, and the test tiers pass without it.
 
-    - `[ ]` **2.1.a Delete the tooling and its tests**
+    - `[x]` **2.1.a Delete the tooling and its tests**
         - `src/scripts/cutover-window/`, its test helpers and tests (180 files, about 13,800 lines), the root
           `cutover-window` script, the `createRefStore` allowlist entries, the two `store-suites.json` rows, and the
           import-order suite's reach into window modules are gone. `listInboxEntryTitles` and `requireLiveInboxTitle`
           (`lib/user-sync/inbox-writer.ts`), which only the tooling reached, went with their cases, and
           `GIT_OBJECT_ID_PATTERN` and `DecodedWorktreeMarkerOwnership` became private to their modules.
 
-    - `[ ]` **2.1.b Remove its lint exemptions and references**
+    - `[x]` **2.1.b Remove its lint exemptions and references**
         - The four `subtree("scripts/cutover-window")` ignores and their pinning cases are gone, and no reference to
           the tooling remains. `trackedStateRefusal` opens by saying whether the repository holds a store and prints
           four steps for the base and any live branch: a `pin_tips` shell block that looks each branch up by its exact
