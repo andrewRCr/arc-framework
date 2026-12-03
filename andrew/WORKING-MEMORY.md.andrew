@@ -154,4 +154,15 @@ tombstones and the working-memory ones, which the store does not carry; `kept-wo
 pre-flip workspace folders. The old notes are at the local ref `refs/retired-notes/arc/user/andrew`. Sixteen captures
 that were held for five live units moved from the inbox to those units' inbound records at the import.
 
+**When a review lane's last allowed pass finishes, put the ceiling choice in the same ask as that pass's dispositions:**
+_Remove when: `review-orchestration-right-sizing` lands a lane that ends without a second Owner decision, or the Owner
+withdraws it._
+_Id:_ `6f4872a6`
+
+When a pass is the last its lane's ceiling allows (pass N of N), the findings round's ask also carries the ceiling
+choice, with the session's recommendation: another complete pass, or an accepted stop (composed per `438cc21a` until
+`review-source-authority` lands). The Owner then answers both at once. That answer is the specific approval the gate's
+`obtain-ceiling-override` asks for, given early; the gate still records it in its own form. (Owner, 2026-12-03, 1:40 pm
+CT, after #1433 needed a second decision at the ceiling once its last pass's minor fixes had landed.)
+
 ---
