@@ -107,3 +107,26 @@
 - _Fold-in:_ define the minimum capability contract per supported harness and add bounded setup-time probes or
   actionable diagnostics where capability cannot be established statically.
 
+### `[ ]` **Own ARC's harness hook registration, so a moved hook script cannot silently break sessions**
+- _Shapes:_ `§ Scope (routed captures), beside its entry on CLI-managed installers for recovery hooks`
+- _Created:_ `2026-12-03`
+- _Id:_ `1e2c3219`
+- _Routed from:_ personal (andrew) § Work Unit
+
+- _Observation:_ ARC's compaction-recovery hooks register by path into `.arc/system/.internal/harness-hooks/`.
+  Initial setup (`01_verify-and-configure.md`) merges a recipe into the project's `.claude/settings.json` or
+  `.codex/hooks.json`, and the merged entries name those internal scripts directly; this repository's sessions instead
+  load them from the
+  Owner's user-level config (dotfiles-ai) by the same internal paths. Either way, a copy outside ARC depends on an
+  internal path: if ARC moves or renames a hook script, every session that registered it loses compaction recovery
+  without an error, and nothing re-syncs the merged copy on upgrade. Under the Owner's principle (2026-11-19: local
+  work composes with ARC through its public surfaces, never couples to its internals), ARC should own the
+  registration.
+
+- _Approach:_ give registration a stable, ARC-owned surface: an `arc` command that installs or refreshes the hook
+  entries (and reports drift), or a committed project settings file ARC maintains, so an upgrade carries path changes
+  with it. Then the Owner's dotfiles-ai entry moves onto that surface. A candidate home is `adopter-install-authority`
+  (what an install writes); otherwise a stub of its own after the deadline.
+
+- _Captured during:_ `project-manager.ARC`, from `project-manager.AO`'s coupling review under decision 3, 2026-11-19.
+
