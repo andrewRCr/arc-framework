@@ -121,3 +121,14 @@
 
 - _Captured during:_ `project-manager.ARC`, at the Owner's request, 2026-11-12.
 
+### `[ ]` **Relate the grant to `rule-overrides`' approved overrides**
+- _Shapes:_ `§ The grant`
+- _Created:_ `2026-12-03`
+- _Id:_ `852bd4fb`
+
+- _Observation:_ the 2026-12-02 drain minted `rule-overrides` (provisional, P2): let the person approve an explicit
+  override of an ARC default above stated floors, and keep a hard invariant only where an override is not
+  operationally feasible. This unit's grant is the nearest existing mechanism.
+
+- _Approach:_ settle with `rule-overrides` whether an approved override is a kind of grant or a mechanism of its own.
+
