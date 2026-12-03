@@ -298,7 +298,8 @@ _ADR disposition:_ `none`; temporary.
   passage of that unit's draft that still assigns the change elsewhere is corrected; if that unit has moved past its
   draft, the transfer comes to the Owner.
 - **Locus and handover** use the cutover's words. A work unit's locus ends at exact teardown or at `arc locus release`.
-  `strategy-team-coordination.md` § Person-to-Person Task Handoff is left as the cutover lands it ‡.
+  `strategy-team-coordination.md` § Person-to-Person Task Handoff is left as the cutover lands it ‡, except that it
+  requires and fetches a shared work branch only when the work unit has one (A23).
 - **Post-landing hand-back** in `strategy-integration.md` drops its first step, the retirement of the personal session
   workspace, and keeps delivery closeout and then teardown.
 - **Headings the cutover's text points at** survive ‡: `strategy-session-operations.md` § Session State Portability,
@@ -493,3 +494,5 @@ None. What the landed head changes is settled by § 9, and a marked sentence tha
   its inbox until close. _Supersedes:_ none. _Trigger:_ 6.1 terminal. _Work:_ none. _Revalidated:_ 6.1.
 - **A22** — 2026-12-02 — task: a record file altered outside ARC in a way no command reports stays a residual of the
   landing search. _Supersedes:_ none. _Trigger:_ 6.1 terminal. _Work:_ none. _Revalidated:_ 6.1.
+- **A23** — 2026-12-02 — design: the handoff section requires and fetches a shared work branch only when one exists.
+  _Supersedes:_ § 6, the handover bullet. _Trigger:_ F2 review. _Work:_ review-fix. _Revalidated:_ review-fix.
