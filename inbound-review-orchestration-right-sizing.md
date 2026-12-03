@@ -1471,3 +1471,36 @@
 
 - _Captured during:_ `cutover-flip`'s pre-publication review (2026-11-27).
 
+### `[ ]` **Move agent review before publication, keep the PR for humans, and add an opt-in owner-review class**
+- _Created:_ `2026-12-03`
+- _Id:_ `160d770a`
+
+- _Observation:_ on 2026-12-03 CodeRabbit's new review-body layout stopped PR #1433's hosted pass
+  (`provider-supplemental-marker-unattributed`), and the Owner dropped CodeRabbit from this repository's review sources.
+  The Owner then proposed a general posture: hosted review is for humans, and agent review happens entirely before
+  publication. Without a hosted pass after publication, the frontline lane loses its meaning: it becomes one more review
+  pass, at most a slot for a different model. The Owner also wants an opt-in risk class that requires human sign-off,
+  meaning "I read this diff and have feedback, or none", distinct from approving the merge; in a solo repository the
+  Owner signs it as owner review.
+- _Evidence:_ research on December 2026 norms (three passes, not independently verified) found no norm either way on
+  placement: vendors offer both local and PR review, and increasingly hand hosted findings to coding agents. The
+  consistent pattern is to configure review activity apart from merge authorization, which the forge enforces. No
+  standard risk taxonomy for AI-authored changes has emerged; OWASP and OpenSSF guidance asks an accountable human to
+  approve security-relevant changes. GitHub never lets a PR's author approve it, so a solo owner's sign-off has to live
+  outside GitHub's approvals: a record bound to the exact revision, lapsing when the head moves, named owner review
+  rather than independent review (SLSA Source Level 4 needs two trusted people). A signed commit or a DCO sign-off is
+  not a review attestation, and in-toto has no vetted review predicate yet.
+- _Approach:_ make review placement configurable. This repository's default becomes pre-publication agent review, with
+  hosted sources kept optional for adopters whose humans use them. Fold frontline into one pre-publication lane and
+  express reviewer diversity as a pass rule (for example, a sensitive class needs complete passes from two model
+  families). Add an owner-review obligation to the routing reasons, core and `project:` classes alike, met by a
+  revision-bound record of the Owner's read and its feedback, separate from the merge approval; on a team ARC records
+  the confirmation and the forge enforces who may give it. Measure what dropping hosted review costs and saves against
+  the integration timings before setting the default.
+- _Boundary:_ related, not absorbed: `c15b2509` in `autonomy-levels` (a team's human-review policy before the merge
+  prompt), `bda801cf` (an Owner waiver of a recommended pass), `565d2303` (review cost from transcripts), ADR-034 (ARC
+  governs agentic review only), and the ARC flexibility pair `6632024a` and `483bd6b4`, offered with this unit at the
+  next design-slot choice.
+- _Captured during:_ project-manager.ARC, 2026-12-03, from the Owner's 8:49 to 9:05 am CT remarks on PR #1433's
+  CodeRabbit stop.
+
