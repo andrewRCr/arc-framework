@@ -72,9 +72,9 @@ deferred to an Errand capture, with the layered-design export gap it exposed cap
 by Owner acceptance at `859d051308`, where the focused push gate passed for convergence.
 
 Before the merge approval, the landing re-read of the changed documents at `0e3fdd2988` found five false passages, two
-of them major: the spec invariant let a tracker entry stand in for the spec, and the notes configuration comments applied
-to the ref store. All five were fixed in `05e8be1309`. A movement check of that fix found four more, one of them major
-and introduced by the fix itself, in the project inbox's removal path; all four were fixed in `218a287354`, and the
-Candidate's applicability was recorded as a targeted check on that report.
+of them major: the spec invariant let a tracker entry stand in for the spec, and the notes configuration comments
+applied to the ref store. All five were fixed in `05e8be1309`. A movement check of that fix found four more, one of them
+major and introduced by the fix itself, in the project inbox's removal path; all four were fixed in `218a287354`, and
+the Candidate's applicability was recorded as a targeted check on that report.
 
 ---
