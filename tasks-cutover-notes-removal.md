@@ -78,69 +78,24 @@ tracked-state removal, and batch-verified.
   `recommendedCombinedPrompt`, its `user` slot is the store's value or `null` on both arms, and the handoff probes'
   `user` slot is `null` on both arms, with the envelope still registered `strict-current` at version 1.
 
-- _Note:_ The envelope narrows in place (`STRICT_CURRENT_V1`, `lib/session-envelope/registry.ts`), so the
-  wire-compatibility goldens (`e2e/session-envelope-compat.e2e.test.ts`) change in the same commit as the slots.
-
     - `[ ]` **2.1.a Pin the narrowed envelope**
-        - The goldens and the view schema's cases (`unit/status/schema.test.ts`,
-          `unit/session-envelope/registry.test.ts`) assert the four slots absent, the exact-presence rule kept for
-          `pausedWork` alone, and a capability-false `user` slot equal to the store's user pull (`getStoreUser()`),
-          which is `null` there.
+        - The five session-init goldens drop the removed keys, and the compatibility E2E asserts them absent. The view
+          schema's suite rejects the four keys and the notes user variant and accepts a `null` user, the registry suite
+          pins the smaller inventory, and `pausedWork` alone keeps the exact-presence rule.
 
     - `[ ]` **2.1.b Remove the slots and their modules**
-        - `lib/session-init/notes-compaction-advisory.ts` and `lib/session-init/partial-push-marker-surface.ts`, with
-          their slots in `handlers/status.ts` and `NOTES_COMPACTION_NUDGE_MARKER_RELATIVE`
-          (`handlers/status/session-evidence.ts`); `resolveNudgeState` stays for the Errand and work-unit nudges.
-        - The retired-subdirectory slot, `inferRetiredSubdirs` (`lib/session-init/recommended-action.ts`), and
-          `lib/session-init/retired-subdir-detection.ts`, with `commands/status/run.ts`'s read of
-          `session.init_load.notes` that feeds it.
-        - The view schema's entries (`commands/status/schema.ts`): `retiredSubdirs` and `partialPushMarker` leave the
-          exact-presence rule, `compactionAdvisory`'s presence rule goes, and `lib/session-envelope/registry.ts` drops
-          `notesCompactionSessionAdvisory`, `partialPushMarkerSurface`, and `retiredSubdirDetection`.
-        - The suites whose subject goes (`unit/session-init/notes-compaction-advisory.test.ts`,
-          `partial-push-marker-surface.test.ts`, `retired-subdir-detection.test.ts`), and in the same commit the shared
-          fixtures and mixed suites that build the removed slots or call the removed modules:
-          `helpers/session-init-fixtures.ts`, `helpers/production-schema-ids.ts`,
-          `unit/session-envelope/type-authority.test.ts`, `unit/session-init/recommended-action.test.ts`,
-          `unit/session-init/notes-policy-cutover.test.ts`, `unit/session-init/retired-subdir-store.test.ts`,
-          `unit/status/run.test.ts`, `unit/status/session-envelope-schema.test.ts`, `integration/status.test.ts`,
-          `unit/status/run-recommendations.test.ts`, `unit/status/run-dormant-slots.test.ts`,
-          `unit/status/store-user-slot.test.ts`, `unit/agenda/diagnostics.test.ts`, `unit/agenda/resume.test.ts`, and
-          `unit/status-format.test.ts`. They keep their assertions on what survives: the agenda's, the worktree
-          recommendation's, and the store user's. `integration/user.test.ts` loses its detection cases
-          (`runRetiredSubdirDetection`, `inferRetiredSubdirs`) and keeps its standalone-reconcile cases until Task 6.2.
-        - The agenda fixture and suites that pass a notes-shaped `userSessionInit` value as the `user` probe pass a
-          store-user or `null` value instead and keep their agenda assertions: `helpers/agenda-signal-fixtures.ts`,
-          `unit/agenda/reads.test.ts`, `unit/agenda/recovery-held.test.ts`, `unit/agenda/start-legacy.test.ts`,
-          `unit/agenda/sync-state.test.ts`, and `unit/agenda/prefix.test.ts`.
+        - The three session-init modules are gone, with their slots, view-schema entries, registrations, nudge marker
+          path, and suites, and `unit/session-init/retired-subdir-store.test.ts`, whose cases called only the removed
+          detection. The mixed suites and fixtures keep their surviving assertions, as do
+          `unit/session-init/recommended-action-supersession.test.ts` and
+          `integration/notes-export-state-coherence.test.ts`, which also passed notes recommendation inputs. The prune
+          removed the two deleted modules' entries from `eslint-suppressions.json`.
 
     - `[ ]` **2.1.c Remove the combined prompt and the user slot's notes variant**
-        - `composeNotesPromptText`, `composeCombinedPrompt`, and `recommendedCombinedPrompt`, with its view-schema
-          entry, its clause in `refineRecommendationPrerequisites`, and its fields in `commands/status/types.ts`,
-          `commands/status/run.ts`, and `recommended-action.ts`.
-        - `inferUser`'s notes branch and the refinement's clause forcing a notes-shaped `user` value to `skip`; the
-          notes drift verdict `commands/status/run.ts` folds in, in session-init and handoff
-          (`resolveCleanArmNotesVerdict`).
-        - The capability-false `user` slot's call to `runUserSessionInitStatus`, which reads `getStoreUser()` on both
-          arms instead; `createHandoffProbes` (`handlers/status/session.ts`) returns `null` on both arms.
-        - `NotesSessionInitUserValueSchema` (`commands/user/session-init-schema.ts`), so `SessionInitUserValueSchema`
-          admits `StoreSessionInitUserValueSchema` or `null`; `isNotesSessionUser`; and `commands/status/format.ts`'s
-          call to `buildUserSessionInitStatusSummary`.
-        - `SessionInitUserProbeValue` and `SessionHandoffResult`'s `user` (`commands/status/types.ts`) narrow to the
-          store value or `null`, and `SessionUserValueSchema` (`commands/user/session-init-schema.ts`) and
-          `SessionUserValue` go, since only the handoff's notes enrichment this task removes used them;
-          `UserSessionInitStatusResultSchema` stays until Task 3.2 removes it with `arc user status --session-init`,
-          which returns it.
-        - `arc user status` keeps what it still uses until Task 3.2: `runUserSessionInitStatus` and
-          `buildUserSessionInitStatusSummary`, which its `--session-init` path calls, and `commands/user/drift.ts` and
-          `commands/user/sync-status.ts`.
-        - `e2e/session-init.e2e.test.ts`'s mixed in-repo generation case no longer expects the notes `ls-remote`
-          (`ls-remote origin refs/notes/arc/user/<id>`) and keeps its all-heads generation, availability batch, Errand
-          discovery, and code-ref mutation assertions.
-        - Task 2.1's removed-surface search (`notes-cutover-notes-removal.md` § Removed-surface search) passes.
-        - Prune what this task left unused in the size gate's record: `lint:ts` names it,
-          `lint:ts --prune-suppressions` removes it, and the shrunk `eslint-suppressions.json` lands in the task's
-          commit.
+        - `recommendedCombinedPrompt`, the notes recommendation, and the notes drift fold are gone from session-init and
+          handoff. The `user` slot reads `getStoreUser()` on both arms, the handoff probe returns `null`, and
+          `SessionInitUserValueSchema` admits the store value or `null`. The removed-surface search passes: what remains
+          is absence assertions and the `arc user status`, drift, and paired-push code later tasks remove.
 
 ### `[ ]` **2.2 The in-repo store's pull and push without the personal family — § 2.3, § 2.8, D1**
 
