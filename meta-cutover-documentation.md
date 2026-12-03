@@ -15,7 +15,7 @@
 - **Current Workflow:** `integrate-work-unit`
 - **Blockers:** [none]
 
-- **Next Action:** Resume publication at the idempotent push, then resolve or open the change request.
+- **Next Action:** Run or resume the typed pre-publication review procedure.
 
 - **State at Handoff:** `8540d90763db965e4b1e88bf68aa8273e3464280`
 - **Commit at Handoff:** `9989320de8d4a813637afcfe5af977ef5e1cbbd0`
