@@ -4099,23 +4099,6 @@
 - _Created:_ `2026-11-26`
 - _Id:_ `cef89fc0`
 
-### `[ ]` **Carry the work unit's identity in a frontline replay request**
-
-- _WU_Target:_ `review-request-contracts`
-
-- _Observation:_ a replay carried from a sibling checkout whose unit is attested at the same head exits 0 and opens an
-  admission owned by the sibling. The flip strengthens the test to assert the original admission is neither consumed
-  nor replaced.
-
-- _Approach:_ refusing across checkouts changes the request contract, which is this unit's subject.
-
-- _Captured during:_ `cutover-flip`'s review sweep, `3.4b__frontline-sibling-refusal` (Owner, 7:24 pm CT
-  2026-11-25); placed by `project-manager.ARC`.
-
-- _Shapes:_ § Reachable Request Contracts
-- _Created:_ `2026-11-26`
-- _Id:_ `2259aa3e`
-
 ### `[ ]` **Set test time limits from measured hosted durations, not case by case**
 - _WU_Target:_ `test-suite-contention-hardening`
 - _Shapes:_ § Direction (timeout sizing from measured headroom with a documented margin)
