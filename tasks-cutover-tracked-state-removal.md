@@ -196,7 +196,7 @@ reaches and every reference to it.
           title-file options on `arc errand open` and `arc errand link`, with the operand's file and standard-input reads,
           are gone; `UserInboxRemoveInputSchema` requires `--id` and `--expected-version`, `--from-inbox` is required on
           link, and `resolveInboxEntryOperand` keeps its ID check, now synchronous. The matrix row takes
-          `--from-inbox personal:00000000`, and the remedies and help name the ID form. Commit `0ba223d7f6`.
+          `--from-inbox personal:00000000`, and the remedies and help name the ID form. Commit `544a6c84c8`.
 
 ### `[ ]` **3.4 The write-context classifiers `arc plan check` and `arc housekeep check` — § 2.1**
 
