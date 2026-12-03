@@ -1,0 +1,111 @@
+```yaml
+findings:
+  - title: The origin preflight can miss a second push destination
+    severity: major
+    locus: Tasks 6.3.a–b and specification § 5, origin transport preflight and leased deletion
+    evidence: >-
+      In a disposable Git 2.55.0 probe, origin's fetch URL and first push URL pointed to one bare repository,
+      and a second push URL pointed to another. The task's get-url commands returned the same first URL.
+      ls-remote origin showed only the first repository's ref. The prescribed explicit-lease push deleted the
+      ref in both repositories because both held the approved object ID.
+      src/lib/store/ref/effective-transport.ts:25–31 uses --push --all, and
+      src/lib/store/ref/migrate-remote-target.ts:19–26 rejects multiple distinct push destinations.
+    rationale: >-
+      An object ID can be shared across repositories. The cleanup must bind the owner's approval and the
+      deletion to the same single effective endpoint. The named-remote command can reach an unlisted receiver.
+    fails: Closure of S7 and D8's owner-approved cleanup boundary.
+
+  - title: A leased remote delete can remove a rejected symbolic-ref target
+    severity: major
+    locus: Tasks 6.3.a–b and specification § 5, ref-specific rejection and remote deletion
+    evidence: >-
+      In a disposable bare origin, refs/notes/arc/user/probe was a symbolic ref to refs/other/held.
+      Plain git ls-remote advertised the notes name with the target's object ID. The exact
+      --force-with-lease=<ref>:<ID> deletion succeeded, removed refs/other/held, and left the symbolic
+      ref dangling. The same alias removed locally with update-ref --no-deref kept its target.
+      src/scripts/cutover-window/close.ts:42 uses --no-deref for local ref cleanup.
+    rationale: >-
+      The plan permits the owner to reject refs/other/held while approving the notes alias. The lease checks
+      the advertised object ID and the receiver dereferences the alias when deleting it. The remote cleanup
+      needs a stop or a receiver-side operation that preserves the approved ref name as well as its object ID.
+    fails: Behavioral grounding and closure of S6's exact-ref approval requirement.
+
+  - title: Separate store repositories escape the shallow and graft preflight
+    severity: major
+    locus: Task 6.3.a and specification § 5, repositories traversed by the ancestry walk
+    evidence: >-
+      The added stop checks the clone and its common Git directory. The next step also walks separate Git
+      directories under arc/. src/lib/store/ref/repository.ts:14–18,86–92 locates and initializes arc/store as
+      a separate bare repository, and src/lib/store/ref/migrate-layout.ts:86 identifies the build and aside
+      directories. In a disposable repository with this layout, the outer check returned false for shallow
+      and its info/grafts was absent. A shallow boundary or graft in arc/store made its
+      --no-replace-objects rev-list omit the seeded tip's parent, which still resolved at refs/arc/tmp/older.
+    rationale: >-
+      An outer-only preflight lets the walk silently miss notes residue in a store directory. The completeness
+      check needs the shallow and graft stop in every Git directory whose history it trusts.
+    fails: Closure of S5 and propagation of the ancestry precondition to every walked repository.
+
+  - title: A seed that changes during cleanup can leave its newly discoverable ancestors behind
+    severity: major
+    locus: Tasks 6.3.a–b and 6.4, specification § 5, reapproval and retained commit list
+    evidence: >-
+      Task 6.3.b says to list and approve a moved ref again, then tells the rerun to use the kept commit list.
+      Task 6.4 also reads that list. Task 6.3.a expressly rebuilds it on a rejection and gives no corresponding
+      rule for a changed seed. In a disposable Git probe, advancing a notes-named remote ref to an independent
+      two-commit lineage rejected the old lease. The prescribed fetch and rev-list exposed a parent absent
+      from the first walk, and a differently named local ref still pointed to that parent.
+    rationale: >-
+      Reapproval by name can delete the new seed while the stale list misses the local copy and later
+      verification passes. A changed seed needs its walk and overlap check before reapproval, along with
+      a rule for retaining evidence from seeds already removed during a partial cleanup.
+    fails: Propagation and completeness of the S6 retry across the verification boundary.
+
+  - title: The standalone status schema has two unassigned test consumers
+    severity: major
+    locus: Tasks 2.1.c and 3.2, standalone user session-init schema and type
+    evidence: >-
+      Task 2.1.c preserves UserSessionInitStatusResultSchema for arc user status --session-init through
+      Task 3.2. src/commands/user/types.ts:799 derives UserSessionInitStatusResult from that schema.
+      __tests__/unit/status/schema.test.ts:7,75–89,369 imports and tests the standalone schema.
+      __tests__/unit/session-envelope/type-authority.test.ts:89,101–129 separately looks up the exported
+      type by name and throws if it is absent. Task 3.2 and its removed-surface search name neither consumer.
+    rationale: >-
+      Keeping the standalone assertions during Task 2.1 is correct. Removing their schema and type with the
+      last command in Task 3.2 breaks the test type check and the source inventory unless both suites change
+      at that boundary. The plan leaves the cleanup timing and assignment unclear.
+    fails: Propagation of S3 and parent-task executability.
+
+  - title: Deleting the notes-only pushability case leaves a fixture constant unused
+    severity: minor
+    locus: Task 4.1.a and __tests__/unit/git/pushability.test.ts
+    evidence: >-
+      CONFIG_GET_ORIGIN_URL at line 43 is used only at line 151, in the notes-only case Task 4.1.a deletes.
+      packages/arc-framework/eslint.config.js:171–173,234–241 applies unused-variable lint to test files,
+      and the file has no entry in eslint-suppressions.json.
+    rationale: >-
+      The revised split preserves the right cases. The same task needs to remove the orphaned fixture constant
+      for lint to pass.
+    fails: Propagation of S2 into the test fixture at the Task 4.1 boundary.
+
+withstood:
+  - >-
+    Tasks 3.2 and 6.2.a now remove the status and save dependencies from the managed-target reconcile case
+    at the respective command boundaries. The retained test brings its own inbox, memory, and session files,
+    which src/handlers/user-reference-legacy-store.ts:20–50 reads through personal store records.
+    __tests__/e2e/cli-help.e2e.test.ts:14–24 supplies the pattern for a direct unknown-command check.
+  - >-
+    The Task 2.1 probe and handoff type changes match both callback declarations and the passthrough in
+    src/commands/status/run.ts. The standalone handler still produces the notes status through Task 3.2.
+  - >-
+    Removing the rebuild wording preserves the shared preamble and the branch and Errand legs.
+    src/lib/store/projection/sync-materialization.ts:25–26 skips restore on the capability-false arm.
+    The three configuration keys have separate catalog entries. The revised test distinguishes successful
+    settings loading from config validate's warning exit.
+  - >-
+    The machine-ID wrapper sweep found the two actors in Task 1.2, the publisher and its tests in 4.3.a,
+    and the race worker and remaining wrapper tests in 4.3.b. The linked-worktree stop also matched the
+    Git probe, which exposed the private ref only from the linked worktree. Stale object IDs refused
+    deletion on both the direct local ref and the direct remote ref at a single endpoint.
+
+verdict: "Andrew, the task list needs corrections before implementation at 172b5cb721. Fold scope, independent runner, zero author-side session files loaded. I inspected tests and ran disposable Git probes. The brief supplied no output filename, so I saved this report to review-probes/pass3-report.md."
+```
