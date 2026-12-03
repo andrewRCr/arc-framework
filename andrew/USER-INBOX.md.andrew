@@ -3667,6 +3667,16 @@
 
 - _Captured during:_ the `archived-candidate-parse` Errand's third fix check (finding `archived-candidate-parse-local-4-F1`), deferred on the Owner's approval.
 
+### `[ ]` **Give a refused review root-selection read the selector-restore remedy only when its own content caused the refusal**
+- _Created:_ `2026-12-03`
+- _Id:_ `082a6d4e`
+
+- _Observation:_ A refused root-selection point read takes the "restore the exact selector content" remedy whenever the selector's path has a malformed listing diagnostic, whatever stopped the read. When owner metadata lacks placement, valid selector bytes are told to restore; when a sibling conflict-evidence refusal stopped the read, its own guidance is replaced and surfaces only after the selector is restored. The aggregate review listings gave the same advice in these states before.
+
+- _Approach:_ Apply the restore remedy only when the selector's own decode caused the point read's refusal, for example by matching the listing diagnostic's condition to the refusal's, and keep the read's remedy otherwise.
+
+- _Captured during:_ the `archived-candidate-parse` Errand's final review pass (finding `archived-candidate-parse-local-5-F1`), deferred on the Owner's approval.
+
 ## Work Unit
 
 ### `[ ]` **Start the right-sizing design from what verification through integration must keep**
