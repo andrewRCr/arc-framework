@@ -259,40 +259,17 @@ use, and the ROADMAP conflict remedy with every surface that installs or invokes
           `strategy-concurrent-work.md`'s pointer left with `cutover-documentation`'s merge. Commit `969f23d66d`.
 
     - `[ ]` **4.1.b Delete the scripts only they run**
-        - `scripts/validate-meta-spec.ts`; `scripts/validate-cohort-consistency.ts` with
-          `lib/active/cohort-live-context.ts` and the parts of `lib/active/cohort-consistency.ts` only it reaches
-          (`metaCohortDir` and its helpers stay), among them the only production call of
-          `reportOrphanCohortMemberSections`, which goes from `lib/store/kinds/cohort/member-section-report.ts` with its
-          re-export, its case in `unit/lib/store/kinds/cohort/member-section-report.test.ts`, and its line in the cohort
-          kind's `README.md` (the heading parsers there stay); `scripts/assert-roadmap-regenerated.ts` with the
-          assert-only part of `lib/status/roadmap-regeneration-assert.ts` (`assertRoadmapRegenerated`, its verdict and
-          input types, `CONFLICT_MARKER_RE`, and `ROADMAP_RERENDER_COMMAND` with its instruction); and
-          `scripts/check-foreign-writes.ts`.
-        - Before `unit/scripts/check-foreign-writes.test.ts` goes, its two in-repo `resolveOriginatingMetaPath` cases
-          move to that resolver's own coverage, since it lives on (`lib/release/wu-resolution.ts`, called by
-          `handlers/errand.ts`).
-        - Their tests (`unit/scripts/validate-meta-spec.test.ts`, `integration/pre-commit-current-workflow.test.ts`,
-          both `validate-cohort-consistency.test.ts` files, `unit/scripts/assert-roadmap-regenerated.test.ts`, and
-          `unit/scripts/check-foreign-writes.test.ts`), and their cases in shared tests, with the imports only they
-          used: `integration/in-flight-reshuffle.test.ts`, `unit/work-unit/store-read-consumers.test.ts`, the
-          `assertRoadmapRegenerated` block of `unit/status/roadmap-regeneration-assert.test.ts` and the call to it in
-          that file's `renderRoadmapFromIndex` block, which keeps its other assertions until task 4.4.b, and the two
-          hook-parity cases in `integration/status-project.test.ts`.
-        - `buildCohortMembership` (`lib/work-unit/lifecycle-membership.ts`), whose only caller was
-          `cohort-live-context.ts`, with its block in `unit/work-unit/lifecycle-membership.test.ts`;
-          `isArchivalTriggeredWithDescendants` stays for archive.
-        - Comments in kept code that name a removed check: `{@link checkCohortConsistency}` in
-          `lib/active/current-workflow-consistency.ts`, and "the cohort-consistency validator" in
-          `lib/work-unit/lifecycle-index.ts` and `lib/work-unit/lifecycle-membership.ts`.
-        - Lint: their suppression entries, `validate-meta-spec.ts` in `eslint.config.js`, and its row in
-          `eslint-architecture-rows.test.ts`.
+        - The four scripts are gone with `cohort-live-context.ts`, `buildCohortMembership`,
+          `reportOrphanCohortMemberSections`, the assert-only ROADMAP code, their tests and cases in shared suites, their
+          lint entries, and the re-exports only they used; `metaCohortDir`, the cohort heading parsers, and the staged
+          renderers stay. The two in-repo originating-meta cases now run in `unit/release/wu-resolution.test.ts`. Commit
+          `9885665627`.
 
     - `[ ]` **4.1.c Confirm the rules survive in their homes**
-        - `task-list.segmentation` refuses a newly introduced numeric third task segment; `cohort.member-sections`
-          (`checkCohortMemberSections`) refuses a hand edit naming an orphan member section; the meta kind's write
-          checks keep the field-block rule and `meta.stage`, which checks entry into active placement and changes to an
-          active meta's State, Current Workflow, or Design; and `lint:md:descriptors` still lints the task-list
-          template. Their existing tests (`member-sections.test.ts` among them) pass unchanged.
+        - `task-list.segmentation` refuses new numeric third-level grammar, `cohort.member-sections` refuses an orphan
+          hand edit with nothing written, and the meta kind keeps `meta.field-block` and `meta.stage`; their seven test
+          files pass unchanged from `main`, and `lint:md:descriptors`, which reads `template-tasks.md`, passes. No
+          tracked change.
 
 ### `[ ]` **4.2 `hooks.contributor_protected_paths` and `hooks.task_numbering` — § 2.2**
 
