@@ -27,7 +27,6 @@ hook_enabled=$(arc_config_get "hooks.pre_commit" "enabled")
 pm_mode=$(arc_config_get "pm.mode" "none")
 base_branch=$(arc_config_get "branch.base" "main")
 branch_protection=$(arc_config_get "branch.protection" "partial")
-arc_role=$(git config arc.role 2>/dev/null || echo "maintainer")
 tsx_loader=${ARC_TSX_LOADER:-tsx}
 
 # The installed ARC CLI, resolved as the commit-msg and pre-push hooks resolve it:
@@ -57,12 +56,6 @@ if [ "$hook_enabled" = "disabled" ]; then
 fi
 
 echo -e "${GREEN}Running pre-commit checks...${NC}"
-
-# Contributor mode notice (XC-M02) — maintainer-only checks (task list staging,
-# task numbering, status file co-staging) are silently skipped for contributors.
-if [ "$arc_role" = "contributor" ]; then
-    echo "   (contributor mode — maintainer checks skipped)"
-fi
 
 errors=0
 warnings=0
@@ -210,86 +203,6 @@ for pattern in "${debug_patterns[@]}"; do
         break  # Only warn once
     fi
 done
-
-# ============================================================================
-# CHECK[contributor-protected-files]: Contributor protected file warning
-# ============================================================================
-# When role=contributor, warn if staging files in maintainer-managed directories.
-# Soft warning (not a hard block) — contributors may have legitimate reasons.
-if [ "$arc_role" = "contributor" ]; then
-    contributor_protected_paths=$(arc_config_get "hooks.contributor_protected_paths" "active/|backlog/")
-    protected_files=$(git diff --cached --name-only --diff-filter=ACMR | \
-        grep -E "^\.arc/($contributor_protected_paths)" || true)
-
-    if [ -n "$protected_files" ]; then
-        echo -e "${YELLOW}Warning: Contributor staging maintainer-managed files:${NC}"
-        echo "$protected_files" | sed 's/^/   /'
-        echo ""
-        echo "   Files in .arc/active/ and .arc/backlog/ are typically managed by maintainers"
-        echo "   (task lists, work status, backlog items). Contributors usually work on"
-        echo "   project code and use 'Context: contribution (...)' commit footers."
-        echo "   Config: hooks.contributor_protected_paths in arc-config.yml"
-        warnings=$((warnings + 1))
-    fi
-fi
-
-# ============================================================================
-# CHECK[task-list-staging]: Verify modified task lists are staged (maintainer only)
-# ============================================================================
-# If committing code changes, check if related task lists should also be staged.
-# Skipped for contributors — they don't manage task lists.
-if [ "$arc_role" != "contributor" ]; then
-    modified_task_lists=$(git diff --name-only --diff-filter=M | grep -E '^\.arc/active/(.*/)?tasks-.*\.md$' || true)
-
-    if [ -n "$modified_task_lists" ]; then
-        echo -e "${YELLOW}Warning: Modified task lists not staged:${NC}"
-        echo "$modified_task_lists" | sed 's/^/   /'
-        echo "   If completing tasks, remember to stage task list updates"
-        warnings=$((warnings + 1))
-    fi
-fi
-
-# ============================================================================
-# CHECK[task-numbering]: Task numbering format (numeric.numeric.alpha) (maintainer only)
-# ============================================================================
-# Per strategy-task-list-formatting.md: Third level uses letters (1.1.a not 1.1.1)
-# Format: X.Y (parent) -> X.Y.a (subtask) -> X.Y.a.1 (fourth level, rare)
-# Configurable: hooks.task_numbering = error (default) | warning | off
-# Skipped for contributors — they don't author task lists.
-task_numbering_mode=$(arc_config_get "hooks.task_numbering" "error")
-
-if [ "$arc_role" != "contributor" ] && [ "$task_numbering_mode" != "off" ]; then
-    task_numbering_violations=$(git diff --cached --name-only --diff-filter=ACMR | \
-        grep -E '^\.arc/(active/(.*/)?|backlog/.*/)tasks-.*\.md$' | \
-        while IFS= read -r file; do
-            # Look for task lines with numeric third level (wrong: 1.1.1, correct: 1.1.a)
-            # Pattern: checkbox followed by optional bold, then three numeric segments
-            violations=$(git show ":$file" 2>/dev/null | grep -nE '^\s*- \[[x ]\] \*?\*?[0-9]+\.[0-9]+\.[0-9]+' || true)
-            if [ -n "$violations" ]; then
-                echo "$file:"
-                echo "$violations" | sed 's/^/     /'
-            fi
-        done)
-
-    if [ -n "$task_numbering_violations" ]; then
-        if [ "$task_numbering_mode" = "warning" ]; then
-            echo -e "${YELLOW}Warning: Task numbering uses numeric third level (letters recommended):${NC}"
-        else
-            echo -e "${RED}Error: Invalid task numbering format in task lists:${NC}"
-        fi
-        echo "$task_numbering_violations"
-        echo ""
-        echo "   Per strategy-task-list-formatting.md:"
-        echo "   - Third level uses letters: 1.1.a, 1.1.b (not 1.1.1, 1.1.2)"
-        echo "   - Fourth level (if needed): 1.1.a.1, 1.1.a.2"
-        if [ "$task_numbering_mode" = "warning" ]; then
-            echo "   Configure: hooks.task_numbering in arc-config.yml"
-            warnings=$((warnings + 1))
-        else
-            errors=$((errors + 1))
-        fi
-    fi
-fi
 
 # ============================================================================
 # CHECK[meta-project-references]: No meta-project references in production code
@@ -492,154 +405,6 @@ if [ -n "$neutrality_candidates" ]; then
         echo "   (active: true, override-active: true, or populated body sections)"
         echo "   belongs only in the .arc/ copy."
         errors=$((errors + 1))
-    fi
-fi
-
-# ============================================================================
-# CHECK[meta-file-shape]: Meta-file shape validation
-# ============================================================================
-# Validates staged lifecycle meta files: managed field-block anchor shape,
-# `**Design:**` field shape, lifecycle State enum, and Cohort path shape.
-# Tier-aware semantics (per-WU-type Design requirements) are deferred to a
-# downstream WU.
-#
-# This check, the cohort-consistency check, and the ROADMAP assert run their
-# scripts from ARC's package source, so an installed project, which has none,
-# skips each with a notice.
-skip_source_only_check() {
-    echo -e "${YELLOW}Notice: $1 skipped; it needs ARC's package source, which this installation does not include.${NC}"
-}
-
-meta_spec_candidates=$(git diff --cached --name-only --diff-filter=ACMR | \
-    grep -E '^\.arc/(active(/[^/]+)?|backlog/(planned|provisional)(/.+)?|completed(/.+)?)/meta-[^/]+\.md$' || true)
-
-if [ -n "$meta_spec_candidates" ] && [ ! -f packages/arc-framework/src/scripts/validate-meta-spec.ts ]; then
-    skip_source_only_check "Meta-file validation"
-elif [ -n "$meta_spec_candidates" ]; then
-    # shellcheck disable=SC2086 # Intentional word splitting — newline-separated paths
-    if ! meta_spec_output=$(node --import "$tsx_loader" packages/arc-framework/src/scripts/validate-meta-spec.ts $meta_spec_candidates 2>&1); then
-        echo -e "${RED}Error: Meta-file validation failed:${NC}"
-        echo "$meta_spec_output" | sed 's/^/   /'
-        echo ""
-        echo "   Fix the meta-file diagnostics listed above."
-        errors=$((errors + 1))
-    fi
-fi
-
-# ============================================================================
-# CHECK[roadmap-regeneration-trigger]: ROADMAP regeneration trigger (arc-in-git only)
-# ============================================================================
-# When a staged meta file under active/ or backlog/planned/ changes a ROADMAP
-# render field (Depends On / Owner / Cohort), backlog/ROADMAP.md should be
-# re-rendered in the same commit (hand-maintenance per
-# strategy-work-organization.md § ROADMAP). Field-specific by design: lifecycle
-# ceremonies change State and paths, not these fields, and regen via their own
-# dedicated step — so they never trip this check. Warn-only: a manual re-render
-# is multi-step, so this nudges rather than blocks.
-if [ "$pm_mode" = "arc-in-git" ]; then
-    roadmap_staged=$(git diff --cached --name-only --diff-filter=ACMR | \
-        grep -E '^\.arc/backlog/ROADMAP\.md$' || true)
-
-    if [ -z "$roadmap_staged" ]; then
-        roadmap_field_changes=$(git diff --cached --name-only --diff-filter=ACMR | \
-            grep -E '^\.arc/(active|backlog/planned)/([^/]+/)*meta-[^/]+\.md$' | \
-            while IFS= read -r file; do
-                if git diff --cached -U0 -- "$file" 2>/dev/null | \
-                    grep -qE '^[-+][[:space:]]*-[[:space:]]+\*\*(Depends On|Owner|Cohort):\*\*'; then
-                    echo "$file"
-                fi
-            done)
-
-        if [ -n "$roadmap_field_changes" ]; then
-            echo -e "${YELLOW}Warning: ROADMAP render fields changed without re-rendering backlog/ROADMAP.md:${NC}"
-            echo "$roadmap_field_changes" | sed 's/^/   /'
-            echo "   Depends On / Owner / Cohort feed the ROADMAP render."
-            echo "   Re-render with: arc status --project --staged --write"
-            echo "   Then stage .arc/backlog/ROADMAP.md."
-            echo "   (Lifecycle ceremonies regen via their own step — disregard if this is one.)"
-            warnings=$((warnings + 1))
-        fi
-    fi
-fi
-
-# ============================================================================
-# CHECK[cohort-consistency]: Cohort-consistency invariant (backlog-scoped)
-# ============================================================================
-# Validates the three-condition cohort-consistency invariant over staged
-# work-unit metas and cohort docs under `.arc/backlog/planned/`: (a) a WU's
-# `**Cohort:**` field path-matches its filed dir; (b) every grouping dir carries
-# a `cohort-<leaf>.md` with a `Purpose` floor; (c) a cohort doc's per-member
-# section slugs are a subset of derived members. Staged-scoped — the validator's
-# universe is the staged delta, so it never audits the live backlog (pre-existing
-# divergence is a separate sweep's concern, not this gate's).
-cohort_consistency_candidates=$(git diff --cached --name-only --diff-filter=ACMR | \
-    grep -E '^\.arc/backlog/planned/([^/]+/)*(meta|cohort)-[^/]+\.md$' || true)
-
-if [ -n "$cohort_consistency_candidates" ] && [ ! -f packages/arc-framework/src/scripts/validate-cohort-consistency.ts ]; then
-    skip_source_only_check "Cohort-consistency validation"
-elif [ -n "$cohort_consistency_candidates" ]; then
-    # shellcheck disable=SC2086 # Intentional word splitting — newline-separated paths
-    if ! cohort_consistency_output=$(node --import "$tsx_loader" packages/arc-framework/src/scripts/validate-cohort-consistency.ts $cohort_consistency_candidates 2>&1); then
-        echo -e "${RED}Error: Cohort-consistency validation failed:${NC}"
-        echo "$cohort_consistency_output" | sed 's/^/   /'
-        echo ""
-        echo "   Fix the field↔dir mismatch, missing cohort doc, or orphan section above."
-        errors=$((errors + 1))
-    fi
-fi
-
-# ============================================================================
-# CHECK[roadmap-regeneration-assert]: ROADMAP regenerated assert (arc-in-git only)
-# ============================================================================
-# Validates a staged ROADMAP as a derived artifact: staged blob versus a fresh
-# staged-index render, with a finalized retirement staged in the same index
-# suppressing its still-local source branch, plus an unconditional
-# conflict-marker scan. Mismatch rejects when the render snapshot is
-# determinate; an indeterminate snapshot warns and allows.
-# GitHub-side conflict resolution does not run local hooks; the next local
-# commit that stages ROADMAP does.
-if [ "$pm_mode" = "arc-in-git" ]; then
-    roadmap_assert_candidate=$(git diff --cached --name-only --diff-filter=ACMR | \
-        grep -E '^\.arc/backlog/ROADMAP\.md$' || true)
-
-    if [ -n "$roadmap_assert_candidate" ] && [ ! -f packages/arc-framework/src/scripts/assert-roadmap-regenerated.ts ]; then
-        skip_source_only_check "ROADMAP regeneration assert"
-    elif [ -n "$roadmap_assert_candidate" ]; then
-        if ! roadmap_assert_output=$(node --import "$tsx_loader" packages/arc-framework/src/scripts/assert-roadmap-regenerated.ts 2>&1); then
-            echo -e "${RED}Error: ROADMAP is not regenerated from sources:${NC}"
-            echo "$roadmap_assert_output" | sed 's/^/   /'
-            errors=$((errors + 1))
-        elif [ -n "$roadmap_assert_output" ]; then
-            echo -e "${YELLOW}Warning: ROADMAP regeneration check is indeterminate:${NC}"
-            echo "$roadmap_assert_output" | sed 's/^/   /'
-            warnings=$((warnings + 1))
-        fi
-    fi
-fi
-
-# ============================================================================
-# CHECK[foreign-write-advisory]: Foreign-write advisory backstop
-# ============================================================================
-# Surfaces a staged per-WU artifact that another in-flight work unit also
-# touches — a foreign-owned write about to land on the wrong branch. Reuses the
-# `arc errand` overlap primitive over the locally-derived in-flight set (no
-# network read at commit time). Scoped to the work-unit path surface; cohort
-# docs and code fall to the behind-base net, not this single-owner gate.
-# Advisory: it WARNS and never blocks, and the entrypoint fails open (exit 0,
-# no output) on any degraded state.
-foreign_write_candidates=$(git diff --cached --name-only --diff-filter=ACMR | \
-    grep -E '^\.arc/(active|backlog)/([^/]+/)*(meta|spec|draft|tasks|notes)-[^/]+\.md$' || true)
-
-if [ -n "$foreign_write_candidates" ]; then
-    # shellcheck disable=SC2086 # Intentional word splitting — newline-separated paths
-    foreign_write_output=$(node --import "$tsx_loader" packages/arc-framework/src/scripts/check-foreign-writes.ts $foreign_write_candidates 2>/dev/null || true)
-    if [ -n "$foreign_write_output" ]; then
-        echo -e "${YELLOW}Warning: In-flight artifact advisory:${NC}"
-        echo "$foreign_write_output" | sed 's/^/   /'
-        echo ""
-        echo "   Review the advisory lines above. Coordinate or sequence when needed;"
-        echo "   advisory only, the commit proceeds."
-        warnings=$((warnings + 1))
     fi
 fi
 

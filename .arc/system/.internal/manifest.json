@@ -175,7 +175,7 @@
     "reference/strategies/arc/strategy-work-organization.md": {
       "classification": "Framework",
       "layer": "core",
-      "pristine_hash": "686561e5ff4fa5ee849da0cae80f69f4ff6d650beffa92c615197e2987b4a30d"
+      "pristine_hash": "200c1ee9b2d93639cb185fb56b3735e89fe1fae85ea69a72e988ffda6dc256ca"
     },
     "reference/strategies/arc/strategy-work-planning.md": {
       "classification": "Framework",
@@ -235,7 +235,7 @@
     "system/.internal/githooks/pre-commit": {
       "classification": "Framework",
       "layer": "core",
-      "pristine_hash": "5e3def66a7390f6dcde90e9edf65ee7793398c9fb15906188b399c19c96cd358"
+      "pristine_hash": "c1305bd5398dc298f47746f4cd593cef85d3c4d25bbf12ac3fcc67a6f096d0ff"
     },
     "system/.internal/githooks/pre-push": {
       "classification": "Framework",
@@ -245,7 +245,7 @@
     "system/.internal/githooks/README.md": {
       "classification": "Framework",
       "layer": "core",
-      "pristine_hash": "a6180eaf7078b2d6886b898ad31b1b7e03638cd1ef597cd7e157d3eec167cb0b"
+      "pristine_hash": "6f61e161f68d32fc3606af6fe4915cfb922379590da04ecb53228899d1fad781"
     },
     "system/.internal/harness-hooks/claude-code/compaction-recovery.settings.json": {
       "classification": "Framework",

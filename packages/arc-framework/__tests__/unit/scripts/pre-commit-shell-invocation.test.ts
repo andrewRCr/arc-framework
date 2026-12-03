@@ -137,25 +137,6 @@ describe("pre-commit hook shell-script invocation", () => {
   });
 });
 
-describe("foreign-write advisory backstop wiring", () => {
-  it("invokes the foreign-write entry point through the TypeScript loader", () => {
-    expect(preCommitSource).toContain(
-      'node --import "$tsx_loader" packages/arc-framework/src/scripts/check-foreign-writes.ts',
-    );
-  });
-
-  it("treats the backstop as advisory — increments warnings, never errors", () => {
-    const block = selectCheckBlock(preCommitSource, "foreign-write-advisory");
-    expect(block).toContain("warnings=$((warnings + 1))");
-    expect(block).not.toContain("errors=$((errors + 1))");
-  });
-
-  it("uses neutral wording for foreign-write and skip-note output", () => {
-    expect(preCommitSource).toContain("Warning: In-flight artifact advisory:");
-    expect(preCommitSource).not.toContain("Warning: Foreign-owned write among staged artifacts:");
-  });
-});
-
 describe("ROADMAP conflict auto-remedy wiring", () => {
   it("keeps the project and packaged hook copies identical", () => {
     expect(projectPreCommitSource).toBe(preCommitSource);
@@ -181,27 +162,5 @@ describe("ROADMAP conflict auto-remedy wiring", () => {
     expect(block).toContain("roadmap_remedy_status");
     expect(block).toContain("ROADMAP conflict auto-remedy failed");
     expect(block.match(/errors=\$\(\(errors \+ 1\)\)/gu)).toHaveLength(2);
-  });
-});
-
-describe("ROADMAP regeneration assert wiring", () => {
-  it("invokes the ROADMAP assert entry point through the TypeScript loader", () => {
-    expect(preCommitSource).toContain(
-      'node --import "$tsx_loader" packages/arc-framework/src/scripts/assert-roadmap-regenerated.ts',
-    );
-  });
-
-  it("treats rejection output as an error and indeterminate output as a warning", () => {
-    const block = selectCheckBlock(preCommitSource, "roadmap-regeneration-assert");
-
-    expect(block).toContain("errors=$((errors + 1))");
-    expect(block).toContain("warnings=$((warnings + 1))");
-    expect(block).toContain("roadmap_assert_output");
-  });
-
-  it("documents the local-hook boundary for GitHub-side merges", () => {
-    const block = selectCheckBlock(preCommitSource, "roadmap-regeneration-assert");
-
-    expect(block).toContain("GitHub-side conflict resolution does not run local hooks");
   });
 });

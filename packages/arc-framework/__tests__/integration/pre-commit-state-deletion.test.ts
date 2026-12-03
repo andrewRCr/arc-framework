@@ -1,5 +1,4 @@
-/** The shipped pre-commit hook selects its cohort check only for a staged cohort record or planned meta, so a commit
- * that only deletes ARC state selects nothing and passes the hook. */
+/** State deletion through the shipped pre-commit hook and its declared gate. */
 import { execa } from "execa";
 import { access, chmod, cp, mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
@@ -12,7 +11,6 @@ const SHIPPED = resolve(dirname(fileURLToPath(import.meta.url)), "../../arc/syst
 const INSTALLED = ".arc/system/.internal";
 const META = ".arc/backlog/planned/group/meta-unit.md";
 const COHORT = ".arc/backlog/planned/group/cohort-group.md";
-const COHORT_CHECK = "Cohort-consistency validation";
 const cleanup: string[] = [];
 
 afterEach(async () => { await Promise.all(cleanup.splice(0).map((dir) => cleanupTempDir(dir))); });
@@ -75,20 +73,11 @@ async function repository(): Promise<{ root: string; calls: () => Promise<string
   return { root, calls: async () => (await readFile(log, "utf8").catch(() => "")).trim().split("\n").filter(Boolean) };
 }
 
-it("selects the cohort check for a staged planned meta", async () => {
-  const { root } = await repository();
-  await writeFile(join(root, META), "# Planned, revised\n");
-  await git(root, "add", META);
-  const result = await git(root, "commit", "-m", "docs: revise the planned meta");
-  expect(result.stdout + result.stderr).toContain(COHORT_CHECK);
-});
-
-it("selects nothing for a commit that only deletes the state, which passes the hook", async () => {
+it("dispatches the declared gate and commits a deletion of tracked state", async () => {
   const { root, calls } = await repository();
   await git(root, "rm", "-r", "-q", ".arc/backlog");
   const result = await git(root, "commit", "-m", "chore: remove tracked state");
   expect(result.exitCode).toBe(0);
-  expect(result.stdout + result.stderr).not.toContain(COHORT_CHECK);
   expect(await calls()).toContain("check pre-commit");
   expect((await git(root, "ls-tree", "-r", "--name-only", "HEAD", "--", ".arc/backlog/")).stdout).toBe("");
 });
