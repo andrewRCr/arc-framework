@@ -111,7 +111,7 @@ _Design decisions:_ `notes-cutover-tracked-state-removal.md` § Removal rules, �
   commits the install with hooks off, since a fresh install fails its own link check until capture `68a0714a` is
   placed. Commit `5b3c4c3fd6`.
 
-### `[ ]` **2.3 The review mapping only the import reaches — § 2.7**
+### `[x]` **2.3 The review mapping only the import reaches — § 2.7**
 
 - _Goal:_ The surviving review tests write their stored records into the store directly and assert what they asserted
   before, and the mapping modules only the import reached are gone.
@@ -124,7 +124,7 @@ _Design decisions:_ `notes-cutover-tracked-state-removal.md` § Removal rules, �
           records. The response-source case's duplicate origin row went, its source-coordinate assertions kept. Every
           test passed with the mapping still present. Commit `d1f855a31d`.
 
-    - `[ ]` **2.3.b Delete the mapping modules only the import reached**
+    - `[x]` **2.3.b Delete the mapping modules only the import reached**
         - The sixteen import-only modules, `mapping-listing`, and `mapping-types` went with their fourteen suites and
           `fixtures/review-mapping-boundary.ts`; `indexReviewMappingSources` and `mappingLegacyDurableRef` left
           `mapping-sources.ts`, whose sources now take a flat receipt list, and the two types moved into
