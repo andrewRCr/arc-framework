@@ -230,43 +230,11 @@ reaches and every reference to it.
   want of `--task`.
 
     - `[ ]` **3.6.a `arc activate --task`, `arc publish --last-completed`, and `arc teardown --force`**
-        - The registrations (`cli.ts`) and help; the fields and their option mapping (`ActivateCommandInputSchema.task`,
-          `PublishCommandInputSchema.lastCompleted`, and `TeardownCommandInputSchema.force`, `handlers/lifecycle.ts`),
-          and the CLI-facing option types that carry them (`ActivateOptions.task`, `PublishOptions.lastCompleted`); the
-          library parameter types dormant callers and their tests use stay. The handler's pass-throughs: `task` into
-          `runActivate`, `lastCompleted` into `publishCandidate`'s `runPublish` call
-          (`handlers/lifecycle-delivery-review.ts`), and `handleTeardown`'s `abandoned` mode for `--force`.
-        - Live text that names a removed option: both refinement messages in `TeardownCommandInputSchema`,
-          `handleTeardown`'s `--branch` refusal and doc comment, `TeardownOptions.force`, `handleActivate`'s doc comment
-          naming `--task`, `handlePublish`'s doc comment naming `--last-completed`, and the two comments in
-          `lib/work-unit/lifecycle-transitions.ts` that defer teardown to `arc teardown --force` (the third, in park's
-          row, goes with it in task 3.1).
-        - Shipped text, both copies: `QUICK-REFERENCE`'s `arc activate`, `arc publish`, and `arc teardown` lines, the
-          comment above `arc publish`, which becomes "--action overrides the boundary read the verb makes on its own",
-          and `prepare-work-unit.md`'s instruction to pass `--last-completed`, of which only the words naming the option
-          go. The dormant `LAST_COMPLETED_REMEDY` (`lib/work-unit/verbs/publish.ts`) and its pinned argv test stay
-          (§ 1).
-        - Tests: `handleActivate`'s `task` and `handlePublish`'s `lastCompleted` cases in
-          `unit/handlers/lifecycle-verbs.test.ts`; `--task` in the store-arm CLI tests, which pass it outside the
-          override (`integration/store-clash-scenarios.test.ts`, `store-current-claim-cli.test.ts`,
-          `store-dependency-lineage.test.ts`, `store-dependency-tie.test.ts`, and `store-lifecycle-reuse.test.ts`); and
-          the activation case in `e2e/retirement-removal-check.e2e.test.ts`, whose base-branch refusal the in-repo arm
-          no longer reaches.
-        - The non-park cases in `e2e/lifecycle-exit.e2e.test.ts` that run `arc teardown mono --force` drop the option
-          and keep their cases, since their base holds no completed record and the in-repo arm then defaults to the
-          abandoned mode (`runTeardown`, `lib/work-unit/verbs/teardown.ts`): "arc abandon → commit → teardown --force
-          preserves a retained primary projection" and the four cases under the "arc teardown --force — the four
-          silently-broken behaviors" comment, three of which reach that state by committing the artifacts' deletion
-          rather than by abandoning; their unrelated-history fixtures and authority assertions stay. Their titles, that
-          comment, and the file header's account of the force mode stop naming `--force`.
-        - The publication suites' fixtures, which pass `--last-completed` only to publish their work unit:
-          `e2e/integrate-base-movement.e2e.test.ts`, `e2e/publication-spine.e2e.test.ts`, and
-          `e2e/publication-post-ready-pass.e2e.test.ts` drop the option from every invocation, in both their store and
-          in-repo variants. Wherever in-repo `arc publish` runs, a completed parent task
-          (``### `[x]` **1.1 Verification**``) replaces the fixture task list's `- [x] Verification complete` line, so it
-          reads its last completed work there (`readLastCompletedWork`, `lib/work-unit/verbs/publish.ts`), as "Task 1.1
-          — Verification"; the store arm reads no such field. Placed above that line instead, the parent would hold it
-          as an anonymous checkbox, which the scanner refuses.
+        - The three options, their schema fields, option types, mapping, and pass-throughs are gone, with the text naming
+          them (the teardown refinements and `--branch` refusal, the handler doc comments, the two transition comments,
+          both quick references, and `prepare-work-unit.md`); the dormant library parameters and `LAST_COMPLETED_REMEDY`
+          stay. The `--force` teardown cases reach the abandoned mode by default, and the publication fixtures carry a
+          completed parent task the in-repo arm reads as "Task 1.1 — Verification". Commit `4bb8a9b292`.
 
     - `[ ]` **3.6.b `--local` and `--no-fetch` on `arc active in-flight` and `arc errand check`**
         - The registrations (`cli.ts`); for `arc active in-flight`, the `local` and `fetch` fields of
