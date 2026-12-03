@@ -208,7 +208,7 @@ reaches and every reference to it.
   entry"; both quick references drop the `arc plan check` line. The write-context guard stays for the in-repo removal.
   Commit `9a456c0b83`, with `66ad23dbca` restoring the grooming resume's backlog-stub clause the first commit dropped.
 
-### `[ ]` **3.5 `arc decompose --advance-base` and `--finish` given a map — § 2.1**
+### `[x]` **3.5 `arc decompose --advance-base` and `--finish` given a map — § 2.1**
 
 - _Goal:_ `arc decompose` takes no `--advance-base` and no map with `--finish`, its input schema has no field for
   either, and its store arm carries no refusal for either.
