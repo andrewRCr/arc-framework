@@ -66,7 +66,11 @@ describe("routing workflow contract", () => {
     ]);
     expect(renderedTasks).toBe(tasks);
     expect(section(tasks, "arc:", "---")).toContain("- route-discovered-work");
-    expect(section(spec, "## Resolve depth & Class", "## Conduct discovery")).toContain("### Inbound entry check");
+    const specStart = section(spec, "## Resolve depth & Class", "## Conduct discovery");
+    expect(specStart).toContain("### Inbound entry check");
+    expect(specStart.indexOf("](#inbound-entry-check)"), "entries settle before the readiness check")
+      .toBeLessThan(specStart.indexOf("[assess-draft-readiness]"));
+    expect(specStart.indexOf("](#inbound-entry-check)")).toBeGreaterThan(-1);
     expect(tasks.indexOf("## Inbound entry check"), "the entry check runs before the depth read")
       .toBeLessThan(tasks.indexOf("## Resolve depth & Class"));
     for (const [workflow, finalize, finalizeEnd] of [
@@ -74,6 +78,8 @@ describe("routing workflow contract", () => {
       [tasks, "## Finalize the task list", "**Verify the file"],
     ] as const) {
       const entryCheck = section(workflow, "Inbound entry check\n", "\n## ");
+      expect(entryCheck).toContain("`arc inbox personal --target {name} --json`");
+      expect(entryCheck).toContain("`arc inbox <list> --json`");
       expect(entryCheck).toContain("door: owner's planning pass");
       expect(entryCheck, "every entry settles at each check").not.toMatch(/\bdefer/iu);
       expect(entryCheck).toMatch(/\bcontinue\s+only\s+once\b[^.]*`clear`[^.]*\bpending\s+count\s+is\s+zero\b/iu);
