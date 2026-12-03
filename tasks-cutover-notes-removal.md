@@ -696,24 +696,26 @@ caller outside § 1's classes, and no clone of the owner's or `origin` holds a n
           notes code only they reach (`notes-cutover-notes-removal.md` § Held until Task 6.2): the notes-ref readers
           with the compaction manifest, `projectManifest`, orphan classification, the retired-subdirectory reconcile,
           the materialized-baseline stamp, `resolveCurrentWuName`, the tombstone writers, `notesRef`
-          (`commands/user/shared.ts`), and `lib/git/user-sync.ts`'s manifest, allowlist, size cap, secret exclusions,
-          and I/O function types (`isAllowedFile`, `MAX_FILE_SIZE`, `isSafeManifestPath`, `serialize`, `deserialize`,
-          `ReadDirFn`, `ReadFileFn`, `WriteFileFn`), with their re-exports in `lib/git/index.ts` and the
-          `lib/user-sync/index.ts` exports of what goes; `lib/user-sync/compaction.ts`; `removeStaleUserWuSubdir`
-          (`commands/user/open.ts`), with its direct case in `integration/user.test.ts` and its `commands/user.ts`
-          re-export, when Task 6.1's census found the reconcile its last production caller; and the sealing guard's
-          `save` guidance. What `lib/user-surface-migration.ts` imports stays for the in-repo removal, and so does the
-          guard's `projected-files` guidance, which `arc rename`'s moved workspace move passes.
+          (`commands/user/shared.ts`), `lib/git/user-sync.ts`'s manifest, allowlist, size cap, secret exclusions, and
+          I/O function types (`isAllowedFile`, `MAX_FILE_SIZE`, `isSafeManifestPath`, `serialize`, `deserialize`,
+          `ReadDirFn`, `ReadFileFn`, `WriteFileFn`), `lib/git/ancestry.ts` (`filterCommitsReachableFromHead`,
+          `reduceCommitsToCausallyMaximal`), and anything else Task 6.1's census finds only they reach, with their
+          re-exports in `lib/git/index.ts` and the `lib/user-sync/index.ts` exports of what goes;
+          `lib/user-sync/compaction.ts`; `removeStaleUserWuSubdir` (`commands/user/open.ts`), with its direct case in
+          `integration/user.test.ts` and its `commands/user.ts` re-export, when Task 6.1's census found the reconcile
+          its last production caller; and the sealing guard's `save` guidance. What `lib/user-surface-migration.ts`
+          imports stays for the in-repo removal, and so does the guard's `projected-files` guidance, which
+          `arc rename`'s moved workspace move passes.
         - The suites whose subject goes: `unit/save-load.test.ts`; the held modules' unit suites
           (`unit/user-sync-notes-ref.test.ts`, `unit/user-sync-compaction-manifest.test.ts`,
           `unit/user-sync-orphan-classification.test.ts`, `unit/user-sync-retired-subdir.test.ts`,
           `unit/user-sync-current-wu.test.ts`, `unit/user-sync-compaction.test.ts`) and
           `unit/user-sync-projection.test.ts`'s `projectManifest` cases, since `projection.ts` stays for
           `stripTombstoneSections`; `unit/git/user-sync.test.ts`, the serializer's suite;
-          `integration/notes-writer-refusal.test.ts`; the cases left that drive the writers'
-          own seal (`integration/store-imported-seal.test.ts`, `e2e/user.e2e.test.ts`); and
-          `integration/user.test.ts`'s remaining notes cases, the manifest helpers' (`hashSyncManifest`,
-          `serializeSplitUserManifest`) and the retired-subdirectory reconcile's among them.
+          `integration/ancestry.test.ts`, the ancestry helpers' suite; `integration/notes-writer-refusal.test.ts`; the
+          cases left that drive the writers' own seal (`integration/store-imported-seal.test.ts`,
+          `e2e/user.e2e.test.ts`); and `integration/user.test.ts`'s remaining notes cases, the manifest helpers'
+          (`hashSyncManifest`, `serializeSplitUserManifest`) and the retired-subdirectory reconcile's among them.
         - `e2e/race-worker.ts`'s `notes` arm and its `notesRef` import, with `e2e/state-ref-race.e2e.test.ts`'s two
           notes-write cases; the notes lock keeps its own suite (`unit/user-sync-notes-lock.test.ts`).
         - `e2e/wu-reconcile.e2e.test.ts`'s case "reconciles managed user targets without advancing notes or the
