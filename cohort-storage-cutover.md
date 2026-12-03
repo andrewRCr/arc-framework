@@ -83,10 +83,6 @@ at the flip's landing if the tracked-state removal's forecast lags. These orderi
       `cutover-tracked-state-removal` takes the conflict remedy, and `cutover-in-repo-removal` the in-repo arms and
       `DERIVED_VIEWS`.
 
-`cutover-documentation`'s saves after its merge, made before its teardown, are pending (its notes' § At landing). The
-cohort does not close until they read back and publish; while this line stands, every member's integration stops for the
-Owner before `arc archive`.
-
 ### Why seven
 
 The flip is separate from the deletion it makes due (Owner, 2026-11-03), and from the window's pre-flip machinery
