@@ -1414,3 +1414,24 @@
 
 - _Captured during:_ the Owner's discussion with the project manager, 2026-11-25.
 
+### `[ ]` **Decide what look the standard lane offers after a fix round approved at the focused scope**
+- _Shapes:_ `§ Scope (provisional)`
+- _Created:_ `2026-12-03`
+- _Id:_ `8a307cd4`
+- _Routed from:_ personal (andrew) § Work Unit
+
+- _Observation:_ After complete pass 33's minor fixes were approved at the `focused` verification scope and their
+  response recorded, `arc review lane read -` returned `nextLooks` with `incremental: null` and `completePass:
+  ceiling-decision`: the lane offers a fix check only for minor fixes approved at the `full` scope. The Owner wanted the
+  repairs checked without spending a complete pass, so three fix checks ran outside the lane's record. They found
+  material defects in the repairs twice, none of it visible to the lane, and each fix commit they caused was an
+  unexplained delta needing an applicability selection, with no disposition set or `verifiedFix` on record.
+  `projection-team-scale`, 2026-11-24 to 11-25. The Errand capture "Keep the fix-check chain when an author-check fix
+  lands after a review response" is a neighbor on the same chain proof.
+
+- _Approach:_ a review-model decision with alternatives to record: offer the local fix check after any approved fix
+  round and let the Owner decline it, or let an Owner-directed fix check be admitted and recorded at the ceiling
+  without counting as a complete pass. Either way its findings round should produce the ordinary response record.
+
+- _Captured during:_ `projection-team-scale` pre-publication review, after complete pass 33.
+
