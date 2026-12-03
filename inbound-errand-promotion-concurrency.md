@@ -35,3 +35,19 @@
 
 - _Captured during:_ `inbound-routing-method` draft close, 2026-10-07.
 
+### `[ ]` **Decide how a scale-promoted Errand binds its backfilled plan**
+- _Shapes:_ `§ Design Direction (promotion topology and recovery)`
+- _Created:_ `2026-12-03`
+- _Id:_ `ce1b8a99`
+- _Routed from:_ personal (andrew) § Work Unit
+
+- _Observation:_ F7 `5.3/active-promotion-backfill` (`arc/system/workflows/arc/generate-tasks.template.md:587`), a
+  major from the flip's formal review: A scale-promoted Errand never binds its backfilled plan. The landed design
+  does not hold the decision.
+
+  such a unit to Planning? Route to the unit that owns the surface, or mint one.
+
+- _Captured during:_ `cutover-flip`'s formal review (standard lane, pass 1, at `fd089311b1`; the Owner's
+  dispositions 2026-11-27 4:57 pm CT); row F7 in `~/dev/agents/arc-framework/runs/cutover-flip/review-residue.md`;
+  routed by `project-manager.ARC` from `~/dev/agents/arc-framework/runs/cutover-flip/captures-for-pm.md` entry 45.
+
