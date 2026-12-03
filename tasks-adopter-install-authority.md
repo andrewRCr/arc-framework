@@ -99,7 +99,7 @@ shipped text that matches them.
           conflicted merge, and the skips of an `arc init --reconfigure` dry run carry none
         - `buildManifestFiles` writes entries without `layer`
 
-### `[ ]` **2.2 Derive hook install mode from its path — D2**
+### `[x]` **2.2 Derive hook install mode from its path — D2**
 
 - _Goal:_ A hook added under `system/.internal/githooks/` installs executable with no list to update, so Git never
   skips it.
