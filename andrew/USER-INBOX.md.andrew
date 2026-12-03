@@ -3900,22 +3900,6 @@
 - _Captured during:_ split from "Let a fresh install's first commit pass its own pre-commit link check" at the
   2026-12-02 drain.
 
-### `[ ]` **Settle what an inbox entry's Created date means, and keep it across a move**
-- _Shapes:_ § The retention line (what an entry's Created date measures: capture or arrival)
-- _Created:_ `2026-12-02`
-- _Id:_ `c881fe56`
-
-- _Observation:_ on a move (`arc route <id> --from <list> --to <work item>`), the verb resets the Created date to the
-  move date, so the destination's pending count loses the entry's age (seen 2026-12-01 at `naming-conventions`' inbound
-  dispositions). Nothing states whether Created means the capture date or the arrival date in the current list, and the
-  reminder floor reads it either way.
-
-- _Approach:_ decide which it means; if capture, keep it on a move. `project-manager.ARC` routes its capture on Created
-  being stamped from the UTC date beside this one.
-
-- _Captured during:_ split from "Keep an entry's fields intact when `arc route` inserts or moves it" at the
-  2026-12-02 drain.
-
 ### `[ ]` **Adopt the Owner's house comment style in arc-framework's own code, never as ARC guidance**
 - _Hold:_ `true`
 - _Created:_ `2026-12-02`
