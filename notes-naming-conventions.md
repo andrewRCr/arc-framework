@@ -70,11 +70,12 @@ Every task in `tasks-naming-conventions.md` applies these; a task points here ra
    `buildManifestFiles` (`lib/classification.ts`) computes. Compute it with a scratch script, since no script writes
    it. A Scaffolded entry (`PROJECT-PRD`, `TECHNICAL-OVERVIEW`) keeps its hash.
 7. **Re-wrap, then run the Markdown and reference gates.** A longer term pushes a line past 120 columns, and a shorter
-   one leaves it short. Re-wrap the paragraph. Run `lint:md` and `lint:md:underwrap` on the changed files. Where a
-   link or a method ID changes, also run `lint:arc:links`, which checks links and their fragments in the `.arc/` copy,
-   and `lint:arc:triggers`. `framework-sync.test.ts` holds each Framework file's package copy to its `.arc/` copy. No
-   check reads a § pointer in prose, so a task that renames a heading searches the tracked files, both copies
-   included, for the old heading text and its fragment, and finds none.
+   one leaves it short. Re-wrap the paragraph. Run `lint:md`, which lints the worktree, and `lint:md:underwrap` with
+   `--worktree` on the changed files, since without it the check reads only what is staged. Where a link or a method ID
+   changes, also run `lint:arc:links`, which checks links and their fragments in the `.arc/` copy, and
+   `lint:arc:triggers`, which checks `arc.methods` reachability in the package copy. `framework-sync.test.ts` holds each
+   Framework file's package copy to its `.arc/` copy. No check reads a § pointer in prose, so a task that renames a
+   heading searches the tracked files, both copies included, for the old heading text and its fragment, and finds none.
 8. **This checkout runs its own build.** `arc agenda session-init` loads the briefs and workflows by the paths source
    names, and the projection lays this checkout's inboxes. After a commit that moves a loaded path (tasks 3.1, 3.5) or
    an inbox's laid name (task 2.3), rebuild with `npm run build:fast`. After 3.1 and 3.5, start the next session fresh
@@ -104,11 +105,13 @@ a file without everything that names it breaks the build or a check, so the incr
 - the move, with `git mv`, in every copy that carries the file: the package and its `.arc/` mirror, or the package alone
   for a package-only file;
 - the `init-recipe.json` entries naming it, and the matching keys of `.arc/system/.internal/manifest.json`, which
-  `framework-sync.test.ts` holds to the recipe's output paths, with the hashes of § Execution rules 6;
+  `framework-sync.test.ts` holds to the recipe's output paths, and their hashes, which no check compares, computed as
+  § Execution rules 6 states;
 - source literals and path-building calls naming it (spec § 2.4), and `CONFIGURABLE_FILES` (`lib/classification.ts`)
   where it lists the file;
-- for a method: its `name:`, its `## <name>.override` and `## <name>.default` headings, and every `arc.methods`,
-  `related:` entry, link and link definition naming it, so `lint:arc:triggers` passes;
+- for a method: its `name:`, its `## <name>.override` and `## <name>.default` headings, and every `arc.methods` entry,
+  `related:` entry, link and link definition naming it; `lint:arc:triggers` checks the `arc.methods` entries in the
+  package copy, and the family's path-and-name run finds the rest;
 - references that are meant to resolve today, in tracked shipped files (prose, skills under `system/.internal/skills/`,
   shipped scripts and hooks) and tracked internal-dev files (the ADRs, the project strategies, `QUICK-REFERENCE`,
   `TECHNICAL-OVERVIEW`, `PROJECT-PRD`, `AGENT-BRIEF.PROJECT`, `DEV-RULES.PROJECT`); a name inside a dated statement
@@ -118,10 +121,11 @@ a file without everything that names it breaks the build or a check, so the incr
 - CLI visible text naming the file or folder;
 - the tests that pin the path.
 
-The increment is done when its tests and `framework-sync.test.ts`, `lint:arc:links`, `lint:arc:section-refs` and
-`lint:arc:triggers` pass. A family is done when the check's path-and-name run finds none of its old names outside the
-allow-list: each Phase 3 family at its own task, and the inboxes at task 2.4, which carries their plain mentions
-(§ Execution rules 3).
+The increment is done when its tests, `lint:arc:links` and `lint:arc:triggers` pass, when `framework-sync.test.ts`
+passes, run by file (`npm run test:file -- packages/arc-framework/__tests__/integration/framework-sync.test.ts`) since
+`arc check increment` runs no integration test, and when § Execution rules 7's search finds no old heading text or
+fragment. A family is done when the check's path-and-name run finds none of its old names outside the allow-list: each
+Phase 3 family at its own task, and the inboxes at task 2.4, which carries their plain mentions (§ Execution rules 3).
 
 ## Design review
 
