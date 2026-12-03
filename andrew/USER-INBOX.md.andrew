@@ -3878,6 +3878,22 @@
 
 - _Captured during:_ cutover-documentation's integration, CodeRabbit's second pass on PR #1433 (2026-12-03).
 
+### `[ ]` **Say what to dispatch when a phase's changed tests overflow `portability_files`**
+- _Created:_ `2026-12-03`
+- _Id:_ `442b7ba4`
+
+- _Observation:_ `DEV-RULES.PROJECT` § Platform feedback at phase close says to dispatch the phase's changed test files
+  and their importers as `portability_files`, but a phase whose change reaches most of the suite selects far more than
+  the input can carry (3,128 and 2,283 files at two phase closes), and the rule names no fallback. The full pair
+  (`run_portability_pair=true`) went instead; it also runs the integration, E2E and store tiers, about 30 to 45 minutes
+  of hosted time against a few minutes for a file dispatch.
+
+- _Approach:_ Add one sentence naming the fallback and its threshold, e.g. when the selection is too large for the
+  input, dispatch `run_portability_pair=true`, which still attests nothing; or have the workflow take a directory or
+  glob list.
+
+- _Captured during:_ `cutover-tracked-state-removal` Phases 1–3.
+
 ## Work Unit
 
 ### `[ ]` **Re-derive stub launch from ordinary lifecycle status**
