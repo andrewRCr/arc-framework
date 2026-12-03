@@ -83,3 +83,20 @@ member or head.
   dispositions 2026-11-27 4:57 pm CT); row F14 in `~/dev/agents/arc-framework/runs/cutover-flip/review-residue.md`;
   routed by `project-manager.ARC` from `~/dev/agents/arc-framework/runs/cutover-flip/captures-for-pm.md` entry 45.
 
+### `[ ]` **Record a stub's spec approval where a later start can read it**
+- _Shapes:_ `§ Design Questions: what exact record owns a standing grant, and how it is invalidated`
+- _Created:_ `2026-12-03`
+- _Id:_ `46a444af`
+- _Routed from:_ personal (andrew) § Work Unit
+
+- _Observation:_ F29 `S5/stub-finalization-authority` (`arc/system/workflows/arc/create-spec.md:299`), a major from
+  the flip's formal review: Starting a groomed stub cannot establish whether spec finalization was approved. The
+  landed design does not hold the decision.
+
+  Candidate home: `stub-mint-to-launch`, if its scope covers a stub's start. Route to the unit that owns the
+  surface, or mint one.
+
+- _Captured during:_ `cutover-flip`'s formal review (standard lane, pass 1, at `fd089311b1`; the Owner's
+  dispositions 2026-11-27 4:57 pm CT); row F29 in `~/dev/agents/arc-framework/runs/cutover-flip/review-residue.md`;
+  routed by `project-manager.ARC` from `~/dev/agents/arc-framework/runs/cutover-flip/captures-for-pm.md` entry 45.
+
