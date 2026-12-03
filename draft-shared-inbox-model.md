@@ -232,8 +232,9 @@ on (it now does). The visible consequence — entries rotting — is the trigger
   (errand-vs-WU, `WU_Target` suggestion) stays a _provisional hint_ — the drain's disposition gate is
   authoritative.
 - **`composable-workflows`** — the dual-mode spine is a forward-compat case (coordinate-with, not blocked-on).
-- **arc-backend / `strategy-storage-evolution`** — self-check run at this grooming (2026-07-02): entry-granular
-  ops, append-plus-tombstone, per-entry sweep version-checks recorded there; the model lifts without reshaping.
+- **Storage compatibility** — the grooming self-check (2026-07-02) recorded entry-granular
+  ops, append-plus-tombstone, and per-entry sweep version checks. The model lifts without reshaping under
+  ADR-035 Decision items 1, 5, and 7.
 - **Boundary (standing, re-cut 2026-06-19):** the **personal** surface — its section relabels, the
   spec-worthiness classification, and the coupled code — is `errand-lattice`'s (shipped). The deterministic
   managed-write `arc inbox add` stays `operational-state-docs`'.
