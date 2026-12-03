@@ -525,7 +525,7 @@
     "system/workflows/arc/draft-design.md": {
       "classification": "Framework",
       "layer": "core",
-      "pristine_hash": "a5c327942afbf3bb22b30ceb07a5a725a332940e7f8d220c24ad1c0331d79887"
+      "pristine_hash": "8e2c0bca56ebdd700ab595e40fc603ce7aefba0d546b54a3c078d7740dff4425"
     },
     "system/workflows/arc/initial-setup/01_verify-and-configure.md": {
       "classification": "Framework",

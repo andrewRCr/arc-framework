@@ -33,7 +33,8 @@ start.
 ## Planning entry
 
 **Session-init grooming resume:** `subjectKind: "groom"`, `subjectKey`, and `generation` identify the selected
-existing grooming set. Continue in its current checkout at **Resolve depth & Class**.
+existing grooming set. Continue in its current checkout at **Resolve depth & Class**, without treating the set key
+as a backlog stub.
 
 **Session-init planning entry:** `stub` identifies the selected backlog stub.
 
