@@ -299,7 +299,7 @@ async function publishedSingleton(
   expect(reviewed.exitCode, reviewed.stdout + reviewed.stderr).toBe(0);
   const published = await runHandlerAt(root, async () => {
     await handlePublish(WORK_UNIT, {
-      json: true, lastCompleted: "verification", action: "push and open the PR",
+      json: true, action: "push and open the PR",
     }, machineContext());
   });
   expect(published.exitCode, published.stdout + published.stderr).toBe(0);
@@ -498,7 +498,6 @@ async function retainsHostedSource(
   const published = await runHandlerAt(fixture.root, async () => {
     await handlePublish(WORK_UNIT, {
       json: true,
-      lastCompleted: "verification",
       action: "push and open the PR",
     }, machineContext());
   });

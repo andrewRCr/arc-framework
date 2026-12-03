@@ -596,7 +596,7 @@ export const TRANSITIONS: readonly TransitionRecord[] = [
   {
     // A started origin retires its artifacts in-verb (staged + committed with the
     // transform), but its branch + worktree teardown is **out-of-band**: it runs
-    // post-merge via the generalized `arc teardown --force`, not an in-verb leg.
+    // post-merge via `arc teardown`.
     // Firing teardown here tripped the mutator cleanliness check on the verb's own
     // staged tree and, in-place, targeted the un-removable primary worktree — so
     // this edge declares neither the teardown legs nor that guard.
@@ -636,8 +636,8 @@ export const TRANSITIONS: readonly TransitionRecord[] = [
   },
   {
     // The started-WU abandon cells remove artifacts in-verb but defer their branch +
-    // worktree teardown **out-of-band** to a post-action `arc teardown --force`, not
-    // an in-verb leg. Firing teardown here tripped the mutator cleanliness check on the
+    // worktree teardown **out-of-band** to a post-action `arc teardown`.
+    // Firing teardown here tripped the mutator cleanliness check on the
     // verb's own staged removal and, in-place, targeted the un-removable primary
     // worktree — so these edges declare neither the teardown legs nor that guard
     // (as with decomposition from Planning). PARKED likewise

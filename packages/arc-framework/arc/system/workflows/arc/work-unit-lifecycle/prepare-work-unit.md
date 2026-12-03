@@ -211,7 +211,7 @@ arc publish {name} --json
 ```
 
 The verb reads `Next Action` from the boundary it writes and `Last Completed` from the last closed task. Supply
-`--last-completed "{work}"` or `--action "{pointer}"` only when that read refuses or is wrong.
+`--action "{pointer}"` only when that read refuses or is wrong.
 
 The executor fires `Active → Integrating` in one write, with the composed orientation and the publication boundary
 and any reservation. An advisory-only reconcile stops before transition; edit, run `arc check increment`, save with

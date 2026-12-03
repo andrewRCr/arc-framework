@@ -13,10 +13,9 @@
  * The exit contract under test: `decompose` and
  * `abandon@{Planning,Active}` retire (remove / relocate) the origin's artifacts in-verb
  * but defer its branch + worktree teardown out-of-band to a post-action
- * `arc teardown <slug> --force`. The force mode's four behaviors — dirty-tree refusal,
- * self-husk preservation, in-place primary-switch, and authorized exact-ref cleanup — are
- * asserted here in the real repos that produce them. Historical planning relocations
- * also exercise receipt-free teardown and husk replay.
+ * `arc teardown <slug>`. Teardown of unshipped work covers dirty-tree refusal,
+ * self-husk preservation, in-place primary-switch, and authorized exact-ref cleanup.
+ * Historical planning relocations also exercise receipt-free teardown and husk replay.
  */
 
 import { execFile } from "node:child_process";
@@ -958,14 +957,14 @@ describe("lifecycle exit choreography (CLI seam)", () => {
     expect(await pathExists(worktree!)).toBe(true);
   });
 
-  it("arc abandon → commit → teardown --force preserves a retained primary projection", async () => {
+  it("arc abandon → commit → teardown preserves a retained primary projection", async () => {
     await scaffoldStartedWu(repo, "mono", "in-place");
 
     const abandon = await runArc(["abandon", "mono", "--yes"], repo);
     expect(abandon.exitCode, abandon.stdout + abandon.stderr).toBe(0);
     await commitFixtureBypassingHooks(repo, "abandon mono");
 
-    const teardown = await runArc(["teardown", "mono", "--force"], repo);
+    const teardown = await runArc(["teardown", "mono"], repo);
 
     expect(teardown.exitCode).toBe(0);
     // The base projection still declares the retiring branch, so exact authority
@@ -976,7 +975,7 @@ describe("lifecycle exit choreography (CLI seam)", () => {
   });
 
   // -------------------------------------------------------------------------
-  // arc teardown --force — the four silently-broken behaviors
+  // Teardown of unshipped work
   // -------------------------------------------------------------------------
 
   it("refuses primary-side linked cleanup from unrelated historical deletion", async () => {
@@ -992,7 +991,7 @@ describe("lifecycle exit choreography (CLI seam)", () => {
       spawningIdentity: "test-user",
     });
 
-    const result = await runArc(["teardown", "mono", "--force"], repo);
+    const result = await runArc(["teardown", "mono"], repo);
 
     expect(result.exitCode, result.stdout + result.stderr).toBe(1);
     expect(result.stdout + result.stderr).toMatch(/retirement evidence is missing/iu);
@@ -1017,7 +1016,7 @@ describe("lifecycle exit choreography (CLI seam)", () => {
     await commitFixtureBypassingHooks(baseWorktree, "retire base projection mono");
     await git(repo, ["worktree", "remove", baseWorktree]);
 
-    const result = await runArc(["teardown", "mono", "--force"], repo);
+    const result = await runArc(["teardown", "mono"], repo);
 
     expect(result.exitCode, result.stdout + result.stderr).toBe(0);
     expect(await pathExists(repo)).toBe(true);
@@ -1040,7 +1039,7 @@ describe("lifecycle exit choreography (CLI seam)", () => {
 
     // Invoke from *inside* the worktree being torn down — the locus-hop must let the
     // process complete despite its cwd disappearing.
-    const result = await runArc(["teardown", "mono", "--force"], worktree!);
+    const result = await runArc(["teardown", "mono"], worktree!);
 
     expect(result.exitCode, result.stdout + result.stderr).toBe(1);
     expect(result.stdout + result.stderr).toMatch(/retirement evidence is missing/iu);
@@ -1062,7 +1061,7 @@ describe("lifecycle exit choreography (CLI seam)", () => {
     // Leave uncommitted work in the linked worktree.
     await writeFile(join(worktree!, "dirty.txt"), "uncommitted\n");
 
-    const result = await runArc(["teardown", "mono", "--force"], repo);
+    const result = await runArc(["teardown", "mono"], repo);
 
     expect(result.exitCode).toBe(1);
     expect(result.stdout + result.stderr).toMatch(/dirty worktree|uncommitted/i);

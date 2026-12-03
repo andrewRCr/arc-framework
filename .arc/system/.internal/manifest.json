@@ -20,7 +20,7 @@
     "reference/QUICK-REFERENCE.md": {
       "classification": "Configurable",
       "layer": "core",
-      "pristine_hash": "5bce44f23f865cc58aff02c12f724260d48527a77d8ea9c16360bd63b2ca945b"
+      "pristine_hash": "9b8afe829bf1a2136b59c5b9b8996b5cd801be416b655dc905549be67ef669e0"
     },
     "reference/adr/README.md": {
       "classification": "Framework",
@@ -645,7 +645,7 @@
     "system/workflows/arc/work-unit-lifecycle/prepare-work-unit.md": {
       "classification": "Framework",
       "layer": "core",
-      "pristine_hash": "82361eaae814058a2f7b26af9cbd9e29cab25232a0abb847fcd3836de4d2bffa"
+      "pristine_hash": "be2fb3ec47f06f94f99ad0e59c6b9af484c55b1a022b7827dae2d296188dd48d"
     },
     "system/workflows/arc/work-unit-lifecycle/verify-work-unit.md": {
       "classification": "Framework",

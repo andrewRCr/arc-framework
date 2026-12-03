@@ -1,10 +1,9 @@
-/** Real CLI refusals before retirement or activation mutate the checkout. */
+/** Real CLI refusals before retirement mutate the checkout. */
 import { afterEach, describe, expect, it } from "vitest";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { cleanupTempDir, createTempRepo, git, runArc } from "./helpers.js";
-import { useInRepoStore } from "../helpers/in-repo-store-override.js";
 import { readStoreRecord } from "../helpers/store/seed-store.js";
 import { seededWorkUnitSubject, seedWorkUnit } from "../helpers/store/seed-work-unit.js";
 import { writeWorktreeMarker } from "../../src/lib/git/worktree-marker.js";
@@ -28,21 +27,6 @@ async function initialize() {
   await git(repo, ["remote", "add", "origin", remote]);
   await git(repo, ["push", "-u", "origin", "main"]);
   return repo;
-}
-
-/** A Planning work unit's meta committed on its plan branch, as the in-repo store holds it, beside a dirty file. */
-async function prepare() {
-  const repo = await initialize();
-  const branch = "plan/demo";
-  await git(repo, ["switch", "-c", branch]);
-  await mkdir(join(repo, ".arc/active"), { recursive: true });
-  const path = join(repo, ".arc/active/meta-demo.md");
-  const content = ["# Metadata: demo", "", "| **State** | **Owner** | **Branch** | **Class** | **Priority** |", "| --- | --- | --- | --- | --- |", `| Planning | test-user | ${branch} | Novel | P1 |`, "", "- **Cohort:** [none]", "- **Depends On:** [none]", "", "- **Last Completed:** [none]", "- **Next Task:** [none]", "- **Blockers:** [none]", "", "- **Next Action:** continue", "", "---", ""].join("\n");
-  await writeFile(path, content);
-  await git(repo, ["add", "-f", ".arc/active/meta-demo.md"]);
-  await git(repo, ["commit", "-m", "chore: declare demo"]);
-  await writeFile(join(repo, "dirty-file"), "keep this change\n");
-  return { cwd: repo, path, content, head: await git(repo, ["rev-parse", "HEAD"]) };
 }
 
 /** A work unit held in the store, with the linked checkout ARC spawned for it holding a dirty file: an Active one on
@@ -74,27 +58,5 @@ describe("retirement checkout removal check", () => {
     expect(await h.record()).toEqual(h.before);
     expect(await git(h.cwd, ["diff", "--cached", "--name-only"])).toBe("");
     expect(await git(h.cwd, ["rev-parse", "HEAD"])).toBe(h.head);
-  });
-  // The meta's Branch field selects activation's branch only in the in-repo store; the store creates the work unit's
-  // branch when activation runs from base.
-  it("refuses activation whose meta Branch names main before preparing or staging", async () => {
-    useInRepoStore();
-    const h = await prepare();
-    await git(h.cwd, ["switch", "main"]);
-    await rm(join(h.cwd, "dirty-file"));
-    await mkdir(join(h.cwd, ".arc/active"), { recursive: true });
-    const content = h.content.replace("plan/demo", "main");
-    await writeFile(h.path, content);
-    await git(h.cwd, ["add", "-f", ".arc/active/meta-demo.md"]);
-    await git(h.cwd, ["commit", "-m", "chore: declare base-naming planning work"]);
-    const head = await git(h.cwd, ["rev-parse", "HEAD"]);
-    const result = await runArc(["activate", "demo", "--type", "feat", "--task", "1.1", "--action", "continue"], h.cwd);
-    expect(result.exitCode).toBe(1);
-    expect(result.stdout + result.stderr).toContain("git switch -c feat/demo");
-    expect(result.stdout + result.stderr).toContain("arc activate");
-    expect(await git(h.cwd, ["branch", "--show-current"])).toBe("main");
-    expect(await git(h.cwd, ["rev-parse", "HEAD"])).toBe(head);
-    expect(await git(h.cwd, ["diff", "--cached", "--name-only"])).toBe("");
-    expect(await readFile(h.path, "utf8")).toBe(content);
   });
 });

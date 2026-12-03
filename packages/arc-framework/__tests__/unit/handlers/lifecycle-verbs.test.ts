@@ -1126,13 +1126,12 @@ describe("handleMaterialize", () => {
 
 describe("handleActivate", () => {
   it("dispatches runActivate, composing the working branch from --type and the slug", async () => {
-    await handleActivate("foo", { type: "feat", task: "Task 1.1 — start", action: "Begin the loop" });
+    await handleActivate("foo", { type: "feat", action: "Begin the loop" });
     expect(mockRunActivate).toHaveBeenCalledTimes(1);
     expect(mockRunActivate.mock.calls[0]?.[1]).toEqual({
       name: "foo",
       toBranch: "feat/foo",
       baseBranch: "main",
-      nextTask: "Task 1.1 — start",
       nextAction: "Begin the loop",
     });
   });
@@ -1203,12 +1202,11 @@ describe("handleAbandon", () => {
 });
 
 describe("handlePublish", () => {
-  it("dispatches runPublish, forwarding the orientation inputs", async () => {
-    await handlePublish("foo", { lastCompleted: "Phase 7 — verification", action: "open the PR" });
+  it("binds publication to the current Candidate version and refreshes it on request", async () => {
+    await handlePublish("foo", { action: "open the PR" });
     expect(mockRunPublish).toHaveBeenCalledTimes(1);
     expect(mockRunPublish.mock.calls[0]?.[1]).toMatchObject({
       name: "foo",
-      lastCompleted: "Phase 7 — verification",
       nextAction: "open the PR",
       candidateVersion: "candidate-v1",
     });
@@ -1239,7 +1237,6 @@ describe("handlePublish", () => {
     });
 
     await handlePublish("foo", {
-      lastCompleted: "Phase 7 — verification",
       action: "open the PR",
       json: true,
     });
@@ -1269,7 +1266,7 @@ describe("handlePublish", () => {
     mockRunPublish.mockResolvedValueOnce({ status: "unchanged", boundary: moved });
     const stdoutWrite = vi.spyOn(process.stdout, "write").mockReturnValue(true);
 
-    await handlePublish("foo", { lastCompleted: "Phase 7 — verification", action: "open the PR", json: true });
+    await handlePublish("foo", { action: "open the PR", json: true });
 
     expect(stdoutWrite).toHaveBeenCalledWith(`${JSON.stringify({ status: "unchanged", boundary: moved })}\n`);
     expect(await held.readBoundary()).toEqual(moved);
@@ -1286,19 +1283,17 @@ describe("handlePublish", () => {
 
   it("forwards explicit advisory-retention authority", async () => {
     await handlePublish("foo", {
-      lastCompleted: "Phase 7 — verification",
       action: "open the PR",
       allowAdvisories: true,
     });
     expect(mockRunPublish.mock.calls[0]?.[1]).toMatchObject({
       name: "foo",
-      lastCompleted: "Phase 7 — verification",
       nextAction: "open the PR",
       allowAdvisories: true,
     });
   });
 
-  it("leaves both orientation inputs to the verb when neither flag is given", async () => {
+  it("leaves the next action to the verb when no override is given", async () => {
     await handlePublish("foo", {});
     expect(mockRunPublish).toHaveBeenCalledTimes(1);
     const params = mockRunPublish.mock.calls[0]?.[1] as Record<string, unknown>;
@@ -1307,7 +1302,7 @@ describe("handlePublish", () => {
     expect(params).not.toHaveProperty("nextAction");
   });
 
-  it("forwards one orientation override without inventing the other", async () => {
+  it("forwards an explicit next action", async () => {
     await handlePublish("foo", { action: "open the PR" });
     const params = mockRunPublish.mock.calls[0]?.[1] as Record<string, unknown>;
     expect(params).toMatchObject({ nextAction: "open the PR" });
@@ -1358,7 +1353,7 @@ describe("handlePublish", () => {
   });
 
   it("defaults a bare invocation to the current worktree's WU", async () => {
-    await handlePublish(undefined, { lastCompleted: "Phase 7 — verification", action: "open the PR" });
+    await handlePublish(undefined, { action: "open the PR" });
     expect(mockRunPublish).toHaveBeenCalledTimes(1);
     expect(mockRunPublish.mock.calls[0]?.[1]).toMatchObject({ name: "foo" });
   });
@@ -1414,7 +1409,7 @@ describe("handlePublish", () => {
       },
     });
 
-    await handlePublish("foo", { lastCompleted: "Phase 7 — verification", action: "open the PR" });
+    await handlePublish("foo", { action: "open the PR" });
 
     expect(mockLogInfo.mock.calls.map(([message]) => message)).toEqual([
       "Reconcile advisory: .arc/active/spec-foo.md:12 — narrative reference to `retired-alpha`; "
@@ -1467,7 +1462,7 @@ describe("handlePublish", () => {
     };
     mockRunPublish.mockResolvedValueOnce(pending);
 
-    await handlePublish("foo", { lastCompleted: "verification", action: "open the PR", json: true });
+    await handlePublish("foo", { action: "open the PR", json: true });
 
     expect(stdoutWrite).toHaveBeenCalledTimes(1);
     expect(JSON.parse(String(stdoutWrite.mock.calls[0]?.[0]))).toEqual(pending);

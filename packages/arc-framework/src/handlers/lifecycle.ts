@@ -327,12 +327,10 @@ export const AbandonCommandInputSchema = OptionalLifecycleTargetSchema.extend({}
 export const ActivateCommandInputSchema = z.object({
   slug: SlugSchema.optional(),
   type: z.string().regex(/^[a-z][a-z0-9-]*$/u),
-  task: z.string().trim().min(1).optional(),
   action: z.string().trim().min(1),
 }).strict();
 export const PublishCommandInputSchema = z.object({
   slug: SlugSchema.optional(),
-  lastCompleted: z.string().trim().min(1).optional(),
   action: z.string().trim().min(1).optional(),
   allowAdvisories: z.boolean().optional(),
   json: z.boolean().optional(),
@@ -356,17 +354,16 @@ export const TeardownCommandInputSchema = z.object({
     (value) => posix.isAbsolute(value) || win32.isAbsolute(value),
     "Husk path must be absolute.",
   ).optional(),
-  force: z.boolean().optional(),
   yes: z.boolean().optional(),
 }).strict().superRefine((value, refinement) => {
-  if (value.branch !== undefined && (value.name !== undefined || value.husk !== undefined || value.force === true)) {
-    refinement.addIssue({ code: "custom", path: ["branch"], message: "--branch cannot be combined with name, --husk, or --force." });
+  if (value.branch !== undefined && (value.name !== undefined || value.husk !== undefined)) {
+    refinement.addIssue({ code: "custom", path: ["branch"], message: "--branch cannot be combined with a work-unit name or --husk." });
   }
-  if (value.branch === undefined && value.name === undefined && (value.husk !== undefined || value.force === true)) {
+  if (value.branch === undefined && value.name === undefined && value.husk !== undefined) {
     refinement.addIssue({
       code: "custom",
       path: ["name"],
-      message: "`arc teardown` requires a work-unit name when --husk or --force is supplied.",
+      message: "`arc teardown` requires a work-unit name when --husk is supplied.",
     });
   }
 });
@@ -439,7 +436,6 @@ export const lifecycleCommandInputRegistrations = [
     schemaFields: {
       "operand.slug": "slug",
       "option.type": "type",
-      "option.task": "task",
       "option.action": "action",
     },
   },
@@ -449,7 +445,6 @@ export const lifecycleCommandInputRegistrations = [
     schema: PublishCommandInputSchema,
     schemaFields: {
       "operand.slug": "slug",
-      "option.last-completed": "lastCompleted",
       "option.action": "action",
       "option.allow-advisories": "allowAdvisories",
       "option.json": "json",
@@ -473,7 +468,6 @@ export const lifecycleCommandInputRegistrations = [
       "operand.name": "name",
       "option.branch": "branch",
       "option.husk": "husk",
-      "option.force": "force",
       "option.yes": "yes",
     },
   },
@@ -797,13 +791,12 @@ export function handleDemote(slug: string | undefined, context?: InteractionCont
 /** Options for `arc activate`. */
 export interface ActivateOptions {
   type?: string;
-  task?: string;
   action?: string;
 }
 
 /**
  * `arc activate [slug]` — raise a planning WU to Active. Refuses without the branch
- * type and orientation inputs (`--type` / `--task` / `--action`); the working branch
+ * type and action inputs (`--type` and `--action`); the working branch
  * is composed `<type>/<slug>`. Discharges satisfied `Depends On` edges via the table.
  */
 export async function handleActivate(
@@ -824,14 +817,13 @@ export async function handleActivate(
   const target = await resolveVerbTargetOrReport("activate", input.slug, base.cwd, false, base.store);
   if (target === null) return;
 
-  const { type, task, action } = input;
+  const { type, action } = input;
 
   const { executor, settings } = await buildExecutor(base);
   const result = await runActivate(executor, {
     name: target,
     toBranch: `${type}/${target}`,
     baseBranch: settings["branch.base"],
-    nextTask: task,
     nextAction: action,
   });
   if (result.status === "rejected") {
@@ -1138,7 +1130,6 @@ export async function handleMaterialize(
 
 /** Options for `arc publish`. */
 export interface PublishOptions {
-  lastCompleted?: string;
   action?: string;
   allowAdvisories?: boolean;
   json?: boolean;
@@ -1147,10 +1138,9 @@ export interface PublishOptions {
 /**
  * `arc publish [slug]` — schedule publication for an `Active` WU (Active → Integrating),
  * defaulting to the current WU. Marks publication entry, not the merge — the
- * integration-interlock owns merge approval. The orientation inputs default to what the
- * repository already states: `--action` to the publication boundary's own pointer and
- * `--last-completed` to the task list's terminal completed task. Both flags override;
- * an underivable `Last Completed` refuses rather than submitting under an invented one.
+ * integration-interlock owns merge approval. `--action` overrides the publication
+ * boundary's pointer.
+ * The in-repo arm requires a readable last completed task from the task list.
  * A non-`Active` source falls to the table's illegal-edge rejection.
  */
 export async function handlePublish(
@@ -1476,8 +1466,6 @@ export interface TeardownOptions {
   yes?: boolean;
   /** Reap a recordless cheap branch by exact name. */
   branch?: string;
-  /** Force the un-shipped / `abandoned` mode: cleanup of a retired / parked origin (unmerged branch). */
-  force?: boolean;
   /** Exact absolute detached-husk path to replay. */
   husk?: string;
 }
@@ -1542,12 +1530,11 @@ function reportTeardownResult(
  *   arc-state + the merged-safe push-state durability check.
  * - unshipped — cleanup of a retired / parked origin whose branch is unmerged;
  *   transition-specific receipt evidence authorizes each destructive operation.
- *   `--force` is accepted as a compatibility spelling and grants no authority.
  *
  * `arc teardown --branch chore/<slug>` is the recordless cheap-branch sibling:
  * it skips the WU arc-state gate but keeps the merged-safe containment check,
  * worktree hop, and prune mechanics. It is mutually exclusive with `<name>` and
- * `--force`.
+ * `--husk`.
  *
  * Without an operand, preview or confirm an outside sweep of stamped husks.
  */
@@ -1573,10 +1560,6 @@ export async function handleTeardown(
   if (branchArg !== undefined && branchArg !== "") {
     if (wuName) {
       refuse("`arc teardown --branch <branch>` cannot also take a work-unit name.");
-      return;
-    }
-    if (input.force === true) {
-      refuse("`arc teardown --branch <branch>` is always merged-safe; `--force` is only for work-unit teardown.");
       return;
     }
     if (input.husk !== undefined) {
@@ -1656,7 +1639,6 @@ export async function handleTeardown(
     {
       name: wuName ?? "",
       base: baseBranch,
-      mode: input.force ? "abandoned" : undefined,
       protection: settings["branch.protection"] === "full" ? "full" : "partial",
       huskPath: input.husk,
     },

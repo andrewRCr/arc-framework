@@ -19,7 +19,7 @@ it.each([false, true])("activates with an edge held by a cohort or a cohort/Erra
   const errand = tied ? await h.seed(reference, transientContent(reference), { kind: "active" }) : undefined;
   const store = errand === undefined ? h.store : createClashDouble(h.store, { slug: "target", holders: [cohort.reference, errand.reference] });
   const prepared = await buildStoreCurrentWuReconcile(f.cwd, store).prepare({ slug: "dependent", metaPath: await workUnitMetaPath(f.cwd, dependent) });
-  const result = await repairCli(f, ["activate", "dependent", "--type", "feat", "--task", "Implement", "--action", "Continue"], { store });
+  const result = await repairCli(f, ["activate", "dependent", "--type", "feat", "--action", "Continue"], { store });
   expect(result.exitCode ?? 0, result.stdout + result.stderr).toBe(0);
   expect(prepared).toMatchObject({ status: "pending", prepared: { edits: [], plan: { dependency: {
     after: ["target"], live: [], held: [{ edge: "target", cause: "not-a-work-unit" }],

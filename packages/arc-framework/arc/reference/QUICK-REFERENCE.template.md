@@ -236,7 +236,7 @@ arc task defer <id>
 arc handoff write <file|->
 
 # Activate a planning WU: Planning → Active (activate-work-unit.md)
-arc activate [slug] --type <type> --task <first task> --action <next action>
+arc activate [slug] --type <type> --action <next action>
 # Deactivate a premature activation: Active → Planning (deactivate-work-unit.md)
 arc deactivate [slug]
 
@@ -258,8 +258,8 @@ arc locus release [slug]
 arc attest <name> --json [--new-root]
 
 # Schedule publication: Active → Integrating, not the merge (prepare-work-unit.md)
-# --last-completed / --action override the task-list and boundary reads the verb makes on its own
-arc publish [slug] [--last-completed <work>] [--action <next action>] [--json]
+# --action overrides the boundary read the verb makes on its own
+arc publish [slug] [--action <next action>] [--json]
 # Integration procedures — checkpoint composes the readiness verdict, merge executes it (integrate-work-unit.md)
 arc integrate checkpoint <name>
 arc integrate merge <name> --checkpoint <handle>
@@ -283,7 +283,7 @@ arc abandon <slug> --yes
 # Archive a shipped WU's records to their dated completed/ placement (archive-work-unit.md)
 arc archive [slug] [--pr-url <url>] [--completed <date>]
 # Post-merge cleanup — reap branch, remove worktree, prune refs — no ceremony (invoked from integrate-work-unit.md Step 11)
-arc teardown <name> [--force] [--husk <absolute-path>]
+arc teardown <name> [--husk <absolute-path>]
 
 # Safely fast-forward the configured local base from any worktree
 arc base sync [--json]

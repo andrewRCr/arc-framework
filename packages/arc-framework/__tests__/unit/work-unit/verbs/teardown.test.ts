@@ -441,7 +441,7 @@ describe("runTeardown — arc-state authority gate", () => {
     expect(result.status).toBe("torn-down");
   });
 
-  it("infers receipt-backed cleanup for an unshipped WU without requiring `--force`", async () => {
+  it("infers receipt-backed cleanup for an unshipped work unit", async () => {
     const { ctx } = buildCtx([ACTIVE_META], {
       branches: ["feat/demo"],
       worktreePorcelain: "worktree /repo\nHEAD def\nbranch refs/heads/feat/demo\n",

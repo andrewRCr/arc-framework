@@ -15,7 +15,7 @@ async function fixture() {
   return { ...f, ...h };
 }
 const readers = [
-  { verb: "activate", argv: ["activate", "example", "--type", "feat", "--task", "Implement", "--action", "Continue"], format: "text" },
+  { verb: "activate", argv: ["activate", "example", "--type", "feat", "--action", "Continue"], format: "text" },
   { verb: "deactivate", argv: ["deactivate", "example"], format: "text" },
   { verb: "abandon", argv: ["abandon", "example", "--yes"], format: "text" },
   { verb: "rename", argv: ["rename", "example", "renamed"], format: "text" },
@@ -55,7 +55,7 @@ it("activates unrelated work whose prose and paired reference mention a clashed 
   const dependent = await f.seedMeta("dependent", { state: "Planning", currentWorkflow: "draft-design" });
   const notes = await f.seed(recordReferences["work-item/notes"](dependent.reference.owner), "# Notes\n\nNarrative example context. Read `spec-example-prd.md`.\n");
   const store = createClashDouble(f.store, { slug: "example", holders: [first.reference, second.reference] });
-  const result = await repairCli(f, ["activate", "dependent", "--type", "feat", "--task", "Implement", "--action", "Continue"], { store });
+  const result = await repairCli(f, ["activate", "dependent", "--type", "feat", "--action", "Continue"], { store });
   expect(result.exitCode ?? 0, result.stdout + result.stderr).toBe(0);
   expect(lifecycleSuccess(await f.store.read({ reference: dependent.reference })).fields).toMatchObject({ state: "Active", dependsOn: [] });
   expect(lifecycleSuccess(await f.store.read({ reference: notes.reference }))).toEqual(notes);
@@ -73,7 +73,7 @@ it.each([false, true])("activates against the resolved generation without a fals
   const live = former ? undefined : await f.seedMeta("target");
   const edge = former ? "former" : "target";
   const dependent = await f.seedMeta("dependent", { state: "Planning", currentWorkflow: "draft-design", dependsOn: [edge] });
-  const result = await repairCli(f, ["activate", "dependent", "--type", "feat", "--task", "Implement", "--action", "Continue"], { store: f.store });
+  const result = await repairCli(f, ["activate", "dependent", "--type", "feat", "--action", "Continue"], { store: f.store });
   expect(result.exitCode ?? 0, result.stdout + result.stderr).toBe(0);
   expect(lifecycleSuccess(await f.store.read({ reference: dependent.reference })).fields).toMatchObject({ state: "Active", dependsOn: former ? [] : [edge] });
   expect(lifecycleSuccess(await f.store.read({ reference: archived.reference }))).toEqual(completed);

@@ -54,7 +54,7 @@ const META = `${makeMetaFixture(WORK_UNIT, {
   taskList: `tasks-${WORK_UNIT}.md`, lastCompleted: "verification",
   nextAction: "verification complete",
 })}\n## Completion Notes\n\nAdded one surface and its verification.\n`;
-const TASKS = "# Task List: Example\n\n- [x] Verification complete\n";
+const TASKS = "# Task List: Example\n\n### `[x]` **1.1 Verification**\n";
 
 /** Whether the running case is on the store, which holds the work unit's records off the branch, rather than on the
  * in-repo store, which keeps them as tracked files a case commits. */
@@ -266,7 +266,7 @@ async function publishedAtLanding(
   );
   expect(reviewed.exitCode, reviewed.stdout + reviewed.stderr).toBe(0);
   const published = await runArc(
-    ["publish", WORK_UNIT, "--last-completed", "verification", "--action", "open the PR", "--json"],
+    ["publish", WORK_UNIT, "--action", "open the PR", "--json"],
     repository,
     { env },
   );

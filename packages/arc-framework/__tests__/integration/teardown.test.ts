@@ -802,7 +802,7 @@ describe("arc teardown — worktree dispatch over real git", () => {
     }
   });
 
-  it("refuses to tear down a dirty linked worktree (no `--force`)", async () => {
+  it("refuses to tear down a dirty linked worktree", async () => {
     const h = await setupMultiClone();
     const wtParent = await makeTempRoot("arc-teardown-wt-");
     try {

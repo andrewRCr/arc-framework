@@ -551,7 +551,6 @@ program
   .command("activate [slug]")
   .description("Raise a planning work unit to Active (defaults to the current WU)")
   .option("--type <type>", "Working-branch type, e.g. `feat` — composes `<type>/<slug>` (required)")
-  .option("--task <task>", "First task to orient on → meta `Next Task` (required)")
   .option("--action <action>", "Next action pointer → meta `Next Action` (required)")
   .action(withInteractionContext(
     {},
@@ -573,7 +572,6 @@ program
 program
   .command("publish [slug]")
   .description("Schedule publication for an Active work unit: Active → Integrating (defaults to the current WU)")
-  .option("--last-completed <work>", "Override meta `Last Completed` (default: the task list's last completed task)")
   .option("--action <action>", "Override meta `Next Action` (default: the publication boundary's own pointer)")
   .option("--allow-advisories", "Retain every surfaced advisory-only reconcile finding and enter review")
   .option("--json", "Emit the typed publication-resume boundary as JSON")
@@ -661,10 +659,6 @@ program
   .option("--branch <branch>", "Reap a merged recordless chore/<slug> branch by exact name")
   .option("--husk <absolute-path>", "Replay cleanup for one exact registered detached husk")
   .option("-y, --yes", "Confirm removal of eligible stamped husks when no name or branch is supplied")
-  .option(
-    "--force",
-    "Compatibility spelling for evidence-backed cleanup; grants no additional authority",
-  )
   .action(withInteractionContext(
     { yes: "authority" },
     async (context, name: string | undefined, opts: TeardownOptions) => {
