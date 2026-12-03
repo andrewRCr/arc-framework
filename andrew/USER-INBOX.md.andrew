@@ -4124,6 +4124,24 @@
 
 - _Captured during:_ cutover-notes-removal Phases 1–2 batch gate, deferred review capture.
 
+### `[ ]` **Give the phase-close portability rule an arm for a change nearly every test imports**
+- _Created:_ `2026-12-03`
+- _Id:_ `dee6b0be`
+
+- _Observation:_ `DEV-RULES.PROJECT` § Platform feedback at phase close says to dispatch the phase's changed test
+  files plus the tests that import its changed source. When a phase changes a module almost every suite reaches (here
+  the session-init status and envelope modules), `npx vitest list --filesOnly --changed <phase-start>` selects about
+  2,171 files, essentially the whole suite, which one `portability_files` input cannot carry. The rule names no
+  fallback, so the choice went to the Owner (the changed test files plus the tests that read changed fixtures were
+  dispatched).
+
+- _Approach:_ add an arm: past a stated size, dispatch the phase's changed test files plus fixture readers, or run
+  `run_portability_pair=true`, and say which in the report.
+
+- _Files:_ `.arc/system/rules/DEV-RULES.PROJECT.md` § Platform feedback at phase close.
+
+- _Captured during:_ cutover-notes-removal Phases 1–2 batch gate, deferred review capture.
+
 ## Work Unit
 
 ### `[ ]` **Re-derive stub launch from ordinary lifecycle status**
