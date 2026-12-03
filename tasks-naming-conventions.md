@@ -158,16 +158,21 @@ its references and batch-verified.
 - _Approach:_ The inbox names change only in 2.3, so tests make a retired path by binding a record in the index to a
   path the current layout lays nothing at. The mechanism holds no list of old names.
 
-    - A path is retired when both of § 6's conditions hold. The index binds the file to a record that the current
-      layout lays at another path in this checkout: `projectionRecordPath` (`desired-paths.ts`) gives a different path,
-      and `laidProjectionPaths` (`discovery-exclusions.ts`) keeps it. And no lookup
-      `matchesIndexedProjectionAddress` (`admission-address.ts`) makes recognizes any record at the path: the direct
-      lookup, the work-item artifact lookup, the lookup hinted by the bound record's work item, and each candidate
-      container (`projectionCandidateContainers`). A bound record laid nowhere in this checkout, such as a personal
-      document outside `scratch/` or a work item outside the selected view, leaves the path unretired.
-    - Write-back preparation (`prepareWriteBack`) captures the local address (`captureProjectionLocal`) and checks it
-      first. Submission reuses that capture and keeps its second capture before admission (`prepareStable`). Store
-      admission (`checkProjectionAdmission`) gives the same condition and remedy.
+    - A path is retired when both of § 6's conditions hold. No lookup `matchesIndexedProjectionAddress`
+      (`admission-address.ts`) makes recognizes any record at the path: the direct lookup, the work-item artifact
+      lookup, the lookup hinted by the bound record's work item, and each candidate container
+      (`projectionCandidateContainers`). And the current layout lays the record the index binds there at another path in
+      this checkout. The first reads the layout alone. Only once it holds does the check read the inventory
+      (`readProjectionInventory`) and take the record's path from `desiredProjectionPaths` (`desired-paths.ts`), less
+      the names `laidProjectionPaths` (`discovery-exclusions.ts`) excludes. A bound record laid nowhere in this
+      checkout, such as a personal document outside `scratch/`, a work item outside the selected view or one whose
+      placement is uncertain, leaves the path unretired. `desiredProjectionPaths` reports claim-clash and view
+      diagnostics as it runs, so the check reports none of them a second time.
+    - The check needs the projection root that builds write-back's context (`bindProjectionRoot` in `engine-binding.ts`;
+      `bindReadOnlyProjectionRoot` in `engine-read-only.ts`). Write-back preparation (`prepareWriteBack`) captures the
+      local address (`captureProjectionLocal`) and checks it first. Submission reuses that capture and keeps its second
+      capture before admission (`prepareStable`). Store admission (`checkProjectionAdmission`) holds no root and runs
+      only after preparation, so it keeps today's refusal.
     - A withheld entry whose path is retired records the retired-path mark in place of an older build's at command
       start, as it records an alias refusal (`checkFileAtPath` in `engine-files.ts`), so the command's report,
       `arc status`, `arc edit` and a removal refusal all give it. A removal check on another checkout reads that
@@ -185,8 +190,9 @@ its references and batch-verified.
         - a live path bound to the wrong record keeps the existing refusal and binding remedy, both for a directly
           recognized path (`WORKING-MEMORY.md`) and for one recognized only under a container (a backlog work item's
           `inbound-<slug>.md`)
-        - a file bound to a record the current layout lays nowhere in this checkout, including one whose computed path
-          projection excludes, keeps the existing refusal and binding remedy
+        - a file bound to a record the current layout lays nowhere in this checkout, including one whose placement the
+          projection cannot establish (a work item while two live work items claim the checkout's slug) and one whose
+          computed path projection excludes, keeps the existing refusal and binding remedy
         - a record file an older build withheld at a retired path reports the retired-path condition and remedy in the
           command's report and in `arc status`, not its recorded mark, and is left byte for byte
         - a removal check run from another checkout, against one whose index still holds the older build's mark for
