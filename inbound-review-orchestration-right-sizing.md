@@ -1435,3 +1435,18 @@
 
 - _Captured during:_ `projection-team-scale` pre-publication review, after complete pass 33.
 
+### `[ ]` **Add a read verb for stored planning review passes**
+- _Shapes:_ `§ Scope (provisional), beside its held adversarial-pass recording entries`
+- _Created:_ `2026-12-03`
+- _Id:_ `bdcccc8f`
+- _Routed from:_ personal (andrew) § Work Unit
+
+- _Observation:_ `arc review adversarial record` writes a pass, and nothing lists or shows one, so a resuming session
+  cannot take its history from the stored records as `planning-review.md` says. The flip corrects the method's text to
+  name what can be read.
+
+- _Approach:_ a new read verb (new capability); then restore the method's text.
+
+- _Captured during:_ `cutover-flip`'s review sweep, `S5__planning-pass-history` (Owner, disposition set, 2:17 pm CT
+  2026-11-25); placed by `project-manager.ARC`.
+
