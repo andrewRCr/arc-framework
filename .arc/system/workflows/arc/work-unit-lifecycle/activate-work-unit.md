@@ -35,7 +35,8 @@ Verify the activation context is well-formed:
   design the field names is present beside the meta (`arc view meta --path` gives its folder); `arc view tasks` finds
   the task list
 - `arc inbox personal --target {name} --json` reports `clear` — no capture, held or not, still names this work unit —
-  and `arc inbox {name} --json` reports no pending inbound entry
+  and `arc inbox <list> --json` reports no pending inbound entry, where `<list>` is `{name}`, or the work unit's UID
+  when `{name}` is `personal` or `project`
 
 If any check fails, surface the mismatch and halt — do not proceed to the activation.
 
