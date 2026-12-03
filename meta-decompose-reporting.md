@@ -5,7 +5,7 @@
 | `Planning` | `andrew`  | [none]     | [TBD]     | `P3`         |
 
 - **Cohort:** [none]
-- **Depends On:** [none]
+- **Depends On:** `cutover-decompose-removal`
 
 - **Origin:** [internal]
 - **Design:** `draft-decompose-reporting.md`
