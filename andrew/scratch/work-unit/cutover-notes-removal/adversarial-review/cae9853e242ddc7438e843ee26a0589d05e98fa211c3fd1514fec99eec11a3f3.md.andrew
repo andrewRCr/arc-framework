@@ -1,0 +1,164 @@
+```yaml
+findings:
+  - title: The surviving reference-reconcile E2E still requires the deleted save command
+    severity: major
+    locus: Tasks 3.2 and 6.2.a, managed-user-target case in __tests__/e2e/wu-reconcile.e2e.test.ts
+    evidence: >-
+      Task 3.2 removes the closing user status invocation. Earlier in the same case, lines 332–345 run user save,
+      require exit code zero, resolve refs/notes/arc/user/test-user, and read materialized-baseline.json.
+      Lines 402–403 read the ref and stamp again. Task 6.2.a deletes the command and the stamp writer.
+    rationale: >-
+      The case will fail during setup before it exercises the surviving command. Assign the save setup and the
+      ref and stamp comparisons to Task 6.2.a. Keep the session recommendation, inspect/apply behavior, inbox edit,
+      and assertions that working memory and session notes retain their contents.
+    fails: Same-parent executability and the notes companion's requirement to account for each removed-surface hit.
+
+  - title: Retargeting the notes pushability cases gives the worktree contradictory expectations
+    severity: major
+    locus: Task 4.1.a, instruction that the pushability cases move to the worktree target
+    evidence: >-
+      __tests__/unit/git/pushability.test.ts:110–142 requires a missing upstream to block worktree and allow notes.
+      Lines 233–255 require local-ahead to block notes, while the worktree case at line 402 allows the push.
+      The case at line 306 also expects the paired target to skip the alignment probe.
+      src/lib/git/pushability.ts:154–210 implements these distinctions.
+    rationale: >-
+      Changing the target in those cases would fail the suite or induce a change to surviving branch-push behavior.
+      Retarget the shared rebase cases, retire the notes-only and paired-only expectations, and preserve the
+      existing worktree expectations.
+    fails: Source grounding and test strategy for shared code under D1.
+
+  - title: Narrowing the session output leaves the probe input and handoff result able to carry notes
+    severity: major
+    locus: Task 2.1.c, SessionInitUserProbeValue and SessionHandoffResult.user
+    evidence: >-
+      src/commands/status/types.ts:171 includes UserSessionInitStatusResult in the raw user type used by both
+      probe interfaces at lines 617 and 816. The handoff result at line 558 separately admits SessionUserValue.
+      src/commands/status/run.ts:524 and :859 return the composed values through toProbe, which preserves its
+      input type in src/commands/status/result-composition.ts:197. Task 2.1.c narrows SessionInitUserValueSchema
+      and changes the production callbacks.
+    rationale: >-
+      Changing a callback implementation does not narrow its declared interface. Once notes enrichment is removed,
+      forwarding the raw result leaves a wider type than the session-init output accepts. Assign the two probe
+      signatures and the handoff result to 2.1.c, while retaining the standalone status schema that Task 3.2 still needs.
+    fails: Interface contracts between tasks and the Task 2.1 type-check boundary.
+
+  - title: Linked-worktree private refs escape both cleanup and verification
+    severity: major
+    locus: Tasks 6.3.a and 6.4, specification §5 and D8
+    evidence: >-
+      The walk covers the clone and Git directories under its common directory's arc/ subtree.
+      src/lib/git/worktree-identity.ts:12 locates a linked worktree's Git directory under worktrees/<id>.
+      In a scratch probe, a shared notes seed and refs/worktree/notes-copy had the same object ID.
+      Git for-each-ref showed the private copy from the linked Git directory and omitted it from the main one.
+    rationale: >-
+      Even an exact copy of a seeded tip can survive a clean re-list. Enumerate the linked worktrees for each
+      clone, inventory their private namespaces, and carry their Git-directory identity into approval and verification.
+      src/lib/git/worktree-roster.ts:114 already uses Git's worktree list for this inventory.
+    fails: Complete-list grounding and coverage of the success criterion for notes-era refs in any namespace.
+
+  - title: A truncated ancestry walk can pass the cleanup check
+    severity: major
+    locus: Task 6.3.a, seed walks and protected-history overlap check
+    evidence: >-
+      In a scratch Git directory, a notes-named seed pointed at a commit and a differently named ref pointed at
+      its real parent. The ordinary walk showed the parent. Marking the seed shallow, or separately making it a
+      root in info/grafts, made git --no-replace-objects rev-list return the seed alone while the parent still
+      resolved. src/lib/user-sync/notes-publication-proof.ts:71–82 already treats shallow history as insufficient
+      for a negative ancestry conclusion.
+    rationale: >-
+      A seeded ancestor can be omitted from every later listing, and an incomplete protected walk can hide an
+      overlap. Require complete, unmodified ancestry for the walks used as evidence, or stop and identify which
+      history could not be established. Disabling replacement refs alone leaves both cases open.
+    fails: Unexposed environment assumption and validity of D8's retained verification evidence.
+
+  - title: Ref deletion is not conditional on the object ID the owner reviewed
+    severity: major
+    locus: Tasks 6.3.a–b, remote seed fetch and approved ref deletion
+    evidence: >-
+      The task records raw IDs but fetches remote seeds by name and directs deletion of listed refs without an
+      expected-old-ID condition. src/scripts/cutover-window/merged-flip.ts:39 compares the fetched tip with the
+      advertised one. src/scripts/cutover-window/close.ts:42 supplies the old ID to update-ref --no-deref -d.
+      src/lib/store/ref/import/transient-cleanup.ts:84–94 performs remote deletion under an expected-tip lease.
+    rationale: >-
+      If a ref changes after listing, a name-only delete can remove its replacement. The subsequent empty listing
+      cannot show which value was deleted. Compare each fetched seed with its listed ID, condition each deletion
+      on the approved raw ID, and repeat the listing and approval for a changed ref.
+    fails: Approval scope, failure behavior, and the interface between discovery and irreversible deletion.
+
+  - title: The origin inventory can inspect a different repository from the deletion push
+    severity: major
+    locus: Tasks 6.3.a–b, git ls-remote origin and approval of the origin push
+    evidence: >-
+      src/lib/store/ref/migrate-remote-target.ts:22–26 distinguishes the fetch URL from one or more push URLs.
+      src/lib/store/ref/import/transient-cleanup.ts:84 reads the actual push receiver before deleting and at
+      line 115 checks both endpoints for residue. Task 6.3 inventories origin through its fetch endpoint alone.
+    rationale: >-
+      A configured push URL can direct deletion to a repository the owner never reviewed, even if its ref has the
+      same object ID. Identify the intended receiving repository, list it for approval, and address and verify that
+      same receiver. Resolve a differing or ambiguous destination before the push.
+    fails: Unexposed remote configuration assumption and D8's owner-approved cleanup boundary.
+
+  - title: The capability-false sync goal names a rebuild without identifying an operation on that path
+    severity: minor
+    locus: Task 4.1 goal and specification §2.4
+    evidence: >-
+      src/handlers/sync.ts:1465 calls restoreSyncProjection, which returns immediately when stateOffBranch is
+      false in src/lib/store/projection/sync-materialization.ts:26. The live false arm calls execute and
+      reconcileErrandLeg before writing the audit. The self-hosting stale-build check is a separate CLI hook
+      at src/cli.ts:2582.
+    rationale: >-
+      An implementer cannot tell what to preserve or test as “the rebuild.” Identify the intended actor and its
+      conditions in both records, or remove the unsupported clause.
+    fails: Behavior grounding and scope clarity.
+
+  - title: The configuration test instructions leave two legacy inputs unverified
+    severity: minor
+    locus: Tasks 4.4.a–b, D5 and Success Criterion 4
+    evidence: >-
+      Task 4.4.a checks all three keys disappear from output but exercises loading and the unknown-key warning
+      only for user.notes_push. src/lib/config/schema.ts:303–306 registers the keys independently.
+      src/commands/config/validate.ts:84 derives the known-key set from that catalog and line 371 issues the warning.
+      Task 4.4.b also exempts only the named warning and migrator cases from its literal test search.
+    rationale: >-
+      Output omission alone would miss a session key still accepted as known. Exercise an existing configuration
+      containing each retired key and assert successful loading and its warning. Align the search exceptions with
+      the companion's rule permitting explicit absence assertions, including Task 4.2's notesPush check.
+    fails: Test strategy and acceptance criteria for each retired key.
+
+  - title: The last removed user subcommand lacks a direct rejection check
+    severity: minor
+    locus: Task 6.2.a, arc user save
+    evidence: >-
+      The task deletes the positive save cases and checks the user help listing. The inventory in
+      __tests__/e2e/cli-help.e2e.test.ts:51 explicitly filters hidden commands. The same suite at line 19
+      demonstrates a built-CLI unknown-command assertion. Tasks 3.1–3.3 require rejection for the other eight
+      removed user subcommands.
+    rationale: >-
+      Help can omit a command that still dispatches. Add user save to the built-CLI rejection cases when its
+      rehearsal dependency leaves in Phase 6.
+    fails: Specification §1's test rule for each removed subcommand and Goal 1's registration criterion.
+
+  - title: The stated removal point for the machine-ID wrapper's callers is inaccurate
+    severity: minor
+    locus: Task 4.3.b, claim that both wrappers' callers moved in Task 1.2
+    evidence: >-
+      src/lib/user-sync/sync-state-publish.ts:100 calls the checkout-based getOrCreateMachineId until Task 4.3.a
+      deletes the publisher. __tests__/e2e/race-worker.ts:121 also calls that wrapper. Task 1.2 moves the two
+      production actors using getOrCreateMachineIdAtCommonDir.
+    rationale: >-
+      Name the publisher deletion and race-worker change at the wrapper's removal boundary. The current task
+      order already permits both.
+    fails: Stale caller attribution in the grounding floor.
+
+withstood:
+  - >-
+    Task 1.2 can preserve actor identity for both the ref store and the projection engine. Both actor factories
+    have the common Git directory, and src/lib/store/machine-id.ts reads the shared ID and handles concurrent
+    exclusive creation without requiring the legacy candidate.
+  - >-
+    The Phase 5 hold on the save command and compaction matches live dependencies.
+    src/scripts/cutover-window/rehearse-window.ts:61 invokes the built CLI's user save command, and
+    __tests__/integration/store-ref-import-notes.test.ts:185 invokes compactNotesRefSnapshot directly.
+
+verdict: "Andrew, the task list is not ready for implementation at 172b5cb721. Parent-task checks and the approved cleanup can both give incorrect results. Full task-audit, artifact scope, independent runner, no author-side session files loaded. Tests were inspected only. I used review-probes/pass2-report.md because the brief supplied no output filename."
+```
