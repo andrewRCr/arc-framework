@@ -206,7 +206,7 @@ reaches and every reference to it.
   preflight run and the documented-surface case for the quick references' comment. `draft-design.md` (both copies)
   checks the work unit with `arc status <slug>` and keeps the start, stub, and Errand routes, its heading now "Planning
   entry"; both quick references drop the `arc plan check` line. The write-context guard stays for the in-repo removal.
-  Commit `9a456c0b83`.
+  Commit `9a456c0b83`, with `66ad23dbca` restoring the grooming resume's backlog-stub clause the first commit dropped.
 
 ### `[ ]` **3.5 `arc decompose --advance-base` and `--finish` given a map — § 2.1**
 
