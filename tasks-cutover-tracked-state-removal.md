@@ -144,7 +144,7 @@ reaches and every reference to it.
 - _Goal:_ `arc park` is not registered, the lifecycle table has no park verb and still classifies every cell, nothing
   outside dormant code names it, and `runResume` with its tests works without `runPark`.
 
-    - `[ ]` **3.1.a Seed `runResume`'s tests without `runPark`**
+    - `[x]` **3.1.a Seed `runResume`'s tests without `runPark`**
         - `seedParkedWorkUnit` (`helpers/parked-work-unit.ts`) removes the work unit's worktree, keeps its branch, and
           commits the pointer meta, byte-identical to `composePointerRecord`'s, with the rendered ROADMAP, as
           `parkAndShip` committed them; the roundtrip's resume cases seed through it and keep their assertions, and the
