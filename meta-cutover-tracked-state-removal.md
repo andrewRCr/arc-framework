@@ -15,9 +15,9 @@
 - **Current Workflow:** `process-task-loop`
 - **Blockers:** [none]
 
-- **Next Action:** Once `cutover-documentation` (#1433) is on `main`, merge `main` in, then start Task 4.1.a — Remove the eight checks from the hook
+- **Next Action:** After #1433 lands, merge `main` and start Task 4.1.a — Remove the eight checks from the hook
 
-- **State at Handoff:** `91caf292d88eeb084504e0e44720453e74ee3ec4`
+- **State at Handoff:** `4d4dcc296d9e4a4946c39f40dd94b821238c5266`
 - **Commit at Handoff:** `66ad23dbca3fd24355371b790772d9d84027fa22`
 
 - **PR URL:** [none]
