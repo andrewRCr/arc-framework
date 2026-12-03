@@ -185,9 +185,6 @@ reaches and every reference to it.
   `arc agenda --errand` still tells an entry ID from free text, and `arc errand queue set` alone orders execute-bound
   captures.
 
-- _Note:_ Correction Errands not yet landed edit this task's files; re-ground it against `main` when it starts
-  (`notes-cutover-tracked-state-removal.md` § Census at the flip's landing).
-
     - `[ ]` **3.3.a `arc user inbox-mark-execute-bound`**
         - The command, its handler, schemas, policies, help and matrix row, `markCurrentInboxEntriesExecuteBound`,
           `markInboxEntriesExecuteBoundInOrder`, and the `mark` mutation are gone with their tests; the fixture cases mark
@@ -195,49 +192,11 @@ reaches and every reference to it.
           and retry assertions. Commit `0ba223d7f6`.
 
     - `[ ]` **3.3.b The title operands**
-        - `arc user inbox-remove`'s `[title]` positional (`operand.title`), `--inbox-title-file`, and
-          `--inbox-entry-file` (`cli.ts`), their fields and option mapping (`handlers/user-inbox-remove-input.ts`,
-          `handlers/user.ts`), and the in-repo arm's title read in `handleUserInboxRemove`. The handler keeps the store
-          arm's guard (`handleStoreInboxRemove`, `handlers/user-inbox-remove-store.ts`) and, after it, its schema parse:
-          `UserInboxRemoveInputSchema` requires `--id` and `--expected-version`, and its refinements stop naming title
-          sources. Under in-repo state, an input with either ID option refuses through the guard's pre-flip step, whose
-          text stays as dormant text (`notes-cutover-tracked-state-removal.md` § Removal rules), and one with neither
-          passes the guard (`rejectLegacyIdOptions`) and refuses at the parse.
-        - `runUserInboxRemove` (`commands/user/inbox-remove.ts`), whose only caller was that title read, with its
-          re-export from `commands/user.ts`, the option and result types only it used (`commands/user/types.ts`), and
-          its cases in `integration/user-inbox-remove.test.ts`; `removeCurrentInboxEntry`, which the dormant errand arms
-          call, stays.
-        - `--inbox-title-file` and `--inbox-entry-file` on `arc errand open` and `arc errand link`: their registrations,
-          fields, and option mapping, and their pass-through (`handlers/errand.ts`, `handlers/errand-entry-storage.ts`).
-          With them go the `file` input of `resolveInboxEntryOperand` and its file and standard-input reads
-          (`lib/inbox-entry-operand.ts`), the `errand open` standard-input declarations on that file
-          (`handlers/errand.ts`). The no-input matrix row that fed them (`errand open matrix --inbox-title-file -`) is
-          rewritten to `errand open matrix --from-inbox personal:00000000`, a well-formed ID no entry holds, with no
-          standard input and the store's refusal for a missing entry, since `errand open` keeps its development-build
-          refresh site and the inventory requires a row for it. A title there would stop at the ID check
-          (`resolveInboxEntryOperand`) before the missing-entry path. `--from-inbox` becomes required on
-          `arc errand link`, as its one title source left: `ErrandLinkInputSchema` refuses a missing one with "Provide
-          --from-inbox <entry>.", and the source-count refinements on both commands go (`titleSourceCount`, with
-          "Provide exactly one inbox title source." and "Provide at most one inbox title source.").
-        - `resolveInboxEntryOperand`'s ID check stays, since `arc agenda --errand` relies on its refusal to tell an
-          entry ID from free text (`resolveErrandCapture`, `commands/agenda/errand-captures.ts`); its message stops
-          naming title operands. `matchInboxEntryTitle` stays, and so does the in-repo arm's title read through
-          `--from-inbox`.
-        - Text that describes a title form, where it describes a live surface: the file options' help in `cli.ts`, the
-          resume remedies in `lib/errand/open.ts`, which name the file options and take the ID form instead, the title
-          wording in `handlers/errand.ts` and `handlers/user-inbox-remove-store.ts`, and any site task 1.1 placed here.
-          `--from-inbox`'s help, `arc user inbox-remove`'s description, and the help examples name the ID form and
-          stay.
-        - Tests: `unit/lib/inbox/operand.test.ts`'s case, the only direct test of the kept ID check, keeps its ID
-          admission and literal-title refusal and drops its file operands and its file reads; the title cases in
-          `unit/inbox-entry-operand.test.ts` and the `user-inbox-remove` and `store-inbox` tests; the errand
-          e2e tests, `unit/errand/open-resume.test.ts`, "preserves explicitly selected inbox-title stdin" in
-          `e2e/command-input-no-input.e2e.test.ts`, the sample usage naming `--inbox-title-file` in
-          `integration/command-surface-documentation.test.ts`, and `unit/lib/cli-help-coverage.test.ts`;
-          `unit/user-inbox-remove-input.test.ts`, whose title-source cases become required-ID-and-version cases; the
-          `runUserInboxRemove` mock in `unit/handlers/errand-check.test.ts`; and the in-repo case in
-          `integration/work-unit/activation-capture-order.test.ts` that removes its capture with
-          `--inbox-title-file`, which keeps its save-and-retry assertion and removes the capture through the fixture.
+        - `arc user inbox-remove`'s title positional and both file options, `runUserInboxRemove` with its types, and the
+          title-file options on `arc errand open` and `arc errand link`, with the operand's file and standard-input reads,
+          are gone; `UserInboxRemoveInputSchema` requires `--id` and `--expected-version`, `--from-inbox` is required on
+          link, and `resolveInboxEntryOperand` keeps its ID check, now synchronous. The matrix row takes
+          `--from-inbox personal:00000000`, and the remedies and help name the ID form. Commit `0ba223d7f6`.
 
 ### `[ ]` **3.4 The write-context classifiers `arc plan check` and `arc housekeep check` — § 2.1**
 
