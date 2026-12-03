@@ -8,6 +8,7 @@
 - [Coordination with other work units](#coordination-with-other-work-units)
 - [Implementation reminders](#implementation-reminders)
 - [Activation dispositions](#activation-dispositions)
+- [Execution dispositions](#execution-dispositions)
 
 ---
 
@@ -107,3 +108,13 @@ Owner's pass at activation, 2026-12-02: each entry naming this unit folds into i
 | `50abd0c3` | inbound (adopter-install-authority) | `v1:da69e6d433897566` | fold    | D2, Task 2.4.a: the six unclaimed targets are claimed and `strategy-team-coordination.md` installs unconditionally; if `park-work-unit.md` leaves the package while installed text still links it, the closure check (Phase 4) refuses the link |
 | `e26cdc32` | inbound (adopter-install-authority) | `v1:d182078a01dc03e8` | fold    | § 3.3, Task 3.2: the planning-module guide separates what `pm.mode: arc-in-git` adds from what every install creates                                                                                                                            |
 | `277c8de7` | personal (andrew) § Work Unit       | `v1:8c3ddf059c382955` | fold    | D2, Task 2.4.a: `park-work-unit.md`, `promote-work-unit.md` and `reopen-work-unit.md` are among the eleven files claimed; the coverage check (Task 4.1) refuses the next unclaimed file                                                         |
+
+## Execution dispositions
+
+Inbound `68a0714a` (`v1:3bd7124332f80bf7`), admitted by the Owner at the 2026-12-02 drain and confirmed 2026-12-03,
+carried two concerns, split by concern identity.
+
+| Part                                                                                         | Outcome                                           | Covered by or reason                                                                                                                                                                                                                                                 |
+| -------------------------------------------------------------------------------------------- | ------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Sixteen installed pages link to eight files the install leaves out, failing the first commit | fold (own-work coverage)                          | § 2.5 claims all eight, with both strategies unconditional; § 3.1's closure rule and the Phase 4 check refuse such a link; Success Criterion 3. Reproduced on this branch: 21 staged-link refusals on a fresh default install. Task 3.5 gains the staged link check. |
+| `AGENT-BRIEF.CONTRIBUTOR.md` links to an ignored `user/README.md`                            | hold `cutover-tracked-state-removal` (`bcc95649`) | Not reproduced on a fresh install, which ignores only `.arc/user/*/`; likely an ignore rule a hand-migrated project already carries, which § 2.7 of that unit's design governs                                                                                       |
