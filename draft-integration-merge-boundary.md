@@ -52,9 +52,8 @@ Captured as `e2a8bf0d`.
 
   unit that owns the surface, or mint one.
 
-- _Captured during:_ `cutover-flip`'s formal review (standard lane, pass 1, at `fd089311b1`; the Owner's
-  dispositions 2026-11-27 4:57 pm CT); row F20 in the local evidence;
-  routed by `project-manager.ARC` from the local evidence entry 45.
+- _Captured during:_ `cutover-flip`'s formal review (standard lane, pass 1, at `fd089311b1`; the Owner's dispositions
+  2026-11-27 4:57 pm CT), its row F20; routed by `project-manager.ARC` (its entry 45).
 
 ### Decide base drift's membership from the stored landing link, not a commit subject's pull-request number
 
