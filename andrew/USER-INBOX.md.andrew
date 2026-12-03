@@ -4066,17 +4066,6 @@
 
 - _Captured during:_ `project-manager.ARC`, from `project-manager.AO`'s coupling review under decision 3, 2026-11-19.
 
-### `[ ]` **Correct `history-policy`'s statement that the cutover flips the append-only rule**
-
-- _WU_Target:_ `history-policy`
-
-- _Shapes:_ the Planning posture, § Problem / Motivation, § Scope boundary (Won't Do) and § Coordination
-- _Id:_ `3eb769a0`
-- _Observation:_ the draft says in all four places that the cutover flips the rule's text or rewrites the rule. At the flip, `DEV-RULES.ARC.md` drops the notes
-  rationale and keeps the pushed-branch invariant, and `spec-cutover-flip.md` § 8.16 keeps append-only until the policy
-  lands, so the rule's change is `history-policy`'s own.
-- _Captured during:_ `cutover-documentation` draft planning review, fix check round 1.
-
 ### `[ ]` **Close a cohort at archive only when its closeout criteria hold, not when its last member leaves**
 
 - _WU_Target:_ `TBD`
