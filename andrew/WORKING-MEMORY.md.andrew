@@ -165,4 +165,18 @@ choice, with the session's recommendation: another complete pass, or an accepted
 `obtain-ceiling-override` asks for, given early; the gate still records it in its own form. (Owner, 2026-12-03, 1:40 pm
 CT, after #1433 needed a second decision at the ceiling once its last pass's minor fixes had landed.)
 
+**When a findings ask approves fixes that will advance the Candidate, put the applicability choice for after them in the
+same ask:**
+_Remove when: `review-orchestration-right-sizing` lands an applicability default that needs no Owner stop, or the Owner
+withdraws it._
+_Id:_ `a5444d78`
+
+The findings round's ask also carries the session's applicability recommendation for after the fixes, with its reason:
+`covered`, `targeted-check` or `changed`, as `arc candidate applicability resolve` offers them. The Owner answers both
+at once. When the stop comes, the session records that answer as the selection, naming the Owner and the ask's time in
+`selectedBy`; a `targeted-check` still needs its `targetedEvidenceRef`. Ask again instead when the movement check finds
+a fix outside the findings' scope, a fix grows past what was approved, or a new finding appears. At a last allowed pass,
+one ask carries the dispositions, the ceiling choice (`6f4872a6`) and this choice. (Owner, 2026-12-03, 5:22 pm CT, after
+#1433's integration stopped three times for applicability after approved fixes, waiting 69 min, 4 h 3 min and 7 min.)
+
 ---
