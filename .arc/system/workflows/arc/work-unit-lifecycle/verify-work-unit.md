@@ -47,9 +47,9 @@ resumes. Before removing anything, record each rejection or dismissal, with its 
 `_Captures:_` category, save it with `arc save`, and confirm the edit is stored with the `arc status --json` check Step
 3 describes. Then remove each routed personal capture with
 `arc user inbox-remove --id <id> --expected-version <version>`, taking both from its listed row, or rewrite it in place
-when its outcome is itself a capture. For a folded or dismissed inbound entry, verify that its listed ID and version
-still match, delete that row from the inbound list, and save with `arc save`; a moved entry has already left the list.
-Then recheck both lists as above.
+when its outcome is itself a capture. For an inbound entry the pass settled in place, whether folded, rejected, or
+dismissed, verify that its listed ID and version still match, delete that row from the inbound list, and save with
+`arc save`; a moved entry has already left the list. Then recheck both lists as above.
 
 Before the Candidate exists, clean the WU content:
 

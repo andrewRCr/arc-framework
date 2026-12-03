@@ -66,10 +66,9 @@ route-discovered-work:
 
 Show the outcomes at the Owner's pass and, on confirmation, carry them out, save their edits, and settle each source by
 the steps of [create-spec's inbound entry check][create-spec-inbound]. A `fold` amends the spec under the
-specification-write reviews above and carries what it changes into the task list and its success criteria. Settle every
-entry here by default; the Owner may instead defer an entry to a later planning check, at the latest activation's gate,
-which requires none pending. Record each deferral and its reason in the `notes-{name}.md` companion, creating it on
-first need. Continue only once the only entries either listing still reports are those the Owner deferred.
+specification-write reviews above and carries what it changes into the task list and its success criteria. No entry
+stays held at this pass; continue only once the personal listing reports `clear` and the inbound list's pending count is
+zero.
 
 ## Resolve depth & Class
 

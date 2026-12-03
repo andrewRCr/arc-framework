@@ -75,8 +75,8 @@ describe("routing workflow contract", () => {
     ] as const) {
       const entryCheck = section(workflow, "Inbound entry check\n", "\n## ");
       expect(entryCheck).toContain("door: owner's planning pass");
-      expect(entryCheck).toMatch(/\bdefer\b[^.]*\bactivation's\s+gate\b/iu);
-      expect(entryCheck).toMatch(/\bcontinue\s+only\s+once\b[^.]*\bOwner\s+deferred\b/iu);
+      expect(entryCheck, "every entry settles at each check").not.toMatch(/\bdefer/iu);
+      expect(entryCheck).toMatch(/\bcontinue\s+only\s+once\b[^.]*`clear`[^.]*\bpending\s+count\s+is\s+zero\b/iu);
       expect(section(workflow, finalize, finalizeEnd)).toContain("](#inbound-entry-check) again");
     }
   });
@@ -92,10 +92,12 @@ describe("routing workflow contract", () => {
   });
 
   it("clears a settled inbound entry by deleting its row and saving in spec creation and verification", async () => {
+    expect(section(await shipped("system/workflows/arc/create-spec.md"), "### Inbound entry check", "\n## "),
+      "an edit is stored before either kind of source is removed").toMatch(/\bbefore\s+removing\s+any\s+source\b/iu);
     for (const path of ["system/workflows/arc/create-spec.md",
       "system/workflows/arc/work-unit-lifecycle/verify-work-unit.md"]) {
       const workflow = await shipped(path);
-      expect(workflow, path).toMatch(/\binbound\s+entry\b[^.]*\bdelete\s+that\s+row\b[^.]*\barc\s+save\b/iu);
+      expect(workflow, path).toMatch(/\binbound\s+entry\b[^.]*\brejected\b[^.]*\bdelete\s+that\s+row\b[^.]*\barc\s+save\b/iu);
       expect(workflow, path).toMatch(/\bmoved\s+entry\s+has\s+already\s+left\s+the\s+list\b/iu);
     }
   });

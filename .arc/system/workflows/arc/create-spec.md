@@ -93,20 +93,19 @@ route-discovered-work:
 ```
 
 Show each outcome and its `_Shapes:_`, any Owner-decided pair, and the coupled target's horizon advisory at the Owner's
-pass. On confirmation, execute through the binding and leave the dispositions table. Settle every entry here by default;
-the Owner may instead defer an entry to a later planning check, at the latest activation's gate, which requires none
-pending. Record each deferral and its reason in the `notes-{name}.md` companion, creating it on first need. Run
-`arc check increment` and `arc save` before removing any capture whose disposition edited a record here. If `arc save`
-refuses, apply its reported remedy and continue once the disposition and its edits are saved. After a successful save,
-inspect `arc status --json`. Require a ready projection with no `files` or `copies` entries for the records those
-dispositions edited and no unresolved ARC conflict blocks in them. Report outstanding conditions, finish pending edits,
-and apply any reported remedies. Recover the intended edits from each aside copy before removing it. Resolve conflict
-blocks in place and remove their markers and any resolve-by-hand line. Then repeat the check, save, and status check.
-Only then remove each routed capture with `arc user inbox-remove`, taking its `--id` and `--expected-version` from its
-listed row, or rewrite it in place when its outcome is itself a capture. For a folded or dismissed inbound entry, verify
-that its listed ID and version still match, delete that row from the inbound list, and save with `arc save`; a moved
-entry has already left the list. Re-run both listings, and continue only once the only entries either listing still
-reports are those the Owner deferred.
+pass. On confirmation, execute through the binding and leave the dispositions table; no entry stays held at this pass.
+Run `arc check increment` and `arc save` before removing any source whose disposition edited a record here. If
+`arc save` refuses, apply its reported remedy and continue once the disposition and its edits are saved. After a
+successful save, inspect `arc status --json`. Require a ready projection with no `files` or `copies` entries for the
+records those dispositions edited and no unresolved ARC conflict blocks in them. Report outstanding conditions, finish
+pending edits, and apply any reported remedies. Recover the intended edits from each aside copy before removing it.
+Resolve conflict blocks in place and remove their markers and any resolve-by-hand line. Then repeat the check, save, and
+status check. Only then remove each routed source: remove a personal capture with `arc user inbox-remove`, taking its
+`--id` and `--expected-version` from its listed row, or rewrite it in place when its outcome is itself a capture. For an
+inbound entry the pass settled in place, whether folded, rejected, or dismissed, verify that its listed ID and version
+still match, delete that row from the inbound list, and save with `arc save`; a moved entry has already left the list.
+Re-run both listings, and continue only once the personal listing reports `clear` and the inbound list's pending count
+is zero.
 
 ## Conduct discovery (spec-crystallization, depth-relative)
 
