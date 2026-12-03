@@ -95,7 +95,7 @@ _Design decisions:_ `notes-cutover-tracked-state-removal.md` § Removal rules, �
 
 - _Outcome:_ Both subtasks landed in one commit, `ce21133700`.
 
-### `[ ]` **2.2 The import transform and `arc store migrate --import` — § 2.7**
+### `[x]` **2.2 The import transform and `arc store migrate --import` — § 2.7**
 
 - _Goal:_ `arc store migrate` accepts no `--import` and reports no field only the import filled, its other modes
   (`--to`, `--trial`, `--leave-source`, and the reconcile with no target) behave as before, and no remedy names the
