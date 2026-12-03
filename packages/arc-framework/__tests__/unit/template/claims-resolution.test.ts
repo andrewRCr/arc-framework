@@ -1,7 +1,12 @@
 /** Verify claim matching, precedence, and install resolution from parsed claims. */
 
 import { describe, expect, it } from "vitest";
-import { decideClaim, matchesClaimTarget, resolveInstallSet } from "../../../src/lib/template/claims-resolution.js";
+import {
+  claimedSkillNames,
+  decideClaim,
+  matchesClaimTarget,
+  resolveInstallSet,
+} from "../../../src/lib/template/claims-resolution.js";
 import { InstallClaimsTableSchema } from "../../../src/lib/template/claims-schema.js";
 
 describe("matchesClaimTarget", () => {
@@ -110,6 +115,52 @@ describe("decideClaim", () => {
     expect(decideClaim(claims, "docs/other.md"), "an unmatched path should be unclaimed").toEqual({
       kind: "unclaimed",
     });
+  });
+});
+
+describe("claimedSkillNames", () => {
+  it("returns sorted names of matched skill sources regardless of claim conditions or ties", () => {
+    const literalClaim = {
+      target: "system/.internal/skills/arc-alpha/SKILL.md",
+      class: "Configurable",
+      condition: "pm.mode == arc-in-git",
+    };
+    const table = InstallClaimsTableSchema.parse({
+      prompts: [],
+      claims: [
+        { target: "system/.internal/skills/arc-*/SKILL.md", class: "Framework" },
+        { target: "system/.internal/skills/arc-z*/SKILL.md", class: "Framework" },
+        literalClaim,
+        { target: "system/.internal/skills/arc-nested/deep/SKILL.md", class: "Framework" },
+        { target: "system/.internal/skills/arc-notes/README.md", class: "Framework" },
+      ],
+    });
+    const listing = [
+      "system/.internal/skills/arc-zulu/SKILL.md",
+      "system/.internal/skills/arc-alpha/SKILL.md",
+      "system/.internal/skills/arc-nested/deep/SKILL.md",
+      "system/.internal/skills/arc-notes/README.md",
+      "system/.internal/skills/arc-alpha/SKILL.md",
+    ];
+    const literalOnly = InstallClaimsTableSchema.parse({ prompts: [], claims: [literalClaim] });
+
+    expect(
+      [claimedSkillNames(table, listing), claimedSkillNames(literalOnly, listing)],
+      "only listed skill sources matched by at least one claim should contribute unique names",
+    ).toEqual([["arc-alpha", "arc-zulu"], ["arc-alpha"]]);
+  });
+
+  it("omits matched skill sources without the framework prefix", () => {
+    const table = InstallClaimsTableSchema.parse({
+      prompts: [],
+      claims: [{ target: "system/.internal/skills/*/SKILL.md", class: "Framework" }],
+    });
+    const listing = [
+      "system/.internal/skills/local-tool/SKILL.md",
+      "system/.internal/skills/arc-alpha/SKILL.md",
+    ];
+
+    expect(claimedSkillNames(table, listing), "only names starting with arc- should appear").toEqual(["arc-alpha"]);
   });
 });
 

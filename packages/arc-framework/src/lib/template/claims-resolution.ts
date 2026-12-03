@@ -68,6 +68,22 @@ export function decideClaim(claims: readonly InstallClaim[], path: string): Clai
 }
 
 /**
+ * Return the sorted names of claimed framework skill sources without evaluating conditions.
+ *
+ * @param listing - Source paths relative to the package template root.
+ */
+export function claimedSkillNames(table: InstallClaimsTable, listing: readonly string[]): string[] {
+  const names = new Set<string>();
+  for (const path of listing) {
+    const name = /^system\/\.internal\/skills\/(arc-[^/]*)\/SKILL\.md$/.exec(path)?.[1];
+    if (name !== undefined && decideClaim(table.claims, path).kind !== "unclaimed") {
+      names.add(name);
+    }
+  }
+  return [...names].sort();
+}
+
+/**
  * Resolve the install set and classify all template paths that have a deciding claim.
  *
  * @param listing - Source paths relative to the package template root.
