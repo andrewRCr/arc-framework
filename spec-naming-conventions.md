@@ -426,16 +426,24 @@ drawn any conflict with a changed record into the file (`drawCheckoutClash` in `
 or conflicting edit at the old path would first be told to repair the old file, or have conflict blocks written into it.
 So the sweep checks the address first. Write-back preparation captures the file's local address
 (`captureProjectionLocal`) and applies the same check before base selection, parsing or conflict drawing, and refuses a
-retired path with its own condition and remedy. Store admission keeps its check, with the same condition and remedy.
+retired path with its own condition and remedy. Store admission (`checkProjectionAdmission`) holds no projection root,
+and an indexed file's edit reaches it only after preparation has made that check, so it keeps today's refusal.
 
-A path is retired when the index binds the file to a record that the current layout lays at another path, and no
-lookup the address check makes recognizes any record at that path: the direct lookup, the work-item artifact lookup,
-the lookup hinted by the bound record's work item, and the lookup under each candidate container
-(`matchesIndexedProjectionAddress` in `admission-address.ts`, with `projectionCandidateContainers`). Only that state
-takes the new condition and remedy; the old inbox paths meet it once the layout no longer names them, with no list of
-old names. Any other mismatch keeps the existing refusal and its binding remedy, whether the live path is recognized
-directly, such as `WORKING-MEMORY.md`, or only under a container, such as a work item's `inbound-<slug>.md` in the
-backlog.
+A path is retired when no lookup the address check makes recognizes any record at that path: the direct lookup, the
+work-item artifact lookup, the lookup hinted by the bound record's work item, and the lookup under each candidate
+container (`matchesIndexedProjectionAddress` in `admission-address.ts`, with `projectionCandidateContainers`); and the
+current layout lays the record the index binds there at another path in this checkout. The address check reads the
+layout alone. The second condition needs the records this checkout lays, so it is checked only once the first holds, and
+only where a projection root is bound, as it is for every write-back, for the start-time mark (below) and for a removal
+check run from another checkout (`bindProjectionRoot` in `engine-binding.ts`; `bindReadOnlyProjectionRoot` in
+`engine-read-only.ts`). There the check reads the inventory (`readProjectionInventory` in `inventory.ts`) and takes the
+record's path from the paths the projection would lay (`desiredProjectionPaths` in `desired-paths.ts`), less the names
+it excludes (`laidProjectionPaths` in `discovery-exclusions.ts`). A record laid nowhere in this checkout, such as a work
+item outside the selected view, one whose placement the projection cannot establish, or one whose computed path the
+projection excludes, leaves the path unretired. Only that state takes the new condition and remedy; the old inbox paths
+meet it once the layout no longer names them, with no list of old names. Any other mismatch keeps the existing refusal
+and its binding remedy, whether the live path is recognized directly, such as `WORKING-MEMORY.md`, or only under a
+container, such as a work item's `inbound-<slug>.md` in the backlog.
 
 The remedy: the path is no longer laid for that record, so copy the edit into the record's current file, which the
 remedy names, and save. Then recover any aside copy kept for the old path, which `arc status` lists under `copies`, or
@@ -909,6 +917,9 @@ with behavior unchanged is part of the success signal. The layout version gets i
 - a live path bound to the wrong record keeps the existing refusal and its binding remedy, not the retired-path
   recovery, both for a directly recognized path such as `WORKING-MEMORY.md` and for a path recognized only under a
   candidate container, such as a backlog work item's `inbound-<slug>.md`, each bound to the inbox record;
+- a file bound to a record the current layout lays nowhere in this checkout keeps the existing refusal and its binding
+  remedy, both where the projection cannot establish the record's placement, such as a work item while two live work
+  items claim this checkout's slug, and where the record's computed path is one the projection excludes;
 - a rebuild from no index withholds an edited old inbox file and never removes it, and its remedy tells the reader to
   reapply a record's edit in that record's file, without promising that the withheld path is projected again;
 - an old inbox file an older build's rebuild withheld as a record entry reports the retired-path condition and remedy
@@ -984,6 +995,10 @@ instead of taking its first one again, keeping its existing second capture befor
 `submission.ts`), so such an edit adds one address classification and no capture. Where preparation ends before
 submission, in a parser hold, a clash (`prepareWriteBack` in `write-back.ts`) or the new refusal, the edit adds one
 capture, which that path takes no capture for today.
+
+Settling whether a path is retired adds one inventory read (`readProjectionInventory`), taken only for a file the
+address check does not recognize, so a settled edit and a recognized path take none. Command start reads the inventory
+only after write-back (`updateProjection` in `engine-start.ts`), so that read is not shared.
 
 No timing test covers a layout change or a held edit: the existing timing tests cover settled starts, saves, fan-out
 and materialization (`store-ref-projection-timing.test.ts`). The runtime notices compare nine-sample medians of start,
