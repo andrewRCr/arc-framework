@@ -18,10 +18,10 @@ their lifecycle derived from the branch and pull request. [ADR-033][adr-033] ret
 a receipt on the committed work-unit meta to recover a promotion interrupted before settlement.
 
 [ADR-035][adr-035] makes the store under Git refs authoritative for ARC's planning and operational state. A
-full-protection Errand can hold inbox entries, close after its branch lands, or become a work unit. Giving it the
-same project-scoped identity and history as a work unit lets the store preserve those entries and settle those
-transitions. The pull request remains the source of merge status. The partial-protection path needs only the base
-commit for completion and the checkout's local marker to bind an inbox entry during execution.
+full-protection Errand can hold inbox entries, close after its branch lands, or become a work unit. Giving it the same
+project-scoped identity and history as a work unit lets the store preserve those entries and settle those transitions.
+The pull request remains the source of merge status. The partial-protection path needs only the checkout's local marker
+to bind an inbox entry during execution, and the base commit, when the Errand made one, for completion.
 
 ## Decision
 
@@ -114,7 +114,8 @@ The work classes, [ADR-037][adr-037]'s record test for choosing between them, an
 - Full-protection Errands now require store reads and writes to start and finish. A merged close depends on the
   host reporting the landing commit.
 - The meaning of completion depends on branch protection. Full protection archives an Errand record, while partial
-  protection records completion on the base branch.
+  protection records completion on the base branch when the Errand made a commit; a close without one leaves no
+  completion record.
 
 ### Risks
 

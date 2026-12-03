@@ -16,11 +16,12 @@ Personal records include the personal inbox, working memory, and personal docume
 evidence and claims, are maintained by ARC verbs and have no editable file. Status and archive listings are derived
 from records.
 
-The code repository tracks project machinery, including framework files, project configuration, and the project's
-own reference documents. A specification can also have a tracked review copy under `.arc/specs/<slug>/`. The
-`storage.track_design_docs` setting in [Project Configuration][project-config] defaults to `specs`, which exports
-the stored specification for review at attestation and after an applicable review fix. `none` disables automatic
-export. The export flows from the store to the branch. Make design edits in the projection and save them there.
+The code repository tracks project machinery, including framework files, project configuration, and the project's own
+reference documents. A specification can also have a tracked review copy under `.arc/specs/<slug>/`. The
+`storage.track_design_docs` setting in [Project Configuration][project-config] defaults to `specs`, which exports a
+single-file specification for review at attestation and after an applicable review fix; a layered PRD and RFC pair is
+not exported. `none` disables automatic export. The export flows from the store to the branch. Make design edits in the
+projection and save them there.
 
 Workflows, extensions, and scripts read state from projected files or through ARC verbs. A branch tree, index,
 or branch diff cannot supply the current state. ARC's storage contract resolves records independently of their

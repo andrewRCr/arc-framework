@@ -101,8 +101,8 @@ privacy model, exclusion mechanics, re-clone recovery, and the UX guarantees.
 
 ## Carried design (validated 2026-04, re-read under the reframe)
 
-The concrete mechanisms below are this draft's rescue payload — `strategy-storage-evolution.md` § Holistic
-Design points at them ("project-ID resolution — mostly designed in Local"; "`arc init --local` idempotency +
+The concrete mechanisms below are this draft's rescue payload — `strategy-storage-evolution.md` § Holistic Design, at
+`eefabd310d`, points at them ("project-ID resolution — mostly designed in Local"; "`arc init --local` idempotency +
 re-clone detection is reused for backend provisioning") and no other document carries them. Items marked
 **[revalidate]** appear in the register below.
 
@@ -227,10 +227,10 @@ notes-push policy key keeps its semantics with per-mode consumers.
 
 - The original design placed these under the `arcd` namespace from the ARCd-rebrand WU; that rebrand is
   provisional and presumed dead — **this draft assumes plain `arc`** throughout.
-- **[revalidate]** Separate-family-vs-one-contract is under pressure from the co-design mandate: the storage
-  abstraction ("the `arc user` family's shape extends to artifact storage" —
-  `strategy-storage-evolution.md` § Holistic Design) argues for one storage-backend interface even if the CLI
-  verbs stay distinct. Decide at the abstraction-contract design, not per-verb.
+- **[revalidate]** Separate-family-vs-one-contract is under pressure from the co-design mandate: the storage abstraction
+  ("the `arc user` family's shape extends to artifact storage" — `strategy-storage-evolution.md` § Holistic Design, at
+  `eefabd310d`) argues for one storage-backend interface even if the CLI verbs stay distinct. Decide at the
+  abstraction-contract design, not per-verb.
 
 ### Session-init pre-check
 
@@ -358,7 +358,8 @@ Lite/Full — nothing else owns it.
 ## Revalidation register
 
 The single-user assumptions and reframe collisions the co-design must resolve — the `strategy-storage-evolution.md`
-§ Holistic Design "validate they generalize" obligation, made concrete. Each also appears inline above.
+§ Holistic Design "validate they generalize" obligation (at `eefabd310d`), made concrete. Each also appears inline
+above.
 
 1. **Authority inversion** — snapshot-at-handoff → version-checked record writes; restate sync, restore,
    rebuild, and the non-bare rationale in projection terms (Gotcha 6: never batch over a session-stale read).
