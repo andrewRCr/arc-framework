@@ -44,7 +44,7 @@ folder at every segment, with the remedy named.
           hand edit with nothing written, admits a completed member's section, and lets a verb's write through
           (§ Task 1.1).
 
-### `[ ]` **1.2 A personal key with a `.internal` folder at any depth is refused — § 2.9, D4**
+### `[x]` **1.2 A personal key with a `.internal` folder at any depth is refused — § 2.9, D4**
 
 - _Goal:_ A personal key that names a `.internal` folder at any segment is refused when written or read, with the
   remedy named, and decodes to no reference; only the identity root's `.internal/` stays machine-local, in the key check
