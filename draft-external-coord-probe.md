@@ -187,14 +187,11 @@ external tracker). The project-level adapter stays singular; heterogeneous per-W
 
 ### Forward-compat with the storage-evolution target
 
-Checked against `strategy-storage-evolution.md`. Coord-probe is already its cited example of a
-forward-compat-clean external integration: **read-side and advisory** (Principle 4 — never takes ownership
-of WU artifacts; the external tool stays an integration surface, ARC's store stays canonical),
-**WU-identity-decoupled** (Principle 5 — the in-git adapter detects by path/content + ownership marker,
-never branch-name → WU), and **axis-disciplined** (Principle 9 — three flat keys under one `coord.*`
-feature namespace, not a new structural mode or storage axis). Any cache stays a local read-side
-convenience, never shared/canonical state, so the version-checked-write discipline (Principle 3) doesn't
-apply.
+Coord-probe is **read-side and advisory** (`strategy-pm-composition-evolution.md` § Interim Boundaries): it takes
+no ownership of WU artifacts, and ARC's store stays canonical. It also meets `strategy-storage-evolution.md`
+Principles 5 and 9: its in-git adapter identifies work by path/content and ownership marker, and its three flat
+`coord.*` keys add no structural mode or storage axis. Its cache is local convenience state, outside the store's
+version-checked writes (`strategy-state-storage.md` § Saving and Synchronizing).
 
 ### Probe invocation — branch-gone fire point only (v1)
 
