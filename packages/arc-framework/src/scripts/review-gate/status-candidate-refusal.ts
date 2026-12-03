@@ -83,6 +83,13 @@ export async function readReviewStatusCandidateRefusal(
         + "or run status from the work unit's checkout at the reviewed head.",
     };
   }
+  if (effective.state === "staged-change") {
+    return {
+      state: "blocked",
+      detail: "The checkout has staged changes. Commit and push the staged changes, then re-run `arc review status` "
+        + "with the new exact target, or unstage the changes and re-run `arc review status`.",
+    };
+  }
   if (effective.state === "decision-required") return readStatusApplicabilityDecision(input, reviewedHead);
   return projectStatusCandidateRefusal(input.name, effective);
 }

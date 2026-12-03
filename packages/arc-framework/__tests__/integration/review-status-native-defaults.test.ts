@@ -363,8 +363,7 @@ it("resolves the branch-linked native work unit through default status without a
     target: { headRef: "member-2", headSha: h.heads[1] } });
 }, 60_000);
 
-it.each([false, true])("withholds Candidate steps for a corrective delivery with an unpushed head (staged change: %s)", async staged => {
-  const h = await fixture(false, 1);
+async function prepareCorrectiveDeliveryStatus(h: Awaited<ReturnType<typeof fixture>>) {
   const continuation = projectDeliveryPublicReviewContinuation({ plan: h.plan, state: h.state, stateRevision: h.stateRevision });
   if (continuation.status !== "projected") throw new Error(continuation.reason);
   const { candidateId, candidateSubjectDigest } = h.boundary;
@@ -373,7 +372,39 @@ it.each([false, true])("withholds Candidate steps for a corrective delivery with
   await writeSubmissionBoundary(h.cwd, projectCorrectiveDeliveryStatusBoundary({ workUnit: "example",
     candidateId, candidateSubjectDigest, supersedesCandidateId: null, sourceBoundary: h.boundary,
     deliveryContinuation: continuation.continuation }), version, h.access);
+}
 
+it("withholds Candidate steps for a corrective delivery with a staged edit at the published head", async () => {
+  const h = await fixture(false, 1);
+  await prepareCorrectiveDeliveryStatus(h);
+  const reviewedHead = await h.git("rev-parse", "origin/member-2");
+  expect(await h.git("rev-parse", "HEAD")).toBe(reviewedHead);
+  const ready = await h.status();
+  expect(ready).toMatchObject({ nextAction: "review-local-prepare", target: { headSha: reviewedHead } });
+
+  await writeFile(join(h.cwd, "member-2.ts"), "export const member2 = false;\n");
+  await h.git("add", "member-2.ts");
+  expect(await h.git("diff", "--cached", "--name-only")).toBe("member-2.ts");
+  const blocked = await h.status();
+
+  await h.git("restore", "--staged", "member-2.ts");
+  expect(await h.git("diff", "--name-only")).toBe("member-2.ts");
+  expect(await h.status()).toEqual(ready);
+
+  expect(blocked).toMatchObject({ state: "blocked", nextAction: "stop", reason: "status-unavailable",
+    target: { headSha: reviewedHead },
+    remedy: { argv: ["arc", "review", "status", "--target", expect.any(String)] },
+    detail: expect.stringMatching(/commit and push the staged changes.*re-run.*status.*new exact target/iu) });
+  if (blocked.state !== "blocked") throw new Error("expected blocked review status");
+  expect(blocked.detail).toMatch(/unstage.*re-run.*status/iu);
+  expect(blocked).not.toHaveProperty("applicability");
+  expect(blocked.routedObligation).not.toHaveProperty("applicability");
+  expect(blocked.routedObligation).not.toHaveProperty("remedy");
+}, 60_000);
+
+it.each([false, true])("withholds Candidate steps for a corrective delivery with an unpushed head (staged change: %s)", async staged => {
+  const h = await fixture(false, 1);
+  await prepareCorrectiveDeliveryStatus(h);
   const reviewedHead = await h.git("rev-parse", "origin/member-2");
   await writeFile(join(h.cwd, "member-2.ts"), "export const member2 = false;\n");
   await h.git("commit", "-am", "change the terminal member after publication");
