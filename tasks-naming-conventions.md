@@ -37,7 +37,9 @@ and those renamed-path terms, and the tests that pin its literals pass.
             - `join` and `resolve` calls in source and tests, as their literal arguments joined with `/`;
             - shipped files as lines, with owned sections of mirrored Configurable files under the internal-dev rule;
             - configuration;
-            - tests, tracked internal-dev records and unshipped tooling, for path and name terms only.
+            - tests, for path and name terms only: TypeScript and JavaScript files through the compiler API, as source
+              is, leaving out comments and the title argument of `describe`, `it` and `test`, and fixtures as lines;
+            - tracked internal-dev records and unshipped tooling, as lines, for path and name terms only.
         - Owned content takes the internal-dev rule. That means this repository's filled-in copies of
           `DEV-RULES.PROJECT`, `QUICK-REFERENCE`, `AGENT-BRIEF.PROJECT`, `PROJECT-PRD` and `TECHNICAL-OVERVIEW`, and
           `STRATEGY-INDEX`'s Project Strategies section. It also means each `.override` section of an `.arc/` method
@@ -51,13 +53,19 @@ and those renamed-path terms, and the tests that pin its literals pass.
         - Run it over a scratch tree of that commit (`git archive`), and confirm it reports every known instance in
           § 10: the line-broken term in `DEV-RULES.ARC.md`, `briefs/` in `maintain-project-docs.md` and the package
           `README.md`, the 23 `# Atomic Inbox` fixture lines, the four `wu reconcile` literals, the two component-joined
-          template paths, and the bare workflow name in ADR-024. Fix a miss in the script before any later run counts.
+          template paths, and the bare workflow name in ADR-024. It also reports the
+          `"arc wu reconcile dependent --apply --json"` literal in `wu-reconcile.e2e.test.ts` and leaves out that file's
+          `describe("arc wu reconcile", …)` title and the `USER-INBOX` comment opening `inbox-state.test.ts`. Fix a miss
+          in the script before any later run counts.
 
     - `[ ]` **1.1.c Snapshot the CLI's existing uses of the new terms**
         - First confirm, for each of the four removals, that `arc status <slug>` shows it shipped and that its pull
-          request's merge commit is an ancestor of this head. `arc status` names no commit: take it from
-          `gh pr view <branch> --json mergeCommit`, with the branch `arc view meta --for <slug>` records, and check it
-          with `git merge-base --is-ancestor <merge> HEAD`. Stop if one is not.
+          request's merge commit is an ancestor of this head. `arc status` names no commit, and archiving clears the
+          meta's Branch field: take the `PR URL` that `arc view meta --for <slug>` records, read
+          `gh pr view <url> --json state,mergeCommit`, and check its merge commit with
+          `git merge-base --is-ancestor <merge> HEAD`. Stop if the URL is `[none]`, the pull request is not merged, or
+          its merge commit is not an ancestor.
+        - Record the next free ADR number in notes § ADR number, for task 5.3.a (spec § 11).
         - Every "work item" and "design unit(s)" in source literals, with its file, line and sense, in notes § Existing
           uses of the new terms. Segment 3 takes its prose list at its own head (4.1).
 
@@ -130,8 +138,8 @@ and those renamed-path terms, and the tests that pin its literals pass.
 
 ### `[ ]` **1.7 The CLI segment closed** — validate exit criterion at segment scope
 
-- _Goal:_ Phase 1's exit criterion holds at this head: the check's source-literal run, the full suite, and a read of
-  `arc --help` together with one help page per command group.
+- _Goal:_ Phase 1's exit criterion holds at this head, with `arc check segment`: the check's source-literal run, the
+  full suite, and a read of `arc --help` together with one help page per command group.
 
 ## **Phase 2:** The inboxes' laid names and the index format
 
@@ -200,6 +208,9 @@ its references and batch-verified.
     - Build `test-first` (one behavior at a time):
         - for each inbox, the rebuild from a format-3 index lays an existing record at its new path and holds the old
           file, edited or not, as ownerless and withheld, never removing it, and an absent project inbox stays absent
+        - for the personal inbox, a rebuild from a format-3 index while the store's listing reports a problem holds the
+          old file under the evidence-held mark, and once the problem is repaired, the next command gives it the
+          withheld mark with the new remedy
         - `arc status` lists the withheld old file with its remedy, which says to reapply a record's edit in that
           record's file once it is projected
         - `lint:md:selection`, over a projection holding a withheld old personal inbox file, selects neither name:
@@ -310,9 +321,8 @@ passes.
 
 - _Goal:_ Phase 3's exit criterion holds at this head. The evidence is the check's path-and-name runs, this checkout's
   laid inbox, the full suite, `arc check segment`, `framework-sync.test.ts`, § Execution rules 7's copy comparison for
-  each changed Configurable file and the four outside the recipe, and a path inventory: `git ls-files` compared with
-  § 2.3's table shows, in each copy that carries a file, its old path absent and its new path present, the five files
-  outside the recipe included.
+  each changed mirror it names, and a path inventory: `git ls-files` compared with § 2.3's table shows, in each copy
+  that carries a file, its old path absent and its new path present, the five files outside the recipe included.
 
 ## **Phase 4:** Shipped prose vocabulary
 
@@ -326,9 +336,9 @@ _Design decisions:_ Each prose batch (4.2–4.5) applies notes § Execution rule
 changes every link fragment and § pointer into it in the same commit, in both copies, whichever batch owns the prose
 around them, and 4.1 assigns those sites to it (rule 3). A batch is done when the check's shipped-file run over the
 sites 4.1 assigns it finds no vocabulary term outside the allow-list, the search rule 7 names finds no definition,
-§ pointer or fragment of a heading it renames, the copy comparison rule 7 names passes for each Configurable file it
-changed, and `arc check run test:integration:content --range` passes, since content tests read shipped prose. A site in
-its files that 4.1 assigns to a later batch's heading rename stays for that batch.
+§ pointer or fragment of a heading it renames, the copy comparison rule 7 names passes for each changed mirror it names,
+and `arc check run test:integration:content --range` passes, since content tests read shipped prose. A site in its files
+that 4.1 assigns to a later batch's heading rename stays for that batch.
 
 ### `[ ]` **4.1 Segment 3's sites enumerated at its head, and the generic uses of the new terms reworded — § 1, § 9**
 
@@ -421,7 +431,8 @@ and its coverage search comes back empty. The convention and the three ADR chang
 - **Additional Context:** `strategy-adr-methodology.md`, loaded before writing.
 
     - `[ ]` **5.3.a The new ADR**
-        - It takes the next free number and records the inbox renames, the kept `WORKING-MEMORY.md` and explorer sort.
+        - It takes the number 1.1.c recorded in notes § ADR number and records the inbox renames, the kept
+          `WORKING-MEMORY.md` and explorer sort.
 
     - `[ ]` **5.3.b The ADR-021 amendment**
         - It records the four naming alternatives § 11 carries and the reach decisions with their reasons.
@@ -439,9 +450,10 @@ and its coverage search comes back empty. The convention and the three ADR chang
 - _Note:_ The run itself is owed after the merge, as notes § Execution rules 10 records, so no task here closes it.
 
     - `[ ]` **5.4.a The script, in notes § Landing step**
-        - § 10's four steps in full: `arc sync`; write both inbox lines and save, then read both records back from the
-          store (`Store.read`) and confirm each holds its new line before going on; take the inventory at one store
-          version through `Store.list` and `Store.read` with `asOf`; `arc sync` again, reporting the push result.
+        - Before the primary checkout takes the merged base, save and settle it (§ 10); then § 10's four steps in full:
+          `arc sync`; write both inbox lines and save, then read both records back from the store (`Store.read`) and
+          confirm each holds its new line before going on; take the inventory at one store version through `Store.list`
+          and `Store.read` with `asOf`; `arc sync` again, reporting the push result.
 
     - `[ ]` **5.4.b The landing notice**
         - It carries the inventory, the inboxes' new file names, and the request that each other identity update its
@@ -454,9 +466,11 @@ and its coverage search comes back empty. The convention and the three ADR chang
           pointer before that unit's verification; leave frozen or bound text as written, and correct a still-followed
           one forward through `amend-design` (§ 8).
         - For every checkout: save and settle before updating and before running an older build. The first command on
-          the new build rebuilds the checkout once; then check each old inbox file `arc status` lists as withheld, copy
-          any edit into the inbox's new file, save, and delete the old file. Removing or closing a checkout from one on
-          the other build refuses until that checkout is updated and has run a command (§ 6).
+          the new build rebuilds the checkout once; then check each old inbox file `arc status` lists as withheld and
+          copy any edit into the inbox's new file; run `arc save`, which also clears the changed marks the rebuild
+          leaves; and delete each old file only once `arc status` lists nothing under `files` or `copies` for the new
+          one. Removing or closing a checkout refuses while its index is in a format the remover's build does not read,
+          until both are on one build and the target has run a command (§ 6).
         - For other installations: § 8's hand update, in the notice or as a pointer to it.
 
     - `[ ]` **5.4.c The read-only rehearsal**
@@ -491,9 +505,9 @@ and its coverage search comes back empty. The convention and the three ADR chang
 
 - `[ ]` After updating, a checkout's first projecting command rebuilds it from no index and lays an existing personal
   inbox as `INBOX.USER.md` and an existing project inbox as `INBOX.PROJECT.md`; an absent project inbox stays absent. No
-  unsaved edit in an old inbox file is lost: the file is never removed while it holds one, and the rebuild holds it,
-  withheld, with a remedy telling its owner to reapply the edit in the record's file. The regeneration tests pass, and
-  this checkout's own laid personal inbox is `INBOX.USER.md`.
+  unsaved edit in an old inbox file is lost: the file is never removed while it holds one, and the rebuild holds it
+  withheld; once a rebuild has complete evidence, the remedy tells its owner to reapply the edit in the record's file.
+  The regeneration tests pass, and this checkout's own laid personal inbox is `INBOX.USER.md`.
 
 - `[ ]` `strategy-file-classification.md` states the `{TYPE}.{QUALIFIER}` rule with its no-qualifier cases and explorer
   sort, and the new ADR, the ADR-021 amendment, and the ADR-022 correction and amendment are present.
