@@ -30,10 +30,10 @@
 - **History policy** — members must be rewritable by tools, and the full inversion needs a lease-guarded rewrite of
   the top before integration. That is the history-policy follow-on (`history.policy: rewrite-with-lease`), not yet
   stubbed; add the edge when it is.
-- **Tracked-tier projection retirement** (`cohort-state-storage.md` § Storage-coupling register, the stacked-delivery terminal-top row, and ADR-035 Decision items 3 and 9): replace the
-  filtered member-ref projection with ordinary interior-ref members, register the complete stack including the top,
-  and permit native restacking end to end. Keep the delivery-typed terminal-authorization arm and member-boundary
-  verification, which do not depend on storage.
+- **Tracked-tier projection retirement** (`cohort-state-storage.md` § Storage-coupling register, the stacked-delivery
+  terminal-top row, and ADR-035 Decision items 3 and 9): replace the filtered member-ref projection with ordinary
+  interior-ref members, register the complete stack including the top, and permit native restacking end to end. Keep the
+  delivery-typed terminal-authorization arm and member-boundary verification, which do not depend on storage.
 
 ## Storage-coupling register items
 
