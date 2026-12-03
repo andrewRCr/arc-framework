@@ -22,21 +22,22 @@ Captured as `6632024a`.
   using". Bounded by "'weakening X makes the product worse wrt model alignment with intent'", where "the pending evals
   work would help … and it would obviously vary by model". The Owner relates it to right-sizing (review orchestration,
   and others not yet planned) as a different facet.
-  - The doctrine already allows much of it. `DEV-RULES.ARC` § Rule Authority makes every rule a default unless marked
-    invariant; an agent discharges a default by naming the fact that discharges it, and an invariant's holder "may still
-    make the reserved decision, and their making it is the rule working rather than a waiver".
-  - The mechanism and the practice do not, as found so far. `ARC_SKIP` (declared checks at hooks) and `--no-verify` are
-    barred for agents as an invariant, with no route by which the person's decision reaches them. The review gate's
-    ceiling override is one bounded override of the Owner's. No verb lets the person waive an enforced step, gate or
-    check for one occurrence and leave a record of it, and workflows read as fixed procedure even where their steps are
-    defaults.
-  - `autonomy-levels` (cohort `approval-flow-refinement`) names the same gap for stops ("A person who judges one concern
-    low-stakes … has no way to say so inside ARC; the only escape from the rigor is working outside an ARC session") and
-    designs a typed, durable, scoped grant the CLI consults at work boundaries (its § The grant), but only for when the
-    agent stops for the Owner; its Won't Do keeps the merge gate and the integration interlock. The delegation-rule
-    capture ("Say how an execution relaxation may stand…") settles the same question for delegation alone.
-  - The right-sizing units (`review-orchestration-right-sizing`, `retrospective-right-sizing`, `planning-lane-relief`)
-    remove or reduce machinery by design; none gives the person a bypass at the moment of need.
+    - The doctrine already allows much of it. `DEV-RULES.ARC` § Rule Authority makes every rule a default unless marked
+      invariant; an agent discharges a default by naming the fact that discharges it, and an invariant's holder "may
+      still make the reserved decision, and their making it is the rule working rather than a waiver".
+    - The mechanism and the practice do not, as found so far. `ARC_SKIP` (declared checks at hooks) and `--no-verify`
+      are barred for agents as an invariant, with no route by which the person's decision reaches them. The review
+      gate's ceiling override is one bounded override of the Owner's. No verb lets the person waive an enforced step,
+      gate or check for one occurrence and leave a record of it, and workflows read as fixed procedure even where their
+      steps are defaults.
+    - `autonomy-levels` (cohort `approval-flow-refinement`) names the same gap for stops ("A person who judges one
+      concern low-stakes … has no way to say so inside ARC; the only escape from the rigor is working outside an ARC
+      session") and designs a typed, durable, scoped grant the CLI consults at work boundaries (its § The grant), but
+      only for when the agent stops for the Owner; its Won't Do keeps the merge gate and the integration interlock. The
+      delegation-rule capture ("Say how an execution relaxation may stand…") settles the same question for delegation
+      alone.
+    - The right-sizing units (`review-orchestration-right-sizing`, `retrospective-right-sizing`, `planning-lane-relief`)
+      remove or reduce machinery by design; none gives the person a bypass at the moment of need.
 
 - _Approach:_ a design question first. Which elements a person may waive (a workflow step, a check, a gate, a review
   pass, a whole workflow) and for what scope (one occurrence, a session, a unit); the floors no waiver crosses
@@ -66,14 +67,14 @@ Captured as `483bd6b4`.
 
 - _Approach:_ merge into `6632024a` when it is placed; this widens it from a waiver above fixed floors to a review of
   the invariants themselves.
-  - State the principle as a product direction (`PROJECT-PRD` or an ADR): opinionated defaults are the throughline;
-    configuration makes standing changes; an ad hoc override, approved by the user or code owner, serves the moment of
-    need.
-  - Inventory ARC's invariants (the 14 `[invariant]` marks in `DEV-RULES.ARC`, the CLI's hard refusals, the workflows'
-    always-stops) and sort each into a default with an explicit override, or a floor kept only where an override is not
-    operationally feasible, saying why.
-  - Keep § Rule Authority's line that an override is the holder's decision, never the agent's own, and record each
-    override where reviewers already look. Calibrate per model with `workflow-eval-harness` where it exists.
+    - State the principle as a product direction (`PROJECT-PRD` or an ADR): opinionated defaults are the throughline;
+      configuration makes standing changes; an ad hoc override, approved by the user or code owner, serves the moment of
+      need.
+    - Inventory ARC's invariants (the 14 `[invariant]` marks in `DEV-RULES.ARC`, the CLI's hard refusals, the workflows'
+      always-stops) and sort each into a default with an explicit override, or a floor kept only where an override is
+      not operationally feasible, saying why.
+    - Keep § Rule Authority's line that an override is the holder's decision, never the agent's own, and record each
+      override where reviewers already look. Calibrate per model with `workflow-eval-harness` where it exists.
 
 - _Sequencing:_ as `6632024a`. Until its design settles the model, new designs and Errands prefer a strong default with
   an explicit, approved override over a new hard invariant, and say why where they make something invariant; existing
