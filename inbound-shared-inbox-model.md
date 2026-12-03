@@ -350,3 +350,14 @@
 - _Captured during:_ split from "Keep an entry's fields intact when `arc route` inserts or moves it" at the
   2026-12-02 drain.
 
+### `[ ]` **Build the two-inbox model's concurrency on `inbox-publication-concurrency`**
+- _Shapes:_ `` § Concurrency (consumes shipped `concurrent-work-doctrine`) ``
+- _Created:_ `2026-12-03`
+- _Id:_ `06f30711`
+
+- _Observation:_ the 2026-12-02 drain minted `inbox-publication-concurrency` (provisional, P2) to enforce the inboxes'
+  and the Errand queue's concurrency at publication, because the drain freeze binds every drain until it lands. Its
+  design comes after `cutover-tracked-state-removal` and `cutover-notes-removal`, which edit the inbox operands.
+
+- _Approach:_ build this unit's § Concurrency on that unit's decisions rather than deciding them again.
+
