@@ -4013,6 +4013,27 @@
 
 - _Captured during:_ the `windows-main-failures` Errand's close.
 
+### `[ ]` **Name the next review step after a PR opens, and the remedy when an Errand's hosted request forces a source**
+- _Created:_ `2026-12-03`
+- _Id:_ `9e8753b7`
+
+- _Observation:_ the Codex runner's canary Errand (`detached-planning-warning`, PR #1435, 2026-12-03) stopped at hosted
+  review. Before the PR existed, `arc review resolve` returned `awaiting-change-request / open-change-request` with only
+  "Review source 'codex-pr' requires a pull request." After opening the PR, the agent did not re-run resolve on the
+  opened target, as `run-errand` directs. It composed the hosted request by hand and copied the resolve request's forced
+  `invocation` into it, and `arc review hosted request` refused with `invalid-input`: "a hosted source invocation
+  requires one exact delivery-member vehicle". The refusal is correct: an Errand's binding carries the selected source,
+  and resolve's own first-pass request for an Errand carries no invocation. But neither result named the next step or
+  the remedy, so the agent stopped and the Owner relayed the fix by hand.
+- _Approach:_ have the `awaiting-change-request` result name its continuation: re-run `arc review resolve` on the opened
+  PR's target, whose ready result carries the exact hosted request to pass on unchanged. Have the Errand-vehicle refusal
+  say to drop `invocation` and submit the resolve or status result's own action. Consider a typed remedy field on both,
+  so an agent reading only CLI output finds the path the workflow prose describes.
+- _Boundary:_ text and continuation only; the refusal stays fail-closed. Related: `32793de1` in
+  `review-orchestration-right-sizing` (resolve and hosted admission recognizing a carried Errand review).
+- _Captured during:_ project-manager.ARC, 2026-12-03, diagnosing the Codex runner's canary stop; the Owner asked for
+  this capture at 10:42 am CT, to keep it from recurring.
+
 ## Work Unit
 
 ### `[ ]` **Re-derive stub launch from ordinary lifecycle status**
