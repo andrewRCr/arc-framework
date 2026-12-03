@@ -346,16 +346,24 @@ for a missing index. The rebuild:
   `INBOX.PROJECT.md`, and an absent project inbox stays absent;
 - re-lays an unchanged file at a laid path, and keeps an edited one there as a withheld record;
 - holds every file it no longer lays, such as an old inbox file, edited or not, as ownerless and withheld, and never
-  removes it (`recordUnknownFiles` in `materialization.ts`);
+  removes it (`recordUnknownFiles` in `materialization.ts`). When the store's listing reports a problem or a placement
+  is unresolved, it holds such a file under the evidence-held mark instead (`evidenceHeldProjectionMark` in
+  `materialization-file.ts`), whose remedy is to resolve the reported condition and run any command; that command's
+  rebuild, with complete evidence, gives the file the withheld mark below;
 - reports each withheld file with its remedy, and `arc status` lists it under `files`
-  (`lib/store/projection/status.ts`).
+  (`lib/store/projection/status.ts`);
+- leaves the laid Markdown files marked changed until the next `arc save`, since it cannot tell which ones this checkout
+  changed, and reports how many (`reportRebuildMarks` in `lib/store/projection/rebuild-notice.ts`); a save clears the
+  marks, so the next increment check selects only later edits.
 
-It reaches the current identity's personal files and the records the checkout selects, not another identity's files,
-which wait for that identity's own command. Saved and settled state loses nothing in the rebuild: the store holds every
-record, and the rebuild recomputes what the index recorded about the laid files. An unsaved edit in any laid file is
-withheld where it is rather than taken in, and `arc save` exits 0 with an edit still pending or refused
-(`projectionSaveResult` in `save.ts`), so each owner saves and then settles anything `arc status` lists under `files` or
-`copies` before updating.
+It reaches the current identity's personal files and the records the checkout selects. Another identity's personal files
+in the same checkout are not walked: when that identity next runs a command, the index already reads as an index, so an
+old inbox file there is refused as a file no record owns rather than withheld (`adoption-target.ts`), and is kept and
+listed by `arc status` under `files`. No checkout in this repository has a second identity. Saved and settled state
+loses nothing in the rebuild: the store holds every record, and the rebuild recomputes what the index recorded about the
+laid files. An unsaved edit in any laid file is withheld where it is rather than taken in, and `arc save` exits 0 with
+an edit still pending or refused (`projectionSaveResult` in `save.ts`), so each owner saves and then settles anything
+`arc status` lists under `files` or `copies` before updating.
 
 **The withheld file's remedy.** `withheldProjectionMark` in `materialization-file.ts` changes from "Copy out anything
 wanted, then delete the withheld file and reapply the edit after it is projected again." to "Copy out anything wanted,
@@ -368,15 +376,18 @@ names the inboxes' new files (§ 10), so an owner can place an inbox edit.
 index (`refreshTarget` in `lib/store/projection/fan-out.ts`), so no build lays anything, inbox or not, in a checkout
 whose index is in the other format: neither this change's build before the merge, nor an older build after it. A
 checkout fan-out skips is brought current by its own next command, which refreshes it to the store's state
-(`updateProjection` in `engine-start.ts`). A removal or release check against such a checkout refuses as unobservable
-rather than proceeding (`unusableProjectionIndexDetail` in `removal-check.ts`, through `checkWorktreeRemoval` in
-`lib/git/worktree-removal.ts`), and session start's worktree sweeps leave it in place. The refusal's remedy, running
-`arc save` from that checkout, rebuilds it only once that checkout runs the remover's build, so the refusal holds until
-the checkout is updated and has run a command. An older build run in an updated checkout reads format 4 as another
-format and rebuilds under its own names on the same terms, which is why the landing notice says to save before running
-one. One split remains: identity-global paths (`resolvePersonalPaths` in `lib/personal-paths.ts`) point at the primary
-checkout's personal files, so a checkout on an older build names `USER-INBOX.md` there after the primary has moved to
-`INBOX.USER.md`. The inbox's content is in the store either way.
+(`updateProjection` in `engine-start.ts`). A removal or release check refuses as unobservable rather than proceeding
+when the target's index is in a format the remover's build does not read (`unusableProjectionIndexDetail` in
+`removal-check.ts`, through `checkWorktreeRemoval` in `lib/git/worktree-removal.ts`), and session start's worktree
+sweeps leave such a checkout in place. The check reads the target's index, not its build: a target updated but not yet
+run still holds a format-3 index under the old names, which an older remover reads and checks as usual, since nothing
+there has moved. The refusal's remedy, running `arc save` from the target, makes its index readable only when the target
+runs the remover's build, so the refusal holds until both checkouts are on one build and the target has run a command:
+an updated remover waits for the target to update, and an older remover's own checkout updates first. An older build run
+in an updated checkout reads format 4 as another format and rebuilds under its own names on the same terms, which is why
+the landing notice says to save before running one. One split remains: identity-global paths (`resolvePersonalPaths` in
+`lib/personal-paths.ts`) point at the primary checkout's personal files, so a checkout on an older build names
+`USER-INBOX.md` there after the primary has moved to `INBOX.USER.md`. The inbox's content is in the store either way.
 
 ### 7. Records outside the source
 
@@ -589,6 +600,10 @@ result at any later head counts:
 - the bare workflow name "the `decompose-work-unit` **workflow**" at line 98 of
   `adr-024-cohort-decomposition-model.md`, one of 13 such lines in the ADRs and project strategies.
 
+It must also leave out a test title and a comment: the `describe("arc wu reconcile", …)` title in
+`__tests__/e2e/wu-reconcile.e2e.test.ts`, whose `"arc wu reconcile dependent --apply --json"` literal it reports, and
+the `USER-INBOX` comment that opens `__tests__/unit/session-init/inbox-state.test.ts`.
+
 **Surfaces and method.**
 
 - **Source** (`packages/arc-framework/src/`, TypeScript files):
@@ -614,10 +629,14 @@ result at any later head counts:
   (§ Non-Goals).
 - **Configuration:** `.markdownlint-cli2.jsonc`, `.arc/system/arc-checks.yml`, `eslint/architecture-imports.ts` and the
   install manifest, scanned for the path and name terms.
-- **Tests, tracked internal-dev records and tooling:** `packages/arc-framework/__tests__/`, the tracked records § 7
-  lists (the ADRs, project strategies and this repository's filled-in configurable files), and the unshipped tooling
-  § Non-Goals names, scanned for the path and name terms only. The suite proves that tests pinning visible text were
-  updated. Test titles and comments keep their wording.
+- **Tests:** `packages/arc-framework/__tests__/`, scanned for the path and name terms only. Its TypeScript and
+  JavaScript files are read as source is, through the compiler API, with comments not scanned and the title argument of
+  each `describe`, `it` and `test` call left out, since test titles and comments keep their wording; a literal a test
+  runs or asserts, such as `"arc wu reconcile dependent --apply --json"` in `wu-reconcile.e2e.test.ts`, is scanned. Its
+  other files, the fixtures, are scanned as lines. The suite proves that tests pinning visible text were updated.
+- **Tracked internal-dev records and tooling:** the tracked records § 7 lists (the ADRs, project strategies and this
+  repository's filled-in configurable files), and the unshipped tooling § Non-Goals names, scanned as lines for the path
+  and name terms only.
 - **Excluded:** this unit's own planning records (its spec, notes, task list and meta), which quote the old terms by
   design.
 - **Coverage.** A whole-repository search for the old terms, minus the surfaces above and the paths § Non-Goals
@@ -639,8 +658,10 @@ result at any later head counts:
 - `packages/arc-framework/audits/`, whose manifest names old spellings as search patterns.
 
 **The landing step.** After the terminal merge and the integration workflow's post-merge cleanup, this unit's session
-runs the landing step from the primary checkout once it is on the merged base. No lifecycle step changes. Its script is
-kept in this unit's notes beside the check:
+runs the landing step from the primary checkout once it is on the merged base. Before the primary takes the merged base,
+its owner saves and settles it, as every checkout's owner does (§ 6); its first command on the new build then rebuilds
+it, and its old inbox files are checked like any checkout's. No lifecycle step changes. Its script is kept in this
+unit's notes beside the check:
 
 1. `arc sync`, so the store holds what the designated remote holds.
 2. Write the project inbox's H1 and this identity's personal-inbox pointer (§ 7), and save. Before going on, read both
@@ -672,10 +693,11 @@ Another identity's personal records are never fetched here, so the landing notic
 
 The landing notice carries the inventory to the records' owners, with that request to other identities and the inboxes'
 new file names, which a withheld file's remedy relies on (§ 6). It tells each checkout's owner to save and settle before
-updating; that the first command on the new build rebuilds the checkout once; and then to check each old inbox file
-`arc status` lists as withheld, copy any edit into the inbox's new file, save, and delete the old file. It also says
-that removing or closing a checkout from one on the other build refuses until that checkout is updated and has run a
-command.
+updating; that the first command on the new build rebuilds the checkout once; then to check each old inbox file
+`arc status` lists as withheld and copy any edit into the inbox's new file; to run `arc save`, which also clears the
+changed marks the rebuild leaves; and to delete each old file only once `arc status` lists nothing under `files` or
+`copies` for the inbox's new file. It also says that removing or closing a checkout refuses while its index is in a
+format the remover's build does not read, until both are on one build and the target has run a command.
 
 ### 11. ADR dispositions and deliverables
 
@@ -803,6 +825,9 @@ format 3 to the formats it refuses to parse. The regeneration's inbox behavior g
 
 - for each inbox, the rebuild from a format-3 index lays an existing record at its new path, holds the old file,
   edited or not, as ownerless and withheld, and never removes it, and an absent project inbox stays absent;
+- for the personal inbox, a rebuild from a format-3 index while the store's listing reports a problem holds the old file
+  under the evidence-held mark, and once the problem is repaired, the next command gives it the withheld mark with the
+  new remedy;
 - `arc status` lists a withheld old inbox file under `files` with its remedy, and the remedy tells the reader to reapply
   a record's edit in that record's file, without promising that the withheld path is projected again;
 - `lint:md:selection`, over a projection holding a withheld old personal inbox file, selects neither `USER-INBOX.md` nor
@@ -829,9 +854,10 @@ There is no stored-data migration. Rollout:
     - each checkout's owner saves before updating, and before running an older build in an updated checkout, then
       settles anything `arc status` lists under `files` or `copies` (§ 6).
 - **After updating:** each checkout's first command rebuilds it under the new names. Its owner then checks each old
-  inbox file the rebuild holds, which `arc status` lists as withheld, copies any edit into the inbox's new file, saves,
-  and deletes the old file (§ 6). Each owner updates current references in its stored records when it next works them,
-  executable task-list pointers before that unit's verification (§ 8).
+  inbox file the rebuild holds, which `arc status` lists as withheld, copies any edit into the inbox's new file, and
+  saves, which also clears the rebuild's changed marks, deleting the old file only once `arc status` lists nothing under
+  `files` or `copies` for the new one (§ 6). Each owner updates current references in its stored records when it next
+  works them, executable task-list pointers before that unit's verification (§ 8).
 - **Other installations:** they follow § 8 by hand. Today only this repository's checkouts are on the store.
   CineXplorer moves onto it by hand, installing ARC fresh and carrying its state across, as the tracked-state removal
   specifies; a move after this landing carries its inbox content to the new names.
@@ -888,8 +914,8 @@ None. No trust boundary, permission or data flow changes.
 3. After updating, a checkout's first projecting command rebuilds it from no index and lays the current identity's
    existing personal inbox record as `INBOX.USER.md` and an existing project inbox record as `INBOX.PROJECT.md`. An
    absent project inbox stays absent. No unsaved edit in an old inbox file is lost: the file is never removed while it
-   holds one, and the rebuild holds it, withheld, with a remedy telling its owner to reapply the edit in the record's
-   file.
+   holds one, and the rebuild holds it withheld; once a rebuild has complete evidence, the remedy tells its owner to
+   reapply the edit in the record's file.
 4. `strategy-file-classification.md` states the `{TYPE}.{QUALIFIER}` rule with its no-qualifier cases and explorer
    sort. The new ADR, the ADR-021 amendment and the ADR-022 correction and amendment are present.
 5. The leftover-term check returns nothing outside its allow-list, and its output is recorded in the task list's
