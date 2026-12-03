@@ -1541,23 +1541,6 @@
 - _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
   the held pool (Owner, 2026-12-02).
 
-### `[ ]` **Name the refused folder, not a nested checkout's `.git` internals, in a retirement refusal**
-
-- _Observation:_ The retirement walk descends into a nested checkout (`engine-walk.ts` does not stop at a folder holding
-  `.git`, and the retirement selection sorts `.git` paths first), so its refusal names a path such as
-  `<folder>/.git/HEAD` (`removal-files.ts`, `removal-persist.ts`).
-
-- _Approach:_ Confirm it with a reproduction first, then name the refused folder, within the refused-path design of
-  "Decide whether every projected root re-checks a symbolic-link ancestor just before a write".
-
-- _Findings:_ `projection-team-scale` review, deferred under the Owner's scope cut (2026-11-20 10:51 am):
-  `retirement-names-nested-checkout-git-internals` (complete pass 2, nit).
-
-- _Captured during:_ `projection-team-scale`'s prepublication review, at its handoff to the final complete pass.
-
-- _Created:_ `2026-11-20`
-- _Id:_ `d9d0ffea`
-
 ### `[ ]` **Let the CLI print the stack behind a command's error result**
 
 - _Observation:_ a command's error result keeps only the error's message, as the Errand terminal verbs shape it
