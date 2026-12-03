@@ -1,6 +1,7 @@
 import { withReviewNextPassContext } from "../../../../fixtures/review-next-pass.js";
 import { describe, expect, it } from "vitest";
 import { CanonicalDigestSchema } from "../../../../../src/lib/kernel/index.js";
+import { handleReviewHostedRequest } from "../../../../../src/handlers/review.js";
 
 import {
   createHostedAdmission,
@@ -530,11 +531,28 @@ describe("hosted review request", () => {
           admitted = true;
           throw new Error("admission should not run");
         },
-      })).rejects.toThrow(/requires one exact delivery-member vehicle/u);
+      })).rejects.toThrow(/requires one exact delivery-member vehicle.*Drop `invocation`.*arc review resolve.*ready result.*action unchanged/u);
       expect(admitted).toBe(false);
       expect(dispatched).toBe(false);
     },
   );
+
+  it("carries the resolve route when a hosted request adds an invocation to the Errand action", async () => {
+    const output: string[] = [];
+    const exitCodes: number[] = [];
+    await handleReviewHostedRequest("-", {
+      readText: async () => JSON.stringify({ schemaVersion: 1,
+        target: { repository: "owner/repo", pullRequest: 42, headSha: HEAD }, provider: "codex-pr",
+        coverage: "complete", vehicle: { kind: "errand", standardReview: STANDARD_REVIEW },
+        invocation: { mode: "force", sourceId: "codex-pr" } }),
+      request: async () => { throw new Error("an invalid request must never execute"); },
+      write: text => output.push(text), setExitCode: code => exitCodes.push(code),
+    });
+    expect(exitCodes).toEqual([1]);
+    expect(JSON.parse(output.join(""))).toMatchObject({ error: { code: "invalid-input" },
+      remedy: { argv: ["arc", "review", "resolve", "-"],
+        text: expect.stringMatching(/Drop `invocation`.*arc review resolve.*ready result.*action unchanged/u) } });
+  });
 
   it("rechecks delivery-member admission before invoking the hosted adapter", async () => {
     let providerCalled = false;

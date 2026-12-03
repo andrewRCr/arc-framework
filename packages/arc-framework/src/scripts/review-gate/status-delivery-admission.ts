@@ -13,6 +13,8 @@ import type { ReviewResolveEnvelope } from "./policy/review-policy-driver.js";
 import { resolveDeliveryMemberScopeSelection } from "./status-delivery-scope.js";
 import type { ReviewStatusPolicyJudgment } from "./status-judgment.js";
 import type { composeDeliveryReviewObligation, RoutedReviewObligation } from "./status.js";
+import { readReviewStatusPassFailure } from "./status-pass-failure.js";
+import type { ReviewStatusRoute } from "./status-route.js";
 
 export type DeliveryStatusTarget = HostedReservationTarget & Required<Pick<HostedReservationTarget,
   "vehicle" | "position" | "memberCount" | "chunkKey" | "title">>;
@@ -30,6 +32,18 @@ interface DeliveryStatusAdmissionInput {
   resultReader: ReviewResultReader;
   dispositionStore: Parameters<typeof resolveEvidenceBoundHostedReservationPolicy>[1]["dispositionStore"];
   store: ReviewOperationStateStore; readDischarge: HostedReservationDischargeReader;
+}
+
+/** Read the outstanding member's raw pass before status selects a source or coverage. */
+export async function readDeliveryStatusPassFailure(
+  input: Pick<DeliveryStatusAdmissionInput, "cwd" | "exec" | "store" | "repositoryId">
+    & { route: ReviewStatusRoute; target: DeliveryStatusTarget | undefined },
+): ReturnType<typeof readReviewStatusPassFailure> {
+  if (input.target === undefined) return null;
+  const { planId, deliverableId, workUnitId } = input.target.vehicle;
+  const { store: operationStore, ...context } = input;
+  return readReviewStatusPassFailure({ ...context, operationStore, headSha: input.target.headSha,
+    lineage: { kind: "delivery-member", planId, deliverableId, workUnitId } });
 }
 
 /** Retain target, evidence and coverage checks while returning only the selected member's new projection. */

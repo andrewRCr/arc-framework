@@ -10,6 +10,8 @@ import type { PendingHostedSettlement } from "./hosted-response-completion.js";
 export const ReviewDriverRefusalReasonSchema = z.enum([
   "material-fix-local-review-required", "material-fix-local-source-unconfigured", "hosted-incremental-unsupported", "singleton-local-coverage-required",
   "delta-check-local-review-required", "delta-check-local-source-unconfigured", "hosted-settlement-required",
+  "candidate-applicability-required", "candidate-new-root-required", "candidate-publication-refresh-required",
+  "source-attempt-terminal",
 ]);
 export const ReviewDriverRefusalSchema = z.strictObject({
   state: z.literal("blocked"), reason: ReviewDriverRefusalReasonSchema,

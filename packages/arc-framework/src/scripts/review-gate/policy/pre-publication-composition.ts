@@ -331,10 +331,11 @@ export function projectPrePublicationCandidateRead(input: {
       continuation: { kind: "re-enter" },
     };
   }
-  return blockedCandidateRead(input.effective, input.resolutionSelector);
+  return projectBlockedPrePublicationCandidateRead(input.effective, input.resolutionSelector);
 }
 
-function blockedCandidateRead(
+/** Project the corrective continuation of a Candidate whose target is unrecognized. */
+export function projectBlockedPrePublicationCandidateRead(
   effective: Exclude<CandidateEffectiveTargetProjection, { state: "current" }>,
   selector: PrePublicationResolutionSelectorRead | undefined,
 ): Extract<CandidateRead, { status: "blocked" }> {

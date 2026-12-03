@@ -203,6 +203,12 @@ export function createHostedAdmission(
   return HostedAdmissionSchema.parse({ ...preimage, admissionId: hostedAdmissionId(preimage) });
 }
 
+/** Recovery guidance for an invocation attached to an Errand's hosted action. */
+export const ERRAND_HOSTED_INVOCATION_REFUSAL =
+  "a hosted source invocation requires one exact delivery-member vehicle. Drop `invocation` and re-run "
+  + "`arc review resolve` from the Errand's own checkout with the opened pull request's target in the request. "
+  + "Submit the ready result's hosted action unchanged.";
+
 export const HostedRequestHandleSchema = z.strictObject({
   schemaVersion: z.literal(1),
   provider: HostedProviderIdSchema,
@@ -225,7 +231,7 @@ export const HostedRequestHandleSchema = z.strictObject({
     context.addIssue({
       code: "custom",
       path: ["invocation"],
-      message: "a hosted source invocation requires one exact delivery-member vehicle",
+      message: ERRAND_HOSTED_INVOCATION_REFUSAL,
     });
   }
   if (handle.provider !== handle.admission.sourceId
@@ -335,7 +341,7 @@ export const HostedRequestEnvelopeSchema: z.ZodType<HostedRequestEnvelope> = z.s
     context.addIssue({
       code: "custom",
       path: ["invocation"],
-      message: "a hosted source invocation requires one exact delivery-member vehicle",
+      message: ERRAND_HOSTED_INVOCATION_REFUSAL,
     });
   }
 });

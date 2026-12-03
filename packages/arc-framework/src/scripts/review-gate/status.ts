@@ -725,6 +725,7 @@ function composeSingletonRequest(
  */
 export function composeDeliveryReviewObligation(input: {
   readonly statusRoute?: ReviewStatusRoute;
+  readonly passFailure?: z.infer<typeof ReviewDriverRefusalSchema> | null;
   targets: readonly {
     repository: string;
     pullRequest: number;
@@ -823,6 +824,8 @@ export function composeDeliveryReviewObligation(input: {
   }
   const target = input.targets[firstOutstandingIndex];
   let discharge = effectiveDischarges[firstOutstandingIndex];
+  if (input.passFailure != null) return RoutedReviewObligationSchema.parse({ ...input.passFailure,
+    conjunction: { kind: "delivery", status: "outstanding", members } });
   const coverageSelection = discharge?.coverageSelectionAction === undefined
     ? null
     : selectReviewCoverageChoice(discharge.coverageSelectionAction, {

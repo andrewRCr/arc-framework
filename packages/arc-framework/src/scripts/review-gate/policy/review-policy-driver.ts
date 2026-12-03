@@ -33,7 +33,7 @@ import {
 } from "./review-terminus.js";
 import { StandardReviewObligationProjectionSchema } from "./standard-review-projection-schema.js";
 import { HostedRequestEnvelopeSchema } from "../hosted/request.js";
-import { REVIEW_SOURCE_CAPABILITIES, selectReviewSources, sourceDiagnostic } from "./review-source-eligibility.js";
+import { changeRequestContinuation, REVIEW_SOURCE_CAPABILITIES, selectReviewSources, sourceDiagnostic } from "./review-source-eligibility.js";
 export { sourceDiagnostic } from "./review-source-eligibility.js";
 import { ReviewNextPassContextSchema, incrementalNextPass, nextLookCoverage, validateReviewNextPassContext,
   withCeilingFixCheck } from "./review-next-pass-schema.js";
@@ -42,6 +42,7 @@ import { errandFirstPassHostedRequest } from "./review-errand-hosted-request.js"
 import {
   ReviewAttemptOutcomeSchema,
   ReviewAttemptSchema,
+  isBlockingReviewOutcome,
   isSafeUnavailable,
   type ReviewAttempt,
 } from "./review-policy-attempt.js";
@@ -793,10 +794,7 @@ export function resolveReviewPolicy(input: unknown): ReviewResolveEnvelope {
       },
     });
   }
-  if (lastAttempt !== undefined
-    && !isSafeUnavailable(lastAttempt.outcome)
-    && lastAttempt.outcome !== "clean"
-    && lastAttempt.outcome !== "findings") {
+  if (lastAttempt !== undefined && isBlockingReviewOutcome(lastAttempt.outcome)) {
     return resolveEnvelope({
       state: "blocked",
       nextAction: "stop",
@@ -963,7 +961,7 @@ export function resolveReviewPolicy(input: unknown): ReviewResolveEnvelope {
         attemptedSources: request.attempts,
         waitingSources: [reservedHostedSource],
       },
-    }, diagnostics);
+    }, changeRequestContinuation(diagnostics, sourceDiagnostics.get(reservedHostedSource), request.errandVehicle));
   }
   if (ineligibleSources.length === effectiveSources.length) {
     return frontlineScopeDecline(request, scope, diagnostics) ?? resolveEnvelope({
