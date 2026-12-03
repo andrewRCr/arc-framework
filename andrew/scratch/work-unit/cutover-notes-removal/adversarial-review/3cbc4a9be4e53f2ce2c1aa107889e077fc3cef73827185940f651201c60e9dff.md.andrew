@@ -1,0 +1,78 @@
+```yaml
+findings:
+  - title: Rejecting a backup candidate leaves its commits in the verification list
+    severity: major
+    locus: Task 6.3.a lines 764–788, Tasks 6.3.b and 6.4, and spec § 5 lines 625–637
+    evidence: >-
+      `backupRefFor` in `packages/arc-framework/src/lib/user-sync/compaction.ts:422`
+      forms the name with a numeric generation and a token. `for-each-ref` using the
+      pattern from `commands/user/compact.ts:353` also selected the valid ref
+      `refs/backup/arc-user-andrew-compaction-guide`. The pruner would skip that
+      name because it lacks a creation time and generation (`compact.ts:360–364,
+      411–420`). Using `36ba3dbfc1` as that ref's tip and `172b5cb721` as the
+      protected branch tip gave zero overlap. The backup's own tip still
+      appeared in its walk. Task 6.3.a admits that walk before owner review and
+      directs all subsequent checks to reuse the resulting commit list.
+    rationale: >-
+      The narrower pattern and provenance display help the owner identify a
+      foreign ref. If the owner identifies one and keeps it, the plan leaves its
+      commits in the retained list and continues to select the ref by name and
+      tip. Its aliases remain selected too. Task 6.4 and Success Criterion 10
+      can therefore fail after the approved cleanup is complete. The inventory
+      needs a way to exclude a rejected seed from both selection and ancestry
+      before retaining the list used for deletion and verification.
+    fails: K1 closure and propagation through verification.
+
+  - title: The sync-state substring also selects live store keepers
+    severity: major
+    locus: Task 6.3.a lines 760–779 and spec § 5 lines 609–615
+    evidence: >-
+      `fetchMigrationRemote` maps `refs/arc/user/*` into the acquisition
+      prefix's `user/*` suffix (`packages/arc-framework/src/lib/store/ref/migrate-remote-fetch.ts:26–34,51–58`).
+      Separately, `readRefFetchBasis` and `planKeeperChanges` construct
+      `refs/arc/tmp/seen/<remote>/work/<uid>` from configured remote names
+      (`fetch-seen.ts:29–65`, `designation.ts:75–81`, in the same directory).
+      A read-only Git probe accepted `team/user/andrew/sync-state-vendor` as a
+      remote name and accepted the resulting keeper ref. The specified substring
+      test selected it. `packages/arc-framework/__tests__/integration/store-ref-read-source.test.ts:398–414`
+      expects such a keeper to survive when an upstream work tip disappears.
+    rationale: >-
+      The rule excludes a native keeper from the protected history it previously
+      covered and instead walks it as notes history. If its only retained ref is
+      the keeper, the overlap check can pass and the list can propose deleting
+      live store state. If other protected refs share the history, the check can
+      stop an otherwise valid cleanup. Match the acquisition prefix and its
+      mapped sync-state suffix while preserving the guard for other store refs.
+    fails: K2 closure, behavioral grounding, and a new failure in the deletion scope.
+
+  - title: The remote inventory fetch can create local tags
+    severity: major
+    locus: Task 6.3.a lines 773–774 and spec § 5 lines 620–622
+    evidence: >-
+      In a disposable fixture, Git 2.55.0 with `remote.origin.tagOpt=--tags`
+      reported `FETCH_HEAD` and two `[new tag]` updates for the task's command
+      with `--dry-run`. One tag was outside the selected backup's history.
+      Adding `--no-tags --no-prune --no-prune-tags` left only the `FETCH_HEAD`
+      row. The repository's `refFetchArgs` and `fetchLayoutObjects` likewise
+      pair `--refmap=` with explicit tag controls
+      (`packages/arc-framework/src/lib/store/ref/fetch-target.ts:21–28` and
+      `migrate-layout-build.ts:63–70`).
+    rationale: >-
+      The inventory can create refs in an owner's clone before the owner sees
+      the cleanup list. Unrelated tags imported by the fetch fall outside that
+      list and survive verification. The acquisition needs explicit tag and
+      pruning controls to honor the no-ref-write requirement.
+    fails: K3 behavioral grounding and a new failure during inventory.
+
+withstood:
+  - >-
+    The pruner's wildcard excluded a nested backup name in the Git probe.
+    Walking the selected remote backup tip in the fixture reached an older
+    alias that tip equality alone missed.
+  - >-
+    At `77801faa93^`, `incomingNotesRef` returned the bare `__incoming` suffix
+    and `reconcileAndRepush` fetched into it. `runUserFetch` already used
+    `__fetch_<token>`. The revised attribution matches both paths.
+
+verdict: "The task list is not ready for implementation at 172b5cb721 because Task 6.3 can misclassify store refs, retain rejected deletion candidates in verification, and create refs during inventory. Source-grounding scope fold, runner independent, no author-side session files loaded."
+```
