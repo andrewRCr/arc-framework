@@ -213,25 +213,11 @@ reaches and every reference to it.
 - _Goal:_ `arc decompose` takes no `--advance-base` and no map with `--finish`, its input schema has no field for
   either, and its store arm carries no refusal for either.
 
-- _Note:_ Correction Errands not yet landed edit this task's files; re-ground it against `main` when it starts
-  (`notes-cutover-tracked-state-removal.md` § Census at the flip's landing).
-
-    - The registrations (`cli.ts`); `advanceBase` and the map form of `finish` in the input schema, with their option
-      mapping and the handler branches only they reached, the `finish-preview`, `finish-apply`, and `advance-base`
-      invocations (`handlers/decompose.ts`); the store arm's refusals (`handlers/decompose-store.ts`); and the mention
-      of `--advance-base` in the schema's error message.
-    - `"advanceBase"` in `DECOMPOSE_MODE_KEYS` (`lib/work-unit/decompose-command-routing.ts`), which the input
-      schema's exclusivity and the CLI's machine-readable routing use, with its pin in
-      `unit/decompose-command-mode.test.ts`.
-    - The old machine's handling, its internal invocation and renderer among it, stays (§ Non-Goals), and the in-repo
-      `--finish` then refuses for want of a map (`finish-map-operand`).
-    - Tests: the refusal cases in `decompose-store.test.ts`; the in-repo cases in
-      `e2e/decompose-command-modes.e2e.test.ts` that drive `--advance-base` or `--finish <map>` through the CLI;
-      "explains the stored cut modes and the base-advance refusal in help" in `e2e/decompose-dormant.e2e.test.ts`,
-      whose in-repo map caveat and advance-base refusal assertions go and whose title follows, keeping the preview and
-      `--finish --apply <authority>` assertions; the `handleDecompose` cases in
-      `unit/handlers/lifecycle-verbs.test.ts` that pass `advanceBase` or a map `finish`; and the inputs carrying either
-      in `unit/decompose-command-mode.test.ts`.
+- _Outcome:_ Both options, the schema fields and mode key, the handler's `finish-preview`, `finish-apply`, and
+  `advance-base` branches with `readAdvanceBaseMap`, the store arm's two refusals, and the store reason
+  `finish-map-operand` are gone with their tests; parser cases show the CLI refuses both forms. The in-repo `--finish`
+  refuses with `finish-map-operand`, and `finishGitV3Extraction` and `advanceGitDecomposeTransitionBase` stay, now
+  uncalled, for the decomposition removal. Commit `db72bc5334`.
 
 ### `[ ]` **3.6 The options the store arms ignore — § 2.1**
 
