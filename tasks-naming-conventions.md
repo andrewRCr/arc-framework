@@ -54,9 +54,10 @@ and those renamed-path terms, and the tests that pin its literals pass.
           template paths, and the bare workflow name in ADR-024. Fix a miss in the script before any later run counts.
 
     - `[ ]` **1.1.c Snapshot the CLI's existing uses of the new terms**
-        - First confirm, for each of the four removals, that `arc status <slug>` shows it shipped and that its merge
-          commit on `main` is an ancestor of this head (`git merge-base --is-ancestor <merge> HEAD`). Stop if one is
-          not.
+        - First confirm, for each of the four removals, that `arc status <slug>` shows it shipped and that its pull
+          request's merge commit is an ancestor of this head. `arc status` names no commit: take it from
+          `gh pr view <branch> --json mergeCommit`, with the branch `arc view meta --for <slug>` records, and check it
+          with `git merge-base --is-ancestor <merge> HEAD`. Stop if one is not.
         - Every "work item" and "design unit(s)" in source literals, with its file, line and sense, in notes § Existing
           uses of the new terms. Segment 3 takes its prose list at its own head (4.1).
 
@@ -227,8 +228,10 @@ its references and batch-verified.
       personal inbox's laid file name from `lib/layout/`. `.markdownlint-cli2.jsonc` lists both globs literally, in the
       same order, since `validateMarkdownSelectionConfig` compares it entry by entry. `isMarkdownPathExcluded` takes
       the new name inside its existing regex. Each name stays its own glob, since `matchPathList`
-      (`lib/checks/path-list.ts`) matches Git pathspecs, which do not expand braces. Both names are shown excluded
-      through `selectMarkdownlintPaths` and through `markdownlint-cli2`.
+      (`lib/checks/path-list.ts`) matches Git pathspecs, which do not expand braces. Both names are shown excluded on
+      each surface: `MARKDOWN_SELECTION` through `selectMarkdownlintPaths`, the root configuration through
+      `markdownlint-cli2`, `isMarkdownPathExcluded` directly, and each of the six declarations through `matchPathList`
+      over its inputs, as `arc check` applies them.
     - Tests that open an inbox by its laid path take the new names, such as `init-personal-workspace.e2e.test.ts`. So do
       tests that pin text built from the resolver, which changes in this commit, such as the housekeep offer
       `commands/agenda/routes.ts` builds from `resolveArcPath`.
@@ -240,8 +243,9 @@ its references and batch-verified.
           absent project inbox stays absent
         - the layout is acknowledged once its arrivals are installed while an old inbox file with unsaved edits is held
           with its entry pending, and through a command that file gets 2.2's refusal and recovery
-        - `selectProjectedMarkdown`, over a projection holding a pending old personal inbox file, keeps both names out
-          of `lint:md:selection`
+        - `lint:md:selection`, over a projection holding a pending old personal inbox file, selects neither name:
+          `selectProjectedMarkdown` still offers the old file, and `runProjectedCheck` (`handlers/check/run.ts`)
+          filters it out by the check's declared inputs
         - fan-out skips an ordinary sibling checkout whose recorded `layoutVersion` differs, while the writer's own
           checkout and a spawned checkout keep their handling (`eligibleTarget` in `fan-out.ts`)
 
