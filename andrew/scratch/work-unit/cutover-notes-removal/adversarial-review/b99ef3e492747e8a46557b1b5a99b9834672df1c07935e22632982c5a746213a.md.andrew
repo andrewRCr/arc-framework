@@ -1,0 +1,63 @@
+```yaml
+findings:
+  - title: Phase 5 leaves the compaction adoption writer unaccounted for
+    severity: major
+    locus: Task 5.2:618–620, Task 5.1.a–b, and Task 6.2.a:706–715
+    evidence: >-
+      In packages/arc-framework/src/lib/user-sync/compaction.ts:187–287,
+      adoptCompactedNotesRef writes a caller-unique __compact_adopt_ ref, moves the
+      canonical ref with an expected old tip, and deletes the temporary ref in finally.
+      The temporary-ref rules being cut apply to those writes
+      (.arc/reference/strategies/project/strategy-user-notes-concurrency.md:80–86).
+      The symbol and module sweep found its barrel export (lib/user-sync/index.ts:44–52)
+      and two calling suites. Task 3.1 deletes integration/user-notes-compaction.test.ts,
+      while Task 6.2.a lists unit/user-sync-compaction.test.ts for deletion at the end
+      of the hold. That unit suite imports the writer and calls it at lines 50 and 99. The three
+      held import suites call compactNotesRefSnapshot, which never calls the adoption writer.
+    rationale: >-
+      Keeping compaction.ts and its unit suite intact leaves a third governed writer at
+      Task 5.2. Applying Task 5.1's export sweep removes adoption earlier, so its two
+      test cases and barrel entries must leave in the same parent to keep test type checking
+      green. The plan needs one explicit boundary for the adoption writer and its cases
+      while preserving the snapshot writer and its fixture callers for the hold.
+    fails: X3 closure, behavioral grounding, and completeness of the Phase 5 mutator inventory.
+
+  - title: Phase 5 gives conflicting instructions for edits to the held save/load core
+    severity: major
+    locus: Task 5.2:618–620 against Task 5.1.a:591–592, Task 5.3:626–636, and the Phase 5 exit criterion
+    evidence: >-
+      In packages/arc-framework/src/commands/user/save-load.ts:128–131, runUserSave
+      can use the injected UserSaveOptions.withNotesLock. Its only suppliers are in
+      lib/store/in-repo/sync.ts:28, integration/store-pull.test.ts:20, and
+      integration/store-notes-merge-lock-release.test.ts:51, all cut in Task 2.2.
+      Task 5.1.a sweeps branches that only removed code could reach. Also,
+      runUserLoad reaches parseResolvedNoteManifest through buildUserLoadManifestSnapshot
+      (save-load.ts:295,523,619–632). Its corrupt-note error recommends arc user load,
+      which Task 3.1 removes. Task 5.3 sweeps remedy text and lists no exception for
+      held code, while the Phase 5 exit criterion expressly allows § 4 holds.
+    rationale: >-
+      An implementer applying the two sweeps edits the held core before Task 6.2,
+      including a load diagnostic after the strategy is cut. An implementer carrying
+      the core unchanged leaves the removed command in a remedy that Task 5.3 says
+      must go. Specify which edits the hold allows and carry the same exception or
+      cleanup through the individual tasks and the segment exit criterion.
+    fails: Behavioral grounding of the no-prior-change claim and propagation of the hold across Phase 5.
+
+withstood:
+  - >-
+    The full strategy cut removes the retained local sync-state rule and the
+    retired-subdirectory promise of later adoption, resolving the mismatch behind
+    X1 and X2. The local writer still takes its own .sync-state.lock after the
+    notes lock is released, and the cut adds no runtime change to that writer.
+  - >-
+    The retained lock guidance follows the two reference-reconcile arms, the
+    relocated rename move, and the in-repo personal write through locks.notes,
+    including the personal-command override. The ref backend drops that override.
+    The advisory lock still rechecks the main holder under the separate break lock.
+  - >-
+    Deleting the Task 6.2.a strategy bullet repairs X4. Both tracked copies of
+    strategy-session-operations.md contain the two arc user save references.
+    Both inbound rows now point to Task 5.2. The specification is byte-for-byte unchanged.
+
+verdict: "Andrew, Phase 5 still needs a consistent boundary for compaction adoption and edits to the held save/load core before implementation at 172b5cb721. Fold scope, independent runner, no author-side session files loaded. I used review-probes/p2fc5-report.md because no output path was supplied."
+```
