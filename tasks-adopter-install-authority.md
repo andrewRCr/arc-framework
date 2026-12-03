@@ -104,21 +104,12 @@ shipped text that matches them.
 - _Goal:_ A hook added under `system/.internal/githooks/` installs executable with no list to update, so Git never
   skips it.
 
-    - `isExecutableInstallPath` (`lib/install-permissions.ts`) marks every file under `system/.internal/githooks/`
-      except its `README.md`, beside the `.sh` rule; `EXECUTABLE_GITHOOKS` retires.
-    - `runReconfigure` (`commands/reconfigure.ts`) applies `applyExecutableInstallPermissions`, as `runUpdate` does;
-      it adds files from a newer package as well as from a changed answer.
-    - In `runUpdate` and `runReconfigure` the pass covers the new manifest's entries except the Scaffolded ones the plan
-      carried forward without writing (its skips), which the project owns; `runUpdate` passes every entry today, and a
-      held file (Task 5.1) may be missing from disk. A Scaffolded file the command adds gets its mode like any other.
-    - Build `test-first` (one behavior at a time):
-        - each current hook stays executable
-        - a new file under `githooks/` is executable
-        - the `githooks/README.md` is not
-        - `.sh` files elsewhere stay executable
-        - a hook added to the package installs executable through `arc init --reconfigure`
-        - a carried-forward Scaffolded `.sh` entry keeps its mode through `arc update` and `arc init --reconfigure`,
-          and a Scaffolded `.sh` file either command adds installs executable
+- _Outcome:_ `isExecutableInstallPath` marks every file under `system/.internal/githooks/` except its `README.md`,
+  beside the `.sh` rule, and `EXECUTABLE_GITHOOKS` is gone. `runReconfigure` applies
+  `applyExecutableInstallPermissions` over the new manifest's entries, as `runUpdate` does, so a hook a newer package
+  adds installs executable. The pass's exclusion of carried-forward Scaffolded entries and its two cases moved to Task
+  2.4.b: no Scaffolded executable path exists until classes come from the claims table, so neither command could show
+  them failing first.
 
 ### `[ ]` **2.3 Move `run-shellcheck.sh` out of the package tree — D2**
 
@@ -161,8 +152,14 @@ shipped text that matches them.
           `buildEntry` in `applyChangePlan` read the install set and classes from resolution over the runtime
           listing; the table is parsed by the Task 1.2 schema wherever it is loaded (`loadRecipeFile`).
         - An ambiguous file refuses the command, naming the package defect; an unclaimed file does not install.
+        - In `runUpdate` and `runReconfigure` the executable-mode pass covers the new manifest's entries except the
+          Scaffolded ones the plan carried forward without writing (its skips), which the project owns; both pass
+          every entry today, and a held file (Task 5.1) may be missing from disk. A Scaffolded file the command adds
+          gets its mode like any other. Moved from Task 2.2, whose commands could not yet class a `.sh` Scaffolded.
         - Build `test-first` (one behavior at a time):
             - a fresh install writes exactly the resolved set with resolved classes
+            - a carried-forward Scaffolded `.sh` entry keeps its mode through `arc update` and `arc init --reconfigure`,
+              and a Scaffolded `.sh` file either command adds installs executable
             - an ambiguous package file refuses `arc init` and `arc update` with the file named
             - a new file under a glob-claimed directory installs with no table edit
             - `arc update` over a package directory the walk cannot list, and over one holding an entry it cannot
