@@ -50,8 +50,13 @@ export async function prepareTaskClose(ctx: TaskVerbContext, params: TaskClosePa
     refresh: params.refreshed === undefined });
   if (snapshot.status === "refused") return refuseTask(snapshot.reason, snapshot.remedy, "base-unavailable");
   if (options.precommit !== true && params.refreshed === undefined && snapshot.baseRefreshed === true && snapshot.beforeRefresh.length > 0 && snapshot.commits.length === 0) {
-    return refuseTask(`Base refresh found these commits already on base: ${snapshot.beforeRefresh.map((commit) => commit.sha).join(", ")}.`,
-      `If the task produced no commit, rerun arc task close ${basis.targets.ids.join(" ")} --state-only.`, "base-emptied-set");
+    const close = `arc task close ${basis.targets.ids.join(" ")}`;
+    const landed = snapshot.beforeRefresh.map((commit) => commit.sha);
+    const capture = landed.map((sha) => `--commit ${sha}`).join(" ");
+    return refuseTask(`Base refresh found these commits already on base: ${landed.join(", ")}.`,
+      `If the task produced the listed commits, rerun ${close} ${capture}. `
+      + `Include only the --commit options for commits the task produced. `
+      + `If the task produced no commit, rerun ${close} --state-only.`, "base-emptied-set");
   }
   return { ...basis, branch: relation.link, repository, snapshot: params.refreshed === undefined ? snapshot
     : { ...snapshot, baseRefreshed: params.refreshed.baseRefreshed, warnings: params.refreshed.warnings } };
