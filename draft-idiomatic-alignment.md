@@ -55,8 +55,9 @@ v0.1 spec. Frame as _convergent with / a mature instance of_, never _conformant 
   file-classification codification, but **not** the lowercase-prefix family or the prefix-less-workflow gap. This WU
   pulls the frontmatter-`type` / prefix-scheme question out of it if that lands with cleaner boundaries; agree the
   split at planning time.
-- **`arc-backend` / `strategy-storage-evolution`** — OKF-as-projection composes with ADR-022 record/projection +
-  Architecture B; coordinate the projection-readiness thread (captured in the arc-backend draft).
+- **Storage projection** (`strategy-state-storage.md` § What a Checkout Projects) — OKF-as-projection composes with
+  ADR-022 record/projection and Architecture B. Coordinate the projection-readiness thread captured in the
+  arc-backend draft.
 - **`composable-workflows`** — the `index.md` hub pattern is concrete input to its `system/workflows/` navigability
   open question (captured in its inbound buffer).
 - **`knowledge-lint`** — the enforcement-side sibling of the same convergence (the "Lint" operation).
