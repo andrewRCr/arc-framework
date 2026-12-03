@@ -139,7 +139,7 @@ _Design decisions:_ `notes-cutover-tracked-state-removal.md` § Removal rules, �
 _Purpose:_ Remove each verb and option whose store arm refuses on every input or acts on nothing, with the code only it
 reaches and every reference to it.
 
-### `[ ]` **3.1 `arc park`, with `runPark` and the pointer record — § 2.1**
+### `[x]` **3.1 `arc park`, with `runPark` and the pointer record — § 2.1**
 
 - _Goal:_ `arc park` is not registered, the lifecycle table has no park verb and still classifies every cell, nothing
   outside dormant code names it, and `runResume` with its tests works without `runPark`.
@@ -150,7 +150,7 @@ reaches and every reference to it.
           `parkAndShip` committed them; the roundtrip's resume cases seed through it and keep their assertions, and the
           `runResume` unit cases are unchanged. Commit `63d415ff79`.
 
-    - `[ ]` **3.1.b Remove the verb, the code only it reaches, and its references and tests**
+    - `[x]` **3.1.b Remove the verb, the code only it reaches, and its references and tests**
         - The registration, `handlePark`, `runPark` and its park-only helpers, `pointer-record.ts`, the landing half of
           `park-planning-landing.ts` with the non-strict validator, `prepareGitRefVerification`, park's lifecycle rows
           and dispatch entries, help, input policy, matrix row and lint arm are gone; `runResume`, its narrowed
