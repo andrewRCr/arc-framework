@@ -4093,38 +4093,6 @@
 
 - _Captured during:_ the Owner's remark to `project-manager.ARC`, 2026-12-01 9:55 am CT.
 
-### `[ ]` **Make the decompose CLI report what approval and recovery need**
-- _WU_Target:_ `TBD`
-- _Shapes:_ `` `decompose-work-unit.md` steps 2, 5 and 6; `src/lib/decompose/finish-report.ts`, `landed-extraction.ts`, ``
-- _Created:_ `2026-12-02`
-- _Id:_ `384df645`
-
-- _Observation:_ `decompose-work-unit.md` asks the operator to approve and recover a cut from state the CLI does not
-  report, so text-level corrections kept finding new failure paths (the decomposition-corrections Errand's review
-  reached its ceiling on them). Open classes: the terminal preview shows drops but not the source-to-target transfer
-  allocations an approval binds; the increment evidence misses a specification another checkout saved after step 4,
-  since fan-out marks it changed only in the writer's checkout; a `landed` extraction returns only origin and members,
-  not the approved transfer and drop set a resumed session needs for task reconciliation; a `landed` retirement report
-  cannot tell a started origin from a stub, and names no unfinished cleanup (its checkout, branch, or a husk whose
-  projection release did not finish), so the workflow now leaves that cleanup to session start's sweeps; discard can
-  list only the dependency settlements this session saw, not those another session's revision made; a member's
-  untargeted companion specification is not bound by terminal approval (capture `05c9d5c1`); and in-flight pins
-  (`arc.inflightPin`) have no per-cut ownership, so overlapping cuts that pin the same destination can lose or leak
-  one, and the workflow now leaves pin removal to the operator.
-
-- _Approach:_ Have the CLI carry what each step needs: transfer allocations and drops in the terminal preview from the
-  authority-bound map; increment evidence covering the revised destination bytes; `landed` results carrying the
-  approved set, the origin's kind and any outstanding cleanup with its exact command; settlements recoverable by cut and
-  revision; per-cut pin ownership. Related: cutover-flip's F16, F17 and F23 (cut history, former allocations'
-  destination identity, resume member identity: a cut map that carries member UIDs and per-cut history), assigned to
-  `decompose-core-hardening`. Flexibility: these are lost-update and recovery guarantees, so an override of the
-  reporting would let an approval or recovery act on state it cannot see; say so where a default does not fit.
-
-  `discard.ts`; per-cut pins absorb Errand capture `4f431bed`.
-
-- _Captured during:_ the decomposition-corrections Errand's review (complete pass 2 of 2, findings F2, F3, F6, F8;
-  fix check 3's local-4-F1 landed half).
-
 ### `[ ]` **Carry the flip's decomposition findings F16, F17 and F23 into `384df645`'s work unit**
 - _Created:_ `2026-12-02`
 - _Id:_ `7c726e75`
