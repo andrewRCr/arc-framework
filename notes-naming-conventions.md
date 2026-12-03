@@ -570,3 +570,51 @@ Each pass is recorded with `arc review adversarial record` once its fix-check ro
   binding, and the uncertain-placement example names the two live work items claiming the checkout's slug. Otherwise
   clean.
 - **Kept files:** `tasks-pass1-reentry.md`, `tasks-pass1-reentry-notes.md`, `tasks-pass1-reentry-spec.md`.
+
+### Fresh loop, pass 1 — 2026-12-03 (loop ended as re-entered)
+
+- **Evaluator:** headless Codex `gpt-6.2-astra` at `xhigh`, fresh context on a disposable clone at `8e7757afc8`, given
+  the spec, the task list, this file's two execution sections and the four removals' specs, with the ended loop's
+  findings as context; `task-audit` at `full`.
+- **Result:** 1 critical, 6 major and 3 minor after source verification; F3 minor (reviewer: major).
+- **The retired-path recovery (F1–F5):** F1 critical, an incomplete inventory could send an edit held at a retired path
+  into conflict drawing at that path. F2, the removal check's read-only store has no version for the inventory read. F3,
+  the read-only root has no `claimUid`. F4, the recovery could copy an edit into another record's file. F5, a standing
+  bases-disagree mark looped its remedy. F1–F3 came from the re-entry's predicate, F4 and F5 from the recovery as
+  generated.
+- **Local corrections (F6–F10):** a task that renames a heading searches for its definition line, § pointers and
+  fragments, and classes any other hit against the allow-list (F6). 4.2.a takes the shipped briefs, starting with the
+  definitions (F7). Rule 7 says `framework-sync.test.ts` compares only the manifest's Framework files, and adds a
+  two-copy comparison for the Configurable files and the four mirrored outside the recipe, which 3.6 and the checklist
+  run (F8). 5.4.b tells owners of records held only in an unsynced clone, and live sessions, what to do (F9). The three
+  segment verifiers name `arc check segment` (F10).
+- **Stop:** `re-entered`, approved 2026-12-03: apply F6–F10 and return the retired-path recovery to design, since the
+  same seam had re-entered repeatedly. F1–F5 went with the mechanism they faulted (§ Re-entry: regenerating checkouts),
+  not as local fixes.
+- **Kept files:** `tasks-review-loop2-pass1-prompt.md`, `tasks-review-loop2-pass1.md`, `tasks-loop2-pass1-reviewed.md`,
+  `tasks-loop2-pass1-notes-reviewed.md`, `tasks-loop2-pass1-spec-reviewed.md`.
+
+### Re-entry: regenerating checkouts — 2026-12-03
+
+- **Cause:** every look since the draft found a new defect in the layout version's recovery for an edit held at a
+  retired path. Measured against the project's standing rules rather than finding by finding, the mechanism was
+  migration machinery for development state, which `DEV-RULES.PROJECT`'s pre-public-release posture regenerates instead.
+- **Decision:** approved 2026-12-03 at 1:08 pm CT with `project-manager.ARC`'s read: the inbox rename stays in this
+  unit, the layout version and its recovery are dropped, and checkouts regenerate. Spec criterion 3 narrows to no
+  unsaved edit lost, and criterion 4, the layout version's, is dropped. Refined at 1:41 pm CT, with the PM's agreement:
+  the commit that renames the laid names raises `PROJECTION_INDEX_FORMAT` from 3 to 4 in place of a hand index deletion.
+  Each checkout then rebuilds on its first command, and fan-out, which skips a sibling whose index reads as another
+  format, keeps the two builds' checkouts apart before the merge and after it. Re-laying in code is held for the first
+  public release in capture `849c6482`, returned to the inbox.
+- **Changes:** spec § 6 is rewritten as "Moving existing checkouts to the new names". Goals 2, Non-Goals, § 3's
+  exclusion reason, § 9, § 10's landing notice, § 11, Alternatives, Testing, Migration and rollout, User-facing impact,
+  Performance and Success Criteria follow it, and criteria 5–7 become 4–6. The task list drops the recovery task: 2.2
+  lays the inbox names under the new format and 2.3 carries the inboxes' text. Phase 2's purpose, Phase 3's exit
+  criterion, 5.4.b and the success criteria follow, and § Execution rules 8 says what to do before building 2.2.
+- **Checks:** a removal or release check against a checkout on the other build refuses rather than proceeds, and session
+  start's worktree sweeps leave that checkout in place (`removeWorktreeCheckout`, `checkWorktreeRemoval`). Its remedy
+  works only once that checkout updates, which § 6 and the notice say. Spec review over the changed contract: clean
+  after that correction and one to the rollout's before-merge step. Proportionality against the standing rules:
+  proportionate. Phase 2's grounding audit at `full`: one correction, since the format change's own behaviors already
+  have tests that read `PROJECTION_INDEX_FORMAT`, so 2.2's test-first list keeps the inbox behaviors only.
+- **Kept files:** `tasks-loop2-reentry.md`, `tasks-loop2-reentry-notes.md`, `tasks-loop2-reentry-spec.md`.
