@@ -198,7 +198,7 @@ reaches and every reference to it.
           link, and `resolveInboxEntryOperand` keeps its ID check, now synchronous. The matrix row takes
           `--from-inbox personal:00000000`, and the remedies and help name the ID form. Commit `544a6c84c8`.
 
-### `[ ]` **3.4 The write-context classifiers `arc plan check` and `arc housekeep check` — § 2.1**
+### `[x]` **3.4 The write-context classifiers `arc plan check` and `arc housekeep check` — § 2.1**
 
 - _Goal:_ Neither command group is registered, and no shipped text tells an agent to run either.
 
