@@ -82,22 +82,11 @@ shipped text that matches them.
 - _Goal:_ No plan or manifest entry ARC builds carries `layer`, and a manifest written before this change still
   validates, its leftover `layer` values dropped as it is read.
 
-- _Rationale:_ `layer` only feeds itself — `applyChangePlan` rebuilds the arc-in-git set to recompute it — so it leaves
-  first, while the old recipe still exists, and the claims switch in Task 2.4 carries none of it.
-
-    - `layer` leaves `FileEntry` and `Layer` (`lib/types.ts`), `PlannedAddition` and `PlannedMerge`
-      (`lib/manifest/plan.ts`), the `arcInGitFiles` parameter of `buildChangePlan` and `buildManifestFiles`, the set
-      `applyChangePlan` rebuilds from the plan for `buildEntry`, `fileLayer` (`lib/classification.ts`), the arc-in-git
-      set built in `runInit`, `update.ts`, and `reconfigure.ts`, `validateManifest` (`lib/manifest/store.ts`), and the
-      tests asserting it, among them the manifest entries `framework-sync.test.ts` expects with `layer: "core"`.
-    - `readManifest` (`lib/manifest/store.ts`) keeps only the fields `FileEntry` declares on each entry, so every plan
-      and entry built from a manifest written before this change is free of `layer`.
-    - Drop the leftover `layer` values from this repository's `.arc/system/.internal/manifest.json`.
-    - Build `test-first` (one behavior at a time):
-        - `validateManifest` accepts an entry carrying a leftover `layer`
-        - `readManifest` drops a leftover `layer`, so a legacy entry carried forward as Scaffolded, one kept by a
-          conflicted merge, and the skips of an `arc init --reconfigure` dry run carry none
-        - `buildManifestFiles` writes entries without `layer`
+- _Outcome:_ `layer` is gone from `FileEntry`, the plan entries, `buildChangePlan`, `buildManifestFiles`, and
+  `applyChangePlan`, with the arc-in-git sets that fed it; `validateManifest` no longer checks it, and `readManifest`
+  keeps only `classification` and `pristine_hash` on each entry, so a legacy entry carried forward as Scaffolded, kept
+  by a conflicted merge, or listed in a reconfigure dry run's skips carries none. The tracked manifest dropped its 149
+  values; the retired-check-surfaces fixture keeps its legacy `layer` values as an older install wrote them.
 
 ### `[x]` **2.2 Derive hook install mode from its path — D2**
 
