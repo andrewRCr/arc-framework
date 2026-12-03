@@ -50,13 +50,13 @@ through the shared evaluator.
 - _Goal:_ One pure function says, for a parsed table, a listing of `arc/`, and an install configuration, which files
   install, where, and as what — and, for every listed file, the class its deciding claim gives.
 
-    - `[ ]` **1.3.a Matching and the deciding claim**
+    - `[x]` **1.3.a Matching and the deciding claim**
         - `matchesClaimTarget` and `decideClaim` (`lib/template/claims-resolution.ts`): a `*` stays within one segment
           and never matches a segment-leading `.`. A literal outranks every glob, and the one matching glob decides
           otherwise. Two or more literals, or globs with no literal, tie as `ambiguous` with their claim indexes. The
           deciding claim is chosen without regard to conditions.
 
-    - `[ ]` **1.3.b The resolution result**
+    - `[x]` **1.3.b The resolution result**
         - `resolveInstallSet` returns `installed` (template path, output path through `resolveTemplateOutputBindings`,
           class) in listing order, a `classifications` map holding the deciding class of every decided file whatever
           its condition, and `unclaimed` and `ambiguous` reports. Layout refusals propagate as thrown errors.
