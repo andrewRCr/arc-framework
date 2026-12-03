@@ -15,7 +15,7 @@ _Exit criterion:_ Resolution returns the installed set, each listed file's decid
 unclaimed files for fixture tables and listings, and `renderConditionals` renders every package template unchanged
 through the shared evaluator.
 
-### `[ ]` **1.1 One evaluator for `arc:if` predicates and claim conditions — D2**
+### `[x]` **1.1 One evaluator for `arc:if` predicates and claim conditions — D2**
 
 - _Goal:_ Template `arc:if` blocks and claim conditions are decided by one parser and evaluator, so `==` and `!=` mean
   the same in both.
