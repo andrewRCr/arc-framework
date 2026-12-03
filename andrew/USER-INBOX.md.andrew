@@ -3687,6 +3687,16 @@
 
 - _Captured during:_ the `archived-candidate-parse` Errand's final review pass (finding `archived-candidate-parse-local-5-F2`), deferred on the Owner's approval.
 
+### `[ ]` **Recover the exact selector in aggregate review reads for archived and nested selector paths**
+- _Created:_ `2026-12-03`
+- _Id:_ `dce8b4db`
+
+- _Observation:_ Aggregate review reads (`responses.list()`, `listDispositionRecords()`) decode a malformed selector diagnostic's key as an owner-relative path. An archived owner's archive-qualified key decodes to nothing, so they return `review.listing-incomplete` without the selector reference the point read gives; a selector filed one folder too deep decodes to a key with `/`, and the advised reference is then refused by key admission.
+
+- _Approach:_ Recognize the archive-qualified key form in the aggregate path, require the decoded reference to pass stored-key admission before giving selector advice, and cover both listing methods with a completed-owner fixture.
+
+- _Captured during:_ the `archived-candidate-parse` Errand's final review pass (findings `archived-candidate-parse-local-5-F3` and `-F4`), deferred on the Owner's approval.
+
 ## Work Unit
 
 ### `[ ]` **Start the right-sizing design from what verification through integration must keep**
