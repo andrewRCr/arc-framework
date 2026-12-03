@@ -4142,6 +4142,25 @@
 
 - _Captured during:_ cutover-notes-removal Phases 1–2 batch gate, deferred review capture.
 
+### `[ ]` **Say whether a deferred range's opted-in per-task commits close their tasks**
+- _Created:_ `2026-12-03`
+- _Id:_ `a035ee87`
+
+- _Observation:_ the per-task commit opt-in (`strategy-session-operations.md` § Deferred-Review × Commit-Interlock
+  Release) says commits may land per task within a deferred range, but not whether each commit also closes its task.
+  `process-task-loop` pulls both ways: its deferred-review policy keeps the range's tasks open until item 5 applies the
+  approved closes, while item 5 says "The commit closes the task" with `arc release commit --close`. Committing without
+  closing, then closing each task at the gate with `--commit <sha>`, was the reading taken; it costs a capture per
+  commit at the gate.
+
+- _Approach:_ state the rule in the opt-in paragraph (package source first, then sync), and align the deferred-review
+  policy's "stay open" sentence with it.
+
+- _Files:_ `packages/arc-framework/arc/reference/strategies/arc/strategy-session-operations.md`,
+  `packages/arc-framework/arc/system/workflows/arc/process-task-loop.md`.
+
+- _Captured during:_ cutover-notes-removal Phases 1–2 batch gate, deferred review capture.
+
 ## Work Unit
 
 ### `[ ]` **Re-derive stub launch from ordinary lifecycle status**
