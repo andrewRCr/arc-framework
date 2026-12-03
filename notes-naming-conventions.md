@@ -634,3 +634,34 @@ Each pass is recorded with `arc review adversarial record` once its fix-check ro
   runtime-notice paragraph; 2.2 raises the format as its first edit, and rule 8 settles before that edit, since the dev
   CLI rebuilds a stale build on its own. `849c6482` is described as captured, not held, since a hold is set only at a
   drain.
+
+### Third loop, pass 1 — 2026-12-03
+
+- **Evaluator:** headless Codex `gpt-6.2-astra` at `xhigh`, fresh context on a disposable clone at `8e7757afc8`, given
+  the spec, the task list, this file's two execution sections and the four removals' specs, with both ended loops'
+  findings as context; `task-audit` at `full`; runner `independent`.
+- **Result:** 7 major and 4 minor after source verification at `main` `6ce6ecd1be`; F8 and F9 minor (reviewer: major).
+- **Fixes, all local corrections, approved 2026-12-03 at 3:51 pm CT:** F1, 1.1.c reads each removal's `PR URL`, since
+  archiving clears the meta's Branch field, and checks that the pull request merged and its merge commit is an ancestor.
+  F2, § 6, Testing, 2.2 and criterion 3 state the evidence-held mark a rebuild with incomplete evidence gives an old
+  inbox file, which the next complete rebuild settles to the withheld mark. F3, an old inbox file is deleted only once
+  `arc status` lists nothing under `files` or `copies` for the new one, since `arc save` succeeds with an entry still
+  unaccepted (§ 10, rollout, rule 8, 5.4.b). F4, the primary checkout saves and settles before it takes the merged base
+  (§ 10, rule 10, 5.4.a). F5, rule 7 takes its copy-comparison set from each task's diff, every changed mirror with no
+  Framework manifest entry, such as `strategy-team-coordination.md` and the template folder's `README.md`; 3.6, Phase 4
+  and the checklist follow. F6, § 6, § 10 and 5.4.b describe the removal refusal by the target's index format against
+  the remover's build. F7, tests are scanned through the compiler API without comments or titles, fixtures as lines
+  (§ 10, 1.1.a), and 1.1.b's self-check tells a kept title from a command literal. F8, § 6 says what another identity in
+  the same checkout sees, with no fixture, since no checkout here has one. F9, rule 11 points each phase close to the
+  platform runs. F10, 1.7 names `arc check segment`, the site loop 2's F10 fix missed. F11, 1.1.c records the next free
+  ADR number and 5.3.a takes it.
+- **Re-grounding at `main`:** before activation, at the Owner's direction (3:34 pm CT), this checkout moved from
+  `8e7757afc8` to `main` `6ce6ecd1be`. Of the files the spec, task list and notes cite that `main` changed, only the
+  projection's rebuild notice changes a claim: a rebuild with no usable index leaves the laid Markdown files marked
+  changed until the next `arc save` (`reportRebuildMarks`), which § 6, rule 8 and the landing notice now say. The counts
+  stay a baseline at `8e7757afc8` (rule 1). The generate-tasks inbound entry check `main` adds came back clear.
+- **Checks:** spec review over the changed contract: clean after two wording corrections. No fix adds a mechanism, so no
+  proportionality run was due.
+- **Kept files:** `tasks-review-loop3-pass1-prompt.md`, `tasks-review-loop3-pass1.md`, `tasks-loop3-pass1-reviewed.md`,
+  `tasks-loop3-pass1-notes-reviewed.md`, `tasks-loop3-pass1-spec-reviewed.md`.
+- **Stop:** none; the loop continues. Offered next: a fix check, round 1 since pass 1, then pass 2 (limit reached).
