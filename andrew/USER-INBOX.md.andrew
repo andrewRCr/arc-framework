@@ -2170,19 +2170,6 @@
 - _Created:_ `2026-11-26`
 - _Id:_ `d86ae879`
 
-### `[ ]` **Keep a state-only `arc task close <ids>` from capturing another increment's commits**
-
-- _Observation:_ a state-only close with explicit task IDs still uses default commit capture, so fresh commits from
-  another increment can be attributed to the state-only task.
-
-- _Scope:_ after `cutover-flip` lands.
-
-- _Captured during:_ `cutover-flip`'s fix builders, beside their fixes (Owner, 4:47 pm CT 2026-11-25); placed by
-  `project-manager.ARC`.
-
-- _Created:_ `2026-11-26`
-- _Id:_ `f54aa9cf`
-
 ### `[ ]` **Skip fenced examples when the cohort member-heading rename scans for headings**
 
 - _Observation:_ the rename writer scans raw lines, so it can rewrite a heading inside a fenced example, or miss a real
