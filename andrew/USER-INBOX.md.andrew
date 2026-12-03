@@ -4083,29 +4083,6 @@
 - _Created:_ `2026-11-26`
 - _Id:_ `c75aa4b8`
 
-### `[ ]` **Give contributor personal planning a stored home and handoff, and realign the contributor docs**
-
-- _WU_Target:_ `contributor-path`
-
-- _Observation:_ on the store, handoff needs a held work-unit record and refuses for a contribution kept under
-  `user/{identity}/active/`. The flip withdrew the contributor brief's "Framework Read Contract" and "Running a Full
-  Planning Pipeline Locally" sections and the user README's "Advanced: Personal Planning Pipeline", replacing them with
-  what the store supports: an optional local meta read at entry, the between-work-units handoff, the inbox, working
-  memory and scratch. Three gaps remain: `template-contributing.md` still points at the brief for "layout, framework
-  read contract, and lifecycle" and opens by saying the full planning pipeline can run in the personal workspace; the
-  rewritten brief and README say session-init reads a local `user/{identity}/active/meta-*.md`, which the shipped
-  agenda skips on the store; and they infer the between-work-units handoff from holding no work unit, where the handoff
-  probe decides it.
-
-- _Approach:_ restoring a personal planning pipeline is this unit's design; correct the three gaps with it.
-
-- _Captured during:_ `cutover-flip`'s review sweep and corrections, `5.10__` and `5.h__contributor-personal-handoff`
-  (Owner, 2:17 pm and 7:24 pm CT 2026-11-25, and 8:54 am CT 2026-11-26); placed by `project-manager.ARC`.
-
-- _Shapes:_ § Alternatives
-- _Created:_ `2026-11-26`
-- _Id:_ `51ef60df`
-
 ### `[ ]` **Decide base drift's membership from the stored landing link, not a commit subject's pull-request number**
 
 - _WU_Target:_ `TBD`
