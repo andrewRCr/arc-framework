@@ -506,3 +506,56 @@ Each pass is recorded with `arc review adversarial record` once its fix-check ro
 - **Trend:** converging; major-or-worse per look 13, 2.
 - **Kept files:** `tasks-fixcheck-pass1-r1-prompt.md`, `tasks-fixcheck-pass1-r1.md`, `tasks-pass1-r1-folded.md`,
   `tasks-pass1-r1-notes-folded.md`, `tasks-pass1-r1-spec-folded.md`.
+
+### Pass 1, fix-check round 2 — 2026-12-02
+
+- **Evaluator:** headless Codex `gpt-6.2-sol` at `xhigh`, fresh context on a disposable clone at `8e7757afc8`, over
+  round 1's seven fixes.
+- **Result:** 2 major and 3 minor after source verification; F3 and F4 minor (reviewer: major each). It confirmed the
+  inbox family's split across 2.3 and 2.4, 5.4.c's refused `Store.list` and the live rehearsal's allowance for a local
+  version token.
+- **Majors:** F1, batch 4.4 could not close while it held a pointer to a heading 4.5.a renames (origin: round 1's F4
+  fix). F2, the checks the plan cited for § pointers and fragments read no § pointer in prose and only the `.arc/`
+  copy's links (origin: round 1's F4 fix and § Execution rules 7 as generated).
+- **Minors:** F3, the retired-path destination could be a path the projection drops for uncertain placement (origin:
+  round 1's F3 fix). F4, "one an older build withheld" took in ownerless holds (origin: round 1's F1 fix). F5,
+  integration task work loads `process-task-loop.md`, not a lifecycle workflow (origin: round 1's F7 fix).
+- **Fixes:** 4.1 assigns each § pointer and link fragment to the batch that renames its heading, and a batch's check
+  counts only its assigned sites (F1). A task that renames a heading searches both copies for the old heading text and
+  its fragment, and rule 7 states what each check covers and no longer names `lint:arc:section-refs` (F2). § 6, both
+  success criteria and 2.3's Goal say "a record file an older build withheld", and § 6 says an ownerless hold keeps its
+  recorded mark (F4). Rule 8 names the stages whose load set holds a lifecycle workflow (F5). F3 is settled at the
+  re-entry below.
+- **Trend:** sustained non-convergence; major-or-worse per look 13, 2, 2. One cause recurred in all three looks: the
+  plan cited a check or test as evidence for a property it does not verify.
+- **Stop:** `re-entered`, approved 2026-12-03: apply the fixes, end the loop, return to grounding for every evidence
+  claim, then offer a fresh loop with a fresh cap of 2 and this loop's findings as context.
+- **Kept files:** `tasks-fixcheck-pass1-r2-prompt.md`, `tasks-fixcheck-pass1-r2.md`, `tasks-pass1-r2-folded.md`,
+  `tasks-pass1-r2-notes-folded.md`, `tasks-pass1-r2-spec-folded.md`.
+
+### Re-entry: evidence-claim grounding — 2026-12-03
+
+- **Sweep:** every place the task list and notes cite a check, gate, test or command as evidence, checked for what it
+  scans, which copies it covers and which failure modes it exercises. Five corrections: 2.3's selection test credits the
+  check's declared inputs (`runProjectedCheck`), not `selectProjectedMarkdown`, with the spec's Testing bullet; 2.3's
+  exclusion evidence covers all four surfaces, the six declarations through `matchPathList` included; 1.1.c takes the
+  merge commit from `gh pr view <branch> --json mergeCommit`, since `arc status` names none; rule 7 runs
+  `lint:md:underwrap` with `--worktree` and credits `lint:arc:triggers` only with `arc.methods` reachability in the
+  package copy; the rename checklist runs `framework-sync.test.ts` by file, since `arc check increment` runs no
+  integration test, drops `lint:arc:section-refs` and says no check compares install hashes.
+- **Held:** `test:integration:content` runs the integration tier; `framework-sync.test.ts` holds the Framework copies
+  and the manifest keys; 3.5's status and `Store.read` check; 5.4's store reads; rule 8's `load-set-drift` stop; 5.4.c's
+  `refStateVersion` allowance.
+- **F3 settlement:** round 2's approved fix took the destination from `desiredProjectionPaths`, which command-start
+  write-back, run before any inventory read, and store admission, which holds no projection root, cannot reach. Approved
+  2026-12-03: the address check runs first, and only when it fails, and only where a projection root is bound (every
+  write-back, the start-time mark and a removal check from another checkout), the check reads the inventory and takes
+  the record's path from `desiredProjectionPaths` less `laidProjectionPaths`' exclusions. Store admission keeps today's
+  refusal. Task 2.2, spec § 6's predicate and admission sentence, the Testing case for a record laid nowhere and the
+  Performance section changed.
+- **Spec review:** over this loop's spec changes since round 1: § 6's withheld-file bullet, criterion 3, the Testing
+  selection bullet, and F3's predicate, admission sentence, Testing case and Performance paragraph. Two inline
+  corrections: the admission sentence names an indexed file's edit, since an adoption reaches admission with no index
+  binding, and the uncertain-placement example names the two live work items claiming the checkout's slug. Otherwise
+  clean.
+- **Kept files:** `tasks-pass1-reentry.md`, `tasks-pass1-reentry-notes.md`, `tasks-pass1-reentry-spec.md`.
