@@ -1,3 +1,4 @@
+import { join } from "node:path";
 import { virtualIgnoreSetup } from "../helpers/ignore-setup.js";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { runJoin, runJoinReconfigure, buildPostJoinMessage } from "../../src/commands/join.js";
@@ -15,9 +16,14 @@ import { personalReference } from "../helpers/store/personal-fixture.js";
 const PROJECT = process.platform === "win32" ? "C:\\project" : "/project";
 const TEMPLATES = process.platform === "win32" ? "C:\\templates" : "/templates";
 const INTERNAL_TEMPLATES = process.platform === "win32" ? "C:\\internal-templates" : "/internal-templates";
-/** File a path on the fixtures' own drive under the POSIX key they name; a path anywhere else keeps its own. */
-const key = (path: string): string =>
-  process.platform === "win32" && path.startsWith("C:\\") ? path.slice(2).replaceAll("\\", "/") : path;
+/**
+ * File a path on the fixtures' own drive under the POSIX key they name. On Windows any other path, drive-less ones
+ * included, gets a key no fixture names, so a write that misses the fixture root never satisfies an assertion.
+ */
+const key = (path: string): string => {
+  if (process.platform !== "win32") return path;
+  return path.startsWith("C:\\") ? path.slice(2).replaceAll("\\", "/") : `off-root:${path}`;
+};
 
 /** The shared ignore-file fake, reached through the same POSIX keys. */
 function keyedIgnoreSetup(store: Map<string, string>): ReturnType<typeof virtualIgnoreSetup> {
@@ -212,7 +218,7 @@ describe("runJoin", () => {
 
   it("writes ARC's managed .ignore block", async () => {
     await runJoin(opts);
-    expect(await io.readFile("/project/.ignore")).toBe(`${ARC_IGNORE_BLOCK}\n`);
+    expect(await io.readFile(join(PROJECT, ".ignore"))).toBe(`${ARC_IGNORE_BLOCK}\n`);
   });
 
   it("returns result with role, tools, and identity", async () => {
@@ -377,7 +383,7 @@ describe("runJoinReconfigure", () => {
     // Verify new skill files were written to the universal dir (cursor is universal)
     const writeCalls = (io.writeFile as ReturnType<typeof vi.fn>).mock.calls as [string, string][];
     const skillWrites = writeCalls.filter(
-      (c) => key(c[0]).includes("/skills/arc-") && c[0].endsWith("SKILL.md"),
+      (c) => key(c[0]).startsWith("/project/.agents/skills/arc-") && c[0].endsWith("SKILL.md"),
     );
     // Should have written skills for cursor (resolves to .agents/skills/)
     expect(skillWrites.length).toBe(CANONICAL_SKILLS.length);
@@ -402,7 +408,7 @@ describe("runJoinReconfigure", () => {
       prompts: { role: "maintainer", tools: ["claude"] },
       previousTools: ["claude"],
     }));
-    expect(await io.readFile("/project/.ignore")).toBe(`${ARC_IGNORE_BLOCK}\n`);
+    expect(await io.readFile(join(PROJECT, ".ignore"))).toBe(`${ARC_IGNORE_BLOCK}\n`);
   });
 
   it("unchanged values produce no side effects", async () => {
