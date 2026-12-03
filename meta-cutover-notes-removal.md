@@ -9,13 +9,13 @@
 
 - **Origin:** [internal] — the `storage-cutover` cut (2026-11-03)
 - **Design:** `spec-cutover-notes-removal.md`
-- **Task List:** [none]
+- **Task List:** `tasks-cutover-notes-removal.md`
 - **Review Rubric:** [none]
 
 - **Current Workflow:** `generate-tasks`
 - **Blockers:** generate-tasks waits until `cutover-flip`'s Tasks 3.4, 4.2, and 4.R close (PM, 2026-11-19)
 
-- **Next Action:** [begin current workflow]
+- **Next Action:** Task list finalized — ready to activate
 
 - **Commit at Handoff:** `639c2230dd`
 
