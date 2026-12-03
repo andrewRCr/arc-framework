@@ -296,8 +296,11 @@ describe("renderConditionals", () => {
 
 describe("renderConfigOverrides", () => {
   it.each(["\n", "\r\n"])("overrides keys in a template with %j line endings", (eol) => {
-    const template = ["# Settings", "pm.mode: arc-in-git", "team.mode: false", ""].join(eol);
-    expect(renderConfigOverrides(template, { "pm.mode": "none", "team.mode": "true" }))
-      .toBe(["# Settings", "pm.mode: none", "team.mode: true", ""].join(eol));
+    const template = ["# Settings", "pm.mode: arc-in-git", "team.mode: false", "commit.custom_pattern: ", "user.name:", ""]
+      .join(eol);
+    expect(renderConfigOverrides(template, { "pm.mode": "none", "team.mode": "true", "commit.custom_pattern": "x",
+      "user.name": "andrew" }))
+      .toBe(["# Settings", "pm.mode: none", "team.mode: true", "commit.custom_pattern: x", "user.name: andrew", ""]
+        .join(eol));
   });
 });

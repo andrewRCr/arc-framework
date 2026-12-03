@@ -102,8 +102,8 @@ export function renderConfigOverrides(
   return content
     .split("\n")
     .map((line) => {
-      // Each line keeps its own ending, so a CRLF template's keys match too.
-      const [, configKey, , ending = ""] = line.match(/^([\w.]+):\s*(.*?)(\r?)$/) ?? [];
+      // Each line keeps its own ending, so a CRLF template's keys match too, blank values included.
+      const [, configKey, , ending = ""] = line.match(/^([\w.]+):[ \t]*(.*?)(\r?)$/) ?? [];
       return configKey && configKey in overrides
         ? `${configKey}: ${overrides[configKey]}${ending}`
         : line;
