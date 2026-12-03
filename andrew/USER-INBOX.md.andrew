@@ -2779,22 +2779,6 @@
   `sha256:8100bb3ee572f4fe8ff14763845eff1968133f8b54da840e8bdf668e736428a2`), which fixed the handoff side of the
   same gap.
 
-### `[ ]` **Punctuate and name the record in the store's absent-record refusal**
-- _Created:_ `2026-12-01`
-- _Id:_ `05dee658`
-
-- _Observation:_ `absentRefRecord` (`packages/arc-framework/src/lib/store/ref/record-absence.ts`) defaults its
-  condition to "The record is not present in local state" with no closing period, and `StoreRefusalError`
-  (`lib/store/refusal.ts`) joins condition and remedy with a space. Delivery's `execution-unavailable` output then
-  reads "The record is not present in local state Pull state or create the record, then retry." It also never says
-  which record is absent (in the case seen, a work unit's task list).
-
-- _Approach:_ end the default condition with a period and name the record's kind and owner from the reference it
-  already holds; check other callers of the join for the same run-on, and update tests that pin the text.
-
-- _Captured during:_ the Errand `delivery-rename-store`, author check (Owner, 2026-12-01 7:22 am), from the authoring
-  test's missing-task-list case.
-
 ### `[ ]` **Render inbound records that pass markdownlint, so a full-projection lint is not red on store output**
 - _Hold:_ `true`
 - _Created:_ `2026-12-02`
