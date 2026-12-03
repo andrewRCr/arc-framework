@@ -1,0 +1,56 @@
+```yaml
+findings:
+  - title: The durable hold gives mixed-use modules conflicting deletion boundaries
+    severity: major
+    locus: Notes § Held until Task 6.2, Tasks 5.1.a–b and 6.2.a
+    evidence: >-
+      .arc/active/current/notes-cutover-notes-removal.md:108–115 lists merge.ts and projection.ts, says
+      Phase 5 leaves the listed pieces whole, and says Task 6.2 removes them. Task 5.1.a–b
+      (.arc/active/current/tasks-cutover-notes-removal.md:575–595) explicitly removes appendRemovalTombstones
+      and its cases. The wrapper is defined in packages/arc-framework/src/lib/user-sync/merge.ts:329,
+      re-exported in src/lib/user-sync/index.ts:106, and called only by
+      __tests__/unit/user-sync-merge.test.ts:358–459. At the other boundary, src/lib/user-surface-migration.ts:19,241
+      imports and calls mergeCrossWuFile, which calls stripTombstoneSections in src/lib/user-sync/merge.ts:206.
+      Spec § 4:534–542 and Task 6.2.a:706–713 preserve that path while the in-repo implementation survives.
+    rationale: >-
+      Reading the module names as whole-file holds would defer an explicit Task 5.1 deletion and could remove
+      the migration's dependencies in Task 6.2. Reading them as the reachable symbols yields a different
+      deletion schedule. The durable inventory needs symbol-level boundaries for these shared files, with
+      the intended whole-file hold on compaction.ts explicit.
+    fails: Behavioral grounding and propagation of the hold at the Task 5.1 and Task 6.2 boundaries.
+
+  - title: Phase 5 still omits prerequisite-owned modules from its exit check
+    severity: major
+    locus: Phase 5 exit criterion and Task 5.5 module inventory
+    evidence: >-
+      .arc/active/current/tasks-cutover-notes-removal.md:552–556,650–656 adds § Non-Goals to the reference
+      search but limits the module inventory to § 3 and § 4. Spec § Non-Goals:88–92 and § 2.1:177–182
+      assign the open and close command surfaces to the tracked-state removal and expressly exclude their
+      modules from this deletion. At 172b5cb721, packages/arc-framework/src/cli.ts:1402–1417 still registers
+      both commands. src/lib/work-unit/executor-context.ts:155–173 also calls runUserOpen and runUserClose
+      directly. The latter is a filesystem operation in src/commands/user/close.ts:21–25, with a dynamic
+      test import in __tests__/unit/handoff/session-notes-store.test.ts:29–38. It is neither a surviving
+      subcommand named in § 3 nor a notes dependency held for Task 6.2 under § 4. Task 6.1:674–681
+      permits the tracked-state merge to happen after Phase 5.
+    rationale: >-
+      On the permitted late-merge path, close.ts must still be present when Task 5.5 checks the inventory.
+      Dropping it to satisfy a literal reading would break the lifecycle import and test. The exit check
+      needs to classify the modules that § 2.1 leaves in place as well as the held notes dependencies.
+    fails: Propagation and completeness of the Phase 5 exceptions across both acceptance checks.
+
+withstood:
+  - >-
+    The hold now lives in the notes companion, which survives Task 5.1's completion rewrite. Tasks 5.2,
+    5.3, and 6.2.a use that section. It preserves both the import fixtures' snapshot compactor and the
+    separate adoption writer, whose removed-command remedy and unit callers persist until Task 6.2.
+  - >-
+    Task 5.3's implementation bullet, its goal, and the Phase 5 reference criterion now agree on the
+    tracked-state exception. A read-only probe of disagreementRemedy confirmed that the import's
+    snapshot-only and notes-versus-disk disagreement paths still name arc user load. The new exception
+    permits those remedies to remain until the import is deleted.
+
+verdict: >-
+  Andrew, the task list needs consistent hold and module-inventory boundaries before implementation.
+  Fold scope, independent runner, no author-side session files loaded. Read-only source probes only.
+  No output path was supplied, so the report is in review-probes/fix-check-report.md.
+```
