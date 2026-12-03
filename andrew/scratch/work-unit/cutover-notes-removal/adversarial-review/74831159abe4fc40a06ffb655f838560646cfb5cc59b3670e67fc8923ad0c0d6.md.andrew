@@ -1,0 +1,152 @@
+You are performing one fresh adversarial-review pass.
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` and a meta's session context carry that context; read them only where this prompt
+names them.
+
+You are working in a read-only clone of the repository at commit 172b5cb721. Planning records were copied into it; they
+are not tracked files:
+
+- `.arc/active/current/tasks-cutover-notes-removal.md`, `.arc/active/current/spec-cutover-notes-removal.md`, and
+  `.arc/active/current/notes-cutover-notes-removal.md`: the current artifacts;
+- `reviewed-fc5/tasks-cutover-notes-removal.md`, `reviewed-fc5/spec-cutover-notes-removal.md`, and
+  `reviewed-fc5/notes-cutover-notes-removal.md`: the same three artifacts as the previous fix-check round read them;
+- `reviewed-fc5/fc5-report.md`: that round's report.
+
+Paths beginning `src/` or `__tests__/` in those records are relative to `packages/arc-framework/`, and so are the short
+module paths the records use (`lib/...`, `commands/...`, `handlers/...`, `scripts/...`). You may run read-only probes
+(git grep, git log, node scripts that read files) and write scratch output only under `review-probes/`. Do not run the
+test suites; reading tests is enough.
+
+Rubric:
+The gate question: do the changes made to the task list, the specification, and the notes since the previous fix-check
+round resolve the findings they answer, hold at source, propagate completely, and introduce no new defect, so that the task
+list is ready for implementation — grounded in the source it will execute against, executable as written with the
+repository's checks passing at each parent task's end (both type checks, the build, lint, and the tests that remain),
+and complete against the specification's design?
+
+Four axes:
+
+- closure — does each fix resolve its finding?
+- behavioral grounding — the `source-grounding` method at `fold` scope, probe-backed
+  (`.arc/system/methods/source-grounding.md`): every claim the changed text makes about what shipped code does, where
+  a symbol lives, who calls, imports, or mocks it, and what a removal leaves behind holds at source.
+- propagation and completeness — `source-grounding`'s sweep: a changed complete-list claim, placement, or ordering is
+  checked by sweeping importers, callers, mocks, and dynamic imports in source at every task boundary it affects, not
+  by trusting the list.
+- new failure — did a change introduce a defect: a contradiction with unchanged text, a broken ordering between tasks,
+  a check that cannot pass at a parent task's end, or scope the specification does not support?
+
+Severity: `critical` — the task list cannot be certified against its design. `major` — a substantive problem that
+should resolve before implementation: a fix that does not resolve its finding, a false or unsupported grounding claim,
+a hidden ordering dependency, a gap in a complete-list claim, divergent scope readings, an unspecified interface a later
+task consumes, or a test-strategy gap on shared code. `minor` — wording, a stale locus, or a marginal acceptance gap
+where completion is still inferable.
+
+Artifacts (paths — read them directly before forming any finding):
+
+- `.arc/active/current/tasks-cutover-notes-removal.md` and `reviewed-fc5/tasks-cutover-notes-removal.md`: the task
+  list under audit, current and as the previous round reviewed
+- `.arc/active/current/spec-cutover-notes-removal.md` and `reviewed-fc5/spec-cutover-notes-removal.md`: the
+  specification it realizes, current and as the previous round reviewed
+- `.arc/active/current/notes-cutover-notes-removal.md` and `reviewed-fc5/notes-cutover-notes-removal.md`: the work
+  unit's notes companion, which tasks cite, current and as the previous round reviewed
+- `.arc/reference/strategies/arc/strategy-task-list-formatting.md`: task-list format, which matters only where a
+  deviation would mislead the implementer
+
+Key files (orientation, not necessarily complete):
+
+- `packages/arc-framework/src/lib/user-sync/`, `packages/arc-framework/src/commands/user/`,
+  `packages/arc-framework/src/commands/user.ts`
+- `packages/arc-framework/src/handlers/user.ts`, `handlers/user-sync.ts`, `handlers/sync.ts`, `handlers/status.ts`,
+  `handlers/status/session.ts`, `handlers/push-recovery.ts`
+- `packages/arc-framework/src/lib/store/in-repo/`, `src/lib/store/store-imported.ts`, `src/lib/store/machine-id.ts`
+- `packages/arc-framework/src/lib/config/`, `src/commands/config/`, `src/commands/status/`, `src/lib/session-init/`
+- `packages/arc-framework/src/cli.ts`, `src/command-input-registrations.ts`, `src/lib/cli-help-content.ts`
+- `packages/arc-framework/src/scripts/cutover-window/`, `src/commands/agenda/cleanup.ts`
+- `packages/arc-framework/__tests__/`
+
+Orientation (paths — read them directly before forming any finding):
+
+- `.arc/reference/briefs/AGENT-BRIEF.ARC.md`
+- `.arc/reference/briefs/AGENT-BRIEF.PROJECT.md`
+
+Read the complete current artifacts, their upstream chain, and the four-axis rubric.
+Derive the change from both kept versions of each touched artifact, then check the
+findings' approved actions and the listed corrections and other approved changes
+against that diff. Attack the change in its whole-artifact context for closure,
+grounding, propagation, completeness, and new failure. The change, not the account,
+is the search frontier. If kept versions are unavailable, scope from the account
+alone and state that limitation in the report.
+
+Prior findings and fixes:
+
+The previous fix-check round's findings, as reported, are in `reviewed-fc5/fc5-report.md`; H1 to H5 below number them
+in report order. Approved actions:
+
+- H1 (fix): the compaction backup's name rule names the exact shape `backupRefFor` writes,
+  `^refs/backup/arc-user-.+-compaction-g[0-9]+-created-[0-9]+-[0-9]+-[0-9]+$` (Task 6.3.a, spec § 5).
+- H2 (fix): Task 6.3.a first selects `origin`'s refs by name, then builds the list of notes-era commits from the
+  clones' notes-era histories and the tips of the name-selected `origin` refs, each added as it is and walked in any
+  clone that holds it, then lists each clone's residue and `origin`'s refs against that one list. Spec § 5 states that
+  the list is built before any clone is listed and that the clones' refs are tested against it as well as `origin`'s.
+- H3 (fix): Task 2.2.a removes `integration/store-sync-derived-status.test.ts` whole;
+  `integration/store-sync-batch.test.ts` drops the notes ref's before-and-after comparison and its `syncNotesRef`
+  import and keeps its tracked, personal, and identity checks; and `syncNotesRef` leaves
+  `helpers/store/sync-fixture.ts`.
+- H4 (fix, by a different route than the report proposed): the notes' § Removed-surface search no longer lists what
+  each test check selects. It keeps the type-check sentence and states that the test checks a task runs at its end
+  select from what the task changed, not from what still reaches what it removed.
+- H5 (fix): Task 4.1 also removes `e2e/sync-purity.e2e.test.ts`'s `useInRepoStoreForEach` import.
+
+The author's corrections while grounding those fixes:
+
+- H3: `integration/store-sync-batch.test.ts` also drops its seeding push (`store.push()`).
+
+Other changes the Owner approved since those versions:
+
+- The branch merged `main`, moving the clone's commit from 2cbfb446f3 to 172b5cb721; among what that brings is
+  `saveCommand` in `commands/agenda/cleanup.ts`, which picks the save command `manualHuskCleanup` names.
+- Task 6.2.a's husk-cleanup bullet is restated against `saveCommand`: the guidance names `arc save` whatever the
+  backend, `saveCommand` loses its `arc user save` arm, and the two `unit/agenda/cleanup.test.ts` cases that expect
+  `arc user save` where no store is passed expect `arc save`.
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings:
+if the artifact holds up, say that plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the
+artifact is correct, complete, or cleared. Include it only where the absence of a finding
+is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result.
+Do not decide loop state, continuation, or authorization.
+
+Return exactly this report shape, as Markdown with a YAML block per finding or as YAML:
+
+```yaml
+findings:
+  - title:      # one line
+    severity:   # critical | major | minor
+    locus:      # the specific passage (task id, spec section), file, symbol, or region at issue
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently
+    fails:      # supplied rubric item it fails, in the review's terms; none with its reason
+
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+
+verdict:        # one line keyed to the gate question, naming the runner per source-grounding's rule
+```
+
+For each finding, include source-grounded evidence. The primary will verify every
+finding against source before acting on it. Write the report to the output file you were given.
