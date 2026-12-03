@@ -4329,27 +4329,6 @@
 
 - _Captured during:_ `cutover-flip`'s pre-import tidy (Owner, 2026-11-30, 8:27 am).
 
-### `[ ]` **Let a fix check name what it re-examines, and let a deferred finding recur under its own ID**
-- _WU_Target:_ `TBD`
-- _Shapes:_ § Scope (provisional)
-- _Created:_ `2026-11-30`
-- _Id:_ `76e6fd86`
-
-- _Observation:_ friction (factual), from `cutover-flip`'s pre-publication review on 2026-11-27. The incremental fix
-  check after a disposition set of 41 material findings (12 fixed, 29 deferred to named destinations) re-examined all
-  41: the reviewer's instructions gave it every earlier material finding, and the 29 deferred ones lie in files outside
-  the 324-line fix range, so it re-reported all 29. Of its 33 findings, 29 were those re-reports, 3 were incomplete
-  repairs and 1 was new. Attesting that report then failed until each recurring finding was renamed
-  `fix-check-1/<id>`, because the gate refuses a finding that recurs from itself. The second disposition set deferred
-  the same 29 again, each needing its full typed disposition.
-
-- _Approach:_ two questions for the review lane. Should a fix check's scope exclude findings whose disposition is
-  defer, or carry them as already-dispositioned context the reviewer does not re-report? And should the report
-  contract accept a finding that recurs under its own ID, carrying its earlier disposition forward, so no renaming is
-  needed?
-
-- _Captured during:_ `cutover-flip`'s pre-publication review (2026-11-27).
-
 ### `[ ]` **Reconcile automatic projection saves with workflows that stop before a save**
 - _WU_Target:_ `TBD`
 - _Created:_ `2026-11-30`
