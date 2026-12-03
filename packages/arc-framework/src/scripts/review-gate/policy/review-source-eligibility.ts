@@ -136,13 +136,11 @@ export function sourceDiagnostic(
 export function changeRequestContinuation(
   diagnostics: readonly ReviewDiagnostic[],
   reserved: ReviewDiagnostic | null | undefined,
-  errandVehicle: true | undefined,
 ): ReviewDiagnostic[] {
-  const continuation = errandVehicle === true
-    ? "Once the pull request is open, re-run `arc review resolve -` from the Errand's own checkout "
-      + "with the opened pull request's target in the request. Submit the `ready / hosted-request` result's action unchanged."
-    : "Once the pull request is open, run `arc review change-request resolve --head-ref <branch> --head-sha <sha>`, "
-      + "then pass its exact targetRef to `arc review status --target <targetRef>`. Submit the `review-hosted-request` action unchanged.";
+  const continuation = "Once the pull request is open, for an Errand re-run `arc review resolve -` from the Errand's own "
+    + "checkout with the opened pull request's target. Submit the `ready / hosted-request` action unchanged. "
+    + "For a work unit, run `arc review change-request resolve --head-ref <branch> --head-sha <sha>`, then pass its "
+    + "exact targetRef to `arc review status --target <targetRef>`. Submit the `review-hosted-request` action unchanged.";
   return diagnostics.map(diagnostic => diagnostic === reserved
     ? { ...diagnostic, message: `${diagnostic.message} ${continuation}` }
     : diagnostic);

@@ -1203,6 +1203,7 @@ const ReviewStatusCoverageRequiredSchema = z.strictObject({
 const ReviewStatusDriverRefusalSchema = z.strictObject({
   ...ReviewStatusBaseShape, state: z.literal("blocked"), nextAction: z.literal("stop"),
   reason: ReviewDriverRefusalReasonSchema, detail: z.string().min(1), remedy: SpineRemedySchema,
+  applicability: ReviewDriverRefusalSchema.shape.applicability,
   terminusAction: DeliveryReviewTerminusAcceptanceActionSchema.optional(),
 });
 export type ReviewStatusResult =
@@ -1543,10 +1544,11 @@ export async function resolveReviewStatus(
     });
   }
   if (base.routedObligation.state === "blocked" && "remedy" in base.routedObligation) {
-    return { ...base, state: "blocked", nextAction: "stop", reason: base.routedObligation.reason,
+    const { reason, detail, remedy, applicability } = base.routedObligation;
+    return { ...base, state: "blocked", nextAction: "stop", reason, detail, remedy,
       ...(currentMember === null || conjunction === undefined ? {}
         : { deliveryCursor: projectDeliveryReviewCursor(conjunction, currentMember) }),
-      detail: base.routedObligation.detail, remedy: base.routedObligation.remedy };
+      ...(applicability === undefined ? {} : { applicability }) };
   }
   if (base.routedObligation.state === "blocked") {
     if ("reason" in base.routedObligation && currentMember !== null && conjunction !== undefined) {

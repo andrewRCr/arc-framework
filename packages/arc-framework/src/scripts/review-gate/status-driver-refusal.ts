@@ -1,5 +1,6 @@
 /** Preserve source-selection diagnostics and executable remedies on review-status routes. */
 import { z } from "zod";
+import { CandidateApplicabilityDecisionSelectionSchema } from "../../lib/work-unit/candidate-applicability-resolution.js";
 import { SpineRemedySchema, spineRemedy } from "../integration/spine-refusal.js";
 import type { ReviewResolveEnvelope } from "./policy/review-policy-driver.js";
 import { singletonNeedsLocalPrepare } from "./singleton-local-prepare-action.js";
@@ -16,6 +17,7 @@ export const ReviewDriverRefusalReasonSchema = z.enum([
 export const ReviewDriverRefusalSchema = z.strictObject({
   state: z.literal("blocked"), reason: ReviewDriverRefusalReasonSchema,
   detail: z.string().min(1), remedy: SpineRemedySchema,
+  applicability: CandidateApplicabilityDecisionSelectionSchema.optional(),
 });
 
 /** Carry a driver's source refusal without discarding its code or inventing an unavailable local action. */

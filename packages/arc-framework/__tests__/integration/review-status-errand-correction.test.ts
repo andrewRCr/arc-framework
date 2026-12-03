@@ -1102,7 +1102,13 @@ describe("full Errand cadence", () => {
     const errand = await localFirstErrand(["codex-pr", "delegated-agent"]);
     const checked = await localFixCheck(errand);
     await expect(resolveErrandReview(errand, checked)).resolves.toMatchObject({ exitCodes: [],
-      result: { state: "awaiting-change-request", nextAction: "open-change-request", payload: { waitingSources: ["codex-pr"] } } });
+      result: {
+        state: "awaiting-change-request", nextAction: "open-change-request", payload: { waitingSources: ["codex-pr"] },
+        diagnostics: expect.arrayContaining([{
+          code: "source-awaits-change-request",
+          message: expect.stringMatching(/arc review resolve -.*Errand's own checkout.*ready \/ hosted-request.*action unchanged.*arc review change-request resolve --head-ref <branch> --head-sha <sha>.*arc review status --target <targetRef>.*review-hosted-request.*action unchanged/u),
+        }]),
+      } });
   });
 
   it("runs the open-PR hosted material result through a local check to ranked hosted complete closure", async () => {

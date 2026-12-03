@@ -961,7 +961,7 @@ export function resolveReviewPolicy(input: unknown): ReviewResolveEnvelope {
         attemptedSources: request.attempts,
         waitingSources: [reservedHostedSource],
       },
-    }, changeRequestContinuation(diagnostics, sourceDiagnostics.get(reservedHostedSource), request.errandVehicle));
+    }, changeRequestContinuation(diagnostics, sourceDiagnostics.get(reservedHostedSource)));
   }
   if (ineligibleSources.length === effectiveSources.length) {
     return frontlineScopeDecline(request, scope, diagnostics) ?? resolveEnvelope({

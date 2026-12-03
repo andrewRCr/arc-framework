@@ -21,7 +21,7 @@ import { isGitProcessError } from "../../lib/git/process-error.js";
 import { isGitObjectId } from "../../lib/git/object-id.js";
 import { createRawGitExec } from "../../lib/io-context.js";
 import { SlugSchema } from "../../lib/kernel/schema/slug.js";
-import { RecordVersionSchema } from "../../lib/store/identity.js";
+import { RecordVersionSchema, sameOwner } from "../../lib/store/identity.js";
 import { resolveReviewInvocation, type ReviewInvocationInput, type ReviewInvocationOptions } from "./runtime/invocation.js";
 import { resolveNamedReviewWorkUnitInvocation } from "./runtime/review-work-unit.js";
 import { createReviewCompositionContext } from "./runtime/composition-context.js";
@@ -313,6 +313,7 @@ export async function readRoutedObligation(
   judgment?: ReviewStatusPolicyJudgment,
   host: Pick<DeliveryHostPort, "readRequest"> = new GhDeliveryHostPort(hostedGhRunner),
   options: ReviewInvocationOptions & {
+    readonly workUnitMeta?: Awaited<ReturnType<typeof resolveNamedReviewWorkUnitInvocation>>["workUnitMeta"];
     readonly statusRoute?: ReviewStatusRoute;
     readonly baseMovement?: BaseMovementObservation | null;
     readonly remote?: string;
@@ -362,8 +363,9 @@ export async function readRoutedObligation(
     return { state: "blocked", detail: "The target branch does not identify a work unit." };
   }
   const workUnit = subject.workUnitId;
-  invocation = await resolveNamedReviewWorkUnitInvocation({ ...invocation, cwd, exec,
+  const selected = await resolveNamedReviewWorkUnitInvocation({ ...invocation, cwd, exec,
     workItem: invocation.workItem ?? subject.workItem }, workUnit);
+  invocation = selected;
   const reviewRecordStore = invocation.store;
   try {
     const boundary = (await readSubmissionBoundaryVersioned(cwd, workUnit, { store: reviewRecordStore, owner: invocation.workItem })).boundary;
@@ -377,7 +379,8 @@ export async function readRoutedObligation(
     const record = versionedRecord.record;
     const settings = (await readConfigSettings(cwd)).settings;
     const baseBranch = settings["branch.base"];
-    const candidateRefusalInput = { cwd, name: workUnit, baseBranch, exec, record, recordVersion: versionedRecord.version };
+    const candidateRefusalInput = { ...invocation, cwd, name: workUnit, baseBranch, exec, rawExec,
+      record, recordVersion: versionedRecord.version };
     const candidateHead = subject.member?.candidateHead ?? target.headSha;
     const correctiveContinuation = "deliveryContinuation" in boundary
       ? boundary.deliveryContinuation
@@ -515,7 +518,10 @@ export async function readRoutedObligation(
       return { state: "blocked", detail: "The owning work-unit Candidate recognized a different review head." };
     }
     const candidateSubjectDigest = effective.recognizedTarget.subject.subjectDigest;
-    const publicationRefusal = projectReviewStatusPublicationRefusal(boundary, effective);
+    const lifecycle = subject.workItem !== undefined && invocation.workItem !== undefined
+      && sameOwner(subject.workItem, invocation.workItem) ? subject.lifecycle : undefined;
+    const publicationRefusal = await projectReviewStatusPublicationRefusal(boundary, effective, {
+      ...invocation, lifecycle, workUnitMeta: selected.workUnitMeta ?? options.workUnitMeta });
     if (publicationRefusal !== null) return publicationRefusal;
     // A carried reservation is not itself an unsettled obligation — nothing clears it, so reading it
     // that way reports every hosted-first work unit as forever mid-review. What settles it is the
