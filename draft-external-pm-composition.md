@@ -162,9 +162,9 @@ that a lower compatibility level is sufficient or that some apparently external 
   method-override mechanism predates ARC's typed record and lifecycle substrate.
 - The accepted three-mode model still defines `pm.mode: external`; the proposed scalable-core direction instead
   makes tracker integration orthogonal to the Planning Module.
-- The storage-evolution north star keeps ARC's git-backed store canonical and forbids external ownership of WU
-  artifacts. The study must clarify whether that means whole-record authority or ARC-only artifact classes; otherwise
-  it conflicts with external ownership of portfolio facts.
+- `strategy-pm-composition-evolution.md` § Interim Boundaries keeps ARC's Git-backed store canonical and forbids
+  external ownership of WU artifacts. The study must clarify whether that means whole-record authority or ARC-only
+  artifact classes, given the proposed external ownership of portfolio facts.
 - The external coordination probe is read-side and advisory. It may become one input surface, but it is not a general
   PM adapter and should not be widened before this evaluation settles the abstraction boundary.
 - The knowledge and procedure north stars require authored-once projections, operation-triggered knowledge, typed
@@ -226,8 +226,8 @@ or artifact changes—become downstream WUs once the audit makes their cuts real
   multi-tracker fan-out—while leaving refined tracker shape and decision ownership open.
 - `external-coord-probe` owns a narrow read-side coordination signal and must consume, not pre-empt, the resulting
   composition boundary.
-- The storage, procedure, and knowledge evolution checkdocs constrain canonical storage, typed execution, and
-  projection/awareness respectively.
+- `strategy-pm-composition-evolution.md` § Interim Boundaries constrains authority over WU artifacts. The procedure
+  and knowledge evolution checkdocs constrain typed execution and projection/awareness respectively.
 - Current accepted external-tool and PM-mode ADRs are evidence, not unquestioned target truth; proposed ADRs remain
   proposals.
 
