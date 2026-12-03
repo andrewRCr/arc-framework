@@ -193,3 +193,20 @@
 
 - _Captured during:_ the pre-flip seal Errand, discussing m4-mini capacity with the Owner, 2026-11-06.
 
+### `[ ]` **Scope a linked handoff's working-memory save to the working-memory file**
+- _Shapes:_ `§ Approach and its In scope list`
+- _Created:_ `2026-12-03`
+- _Id:_ `98aff2c4`
+- _Routed from:_ personal (andrew) § Work Unit
+
+- _Observation:_ for an ordinary linked checkout, the handoff runs `arc check increment` and `arc save` in the
+  primary, which saves every pending projected edit there, and the primary fallback assumes the primary projects the
+  linked checkout's identity.
+
+- _Approach:_ a built, unmerged correction adds `arc save --working-memory <file>`, a file-scoped save (about 114
+  lines). The Owner chose to capture it rather than land it in the flip; the patch is held with the flip's evidence,
+  beside the fix-check report for `cc3b770b95`. If this should land before the unit, an Errand can take the patch.
+
+- _Captured during:_ `cutover-flip`'s review sweep, `5.h__working-memory-checkout` (Owner, 7:24 pm CT 2026-11-25);
+  placed by `project-manager.ARC`.
+
