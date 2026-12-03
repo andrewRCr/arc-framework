@@ -3713,6 +3713,22 @@
 
 - _Captured during:_ cutover-documentation's integration movement check (finding M1), 2026-12-02.
 
+### `[ ]` **Make `unit/init.test.ts`'s fixtures portable on Windows**
+- _Created:_ `2026-12-03`
+- _Id:_ `f6d044f8`
+
+- _Observation:_ 15 of its 65 cases fail on Windows at `main` `3dd4e266b6` (desktop runner, 2026-12-02):
+  `isArcInstalled` is called with a POSIX `/project` root and expected to probe `/project/.arc/system/arc-config.yml`,
+  and the fresh-mode and lock-file cases throw `LayoutError: Invalid materialization root` from that root. The file
+  is not on the hosted portability list, so no hosted Windows run has selected it.
+
+- _Approach:_ give the fixtures a root Windows accepts and assert paths in the form the code builds, as the Windows
+  main-failures Errand did for `join.test.ts`.
+
+- _Files:_ `packages/arc-framework/__tests__/unit/init.test.ts`.
+
+- _Captured during:_ the Windows main-failures Errand (`0d976dd5`).
+
 ## Work Unit
 
 ### `[ ]` **Start the right-sizing design from what verification through integration must keep**
