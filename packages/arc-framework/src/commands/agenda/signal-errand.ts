@@ -19,7 +19,7 @@ export async function compileErrandSignal(input: AgendaCompileInput): Promise<Se
   const orientation: AgendaOrientation = { shape: "subject", subject: { kind: "errand", key: seed } };
   if (input.signals.next) return compileQueueHead(input);
   const { entries, notes } = await readCaptures(input);
-  const capture = await resolveErrandCapture(seed, entries, input.entry.store?.capabilities.stateOffBranch === true);
+  const capture = resolveErrandCapture(seed, entries, input.entry.store?.capabilities.stateOffBranch === true);
   const decision: AgendaStep = seed === null ? pickErrand(input, entries) : { type: "fragment", target: {
     kind: "workflow", path: RUN_ERRAND_WORKFLOW_PATH,
   }, args: { mode: "launch", seed, isolate: input.signals.isolate === true,

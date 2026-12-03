@@ -407,8 +407,7 @@ function validateResumeContinuity(
     return resumeContinuityRefusal(
       "Resume cannot change the Errand intent. Recorded intent: ", record.intent,
       originEntry === null ? ". Rerun without --intent to resume with the recorded intent."
-        : ". Rerun without --intent and any inbox selector (--from-inbox, --inbox-title-file, or --inbox-entry-file)"
-          + " to resume with the recorded intent and origin.",
+        : ". Rerun without --intent and --from-inbox to resume with the recorded intent and origin.",
     );
   }
   if (originEntry !== null && (
@@ -419,7 +418,7 @@ function validateResumeContinuity(
     return resumeContinuityRefusal(
       "Resume cannot change the originating inbox entry. Recorded inbox entry: ",
       record.origin === "inbox" ? record.originEntry : null,
-      ". Rerun without --from-inbox, --inbox-title-file, or --inbox-entry-file to resume with the recorded origin.",
+      ". Rerun without --from-inbox to resume with the recorded origin.",
     );
   }
   return null;

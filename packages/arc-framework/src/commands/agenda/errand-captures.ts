@@ -25,9 +25,9 @@ export function projectErrandCaptures(content: string, stateOffBranch: boolean):
 }
 
 /** Classify an explicit seed without weakening the adoption handler's live checks. */
-export async function resolveErrandCapture(seed: string | null, entries: ErrandCapture[], stateOffBranch: boolean): Promise<string | undefined> {
+export function resolveErrandCapture(seed: string | null, entries: ErrandCapture[], stateOffBranch: boolean): string | undefined {
   if (seed === null) return undefined;
   if (!stateOffBranch) return entries.find(entry => entry.key === seed)?.key;
-  try { return await resolveInboxEntryOperand({ literal: seed, stateOffBranch: true }); }
+  try { return resolveInboxEntryOperand({ literal: seed, stateOffBranch: true }); }
   catch { return undefined; }
 }

@@ -865,8 +865,6 @@ errand
   .option("--type <type>", "Errand branch nature-type: fix, chore, refactor, or hotfix (default: chore; full protection only)")
   .option("--intent <text>", "Free-text statement of the errand's concern (default: the slug)")
   .option("--from-inbox <list:id>", "Adopt an inbox entry by personal:<id> or project:<id> from arc inbox")
-  .option("--inbox-title-file <path>", "Unsupported by the ref store. Use --from-inbox with a qualified entry ID")
-  .option("--inbox-entry-file <path>", "Unsupported by the ref store. Use --from-inbox with a qualified entry ID")
   .option("--isolate", "Always provision a transient worktree, leaving the primary free (full protection only)")
   .option("--json", "Emit the producer-validated mutation result")
   .action(withInteractionContext(
@@ -880,8 +878,6 @@ errand
   .command("link <slug>")
   .description("Move an inbox entry into an in-flight Errand's description")
   .option("--from-inbox <list:id>", "Select the entry by personal:<id> or project:<id> from arc inbox")
-  .option("--inbox-title-file <path>", "Unsupported by the ref store. Use --from-inbox with a qualified entry ID")
-  .option("--inbox-entry-file <path>", "Unsupported by the ref store. Use --from-inbox with a qualified entry ID")
   .option("--json", "Emit the producer-validated mutation result")
   .action(withInteractionContext(
     { machineReadable: (opts) => opts.json === true },
@@ -1397,16 +1393,13 @@ userCmd
 
 userCmd
   .command("inbox-remove")
-  .argument("[title]", "Inbox entry title (in-repo backend only)")
   .option("--id <id>", "Entry ID from arc inbox personal")
   .option("--expected-version <version>", "Exact entry version observed when listing")
   .description("Remove a personal inbox entry by ID and exact version from arc inbox personal")
-  .option("--inbox-title-file <path>", "Unsupported by the ref store. Use --id and --expected-version")
-  .option("--inbox-entry-file <path>", "Unsupported by the ref store. Use --id and --expected-version")
   .action(withInteractionContext(
     {},
-    async (context, slug: string | undefined, opts: UserInboxRemoveOptions) => {
-      await (await import("./handlers/user.js")).handleUserInboxRemove(slug, opts, context);
+    async (context, opts: UserInboxRemoveOptions) => {
+      await (await import("./handlers/user.js")).handleUserInboxRemove(opts, context);
     },
   ));
 

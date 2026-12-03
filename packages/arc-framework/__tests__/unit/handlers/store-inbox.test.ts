@@ -107,20 +107,18 @@ describe("store entry command adapters", () => {
     expect(JSON.parse(listing.value().stdout)).toMatchObject({ state: "refused", code: "unsupported", remedy: expect.stringContaining("arc inbox personal --target") });
   });
 });
-it("removes a listed entry by ID/version and refuses title-file removal before reading it",async()=>{
- const h=createInboxHarness();await h.inbox("personal");const listed=sink();const ports:InboxHandlerPorts={store:h.context.store,identity:"test-user",cwd:"/repo",output:listed.output,readFile:async()=>{throw new Error("No title file read");}};
+it("removes a listed entry by ID and exact version",async()=>{
+ const h=createInboxHarness();await h.inbox("personal");const listed=sink();const ports:InboxHandlerPorts={store:h.context.store,identity:"test-user",cwd:"/repo",output:listed.output};
  await handleInbox("personal",{json:true},undefined,ports);const result=JSON.parse(listed.value().stdout) as {entries:{id:string;version:string}[]};const entry=result.entries[0];if(!entry)throw new Error("No row");
  const {handleUserInboxRemove}=await import("../../../src/handlers/user.js");const removed=sink();
- await handleUserInboxRemove(undefined,{id:entry.id,expectedVersion:entry.version},undefined,{...ports,output:removed.output});
+ await handleUserInboxRemove({id:entry.id,expectedVersion:entry.version},undefined,{...ports,output:removed.output});
  expect(JSON.parse(removed.value().stdout)).toMatchObject({status:"ok",result:{disposition:"removed"}});
- const refused=sink();await handleUserInboxRemove(undefined,{inboxTitleFile:"title.md"},undefined,{...ports,output:refused.output});
- expect(refused.value()).toMatchObject({exit:1,stderr:expect.stringContaining("--id <id> --expected-version <version>")});
 });
 
 it("refuses ID removal before the flip, naming the title removal command", async () => {
   const out = sink(), store: Store = Object.create(createInboxHarness().context.store) as Store;
   Object.defineProperty(store, "capabilities", { value: { stateOffBranch: false } });
-  expect(await handleStoreInboxRemove(undefined, { id: "12345678", expectedVersion: "v1:1234567890abcdef" }, undefined,
+  expect(await handleStoreInboxRemove({ id: "12345678", expectedVersion: "v1:1234567890abcdef" }, undefined,
     { store, cwd: "/repo", output: out.output })).toBe(true);
   expect(out.value()).toMatchObject({ stderr: `ID removal requires stateOffBranch. ${inboxRemoveByIdStep()}\n`, exit: 1 });
 });

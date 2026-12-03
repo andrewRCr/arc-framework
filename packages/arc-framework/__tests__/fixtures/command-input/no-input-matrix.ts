@@ -75,7 +75,7 @@ export const NO_INPUT_MATRIX: readonly NoInputMatrixCase[] = Object.freeze([
   { commandPath: "demote", args: ["demote", "matrix"], expected: { exitCode: 1 } },
   { commandPath: "errand merge", args: ["errand", "merge", "matrix", "-", "--json"], stdin: "{}\n", fixture: "arc-project", expected: { exitCode: 64, outputIncludes: "\"reason\":\"invalid-input\"" } },
   { commandPath: "errand close", args: ["errand", "close", "matrix", "--json"], fixture: "arc-project", expected: { exitCode: 0, outputIncludes: '"operation":"errand-close"' } },
-  { commandPath: "errand open", args: ["errand", "open", "matrix", "--inbox-title-file", "-"], stdin: "Matrix title\n", fixture: "arc-project", expected: { exitCode: 1, outputIncludes: "Title and title-file operands are unsupported." } },
+  { commandPath: "errand open", args: ["errand", "open", "matrix", "--from-inbox", "personal:00000000"], fixture: "arc-project", expected: { exitCode: 1, outputIncludes: "Entry personal:00000000 is gone" } },
   { commandPath: "finalize", args: ["finalize", "invalid"], expected: { exitCode: 1 } },
   { commandPath: "hook-remedy-roadmap-conflict", args: ["hook-remedy-roadmap-conflict"], fixture: "bare", expected: { exitCode: 0 } },
   { commandPath: "hook-validate-frontmatter", args: ["hook-validate-frontmatter"], fixture: "bare", expected: { exitCode: 0 } },

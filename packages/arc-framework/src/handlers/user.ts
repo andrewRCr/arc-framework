@@ -24,7 +24,6 @@ export { UserInboxRemoveInputSchema, type UserInboxRemoveOptions } from "./user-
 
 import {
   runUserCompact,
-  runUserInboxRemove,
   runUserSave, runUserLoad, runUserAdd, runUserPush, runUserFetch, runUserPull,
   runUserSessionInitStatus, runUserStatus,
   buildSaveSummary, buildLoadSummary, buildUserCompactSummary,
@@ -44,7 +43,6 @@ import {
 } from "../lib/command-input/declaration.js";
 import { prompt } from "../lib/command-input/prompter.js";
 import type { CommandInputRegistration } from "../lib/command-input/registry.js";
-import { resolveInboxEntryOperand } from "../lib/inbox-entry-operand.js";
 import { resolveReconcileCurrentWorkUnit } from "./user-reference-current-work-unit.js";
 import type { Store } from "../lib/store/contract.js";
 import { resolveCurrentWuName } from "../lib/user-sync/index.js";
@@ -217,62 +215,20 @@ export async function handleUserAdd(
 
 export { handleUserInboxList, type UserInboxListCommandOptions } from "./user-inbox-list.js";
 
-/**
- * Drop the slug-matched entry from the developer's `USER-INBOX`. Idempotent —
- * an absent entry or a missing inbox reports a clean no-op rather than failing,
- * so the errand-completion / drain / finalize call sites can replay it freely.
- */
+/** Remove a personal inbox entry by ID and version on the ref store. */
 export async function handleUserInboxRemove(
-  literal: string | undefined,
   opts: UserInboxRemoveOptions,
   context?: InteractionContext,
   ports: InboxHandlerPorts = {},
 ): Promise<void> {
-  if (await handleStoreInboxRemove(literal, opts, context, ports)) return;
+  if (await handleStoreInboxRemove(opts, context, ports)) return;
   p.intro("arc user inbox-remove");
 
-  const parsed = UserInboxRemoveInputSchema.safeParse({ literal, ...opts });
+  const parsed = UserInboxRemoveInputSchema.safeParse(opts);
   if (!parsed.success) {
     p.log.error(z.prettifyError(parsed.error));
     process.exitCode = 1;
-    return;
   }
-
-  let slug: string;
-  try {
-    slug = await resolveInboxEntryOperand({
-      literal: parsed.data.literal,
-      file: parsed.data.inboxTitleFile ?? parsed.data.inboxEntryFile,
-    });
-  } catch (err) {
-    p.log.error(`Could not resolve the inbox entry title: ${err instanceof Error ? err.message : String(err)}`);
-    process.exitCode = 1;
-    return;
-  }
-
-  let identity: string;
-  try {
-    identity = await resolveUserIdentity(createGitExec(context?.subprocess));
-  } catch (err) {
-    if (isHandledError(err)) return;
-    throw err;
-  }
-
-  const cwd = requireArcProjectRoot();
-  if (!cwd) return;
-
-  try {
-    const io = createUserIOContext(context?.subprocess);
-    const result = await runUserInboxRemove({ cwd, io, identity, slug });
-    if (result.removed) p.log.success(`Removed USER-INBOX entry: ${slug}`);
-    else if (result.inboxMissing) p.log.info(`No USER-INBOX for ${identity}; nothing to remove.`);
-    else p.log.info(`No matching USER-INBOX entry (already absent): ${slug}`);
-  } catch (err) {
-    if (isHandledError(err)) return;
-    throw err;
-  }
-
-  p.outro("Done.");
 }
 
 // --- Save ---
@@ -566,11 +522,8 @@ export const userCommandInputRegistrations = [
     commandPath: "user inbox-remove",
     schema: UserInboxRemoveInputSchema,
     schemaFields: {
-      "operand.title": "literal",
       "option.id": "id",
       "option.expected-version": "expectedVersion",
-      "option.inbox-title-file": "inboxTitleFile",
-      "option.inbox-entry-file": "inboxEntryFile",
     },
   },
   { commandPath: "user fetch", schema: UserFetchInputSchema, schemaFields: { "option.identity": "identity" } },

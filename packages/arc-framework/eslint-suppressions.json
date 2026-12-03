@@ -604,9 +604,6 @@
     "arc/store-raw-state": {
       "count": 1
     },
-    "arc/surface-names": {
-      "count": 3
-    },
     "jsdoc/require-jsdoc": {
       "count": 6
     },

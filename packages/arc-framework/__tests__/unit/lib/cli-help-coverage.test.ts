@@ -85,6 +85,12 @@ describe("help inventory", () => {
     expect(section).toMatch(/^ {2}store\s+Manage ARC state stored in Git refs/mu);
   });
 
+  it.each(["user inbox-remove", "errand open", "errand link"])("omits title-file options from %s", (path) => {
+    const command = scan.commands.find((entry) => entry.path === path);
+    expect(command).toBeDefined();
+    expect(command?.options.filter((option) => /--inbox-(title|entry)-file/u.test(option.flags))).toEqual([]);
+  });
+
   it("explains file/stdin and JSON output on registered request pages without copying schemas", () => {
     const requests = scan.commands.filter((command) => command.options.some((option) => option.flags === "--schema")
       || command.operands.some((operand) => operand.name === "input" && operand.required));

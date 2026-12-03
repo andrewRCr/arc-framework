@@ -27,7 +27,6 @@ vi.mock("../../../src/commands/active.js", () => ({
 }));
 
 vi.mock("../../../src/commands/user.js", () => ({
-  runUserInboxRemove: vi.fn(),
   withLockedUserInbox: (...args: unknown[]) => mockWithLockedUserInbox(...args),
 }));
 

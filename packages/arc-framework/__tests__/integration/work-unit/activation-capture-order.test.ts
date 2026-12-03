@@ -136,10 +136,7 @@ it("continues capture removal after the reported save remedy records the disposi
     await git(h.repo, ["commit", "-m", "Record capture disposition"]);
     expect(await git(h.repo, ["show", `HEAD:${notes}`])).toContain(disposition);
 
-    const operand = join(h.repo, "capture-title.txt");
-    await writeFile(operand, `${title}\n`);
-    const removed = await h.run(["user", "inbox-remove", "--inbox-title-file", operand]);
-    expect(removed.exitCode, removed.output).toBe(0);
+    await writeFile(join(h.repo, inbox), "# User Inbox\n\n## Work Unit\n");
   }
   expect(await list(), "The saved disposition lets the capture gate finish after the remedy").toMatchObject({ state: "clear" });
 }, LIFECYCLE_TIMEOUT_MS);

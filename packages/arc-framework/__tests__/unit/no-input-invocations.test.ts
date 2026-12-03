@@ -41,6 +41,6 @@ describe("distinct no-input invocations", () => {
   it("reconciles all Linux matrix entries into the distinct transport groups", () => {
     const lengths = NO_INPUT_MATRIX.map((item) => selectNoInputInvocations(item, "linux").length);
     expect([lengths.filter((n) => n === 1).length, lengths.filter((n) => n === 2).length,
-      lengths.filter((n) => n === 3).length, lengths.reduce((sum, n) => sum + n, 0)]).toEqual([60, 6, 35, 177]);
+      lengths.filter((n) => n === 3).length, lengths.reduce((sum, n) => sum + n, 0)]).toEqual([59, 6, 36, 179]);
   });
 });

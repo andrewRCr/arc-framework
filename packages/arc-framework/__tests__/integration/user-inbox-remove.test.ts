@@ -1,11 +1,4 @@
-/**
- * Integration tests for `runUserInboxRemove` — the command layer that resolves
- * the developer's `USER-INBOX.md`, drops the slug-matched entry, and writes back
- * only when a removal occurred. The removal itself is unit-tested in
- * `user-sync-inbox-writer.test.ts`; here we cover the file-resolution, the
- * write-only-on-change discipline, and the two no-op paths (absent entry,
- * missing inbox).
- */
+/** Integration coverage for lock-serialized mutations of the in-repo personal inbox. */
 
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { readFile, writeFile, mkdir, mkdtemp, rm } from "node:fs/promises";
@@ -14,7 +7,6 @@ import { tmpdir } from "node:os";
 
 import {
   runUserInboxMutation,
-  runUserInboxRemove,
   unmarkCurrentInboxEntry,
   withLockedUserInbox,
   type UserIOContext,
@@ -69,19 +61,6 @@ function io(exec: GitExec = scriptGitExec([
   };
 }
 
-function execReturningWorktrees(primary: string, linked: string): GitExec {
-  return scriptGitExec([
-    { match: ["rev-parse", "--git-common-dir"],
-      responses: [{ stdout: join(primary, ".git") + "\n", stderr: "" }] },
-    { match: ["worktree", "list", "--porcelain", "-z"],
-      responses: [{
-        stderr: "",
-        stdout: `worktree ${primary}\0HEAD ${"1".repeat(40)}\0branch refs/heads/main\0\0`
-          + `worktree ${linked}\0HEAD ${"2".repeat(40)}\0branch refs/heads/feat/demo\0\0`,
-      }] },
-  ]).exec;
-}
-
 beforeEach(async () => {
   cwd = await mkdtemp(join(tmpdir(), "arc-inbox-remove-"));
   const userDir = join(cwd, ".arc", "user", IDENTITY);
@@ -92,69 +71,6 @@ beforeEach(async () => {
 
 afterEach(async () => {
   await rm(cwd, { recursive: true, force: true });
-});
-
-describe("runUserInboxRemove", () => {
-  it("drops the matched entry on disk and reports the removal", async () => {
-    const result = await runUserInboxRemove({
-      cwd,
-      io: io(),
-      identity: IDENTITY,
-      slug: "Fix the flaky log assertion",
-    });
-
-    expect(result).toMatchObject({ removed: true, inboxMissing: false, postImage: { state: "present" } });
-    const after = await readFile(inboxPath, "utf-8");
-    expect(after).not.toContain("Fix the flaky log assertion");
-    expect(after).toContain("### `[ ]` **Keep me**");
-  });
-
-  it("is a no-op that leaves the file byte-identical when the entry is absent", async () => {
-    const result = await runUserInboxRemove({ cwd, io: io(), identity: IDENTITY, slug: "Never captured" });
-
-    expect(result).toMatchObject({ removed: false, inboxMissing: false, postImage: { state: "present" } });
-    expect(await readFile(inboxPath, "utf-8")).toBe(INBOX);
-  });
-
-  it("is a no-op when the developer has no USER-INBOX, without creating one", async () => {
-    await rm(inboxPath);
-
-    const result = await runUserInboxRemove({
-      cwd,
-      io: io(),
-      identity: IDENTITY,
-      slug: "Fix the flaky log assertion",
-    });
-
-    expect(result).toEqual({
-      removed: false,
-      inboxMissing: true,
-      postImage: { state: "missing", content: null, digest: null },
-    });
-    await expect(readFile(inboxPath, "utf-8")).rejects.toThrow();
-  });
-
-  it("removes from the primary worktree inbox when invoked from a linked worktree", async () => {
-    const primary = cwd;
-    const linked = await mkdtemp(join(tmpdir(), "arc-inbox-remove-linked-"));
-    try {
-      const result = await runUserInboxRemove({
-        cwd: linked,
-        io: io(execReturningWorktrees(primary, linked)),
-        identity: IDENTITY,
-        slug: "Fix the flaky log assertion",
-      });
-
-      expect(result).toMatchObject({ removed: true, inboxMissing: false, postImage: { state: "present" } });
-      const after = await readFile(inboxPath, "utf-8");
-      expect(after).not.toContain("Fix the flaky log assertion");
-      expect(after).toContain("### `[ ]` **Keep me**");
-      await expect(readFile(join(linked, ".arc", "user", IDENTITY, "USER-INBOX.md"), "utf-8"))
-        .rejects.toThrow();
-    } finally {
-      await rm(linked, { recursive: true, force: true });
-    }
-  });
 });
 
 describe("runUserInboxMutation", () => {

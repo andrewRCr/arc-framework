@@ -254,17 +254,6 @@ async function invokeReview(cwd: string, command: string[], request: unknown): P
   return JSON.parse(result.stdout.trim()) as ReviewEnvelope;
 }
 
-function inspectIdentityCommand(slug: string): readonly string[] {
-  return [
-    process.execPath,
-    "-e",
-    "const {execFileSync}=require('node:child_process');"
-      + `const value=JSON.parse(execFileSync('git',['cat-file','-p',`
-      + `'refs/arc/user/test-user/errands:${slug}'],{encoding:'utf8'}));`
-      + "process.stdout.write(JSON.stringify(value));",
-  ];
-}
-
 describe("arc errand merge", () => {
   let tmpDir: string;
 
@@ -1750,63 +1739,6 @@ describe("arc errand close", () => {
       operation: "errand-link",
       error: { code: "locus.errand-link.inbox" },
     });
-  });
-});
-
-describe("arc errand close over the in-repo store", () => {
-  let tmpDir: string;
-
-  // Adopting a capture by its title, Markdown and all, is the in-repo store's; the store adopts by qualified ID.
-  useInRepoStoreForEach();
-
-  beforeEach(async () => {
-    tmpDir = await initializedRepository("initialized-and-committed");
-  });
-
-  afterEach(async () => {
-    await cleanupTempDir(tmpDir);
-  });
-
-  it("adopts a Markdown-bearing capture title from a file operand", async () => {
-    await setFullProtection(tmpDir);
-    await git(tmpDir, ["add", "-A"]);
-    await git(tmpDir, ["commit", "--no-verify", "-m", "enable full protection"]);
-    const title = "Run `arc user inbox-remove` after $(capture)";
-    const inboxDir = join(tmpDir, ".arc", "user", "test-user");
-    const inboxPath = join(inboxDir, "USER-INBOX.md");
-    const operandPath = join(inboxDir, "capture-title.txt");
-    const inbox = `# User Inbox\n\n## Errand\n\n### \`[ ]\` **${title}**\n\n- _Observation:_ adopt safely.\n\n---\n`;
-    await mkdir(inboxDir, { recursive: true });
-    await writeFile(inboxPath, inbox, "utf-8");
-    await writeFile(operandPath, `${title}\n`, "utf-8");
-    const host = await createMergedGhFixture(tmpDir, "safe-title");
-    try {
-      const sequence = await runArcAnchoredSequence([
-        ["errand", "open", "safe-title", "--inbox-title-file", operandPath, "--json"],
-        recordMergedBranch(host.branchFile),
-        { command: inspectIdentityCommand("safe-title") },
-        ["errand", "close", "safe-title", "--json"],
-      ], tmpDir, { env: host.env });
-
-      expect(sequence.exitCode, sequence.stdout + sequence.stderr).toBe(0);
-      expect(sequence.results[0]).toMatchObject({
-        outcome: "applied",
-        operation: "errand-open",
-        identity: { kind: "errand", key: "safe-title", origin: "inbox", originEntry: title },
-      });
-      expect(sequence.results[1]).toMatchObject({
-        version: 3,
-        slug: "safe-title",
-        origin: "inbox",
-        originEntry: title,
-        originEntrySourceDigest: "sha256:81e1ea6ef85bb4bd08028c2e0fb0288548450e5d3d479dd6e233599d04c24035",
-      });
-      expect(sequence.results[2]).toMatchObject({ outcome: "applied", operation: "errand-close" });
-      expect(await readFile(inboxPath, "utf-8")).not.toContain(title);
-    } finally {
-      await cleanupTempDir(host.ghDir);
-      await cleanupTempDir(host.remoteDir);
-    }
   });
 });
 

@@ -11,7 +11,6 @@ export {
   type UserInboxListOptions,
   type UserInboxListResult,
 } from "./user/inbox-list.js";
-export { runUserInboxRemove } from "./user/inbox-remove.js";
 export {
   removeCurrentInboxEntry,
   unmarkCurrentInboxEntry,

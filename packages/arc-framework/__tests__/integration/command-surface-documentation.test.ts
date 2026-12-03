@@ -391,7 +391,7 @@ describe("documented command surface", () => {
   it("stops the command path at the first operand, option, or alternation", () => {
     const lines = [
       "arc locus resolve <record-id> --action resume|abandon",
-      "arc errand link <slug> (--from-inbox <entry> | --inbox-title-file <path|->)",
+      "arc errand link <slug> --from-inbox <personal|project>:<id>",
       "arc status --project",
     ].join("\n");
 
