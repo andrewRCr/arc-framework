@@ -15,10 +15,10 @@
 - **Current Workflow:** `process-task-loop`
 - **Blockers:** [none]
 
-- **Next Action:** Start Task 1.1 — The census at activation; 1.1.a merges `main` into the work branch first
+- **Next Action:** Start Task 3.1 — `arc user load`, `push`, `fetch`, `pull`, `compact`, and `sync`, once `cutover-tracked-state-removal` lands
 
-- **State at Handoff:** `7026ab5ef672dbc0c5345d149dfe45af730d19a0`
-- **Commit at Handoff:** `172b5cb72179699698f7a9d4d72c5922eafbfb86`
+- **State at Handoff:** `aff003a244fc02578fd0b99722edfc0c166da837`
+- **Commit at Handoff:** `873bfb3e3ebe4a3b4f96109e0e20fd756d541586`
 
 - **PR URL:** [none]
 - **Completed:** [none]
@@ -35,14 +35,19 @@
 
 ### Blockers
 
-[none]
+- **Phase 3 is held until `cutover-tracked-state-removal` lands on `main`** (the Owner, 2026-12-03, at the Phases 1–2
+  batch gate, choosing the project manager's plan over Task 3.1's narrow-edit option). That unit was active at its Task
+  4.1. Phases 4–5 follow Phase 3, and Phase 6 is held for the same landing, so no task starts before it lands. Check
+  with `arc status cutover-tracked-state-removal`; once it has landed, follow Task 3.1's note: `arc save`, merge
+  `main`, and re-run the census before editing.
 
 ### Additional Context
 
-- **Phase 3's start is the Owner's call (Owner, 2026-12-03, at activation).** Build Phases 1–2 now. At Task 3.1, check
-  whether `cutover-tracked-state-removal` has landed on `main` (`arc status cutover-tracked-state-removal`). If it has,
-  follow Task 3.1's note: save, merge `main`, and re-run the census. If it has not, stop and ask the Owner before
-  editing: the project manager's plan holds the shared edits until that removal lands, while Task 3.1's note allows
-  narrow edits ahead of it, and the Owner chooses between them then.
+- **Phases 1–2's Windows/macOS run was pending at handoff:** CI run `47207033442` at `873bfb3e3e`, dispatched with
+  `portability_files` set to the 39 test files the two phases changed plus the 3 tests that read the changed
+  session-envelope goldens. Report its result at the next approval.
+- **One full-tier E2E case fails on the desktop WSL runner for a reason outside this unit:** `teardown.e2e.test.ts` ›
+  "reports marked self-teardown as a live husk", where the long temp path wraps the boxed note's `Husk:` line. It
+  passes on linux-box-host; captured as inbox Errand `899a8b55`.
 
 ---
