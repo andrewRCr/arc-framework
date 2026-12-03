@@ -233,3 +233,17 @@
 
   answers of 2026-11-24 (1 to 3 at 11:02 am, 4 at 3:21 pm); routed 2026-12-01 with the Owner's approval.
 
+### `[ ]` **Defer the delegation doctrine's model and profile work until the host's model registry is designed**
+- _Shapes:_ `Agent-role taxonomy; its inbound entries on model-tier routing, Codex roles and the Errand runner`
+- _Created:_ `2026-12-03`
+- _Id:_ `969719db`
+- _Routed from:_ personal (andrew) § Work Unit
+
+- _Observation:_ The Owner put a work-type model registry in place on this host on 2026-11-21 (the host's decision 4):
+  sessions ask a local dispatcher which model handles build, review, verify, research, lookup, write or sensitive work.
+  It is personal tooling. ARC's own model and profile work is product work, so the two must compose: nothing in ARC
+  reads the registry, and inside an ARC workflow ARC's instructions on subagents govern.
+
+- _Approach:_ Hold the doctrine's model-routing and profile pieces until the registry's design settles; the Owner
+  deferred them on 2026-11-21. Then design ARC's side as a public surface the registry can call, not a reader of it.
+
