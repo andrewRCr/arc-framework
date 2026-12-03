@@ -406,11 +406,6 @@ arc teardown <name> [--force] [--husk <absolute-path>]
 # Safely fast-forward the configured local base from any worktree
 arc base sync [--json]
 
-# On the store, proceed means planning is available in this checkout.
-# Follow draft-design.md and check arc status <slug>. If there is no work unit,
-# confirm start, stub, or Errand with the developer before acting.
-arc plan check [--name <slug>]
-
 # Inboxes — list a personal, project, or work-unit inbox; move a listed entry or insert one from stdin
 arc inbox <personal|project|slug> [--json]
 arc inbox personal --target <slug> [--json]

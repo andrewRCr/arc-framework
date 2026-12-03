@@ -228,15 +228,6 @@ describe("documented command surface", () => {
     expect(imports).toEqual([]);
   });
 
-  it.each(REFERENCES)("directs $label readers to the drafting workflow to route an unstarted idea", async ({ path }) => {
-    const content = await readFile(path, "utf8");
-    const guidance = invocationComment(content, "arc plan check");
-    expect(guidance).toMatch(/proceed[^\n]*planning|planning[^\n]*proceed/iu);
-    expect(guidance).toMatch(/arc status <slug>/u);
-    expect(guidance).toMatch(/draft-design\.md/u);
-    expect(guidance).toMatch(/start[^\n]*stub[^\n]*errand/iu);
-  });
-
   it.each(REFERENCES)("keeps obsolete notes policy out of the $label store guidance", async ({ path }) => {
     const content = await readFile(path, "utf8");
     const portability = referenceSection(content, "Session State Portability");

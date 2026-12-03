@@ -42,13 +42,11 @@ import type {
   ErrandPromoteOptions,
 } from "./handlers/errand.js";
 import type { ErrandMergeOptions } from "./handlers/errand-merge.js";
-import type { HousekeepCheckOptions } from "./handlers/housekeep.js";
 import type {
   BaseDriftOptions,
   BaseMergeOptions,
   BaseSyncOptions,
 } from "./handlers/base.js";
-import type { PlanCheckOptions } from "./handlers/plan.js";
 import type {
   DeliveryComposeOptions,
   DeliveryPlanAbandonOptions,
@@ -969,24 +967,6 @@ errand
     },
   ));
 
-const housekeep = program
-  .command("housekeep")
-  .description(
-    "Between-WU drain operations. `check` classifies the write context (base-branch vs. "
-    + "work-unit branch) so the drain's base-branch-write precondition is enforced mechanically.",
-  );
-
-housekeep
-  .command("check")
-  .description("Classify the write context — base-branch (proceed), WU branch (relocate), or degenerate (refuse)")
-  .option("--json", "Emit the write-context classification as JSON (for skill consumption)")
-  .action(withInteractionContext(
-    { machineReadable: (opts) => opts.json === true },
-    async (context, opts: HousekeepCheckOptions) => {
-      await (await import("./handlers/housekeep.js")).handleHousekeepCheck(opts, context);
-    },
-  ));
-
 const baseCmd = program
   .command("base")
   .description("Local integration-base operations");
@@ -1023,25 +1003,6 @@ baseCmd
     { machineReadable: (opts) => opts.json === true },
     async (context, opts: BaseSyncOptions) => {
       await (await import("./handlers/base.js")).handleBaseSync(opts, context);
-    },
-  ));
-
-const plan = program
-  .command("plan")
-  .description(
-    "Planning-entry operations. `check` classifies the write context before drafting (committable "
-    + "→ proceed, else redirect to start / stub / errand) so a draft never lands where it can't commit.",
-  );
-
-plan
-  .command("check")
-  .description("Classify the planning-entry route — committable (proceed) or not (redirect to start / stub / errand)")
-  .option("--name <slug>", "The design's WU-name slug — gates the draft-presence check")
-  .option("--json", "Emit the planning-entry route as JSON (for skill consumption)")
-  .action(withInteractionContext(
-    { machineReadable: (opts) => opts.json === true },
-    async (context, opts: PlanCheckOptions) => {
-      await (await import("./handlers/plan.js")).handlePlanCheck(opts, context);
     },
   ));
 

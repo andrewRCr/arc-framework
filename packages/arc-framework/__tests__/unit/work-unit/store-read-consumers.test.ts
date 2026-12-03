@@ -26,7 +26,6 @@ import { buildExecutorContext } from "../../../src/lib/work-unit/executor-contex
 import { createUserIOContext } from "../../../src/lib/io-context.js";
 import { runGraduate } from "../../../src/commands/start.js";
 import { writeMetaCohort } from "../../../src/lib/store/kinds/meta/writers.js";
-import { resolveDraftPresent } from "../../../src/handlers/plan.js";
 
 const quietLocusPorts: StoreLifecycleStatusPorts = {
   findHoldingCheckout: async () => ({ kind: "none" as const }),
@@ -66,13 +65,6 @@ it("status reads lifecycle details from the same store with bound local-locus ev
   expect(JSON.parse(String(output.mock.calls[0]?.[0]))).toMatchObject({ slug: "demo", state: "active", owner: "alice", purpose: "Make store reads work.", integrationBoundary: null });
   expect(exec).not.toHaveBeenCalled();
 });
-it("draft presence follows the record identity even without a local state directory", async () => {
-  const h = createLifecycleHarness(); const meta = await h.seedMeta("demo", {}, { kind: "backlog", commitment: "provisional" });
-  await h.seed(recordReferences["work-item/draft"](meta.reference.owner), "# Draft: demo\n\nDraft.\n");
-  expect(await resolveDraftPresent("/absent", "demo", h.store)).toBe(true);
-  expect(await resolveDraftPresent("/absent", "missing", h.store)).toBe(false);
-});
-
 it("backlog stub lookup projects store-selected placement without reading local directories", async () => {
   const h = createLifecycleHarness();
   await h.seed(recordReferences["cohort/document"](OwnerIdentitySchema.parse({ type: "cohort", name: "core" })), "# Cohort: core\n\n**Purpose:** Group work.\n\n**Parent:** [none]\n");

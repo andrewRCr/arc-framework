@@ -26,7 +26,6 @@ import {
   errandMergeCommandInputPolicyDeclarations,
   errandMergeCommandInputRegistration,
 } from "./handlers/errand-merge.js";
-import { housekeepCommandInputPolicyDeclarations } from "./handlers/housekeep.js";
 import { installationCommandInputPolicyDeclarations } from "./handlers/installation.js";
 import {
   integrationCommandInputPolicyDeclarations,
@@ -42,7 +41,6 @@ import {
   attestCommandInputPolicyDeclarations,
 } from "./handlers/lifecycle-delivery-review.js";
 import { logStandaloneInputRegistration } from "./handlers/log.js";
-import { planCheckInputRegistration, planCommandInputPolicyDeclarations } from "./handlers/plan.js";
 import {
   deliveryCommandInputPolicyDeclarations,
   deliveryCommandInputRegistrations,
@@ -133,7 +131,6 @@ export const commandInputRegistrations = [
   ...errandCommandInputRegistrations,
   errandMergeCommandInputRegistration,
   ...locusCommandInputRegistrations,
-  planCheckInputRegistration,
   ...deliveryCommandInputRegistrations,
   ...deliveryExecutionCommandInputRegistrations,
   deliveryEntryCommandInputRegistration,
@@ -173,7 +170,6 @@ export const commandInputPolicyDeclarations = [
   ...configCommandInputPolicyDeclarations,
   ...errandCommandInputPolicyDeclarations,
   ...errandMergeCommandInputPolicyDeclarations,
-  ...housekeepCommandInputPolicyDeclarations,
   ...initCommandInputPolicyDeclarations,
   ...installationCommandInputPolicyDeclarations,
   ...integrationCommandInputPolicyDeclarations,
@@ -181,7 +177,6 @@ export const commandInputPolicyDeclarations = [
   ...lifecycleCommandInputPolicyDeclarations,
   ...attestCommandInputPolicyDeclarations,
   ...locusCommandInputPolicyDeclarations,
-  ...planCommandInputPolicyDeclarations,
   ...deliveryCommandInputPolicyDeclarations,
   ...deliveryExecutionCommandInputPolicyDeclarations,
   ...deliveryEntryCommandInputPolicyDeclarations,

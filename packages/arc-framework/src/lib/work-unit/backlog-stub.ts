@@ -5,9 +5,8 @@
  *
  * Backlog stubs nest at variable depth —
  * `backlog/{state}/[{cohort}/[{subcohort}/]]{slug}/` — so a slug → stub lookup is
- * a depth-aware walk across both state trees. This primitive gives deterministic
- * call sites (draft-presence, `--plan` sufficiency / disambiguation) a real
- * resolver instead of agent-globbing the nested dirs.
+ * a depth-aware walk across both state trees. Planning entry and start
+ * targeting use this lookup to resolve a named stub.
  *
  * Deliberately backlog-stub-scoped: it carries directory/draft facts only, never
  * lifecycle state. The lifecycle index ({@link ./lifecycle-index.ts}) remains the

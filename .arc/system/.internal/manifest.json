@@ -20,7 +20,7 @@
     "reference/QUICK-REFERENCE.md": {
       "classification": "Configurable",
       "layer": "core",
-      "pristine_hash": "1dd48ef12c3f0a3da9516d32cd79d648fed7844bce2388991c21479a94fd999f"
+      "pristine_hash": "5bce44f23f865cc58aff02c12f724260d48527a77d8ea9c16360bd63b2ca945b"
     },
     "reference/adr/README.md": {
       "classification": "Framework",
@@ -525,7 +525,7 @@
     "system/workflows/arc/draft-design.md": {
       "classification": "Framework",
       "layer": "core",
-      "pristine_hash": "c13fb615dbeb29de267ac922e1f4209970ea73922cd1698a84f43030e13d969e"
+      "pristine_hash": "a5c327942afbf3bb22b30ceb07a5a725a332940e7f8d220c24ad1c0331d79887"
     },
     "system/workflows/arc/initial-setup/01_verify-and-configure.md": {
       "classification": "Framework",

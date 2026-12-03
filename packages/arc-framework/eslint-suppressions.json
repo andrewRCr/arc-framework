@@ -406,11 +406,6 @@
       "count": 4
     }
   },
-  "src/handlers/housekeep.ts": {
-    "jsdoc/require-jsdoc": {
-      "count": 1
-    }
-  },
   "src/handlers/init.ts": {
     "jsdoc/require-jsdoc": {
       "count": 1
@@ -465,17 +460,6 @@
       "count": 1
     },
     "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
-  "src/handlers/plan.ts": {
-    "arc/store-raw-state": {
-      "count": 1
-    },
-    "arc/work-unit-paths": {
-      "count": 1
-    },
-    "jsdoc/require-jsdoc": {
       "count": 1
     }
   },
