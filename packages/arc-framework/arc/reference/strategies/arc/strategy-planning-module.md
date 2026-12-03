@@ -59,12 +59,11 @@ The capture surfaces split by **ownership** (personal vs. project-shared) and **
 This queue holds deferred Errand-class concerns without a work-unit home. Read it with `arc inbox project`. Housekeep
 routes a deferred atomic entry here after confirmation. An atomic concern can also be queued for Errand execution or
 retained in the personal inbox by explicit choice. The anti-rider concern-identity test limits incorporation to work the
-receiving change already covers. The planning pass before activation settles each source entry by its outcome and
-removes the entry only after saving what the outcome requires: the spec or task-list change for a fold, or the recorded
-reason for a rejection or dismissal. Independent concerns can run as Errands. The Errand workflow moves the source entry
-at start under full protection, unless it is edited after the start reads it, and removes it at completion under partial
-protection if its version still matches. The store records deletions, and routing receipts record moves into and out of
-the inboxes. Spec-worthy work routes to a work unit.
+receiving change already covers. When planning incorporates an entry into the work unit's spec or task list,
+activation's cleanup step removes it after the transition; entries not incorporated stay. Independent concerns can run
+as Errands. The Errand workflow moves the source entry at start under full protection, unless it is edited after the
+start reads it, and removes it at completion under partial protection if its version still matches. The store records
+deletions, and routing receipts record moves into and out of the inboxes. Spec-worthy work routes to a work unit.
 
 **Entry shape:** H3 with a `[ ]` checkbox and bold title, followed by italic-descriptor bullets
 — `_Observation:_`, `_Proposed action:_`, `_Scope:_`, `_Branch:_`, `_Captured during:_` (and
@@ -108,11 +107,12 @@ The version check binds the move to the listed source entry. The verb can also i
 and the store accepts authorized edits to the inbox projection. The [routing method][route-discovered-work] governs
 when to use each path.
 
-Planning can incorporate a concern that the work unit's own change covers. Before activation, the
-[planning pass][activate-work-unit] folds it into the spec or task list, saves that work with `arc save`, and then
-removes the corresponding inbox entries. Activation refuses while a capture still names the work unit or an inbound
-entry is pending. The saved work and the store's history carry the evidence of incorporation and removal. The source
-inbox continues to hold independent concerns for their own disposition.
+Planning can incorporate a concern that the work unit's own change covers. Captures that name the work unit and entries
+in its inbound list are settled by their outcomes as planning proceeds, and [activation][activate-work-unit] refuses
+while one remains. A concern taken from the project inbox or from an untargeted personal capture is folded into the spec
+or task list during planning, and activation's cleanup step removes its entry after the transition. The saved work and
+the store's history carry the evidence of incorporation and removal. The source inbox continues to hold independent
+concerns for their own disposition.
 
 Saved entries are available to other eligible worktrees sharing the local store as their projections refresh. Teammates
 in other clones see the shared changes after successful publication and pull of state. Concurrent changes are subject

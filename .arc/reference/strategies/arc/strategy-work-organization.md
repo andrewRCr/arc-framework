@@ -362,11 +362,12 @@ structural anti-sprawl bound, **not** a limit on coordination — both levels ma
 the WU is optional. The required one-paragraph Purpose doubles as a reality check: if you can't expand the slug
 into a sentence distinguishing this cohort from "a pile of loosely-related WUs," it shouldn't exist.
 
-Nesting is recorded in two fields that must agree: each member's **path-valued `Cohort` field**
-(e.g. `core-platform/auth`) and the inner cohort's `Parent`. The store refuses a write that would leave them disagreeing
-for an open member. Nesting is not a distinct artifact type: one `cohort-{name}.md` shape at every level, an inner
-cohort differing from a top-level one only by its `Parent`, path depth, and how much its doc says. "Sub-cohort" is prose
-framing, never a `subcohort-*` prefix. The planned backlog projection mirrors the stored cohort path in
+Nesting is recorded in two fields that must agree: each member's **path-valued `Cohort` field** (e.g.
+`core-platform/auth`) and the inner cohort's `Parent`. The store refuses a change to a member's `Cohort` path or to a
+cohort's `Parent` that leaves the two disagreeing for an open member; a save that changes neither does not check them.
+Nesting is not a distinct artifact type: one `cohort-{name}.md` shape at every level, an inner cohort differing from a
+top-level one only by its `Parent`, path depth, and how much its doc says. "Sub-cohort" is prose framing, never a
+`subcohort-*` prefix. The planned backlog projection mirrors the stored cohort path in
 `backlog/planned/<cohort>/<subcohort>/<wu>/`. Membership derives from each WU's `Cohort` field.
 
 ### Decomposition — three arms by parent position
@@ -726,10 +727,10 @@ Drafts, specs, and task lists remain **self-describing in isolation**. Their hea
 
 ### `Spec` field generalizability
 
-`**Design:**` names the work unit's own spec whatever template it uses. The default ARC pipeline pairs each WU with a
-PRD (`spec-*.md`) as its spec, but the field name does not lock to "PRD." Projects may pair WUs with lighter-templated
-specs — compact PRDs or scope-section variants — and `**Design:**` still names that stored spec. An external tracker
-item is not a spec; it belongs in `**Origin:**`, as below.
+`**Design:**` names the work unit's own design records whatever form the spec takes, and the field name does not lock to
+"PRD." The spec may be a `brief`, an `outline`, or a `detailed` PRD or RFC, and a layered design pairs a PRD with an
+RFC; § `Design` field value semantics below gives the value at each stage, from the draft to the finished spec. An
+external tracker item is not a spec; it belongs in `**Origin:**`.
 
 ### `Design` field value semantics
 

@@ -274,8 +274,8 @@ team.mode: false
 
 # Automatic remote reads during session initialization. Where operational state
 # is kept off the branch, session start pulls it from the remote. Where it is kept
-# on the branch, session-init may fetch/probe remote note state, and pulling
-# user directory content into local files remains explicitly user-confirmed.
+# on the branch, session-init may fetch/probe remote note state, and notes reach
+# local files only through `arc user pull` or `arc user load`.
 #   enabled  - Session-init may read remote state automatically. (default)
 #   disabled - Skip those reads during session-init.
 session.remote_sync: enabled
@@ -285,17 +285,14 @@ session.remote_sync: enabled
 #   prompt - Prompt before pulling. (default)
 # `always` is rejected for this channel — auto-pulling tracked working-tree
 # state silently is too invasive even on clean trees.
-# Where operational state is kept on the branch, worktree and notes
-# recommendations combine into one offer when both apply.
 # Accepted sync actions are followed by a fresh session-entry compile.
 session.init_pull.worktree: prompt
 
-# Notes pull policy at session init when the remote notes ref is ahead.
-#   manual - Surface the drift in orientation; user runs `arc user pull` when ready.
-#   prompt - Prompt before pulling. (default)
-#   always - Pull automatically (notes are gitignored personal context only).
-# A pending worktree pull shares the offer with notes. Pulling recompiles entry
-# and re-evaluates whether local notes now need loading.
+# Notes pull recommendation that `arc status` reports when the remote notes ref is
+# ahead. Session start takes no notes action; pull with `arc user pull`.
+#   manual - Report the drift only.
+#   prompt - Recommend a prompted pull. (default)
+#   always - Recommend pulling without a prompt (notes are gitignored personal context only).
 # No effect where operational state is kept off the branch.
 session.init_pull.notes: prompt
 
@@ -308,14 +305,15 @@ session.init_pull.notes: prompt
 # Accepted base sync recompiles session entry from fresh state.
 session.init_pull.base: prompt
 
-# Notes load policy at session init when the local notes ref is current but the
+# Notes load recommendation that `arc status` reports when the local notes ref is current but the
 # user-directory working files are stale relative to the latest local note (the
 # cross-machine resume gap — fetch advanced the ref while disk stayed behind).
-#   manual - Surface the load action in orientation; user runs `arc user load` when ready.
-#   prompt - Prompt before loading. (default)
-#   always - Load automatically (the pre-load backup snapshot is the safety net).
+# Session start takes no notes action; load with `arc user load`.
+#   manual - Report the load action only.
+#   prompt - Recommend a prompted load. (default)
+#   always - Recommend loading without a prompt (the pre-load backup snapshot is the safety net).
 # Retired-directory edits retain the CLI prompt recommendation even under always.
-# Loading creates a backup and recompiles session entry.
+# Loading takes the backup snapshot first.
 # No effect where operational state is kept off the branch.
 session.init_load.notes: prompt
 
