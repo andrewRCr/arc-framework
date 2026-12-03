@@ -46,18 +46,18 @@ notes.
   and no candidate. `integration/store-ref-legacy-actor.test.ts` pins, in both layouts, each actor reading an existing
   shared ID and minting a fresh one despite a legacy `.machine-id` or `.sync-state.json` ID.
 
-### `[ ]` **1.3 `arc rename`'s in-repo workspace move, relocated without its notes save — D1**
+### `[x]` **1.3 `arc rename`'s in-repo workspace move, relocated without its notes save — D1**
 
 - _Goal:_ With the capability false, `arc rename` still refuses once the store is imported, takes the notes lock, and
   moves the workspace directory, reporting `moved`, `already-moved`, or `absent` alone, from a module that outlives the
   notes code.
 
-    - `[ ]` **1.3.a Pin the move in tests**
+    - `[x]` **1.3.a Pin the move in tests**
         - `integration/rename-user-workspace.test.ts` pins the three statuses, no notes ref after a move, and the move
           waiting on a held notes lock; the refusal suites pin `store.notes-retired` by default and `store.imported`
           under the in-repo override; the user suite's rename case keeps only its directory-move assertions.
 
-    - `[ ]` **1.3.b Move the function and its adapter**
+    - `[x]` **1.3.b Move the function and its adapter**
         - `runUserRenameWorkspace` and `nodeRenameUserWorkspaceFs` live in `lib/work-unit/rename-user-workspace.ts`,
           taking the checkout, Git executor, identity, and two slugs and returning the directory status alone;
           `commands/rename.ts` imports it there, and the barrel no longer exports it. The whole-project lint found no
