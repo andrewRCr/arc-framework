@@ -2931,22 +2931,6 @@
 
 - _Captured during:_ the session-operations rewrite in `cutover-documentation`, whose scope leaves workflows alone.
 
-### `[ ]` **Reconcile draft-design's "saving any draft" gate with automatic write-back**
-- _Created:_ `2026-12-01`
-- _Id:_ `ad752509`
-
-- _Observation:_ `draft-design.md`'s capture interlock awaits approval "before persisting `Class` and saving any
-  draft", but ARC commands write pending projected edits back to the store on their own (`write-back` entries in a
-  work unit's store history). A draft is therefore stored before the interlock fires: `naming-conventions`' draft was
-  written back at 10:50 and 11:13 am CT on 2026-12-01, ahead of its approval.
-
-- _Approach:_ decide what the interlock gates under the store model. Most likely the `Class` write and the stage
-  advance, with a draft persisted as it is written (DEV-RULES.ARC already calls a save a persist, not a commit): reword
-  `draft-design.md`, then check `create-spec.md` and `generate-tasks.md` for the same save wording. If an unapproved
-  draft must stay out of the store, the change is to write-back instead.
-
-- _Captured during:_ `naming-conventions` draft-design, at the capture interlock.
-
 ### `[ ]` **Add a verb that sets a work unit's priority**
 - _Hold:_ `true`
 - _Created:_ `2026-12-02`
