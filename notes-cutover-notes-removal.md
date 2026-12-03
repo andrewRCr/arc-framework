@@ -106,8 +106,9 @@ place of both the run against the flip's branch head and the settling run the sp
 does not carry the tracked-state removal, which is active at its Task 4.1, so Phase 6's deletions stay held. The run
 found no difference that changes the task list:
 
-- **Import graph.** The same resolution over `src/`, `__tests__/`, and `scripts/` places every source importer of a
-  deletion-set module in a class above. No importer is new, and none has gone.
+- **Import graph.** The same resolution over `src/`, `__tests__/`, and `scripts/` places every direct source importer
+  of a deletion-set module in a class above, and none is new or gone. Callers through the barrels and the test
+  importers rest on the search of the changes below.
 - **Changes since the baseline.** Every task's removed-surface terms, run over the diff from `2cbfb446f3` to this head,
   hit only the agenda's husk-cleanup guidance: `saveCommand` (`commands/agenda/cleanup.ts`) now names `arc save` on
   the store and keeps `arc user save` with no store, with cases in `unit/agenda/cleanup.test.ts` on both. Task 6.2.a
