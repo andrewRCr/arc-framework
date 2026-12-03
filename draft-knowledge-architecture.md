@@ -363,8 +363,8 @@ honest:
   excluded by § Scope boundary.
 
 Forward-compat: convergent with — not additional to — ARC's standing direction: ADR-022
-record/projection, `arc-backend`'s record→markdown materialization model, `strategy-storage-evolution`'s
-tracked-vs-materialized line (the knowledge source need not live in the code repo), and
+record/projection, `arc-backend`'s record→markdown materialization model, ADR-035 Decision items 2 and 3
+(the backing repository and the tracked-versus-stored split), and
 `idiomatic-alignment`'s OKF projection-readiness thread. **Scope guard:** this WU designs the knowledge
 model to be projection-_compatible_ (source-of-truth shape, fragment addressing, audience tags); building
 the projection pipeline is `arc-backend` / docs-tooling territory, not here.
