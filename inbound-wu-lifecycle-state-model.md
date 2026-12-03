@@ -160,7 +160,7 @@
   state" gap as the evidence that justifies this reform.
 - _Related WUs (coordinate):_ `planning-iteration-mechanics` (owns the coordination-routing rule +
   planning-closeout gate), `operational-state-docs` (readiness projection onto STATUS surfaces),
-  `strategy-storage-evolution` / `arc-backend` (event-log substrate), `roadmap-tooling` (a readiness column on the
+  ADR-035 Decision items 1 and 5 / `arc-backend` (record substrate), `roadmap-tooling` (a readiness column on the
   project view), `goal-aware-direction` (the direction layer reads readiness). Also touches the `(activation)`
   init/activate footer split captured for `naming-conventions`.
 
@@ -302,10 +302,10 @@
   That is the `State` semantics this WU owns; make the distinction a first-class citizen of the model, not
   inferred from artifact existence. It is also the natural home for making the probe's `inFlightComposition`
   stage-aware, since the states are its contract.
-- _Concern — verb gap:_ `arc status <slug>` reports coarse lifecycle state (`planning` / position) but not the
-  current workflow or planning stage, so no CLI verb today answers "is this WU past create-spec?" — stage-aware
-  consumers would have to read the meta. Grow the slug-status record to report it (storage-evolution
-  forward-compat: consumers resolve stage through the verb, never the artifact's location).
+- _Concern — verb gap:_ `arc status <slug>` reports coarse lifecycle state (`planning` / position) but not the current
+  workflow or planning stage, so no CLI verb today answers "is this WU past create-spec?" — stage-aware consumers would
+  have to read the meta. Grow the slug-status record to report it (ADR-035 Decision item 6: consumers resolve stage
+  through the verb, independent of artifact location).
 
 ### `[ ]` **Make the quick-scan lifecycle-stage signal first-class (vocabulary + derived tail states)**
 - _Created:_ `2026-07-18`
