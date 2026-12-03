@@ -102,6 +102,17 @@ place of both the run against the flip's branch head and the settling run the sp
 `UserIOContext.readNote` has a case in `integration/git-executor.test.ts`, and `makeUserIO`
 (`__tests__/helpers/integration.ts`) builds the note writer and reader both; they change with Task 6.2.
 
+## Held until Task 6.2
+
+These pieces stay until Task 6.2 removes them, once `main` carries the tracked-state removal (§ 4): `runUserSave`,
+`runUserLoad`, and the notes code they reach, which includes `lib/user-sync/notes-ref.ts` with `compaction-manifest.ts`,
+`merge.ts`, `projection.ts`, `orphan-classification.ts`, `retired-subdir.ts`, `materialized-baseline.ts`,
+`current-wu.ts`, `classifier.ts`, the local sync-state file in `sync-state.ts`, `commands/user/shared.ts` (`notesRef`),
+and `lib/git/user-sync.ts`'s manifest code; `compaction.ts`, whose snapshot compactor the import suites call to build
+their histories; `arc user save`, with the save summary it prints (`buildSaveSummary`, `hasSaveWarnings`,
+`commands/user/format.ts`); and `UserIOContext`'s note writer and reader. Phase 5's sweeps leave them whole, their
+branches and remedy text included.
+
 ## Removed-surface search
 
 Each task that removes code changes, in the same commit, every test, helper, fixture, golden, and inventory under
