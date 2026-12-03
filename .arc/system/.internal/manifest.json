@@ -245,7 +245,7 @@
     "system/.internal/githooks/README.md": {
       "classification": "Framework",
       "layer": "core",
-      "pristine_hash": "6f61e161f68d32fc3606af6fe4915cfb922379590da04ecb53228899d1fad781"
+      "pristine_hash": "673dba2eaf179074a6abd797786bab2f634398ee948548cdd166c4f18e790887"
     },
     "system/.internal/harness-hooks/claude-code/compaction-recovery.settings.json": {
       "classification": "Framework",

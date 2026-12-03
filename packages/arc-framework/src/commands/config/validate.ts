@@ -43,7 +43,6 @@ const VALIDATION_DOMAIN_ORDER = [
   "hooks.pre_commit",
   "hooks.commit_msg",
   "hooks.pre_push",
-  "hooks.task_numbering",
   "hooks.subject_max_length",
   "hooks.body_max_lines",
   "hooks.body_max_line_length",

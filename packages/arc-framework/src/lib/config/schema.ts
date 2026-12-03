@@ -240,7 +240,6 @@ export const ARC_CONFIG_FIELDS = [
   enumField("hooks.pre_commit", ["enabled", "disabled"], "enabled"),
   enumField("hooks.commit_msg", ["enabled", "disabled"], "enabled"),
   enumField("hooks.pre_push", ["enabled", "disabled"], "enabled"),
-  enumField("hooks.task_numbering", ["error", "warning", "off"], "error"),
   stringField(
     "hooks.skip_extensions",
     PatternSourceSchema,
@@ -273,13 +272,6 @@ export const ARC_CONFIG_FIELDS = [
   positiveSafeIntegerField("hooks.subject_max_length", "72", 10),
   positiveSafeIntegerField("hooks.body_max_lines", "100", 1),
   positiveSafeIntegerField("hooks.body_max_line_length", "100", 1),
-  stringField(
-    "hooks.contributor_protected_paths",
-    PatternSourceSchema,
-    "active/|backlog/",
-    "unset",
-    "pattern",
-  ),
   enumField(
     "platform.type",
     ["github", "gitlab", "bitbucket", "azure-devops"],

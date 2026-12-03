@@ -135,7 +135,7 @@ describe("runConfigStatus — full mode", () => {
         "pm.mode: arc-in-git",
         "hooks.pre_commit: enabled",
         "hooks.commit_msg: disabled",
-        "hooks.task_numbering: off",
+        "hooks.pre_push: disabled",
         "hooks.meta_ref_patterns: '[Tt]ask [0-9]+'",
       ].join("\n"),
     );
