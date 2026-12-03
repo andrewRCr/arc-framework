@@ -22,28 +22,18 @@ notes.
   deletion set sits in a class of § 1, a new member joins its rule's task, a member that has gone leaves it, and this
   list matches.
 
-- **Additional Context:** `notes-cutover-notes-removal.md` § Census at task generation, the baseline this run repeats.
-
     - `[ ]` **1.1.a Confirm the base**
-        - The work branch has `main` merged in. Record its head and whether `main` already carries the tracked-state
-          removal; if it does, Task 6.1's merge has happened and Phase 6's held deletions join the tasks that reach
-          them.
+        - `main` merged in at `a7cda68d9a` (head `166f589fb4`). `main` does not carry the tracked-state removal, so
+          Phase 6's deletions stay held.
 
     - `[ ]` **1.1.b Re-run the census and amend this list**
-        - Repeat the baseline's import-graph sweep over `src/`, `__tests__/`, and `scripts/`, the symbol sweep for the
-          surfaces § 2.4 to § 2.9 name inside surviving files, and § 1's reference sweep over every tracked file outside
-          `docs/`, the size gate's record (`eslint-suppressions.json`) among them. Run it the other way too: anything
-          outside the set that only members reach joins the set.
-        - Compare with the baseline. A new member joins the task of the rule that covers it, a member that has gone
-          leaves its task, and a caller no class covers, or a member no rule covers, stops for the spec.
-        - Record the run and its differences from the baseline in the same notes section.
-        - Re-run each task's removed-surface search (`notes-cutover-notes-removal.md` § Removed-surface search) at this
-          head, and amend the files each task names to match.
+        - Re-run at `166f589fb4`: every outside importer sits in a baseline class, and the diff since the baseline adds
+          no member, caller, or reference beyond `saveCommand`'s cases, which Task 6.2.a already names. No task's files
+          change. Recorded in `notes-cutover-notes-removal.md` § Census at task generation.
 
     - `[ ]` **1.1.c Confirm every clone holds its machine ID under the common Git directory (D4)**
-        - For each of the owner's clones, `<common Git directory>/arc/user/andrew/.internal/.machine-id` exists and
-          holds a machine ID. Record any clone that holds only a legacy ID (`.arc/user/andrew/.internal/.machine-id` or
-          `.sync-state.json`'s `machineId`): after Task 1.2 it mints a new ID and writes under a new actor.
+        - The owner's only clone holds its ID under the common Git directory, and no checkout holds a legacy ID, so no
+          clone mints a new one after Task 1.2.
 
 ### `[ ]` **1.2 The machine ID read from the store module — D4**
 
