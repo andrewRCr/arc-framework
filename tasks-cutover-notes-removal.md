@@ -72,18 +72,18 @@ tracked-state removal also edits.
 _Mode:_ `replication` through Phase 5 — closes on the deletion set removed, short of the pieces held for the
 tracked-state removal, and batch-verified.
 
-### `[ ]` **2.1 The session-init notes slots, recommendations, and the user slot's notes variant — § 2.5, § 2.3**
+### `[x]` **2.1 The session-init notes slots, recommendations, and the user slot's notes variant — § 2.5, § 2.3**
 
 - _Goal:_ `arc status --session-init --json` carries no `partialPushMarker`, `compactionAdvisory`, `retiredSubdirs`, or
   `recommendedCombinedPrompt`, its `user` slot is the store's value or `null` on both arms, and the handoff probes'
   `user` slot is `null` on both arms, with the envelope still registered `strict-current` at version 1.
 
-    - `[ ]` **2.1.a Pin the narrowed envelope**
+    - `[x]` **2.1.a Pin the narrowed envelope**
         - The five session-init goldens drop the removed keys, and the compatibility E2E asserts them absent. The view
           schema's suite rejects the four keys and the notes user variant and accepts a `null` user, the registry suite
           pins the smaller inventory, and `pausedWork` alone keeps the exact-presence rule.
 
-    - `[ ]` **2.1.b Remove the slots and their modules**
+    - `[x]` **2.1.b Remove the slots and their modules**
         - The three session-init modules are gone, with their slots, view-schema entries, registrations, nudge marker
           path, and suites, and `unit/session-init/retired-subdir-store.test.ts`, whose cases called only the removed
           detection. The mixed suites and fixtures keep their surviving assertions, as do
@@ -91,7 +91,7 @@ tracked-state removal, and batch-verified.
           `integration/notes-export-state-coherence.test.ts`, which also passed notes recommendation inputs. The prune
           removed the two deleted modules' entries from `eslint-suppressions.json`.
 
-    - `[ ]` **2.1.c Remove the combined prompt and the user slot's notes variant**
+    - `[x]` **2.1.c Remove the combined prompt and the user slot's notes variant**
         - `recommendedCombinedPrompt`, the notes recommendation, and the notes drift fold are gone from session-init and
           handoff. The `user` slot reads `getStoreUser()` on both arms, the handoff probe returns `null`, and
           `SessionInitUserValueSchema` admits the store value or `null`. The removed-surface search passes: what remains
