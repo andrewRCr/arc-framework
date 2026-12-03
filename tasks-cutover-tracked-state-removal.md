@@ -219,7 +219,7 @@ reaches and every reference to it.
   refuses with `finish-map-operand`, and `finishGitV3Extraction` and `advanceGitDecomposeTransitionBase` stay, now
   uncalled, for the decomposition removal. Commit `db72bc5334`.
 
-### `[ ]` **3.6 The options the store arms ignore — § 2.1**
+### `[x]` **3.6 The options the store arms ignore — § 2.1**
 
 - _Goal:_ No option on `arc activate`, `arc publish`, `arc teardown`, `arc active in-flight`, or `arc errand check` is
   accepted and ignored, and no shipped text tells an agent to pass one.
@@ -231,7 +231,7 @@ reaches and every reference to it.
           stay. The `--force` teardown cases reach the abandoned mode by default, and the publication fixtures carry a
           completed parent task the in-repo arm reads as "Task 1.1 — Verification". Commit `4bb8a9b292`.
 
-    - `[ ]` **3.6.b `--local` and `--no-fetch` on `arc active in-flight` and `arc errand check`**
+    - `[x]` **3.6.b `--local` and `--no-fetch` on `arc active in-flight` and `arc errand check`**
         - Both options, their option and schema fields, mapping, and the `localOnly` derivations are gone; both handlers
           pass `localOnly: false`, and the library's local-only arms stay. `in-flight-scope-check.md` (both copies) drops
           the option, and the Errand overlap case keeps its assertions without it. Commit `afac1b642d`.
