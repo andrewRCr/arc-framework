@@ -100,13 +100,13 @@ tracked-state removal, and batch-verified.
           `refs/arc-sync-temp/`, a fetch only the removed notes user probe made, and no search term named it; the case
           drops that family and the notes refs seeded for it, and keeps the transient-discovery family.
 
-### `[ ]` **2.2 The in-repo store's pull and push without the personal family — § 2.3, § 2.8, D1**
+### `[x]` **2.2 The in-repo store's pull and push without the personal family — § 2.3, § 2.8, D1**
 
 - _Goal:_ Under the in-repo store, a pull reports its configuration states (`no-remote`, `no-identity`) and pulls no
   personal state, a push publishes the transient families alone (`work-item` and `claims`), its `no-identity` result
   no longer names `personal`, and `PublishOutcomeSchema` keeps only the outcomes the transient publish produces.
 
-    - `[ ]` **2.2.a Pin the arms' remaining results**
+    - `[x]` **2.2.a Pin the arms' remaining results**
         - The in-repo declarations sync `work-item` and `claims` alone, and the personal kinds' sync assertions take
           exclusions; the remote fixture pulls no notes and seeds a pending Errand commit for its refusing state, so the
           shared refusal case still meets a rejected push. A configured in-repo pull pins an empty `pulls`. The six
@@ -117,7 +117,7 @@ tracked-state removal, and batch-verified.
           missing-identity case seeds a locally ahead Errand ref and recovers by pushing it, and the failure suite's
           post-merge outage now strikes the reconciled Errand push.
 
-    - `[ ]` **2.2.b Remove the personal legs**
+    - `[x]` **2.2.b Remove the personal legs**
         - `pullPersonal`, the personal publish in `pushInRepo`, `notesPublish`, and `lib/store/in-repo/sync-io.ts` are
           gone; the transient publish binds the store's Git ports to the checkout root, and `PublishOutcomeSchema` keeps
           `conflict` alone beside the measured outcomes. The removed-surface search passes, and the whole-project lint
