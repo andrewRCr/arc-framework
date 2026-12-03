@@ -361,3 +361,21 @@
 
 - _Approach:_ build this unit's § Concurrency on that unit's decisions rather than deciding them again.
 
+### `[ ]` **Stamp an inbox entry's Created date by the writer's local calendar, or state UTC as the rule**
+- _Shapes:_ `§ The retention line (what an entry's Created date measures), beside c881fe56`
+- _Created:_ `2026-12-03`
+- _Id:_ `cbc3794c`
+
+- _Observation:_ ARC stamps an entry's Created field with `toISOString().slice(0, 10)` (`lib/inbox/carry.ts`,
+  `lib/inbox/mover.ts`, `lib/inbox/errand-adoption.ts`), the UTC date. A capture made in the evening west of UTC carries the next day's
+  date: three of the four captures routed at about 6:20 pm CT on 2026-12-02 read `2026-12-03`, as do this drain's
+  re-stamped holds and inbound entries. The reminder floor's age and the person's own reading of the list both see a
+  date that has not arrived yet where they are.
+
+- _Approach:_ decide with the meaning of Created whether it is the writer's local calendar date (what the person reads
+  and what Git's local dates show) or UTC as a stated, documented rule for teams across zones; then stamp every
+  writer the same way through one helper.
+
+- _Captured during:_ `project-manager.ARC`'s check of the archived-candidate-parse Errand's captures, 2026-12-02;
+  routed beside `c881fe56` as the first post-flip drain proposed.
+
