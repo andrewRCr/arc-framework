@@ -3935,6 +3935,18 @@
 
 - _Captured during:_ `cutover-notes-removal` generate-tasks, 2026-12-01 to 2026-12-03.
 
+### `[ ]` **Find out what stores projected record edits without an `arc save`**
+- _Created:_ `2026-12-03`
+- _Id:_ `a7aa598e`
+
+- _Observation:_ `cutover-notes-removal`'s task list, spec, and notes took new `arc-base` stamps with their edited
+  content stored, with no explicit `arc save`, around compaction recovery and other `arc` commands (the recovery audit,
+  `arc check increment`, `arc status`); `arc status` then showed no pending files. Mid-review edits reached the store
+  unasked, so the versions a save or a review record binds may not be the ones the author meant to persist. If this is
+  by design, the save documentation should say which commands persist pending edits.
+
+- _Captured during:_ `cutover-notes-removal` generate-tasks, 2026-12-02 to 2026-12-03.
+
 ## Work Unit
 
 ### `[ ]` **Re-derive stub launch from ordinary lifecycle status**
