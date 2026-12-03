@@ -46,7 +46,7 @@ describe.each(["local", "incoming"] as const)("captured %s tree", (side) => {
     expect((await h.a.exec("git", ["rev-parse", syncErrandRef])).stdout.trim()).toBe(localBefore);
     expect((await h.remote("git", ["rev-parse", syncErrandRef])).stdout.trim()).toBe(remoteBefore);
     h.a.ports.exec = base;
-    expect(success(await h.a.store.push()).publishes[1]?.status).toBe("reconciled");
+    expect(success(await h.a.store.push()).publishes).toMatchObject([{ status: "reconciled" }]);
     expect((await h.remote("git", ["ls-tree", "--name-only", syncErrandRef])).stdout.trim().split("\n"))
       .toEqual(["alpha", "beta", "gamma"]);
   });

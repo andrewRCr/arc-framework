@@ -68,12 +68,9 @@ export type PullResult = z.infer<typeof PullResultSchema>;
 export const PublishOutcomeSchema = z.union([
   z.strictObject({ status: z.enum(["pushed", "noop", "reconciled"]), families, ...measured }),
   z.strictObject({ status: z.literal("failed"), families, failure: PublishFailureSchema, ...measured }),
-  z.strictObject({
-    status: z.enum(["conflict", "blocked", "unpublished-history", "history-diverged", "compaction-lineage", "proof-unavailable"]),
-    families, ...explained,
-  }),
+  z.strictObject({ status: z.literal("conflict"), families, ...explained }),
 ]);
-/** A publication outcome, including interim notes-only conditions. */
+/** A measured publication or a conflict with repair guidance. */
 export type PublishOutcome = z.infer<typeof PublishOutcomeSchema>;
 /** A carried code ref's refusal is independent of state publication. */
 export const CarryRefusalSchema = z.enum([
