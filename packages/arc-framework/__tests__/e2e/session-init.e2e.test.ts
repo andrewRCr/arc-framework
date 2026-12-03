@@ -716,13 +716,11 @@ describe("session-init E2E — sessionType across type variants", () => {
     });
   });
 
-  it("refuses ordinary reopen before host or lifecycle mutation when delivery evidence is unavailable", async () => {
+  it("refuses ordinary reopen for a bound delivery before host or lifecycle mutation", async () => {
     await seedBoundWorkUnit(tmpDir, "feat/foo", "foo", boundDeliveryTasks, boundDeliveryMeta);
     const before = await storedRecord(tmpDir, "foo", "work-item/meta");
 
-    // Plan resolution needs transition records on the base ref, where the off-branch backend has none.
-    await reopenBoundDelivery(tmpDir,
-      "Resolve the delivery plan, authoring, task-list, and state evidence conflict before entering delivery.");
+    await reopenBoundDelivery(tmpDir, "Ordinary reopen cannot withdraw a coherently bound delivery");
 
     expect(await storedRecord(tmpDir, "foo", "work-item/meta")).toEqual(before);
   });

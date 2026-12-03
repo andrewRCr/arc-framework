@@ -79,3 +79,27 @@ it("refuses taking another generation's slug while a pause waits on it", async (
   expect(result).toMatchObject([{ rule: "work-item.slug-edges" }]);
   for (const remedy of ["arc pause dependent --waits-on", "--waits-on-note", "--no-waits-on"]) expect(result[0]?.remedy.text).toContain(remedy);
 });
+
+function completedErrand(uid: string): StoreRecord {
+  return ruleRecord("work-item/record", "reused", uid, "", {}, { kind: "completed", quarter: ArchiveQuarterSchema.parse("2026-q4") });
+}
+describe("slug edge protection over several completed generations", () => {
+  const generations = [completedErrand(other), completedErrand("00000000-0000-4000-8000-000000000004")];
+  it("refuses an edge still naming the reused slug", async () => {
+    const dependent = meta("dependent", dependentUid, ["reused"]);
+    expect(await checkSlugEdges(change([...generations, dependent], [dependent])))
+      .toMatchObject([{ rule: "work-item.slug-edges", condition: expect.stringContaining("dependent") }]);
+  });
+  it("admits the reuse when no surviving edge names the slug", async () => {
+    expect(await checkSlugEdges(change(generations, []))).toEqual([]);
+  });
+});
+describe("slug edge protection over a completed tie holding a cohort", () => {
+  it("keeps the unresolvable prior owner a refusal", async () => {
+    const holder = completedErrand(other), cohort = ruleRecord("cohort/document", "reused", "00000000-0000-4000-8000-000000000005");
+    const lookups = new Map([["slug:reused", { status: "refused" as const, refusal: { code: "ambiguous-match" as const, class: "recoverable" as const,
+      candidates: [holder.reference, cohort.reference], tie: { liveness: "completed" as const, name: "current" as const },
+      condition: "The lookup matches more than one record generation.", remedy: { text: "Name the intended owner by UID, then repeat the lookup." } } }]]);
+    expect(await checkSlugEdges({ ...change([holder], []), before: ruleView([holder], lookups) })).toMatchObject([{ rule: "work-item.slug-edges" }]);
+  });
+});

@@ -7,10 +7,13 @@ import {
 import { DeliveryPlanV1Codec } from "../../../../lib/delivery/plan.js";
 import {
   createCheckoutDeliveryRenameTransitionSource,
+  createDeliveryRenameTransitionSource,
   resolveExistingDeliveryPlan,
   type DeliveryRenameEvidenceAuthority,
   type DeliveryRenameTransitionSource,
 } from "../../../../lib/delivery/plan-resolution.js";
+import { createRawGitExec } from "../../../../lib/io-context.js";
+import type { Store } from "../../../../lib/store/contract.js";
 import type { DeliveryPlanV1, DeliveryStateV1 } from "../../../../lib/delivery/schema.js";
 import { validateDeliveryStateAgainstPlan } from "../../../../lib/delivery/state.js";
 import type { GitExec } from "../../../../lib/git/exec.js";
@@ -106,12 +109,14 @@ DeliveryDischargeTargetLookup, DeliveryReservationRecordLookup, DeliveryTerminal
   private readonly transitionSource: DeliveryRenameTransitionSource;
 
   /**
-   * @param input - Git executor and the resolved repository root to bind against.
+   * @param input - Git executor, the resolved repository root to bind against, and the store review holds. Rename
+   *   transitions come from an explicit source when one is given, else from that store, else from the checkout's.
    */
   constructor(input: {
     readonly exec: GitExec;
     readonly cwd: string;
     readonly transitionSource?: DeliveryRenameTransitionSource;
+    readonly store?: Store;
     readonly readOnly?: boolean;
   }) {
     const publisher = new RepositoryGitCommonStatePublisher(input.exec, input.cwd);
@@ -119,7 +124,9 @@ DeliveryDischargeTargetLookup, DeliveryReservationRecordLookup, DeliveryTerminal
     this.plans = new RepositoryDeliveryPlanStore(publisher, DeliveryPlanV1Codec);
     this.store = new RepositoryDeliveryStateStore(publisher);
     this.transitionSource = input.transitionSource
-      ?? createCheckoutDeliveryRenameTransitionSource(input.cwd);
+      ?? (input.store === undefined
+        ? createCheckoutDeliveryRenameTransitionSource(input.cwd)
+        : createDeliveryRenameTransitionSource(createRawGitExec(input.cwd), input.store));
   }
 
   /**

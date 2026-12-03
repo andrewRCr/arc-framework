@@ -14,6 +14,7 @@ import {
   RepositoryDeliveryStateStore,
 } from "../../src/lib/delivery/local-stores.js";
 import { DeliveryPlanV1Codec } from "../../src/lib/delivery/plan.js";
+import type { DeliveryRenameTransitionSource } from "../../src/lib/delivery/plan-resolution.js";
 import { RepositoryGitCommonStatePublisher } from "../../src/lib/git-common-state.js";
 import { canonicalDigest } from "../../src/lib/kernel/index.js";
 import { RepositoryDeliveryMemberLookup } from "../../src/scripts/review-gate/hosts/local/delivery-member-lookup.js";
@@ -25,6 +26,7 @@ import {
 import { deliveryStateFixture } from "../fixtures/delivery-state.js";
 import { cleanupTempDir, createTempRepo, makeCommit, makeGitExec } from "../helpers/integration.js";
 import { IN_REPO_STORE_OVERRIDE } from "../../src/lib/store/selection.js";
+import type { Store } from "../../src/lib/store/contract.js";
 
 const selection = vi.hoisted(() => ({ environment: null as Record<string, string> | null }));
 vi.mock("../../src/lib/store/create.js", async (importOriginal) => {
@@ -119,7 +121,7 @@ function state(options: {
 }
 
 describe("repository delivery member lookup", () => {
-  it("leaves a plan's rename resolution unavailable off the branch through its default source, and resolves it before the flip", async () => {
+  it("resolves a plan's rename history through its default source both off the branch and before the flip", async () => {
     const cwd = await createTempRepo("arc-review-delivery-lookup-");
     roots.push(cwd);
     await makeCommit(cwd, "initial");
@@ -131,9 +133,29 @@ describe("repository delivery member lookup", () => {
     };
 
     await expect(lookup({}).resolveReservationRecords(plan.workUnitId, authority))
-      .resolves.toEqual({ status: "unavailable" });
+      .resolves.toEqual({ status: "planned", plan });
     await expect(lookup({ [IN_REPO_STORE_OVERRIDE]: "1" }).resolveReservationRecords(plan.workUnitId, authority))
       .resolves.toEqual({ status: "planned", plan });
+  });
+
+  it("reads rename history through the store it holds, after an explicit source", async () => {
+    const cwd = await createTempRepo("arc-review-delivery-lookup-");
+    roots.push(cwd);
+    await makeCommit(cwd, "initial");
+    const plan = deliveryPlanFixture();
+    await publishPlan(cwd, plan);
+    const exec = makeGitExec(cwd);
+    const refusal = { code: "substrate-unreachable", condition: "The held store is unreachable.", remedy: { text: "Repair it." } };
+    const held = {
+      capabilities: { stateOffBranch: true },
+      version: () => Promise.resolve({ status: "refused", refusal }),
+    } as unknown as Store;
+    const explicit: DeliveryRenameTransitionSource = { enumerate: () => Promise.resolve({ status: "ok", value: [] }) };
+
+    await expect(new RepositoryDeliveryMemberLookup({ exec, cwd, store: held })
+      .resolveReservationRecords(plan.workUnitId, authority)).resolves.toEqual({ status: "unavailable" });
+    await expect(new RepositoryDeliveryMemberLookup({ exec, cwd, store: held, transitionSource: explicit })
+      .resolveReservationRecords(plan.workUnitId, authority)).resolves.toEqual({ status: "planned", plan });
   });
 
   it("distinguishes absent, planned, and coherently bound reservation records", async () => {

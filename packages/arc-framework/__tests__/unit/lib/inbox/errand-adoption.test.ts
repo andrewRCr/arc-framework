@@ -1,5 +1,6 @@
 /** Errand entry adoption composes one atomic identity companion write set. */
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
+import { OwnerIdentitySchema, recordReferences, sameReference } from "../../../../src/lib/store/identity.js";
 import { createInboxHarness, entry } from "../../../helpers/inbox-harness.js";
 import { prepareErrandAdoption } from "../../../../src/lib/inbox/errand-adoption.js";
 import { setErrandQueue, listErrandQueue } from "../../../../src/lib/inbox/queue.js";
@@ -44,4 +45,37 @@ it("links beside a minted description while preserving capture fields and date",
  await h.context.store.batch({writes:plan.result.writes,provenance:{verb:"errand-link",lifecycleAction:"link"}});
  const listed=await listInbox({list:target.reference.owner.name},h.context);expect(listed).toMatchObject({entries:[{id:"11111111"},{id:"12345678",fields:{Created:"2026-01-01",Hold:"true",WU_Target:"target"}}]});
  if(listed.state!=="refused")expect(listed.entries[1]?.fields.Cites).toBeUndefined();
+});
+it("mints a fresh description under a slug only completed records hold, and refuses a live work unit's",async()=>{
+ const h=createInboxHarness();await h.inbox("personal");
+ const ended=[await h.errand("shared","",true),await h.errand("shared","",true),await h.workUnit("done","test-user","completed")];
+ for(const slug of ["work-item-shared","work-item-done"]){
+  const plan=await prepareErrandAdoption({slug,intent:"Fresh intent"},h.context);
+  expect(plan,JSON.stringify(plan)).toMatchObject({status:"ok",result:{origin:null,writes:[{reference:{kind:"work-item/description",owner:{name:slug}},expected:null}]}});
+  if(plan.status!=="ok")throw new Error(plan.refusal.condition);
+  for(const generation of ended)expect(plan.result.writes[0]?.reference.owner).not.toEqual(generation.reference.owner);
+ }
+ await h.workUnit("live");
+ expect(await prepareErrandAdoption({slug:"work-item-live",intent:"Fresh intent"},h.context)).toMatchObject({status:"refused",refusal:{code:"invalid-destination"}});
+});
+it("keeps a conflicted generation's refusal, and a cohort's, in a completed tie",async()=>{
+ const h=createInboxHarness();await h.inbox("personal");
+ const [first,second]=[await h.errand("shared","",true),await h.errand("shared","",true)];
+ const read=h.context.store.read.bind(h.context.store);
+ const conflicted=vi.spyOn(h.context.store,"read").mockImplementation(async input=>{const result=await read(input);
+  return result.status==="ok"&&sameReference(result.result.reference,first.reference)?{...result,result:{...result.result,conflicts:[second.reference]}}:result;});
+ expect(await prepareErrandAdoption({slug:"work-item-shared",intent:"Fresh intent"},h.context)).toMatchObject({status:"refused",refusal:{code:"record-conflicted"}});
+ conflicted.mockRestore();
+ const cohort=recordReferences["cohort/document"](OwnerIdentitySchema.parse({type:"cohort",name:"work-item-shared"}));
+ vi.spyOn(h.context.store,"lookup").mockResolvedValue({status:"refused",refusal:{code:"ambiguous-match",class:"recoverable",candidates:[first.reference,cohort],
+  tie:{liveness:"completed",name:"current"},condition:"The lookup matches more than one record generation.",remedy:{text:"Name the intended owner by UID, then repeat the lookup."}}});
+ expect(await prepareErrandAdoption({slug:"work-item-shared",intent:"Fresh intent"},h.context)).toMatchObject({status:"refused",refusal:{code:"ambiguous-match"}});
+});
+it("keeps a conflicted Errand's refusal behind the shipped work unit a lookup selects",async()=>{
+ const h=createInboxHarness();await h.inbox("personal");
+ const ended=await h.errand("held","",true);await h.workUnit("held","test-user","completed");
+ const read=h.context.store.read.bind(h.context.store),conflict=recordReferences["work-item/conflict-record"](ended.reference.owner,"review-conflict");
+ vi.spyOn(h.context.store,"read").mockImplementation(async input=>{const result=await read(input);
+  return result.status==="ok"&&sameReference(result.result.reference,ended.reference)?{...result,result:{...result.result,conflicts:[conflict]}}:result;});
+ expect(await prepareErrandAdoption({slug:"work-item-held",intent:"Fresh intent"},h.context)).toMatchObject({status:"refused",refusal:{code:"record-conflicted"}});
 });

@@ -9,8 +9,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { renderDeliveryPlanSection } from "../../src/lib/delivery/task-list-render.js";
 import { DeliveryStateV1Schema } from "../../src/lib/delivery/schema.js";
 import { deliveryStackPlanFixture } from "../fixtures/delivery-plan.js";
-import { makeMetaFixture } from "../helpers/meta-fixture.js";
-import { useInRepoStoreForEach } from "../helpers/in-repo-store-override.js";
+import { seedWorkUnit } from "../helpers/store/seed-work-unit.js";
 import { cleanupTempDir, createTempRepo, git, runArc, runArcWithStdin } from "./helpers.js";
 
 interface AuthoringFixture {
@@ -34,10 +33,6 @@ interface AuthoringFixture {
 }
 
 describe("delivery authoring write verbs", () => {
-  // The authoring verbs revalidate their authority through the work unit's delivery entry, whose plan resolution only
-  // the in-repo store supports: with state off the branch, it refuses a base that holds no transition records.
-  useInRepoStoreForEach();
-
   let repository: string;
   let auxiliaryRoots: string[];
 
@@ -71,32 +66,32 @@ describe("delivery authoring write verbs", () => {
     const secondTree = await git(repository, ["rev-parse", "HEAD^{tree}"]);
     await git(repository, ["branch", "delivery/second", secondHead]);
 
-    const activeDir = join(repository, ".arc", "active");
-    await mkdir(activeDir, { recursive: true });
-    if (authorized) {
-      await writeFile(join(activeDir, `tasks-${plan.workUnitId}.md`), [
-        "# Task List",
-        "",
-        renderDeliveryPlanSection(plan).trimEnd(),
-        "",
-        "## **Phase 1:** Build",
-        "",
-        "### `[ ]` **1.1 Work**",
-        "",
-        "    - `[ ]` **1.1.R.a Repair the member**",
-        "",
-      ].join("\n"));
-    }
-    await writeFile(join(activeDir, `meta-${plan.workUnitId}.md`), makeMetaFixture(plan.workUnitId, {
-      state: "Integrating",
-      owner: "test-user",
+    const taskList = [
+      "# Task List",
+      "",
+      renderDeliveryPlanSection(plan).trimEnd(),
+      "",
+      "## **Phase 1:** Build",
+      "",
+      "### `[ ]` **1.1 Work**",
+      "",
+      // Without the correction leaf, no current correction action owns the member.
+      ...(authorized ? ["    - `[ ]` **1.1.R.a Repair the member**", ""] : []),
+    ].join("\n");
+    await seedWorkUnit(repository, plan.workUnitId, {
+      identity: "test-user",
+      meta: {
+        state: "Integrating",
+        owner: "test-user",
+        branch: "delivery/second",
+        taskList: `tasks-${plan.workUnitId}.md`,
+        currentWorkflow: "integrate-work-unit",
+        nextAction: "Finish the correction",
+      },
+      taskList,
       branch: "delivery/second",
-      taskList: `tasks-${plan.workUnitId}.md`,
-      currentWorkflow: "integrate-work-unit",
-      nextAction: "Finish the correction",
-    }));
-    await git(repository, ["add", "-A"]);
-    await git(repository, ["commit", "--no-verify", "-m", "install authoring fixture"]);
+      bind: repository,
+    });
 
     const state = DeliveryStateV1Schema.parse({
       schemaVersion: 1,

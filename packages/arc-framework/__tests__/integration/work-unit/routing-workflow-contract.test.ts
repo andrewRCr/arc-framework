@@ -11,7 +11,7 @@ import { SlugSchema } from "../../../src/lib/kernel/index.js";
 import { recordReferences } from "../../../src/lib/store/identity.js";
 import { readProjectionEditRights } from "../../../src/lib/store/projection/rights.js";
 import { createInboxHarness, entry } from "../../helpers/inbox-harness.js";
-import { softWrappedProse } from "../../helpers/soft-wrapped-prose.js";
+import { softWrappedPattern, softWrappedProse } from "../../helpers/soft-wrapped-prose.js";
 import { success } from "../../helpers/store/suite-tools.js";
 
 const root = resolve(import.meta.dirname, "../../../../..");
@@ -56,6 +56,75 @@ describe("routing workflow contract", () => {
     expect(gate).toMatch(/\binbound\b[^.]*\b(?:delete|remove)\b[^.]*\barc save\b/iu);
     expect(gate).toMatch(/\bmov(?:e|ed)\b[^.]*\b(?:already|skip)\b/iu);
     expect(gate).toMatch(/\bre-?run\b[^.]*\bboth\b/iu);
+  });
+
+  it("checks a work unit's inbound entries at each planning stage's start", async () => {
+    const spec = await shipped("system/workflows/arc/create-spec.md");
+    const [tasks, renderedTasks] = await Promise.all([
+      readFile(resolve(root, "packages/arc-framework/arc/system/workflows/arc/generate-tasks.template.md"), "utf8"),
+      readFile(resolve(root, ".arc/system/workflows/arc/generate-tasks.md"), "utf8"),
+    ]);
+    expect(renderedTasks).toBe(tasks);
+    expect(section(tasks, "arc:", "---")).toContain("- route-discovered-work");
+    const specStart = section(spec, "## Resolve depth & Class", "## Conduct discovery");
+    expect(specStart).toContain("### Inbound entry check");
+    expect(specStart.indexOf("](#inbound-entry-check)"), "entries settle before the readiness check")
+      .toBeLessThan(specStart.indexOf("[assess-draft-readiness]"));
+    expect(specStart.indexOf("](#inbound-entry-check)")).toBeGreaterThan(-1);
+    expect(tasks.indexOf("## Inbound entry check"), "the entry check runs before the depth read")
+      .toBeLessThan(tasks.indexOf("## Resolve depth & Class"));
+    for (const workflow of [spec, tasks]) {
+      const entryCheck = section(workflow, "Inbound entry check\n", "\n## ");
+      expect(entryCheck).toContain("`arc inbox personal --target {name} --json`");
+      expect(entryCheck).toContain("`arc inbox <list> --json`");
+      expect(entryCheck).toContain("door: owner's planning pass");
+      expect(entryCheck, "every entry settles at each check").not.toMatch(/\bdefer/iu);
+      expect(entryCheck).toMatch(/\bcontinue\s+only\s+once\b[^.]*`clear`[^.]*\bpending\s+count\s+is\s+zero\b/iu);
+      expect(entryCheck, "either source alone fires routing")
+        .toMatch(/\bpending\s+count\s+is\s+nonzero\s+or\s+the\s+personal\s+listing\s+is\s+`named`/iu);
+    }
+    expect(section(spec, "## Finalize", "## Next Step"), "spec creation checks only at its start").not.toContain("#inbound-entry-check");
+    expect(section(spec, "### Inbound entry check", "\n## "), "a rejection's reason has a home without a draft")
+      .toMatch(/\bno\s+draft\b[^.]*`notes-\{name\}\.md`/iu);
+    expect(tasks.indexOf("](#inbound-entry-check) first"), "entries settle before the dependency read")
+      .toBeLessThan(tasks.indexOf("check whether dependencies are resolved"));
+    expect(tasks.indexOf("](#inbound-entry-check) first")).toBeGreaterThan(-1);
+    expect(section(tasks, "## Inbound entry check", "## Resolve depth & Class"), "a later arrival waits for the next gate")
+      .toMatch(/\brouted\s+in\s+later\s+waits\s+for\s+activation's\s+pass,\s+or\s+for\s+verification's\s+when\s+the\s+work\s+unit\s+is\s+already\s+`Active`/iu);
+    expect(section(tasks, "## Finalize the task list", "## Task List Format"), "task generation does not check again")
+      .not.toContain("#inbound-entry-check");
+    expect(section(tasks, "## Inbound entry check", "## Resolve depth & Class"), "dispositions outlive the draft")
+      .toMatch(/\brejection\s+or\s+dismissal\b[^.]*`notes-\{name\}\.md`/iu);
+  });
+
+  it("reads a work unit's inbound list by its UID when the slug is a reserved inbox name", async () => {
+    const packaged = (path: string) => readFile(resolve(root, "packages/arc-framework/arc", path), "utf8");
+    for (const [path, read] of [["system/workflows/arc/create-spec.md", shipped], ["system/workflows/arc/draft-design.md", shipped],
+      // A project may override this configurable method, so only its packaged default is pinned.
+      ["system/methods/assess-draft-readiness.md", packaged],
+      ["system/workflows/arc/work-unit-lifecycle/activate-work-unit.md", shipped],
+      ["system/workflows/arc/work-unit-lifecycle/verify-work-unit.md", shipped],
+      ["system/workflows/arc/generate-tasks.template.md", packaged]] as const) {
+      const reads = (await read(path)).split(/\n\n/u).filter(block => /`arc inbox (?:\{name\}|<slug>|<list>)/u.test(block));
+      expect(reads.length, path).toBeGreaterThan(0);
+      for (const read of reads) {
+        expect(read, path).toMatch(/\bUID\b[^.]*`personal`\s+or\s+`project`/u);
+        expect(read, `${path}: the capture filter keeps the slug`).not.toMatch(/\bUID\s+in\s+place\s+of\s+`\{name\}`/u);
+      }
+    }
+  });
+
+  it("clears a settled inbound entry by deleting its row and saving in spec creation and verification", async () => {
+    expect(section(await shipped("system/workflows/arc/create-spec.md"), "### Inbound entry check", "\n## "),
+      "an edit is stored before either kind of source is removed").toMatch(/\bbefore\s+removing\s+any\s+source\b/iu);
+    for (const path of ["system/workflows/arc/create-spec.md",
+      "system/workflows/arc/work-unit-lifecycle/verify-work-unit.md"]) {
+      const workflow = await shipped(path);
+      expect(workflow, path).toMatch(/\binbound\s+entry\b[^.]*\brejected\b[^.]*\bdelete\s+that\s+row\b[^.]*\barc\s+save\b/iu);
+      expect(workflow, path).toMatch(/\bmoved\s+entry\s+has\s+already\s+left\s+the\s+list\b/iu);
+      expect(workflow, `${path}: a rewrite binds to the reviewed version`)
+        .toMatch(/\brewrite\s+it\s+in\s+place\s+at\s+its\s+listed\s+version\b/iu);
+    }
   });
 
   it("carries routing outcomes out through the routing verb, with no writer line or owner adoption", async () => {
@@ -165,7 +234,7 @@ describe("routing workflow contract", () => {
     expect(workflow).toMatch(softWrappedProse("no branch, pull request, or merge carries it"));
     expect(workflow).toContain("`retriage` offer `arc inbox <list> --json` reports");
     expect(workflow).toContain("`arc errand queue set <file | ->`");
-    expect(workflow).toMatch(softWrappedProse("pass `personal:<id>` to `run-errand` as its `--from-inbox` selector"));
+    expect(workflow).toMatch(softWrappedProse("pass the confirmed member's qualified selector unchanged"));
     for (const retired of ["arc review planning-grooming resolve", "arc review planning-lane", "gh pr", "arc merge lock",
       "`integration-interlock`", "arc housekeep check", "inbox-mark-execute-bound", "ATOMIC-INBOX", "USER-INBOX",
       "owner-adoption", "named wait", "--inbox-entry-file"]) {
@@ -208,6 +277,54 @@ describe("routing workflow contract", () => {
     expect.soft(reads).toMatch(/queue[^.]*\binbox\b[^.]*\bID\b/iu);
     expect.soft(reads).toMatch(/\bqueued\b[^.]*\b(?:triaged|classif\w+)\b/iu);
     expect.soft(dispatch).toMatch(/\b(?:remove|replace|update)\b[^.]*\breference\b[^.]*\b(?:confirmed|approved)\b/iu);
+  });
+
+  it("leaves an entry a running partial Errand holds out of classification and completion", async () => {
+    const workflow = await shipped(drain);
+    const classify = section(workflow, "### 2. First-pass classification", "**Method fire-point**");
+    expect(classify).toMatch(softWrappedPattern(/running\s+partial\s+Errand[^.]*`arc locus --json`[^.]*`origin\.entry`/u));
+    expect(section(workflow, "### 6. Confirm the drain is complete", "---")).toMatch(softWrappedPattern(/\*\*in\s+flight\*\*[^.]*partial\s+Errand's\s+origin/u));
+    expect(classify).toMatch(softWrappedPattern(/`sourceDigest`\s+instead\s+of\s+a\s+`version`[^:]*:\s+leave\s+out\s+the\s+entry\s+with\s+that\s+title[^.]*ask\s+the\s+Owner/u));
+    const route = section(workflow, "### 4. Route", "Before removing the capture");
+    expect(route).toMatch(softWrappedPattern(/just\s+before\s+each\s+concern's\s+first\s+write[^:]*`arc locus --json`[^:]*:[^.]*partial\s+Errand\s+now\s+holds[^.]*skip\s+its\s+write/iu));
+  });
+
+  it("confirms a fold or mint is stored, checked, and conflict-free before removing its capture", async () => {
+    const route = section(await shipped(drain), "### 4. Route", "Split a capture");
+    expect(route).toMatch(softWrappedPattern(/before\s+removing\s+the\s+capture\s+of\s+a\s+fold\s+or\s+a\s+mint[^.]*`arc check increment`/iu));
+    expect(route).toMatch(softWrappedPattern(/moves\s+and\s+removals\s+the\s+verbs\s+write\s+need\s+no\s+increment\s+check/iu));
+    expect(route).toMatch(softWrappedPattern(/`arc status --json`[^.]*no\s+`files`\s+or\s+`copies`[^.]*conflict\s+blocks/u));
+    expect(route).toMatch(softWrappedPattern(/retry[^.]*already\s+landed[^.]*outstanding\s+work/iu));
+  });
+
+  it("binds a split's hand edit to the row the Owner reviewed", async () => {
+    const split = section(await shipped(drain), "Split a capture", "- **Survivor**");
+    expect(split).toMatch(softWrappedPattern(/before\s+the\s+edit[^.]*ID,\s+section,\s+and\s+version[^.]*approved\s+source/iu));
+    expect(split).toMatch(softWrappedPattern(/changed\s+after\s+the\s+Owner\s+reviewed\s+it[^.]*new\s+decision/u));
+  });
+
+  it("keeps a remedy that writes early or changes the approved effect for its own decision", async () => {
+    const workflow = await shipped(drain);
+    const reads = section(workflow, "### 1. Read the inbox", "### 2.");
+    expect(reads).toMatch(softWrappedPattern(/remedy\s+that\s+only\s+reads[^.]*at\s+once/u));
+    expect(reads).toMatch(softWrappedPattern(/remedy\s+that\s+would\s+write\s+before[^.]*separate\s+decision/u));
+    expect(reads).toMatch(softWrappedPattern(/just\s+before\s+running\s+a\s+confirmed\s+repair,\s+read\s+again[^.]*another\s+session\s+repaired\s+it[^.]*instead\s+of\s+writing/iu));
+    const split = section(workflow, "Split a capture", "- **Survivor**");
+    expect(split).toMatch(softWrappedPattern(/remedy\s+that\s+changes\s+it[^.]*`arc reopen`[^.]*own\s+decision/u));
+  });
+
+  it("guards a queue set with the version of the listing its members came from", async () => {
+    const dispatch = section(await shipped(drain), "### 5. Execution transition", "For a refused read");
+    expect(dispatch).toMatch(softWrappedPattern(/queue\s+read\s+taken\s+just\s+before\s+the\s+set[^.]*`version`\s+as\s+`expectedVersion`/u));
+    expect(dispatch).toMatch(softWrappedPattern(/`queue-changed`[^.]*another\s+session[^:]*:\s+read\s+it\s+again[^.]*keeping\s+that\s+session's\s+changes/u));
+    expect(dispatch).toContain('"expectedVersion":"<listed-version>"');
+  });
+
+  it("dispatches a repaired project member by its own selector and resumes the queue at its head", async () => {
+    const dispatch = section(await shipped(drain), "For each **execute-now** atomic", "**The drain does not wait");
+    expect(dispatch).toMatch(softWrappedPattern(/qualified\s+selector\s+unchanged[^.]*`project:<id>`/u));
+    expect(dispatch).not.toMatch(softWrappedProse("pass `personal:<id>` to `run-errand` as its `--from-inbox` selector"));
+    expect(dispatch).toMatch(softWrappedProse("resume each via `arc-session --errand --next` later"));
   });
 
   it("continues after a reported remedy performs the refused queue read or write", async () => {

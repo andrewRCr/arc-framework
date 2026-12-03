@@ -39,6 +39,7 @@ import { PROJECTION_INDEX_FORMAT, type ProjectionIndex, type RefusedMark } from 
 import type { StateVersion } from "../identity.js";
 import { ensureProjectionScratch } from "./scratch-folder.js";
 import { reportUnknownArchivedFiles } from "./archive-report.js";
+import { reportRebuildMarks } from "./rebuild-notice.js";
 import type { TakeInPort } from "./take-in-port.js";
 
 /** Inputs observed by the lease-owning caller. */
@@ -142,6 +143,7 @@ export async function materializeProjectionRoot(input: ProjectionMaterialization
       && projectionArrivalsInstalled(index, arrivals) ? input.version : input.index?.state ?? null }, startedAt),
     checkpoint: root.context.checkpoint });
   reportProjectionTripwires(root, index);
+  if (input.index === null) reportRebuildMarks(root, index);
   await refreshMaterializationLinks(root, selection.links);
   root.ready = true;
   return { kind: "materialized", index };

@@ -214,13 +214,13 @@ platform.type: github
 # Ordered registered sources for optional frontline pre-publication review.
 # Safe registry IDs only; never commands, executables, or reviewer identities.
 # Empty means unbound. Add developer overrides with `git config --add arc.frontlineSources <source-id>`.
-review.frontline_sources: [coderabbit-cli]
+review.frontline_sources: []
 
 # Ordered sources for ordinary review. Empty disables the standard-review lane.
 # Built-ins: delegated-agent, coderabbit-pr, codex-pr.
 # delegated-agent runs fix checks; without it the lane stops after a pass approves material fixes.
 # Hosted sources run complete passes first or after a converged look.
-review.standard_sources: [coderabbit-pr,codex-pr,delegated-agent]
+review.standard_sources: [codex-pr,delegated-agent]
 
 # Positive safe-integer ceilings. Frontline counts completed frontline passes.
 # Standard counts complete passes; fix checks and delta checks run outside its ceiling.

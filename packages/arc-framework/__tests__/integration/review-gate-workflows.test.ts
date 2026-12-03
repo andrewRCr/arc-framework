@@ -10,8 +10,15 @@ import { RespondVerifiedFixSchema } from "../../src/scripts/review-gate/runtime/
 import { indexOfSoftWrappedProse, softWrappedPattern, softWrappedProse } from "../helpers/soft-wrapped-prose.js";
 
 const root = resolve(import.meta.dirname, "../../../..");
-const read = async (name: string): Promise<string> => readFile(resolve(root, ".github/workflows", name), "utf8");
-const readRepositoryFile = async (path: string): Promise<string> => readFile(resolve(root, path), "utf8");
+/** Read a file with the LF line endings the repository stores; a Windows checkout may convert them to CRLF. */
+const readText = async (path: string): Promise<string> => (await readFile(path, "utf8")).replaceAll("\r\n", "\n");
+const read = async (name: string): Promise<string> => readText(resolve(root, ".github/workflows", name));
+const readRepositoryFile = async (path: string): Promise<string> => readText(resolve(root, path));
+/**
+ * A file's bytes as Git stores them under the LF attribute, whatever endings the checkout left. Latin-1 maps each byte
+ * to one character, so bytes that are not valid UTF-8 still compare as themselves.
+ */
+const storedBytes = (bytes: Buffer): string => bytes.toString("latin1").replaceAll("\r\n", "\n");
 
 function jobValue(workflow: string, name: string): Record<string, unknown> {
   const parsed = load(workflow) as { jobs?: Record<string, unknown> };
@@ -1020,10 +1027,10 @@ describe("trusted review-gate workflows", () => {
 
     for (const path of paths) {
       const [packaged, project] = await Promise.all([
-        readRepositoryFile(`packages/arc-framework/arc/${path}`),
-        readRepositoryFile(`.arc/${path}`),
+        readFile(resolve(root, `packages/arc-framework/arc/${path}`)),
+        readFile(resolve(root, `.arc/${path}`)),
       ]);
-      expect(project, path).toBe(packaged);
+      expect(storedBytes(project), path).toBe(storedBytes(packaged));
     }
   });
 

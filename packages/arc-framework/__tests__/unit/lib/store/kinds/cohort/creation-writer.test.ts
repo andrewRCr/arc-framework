@@ -22,6 +22,18 @@ describe("cohort creation writer", () => {
     else expect(content).toContain(`**Parent:** \`${parent}\`\n`);
   });
 
+  it("wraps a long Purpose and preserves its complete store-decoded value", () => {
+    const purpose = "Coordinate integration across related work units, verify each change against the shared baseline, and "
+      + "preserve `the rollout evidence` for every participating maintainer.";
+    const content = writeCohortDocument(template, "outer/inner", purpose);
+    if (content === null) throw new Error("Expected canonical cohort content");
+    const field = content.split("**Purpose:** ")[1]?.split("\n\n")[0]?.split("\n") ?? [];
+    expect(field.length).toBeGreaterThan(1);
+    expect(field.every((line, index) => line.length + (index === 0 ? "**Purpose:** ".length : 0) <= 120)).toBe(true);
+    expect(content).toContain("`the rollout evidence`");
+    expect(parseCohortDocument(content)).toEqual({ success: true, data: { purpose, parent: "outer" } });
+  });
+
   it("writes the incomplete sentinel when Purpose is absent", () => {
     const content = writeCohortDocument(template, "group");
     expect(content === null ? null : parseCohortDocument(content)).toEqual({ success: true, data: { purpose: "—", parent: null } });

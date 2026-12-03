@@ -1,8 +1,9 @@
 /** Entry adoption plans join Errand identity transitions in one batch. */
 import { randomUUID } from "node:crypto";
-import { OwnerIdentitySchema, recordReferences } from "../store/identity.js";
+import { OwnerIdentitySchema, recordReferences, type RecordReference } from "../store/identity.js";
 import { drawEntryId, writeEntryFields } from "../store/kinds/entry-fields.js";
 import type { Mutation } from "../store/write.js";
+import { isCompletedWorkItemTie, readSlugHistory } from "../store/slug-history.js";
 import { resolveEntryList, resolveWorkItemList, failure, withProvenance, type ResolvedEntryList } from "./lists.js";
 import { rowsInList } from "./listing.js";
 import { prepareEntryMove, type PreparedEntryMove } from "./mover.js";
@@ -58,17 +59,37 @@ async function prepareCaptureMove(slug: string, source: ResolvedEntryList, entry
 async function descriptionFor(slug: string, context: InboxContext): Promise<InboxOutcome<ResolvedEntryList>> {
   const existing = await resolveWorkItemList(slug, context);
   if (existing.status === "ok") {
-    if (existing.result.kind !== "work-item/description") return failure("invalid-destination", `${slug} is a work unit.`, "Choose an Errand slug.");
-    if (existing.result.primary?.placement?.kind !== "completed") return existing;
-    const reference = newDescriptionReference(slug);
-    return { status: "ok", result: { selector: slug, reference, kind: "work-item/description", saved: null,
-      primary: null, owner: context.identity, state: "open", inbox: null } };
+    // A completed holder, an Errand's or a work unit's, is history: the new Errand takes a fresh UID.
+    const primary = existing.result.primary;
+    if (primary?.placement?.kind === "completed") return historyDescription(slug, [primary.reference], context);
+    return existing.result.kind === "work-item/description" ? existing
+      : failure("invalid-destination", `${slug} is a work unit.`, "Choose an Errand slug.");
+  }
+  if (existing.refusal.code === "ambiguous-match") {
+    const tie = existing.refusal.provenance;
+    return tie !== undefined && "code" in tie && isCompletedWorkItemTie(tie) ? historyDescription(slug, tie.candidates, context) : existing;
   }
   if (existing.refusal.code !== "not-found") return existing;
   const reference = newDescriptionReference(slug);
   const read = await context.store.read({ reference });
   if (read.status === "refused" && read.refusal.code !== "not-found") return { status: "refused", refusal: withProvenance(read.refusal) };
   return { status: "ok", result: { selector: slug, reference, kind: "work-item/description", saved: read.status === "ok" ? read.result : null, primary: null, owner: context.identity, state: "open", inbox: null } };
+}
+
+/** Every completed work item under the slug is history, unless one still carries conflicts to resolve. */
+async function historyDescription(slug: string, named: readonly RecordReference[], context: InboxContext): Promise<InboxOutcome<ResolvedEntryList>> {
+  const history = await readSlugHistory(context.store, slug, named);
+  if (history.status === "refused") return { status: "refused", refusal: withProvenance(history.refusal) };
+  const conflicts = history.result.flatMap(record => record.conflicts);
+  return conflicts.length === 0 ? freshDescription(slug, context) : failure("record-conflicted",
+    `The work-item primary has unresolved conflicts: ${conflicts.map(reference => JSON.stringify(reference)).join(", ")}.`,
+    "Resolve the named conflict records, then retry the entry command.");
+}
+
+function freshDescription(slug: string, context: InboxContext): InboxOutcome<ResolvedEntryList> {
+  const reference = newDescriptionReference(slug);
+  return { status: "ok", result: { selector: slug, reference, kind: "work-item/description", saved: null,
+    primary: null, owner: context.identity, state: "open", inbox: null } };
 }
 
 function newDescriptionReference(slug: string) {

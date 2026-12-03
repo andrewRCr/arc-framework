@@ -1,4 +1,5 @@
 /** Registered leave and rematerialize preserve Store identity and real Git-backed code. */
+import { toForwardSlash } from "../../src/lib/fs.js";
 import { randomUUID } from "node:crypto";
 import { access, mkdir, readFile, writeFile, rm } from "node:fs/promises";
 import { join } from "node:path";
@@ -87,7 +88,7 @@ it("refuses dirty removal, leaves after preservation repair, and rematerializes 
   const left = await invoke(h, holder, ["errand", "leave", slug, "--state", "paused", "--json"]);
   expect(left, JSON.stringify(left)).toMatchObject({ result: { outcome: "applied", settlement: { kind: "identity-tail", state: "paused", savedHead: head } } });
   expect(await exists(holder)).toBe(false);
-  expect((await h.exec("git", ["worktree", "list", "--porcelain"])).stdout).not.toContain(holder);
+  expect((await h.exec("git", ["worktree", "list", "--porcelain"])).stdout).not.toContain(toForwardSlash(holder));
   const paused = await saved(h, slug);
   expect(paused.record.reference.owner).toEqual(initial.record.reference.owner);
   expect(paused.identity).toMatchObject({ state: "paused", savedHead: head, claimId: initial.identity.claimId });
@@ -138,14 +139,14 @@ it("retains real Errand code committed during persistence, then leaves after pre
   expect(settled).toMatchObject({ kind: "refused", reason: "preservation-unproven", message: expect.stringContaining("changed") });
   expect(await readFile(join(holder, "late-code.txt"), "utf8")).toBe(code);
   expect(await readWorktreeMarker(holder)).toEqual(marker);
-  expect((await h.exec("git", ["worktree", "list", "--porcelain"])).stdout).toContain(holder);
+  expect((await h.exec("git", ["worktree", "list", "--porcelain"])).stdout).toContain(toForwardSlash(holder));
   expect((await saved(h, slug)).record).toEqual(initial.record);
   const head = (await h.exec("git", ["rev-parse", "HEAD"], { cwd: holder })).stdout.trim();
   await h.exec("git", ["push", "origin", initial.identity.branch], { cwd: holder });
   expect(await invoke(h, holder, ["errand", "leave", slug, "--state", "paused", "--json"]))
     .toMatchObject({ result: { outcome: "applied", settlement: { kind: "identity-tail", savedHead: head } } });
   expect(await exists(holder)).toBe(false);
-  expect((await h.exec("git", ["worktree", "list", "--porcelain"])).stdout).not.toContain(holder);
+  expect((await h.exec("git", ["worktree", "list", "--porcelain"])).stdout).not.toContain(toForwardSlash(holder));
   expect((await h.exec("git", ["show", `${head}:late-code.txt`])).stdout.trim()).toBe(code.trim());
 }, 60_000);
 

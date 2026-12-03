@@ -6,6 +6,7 @@ import { dirname, isAbsolute, relative, resolve } from "node:path";
 
 import { z } from "zod";
 
+import type { Remedy } from "../lib/store/refusal.js";
 import { parseMetaFile, parseMetaRecord } from "../lib/active/meta-reader.js";
 import { readConfigSettings } from "../lib/config/status-reader.js";
 import { declareCliOptionSite, type CommandInputDeclaration } from "../lib/command-input/declaration.js";
@@ -39,6 +40,7 @@ import {
 } from "../lib/delivery/local-stores.js";
 import {
   createCheckoutDeliveryRenameTransitionSource,
+  deliveryRenameRefusalDetail,
   resolveExistingDeliveryPlan,
 } from "../lib/delivery/plan-resolution.js";
 import {
@@ -295,7 +297,7 @@ function deliveryJsonPolicy(commandPath: string): CommandInputDeclaration {
 
 type DeliveryCommandResult =
   | { readonly status: "ok"; readonly value: unknown }
-  | { readonly status: "refused"; readonly reason: string }
+  | { readonly status: "refused"; readonly reason: string; readonly condition?: string; readonly remedy?: Remedy }
   | {
     readonly status: "replacement-required";
     readonly affectedDeliverableIds: readonly CanonicalDigest[];
@@ -308,10 +310,7 @@ export async function handleDeliveryPlanFromTasks(
 ): Promise<void> {
   const parsed = DeliveryPlanFromTasksInputSchema.safeParse(opts);
   if (!parsed.success) {
-    emit("delivery plan from-tasks", opts.json === true, {
-      status: "refused",
-      reason: "invalid-command-input",
-    });
+    emitInvalidCommandInput("delivery plan from-tasks", opts.json === true, parsed.error);
     return;
   }
   const context = await resolveDeliveryContext(interaction);
@@ -375,10 +374,7 @@ export async function handleDeliveryPlanFromBranch(
 ): Promise<void> {
   const parsed = DeliveryPlanFromBranchInputSchema.safeParse(opts);
   if (!parsed.success) {
-    emit("delivery plan from-branch", opts.json === true, {
-      status: "refused",
-      reason: "invalid-command-input",
-    });
+    emitInvalidCommandInput("delivery plan from-branch", opts.json === true, parsed.error);
     return;
   }
   const context = await resolveDeliveryContext(interaction);
@@ -454,10 +450,7 @@ export async function handleDeliveryCompose(
 ): Promise<void> {
   const parsed = DeliveryComposeInputSchema.safeParse(opts);
   if (!parsed.success) {
-    emit("delivery compose", opts.json === true, {
-      status: "refused",
-      reason: "invalid-command-input",
-    });
+    emitInvalidCommandInput("delivery compose", opts.json === true, parsed.error);
     return;
   }
   const landedDeliverableIds = parseLandedPrefixOption(parsed.data.landedPrefix);
@@ -465,6 +458,8 @@ export async function handleDeliveryCompose(
     emit("delivery compose", parsed.data.json === true, {
       status: "refused",
       reason: "invalid-command-input",
+      condition: "--landed-prefix is not a JSON array of deliverable IDs.",
+      remedy: { text: "Pass a JSON array of canonical deliverable IDs with --landed-prefix, or omit the option." },
     });
     return;
   }
@@ -483,6 +478,7 @@ export async function handleDeliveryCompose(
     emit("delivery compose", parsed.data.json === true, {
       status: "refused",
       reason: resolution.reason,
+      ...deliveryRenameRefusalDetail(resolution),
     });
     return;
   }
@@ -627,10 +623,7 @@ export async function handleDeliveryPlanAbandon(
 ): Promise<void> {
   const parsed = DeliveryPlanAbandonInputSchema.safeParse(opts);
   if (!parsed.success) {
-    emit("delivery plan abandon", opts.json === true, {
-      status: "refused",
-      reason: "invalid-command-input",
-    });
+    emitInvalidCommandInput("delivery plan abandon", opts.json === true, parsed.error);
     return;
   }
   const context = await resolveDeliveryContext(interaction);
@@ -652,10 +645,7 @@ export async function handleDeliveryPlanAbandon(
 export function handleDeliveryPlanInventorySchema(opts: DeliveryPlanInventorySchemaOptions): void {
   const parsed = DeliveryPlanInventorySchemaInputSchema.safeParse(opts);
   if (!parsed.success) {
-    emit("delivery plan inventory schema", opts.json === true, {
-      status: "refused",
-      reason: "invalid-command-input",
-    });
+    emitInvalidCommandInput("delivery plan inventory schema", opts.json === true, parsed.error);
     return;
   }
   const result = lookupKernelSchema(createProductionSchemaRegistry(), DELIVERY_DESIGN_INVENTORY_INPUT_SCHEMA_ID);
@@ -868,6 +858,21 @@ function designInventoryFromSnapshot(
   };
 }
 
+function emitInvalidCommandInput(command: string, json: boolean, error: z.ZodError): void {
+  const inventoryInvalid = error.issues.some(issue => issue.path[0] === "designInventory");
+  emit(command, json, {
+    status: "refused",
+    reason: "invalid-command-input",
+    condition: inventoryInvalid
+      ? "--design-inventory requires a path to a design inventory JSON file."
+      : z.prettifyError(error),
+    remedy: { text: inventoryInvalid
+      ? "Run arc delivery plan inventory schema --json for the schema. Author the inventory JSON file from the design, "
+        + `then retry arc ${command} with --design-inventory <json-path>.`
+      : `Run arc ${command} --help for the accepted options, then correct the input and retry.` },
+  });
+}
+
 function emit(command: string, json: boolean, result: DeliveryCommandResult): void {
   if (json) {
     process.stdout.write(`${JSON.stringify({ schemaVersion: 1, command, ...result })}\n`);
@@ -879,6 +884,8 @@ function emit(command: string, json: boolean, result: DeliveryCommandResult): vo
     );
   } else {
     process.stderr.write(`${command} refused: ${result.reason}\n`);
+    if (result.condition !== undefined) process.stderr.write(`${result.condition}\n`);
+    if (result.remedy !== undefined) process.stderr.write(`Remedy: ${result.remedy.text}\n`);
   }
   if (result.status !== "ok") process.exitCode = 1;
 }

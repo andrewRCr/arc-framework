@@ -1,4 +1,5 @@
 /** Real checkout removal and detached-commit preservation through the release handler. */
+import { toForwardSlash } from "../../src/lib/fs.js";
 import { boundWorkUnitSubject } from "../helpers/store/bound-checkout.js";
 import { mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -74,7 +75,7 @@ it("refuses a dirty spawned checkout and removes it once clean", async () => {
   await rm(join(h.holder, "dirty"));
   expect(await invoke(h.context)).toMatchObject({ exitCode: undefined, result: { status: "released", spawned: true } });
   expect(await stat(h.holder).catch(() => null)).toBeNull();
-  expect((await h.exec("git", ["worktree", "list", "--porcelain"])).stdout).not.toContain(h.holder);
+  expect((await h.exec("git", ["worktree", "list", "--porcelain"])).stdout).not.toContain(toForwardSlash(h.holder));
 }, 30_000);
 
 it.each([false, true])("retains a checkout resumed during awaited projection work and releases after pausing again (spawned=%s)", async spawned => {
@@ -175,7 +176,7 @@ it("retains detached commits created during projection persistence and releases 
   expect(refusal.result.reason).toContain(head);
   expect(await readWorktreeMarker(h.holder)).toEqual(marker);
   expect((await stat(h.holder)).isDirectory()).toBe(true);
-  expect((await h.exec("git", ["worktree", "list", "--porcelain"])).stdout).toContain(h.holder);
+  expect((await h.exec("git", ["worktree", "list", "--porcelain"])).stdout).toContain(toForwardSlash(h.holder));
   await h.exec("git", ["switch", "-c", "preserved-during-persist"], { cwd: h.holder });
   expect((await invoke(h.context)).result).toMatchObject({ status: "released", spawned: true });
   expect(await stat(h.holder).catch(() => null)).toBeNull();

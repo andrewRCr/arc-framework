@@ -2,7 +2,7 @@
 import { expect, it } from "vitest";
 import { attestStorePublication as attestPublication } from "../helpers/store/publication-fixture.js";
 import { chmod, mkdir, readFile, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { delimiter, join } from "node:path";
 import { lifecycleReuseFixture } from "../fixtures/lifecycle-reuse.js";
 import { createClashDouble } from "../helpers/store/clash-double.js";
 import { repairCli } from "../helpers/repair-cli.js";
@@ -35,11 +35,15 @@ it.each([false, true])("reopens the live generation and withdraws its logical re
   await writeFile(join(f.cwd, ".arc", "active", `tasks-${f.name}.md`), tasks);
   const bin = join(f.cwd, ".git", "host-bin"), state = join(bin, "request.json");
   await mkdir(bin); await writeFile(state, JSON.stringify({ state: "OPEN", isDraft: false }));
-  await writeFile(join(bin, "gh"), `#!${process.execPath}\nconst fs = require('node:fs');\nconst state = ${JSON.stringify(state)};\nif (process.argv[3] === 'view') process.stdout.write(fs.readFileSync(state));\nelse if (process.argv[3] === 'close') fs.writeFileSync(state, JSON.stringify({state:'CLOSED'}));\nelse throw new Error('Unexpected host operation');\n`);
-  await chmod(join(bin, "gh"), 0o755);
+  const gh = `const fs = require('node:fs');\nconst state = ${JSON.stringify(state)};\nif (process.argv[3] === 'view') process.stdout.write(fs.readFileSync(state));\nelse if (process.argv[3] === 'close') fs.writeFileSync(state, JSON.stringify({state:'CLOSED'}));\nelse throw new Error('Unexpected host operation');\n`;
+  await writeFile(join(bin, "gh"), `#!${process.execPath}\n${gh}`); await chmod(join(bin, "gh"), 0o755);
+  // Windows runs no shebang script; the command shim it resolves from PATH runs the same script.
+  if (process.platform === "win32") {
+    await writeFile(join(bin, "gh.cjs"), gh); await writeFile(join(bin, "gh.cmd"), `@"${process.execPath}" "%~dp0gh.cjs" %*\r\n`);
+  }
   const oldPath = process.env.PATH;
   let result: Awaited<ReturnType<typeof repairCli>>;
-  try { process.env.PATH = `${bin}:${oldPath ?? ""}`; result = await repairCli(f, ["reopen", "example"], { store: f.store }); }
+  try { process.env.PATH = `${bin}${delimiter}${oldPath ?? ""}`; result = await repairCli(f, ["reopen", "example"], { store: f.store }); }
   finally { process.env.PATH = oldPath; }
   expect(lifecycleSuccess(await f.store.read({ reference: f.archived.reference }))).toEqual(f.archived);
   expect(lifecycleSuccess(await f.store.read({ reference: f.oldNotes.reference }))).toEqual(f.oldNotes);

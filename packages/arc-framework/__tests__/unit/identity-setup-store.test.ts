@@ -5,6 +5,9 @@ import { runUserAdd } from "../../src/commands/user/add.js";
 import { createLifecycleHarness, lifecycleSuccess } from "../helpers/store/lifecycle-harness.js";
 import { OwnerIdentitySchema, recordReferences } from "../../src/lib/store/identity.js";
 import type { UserIOContext } from "../../src/commands/user/types.js";
+import { join } from "node:path";
+/** A host-qualified checkout root: on Windows the layout accepts only a drive-qualified root. */
+const root = process.platform === "win32" ? "C:\\repo" : "/repo";
 const owner = OwnerIdentitySchema.parse({ type: "person", name: "other-person" });
 const inbox = recordReferences["personal/inbox"](owner), memory = recordReferences["personal/working-memory"](owner);
 function fixture() {
@@ -15,7 +18,7 @@ function fixture() {
     exec: async (_cmd, args) => { if (args[0] === "config" && args[1] === "--local") config.set(args[2]!, args[3]!); return { stdout: "" }; },
     readDir: async () => [], writeNote: async () => {}, readNote: async () => null,
   };
-  const options = { cwd: "/repo", arcDir: "/repo/.arc", io, internalTemplateDir: "/templates", identity: "other-person", identityResult: "other-person", store: h.store };
+  const options = { cwd: root, arcDir: join(root, ".arc"), io, internalTemplateDir: "/templates", identity: "other-person", identityResult: "other-person", store: h.store };
   return { ...h, files, config, options };
 }
 it.each(["add", "post-init"])("%s creates both selected identity records without workspace files", async verb => {
