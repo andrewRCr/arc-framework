@@ -58,7 +58,7 @@ describe("routing workflow contract", () => {
     expect(gate).toMatch(/\bre-?run\b[^.]*\bboth\b/iu);
   });
 
-  it("checks a work unit's inbound entries at each planning stage's start and again before the spec finalizes", async () => {
+  it("checks a work unit's inbound entries at each planning stage's start", async () => {
     const spec = await shipped("system/workflows/arc/create-spec.md");
     const [tasks, renderedTasks] = await Promise.all([
       readFile(resolve(root, "packages/arc-framework/arc/system/workflows/arc/generate-tasks.template.md"), "utf8"),
@@ -80,11 +80,17 @@ describe("routing workflow contract", () => {
       expect(entryCheck).toContain("door: owner's planning pass");
       expect(entryCheck, "every entry settles at each check").not.toMatch(/\bdefer/iu);
       expect(entryCheck).toMatch(/\bcontinue\s+only\s+once\b[^.]*`clear`[^.]*\bpending\s+count\s+is\s+zero\b/iu);
+      expect(entryCheck, "either source alone fires routing")
+        .toMatch(/\bpending\s+count\s+is\s+nonzero\s+or\s+the\s+personal\s+listing\s+is\s+`named`/iu);
     }
-    expect(section(spec, "## Finalize", "Run [planning-review's"), "spec creation checks again before its review")
-      .toContain("](#inbound-entry-check) again");
-    expect(section(tasks, "## Inbound entry check", "## Resolve depth & Class"), "a later arrival waits for activation")
-      .toMatch(/\brouted\s+in\s+later\s+waits\s+for\s+activation's\s+pass\b/iu);
+    expect(section(spec, "## Finalize", "## Next Step"), "spec creation checks only at its start").not.toContain("#inbound-entry-check");
+    expect(section(spec, "### Inbound entry check", "\n## "), "a rejection's reason has a home without a draft")
+      .toMatch(/\bno\s+draft\b[^.]*`notes-\{name\}\.md`/iu);
+    expect(tasks.indexOf("](#inbound-entry-check) first"), "entries settle before the dependency read")
+      .toBeLessThan(tasks.indexOf("check whether dependencies are resolved"));
+    expect(tasks.indexOf("](#inbound-entry-check) first")).toBeGreaterThan(-1);
+    expect(section(tasks, "## Inbound entry check", "## Resolve depth & Class"), "a later arrival waits for the next gate")
+      .toMatch(/\brouted\s+in\s+later\s+waits\s+for\s+activation's\s+pass,\s+or\s+for\s+verification's\s+when\s+the\s+work\s+unit\s+is\s+already\s+`Active`/iu);
     expect(section(tasks, "## Finalize the task list", "## Task List Format"), "task generation does not check again")
       .not.toContain("#inbound-entry-check");
     expect(section(tasks, "## Inbound entry check", "## Resolve depth & Class"), "dispositions outlive the draft")
@@ -92,10 +98,14 @@ describe("routing workflow contract", () => {
   });
 
   it("reads a work unit's inbound list by its UID when the slug is a reserved inbox name", async () => {
-    for (const path of ["system/workflows/arc/create-spec.md", "system/workflows/arc/draft-design.md",
-      "system/methods/assess-draft-readiness.md", "system/workflows/arc/work-unit-lifecycle/activate-work-unit.md",
-      "system/workflows/arc/work-unit-lifecycle/verify-work-unit.md"]) {
-      const reads = (await shipped(path)).split(/\n\n/u).filter(block => /`arc inbox (?:\{name\}|<slug>|<list>)/u.test(block));
+    const packaged = (path: string) => readFile(resolve(root, "packages/arc-framework/arc", path), "utf8");
+    for (const [path, read] of [["system/workflows/arc/create-spec.md", shipped], ["system/workflows/arc/draft-design.md", shipped],
+      // A project may override this configurable method, so only its packaged default is pinned.
+      ["system/methods/assess-draft-readiness.md", packaged],
+      ["system/workflows/arc/work-unit-lifecycle/activate-work-unit.md", shipped],
+      ["system/workflows/arc/work-unit-lifecycle/verify-work-unit.md", shipped],
+      ["system/workflows/arc/generate-tasks.template.md", packaged]] as const) {
+      const reads = (await read(path)).split(/\n\n/u).filter(block => /`arc inbox (?:\{name\}|<slug>|<list>)/u.test(block));
       expect(reads.length, path).toBeGreaterThan(0);
       for (const read of reads) {
         expect(read, path).toMatch(/\bUID\b[^.]*`personal`\s+or\s+`project`/u);
@@ -112,6 +122,8 @@ describe("routing workflow contract", () => {
       const workflow = await shipped(path);
       expect(workflow, path).toMatch(/\binbound\s+entry\b[^.]*\brejected\b[^.]*\bdelete\s+that\s+row\b[^.]*\barc\s+save\b/iu);
       expect(workflow, path).toMatch(/\bmoved\s+entry\s+has\s+already\s+left\s+the\s+list\b/iu);
+      expect(workflow, `${path}: a rewrite binds to the reviewed version`)
+        .toMatch(/\brewrite\s+it\s+in\s+place\s+at\s+its\s+listed\s+version\b/iu);
     }
   });
 

@@ -35,13 +35,14 @@ is built and reviewed against. Run it once the spec has been created and reviewe
 This stage reads the **scale** axis: the implementation surface and the codebase-grounding breadth a correct
 task plan needs.
 
-Before starting, read the spec thoroughly. If the spec has pre-activation metadata (`**State:**` and/or
-`**Related Work:**` fields), check whether dependencies are resolved. Those fields record state at authoring
-time, so resolve each named blocker against live work-unit state (`arc status <slug>`) rather than reading the
-recorded value — a shipped dependency still listed as blocking is the common case. Stop and confirm with the
-user only on a blocker that is genuinely still open — generating tasks against unresolved dependencies produces
-a plan that can't execute. Pre-activation metadata is removed at activation (see `activate-work-unit.md`
-Step 4), not here — leave the fields in place during task generation.
+Before starting, read the spec thoroughly, and settle its inbound entries through [§ Inbound entry
+check](#inbound-entry-check) first, since a `fold` there can amend it. Then, if the spec has pre-activation metadata
+(`**State:**` and/or `**Related Work:**` fields), check whether dependencies are resolved. Those fields record state at
+authoring time, so resolve each named blocker against live work-unit state (`arc status <slug>`) rather than reading the
+recorded value — a shipped dependency still listed as blocking is the common case. Stop and confirm with the user only
+on a blocker that is genuinely still open — generating tasks against unresolved dependencies produces a plan that can't
+execute. Pre-activation metadata is removed at activation (see `activate-work-unit.md` Step 4), not here — leave the
+fields in place during task generation.
 
 **Stage pointer** — no entry write: reaching generate-tasks always passes through `create-spec`, whose finalization
 already advanced `Current Workflow` here.
@@ -50,12 +51,13 @@ already advanced `Current Workflow` here.
 
 ## Inbound entry check
 
-Run this before the depth read, so an entry routed into the work unit after spec work began is settled before the plan
-builds on the spec; one routed in later waits for activation's pass. List the captures that still name this work unit
-with `arc inbox personal --target {name} --json`, held or not, and its inbound list with `arc inbox <list> --json`,
-where `<list>` is `{name}`, or the work unit's UID when `{name}` is `personal` or `project`; `--target` always takes
-`{name}`. A `refused` listing stops here until its remedy is applied. If the inbound list's pending count is nonzero or
-the personal listing is `named`, run [route-discovered-work][route-discovered-work] at this owner's-pass entry-check
+Run this first, before the dependency check above and the depth read, so an entry routed into the work unit after spec
+work began is settled before the plan builds on the spec; one routed in later waits for activation's pass, or for
+verification's when the work unit is already `Active`. List the captures that still name this work unit with
+`arc inbox personal --target {name} --json`, held or not, and its inbound list with `arc inbox <list> --json`, where
+`<list>` is `{name}`, or the work unit's UID when `{name}` is `personal` or `project`; `--target` always takes `{name}`.
+A `refused` listing stops here until its remedy is applied. If the inbound list's pending count is nonzero or the
+personal listing is `named`, run [route-discovered-work][route-discovered-work] at this owner's-pass entry-check
 fire-point:
 
 ```yaml
