@@ -81,14 +81,19 @@ it("inspects the selected generation's stored task list without a checkout file"
     nextAction: "continue-work-unit" });
 });
 
-it("names a missing stored task list's own remedy, and inspects once the task list is stored", async ({ onTestFinished }) => {
+it("names the missing stored task list and inspects after restoration", async ({ onTestFinished }) => {
   const h = createLifecycleHarness();
   const primary = await h.seedMeta("example", { taskList: "tasks-example.md" });
   const reference = recordReferences["work-item/task-list"](primary.reference.owner);
-  const missing = await h.store.read({ reference });
-  if (missing.status !== "refused") throw new Error("Expected the unstored task list to refuse.");
   const input = await inspectionInput(h.store, primary.reference.owner, onTestFinished);
-  await expect(inspectRepositoryDeliveryEntry(input)).rejects.toMatchObject({ offBranch: true, refusal: missing.refusal });
+  await expect(inspectRepositoryDeliveryEntry(input)).rejects.toMatchObject({
+    offBranch: true,
+    refusal: {
+      code: "not-found", class: "recoverable", reference,
+      condition: "The task-list record for work unit `example` is missing.",
+      remedy: { text: "Restore or recreate the task list for `example`, then retry." },
+    },
+  });
   await h.seed(reference, taskList);
   expect(await inspectRepositoryDeliveryEntry(input)).toMatchObject({ status: "not-applicable" });
 });

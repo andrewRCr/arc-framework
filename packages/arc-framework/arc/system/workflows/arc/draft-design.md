@@ -162,8 +162,9 @@ formalization-ready gate:
 
 At loop-exit, assess the draft's formalization-readiness with the [assess-draft-readiness][assess-draft-readiness]
 method. On **ready**, the draft crosses into create-spec; on **not-ready**, re-synthesize against the returned gaps and
-keep iterating. For a gap of entries in the work unit's inbound list (a nonzero pending count from `arc inbox <slug>`),
-run [route-discovered-work][route-discovered-work] at this owner's-pass fire-point:
+keep iterating. For a gap of entries in the work unit's inbound list (a nonzero pending count from `arc inbox <slug>`,
+with the work unit's UID in place of the slug when it is `personal` or `project`), run
+[route-discovered-work][route-discovered-work] at this owner's-pass fire-point:
 
 ```yaml
 route-discovered-work:
@@ -229,6 +230,13 @@ or this reread, then save:
 ```bash
 arc save
 ```
+
+If `arc save` refuses, apply its reported remedy and continue once the edits are saved. After a successful save, inspect
+`arc status --json`. Before the `Class` write, require a ready projection with no `files` or `copies` entries for the
+draft or any other record edited here and no unresolved ARC conflict blocks in those files. Report outstanding
+conditions, finish pending edits, and apply any reported remedies. Recover the intended edits from each aside copy
+before removing it. Resolve conflict blocks in place and remove their markers and any resolve-by-hand line. Then repeat
+the check, save, and status check.
 
 Persist the resolved `Class` with `arc set-class <Class> <slug>`. The `Class` decision is live from the entry read —
 it drove this stage's depth immediately — but its write lands here, at the capture.

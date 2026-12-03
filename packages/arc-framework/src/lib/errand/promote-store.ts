@@ -82,7 +82,7 @@ async function replace(input: StorePromotionOptions, source: OrdinaryErrandRecor
   const tip = CommitShaSchema.parse((await options.exec("git", ["--no-replace-objects", "rev-parse", "--verify", `refs/heads/${source.branch}^{commit}`],
     { cwd: options.cwd, objectAccess: "local-only" })).stdout.trim());
   const reference = RecordReferenceSchema.parse({ ...basis.reference, kind: "work-item/meta", owner: { ...basis.reference.owner, name: options.name } });
-  const content = promotionMeta(options, source);
+  const content = promotionMeta(options, source, branch);
   const placement = recordWritePlacement(basis);
   const links = mergeLifecycleLinks(basis.links, { branches: [{ repository: options.repository, ref: branch, linkedAs: "created", excluded: inherited.excluded }] });
   const settlement = await settleCreationSlugEdges(options.store, options.name, reference.owner);
@@ -103,8 +103,8 @@ function primaryConflict(record: StoreRecord): string | undefined {
   return record.conflicts.length === 0 ? undefined
     : `The promotion primary has unresolved conflicts: ${record.conflicts.map((reference) => JSON.stringify(reference)).join(", ")}. Resolve the named conflict records, then retry this promotion.`;
 }
-function promotionMeta(options: StorePromotionOptions, source: OrdinaryErrandRecord): string {
-  return renderMetaFile(options.name, { owner: options.owner, state: options.floor === "derivation" ? "Planning" : "Active",
+function promotionMeta(options: StorePromotionOptions, source: OrdinaryErrandRecord, branch: string): string {
+  return renderMetaFile(options.name, { owner: options.owner, branch, state: options.floor === "derivation" ? "Planning" : "Active",
     currentWorkflow: options.floor === "derivation" ? "draft-design" : "process-task-loop",
     nextAction: options.floor === "derivation" ? "Resolve the design before further implementation." : "Backfill a brief spec and task list, then continue implementation.",
     promotionReceipt: `errand-v1/${source.slug}/${source.claimId}`,

@@ -306,7 +306,8 @@ describe("arc attest on the store", () => {
     const result = await runArc(["attest", "example", "--json"], f.root);
 
     expect(result.exitCode, JSON.stringify(result)).toBe(1);
-    expect(JSON.parse(result.stdout)).toMatchObject({ status: "rejected" });
+    expect(JSON.parse(result.stdout)).toMatchObject({ status: "rejected",
+      reason: "The task-list record for work unit `example` is missing." });
     expect(await f.read()).toEqual(before);
     await expect(f.read(f.candidate)).rejects.toThrow(/not-found/u);
     await expect(f.read(f.boundary)).rejects.toThrow(/not-found/u);

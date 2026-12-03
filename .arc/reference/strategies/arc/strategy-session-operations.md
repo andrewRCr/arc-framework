@@ -20,11 +20,11 @@ and handoff-interior toggle pattern (flow); plus context monitoring and session 
 - [Method Loading](#method-loading) — on-demand procedural content
 - [Interlock Model](#interlock-model) — interlock stack, ceremony, configurability, approval signals
 - [Failure-Mode Recovery](#failure-mode-recovery) — taxonomy and recovery paths for interlock cascades
-- [Meta-File Timing](#meta-file-timing) — when status updates land in commit history
-- [User Workspace Directory](#user-workspace-directory) — path-class layout for `user/{identity}/`
-- [SESSION-NOTES](#session-notes) — personal session-context companion to the meta file
+- [Meta-File Timing](#meta-file-timing) — when workflows write the stored meta and task list
+- [User Workspace Directory](#user-workspace-directory) — projections of personal records
+- [SESSION-NOTES](#session-notes) — the work unit's session context, kept in its meta
 - [Working Memory](#working-memory) — cross-WU persistent context with eviction triggers
-- [Handoff-Interior Toggle Pattern](#handoff-interior-toggle-pattern) — config-key convention for handoff actions
+- [Handoff-Interior Toggle Pattern](#handoff-interior-toggle-pattern) — sync and branch-push release
 - [Context Monitoring](#context-monitoring) — shared responsibility model
 - [Auto-Compaction](#auto-compaction) — operational guidance
 - [Session State Portability](#session-state-portability) — cross-machine and team scenarios
@@ -38,7 +38,7 @@ ARC organizes agent context into three tiers based on when the content becomes r
 | Tier | Name           | When Loaded                       | Content Type                                              |
 | ---- | -------------- | --------------------------------- | --------------------------------------------------------- |
 | T1   | Constitutional | Session initialization            | Principles, identity, constraints, navigation             |
-| T2   | State          | Session initialization            | Work status, session notes, task overview                 |
+| T2   | State          | Session initialization            | Work status, session context, task overview               |
 | T3   | Procedural     | On-demand at declared fire-points | Method defaults/overrides, strategies, detailed workflows |
 
 **T1 — Constitutional.** Content that governs all agent behavior regardless of the session's
@@ -47,17 +47,19 @@ work. Always loaded at session start.
 - AGENT-BRIEF.ARC.md (ARC framework orientation)
 - AGENT-BRIEF.PROJECT.md (project identity and collaboration context)
 - DEV-RULES — ARC and Project (quality standards, methodology rules)
-- STRATEGY-INDEX — both framework and project (navigation to domain guidance)
-- QUICK-REFERENCE (environment context, command patterns)
-- arc-config.yml (project settings)
+- STRATEGY-INDEX (navigation to framework and project guidance)
+- QUICK-REFERENCE, Environment & Path Context (targeted section read)
+- AGENT-BRIEF.CONTRIBUTOR.md when the resolved role is contributor
 
-**T2 — State.** Content that orients the agent — where work stands, what happened last session,
-what comes next. Always loaded at session start.
+The session probe reads project settings from `arc-config.yml` for agenda compilation.
 
-- meta-{name}.md (per-WU tracked project pointer in active/; holds State, Branch,
-  Task List, Next Task, Last Completed, Blockers, Next Action)
-- SESSION-NOTES.md (personal session context from prior handoff)
-- Task list overview and current task section during resolved open-task `execution` (strategic partial read)
+**T2 — State.** Content that orients the agent about where work stands and what comes next. Session-init selects the
+load set for the entering checkout and its resolved work.
+
+- The work unit's projected meta, including lifecycle fields, artifact pointers, Next Action, and Session Context.
+- The task-list overview and current task section when the agenda selects task work with a resolved cursor
+  (strategic partial read).
+- The identity's working memory and the applicable cohort document when included in the load set.
 
 **T3 — Procedural.** Step-by-step guidance for specific activities that may or may not happen in
 a given session. Loaded on-demand when the agent enters the relevant workflow phase.
@@ -79,24 +81,24 @@ Content meeting these criteria promotes from T3 to the session-init load set:
 | integrate-work-unit | Resolved `sessionType: integration`               | Public integration is active            |
 
 Planning and prepublication may retain a task-list pointer without loading execution context. The resolved session
-type plus canonical task cursor selects one lifecycle workflow. Task detail loads only for open-task execution;
-execution closeout loads `verify-work-unit` without a strategic task-list slice.
+type and canonical task cursor select the lifecycle workflow. Task detail loads for a resolved open-task cursor
+when the agenda selects the task loop. Execution closeout loads `verify-work-unit` without a strategic task-list
+slice.
 
 ### Probe pattern
 
-The CLI acquires ARC state through a **composite probe** shared by inspection and compiled session entry:
-`arc status --session-init --json` exposes the envelope, while `arc agenda session-init --json` compiles its results
-into executable steps.
+The CLI acquires ARC state through a composite probe shared by inspection and compiled session entry.
+`arc status --session-init --json` exposes the envelope. `arc agenda session-init --json` compiles it into steps.
+The [session-init workflow][session-init] follows those steps, including any offered or automatic branch or base
+actions, and uses the emitted load set and workflow selection.
 
-- **Non-destructive** — read-only, no mutations, no user prompts
-- **Harness-first** — agent-consumed via `--json`, not CLI-interactive
-- **Composite-first** — `arc status --session-init --json` returns identity, user-sync, config,
-  and active-meta-file resolution in a single envelope. Fans out to slot probes via `Promise.all`; each slot
-  wraps into a typed `Probe<T>` union so one slot's failure doesn't invalidate the others
+The envelope carries identity, configuration, checkout and work-unit resolution, and store pull results when
+applicable. Independent slots run concurrently where their inputs permit. A typed `Probe<T>` reports each probe's
+value or failure. A dependent slot may also report that its prerequisite is unavailable.
 
-Standalone probe commands (`arc user status`, `arc config status`, `arc active status`) share the same
-implementations and remain available for debugging and CI. The agenda compiler reads the shared composition;
-the executing session follows the agenda rather than interpreting probe slots.
+Use `arc status --project` for project status and readiness, `arc active in-flight --json` for in-flight discovery,
+and `arc config status --json` for settings. `arc view meta` displays the selected work unit's meta. Commands that
+run projection work can accept pending edits and refresh projected files at startup, including inspection verbs.
 
 #### Remote access boundary
 
@@ -124,64 +126,57 @@ The public evidence arms have exact operational meanings:
   Status-side reads disable lazy object fetching; a missing descendant becomes that slot's local probe error and
   causes no pack, object, ref, or maintenance write.
 
-Acquisition belongs to an explicit operation. `arc active in-flight --json` may fetch missing advertised candidate
-objects into Git's operational fetch state before recomputing the set; `arc base sync --json`, materialization,
-pull, and sync verbs similarly own the writes their names imply. A denied explicit operation exits non-zero or
-returns typed incomplete evidence; after a successful retry, a fresh passive probe may report exact evidence for
-the objects now present.
+In-flight discovery derives work-unit and Errand candidates from stored records and checkout evidence.
+`arc active in-flight --json` exposes that view. When an operation requires code objects, its explicit acquisition
+path owns the fetch. `arc base sync --json`, `arc materialize`, and `arc sync` perform the code operations their
+results describe. After an acquisition succeeds, a fresh passive probe can use the locally available evidence.
 
-The passive code-head guarantee is deliberately narrower than every remote channel in the composite. User-notes
-transport under `refs/notes/arc/user/*` and transient Errand-record transport retain their own documented reads and
-operational temporary-ref behavior. Their calls are recorded separately and never establish code-branch evidence.
-Likewise, a harness permission prompt is one possible symptom of the Git metadata boundary, not part of ARC's
-contract: any filesystem policy that denies common-directory or object-database writes should allow the passive
-probe and gate only explicit acquisition.
+The passive guarantee applies to code-head inspection. When `session.remote_sync` is enabled, the session-init
+`user` slot can pull from configured store sources during composition. The pull can update state refs and refresh
+projections before orientation. Errand discovery reads active work-item records from the store. Code-head relations
+still require the code evidence above. The handoff probe inspects the branch passively, and the handoff workflow
+invokes `arc sync` according to its sync interlock.
 
 The same machinery underlies the session-handoff probe (`arc status --session-handoff --json`); see
 § Handoff-Interior Toggle Pattern for the handoff envelope's role in workflow consumption.
 
 #### Handoff envelope fields
 
-The `arc status --session-handoff --json` envelope carries identity and typed probe slots. Each slot wraps in the
-same `Probe<T>` discriminated union as session-init; per-slot failures surface in the error branch rather than
-rejecting the composite. Shared session-entry slot shapes are served by `arc schema get session-init-envelope`.
+The `arc status --session-handoff --json` envelope provides the handoff subject, checkout evidence, and paths used
+by the [session-handoff workflow][session-handoff]. Typed slots report their errors individually. Shared
+session-entry slot shapes are available through `arc schema get session-init-envelope`.
 
-| Field            | Contents                                                                                                                                                                 |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `identity`       | `{identity, role}` — either may be `null`                                                                                                                                |
-| `dirty`          | Working-tree porcelain check (`value.state`: clean / dirty; `value.fileCount` carries the entry count, 0 when clean)                                                     |
-| `worktree`       | Worktree sync state vs. `origin/<current-branch>` — same shape as session-init's `worktree` slot                                                                         |
-| `user`           | Notes-sync state — same shape as session-init's `user` slot; identity-missing short-circuit applies when neither `arc.identity` nor Git `user.name` resolves an identity |
-| `syncInterlock`  | `{value, source}` — resolved `arc.syncInterlock`. Gates whether handoff invokes `arc sync` (`on-handoff`) or surfaces unpushed state without firing (`manual`)           |
-| `active`         | Active meta file resolution — same shape as session-init's `active` slot                                                                                                 |
-| `head`           | Current `HEAD` short-hash (`value.hash`) — anchors the `Commit at Handoff` field written by the handoff workflow                                                         |
-| `pushability`    | Pushability pre-check matrix for the worktree push leg (`target: "worktree"`). Cross-reference with `worktree` for the full divergence picture                           |
-| `releaseRouting` | Resolved release-wrapper routing per class-tag (`taskCommit` / `workflowCommit` / `workflowPush` to `wrapper` or `raw`), plus `rationale` snapshot                       |
+| Field                           | Contents                                                                       |
+| ------------------------------- | ------------------------------------------------------------------------------ |
+| `identity`                      | Resolved identity and role. Handoff requires an identity.                      |
+| `derivedLocusState`             | The entering checkout's derived context, which selects the handoff subject.    |
+| `locusGuidance`                 | Checkout guidance and sibling diagnostics from the derived context.            |
+| `handoffLocus`                  | Dispatch plan for the selected subject.                                        |
+| `branch`, `dirty`, `worktree`   | Branch name, dirty state, and branch sync state with worktree identity.        |
+| `user`                          | With a resolved identity, the store-backed handoff probe returns `null`.       |
+| `syncInterlock`                 | Resolved mode and source. The mode controls automatic sync at handoff.         |
+| `active`                        | Active work-unit resolution from the derived checkout context.                 |
+| `head`                          | HEAD short hash. `arc handoff write` resolves the full commit ID for the meta. |
+| `pushability`, `releaseRouting` | Branch push pre-checks and resolved wrapper routes with their rationale.       |
+| `restateCandidates`             | Commits, closed tasks, and note changes for the handoff's restatement filter.  |
+| `pathSet`                       | Resolved paths, including the working-memory file and its checkout.            |
+| `recommendedSummaryLine`        | Branch reconciliation or unpushed-work guidance when applicable.               |
 
-Push-interlock and notes-push policy are not surfaced as handoff envelope slots — `arc sync` owns
-their resolution internally. The handoff workflow gates on `syncInterlock` (whether to invoke
-`arc sync` at all); the orchestrator routes the downstream legs.
-
-Consumer plans reference this table from their plan docs when defining handoff-time workflow behavior.
+The workflow uses `syncInterlock` to decide whether to invoke `arc sync`. The sync command owns the store
+exchange, branch policy, and each leg's result.
 
 #### Extension contract
 
-Consumer plans extending the probe envelope add a field by registering a slot. The contract:
+Register each new probe with the applicable modes and carry any session-entry behavior through the agenda compiler.
 
-- **Each slot is a typed `Probe<T>` union.** `ok: true` carries `value: T`; `ok: false` carries an error
-  payload. One slot's failure surfaces in that slot only; sibling slots resolve independently.
-- **Slot resolvers are non-destructive.** Read-only, no mutations, no user prompts. Side effects such as pulling
-  notes belong in explicit agenda actions or the consuming workflow after state acquisition, not in the resolver.
-- **Slots fan out via `Promise.all`.** The composite waits for all slots before returning the envelope;
-  individual slot failures don't block the others.
-- **Mode-aware field selection.** A slot may participate in `--session-init`, `--session-handoff`, both,
-  or neither. The mode flag (passed to the composite) selects which slots fire; resolvers themselves
-  remain mode-agnostic.
-
-The same field-resolver machinery serves both modes. The agenda compiler is another reader of session-init
-composition, not another slot resolver. An extension registers its slot and modes, then adds the compiler handling
-that carries any new session-entry behavior into steps. The spine continues executing the same step vocabulary;
-other workflows consume their envelopes directly.
+- A typed `Probe<T>` carries `value` on success or an error payload on failure. Keep failures local to the slot
+  and its dependents.
+- Keep code-head inspection passive. The session-init store pull has its own policy and reports through the
+  `user` slot. Actions such as a branch pull or base sync belong in the agenda or the consuming workflow.
+- Start independent slots concurrently and share invocation-scoped inputs. Dependent slots wait for the data
+  they use.
+- Keep the workflow spine on the declared step vocabulary. The compiler consumes the session-init composition,
+  and workflows such as handoff consume their own envelopes directly.
 
 ---
 
@@ -358,7 +353,7 @@ agent-side compliance rule ([DEV-RULES.ARC][dev-rules-arc] § Method loading) an
 | assess-parallel-fit           | in-flight-scope-check / activate / run-errand / discover-next-work | Conditional — candidate overlap and multi-candidate selection |
 | assess-start-readiness        | session-init                                                       | Conditional — resolved Start readiness and launch             |
 | read-load-set                 | session-init / session-recover                                     | Context-read steps and verified recovery load sets            |
-| session-state                 | session-handoff                                                    | Session end only                                              |
+| session-state                 | session-init / session-handoff                                     | Interpret session state at entry and handoff                  |
 
 ### Review enforcement boundary
 
@@ -419,12 +414,10 @@ include handoff-driven sync (via `arc.syncInterlock: on-handoff`) and explicit m
 `arc sync` calls. `on-workflow` adds release on workflow-driven push events. Per-commit push
 release is not offered.
 
-**Sync-interlock.** Under `arc.syncInterlock: on-handoff` (the default), handoff invokes
-`arc sync` as part of the handoff ceremony. `manual` surfaces unpushed state in the handoff
-summary without firing sync. `on-workflow` adds release on workflow-driven sync triggers
-(forward-compatible with upcoming worktree work units; today behaviorally equivalent to
-`on-handoff`). The sync orchestrator routes worktree-push and notes-push per their own
-interlock settings — see § Handoff-Interior Toggle Pattern for the cascade.
+**Sync-interlock.** Under `arc.syncInterlock: on-handoff` (the default) or `on-workflow`, handoff invokes
+`arc sync`. Under `manual`, the handoff summary reports that sync was skipped and gives the next command.
+Sync exchanges stored state first, then handles the branch independently under the push interlock.
+See § Handoff-Interior Toggle Pattern.
 
 **Release-wrapper layer.** When invoked, `arc release commit` and `arc release push` provide a
 CLI-boundary mechanical authorization layer over the interlock model — the wrapper validates that
@@ -440,12 +433,8 @@ adds mechanical CLI-boundary enforcement of the same authorization rule. See
 between interlock state (WHEN), wrapper routing (whether to engage the wrapper at a fire-site),
 and wrapper-internal authorization (HOW the wrapper validates when engaged).
 
-Static wrapper engagement is configuration-state and stays out of session-init orientation by
-design — orientation surfaces actionable session-shifts, not steady configuration. Routing-shift
-detection — flagging when the resolved wrapper routing has changed between sessions because
-interlock keys were edited in git-config since last handoff — is the orientation-worthy
-state-shift signal; the snapshot-at-handoff plus diff-at-init mechanism is specified in
-`draft-handoff-optimization.md` and surfaces in orientation when that work integrates.
+Resolved wrapper routes are configuration state. Session-init orientation surfaces actionable changes for the
+entering checkout and leaves steady configuration in the probe.
 
 **Integration-interlock.** Merge to integration / main requires explicit human approval. Agents must not
 infer merge approval from task approval, review completion, passing checks, or general "proceed" language.
@@ -456,11 +445,9 @@ enforcement engages the interlock until the failure is resolved; feedback failur
 
 ### Orthogonal Ceremony
 
-Session handoff sits orthogonal to the interlock stack — always human-invoked, regardless of
-interlock settings. Inside handoff, individual actions (meta-file rotation, worktree push,
-notes push, quality-gate finalization) follow the configurable handoff-interior toggle pattern (see
-§ Handoff-Interior Toggle Pattern). Handoff is not a rung in the interlock stack; it consolidates
-next-session-serving bookkeeping into a single explicit ritual.
+The user invokes handoff independently of the interlock stack. The workflow checks and saves the state it authored,
+captures context in the held work unit's meta, and invokes sync when the sync interlock releases it. See
+[Session Handoff][session-handoff] for the ceremony and § Handoff-Interior Toggle Pattern for its configuration.
 
 ### Configurability Architecture
 
@@ -471,9 +458,8 @@ The configurable interlocks use independent config axes.
 - `arc.commitInterlock: manual` (default) — commit-interlock engaged by default; user explicitly
   invokes commit.
 - `arc.commitInterlock: on-task-approval` — commit-interlock releases on task approval.
-- `arc.commitInterlock: on-workflow` — extends `on-task-approval` with release on
-  workflow-driven commit events (handoff, integration prep, planning ceremonies). See § Release
-  Wrappers and Workflow-Driven Triggers above.
+- `arc.commitInterlock: on-workflow` — extends `on-task-approval` to commit sites declared by workflows. The
+  handoff write and Planning state changes use the store. See § Linear Interlock Stack for wrapper routing.
 - `arc.pushInterlock: manual` (default) — push-interlock engaged by default; user explicitly
   invokes push.
 - `arc.pushInterlock: on-sync` — push-interlock releases when an `arc sync` event fires
@@ -481,9 +467,8 @@ The configurable interlocks use independent config axes.
 - `arc.pushInterlock: on-workflow` — adds release on workflow-driven push events.
 - `arc.syncInterlock: on-handoff` (default) — handoff invokes `arc sync` as part of the
   handoff ceremony.
-- `arc.syncInterlock: manual` — handoff surfaces unpushed state without invoking sync;
-  sync requires explicit invocation.
-- `arc.syncInterlock: on-workflow` — adds release on workflow-driven sync triggers.
+- `arc.syncInterlock: manual` — handoff reports that sync was skipped. Invoke `arc sync` explicitly.
+- `arc.syncInterlock: on-workflow` — permits workflow-driven sync, including automatic sync at handoff.
 
 ### Approval-Signal Architecture
 
@@ -529,15 +514,10 @@ to manual-with-prompt.
 
 ### Contributor Commit Release Boundary
 
-Contributor-role commit-on-task-approval stages project code and task-list documentation only.
-Project-level meta files stay maintainer-owned because they represent shared work-unit state
-and lifecycle ceremony, not contributor-local progress. Contributor meta files live under
-`user/{identity}/active/`, are gitignored, and remain local session state.
-
-The contributor handoff cadence is mode-independent: contributor meta files update at handoff
-regardless of `arc.commitInterlock` value (`manual`, `on-task-approval`, or `on-workflow`). This
-keeps commit release focused on reviewed code changes while preserving the session-state
-contract that handoff is the single update point for contributor-local active status.
+Contributor-role commit-on-task-approval stages the approved code or documentation change. Project work-unit
+records stay under maintainer control, and personal captures and scratch documents are saved in the store.
+A contributor without a held work unit uses the between-work-units handoff path. The applicable handoff path
+follows the checkout's marker and the work unit's stored record. See the [Contributor Brief][contributor-brief].
 
 ### Deferred-Review × Commit-Interlock Release
 
@@ -569,13 +549,12 @@ finding arrives. Merge stays behind the integration-interlock.
 
 ### Push-Timing Reasoning
 
-Push-on-sync fires when an `arc sync` event releases the push interlock; per-commit push release
-is not offered. The constraint surfaces in operational behavior: worktree-push and notes-push pair
-at the same release event, with fixed ordering (worktree first, then notes — notes attach to
-commits that must already exist on origin; reverse ordering produces dangling notes references).
+Before either sync leg, `arc sync` inspects the branch for worktree evidence. After that preflight succeeds, it
+pulls and attempts publication of store state, then runs the branch leg. A blocked or failed state publication
+can still be followed by a branch push. Report the store pull, store push, and branch outcomes from the sync result.
 
-For deeper rationale on stakes asymmetry and concurrent-session race surface, see
-[push-timing background][TODO-docs-site].
+The branch push releases on a sync event under `arc.pushInterlock: on-sync` or `on-workflow`. Per-commit push
+release is unavailable. Store publication follows the configured remote roles and the store's write checks.
 
 ### Cascade Reversibility & Rollback
 
@@ -596,13 +575,13 @@ is a candidate future WU if dogfooding shows demand.
 Configurable interlock release creates cascades that can fail after the user has already approved
 the boundary. Classify failures by the state they leave behind before choosing a recovery path:
 
-| Mode | Category  | Trigger                                                        | Recovery path                                                              |
-| ---- | --------- | -------------------------------------------------------------- | -------------------------------------------------------------------------- |
-| 1    | Bad state | Pre-commit hook fails during commit-on-task-approval           | Fix obvious issues; otherwise fall back to manual-with-prompt              |
-| 2    | Bad state | Push or merge quality gate fails after an auto-released commit | Apply cascade-undo rule before destructive rollback                        |
-| 3    | Transit   | Network failure during push-on-sync                            | Preserve local state, surface in summary, retry when reachable             |
-| 4    | Transit   | Partial multi-commit or multi-push cascade                     | Preserve landed work, surface exact partial state, retry remaining transit |
-| 5    | Process   | Agent/session crash mid-cascade                                | Run crash-recovery scan; prompt continue or rollback                       |
+| Mode | Category  | Trigger                                                        | Recovery path                                                             |
+| ---- | --------- | -------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| 1    | Bad state | Pre-commit hook fails during commit-on-task-approval           | Fix obvious issues; otherwise fall back to manual-with-prompt             |
+| 2    | Bad state | Push or merge quality gate fails after an auto-released commit | Apply cascade-undo rule before destructive rollback                       |
+| 3    | Transit   | Network failure during sync                                    | Preserve local state, report affected legs, retry when reachable          |
+| 4    | Transit   | Some commit or sync operations complete                        | Inspect Git and store outcomes, preserve landed work, resume what remains |
+| 5    | Process   | Agent/session crash mid-cascade                                | Run crash-recovery scan; prompt continue or rollback                      |
 
 **Bad-state failures** mean ARC produced or nearly produced local history that may be wrong.
 The correct response is repair when obvious, or explicit user choice before rollback/destructive
@@ -632,184 +611,104 @@ auto-released commit is the proposed remedy, present a cascade-undo plan first: 
 reset or revert, whether anything was pushed, and the exact recovery command shape. Await explicit
 confirmation before destructive rollback.
 
-**Mode 3 — network failure during push-on-sync.** Detection: worktree push or notes push exits
-non-zero for remote/network reasons while `arc sync` is running (handoff-driven or explicit).
-Keep local commits and session files intact. Surface the failure in the sync summary, including
-whether the worktree push, notes push, or both failed. Retry the failed transport when
-connectivity or remote permissions recover; if the remote rejected a non-fast-forward update,
-switch to the handoff workflow's reconcile path.
+**Mode 3 — network failure during sync.** Preserve local commits, saved records, and pending edits. Inspect
+`arc sync --json` for the failing operation and its remedy. A failed initial branch fetch can stop both legs
+before they run. When the legs ran, report `state.pull`, `state.push`, and `worktree` independently. Retry sync after
+resolving the reported condition. Reconcile a diverged branch, follow the store's conflict remedy, or settle a pending
+publisher designation with `arc store remote`, according to the failure.
 
-**Mode 4 — partial multi-commit or multi-push cascade.** Detection: a cascade has multiple
-transport or commit operations and only some complete. Preserve the completed operations; do not
-rewrite them automatically. Inspect `git status --short`, `git log --oneline <baseline>..HEAD`,
-and remote/ahead-behind state as needed to identify what landed. Report the exact partial state
-and retry only the remaining transit operation unless the user chooses rollback under the
-cascade-undo rule.
+**Mode 4 — partial commit or sync cascade.** Use Git status, history, and remote evidence for the code operations.
+Use the sync result for publication and `arc status` for local store and projection state. Preserve completed
+operations, report what remains, and resume the unfinished operation under the approved scope. Follow the cascade-undo
+rule if the user chooses rollback.
 
-**Mode 5 — agent crash mid-cascade.** Detection on resume: freshness gap, dirty tree, staged
-changes, or active `**Next Action:**` still pointing into a workflow boundary that may have been
-interrupted. Run the crash-recovery scan:
-
-```bash
-git status --porcelain
-git diff --cached --stat
-git log --oneline -n 10
-```
-
-Read the active meta file's `**Next Action:**` workflow-step pointer and compare it to the git
-state. If the pointer, staged diff, and commit history agree on the next operation, continue from
-that operation. If they disagree or the user may prefer rollback, surface the mismatch and prompt:
-continue the interrupted cascade, roll back with an explicit cascade-undo plan, or stop for manual
-inspection.
+**Mode 5 — agent crash mid-cascade.** Compare the meta's Next Action and the session-init freshness report with the
+store-backed task cursor, projection diagnostics, staged changes, and code history. Git establishes which commits
+landed. The task record establishes which tasks closed. A landed commit with an open task calls for recovery of
+the approved task close. Follow **Crash Recovery** in [Process Task Loop][process-task-loop] to reconcile pending
+edits, task captures, and commit evidence. Surface any mismatch and confirm the recovery direction when needed.
 
 ---
 
 ## Meta-File Creation Contract
 
-Each work unit gets exactly one meta file (`active/meta-{name}.md`) tracked from creation
-through archival. Two convergent creation paths produce the same artifact shape; both apply idempotent
-guards so re-entry is safe.
+Each work unit has one authoritative meta record keyed to its work-item identity. The checkout projects it as
+`meta-<slug>.md` according to the unit's placement and the checkout's view. Use `arc view meta --path` to find its
+projected path.
 
-**Convergent paths:**
+- `arc stub` creates the meta for a backlog item. `arc start` either places the existing record in active Planning
+  or creates one for a fresh unit. A spawned Planning checkout starts detached at the base tip. In-place Planning
+  keeps the current HEAD. See [Init Work Unit][activate-plan].
+- `arc activate` transitions the same record from Planning to Active and links the work branch. See
+  [Activate Work Unit][activate-wu].
 
-- **Planning activation** ([`init-work-unit.md`][activate-plan]) creates the file when a planning
-  branch starts, with `**State:** Planning` and the draft-doc filename in `**Design:**`.
-  Idempotent: existing file → skip.
-- **WU activation without planning ceremony** ([`activate-work-unit.md`][activate-wu] Step 3 creation
-  path) creates the file at WU activation when no planning branch preceded (e.g., partial-protection
-  direct activation), with `**State:** Active`. Idempotent: existing file → take the transition
-  path (Planning → Active, populate execution fields).
+The meta uses one managed field model across phases. The projection renders its core fields in a table and other
+fields as bullets. Many unset fields render as `[none]`. Fields such as Candidate, Promotion Receipt, and the
+handoff anchors are omitted when absent.
 
-**Single shape, every phase.** A work unit's meta carries one canonical field shape regardless of lifecycle
-phase — there is no planning-variant. The `**State:**` field carries the phase. The shape is rendered by the
-CLI scaffold from a single field definition, so the rendered and parsed views cannot drift apart.
+Task List and Design carry artifact filenames. Design can name a pair. ARC resolves companions through the
+work unit's stored records and their projection paths. Use `arc view tasks` or `arc view design` to select them.
 
-**Always-present fields with `[none]` markers.** Every managed field is always present; empty optional fields
-use the `[none]` literal. Consumers (the probe, session-init, handoff workflow) get a uniform parse surface — no
-field-omission ambiguity, no per-state shape branching.
+Session-init derives the phase and workflow from typed lifecycle and delivery facts, the task cursor, and, for
+Planning, Current Workflow. The stored Session Type can override discretionary planning or execution intent.
+Typed prepublication and integration phases keep their authority.
 
-**Filename-pointer convention.** Artifact-pointer fields (`**Task List:**`, `**Design:**`) carry bare
-filenames. Path resolution derives from `dirname(meta-file)` — co-location of status, task list, and
-PRD is invariant across the WU lifecycle. The probe's `deriveCompanions` consumes this directly.
-
-**State enum.** `Planning` (planning session) and `In Progress` (executing tasks) are the documented
-values; sibling work units may introduce others (e.g., `Paused`). The probe's session-type inference
-treats `Planning` as case-exact (drives `sessionType: "planning"`); other values fall through to Task
-List / Next Action signals — preserving behavior for parenthetical-suffix variants like `Paused
-(2026-04-12)`.
-
-**Status-field migration.** When lifecycle fields become stricter, update existing active meta files directly
-as part of the work unit that introduces the rule. Keep structural validation strict for new commits instead of
-allowing legacy absence, and avoid one-off migration helpers until repeated project demand justifies the
-maintenance surface.
-
-**Disposition at integration.** [`integrate-work-unit.md`][integrate-plan] routes by
-advanced / shelved: advanced leaves the file in place for `activate-work-unit` to transition;
-shelved removes the file (no WU follows; no pointer needed).
+Lifecycle verbs write managed state. For permitted Markdown edits, `arc save` checks the record version, edit
+rights, and record rules. `arc archive` saves the completed placement and the unit's records, including its meta.
+Under the default `archive.cadence: with-integration`, integration runs it before the merge; under `manual`, it runs
+after landing. See [Integrate Work Unit][integrate-plan].
 
 ---
 
 ## Meta-File Timing
 
-Meta-file updates fire only where a workflow ceremony explicitly instructs the write — at
-session-handoff and at the lifecycle and planning-stage ceremonies that emit a meta update.
-Task-completion code commits never touch the meta file. See [DEV-RULES.ARC][dev-rules-arc]
-§ Commit Discipline for the rule statement.
+Edit the meta's Markdown at the handoff, lifecycle, or planning-stage ceremony that owns the edit. Its verb or
+`arc save` persists the write. At handoff, `arc handoff write` updates Session Context and Next Action, records the
+Session Type when supplied, and anchors the snapshot to the store version and Git HEAD it observed. Omitting
+Session Type clears the override. `arc sync` publishes saved state. See [DEV-RULES.ARC][dev-rules-arc] § Commit
+Discipline.
 
-**Why bound to ceremony commits.** Meta-file fields (Next Task, Last Completed, Next Action) are
-state pointers consumed at session-init. Per-task updates produce intermediate snapshots that no
-consumer reads; aligning state-change with the consumer boundary eliminates per-commit metadata churn
-and removes the per-commit shape-vs-rotation judgment call.
+Task closure has its own store write. A code increment links the relevant commits through `arc task close`, either
+following a raw commit or through `arc release commit --close` on an applicable wrapper route. Approved state-only
+completions use `arc task close <ids> --state-only`. Save pending task-list edits and follow the
+[Prepare Commits][prepare-commits] boundary for staging.
 
-**Tradeoff: dedicated handoff status commit.** Handoff produces a `chore(arc): handoff …` commit
-that's not bundled with code — a clear session-boundary marker, naturally atomic, conventional-commit-
-friendly, and visible in PR history as the explicit handoff point. Workflow-ceremony commits
-(activate, integrate, etc.) bundle their status updates into the ceremony commit itself.
-
-**Contrast: task-list checkboxes ride with content commits.** Task-list `[x]` flips bundle with the
-code commit that completes the task — the opposite rule from the meta file (see
-[DEV-RULES.ARC][dev-rules-arc] § Atomicity, [prepare-commits.md][prepare-commits] § Granularity).
-The distinction is volatility versus derived state. Meta-file fields are pointers whose value at
-time T is stale by T+10min — deferring updates to ceremony boundaries discards no information
-because the next consumer (session-init) reads only the latest pointer. Task-list `[x]` flips are
-_terminal derived state_: a completion event that won't reverse, and one a future reader needs at
-the boundary that produced it. Bundling them with the change that produced them keeps cross-session
-recovery cheap (interrupted sessions leave the git record matching reality) and preserves the
-"what task did this commit complete" linkage in `git log` view.
-
-For deeper context on commit-history readability, commit-on-task-approval benefits, and what alternatives
-to task-list bundling would cost, see [meta-file timing background][TODO-docs-site] and
-[task-list timing background][TODO-docs-site].
+The close verb maintains capture links in the stored meta, tying completion to code history. Session-init uses the
+current task cursor for execution and the handoff snapshot for context needed at resume.
 
 ---
 
 ## User Workspace Directory
 
-`user/{identity}/` carries per-developer session-state content. Its layout encodes semantic class
-through path structure: WU-scoped content lives in a per-WU subdir; developer-scoped (cross-WU)
-content lives flat at the resolver-backed identity-global root. Under in-repo/worktree operation,
-that identity-global root is the primary worktree's `user/{identity}/`; linked worktrees do not get
-independent flat-file copies.
+The store projects an identity's personal records under `.arc/user/<identity>/` in eligible checkouts.
+`USER-INBOX.md` and `WORKING-MEMORY.md` are identity-scoped records. Freeform personal documents can live under
+`scratch/` and be saved with `arc save`. Use the paths resolved for the checkout, such as the handoff probe's
+working-memory path, because eligible worktrees can project the same record.
 
-**Layout:**
-
-```text
-user/{identity}/
-├── <wu-name>/                 # Per-WU subdir — WU-scoped
-│   ├── SESSION-NOTES.md       # Per-WU session context
-│   └── meta-<wu-name>.md      # Contributor-role meta file (when applicable)
-├── USER-INBOX.md              # Cross-WU personal capture
-├── WORKING-MEMORY.md          # Cross-WU persistent context
-└── .internal/                 # Per-machine state (excluded from notes serialization)
-```
-
-**Path-class invariant.** Path determines sync class. Per-WU subdir contents are bounded to the
-WU's lifecycle and travel with that WU's branch; cross-WU root files carry developer-scoped
-context that persists across work units. The `.internal/` dotdir is per-machine and never
-serialized — see § Session State Portability.
-
-Each worktree's checkout-local `user/{identity}/` filesystem holds exactly one WU subdir (its own
-WU's), making worktree-correctness inspectable at a glance: `ls user/{identity}/` shows which WU this
-worktree serves. Multi-worktree concurrent use produces non-colliding subdirs because worktrees are
-physically separate; flat identity-global files (`USER-INBOX.md`, `WORKING-MEMORY.md`, `STATUS.USER.md`)
-are resolved to the canonical root instead.
+Personal records follow the identity across work units through the store. The work-unit meta follows the work
+item's placement. Use `arc locus` for the checkout's claim and `arc status` for projection health. See
+[State Storage][state-storage] for edit rights, projection, and publication.
 
 ---
 
 ## SESSION-NOTES
 
-SESSION-NOTES.md is personal session context, gitignored, paired with the active WU's project
-pointer — the maintainer-role `meta-{name}.md` in `active/` or the contributor-role
-`meta-{name}.md` in the per-WU workspace subdir. The project pointer carries the factual state
-(branch, task, blockers, next action); SESSION-NOTES carries the working context the next session
-needs to pick up where the last left off — approach, decisions, things tried, risks. Together
-they cover the WHAT (tracked) and the HOW-it's-going (personal) of in-flight work.
+The work unit's meta carries a `## Session Context` section for working context the next session needs, including
+decisions, unresolved blockers, and the results of approaches already tried. The section sits with the work unit's
+Next Action and the State at Handoff and Commit at Handoff anchors.
 
-**Location.** `user/{identity}/<wu-name>/SESSION-NOTES.md` — per-WU subdir under the developer's
-workspace. The subdir is created at WU activation and removed when the WU integrates.
-
-**Lifecycle.** Created at session handoff (the handoff workflow writes the file), consumed at
-session-init (the init workflow reads it as T2 state). The per-WU subdir scopes the file to its
-work unit — when the WU integrates, the subdir is removed along with its contents.
-
-**Portability.** Local by default. Cross-machine and team handoff travel through git notes — see
-§ Session State Portability for the operational model, config keys, and load-error recovery.
-
-**Writing guide.** The [session-handoff workflow][session-handoff] carries detailed content
-guidance for what to include vs. omit.
+`arc handoff write` replaces the section in the held work unit's record. Session-init reads it with the meta and
+uses it alongside the task cursor and live checkout evidence. At archival, `arc archive` clears Session Context,
+both handoff anchors, and Session Type from the meta. See [Session Handoff][session-handoff] for the writing guide
+and § Session State Portability for how the record travels.
 
 ---
 
 ## Working Memory
 
-WORKING-MEMORY.md carries the developer's cross-WU persistent context — constraints,
-things-to-watch, pragmatic tradeoffs pending downstream work. Where SESSION-NOTES is a per-WU
-snapshot (write at handoff, consume at next session-init for the same WU, discard at integration)
-and USER-INBOX is a capture surface (live additions draining at ceremony boundaries),
-WORKING-MEMORY persists across work units with explicit eviction triggers per entry.
-
-**Location.** resolver-backed identity-global `user/{identity}/WORKING-MEMORY.md` — flat at the
-canonical workspace root, cross-WU scope.
+`WORKING-MEMORY.md` carries constraints, tradeoffs, and things to watch that matter across work units. Each entry
+has an explicit removal trigger. ARC projects the identity's record at `.arc/user/<identity>/WORKING-MEMORY.md`.
+Use the working-memory path selected by the session agenda or handoff probe.
 
 **Per-entry shape.** Each entry carries an explicit removal trigger inline:
 
@@ -824,15 +723,13 @@ Triggers are concrete observable events (a downstream WU integrates, a tool land
 workaround becomes obsolete). Vague triggers (`once we figure out X`) defeat the
 eviction-on-trigger discipline and let entries accumulate indefinitely.
 
-**Lifecycle.** Additions are proposed when they arise, at the latest at the next report boundary, and land on
-approval; read at session-init as part of T2 state load. Reviewed at each handoff — entries whose triggers have fired
-are removed. Surviving entries travel with the developer's workspace across WU boundaries.
+Propose additions when they arise, at the latest at the next report boundary, and add them on approval. The agenda
+loads working memory when available. At handoff, review each entry and remove those whose triggers have fired or
+whose information is carried in project state. The remaining entries persist in the identity's record.
 
-**Distinguishing the three personal surfaces:**
-
-- **SESSION-NOTES** — per-WU snapshot. Bounded to one WU's working state.
-- **USER-INBOX** — capture surface. Live writes; drains at ceremony boundaries.
-- **WORKING-MEMORY** — cross-WU persistent context. Eviction-triggered.
+- **Session Context** gives the next session a snapshot of the work unit in its meta.
+- **USER-INBOX** captures deferred work and drains during between-work-units housekeep.
+- **WORKING-MEMORY** keeps cross-work-unit context until its removal trigger is met.
 
 The eviction-trigger convention is what makes WORKING-MEMORY work as persistent context without
 accumulating into noise — the trigger is the commitment that keeps the file actionable.
@@ -841,14 +738,9 @@ accumulating into noise — the trigger is the commitment that keeps the file ac
 
 ## USER-INBOX
 
-USER-INBOX.md is the developer's personal capture surface for items to handle later —
-errand-class (`## Errand` section) or spec-worthy (`## Work Unit` section). Gitignored, cross-WU,
-branch-agnostic. Where SESSION-NOTES is a per-WU snapshot (write at handoff, discard at
-integration) and WORKING-MEMORY is eviction-triggered persistent context, USER-INBOX is a
-live-write capture surface — entries land any time, drain at the between-WUs housekeep flow.
-
-**Location.** resolver-backed identity-global `user/{identity}/USER-INBOX.md` — flat at the canonical
-workspace root, cross-WU scope.
+`USER-INBOX.md` is the projection of the developer's personal inbox record at `.arc/user/<identity>/USER-INBOX.md`.
+Capture Errand-class items in `## Errand` and spec-worthy concerns in `## Work Unit`. Accept captures at any time
+and drain them in the between-work-units housekeep flow.
 
 **Section structure.**
 
@@ -876,18 +768,19 @@ personal-`USER-INBOX`-only — the shared `ATOMIC-INBOX` permits the same field 
 singular owner). How `arc-inbox` constructs the field and stamps the date lives with that skill; this surface documents
 the grammar and the behavior.
 
-**Retain flag.** The between-WUs drain normally clears every entry, but a developer may, per entry,
-**retain** a `## Errand` capture in place rather than route or flush it — to hold it privately until
-vetted, or because they intend to execute it themselves soon. Retention is **never the default and never
-agent-suggested** · `[invariant]`: it is an explicit per-entry choice at the drain's confirmation gate, set by a
-managed `_Hold:_` field (boolean, default `false`, value backtick-delimited and rendered only when `true`, the
-same render rule `_Remind:_` follows). It is set by the drain, not by `arc-inbox` at capture. A `_Hold:_`
-entry is **triaged, not un-triaged**: it is excluded from the `inboxState.housekeepNeeded` count — so
-session-init does not re-offer housekeep for a deliberately-kept capture — while the reminder sweep still
-surfaces it (the sweep reads `_Remind:_` _or_ `_Hold:_`), so a retained capture cannot rot. `_Remind:_`
-alone cannot serve this role: it means _nudge-until-drained_, the opposite of exempt-from-drain.
-Retaining re-stamps `_Created:_` to the retain date, so the never-same-day reminder floor applies from
-the retention. The drain therefore closes on **no un-triaged entries**, not necessarily an empty file.
+**Retain flag.** The between-WUs drain normally clears every entry, but a developer may, per entry, **retain** a `##
+Errand` capture in place rather than route or flush it — to keep it in their own inbox, out of the shared queue, until
+vetted, or because they intend to execute it themselves soon. A retained entry is as visible as the rest of the personal
+inbox: once `arc sync` publishes it, anyone who can read the state remote can read it. Retention is **never the default
+and never agent-suggested** · `[invariant]`: it is an explicit per-entry choice at the drain's confirmation gate, set by
+a managed `_Hold:_` field (boolean, default `false`, value backtick-delimited and rendered only when `true`, the same
+render rule `_Remind:_` follows). It is set by the drain, not by `arc-inbox` at capture. A `_Hold:_` entry is **triaged,
+not un-triaged**: it is excluded from the `inboxState.housekeepNeeded` count — so session-init does not re-offer
+housekeep for a deliberately-kept capture — while the reminder sweep still surfaces it (the sweep reads `_Remind:_` _or_
+`_Hold:_`), so a retained capture cannot rot. `_Remind:_` alone cannot serve this role: it means _nudge-until-drained_,
+the opposite of exempt-from-drain. Retaining re-stamps `_Created:_` to the retain date, so the never-same-day reminder
+floor applies from the retention. The drain therefore closes on **no un-triaged entries**, not necessarily an empty
+file.
 
 **Lifecycle.** Writes accepted any time (the live-capture role). The drain fires at the
 between-WUs housekeep flow — _not_ at the integration ceremony; destinations vary by PM mode:
@@ -903,77 +796,28 @@ between-WUs housekeep flow — _not_ at the integration ceremony; destinations v
 - **`pm.mode: none`** — drain destination follows project convention (DEV-RULES.PROJECT may
   codify a target, otherwise developer routes by judgment).
 
-**Cross-WU scope.** Branch-agnostic, persists across WU boundaries until drained. On-disk file
-is local to the worktree; cross-machine and cross-worktree transport runs through git notes —
-see § Session State Portability.
+**Cross-work-unit scope.** The personal inbox persists across work units and branches until drained. `arc save`
+persists projection edits, and `arc sync` exchanges saved state for the current identity. See § Session State Portability.
 
 ---
 
 ## Handoff-Interior Toggle Pattern
 
-Inside the orthogonal handoff ceremony, individual actions are configurable. The pattern: each
-handoff-interior action gets a config key under its primary domain, with a standard value enum
-that names its trigger event.
+The sync interlock controls when the handoff workflow invokes `arc sync`. The push interlock controls release of
+the branch push within sync. Both are per-developer Git config keys, as are `arc.commitInterlock` and
+`arc.releaseOptedIn`. See the [Configurability Architecture Strategy][config-arch] § Session interlocks.
 
-**Config-key convention.** Toggles live as flat keys under their primary domain — `user.notes_push`
-(notes push), future `worktree.<action>`, future `handoff.<action>`. Not a nested `handoff.actions`
-map. The flat-key constraint accommodates existing `arc-config.yml` parsing (githooks, line-based
-shell matching require flat keys with dotted grouping); the convention also keeps each toggle
-discoverable from its primary domain rather than centralized in a handoff section.
+- `arc.syncInterlock: on-handoff` or `on-workflow` invokes sync from handoff. `manual` leaves sync for an explicit
+  invocation.
+- When sync runs, `arc.pushInterlock: on-sync` or `on-workflow` permits the branch leg to push when branch evidence
+  and gates allow it. `manual` leaves branch push for an explicit invocation.
+- An explicit `arc sync` supplies the sync event mid-session. The same branch policy applies. The store exchange
+  follows the state remote roles whether or not the branch push is released.
 
-**Standard value enum.** `manual | on-X` where `X` names the operation's trigger event:
-
-- `manual` — surface in summary; do not fire automatically. User explicitly invokes.
-- `on-X` — fire automatically when the named event occurs. Each toggle's `on-X` value names its
-  own trigger (e.g., `on-handoff`, `on-sync`, `on-task-approval`), so the cascade graph reads off
-  config alone.
-
-`prompt` is an opt-in third value for toggles that want review-before-fire — useful when the
-operation has team-coordination consequences (e.g., team-mode `user.notes_push: prompt` asks
-before pushing notes that other developers will see). Not part of the standard `manual | on-X`
-shape; toggles declare `prompt` support explicitly.
-
-**Three-layer cascade.** Handoff-interior operations chain through interlocks. Each link names
-its trigger:
-
-1. **handoff event → sync.** `arc.syncInterlock: on-handoff` releases the sync interlock
-   when handoff fires. `arc sync` is the orchestrator that routes worktree-push and notes-push.
-2. **sync event → push.** `arc.pushInterlock: on-sync` releases the push interlock when a
-   sync event fires.
-3. **sync event → notes-push.** `user.notes_push: on-sync` releases notes-push when a sync event
-   fires.
-
-Each link reads top-down: handoff may invoke sync, which may invoke push and notes-push — but
-only when each interlock is configured to release on the upstream event. A `manual` setting at
-any layer halts the cascade at that point; the action surfaces in the summary instead of firing.
-
-**Authorize-by-invocation.** `arc sync` running mid-session is an explicit sync event — the user's
-direct invocation authorizes the downstream cascade (push and notes-push under their `on-sync`
-configurations). The trigger doesn't have to come from handoff; any sync invocation counts as a
-sync event for the layers below.
-
-**Per-developer configuration.** Session interlocks and the release-wrapper opt-in are
-canonical per-developer git-config keys with no project-level counterpart —
-`arc.commitInterlock`, `arc.pushInterlock`, `arc.syncInterlock`, `arc.releaseOptedIn`. The
-handoff-interior `user.notes_push` toggle is dual-scope: project-level default in
-`arc-config.yml`, per-developer override via `arc.notesPush`. New handoff-interior toggles
-following this pattern document the override in the toggle's primary-domain section. See
-[Configurability Architecture Strategy][config-arch] § Personal Configuration via Git Config
-for the full key reference and defaults.
-
-**Composite handoff probe.** `arc status --session-handoff --json` returns the handoff envelope —
-dirty state, worktree state, notes-sync state, sync-interlock mode, pushability pre-check matrix,
-resolved active meta file, and current HEAD short-hash. The handoff workflow consumes the
-envelope and gates on `syncInterlock`; the sync orchestrator owns push-interlock and notes-push
-resolution internally. See § Probe pattern § Extension contract for how new toggles add slots.
-
-**Push-ordering invariant.** When both worktree-push and notes-push fire under a sync event,
-worktree-push MUST land before notes-push (see § Push-Timing Reasoning for the constraint). Not
-a config; not optional. Enforced by the sync orchestrator's per-leg ordering.
-
-**Canonical instance.** `user.notes_push: manual | on-sync` (with `prompt` as opt-in for team
-mode) — see § Session State Portability for operational details. New toggles follow the
-`manual | on-X` shape.
+The handoff workflow reads `syncInterlock` and the current checkout evidence from
+`arc status --session-handoff --json`. It reports the outcomes supplied by sync. Within sync, the state leg runs
+before the branch leg. See § Push-Timing Reasoning for that boundary and § Session State Portability for store
+settings and publication.
 
 ---
 
@@ -1051,69 +895,21 @@ boundary-vs-pressure fork stays deliberate.
 
 ## Session State Portability
 
-ARC's session state files — SESSION-NOTES.md and other personal workspace content in
-`user/{identity}/` — are gitignored by design. This keeps personal context out of git history
-but creates a portability challenge: session context doesn't travel with the branch when you
-switch machines or hand off to a teammate.
-
-### The git notes mechanism
-
-ARC uses [git notes][git-notes] to serialize and transport personal workspace content without
-polluting git history. A single notes ref — `refs/notes/arc/user/{identity}` — stores the user
-directory contents as a note attached to HEAD at handoff time.
-
-**How it works:**
-
-- **Save** (`arc user save`): Serialize `user/{identity}/` contents to a git note on HEAD
-- **Load** (`arc user load`): Restore user directory from git note (on HEAD, walking reachable
-  ancestors if needed; `--max-walk <n>` bounds the search)
-- **Fetch/push** (`arc user fetch` / `arc user push`): Transport notes refs to/from remote
-- **Pull** (`arc user pull`): Fetch remote notes, then load them into the user directory
-- **Sync** (`arc sync`): Direction-aware porcelain — save + push when local state is ahead,
-  fetch + pull when remote state is ahead
-
-Session workflows integrate these automatically: session handoff triggers save + push; session
-init triggers `arc user pull` when remote notes are ahead and `arc user load` when local files
-are missing or stale. Overwrite prompts default to confirm and accept `--yes` on `arc sync`,
-`arc user pull`, and `arc user load`; `arc user fetch` is transport-only and non-destructive.
-
-**Push policy** (`user.notes_push` in `arc-config.yml`):
-
-- `on-sync` — solo default. Notes push fires when an `arc sync` event releases the toggle
-  (handoff-driven sync via `arc.syncInterlock: on-handoff`, or explicit `arc sync`
-  invocation).
-- `prompt` — team default. Conscious choice each sync event.
-- `manual` — full control. Push only when explicitly requested.
-
-Per-developer override via `git config arc.notesPush`. `user.notes_push` is the canonical instance
-of the [handoff-interior toggle pattern](#handoff-interior-toggle-pattern).
+ARC keeps session state under `refs/arc/*` in the store. Eligible checkouts project the records into ignored,
+untracked files under `.arc/`. The work unit's handoff lives in its meta. `arc save` persists pending projection
+edits, and `arc sync` exchanges saved state before the branch leg. At session entry, ARC can pull state according
+to the remote-sync setting and refresh the projected records. See [State Storage][state-storage] for remote roles,
+merge rules, write checks, and conflict remedies.
 
 ### Scope
 
-Files at the top of `user/{identity}/` — session notes, inbox items (arc-in-git), personal
-scratch notes — travel through one mechanism. New file types added to that surface are
-automatically included without additional plumbing.
+Store exchange includes project records and the current identity's personal records and claims. Work-unit records
+include the meta, task list, specs, notes, and inbound list. `arc status --project` renders project status from the
+store. Personal records include the inbox, working memory, and saved scratch documents. Each checkout projects
+the records it is eligible to see.
 
-`user/{identity}/.internal/` is per-machine and excluded from notes serialization (the
-serializer's dotfile rule covers it). It carries state that should not synchronize across
-machines: the release-wrapper marker file recording installed harnesses and modes per
-machine, the per-invocation audit log, sync-state tracking, and pre-load backups. Each
-machine runs `arc release setup install` independently — harness allowlist install is
-itself per-machine, so the marker recording it must also be per-machine. See
-[Interlock Release Wrappers Strategy][interlock-release-wrappers] for the setup workflow.
-
-### SESSION-NOTES Load Error Recovery
-
-When `arc user load` or session-init's SESSION-NOTES load fails, recover by error class:
-
-- **No note found** (null result): Normal on first session, re-clone without notes, or when the
-  noted commit is beyond the shallow clone boundary. Proceed with tracked state.
-- **Corrupt note** (JSON parse error): Run `arc user save` to overwrite, or inspect
-  `git notes --ref arc/user/{identity} list` for a different ancestor.
-- **Pull failure** (remote ref not found): Identity may not have pushed, or the name may be wrong.
-  Verify via `git ls-remote origin 'refs/notes/arc/user/*'`.
-- **Stale file warnings**: Load reports local files absent from the saved manifest. Preserved in
-  `.pre-load-backup.json` — review and either re-create or discard.
+The release-wrapper setup marker and audit log under `.arc/user/<identity>/.internal/` are machine-local.
+Follow the per-machine setup in the [Interlock Release Wrappers Strategy][interlock-release-wrappers].
 
 ---
 
@@ -1132,5 +928,6 @@ When `arc user load` or session-init's SESSION-NOTES load fails, recover by erro
 [dev-rules-project]: ../../../system/rules/DEV-RULES.PROJECT.md
 [prepare-commits]: ../../../system/workflows/arc/supplemental/prepare-commits.md
 [arc-commit-skill]: ../../../system/.internal/skills/arc-commit/SKILL.md
-[git-notes]: https://git-scm.com/docs/git-notes
-[TODO-docs-site]: # "Placeholder pending docs-content-sweep — see notes-docs-content-sweep.md"
+[contributor-brief]: ../../briefs/AGENT-BRIEF.CONTRIBUTOR.md
+[process-task-loop]: ../../../system/workflows/arc/process-task-loop.md
+[state-storage]: strategy-state-storage.md

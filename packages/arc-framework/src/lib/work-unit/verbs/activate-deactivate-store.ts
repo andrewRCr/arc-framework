@@ -46,7 +46,7 @@ export async function runStoreActivate(ctx: ActivateContext, params: ActivatePar
   const nextAction = remoteDelete === undefined ? params.nextAction
     : `${params.nextAction}\nComplete activate-work-unit Step 4 for origin branch ${remoteDelete.branch} at ${remoteDelete.tip}.`;
   const outcome = await executeTransition(ctx, { verb: "activate", slug: params.name, inputs: {
-    storeTransition: { ...transition, links, gitSteps: [plan.step] },
+    storeTransition: { ...transition, links, gitSteps: [plan.step], branch: workBranchName(plan.link.ref) },
     softFields: { nextAction },
   } });
   if (outcome.status !== "ok") return rejectActivationTransition(outcome, params.name);

@@ -312,7 +312,17 @@ base refresh runs only after the earlier checks pass and is reused by the close 
 fails after Git succeeds, the wrapper preserves and reports the commit, exits `1`, and names `arc task close <ids>` as
 its executable continuation. The wrapper's authorization and audit behavior remains unconditional.
 
+**Amendment (2026-12-01):** On the ref backend, `arc sync` exchanges operational records and runs a separate worktree
+leg under [ADR-035][adr-035] item 2 as amended on 2026-11-17 and item 8. `finishStoreSync` in `handlers/sync.ts`
+runs `runStateLeg` in `handlers/sync-state-leg.ts` first so the store pulls and publishes independently of the branch.
+The outcome reports `state` and `worktree` separately. The old paired-push cells, including the upstream-init and
+notes-prompt variants, give way to a state leg alongside `decideWorktree`'s branch action. A first branch push can
+still initialize the upstream. The 2026-05-10 dual-scope `user.notes_push` policy and its `arc.notesPush` override
+governed Git-notes exchange. The ref-store leg uses the designated state remote independently of those settings.
+The push interlock governs the worktree leg.
+
 ---
 
 [adr-016]: adr-016-configurable-autonomy-interlocks-for-session-operations.md
+[adr-035]: adr-035-keep-operational-state-in-repository-refs.md
 [dev-rules-arc]: ../../system/rules/DEV-RULES.ARC.md

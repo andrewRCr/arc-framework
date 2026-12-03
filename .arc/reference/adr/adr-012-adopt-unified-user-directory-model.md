@@ -2,7 +2,10 @@
 
 ## Status
 
-Accepted (Part 3 superseded by ADR-035)
+Accepted (Part 1 tracked active records and freeform workspace, Part 2 tracked backlog, Part 4 branch-committed
+promotion and backlog-only transfer, and the 2026-04-09 unmanaged-content rule superseded by ADR-035; Part 2 Errand
+completion record superseded by ADR-042; Part 3 and the 2026-04-22, 2026-05-06, and 2026-07-13 amendments, plus the
+notes channel of the 2026-04-25 amendment, superseded by ADR-035)
 
 ## Context
 
@@ -412,6 +415,50 @@ partial-publish recovery surface when safe publication would require history rec
 metadata, source-event identity, history-rewrite machinery, new marker kinds, or reconciliation arms to recover
 transparent subset export. Those are backing-store event-model concerns, not additions to the retiring transport.
 
+**Amendment (2026-12-01):** [ADR-035][adr-035] items 3, 6, and 7 as amended place the shared active records and backlog
+stubs from Parts 1 and 2 in the store. Their ignored checkout paths under `.arc/active/` and `.arc/backlog/` are working
+copies. `projectionExcludePatterns` in `lib/store/projection/excludes.ts` supplies the shared paths for the local Git
+exclude file. In `.arc/user/`, tracked `.npmignore` sits beside the tracked layout `README.md` and excludes personal
+state from npm packages. `guardProjectionIgnores` in `lib/store/projection/ignore-guard.ts` verifies the npm policy
+before projection writes.
+
+`resolveIdentity` in `lib/git/identity.ts` still uses `arc.identity` to name the workspace and identify the owner of
+personal records. `FAMILY_REGISTRY` in `lib/store/registry.ts` places those records at `refs/arc/user/<id>/personal`.
+The registry's `KIND_MECHANISMS` defines personal inbox and working-memory records, projected as `USER-INBOX.md` and
+`WORKING-MEMORY.md`. The work unit's stored meta now carries `Session Context` from `arc handoff write` through
+`runHandoffWrite` in `lib/handoff/write.ts`.
+
+[ADR-042][adr-042] items 2 and 6 replace Part 2's canonical commit footer for Errand completion. Under full protection,
+`prepareMutation` in `lib/errand/store-runtime.ts` places a closed Errand in `completed`. The archived record is the
+completion record. `readCloseLandingCommit` in `lib/errand/close-store-landing.ts` supplies the landing commit when
+there is one. Under partial protection the base-branch commit remains the completion record when the Errand made one.
+An Errand that made no commit can still close through `settlePartialErrandAtRuntime` in
+`lib/errand/partial-settle-runtime.ts`, and leaves no completion record.
+
+For Part 4, `arc stub` creates backlog metadata in the store through `runStoreStub` in `lib/work-unit/verbs/stub.ts`.
+`arc route` moves or inserts an entry through `routeEntry` in `lib/inbox/route.ts`. Cross-member transfer can use the
+shared project inbox or route directly to a work unit's inbound list through `resolveEntryList` in `lib/inbox/lists.ts`.
+These writes take effect in the store independently of the code pull request.
+
+The 2026-04-09 freeform-content rule gives way to store write-back for the prescribed personal records and eligible
+files under `.arc/user/<identity>/scratch/`. `identifyArcFileAddress` in `lib/layout/file-identification.ts` resolves
+the path and `classifyStoreAddress` in `lib/store/target-classification.ts` maps a scratch file to `personal/document`.
+`arc save` persists eligible projected edits through the projection in `lib/store/projection/engine.ts`.
+
+ADR-035 items 3 and 8 replace the Git-notes commands and ancestry-based recovery of the 2026-04-22 amendment, the notes
+channel of 2026-04-25, the 2026-05-06 notes-push policy, and the 2026-07-13 notes-history rules. `appendImportPersonal`
+in `lib/store/ref/import/personal.ts` brings personal state into the store during the one-time import.
+`probeStoreUserPull` in `lib/session-init/store-user-pull.ts` pulls from the store when session remote sync is enabled.
+`arc sync` exchanges versioned records through `finishStoreSync` in `handlers/sync.ts`, independently of branch
+movement. The entry merge in `lib/store/concurrency/entry-merge.ts` uses IDs and preserves concurrent edits that a
+removal did not observe. Store exchange bypasses `user.notes_push` and `arc.notesPush`.
+
+For the April 25 worktree channel, `inferSessionInitRecommendations` in `lib/session-init/recommended-action.ts`
+uses `session.init_pull.worktree` to recommend an action on tracked code.
+
 ---
+
+[adr-035]: adr-035-keep-operational-state-in-repository-refs.md
+[adr-042]: adr-042-store-the-errand-as-a-work-item.md
 
 Context: tasks-cli-implementation.md (off-plan — architectural evaluation before Phase 2)

@@ -262,7 +262,7 @@ export function decodeCapturedRef(context: RefBackendContext, input: ListInput, 
   const owner = projectOwner ?? refOwner(ref, input.family, metadata);
   for (const entry of entries) {
     if (entry.path === home.metadataPath || isManifestPath(home, entry.path)) continue;
-    const record = decodeCapturedEntry(context, input.family, owner, entry, objects.get(entry.oid), metadata, placement, options);
+    const record = decodeCapturedEntry(context, input, owner, entry, objects.get(entry.oid), metadata, placement, options);
     if (!record) continue;
     if ("reference" in record) records.push(record); else diagnostics.push(record);
   }
@@ -270,8 +270,10 @@ export function decodeCapturedRef(context: RefBackendContext, input: ListInput, 
   return { records: attached.records, diagnostics: [...diagnostics, ...attached.diagnostics], conflictRefusals: attached.conflictRefusals };
 }
 
-function decodeCapturedEntry(context: RefBackendContext, family: FamilyId, owner: OwnerIdentity, entry: RefTreeEntry,
+/** Decode one entry; one of a kind the listing did not ask for is left unread, so its content reports nothing here. */
+function decodeCapturedEntry(context: RefBackendContext, input: ListInput, owner: OwnerIdentity, entry: RefTreeEntry,
   object: BatchObject | null | undefined, metadata: RefMetadata, placement: ReadPlacement | undefined, options: RefRecordDecodeOptions): StoreRecord | CapturedRefDiagnostic | null {
+  const { family } = input;
   if (entry.invalidName) return recordDiagnostic(entry.path, { kind: "malformed", condition: "The stored path is not valid UTF-8" }, options.saved);
   const reference = decodeReference(context, owner, family, entry.path, metadata, object);
   if (!reference) return recordDiagnostic(entry.path, object?.type === "blob"
@@ -279,7 +281,7 @@ function decodeCapturedEntry(context: RefBackendContext, family: FamilyId, owner
     : { kind: "unreadable", condition: "The stored blob is not available locally" }, options.saved);
   if (!("owner" in reference)) return options.saved
     ? { ...reference, remedy: recordDiagnostic(reference.key, reference, true).remedy } : reference;
-  if (context.registry[reference.kind].family !== family) return null;
+  if (context.registry[reference.kind].family !== family || input.kind !== undefined && input.kind !== reference.kind) return null;
   if (object?.type !== "blob") return recordDiagnostic(entry.path, {
     kind: "unreadable", condition: "The stored blob is not available locally",
   }, options.saved);

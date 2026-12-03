@@ -19,6 +19,7 @@ import { runProjectionFanOut } from "./fan-out.js";
 import { settleUnmarkedOwnWrites } from "./fan-out-scheduler.js";
 import { startUnderLease, startWithoutProjection, type ProjectionStartInput } from "./engine-start.js";
 import { finishProjectionRoot } from "./engine-end.js";
+import { reportRebuildMarksLeftBySave } from "./rebuild-notice.js";
 import { projectionTimingNow } from "./timings.js";
 
 /** The command's store and checkout; disabled backends consult no other dependency. */
@@ -50,7 +51,8 @@ export async function startProjection(command: ProjectionCommandInput): Promise<
   // Synchronous, so the command's state exists before a concurrent reader can look for it.
   const input = { ...command, checkout: canonicalCheckoutSync(command.checkout) };
   const state = beginProjectionCommand();
-  state.command = { store: input.store, checkout: input.checkout, ...(input.mint === undefined ? {} : { mint: input.mint }) };
+  state.command = { store: input.store, checkout: input.checkout, ...(input.mint === undefined ? {} : { mint: input.mint }),
+    ...(input.mode === undefined ? {} : { mode: input.mode }) };
   // The store keys its capability by the root it was built over, the caller's spelling.
   recordEngineStoreCapability(command.checkout, input.store.capabilities.stateOffBranch);
   const skip = switchedOffSkip(input);
@@ -139,10 +141,12 @@ export async function endProjection(command: ProjectionCommandInput): Promise<vo
   disposeProjectionFanOut();
   const state = projectionProcessState();
   state.materializeSpawn = null;
-  if (projectionSwitchedOff(state.skip)) return;
-  recordEngineStoreCapability(command.checkout, input.store.capabilities.stateOffBranch);
-  if (!input.store.capabilities.stateOffBranch) return;
-  for (const root of state.roots.values()) await finishProjectionRoot(root);
+  if (!projectionSwitchedOff(state.skip)) {
+    recordEngineStoreCapability(command.checkout, input.store.capabilities.stateOffBranch);
+    if (input.store.capabilities.stateOffBranch) for (const root of state.roots.values()) await finishProjectionRoot(root);
+  }
+  // Read from the index on disk once the command has finished, so a refused save reports the marks it left.
+  for (const root of state.roots.values()) await reportRebuildMarksLeftBySave(root);
 }
 
 /** Retain a lock failure and its retry remedy for command reporting and remaining projection work. */

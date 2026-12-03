@@ -82,7 +82,7 @@ it("refuses a clone holding no project ID with the port's typed failure, and is 
   const refused = await evaluateReviewReadiness(h.request, { fs, store: h.store }).catch((error: unknown) => error);
   expect(refused).toBeInstanceOf(ProjectIdentityError);
   expect(refused).toMatchObject({ failure: { remedy: {
-    text: "Restore the project's unique, valid identity record from its authoritative state source, then retry." } } });
+    text: expect.stringContaining("run arc join to fetch its published state, then retry.") } } });
   await h.seedProject(projectId);
   const restoredProject = await h.projectId();
   expect(restoredProject).toBe(projectId);

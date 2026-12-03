@@ -263,6 +263,88 @@ describe("command-input no-input matrix", () => {
     async (entry) => { await terminatesInEveryContext(entry); },
   );
 
+  /** A committed repository, pushed to a fresh bare origin, whose post-create script outlasts one progress frame. */
+  async function createProgressRepository(): Promise<string> {
+    const cwd = await createTempRepo("arc-command-input-progress-e2e-");
+    repositories.push(cwd);
+    const initialized = await runArcNoTty(
+      ["--no-input", "init", "--name", "progress", "--identity", "matrix"],
+      cwd,
+      { timeout: 10_000, env: { CI: "false" } },
+    );
+    expect(initialized.exitCode, JSON.stringify(initialized)).toBe(0);
+    const configPath = join(cwd, ".arc", "system", "arc-config.yml");
+    const config = await readFile(configPath, "utf8");
+    const slowed = config.replace(/worktree\.post_create:.*$/mu, "worktree.post_create: sleep 1");
+    expect(slowed, "expected worktree.post_create in installed config").not.toBe(config);
+    await writeFile(configPath, slowed, "utf8");
+    await git(cwd, ["config", "core.hooksPath", "/dev/null"]);
+    await git(cwd, ["add", "."]);
+    await git(cwd, ["commit", "-m", "chore: initialize progress fixture"]);
+
+    const origin = await mkdtemp(join(tmpdir(), "arc-command-input-progress-origin-"));
+    repositories.push(origin);
+    await git(origin, ["init", "--bare", "--initial-branch=main"]);
+    await git(cwd, ["remote", "add", "origin", origin]);
+    await git(cwd, ["push", "-u", "origin", "main"]);
+    return cwd;
+  }
+
+  /** Register every worktree a command spawned beside `cwd` for removal after the test. */
+  async function trackSpawnedWorktrees(cwd: string): Promise<void> {
+    const listed = await git(cwd, ["worktree", "list", "--porcelain"]);
+    for (const line of listed.split("\n")) {
+      if (!line.startsWith("worktree ")) continue;
+      const path = line.slice("worktree ".length);
+      if (path !== cwd) spawnedWorktrees.push({ repository: cwd, path });
+    }
+  }
+
+  /** Expect each label exactly once, and no animated spinner frame. */
+  function expectStableProgress(output: string, labels: readonly string[]): void {
+    for (const label of labels) {
+      expect(output.split(label).length - 1, `${label}\n${output}`).toBe(1);
+    }
+    expect(output).not.toMatch(/[◒◐◓◑]/u);
+  }
+
+  it.runIf(process.platform === "linux").each([
+    {
+      arm: "create-new",
+      args: ["start", "store-progress", "--new"],
+      labels: ["Spawning worktree...", "Worktree ready."],
+    },
+    {
+      arm: "graduation",
+      args: ["start", "store-progress"],
+      labels: ["Spawning graduated worktree...", "Worktree ready."],
+    },
+    {
+      arm: "in-place graduation",
+      args: ["start", "store-progress", "--here"],
+      labels: ["Graduating onto plan branch...", "Graduation complete."],
+    },
+  ] as const)(
+    "renders one stable progress line per step for a no-input store $arm start in a TTY",
+    async ({ arm, args, labels }) => {
+      const cwd = await createProgressRepository();
+      if (arm !== "create-new") {
+        const stubbed = await runArcNoTty(
+          ["--no-input", "stub", "store-progress", "--commitment", "planned", "--priority", "P2", "--class", "Light"],
+          cwd,
+          { timeout: 10_000, env: { CI: "false" } },
+        );
+        expect(stubbed.exitCode, JSON.stringify(stubbed)).toBe(0);
+      }
+
+      const result = await runArc(["--no-input", ...args], cwd, { timeout: 30_000, env: { CI: "false" } });
+      await trackSpawnedWorktrees(cwd);
+
+      expect(result.exitCode, JSON.stringify(result)).toBe(0);
+      expectStableProgress(`${result.stdout}\n${result.stderr}`, labels);
+    },
+  );
+
   it("preserves explicitly selected commit-message stdin bytes", async () => {
     const cwd = await createTempRepo("arc-command-input-stdin-e2e-");
     repositories.push(cwd);
@@ -285,7 +367,7 @@ describe("command-input no-input matrix", () => {
   });
 
   describe("over the in-repo store", () => {
-    // The store's start shows no phased progress and reaches neither the create-new confirmation nor a remote
+    // The store's start has no ROADMAP or ceremony phase and reaches neither the create-new confirmation nor a remote
     // lifecycle read, and the store retires user notes and title-keyed inbox operands, so these subjects are the
     // in-repo implementation's.
     useInRepoStoreForEach();
@@ -293,51 +375,21 @@ describe("command-input no-input matrix", () => {
     it.runIf(process.platform === "linux")(
       "renders one stable progress line per phase for an explicit no-input start in a TTY",
       async () => {
-        const cwd = await createTempRepo("arc-command-input-progress-e2e-");
-        repositories.push(cwd);
-        const initialized = await runArcNoTty(
-          ["--no-input", "init", "--name", "progress", "--identity", "matrix"],
-          cwd,
-          { timeout: 10_000, env: { CI: "false" } },
-        );
-        expect(initialized.exitCode, JSON.stringify(initialized)).toBe(0);
-        const configPath = join(cwd, ".arc", "system", "arc-config.yml");
-        const config = await readFile(configPath, "utf8");
-        const slowed = config.replace(/worktree\.post_create:.*$/mu, "worktree.post_create: sleep 1");
-        expect(slowed, "expected worktree.post_create in installed config").not.toBe(config);
-        await writeFile(configPath, slowed, "utf8");
-        await git(cwd, ["config", "core.hooksPath", "/dev/null"]);
-        await git(cwd, ["add", "."]);
-        await git(cwd, ["commit", "-m", "chore: initialize progress fixture"]);
-
-        const origin = await mkdtemp(join(tmpdir(), "arc-command-input-progress-origin-"));
-        repositories.push(origin);
-        await git(origin, ["init", "--bare", "--initial-branch=main"]);
-        await git(cwd, ["remote", "add", "origin", origin]);
-        await git(cwd, ["push", "-u", "origin", "main"]);
+        const cwd = await createProgressRepository();
 
         const result = await runArc(
           ["--no-input", "start", "stable-progress", "--new", "--yes"],
           cwd,
           { timeout: 30_000, env: { CI: "false" } },
         );
-        const listed = await git(cwd, ["worktree", "list", "--porcelain"]);
-        for (const line of listed.split("\n")) {
-          if (!line.startsWith("worktree ")) continue;
-          const path = line.slice("worktree ".length);
-          if (path !== cwd) spawnedWorktrees.push({ repository: cwd, path });
-        }
+        await trackSpawnedWorktrees(cwd);
 
         expect(result.exitCode, JSON.stringify(result)).toBe(0);
-        const output = `${result.stdout}\n${result.stderr}`;
-        for (const label of [
+        expectStableProgress(`${result.stdout}\n${result.stderr}`, [
           "Spawning worktree...",
           "Refreshing ROADMAP...",
           "Committing and pushing start ceremony...",
-        ]) {
-          expect(output.split(label).length - 1, `${label}\n${output}`).toBe(1);
-        }
-        expect(output).not.toMatch(/[◒◐◓◑]/u);
+        ]);
       },
     );
 

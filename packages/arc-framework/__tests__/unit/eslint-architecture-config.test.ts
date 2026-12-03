@@ -7,9 +7,11 @@ import { describe, expect, it } from "vitest";
 const ESLINT_CONFIG_LOAD_TIMEOUT = 10_000;
 const packageRoot = resolve(import.meta.dirname, "../..");
 const eslint = new ESLint({ cwd: packageRoot });
-// Parse supplied text even under `CI`, where typescript-eslint otherwise builds its program from disk once.
+// Lint supplied text with only the rule under test and no type-checked program: the rule reads just the parser's node
+// map, and building the program from both tsconfigs costs seconds per call on hosted runners.
 const textLinter = new ESLint({ cwd: packageRoot,
-  overrideConfig: { languageOptions: { parserOptions: { disallowAutomaticSingleRunInference: true } } } });
+  overrideConfig: { languageOptions: { parserOptions: { project: null, projectService: false } } },
+  ruleFilter: ({ ruleId }) => ruleId === "arc/architecture-imports" });
 
 async function architectureOptions(filename: string): Promise<unknown> {
   const configuration = await eslint.calculateConfigForFile(resolve(packageRoot, filename)) as

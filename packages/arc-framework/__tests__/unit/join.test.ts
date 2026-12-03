@@ -1,3 +1,4 @@
+import { join } from "node:path";
 import { virtualIgnoreSetup } from "../helpers/ignore-setup.js";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { runJoin, runJoinReconfigure, buildPostJoinMessage } from "../../src/commands/join.js";
@@ -10,6 +11,25 @@ import type { SkillRemovalIO } from "../../src/lib/skills/index.js";
 import { ARC_IGNORE_BLOCK } from "../helpers/arc-ignore-block.js";
 import { createLifecycleHarness } from "../helpers/store/lifecycle-harness.js";
 import { personalReference } from "../helpers/store/personal-fixture.js";
+
+/** A host-qualified fixture root: on Windows the layout accepts only a drive-qualified root. */
+const PROJECT = process.platform === "win32" ? "C:\\project" : "/project";
+const TEMPLATES = process.platform === "win32" ? "C:\\templates" : "/templates";
+const INTERNAL_TEMPLATES = process.platform === "win32" ? "C:\\internal-templates" : "/internal-templates";
+/**
+ * File a path on the fixtures' own drive under the POSIX key they name. On Windows any other path, drive-less ones
+ * included, gets a key no fixture names, so a write that misses the fixture root never satisfies an assertion.
+ */
+const key = (path: string): string => {
+  if (process.platform !== "win32") return path;
+  return path.startsWith("C:\\") ? path.slice(2).replaceAll("\\", "/") : `off-root:${path}`;
+};
+
+/** The shared ignore-file fake, reached through the same POSIX keys. */
+function keyedIgnoreSetup(store: Map<string, string>): ReturnType<typeof virtualIgnoreSetup> {
+  const ignore = virtualIgnoreSetup(store);
+  return { ...ignore, lstat: path => ignore.lstat(key(path)), exclusiveCreate: (path, content) => ignore.exclusiveCreate(key(path), content) };
+}
 
 // --- Test Helpers ---
 
@@ -36,10 +56,10 @@ function mockIO(files: Record<string, string> = {}): JoinIOContext {
   const store = new Map(Object.entries(files));
 
   return {
-    ...virtualIgnoreSetup(store),
+    ...keyedIgnoreSetup(store),
     writeEditorDocuments: async () => ({ ok: true, documents: [] }),
     readFile: vi.fn(async (path: string) => {
-      const content = store.get(path);
+      const content = store.get(key(path));
       if (content === undefined) {
         const err = new Error(`ENOENT: ${path}`);
         (err as NodeJS.ErrnoException).code = "ENOENT";
@@ -48,12 +68,12 @@ function mockIO(files: Record<string, string> = {}): JoinIOContext {
       return content;
     }),
     writeFile: vi.fn(async (path: string, content: string) => {
-      store.set(path, content);
+      store.set(key(path), content);
     }),
     mkdir: vi.fn(async () => undefined),
     exec: vi.fn(async () => ({ stdout: "", stderr: "" })),
     access: vi.fn(async (path: string) => {
-      if (!store.has(path)) {
+      if (!store.has(key(path))) {
         const err = new Error(`ENOENT: ${path}`);
         (err as NodeJS.ErrnoException).code = "ENOENT";
         throw err;
@@ -67,10 +87,10 @@ const DEFAULT_PROMPTS = { role: "maintainer" as const, tools: ["claude"] };
 function baseOptions(io: JoinIOContext): JoinOptions {
   return {
     store: createLifecycleHarness().store,
-    cwd: "/project",
+    cwd: PROJECT,
     io,
-    templateDir: "/templates",
-    internalTemplateDir: "/internal-templates",
+    templateDir: TEMPLATES,
+    internalTemplateDir: INTERNAL_TEMPLATES,
     prompts: DEFAULT_PROMPTS,
     identityResult: "andrew",
   };
@@ -189,7 +209,7 @@ describe("runJoin", () => {
 
     const writeCalls = (io.writeFile as ReturnType<typeof vi.fn>).mock.calls as [string, string][];
     const gitignoreWrite = writeCalls.find(
-      (c) => c[0] === "/project/.gitignore",
+      (c) => key(c[0]) === "/project/.gitignore",
     );
     expect(gitignoreWrite).toBeDefined();
     expect(gitignoreWrite![1]).toContain("# ARC Framework (managed by arc cli)");
@@ -198,7 +218,7 @@ describe("runJoin", () => {
 
   it("writes ARC's managed .ignore block", async () => {
     await runJoin(opts);
-    expect(await io.readFile("/project/.ignore")).toBe(`${ARC_IGNORE_BLOCK}\n`);
+    expect(await io.readFile(join(PROJECT, ".ignore"))).toBe(`${ARC_IGNORE_BLOCK}\n`);
   });
 
   it("returns result with role, tools, and identity", async () => {
@@ -260,9 +280,9 @@ describe("runJoinReconfigure", () => {
 
   function buildReconfigureOpts(overrides?: Partial<JoinReconfigureOptions>): JoinReconfigureOptions {
     return {
-      cwd: "/project",
+      cwd: PROJECT,
       io,
-      templateDir: "/templates",
+      templateDir: TEMPLATES,
       prompts: { role: "maintainer", tools: ["cursor"] },
       previousTools: ["claude"],
       removeIO,
@@ -292,9 +312,9 @@ describe("runJoinReconfigure", () => {
     addSkillFiles(store, ".claude/skills");
 
     io = {
-      ...virtualIgnoreSetup(store),
+      ...keyedIgnoreSetup(store),
       readFile: vi.fn(async (path: string) => {
-        const content = store.get(path);
+        const content = store.get(key(path));
         if (content === undefined) {
           const err = new Error(`ENOENT: ${path}`);
           (err as NodeJS.ErrnoException).code = "ENOENT";
@@ -303,12 +323,12 @@ describe("runJoinReconfigure", () => {
         return content;
       }),
       writeFile: vi.fn(async (path: string, content: string) => {
-        store.set(path, content);
+        store.set(key(path), content);
       }),
       mkdir: vi.fn(async () => undefined),
       exec: vi.fn(async () => ({ stdout: "", stderr: "" })),
       access: vi.fn(async (path: string) => {
-        if (!store.has(path)) {
+        if (!store.has(key(path))) {
           const err = new Error(`ENOENT: ${path}`);
           (err as NodeJS.ErrnoException).code = "ENOENT";
           throw err;
@@ -318,16 +338,16 @@ describe("runJoinReconfigure", () => {
 
     removeIO = {
       access: vi.fn(async (path: string) => {
-        if (!store.has(path)) {
+        if (!store.has(key(path))) {
           const err = new Error(`ENOENT: ${path}`);
           (err as NodeJS.ErrnoException).code = "ENOENT";
           throw err;
         }
       }),
       unlink: vi.fn(async (path: string) => {
-        if (store.has(path)) {
-          store.delete(path);
-          removedPaths.push(path);
+        if (store.has(key(path))) {
+          store.delete(key(path));
+          removedPaths.push(key(path));
         } else {
           const err = new Error(`ENOENT: ${path}`);
           (err as NodeJS.ErrnoException).code = "ENOENT";
@@ -363,7 +383,7 @@ describe("runJoinReconfigure", () => {
     // Verify new skill files were written to the universal dir (cursor is universal)
     const writeCalls = (io.writeFile as ReturnType<typeof vi.fn>).mock.calls as [string, string][];
     const skillWrites = writeCalls.filter(
-      (c) => c[0].includes("/skills/arc-") && c[0].endsWith("SKILL.md"),
+      (c) => key(c[0]).startsWith("/project/.agents/skills/arc-") && c[0].endsWith("SKILL.md"),
     );
     // Should have written skills for cursor (resolves to .agents/skills/)
     expect(skillWrites.length).toBe(CANONICAL_SKILLS.length);
@@ -379,7 +399,7 @@ describe("runJoinReconfigure", () => {
     expect(result.removedSkills.length).toBeGreaterThan(0);
     // Each removed path should be under .claude/skills/arc-*
     for (const p of result.removedSkills) {
-      expect(p).toMatch(/^\.claude\/skills\/arc-/);
+      expect(p.replaceAll("\\", "/")).toMatch(/^\.claude\/skills\/arc-/);
     }
   });
 
@@ -388,7 +408,7 @@ describe("runJoinReconfigure", () => {
       prompts: { role: "maintainer", tools: ["claude"] },
       previousTools: ["claude"],
     }));
-    expect(await io.readFile("/project/.ignore")).toBe(`${ARC_IGNORE_BLOCK}\n`);
+    expect(await io.readFile(join(PROJECT, ".ignore"))).toBe(`${ARC_IGNORE_BLOCK}\n`);
   });
 
   it("unchanged values produce no side effects", async () => {
@@ -460,10 +480,13 @@ describe("buildPostJoinMessage", () => {
     expect(msg).toContain("`arc sync`");
   });
 
-  it("introduces store sync and session recovery for an off-branch identity", () => {
+  it("says where an off-branch identity's context lives, how store sync carries it, and where recovery reads", () => {
     const msg = buildPostJoinMessage(makeJoinResult({ identity: "alice", stateOffBranch: true }));
 
+    expect(msg).toContain(".arc/user/alice/");
+    expect(msg).toMatch(/stored rather than\s+carried by commits/u);
     expect(msg).toMatch(/`arc sync`.*personal records.*store/u);
+    expect(msg).toMatch(/publishes and fetches[\s\S]*only when a state remote is designated/u);
     expect(msg).toMatch(/session-init[\s\S]*session context[\s\S]*\bmeta\b/u);
     expect(msg).not.toMatch(/git notes|user notes/iu);
   });

@@ -9,7 +9,7 @@ import type { StoreTransitionInputs } from "../store-transition-types.js";
 import { recordReferences } from "../../store/identity.js";
 import { listRecordConflicts } from "../../store/conflict-diagnostics.js";
 import { checkAdvancingPause } from "../../store/lifecycle-pause.js";
-import { readWorkUnit, readLifecycleMetaFields, workUnitMetaPath, recordPut } from "../../store/lifecycle-write.js";
+import { readWorkUnitTaskList, readWorkUnit, readLifecycleMetaFields, workUnitMetaPath, recordPut } from "../../store/lifecycle-write.js";
 import { lifecycleRecordPath } from "../../store/lifecycle-record-path.js";
 import { resolveTaskListCursor } from "../../task-list/cursor.js";
 import { executeTransition, type ExecuteTransitionContext } from "../lifecycle-executor.js";
@@ -71,7 +71,7 @@ async function storedReviewWithdrawal(store: Store, primary: StoreRecord): Promi
 
 async function storedTaskAuthority(checkoutRoot: string, store: Store, primary: StoreRecord, binding: string | null, nextTask?: string): Promise<
   { status: "ready"; requested: string | undefined; record: StoreRecord } | Extract<ReopenResult, { status: "rejected" }>> {
-  const task = await store.read({ reference: recordReferences["work-item/task-list"](primary.reference.owner) });
+  const task = await readWorkUnitTaskList(store, primary.reference.owner);
   if (task.status === "refused") return { status: "rejected", reason: task.refusal.condition, refusal: task.refusal };
   const path = await lifecycleRecordPath(checkoutRoot, primary, task.result);
   if (path === null || binding !== posix.basename(path)) return { status: "rejected", reason: "The canonical task-list binding is unavailable." };

@@ -44,7 +44,7 @@ is measured in the [storage substrate analysis][storage-analysis] § 2:
   already lives in `refs/arc/*` — land routinely;
 - keying user state to commits is the recorded reason pushed work-unit branches may not be rewritten.
 
-The recorded direction as of 2026-09-24 — [storage evolution][storage-evolution] and the target it names,
+The recorded direction as of 2026-09-24 — storage evolution and the target it names,
 `draft-arc-backend.md` — had already settled that operational state is materialized rather than tracked, that Git
 stays canonical without a required service, that records are storage-agnostic, and that notes retire. It left the
 store's shape open, assumed a separate private repository as the canonical store, kept the in-repo layout as a tier
@@ -269,9 +269,132 @@ the patch text unchanged; no reader changes. This supersedes the 2026-09-29 amen
 unavailable, code leg first and state leg second: sync publishes state first there too, and the rest of that amendment
 stands.
 
+**Amendment (2026-11-17):** Item 6's projection lays `.arc/completed/` read-only. A correction to archived work opens
+one file with `arc edit <path>`, which makes it writable in that worktree under the same edit rights. The edit
+persists at the next command, as any edit does, and `arc save` lays the file read-only again. The decision stands: the
+store is authoritative, and the working copy sits at the familiar paths, opened in a person's own editor.
+
+**Amendment (2026-12-01):** Item 2's default backend is the custom-ref backend selected by `selectStore` in
+`lib/store/create.ts`. Same-repository, backing-repository, and local-only storage use that backend. `arc store remote`
+sets `remote.<name>.arc-state` to `push`, `read`, or `off`. `readRefDesignation` in `lib/store/ref/designation.ts`
+reads those roles from Git configuration.
+
+For a new store, `designatedStoreLayout` in `lib/store/ref/layout-designation.ts` selects the common Git directory's
+own refs for a sole publisher on the code remote. A separate publisher or a local-only store uses a bare repository at
+`arc/store` under that directory. `readRefRepository` and `writeRefRepository` in `lib/store/ref/repository.ts` honor the
+installed location, and `arc store migrate --to <remote-or-url>` moves existing state. `runStateLeg` in
+`handlers/sync-state-leg.ts` publishes personal state with project state on `arc sync` when a state push remote is
+designated. A local-only store skips the state push.
+
+ARC fetches state at fewer points than the September 29 amendment to item 2 lists. A pull fetches the state families the
+clone may read and any history the caller names, and merges what the publishing remote returns; a pull can also fetch
+the histories its merge discovers (`pullRefStore` in `lib/store/ref/pull.ts`, `fetchRefRemote` and `fetchRefHistories`
+in `lib/store/ref/fetch.ts`). Session-init pulls when `session.remote_sync` is on (`probeStoreUserPull` in
+`lib/session-init/store-user-pull.ts`). Every state push pulls first, so `arc sync` pulls before it publishes
+(`runStateLeg`), and `arc archive` pulls as it publishes the archive (`publishArchive` in
+`lib/work-unit/verbs/archive-store.ts`, `pullPushBasis` in `lib/store/ref/push.ts`). The full-protection Errand runtime
+pulls before it reads its basis (`readBasis` in `lib/errand/store-runtime.ts`), and so do opening or linking an Errand
+and promoting one (`prepareHandlerErrandAdoption` in `handlers/errand-entry-storage.ts`, `promoteStoreErrandAtRuntime`
+in `lib/errand/promote-store-runtime.ts`); a UID operand resolves against local records first, so a UID no pull has
+brought yet is refused with a pull-and-retry remedy (`resolveSubjectOperand` in `lib/store/subject-operand.ts`).
+`arc init` pulls a designated state remote, `arc join` pulls the joining person's state (`pullJoinStore` in
+`handlers/join.ts`), and a status view asked to fetch pulls first (`pullStoreStatus` in
+`handlers/status/store-locus.ts`). A read that lacks a history's objects pulls once more with that history added
+(`readStateHistory` in `lib/handoff/state-history.ts`, `pullHistoryForRetry` in `lib/store/pull-consumption.ts`); a
+handoff's opening status probe can take that retry (`deriveStoreRestateCandidates` in `lib/handoff/restate-store.ts`),
+and so can a rename (`runStoreRename` in `lib/work-unit/verbs/rename-store.ts`). Apart from that retry, `arc handoff
+write` maintains the local store and fetches nothing, a work unit's handoff fetches through `arc sync`, which the
+handoff workflow runs under its sync interlock, and the other work-unit lifecycle transitions fetch nothing. The code
+remote's configuration still carries no state refspec.
+
+Item 3's split leaves integration checkpoints machine-local. `integrationCheckpointLocation` in
+`scripts/integration/checkpoint-store.ts` keeps integration checkpoints in the primary checkout's identity directory,
+under `.internal/integration-checkpoints/<work-item-uid>/`. Work-unit artifacts follow their stored placement through
+`workItemPath` in `lib/store/projection/desired-paths.ts`.
+
+For item 4, `exportWorkUnitSpec` in `lib/work-unit/design-export.ts` writes and stages the temporary review copy at
+`.arc/specs/<slug>/spec-<slug>.md`. The integration workflow's candidate-tail cleanup commits its deletion before
+merge. With `merge.lock: draft`, `mergeIntegration` in `scripts/integration/merge.ts` releases the draft lock before
+merging the checkpointed head. The shipped merge-gate recipe requires `ci-ok` for CI results alone. The cleanup
+procedure and configured draft hold guard the copy's removal. An early merge can leave the copy on base for an
+ordinary change to remove. The cleanup removes the copy from base's tree, not from its history: under a merge or
+rebase strategy, base history keeps the commits that added and deleted it, and the store holds the authoritative
+spec. See `spec-seam-delivery-review.md` § 12.5 and § 13 item 6.
+
+For item 6, `registerProjectionHooks` in `lib/store/projection/command-hooks.ts` starts projection before a command's
+action, including `arc save`. The primary and eligible ARC-claimed checkouts project the shared backlog and archive,
+cohort documents, project inbox, and the current identity's projectable personal documents. `projectionRecordPath`
+and `workItemPath` in `lib/store/projection/desired-paths.ts` lay the checkout's own active item and the other active
+items selected by `selectProjectionView` in `lib/store/projection/view-selection.ts`. The file view covers
+human-editable artifacts, including a stored Errand's description. Machine records are read through the store.
+
+`sendWriteBack` in `lib/store/projection/write-back.ts` takes in eligible edits against their recorded base at command
+start. An archive correction must target one regular file at an admitted archive path in the checkout, satisfy that
+record's edit rights, and be opened with `arc edit`. `projectionEditResult` in `lib/store/projection/edit.ts` records
+the opening before making the file writable. A successfully saved archive edit returns to read-only under `arc save`.
+
+`guardReplacement` in `lib/store/projection/replace-guard.ts` rechecks files before replacement. The accepted window
+in `spec-projection-substrate.md` § 17 starts after the final content read of an aside copy. A write through a handle
+opened before replacement can then be lost, whether it happens before or after `deleteAsideCopy` in
+`lib/store/projection/stampless.ts` unlinks the aside pathname. The writer's refresh of other local worktrees is
+advisory. `requestProjectionFanOut` and `flushProjectionFanOut` in `lib/store/projection/fan-out-scheduler.ts` may
+defer it until projection locks clear or leave another worktree to refresh at its next command.
+
+For item 7 and the Status account of concurrency, `prepareCapturedWrites` in `lib/store/ref/write-current.ts` can
+refuse stale or immutable writes with `version-conflict` at submission. When a stale edit can merge from its historical
+base, `mergeRefMutation` in `lib/store/ref/write-merge.ts` can retain both sides while persisting the merged content.
+`appendRefConflicts` in `lib/store/ref/write-conflicts.ts` stores the typed conflict record. `arc status --conflicts`
+shows retained conflicts. Dependent inbox operations refuse with a resolution remedy through `entryConflictRefusal`
+in `lib/inbox/conflicts.ts`.
+
+When a drain races an edit, `mergeEntryText` in `lib/store/concurrency/entry-merge.ts` keeps the changed entry in its
+source without recording that race as a conflict. `arc route` can carry the survivor to its recorded destination.
+`mayReplaceEntry` in `lib/inbox/admission.ts` determines whether to replace the held entry's title and prose or add a
+new entry that cites it. Item 6's accepted open-handle window bounds the no-silent-loss claim.
+
+Item 7's checkout claims are local. In `lib/store/current-work-unit-marker.ts`, `readClaimedCurrentWorkUnit`
+resolves the claim from that checkout's ownership marker.
+
+`mergeArchiveTree` in `lib/store/ref/sync-archive.ts` can reassign unpublished archive numbers after the incoming
+quarter's highest sequence, keeping established assignments.
+
+The ref backend defers fractional ranks for backlog stubs until a consumer needs them, as described in
+`spec-storage-ref-backend.md` § 3.8. `compareStatusRows` in `lib/status/render.ts` orders the backlog status view by
+priority, cohort, and work-unit name. [ADR-042][adr-042] item 4 gives each person an ordered Errand queue. Its entries
+carry fractional ranks, assigned on import by `importQueue` in `lib/store/ref/import/pending-entries.ts` and
+maintained by `setErrandQueue` in `lib/inbox/queue.ts`.
+
+The September 29 amendment to item 7 is scoped by placement. `workUnitRights` in `lib/store/projection/rights.ts`
+allows shared edits to a backlog unit's Planning artifacts. The owner edits active and completed files, and only
+an active unit's meta and task list require its claimed checkout. The owner edits inbound files directly. Routing
+can insert into an eligible inbound list. `mayRemoveEntry` in `lib/inbox/admission.ts` allows shared removal by
+routing from the backlog and requires the owner beyond the backlog.
+
+The generated UID belongs to the record's owner, such as a work item or cohort. `OwnerIdentitySchema` in
+`lib/store/identity.ts` identifies a person by slug without a UID. `checkCreationAdmission` in
+`lib/store/creation-admission.ts` checks the live slug at creation. `clashRepair` in `lib/store/clash-repair.ts` names
+the repair for the competing holders. For live current-name holders, use `arc rename <uid> <new-slug>` for a cohort
+or work-unit holder, or `arc errand close <uid>` for an Errand holder, as the remedy directs. Former-name ties direct
+the caller to a current name, and completed ties report the holders without offering a lifecycle repair.
+
+For item 9, pushed work-unit branches remain append-only until integration after notes retire. The configurable
+`history.policy` and its `rewrite-with-lease` default are deferred. `selectStore` in `lib/store/create.ts` selects the
+ref backend for state while the append-only convention in [ADR-025][adr-025] continues to govern code branches.
+
+The September 29 amendment to item 10 describes a spawned `arc start`. `occupyStoreGraduation` in
+`lib/work-unit/atomic-graduation.ts` backs the detached-at-base start and also supports an in-place start that preserves
+the checkout's existing HEAD and branch. `arc activate` creates the work branch for a branchless start through
+`runStoreActivate` in `lib/work-unit/verbs/activate-deactivate-store.ts`. A unit can enter Planning on a branch.
+`promotionMeta` in `lib/errand/promote-store.ts` can set Planning during `arc errand promote`, which creates and
+checks out a work branch at the Errand tip. `runStoreDeactivate` in `lib/work-unit/verbs/activate-deactivate-store.ts`
+returns a unit to Planning while retaining the existing branch and its store link.
+
+The Context's "storage evolution" is `strategy-storage-evolution.md` at commit `3e405898ff`, as the direction stood
+when this ADR was proposed.
+
 ---
 
 [storage-analysis]: ../supplemental/analysis/analysis-storage-substrate-direction.md
-[storage-evolution]: ../strategies/project/strategy-storage-evolution.md
 [adr-012]: adr-012-adopt-unified-user-directory-model.md
 [adr-025]: adr-025-concurrent-work-by-convention.md
+[adr-042]: adr-042-store-the-errand-as-a-work-item.md

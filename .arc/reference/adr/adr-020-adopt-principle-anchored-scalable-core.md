@@ -191,6 +191,9 @@ git-backing-store substrate per `strategy-storage-evolution.md` § The Storage M
 `team.mode → team.enabled` rename disposition rides `local-mode`'s grooming (ownership vs. scalable-core's
 config-schema reform to be settled there).
 
+**Amendment (2026-12-01):** The 2026-07-03 note's citation of `strategy-storage-evolution.md` § The Storage Model refers
+to that file at commit `eefabd310d`; the section has since been removed from it.
+
 ---
 
 [adr-009]: adr-009-simplify-pm-layers-to-mode-based-selection.md

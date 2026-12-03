@@ -173,7 +173,7 @@ software development.
   handoffs.
 - [`STRATEGY-INDEX.md`][strategy-index] — codified strategy guidance across domains.
 - Forward-compat check-docs — internal architectural direction along four evolution axes:
-  [`strategy-storage-evolution.md`][storage-evolution] (where state lives),
+  [`strategy-storage-evolution.md`][storage-evolution] (storage forward compatibility),
   [`strategy-knowledge-evolution.md`][knowledge-evolution] (where guidance lives), and
   [`strategy-procedure-evolution.md`][procedure-evolution] (how procedure executes), and
   [`strategy-pm-composition-evolution.md`][pm-composition-evolution] (how ARC composes with external PM

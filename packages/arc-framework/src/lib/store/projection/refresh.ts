@@ -21,6 +21,7 @@ import { isEvidenceHeldEntry, prepareMaterializationFile, projectionEntryForReco
 import { readReference } from "./change-detection.js";
 import { withProjectionEntry } from "./index-memory.js";
 import { commitProjectionIndex } from "./index-file.js";
+import { reportRebuildMarks } from "./rebuild-notice.js";
 import { markStoreRefusal } from "./refusal-mark.js";
 import { swapBatch, type SwapFile } from "./swap.js";
 import { findProjectionArrivals, projectionArrivalsInstalled } from "./ownership-handoff.js";
@@ -77,14 +78,14 @@ export async function applyProjectionRefresh(input: ProjectionRefreshInput, plan
   const laid = laidProjectionPaths(planned.paths);
   const arrivals = findProjectionArrivals(index, laid);
   const moved = movedProjectionChanges(index, planned, laid);
-  // A moved record's old path, the only holder of its changed mark, waits until its new path takes the mark.
+  // A moved record's old path, the only holder of its changed or opened mark, waits until its new path takes the mark.
   const deferred = new Set([...moved.values()].flat());
   index = await removeObsoleteProjectionPaths({ root, index, plan: withRemovals(planned, [...planned.removals].filter(path => !deferred.has(path))),
     renderer, reference });
   const prepared = await prepareLaidPaths({ root, source, renderer, renderContext, reference, rebuilding: planned.rebuild === true },
     index, laid, moved);
   index = prepared.index;
-  if (planned.rebuild === true && !planned.unresolved) index = settleHeldMarks(index, planned.paths);
+  if (planned.rebuild === true && !planned.unresolved) index = settleHeldMarks(index, planned.paths, root.checkout);
   if (prepared.files.length > 0) {
     const swapped = await swapBatch({ location: root.location, checkout: root.checkout, index, files: prepared.files, readBack: false,
       settlementPublication: "caller", writer: root.context.writer, format: root.context.format, checkpoint: root.context.checkpoint,
@@ -98,11 +99,19 @@ export async function applyProjectionRefresh(input: ProjectionRefreshInput, plan
   index = { ...index, state: complete && options.advanceState !== false ? version : input.index.state };
   if (input.publication !== "caller") index = await commitProjectionIndex({ location: root.location, checkout: root.checkout,
     index, checkpoint: root.context.checkpoint });
+  // Files a held rebuild left to this pass take the rebuild's changed mark here, after the rebuild's own report.
+  if (planned.rebuild === true) reportRebuildMarks(root, index, [...laid.keys()].filter(path => {
+    const prior = input.index.entries[path];
+    return prior !== undefined && isEvidenceHeldEntry(prior);
+  }));
   root.ready = true;
   return { index, complete };
 }
 
-/** Prepare each laid path, carrying a moved record's changed mark to its new path wherever the pass leaves a carrier. */
+/**
+ * Prepare each laid path, carrying a moved record's changed or opened mark to its new path wherever the pass leaves a
+ * carrier.
+ */
 async function prepareLaidPaths(base: Omit<IndexedFileInput, "index" | "path" | "target">, initial: ProjectionIndex,
   laid: ReadonlyMap<string, RecordReference>, moved: ReadonlyMap<string, readonly string[]>): Promise<{
   index: ProjectionIndex; files: SwapFile[]; unresolved: boolean; marked: ReadonlySet<string>;
@@ -110,7 +119,10 @@ async function prepareLaidPaths(base: Omit<IndexedFileInput, "index" | "path" | 
   let index = initial, unresolved = false;
   const files: SwapFile[] = [], marked = new Set<string>();
   for (const [path, target] of laid) {
-    const prepared = await prepareIndexedFile({ ...base, index, path, target });
+    const opened = moved.get(path)?.some(old => index.entries[old]?.opened === true) === true;
+    const prior = index.entries[path];
+    if (opened && prior?.kind === "record") index = withProjectionEntry(index, path, markArrivingRecord(prior, target, true));
+    const prepared = await prepareIndexedFile({ ...base, index, path, target, ...(opened ? { opened: true } : {}) });
     const carried = moved.has(path) ? markMovedPath(prepared, path, target) : null;
     if (carried !== null) marked.add(path);
     const result = carried ?? prepared;
@@ -162,6 +174,7 @@ interface IndexedFileInput {
   readonly path: string;
   readonly target: RecordReference;
   readonly rebuilding: boolean;
+  readonly opened?: true;
 }
 
 type IndexedFileResult = { index: ProjectionIndex; file?: SwapFile; unresolved: boolean };
@@ -186,7 +199,7 @@ async function prepareIndexedFile(input: IndexedFileInput): Promise<IndexedFileR
   }
   if (prior?.kind === "record" && !sameReference(prior.reference, read.result.reference)) {
     return { ...await prepareMaterializationFile({ root, index, path, record: read.result, renderer: input.renderer,
-      rebuilding: false, reference: input.reference, blocked: root.blockedByLink(path) !== null }), unresolved: true };
+      rebuilding: false, opened: input.opened, reference: input.reference, blocked: root.blockedByLink(path) !== null }), unresolved: true };
   }
   if (root.unsent.has(path)) return { index: withProjectionEntry(index, path,
     { ...entry, pending: true, unshown: unshownConflicts(entry, read.result.conflicts) }), unresolved: false };
@@ -230,5 +243,5 @@ async function prepareCurrentFile(input: IndexedFileInput, entry: RecordEntry, r
     }
   }
   return { unresolved: false, ...await prepareMaterializationFile({ root, index: input.index, path, record, renderer: input.renderer,
-    rendered, rebuilding: false, reference: input.reference, blocked: root.blockedByLink(path) !== null }) };
+    rendered, rebuilding: false, opened: input.opened, reference: input.reference, blocked: root.blockedByLink(path) !== null }) };
 }

@@ -32,6 +32,7 @@
     "reference/strategies/arc/strategy-interlock-release-wrappers.md",
     "reference/strategies/arc/strategy-quality-gates.md",
     "reference/strategies/arc/strategy-session-operations.md",
+    "reference/strategies/arc/strategy-state-storage.md",
     "reference/strategies/arc/strategy-task-list-formatting.md",
     "reference/strategies/arc/strategy-work-organization.md",
     "reference/strategies/arc/strategy-work-planning.md",

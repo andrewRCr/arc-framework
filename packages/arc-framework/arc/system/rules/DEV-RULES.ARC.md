@@ -196,9 +196,9 @@ Class tags name the fire-site type; routing follows § Workflow class-tag routin
 
 - **Task list accuracy:** Before committing, verify the task list's completion notes reflect the completed work.
   When an increment changes tracked files, commit before closing the task. Use `arc release commit --close` or
-  run `arc task close` after the commit. With no tracked changes, close the approved task directly with
-  `arc task close --state-only`. The close verb also closes a parent whose subtasks are all closed. Save the task list
-  to the store.
+  run `arc task close` after the commit. With no tracked changes, close the approved tasks directly with
+  `arc task close <ids> --state-only`, naming their IDs. The close verb also closes a parent whose subtasks are all
+  closed. Save the task list to the store.
 
 - **Meta-file timing:** Edit the meta's Markdown **only when the ceremony workflow explicitly instructs the edit**,
   at handoff or at a lifecycle or planning-stage ceremony. `arc task close` maintains capture links in the stored meta.
@@ -224,7 +224,7 @@ requirements.
 ### Atomicity
 
 One logical change per commit. Separate tracked changes by task and close each task after the commit that carries its
-work. Close approved tasks with no tracked changes directly with `arc task close --state-only`.
+work. Close approved tasks with no tracked changes directly with `arc task close <ids> --state-only`, naming their IDs.
 
 ---
 
@@ -266,10 +266,18 @@ delegates: the human's formative involvement in changes, and judgment staying wi
 - **Judgment** — validation against ground truth, break-out detection, gates, commits: never
   delegates, under any mode.
 
-**Harness-conditional clause** (stated once here; callsites reference it, never restate it): use a
-fresh subagent when the harness supports one — fresh context, at the primary's own capability by
-default. When subagents are unavailable, skip with a note (delegated review is advisory) or run a
-manual fresh-session pass; never a primary-context self-pass presented as independent.
+**Execution relaxations.** A relaxation may cover one change, a work unit, or the whole project. One that outlasts a
+single change names the kinds of work it covers and when it ends, and is written where it survives a handoff: the work
+unit's notes, or `DEV-RULES.PROJECT` for a project-wide one. It is never assumed or self-granted.
+Under any relaxation the primary reviews the delegated diff against the task and spec, runs the checks and tests
+itself, and keeps the gates and the commit; the builder's report is never evidence.
+
+**Harness-conditional clause** (stated once here; callsites reference it, never restate it): run a fresh subagent —
+fresh, independent context given only the artifacts, upstream chain, and orientation the workflow supplies, at the
+primary's own capability by default. A subagent of the harness, a separate session of any harness, or a manual
+fresh-session pass meets it; one that loads author-side session files itself takes its runner label by
+`source-grounding`'s rule. When none can run, skip with a note (delegated review is advisory); never present a
+primary-context self-pass as independent.
 
 ### Review finding mutation guard
 
