@@ -1,5 +1,6 @@
 /** Repository-backed adapter for read-only delivery-entry inspection. */
 
+import { readWorkUnitTaskList } from "../store/lifecycle-write.js";
 import { readdir, readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 
@@ -9,7 +10,6 @@ import { raiseNativeResolutionRefusal, resolveActiveWu } from "../release/wu-res
 import type { GitExec } from "../git/exec.js";
 import { createRawGitExec } from "../io-context.js";
 import type { Store } from "../store/contract.js";
-import { recordReferences } from "../store/identity.js";
 import { recordConflictRefusal } from "../store/conflict-diagnostics.js";
 import { resolveReviewInvocation, type ReviewInvocationOptions } from "../../scripts/review-gate/runtime/invocation.js";
 import { createReviewCompositionContext } from "../../scripts/review-gate/runtime/composition-context.js";
@@ -66,7 +66,7 @@ export async function readInspectionTaskList(input: Pick<RepositoryDeliveryInspe
   store: Store): Promise<string> {
   if (!store.capabilities.stateOffBranch) return readFile(join(input.cwd, input.taskListPath), "utf8");
   if (input.workItem === undefined) throw new Error("Resolve the selected work item before inspecting its task list.");
-  const read = await store.read({ reference: recordReferences["work-item/task-list"](input.workItem) });
+  const read = await readWorkUnitTaskList(store, input.workItem);
   if (read.status === "refused") throw new StoreRefusalError(read.refusal, true);
   if (read.result.conflicts.length > 0) throw new StoreRefusalError(
     recordConflictRefusal(read.result, "The task list", "delivery.task-list-conflict"), true);
