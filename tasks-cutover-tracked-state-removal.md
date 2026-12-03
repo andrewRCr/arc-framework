@@ -224,11 +224,6 @@ reaches and every reference to it.
 - _Goal:_ No option on `arc activate`, `arc publish`, `arc teardown`, `arc active in-flight`, or `arc errand check` is
   accepted and ignored, and no shipped text tells an agent to pass one.
 
-- _Note:_ The shared handler code passes what each option's absence meant, and a test that passed an option only to set
-  up its fixture keeps its case, the fixture supplying what the option's absence reads
-  (`notes-cutover-tracked-state-removal.md` § Removal rules); the in-repo `arc activate` then refuses every input for
-  want of `--task`.
-
     - `[ ]` **3.6.a `arc activate --task`, `arc publish --last-completed`, and `arc teardown --force`**
         - The three options, their schema fields, option types, mapping, and pass-throughs are gone, with the text naming
           them (the teardown refinements and `--branch` refusal, the handler doc comments, the two transition comments,
@@ -237,18 +232,13 @@ reaches and every reference to it.
           completed parent task the in-repo arm reads as "Task 1.1 — Verification". Commit `4bb8a9b292`.
 
     - `[ ]` **3.6.b `--local` and `--no-fetch` on `arc active in-flight` and `arc errand check`**
-        - The registrations (`cli.ts`); for `arc active in-flight`, the `local` and `fetch` fields of
-          `ActiveInFlightCliOptions` (`handlers/active.ts`), which has no input schema of its own, and for `arc errand
-          check`, the `local` and `fetch` fields of its options and of `ErrandCheckInputSchema`, with their option
-          mapping (`handlers/errand.ts`); and the `localOnly` derivation in `handleActiveInFlight` and
-          `handleErrandCheck`, which pass `localOnly: false`. The in-repo arms' local-only handling in the library
-          stays.
-        - `in-flight-scope-check.md`'s "(offline, or `--local`)", both copies, of which only the words naming the option
-          go, and the cases in `unit/handlers/active.test.ts` and `errand-check-live-branches.e2e.test.ts` that test
-          the local-only read. `e2e/errand.e2e.test.ts`'s "reports an open Errand's edit to another checkout's check,
-          never to its own" passes `--local` only incidentally: it runs on the store, whose overlap check reads local
-          ref observations (`lib/errand/store-overlap.ts`, `readLocalInFlightRefSnapshot`), so it drops both uses and
-          keeps its overlap and self-exclusion assertions.
+        - Both options, their option and schema fields, mapping, and the `localOnly` derivations are gone; both handlers
+          pass `localOnly: false`, and the library's local-only arms stay. `in-flight-scope-check.md` (both copies) drops
+          the option, and the Errand overlap case keeps its assertions without it. Commit `afac1b642d`.
+
+- _Outcome:_ The shared handler code passes what each removed option's absence meant, so the in-repo `arc activate`
+  now refuses every input for want of `--task`, and the in-repo `arc teardown` of an unshipped unit takes the
+  abandoned mode by default.
 
 ## **Phase 4:** The hook checks, their keys, and the ROADMAP remedy
 
