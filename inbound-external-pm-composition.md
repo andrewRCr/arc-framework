@@ -92,3 +92,22 @@
 
 - _Captured during:_ `project-manager.ARC` with the Owner, 2026-11-10, after the inbox-size review (Owner-approved).
 
+### `[ ]` **Settle whether an external tracker entry can stand in for an ARC spec**
+- _Shapes:_ `1. ARC fact-and-operation authority map`
+- _Created:_ `2026-12-03`
+- _Id:_ `e5e535b5`
+- _Routed from:_ personal (andrew) § Work Unit
+
+- _Observation:_ `strategy-work-organization.md` § Spec-Flow Invariants, item 3, lists "an external tracker entry" as a
+  spec form task generation can read. ARC refuses spec finalization without a stored `work-item/spec` record
+  (`repointThroughStore` and `readStoredSpec` in `lib/work-unit/verbs/repoint-design.ts`), and the shipped
+  `create-spec.md` requires that finalization before task generation, so a team following the external alternative
+  reaches generate-tasks with no acceptable spec. The same strategy assigns a tracker link to `Origin`.
+
+- _Approach:_ Either state that the spec lives in ARC with the ticket linked through `Origin`, or design how a tracker
+  entry binds as the spec under external PM composition.
+
+
+- _Captured during:_ `cutover-documentation`'s verification review (finding F17, deferred by the Owner, 1:44 pm CT
+  2026-12-01); the passage predates the store and is outside that unit's scope.
+
