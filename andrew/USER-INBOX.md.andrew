@@ -4273,19 +4273,3 @@
   dispositions 2026-11-27 4:57 pm CT); row F20 in `~/dev/agents/arc-framework/runs/cutover-flip/review-residue.md`;
   routed by `project-manager.ARC` from `~/dev/agents/arc-framework/runs/cutover-flip/captures-for-pm.md` entry 45.
 
-### `[ ]` **Name the step that creates a discovered candidate's work unit before create-spec**
-- _WU_Target:_ `TBD`
-- _Shapes:_ D1. Extend the exact-set grooming substrate with planned-set minting
-- _Created:_ `2026-12-02`
-- _Id:_ `f3bdcc09`
-
-- _Observation:_ F28 `S5/planning-before-work-unit-birth` (`arc/system/methods/discover-next-work.md:41`), a major
-  from the flip's formal review: Discovery sends a new candidate into a workflow that requires an existing work
-  unit. The landed design does not hold the decision.
-
-  Route to the unit that owns the surface, or mint one.
-
-- _Captured during:_ `cutover-flip`'s formal review (standard lane, pass 1, at `fd089311b1`; the Owner's
-  dispositions 2026-11-27 4:57 pm CT); row F28 in `~/dev/agents/arc-framework/runs/cutover-flip/review-residue.md`;
-  routed by `project-manager.ARC` from `~/dev/agents/arc-framework/runs/cutover-flip/captures-for-pm.md` entry 45.
-
