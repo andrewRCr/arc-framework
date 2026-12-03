@@ -161,7 +161,7 @@ reaches and every reference to it.
           `pause-handover.ts`'s dormant `arc park` remedy, and the no-input matrix's pinned counts dropped with its row.
           Commit `6df4f4ea43`.
 
-### `[ ]` **3.2 `arc resume --here`, `arc user open`, and `arc user close` — § 2.1**
+### `[x]` **3.2 `arc resume --here`, `arc user open`, and `arc user close` — § 2.1**
 
 - _Goal:_ None of the three is registered; `arc resume` without `--here` and the personal space keep working; and
   `runUserOpen` and `runUserClose` stay for the dormant arms that reach them.
@@ -171,7 +171,7 @@ reaches and every reference to it.
           arm's refusal with `runResumePaused`'s and `handleStoreResume`'s `here` parameter are gone; `runResume`'s
           in-place arm stays with its library tests, whose titles now name `inPlace: true`. Commit `875a54f4dc`.
 
-    - `[ ]` **3.2.b `arc user open` and `arc user close`**
+    - `[x]` **3.2.b `arc user open` and `arc user close`**
         - Both registrations, `handleUserOpen` with its stale-subdirectory prompt and policy, `handleUserClose`, their
           input schemas and re-exports, `findStaleUserWuSubdirs`, `listUserWuSubdirContents`, and
           `reconcileRetiredSubdirsStandalone` are gone with their tests and help; `runUserOpen`, `runUserClose`, and
