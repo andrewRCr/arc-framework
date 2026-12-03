@@ -158,12 +158,14 @@ its references and batch-verified.
 
 - _Rationale:_ The format and the laid names change in one commit. With the names alone, a checkout would keep its old
   index, and an edit to an old inbox file would no longer be recognized as the inbox; the raised format makes the first
-  command rebuild under the new names instead (`decodeHeader` in `lib/store/projection/index-file.ts`).
+  command rebuild under the new names instead (`decodeHeader` in `lib/store/projection/index-file.ts`). The format is
+  raised as the task's first edit, with no `arc` command run between it and any name change: the dev CLI rebuilds a
+  stale build on its own, so a command run on the new names at format 3 would fan them out to every sibling checkout.
 
-- _Note:_ Save and settle this checkout before building this change (notes § Execution rules 8). The rename family
-  checklist applies to the inboxes' laid names for what a check resolves: source literals and path-building calls, the
-  seed template's move, configuration, and the tests that pin them. The inboxes' visible text, headings, references and
-  fixtures are 2.3's, which closes the family's leftover check (notes § Execution rules 3).
+- _Note:_ Save and settle this checkout before the task's first source edit (notes § Execution rules 8). The rename
+  family checklist applies to the inboxes' laid names for what a check resolves: source literals and path-building
+  calls, the seed template's move, configuration, and the tests that pin them. The inboxes' visible text, headings,
+  references and fixtures are 2.3's, which closes the family's leftover check (notes § Execution rules 3).
 
     - `PROJECTION_INDEX_FORMAT` in `lib/store/projection/index-schema.ts` goes from 3 to 4, and tests that pin the
       format value follow it. The rebuild's remedy for a withheld file outside the archive (`withheldProjectionMark` in
@@ -190,15 +192,19 @@ its references and batch-verified.
       `commands/agenda/routes.ts` builds from `resolveArcPath`.
     - Inbox literals are renamed in place. `SURFACE_NAME`'s per-file suppression counts hold only while no new laid
       name appears outside the resolver, and `--suppress-rule` is never re-run to clear the gate.
-    - The format change itself needs no new test: the tests of an older-format index's rebuild
-      (`index-loading.test.ts`), fan-out's skip of an older-format sibling (`fan-out-refusals.test.ts`) and a removal
-      check's refusal on an unusable index (`removal-check.test.ts`) read the format from `PROJECTION_INDEX_FORMAT` and
-      keep passing at format 4. `index-schema.test.ts` adds format 3 to the older formats it refuses to parse.
+    - The format change itself needs no new behavior test. The tests of an index written as format 2 being rebuilt
+      (`index-loading.test.ts`) and of fan-out skipping a sibling whose index is written as format 2
+      (`fan-out-refusals.test.ts`) keep passing at format 4. `removal-check.test.ts`'s missing-index case also runs with
+      an index of another format, which takes the same unusable branch, and `index-schema.test.ts` adds format 3 to the
+      formats it refuses to parse.
     - Build `test-first` (one behavior at a time):
         - for each inbox, the rebuild from a format-3 index lays an existing record at its new path and holds the old
           file, edited or not, as ownerless and withheld, never removing it, and an absent project inbox stays absent
         - `arc status` lists the withheld old file with its remedy, which says to reapply a record's edit in that
           record's file once it is projected
+        - `lint:md:selection`, over a projection holding a withheld old personal inbox file, selects neither name:
+          `selectProjectedMarkdown` offers no ownerless file, and the check's declared inputs exclude `INBOX.USER.md`
+          (`runProjectedCheck` in `handlers/check/run.ts`)
 
 ### `[ ]` **2.3 Text, headings and fixtures that name an inbox follow the rename — § 3, § 7**
 
