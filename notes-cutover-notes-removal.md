@@ -117,9 +117,13 @@ A task's search passes when every hit it finds, counted one by one rather than b
 earlier one names; is in a change the later task that removes the code it reaches names, and stays until then; asserts
 the surface absent; or holds the term as data no removed code reads or produces: a foreign-ref fixture, a path a
 classifier sorts, or an argv the agenda schema checks. A task that deletes a test file also searches outside
-`__tests__/` for that file's path, since a source list, such as a portability selector, can name it. Task 1.1 re-runs
-every search at activation and amends the files each task names; each task re-runs its own before its commit. The terms,
-as regular expressions over file contents:
+`__tests__/` for that file's path, since a source list, such as a portability selector, can name it. A removing task
+also removes what its removals leave unused in source and tests, such as an import, a local helper, or a fixture
+constant, which the source type check and lint report at its end, and lint alone for tests, whose type check leaves
+unused declarations unreported: Task 3.2's schema removal leaves `commands/user/types.ts`'s `z` type import and
+`commands/user/session-init-schema.ts`'s local `freshness` and `drift` schemas unused, and may leave that file's own `z`
+import unused too. Task 1.1 re-runs every search at activation and amends the files each task names; each task re-runs
+its own before its commit. The terms, as regular expressions over file contents:
 
 - **Task 2.1:** `partialPushMarker`, `compactionAdvisory`, `retiredSubdirs`, `recommendedCombinedPrompt`,
   `notes-compaction-advisory`, `partial-push-marker-surface`, `retired-subdir-detection`,
