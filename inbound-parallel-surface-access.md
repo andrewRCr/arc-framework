@@ -11,14 +11,14 @@
   tracked `ROADMAP` — materialize a stale copy in every worktree, so "look at it in a worktree" ≠ fresh. FP's BI-6
   only fixes CLI resolution + a not-present/signpost MVP for the gitignored user surfaces (FP Task 2.6.d); it does
   not (and should not) make these always-fresh everywhere, and cannot touch tracked `ROADMAP`.
-- _Approach:_ Materialize-on-demand from a backing store (the storage-evolution north star): one store, rendered
-  fresh wherever opened, callers unchanged — dissolving per-worktree staleness for both the gitignored surfaces and
-  `ROADMAP`. Plus the human DX: a hub-window (main pins inbox / `STATUS.USER` / `VECTOR.USER` / `ROADMAP`, always
-  fresh) vs. worktree-window (that WU's task list + code) pinning model. Symlink was considered and rejected —
+- _Approach:_ Materialize-on-demand from a backing store (`strategy-state-storage.md` § What a Checkout Projects): one
+  store, rendered fresh wherever opened, callers unchanged — dissolving per-worktree staleness for both the gitignored
+  surfaces and `ROADMAP`. Plus the human DX: a hub-window (main pins inbox / `STATUS.USER` / `VECTOR.USER` / `ROADMAP`,
+  always fresh) vs. worktree-window (that WU's task list + code) pinning model. Symlink was considered and rejected —
   cross-platform-fragile and cannot cover tracked `ROADMAP`; materialize-on-demand is the intended final form.
 - _Coordinate with:_ `operational-state-docs` (render / projection engine, STATUS.PROJECT / ROADMAP shape),
-  `strategy-storage-evolution` + `arc-backend` (backing store / materialization substrate), `roadmap-tooling`
-  (ROADMAP renderer), `goal-aware-direction` (`VECTOR.USER` is part of this surface set).
+  `strategy-state-storage.md` § What a Checkout Projects and `arc-backend` (backing store / materialization substrate),
+  `roadmap-tooling` (ROADMAP renderer), `goal-aware-direction` (`VECTOR.USER` is part of this surface set).
 
 ### `[ ]` **Use PSI's composer as the thin render-on-demand sink**
 - _Created:_ `2026-07-10`
