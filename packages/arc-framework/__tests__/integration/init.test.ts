@@ -295,22 +295,20 @@ describe("init integration (fresh mode, pm.mode=none, tools=[claude])", () => {
     }
   });
 
-  it("installs the canonical design-audit skill source as core Framework", async () => {
+  it("installs the canonical design-audit skill source as Framework", async () => {
     const skillPath = "system/.internal/skills/arc-design-audit/SKILL.md";
     expect((await stat(join(arcDir, skillPath))).isFile()).toBe(true);
 
     const manifest = await readManifestFile(tempDir);
     expect(manifest.files[skillPath]?.classification).toBe("Framework");
-    expect(manifest.files[skillPath]?.layer).toBe("core");
   });
 
-  it("installs the canonical amend-design skill source as core Framework", async () => {
+  it("installs the canonical amend-design skill source as Framework", async () => {
     const skillPath = "system/.internal/skills/arc-amend-design/SKILL.md";
     expect((await stat(join(arcDir, skillPath))).isFile()).toBe(true);
 
     const manifest = await readManifestFile(tempDir);
     expect(manifest.files[skillPath]?.classification).toBe("Framework");
-    expect(manifest.files[skillPath]?.layer).toBe("core");
   });
 
   // --- Per-File Methods ---
@@ -363,13 +361,12 @@ describe("init integration (fresh mode, pm.mode=none, tools=[claude])", () => {
     });
   });
 
-  it("installs the amend-design supplemental workflow as core Framework", async () => {
+  it("installs the amend-design supplemental workflow as Framework", async () => {
     const workflowPath = "system/workflows/arc/supplemental/amend-design.md";
     expect((await stat(join(arcDir, workflowPath))).isFile()).toBe(true);
 
     const manifest = await readManifestFile(tempDir);
     expect(manifest.files[workflowPath]?.classification).toBe("Framework");
-    expect(manifest.files[workflowPath]?.layer).toBe("core");
   });
 
   it(

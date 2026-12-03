@@ -8,10 +8,10 @@
  * @module
  */
 
-import { classifyFile, fileLayer } from "../classification.js";
+import { classifyFile } from "../classification.js";
 import { resolveTemplateOutputBindings } from "../layout/index.js";
 import { diffFileLists } from "./update-files.js";
-import type { Classification, Layer, FileEntry, Manifest } from "../types.js";
+import type { Classification, FileEntry, Manifest } from "../types.js";
 
 // --- Plan Types ---
 
@@ -20,7 +20,6 @@ export interface PlannedAddition {
   outputPath: string;
   templateFile: string;
   classification: Classification;
-  layer: Layer;
 }
 
 /** A file to remove from the installation. */
@@ -34,7 +33,6 @@ export interface PlannedMerge {
   outputPath: string;
   templateFile: string;
   classification: Classification;
-  layer: Layer;
   /** Pristine content from the store, or undefined if missing (triggers rebuild). */
   pristineContent: string | undefined;
 }
@@ -67,14 +65,12 @@ export interface FileChangePlan {
  * @param manifest - Existing manifest (old state)
  * @param templateFiles - Template-relative file paths resolved from recipe + config
  * @param pristineStore - Loaded pristine content keyed by output path
- * @param arcInGitFiles - Set of template paths from arc-in-git conditions
  * @returns Plan describing all file changes needed
  */
 export function buildChangePlan(
   manifest: Manifest,
   templateFiles: string[],
   pristineStore: Record<string, string>,
-  arcInGitFiles: ReadonlySet<string>,
 ): FileChangePlan {
   const templateBindings = resolveTemplateOutputBindings(templateFiles);
 
@@ -118,7 +114,6 @@ export function buildChangePlan(
       outputPath,
       templateFile,
       classification,
-      layer: fileLayer(templateFile, arcInGitFiles),
       pristineContent: pristineStore[outputPath],
     });
   }
@@ -132,7 +127,6 @@ export function buildChangePlan(
       outputPath,
       templateFile,
       classification: classifyFile(templateFile),
-      layer: fileLayer(templateFile, arcInGitFiles),
     });
   }
 

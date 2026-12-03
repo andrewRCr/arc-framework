@@ -1,14 +1,13 @@
 /**
- * File classification, layer assignment, and recipe-based file resolution.
+ * File classification and recipe-based file resolution.
  *
  * Determines how each installed file behaves during `arc update` (Framework,
- * Configurable, or Scaffolded) and which PM mode layer it belongs to.
- * Shared by init (builds manifest) and update (classifies during merge).
+ * Configurable, or Scaffolded). Shared by init and update.
  */
 
 import { hashContent } from "./manifest/index.js";
 import { evaluateCondition } from "./template/index.js";
-import type { Classification, Layer, FileEntry, Recipe } from "./types.js";
+import type { Classification, FileEntry, Recipe } from "./types.js";
 
 /**
  * Check whether a template file requires rendering (token/conditional processing).
@@ -109,33 +108,17 @@ export function classifyFile(templatePath: string): Classification {
   return "Framework";
 }
 
-/**
- * Determine the layer for a file based on whether it came from an arc-in-git condition.
- *
- * @param templatePath - Template-relative path
- * @param arcInGitFiles - Set of files included via `pm.mode == arc-in-git` condition
- * @returns Layer: 'arc-in-git' or 'core'
- */
-export function fileLayer(
-  templatePath: string,
-  arcInGitFiles: ReadonlySet<string>,
-): Layer {
-  return arcInGitFiles.has(templatePath) ? "arc-in-git" : "core";
-}
-
 // --- Manifest File Building ---
 
 /**
  * Build the manifest `files` record from rendered file contents.
  *
  * @param fileContents - Map of output-relative paths to rendered content
- * @param arcInGitFiles - Set of template paths from arc-in-git conditions
  * @param templatePaths - Map of output-relative paths back to template paths (for classification)
  * @returns File entries keyed by output-relative path
  */
 export function buildManifestFiles(
   fileContents: Record<string, string>,
-  arcInGitFiles: ReadonlySet<string>,
   templatePaths?: Record<string, string>,
 ): Record<string, FileEntry> {
   const entries: Record<string, FileEntry> = {};
@@ -144,7 +127,6 @@ export function buildManifestFiles(
     const templatePath = templatePaths?.[outputPath] ?? outputPath;
     entries[outputPath] = {
       classification: classifyFile(templatePath),
-      layer: fileLayer(templatePath, arcInGitFiles),
       pristine_hash: hashContent(content),
     };
   }

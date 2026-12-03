@@ -49,7 +49,6 @@ import { detectHookManager } from "../lib/hook-manager.js";
 import { upgradeGeneratedHooks, type HookUpgradeReport } from "../lib/hook-integration.js";
 import type { Recipe, Manifest } from "../lib/types.js";
 import {
-  ARC_IN_GIT_CONDITION,
   ARC_CONFIG_TEMPLATE_PATH,
   INTERNAL_DIR_SEGMENTS, MANIFEST_FILENAME, PRISTINE_FILENAME,
   MANIFEST_SCHEMA_VERSION,
@@ -348,15 +347,6 @@ export async function runUpdate(
   const tokens = buildTokenMap(ic);
   const configKeyOverrides = buildConfigKeyOverrides(ic);
 
-  // Determine arc-in-git files for layer classification
-  const arcInGitFiles = new Set<string>();
-  const condEntry = recipe.conditions[ARC_IN_GIT_CONDITION];
-  if (condEntry) {
-    for (const f of condEntry.include_files) {
-      arcInGitFiles.add(f);
-    }
-  }
-
   // Resolve new file list from recipe using stored config
   const templateFiles = resolveFileList(recipe, config);
 
@@ -388,7 +378,7 @@ export async function runUpdate(
     const content = await io.readFile(path);
     return path === arcConfigPath ? migrateUserSyncPush(content).content : content;
   };
-  const initialPlan = buildChangePlan(manifest, templateFiles, pristineStore, arcInGitFiles);
+  const initialPlan = buildChangePlan(manifest, templateFiles, pristineStore);
   await refuseUnsafePlanWrites({
     plan: initialPlan, cwd, arcDir, manifestPath, renderCtx, exec: io.exec, readFile: io.readFile, command: "update",
   });
@@ -416,7 +406,7 @@ export async function runUpdate(
   }
 
   // Build change plan (pure computation)
-  const plan = buildChangePlan(manifest, templateFiles, pristineStore, arcInGitFiles);
+  const plan = buildChangePlan(manifest, templateFiles, pristineStore);
 
   await preflightIgnoreFiles(cwd, io.readFile, io);
 

@@ -61,7 +61,6 @@ describe("runDiff", () => {
       files: {
         "system/arc-config.yml": {
           classification: "Configurable",
-          layer: "core",
           pristine_hash: FILE_HASH,
         },
       },
@@ -85,7 +84,6 @@ describe("runDiff", () => {
       files: {
         "system/arc-config.yml": {
           classification: "Configurable",
-          layer: "core",
           pristine_hash: FILE_HASH,
         },
       },
@@ -116,7 +114,6 @@ describe("runDiff", () => {
       files: {
         "system/arc-config.yml": {
           classification: "Configurable",
-          layer: "core",
           pristine_hash: FILE_HASH,
         },
       },
@@ -149,7 +146,6 @@ describe("runDiff", () => {
       files: {
         "system/arc-config.yml": {
           classification: "Configurable",
-          layer: "core",
           pristine_hash: FILE_HASH,
         },
       },
@@ -185,12 +181,10 @@ describe("runDiff", () => {
       files: {
         "reference/PROJECT-PRD.md": {
           classification: "Scaffolded",
-          layer: "core",
           pristine_hash: FILE_HASH,
         },
         "system/arc-config.yml": {
           classification: "Configurable",
-          layer: "core",
           pristine_hash: FILE_HASH,
         },
       },
@@ -216,7 +210,6 @@ describe("runDiff", () => {
       files: {
         "system/arc-config.yml": {
           classification: "Configurable",
-          layer: "core",
           pristine_hash: FILE_HASH,
         },
       },
@@ -237,7 +230,6 @@ describe("runDiff", () => {
       files: {
         "system/arc-config.yml": {
           classification: "Configurable",
-          layer: "core",
           pristine_hash: FILE_HASH,
         },
       },

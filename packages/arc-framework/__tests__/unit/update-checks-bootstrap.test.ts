@@ -35,7 +35,7 @@ async function setup(existingDeclaration?: string) {
   const put = async (path: string, content: string) => { await mkdir(dirname(path), { recursive: true }); await writeFile(path, content); };
   const manifest: Manifest = { schema_version: 1, framework_version: getFrameworkVersion(), installed_at: "2026-01-01T00:00:00Z",
     install_config: buildInstallConfig({ project_name: "Checks", pm_mode: "none", tools: [], team_mode: false }),
-    files: buildManifestFiles(oldFiles, new Set(), { "reference/QUICK-REFERENCE.md": "reference/QUICK-REFERENCE.template.md" }) };
+    files: buildManifestFiles(oldFiles, { "reference/QUICK-REFERENCE.md": "reference/QUICK-REFERENCE.template.md" }) };
   const retiredSurfaces = JSON.parse(await readFile(new URL("../fixtures/retired-check-surfaces.json", import.meta.url), "utf8")) as Record<string, { entry: FileEntry; content: string }>;
   for (const path of retired) manifest.files[path] = retiredSurfaces[path]!.entry;
   for (const [path, content] of Object.entries(oldFiles)) await put(join(cwd, ".arc", path), content);

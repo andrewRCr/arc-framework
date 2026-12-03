@@ -43,7 +43,7 @@ import {
   buildTokenMap,
 } from "../../src/lib/config/index.js";
 import {
-  resolveFileList, classifyFile, fileLayer, buildManifestFiles, needsRendering,
+  resolveFileList, classifyFile, buildManifestFiles, needsRendering,
 } from "../../src/lib/classification.js";
 import { getFrameworkVersion } from "../../src/lib/version.js";
 import type { InitPromptResult } from "../../src/prompts/init-prompts.js";
@@ -305,7 +305,7 @@ describe("resolveFileList — actual recipe", () => {
     expect(files).toContain("system/workflows/arc/draft-design.md");
   });
 
-  it("ships pull-request formatting as a configurable core method", () => {
+  it("ships pull-request formatting as a configurable method", () => {
     const method = "system/methods/pull-request-format.md";
     for (const pm of ["none", "arc-in-git", "external"]) {
       const files = resolveFileList(actualRecipe, { "pm.mode": pm, tools: "", "team.mode": "false" });
@@ -313,7 +313,6 @@ describe("resolveFileList — actual recipe", () => {
       expect(files).not.toContain("reference/templates/arc/work-unit/template-pull-request.md");
     }
     expect(classifyFile(method)).toBe("Configurable");
-    expect(fileLayer(method, new Set())).toBe("core");
   });
 
   it.each(["review-model", "planning-review", "code-review", "verification-review"])("ships %s in every project configuration", name => {
@@ -324,17 +323,15 @@ describe("resolveFileList — actual recipe", () => {
       }
     }
     expect(classifyFile(method)).toBe("Configurable");
-    expect(fileLayer(method, new Set())).toBe("core");
   });
 
-  it("ships residual evidence assessment as a configurable core method", () => {
+  it("ships residual evidence assessment in pm.mode=none as a configurable method", () => {
     const files = resolveFileList(actualRecipe, {
       "pm.mode": "none", "tools": "", "team.mode": "false",
     });
 
     expect(files).toContain(EVIDENCE_APPLICABILITY_METHOD);
     expect(classifyFile(EVIDENCE_APPLICABILITY_METHOD)).toBe("Configurable");
-    expect(fileLayer(EVIDENCE_APPLICABILITY_METHOD, new Set())).toBe("core");
   });
 });
 
@@ -392,35 +389,26 @@ describe("needsRendering", () => {
   });
 });
 
-// --- fileLayer ---
-
-describe("fileLayer", () => {
-  it("returns arc-in-git for files from arc-in-git conditions", () => {
-    const arcInGitFiles = new Set(["reference/strategies/arc/strategy-planning-module.md"]);
-    expect(fileLayer("reference/strategies/arc/strategy-planning-module.md", arcInGitFiles)).toBe("arc-in-git");
-  });
-
-  it("returns core for files not in arc-in-git set", () => {
-    const arcInGitFiles = new Set(["reference/strategies/arc/strategy-planning-module.md"]);
-    expect(fileLayer("README.md", arcInGitFiles)).toBe("core");
-  });
-});
-
 // --- buildManifestFiles ---
 
 describe("buildManifestFiles", () => {
-  it("creates file entries with classification, layer, and hash", () => {
+  it("records classification and pristine hash for rendered files", () => {
     const fileContents: Record<string, string> = {
       "README.md": "# Hello",
-      "reference/PROJECT-PRD.md": "# Meta PRD",
+      "reference/TECHNICAL-OVERVIEW.md": "# Technical overview",
     };
-    const arcInGitFiles = new Set<string>();
-    const entries = buildManifestFiles(fileContents, arcInGitFiles);
+    const templatePaths = {
+      "reference/TECHNICAL-OVERVIEW.md": "reference/TECHNICAL-OVERVIEW.template.md",
+    };
+    const entries = buildManifestFiles(fileContents, templatePaths);
 
-    expect(entries["README.md"]).toBeDefined();
-    expect(entries["README.md"]!.classification).toBe("Framework");
-    expect(entries["README.md"]!.layer).toBe("core");
-    expect(entries["README.md"]!.pristine_hash).toMatch(/^[a-f0-9]{64}$/);
+    expect(entries).toStrictEqual({
+      "README.md": { classification: "Framework", pristine_hash: expect.stringMatching(/^[a-f0-9]{64}$/) },
+      "reference/TECHNICAL-OVERVIEW.md": {
+        classification: "Scaffolded",
+        pristine_hash: expect.stringMatching(/^[a-f0-9]{64}$/),
+      },
+    });
   });
 
   it("uses output path (not template path) for classification lookup", () => {
@@ -430,7 +418,7 @@ describe("buildManifestFiles", () => {
     const fileContents: Record<string, string> = {
       "reference/PROJECT-PRD.md": "# Meta PRD",
     };
-    const entries = buildManifestFiles(fileContents, new Set());
+    const entries = buildManifestFiles(fileContents);
     expect(entries["reference/PROJECT-PRD.md"]).toBeDefined();
     expect(entries["reference/PROJECT-PRD.md"]!.classification).toBe("Framework");
   });

@@ -12,7 +12,7 @@ import { join, dirname } from "node:path";
 import { unlink } from "node:fs/promises";
 
 import type { FileChangePlan } from "./plan.js";
-import { classifyFile, fileLayer } from "../classification.js";
+import { classifyFile } from "../classification.js";
 import { hashContent } from "./hash.js";
 import { mergeFileContents } from "./merge.js";
 import type { FileMergeFn } from "./merge.js";
@@ -153,26 +153,14 @@ export async function applyChangePlan(
       io.readFile,
     );
 
-  const buildEntry = (templateFile: string, content: string, arcInGitFiles: ReadonlySet<string>): FileEntry => {
+  const buildEntry = (templateFile: string, content: string): FileEntry => {
     const classification = classifyFile(templateFile);
-    const entry: FileEntry = {
-      classification,
-      layer: fileLayer(templateFile, arcInGitFiles),
-    };
+    const entry: FileEntry = { classification };
     if (classification !== "Scaffolded") {
       entry.pristine_hash = hashContent(content);
     }
     return entry;
   };
-
-  // Derive arcInGitFiles from the plan's additions and merges for layer classification
-  // (this is already encoded in each entry's layer, but buildEntry needs the set)
-  const arcInGitFiles = new Set<string>();
-  for (const entry of [...plan.additions, ...plan.merges]) {
-    if (entry.layer === "arc-in-git") {
-      arcInGitFiles.add(entry.templateFile);
-    }
-  }
 
   // --- Process merges (keep-set, non-scaffolded) ---
 
@@ -193,13 +181,13 @@ export async function applyChangePlan(
 
       if (current === updated) {
         result.newPristineStore[entry.outputPath] = updated;
-        result.newManifestFiles[entry.outputPath] = buildEntry(entry.templateFile, updated, arcInGitFiles);
+        result.newManifestFiles[entry.outputPath] = buildEntry(entry.templateFile, updated);
         result.unchanged++;
       } else {
         await ensureDir(dirname(currentPath), io.mkdir);
         await io.writeFile(currentPath, updated);
         result.newPristineStore[entry.outputPath] = updated;
-        result.newManifestFiles[entry.outputPath] = buildEntry(entry.templateFile, updated, arcInGitFiles);
+        result.newManifestFiles[entry.outputPath] = buildEntry(entry.templateFile, updated);
         result.updated++;
       }
       continue;
@@ -217,7 +205,7 @@ export async function applyChangePlan(
       await ensureDir(dirname(currentPath), io.mkdir);
       await io.writeFile(currentPath, updated);
       result.newPristineStore[entry.outputPath] = updated;
-      result.newManifestFiles[entry.outputPath] = buildEntry(entry.templateFile, updated, arcInGitFiles);
+      result.newManifestFiles[entry.outputPath] = buildEntry(entry.templateFile, updated);
       result.updated++;
       continue;
     }
@@ -243,11 +231,11 @@ export async function applyChangePlan(
 
     if (merged.status !== "conflict") {
       result.newPristineStore[entry.outputPath] = updated;
-      result.newManifestFiles[entry.outputPath] = buildEntry(entry.templateFile, updated, arcInGitFiles);
+      result.newManifestFiles[entry.outputPath] = buildEntry(entry.templateFile, updated);
     } else {
       result.newPristineStore[entry.outputPath] = effectiveBase;
       const existing = oldManifest.files[entry.outputPath];
-      result.newManifestFiles[entry.outputPath] = existing ?? buildEntry(entry.templateFile, effectiveBase, arcInGitFiles);
+      result.newManifestFiles[entry.outputPath] = existing ?? buildEntry(entry.templateFile, effectiveBase);
     }
 
     switch (merged.status) {
@@ -275,7 +263,7 @@ export async function applyChangePlan(
       result.newPristineStore[entry.outputPath] = rendered;
     }
 
-    result.newManifestFiles[entry.outputPath] = buildEntry(entry.templateFile, rendered, arcInGitFiles);
+    result.newManifestFiles[entry.outputPath] = buildEntry(entry.templateFile, rendered);
     result.added.push(entry.outputPath);
   }
 

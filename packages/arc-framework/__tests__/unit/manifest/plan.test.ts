@@ -1,5 +1,6 @@
 import { describe, test, expect } from "vitest";
 import { buildChangePlan } from "../../../src/lib/manifest/plan.js";
+import { readManifest } from "../../../src/lib/manifest/store.js";
 import { LayoutError } from "../../../src/lib/layout/index.js";
 import type { Manifest, FileEntry } from "../../../src/lib/types.js";
 
@@ -23,16 +24,16 @@ function makeManifest(
   };
 }
 
-function frameworkEntry(layer: "core" | "arc-in-git" = "core"): FileEntry {
-  return { classification: "Framework", layer, pristine_hash: "abc123" };
+function frameworkEntry(): FileEntry {
+  return { classification: "Framework", pristine_hash: "abc123" };
 }
 
-function configurableEntry(layer: "core" | "arc-in-git" = "core"): FileEntry {
-  return { classification: "Configurable", layer, pristine_hash: "def456" };
+function configurableEntry(): FileEntry {
+  return { classification: "Configurable", pristine_hash: "def456" };
 }
 
 function scaffoldedEntry(): FileEntry {
-  return { classification: "Scaffolded", layer: "core" };
+  return { classification: "Scaffolded" };
 }
 
 // --- Tests ---
@@ -50,27 +51,16 @@ describe("buildChangePlan", () => {
         "reference/TECHNICAL-OVERVIEW.template.md",
       ];
 
-      const plan = buildChangePlan(manifest, templateFiles, {}, new Set());
+      const plan = buildChangePlan(manifest, templateFiles, {});
 
       expect(plan.additions).toHaveLength(1);
-      expect(plan.additions[0]).toEqual({
+      expect(plan.additions[0]).toStrictEqual({
         outputPath: "reference/TECHNICAL-OVERVIEW.md",
         templateFile: "reference/TECHNICAL-OVERVIEW.template.md",
         classification: "Scaffolded",
-        layer: "core",
       });
     });
 
-    test("classifies added arc-in-git files with correct layer", () => {
-      const manifest = makeManifest({});
-      const templateFiles = ["reference/strategies/arc/strategy-planning-module.md"];
-      const arcInGitFiles = new Set(["reference/strategies/arc/strategy-planning-module.md"]);
-
-      const plan = buildChangePlan(manifest, templateFiles, {}, arcInGitFiles);
-
-      expect(plan.additions).toHaveLength(1);
-      expect(plan.additions[0]!.layer).toBe("arc-in-git");
-    });
   });
 
   describe("removals", () => {
@@ -82,7 +72,7 @@ describe("buildChangePlan", () => {
       });
 
       // New file list is empty — all files removed
-      const plan = buildChangePlan(manifest, [], {}, new Set());
+      const plan = buildChangePlan(manifest, [], {});
 
       expect(plan.removals).toHaveLength(3);
 
@@ -97,7 +87,7 @@ describe("buildChangePlan", () => {
     test("skips removals for files not in old manifest", () => {
       // Manifest has no files, but diffFileLists would produce an empty removed set
       const manifest = makeManifest({});
-      const plan = buildChangePlan(manifest, [], {}, new Set());
+      const plan = buildChangePlan(manifest, [], {});
 
       expect(plan.removals).toHaveLength(0);
     });
@@ -119,7 +109,7 @@ describe("buildChangePlan", () => {
       };
 
       const plan = buildChangePlan(
-        manifest, templateFiles, pristineStore, new Set(),
+        manifest, templateFiles, pristineStore,
       );
 
       expect(plan.merges).toHaveLength(2);
@@ -127,14 +117,12 @@ describe("buildChangePlan", () => {
         outputPath: "reference/README.md",
         templateFile: "reference/README.md",
         classification: "Framework",
-        layer: "core",
         pristineContent: "old content",
       });
       expect(plan.merges[1]).toEqual({
         outputPath: "system/arc-config.yml",
         templateFile: "system/arc-config.yml",
         classification: "Configurable",
-        layer: "core",
         pristineContent: "old config",
       });
     });
@@ -145,26 +133,26 @@ describe("buildChangePlan", () => {
       });
       const templateFiles = ["reference/README.md"];
 
-      const plan = buildChangePlan(manifest, templateFiles, {}, new Set());
+      const plan = buildChangePlan(manifest, templateFiles, {});
 
       expect(plan.merges).toHaveLength(1);
       expect(plan.merges[0]!.pristineContent).toBeUndefined();
     });
 
-    test("skips scaffolded files into the skipped list", () => {
-      const existingEntry = scaffoldedEntry();
-      const manifest = makeManifest({
-        "reference/PROJECT-PRD.md": existingEntry,
-      });
+    test("carries only declared fields into the skipped list for a legacy Scaffolded entry", async () => {
+      const outputPath = "reference/PROJECT-PRD.md";
+      const entry = { classification: "Scaffolded", layer: "core" } as const;
+      const legacy = makeManifest({ [outputPath]: entry });
+      const manifest = await readManifest("manifest.json", async () => JSON.stringify(legacy));
       const templateFiles = ["reference/PROJECT-PRD.template.md"];
 
-      const plan = buildChangePlan(manifest, templateFiles, {}, new Set());
+      const plan = buildChangePlan(manifest!, templateFiles, {});
 
       expect(plan.merges).toHaveLength(0);
       expect(plan.skipped).toHaveLength(1);
-      expect(plan.skipped[0]).toEqual({
-        outputPath: "reference/PROJECT-PRD.md",
-        existingEntry,
+      expect(plan.skipped[0]?.outputPath).toBe(outputPath);
+      expect(plan.skipped[0]?.existingEntry).toStrictEqual({
+        classification: "Scaffolded",
       });
     });
   });
@@ -177,7 +165,7 @@ describe("buildChangePlan", () => {
       });
       const templateFiles = ["reference/README.md"];
 
-      const plan = buildChangePlan(manifest, templateFiles, {}, new Set());
+      const plan = buildChangePlan(manifest, templateFiles, {});
 
       expect(plan.reclassified).toHaveLength(1);
       expect(plan.reclassified[0]).toBe(
@@ -199,7 +187,7 @@ describe("buildChangePlan", () => {
       const manifestBefore = JSON.stringify(manifest);
       const pristineBefore = JSON.stringify(pristineStore);
 
-      buildChangePlan(manifest, ["reference/README.md"], pristineStore, new Set());
+      buildChangePlan(manifest, ["reference/README.md"], pristineStore);
 
       expect(JSON.stringify(manifest)).toBe(manifestBefore);
       expect(JSON.stringify(pristineStore)).toBe(pristineBefore);
@@ -214,7 +202,7 @@ describe("buildChangePlan", () => {
         "reference/PROJECT-PRD.template.md",
       ];
 
-      const plan = buildChangePlan(manifest, templateFiles, {}, new Set());
+      const plan = buildChangePlan(manifest, templateFiles, {});
 
       expect(plan.outputToTemplate).toEqual({
         "reference/README.md": "reference/README.md",
@@ -229,7 +217,7 @@ describe("buildChangePlan", () => {
 
         let thrown: unknown;
         try {
-          buildChangePlan(manifest, [templateFile], {}, new Set());
+          buildChangePlan(manifest, [templateFile], {});
         } catch (error) {
           thrown = error;
         }
@@ -245,7 +233,6 @@ describe("buildChangePlan", () => {
         manifest,
         ["reference/foo.md", "reference/foo.template.md"],
         {},
-        new Set(),
       )).toThrow(expect.objectContaining({ code: "layout.invalid-template-path" }));
     });
   });

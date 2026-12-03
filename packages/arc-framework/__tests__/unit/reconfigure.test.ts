@@ -42,12 +42,10 @@ function makeManifest(overrides?: Partial<Manifest>): Manifest {
     files: {
       "reference/README.md": {
         classification: "Framework",
-        layer: "core",
         pristine_hash: "abc",
       },
       "system/arc-config.yml": {
         classification: "Configurable",
-        layer: "core",
         pristine_hash: "def",
       },
     },
@@ -122,16 +120,16 @@ function makeArcInGitSetup() {
     },
     files: {
       "reference/README.md": {
-        classification: "Framework", layer: "core", pristine_hash: "abc",
+        classification: "Framework", pristine_hash: "abc",
       },
       "system/arc-config.yml": {
-        classification: "Configurable", layer: "core", pristine_hash: "def",
+        classification: "Configurable", pristine_hash: "def",
       },
       "reference/TECHNICAL-OVERVIEW.md": {
-        classification: "Scaffolded", layer: "arc-in-git",
+        classification: "Scaffolded",
       },
       "reference/strategies/arc/strategy-planning-module.md": {
-        classification: "Framework", layer: "arc-in-git", pristine_hash: "ghi",
+        classification: "Framework", pristine_hash: "ghi",
       },
     },
   });
@@ -433,7 +431,7 @@ describe("runReconfigure", () => {
       const manifest = makeManifest({
         files: {
           "reference/QUICK-REFERENCE.md": {
-            classification: "Configurable", layer: "core", pristine_hash: "abc",
+            classification: "Configurable", pristine_hash: "abc",
           },
         },
       });
@@ -481,7 +479,7 @@ describe("runReconfigure", () => {
       const manifest = makeManifest({
         files: {
           "reference/QUICK-REFERENCE.md": {
-            classification: "Configurable", layer: "core", pristine_hash: "hash-of-the-last-install",
+            classification: "Configurable", pristine_hash: "hash-of-the-last-install",
           },
         },
       });
@@ -517,7 +515,7 @@ describe("runReconfigure", () => {
       const manifest = makeManifest({
         files: {
           "reference/README.md": {
-            classification: "Framework", layer: "core", pristine_hash: "abc",
+            classification: "Framework", pristine_hash: "abc",
           },
         },
       });
@@ -564,7 +562,7 @@ describe("runReconfigure", () => {
       const manifest = makeManifest({
         files: {
           "reference/README.md": {
-            classification: "Framework", layer: "core", pristine_hash: "abc",
+            classification: "Framework", pristine_hash: "abc",
           },
         },
       });
@@ -600,6 +598,25 @@ describe("runReconfigure", () => {
   });
 
   describe("dry-run mode", () => {
+    it("reports only declared fields for a skipped legacy Scaffolded entry", async () => {
+      const outputPath = "reference/PROJECT-PRD.md";
+      const entry = { classification: "Scaffolded", layer: "core" } as const;
+      const manifest = makeManifest({ files: { [outputPath]: entry } });
+      const result = await runReconfigure({
+        cwd: "/project",
+        io: mockIO(manifest),
+        templateDir: "/templates",
+        recipe: { ...minimalRecipe, include_files: ["reference/PROJECT-PRD.template.md"] },
+        newInstallConfig: { ...manifest.install_config, project_name: "New Name" },
+        dryRun: true,
+      });
+
+      expect("dryRun" in result && result.dryRun).toBe(true);
+      const [skip] = (result as DryRunResult).wouldSkip;
+      expect(skip?.outputPath).toBe(outputPath);
+      expect(skip?.existingEntry).toStrictEqual({ classification: "Scaffolded" });
+    });
+
     it("reports files that would be added", async () => {
       const manifest = makeManifest();
       const templateFiles = {
@@ -691,7 +708,7 @@ describe("runReconfigure", () => {
       const manifest = makeManifest({
         files: {
           "reference/QUICK-REFERENCE.md": {
-            classification: "Configurable", layer: "core", pristine_hash: "abc",
+            classification: "Configurable", pristine_hash: "abc",
           },
         },
       });

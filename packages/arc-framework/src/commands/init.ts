@@ -32,7 +32,7 @@ import {
 } from "../lib/skills/index.js";
 import { getFrameworkVersion } from "../lib/version.js";
 import {
-  ARC_CONFIG_SUFFIX, ARC_CONFIG_TEMPLATE_PATH, ARC_IN_GIT_CONDITION,
+  ARC_CONFIG_SUFFIX, ARC_CONFIG_TEMPLATE_PATH,
   INTERNAL_DIR_SEGMENTS, MANIFEST_FILENAME, PRISTINE_FILENAME,
   MANIFEST_SCHEMA_VERSION,
 } from "../lib/constants.js";
@@ -227,14 +227,6 @@ export async function runInit(
     // Build config_key overrides for arc-config.yml
     const configKeyOverrides = buildConfigKeyOverrides(prompts);
 
-    // Determine arc-in-git files for layer classification
-    const arcInGitFiles = new Set<string>();
-    if (recipe.conditions[ARC_IN_GIT_CONDITION]) {
-      for (const f of recipe.conditions[ARC_IN_GIT_CONDITION].include_files) {
-        arcInGitFiles.add(f);
-      }
-    }
-
     // Render every file before writing any, so a symbolic link on these paths or a file already at one refuses the
     // install first
     const filesWritten: string[] = [];
@@ -299,7 +291,7 @@ export async function runInit(
     // Write manifest and pristine store to .arc/system/.internal/
     await ensureDir(internalDir, io.mkdir);
 
-    const manifestFiles = buildManifestFiles(fileContents, arcInGitFiles, templatePathMap);
+    const manifestFiles = buildManifestFiles(fileContents, templatePathMap);
     const manifest: Manifest = {
       schema_version: MANIFEST_SCHEMA_VERSION,
       framework_version: getFrameworkVersion(),

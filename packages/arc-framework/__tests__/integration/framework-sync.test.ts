@@ -322,7 +322,7 @@ describe("framework sync (self-hosting drift check)", () => {
     expect(resolveFileList(recipe, conditionals)).toContain(methodPath);
     expect(classifyFile(methodPath)).toBe("Configurable");
     expect(await readFile(join(ARC_DIR, methodPath), "utf8")).toBe(packaged);
-    expect(manifest.files[methodPath]).toEqual({ classification: "Configurable", layer: "core",
+    expect(manifest.files[methodPath]).toEqual({ classification: "Configurable",
       pristine_hash: createHash("sha256").update(packaged).digest("hex") });
   });
 
@@ -336,7 +336,7 @@ describe("framework sync (self-hosting drift check)", () => {
     expect(classifyFile(methodPath)).toBe("Configurable");
     expect(await readFile(join(ARC_DIR, methodPath), "utf8")).toBe(packaged);
     expect(manifest.files[methodPath]).toEqual({
-      classification: "Configurable", layer: "core",
+      classification: "Configurable",
       pristine_hash: createHash("sha256").update(packaged).digest("hex"),
     });
   });
@@ -351,7 +351,7 @@ describe("framework sync (self-hosting drift check)", () => {
     expect(classifyFile(strategyPath)).toBe("Framework");
     expect(await readFile(join(ARC_DIR, strategyPath), "utf8")).toBe(packaged);
     expect(manifest.files[strategyPath]).toEqual({
-      classification: "Framework", layer: "core",
+      classification: "Framework",
       pristine_hash: createHash("sha256").update(packaged).digest("hex"),
     });
   });
@@ -369,7 +369,6 @@ describe("framework sync (self-hosting drift check)", () => {
     expect(projectMethod).toBe(packagedMethod);
     expect(manifest.files[methodPath]).toEqual({
       classification: "Configurable",
-      layer: "core",
       pristine_hash: pristineHash,
     });
 

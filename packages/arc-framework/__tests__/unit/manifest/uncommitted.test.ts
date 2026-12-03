@@ -15,9 +15,9 @@ function planWith(overrides: Partial<FileChangePlan>): FileChangePlan {
 describe("plannedWritePaths", () => {
   test("names merges, additions, and Framework removals, but not kept or skipped files", () => {
     const plan = planWith({
-      merges: [{ outputPath: "merged.md", templateFile: "merged.md", classification: "Configurable", layer: "core",
+      merges: [{ outputPath: "merged.md", templateFile: "merged.md", classification: "Configurable",
         pristineContent: undefined }],
-      additions: [{ outputPath: "added.md", templateFile: "added.md", classification: "Framework", layer: "core" }],
+      additions: [{ outputPath: "added.md", templateFile: "added.md", classification: "Framework" }],
       removals: [
         { outputPath: "removed.md", classification: "Framework" },
         { outputPath: "kept.md", classification: "Configurable" },

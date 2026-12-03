@@ -38,7 +38,6 @@ import type { RemovalDecision } from "../prompts/removal-prompts.js";
 import { materializeArcPath, resolveArcPath } from "../lib/layout/index.js";
 import { applyRemovalDecisions } from "../prompts/removal-prompts.js";
 import {
-  ARC_IN_GIT_CONDITION,
   INTERNAL_DIR_SEGMENTS, MANIFEST_FILENAME, PRISTINE_FILENAME,
   MANIFEST_SCHEMA_VERSION,
 } from "../lib/constants.js";
@@ -167,15 +166,6 @@ export async function runReconfigure(
   const tokens = buildTokenMap(newInstallConfig);
   const configKeyOverrides = buildConfigKeyOverrides(newInstallConfig);
 
-  // Determine arc-in-git files for layer classification
-  const arcInGitFiles = new Set<string>();
-  const condEntry = recipe.conditions[ARC_IN_GIT_CONDITION];
-  if (condEntry) {
-    for (const f of condEntry.include_files) {
-      arcInGitFiles.add(f);
-    }
-  }
-
   // Resolve new file list from recipe using NEW config
   const templateFiles = resolveFileList(recipe, config);
 
@@ -195,7 +185,7 @@ export async function runReconfigure(
   // Refuse before any preview, prompt, or write over a symbolic link on a path it writes, over uncommitted changes to
   // the files it writes, or over files already at the paths it adds, then where merging a customized file with no
   // baseline would drop its upstream changes
-  const initialPlan = buildChangePlan(manifest, templateFiles, pristineStore, arcInGitFiles);
+  const initialPlan = buildChangePlan(manifest, templateFiles, pristineStore);
   await refuseUnsafePlanWrites({
     plan: initialPlan, cwd, arcDir, manifestPath, renderCtx, exec: io.exec, readFile: io.readFile,
     command: "reconfigure",
@@ -207,7 +197,7 @@ export async function runReconfigure(
   Object.assign(pristineStore, missing.recovered);
 
   // Build change plan (pure computation — old manifest vs new file list)
-  const plan = buildChangePlan(manifest, templateFiles, pristineStore, arcInGitFiles);
+  const plan = buildChangePlan(manifest, templateFiles, pristineStore);
 
   // Dry-run: return the plan without applying any changes
   if (options.dryRun) {

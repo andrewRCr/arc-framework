@@ -28,13 +28,9 @@ export interface CoreIO extends ReadIO, IgnoreSetupIO {
 /** File classification determines update behavior during `arc update`. */
 export type Classification = "Framework" | "Configurable" | "Scaffolded";
 
-/** Layer determines which PM mode installs the file. */
-export type Layer = "core" | "arc-in-git";
-
 /** Per-file metadata tracked in the manifest. */
 export interface FileEntry {
   classification: Classification;
-  layer: Layer;
   /** SHA-256 of pristine content. Omitted for Scaffolded files (adopter-owned, no baseline). */
   pristine_hash?: string;
 }

@@ -106,13 +106,13 @@ describe("update integration — baseline (real recipe)", () => {
         .replace("[No extension configured]", "1. Preserve the project's authored action.");
       await ensureDir(dirname(join(tempDir, ".arc", path)));
       await writeFile(join(tempDir, ".arc", path), edited, "utf8");
-      manifest.files[path] = { classification: "Configurable", layer: "core", pristine_hash: sha256(baseline) };
+      manifest.files[path] = { classification: "Configurable", pristine_hash: sha256(baseline) };
       pristine[path] = baseline;
       retained.set(path, edited);
     }
     const readme = "system/extensions/README.md";
     await writeFile(join(tempDir, ".arc", readme), "# Legacy lifecycle actions\n", "utf8");
-    manifest.files[readme] = { classification: "Framework", layer: "core", pristine_hash: sha256("# Legacy lifecycle actions\n") };
+    manifest.files[readme] = { classification: "Framework", pristine_hash: sha256("# Legacy lifecycle actions\n") };
     pristine[readme] = "# Legacy lifecycle actions\n";
     await writeFile(manifestPath(tempDir), JSON.stringify(manifest), "utf8");
     await writePristineStore(tempDir, pristine);
@@ -159,7 +159,6 @@ describe("update integration — baseline (real recipe)", () => {
     expect(Object.keys(manifest.files).length).toBeGreaterThan(0);
     expect(manifest.files["system/.internal/skills/arc-design-audit/SKILL.md"]).toMatchObject({
       classification: "Framework",
-      layer: "core",
     });
   });
 
@@ -171,7 +170,7 @@ describe("update integration — baseline (real recipe)", () => {
     const pristine = await readPristineStore(tempDir);
     await ensureDir(dirname(join(tempDir, ".arc", old)));
     await writeFile(join(tempDir, ".arc", old), baseline, "utf8");
-    manifest.files[old] = { classification: "Framework", layer: "core", pristine_hash: sha256(baseline) };
+    manifest.files[old] = { classification: "Framework", pristine_hash: sha256(baseline) };
     pristine[old] = baseline;
     Reflect.deleteProperty(manifest.files, method);
     Reflect.deleteProperty(pristine, method);
@@ -205,7 +204,7 @@ describe("update integration — baseline (real recipe)", () => {
     expect(result.conflicts).toEqual([]);
     expect(await readFile(installedPath, "utf8")).toBe(customized);
     expect((await readManifestFile(tempDir)).files[methodPath]).toMatchObject({
-      classification: "Configurable", layer: "core",
+      classification: "Configurable",
       pristine_hash: sha256(await readFile(join(realTemplateDir, methodPath), "utf8")),
     });
     expect((await readPristineStore(tempDir))[methodPath]).toBe(

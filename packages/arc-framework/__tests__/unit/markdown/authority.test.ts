@@ -29,7 +29,6 @@ const manifest: Manifest = {
   files: {
     "system/rules/DEV-RULES.ARC.md": {
       classification: "Framework",
-      layer: "core",
     },
   },
 };
@@ -273,8 +272,8 @@ describe("Markdown authority", () => {
     const mixedManifest: Manifest = {
       ...manifest,
       files: {
-        "system/rules/DEV-RULES.PROJECT.md": { classification: "Configurable", layer: "core" },
-        "reference/PROJECT-PRD.md": { classification: "Scaffolded", layer: "core" },
+        "system/rules/DEV-RULES.PROJECT.md": { classification: "Configurable" },
+        "reference/PROJECT-PRD.md": { classification: "Scaffolded" },
       },
     };
     const authority = createMarkdownAuthority({
@@ -319,7 +318,7 @@ describe("Markdown authority", () => {
       manifest: {
         ...manifest,
         files: {
-          "system/rules/DEV-RULES.ARC.md": { classification: "Configurable", layer: "core" },
+          "system/rules/DEV-RULES.ARC.md": { classification: "Configurable" },
         },
       },
       existingPaths: new Set([".arc/system/rules/DEV-RULES.ARC.md"]),

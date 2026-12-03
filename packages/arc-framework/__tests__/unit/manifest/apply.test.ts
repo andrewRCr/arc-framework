@@ -1,5 +1,9 @@
+import { join } from "node:path";
 import { describe, test, expect, vi } from "vitest";
 import { applyChangePlan } from "../../../src/lib/manifest/apply.js";
+import { buildChangePlan } from "../../../src/lib/manifest/plan.js";
+import { hashContent } from "../../../src/lib/manifest/hash.js";
+import { readManifest } from "../../../src/lib/manifest/store.js";
 import type { FileChangePlan } from "../../../src/lib/manifest/plan.js";
 import type { ApplyIO, RenderContext } from "../../../src/lib/manifest/apply.js";
 import type { Manifest, FileEntry } from "../../../src/lib/types.js";
@@ -81,7 +85,6 @@ describe("applyChangePlan", () => {
           outputPath: "reference/README.md",
           templateFile: "reference/README.md",
           classification: "Framework",
-          layer: "core",
         }],
         outputToTemplate: { "reference/README.md": "reference/README.md" },
       };
@@ -110,7 +113,6 @@ describe("applyChangePlan", () => {
           outputPath: "reference/PROJECT-PRD.md",
           templateFile: "reference/PROJECT-PRD.template.md",
           classification: "Scaffolded",
-          layer: "core",
         }],
         outputToTemplate: {
           "reference/PROJECT-PRD.md": "reference/PROJECT-PRD.template.md",
@@ -196,7 +198,6 @@ describe("applyChangePlan", () => {
           outputPath: "reference/README.md",
           templateFile: "reference/README.md",
           classification: "Framework",
-          layer: "core",
           pristineContent: "old framework content",
         }],
         outputToTemplate: { "reference/README.md": "reference/README.md" },
@@ -238,7 +239,6 @@ describe("applyChangePlan", () => {
           outputPath: "reference/README.md",
           templateFile: "reference/README.md",
           classification: "Framework",
-          layer: "core",
           pristineContent: "framework content",
         }],
         outputToTemplate: { "reference/README.md": "reference/README.md" },
@@ -275,7 +275,6 @@ describe("applyChangePlan", () => {
           outputPath: "reference/README.md",
           templateFile: "reference/README.md",
           classification: "Framework",
-          layer: "core",
           pristineContent: "old content",
         }],
         outputToTemplate: { "reference/README.md": "reference/README.md" },
@@ -315,7 +314,6 @@ describe("applyChangePlan", () => {
           outputPath: "reference/README.md",
           templateFile: "reference/README.md",
           classification: "Framework",
-          layer: "core",
           pristineContent: undefined, // Missing from store
         }],
         outputToTemplate: { "reference/README.md": "reference/README.md" },
@@ -358,7 +356,6 @@ describe("applyChangePlan", () => {
           outputPath: "reference/README.md",
           templateFile: "reference/README.md",
           classification: "Framework",
-          layer: "core",
           pristineContent: "old content",
         }],
         outputToTemplate: { "reference/README.md": "reference/README.md" },
@@ -390,6 +387,32 @@ describe("applyChangePlan", () => {
   });
 
   describe("merges — Configurable three-way merge", () => {
+    test("preserves the baseline metadata of a legacy entry on conflict", async () => {
+      const arcDir = "/project/arc";
+      const path = "system/arc-config.yml";
+      const pristineHash = hashContent("base");
+      const entry = { classification: "Configurable", pristine_hash: pristineHash, layer: "core" } as const;
+      const legacy = makeManifest({ [path]: entry });
+      const manifest = await readManifest("manifest.json", async () => JSON.stringify(legacy));
+      const plan = buildChangePlan(manifest!, [path], { [path]: "base" });
+      const { io, renderCtx } = mockRenderCtx({
+        [join("/templates", path)]: "updated",
+        [join(arcDir, path)]: "local",
+      });
+      const conflict: FileMergeFn = async () => ({
+        content: "<<<<<<< current\nlocal\n=======\nupdated\n>>>>>>> other\n",
+        hasConflicts: true,
+      });
+
+      const result = await applyChangePlan(plan, arcDir, manifest!, conflict, io, renderCtx);
+
+      expect(result.conflicts).toEqual([path]);
+      expect(result.newManifestFiles[path]).toStrictEqual({
+        classification: "Configurable",
+        pristine_hash: pristineHash,
+      });
+    });
+
     test("performs three-way merge and advances pristine on clean", async () => {
       const plan: FileChangePlan = {
         ...emptyPlan(),
@@ -397,7 +420,6 @@ describe("applyChangePlan", () => {
           outputPath: "system/arc-config.yml",
           templateFile: "system/arc-config.yml",
           classification: "Configurable",
-          layer: "core",
           pristineContent: "old config content",
         }],
         outputToTemplate: { "system/arc-config.yml": "system/arc-config.yml" },
@@ -438,7 +460,6 @@ describe("applyChangePlan", () => {
           outputPath: "system/arc-config.yml",
           templateFile: "system/arc-config.yml",
           classification: "Configurable",
-          layer: "core",
           pristineContent: undefined, // Missing from store
         }],
         outputToTemplate: { "system/arc-config.yml": "system/arc-config.yml" },
@@ -477,7 +498,6 @@ describe("applyChangePlan", () => {
           outputPath: "system/arc-config.yml",
           templateFile: "system/arc-config.yml",
           classification: "Configurable",
-          layer: "core",
           pristineContent: "new config content",
         }],
         outputToTemplate: { "system/arc-config.yml": "system/arc-config.yml" },
@@ -510,7 +530,6 @@ describe("applyChangePlan", () => {
           outputPath: "system/arc-config.yml",
           templateFile: "system/arc-config.yml",
           classification: "Configurable",
-          layer: "core",
           pristineContent: "new config content",
         }],
         outputToTemplate: { "system/arc-config.yml": "system/arc-config.yml" },
@@ -545,7 +564,6 @@ describe("applyChangePlan", () => {
           outputPath: "system/arc-config.yml",
           templateFile: "system/arc-config.yml",
           classification: "Configurable",
-          layer: "core",
           pristineContent: "old content",
         }],
         outputToTemplate: { "system/arc-config.yml": "system/arc-config.yml" },
@@ -583,7 +601,6 @@ describe("applyChangePlan", () => {
     test("carries forward scaffolded entries in manifest", async () => {
       const existingEntry: FileEntry = {
         classification: "Scaffolded",
-        layer: "core",
       };
       const plan: FileChangePlan = {
         ...emptyPlan(),
@@ -601,7 +618,6 @@ describe("applyChangePlan", () => {
       expect(result.skipped).toBe(1);
       expect(result.newManifestFiles["reference/PROJECT-PRD.md"]).toEqual({
         classification: "Scaffolded",
-        layer: "core",
       });
     });
   });

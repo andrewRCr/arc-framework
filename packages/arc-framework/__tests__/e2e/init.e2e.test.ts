@@ -111,7 +111,7 @@ describe("init", () => {
     expect(await pathExists(join(tmpDir, ".arc/reference/templates/arc/work-unit/template-pull-request.md"))).toBe(false);
     const formatMethod = "system/methods/pull-request-format.md";
     expect(await pathExists(join(tmpDir, ".arc", formatMethod))).toBe(true);
-    expect(manifest.files[formatMethod]).toMatchObject({ classification: "Configurable", layer: "core" });
+    expect(manifest.files[formatMethod]).toMatchObject({ classification: "Configurable" });
     expect(pristineStore[formatMethod]).toBe(await readFile(join(tmpDir, ".arc", formatMethod), "utf8"));
 
     // Key files exist
