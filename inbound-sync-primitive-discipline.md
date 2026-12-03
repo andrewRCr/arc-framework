@@ -80,3 +80,33 @@
 - _Captured during:_ `WORKING-MEMORY` prune follow-up, 2026-07-25 — traced while answering whether machines can go
   stale without breaking.
 
+### `[ ]` **Replace or rename the notes lock the personal-reference reconcile still takes**
+- _Shapes:_ `` § Approach; the storage register's notes-lock row in `cohort-state-storage.md` ``
+- _Created:_ `2026-12-03`
+- _Id:_ `ff9964f2`
+- _Routed from:_ personal (andrew) § Work Unit
+
+- _Observation:_ after `cutover-notes-removal`, `getNotesLockPath` (`lib/user-sync/notes-lock.ts`, which locates its
+  file through `getRepoSharedUserInternalDir` in `repo-shared-paths.ts`) keeps one live caller: the personal-reference
+  reconcile's store arm (`runStoreUserReferenceReconcileCommand`, `handlers/user-reference-store.ts`), which serializes
+  its apply step on it. Its other callers run only under the in-repo store and leave with `cutover-in-repo-removal`.
+  `spec-storage-contract.md` D15 moves the inbox writer's lock onto the contract's per-surface write serialization
+  before deleting the notes-lock code; the notes removal instead keeps the lock in place, unchanged (its D3), because
+  that move needs a design of its own. With its last caller live, nothing else retires it, and its name, like
+  `lib/user-sync/`, which keeps the notes-sync survivors, misleads once notes sync is gone.
+
+- _Approach:_ move the reconcile onto per-surface write serialization, or keep the lock and rename it, and possibly
+  `lib/user-sync/`, for what it guards.
+
+- _Sequencing:_ no place in the cutover or renames order (`project-manager.ARC`, 2026-11-17). Gate B's sweep renames
+  visible terms (CLI verbs, output, help, file names, docs, shipped prose); internal identifiers follow after the
+  deadline (`RELEASE-GATES.md`, Product renames). The function, `notes-lock.ts` and `lib/user-sync/` are internal,
+  and `.notes.lock` lives in Git's common directory, so the sweep needs no edge and waits on no replacement. The
+  rename plan's inventory takes any notes-lock wording a user sees. The home, after the deadline, is set at the drain.
+
+- _Also:_ when the lock or its last caller goes, retire what is left of `strategy-user-notes-concurrency.md`, with its
+  `STRATEGY-INDEX.md` entry (2026-11-24).
+
+- _Captured during:_ `cutover-notes-removal` draft-design, the Owner's planning pass, 2026-11-17 (Owner-approved
+  capture).
+
