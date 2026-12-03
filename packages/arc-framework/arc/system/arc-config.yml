@@ -288,8 +288,8 @@ session.remote_sync: enabled
 # Accepted sync actions are followed by a fresh session-entry compile.
 session.init_pull.worktree: prompt
 
-# Notes pull recommendation that `arc status` reports when the remote notes ref is
-# ahead. Session start takes no notes action; pull with `arc user pull`.
+# Notes pull policy: the recommendation `arc status` reports when the remote notes
+# ref is ahead. Session start takes no notes action; pull with `arc user pull`.
 #   manual - Report the drift only.
 #   prompt - Recommend a prompted pull. (default)
 #   always - Recommend pulling without a prompt (notes are gitignored personal context only).
@@ -305,7 +305,7 @@ session.init_pull.notes: prompt
 # Accepted base sync recompiles session entry from fresh state.
 session.init_pull.base: prompt
 
-# Notes load recommendation that `arc status` reports when the local notes ref is current but the
+# Notes load policy: the recommendation `arc status` reports when the local notes ref is current but the
 # user-directory working files are stale relative to the latest local note (the
 # cross-machine resume gap — fetch advanced the ref while disk stayed behind).
 # Session start takes no notes action; load with `arc user load`.
