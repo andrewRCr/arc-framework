@@ -1092,6 +1092,20 @@
   item "Make session-init E2E's fake `git` and `gh` wrappers run on Windows" covers its fakes (`project-manager.ARC`,
   2026-11-16).
 
+- _Also (2026-12-03):_ the `portability_files` dispatch `47207033442` (`cutover-notes-removal` at `873bfb3e3e`) failed
+  41 Windows cases in four suites with no hosted Windows baseline; none traces to that branch's changes, though none was
+  compared against `main`:
+    - `e2e/session-envelope-compat` (8): session-init and `arc recover audit` print `\`-separated paths where the
+      goldens hold `/`: the load set's `WORKING-MEMORY.md` entry, the stale-work-unit nudge's `markerPath`, and the
+      recovery `seedPath`. That branch removes `compactionAdvisory`, so the same non-canonical path now shows in these
+      fields. The identity-missing case matches as printed and still fails `toBe`, likely a line-ending difference.
+    - `integration/store-in-repo-conformance` item 9 (29): the unreadable-family and diagnostic-unreadable cases read
+      `complete` where `unreadable` is expected; the fixture cannot make a record unreadable on Windows. The in-repo
+      store is due for deletion in `cutover-in-repo-removal`.
+    - `e2e/session-init` (lines 575, 727, 809) and `integration/user.test.ts:330`: 30-second timeouts, and EBUSY
+      removing `arc-prepared-copy-*` temporary directories.
+    - macOS timed out once at 30.2 s in `session-init.e2e:575` and passed on the job's rerun.
+
 - _Captured during:_ the Errand `windows-removal-suite-selection` (Owner-approved capture, 2026-11-16).
 
 ### `[ ]` **Run the whole suite on the Windows/macOS pair on `main` after each merge, and record which commits pass**
