@@ -199,8 +199,8 @@ its references and batch-verified.
   deferring the arrival, the first projecting command lays an existing personal inbox record as `INBOX.USER.md` and an
   existing project inbox record as `INBOX.PROJECT.md`, and retires each old file that is a regular file, unless it is
   held. Anything already at a new path keeps the projection's existing handling. An absent project inbox stays absent,
-  and an old file with unsaved edits, or one an older build withheld, is held with 2.2's recovery. No checkout is
-  rebuilt from no index on the layout's account.
+  and an old file with unsaved edits, or a record file an older build withheld, is held with 2.2's recovery. No
+  checkout is rebuilt from no index on the layout's account.
 
 - _Rationale:_ The layout version and the laid names change in one commit. If `ARC_LAYOUT_VERSION` landed first, this
   checkout would record version 1 under the old names and never re-lay (`needsProjectionReprojection` in
@@ -361,10 +361,10 @@ the decided terms, batch-verified.
 
 _Design decisions:_ Each prose batch (4.2–4.5) applies notes § Execution rules 1–7. A batch that renames a heading
 changes every link fragment and § pointer into it in the same commit, in both copies, whichever batch owns the prose
-around them (rule 3). A batch is done when the check's shipped-file run over the files 4.1 assigns it finds no
-vocabulary term outside the allow-list, and `arc check run test:integration:content --range` passes, since content
-tests read shipped prose. A fragment or § pointer it changes in another batch's file is held by `lint:arc:links` and
-`lint:arc:section-refs`, and the rest of that file's prose stays with its own batch.
+around them, and 4.1 assigns those sites to it (rule 3). A batch is done when the check's shipped-file run over the
+sites 4.1 assigns it finds no vocabulary term outside the allow-list, the search rule 7 names finds no old text or
+fragment of a heading it renames, and `arc check run test:integration:content --range` passes, since content tests
+read shipped prose. A site in its files that 4.1 assigns to a later batch's heading rename stays for that batch.
 
 ### `[ ]` **4.1 Segment 3's sites enumerated at its head, and the generic uses of the new terms reworded — § 1, § 9**
 
@@ -379,6 +379,9 @@ tests read shipped prose. A fragment or § pointer it changes in another batch's
     - § 1 names the known generic uses: `DEV-RULES.ARC` § Context quality, `session-loop.md`,
       `02_define-project.template.md`, `deactivate-design-unit.md`, the "New work item" label in
       `strategy-planning-module.md`, and "design units" in `decompose-design-unit.md`. "Azure DevOps Work Items" stays.
+    - Each § pointer and link fragment naming a heading that a batch renames goes to that batch, whichever batch owns
+      the prose around it, such as `assess-boundary-fit.md`'s pointer to § WU sizing standard, a heading in
+      `strategy-work-organization.md` that 4.5.a renames.
     - The assignment and counts go in notes § Enumerations.
 
 ### `[ ]` **4.2 Prose: definitions, rules, briefs, templates and skills — § 1**
@@ -513,9 +516,9 @@ and its coverage search comes back empty. The convention and the three ADR chang
   new paths, and `framework-sync.test.ts` passes.
 
 - `[ ]` After updating, in a checkout with a usable index, nothing else at the new paths and no projection guard
-  deferring the arrival, the first projecting command lays an existing personal inbox as `INBOX.USER.md` and an
-  existing project inbox as `INBOX.PROJECT.md`, and retires each old regular file, unless it is held. An absent project
-  inbox stays absent. An old file with unsaved edits, or one an older build withheld, is held, never overwritten or
+  deferring the arrival, the first projecting command lays an existing personal inbox as `INBOX.USER.md` and an existing
+  project inbox as `INBOX.PROJECT.md`, and retires each old regular file, unless it is held. An absent project inbox
+  stays absent. An old file with unsaved edits, or a record file an older build withheld, is held, never overwritten or
   removed, its refusal names the recovery, and once the recovery is followed a later command retires it. The layout
   tests pass, and this checkout's own laid personal inbox is `INBOX.USER.md`, with no `USER-INBOX.md` beside it.
 
