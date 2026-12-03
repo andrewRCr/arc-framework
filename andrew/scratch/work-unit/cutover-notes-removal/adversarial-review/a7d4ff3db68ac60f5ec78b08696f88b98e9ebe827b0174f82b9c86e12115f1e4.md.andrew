@@ -1,0 +1,84 @@
+```yaml
+findings:
+  - title: The strategy index stops routing the retained sync-state writer in Phase 5
+    severity: major
+    locus: Task 5.2 goal and final bullet, and Task 6.2.a–b
+    evidence: >-
+      .arc/reference/strategies/STRATEGY-INDEX.md:75–77 routes changes to .sync-state.json mutators
+      to the strategy. .arc/system/rules/DEV-RULES.ARC.md:468–470 requires implementers to follow
+      the matching index entry. Task 5.2:619–625 retains the local read-modify-write discipline
+      while narrowing the index trigger to notes-lock holders. In
+      packages/arc-framework/src/commands/user/save-load.ts:128–132,189–202,377–416, save and load
+      release the notes lock before writing sync state. In
+      packages/arc-framework/src/lib/user-sync/sync-state.ts:48,81–83,229–263,275–299,
+      writeLocalSyncState uses a separate .sync-state.lock and compares the current raw record
+      with its original read before writing. Task 6.2.b deletes that writer.
+    rationale: >-
+      A change to the local writer during the hold no longer triggers consultation of the
+      discipline the approved fix retains. Keep that writer in the index trigger until Task 6.2.
+    fails: W2 closure and propagation of the interim strategy scope to its index.
+
+  - title: The retained retired-subdirectory residual promises an adoption path that callers cannot reach
+    severity: major
+    locus: Task 5.2:619–624 and strategy-user-notes-concurrency.md § Accepted Residuals
+    evidence: >-
+      The residual Task 5.2 explicitly keeps says later compaction-aware adoption backs
+      cross-machine trust (.arc/reference/strategies/project/strategy-user-notes-concurrency.md:109–111).
+      In packages/arc-framework/src/commands/user/save-load.ts:309–335,498–539,1102–1116,
+      runUserLoad reads saved notes, checks the shipped-on-origin oracle and same-machine roster,
+      writes a backup, and removes selected directories. A caller and import sweep of
+      adoptCompactedNotesRef found its definition in packages/arc-framework/src/lib/user-sync/compaction.ts:187,
+      its barrel export in lib/user-sync/index.ts:45, and calls only in
+      integration/user-notes-compaction.test.ts and unit/user-sync-compaction.test.ts.
+    rationale: >-
+      Carrying the residual forward as written makes adoption sound like a recovery mechanism
+      for the held load path. Retain the pre-load backup and roster check and remove the promise
+      of later adoption.
+    fails: Behavioral grounding of the newly retained strategy guidance.
+
+  - title: The Phase 5 strategy cut treats snapshot compaction as fully gone
+    severity: major
+    locus: Task 5.2:622–624 against Tasks 5.1 and 6.2.a
+    evidence: >-
+      The revised bullet removes the operating boundaries because it says every governed
+      mutator is gone. The coordination rule in
+      .arc/reference/strategies/project/strategy-user-notes-concurrency.md:88–93 still corresponds
+      to compactNotesRefSnapshot in packages/arc-framework/src/lib/user-sync/compaction.ts:97–155.
+      It refuses mismatched local and origin tips, pushes a backup, updates the local notes ref,
+      and lease-publishes the snapshot. Task 3.1 removes the lock-taking CLI wrapper in
+      packages/arc-framework/src/commands/user/compact.ts:94–133. Task 5.1:562–568 keeps the
+      snapshot writer. Remaining callers under packages/arc-framework/__tests__/integration
+      include store-ref-import-notes.test.ts:183–187, store-ref-import-annotated-commit-loss.test.ts:21–30,
+      and store-ref-import-recent-notes.test.ts:138–146.
+    rationale: >-
+      The CLI lock entry can go with its caller. Specify which coordination guidance retires
+      with the command and which preconditions still apply to the fixture writer until Task 6.2.
+    fails: Behavioral grounding and completeness of the removal claim at the Task 5.2 boundary.
+
+  - title: The new Task 6.2.a bullet splits the two-copy reference sweep
+    severity: minor
+    locus: Task 6.2.a:742–746
+    evidence: >-
+      The concurrency-strategy bullet was inserted between the start and continuation of the
+      reference-sweep bullet. The two mentions of arc user save are at lines 1067 and 1111
+      of .arc/reference/strategies/arc/strategy-session-operations.md and
+      packages/arc-framework/arc/reference/strategies/arc/strategy-session-operations.md.
+    rationale: >-
+      The source makes the intended work inferable, but the list attaches the two-copy
+      instruction to the wrong strategy. Move the inserted bullet after the complete sweep bullet.
+    fails: New failure in the formatting of an actionable reference-sweep instruction.
+
+withstood:
+  - >-
+    The held save and load implement the lock spans named in the repair. The ordinary push
+    reconcile and compact command wrappers lose their lock call sites before Task 5.2. The
+    reference reconcile's two arms, the relocated rename workspace move, and the in-repo
+    personal write through locks.notes retain their lock paths. The inbound rows point to both tasks.
+  - >-
+    W3's correction holds. The source config enables both unused-declaration checks, all five
+    test shards disable both, and lint:ts includes __tests__. Task 3.2 still owns the orphaned
+    schema helpers and type import. The spec is byte-for-byte unchanged, and W1's declined
+    cleanup passages are unchanged.
+
+verdict: "Andrew, the Task 5.2 strategy handoff needs correction before implementation at 172b5cb721. Fold scope, independent runner, no author-side session files loaded. I wrote review-probes/p2fc4-report.md because the prompt supplied no output filename."
+```
