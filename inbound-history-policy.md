@@ -179,3 +179,14 @@
 
 - _Captured during:_ `quality-gate-hooks` draft close, 2026-10-07 (first captured during `merge-safety-mechanism`).
 
+### `[ ]` **Correct `history-policy`'s statement that the cutover flips the append-only rule**
+- _Shapes:_ `the Planning posture, § Problem / Motivation, § Scope boundary (Won't Do) and § Coordination`
+- _Created:_ `2026-12-03`
+- _Id:_ `3eb769a0`
+- _Routed from:_ personal (andrew) § Work Unit
+
+- _Observation:_ the draft says in all four places that the cutover flips the rule's text or rewrites the rule. At the flip, `DEV-RULES.ARC.md` drops the notes
+  rationale and keeps the pushed-branch invariant, and `spec-cutover-flip.md` § 8.16 keeps append-only until the policy
+  lands, so the rule's change is `history-policy`'s own.
+- _Captured during:_ `cutover-documentation` draft planning review, fix check round 1.
+
