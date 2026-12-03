@@ -1,0 +1,107 @@
+You are performing one fresh adversarial-review pass.
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` and a meta's session context carry that context; read them only where this prompt
+names them.
+
+You are working in a read-only clone of the repository at commit 172b5cb721. Three planning records were copied into it
+at `.arc/active/current/`; they are not tracked files. Paths beginning `src/` or `__tests__/` in those records are
+relative to `packages/arc-framework/`. You may run read-only probes (git grep, git log, node scripts that read files)
+and write scratch output only under `review-probes/`. Do not run the test suites; reading tests is enough.
+
+Rubric:
+The gate question: is this task list ready for implementation — every task grounded in the source it will execute
+against, executable as written, and complete against the specification's design?
+
+Apply the `task-audit` method at `full` depth over the whole task list, with the specification and the notes companion
+as its upstream chain. Read the method before starting: `.arc/system/methods/task-audit.md`. Its grounding floor is the
+`source-grounding` method at `artifact` scope: `.arc/system/methods/source-grounding.md`. In short:
+
+- Grounding floor: every claim the task list makes about what shipped code does, where a symbol lives, who calls it,
+  and what a removal leaves behind, holds at source. Complete-list claims (a task's file list, "goes once nothing else
+  calls it", "only X reaches Y") are checked by sweeping importers and callers in source, not by trusting the list.
+- Eight categories: unexposed assumptions, masked design decisions, codebase drift, ordering and dependency risks
+  (a task that deletes something a later task still needs, or removes a caller before the code it calls can go, or a
+  build that cannot stay green between tasks), scope ambiguity, interface contracts between tasks, test strategy gaps,
+  and missing acceptance criteria.
+- Executability: each parent task can be carried out as written in one or a few sessions, with the repository's
+  checks passing at its end (both type checks, the build, lint, and the tests that remain).
+- Coverage: every element of the specification's Proposed Design (§ 1 to § 7), each settled decision D1 to D9, and
+  each Success Criterion is realized by some task; nothing in the task list contradicts or exceeds the specification.
+- Format conformance against `.arc/reference/strategies/arc/strategy-task-list-formatting.md` matters only where a
+  deviation would mislead the implementer.
+
+Severity: `critical` — the task list cannot be certified against its design (a masked decision that reopens design, or
+an assumption that, if wrong, invalidates the decomposition). `major` — a substantive problem that should resolve before
+implementation: a false or unsupported grounding claim, a hidden ordering dependency, a gap in a complete-list claim,
+divergent scope readings, an unspecified interface a later task consumes, a test-strategy gap on shared code. `minor` —
+wording, a stale locus, or a marginal acceptance gap where completion is still inferable.
+
+Artifacts (paths — read them directly before forming any finding):
+- `.arc/active/current/tasks-cutover-notes-removal.md` — the task list under audit
+- `.arc/active/current/spec-cutover-notes-removal.md` — the specification it realizes
+- `.arc/active/current/notes-cutover-notes-removal.md` — the work unit's notes companion, which tasks cite
+
+Key files (orientation, not necessarily complete):
+- `packages/arc-framework/src/lib/user-sync/`, `packages/arc-framework/src/commands/user/`, `packages/arc-framework/src/commands/user.ts`
+- `packages/arc-framework/src/handlers/user.ts`, `handlers/user-sync.ts`, `handlers/sync.ts`, `handlers/status.ts`, `handlers/status/session.ts`
+- `packages/arc-framework/src/lib/store/in-repo/`, `src/lib/store/store-imported.ts`, `src/lib/store/machine-id.ts`
+- `packages/arc-framework/src/lib/config/`, `src/commands/config/`, `src/commands/status/`, `src/lib/session-init/`
+- `packages/arc-framework/src/cli.ts`, `src/command-input-registrations.ts`, `src/lib/cli-help-content.ts`
+- `packages/arc-framework/src/lib/store/ref/`, `src/scripts/cutover-window/`, `src/commands/agenda/cleanup.ts`
+- `packages/arc-framework/__tests__/`
+
+Orientation (paths — read them directly before forming any finding):
+- `.arc/reference/briefs/AGENT-BRIEF.ARC.md`
+- `.arc/reference/briefs/AGENT-BRIEF.PROJECT.md`
+
+Read the complete current artifact and its governing rubric before using prior
+findings. On later passes, re-attack repairs after that read while checking the
+entire artifact for new failures.
+
+Prior findings and fixes:
+
+This is pass two. Pass one's findings and those of the fifteen fix-check rounds that followed it, with their approved
+actions, the author's corrections while grounding them, and other changes the Owner approved, are in
+`prior/prior-account.md`. The reports, as reported, are beside it: `prior/pass1-report.md` and `prior/fc1-report.md` to
+`prior/fc15-report.md`. They are context, not the search frontier: read them after the complete current artifacts.
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings:
+if the artifact holds up, say that plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the
+artifact is correct, complete, or cleared. Include it only where the absence of a finding
+is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result.
+Do not decide loop state, continuation, or authorization.
+
+Return exactly this report shape, as Markdown with a YAML block per finding or as YAML:
+
+```yaml
+findings:
+  - title:      # one line
+    severity:   # critical | major | minor
+    locus:      # the specific passage (task id, spec section), file, symbol, or region at issue
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently
+    fails:      # supplied rubric item it fails, in the review's terms; none with its reason
+
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+
+verdict:        # one line keyed to the gate question, naming the runner per source-grounding's rule
+```
+
+For each finding, include source-grounded evidence. The primary will verify every
+finding against source before acting on it. Write the report to the output file you were given.
