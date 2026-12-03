@@ -185,7 +185,7 @@ reaches and every reference to it.
   `arc agenda --errand` still tells an entry ID from free text, and `arc errand queue set` alone orders execute-bound
   captures.
 
-    - `[ ]` **3.3.a `arc user inbox-mark-execute-bound`**
+    - `[x]` **3.3.a `arc user inbox-mark-execute-bound`**
         - The command, its handler, schemas, policies, help and matrix row, `markCurrentInboxEntriesExecuteBound`,
           `markInboxEntriesExecuteBoundInOrder`, and the `mark` mutation are gone with their tests; the fixture cases mark
           their entries literally, and the two lock-failure cases that marked now exercise unmarking with their failure
