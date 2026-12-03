@@ -13,8 +13,11 @@ import { personalReference } from "../helpers/store/personal-fixture.js";
 
 /** A host-qualified fixture root: on Windows the layout accepts only a drive-qualified root. */
 const PROJECT = process.platform === "win32" ? "C:\\project" : "/project";
-/** File each native path under the POSIX key the fixtures and assertions name. */
-const key = (path: string): string => path.replace(/^[A-Za-z]:/u, "").replaceAll("\\", "/");
+const TEMPLATES = process.platform === "win32" ? "C:\\templates" : "/templates";
+const INTERNAL_TEMPLATES = process.platform === "win32" ? "C:\\internal-templates" : "/internal-templates";
+/** File a path on the fixtures' own drive under the POSIX key they name; a path anywhere else keeps its own. */
+const key = (path: string): string =>
+  process.platform === "win32" && path.startsWith("C:\\") ? path.slice(2).replaceAll("\\", "/") : path;
 
 /** The shared ignore-file fake, reached through the same POSIX keys. */
 function keyedIgnoreSetup(store: Map<string, string>): ReturnType<typeof virtualIgnoreSetup> {
@@ -80,8 +83,8 @@ function baseOptions(io: JoinIOContext): JoinOptions {
     store: createLifecycleHarness().store,
     cwd: PROJECT,
     io,
-    templateDir: "/templates",
-    internalTemplateDir: "/internal-templates",
+    templateDir: TEMPLATES,
+    internalTemplateDir: INTERNAL_TEMPLATES,
     prompts: DEFAULT_PROMPTS,
     identityResult: "andrew",
   };
@@ -273,7 +276,7 @@ describe("runJoinReconfigure", () => {
     return {
       cwd: PROJECT,
       io,
-      templateDir: "/templates",
+      templateDir: TEMPLATES,
       prompts: { role: "maintainer", tools: ["cursor"] },
       previousTools: ["claude"],
       removeIO,
@@ -390,7 +393,7 @@ describe("runJoinReconfigure", () => {
     expect(result.removedSkills.length).toBeGreaterThan(0);
     // Each removed path should be under .claude/skills/arc-*
     for (const p of result.removedSkills) {
-      expect(key(p)).toMatch(/^\.claude\/skills\/arc-/);
+      expect(p.replaceAll("\\", "/")).toMatch(/^\.claude\/skills\/arc-/);
     }
   });
 
