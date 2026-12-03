@@ -166,7 +166,7 @@ reaches and every reference to it.
 - _Goal:_ None of the three is registered; `arc resume` without `--here` and the personal space keep working; and
   `runUserOpen` and `runUserClose` stay for the dormant arms that reach them.
 
-    - `[ ]` **3.2.a `arc resume --here`**
+    - `[x]` **3.2.a `arc resume --here`**
         - The option, the `here` field and mapping, `ResumeOptions`, `handleResume`'s in-place branch, and the store
           arm's refusal with `runResumePaused`'s and `handleStoreResume`'s `here` parameter are gone; `runResume`'s
           in-place arm stays with its library tests, whose titles now name `inPlace: true`. Commit `875a54f4dc`.
