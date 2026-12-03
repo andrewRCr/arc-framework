@@ -1481,16 +1481,6 @@
       "count": 1
     }
   },
-  "src/lib/session-init/partial-push-marker-surface.ts": {
-    "arc/store-raw-state": {
-      "count": 1
-    }
-  },
-  "src/lib/session-init/retired-subdir-detection.ts": {
-    "arc/store-raw-state": {
-      "count": 2
-    }
-  },
   "src/lib/session-init/stale-worktree-sweep.ts": {
     "arc/store-raw-state": {
       "count": 1

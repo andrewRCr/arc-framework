@@ -10,9 +10,9 @@ function probes(user: SessionInitProbes["user"]): SessionInitProbes {
     remoteContext: unavailable, worktree: unavailable, currentWuReconcile: unavailable, userReferenceReconcile: unavailable,
     worktreeIdentity: unavailable, currentHusk: unavailable, baseDistance: unavailable, baseBranchSync: unavailable,
     supersession: unavailable, config: unavailable, domainRules: unavailable, hooksPath: unavailable, roster: unavailable,
-    recovery: unavailable, sweep: unavailable, orphanBranchSweep: unavailable, retiredSubdirs: unavailable,
+    recovery: unavailable, sweep: unavailable, orphanBranchSweep: unavailable,
     errandSweep: unavailable, errandState: unavailable, materializableWorkUnits: unavailable, workUnitState: unavailable,
-    inboxState: unavailable, partialPushMarker: unavailable };
+    inboxState: unavailable };
 }
 it("retains designation and typed remedy while unrelated probes fail", async () => {
   const value = describeStorePull({ status: "designation-needed", remote: "origin", choices: ["state", "code"],
@@ -20,7 +20,7 @@ it("retains designation and typed remedy while unrelated probes fail", async () 
   const result = await runSessionInitStatus({ identity: "alice", role: "maintainer", stateOffBranch: true,
     probes: probes(async () => value) });
   expect(result.user).toEqual({ ok: true, value });
-  expect(result.recommendedCombinedPrompt).toBeNull();
+  expect(result).not.toHaveProperty("recommendedCombinedPrompt");
 });
 it("preserves a successful empty user slot when synchronization is unbound", async () => {
   const result = await runSessionInitStatus({ identity: "alice", role: "maintainer", stateOffBranch: true,

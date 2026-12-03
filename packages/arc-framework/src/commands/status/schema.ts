@@ -51,11 +51,8 @@ import { ErrandStalenessSweepResultSchema } from "../../lib/session-init/errand-
 import { HooksPathSessionAdvisorySchema } from "../../lib/session-init/hooks-path-advisory.js";
 import { InboxStateResultSchema } from "../../lib/session-init/inbox-state.js";
 import { MaterializableWorkUnitDiscoveryResultSchema } from "../../lib/session-init/materializable-work-units.js";
-import { NotesCompactionSessionAdvisoryResultSchema } from "../../lib/session-init/notes-compaction-advisory.js";
 import { CurrentHuskAdvisorySchema } from "../../lib/session-init/current-husk-advisory.js";
 import { OrphanBranchSweepResultSchema } from "../../lib/session-init/orphan-branch-sweep.js";
-import { PartialPushMarkerSurfaceResultSchema } from "../../lib/session-init/partial-push-marker-surface.js";
-import { RetiredSubdirDetectionResultSchema } from "../../lib/session-init/retired-subdir-detection.js";
 import { ClassCompositionSchema } from "../../lib/status/class-composition.js";
 import { TaskListCursorFileResultSchema } from "../../lib/task-list/file-cursor.js";
 import { LocusSessionGuidanceSchema } from "../../lib/locus/session-guidance.js";
@@ -285,12 +282,6 @@ export const SessionInitBaseBranchSyncValueViewSchema = RecommendationValueViewS
   if (!result.success) forwardRootIssues(result.error.issues, context);
 });
 
-/** Full retired-subdirectory authority composed with recommendation routing fields. */
-export const SessionInitRetiredSubdirsValueViewSchema = RecommendationValueViewSchema.superRefine((value, context) => {
-  const result = RetiredSubdirDetectionResultSchema.safeParse(withoutRecommendation(value));
-  if (!result.success) forwardRootIssues(result.error.issues, context);
-});
-
 /** Complete identity record shared by session envelope roots. */
 export const StatusIdentitySchema = z.strictObject({
   identity: NON_EMPTY_TEXT.nullable(),
@@ -334,7 +325,6 @@ const SessionInitEnvelopeObjectSchema = z.strictObject({
   sweep: probe(StaleWorktreeSweepResultWireSchema).optional(),
   currentHusk: probe(CurrentHuskAdvisorySchema.nullable()).optional(),
   orphanBranchSweep: probe(OrphanBranchSweepResultSchema).optional(),
-  retiredSubdirs: probe(SessionInitRetiredSubdirsValueViewSchema).optional(),
   errandSweep: probe(ErrandStalenessSweepResultSchema).optional(),
   errandState: probe(ErrandStateResultWireSchema).optional(),
   materializableWorkUnits: probe(MaterializableWorkUnitDiscoveryResultSchema).optional(),
@@ -342,14 +332,11 @@ const SessionInitEnvelopeObjectSchema = z.strictObject({
   inboxState: probe(InboxStateResultSchema).optional(),
   pausedWork: probe(PausedWorkResultSchema).optional(),
   inboundBackPressure: probe(InboundBackPressureResultSchema).optional(),
-  partialPushMarker: probe(PartialPushMarkerSurfaceResultSchema).optional(),
-  compactionAdvisory: probe(NotesCompactionSessionAdvisoryResultSchema).optional(),
   inFlightComposition: ClassCompositionSchema.optional(),
   cohortDocPath: LoadSetPathSchema.optional(),
   loadSet: probe(LoadSetManifestSchema),
   taskCursor: probe(TaskListCursorFileResultSchema).optional(),
   compactionSeedWrite: CompactionSeedWriteStatusSchema.optional(),
-  recommendedCombinedPrompt: z.string().nullable(),
 });
 
 type SessionInitEnvelopeValue = z.infer<typeof SessionInitEnvelopeObjectSchema>;
@@ -372,16 +359,6 @@ function refineRecommendationPrerequisites(
     || !["skip", "surface"].includes(worktree.recommendedAction))) {
     context.addIssue({ code: "custom", path: ["worktree", "value", "recommendedAction"],
       message: "unresolved recommendation prerequisites forbid worktree offers" });
-  }
-  const user = value.user.ok ? value.user.value : null;
-  if (user !== null && "state" in user
-    && (user.recommendedAction !== "skip" || user.recommendedPromptText !== "")) {
-    context.addIssue({ code: "custom", path: ["user", "value", "recommendedAction"],
-      message: "unresolved recommendation prerequisites require skipping notes offers" });
-  }
-  if (value.recommendedCombinedPrompt !== null) {
-    context.addIssue({ code: "custom", path: ["recommendedCombinedPrompt"],
-      message: "unresolved recommendation prerequisites forbid combined offers" });
   }
 }
 
@@ -595,9 +572,7 @@ const SessionInitProbeResultRuntimeSchema =
     requireExactPresence(value, context, "orphanBranchSweep", true);
   }
 
-  for (const key of ["retiredSubdirs", "partialPushMarker", "pausedWork"] as const) {
-    requireExactPresence(value, context, key, identityKnown);
-  }
+  requireExactPresence(value, context, "pausedWork", identityKnown);
   for (const key of ["errandSweep", "inboxState"] as const) {
     requireExactPresence(value, context, key, identityKnown && primaryCheckout);
   }
@@ -633,16 +608,6 @@ const SessionInitProbeResultRuntimeSchema =
     "materializableWorkUnits",
     value.active.ok && value.active.value.resolution === "none",
   );
-
-  if (hasOwn(value, "compactionAdvisory") && (!identityKnown || !primaryCheckout)) {
-    addPresenceIssue(
-      context,
-      "compactionAdvisory",
-      identityKnown
-        ? "forbidden on a linked worktree"
-        : "requires a resolved identity",
-    );
-  }
 
   if (
     hasOwn(value, "inFlightComposition")

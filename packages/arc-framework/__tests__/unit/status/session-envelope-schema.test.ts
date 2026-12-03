@@ -99,66 +99,6 @@ function fixture(name: string): Record<string, unknown> {
   return value;
 }
 
-/**
- * The notes-backed user slot each scenario reports from the in-repo store, which the schema accepts beside the ref
- * store's slot the goldens record.
- */
-const NOTES_USER_SLOTS: Readonly<Record<string, unknown>> = {
-  orient: {
-    ok: true,
-    value: {
-      identity: "test-user", state: "remote-unavailable", refState: "remote-unavailable",
-      summary: "test-user: session-init remote notes unavailable for comparison with local notes",
-      detailLines: [
-        "Remote notes could not be reached for comparison with local notes.",
-        "Next step: continue with local tracked state, or retry once the remote is reachable.",
-      ],
-      actionHint: "continue locally or retry once the remote is reachable", shouldPromptToPull: false,
-      localNoteFreshness: { state: "missing", commit: null, commitShort: null, ancestorDistance: 0, wuScoped: false },
-      recommendedAction: "surface", recommendedPromptText: "",
-    },
-  },
-  "branch-gone": {
-    ok: true,
-    value: {
-      identity: "test-user", state: "clean", refState: "same",
-      summary: "test-user: session-init local notes match remote notes",
-      detailLines: [
-        "Remote notes match local notes.",
-        "No SESSION-NOTES for this work unit \u2014 none on disk and none in the notes ref. A seed was expected at "
-          + "spawn/start; the workspace may not have been opened, or the seed was removed.",
-      ],
-      actionHint: null, shouldPromptToPull: false,
-      localNoteFreshness: {
-        state: "missing", commit: null, commitShort: null, ancestorDistance: 0, wuScoped: true, seedPresent: false,
-      },
-      loadNeeded: false,
-      notesDrift: { direction: "edits", missingFiles: [], extraFiles: ["USER-INBOX.md", "WORKING-MEMORY.md"], modifiedFiles: [] },
-      recommendedAction: "skip", recommendedPromptText: "",
-      notesDriftSurface: { direction: "edits", register: "expected" },
-    },
-  },
-};
-
-/** The notes-compaction advisory the in-repo store reports in the orient scenario. */
-const NOTES_COMPACTION_ADVISORY = {
-  ok: true,
-  value: {
-    historyCommitCount: 0, threshold: 2000, shouldSuggest: false,
-    nudge: { shouldNudge: true, markerPath: ".arc/user/test-user/.internal/notes-compaction-last-nudge.txt", today: "2026-01-02" },
-  },
-};
-
-/** A scenario's envelope carrying the notes-backed user slot, and in the orient scenario the notes-compaction advisory. */
-function notesFixture(name: string): Record<string, unknown> {
-  const userSlot = NOTES_USER_SLOTS[name];
-  if (userSlot === undefined) throw new Error(`No notes-backed user slot is recorded for ${name}.`);
-  const value = fixture(name);
-  value.user = structuredClone(userSlot);
-  if (name === "orient") value.compactionAdvisory = structuredClone(NOTES_COMPACTION_ADVISORY);
-  return value;
-}
-
 function owningWorkUnitFixture(): Record<string, unknown> {
   const normalized = readFileSync(join(FIXTURE_DIR, "session-init-active-resume.json"), "utf8");
   return JSON.parse(normalized.replaceAll(/<DATE_\d+>/gu, "2026-01-02")) as Record<string, unknown>;
@@ -243,7 +183,7 @@ describe("session-init envelope schema", () => {
     });
   });
 
-  it.each(["baseBranchSync", "retiredSubdirs"] as const)(
+  it.each(["baseBranchSync"] as const)(
     "names an undeclared %s key and accepts retry after removal",
     (slot) => {
       const value = fixture("orient");
@@ -261,7 +201,6 @@ describe("session-init envelope schema", () => {
 
   it.each([
     [["baseBranchSync", "value", "checkout", "primary"], "yes", "baseBranchSync.value.checkout.primary"],
-    [["retiredSubdirs", "value", "candidates"], [42], "retiredSubdirs.value.candidates.0"],
   ] as const)("preserves a nested slot issue path %s and accepts repaired input", (path, replacement, issuePath) => {
     const value = fixture("orient");
     const repaired = clone(value);
@@ -594,13 +533,6 @@ describe("session-init envelope schema", () => {
     ["active planning stage", "orient", ["active", "value", "planningStage"], "unknown", "active.value.planningStage"],
     ["domain-rules mode", "orient", ["domainRules", "value", "mode"], "unknown", "domainRules.value.mode"],
     [
-      "retired-subdir recommendation",
-      "orient",
-      ["retiredSubdirs", "value", "recommendedAction"],
-      "unknown",
-      "retiredSubdirs.value.recommendedAction",
-    ],
-    [
       "release task route",
       "orient",
       ["releaseRouting", "value", "taskCommit"],
@@ -651,63 +583,6 @@ describe("session-init envelope schema", () => {
   );
 
   it.each([
-    ["user state", "orient", ["user", "value", "state"], "unknown", "user.value.state"],
-    ["user ref state", "orient", ["user", "value", "refState"], "unknown", "user.value.refState"],
-    ["user content relation", "orient", ["user", "value", "contentRelation"], "unknown", "user.value.contentRelation"],
-    ["user coherence", "orient", ["user", "value", "coherenceState"], "unknown", "user.value.coherenceState"],
-    ["user qualifier", "orient", ["user", "value", "qualifier"], "unknown", "user.value.qualifier"],
-    [
-      "user note freshness",
-      "orient",
-      ["user", "value", "localNoteFreshness", "state"],
-      "unknown",
-      "user.value.localNoteFreshness.state",
-    ],
-    [
-      "user notes drift",
-      "branch-gone",
-      ["user", "value", "notesDrift", "direction"],
-      "unknown",
-      "user.value.notesDrift.direction",
-    ],
-    ["user load-needed gate", "branch-gone", ["user", "value", "loadNeeded"], "yes", "user.value.loadNeeded"],
-    [
-      "user drift-surface direction",
-      "branch-gone",
-      ["user", "value", "notesDriftSurface", "direction"],
-      "unknown",
-      "user.value.notesDriftSurface.direction",
-    ],
-    [
-      "user drift-surface register",
-      "branch-gone",
-      ["user", "value", "notesDriftSurface", "register"],
-      "unknown",
-      "user.value.notesDriftSurface.register",
-    ],
-    [
-      "user recommendation",
-      "orient",
-      ["user", "value", "recommendedAction"],
-      "unknown",
-      "user.value.recommendedAction",
-    ],
-  ] as Array<readonly [string, string, MutationPath, unknown, string]>)(
-    "rejects the mapped thin routing field over a notes-backed user slot: %s",
-    (_label, fixtureName, path, replacement, expectedPath) => {
-      const value = notesFixture(fixtureName);
-      setPath(value, path, replacement);
-      expectContractFailure(value, expectedPath);
-    },
-  );
-
-  it("rejects a representative notes-compaction-session-advisory family-root defect in the composed envelope", () => {
-    const value = notesFixture("orient");
-    setPath(value, ["compactionAdvisory", "value", "historyCommitCount"], -1);
-    expectContractFailure(value, "compactionAdvisory.value.historyCommitCount");
-  });
-
-  it.each([
     ["load-set-manifest", "orient", ["loadSet", "value", "manifestVersion"], 2, "loadSet.value.manifestVersion"],
     [
       "task-list-cursor-file-result",
@@ -744,26 +619,6 @@ describe("session-init envelope schema", () => {
       ["orphanBranchSweep", "value", "orphans"],
       [{ branch: "", merged: false, shippedWorkUnit: null }],
       "orphanBranchSweep.value.orphans.0.branch",
-    ],
-    [
-      "retired-subdir-detection",
-      "orient",
-      ["retiredSubdirs", "value", "candidates"],
-      ["invalid name"],
-      "retiredSubdirs.value.candidates.0",
-    ],
-    [
-      "partial-push-marker-surface",
-      "orient",
-      ["partialPushMarker", "value", "markers"],
-      [
-        {
-          machineId: "",
-          lastAttemptedCommit: "a".repeat(40),
-          attemptTimestamp: "2026-01-02T03:04:05Z",
-        },
-      ],
-      "partialPushMarker.value.markers.0.machineId",
     ],
     ["class-composition", "orient", ["inFlightComposition", "heavy"], -1, "inFlightComposition.heavy"],
     ["cascade-resolution", "branch-gone", ["recovery", "value", "kind"], "unknown", "recovery.value.kind"],
@@ -1023,7 +878,6 @@ describe("session-init envelope schema", () => {
     "domainRules",
     "releaseRouting",
     "loadSet",
-    "recommendedCombinedPrompt",
   ])("requires the unconditional %s slot", (key) => {
     expectInvalid(withoutKey(fixture("orient"), key));
   });
@@ -1202,15 +1056,6 @@ describe("session-init envelope schema", () => {
     linkedWorktree.value.identity = { kind: "linked", path: "/linked" };
     expectInvalid(identityAbsentLinked);
 
-    const identityScoped = ["retiredSubdirs", "partialPushMarker"];
-    for (const key of identityScoped) {
-      expectInvalid(withoutKey(fixture("orient"), key));
-
-      const impossible = fixture("identity-missing");
-      impossible[key] = fixture("orient")[key];
-      expectInvalid(impossible);
-    }
-
     const primaryOnly = ["errandSweep", "inboxState"] as const;
     for (const key of primaryOnly) {
       expectInvalid(withoutKey(fixture("orient"), key));
@@ -1249,18 +1094,9 @@ describe("session-init envelope schema", () => {
 
   it("keeps one-way advisories optional while rejecting impossible presence", () => {
     const orient = fixture("orient");
-    delete orient.compactionAdvisory;
     delete orient.inFlightComposition;
     assertSchemaAccepts(SessionInitProbeResultSchema, orient);
 
-    expectInvalid({
-      ...fixture("identity-missing"),
-      compactionAdvisory: fixture("orient").compactionAdvisory,
-    });
-    expectInvalid({
-      ...fixture("active-resume"),
-      compactionAdvisory: fixture("orient").compactionAdvisory,
-    });
     expectInvalid({
       ...fixture("active-resume"),
       inFlightComposition: fixture("orient").inFlightComposition,

@@ -1,7 +1,7 @@
 /** Manifest reads retain order, cursor authority and bounded tool groups. */
 import { describe, expect, it } from "vitest";
 import { createAgendaFixtureInput, frameWithRow, selectedRow } from "../../helpers/agenda-fixtures.js";
-import { activeSessionInit, derivedFrameFromActive, sessionInitFixture, userSessionInit } from "../../helpers/session-init-fixtures.js";
+import { activeSessionInit, derivedFrameFromActive, sessionInitFixture } from "../../helpers/session-init-fixtures.js";
 import { resolveTaskListCursor } from "../../../src/lib/task-list/cursor.js";
 import { compileResumeReads, resolveAgendaTaskCursor, READ_GROUP_BUDGET_BYTES } from "../../../src/commands/agenda/reads.js";
 import type { AgendaCompileInput } from "../../../src/commands/agenda/compile-input.js";
@@ -9,12 +9,12 @@ import type { TaskListCursorFileResult } from "../../../src/lib/task-list/file-c
 
 const taskPath = ".arc/active/tasks-work.md";
 const cursor = resolveTaskListCursor("# Tasks\n\n## **Phase 1:** Work\n\n### `[ ]` **1.1 Implement behavior**\n");
-async function input(options: { cursor?: TaskListCursorFileResult | null; planning?: boolean; absent?: string[]; sizes?: Record<string, number>; contributor?: boolean; nullWorkflow?: boolean; loadNeeded?: boolean } = {}): Promise<AgendaCompileInput> {
+async function input(options: { cursor?: TaskListCursorFileResult | null; planning?: boolean; absent?: string[]; sizes?: Record<string, number>; contributor?: boolean; nullWorkflow?: boolean } = {}): Promise<AgendaCompileInput> {
   const active = activeSessionInit({ resolution: "single", path: ".arc/active/meta-work.md", taskListPath: taskPath,
     sessionType: options.nullWorkflow ? null : options.planning ? "planning" : "execution", planningStage: options.planning ? "draft-design" : null });
   const frame = derivedFrameFromActive(active, "andrew", ".arc/backlog/planned/group/cohort-group.md", options.cursor === undefined ? cursor : options.cursor);
   const row = selectedRow(frame);
-  const envelope = await sessionInitFixture({ derivedLocusState: async () => frameWithRow(row), user: async () => userSessionInit({ loadNeeded: options.loadNeeded ?? false }) }, { role: options.contributor ? "contributor" : "maintainer" });
+  const envelope = await sessionInitFixture({ derivedLocusState: async () => frameWithRow(row), user: async () => null }, { role: options.contributor ? "contributor" : "maintainer" });
   return createAgendaFixtureInput(envelope, { read: {
     exists: async path => !options.absent?.some(suffix => path.endsWith(suffix)),
     size: async path => options.sizes?.[path] ?? 1000,
@@ -85,8 +85,8 @@ describe("agenda resume reads", () => {
     ]));
   });
 
-  it("renders checkout history for absent session notes, whatever the notes probe recommends", async () => {
-    const value = await input({ absent: ["SESSION-NOTES.md"], loadNeeded: true });
+  it("renders checkout history for absent session notes", async () => {
+    const value = await input({ absent: ["SESSION-NOTES.md"] });
     expect(await compileResumeReads(value)).toEqual(expect.arrayContaining([{ type: "render", surface: "notes-history", text: expect.stringContaining("abc123 Latest work") }]));
   });
 });

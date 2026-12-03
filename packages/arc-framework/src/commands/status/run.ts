@@ -15,7 +15,7 @@
  *
  * Identity/role are resolved in the handler and passed in as pointers; the
  * composite only short-circuits the user slot when `identity` is absent
- * (user notes are identity-scoped). `config` and `identity` are independent —
+ * (the user slot is identity-scoped). `config` and `identity` are independent —
  * config settings live in arc-config.yml, identity lives in git config.
  *
  * @module
@@ -39,10 +39,7 @@ import type {
   SessionInitBaseDistanceValue,
   SessionInitProbeResult,
   SessionInitProbes,
-  SessionInitRetiredSubdirsValue,
-  SessionInitUserValue,
   SessionInitWorktreeValue,
-  SessionUserValue,
   StatusIdentity,
   StatusResult,
   WorktreeIdentity,
@@ -61,17 +58,12 @@ import {
   type SessionResult,
 } from "./result-composition.js";
 import type { ActiveSessionInitResult } from "../active/types.js";
-import { resolveCleanArmNotesVerdict } from "../user/drift.js";
-import type { UserSessionInitStatusResult } from "../user/types.js";
 import {
   inferBaseBranchSync,
   inferBaseDistance,
   inferBranchGoneRecovery,
-  inferRetiredSubdirs,
   inferSessionInitRecommendations,
   type BaseBranchSyncPullPolicy,
-  type NotesLoadPolicy,
-  type NotesPullPolicy,
   type WorktreePullPolicy,
 } from "../../lib/session-init/recommended-action.js";
 import { inferRecommendedSummaryLine } from "../../lib/handoff/recommended-summary-line.js";
@@ -132,7 +124,6 @@ export async function runSessionInitStatus(
 ): Promise<SessionInitProbeResult> {
   const { identity, role, probes, workingMemoryPath } = options;
 
-  type RawUser = SessionResult<import("./types.js").SessionInitUserProbeValue>;
   type RawErrandState = SessionResult<
     import("../../lib/session-init/errand-state.js").ErrandStateResult
   >;
@@ -151,24 +142,10 @@ export async function runSessionInitStatus(
   const configTask = safeProbe("config", () => probes.config());
   const domainRulesTask = safeProbe("domainRules", () => probes.domainRules());
   const hooksPathTask = safeProbe("hooksPath", () => probes.hooksPath());
-  // Retired-subdir detection rides the eager phase (no roster dependency); it
-  // needs identity to resolve a user dir, so it is omitted when identity is
-  // absent. `null` here means "not computed" — distinct from an empty result.
-  const retiredSubdirsTask = identity === null
-    ? null
-    : remote.run("retiredSubdirs", (context) => probes.retiredSubdirs(context, identity));
-  // Partial-push-marker surface rides the eager / identity-gated phase: the
-  // sync-state ref is identity-scoped, so it is omitted when identity is absent.
-  // Inbox, reminder, and compaction hygiene wait for worktree identity below —
-  // they are primary-only and must not run on linked worktrees.
-  const partialPushMarkerTask = identity === null
-    ? null
-    : safeProbe("partialPushMarker", () => probes.partialPushMarker(identity));
-
   const [
     user, worktree, dirty, releaseRouting,
     worktreeIdentitySlot, baseDistance, baseBranchSync,  config, domainRules,
-    hooksPath, retiredSubdirs, partialPushMarker,
+    hooksPath,
   ] = await Promise.all([
     userTask,
     worktreeTask,
@@ -180,8 +157,6 @@ export async function runSessionInitStatus(
     configTask,
     domainRulesTask,
     hooksPathTask,
-    retiredSubdirsTask,
-    partialPushMarkerTask,
   ]);
 
   const derivedLocusState: SessionResult<DerivedLocusFrame> = identity === null
@@ -224,25 +199,12 @@ export async function runSessionInitStatus(
     && worktreeIdentity.kind === "primary"
     ? identity
     : null;
-  const compactionAdvisoryProbe = options.stateOffBranch ? undefined : probes.compactionAdvisory;
-  const [errandSweep, inboxState, compactionAdvisory] = primaryIdentity === null
-    ? [undefined, undefined, undefined]
+  const [errandSweep, inboxState] = primaryIdentity === null
+    ? [undefined, undefined]
     : await Promise.all([
       safeProbe("errandSweep", () => probes.errandSweep(primaryIdentity)),
       safeProbe("inboxState", () => probes.inboxState(primaryIdentity)),
-      compactionAdvisoryProbe === undefined
-        ? Promise.resolve(undefined)
-        : safeProbe("compactionAdvisory", () => compactionAdvisoryProbe(primaryIdentity)),
     ]);
-
-  // Cross-channel qualifier: when the notes-clean verdict is true only
-  // because local HEAD is behind origin, attach the qualifier to user
-  // so downstream consumers can reason about reachability.
-  const qualifiedUser: RawUser =
-    user.ok && isNotesSessionUser(user.value) && user.value.state === "clean" &&
-      worktree.ok && worktree.value.state === "remote-ahead"
-      ? mapSlot(user, (value) => isNotesSessionUser(value) ? ({ ...value, qualifier: "clean-at-current-head" as const }) : value)
-      : user;
 
   // Patch-equal supersession refinement — only meaningful when the worktree has
   // diverged from its upstream and the branch is resolvable. A single bounded
@@ -259,8 +221,6 @@ export async function runSessionInitStatus(
 
   const recommendations = composeSessionInitRecommendations({
     worktree,
-    user: qualifiedUser,
-    stateOffBranch: options.stateOffBranch,
     dirty,
     config,
     supersession,
@@ -286,8 +246,7 @@ export async function runSessionInitStatus(
 
   // Base-distance enrichment mirrors the worktree slot's shape. Its
   // recommendation is an independent advisory (behind-base reconcile offer),
-  // composed straight from the slot — orthogonal to the worktree+notes pull
-  // recommendations and their combined prompt.
+  // composed straight from the slot.
   const baseDistanceRec = inferBaseDistance(baseDistance.ok ? baseDistance.value : null);
   const enrichedBaseDistance = mapSlot(baseDistance, (value) => ({
         ...value,
@@ -313,35 +272,6 @@ export async function runSessionInitStatus(
         recommendedPromptText: baseBranchSyncRec.recommendedPromptText,
       } satisfies SessionInitBaseBranchSyncValue));
 
-  // Retired-subdir slot enrichment — the reconcile rides the notes-LOAD channel
-  // (`arc user load`), so it reads the `session.init_load.notes` policy and the
-  // dirty-tree flag (a dirty tree degrades `always` to an offer). The
-  // recommendation drives session-init's broadened notes-load dispatch, which
-  // fires one `arc user load` when `loadNeeded` OR retired candidates are
-  // present — so a current-notes machine still reconciles its orphan subdirs.
-  const notesLoadPolicy = normalizeNotesLoadPolicy(
-    config.ok ? config.value.settings["session.init_load.notes"] : "prompt",
-  );
-  const retiredSubdirsRec = inferRetiredSubdirs(
-    retiredSubdirs !== null && retiredSubdirs.ok ? retiredSubdirs.value : null,
-    notesLoadPolicy,
-    dirty.ok ? dirty.value : { state: "clean", fileCount: 0 },
-    options.stateOffBranch,
-  );
-  const enrichedRetiredSubdirs =
-    retiredSubdirs === null
-      ? undefined
-      : mapSlot(retiredSubdirs, (value) => ({
-        ...value,
-        recommendedAction: retiredSubdirsRec.recommendedAction,
-        recommendedPromptText: retiredSubdirsRec.recommendedPromptText,
-      } satisfies SessionInitRetiredSubdirsValue));
-
-  // Resolve the clean-arm notes/disk drift verdict (D3) here, where the active
-  // WU name is known — the raw `notesDrift` signal can't decide the safe
-  // auto-load sub-case (the active WU's missing SESSION-NOTES) without it. The
-  // verdict finalizes `loadNeeded` (the safe sub-case upgrades it) and any
-  // advisory `notesDriftSurface`.
   const activePath = active.ok ? active.value.path : null;
   const activeWuName = options.stateOffBranch ? owningWorkUnitId : metaWorkUnitNameFromActive(activePath);
   const currentWuReconcile =
@@ -360,18 +290,6 @@ export async function runSessionInitStatus(
       ? await remote.run("userReferenceReconcile", (context) =>
         probes.userReferenceReconcile(context, { slug: activeWuName }))
       : undefined;
-  const notesVerdict = qualifiedUser.ok && isNotesSessionUser(qualifiedUser.value) && qualifiedUser.value.notesDrift
-    ? resolveCleanArmNotesVerdict({ ...qualifiedUser.value.notesDrift, activeWuName })
-    : null;
-
-  const enrichedUser = mapSlot(qualifiedUser, (value) => isNotesSessionUser(value) ? ({
-        ...value,
-        recommendedAction: recommendations.user.recommendedAction,
-        recommendedPromptText: recommendations.user.recommendedPromptText,
-        ...(notesVerdict ? { loadNeeded: notesVerdict.loadNeeded } : {}),
-        ...(notesVerdict?.driftSurface ? { notesDriftSurface: notesVerdict.driftSurface } : {}),
-      } satisfies SessionInitUserValue) : value);
-
   // Two-stage orchestration seam. The eager `Promise.all` above is the first
   // stage. The expensive slots below are the second: the in-flight roster fires
   // through the `gatedSlot` affordance, and the materializable-WU oracle fires
@@ -521,7 +439,7 @@ export async function runSessionInitStatus(
     identity: buildIdentity(identity, role),
     derivedLocusState: toProbe(derivedLocusState),
     locusGuidance: deriveDerivedLocusSessionGuidance(toProbe(derivedLocusState)),
-    user: toProbe(enrichedUser),
+    user: toProbe(user),
     worktree: toProbe(enrichedWorktree),
     baseDistance: toProbe(enrichedBaseDistance),
     baseBranchSync: toProbe(enrichedBaseBranchSync),
@@ -541,9 +459,6 @@ export async function runSessionInitStatus(
     ...(sweep !== undefined ? { sweep: toProbe(sweep) } : {}),
     ...(currentHusk !== undefined ? { currentHusk: toProbe(currentHusk) } : {}),
     ...(orphanBranchSweep !== undefined ? { orphanBranchSweep: toProbe(orphanBranchSweep) } : {}),
-    ...(enrichedRetiredSubdirs !== undefined
-      ? { retiredSubdirs: toProbe(enrichedRetiredSubdirs) }
-      : {}),
     ...(errandSweep !== undefined ? { errandSweep: toProbe(errandSweep) } : {}),
     ...(errandState !== undefined ? { errandState: toProbe(errandState) } : {}),
     ...(workUnitState !== undefined ? { workUnitState: toProbe(workUnitState) } : {}),
@@ -552,13 +467,10 @@ export async function runSessionInitStatus(
       : {}),
     ...(inboxState !== undefined ? { inboxState: toProbe(inboxState) } : {}),
     ...dormantState,
-    ...(partialPushMarker !== null ? { partialPushMarker: toProbe(partialPushMarker) } : {}),
-    ...(compactionAdvisory !== undefined ? { compactionAdvisory: toProbe(compactionAdvisory) } : {}),
     ...(inFlightComposition !== undefined ? { inFlightComposition } : {}),
     ...(cohortDocPath !== null ? { cohortDocPath } : {}),
     loadSet: toProbe(loadSet),
     ...(taskCursor !== undefined ? { taskCursor: toProbe(taskCursor) } : {}),
-    recommendedCombinedPrompt: recommendations.recommendedCombinedPrompt,
   };
 }
 
@@ -631,8 +543,7 @@ export async function runRecoverStatus(
 
 /**
  * The active work unit's name from its meta path (`…/meta-<name>.md`), or
- * `null` when no single active meta resolved. Keys the clean-arm notes/disk
- * safe-load sub-case to the active WU's `SESSION-NOTES.md`.
+ * `null` when no single active meta resolved.
  */
 function metaWorkUnitNameFromActive(path: string | null): string | null {
   if (path === null) return null;
@@ -705,8 +616,6 @@ function composeSessionInitRecommendations(slots: {
     import("../../lib/git/worktree-sync.js").WorktreeSyncStatusResult
     | import("../../lib/git/worktree-sync.js").WorktreeSnapshotAnalysisResult
   >;
-  user: SessionResult<import("./types.js").SessionInitUserProbeValue>;
-  stateOffBranch?: boolean;
   dirty: SessionResult<DirtyStateResult>;
   config: SessionResult<import("../config/types.js").ConfigSessionInitResult>;
   supersession: import("../../lib/git/supersession.js").SupersessionResult | null;
@@ -716,17 +625,12 @@ function composeSessionInitRecommendations(slots: {
       && ["remote-ahead", "local-ahead", "diverged", "branch-gone", "remote-unavailable"].includes(slots.worktree.value.state);
     return {
       worktree: { recommendedAction: surfaceWorktree ? "surface" : "skip", recommendedPromptText: "" },
-      user: { recommendedAction: "skip", recommendedPromptText: "" },
-      recommendedCombinedPrompt: null,
     };
   }
   const settings = slots.config.value.settings;
   return inferSessionInitRecommendations({
     worktree: slots.worktree.value,
-    user: slots.user.ok && isNotesSessionUser(slots.user.value) ? slots.user.value : null,
-    stateOffBranch: slots.stateOffBranch,
     worktreePullPolicy: normalizeWorktreePolicy(settings["session.init_pull.worktree"]),
-    notesPullPolicy: normalizeNotesPolicy(settings["session.init_pull.notes"]),
     dirty: slots.dirty.value,
     supersession: slots.supersession,
   });
@@ -736,19 +640,7 @@ function normalizeWorktreePolicy(raw: string): WorktreePullPolicy {
   return raw === "manual" ? "manual" : "prompt";
 }
 
-function normalizeNotesPolicy(raw: string): NotesPullPolicy {
-  if (raw === "manual") return "manual";
-  if (raw === "always") return "always";
-  return "prompt";
-}
-
 function normalizeBaseBranchSyncPolicy(raw: string): BaseBranchSyncPullPolicy {
-  if (raw === "manual") return "manual";
-  if (raw === "always") return "always";
-  return "prompt";
-}
-
-function normalizeNotesLoadPolicy(raw: string): NotesLoadPolicy {
   if (raw === "manual") return "manual";
   if (raw === "always") return "always";
   return "prompt";
@@ -760,7 +652,7 @@ function normalizeNotesLoadPolicy(raw: string): NotesLoadPolicy {
  * Self-contained envelope for the arc-handoff workflow. Fans out the active
  * slots in parallel; per-slot failures wrap into `Probe` errors so the
  * envelope itself never rejects. Identity is resolved in the handler and
- * passed in as pointers; when `identity` is `null` the user (notes-sync)
+ * passed in as pointers; when `identity` is `null` the user
  * slot short-circuits without invoking its probe.
  */
 export async function runSessionHandoffStatus(
@@ -819,15 +711,6 @@ export async function runSessionHandoffStatus(
   const handoffActiveWuName = derivedLocusState.ok
     ? derivedLocusState.value.active?.subject.key ?? null
     : null;
-  const handoffNotesVerdict = user.ok && isNotesSessionUser(user.value) && user.value.notesDrift
-    ? resolveCleanArmNotesVerdict({ ...user.value.notesDrift, activeWuName: handoffActiveWuName })
-    : null;
-  const enrichedUser = mapSlot(user, (value) => isNotesSessionUser(value) ? ({
-        ...value,
-        ...(handoffNotesVerdict ? { loadNeeded: handoffNotesVerdict.loadNeeded } : {}),
-        ...(handoffNotesVerdict?.driftSurface ? { notesDriftSurface: handoffNotesVerdict.driftSurface } : {}),
-      } satisfies SessionUserValue) : value);
-
   const recommendedSummaryLine = worktree.ok
     ? inferRecommendedSummaryLine({
       context: "sync-skipped",
@@ -856,7 +739,7 @@ export async function runSessionHandoffStatus(
     branch,
     dirty: toProbe(dirty),
     worktree: toProbe(enrichedWorktree),
-    user: toProbe(enrichedUser),
+    user: toProbe(user),
     syncInterlock: toProbe(syncInterlock),
     active: toProbe(active),
     head: toProbe(head),
@@ -919,8 +802,4 @@ async function probeDormantSessionState(
     ...(pausedWork !== undefined ? { pausedWork: toProbe(pausedWork) } : {}),
     ...(inboundBackPressure !== undefined ? { inboundBackPressure: toProbe(inboundBackPressure) } : {}),
   };
-}
-
-function isNotesSessionUser(value: import("./types.js").SessionInitUserProbeValue): value is UserSessionInitStatusResult {
-  return value !== null && "state" in value;
 }

@@ -1,10 +1,8 @@
 /**
  * Pre-computed synchronization recommendations for session initialization.
  *
- * Pure helper: takes resolved worktree/user/dirty signals plus the relevant
- * `session.init_pull.*` policies and returns the action verb plus composed
- * prompt text per channel. Entry compilation consumes these recommendations
- * and carries their text instead of deriving state-by-policy decisions again.
+ * Pure helper: takes resolved worktree and dirty signals plus the worktree
+ * pull policy and returns the action verb and prompt text for entry compilation.
  *
  * @module
  */
@@ -26,8 +24,6 @@ import type {
 } from "../git/base-branch-sync.js";
 import { decideInboundPull } from "../git/inbound-pull.js";
 import type { SupersessionResult } from "../git/supersession.js";
-import type { UserSessionInitStatusResult } from "../../commands/user/types.js";
-import type { RetiredSubdirDetectionResult } from "./retired-subdir-detection.js";
 import type { BehindBaseRelation } from "./in-flight-work-unit-sweep.js";
 import type {
   CascadeResolution,
@@ -48,17 +44,11 @@ type SessionBaseBranchStatus = BaseBranchSyncStatusResult | BaseBranchSnapshotAn
  */
 export type RecommendedAction = "pull" | "prompt" | "surface" | "skip";
 
-/** Notes-channel pull policy. Mirrors `session.init_pull.notes` enum. */
-export type NotesPullPolicy = "manual" | "prompt" | "always";
-
 /** Worktree-channel pull policy. Mirrors `session.init_pull.worktree` enum (no `always`). */
 export type WorktreePullPolicy = "manual" | "prompt";
 
 /** Base-branch-channel pull policy. Mirrors `session.init_pull.base` enum. */
 export type BaseBranchSyncPullPolicy = "manual" | "prompt" | "always";
-
-/** Notes-load channel policy. Mirrors `session.init_load.notes` enum. */
-export type NotesLoadPolicy = "manual" | "prompt" | "always";
 
 /** Per-channel recommendation. */
 export interface ChannelRecommendation {
@@ -172,13 +162,8 @@ function recoveryCandidateRepair(candidate: Extract<CascadeResolution, { kind: "
 
 /** Inputs to {@link inferSessionInitRecommendations}. */
 export interface RecommendationInput {
-  /** Retire notes recommendations when operational state lives off branch. */
-  stateOffBranch?: boolean;
   worktree: SessionWorktreeStatus;
-  /** Resolved user session-init result, or null when identity missing or probe failed. */
-  user: UserSessionInitStatusResult | null;
   worktreePullPolicy: WorktreePullPolicy;
-  notesPullPolicy: NotesPullPolicy;
   dirty: DirtyStateResult;
   /**
    * Patch-equal supersession verdict for the diverged sub-state, or null when
@@ -191,17 +176,9 @@ export interface RecommendationInput {
 /** Output of {@link inferSessionInitRecommendations}. */
 export interface RecommendationOutput {
   worktree: ChannelRecommendation;
-  user: ChannelRecommendation;
-  /**
-   * Combined per-channel offer text composed when both channels have
-   * `recommendedAction === "prompt"`. Null when only one or neither prompts.
-   */
-  recommendedCombinedPrompt: string | null;
 }
 
 const DIRTY_TREE_WARNING = "Working tree dirty — stash or commit before accepting.";
-
-const DIRTY_LOAD_WARNING = "Stash or commit local edits before loading.";
 
 /**
  * Compose workflow-ready guidance for approved work whose base relation is unavailable.
@@ -523,63 +500,6 @@ function composeBaseBranchSyncDivergedText(baseBranchSync: SessionBaseBranchStat
   );
 }
 
-/**
- * Compose the retired-subdir reconcile channel recommendation.
- *
- * The retired-subdir cleanup runs inside `arc user load`, so it rides the
- * notes-LOAD channel and is gated on `session.init_load.notes` — distinct from
- * the notes-PULL policy. The `pull` verb here means "fire `arc user load`" (the
- * channel's auto-action), consistent with the per-channel dispatch rule. The
- * session-init notes-load dispatch fires that one load when `loadNeeded` OR
- * retired candidates are present, so a current-notes machine still reconciles.
- *
- * Candidate presence × policy × dirty-tree:
- * - no candidates → skip (nothing to reconcile, regardless of policy).
- * - `always` + clean tree → pull (auto-reconcile via `arc user load`).
- * - `always` + dirty tree → prompt (degrade to offer — mirrors the notes-load
- *   dirty guard; the pre-load backup protects the auto-path, but a dirty tree
- *   defers to consent).
- * - `prompt` → prompt (offer; no auto-run). Dirty-tree-aware offer text.
- * - `manual` → surface (warn-only orientation; today's behavior).
- *
- * Returns skip when `retiredSubdirs` is null (slot absent — identity missing or
- * probe failed) or carries no candidates.
- */
-export function inferRetiredSubdirs(
-  retiredSubdirs: RetiredSubdirDetectionResult | null,
-  policy: NotesLoadPolicy,
-  dirty: DirtyStateResult,
-  stateOffBranch = false,
-): ChannelRecommendation {
-  if (stateOffBranch || retiredSubdirs === null || retiredSubdirs.candidates.length === 0) {
-    return { recommendedAction: "skip", recommendedPromptText: "" };
-  }
-  const count = retiredSubdirs.candidates.length;
-  switch (policy) {
-    case "always":
-      return dirty.state === "dirty"
-        ? {
-          recommendedAction: "prompt",
-          recommendedPromptText: composeRetiredSubdirPromptText(count, true),
-        }
-        : { recommendedAction: "pull", recommendedPromptText: "" };
-    case "prompt":
-      return {
-        recommendedAction: "prompt",
-        recommendedPromptText: composeRetiredSubdirPromptText(count, dirty.state === "dirty"),
-      };
-    case "manual":
-      return { recommendedAction: "surface", recommendedPromptText: "" };
-  }
-}
-
-function composeRetiredSubdirPromptText(count: number, dirty: boolean): string {
-  const head =
-    `${count} retired-WU user subdir(s) linger from shipped work units; ` +
-    "reconcile via `arc user load` (with `.internal/` backup)?";
-  return dirty ? `${DIRTY_LOAD_WARNING}\n${head}` : head;
-}
-
 function composeWorktreePromptText(behind: number, dirty: DirtyStateResult): string {
   const head = `Worktree: branch is behind origin by ${behind} commit(s).`;
   const trailer = "Pull?";
@@ -590,90 +510,7 @@ function composeWorktreePromptText(behind: number, dirty: DirtyStateResult): str
 }
 
 /**
- * Compose the notes channel recommendation.
- *
- * State table (config × state):
- * - `remote-ahead` + `prompt` → action=prompt, channel-named prompt text.
- * - `remote-ahead` + `always` → action=pull, prompt text empty.
- * - `remote-ahead` + `manual` → action=surface, prompt text empty.
- * - `conflict` → action=surface under every policy; diverged refs cannot be pulled.
- * - `remote-unavailable` → action=surface, prompt text empty.
- * - `clean` + local-ahead or diverged remote-subset detail → action=surface (informational orientation).
- * - `clean` (otherwise) / `disabled` → action=skip.
- *
- * The `clean` + local-ahead branch reads `refState` because the 5-state
- * `UserSessionInitState` enum encodes pull-direction dispatch and intentionally
- * collapses `same` and `local-ahead` to `clean` — raw topology lives on the
- * parallel `refState` field.
- *
- * Returns skip when `user` is null (identity missing or probe failed) — the
- * notes channel has no path without identity.
- */
-function inferUser(
-  user: UserSessionInitStatusResult | null,
-  policy: NotesPullPolicy,
-  dirty: DirtyStateResult,
-): ChannelRecommendation {
-  if (user === null) {
-    return { recommendedAction: "skip", recommendedPromptText: "" };
-  }
-  switch (user.state) {
-    case "remote-ahead":
-      if (policy === "always") {
-        return { recommendedAction: "pull", recommendedPromptText: "" };
-      }
-      if (policy === "prompt") {
-        return {
-          recommendedAction: "prompt",
-          recommendedPromptText: composeNotesPromptText(dirty),
-        };
-      }
-      return { recommendedAction: "surface", recommendedPromptText: "" };
-    case "conflict":
-      return { recommendedAction: "surface", recommendedPromptText: "" };
-    case "remote-unavailable":
-      return { recommendedAction: "surface", recommendedPromptText: "" };
-    case "clean":
-      if (
-        user.refState === "local-ahead"
-        || (user.refState === "diverged" && user.contentRelation === "remote-subset")
-      ) {
-        return { recommendedAction: "surface", recommendedPromptText: "" };
-      }
-      return { recommendedAction: "skip", recommendedPromptText: "" };
-    case "disabled":
-      return { recommendedAction: "skip", recommendedPromptText: "" };
-  }
-}
-
-function composeNotesPromptText(
-  dirty: DirtyStateResult,
-): string {
-  const head = "Notes: remote notes ref ahead of local.";
-  const trailer = "Pull?";
-  if (dirty.state === "dirty") {
-    return `${head}\n${DIRTY_TREE_WARNING}\n${trailer}`;
-  }
-  return `${head}\n${trailer}`;
-}
-
-function composeCombinedPrompt(
-  worktree: SessionWorktreeStatus,
-  dirty: DirtyStateResult,
-): string {
-  const lines = [
-    `Worktree: branch is behind origin by ${worktree.behind} commit(s).`,
-    "Notes: remote notes ref ahead of local.",
-  ];
-  if (dirty.state === "dirty") {
-    lines.push(DIRTY_TREE_WARNING);
-  }
-  lines.push("Pull both / worktree only / notes only / skip?");
-  return lines.join("\n");
-}
-
-/**
- * Infer the per-channel recommended actions and the combined-prompt text.
+ * Infer the worktree recommendation.
  *
  * Pure: no IO, no side effects. Call sites supply resolved probe results;
  * this helper composes the entry-renderable strings from them.
@@ -687,20 +524,5 @@ export function inferSessionInitRecommendations(
     input.dirty,
     input.supersession,
   );
-  const userRec = input.stateOffBranch
-    ? { recommendedAction: "skip" as const, recommendedPromptText: "" }
-    : inferUser(input.user, input.notesPullPolicy, input.dirty);
-
-  const combinedPrompt =
-    worktreeRec.recommendedAction === "prompt" &&
-    userRec.recommendedAction === "prompt" &&
-    input.user !== null
-      ? composeCombinedPrompt(input.worktree, input.dirty)
-      : null;
-
-  return {
-    worktree: worktreeRec,
-    user: userRec,
-    recommendedCombinedPrompt: combinedPrompt,
-  };
+  return { worktree: worktreeRec };
 }

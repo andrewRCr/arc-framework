@@ -157,8 +157,10 @@ describe("session envelope wire compatibility", () => {
       "retiredSubdirs",
       "errandSweep",
       "inboxState",
+      "pausedWork",
       "partialPushMarker",
       "compactionAdvisory",
+      "recommendedCombinedPrompt",
     ]) {
       expect(normalized).not.toHaveProperty(key);
     }

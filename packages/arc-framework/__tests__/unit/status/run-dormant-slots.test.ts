@@ -19,9 +19,9 @@ function probes(scenario = "active-resume", overrides: Partial<SessionInitProbes
     worktreeIdentity: unavailable, currentHusk: unavailable, baseDistance: unavailable,
     baseBranchSync: unavailable, supersession: unavailable, config: unavailable, domainRules: unavailable,
     hooksPath: unavailable, roster: unavailable, recovery: unavailable, sweep: unavailable,
-    orphanBranchSweep: unavailable, retiredSubdirs: unavailable, errandSweep: unavailable,
+    orphanBranchSweep: unavailable, errandSweep: unavailable,
     errandState: unavailable, materializableWorkUnits: unavailable, workUnitState: unavailable,
-    inboxState: unavailable, partialPushMarker: unavailable,
+    inboxState: unavailable,
     ...overrides,
   };
 }

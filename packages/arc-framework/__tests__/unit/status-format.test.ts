@@ -142,19 +142,7 @@ function makeSessionInitResult(
       cleanup: [],
       diagnostics: [],
     },
-    user: {
-      ok: true,
-      value: {
-        identity: "andrew",
-        state: "clean",
-        summary: "andrew: session-init remote state clean",
-        detailLines: ["Remote notes match local notes."],
-        actionHint: null,
-        shouldPromptToPull: false,
-        recommendedAction: "skip",
-        recommendedPromptText: "",
-      },
-    },
+    user: { ok: true, value: describeStorePull({ status: "no-remote" }) },
     worktree: {
       ok: true,
       value: {
@@ -213,7 +201,6 @@ function makeSessionInitResult(
     },
     dirty: { ok: true, value: { state: "clean", fileCount: 0 } },
     loadSet: { ok: true, value: { manifestVersion: LOAD_SET_MANIFEST_VERSION, entries: [] } },
-    recommendedCombinedPrompt: null,
     config: {
       ok: true,
       value: {
@@ -409,7 +396,7 @@ describe("buildSessionInitStatusSummary — scoped mode", () => {
 
   it("delegates each slot to its session-init formatter", () => {
     const summary = buildSessionInitStatusSummary(makeSessionInitResult());
-    expect(summary).toContain("session-init remote state clean");
+    expect(summary).toContain("No state remote is configured.");
     expect(summary).toContain("clean (in sync with origin)");
     expect(summary).toContain("Init-gating settings");
     expect(summary).toContain("session.remote_sync: enabled");

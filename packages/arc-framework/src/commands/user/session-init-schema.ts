@@ -22,15 +22,6 @@ export const UserSessionInitStatusResultSchema = z.strictObject({
   localNoteFreshness: freshness.optional(), qualifier: z.literal("clean-at-current-head").optional(),
   loadNeeded: z.boolean().optional(), notesDrift: drift.optional(),
 });
-/** Shared session enrichment after notes/disk drift has been classified. */
-export const SessionUserValueSchema = UserSessionInitStatusResultSchema.extend({
-  notesDriftSurface: z.strictObject({ direction: z.enum(["edits", "missing", "modified", "mixed"]),
-    register: z.enum(["expected", "caution"]) }).optional(),
-});
-/** Session-init enrichment with the independently composed recommendation. */
-export const NotesSessionInitUserValueSchema = SessionUserValueSchema.extend({
-  recommendedAction: z.enum(["pull", "prompt", "surface", "skip"]), recommendedPromptText: z.string(),
-});
 
-/** User slot admits the legacy notes producer and the off-branch store pull producer. */
-export const SessionInitUserValueSchema = z.union([NotesSessionInitUserValueSchema, StoreSessionInitUserValueSchema]).nullable();
+/** Store pull value in the session-init envelope. */
+export const SessionInitUserValueSchema = StoreSessionInitUserValueSchema.nullable();

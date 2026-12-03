@@ -28,7 +28,6 @@ import {
   runUserStatus,
 } from "../../src/commands/user.js";
 import { planBranchBoundedNotesExport } from "../../src/lib/user-sync/branch-bounded-notes-export.js";
-import { inferSessionInitRecommendations } from "../../src/lib/session-init/recommended-action.js";
 import { BRANCH_BOUNDED_NOTES_JOIN_MESSAGE } from "../../src/lib/user-sync/branch-bounded-notes-export.js";
 import { decideSyncAction } from "../../src/handlers/user-sync.js";
 import { useInRepoStoreForEach } from "../helpers/in-repo-store-override.js";
@@ -348,15 +347,6 @@ describe("notes export state coherence", () => {
       contentRelation: "remote-subset",
       shouldPromptToPull: false,
     });
-    const recommendation = inferSessionInitRecommendations({
-      worktree: { state: "clean", ahead: 0, behind: 0, branch: "work-a" },
-      user: sessionInit,
-      worktreePullPolicy: "prompt",
-      notesPullPolicy: "always",
-      dirty: { state: "clean", fileCount: 0 },
-      supersession: null,
-    });
-    expect(recommendation.user).toEqual({ recommendedAction: "surface", recommendedPromptText: "" });
 
     const status = await runUserStatus({
       cwd: repo,
@@ -417,14 +407,6 @@ describe("notes export state coherence", () => {
       contentRelation: "mixed-uncontested",
       shouldPromptToPull: false,
     });
-    expect(inferSessionInitRecommendations({
-      worktree: { state: "clean", ahead: 0, behind: 0, branch: "work-a" },
-      user: sessionInit,
-      worktreePullPolicy: "prompt",
-      notesPullPolicy: "always",
-      dirty: { state: "clean", fileCount: 0 },
-      supersession: null,
-    }).user.recommendedAction).toBe("surface");
 
     const status = await runUserStatus({
       cwd: repo,
@@ -516,14 +498,6 @@ describe("notes export state coherence", () => {
         contentRelation: relation,
         shouldPromptToPull: false,
       });
-      expect(inferSessionInitRecommendations({
-        worktree: { state: "clean", ahead: 0, behind: 0, branch: "main" },
-        user: sessionInit,
-        worktreePullPolicy: "prompt",
-        notesPullPolicy: "always",
-        dirty: { state: "clean", fileCount: 0 },
-        supersession: null,
-      }).user.recommendedAction).toBe("surface");
 
       const status = await runUserStatus({
         cwd: repo,

@@ -16,10 +16,7 @@ import { buildActiveSessionInitSummary, buildActiveStatusSummary } from "../acti
 import { buildProjectionStatusSummary } from "../../lib/store/projection/status.js";
 import { buildConfigSessionInitSummary, buildConfigStatusSummary } from "../config/format.js";
 import { buildDomainRulesSessionInitSummary } from "../constitution/format.js";
-import {
-  buildUserSessionInitStatusSummary,
-  buildUserStatusSummary,
-} from "../user/format.js";
+import { buildUserStatusSummary } from "../user/format.js";
 
 import type {
   WorktreeSnapshotAnalysisResult,
@@ -142,7 +139,7 @@ export function buildSessionInitStatusSummary(result: SessionInitProbeResult): s
       ? []
       : [`Session locus:\n${locusGuidance.split("\n").map((line) => `  ${line}`).join("\n")}`]),
     ...(result.user.ok && result.user.value === null ? [] : [renderSlot("User", result.user, value =>
-      value === null ? "" : "status" in value ? value.summary : buildUserSessionInitStatusSummary(value))]),
+      value?.summary ?? "")]),
     renderSlot("Worktree", result.worktree, buildWorktreeSessionInitSummary),
     renderSlot("Config", result.config, buildConfigSessionInitSummary),
     renderSlot("Release Routing", result.releaseRouting, buildReleaseRoutingSummary),

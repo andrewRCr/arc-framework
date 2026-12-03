@@ -38,8 +38,6 @@ import {
 import { initInTempRepo, getInternalTemplatePath } from "../helpers/init-temp-repo.js";
 import { hashSyncManifest, serializeSplitUserManifest } from "../../src/commands/user/save-load.js";
 import { buildLoadSummary } from "../../src/commands/user/format.js";
-import { runRetiredSubdirDetection } from "../../src/lib/session-init/retired-subdir-detection.js";
-import { inferRetiredSubdirs } from "../../src/lib/session-init/recommended-action.js";
 import {
   runUserSave,
   runUserLoad,
@@ -1042,15 +1040,12 @@ describe("user load — retired-subdir reconciliation", () => {
   });
 
   it(
-    "session-init recommends reconcile on a non-integrating machine with current notes, " +
-      "and the load round-trips the removal",
+    "load reconciles a shipped subdirectory on a non-integrating machine with current notes",
     async () => {
       const io = makeUserIO(tempDir);
       const userDir = join(tempDir, ".arc", "user", "test-user");
 
-      // Current notes: the cross-WU file is saved and unchanged on disk, so the
-      // notes-load signal (`loadNeeded`) would not fire — isolating the
-      // retired-subdir signal as the sole reconcile trigger.
+      // Save the cross-work-unit file so the notes are current before loading.
       await writeFile(join(userDir, "WORKING-MEMORY.md"), "# Cross-WU", "utf-8");
       await runUserSave({ cwd: tempDir, io, identity: "test-user" });
 
@@ -1060,23 +1055,6 @@ describe("user load — retired-subdir reconciliation", () => {
       await writeFile(join(userDir, "old-wu", "SESSION-NOTES.md"), "# Old WU notes", "utf-8");
       await markShippedOnOrigin("old-wu");
 
-      // Detection (the session-init probe slot) resolves the candidate off origin/main.
-      const detection = await runRetiredSubdirDetection({
-        cwd: tempDir,
-        identity: "test-user",
-        baseBranch: "main",
-        exec: io.exec,
-        readDir: io.readDir,
-        readFile: io.readFile,
-      });
-      expect(detection.candidates).toContain("old-wu");
-
-      // Under `always` on a clean tree the slot recommends firing `arc user load`
-      // even though notes are current — the broadened notes-load dispatch trigger.
-      const rec = inferRetiredSubdirs(detection, "always", { state: "clean", fileCount: 0 });
-      expect(rec.recommendedAction).toBe("pull");
-
-      // The dispatch's action: the load reconciles the subdir and backs it up.
       const result = await runUserLoad({ cwd: tempDir, io, identity: "test-user" });
       const loaded = expectLoaded(result);
       expect(await readdir(userDir)).not.toContain("old-wu");

@@ -6,7 +6,7 @@ import type { AgendaCompileInput } from "../../../src/commands/agenda/compile-in
 import { missingRegistrationActions } from "../../../src/lib/session-init/missing-worktree-folders.js";
 import { baseFrame, frameWithRow, selectedRow, workUnitRow } from "../../helpers/agenda-fixtures.js";
 import { createRecoveryAgendaFixture } from "../../helpers/agenda-recovery-fixtures.js";
-import { configSessionInit, userSessionInit, worktreeSync, rosterResult } from "../../helpers/session-init-fixtures.js";
+import { configSessionInit, worktreeSync, rosterResult } from "../../helpers/session-init-fixtures.js";
 
 async function compile(input: AgendaCompileInput): Promise<SessionInitAgenda> {
   const result = await compileSessionInitAgenda(input);
@@ -19,7 +19,7 @@ async function compile(input: AgendaCompileInput): Promise<SessionInitAgenda> {
 describe("held recovery context", () => {
   it("reads the selected work unit's manifest and stops without scheduling any synchronization", async () => {
     const input = await createRecoveryAgendaFixture({ kind: "main-fallback", remoteEvidence: "exact", baseBranch: "main" }, false, {
-      user: async () => userSessionInit({ loadNeeded: true }),
+      user: async () => null,
       config: async () => configSessionInit({ settings: { ...configSessionInit().settings, "session.init_load.notes": "always" } }),
     });
     input.answers.answered["branch-gone:main-fallback"] = "decline";
@@ -148,7 +148,7 @@ describe("held recovery context", () => {
       const input = await createRecoveryAgendaFixture({ kind: "resolved", remoteEvidence: "exact", candidate: {
         proposedAction: "external", branch: "feat/external", worktreePath: "/wt/external",
       } }, true, {
-        user: async () => userSessionInit({ state: "remote-ahead", shouldPromptToPull: true }),
+        user: async () => null,
         hooksPath: async () => { throw new Error("Hooks probe denied"); },
       });
       input.signals = signals;
@@ -161,9 +161,9 @@ describe("held recovery context", () => {
   );
 
 
-  it("shows checkout history for absent session notes even when the skipped channel recommends a load", async () => {
+  it("shows checkout history for absent session notes during recovery", async () => {
     const input = await createRecoveryAgendaFixture({ kind: "unproven", remoteEvidence: "pending-fetch", candidates: [] }, false, {
-      user: async () => userSessionInit({ loadNeeded: true }),
+      user: async () => null,
     });
     input.read.exists = async path => !path.endsWith("/SESSION-NOTES.md");
     const agenda = await compile(input);

@@ -35,24 +35,12 @@ const SCHEMA_OWNED_TYPES: readonly TypeLocus[] = [
         type: "ErrandStalenessSweepResult",
     },
     {
-        file: "lib/session-init/notes-compaction-advisory.ts",
-        type: "NotesCompactionSessionAdvisoryResult",
-    },
-    {
         file: "lib/session-init/materializable-work-units.ts",
         type: "MaterializableWorkUnitDiscoveryResult",
     },
     {
         file: "lib/session-init/orphan-branch-sweep.ts",
         type: "OrphanBranchSweepResult",
-    },
-    {
-        file: "lib/session-init/retired-subdir-detection.ts",
-        type: "RetiredSubdirDetectionResult",
-    },
-    {
-        file: "lib/session-init/partial-push-marker-surface.ts",
-        type: "PartialPushMarkerSurfaceResult",
     },
     { file: "lib/status/class-composition.ts", type: "ClassComposition" },
     {

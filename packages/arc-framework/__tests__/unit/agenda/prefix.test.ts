@@ -1,7 +1,7 @@
 /** Entry synchronization uses published recommendations and literal actions. */
 
 import { describe, expect, it } from "vitest";
-import { activeSessionInit, baseBranchSync, configSessionInit, sessionInitFixture, supersessionResult, userSessionInit, worktreeSync } from "../../helpers/session-init-fixtures.js";
+import { activeSessionInit, baseBranchSync, configSessionInit, sessionInitFixture, supersessionResult, worktreeSync } from "../../helpers/session-init-fixtures.js";
 import { projectUserReferenceSessionResult } from "../../../src/lib/user-reference-reconcile.js";
 import { createAgendaFixtureInput } from "../../helpers/agenda-fixtures.js";
 import { compileSyncPrefix } from "../../../src/commands/agenda/prefix.js";
@@ -85,11 +85,11 @@ describe("agenda synchronization prefix", () => {
     });
   });
 
-  it("orders superseded reset and base offers, with no step for a published notes load", async () => {
+  it("orders superseded reset and base offers", async () => {
     const envelope = await sessionInitFixture({
       worktree: async () => worktreeSync({ state: "diverged", ahead: 1, behind: 2, branch: "feat/work" }),
       supersession: async () => supersessionResult({ superseded: true, supersededCommits: ["a".repeat(40)] }),
-      user: async () => userSessionInit({ loadNeeded: true }),
+      user: async () => null,
       baseBranchSync: async () => baseBranchSync({ state: "remote-ahead", behind: 3 }),
     });
     const steps = compileSyncPrefix(input(envelope));
@@ -102,10 +102,10 @@ describe("agenda synchronization prefix", () => {
     expect(steps.every(step => step.type === "offer")).toBe(true);
   });
 
-  it("offers no step for a published notes pull beside the worktree pull", async () => {
+  it("offers the worktree pull on its own", async () => {
     const envelope = await sessionInitFixture({
       worktree: async () => worktreeSync({ state: "remote-ahead", behind: 2 }),
-      user: async () => userSessionInit({ state: "remote-ahead", refState: "remote-ahead", shouldPromptToPull: true }),
+      user: async () => null,
       baseBranchSync: async () => baseBranchSync({ state: "remote-ahead", behind: 3 }),
     });
     expect(compileSyncPrefix(input(envelope)).map(step => "id" in step ? step.id : step.type))

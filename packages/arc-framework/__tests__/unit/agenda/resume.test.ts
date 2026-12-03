@@ -1,7 +1,7 @@
 /** Work-unit resumes compile context and stop at the appropriate session boundary. */
 import { describe, expect, it } from "vitest";
 import { createAgendaFixtureInput, frameWithRow, workUnitRow } from "../../helpers/agenda-fixtures.js";
-import { activeSessionInit, baseDistance, baseBranchSync, errandStateResult, workUnitStateResult, cleanCurrentWuReconcile, derivedFrameFromActive, configSessionInit, dirtyState, domainRulesSessionInit, sessionInitFixture, userSessionInit, worktreeSync, type SessionInitProbeOverrides } from "../../helpers/session-init-fixtures.js";
+import { activeSessionInit, baseDistance, baseBranchSync, errandStateResult, workUnitStateResult, cleanCurrentWuReconcile, derivedFrameFromActive, configSessionInit, dirtyState, domainRulesSessionInit, sessionInitFixture, worktreeSync, type SessionInitProbeOverrides } from "../../helpers/session-init-fixtures.js";
 import { runErrandStalenessSweep } from "../../../src/lib/session-init/errand-staleness-sweep.js";
 import { projectRenameMoveRemedy } from "../../../src/lib/session-init/lifecycle-residue-sweep.js";
 import { missingRegistrationActions } from "../../../src/lib/session-init/missing-worktree-folders.js";
@@ -126,10 +126,8 @@ describe("agenda work-unit resume", () => {
     expect(lagging.steps.at(-1)).toMatchObject({ type: "gate", kind: "proceed", autoProceed: false });
   });
 
-  it.each(["partialPushMarker", "compactionAdvisory", "retiredSubdirs"] as const)("auto-proceeds on a clean --next resume when %s fails", async slot => {
-    const agenda = await compile(await input({
-      [slot]: async () => { throw new Error("Retired notes probe failed"); },
-    }, { next: true }));
+  it("auto-proceeds on a clean --next resume", async () => {
+    const agenda = await compile(await input({}, { next: true }));
     expect(agenda.steps.filter(step => step.type === "gate" || (step.type === "render" && step.surface === "degraded-slot")))
       .toEqual([{ type: "gate", kind: "proceed", autoProceed: true }]);
   });
@@ -269,7 +267,7 @@ describe("agenda work-unit resume", () => {
     expect(agenda.steps.at(-1)).toEqual({ type: "gate", kind: "proceed", autoProceed: false });
   });
 
-  it("orders simultaneous checkout, cleanup and reminder surfaces, rendering none of the notes slots", async () => {
+  it("orders simultaneous checkout, cleanup and reminder surfaces", async () => {
     const config = configSessionInit();
     config.settings["session.init_pull.base"] = "manual";
     const moving = { path: "/repo/old-name", head: "a".repeat(40), branch: "feat/new-name", detached: false, primary: false, folderPresent: true };
@@ -291,13 +289,10 @@ describe("agenda work-unit resume", () => {
       baseDistance: async () => baseDistance({ verdict: "reconcile", state: "diverged", ahead: 1, behind: 2, register: { kind: "calm", text: "Base changed." } }),
       baseBranchSync: async () => baseBranchSync({ state: "remote-ahead", behind: 2 }),
       hooksPath: async () => runHooksPathSessionAdvisory({ cwd: "/repo", exec: async () => ({ stdout: "/missing" }), pathExists: () => false }),
-      partialPushMarker: async () => ({ markers: [{ machineId: "sibling", lastAttemptedCommit: "b".repeat(40), attemptTimestamp: "2026-06-01T00:00:00Z" }] }),
-      compactionAdvisory: async () => ({ historyCommitCount: 501, threshold: 500, shouldSuggest: true, nudge: { ...nudge, markerPath: ".arc/user/andrew/.internal/compact" } }),
-      user: async () => userSessionInit({ state: "conflict", refState: "diverged", contentRelation: "conflicting", summary: "Contested notes", detailLines: ["Inspect both entries."] }),
+      user: async () => null,
       sweep: async () => sweep,
       orphanBranchSweep: async () => ({ remoteEvidence: "exact", orphans: [{ branch: "fix/merged", merged: true, shippedWorkUnit: null,
         actions: [{ text: "git branch -D fix/merged", argv: ["git", "branch", "-D", "fix/merged"] }] }] }),
-      retiredSubdirs: async () => ({ candidates: [SlugSchema.parse("shipped")] }),
       errandSweep: async () => runErrandStalenessSweep({ entries: [{ key: "captured concern", created: "2026-05-01" }], thresholdDays: 1, now: "2026-06-01T00:00:00Z" }),
       errandState: async () => errandStateResult({ nudge }),
       workUnitState: async () => workUnitStateResult({ inFlight: { workUnits: [{ name: "other", branch: "feat/other", state: "stale", ageDays: 4,

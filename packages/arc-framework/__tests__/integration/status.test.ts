@@ -46,7 +46,6 @@ import type {
   StatusProbes,
 } from "../../src/commands/status.js";
 import type {
-  UserSessionInitStatusResult,
   UserStatusResult,
 } from "../../src/commands/user/types.js";
 import { runWorktreeSyncStatus } from "../../src/lib/git/worktree-sync.js";
@@ -214,21 +213,6 @@ function stubUserResult(identity: string): UserStatusResult {
   };
 }
 
-function stubUserSessionInit(
-  identity: string,
-  state: UserSessionInitStatusResult["state"] = "clean",
-): UserSessionInitStatusResult {
-  return {
-    identity,
-    state,
-    summary: `${identity}: session-init remote state ${state}`,
-    detailLines:
-      state === "disabled" ? [] : ["Remote notes match local notes."],
-    actionHint: null,
-    shouldPromptToPull: false,
-  };
-}
-
 function freePrimaryDerivedFrame(): DerivedLocusFrame {
   const row = {
     kind: "free-primary" as const,
@@ -383,7 +367,7 @@ function makeSessionInitProbes(fixture: Fixture, store?: Store): SessionInitProb
       identity,
     ),
     remoteContext: async () => ({ kind: "not-needed", reason: "remote-sync-disabled" }),
-    user: async (identity) => stubUserSessionInit(identity),
+    user: async () => null,
     worktree: async () => ({
       state: "skipped", ahead: 0, behind: 0, branch: "main", remoteEvidence: "not-applicable",
     }),
@@ -415,7 +399,6 @@ function makeSessionInitProbes(fixture: Fixture, store?: Store): SessionInitProb
     recovery: async () => ({ kind: "main-fallback" as const, remoteEvidence: "exact" as const, baseBranch: "main" }),
     sweep: async () => ({ remoteEvidence: "not-applicable", worktrees: [], missingFolders: [], renameMoves: [], retirements: [], warnings: [] }),
     orphanBranchSweep: async () => ({ remoteEvidence: "not-applicable", orphans: [] }),
-    retiredSubdirs: async () => ({ candidates: [] }),
     errandSweep: async () => ({ stale: [] }),
     errandState: async () => stubErrandState(),
     materializableWorkUnits: async () => ({
@@ -427,7 +410,6 @@ function makeSessionInitProbes(fixture: Fixture, store?: Store): SessionInitProb
       warnings: [],
     }),
     inboxState: async () => ({ routableCount: 0, executeBoundCount: 0, housekeepNeeded: false }),
-    partialPushMarker: async () => ({ markers: [] }),
     releaseRouting: async () =>
       resolveReleaseRouting({
         releaseOptedIn: false,
@@ -465,7 +447,7 @@ function makeResolvedReleaseModeSessionInitProbes(
       identity,
     ),
     remoteContext: async () => ({ kind: "not-needed", reason: "remote-sync-disabled" }),
-    user: async (identity) => stubUserSessionInit(identity),
+    user: async () => null,
     worktree: async () => ({
       state: "skipped", ahead: 0, behind: 0, branch: "main", remoteEvidence: "not-applicable",
     }),
@@ -501,7 +483,6 @@ function makeResolvedReleaseModeSessionInitProbes(
     recovery: async () => ({ kind: "main-fallback" as const, remoteEvidence: "exact" as const, baseBranch: "main" }),
     sweep: async () => ({ remoteEvidence: "not-applicable", worktrees: [], missingFolders: [], renameMoves: [], retirements: [], warnings: [] }),
     orphanBranchSweep: async () => ({ remoteEvidence: "not-applicable", orphans: [] }),
-    retiredSubdirs: async () => ({ candidates: [] }),
     errandSweep: async () => ({ stale: [] }),
     errandState: async () => stubErrandState(),
     materializableWorkUnits: async () => ({
@@ -513,7 +494,6 @@ function makeResolvedReleaseModeSessionInitProbes(
       warnings: [],
     }),
     inboxState: async () => ({ routableCount: 0, executeBoundCount: 0, housekeepNeeded: false }),
-    partialPushMarker: async () => ({ markers: [] }),
     releaseRouting: async () => routingFromSettings(await resolvedSettings()),
   };
 }
@@ -554,7 +534,7 @@ function makeResolvedReleaseModeSessionHandoffProbes(
     worktree: async () => ({
       state: "skipped", ahead: 0, behind: 0, branch: "main", remoteEvidence: "not-applicable",
     }),
-    user: async (identity) => stubUserSessionInit(identity),
+    user: async () => null,
     syncInterlock: async () => {
       const resolved = (await resolvedSettings()).resolved.syncInterlock;
       const source = resolved.source === "yaml" ? "default" : resolved.source;
@@ -740,7 +720,6 @@ describe("runSessionInitStatus — companion-file resolution carry-through", () 
         expect(result.active.value.sessionType).toBe(baseline.active.value.sessionType);
         expect(result.active.value.currentWorkflow).toBe(baseline.active.value.currentWorkflow);
       }
-      expect(result.recommendedCombinedPrompt).toEqual(baseline.recommendedCombinedPrompt);
     }
   });
 });
@@ -786,7 +765,7 @@ describe("runSessionInitStatus — contributor role-aware active resolution", ()
         identity,
       ),
       remoteContext: async () => ({ kind: "not-needed", reason: "remote-sync-disabled" }),
-      user: async (id) => stubUserSessionInit(id),
+      user: async () => null,
       worktree: async () => ({
         state: "skipped", ahead: 0, behind: 0, branch: "main", remoteEvidence: "not-applicable",
       }),
@@ -818,7 +797,6 @@ describe("runSessionInitStatus — contributor role-aware active resolution", ()
       recovery: async () => ({ kind: "main-fallback" as const, remoteEvidence: "exact" as const, baseBranch: "main" }),
       sweep: async () => ({ remoteEvidence: "not-applicable", worktrees: [], missingFolders: [], renameMoves: [], retirements: [], warnings: [] }),
       orphanBranchSweep: async () => ({ remoteEvidence: "not-applicable", orphans: [] }),
-      retiredSubdirs: async () => ({ candidates: [] }),
       errandSweep: async () => ({ stale: [] }),
       errandState: async () => stubErrandState(),
       materializableWorkUnits: async () => ({
@@ -830,7 +808,6 @@ describe("runSessionInitStatus — contributor role-aware active resolution", ()
       warnings: [],
     }),
       inboxState: async () => ({ routableCount: 0, executeBoundCount: 0, housekeepNeeded: false }),
-      partialPushMarker: async () => ({ markers: [] }),
       releaseRouting: async () =>
         resolveReleaseRouting({
           releaseOptedIn: false,
@@ -963,11 +940,9 @@ function makeRealWorktreeProbes(
   fixture: Fixture,
   opts: {
     remoteSyncEnabled?: boolean;
-    userState?: UserSessionInitStatusResult["state"];
   } = {},
 ): SessionInitProbes {
   const remoteSyncEnabled = opts.remoteSyncEnabled ?? true;
-  const userState = opts.userState ?? "clean";
   return {
     derivedLocusState: async (identity) => derivedFrameFromActive(
       await runActiveSessionInitStatus({ cwd: fixture.root, exec: makeGitExec(fixture.root) }),
@@ -981,7 +956,7 @@ function makeRealWorktreeProbes(
       exec: makeGitExec(fixture.root),
       remoteSyncEnabled: async () => remoteSyncEnabled,
     }),
-    user: async (identity) => stubUserSessionInit(identity, userState),
+    user: async () => null,
     worktree: async () => {
       const result = await runWorktreeSyncStatus({
         exec: makeGitExec(fixture.root),
@@ -1023,7 +998,6 @@ function makeRealWorktreeProbes(
     recovery: async () => ({ kind: "main-fallback" as const, remoteEvidence: "exact" as const, baseBranch: "main" }),
     sweep: async () => ({ remoteEvidence: "not-applicable", worktrees: [], missingFolders: [], renameMoves: [], retirements: [], warnings: [] }),
     orphanBranchSweep: async () => ({ remoteEvidence: "not-applicable", orphans: [] }),
-    retiredSubdirs: async () => ({ candidates: [] }),
     errandSweep: async () => ({ stale: [] }),
     errandState: async () => stubErrandState(),
     materializableWorkUnits: async () => ({
@@ -1035,7 +1009,6 @@ function makeRealWorktreeProbes(
       warnings: [],
     }),
     inboxState: async () => ({ routableCount: 0, executeBoundCount: 0, housekeepNeeded: false }),
-    partialPushMarker: async () => ({ markers: [] }),
     releaseRouting: async () =>
       resolveReleaseRouting({
         releaseOptedIn: false,
@@ -1077,14 +1050,10 @@ describe("runSessionInitStatus — real worktree probe", () => {
       expect(result.worktree.value.ahead).toBe(0);
       expect(result.worktree.value.behind).toBe(0);
     }
-    expect(result.user.ok).toBe(true);
-    if (result.user.ok) {
-      expect(notesUser(result.user).state).toBe("clean");
-      expect("qualifier" in notesUser(result.user)).toBe(false);
-    }
+    expect(result.user).toEqual({ ok: true, value: null });
   });
 
-  it("reports worktree=remote-ahead and attaches clean-at-current-head qualifier when user=clean", async () => {
+  it("reports worktree=remote-ahead when the local branch is behind", async () => {
     // Advance the working tree, push, then reset local back one commit so the
     // bare remote is one commit ahead of local.
     await execFileAsync(
@@ -1110,10 +1079,7 @@ describe("runSessionInitStatus — real worktree probe", () => {
       expect(result.worktree.value.ahead).toBe(0);
       expect(result.worktree.value.behind).toBe(1);
     }
-    expect(result.user.ok).toBe(true);
-    if (result.user.ok) {
-      expect(notesUser(result.user).qualifier).toBe("clean-at-current-head");
-    }
+    expect(result.user).toEqual({ ok: true, value: null });
   });
 
   it("reports worktree=no-remote when the fixture has no origin configured", async () => {
@@ -1130,18 +1096,12 @@ describe("runSessionInitStatus — real worktree probe", () => {
       expect(result.worktree.value.ahead).toBe(0);
       expect(result.worktree.value.behind).toBe(0);
     }
-    expect(result.user.ok).toBe(true);
-    if (result.user.ok) {
-      // User channel resolves independently — qualifier reserved for
-      // remote-ahead worktree only.
-      expect(notesUser(result.user).qualifier).toBeUndefined();
-    }
+    expect(result.user).toEqual({ ok: true, value: null });
   });
 
-  it("propagates session.remote_sync=disabled to worktree=skipped while user channel reports state=disabled (distinct vocabularies)", async () => {
+  it("propagates session.remote_sync=disabled to worktree=skipped", async () => {
     const probes = makeRealWorktreeProbes(fixture, {
       remoteSyncEnabled: false,
-      userState: "disabled",
     });
     const result = await runSessionInitStatus({
       identity: "andrew",
@@ -1153,11 +1113,7 @@ describe("runSessionInitStatus — real worktree probe", () => {
     if (result.worktree.ok) {
       expect(result.worktree.value.state).toBe("skipped");
     }
-    expect(result.user.ok).toBe(true);
-    if (result.user.ok) {
-      expect(notesUser(result.user).state).toBe("disabled");
-      expect(notesUser(result.user).qualifier).toBeUndefined();
-    }
+    expect(result.user).toEqual({ ok: true, value: null });
   });
 });
 
@@ -1820,9 +1776,3 @@ describe("runSessionInitStatus — reminder-sweep envelope path", () => {
     expect("errandSweep" in result).toBe(false);
   });
 });
-
-function notesUser<T>(probe: { ok: true; value: T } | { ok: false }): Extract<T, { state: string }> {
-  if (!probe.ok || typeof probe.value !== "object" || probe.value === null || !("state" in probe.value)
-    || typeof probe.value.state !== "string") throw new Error("Expected the legacy notes user slot.");
-  return probe.value as Extract<T, { state: string }>;
-}

@@ -59,7 +59,6 @@ export const ERRAND_NUDGE_MARKER_RELATIVE = ".internal/errand-reminder-last-nudg
  * housekeep; WU staleness clears when the WU merges / archives).
  */
 export const WORK_UNIT_STALE_NUDGE_MARKER_RELATIVE = ".internal/work-unit-stale-last-nudge.txt";
-export const NOTES_COMPACTION_NUDGE_MARKER_RELATIVE = ".internal/notes-compaction-last-nudge.txt";
 
 /**
  * Read the branch at the request root rather than the process directory.

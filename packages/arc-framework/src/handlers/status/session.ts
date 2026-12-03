@@ -8,7 +8,7 @@ import { runConfigStatus } from "../../commands/config.js";
 import type { SessionHandoffProbes, StatusProbes } from "../../commands/status.js";
 import { buildStatusSummary, runRecoverStatus, runSessionHandoffStatus, runStatus } from "../../commands/status.js";
 import { assertSessionRecoverProbeResult } from "../../commands/status/schema.js";
-import { runUserSessionInitStatus, runUserStatus } from "../../commands/user.js";
+import { runUserStatus } from "../../commands/user.js";
 import { resolveAllSettings, type ResolvedSettingsResult } from "../../lib/config/resolved-settings.js";
 import { runDirtyStateStatus } from "../../lib/git/dirty-state.js";
 import { runHeadHashStatus } from "../../lib/git/head-hash.js";
@@ -90,12 +90,7 @@ export function createHandoffProbes(
         cwd,
       });
     },
-    user: async (id) => {
-      const resolved = await resolvedSettingsP;
-      const remoteSyncEnabled = resolved.settings["session.remote_sync"] === "enabled";
-      if (store.capabilities.stateOffBranch) return null;
-      return runUserSessionInitStatus({ cwd, io, identity: id, remoteSyncEnabled });
-    },
+    user: () => Promise.resolve(null),
     syncInterlock: async () => {
       // syncInterlock is per-developer-only; the generic resolver type
       // still permits a "yaml" source, but no runtime path produces it

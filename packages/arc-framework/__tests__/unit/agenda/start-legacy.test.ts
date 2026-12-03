@@ -6,7 +6,7 @@ import { describe, expect, it, onTestFinished } from "vitest";
 import { scriptGitExec } from "../../helpers/git-exec-fake.js";
 import { createSignalAgendaFixture } from "../../helpers/agenda-signal-fixtures.js";
 import { makeMetaFixture } from "../../helpers/meta-fixture.js";
-import { activeSessionInit, configSessionInit, userSessionInit, type SessionInitProbeOverrides } from "../../helpers/session-init-fixtures.js";
+import { activeSessionInit, configSessionInit, type SessionInitProbeOverrides } from "../../helpers/session-init-fixtures.js";
 import { compileSessionInitAgenda } from "../../../src/commands/agenda/compile.js";
 import { resolveLifecycleSubject } from "../../../src/lib/store/lifecycle-subject.js";
 import { resolveAgendaStartTarget } from "../../../src/commands/agenda/start-target.js";
@@ -83,7 +83,7 @@ it("withholds next auto-proceed when a failed Start target precedes an otherwise
 it.each(["manual", "always"] as const)("runs no notes pull at Start under %s notes policy", async policy => {
   const config = configSessionInit(); config.settings["session.init_pull.notes"] = policy;
   const { input } = await fixture(false, { config: async () => config,
-    user: async () => userSessionInit({ identity: "test-user", state: "remote-ahead", shouldPromptToPull: true }) });
+    user: async () => null });
   input.signals = { start: "target" };
   const result = await compileSessionInitAgenda(input);
   expect(result.ok, JSON.stringify(result)).toBe(true);

@@ -42,16 +42,15 @@ function probes(state: WorktreeSyncState, superseded = false): SessionInitProbes
     worktree: async () => worktree(state),
     config: async () => config,
     dirty: async () => ({ state: "clean", fileCount: 0 }),
-    user: async () => ({ identity: "test-user", state: "remote-ahead", refState: "remote-ahead",
-      summary: "Remote notes are ahead", detailLines: [], actionHint: null, shouldPromptToPull: true }),
+    user: async () => null,
     supersession: async () => superseded ? supersession : { superseded: false, supersededCommits: [], novelCommits: ["a".repeat(40)] },
     worktreeIdentity: async () => ({ kind: "primary" }),
     releaseRouting: unavailable, currentWuReconcile: unavailable, userReferenceReconcile: unavailable,
     currentHusk: unavailable, baseDistance: unavailable, baseBranchSync: unavailable, domainRules: unavailable,
     hooksPath: unavailable, roster: unavailable, recovery: unavailable, sweep: unavailable,
-    orphanBranchSweep: unavailable, retiredSubdirs: unavailable, errandSweep: unavailable,
+    orphanBranchSweep: unavailable, errandSweep: unavailable,
     errandState: unavailable, materializableWorkUnits: unavailable, workUnitState: unavailable,
-    inboxState: unavailable, partialPushMarker: unavailable,
+    inboxState: unavailable,
   };
 }
 const options = { identity: "test-user", role: "maintainer" };
@@ -73,8 +72,7 @@ describe.each(["config", "dirty", "both"] as const)("session-init with %s eviden
       supersession: state === "diverged" ? (superseded ? supersession
         : { superseded: false, supersededCommits: [], novelCommits: ["a".repeat(40)] }) : null,
     } });
-    expect(result.user).toMatchObject({ ok: true, value: { recommendedAction: "skip", recommendedPromptText: "" } });
-    expect(result.recommendedCombinedPrompt).toBeNull();
+    expect(result.user).toEqual({ ok: true, value: null });
     if (failed !== "dirty") expect(result.config).toMatchObject({ ok: false });
     if (failed !== "config") expect(result.dirty).toMatchObject({ ok: false });
 
@@ -84,8 +82,6 @@ describe.each(["config", "dirty", "both"] as const)("session-init with %s eviden
       recommendedAction: state === "remote-ahead" ? "prompt" : "surface",
       recommendedPromptText: state === "remote-ahead" || superseded ? expect.stringMatching(/\S/u) : "",
     } });
-    expect(restored.user).toMatchObject({ ok: true, value: { recommendedAction: "prompt", recommendedPromptText: expect.stringMatching(/\S/u) } });
-    expect(restored.recommendedCombinedPrompt).toEqual(state === "remote-ahead" ? expect.stringMatching(/\S/u) : null);
     if (superseded && restored.worktree.ok) {
       const missingOffer = { ...restored, worktree: { ok: true, value: { ...restored.worktree.value, recommendedPromptText: "" } } };
       expect(() => assertSessionInitProbeResult(missingOffer)).toThrow("worktree.value");
@@ -102,27 +98,15 @@ describe.each(["config", "dirty"] as const)("fallback validation with failed %s"
     } } };
     expect(() => assertSessionInitProbeResult(withOffer)).toThrow("worktree.value");
   });
-  it.each(["user", "combined"] as const)("refuses a %s offer while retaining quiet worktree guidance", async (channel) => {
-    const result = await runSessionInitStatus({ ...options, probes: { ...probes("no-remote"), [failed]: unavailable } });
-    if (!result.user.ok || result.user.value === null) throw new Error("expected successful notes evidence");
-    const withOffer = channel === "combined" ? { ...result, recommendedCombinedPrompt: "Pull both?" }
-      : { ...result, user: { ok: true, value: { ...result.user.value, recommendedAction: "prompt", recommendedPromptText: "Pull notes?" } } };
-    expect(() => assertSessionInitProbeResult(withOffer)).toThrow(channel === "combined" ? "recommendedCombinedPrompt" : "user.value");
-  });
 });
 
-it.each(["user", "combined"] as const)("withholds the %s offer when the worktree probe fails", async (channel) => {
+it("preserves the user result when the worktree probe fails", async () => {
   const healthyProbes = probes("no-remote");
   const result = await runSessionInitStatus({ ...options, probes: { ...healthyProbes, worktree: unavailable } });
   expect(() => assertSessionInitProbeResult(result)).not.toThrow();
   expect(result.worktree).toMatchObject({ ok: false });
-  expect(result.user).toMatchObject({ ok: true, value: { recommendedAction: "skip", recommendedPromptText: "" } });
-  expect(result.recommendedCombinedPrompt).toBeNull();
-  if (!result.user.ok || result.user.value === null) throw new Error("expected successful notes evidence");
-  const withOffer = channel === "combined" ? { ...result, recommendedCombinedPrompt: "Pull both?" }
-    : { ...result, user: { ok: true, value: { ...result.user.value, recommendedAction: "prompt", recommendedPromptText: "Pull notes?" } } };
-  expect(() => assertSessionInitProbeResult(withOffer)).toThrow(channel === "combined" ? "recommendedCombinedPrompt" : "user.value");
+  expect(result.user).toEqual({ ok: true, value: null });
   const restored = await runSessionInitStatus({ ...options, probes: healthyProbes });
   expect(() => assertSessionInitProbeResult(restored)).not.toThrow();
-  expect(restored.user).toMatchObject({ ok: true, value: { recommendedAction: "prompt" } });
+  expect(restored.user).toEqual({ ok: true, value: null });
 });

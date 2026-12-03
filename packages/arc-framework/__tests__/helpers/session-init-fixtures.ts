@@ -5,7 +5,6 @@ import type { SessionInitProbes } from "../../src/commands/status.js";
 import type { ActiveSessionInitResult } from "../../src/commands/active/types.js";
 import type { ConfigSessionInitResult } from "../../src/commands/config/types.js";
 import type { DomainRulesSessionInitResult } from "../../src/commands/constitution/types.js";
-import type { UserSessionInitStatusResult } from "../../src/commands/user/types.js";
 import type { DirtyStateResult } from "../../src/lib/git/dirty-state.js";
 import type { WorktreeSnapshotAnalysisResult, WorktreeSyncStatusResult } from "../../src/lib/git/worktree-sync.js";
 import type { BaseDistanceStatusResult } from "../../src/lib/git/base-distance.js";
@@ -19,7 +18,6 @@ import type { WorktreeIdentity } from "../../src/lib/git/worktree-identity.js";
 import type { CascadeResolution } from "../../src/lib/session-init/branch-gone-cascade.js";
 import type { StaleWorktreeSweepResult } from "../../src/lib/session-init/stale-worktree-sweep.js";
 import type { OrphanBranchSweepResult } from "../../src/lib/session-init/orphan-branch-sweep.js";
-import { type RetiredSubdirDetectionResult } from "../../src/lib/session-init/retired-subdir-detection.js";
 import type { ErrandStalenessSweepResult } from "../../src/lib/session-init/errand-staleness-sweep.js";
 import type { ErrandStateResult } from "../../src/lib/session-init/errand-state.js";
 import {
@@ -29,7 +27,6 @@ import {
 import type { WorkUnitStateResult } from "../../src/lib/session-init/work-unit-state.js";
 import type { HooksPathSessionAdvisory } from "../../src/lib/session-init/hooks-path-advisory.js";
 import type { InboxStateResult } from "../../src/lib/session-init/inbox-state.js";
-import type { PartialPushMarkerSurfaceResult } from "../../src/lib/session-init/partial-push-marker-surface.js";
 import type { ReleaseRoutingValue } from "../../src/lib/release/routing.js";
 import type { TaskListCursorResult } from "../../src/lib/task-list/cursor.js";
 import type { TaskListCursorFileResult } from "../../src/lib/task-list/file-cursor.js";
@@ -49,20 +46,6 @@ export function materializableResult(
     pendingBranchCount: 0,
     refreshRemedy: null,
   });
-}
-
-export function userSessionInit(
-  overrides: Partial<UserSessionInitStatusResult> = {},
-): UserSessionInitStatusResult {
-  return {
-    identity: "andrew",
-    state: "clean",
-    summary: "andrew: session-init remote state clean",
-    detailLines: ["Remote notes match local notes."],
-    actionHint: null,
-    shouldPromptToPull: false,
-    ...overrides,
-  };
 }
 
 export function worktreeSync(
@@ -393,7 +376,7 @@ export function sessionInitProbes(overrides: SessionInitProbeOverrides = {}): Se
       objectAvailability: { kind: "complete" as const, commits: { ["a".repeat(40)]: true } },
       history: { kind: "complete" as const },
     })),
-    user: vi.fn(async () => userSessionInit()),
+    user: vi.fn(async () => null),
     worktree: vi.fn(async () => worktreeSync()),
     worktreeIdentity: vi.fn(async () => worktreeIdentity()),
     currentHusk: vi.fn(async () => null),
@@ -427,7 +410,6 @@ export function sessionInitProbes(overrides: SessionInitProbeOverrides = {}): Se
       remoteEvidence: "not-applicable",
       orphans: [],
     })),
-    retiredSubdirs: vi.fn(async (): Promise<RetiredSubdirDetectionResult> => ({ candidates: [] })),
     errandSweep: vi.fn(async (): Promise<ErrandStalenessSweepResult> => ({ stale: [] })),
     errandState: vi.fn(async (): Promise<ErrandStateResult> => errandStateResult()),
     materializableWorkUnits: vi.fn(
@@ -439,9 +421,6 @@ export function sessionInitProbes(overrides: SessionInitProbeOverrides = {}): Se
       executeBoundCount: 0,
       housekeepNeeded: false,
     })),
-    partialPushMarker: vi.fn(
-      async (): Promise<PartialPushMarkerSurfaceResult> => ({ markers: [] }),
-    ),
     cohortDoc,
     taskCursor,
     ...overrides,

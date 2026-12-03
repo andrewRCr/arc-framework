@@ -1,8 +1,7 @@
 /**
  * Unit tests for the session-init recommended-action helper.
  *
- * Covers state×config×dirty-tree combinations across worktree and notes
- * channels, plus the combined-prompt composition rule.
+ * Covers recommendations across worktree states, pull policies, and dirty-tree states.
  */
 
 import { describe, it, expect } from "vitest";
@@ -10,19 +9,12 @@ import { describe, it, expect } from "vitest";
 import {
   inferBaseBranchSync,
   inferBaseDistance,
-  inferRetiredSubdirs,
   inferSessionInitRecommendations,
   type BaseBranchSyncPullPolicy,
-  type NotesLoadPolicy,
-  type NotesPullPolicy,
   type RecommendationInput,
   type WorktreePullPolicy,
 } from "../../../src/lib/session-init/recommended-action.js";
 import type { DirtyStateResult } from "../../../src/lib/git/dirty-state.js";
-import {
-  RetiredSubdirDetectionResultSchema,
-  type RetiredSubdirDetectionResult,
-} from "../../../src/lib/session-init/retired-subdir-detection.js";
 import type { WorktreeSyncStatusResult } from "../../../src/lib/git/worktree-sync.js";
 import type { BaseDistanceStatusResult } from "../../../src/lib/git/base-distance.js";
 import {
@@ -30,7 +22,6 @@ import {
   type BaseBranchSnapshotAnalysisResult,
   type BaseBranchSyncStatusResult,
 } from "../../../src/lib/git/base-branch-sync.js";
-import type { UserSessionInitStatusResult } from "../../../src/commands/user/types.js";
 
 function baseDistance(
   overrides: Partial<Extract<BaseDistanceStatusResult, { verdict: "clean" | "reconcile" }>> = {},
@@ -81,20 +72,6 @@ function worktree(
   return { state: "clean", ahead: 0, behind: 0, branch: "main", ...overrides };
 }
 
-function user(
-  overrides: Partial<UserSessionInitStatusResult> = {},
-): UserSessionInitStatusResult {
-  return {
-    identity: "andrew",
-    state: "clean",
-    summary: "andrew: session-init remote state clean",
-    detailLines: [],
-    actionHint: null,
-    shouldPromptToPull: false,
-    ...overrides,
-  };
-}
-
 function dirty(state: "clean" | "dirty" = "clean"): DirtyStateResult {
   return { state, fileCount: state === "dirty" ? 1 : 0 };
 }
@@ -102,9 +79,7 @@ function dirty(state: "clean" | "dirty" = "clean"): DirtyStateResult {
 function input(overrides: Partial<RecommendationInput> = {}): RecommendationInput {
   return {
     worktree: worktree(),
-    user: user(),
     worktreePullPolicy: "prompt" as WorktreePullPolicy,
-    notesPullPolicy: "prompt" as NotesPullPolicy,
     dirty: dirty(),
     supersession: null,
     ...overrides,
@@ -118,7 +93,6 @@ describe("inferSessionInitRecommendations — worktree channel", () => {
     const result = inferSessionInitRecommendations(
       input({
         worktree: worktree({ state: "remote-ahead", behind: 3 }),
-        user: user({ state: "clean" }),
       }),
     );
     expect(result.worktree.recommendedAction).toBe("prompt");
@@ -132,7 +106,6 @@ describe("inferSessionInitRecommendations — worktree channel", () => {
       input({
         worktree: worktree({ state: "remote-ahead", behind: 2 }),
         worktreePullPolicy: "manual",
-        user: user({ state: "clean" }),
       }),
     );
     expect(result.worktree.recommendedAction).toBe("surface");
@@ -143,7 +116,6 @@ describe("inferSessionInitRecommendations — worktree channel", () => {
     const result = inferSessionInitRecommendations(
       input({
         worktree: worktree({ state: "remote-ahead", behind: 1 }),
-        user: user({ state: "clean" }),
         dirty: dirty("dirty"),
       }),
     );
@@ -160,9 +132,7 @@ describe("inferSessionInitRecommendations — worktree channel", () => {
     ["no-remote"],
     ["skipped"],
   ] as const)("%s → action=skip", (state) => {
-    const result = inferSessionInitRecommendations(
-      input({ worktree: worktree({ state }), user: user({ state: "clean" }) }),
-    );
+    const result = inferSessionInitRecommendations(input({ worktree: worktree({ state }) }));
     expect(result.worktree.recommendedAction).toBe("skip");
     expect(result.worktree.recommendedPromptText).toBe("");
   });
@@ -171,7 +141,6 @@ describe("inferSessionInitRecommendations — worktree channel", () => {
     const result = inferSessionInitRecommendations(
       input({
         worktree: worktree({ state: "local-ahead", ahead: 2 }),
-        user: user({ state: "clean" }),
       }),
     );
     expect(result.worktree.recommendedAction).toBe("surface");
@@ -181,7 +150,6 @@ describe("inferSessionInitRecommendations — worktree channel", () => {
     const result = inferSessionInitRecommendations(
       input({
         worktree: worktree({ state: "diverged", ahead: 1, behind: 2 }),
-        user: user({ state: "clean" }),
       }),
     );
     expect(result.worktree.recommendedAction).toBe("surface");
@@ -192,7 +160,6 @@ describe("inferSessionInitRecommendations — worktree channel", () => {
     const result = inferSessionInitRecommendations(
       input({
         worktree: worktree({ state: "diverged", ahead: 2, behind: 3, branch: "feat/x" }),
-        user: user({ state: "clean" }),
         supersession: { superseded: true, supersededCommits: ["a", "b"], novelCommits: [] },
       }),
     );
@@ -205,7 +172,6 @@ describe("inferSessionInitRecommendations — worktree channel", () => {
     const result = inferSessionInitRecommendations(
       input({
         worktree: worktree({ state: "diverged", ahead: 2, behind: 3, branch: "feat/x" }),
-        user: user({ state: "clean" }),
         supersession: { superseded: false, supersededCommits: [], novelCommits: ["a", "b"] },
       }),
     );
@@ -217,7 +183,6 @@ describe("inferSessionInitRecommendations — worktree channel", () => {
     const result = inferSessionInitRecommendations(
       input({
         worktree: worktree({ state: "remote-unavailable", failureReason: "timeout" }),
-        user: user({ state: "clean" }),
       }),
     );
     expect(result.worktree.recommendedAction).toBe("surface");
@@ -227,7 +192,6 @@ describe("inferSessionInitRecommendations — worktree channel", () => {
     const result = inferSessionInitRecommendations(
       input({
         worktree: worktree({ state: "branch-gone" }),
-        user: user({ state: "clean" }),
       }),
     );
     expect(result.worktree.recommendedAction).toBe("surface");
@@ -235,197 +199,33 @@ describe("inferSessionInitRecommendations — worktree channel", () => {
   });
 });
 
-// --- Notes channel ---
-
-describe("inferSessionInitRecommendations — notes channel", () => {
-  it("remote-ahead + prompt → action=prompt with channel-named prompt text", () => {
-    const result = inferSessionInitRecommendations(
-      input({ user: user({ state: "remote-ahead" }) }),
-    );
-    expect(result.user.recommendedAction).toBe("prompt");
-    expect(result.user.recommendedPromptText).toContain("Notes");
-    expect(result.user.recommendedPromptText).toContain("Pull?");
-  });
-
-  it.each([["manual"], ["prompt"], ["always"]] as const)(
-    "conflict + %s → action=surface without pull or prompt text",
-    (policy) => {
-      const result = inferSessionInitRecommendations(input({
-        user: user({ state: "conflict", contentRelation: "conflicting" }),
-        notesPullPolicy: policy,
-      }));
-      expect(result.user.recommendedAction).toBe("surface");
-      expect(result.user.recommendedPromptText).toBe("");
-    },
-  );
-
-  it("remote-ahead + always → action=pull; no prompt text", () => {
-    const result = inferSessionInitRecommendations(
-      input({
-        user: user({ state: "remote-ahead" }),
-        notesPullPolicy: "always",
-      }),
-    );
-    expect(result.user.recommendedAction).toBe("pull");
-    expect(result.user.recommendedPromptText).toBe("");
-  });
-
-  it("remote-ahead + manual → action=surface; no prompt text", () => {
-    const result = inferSessionInitRecommendations(
-      input({
-        user: user({ state: "remote-ahead" }),
-        notesPullPolicy: "manual",
-      }),
-    );
-    expect(result.user.recommendedAction).toBe("surface");
-    expect(result.user.recommendedPromptText).toBe("");
-  });
-
-  it("remote-unavailable → action=surface regardless of policy", () => {
-    const result = inferSessionInitRecommendations(
-      input({
-        user: user({ state: "remote-unavailable" }),
-        notesPullPolicy: "prompt",
-      }),
-    );
-    expect(result.user.recommendedAction).toBe("surface");
-  });
-
-  it.each([["clean"], ["disabled"]] as const)("%s → action=skip", (state) => {
-    const result = inferSessionInitRecommendations(
-      input({ user: user({ state }) }),
-    );
-    expect(result.user.recommendedAction).toBe("skip");
-  });
-
-  it("clean + refState=local-ahead → action=surface (informational orientation; no pull)", () => {
-    const result = inferSessionInitRecommendations(
-      input({ user: user({ state: "clean", refState: "local-ahead" }) }),
-    );
-    expect(result.user.recommendedAction).toBe("surface");
-    expect(result.user.recommendedPromptText).toBe("");
-  });
-
-  it("clean + diverged remote-subset → action=surface for informational orientation", () => {
-    const result = inferSessionInitRecommendations(input({
-      user: user({
-        state: "clean",
-        refState: "diverged",
-        contentRelation: "remote-subset",
-      }),
-    }));
-    expect(result.user.recommendedAction).toBe("surface");
-    expect(result.user.recommendedPromptText).toBe("");
-  });
-
-  it("clean + refState=same → action=skip (disambiguates from local-ahead)", () => {
-    const result = inferSessionInitRecommendations(
-      input({ user: user({ state: "clean", refState: "same" }) }),
-    );
-    expect(result.user.recommendedAction).toBe("skip");
-  });
-
-  it.each([["manual"], ["prompt"], ["always"]] as const)(
-    "clean + local-ahead stays surface regardless of notes policy (%s)",
-    (policy) => {
-      const result = inferSessionInitRecommendations(
-        input({
-          user: user({ state: "clean", refState: "local-ahead" }),
-          notesPullPolicy: policy,
-        }),
-      );
-      expect(result.user.recommendedAction).toBe("surface");
-    },
-  );
-
-  it("clean + local-ahead stays surface even with dirty tree", () => {
-    const result = inferSessionInitRecommendations(
-      input({
-        user: user({ state: "clean", refState: "local-ahead" }),
-        dirty: dirty("dirty"),
-      }),
-    );
-    expect(result.user.recommendedAction).toBe("surface");
-    expect(result.user.recommendedPromptText).toBe("");
-  });
-
-  it("user=null (identity missing) → action=skip; no prompt text", () => {
-    const result = inferSessionInitRecommendations(input({ user: null }));
-    expect(result.user.recommendedAction).toBe("skip");
-    expect(result.user.recommendedPromptText).toBe("");
-  });
-
-  it("dirty tree adds the stash-or-commit warning to the notes prompt text", () => {
-    const result = inferSessionInitRecommendations(
-      input({ user: user({ state: "remote-ahead" }), dirty: dirty("dirty") }),
-    );
-    expect(result.user.recommendedPromptText).toContain(
-      "Working tree dirty — stash or commit before accepting.",
-    );
-  });
-});
-
-// --- Combined prompt ---
-
-describe("inferSessionInitRecommendations — combined prompt", () => {
-  it("both channels prompt → composes a per-channel offer with both lines", () => {
+describe("worktree pull recommendations", () => {
+  it("offers a pull when the worktree falls three commits behind", () => {
     const result = inferSessionInitRecommendations(
       input({
         worktree: worktree({ state: "remote-ahead", behind: 3 }),
-        user: user({ state: "remote-ahead" }),
       }),
     );
     expect(result.worktree.recommendedAction).toBe("prompt");
-    expect(result.user.recommendedAction).toBe("prompt");
-    expect(result.recommendedCombinedPrompt).not.toBeNull();
-    expect(result.recommendedCombinedPrompt).toContain("Worktree");
-    expect(result.recommendedCombinedPrompt).toContain("Notes");
-    expect(result.recommendedCombinedPrompt).toContain(
-      "Pull both / worktree only / notes only / skip?",
-    );
   });
 
-  it("only one channel prompts → recommendedCombinedPrompt is null", () => {
+  it("offers a pull when the worktree falls one commit behind", () => {
     const result = inferSessionInitRecommendations(
       input({
         worktree: worktree({ state: "remote-ahead", behind: 1 }),
-        user: user({ state: "clean" }),
       }),
     );
     expect(result.worktree.recommendedAction).toBe("prompt");
-    expect(result.user.recommendedAction).toBe("skip");
-    expect(result.recommendedCombinedPrompt).toBeNull();
   });
 
-  it("neither channel prompts → recommendedCombinedPrompt is null", () => {
-    const result = inferSessionInitRecommendations(input());
-    expect(result.recommendedCombinedPrompt).toBeNull();
-  });
-
-  it("combined prompt carries the dirty-tree warning when applicable", () => {
-    const result = inferSessionInitRecommendations(
-      input({
-        worktree: worktree({ state: "remote-ahead", behind: 2 }),
-        user: user({ state: "remote-ahead" }),
-        dirty: dirty("dirty"),
-      }),
-    );
-    expect(result.recommendedCombinedPrompt).toContain(
-      "Working tree dirty — stash or commit before accepting.",
-    );
-  });
-
-  it("worktree manual mode + notes prompt → combined null; per-channel intact", () => {
+  it("surfaces the worktree under manual policy", () => {
     const result = inferSessionInitRecommendations(
       input({
         worktree: worktree({ state: "remote-ahead", behind: 1 }),
         worktreePullPolicy: "manual",
-        user: user({ state: "remote-ahead" }),
       }),
     );
     expect(result.worktree.recommendedAction).toBe("surface");
-    expect(result.user.recommendedAction).toBe("prompt");
-    expect(result.recommendedCombinedPrompt).toBeNull();
   });
 });
 
@@ -640,68 +440,5 @@ describe("inferBaseBranchSync — config-gated base-ref freshen", () => {
 
   it("null slot (probe failed) → skip", () => {
     expect(inferBaseBranchSync(null, policy("prompt")).recommendedAction).toBe("skip");
-  });
-});
-
-describe("inferRetiredSubdirs — config-gated retired-subdir reconcile", () => {
-  function retiredSubdirs(
-    overrides: { candidates?: string[] } = {},
-  ): RetiredSubdirDetectionResult {
-    return RetiredSubdirDetectionResultSchema.parse({ candidates: ["old-wu"], ...overrides });
-  }
-
-  const policy = (p: NotesLoadPolicy): NotesLoadPolicy => p;
-
-  it("candidates + always + clean → pull (auto-reconcile via arc user load)", () => {
-    const result = inferRetiredSubdirs(retiredSubdirs(), policy("always"), dirty("clean"));
-    expect(result.recommendedAction).toBe("pull");
-    expect(result.recommendedPromptText).toBe("");
-  });
-
-  it("candidates + always + dirty → prompt (degrade to offer with the load warning)", () => {
-    const result = inferRetiredSubdirs(retiredSubdirs(), policy("always"), dirty("dirty"));
-    expect(result.recommendedAction).toBe("prompt");
-    expect(result.recommendedPromptText).toContain("before loading");
-    expect(result.recommendedPromptText).toContain("arc user load");
-  });
-
-  it("candidates + prompt → prompt (offer, no auto-run)", () => {
-    const result = inferRetiredSubdirs(retiredSubdirs(), policy("prompt"), dirty("clean"));
-    expect(result.recommendedAction).toBe("prompt");
-    expect(result.recommendedPromptText).toContain("arc user load");
-    expect(result.recommendedPromptText).not.toContain("before loading");
-  });
-
-  it("candidates + prompt + dirty → dirty-tree-aware offer", () => {
-    const result = inferRetiredSubdirs(retiredSubdirs(), policy("prompt"), dirty("dirty"));
-    expect(result.recommendedAction).toBe("prompt");
-    expect(result.recommendedPromptText).toContain("before loading");
-  });
-
-  it("candidates + manual → surface (warn-only orientation, no run)", () => {
-    const result = inferRetiredSubdirs(retiredSubdirs(), policy("manual"), dirty("clean"));
-    expect(result.recommendedAction).toBe("surface");
-    expect(result.recommendedPromptText).toBe("");
-  });
-
-  it("no candidates → skip regardless of policy", () => {
-    for (const p of ["always", "prompt", "manual"] as const) {
-      expect(
-        inferRetiredSubdirs(retiredSubdirs({ candidates: [] }), policy(p), dirty("clean")).recommendedAction,
-      ).toBe("skip");
-    }
-  });
-
-  it("null slot (identity missing / probe failed) → skip", () => {
-    expect(inferRetiredSubdirs(null, policy("always"), dirty("clean")).recommendedAction).toBe("skip");
-  });
-
-  it("names the candidate count in the offer text", () => {
-    const result = inferRetiredSubdirs(
-      retiredSubdirs({ candidates: ["a", "b"] }),
-      policy("prompt"),
-      dirty("clean"),
-    );
-    expect(result.recommendedPromptText).toContain("2");
   });
 });

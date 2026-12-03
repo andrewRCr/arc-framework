@@ -28,10 +28,7 @@ import { ErrandStalenessSweepResultSchema } from "../../../src/lib/session-init/
 import { HooksPathSessionAdvisorySchema } from "../../../src/lib/session-init/hooks-path-advisory.js";
 import { InboxStateResultSchema } from "../../../src/lib/session-init/inbox-state.js";
 import { MaterializableWorkUnitDiscoveryResultSchema } from "../../../src/lib/session-init/materializable-work-units.js";
-import { NotesCompactionSessionAdvisoryResultSchema } from "../../../src/lib/session-init/notes-compaction-advisory.js";
 import { OrphanBranchSweepResultSchema } from "../../../src/lib/session-init/orphan-branch-sweep.js";
-import { PartialPushMarkerSurfaceResultSchema } from "../../../src/lib/session-init/partial-push-marker-surface.js";
-import { RetiredSubdirDetectionResultSchema } from "../../../src/lib/session-init/retired-subdir-detection.js";
 import { ClassCompositionSchema } from "../../../src/lib/status/class-composition.js";
 import { TaskListCursorSchema } from "../../../src/lib/task-list/cursor.js";
 import { TaskListCursorFileResultSchema } from "../../../src/lib/task-list/file-cursor.js";
@@ -71,9 +68,7 @@ describe("session-envelope schema registry", () => {
       "load-set-audit-verdict",
       "load-set-manifest",
       "materializable-work-units",
-      "notes-compaction-session-advisory",
       "orphan-branch-sweep",
-      "partial-push-marker-surface",
       "paused-work",
       "priority",
       "recovery-audit-report",
@@ -81,7 +76,6 @@ describe("session-envelope schema registry", () => {
       "release-routing",
       "remote-evidence",
       "remote-failure-reason",
-      "retired-subdir-detection",
       "session-action",
       "session-init-agenda",
       "session-init-envelope",
@@ -113,11 +107,8 @@ describe("session-envelope schema registry", () => {
     const advisorySchemas = [
       [SESSION_ENVELOPE_SCHEMA_IDS.inboxState, InboxStateResultSchema],
       [SESSION_ENVELOPE_SCHEMA_IDS.errandStalenessSweep, ErrandStalenessSweepResultSchema],
-      [SESSION_ENVELOPE_SCHEMA_IDS.notesCompactionSessionAdvisory, NotesCompactionSessionAdvisoryResultSchema],
       [SESSION_ENVELOPE_SCHEMA_IDS.materializableWorkUnits, MaterializableWorkUnitDiscoveryResultSchema],
       [SESSION_ENVELOPE_SCHEMA_IDS.orphanBranchSweep, OrphanBranchSweepResultSchema],
-      [SESSION_ENVELOPE_SCHEMA_IDS.retiredSubdirDetection, RetiredSubdirDetectionResultSchema],
-      [SESSION_ENVELOPE_SCHEMA_IDS.partialPushMarkerSurface, PartialPushMarkerSurfaceResultSchema],
       [SESSION_ENVELOPE_SCHEMA_IDS.classComposition, ClassCompositionSchema],
       [SESSION_ENVELOPE_SCHEMA_IDS.cascadeResolution, CascadeResolutionSchema],
       [SESSION_ENVELOPE_SCHEMA_IDS.baseBranchSync, BaseBranchSnapshotAnalysisResultSchema],
