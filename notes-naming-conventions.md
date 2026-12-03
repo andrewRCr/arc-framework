@@ -49,13 +49,14 @@ Every task in `tasks-naming-conventions.md` applies these; a task points here ra
 2. **Apply spec § 1's rule occurrence by occurrence.** The stored and machine-read names in § Non-Goals stay. So do
    comments, TSDoc and test titles in the CLI's source and tests. A change that touches a kept name is a finding, not
    a fix.
-3. **A rename and everything a check resolves against it commit together.** A renamed file, folder, method or heading
-   commits in one leaf task with every reference a check resolves against it: links and their fragments, § references,
-   loaders and other source literals, recipe and manifest keys, method IDs, and the tests that pin them. A plain mention
-   of an old name that no check resolves may follow in a later task of the same segment, which then closes that
-   family's leftover check. Nothing names a new path or heading before its rename: a literal or prose line whose old
-   term is a path or name that a Phase 2 or Phase 3 task renames never changes earlier than that task. Examples are
-   `verify-work-unit.md`, `USER-INBOX`, `reference/briefs/` and `classify-work-unit`.
+3. **A rename and everything resolved against it commit together.** A renamed file, folder, method or heading commits in
+   one leaf task with every reference resolved against it: links and their fragments, § references, loaders and other
+   source literals, recipe and manifest keys, method IDs, and the tests that pin them. Checks and tests resolve each of
+   these but § references, which rule 7's search finds. A plain mention of an old name that nothing resolves may follow
+   in a later task of the same segment, which then closes that family's leftover check. Nothing names a new path or
+   heading before its rename: a literal or prose line whose old term is a path or name that a Phase 2 or Phase 3 task
+   renames never changes earlier than that task. Examples are `verify-work-unit.md`, `USER-INBOX`, `reference/briefs/`
+   and `classify-work-unit`.
 4. **Show the judgment calls.** Each completion report for a substitution batch lists every occurrence the batch
    changed or kept, with its file, line and outcome: "design unit", "work item", reworded, or kept with its reason, and
    each `WU` with its expansion. Generate the list from the diff and the check's run and group it by outcome, so review
@@ -69,13 +70,14 @@ Every task in `tasks-naming-conventions.md` applies these; a task points here ra
    default as `renderTemplate` (`lib/manifest/apply.ts`) renders it for this installation. That is the hash
    `buildManifestFiles` (`lib/classification.ts`) computes. Compute it with a scratch script, since no script writes
    it. A Scaffolded entry (`PROJECT-PRD`, `TECHNICAL-OVERVIEW`) keeps its hash.
-7. **Re-wrap, then run the Markdown and reference gates.** A longer term pushes a line past 120 columns, and a shorter
-   one leaves it short. Re-wrap the paragraph. Run `lint:md`, which lints the worktree, and `lint:md:underwrap` with
-   `--worktree` on the changed files, since without it the check reads only what is staged. Where a link or a method ID
-   changes, also run `lint:arc:links`, which checks links and their fragments in the `.arc/` copy, and
-   `lint:arc:triggers`, which checks `arc.methods` reachability in the package copy. `framework-sync.test.ts` holds each
-   Framework file's package copy to its `.arc/` copy. No check reads a § pointer in prose, so a task that renames a
-   heading searches the tracked files, both copies included, for the old heading text and its fragment, and finds none.
+7. **Re-wrap, run the Markdown and reference gates, and search for renamed headings.** A longer term pushes a line past
+   120 columns, and a shorter one leaves it short. Re-wrap the paragraph. Run `lint:md`, which lints the worktree, and
+   `lint:md:underwrap` with `--worktree` on the changed files, since without it the check reads only what is staged.
+   Where a link or a method ID changes, also run `lint:arc:links`, which checks links and their fragments in the `.arc/`
+   copy, and `lint:arc:triggers`, which checks `arc.methods` reachability in the package copy. `framework-sync.test.ts`
+   holds each Framework file's package copy to its `.arc/` copy. No check reads a § pointer in prose, so a task that
+   renames a heading searches the tracked files, both copies included, for the old heading text and its fragment, and
+   finds none.
 8. **This checkout runs its own build.** `arc agenda session-init` loads the briefs and workflows by the paths source
    names, and the projection lays this checkout's inboxes. After a commit that moves a loaded path (tasks 3.1, 3.5) or
    an inbox's laid name (task 2.3), rebuild with `npm run build:fast`. After 3.1 and 3.5, start the next session fresh
