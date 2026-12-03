@@ -77,7 +77,7 @@ hand lists, so a real install proves the authority end to end.
 _Mode:_ `slice` through Phase 3 — closes on real installs and reconfigures resolved from the claims table alone, with
 shipped text that matches them.
 
-### `[ ]` **2.1 Retire the manifest's `layer` field — D2**
+### `[x]` **2.1 Retire the manifest's `layer` field — D2**
 
 - _Goal:_ No plan or manifest entry ARC builds carries `layer`, and a manifest written before this change still
   validates, its leftover `layer` values dropped as it is read.
