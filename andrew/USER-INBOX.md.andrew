@@ -4099,28 +4099,6 @@
 - _Created:_ `2026-11-26`
 - _Id:_ `cef89fc0`
 
-### `[ ]` **Set test time limits from measured hosted durations, not case by case**
-- _WU_Target:_ `test-suite-contention-hardening`
-- _Shapes:_ § Direction (timeout sizing from measured headroom with a documented margin)
-- _Created:_ `2026-11-30`
-- _Id:_ `6bd28353`
-
-- _Observation:_ time limits on subprocess-heavy integration and E2E cases are raised one case at a time after a
-  hosted failure, and the next slow runner finds the next case. Of 31 CI runs from 2026-11-24 to 11-29, 15 failed
-  their first attempt, 12 of them with a time-limit failure and 7 with nothing else: 19 cases, 27 hits, 16 of them in
-  `review-fan-out-lifecycle.test.ts` and `candidate-lineage-settlement.e2e.test.ts`. One passing run took 27.5 s of
-  a 30 s limit. On 2026-11-30, run 46448857992 failed four attempts in a row on one case in
-  `session-init.e2e.test.ts` ("reopens substantial integration work to an exact task and recovers without stale
-  Candidate authority") at 30.13 to 30.22 s of its 30 s limit, then passed on the fifth at 23.8 s; the same case took
-  16.8, 19.6 and 22.6 s in three earlier passing runs. That shard's test time was about 1,810 to 1,830 s on the failing
-  attempts against 1,440 to 1,500 s on passing ones.
-
-- _Approach:_ read each case's duration from hosted runs over a period, set each limit from the observed spread with
-  a stated margin, and record how the limits are re-derived, so a slow runner changes a margin and not a verdict.
-  Decide whether a case whose passing time sits near its limit is split or sped up instead.
-
-- _Captured during:_ `cutover-flip`'s integration and cutover window (Owner, 2026-11-29 and 2026-11-30).
-
 ### `[ ]` **Remove machine names, session names, other repositories' names, private folder paths and personal scheduling from what this repository publishes, before the public release**
 - _WU_Target:_ `wu5-public-release`
 - _Shapes:_ § Scope and § Open Questions; its boundary keeps the pre-public history public
