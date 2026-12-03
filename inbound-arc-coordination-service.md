@@ -21,9 +21,9 @@
 
 - _Routed from:_ `USER-INBOX § Work Unit`, housekeep drain (2026-11-16).
 
-  envelope; `strategy-storage-evolution.md`'s envelope statement and Principle 10 (service-optional).
+  envelope and `strategy-storage-evolution.md` Principle 10 (service-optional).
 
-- _Observation:_ ADR-035 item 7 and `strategy-storage-evolution.md` state a design envelope of about ten people running
+- _Observation:_ ADR-035 item 7 states a design envelope of about ten people running
   about six sessions each, with larger scale deferred to a service backend. That service was conceived before the
   current storage and projection design and has not been revisited against it. Owner direction (2026-11-10): ARC should
   work at 1, 10, 50, or 150 developers, with larger teams deferred, and the current design is expected to scale without
@@ -33,7 +33,7 @@
   150 about 17,700, about 132 ms on Windows and 25 ms on Linux (per-ref constants from `notes-projection-worktrees.md`
   § Spike 4, packed refs; loose refs cost about 72 µs each on Windows). The growth model there ran only k=2 and k=8.
 
-- _Approach:_ realign ADR-035 item 7 and `strategy-storage-evolution.md` with the 1–150 target, by amendment or
+- _Approach:_ realign ADR-035 item 7 with the 1–150 target, by amendment or
   supersession under the ADR methodology's tiers, and re-examine what, if anything, the service backend is still for.
   `projection-team-scale`'s draft challenges the envelope in its own analysis and anchors its design at 1, 10, 50, and
   150 people; the document edits come here.
