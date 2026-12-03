@@ -1,0 +1,172 @@
+You are performing one fresh adversarial-review pass.
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` and a meta's session context carry that context; read them only where this prompt
+names them.
+
+You are working in a read-only clone of the repository at commit 2cbfb446f3. Planning records were copied into it; they
+are not tracked files:
+
+- `.arc/active/current/tasks-cutover-notes-removal.md`, `.arc/active/current/spec-cutover-notes-removal.md`, and
+  `.arc/active/current/notes-cutover-notes-removal.md`: the current artifacts;
+- `reviewed-fc2/tasks-cutover-notes-removal.md`, `reviewed-fc2/spec-cutover-notes-removal.md`, and
+  `reviewed-fc2/notes-cutover-notes-removal.md`: the same three artifacts as the previous fix-check round read them;
+- `reviewed-fc2/fc2-report.md`: that round's report.
+
+Paths beginning `src/` or `__tests__/` in those records are relative to `packages/arc-framework/`, and so are the short
+module paths the records use (`lib/...`, `commands/...`, `handlers/...`, `scripts/...`). You may run read-only probes
+(git grep, git log, node scripts that read files) and write scratch output only under `review-probes/`. Do not run the
+test suites; reading tests is enough.
+
+Rubric:
+The gate question: do the changes made to the task list, the specification, and the notes since the previous fix-check
+round resolve the findings they answer, hold at source, propagate completely, and introduce no new defect, so that the task
+list is ready for implementation — grounded in the source it will execute against, executable as written with the
+repository's checks passing at each parent task's end (both type checks, the build, lint, and the tests that remain),
+and complete against the specification's design?
+
+Four axes:
+
+- closure — does each fix resolve its finding?
+- behavioral grounding — the `source-grounding` method at `fold` scope, probe-backed
+  (`.arc/system/methods/source-grounding.md`): every claim the changed text makes about what shipped code does, where
+  a symbol lives, who calls, imports, or mocks it, and what a removal leaves behind holds at source.
+- propagation and completeness — `source-grounding`'s sweep: a changed complete-list claim, placement, or ordering is
+  checked by sweeping importers, callers, mocks, and dynamic imports in source at every task boundary it affects, not
+  by trusting the list.
+- new failure — did a change introduce a defect: a contradiction with unchanged text, a broken ordering between tasks,
+  a check that cannot pass at a parent task's end, or scope the specification does not support?
+
+Severity: `critical` — the task list cannot be certified against its design. `major` — a substantive problem that
+should resolve before implementation: a fix that does not resolve its finding, a false or unsupported grounding claim,
+a hidden ordering dependency, a gap in a complete-list claim, divergent scope readings, an unspecified interface a later
+task consumes, or a test-strategy gap on shared code. `minor` — wording, a stale locus, or a marginal acceptance gap
+where completion is still inferable.
+
+Artifacts (paths — read them directly before forming any finding):
+
+- `.arc/active/current/tasks-cutover-notes-removal.md` and `reviewed-fc2/tasks-cutover-notes-removal.md`: the task
+  list under audit, current and as the previous round reviewed
+- `.arc/active/current/spec-cutover-notes-removal.md` and `reviewed-fc2/spec-cutover-notes-removal.md`: the
+  specification it realizes, current and as the previous round reviewed
+- `.arc/active/current/notes-cutover-notes-removal.md` and `reviewed-fc2/notes-cutover-notes-removal.md`: the work
+  unit's notes companion, which tasks cite, current and as the previous round reviewed
+- `.arc/reference/strategies/arc/strategy-task-list-formatting.md`: task-list format, which matters only where a
+  deviation would mislead the implementer
+
+Key files (orientation, not necessarily complete):
+
+- `packages/arc-framework/src/lib/user-sync/`, `packages/arc-framework/src/commands/user/`,
+  `packages/arc-framework/src/commands/user.ts`
+- `packages/arc-framework/src/handlers/user.ts`, `handlers/user-sync.ts`, `handlers/sync.ts`, `handlers/status.ts`,
+  `handlers/status/session.ts`, `handlers/push-recovery.ts`
+- `packages/arc-framework/src/lib/store/in-repo/`, `src/lib/store/store-imported.ts`, `src/lib/store/machine-id.ts`
+- `packages/arc-framework/src/lib/config/`, `src/commands/config/`, `src/commands/status/`, `src/lib/session-init/`
+- `packages/arc-framework/src/cli.ts`, `src/command-input-registrations.ts`, `src/lib/cli-help-content.ts`
+- `packages/arc-framework/src/scripts/cutover-window/`
+- `packages/arc-framework/__tests__/`
+
+Orientation (paths — read them directly before forming any finding):
+
+- `.arc/reference/briefs/AGENT-BRIEF.ARC.md`
+- `.arc/reference/briefs/AGENT-BRIEF.PROJECT.md`
+
+Read the complete current artifacts, their upstream chain, and the four-axis rubric.
+Derive the change from both kept versions of each touched artifact, then check the
+findings' approved actions and the listed corrections and other approved changes
+against that diff. Attack the change in its whole-artifact context for closure,
+grounding, propagation, completeness, and new failure. The change, not the account,
+is the search frontier. If kept versions are unavailable, scope from the account
+alone and state that limitation in the report.
+
+Prior findings and fixes:
+
+The previous fix-check round's findings, as reported, are in `reviewed-fc2/fc2-report.md`; RC1 to RC10 below number
+them in report order. Approved actions:
+
+- RC1 (fix): Task 2.1.b moves the `user` probe overrides in `helpers/agenda-signal-fixtures.ts`,
+  `unit/agenda/reads.test.ts`, `unit/agenda/recovery-held.test.ts`, `unit/agenda/start-legacy.test.ts`,
+  `unit/agenda/sync-state.test.ts`, and `unit/agenda/prefix.test.ts` to store-user or `null` values, keeping their
+  agenda assertions.
+- RC2 (fix): Task 2.2.a has `integration/store-sync-identity.test.ts` and
+  `integration/store-sync-transient-observation.test.ts` read the transient result as the only publish, and
+  `integration/store-in-repo-fixture-sync.test.ts` keep its transient cases and drop its personal records and notes
+  cases.
+- RC3 (fix): Task 3.2 removes `unit/user-handlers.test.ts`'s `handleUserStatus` import and cases and
+  `e2e/user.e2e.test.ts`'s "user status from a subdirectory" describe.
+- RC4 (fix): Tasks 4.1.c and 4.3.b each remove their helpers' re-exports from `commands/user.ts`; Task 4.1.c removes
+  the Errand marker mocks and the `marker-clear-failed` and `marker-not-recorded` expectations from
+  `unit/sync-orchestrator.test.ts`, keeping its reconcile-result and collision cases.
+- RC5 (fix): Task 4.1.a has `unit/validation-surfaces/projection-fidelity.test.ts`'s sync audit parity cases accept
+  the worktree-only outcome in place of the notes-only one; Task 4.2 drops `notesPush` from its audit fixtures; Task
+  6.2.b removes its `PersistedLocalSyncStateSchema` import and its persisted sync-state parity case.
+- RC6 (fix): Task 5.1.b removes `integration/user.test.ts`'s `buildLoadSummary` import and assertion; its restore
+  assertions stay until Task 6.2.
+- RC7 (fix): Task 6.2.a removes `removeStaleUserWuSubdir` with its direct case in `integration/user.test.ts` and its
+  `commands/user.ts` re-export, when Task 6.1's census finds the reconcile its last production caller.
+- RC8 (fix): Task 6.2.c removes `UserSaveError` and `UserSaveVerificationError` with their barrel exports and
+  `isHandledError`'s `UserSaveError` branch (`handlers/shared.ts`); its `UserFacingError` branch stays.
+- RC9 (fix): Task 6.3.a and spec § 5 take the history of the owner's local branches (`refs/heads/` in the clones) as
+  the non-notes basis, never the candidate's own ref or its remote-tracking copy; Task 6.3.a keeps the list of
+  notes-era commits outside the clones until Task 6.4, and Task 6.3.b re-runs the listing against it.
+- RC10 (fix): Task 4.2's test-first marker, its two behaviors, and its registration bullet are separate list entries
+  again; the same joined lines at Tasks 2.2.a, 4.1.c, and 6.3.a are separated.
+
+The author's corrections while grounding those fixes:
+
+- Task 2.2.a: `integration/store-sync-admission.test.ts` goes; `integration/store-sync-publication.test.ts` and
+  `integration/store-sync-failures.test.ts` lose their notes cases; `integration/store-sync-captured-tree.test.ts`
+  joins the suites that read the transient result as the only publish.
+- Task 3.1: `unit/sync.test.ts` goes whole. Task 4.1.a's capability-false suite list, Task 4.1's
+  `handlers/push-recovery.ts` mock list (which now names `unit/sync-orchestrator.test.ts`), and Task 6.2.a's seal list
+  no longer name it.
+- Task 4.1.c: `unit/handlers/errand-check.test.ts`'s marker mocks go.
+- Task 4.2: names `unit/sync-orchestrator.test.ts`'s expected interlock states and the audit fixtures in
+  `unit/release/audit-log.test.ts` and `unit/release/schema.test.ts`, and states that the resolved setting of the same
+  name stays until Task 4.4.
+- Task 4.4.b: a search-defined sweep of every test and fixture naming a retired key or the resolved policy, with its
+  exceptions.
+
+Other changes the Owner approved since those versions:
+
+- The notes companion gains § Delegated implementation.
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings:
+if the artifact holds up, say that plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the
+artifact is correct, complete, or cleared. Include it only where the absence of a finding
+is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result.
+Do not decide loop state, continuation, or authorization.
+
+Return exactly this report shape, as Markdown with a YAML block per finding or as YAML:
+
+```yaml
+findings:
+  - title:      # one line
+    severity:   # critical | major | minor
+    locus:      # the specific passage (task id, spec section), file, symbol, or region at issue
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently
+    fails:      # supplied rubric item it fails, in the review's terms; none with its reason
+
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+
+verdict:        # one line keyed to the gate question, naming the runner per source-grounding's rule
+```
+
+For each finding, include source-grounded evidence. The primary will verify every
+finding against source before acting on it. Write the report to the output file you were given.
