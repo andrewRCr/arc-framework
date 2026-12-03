@@ -235,9 +235,9 @@ a UID, owner, state, and placement. `createStoreSessionProbes` in `handlers/stat
 stored Errand and checkout-marker evidence to session initialization. The work-unit wrapper remains optional.
 `arc errand close` archives the record as the completion record, with a landing commit when a pull request
 landed. `resolveCloseChangeRequest` in `lib/errand/close-runtime.ts` checks merge or unchanged-base evidence.
-Under partial protection, the base commit records completion. `settlePartialErrandAtRuntime` in
-`lib/errand/partial-settle-runtime.ts` verifies the checkout against the remote base for close and supports
-closing an Errand that made no commit.
+Under partial protection, the base commit records completion when the Errand made one.
+`settlePartialErrandAtRuntime` in `lib/errand/partial-settle-runtime.ts` verifies the checkout against the remote
+base for close and supports closing an Errand that made no commit, which leaves no completion record.
 
 Under [ADR-035][adr-035] items 6 and 10 as amended, planning can be branchless. `runStoreActivate` in
 `lib/work-unit/verbs/activate-deactivate-store.ts` creates the work branch from detached planning. A branch

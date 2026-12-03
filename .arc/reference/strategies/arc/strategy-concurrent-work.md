@@ -234,11 +234,12 @@ holding the old history. Append-only keeps a pushed branch a safe, shared base. 
 - **Integration is the single sanctioned rewrite point.** Any history cleanup — squash, reorder, final rebase —
   happens at integration, after review, when the branch stops being a shared working base and becomes a merge
   candidate.
-- **Resume across machines from synchronized state.** `arc sync` exchanges saved state before its independent branch leg.
-  Planning can resume from the stored work unit without a branch. Once work has a branch, publish the commits the other
-  machine needs and use `arc materialize` when it needs a local checkout. For a shared branch already checked out, use
-  `git pull --ff-only` or the fast-forward branch leg of `arc sync` when policy allows it. If fast-forwarding fails,
-  stop and reconcile the branch history deliberately, never force.
+- **Resume across machines from synchronized state.** `arc sync` exchanges saved state with the designated publisher
+  before its independent branch leg. A store with no publisher keeps its state on the machine that saved it, so the
+  other machine cannot resume from it. Planning can resume from the stored work unit without a branch. Once work has
+  a branch, publish the commits the other machine needs and use `arc materialize` when it needs a local checkout. For
+  a shared branch already checked out, use `git pull --ff-only` or the fast-forward branch leg of `arc sync` when
+  policy allows it. If fast-forwarding fails, stop and reconcile the branch history deliberately, never force.
 
 Frame the branch as a **shared working history**, not as a machine's permanent state store: its job is to carry
 the work unit's commits safely between machines and into review, not to be the durable home of your work. That
