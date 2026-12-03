@@ -1101,10 +1101,12 @@
       nudge's `markerPath`, the recovery `seedPath`, plus the identity-missing case, which matches as printed and
       still fails `toBe`); and `e2e/session-init` lines 575, 727 and 809 (30-second timeouts, then EBUSY removing
       `arc-prepared-copy-*` temporary directories).
-    - No baseline: `integration/user.test.ts` cannot run on Windows on `main`: its `beforeAll` hook
-      (`prepareNotesTemplates`) timed out at 10 s in both dispatches, skipping all 96 cases.
-    - Intermittent: `integration/notes-export-state-coherence` "projects mixed-uncontested compaction divergence"
-      passed on `main` and once on the branch, and once read `git note out of date` instead of the divergence headline.
+    - `main`'s own defect: `integration/user.test.ts` cannot run on Windows: its `beforeAll` hook
+      (`prepareNotesTemplates`) timed out at 10 s in `47216705968` and `47221578003`, skipping all 96 cases.
+    - Unattributed (no `main` verdict, and the branch changed no source on their paths): `user.test.ts:330` ("prevents
+      a save from reading a torn identity-global load materialization"), which timed out in both of the branch's
+      attempts; and `notes-export-state-coherence`'s "projects mixed-uncontested compaction divergence", which passed on
+      `main` and once on the branch, and once read `git note out of date` instead of the divergence headline.
     - On `main` only: one `store-in-repo-conformance` item 2 case and one `session-envelope-compat` timeout.
     - macOS: one 30.2 s timeout in `session-init.e2e:575` on the branch, passing on the job's rerun.
 
