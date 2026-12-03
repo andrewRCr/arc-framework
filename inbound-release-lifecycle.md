@@ -81,3 +81,21 @@
 
 - _Captured during:_ `retire-extension-points` draft close, 2026-10-13.
 
+### `[ ]` **Give changelog entries keyed at landing a re-key step at the first release that ships them**
+- _Shapes:_ `What ARC needs internally (irrespective of release model)`
+- _Created:_ `2026-12-03`
+- _Id:_ `50977fd6`
+- _Routed from:_ personal (andrew) § Work Unit
+
+- _Observation:_ A change that adds an `arc update` notice keys its entry in
+  `packages/arc-framework/changelog/versions.json` by the version `package.json` names when it lands.
+  `filterChangelogRange` shows only entries keyed after a project's installed version, so an entry keyed to a version
+  already published never reaches projects upgrading from it. `cutover-notes-removal`'s spec (D5) has "the first
+  release that ships this change" re-key its entry, but no release procedure or verb does that.
+  `cutover-tracked-state-removal`'s notice has the same exposure.
+
+- _Approach:_ Add the re-key to the release procedure, or key new entries to an unreleased placeholder that the release
+  resolves.
+
+- _Captured during:_ `cutover-notes-removal` task generation, the task-list review's first pass.
+
