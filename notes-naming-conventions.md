@@ -16,7 +16,8 @@ Where the concerns this unit leaves out are held, as recorded when the design wa
   record's Coordination states.
 - **`idiomatic-alignment`**'s draft carries the frontmatter `type` and file-name-prefix question.
 - **`cutover-in-repo-removal`** removes the dormant `ROADMAP` and `STATUS.USER.md` code; it is not a dependency.
-- Re-laying on a layout change is this unit's; the capture that proposed it for a later unit was folded here.
+- Re-laying checkouts in code on a layout change is held for the first public release in capture `849c6482`; this unit
+  regenerates checkouts instead (spec § 6).
 
 ## Capture dispositions
 
@@ -75,21 +76,27 @@ Every task in `tasks-naming-conventions.md` applies these; a task points here ra
    `lint:md:underwrap` with `--worktree` on the changed files, since without it the check reads only what is staged.
    Where a link or a method ID changes, also run `lint:arc:links`, which checks links and their fragments in the `.arc/`
    copy, and `lint:arc:triggers`, which checks `arc.methods` reachability in the package copy. `framework-sync.test.ts`
-   holds each Framework file's package copy to its `.arc/` copy. No check reads a § pointer in prose, so a task that
-   renames a heading searches the tracked files, both copies included, for the old heading text and its fragment, and
-   finds none.
+   holds each Framework file the manifest lists to its rendered package source. It compares no Configurable file and
+   none of the four mirrored files outside the recipe (`park-`, `promote-` and `reopen-work-unit.md`, and
+   `template-cohort.md`), so a task that changes one of those compares its two copies with `git diff --no-index`: a
+   Configurable file's copies differ only in what this repository owns, its override sections, their frontmatter and
+   rendered template values, and the four's not at all. No check reads a § pointer in prose, so a task that renames a
+   heading searches the tracked files, both copies included, for the old heading's definition line, `§ <old heading>`
+   pointers and `#<old fragment>` link fragments, and finds none. Any other hit of the old heading text, such as a
+   stored name the spec keeps, is classed against the leftover-term check's allow-list (§ Leftover-term check).
 8. **This checkout runs its own build.** `arc agenda session-init` loads the briefs and workflows by the paths source
    names, and the projection lays this checkout's inboxes. After a commit that moves a loaded path (tasks 3.1, 3.5) or
-   an inbox's laid name (task 2.3), rebuild with `npm run build:fast`. After 3.1 and 3.5, start the next session fresh
+   an inbox's laid name (task 2.2), rebuild with `npm run build:fast`. After 3.1 and 3.5, start the next session fresh
    rather than recovering across the commit: a seed whose load set holds a moved path stops on `load-set-drift`
    (`auditLoadSet` in `lib/recover/audit.ts`). Every load set holds the briefs. A verification closeout's,
    prepublication's or integration's holds a lifecycle workflow, apart from integration task work, which holds
-   `process-task-loop.md` (`resolveLoadSetManifest`). The inboxes are not in the load set, so 2.3 needs no fresh
-   session. Before building task 2.3, run `arc save`, then settle anything `arc status` lists for an inbox file and any
-   aside copy a command's report names for one. This checkout lays its own personal files, but identity-global paths
-   (`resolvePersonalPaths` in `lib/personal-paths.ts`) point at the primary checkout's, which keep the old names until
-   the primary runs a build with the change. A display path naming an `INBOX.USER.md` the primary does not have yet is
-   that split, not a defect.
+   `process-task-loop.md` (`resolveLoadSetManifest`). The inboxes are not in the load set, so 2.2 needs no fresh
+   session. Before building task 2.2, run `arc save` and settle anything `arc status` lists under `files` or `copies`,
+   since this checkout's first command on that build rebuilds it from no index; then check the old inbox files the
+   rebuild holds as withheld, copy any edit across, and delete them. This checkout lays its own personal files, but
+   identity-global paths (`resolvePersonalPaths` in `lib/personal-paths.ts`) point at the primary checkout's, which keep
+   the old names until the primary runs a build with the change. A display path naming an `INBOX.USER.md` the primary
+   does not have yet is that split, not a defect.
 9. **The leftover-term check.** Its text lives in § Leftover-term check, which task 1.1 writes. It runs from a scratch
    `.mts` under `packages/arc-framework`, which loads as ESM with the package's `typescript`, and is never committed.
    Every enumeration task (1.1, 2.1, 4.1), every segment verifier (1.7, 3.6, 5.5) and verification run it from there.
@@ -100,9 +107,9 @@ Every task in `tasks-naming-conventions.md` applies these; a task points here ra
 
 ## Rename family checklist
 
-Each Phase 3 task changes one rename family in one increment. The inboxes' family splits across tasks 2.3 and 2.4: 2.3
-takes what a check resolves, and 2.4 the visible text, headings, references and fixtures (§ Execution rules 3). Moving
-a file without everything that names it breaks the build or a check, so the increment covers:
+Each Phase 3 task changes one rename family in one increment. The inboxes' family splits across tasks 2.2 and 2.3: 2.2
+takes what a check resolves, and 2.3 the visible text, headings, references and fixtures (§ Execution rules 3). Moving a
+file without everything that names it breaks the build or a check, so the increment covers:
 
 - the move, with `git mv`, in every copy that carries the file: the package and its `.arc/` mirror, or the package alone
   for a package-only file;
@@ -125,9 +132,11 @@ a file without everything that names it breaks the build or a check, so the incr
 
 The increment is done when its tests, `lint:arc:links` and `lint:arc:triggers` pass, when `framework-sync.test.ts`
 passes, run by file (`npm run test:file -- packages/arc-framework/__tests__/integration/framework-sync.test.ts`) since
-`arc check increment` runs no integration test, and when § Execution rules 7's search finds no old heading text or
-fragment. A family is done when the check's path-and-name run finds none of its old names outside the allow-list: each
-Phase 3 family at its own task, and the inboxes at task 2.4, which carries their plain mentions (§ Execution rules 3).
+`arc check increment` runs no integration test, when § Execution rules 7's copy comparison passes for each changed
+Configurable file and each of the four outside the recipe, and when its search finds no definition, § pointer or
+fragment of a renamed heading. A family is done when the check's path-and-name run finds none of its old names outside
+the allow-list: each Phase 3 family at its own task, and the inboxes at task 2.3, which carries their plain mentions
+(§ Execution rules 3).
 
 ## Design review
 
