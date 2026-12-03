@@ -86,10 +86,7 @@
   would make the shape typed and lintable (`knowledge-lint`: does a WU touching domain X evidence its
   self-check?), give the self-check triggers proper directive-firing-condition authoring, and fit the four-kind
   verdict (check-docs are operational-reference + constraint hybrids with structurally-knowable triggers).
-- _Fold-in:_ fold into the doc-family classification at grooming. Sequencing note: the pending
-  `strategy-storage-evolution.md` → `strategy-storage-forward-compat.md` rename should **wait for this call** —
-  renaming to an interim name and then again to the family name pays the ~20-file reference cascade twice;
-  rename once when the family shape settles.
+- _Fold-in:_ fold into the doc-family classification at grooming.
 
 ### `[ ]` **Re-examine universal-loadset assumptions under capability advancement**
 - _Created:_ `2026-07-17`
