@@ -49,12 +49,18 @@ Every task in `tasks-naming-conventions.md` applies these; a task points here ra
 2. **Apply spec § 1's rule occurrence by occurrence.** The stored and machine-read names in § Non-Goals stay. So do
    comments, TSDoc and test titles in the CLI's source and tests. A change that touches a kept name is a finding, not
    a fix.
-3. **A renamed file or folder name changes with its rename, never earlier.** A literal or prose line whose old term is
-   a path or name that a Phase 2 or Phase 3 task renames changes in that task, so no commit names a file that does not
-   exist yet. Examples are `verify-work-unit.md`, `USER-INBOX`, `reference/briefs/` and `classify-work-unit`.
-4. **Show the judgment calls.** Each completion report for a substitution batch lists every occurrence that became
-   "work item" (meaning either type), and every `WU` expanded, with its file and line, so review reads the calls
-   rather than the whole diff.
+3. **A rename and everything a check resolves against it commit together.** A renamed file, folder, method or heading
+   commits in one leaf task with every reference a check resolves against it: links and their fragments, § references,
+   loaders and other source literals, recipe and manifest keys, method IDs, and the tests that pin them. A plain mention
+   of an old name that no check resolves may follow in a later task of the same segment, which then closes that
+   family's leftover check. Nothing names a new path or heading before its rename: a literal or prose line whose old
+   term is a path or name that a Phase 2 or Phase 3 task renames never changes earlier than that task. Examples are
+   `verify-work-unit.md`, `USER-INBOX`, `reference/briefs/` and `classify-work-unit`.
+4. **Show the judgment calls.** Each completion report for a substitution batch lists every occurrence the batch
+   changed or kept, with its file, line and outcome: "design unit", "work item", reworded, or kept with its reason, and
+   each `WU` with its expansion. Generate the list from the diff and the check's run and group it by outcome, so review
+   reads every call. Review reads the "design unit" group for any occurrence that means the family, and the "work item"
+   group for any that means only a design unit.
 5. **Both copies.** A Framework file is edited in `packages/arc-framework/arc/`, and the `.arc/` mirror takes the same
    edit. A Configurable file takes targeted edits in each copy, never `cp`, and a section this repository owns keeps
    its wording. A `.template.md` file is edited in the package, and its rendered `.arc/` copy takes the rendered change.
@@ -69,12 +75,15 @@ Every task in `tasks-naming-conventions.md` applies these; a task points here ra
    `lint:arc:triggers`.
 8. **This checkout runs its own build.** `arc agenda session-init` loads the briefs and workflows by the paths source
    names, and the projection lays this checkout's inboxes. After a commit that moves a loaded path (tasks 3.1, 3.5) or
-   an inbox's laid name (task 2.3), rebuild with `npm run build:fast`. Start the next session fresh rather than
-   recovering across that commit, since a seed taken before it stops on `load-set-drift` (`auditLoadSet` in
-   `lib/recover/audit.ts`). Before building task 2.3, run `arc save`, then settle anything `arc status` lists for an
-   inbox file. This checkout lays its own personal files, but identity-global paths (`resolvePersonalPaths` in
-   `lib/personal-paths.ts`) point at the primary checkout's, which keep the old names until the primary runs a build
-   with the change. A display path naming an `INBOX.USER.md` the primary does not have yet is that split, not a defect.
+   an inbox's laid name (task 2.3), rebuild with `npm run build:fast`. After 3.1 and 3.5, start the next session fresh
+   rather than recovering across the commit: a seed whose load set holds a moved path stops on `load-set-drift`
+   (`auditLoadSet` in `lib/recover/audit.ts`). Every load set holds the briefs, and a verification, prepublication or
+   integration session's holds a lifecycle workflow (`resolveLoadSetManifest`). The inboxes are not in the load set, so
+   2.3 needs no fresh session. Before building task 2.3, run `arc save`, then settle anything `arc status` lists for an
+   inbox file and any aside copy a command's report names for one. This checkout lays its own personal files, but
+   identity-global paths (`resolvePersonalPaths` in `lib/personal-paths.ts`) point at the primary checkout's, which keep
+   the old names until the primary runs a build with the change. A display path naming an `INBOX.USER.md` the primary
+   does not have yet is that split, not a defect.
 9. **The leftover-term check.** Its text lives in § Leftover-term check, which task 1.1 writes. It runs from a scratch
    `.mts` under `packages/arc-framework`, which loads as ESM with the package's `typescript`, and is never committed.
    Every enumeration task (1.1, 2.1, 4.1), every segment verifier (1.7, 3.6, 5.5) and verification run it from there.
@@ -85,8 +94,9 @@ Every task in `tasks-naming-conventions.md` applies these; a task points here ra
 
 ## Rename family checklist
 
-Each Phase 3 task, and task 2.3 for the inboxes, changes one rename family in one increment. Moving a file without
-everything that names it breaks the build or a check, so the increment covers:
+Each Phase 3 task changes one rename family in one increment. The inboxes' family splits across tasks 2.3 and 2.4: 2.3
+takes what a check resolves, and 2.4 the visible text, headings, references and fixtures (§ Execution rules 3). Moving
+a file without everything that names it breaks the build or a check, so the increment covers:
 
 - the move, with `git mv`, in every copy that carries the file: the package and its `.arc/` mirror, or the package alone
   for a package-only file;
@@ -105,8 +115,10 @@ everything that names it breaks the build or a check, so the increment covers:
 - CLI visible text naming the file or folder;
 - the tests that pin the path.
 
-The increment is done when the check's path-and-name run finds none of the family's old names outside the allow-list,
-and `framework-sync.test.ts`, `lint:arc:links`, `lint:arc:section-refs` and `lint:arc:triggers` pass.
+The increment is done when its tests and `framework-sync.test.ts`, `lint:arc:links`, `lint:arc:section-refs` and
+`lint:arc:triggers` pass. A family is done when the check's path-and-name run finds none of its old names outside the
+allow-list: each Phase 3 family at its own task, and the inboxes at task 2.4, which carries their plain mentions
+(§ Execution rules 3).
 
 ## Design review
 
@@ -441,3 +453,49 @@ with `assess-design-proportionality`, `design-audit` and `source-grounding` at `
 - **Kept files:** `spec-fixcheck-loop2-pass2-r2-prompt.md`, `spec-fixcheck-loop2-pass2-r2.md` (and the evaluator's
   own notes, `spec-fixcheck-loop2-pass2-r2-probe.md`, with `spec-fixcheck-loop2-pass2-r2-probes.mjs`),
   `spec-loop2-pass2-r2-folded.md`.
+
+## Task-list review
+
+The task list's adversarial review loop: task-list review (`task-generation`), cap 2 at `Heavy`, fold verification on.
+Each pass is recorded with `arc review adversarial record` once its fix-check rounds settle.
+
+### Pass 1 — 2026-12-02
+
+- **Evaluator:** headless Codex `gpt-6.2-astra` at `xhigh`, fresh context on a disposable clone at `8e7757afc8`, given
+  the spec, the task list, this file's two execution sections and the four removals' specs; `task-audit` at `full`.
+- **Result:** 13 major and 1 minor after source verification; F1 major (reviewer: critical). All fourteen fixed as
+  local corrections.
+- **Shared causes:** a rename committed apart from what a check resolves against it (F1, F2, F8); evidence that checks
+  a stand-in rather than the property (F6, F10, F11, F12); a restatement of the spec that drops a condition (F3, F7,
+  F11, F13, and by sweep 2.3's and 5.1's Goals).
+- **Fixes:** § Execution rules 3 commits a renamed file, method or heading with everything a check resolves against it,
+  and lets plain mentions follow in the segment, so 2.3 closes on its tests and 2.4 closes the inbox family (F1, F8).
+  3.5 is one leaf (F2). 2.2 states both retired-path conditions and tests a record laid nowhere here (F3), and a
+  removal check on another checkout works out the retired-path mark (F4, with spec § 6 and Testing). The Markdown
+  exclusions add no surface-name literal (F5). 1.1.c checks each removal's merge is in the head (F6) and lists the
+  CLI's uses only, 4.1 the prose's (F7). Rule 4 lists every outcome (F9). 3.6 adds a path inventory (F10). 3.5 and
+  5.4.a confirm stored content (F11). 5.4.c runs step 3 against a stand-in store (F12). 5.4.b carries § 8's owner and
+  installation steps, and rule 8 the aside copies (F13). Rule 8 limits fresh sessions to 3.1 and 3.5 (F14).
+- **Spec review:** over F4's changed § 6 sentence and Testing bullet; clean.
+- **Kept files:** `tasks-review-pass1-prompt.md`, `tasks-review-pass1.md`, `tasks-pass1-reviewed.md`,
+  `tasks-pass1-notes-reviewed.md`, `tasks-pass1-spec-reviewed.md`, `tasks-pass1-folded.md`,
+  `tasks-pass1-notes-folded.md`, `tasks-pass1-spec-folded.md`.
+
+### Pass 1, fix-check round 1 — 2026-12-02
+
+- **Evaluator:** headless Codex `gpt-6.2-sol` at `xhigh`, fresh context on a disposable clone at `8e7757afc8`, over
+  pass 1's fourteen fixes and the author's three corrections.
+- **Result:** 2 major and 5 minor after source verification; F3–F6 minor (reviewer: major each). It confirmed the
+  removals' ancestry check, the lint-neutral Markdown exclusions, 3.5 as one leaf and 3.6's path inventory.
+- **Majors:** F1, the inbox retirement promise in spec criterion 3, the task list's criterion 3 and 2.3's Goal
+  contradicted § 6's rule that a file an older build withheld stays held (origin: the spec's criterion, copied into
+  2.3's Goal by a correction). F2, the landing rehearsal had no refused `Store.list` (origin: F12's fix).
+- **Fixes:** a held or older-build-withheld old file is held, in § 6, both criteria and 2.3's Goal (F1). 5.4.c adds a
+  refused `Store.list` and names the family or record and failure (F2). The retired-path destination is one
+  `laidProjectionPaths` keeps (F3). A Phase 4 batch's check runs over its assigned files (F4). The inbox family splits
+  across 2.3 and 2.4 by what a check resolves (F5). The live rehearsal makes no record write, and may update a local
+  version token (F6). Rule 8 states which load sets hold a moved path (F7).
+- **Spec review:** over the § 6 sentence and criterion 3; clean.
+- **Trend:** converging; major-or-worse per look 13, 2.
+- **Kept files:** `tasks-fixcheck-pass1-r1-prompt.md`, `tasks-fixcheck-pass1-r1.md`, `tasks-pass1-r1-folded.md`,
+  `tasks-pass1-r1-notes-folded.md`, `tasks-pass1-r1-spec-folded.md`.
