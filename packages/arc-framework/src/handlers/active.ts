@@ -52,10 +52,6 @@ export interface ActiveRosterCliOptions {
 
 export interface ActiveInFlightCliOptions {
   json?: boolean;
-  /** `--local`: skip the network read, derive from local refs. */
-  local?: boolean;
-  /** `--no-fetch`: Commander sets `fetch === false` — same effect as `--local`. */
-  fetch?: boolean;
 }
 
 const activeMachineMode = (option: "json" | "session-init") => declareCliOptionSite(option, {
@@ -164,7 +160,6 @@ export async function handleActiveInFlight(
   const identity = await resolveIdentity({ exec });
   const { settings } = await readConfigSettings(cwd);
   const teamMode = settings["team.mode"] === "true";
-  const localOnly = Boolean(opts.local) || opts.fetch === false;
   const store = openDefaultStore(cwd, exec);
   const parkedSlugs = store.capabilities.stateOffBranch ? new Set<string>() : listParkedSlugs(
     await buildLifecycleIndex({
@@ -187,7 +182,7 @@ export async function handleActiveInFlight(
     cwd,
     identity,
     teamMode,
-    localOnly,
+    localOnly: false,
     baseBranch: settings["branch.base"],
     parkedSlugs,
   });

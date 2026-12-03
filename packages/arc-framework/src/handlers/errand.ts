@@ -312,17 +312,11 @@ export interface ErrandCheckOptions {
   target?: string[];
   /** Emit the overlap facts as JSON (for skill consumption). */
   json?: boolean;
-  /** `--local`: skip the oracle's network read; derive from local refs. */
-  local?: boolean;
-  /** `--no-fetch`: Commander sets `fetch === false` — same effect as `--local`. */
-  fetch?: boolean;
 }
 
 /** Validated input for the errand overlap inspection. */
 export const ErrandCheckInputSchema = z.object({
   target: z.array(z.string().trim().min(1)).min(1),
-  local: z.boolean().optional(),
-  fetch: z.boolean().optional(),
   json: z.boolean().optional(),
 }).strict();
 
@@ -370,15 +364,14 @@ export async function handleErrandCheck(
   const identity = await resolveIdentity({ exec });
   const { settings } = await readConfigSettings(cwd);
   const baseBranch = settings["branch.base"];
-  const localOnly = Boolean(opts.local) || opts.fetch === false;
   const store = openDefaultStore(cwd, exec);
   if (store.capabilities.stateOffBranch) {
     if (identity === null) {
-      emitErrandCheckResult({ overlaps: [], notes: ["No identity resolved; configure arc.identity, then rerun the overlap check."] }, [], true, localOnly, opts.json === true);
+      emitErrandCheckResult({ overlaps: [], notes: ["No identity resolved; configure arc.identity, then rerun the overlap check."] }, [], true, opts.json === true);
       return;
     }
     const checked = await runStoreErrandOverlap({ store, cwd, exec, identity, teamMode: settings["team.mode"] === "true", baseBranch, targetPaths });
-    emitErrandCheckResult(checked.result, checked.warnings, checked.reachable, localOnly, opts.json === true);
+    emitErrandCheckResult(checked.result, checked.warnings, checked.reachable, opts.json === true);
     return;
   }
   const parkedSlugs = listParkedSlugs(
@@ -396,7 +389,7 @@ export async function handleErrandCheck(
     cwd,
     identity,
     teamMode: settings["team.mode"] === "true",
-    localOnly,
+    localOnly: false,
     expandLiveOnly: true,
     baseBranch,
     parkedSlugs,
@@ -413,11 +406,10 @@ export async function handleErrandCheck(
     snapshot,
   });
 
-  emitErrandCheckResult(result, warnings, reachable, localOnly, opts.json === true);
+  emitErrandCheckResult(result, warnings, reachable, opts.json === true);
 }
 
-function emitErrandCheckResult(result: ForeignArtifactDetectionResult, warnings: readonly InFlightWarning[], reachable: boolean,
-  localOnly: boolean, json: boolean): void {
+function emitErrandCheckResult(result: ForeignArtifactDetectionResult, warnings: readonly InFlightWarning[], reachable: boolean, json: boolean): void {
   if (json) {
     process.stdout.write(`${JSON.stringify(buildErrandCheckJsonEnvelope(result, warnings, reachable))}\n`);
     return;
@@ -438,7 +430,7 @@ function emitErrandCheckResult(result: ForeignArtifactDetectionResult, warnings:
         : "Advisory caveat — review before proceeding",
     );
   }
-  if (!reachable && !localOnly) {
+  if (!reachable) {
     p.log.warn("Remote unreachable — checked local refs only; work in flight on another machine may be missed.");
   }
   for (const warning of warnings) {
@@ -1715,8 +1707,6 @@ export const errandCommandInputRegistrations = [
     schema: ErrandCheckInputSchema,
     schemaFields: {
       "option.target": "target",
-      "option.local": "local",
-      "option.no-fetch": "fetch",
       "option.json": "json",
     },
   },

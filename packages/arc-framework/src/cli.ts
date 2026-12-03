@@ -839,8 +839,6 @@ errand
   .command("check")
   .description("Report which in-flight work units and Errands touch the target path(s) — advisory, never blocks")
   .option("--target <paths...>", "Target path(s) the errand will edit (prefix-matched)")
-  .option("--local", "Skip the oracle's network read; check local refs only (alias: --no-fetch)")
-  .option("--no-fetch", "Skip the oracle's network read; check local refs only")
   .option("--json", "Emit overlap facts as JSON (for skill consumption)")
   .action(withInteractionContext(
     { machineReadable: (opts) => opts.json === true },
@@ -1549,8 +1547,6 @@ activeCmd
 activeCmd
   .command("in-flight")
   .description("Emit the oracle-backed in-flight set — your work units and errands across worktrees and machines")
-  .option("--local", "Skip the network read; derive from local refs (alias: --no-fetch)")
-  .option("--no-fetch", "Skip the network read; derive from local refs")
   .option("--json", "Emit the typed result as JSON")
   .action(withInteractionContext(
     { machineReadable: (opts) => opts.json === true },

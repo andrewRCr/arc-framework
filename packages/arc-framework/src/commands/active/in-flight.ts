@@ -100,7 +100,7 @@ export interface ActiveInFlightOptions {
   identity: string | null;
   /** Team mode — gates the oracle identity filter (no-op in solo mode). */
   teamMode: boolean;
-  /** `--local` / `--no-fetch`: skip the network read, derive from local refs. */
+  /** Skip the network read and derive from local refs. */
   localOnly: boolean;
   /** Fetch live-only branch candidates within one bounded network budget. */
   expandLiveOnly?: boolean;
@@ -129,7 +129,7 @@ interface ActiveInFlightResultCore<Entry = InFlightEntry> {
   snapshot: InFlightInputSnapshot;
   /**
    * True only when live remote membership was read and pruned against (online).
-   * `false` on `--local` / unreachable — entries derive from last-known local
+   * `false` on a local-only read or an unreachable remote — entries derive from last-known local
    * refs, a degraded view the advisory caller may note but never gates on.
    */
   reachable: boolean;

@@ -815,7 +815,7 @@ describe("arc errand open", () => {
       await writeFile(join(errandCheckout, "docs", "x.md"), "# Edited by the Errand\n", "utf-8");
       const branch = (await git(errandCheckout, ["symbolic-ref", "--short", "HEAD"])).trim();
 
-      const fromPrimary = await runArc(["errand", "check", "--target", "docs/x.md", "--local", "--json"], tmpDir);
+      const fromPrimary = await runArc(["errand", "check", "--target", "docs/x.md", "--json"], tmpDir);
       expect(fromPrimary.exitCode, fromPrimary.stdout + fromPrimary.stderr).toBe(0);
       const primaryCheck = JSON.parse(fromPrimary.stdout.trim()) as { overlaps: Array<{ worktreePath?: string }> };
       // The store names the work item whose checkout holds the path.
@@ -823,7 +823,7 @@ describe("arc errand open", () => {
         branch, worktreePath: errandCheckout, matchedPaths: ["docs/x.md"], workItem: "overlapping-errand",
       }]);
 
-      const fromErrand = await runArc(["errand", "check", "--target", "docs/x.md", "--local", "--json"], errandCheckout);
+      const fromErrand = await runArc(["errand", "check", "--target", "docs/x.md", "--json"], errandCheckout);
       expect(fromErrand.exitCode, fromErrand.stdout + fromErrand.stderr).toBe(0);
       expect(JSON.parse(fromErrand.stdout.trim())).toMatchObject({ overlaps: [] });
     } finally {
