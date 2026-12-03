@@ -8,7 +8,7 @@ import { acquireAdvisoryLock, releaseAdvisoryLock, DEFAULT_MAX_WAIT_MS } from ".
 import { createStoreCheckoutLocation, readStoreGitDirectories } from "./checkout-location.js";
 import type { RefStorePorts, StoreFileAccess } from "./ports.js";
 import { createDefaultStorePorts, layerStoreFiles } from "./default-store-ports.js";
-import { getOrCreateMachineIdAtCommonDir } from "../user-sync/sync-state.js";
+import { getOrCreateMachineId } from "./machine-id.js";
 import { createKindRegistry } from "./registry.js";
 import { PRODUCTION_REGISTRATIONS } from "./kinds/registrations.js";
 
@@ -42,10 +42,9 @@ export function createDefaultRefStorePorts(input: { checkoutRoot: string; exec?:
     random: Math.random, registry: createKindRegistry(PRODUCTION_REGISTRATIONS), migrateStep: async () => {},
     actor: async (identity) => {
       // The located common directory, not one Git reports relative to wherever it ran, after a removed checkout.
-      const id = await getOrCreateMachineIdAtCommonDir(input.checkoutRoot, (await location.gitDirectories()).commonDir, {
-        readFile: (path) => defaults.fs.readFile(path), writeFile: (path, content) => defaults.fs.writeFile(path, content), exec: defaults.exec,
-        mkdir: async (path, options) => { await defaults.fs.mkdir(path, options); },
-      }, identity, (path, content) => defaults.fs.exclusiveCreate(path, content));
+      const { commonDir } = await location.gitDirectories();
+      const id = await getOrCreateMachineId({ commonGitDir: commonDir, identity, fs: defaults.fs,
+        exclusiveCreate: (path, content) => defaults.fs.exclusiveCreate(path, content) });
       return `${identity}@${id}`;
     }, lock: createRefLockFactory(defaults),
   };
