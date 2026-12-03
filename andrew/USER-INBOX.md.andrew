@@ -4267,24 +4267,6 @@
 - _Owner:_ 2026-12-01 2:29 pm CT: "these reconcile notices should not be present in an unrelated design unit's
   orientation".
 
-### `[ ]` **Give changelog entries keyed at landing a re-key step at the first release that ships them**
-- _WU_Target:_ `TBD`
-- _Shapes:_ What ARC needs internally (irrespective of release model)
-- _Created:_ `2026-12-01`
-- _Id:_ `50977fd6`
-
-- _Observation:_ A change that adds an `arc update` notice keys its entry in
-  `packages/arc-framework/changelog/versions.json` by the version `package.json` names when it lands.
-  `filterChangelogRange` shows only entries keyed after a project's installed version, so an entry keyed to a version
-  already published never reaches projects upgrading from it. `cutover-notes-removal`'s spec (D5) has "the first
-  release that ships this change" re-key its entry, but no release procedure or verb does that.
-  `cutover-tracked-state-removal`'s notice has the same exposure.
-
-- _Approach:_ Add the re-key to the release procedure, or key new entries to an unreleased placeholder that the release
-  resolves.
-
-- _Captured during:_ `cutover-notes-removal` task generation, the task-list review's first pass.
-
 ### `[ ]` **Make the decompose CLI report what approval and recovery need**
 - _WU_Target:_ `TBD`
 - _Shapes:_ `` `decompose-work-unit.md` steps 2, 5 and 6; `src/lib/decompose/finish-report.ts`, `landed-extraction.ts`, ``
