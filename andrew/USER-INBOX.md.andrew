@@ -4107,6 +4107,22 @@
 
 - _Captured during:_ `cutover-documentation`'s integration (Owner, 12:54 pm CT 2026-12-03).
 
+### `[ ]` **Bound a delta check to its range when no correction scope links it to the reviewed head**
+- _Created:_ `2026-12-03`
+- _Id:_ `7d2ad8e4`
+
+- _Observation:_ #1433's pre-publication policy returned `ready / local-prepare` with `coverage: incremental` and the
+  diagnostic "The delta check must run locally on delegated-agent to review the proven range", but the prepared
+  operation carried no `correctionScope` and its reviewer instructions asked for the complete change set
+  (`c2d3569eb3..0827578bf7`, 88 files). The look reads everything yet counts as a fix check, so under `full-final` a
+  complete pass is still owed: two whole-change reviews where one would do. The cause is that the fixes moving the
+  head came outside a recorded response round (`b9194562`), so no proven chain exists.
+
+- _Approach:_ either bound the delta check to the commits since the last reviewed head when that head is an ancestor,
+  or, with no proven range, admit the look as the complete pass it is.
+
+- _Captured during:_ `cutover-documentation`'s integration (Owner, 12:54 pm CT 2026-12-03).
+
 ## Work Unit
 
 ### `[ ]` **Re-derive stub launch from ordinary lifecycle status**
