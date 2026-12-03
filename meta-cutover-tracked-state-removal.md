@@ -17,7 +17,7 @@
 
 - **Next Action:** After #1433 lands, merge `main` and start Task 4.1.a — Remove the eight checks from the hook
 
-- **State at Handoff:** `4d4dcc296d9e4a4946c39f40dd94b821238c5266`
+- **State at Handoff:** `c6b9a0c625cf5d5cf3c5ca14887aa1e44eebaf9b`
 - **Commit at Handoff:** `66ad23dbca3fd24355371b790772d9d84027fa22`
 
 - **PR URL:** [none]
@@ -63,8 +63,7 @@
   `portability_files`, so the full pair went instead (`run_portability_pair=true`; capture `442b7ba4`). Runs
   `46981729632` at `794f86a716` (Phases 1–2) and `47010291591` at `afac1b642d` (Phase 3) passed every job, the
   integration, E2E and store suites included; neither attests.
-- A fresh `arc init` install fails its own pre-commit link check on this build (personal-inbox capture `68a0714a`), so
-  the install commit that task 2.2's hand-migration remedy names meets it until that capture is placed; the suite
-  commits fixtures with hooks off, so the tests of tasks 2.1.b and 2.2 do not show it.
+- Inbound item `bcc95649` (split from capture `68a0714a`) bears on task 2.2's closed hand-migration remedy and
+  Success Criterion 9; the suite commits fixtures with hooks off, so the tests of tasks 2.1.b and 2.2 do not show it.
 
 ---
