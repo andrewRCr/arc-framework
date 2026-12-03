@@ -1,0 +1,73 @@
+```yaml
+findings:
+  - title: The separate store is listed but can be skipped when collecting seeds
+    severity: major
+    locus: Spec § 5 lines 615–618 and 633–635, Tasks 6.3.a–6.4, and Success Criterion 10
+    evidence: >-
+      `readRefRepository` selects `<common Git directory>/arc/store`, and `bindRefRepository` scopes Git calls
+      to it (`packages/arc-framework/src/lib/store/ref/repository.ts:13–19` and
+      `packages/arc-framework/src/lib/store/ref/repository-context.ts:4–19`). At `2b6645b2c7^`, `layoutRefs`
+      admitted `refs/arc/user/andrew/sync-state`, `prepareRefCopy` installed it under its original name, and the
+      layout switch installed the separate store before deleting the code-side source (`migrate-layout-build.ts:21–48`,
+      `migrate-copy.ts:19–24,45–52`, `migrate-layout.ts:99–123`, all in the same source directory at that revision).
+      A read-only probe of the historical selector and copy logic with modeled ref tables confirmed that, with the
+      named seed only in the separate store, listing both repositories after a code-only seed walk misses its tip.
+    rationale: >-
+      The added instruction scopes the overlap check and listing to the separate store, while the seed walk still
+      says to run `git rev-list` in each clone. An implementation can follow those words and build an incomplete
+      commit set even when a ref in one of the four approved namespaces still reaches the lineage. Selecting the
+      named ref directly would still miss its copies selected by tip alone. Task 6.4 and terminal verification
+      reuse the incomplete set. The seed walk needs the same explicit Git-directory coverage as the check and listing.
+    fails: N2 closure, behavioral grounding, and propagation through Success Criterion 10.
+
+  - title: The rejection key can identify two Git refs or two versions of one ref
+    severity: major
+    locus: Spec § 5 lines 638–645 and Tasks 6.3.a–6.4
+    evidence: >-
+      The historical layout move installed the destination before deleting the source, so both Git directories could
+      hold the same ref name and object ID within one clone (`2b6645b2c7^`,
+      `packages/arc-framework/src/lib/store/ref/migrate-layout.ts:99–123`). The task keys the rejection by clone
+      or `origin`, ref, and the listed tip, and explicitly peels tags when listing. A read-only `git ls-remote .`
+      and `git rev-parse` probe of `refs/tags/archive/session-locus-model-origin-f774446c0` gave separate raw and
+      peeled values. Hashing a changed tag annotation without writing any object gave a different raw ID with the
+      same peeled commit. ARC's own ref mutations distinguish the actual ref value in `updateRefTransaction`
+      and `pushRefs` (`packages/arc-framework/src/lib/git/ref-transaction.ts:8–11,34–50` and
+      `packages/arc-framework/src/lib/git/push.ts:59–70`).
+    rationale: >-
+      A clone label shared by both Git directories can suppress a second ref with the same name and object ID.
+      A rejection keyed on the peeled commit can survive replacement of an annotated tag with a different tag
+      object. Either reading can exclude a different ref from the rerun and verification. The rejection record
+      needs to identify the physical Git repository or `origin` and its raw ref object ID, with the peeled commit
+      used for the history comparison.
+    fails: N3 closure and propagation of the exact rejection through relisting and verification.
+
+  - title: D8 still requires deletion of copies the new rule explicitly leaves
+    severity: major
+    locus: Spec § 5 lines 620–623 and 643–645, D8 lines 797–801, and Success Criterion 10
+    evidence: >-
+      `fetchMigrationRemote` fetches `user/*` into its temporary namespace before `readGatheringRefs` filters
+      the logical result (`packages/arc-framework/src/lib/store/ref/migrate-remote-fetch.ts:25–43,56–58`).
+      `unpublishedImportClaims` uses that fetch for `refs/arc/tmp/migrate/import-published/` and can leave the
+      gathering behind on an acquisition failure
+      (`packages/arc-framework/src/lib/store/ref/import/transient-publication.ts:43–58`). The existing separate-layout
+      test checks that the gathering survives a native failure
+      (`packages/arc-framework/__tests__/integration/store-ref-persistent-configuration.test.ts:64–86`).
+    rationale: >-
+      If an import gathering is the sole remaining ref for a sync-state lineage, § 5 and Criterion 10 allow the
+      cleanup to leave it. D8 still says every older copy goes and no older copy is kept. Those directions give
+      different completion decisions for the same store state. D8 needs the same discovery limit as § 5.
+    fails: N1 propagation and completeness across the specification.
+
+withstood:
+  - >-
+    The four name-based namespaces cover the shipped notes writers and their historical temporary names. The
+    prior round's slash-containing remote-name counterexample no longer seeds the walk, and its tracking ref is
+    protected under `refs/arc-remotes/`. A format and reachability probe distinguished that store gathering
+    from a temporary sync-state copy whose tip is reached by a valid seed.
+  - >-
+    The kept notes companion is byte-identical, and the fold moves no shipped removal or build, type-check, lint,
+    or test boundary. The dated primary-clone counts are contextual. The supplied review clone lacks the
+    corresponding operational refs, so those counts could not be reproduced here.
+
+verdict: "The task list is not ready for implementation at 172b5cb721 because the separate-store seed walk, exact rejection record, and D8 completion scope are unresolved. Source-grounding scope fold, runner independent, no author-side session files loaded."
+```
