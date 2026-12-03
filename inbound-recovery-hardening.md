@@ -383,3 +383,17 @@
 - _Captured during:_ the CineXplorer install rehearsal (`2026-10-23T083226`), `score-badge-low-votes` generate-tasks
   entry.
 
+### `[ ]` **Evidence: compaction after an approved task close stops recovery on `task-cursor-mismatch`**
+- _Shapes:_ `its inbound entries on committed task-cursor advancement and recovery-audit stop sensitivity`
+- _Created:_ `2026-12-03`
+- _Id:_ `41b625b4`
+- _Routed from:_ personal (andrew) § Work Unit
+
+- _Observation:_ in-session variant, not a fresh verifier. In `cutover-flip` the compaction seed was written at
+  10:01 pm CT on 2026-11-16 with Task 2.1 open; the Owner-approved 2.1 close committed at 10:32 pm CT (`9d7f885774`)
+  before the compaction. `arc recover audit` stopped on `task-cursor-mismatch` (2.1 to 2.2) while everything else
+  matched: same checkout and branch, `HEAD` advanced on the same lineage, load set unchanged, no dirty files. An Owner
+  acknowledgement resolved it.
+
+- _Captured during:_ `cutover-flip` recovery before Task 2.2.
+
