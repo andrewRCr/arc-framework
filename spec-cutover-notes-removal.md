@@ -601,67 +601,60 @@ The notes lock's file and its break lock stay, since the lock survives (D3).
 
 `origin` holds no notes-era ref: on 2026-12-01 it advertised `HEAD`, 14 branches, 8 tags, 1,418 pull-request refs, and
 378 store refs under `refs/arc/` (`git ls-remote`), none under `refs/notes/` or `refs/backup/` and none whose tip is a
-notes-era commit the primary clone keeps. So nothing is expected to be removed remotely. The step repeats that check
-when it runs, and a notes-era ref it finds on `origin` goes there too, by the same rule, with the repository owner
-approving that push.
+notes-era commit the primary clone keeps. So nothing is expected to be removed remotely, and the step deletes nothing
+there: it repeats that check when it runs, and a notes-era ref it finds on `origin` stops it for the repository owner,
+who decides (Owner, 2026-12-02).
 
 The step finds notes-era refs through the namespaces only the notes code wrote, for any identity, rather than through
 exact shapes: every ref under `refs/notes/arc/user/` (the notes ref, `USER_NOTES_REF` in `lib/user-sync/notes-ref.ts`,
 and the copies beside it) or `refs/arc-sync-temp/`; every ref beginning `refs/arc/user/<id>/sync-state`
 (`syncStateRef`); and every ref directly under `refs/backup/` whose name, with no further `/`, begins
 `arc-user-<id>-compaction-g`, the pattern the compaction's pruner lists them by. A remote listing gives only names and
-tips, so a ref on `origin` is notes-era when its name lies in those namespaces and the repository owner has not rejected
-it (below). Any other ref is notes-era only when its tip, peeled to a commit, is a notes-era commit: one reachable in
-one of the owner's clones from a ref in those namespaces or one the list above names, every one of them, since a
-compaction starts a parentless lineage that no single history covers and a leftover temporary ref can be the only one in
-a clone that still reaches an old lineage; or one reachable from the tip of an `origin` ref its name made notes-era,
-which the step fetches into a clone to walk without making a ref there, so a ref at a compaction backup's tip or at a
-commit before it is caught even when no clone fetched the backup. A copy of a notes-era ref outside those namespaces,
-such as one a store migration's fetch leaves under `refs/arc/tmp/` (`fetchMigrationRemote`,
-`lib/store/ref/migrate-remote-fetch.ts`), is caught this way while the lineage it holds is still reached from them or
-from a ref the list above names; a lineage that only such a copy still reaches is not found, which leaves residue but
-deletes nothing. No other ref on `origin` is notes-era, another tool's notes or backups among them: the notes code
-pushed to no other name, and the sealing guard refuses every notes operation it guards.
+tips, so a ref on `origin` is notes-era when its name lies in those namespaces. Any other ref is notes-era only when its
+tip, peeled to a commit, is a notes-era commit: one reachable in one of the owner's clones from a ref in those
+namespaces or one the list above names, every one of them, since a compaction starts a parentless lineage that no single
+history covers and a leftover temporary ref can be the only one in a clone that still reaches an old lineage. A copy of
+a notes-era ref outside those namespaces, such as one a store migration's fetch leaves under `refs/arc/tmp/`
+(`fetchMigrationRemote`, `lib/store/ref/migrate-remote-fetch.ts`), is caught this way while the lineage it holds is
+still reached from them or from a ref the list above names; a lineage that only such a copy still reaches is not found,
+which leaves residue but deletes nothing. No other ref on `origin` is notes-era, another tool's notes or backups among
+them: the notes code pushed to no other name, and the sealing guard refuses every notes operation it guards.
 
 Before anything else, the step stops and shows the repository owner any Git directory it walks that is shallow or has
-grafts, any linked worktree holding a private ref (`refs/worktree/`, `refs/bisect/`, or `refs/rewritten/`), an `origin`
-whose push URLs are anything but its one fetch URL, and any `origin` ref it selects that is a symbolic ref: it is
-written for clones and an `origin` with none of these, as the owner's one clone and its `origin` were on 2026-12-02
-(Owner, 2026-12-02). The step builds that list of notes-era commits before it lists any clone, and checks it first.
-Notes history shares no commit with code or store history: on 2026-12-02 the primary clone's 11,687 notes-era commits
-included none of the 18,667 reachable from its branches, remote-tracking branches, refs under `refs/arc-remotes/`, and
-refs under `refs/arc/` outside `refs/arc/tmp/` and those namespaces, and none reachable from a tag. So no commit in the
-list may be reachable in a clone from such a ref or from a tag whose tip, peeled to a commit, is not itself in the list,
-or be the tip of such a branch or ref on `origin`; a tag at a notes-era commit is residue, listed by its tip. A hit
-means a ref was taken as notes-era that is not, and the step stops and shows the repository owner that ref before it
-lists anything. The check leaves out `refs/arc/tmp/`, where the store's temporary copies can hold a copy of the
-sync-state ref. The step walks, checks, and tests the refs in the clone and in every Git directory under its
-`<common Git directory>/arc/`: the store kept in a Git directory of its own, `arc/store` (`readRefRepository`,
-`lib/store/ref/repository.ts`), and the build and set-aside copies an unfinished layout move leaves beside it,
-`arc/store-migrate-build` and `arc/store-migrate-old` (`moveHeldLayout`, `lib/store/ref/migrate-layout.ts`). The store's
-refs live there, and before `2b6645b2c7` a store layout move (`layoutRefs`, `lib/store/ref/migrate-layout-build.ts`)
-could carry the sync-state ref there. It runs the `origin` listing and fetches in the clone itself, and every git
-command with replacement objects disabled (`git --no-replace-objects`), as `readImportNotesTip` does
-(`lib/store/ref/import/personal-recent-notes.ts`), so a replacement ref cannot change a ref's object or what it peels
-to. The check cannot see a ref wrongly taken as notes-era when nothing it protects shares that ref's history, so the
-step shows, for each ref it lists, its raw object ID and what selected it: its namespace, its name among the known
-members above, or the walked refs whose history holds its tip. The repository owner's approval of each list decides. A
-ref the owner rejects as not notes-era is not notes-era, whatever its name. The rejection names the Git directory (a
-clone's own, one under its `<common Git directory>/arc/`, or `origin`), the ref, and its raw object ID as listed, and
-covers that ref at that value alone: the step no longer seeds the list from it or selects it by name or by tip, rebuilds
-the list without it, checks it again, and lists every clone and `origin` again. The step then tests each clone's refs,
-each tip peeled to a commit, against the list as well as `origin`'s: a compaction pushes its backup of the old tip to
-`origin` alone, so a clone can hold a ref at that tip, or at a commit before it, without the backup. It deletes each
-approved ref only at the raw object ID the owner approved, with `git update-ref --no-deref -d` in its Git directory and
-`git push --force-with-lease` on `origin`, and compares each `origin` ref it fetches for the walk with the tip `origin`
-listed. A ref that changed since its listing, found by that comparison or by a refused deletion, stops the step, which
-shows the owner the ref, its listed and current IDs, and what it has deleted so far. The list, with the refs the owner
-rejected, is what notes-era means for the step and for Success Criterion 10; a lineage no such ref still reaches is not
-found. The step keeps both until that criterion is checked, since the check runs after the local notes-era refs are
-gone. On 2026-11-17 the primary clone held the old notes ref, still at `refs/notes/arc/user/andrew`, the four residue
-refs, the sync-state ref, and the three hand-made backups, and no compaction backup or temporary ref. It also had
-`arc.notesPush` set to `manual`, 12 checkouts held a `.sync-state.json`, and the primary held four notes-load backup
-files. The step works from the rules above, not from these counts.
+grafts, and any linked worktree holding a private ref (`refs/worktree/`, `refs/bisect/`, or `refs/rewritten/`): it is
+written for clones with none of these, as the owner's one clone was on 2026-12-02 (Owner, 2026-12-02). The step builds
+that list of notes-era commits before it lists any clone, and checks it first. Notes history shares no commit with code
+or store history: on 2026-12-02 the primary clone's 11,687 notes-era commits included none of the 18,667 reachable from
+its branches, remote-tracking branches, refs under `refs/arc-remotes/`, and refs under `refs/arc/` outside
+`refs/arc/tmp/` and those namespaces, and none reachable from a tag. So no commit in the list may be reachable in a
+clone from such a ref or from a tag whose tip, peeled to a commit, is not itself in the list, or be the tip of such a
+branch or ref on `origin`; a tag at a notes-era commit is residue, listed by its tip. A hit means a ref was taken as
+notes-era that is not, and the step stops and shows the repository owner that ref before it lists anything. The check
+leaves out `refs/arc/tmp/`, where the store's temporary copies can hold a copy of the sync-state ref. The step walks,
+checks, and tests the refs in the clone and in every Git directory under its `<common Git directory>/arc/`: the store
+kept in a Git directory of its own, `arc/store` (`readRefRepository`, `lib/store/ref/repository.ts`), and the build and
+set-aside copies an unfinished layout move leaves beside it, `arc/store-migrate-build` and `arc/store-migrate-old`
+(`moveHeldLayout`, `lib/store/ref/migrate-layout.ts`). The store's refs live there, and before `2b6645b2c7` a store
+layout move (`layoutRefs`, `lib/store/ref/migrate-layout-build.ts`) could carry the sync-state ref there. It runs the
+`origin` listing in the clone itself, and every git command with replacement objects disabled
+(`git --no-replace-objects`), as `readImportNotesTip` does (`lib/store/ref/import/personal-recent-notes.ts`), so a
+replacement ref cannot change a ref's object or what it peels to. The check cannot see a ref wrongly taken as notes-era
+when nothing it protects shares that ref's history, so the step shows, for each ref it lists, its raw object ID and what
+selected it: its namespace, its name among the known members above, or the walked refs whose history holds its tip. The
+repository owner's approval of each list decides. A ref the owner rejects as not notes-era is not notes-era, whatever
+its name. The rejection names the Git directory (a clone's own or one under its `<common Git directory>/arc/`), the ref,
+and its raw object ID as listed, and covers that ref at that value alone: the step no longer seeds the list from it or
+selects it by name or by tip, rebuilds the list without it, checks it again, lists every clone again, and checks
+`origin` again. The step then tests each clone's refs, each tip peeled to a commit, against the list, and `origin`'s
+too, where a hit stops it. It deletes each approved ref only at the raw object ID the owner approved, with
+`git update-ref --no-deref -d` in its Git directory. A deletion refused because its ref changed since its listing stops
+the step, which shows the owner the ref, its listed and current IDs, and what it has deleted so far. The list, with the
+refs the owner rejected, is what notes-era means for the step and for Success Criterion 10; a lineage no such ref still
+reaches is not found. The step keeps both until that criterion is checked, since the check runs after the local
+notes-era refs are gone. On 2026-11-17 the primary clone held the old notes ref, still at `refs/notes/arc/user/andrew`,
+the four residue refs, the sync-state ref, and the three hand-made backups, and no compaction backup or temporary ref.
+It also had `arc.notesPush` set to `manual`, 12 checkouts held a `.sync-state.json`, and the primary held four
+notes-load backup files. The step works from the rules above, not from these counts.
 
 ### 6. The census
 
@@ -810,7 +803,8 @@ Settled 2026-11-17 unless marked otherwise.
 
   _ADR:_ `none`, tactical.
 - **D8. The refs go by a hand step at verification** (§ 5). The refs are local only today, and `origin` holds none
-  (§ 5), so a hand step with the owner present removes them, with no shipped code. Deleting the old notes ref rests on
+  (§ 5), so a hand step with the owner present removes them, with no shipped code. It deletes nothing on `origin`: a
+  notes-era ref it finds there stops it, and the owner decides (Owner, 2026-12-02). Deleting the old notes ref rests on
   ADR-035's item 8 as the flip amends it. Every older copy of the notes and sync-state history goes too, the hand-made
   backups among them (Owner, 2026-11-19): item 8 as amended deletes even the newest copy, the moved-aside ref, so no
   older copy is kept. A copy outside the notes namespaces is found by its tip while a ref in them, or one § 5 names,
