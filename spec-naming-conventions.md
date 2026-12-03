@@ -352,7 +352,10 @@ for a missing index. The rebuild:
 
 It reaches the current identity's personal files and the records the checkout selects, not another identity's files,
 which wait for that identity's own command. Saved and settled state loses nothing in the rebuild: the store holds every
-record, and the rebuild recomputes what the index recorded about the laid files.
+record, and the rebuild recomputes what the index recorded about the laid files. An unsaved edit in any laid file is
+withheld where it is rather than taken in, and `arc save` exits 0 with an edit still pending or refused
+(`projectionSaveResult` in `save.ts`), so each owner saves and then settles anything `arc status` lists under `files` or
+`copies` before updating.
 
 **The withheld file's remedy.** `withheldProjectionMark` in `materialization-file.ts` changes from "Copy out anything
 wanted, then delete the withheld file and reapply the edit after it is projected again." to "Copy out anything wanted,
@@ -362,17 +365,18 @@ the same for a record that did not move, and promises nothing for a file that he
 names the inboxes' new files (§ 10), so an owner can place an inbox edit.
 
 **Checkouts on different builds.** Fan-out refreshes a sibling checkout only when that checkout's index reads as an
-index (`refreshTarget` in `lib/store/projection/fan-out.ts`), so no build lays its names in a checkout whose index is in
-the other format: neither this change's build before the merge, nor an older build after it. A removal or release check
-against such a checkout refuses as unobservable rather than proceeding (`unusableProjectionIndexDetail` in
-`removal-check.ts`, through `checkWorktreeRemoval` in `lib/git/worktree-removal.ts`), and session start's worktree
-sweeps leave it in place. The refusal's remedy, running `arc sync` from that checkout, rebuilds it only once that
-checkout runs the remover's build, so the refusal holds until the checkout is updated and has run a command. An older
-build run in an updated checkout reads format 4 as another format and rebuilds under its own names on the same terms,
-which is why the landing notice says to save before running one. One split remains: identity-global paths
-(`resolvePersonalPaths` in `lib/personal-paths.ts`) point at the primary checkout's personal files, so a checkout on an
-older build names `USER-INBOX.md` there after the primary has moved to `INBOX.USER.md`. The inbox's content is in the
-store either way.
+index (`refreshTarget` in `lib/store/projection/fan-out.ts`), so no build lays anything, inbox or not, in a checkout
+whose index is in the other format: neither this change's build before the merge, nor an older build after it. A
+checkout fan-out skips is brought current by its own next command, which refreshes it to the store's state
+(`updateProjection` in `engine-start.ts`). A removal or release check against such a checkout refuses as unobservable
+rather than proceeding (`unusableProjectionIndexDetail` in `removal-check.ts`, through `checkWorktreeRemoval` in
+`lib/git/worktree-removal.ts`), and session start's worktree sweeps leave it in place. The refusal's remedy, running
+`arc save` from that checkout, rebuilds it only once that checkout runs the remover's build, so the refusal holds until
+the checkout is updated and has run a command. An older build run in an updated checkout reads format 4 as another
+format and rebuilds under its own names on the same terms, which is why the landing notice says to save before running
+one. One split remains: identity-global paths (`resolvePersonalPaths` in `lib/personal-paths.ts`) point at the primary
+checkout's personal files, so a checkout on an older build names `USER-INBOX.md` there after the primary has moved to
+`INBOX.USER.md`. The inbox's content is in the store either way.
 
 ### 7. Records outside the source
 
@@ -764,8 +768,8 @@ The decision returns to the Owner if this spec reaches about 1,500 lines of its 
     - **A layout version in the projection settings, with a refusal that names a recovery for an edit held at an old
       path.** Rejected. It is migration machinery for development state, which the pre-release posture regenerates
       instead, and its recovery had to account for every state a checkout could hold at the update. A laid-path change
-      that ships to projects outside this repository needs re-laying in code; capture `849c6482` holds that for the
-      first public release.
+      that ships to projects outside this repository needs re-laying in code; capture `849c6482` records that, sequenced
+      before the first public release.
     - **Regenerating by hand, deleting each checkout's index.** Rejected. It adds a step to every checkout, and until a
       checkout takes it, fan-out lays each build's names in the other build's checkouts.
     - **Restoring deleted files.** Rejected, since it leaves the old ones live.
@@ -789,18 +793,21 @@ The decision returns to the Owner if this spec reaches about 1,500 lines of its 
 
 ### Testing
 
-Each segment changes the tests that pin its surface and keeps the suite green at its close. The full suite passing
-with behavior unchanged is part of the success signal. Existing tests read the index format from
-`PROJECTION_INDEX_FORMAT` and keep passing at format 4: an older-format index is rebuilt on the next command
-(`index-loading.test.ts`), fan-out skips a sibling whose index is of an older format (`fan-out-refusals.test.ts`), and a
-removal check against a checkout whose index is unusable refuses as unobservable (`removal-check.test.ts`).
-`index-schema.test.ts` adds format 3 to the older formats it refuses to parse. The regeneration's inbox behavior gets
-its own tests:
+Each segment changes the tests that pin its surface and keeps the suite green at its close. The full suite passing with
+behavior unchanged is part of the success signal. Existing tests keep passing at format 4. An index written as format 2
+is rebuilt into the current format on the next command (`index-loading.test.ts`), and fan-out skips a sibling whose
+index is written as format 2 (`fan-out-refusals.test.ts`). A removal check against a checkout with a missing index
+refuses as unobservable until a command there rebuilds it (`removal-check.test.ts`); an index of another format takes
+the same unusable branch in `checkProjectionRemoval`, and that case gains a run with one. `index-schema.test.ts` adds
+format 3 to the formats it refuses to parse. The regeneration's inbox behavior gets its own tests:
 
 - for each inbox, the rebuild from a format-3 index lays an existing record at its new path, holds the old file,
   edited or not, as ownerless and withheld, and never removes it, and an absent project inbox stays absent;
 - `arc status` lists a withheld old inbox file under `files` with its remedy, and the remedy tells the reader to reapply
   a record's edit in that record's file, without promising that the withheld path is projected again;
+- `lint:md:selection`, over a projection holding a withheld old personal inbox file, selects neither `USER-INBOX.md` nor
+  `INBOX.USER.md`: `selectProjectedMarkdown` offers no ownerless file, and the check's declared inputs exclude
+  `INBOX.USER.md` (`runProjectedCheck` in `handlers/check/run.ts`);
 - each Markdown exclusion § 3 lists excludes both `USER-INBOX.md` and `INBOX.USER.md`.
 
 A further test covers the CLI group: a paused unit's session envelope still swaps the renamed reconcile command for
@@ -860,8 +867,11 @@ stay as they are; only the inbox's surface name changes here.
 
 The change costs one rebuild from no index per checkout, at its first projecting command after updating
 (`materializeProjectionRoot`), the same rebuild a missing or unreadable index already takes. A settled checkout's later
-commands run as before. No timing test covers a rebuild for a format change: the existing timing tests cover settled
-starts, saves, fan-out and materialization (`store-ref-projection-timing.test.ts`), and no new benchmark is added.
+commands run as before. The existing timing tests already cover that full materialization, beside settled starts, saves
+and fan-out (`store-ref-projection-timing.test.ts`). The runtime notices compare nine-sample medians of start, fan-out
+and materialization times against `projectionPerformanceBounds` in `lib/store/projection/timings.ts`, and report only
+when a median crosses its bound (`projectionTripwires`), so a one-time rebuild is one sample among nine. No new
+benchmark is added.
 
 ### Security and privacy
 
