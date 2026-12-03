@@ -116,7 +116,7 @@ _Design decisions:_ `notes-cutover-tracked-state-removal.md` ยง Removal rules, ย
 - _Goal:_ The surviving review tests write their stored records into the store directly and assert what they asserted
   before, and the mapping modules only the import reached are gone.
 
-    - `[ ]` **2.3.a Seed stored review records into the store directly**
+    - `[x]` **2.3.a Seed stored review records into the store directly**
         - `storedLocalApproval` and `storedCandidateApproval` prepare and conclude their review through the stored review
           ports (a new `fixtures/stored-local-producer.ts`), publish the approval natively, and write the Candidate with
           `writeCandidateRecord`; their shape is unchanged. The tests that mapped gate files, among them the frontline,
