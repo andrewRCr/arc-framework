@@ -102,6 +102,25 @@ place of both the run against the flip's branch head and the settling run the sp
 `UserIOContext.readNote` has a case in `integration/git-executor.test.ts`, and `makeUserIO`
 (`__tests__/helpers/integration.ts`) builds the note writer and reader both; they change with Task 6.2.
 
+**At activation (2026-12-03).** Re-run at `166f589fb4`, the work branch with `main` merged in at `a7cda68d9a`. `main`
+does not carry the tracked-state removal, which is active at its Task 4.1, so Phase 6's deletions stay held. The run
+found no difference that changes the task list:
+
+- **Import graph.** The same resolution over `src/`, `__tests__/`, and `scripts/` places every source importer of a
+  deletion-set module in a class above. No importer is new, and none has gone.
+- **Changes since the baseline.** Every task's removed-surface terms, run over the diff from `2cbfb446f3` to this head,
+  hit only the agenda's husk-cleanup guidance: `saveCommand` (`commands/agenda/cleanup.ts`) now names `arc save` on
+  the store and keeps `arc user save` with no store, with cases in `unit/agenda/cleanup.test.ts` on both. Task 6.2.a
+  already names both files and both cases. Nothing in the diff adds a member, removes one, or leaves a member reached
+  only by the deletion set: the imports it drops are store identity and review-loader imports, which the dormant
+  in-repo store and survivors still take.
+- **References.** The reference terms (the removed commands, keys, slots, `sync -y`, the notes refs, and the
+  notes-concurrency strategy) hit nothing in the diff's tracked `.arc/`, `.github/`, shipped `arc/`, or size-gate
+  record.
+- **Machine ID (D4).** The owner's only clone, the primary with its worktrees, holds its ID under the common Git
+  directory. No checkout-local `.machine-id` exists, and none of the twelve `.sync-state.json` files carries a
+  `machineId`, so no clone mints a new ID or writes under a new actor after Task 1.2.
+
 ## Held until Task 6.2
 
 Spec § 4 holds, until `main` carries the tracked-state removal, the notes code that the import, the window's tooling,
