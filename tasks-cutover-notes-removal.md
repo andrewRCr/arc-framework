@@ -96,6 +96,9 @@ tracked-state removal, and batch-verified.
           handoff. The `user` slot reads `getStoreUser()` on both arms, the handoff probe returns `null`, and
           `SessionInitUserValueSchema` admits the store value or `null`. The removed-surface search passes: what remains
           is absence assertions and the `arc user status`, drift, and paired-push code later tasks remove.
+        - Follow-up fix: `e2e/agenda-passivity.e2e.test.ts`'s in-repo case expected session-init to fetch into
+          `refs/arc-sync-temp/`, a fetch only the removed notes user probe made, and no search term named it; the case
+          drops that family and the notes refs seeded for it, and keeps the transient-discovery family.
 
 ### `[ ]` **2.2 The in-repo store's pull and push without the personal family — § 2.3, § 2.8, D1**
 
