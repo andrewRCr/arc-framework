@@ -1020,9 +1020,10 @@ describe("trusted review-gate workflows", () => {
     ];
 
     for (const path of paths) {
+      // Byte identity compares the raw files, line endings included.
       const [packaged, project] = await Promise.all([
-        readRepositoryFile(`packages/arc-framework/arc/${path}`),
-        readRepositoryFile(`.arc/${path}`),
+        readFile(resolve(root, `packages/arc-framework/arc/${path}`), "utf8"),
+        readFile(resolve(root, `.arc/${path}`), "utf8"),
       ]);
       expect(project, path).toBe(packaged);
     }

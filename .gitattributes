@@ -7,7 +7,7 @@
 
 # Package templates and their installed copies keep LF, as npm ships them
 packages/arc-framework/arc/** text=auto eol=lf
-.arc/system/** text=auto eol=lf
+.arc/** text=auto eol=lf
 
 # Windows scripts keep CRLF
 *.ps1  text eol=crlf
