@@ -2471,28 +2471,6 @@
 - _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
   the held pool (Owner, 2026-12-02).
 
-### `[ ]` **Correct two capture-gate wordings in `create-spec`, `activate-work-unit` and `verify-work-unit`**
-
-- _Observation:_ (1) `create-spec.md`, `activate-work-unit.md` and `verify-work-unit.md` say `arc inbox {name}`, which
-  reads the wrong list for a work unit named `personal` or `project`, the two selectors reserved for the inboxes;
-  `route-discovered-work.md` already says to use the UID. (2) `create-spec.md` and `verify-work-unit.md` say to remove
-  each routed capture with `arc user inbox-remove`, and leave an inbound entry's removal (delete it from the list's
-  file, then `arc save`) to the method they fire.
-
-- _Approach:_ name the UID in all three gates, and restate the inbound removal in the two. Workflow text: the change
-  owes the rehearsal.
-
-- _Scope:_ after the window.
-
-- _Captured during:_ `cutover-flip`'s verification, Task 7.1 (Owner, 10:54 am CT 2026-11-27, "Yes, agreed": capture,
-  no change before the window; finding D11 and D12); placed by `project-manager.ARC`.
-
-- _Hold:_ `true`
-- _Created:_ `2026-12-02`
-- _Id:_ `b8cb459b`
-- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
-  the held pool (Owner, 2026-12-02).
-
 ### `[ ]` **Find why two `refresh-path-reuse.test.ts` cases time out at 30 s on hosted Windows**
 
 - _Observation:_ CI run 46029530780, attempt 1, portability shard 7: "keeps a new generation retryable when it arrives
