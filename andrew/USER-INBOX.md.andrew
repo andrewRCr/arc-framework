@@ -1424,24 +1424,6 @@
 
 - _Captured during:_ `cutover-flip`, Task 3.4.a.3, moving `session-init.e2e` onto the store.
 
-### `[ ]` **Decide whether the orphan sweep offers an Active work unit's own branch for deletion**
-
-- _Observation:_ on the store, the orphan-branch sweep (`readOrphanStoreCandidates`,
-  `lib/session-init/orphan-store-candidates.ts`) takes a gone-upstream branch linked `created` to an Active work unit
-  that no checkout holds as a candidate, and where its commits have landed it offers `git branch -D <branch>`, as for
-  any merged orphan. With no claims held this now reaches everyone: probing the fixture in
-  `integration/orphan-store-branches.test.ts` with an Active `widget` linking `linked-branch`, the absent-claims fix
-  applied over `223b1f85d5`, returned that offer on both sweep paths. Nothing is lost, the branch being merged, but the
-  live work unit's branch link would dangle.
-
-- _Approach:_ decide whether an Active work unit's own branch is left out, offered a resume or materialization, or kept
-  as a deletion offer; then add the case to that test.
-
-- _Created:_ `2026-11-19`
-- _Id:_ `12beaec5`
-
-- _Captured during:_ `cutover-flip`, Task 3.R2 (absent claims read as an empty inventory).
-
 ### `[ ]` **Keep Errand allocation retryable after checkout creation fails**
 
 - _Created:_ `2026-11-19`
