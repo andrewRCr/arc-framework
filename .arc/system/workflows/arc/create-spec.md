@@ -68,11 +68,22 @@ let its produced shape indicate the form — a rich, fully-shaped draft feeds `d
 determinacy-confirm feeds `brief` / `outline`. With no draft, read the standing `Class` plus the problem
 directly, narrowing to a **brief-vs-outline** disambiguation.
 
+Settle the work unit's inbound entries through [§ Inbound entry check](#inbound-entry-check) before the draft feeds the
+spec. Then assess formalization-readiness via the [assess-draft-readiness][assess-draft-readiness] method; on
+**not-ready**, surface the returned gaps and resolve them inline (or return to drafting) before investing in spec
+writing.
+
+The resolved form is this stage's default — re-selectable, never below the derivation floor; it selects the
+discovery pass below and the template at Write and save. The `**Class:**` decision is live from this read but
+its write defers to Finalize.
+
+### Inbound entry check
+
 Run `arc inbox personal --target {name} --json` for the captures that still name this work unit, held or not, and
-`arc inbox {name} --json` for its inbound list; a `refused` listing stops here until its remedy is applied. If the
-inbound list's pending count is nonzero or the personal listing is `named`, run
-[route-discovered-work][route-discovered-work] at this owner's-pass entry-check fire-point before the draft feeds the
-spec:
+`arc inbox {name} --json` for its inbound list, using the work unit's UID in place of `{name}` when its slug is
+`personal` or `project`; a `refused` listing stops here until its remedy is applied. If the inbound list's pending count
+is nonzero or the personal listing is `named`, run [route-discovered-work][route-discovered-work] at this owner's-pass
+entry-check fire-point:
 
 ```yaml
 route-discovered-work:
@@ -82,22 +93,20 @@ route-discovered-work:
 ```
 
 Show each outcome and its `_Shapes:_`, any Owner-decided pair, and the coupled target's horizon advisory at the Owner's
-pass. On confirmation, execute through the binding and leave the dispositions table; no entry stays held at this
-ready-making pass. Run `arc check increment` and `arc save` before removing any capture whose disposition edited a
-record here. If `arc save` refuses, apply its reported remedy and continue once the disposition and its edits are saved.
-After a successful save, inspect `arc status --json`. Require a ready projection with no `files` or `copies` entries for
-the records those dispositions edited and no unresolved ARC conflict blocks in them. Report outstanding conditions,
-finish pending edits, and apply any reported remedies. Recover the intended edits from each aside copy before removing
-it. Resolve conflict blocks in place and remove their markers and any resolve-by-hand line. Then repeat the check, save,
-and status check. Only then remove each routed capture with `arc user inbox-remove`, taking its `--id` and
-`--expected-version` from its listed row, or rewrite it in place when its outcome is itself a capture. Re-run both
-listings, and continue only once the personal listing reports `clear` and the inbound list's pending count is zero. Then
-assess formalization-readiness via the [assess-draft-readiness][assess-draft-readiness] method; on **not-ready**,
-surface the returned gaps and resolve them inline (or return to drafting) before investing in spec writing.
-
-The resolved form is this stage's default — re-selectable, never below the derivation floor; it selects the
-discovery pass below and the template at Write and save. The `**Class:**` decision is live from this read but
-its write defers to Finalize.
+pass. On confirmation, execute through the binding and leave the dispositions table. Settle every entry here by default;
+the Owner may instead defer an entry to a later planning check, at the latest activation's gate, which requires none
+pending. Record each deferral and its reason in the `notes-{name}.md` companion, creating it on first need. Run
+`arc check increment` and `arc save` before removing any capture whose disposition edited a record here. If `arc save`
+refuses, apply its reported remedy and continue once the disposition and its edits are saved. After a successful save,
+inspect `arc status --json`. Require a ready projection with no `files` or `copies` entries for the records those
+dispositions edited and no unresolved ARC conflict blocks in them. Report outstanding conditions, finish pending edits,
+and apply any reported remedies. Recover the intended edits from each aside copy before removing it. Resolve conflict
+blocks in place and remove their markers and any resolve-by-hand line. Then repeat the check, save, and status check.
+Only then remove each routed capture with `arc user inbox-remove`, taking its `--id` and `--expected-version` from its
+listed row, or rewrite it in place when its outcome is itself a capture. For a folded or dismissed inbound entry, verify
+that its listed ID and version still match, delete that row from the inbound list, and save with `arc save`; a moved
+entry has already left the list. Re-run both listings, and continue only once the only entries either listing still
+reports are those the Owner deferred.
 
 ## Conduct discovery (spec-crystallization, depth-relative)
 
@@ -245,6 +254,9 @@ sense in context or overly long compound names.
 beside that meta file.
 
 ## Finalize — review, save, retire the draft, persist `Class`
+
+Run [§ Inbound entry check](#inbound-entry-check) again first, so an entry routed while the spec was written is settled
+before review; a `fold` amends the spec here.
 
 Run [planning-review's author checks][planning-author-checks] and [independent offer][planning-offer] at this
 stage gate, then its [findings and pass record][planning-findings].

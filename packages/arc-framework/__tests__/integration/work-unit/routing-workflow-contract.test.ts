@@ -58,6 +58,47 @@ describe("routing workflow contract", () => {
     expect(gate).toMatch(/\bre-?run\b[^.]*\bboth\b/iu);
   });
 
+  it("checks a work unit's inbound entries at each planning stage's start and again before it finalizes", async () => {
+    const spec = await shipped("system/workflows/arc/create-spec.md");
+    const [tasks, renderedTasks] = await Promise.all([
+      readFile(resolve(root, "packages/arc-framework/arc/system/workflows/arc/generate-tasks.template.md"), "utf8"),
+      readFile(resolve(root, ".arc/system/workflows/arc/generate-tasks.md"), "utf8"),
+    ]);
+    expect(renderedTasks).toBe(tasks);
+    expect(section(tasks, "arc:", "---")).toContain("- route-discovered-work");
+    expect(section(spec, "## Resolve depth & Class", "## Conduct discovery")).toContain("### Inbound entry check");
+    expect(section(tasks, "## Inbound entry check", "## Resolve depth & Class")).toBeTruthy();
+    for (const [workflow, finalize, finalizeEnd] of [
+      [spec, "## Finalize", "Run [planning-review's"],
+      [tasks, "## Finalize the task list", "**Verify the file"],
+    ] as const) {
+      const entryCheck = section(workflow, "Inbound entry check\n", "\n## ");
+      expect(entryCheck).toContain("door: owner's planning pass");
+      expect(entryCheck).toMatch(/\bdefer\b[^.]*\bactivation's\s+gate\b/iu);
+      expect(entryCheck).toMatch(/\bcontinue\s+only\s+once\b[^.]*\bOwner\s+deferred\b/iu);
+      expect(section(workflow, finalize, finalizeEnd)).toContain("](#inbound-entry-check) again");
+    }
+  });
+
+  it("reads a work unit's inbound list by its UID when the slug is a reserved inbox name", async () => {
+    for (const path of ["system/workflows/arc/create-spec.md", "system/workflows/arc/draft-design.md",
+      "system/methods/assess-draft-readiness.md", "system/workflows/arc/work-unit-lifecycle/activate-work-unit.md",
+      "system/workflows/arc/work-unit-lifecycle/verify-work-unit.md"]) {
+      const reads = (await shipped(path)).split(/\n\n/u).filter(block => /`arc inbox (?:\{name\}|<slug>)/u.test(block));
+      expect(reads.length, path).toBeGreaterThan(0);
+      for (const read of reads) expect(read, path).toMatch(/\bUID\b[^.]*`personal`\s+or\s+`project`/u);
+    }
+  });
+
+  it("clears a settled inbound entry by deleting its row and saving in spec creation and verification", async () => {
+    for (const path of ["system/workflows/arc/create-spec.md",
+      "system/workflows/arc/work-unit-lifecycle/verify-work-unit.md"]) {
+      const workflow = await shipped(path);
+      expect(workflow, path).toMatch(/\binbound\s+entry\b[^.]*\bdelete\s+that\s+row\b[^.]*\barc\s+save\b/iu);
+      expect(workflow, path).toMatch(/\bmoved\s+entry\s+has\s+already\s+left\s+the\s+list\b/iu);
+    }
+  });
+
   it("carries routing outcomes out through the routing verb, with no writer line or owner adoption", async () => {
     const binding = section(await shipped(method), "### Binding: carrying out outcomes");
 

@@ -14,6 +14,7 @@ arc:
     - planning-review
     - source-grounding
     - verification-review
+    - route-discovered-work
 ---
 
 # Workflow: Generate Task List
@@ -46,6 +47,29 @@ Step 4), not here — leave the fields in place during task generation.
 already advanced `Current Workflow` here.
 
 ---
+
+## Inbound entry check
+
+Run this before the depth read and again at Finalize, so an entry routed into the work unit after spec work began is
+settled before the plan builds on the spec. List the captures that still name this work unit with
+`arc inbox personal --target {name} --json`, held or not, and its inbound list with `arc inbox {name} --json`, using the
+work unit's UID in place of `{name}` when its slug is `personal` or `project`; a `refused` listing stops here until its
+remedy is applied. If the inbound list's pending count is nonzero or the personal listing is `named`, run
+[route-discovered-work][route-discovered-work] at this owner's-pass entry-check fire-point:
+
+```yaml
+route-discovered-work:
+  entry: each inbound entry, and each listed capture
+  door: owner's planning pass
+  host: this work unit
+```
+
+Show the outcomes at the Owner's pass and, on confirmation, carry them out, save their edits, and settle each source by
+the steps of [create-spec's inbound entry check][create-spec-inbound]. A `fold` amends the spec under the
+specification-write reviews above and carries what it changes into the task list and its success criteria. Settle every
+entry here by default; the Owner may instead defer an entry to a later planning check, at the latest activation's gate,
+which requires none pending. Record each deferral and its reason in the `notes-{name}.md` companion, creating it on
+first need. Continue only once the only entries either listing still reports are those the Owner deferred.
 
 ## Resolve depth & Class
 
@@ -455,6 +479,9 @@ the post-settle re-fire of this procedure follows the same rule.
 
 ## Finalize the task list
 
+Run [§ Inbound entry check](#inbound-entry-check) again first; a `fold` lands in the task list before the checklist
+below verifies it.
+
 By now, `tasks-{name}.md` is already on disk (created during **Structural decomposition**, iterated through the
 content-fill and grounding procedures). Implementation notes, technical context, and design rationale belong in
 the dedicated notes file (`notes-{name}.md`), not in the task list. Finalize verifies the file against the
@@ -627,6 +654,8 @@ Activation can be deferred if planning ahead. Activate when implementation is ab
 [activate-work-unit]: work-unit-lifecycle/activate-work-unit.md
 [source-grounding]: ../../methods/source-grounding.md
 [verification-review]: ../../methods/verification-review.md#author-criteria-walk
+[route-discovered-work]: ../../methods/route-discovered-work.md
+[create-spec-inbound]: create-spec.md#inbound-entry-check
 
 [planning-author-checks]: ../../methods/planning-review.md#author-checks
 [planning-offer]: ../../methods/planning-review.md#independent-offer

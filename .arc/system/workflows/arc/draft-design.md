@@ -162,8 +162,9 @@ formalization-ready gate:
 
 At loop-exit, assess the draft's formalization-readiness with the [assess-draft-readiness][assess-draft-readiness]
 method. On **ready**, the draft crosses into create-spec; on **not-ready**, re-synthesize against the returned gaps and
-keep iterating. For a gap of entries in the work unit's inbound list (a nonzero pending count from `arc inbox <slug>`),
-run [route-discovered-work][route-discovered-work] at this owner's-pass fire-point:
+keep iterating. For a gap of entries in the work unit's inbound list (a nonzero pending count from `arc inbox <slug>`,
+with the work unit's UID in place of the slug when it is `personal` or `project`), run
+[route-discovered-work][route-discovered-work] at this owner's-pass fire-point:
 
 ```yaml
 route-discovered-work:
