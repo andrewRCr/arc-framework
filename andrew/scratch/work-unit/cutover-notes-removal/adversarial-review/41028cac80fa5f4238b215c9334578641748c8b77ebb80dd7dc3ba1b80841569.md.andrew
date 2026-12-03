@@ -1,0 +1,72 @@
+```yaml
+findings:
+  - title: A layout migration can put store refs inside the expanded notes match
+    severity: major
+    locus: Spec § 5 lines 609–622 and Task 6.3.a lines 759–782
+    evidence: >-
+      `configRemotes` accepts slash-separated remote names (`packages/arc-framework/src/lib/store/ref/designation.ts:75–81`).
+      `fetchKeptRefPatterns` includes the remote name in state tracking refs (`packages/arc-framework/src/lib/store/ref/fetch.ts:75–79`).
+      `carriedByLayout` admits both `refs/arc-remotes/` and `refs/arc/tmp/seen/`, and `buildLayoutMove` writes their paths
+      intact beneath its gathering prefix (`packages/arc-framework/src/lib/store/ref/migrate-layout-build.ts:24–36,47–53,90`).
+      A read-only probe of those functions and `git check-ref-format` confirmed that a remote named `team/user/andrew/sync-state`
+      yields `refs/arc/tmp/migrate/layout/source/arc/tmp/seen/team/user/andrew/sync-state/project/registry`, which matches the new rule.
+      `buildAndSwitchLayout` writes the gathering before `layout.record`, a point where the existing interrupted-build fixture stops
+      (`packages/arc-framework/src/lib/store/ref/migrate-layout.ts:104–114` and
+      `packages/arc-framework/__tests__/integration/store-ref-layout-move.test.ts:389–405`).
+    rationale: >-
+      The matched ref holds store history. If its source keeper is still present, the overlap check halts before listing
+      because that keeper is protected. Without a protected ref sharing the history, the store ref becomes a deletion candidate.
+      The inventory needs to distinguish real sync-state copies from the remote-name portion of gathered store refs. That
+      distinction must preserve historical copies such as `layout/source/arc/user/<id>/sync-state`, which the layout walker
+      could write before `2b6645b2c7` restricted its inputs.
+    fails: Behavioral grounding and new failure in the M2 namespace expansion.
+
+  - title: The cleanup misses import-publication refs in a separate store Git directory
+    severity: major
+    locus: Spec § 5 lines 609–615 and 633–647, Tasks 6.3.a–6.4, and Success Criterion 10
+    evidence: >-
+      `unpublishedImportClaims` passes the repository selected by `readRefRepository` to `fetchMigrationRemote`
+      and can retain the resulting gathering (`packages/arc-framework/src/lib/store/ref/import/transient-publication.ts:39–58`).
+      `readRefRepository` selects `<common Git directory>/arc/store` when present, and `bindRefRepository` prepends
+      `--git-dir` to Git calls (`packages/arc-framework/src/lib/store/ref/repository.ts:13–19` and
+      `packages/arc-framework/src/lib/store/ref/repository-context.ts:4–19`). A read-only probe executing those functions
+      and the fetch refspec builder with stubbed I/O confirmed that the separate layout sends
+      `+refs/arc/user/*:refs/arc/tmp/migrate/import-published/user/*` to that Git directory.
+      The existing retention test explicitly scopes its listing to that directory for the separate layout
+      (`packages/arc-framework/__tests__/integration/store-ref-persistent-configuration.test.ts:53–58,64–86`).
+    rationale: >-
+      The specified `git rev-list` and `git rev-parse` calls from the clone use the code repository. A copy in the separate
+      store can survive both deletion and verification, and its lineage can be absent from the kept commit list. Task 6.1
+      removes the import caller in source, and the retained refs have their own lifetime. The seed walk, protection check,
+      deletion, and verification need the same explicit Git directory coverage.
+    fails: M2 closure, behavioral grounding, and propagation through the residue inventory and verification.
+
+  - title: The rejection record leaves same-name refs with different tips ambiguous
+    severity: major
+    locus: Spec § 5 lines 639–647 and Task 6.3.a lines 783–801
+    evidence: >-
+      `syncStateRef` generates the same name for an identity in every clone, and `writeEntry` updates it locally
+      (`packages/arc-framework/src/lib/user-sync/sync-state-ref.ts:22–28,88–100,114–130`). The layout test's `seedForeignRefs`
+      points `refs/arc/user/andrew/sync-state` at a code commit, while the sync-state transport test writes marker data under
+      that same name (`packages/arc-framework/__tests__/integration/store-ref-layout-move.test.ts:442–455` and
+      `packages/arc-framework/__tests__/integration/sync-state-ref.test.ts:78–80,187–205`). A read-only probe used the source's ref
+      name with two modeled tips. A name-only rejection suppressed both seeds. A rejection tied to the observed ref and tip
+      suppressed only the unrelated one.
+    rationale: >-
+      The task says the owner's rejection applies across clones and `origin`, but leaves the identity of the rejected ref
+      unspecified. An implementer who stores only full ref names can skip a genuine notes ref in a different repository,
+      even when its tip is reached by another seed. Define what one approved rejection identifies and apply that identity
+      consistently in seeding, deletion, and verification.
+    fails: M1 closure and completeness of the rejection rule across repositories.
+
+withstood:
+  - >-
+    For a rejected ref whose identity is settled, the new rule explicitly excludes it from both name and tip selection.
+    Task 6.3.b, Task 6.4, and Spec § 5's definition for Success Criterion 10 all carry the kept rejection record forward.
+  - >-
+    Both complete fetch prefixes acquire `user/*` before `readGatheringRefs` filters to state and forwarding refs.
+    `appendImportTransients` separately retains only source `errands` tips for retirement. The fold moves no code-removal
+    task or check boundary, and the notes companion is byte-identical to the prior round.
+
+verdict: "The task list is not ready for implementation at 172b5cb721 because the cleanup can select live store history, miss a separate-store copy, or suppress a distinct ref through the rejection record. Source-grounding scope fold, runner independent, no author-side session files loaded."
+```
