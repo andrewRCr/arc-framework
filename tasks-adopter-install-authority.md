@@ -109,7 +109,7 @@ shipped text that matches them.
   `lint:sh` and the check's `inputs` name `scripts/*.sh`, so the runner stays among the files it lints, and the
   package's `npm pack` lists nothing under `scripts/`.
 
-### `[ ]` **2.4 Author the claims table and resolve every install consumer from it — D2, D7**
+### `[x]` **2.4 Author the claims table and resolve every install consumer from it — D2, D7**
 
 - _Goal:_ `init-recipe.json` is the only statement of what installs and as what: `arc init`, `arc update`,
   `arc init --reconfigure`, manifest building, change planning, and the Markdown authority all resolve through it, and
@@ -117,7 +117,7 @@ shipped text that matches them.
 
 - **Additional Context:** `notes-adopter-install-authority.md` § Implementation reminders
 
-    - `[ ]` **2.4.a Author the claims**
+    - `[x]` **2.4.a Author the claims**
         - `init-recipe.json` holds the prompts and 41 claims: one glob per directory, literal claims for each
           directory's other-class files, literals for the three top-level `reference/` templates, the skill-source glob,
           and `03_configure-external-integration.md` under `pm.mode == external`. A scratch comparison against the old
@@ -125,7 +125,7 @@ shipped text that matches them.
           eleven additions with theirs, and both strategies in every configuration; it is kept re-runnable over a
           changed recipe.
 
-    - `[ ]` **2.4.b Install and update from resolution**
+    - `[x]` **2.4.b Install and update from resolution**
         - `runInit`, `runUpdate`, and `runReconfigure` walk the package once before any project I/O, resolve it,
           refuse an ambiguous file as a package defect (`install.claim-ambiguous`), and hand the resolved entries to
           `buildChangePlan`, `applyChangePlan`, and `buildManifestFiles`; `loadRecipeFile` parses the table with the
@@ -133,16 +133,16 @@ shipped text that matches them.
           entries (`installPermissionPaths`). The walk's listing seam is injectable, so a refused walk is tested
           without changing file modes.
 
-    - `[ ]` **2.4.c Markdown authority from resolution**
+    - `[x]` **2.4.c Markdown authority from resolution**
         - `createMarkdownAuthority` selects sources from resolution over a walk of the package's `arc/` tree, routes a
           package source outside the install set by its deciding claim, and routes an unclaimed source as Framework.
 
-    - `[ ]` **2.4.d Retire the hand lists and their readers**
+    - `[x]` **2.4.d Retire the hand lists and their readers**
         - The hand lists, `validateRecipe`, `evaluateCondition`, and the old recipe types are gone; tests build tables
           through `__tests__/helpers/claims-table.ts`. The mode-dependent tests switch to the external-integration
           workflow, and the tests and assertions that only pinned the old lists retire.
 
-    - `[ ]` **2.4.e Self-hosting manifest entries**
+    - `[x]` **2.4.e Self-hosting manifest entries**
         - The tracked manifest gains the eleven newly claimed files and `strategy-team-coordination.md`, hashed from
           their `.arc/` copies, in the writer's sorted order.
 
