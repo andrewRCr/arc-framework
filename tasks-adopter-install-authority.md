@@ -98,7 +98,7 @@ shipped text that matches them.
   `applyExecutableInstallPermissions` over the new manifest's entries, as `runUpdate` does, so a hook a newer package
   adds installs executable. The pass's exclusion of carried-forward Scaffolded entries and its two cases moved to Task
   2.4.b: no Scaffolded executable path exists until classes come from the claims table, so neither command could show
-  them failing first.
+  them failing first. The new hook's mode test skips on Windows, which keeps no execute bit.
 
 ### `[x]` **2.3 Move `run-shellcheck.sh` out of the package tree — D2**
 
@@ -107,7 +107,7 @@ shipped text that matches them.
 
 - _Outcome:_ The runner lives at `packages/arc-framework/scripts/run-shellcheck.sh` and its `.arc/` copy is gone.
   `lint:sh` and the check's `inputs` name `scripts/*.sh`, so the runner stays among the files it lints, and the
-  package's `npm pack` lists nothing under `scripts/`.
+  package's `npm pack` lists nothing under `scripts/`. The coupling audit classifies the package's `scripts/` as code.
 
 ### `[x]` **2.4 Author the claims table and resolve every install consumer from it — D2, D7**
 
