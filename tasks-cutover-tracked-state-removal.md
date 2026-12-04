@@ -397,7 +397,7 @@ where § 1 exempts it; and § 2.10's leftovers are gone from each of the owner's
           `review-gate-workflows.test.ts` now requires every pattern to name an owner, replacing its transition-history
           case. Commit `231bf59d5c`.
 
-### `[ ]` **5.4 The changelog notice — D7**
+### `[x]` **5.4 The changelog notice — D7**
 
 - _Goal:_ A project updating past this change learns from `arc update` every removal that asks something of it: the
   retired merge-gate recipe and the CI job to drop, the removed commands and options, the retired configuration keys,
