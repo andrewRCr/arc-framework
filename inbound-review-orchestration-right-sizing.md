@@ -1604,3 +1604,26 @@
 
 - _Captured during:_ `candidate-advance-review` (rank 2), fix check round 2, 2026-12-03.
 
+### `[ ]` **Two more interruptions of a published applicability selection's two-record write**
+- _Created:_ `2026-12-04`
+- _Id:_ `44d27cc6`
+- _Routed from:_ personal (andrew) § Work Unit
+
+- _Observation:_ read with `3f6e71a0` (the same two-record write). (1) After the Candidate write succeeds and the
+  boundary write fails, a later review-applicability entry makes every retry of the recorded selection return
+  `version-conflict / rerun`: exact replay compares only the literal last transition, while the rebind skips
+  review-applicability entries, and a current Candidate offers no fresh selection. (2) A boundary that names the
+  selection's current subject is staged whole on every successful resolution, so replaying a committed selection stages
+  any later same-subject edit to the boundary file and reports `commit-selection`; staging only what the call wrote
+  would strand a boundary written before an interruption.
+
+- _Approach:_ complete the recorded selection's retry when only review-applicability entries follow it, reaching
+  `commit-selection` with both records staged; stage only the boundary change the selection or its repair made,
+  verified by replaying a committed selection beside an independent same-subject edit.
+
+- _Files:_ `packages/arc-framework/src/scripts/review-gate/runtime/singleton-publication-applicability.ts`,
+  `packages/arc-framework/src/lib/work-unit/candidate-applicability-resolution.ts`,
+  `packages/arc-framework/src/handlers/candidate.ts`.
+
+- _Captured during:_ `candidate-advance-review` (rank 2), complete pass 3, deferred by the Owner (2026-12-04).
+
