@@ -321,12 +321,9 @@ and costs about one configuration's audit as a cold process.
 - _Goal:_ `arc check` selects the check at the commit gate by its declared inputs — the package tree, the claims table,
   and CLI source — and the gate's default widening.
 
-    - Run the command over the head first and fix any remaining diagnostic at its source by its remedy.
-    - Declare it in `.arc/system/arc-checks.yml` at `gate: commit` with `reads_index: true` and `inputs` of
-      `packages/arc-framework/arc/**`, `packages/arc-framework/init-recipe.json`, and `packages/arc-framework/src/**`,
-      keeping the default `widen`, so `arc check` selects it as it does every widening check (`resolveCheckSelection`
-      and `selectCheckInputs`, `lib/checks/selection.ts`), a global input such as the lockfile, which can change the
-      parser the check runs, included.
+- _Outcome:_ The head had no diagnostic to fix (162 files, 0 diagnostics). `lint:arc:install` is declared in
+  `.arc/system/arc-checks.yml` at `gate: commit` with `reads_index: true`, the three inputs, and the default `widen`;
+  `arc check run lint:arc:install` passes, and the increment selects it.
 
 ### `[ ]` **4.8 Gate the commit on a closed install** — validate exit criterion at segment scope
 
