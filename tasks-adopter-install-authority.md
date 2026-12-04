@@ -331,6 +331,15 @@ and costs about one configuration's audit as a cold process.
   its inputs and on a global-input change and none on a change another check's inputs cover with no widening trigger,
   and the measured cold cost.
 
+- _Outcome:_ At `490451866c`, `arc check run lint:arc:install` passes with 0 diagnostics over 162 files and the three
+  derived configurations (`pm.mode` none, arc-in-git, external). Over temporary indexes built from that head, the
+  command refused each of 26 defects covering every install-check class in spec § 9, both skills README sides and both
+  unsupported-key forms included, printing that class's remedy, and passed with 0 diagnostics once each remedy was
+  applied. Changed-scope forecasts (`arc check increment --dry-run --force`) select it on a change to the package tree,
+  `init-recipe.json`, CLI source, and the lockfile, a global input; a change to `.arc/` Markdown that `lint:arc:links`
+  covers leaves it unselected. Cold medians on the Linux host: one configuration 1.05 s, all three 1.23 s, the whole
+  command 1.32 s.
+
 ## **Phase 5:** Reclassification guard
 
 _Purpose:_ Keep a claim that raises ARC's ownership of a file from taking over a copy the project had edited when the
