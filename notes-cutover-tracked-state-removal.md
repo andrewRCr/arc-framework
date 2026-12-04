@@ -536,3 +536,15 @@ to the archive and this step goes.
       (Success Criterion 8).
 - Retire `planning-lane-relief`: `cohort-state-storage.md`'s register holds its retirement with the classifier for
   this change.
+
+## At landing and release
+
+- Set the changelog entry's `date` to the landing day; it carries the day it was written. If another change has keyed an
+  entry at the same version first, merge this entry's lines into it rather than keying a second.
+- The first release that ships this change re-keys the entry when it publishes a version other than the one the entry is
+  keyed by, a prerelease among them: `arc update` shows only entries keyed after a project's installed version, up to
+  the version it moves to (`filterChangelogRange`, `lib/changelog.ts`, D7).
+- Working-memory entry `27687548` composes an Errand's method activity with `composePlanningGroomingMethodActivity`,
+  which this change deletes. Once it lands, propose to the Owner replacing it with
+  `resolveReviewMethodActivity(bindReviewMethodActivity(createLocalReviewMethodFilePort({ cwd })).activityPort)`
+  (`policy/activity.ts`), which composes the same activity.
