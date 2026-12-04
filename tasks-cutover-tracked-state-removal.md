@@ -377,7 +377,7 @@ where § 1 exempts it; and § 2.10's leftovers are gone from each of the owner's
 - _Outcome:_ Tasks 5.2.a and 5.2.b landed together in `dee5c51035`, so no commit installs a recipe whose CI calls a
   command that is gone.
 
-### `[ ]` **5.3 The CI lane, the planning classifier, and the CODEOWNERS block — § 2.3**
+### `[x]` **5.3 The CI lane, the planning classifier, and the CODEOWNERS block — § 2.3**
 
 - _Goal:_ CI classifies no lane and still runs every job a pull request needs, `lib/change-facts.ts` exports no planning
   classifier, and this repository's CODEOWNERS carries no auto-merge block or description of one.
@@ -391,7 +391,7 @@ where § 1 exempts it; and § 2.10's leftovers are gone from each of the owner's
           lane; the auto-merge mentions in `integrate-work-unit.md` and `session-handoff.template.md` had already gone.
           Commit `78a0d4141e`.
 
-    - `[ ]` **5.3.b The CODEOWNERS block**
+    - `[x]` **5.3.b The CODEOWNERS block**
         - The auto-merge block is gone, the header and section heading describe the catch-all owner and the
           constitutional surfaces, and `TECHNICAL-OVERVIEW.md` says what CODEOWNERS assigns.
           `review-gate-workflows.test.ts` now requires every pattern to name an owner, replacing its transition-history
