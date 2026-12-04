@@ -360,60 +360,22 @@ where § 1 exempts it; and § 2.10's leftovers are gone from each of the owner's
 - _Goal:_ Nothing in the CLI or CI attests a planning lane, no project installs the merge-gate recipe, and nothing
   installed names it.
 
-- _Note:_ Tasks 5.2.a and 5.2.b land in one commit, since the installed recipe calls `arc review planning-lane`, so the
-  command and the recipe leave together (§ 3).
-
     - `[ ]` **5.2.a `arc review planning-lane` and the lane attestation**
-        - The registration (`cli.ts`), its schema, registration, and handler (`handlers/review.ts`), its help and policy
-          entries (`lib/cli-help-content.ts`, `lib/cli-help-summaries.ts`, `command-input-infrastructure-policies.ts`),
-          and `scripts/classify-change.sh`'s `planning-lane` command, which calls it, with its usage text, header lines,
-          and the variables only it uses (`ARC_PLANNING_CLI` and `CLASSIFY_REPOSITORY_DIR`).
-        - `.github/workflows/arc-lane-attestation.yml`, with its entry in the coupling audit's corpus
-          (`corpus.repoRootDelta`, `audits/coupling-blast-radius/manifest.json`), and what only it runs:
-          `confirm-live-change-pair.sh` (`system/.internal/scripts/`, both copies) with its `init-recipe.json` entry,
-          manifest entry, scripts `README.md` entry in both copies, `integration/confirm-live-change-pair.test.ts`, and
-          `LIVE_PAIR_SCRIPT` (`helpers/run-script.ts`).
-        - Tests: in `review-gate-workflows.test.ts`, "retains only the lane attestation from the retired review-gate
-          family", the hosted `runs-on` loop's read of `arc-lane-attestation.yml`, "records a terminal verdict on both
-          classifier arms without vetoing either", and the other assertions on the attestation workflow; the
-          `classify-change.sh planning-lane` block in `integration/classify-change.test.ts`, and "keeps local and hosted
-          exact-ref verdicts aligned for generic transition records" in
-          `integration/decompose-v3-repository-plan.test.ts`, which runs both commands, with its
-          `genericPlanningLaneRepository` fixture and the helper import only it used, while that file's raw-Git test
-          takes a neutral sentinel for its `planning-lane raw input`; `unit/build-inventory.test.ts`, which keeps its
-          case with a generic `.cache/` checkout path for the attestation's `.cache/arc-lane-change-data`; the command's
-          cases in `unit/handlers/review.test.ts` and `e2e/review-cli-surfaces.e2e.test.ts`, whose positive classifier
-          case runs a tracked fixture under the in-repo override; its row in
-          `no-input-matrix.ts` and command path in `repository-inventory.test.ts`; and the "Clear planning changes:"
-          group in `unit/lib/cli-help-coverage.test.ts`, whose heading goes with its last command; and
-          `unit/lib/cli-help.test.ts`'s "wraps qualifiers beside long registered command terms at 80 columns", which
-          builds `planning-lane <base> <head>` with its real summary and takes a surviving registered command with
-          operands as its stand-in.
-        - The live-pair script's paths leave the two recipe cases in `review-gate-workflows.test.ts` that read it,
-          "ships the merge-gate host-policy inventory with live-pair support" and "keeps every shipped host-policy asset
-          byte-identical to its project mirror", which task 5.2.b trims to the files that survive.
-        - References: `strategy-review-projection.md`'s account of the attestation workflow's skip and guard, and
-          `TECHNICAL-OVERVIEW.md` § 3 Infrastructure's merge-gating entry.
+        - The command, its handler, help, and policy entries, `classify-change.sh`'s `planning-lane` command with its
+          variables, `arc-lane-attestation.yml` with its corpus entry, and `confirm-live-change-pair.sh` (both copies)
+          with its recipe, manifest, and README entries, `LIVE_PAIR_SCRIPT`, and its test are gone, with the named test
+          cases; `strategy-review-projection.md` drops the attestation guard. `TECHNICAL-OVERVIEW.md`'s merge-gating
+          entry named neither the attestation nor the recipe. Commit `dee5c51035`.
 
     - `[ ]` **5.2.b The merge-gate recipe, whole**
-        - Both copies of `reference/templates/arc/merge-gate/` and
-          `system/workflows/arc/supplemental/setup-merge-gate.md`, with their `init-recipe.json` entries and their
-          entries in `.arc/system/.internal/manifest.json`.
-        - The cases in `review-gate-workflows.test.ts` that read recipe files: "ships the merge-gate host-policy
-          inventory with live-pair support", "arms no auto-merge from the planning classifier", "keeps every shipped
-          host-policy asset byte-identical to its project mirror", and "keeps authoritative transition history
-          review-owned across merge-gate surfaces"; each keeps its guards on files that survive, such as
-          `.github/CODEOWNERS` and `run-errand.md`.
-        - The references, both copies: `initial-setup/01_verify-and-configure.md`'s two onboarding offers and their link
-          definitions, § Auto-Merge Lane's mentions of the recipe and its link definition in
-          `strategy-work-organization.md`, and the recipe's entry in `reference/templates/arc/README.md`; and the
-          coupling audit's path entry (`lib/coupling-audit/surface-classifier.ts`). Links to § Auto-Merge Lane itself
-          stay; `draft-design.md` carries no link to the recipe.
-        - ADR-021 (`.arc/reference/adr/adr-021-introduce-errand-work-class.md`) takes a dated amendment, appended under
-          its § Amending This Document, recording that its Consequences' "recommended recipe" is retired: under
-          ADR-035 planning state is untracked, so the planning auto-merge lane has nothing to classify and ARC no longer
-          ships the merge-gate recipe. Its passages on the lighter merge gate and its earlier amendments stay for the
-          strategy and ADR rewrite.
+        - Both copies of `merge-gate/` and `setup-merge-gate.md` are gone with their recipe and manifest entries, the
+          onboarding offers and link definitions, the template index entry, and the coupling audit's path; the four
+          `review-gate-workflows.test.ts` recipe cases keep their guards on surviving files. § Auto-Merge Lane had
+          already left `strategy-work-organization.md` with `cutover-documentation`'s merge, and nothing links to it.
+          ADR-021 takes its dated amendment citing ADR-035. Commit `dee5c51035`.
+
+- _Outcome:_ Tasks 5.2.a and 5.2.b landed together in `dee5c51035`, so no commit installs a recipe whose CI calls a
+  command that is gone.
 
 ### `[ ]` **5.3 The CI lane, the planning classifier, and the CODEOWNERS block — § 2.3**
 
