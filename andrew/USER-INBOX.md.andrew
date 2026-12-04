@@ -1110,6 +1110,24 @@
     - On `main` only: one `store-in-repo-conformance` item 2 case and one `session-envelope-compat` timeout.
     - macOS: one 30.2 s timeout in `session-init.e2e:575` on the branch, passing on the job's rerun.
 
+- _Also (2026-12-03, `adopter-install-authority` phases 2 and 3):_ the branch's runs `47239291548` (at `747d7cce35`)
+  and `47245147482` (at `a66b5f8498`, Windows rerun once) against `main`'s `47245245963` and `47252549371` (at
+  `2586256be3` and `0d8d09d32d`):
+    - Pre-existing on Windows, failing the same way on both: 206 cases across 32 files, led by
+      `unit/reconfigure` (22, `Invalid materialization root` from its POSIX fake root), `review-status-base-movement`
+      (21), `check-pre-commit-hook` E2E (16), `manifest/apply` (14), `unit/init` (14), `health` (13),
+      `package-sync-check` (13), `local-vitest-related` (13) and `verify-integrity` (10, `runScript` timeouts); plus
+      `constitution.test.ts`'s domain-rules path printed as `.arc\system\rules\…`. Two of the cases carry new names on
+      the branch (`unit/init`'s claimed-skill case, `verify-integrity`'s mode-change case), and the branch's new
+      `unit/reconfigure` case "reports only declared fields for a skipped legacy Scaffolded entry" fails with its file's
+      `Invalid materialization root`.
+    - Pre-existing on macOS: 15 cases in the `check-merge`, `check-pre-commit-hook`, `init` and
+      `markdown-commit-index` E2E files, on both. `validate-links.sh`'s `normalize_path` awk
+      (`print result == "" ? "/" : result`) is a syntax error on the `macos-26-arm64` image `20261130.0538.1`; the
+      2026-11-30 schedule passed on `20261111.635`. A product defect on any Mac with that awk, not only a test fault.
+    - On `main` only: seven `update.test.ts` cases, and `user.test.ts`' `beforeAll` timeout.
+    - Unattributed again: `user.test.ts:330`, the torn identity-global load case (no `main` verdict).
+
 - _Captured during:_ the Errand `windows-removal-suite-selection` (Owner-approved capture, 2026-11-16).
 
 ### `[ ]` **Run the whole suite on the Windows/macOS pair on `main` after each merge, and record which commits pass**
