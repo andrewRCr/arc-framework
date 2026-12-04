@@ -498,6 +498,21 @@ Calls the task list's grounding audit settled, each the one the spec allows:
   identically, so they predate this change (personal-inbox capture `ffd94f46`). The #932 operation record parses under
   `ReviewOperationStoreRecordSchema` with its `auto-eligible-planning` reasons.
 
+## The window's leftovers
+
+The owner's only clone in scope is this machine's (`arc-framework/.git`, 15 checkouts). Task 5.5's listing, at 8:00 pm
+CT on 2026-12-03, before anything is deleted:
+
+- All six residue refs are present: `refs/arc/recovery/delivery-state/ea-terminal-841ddb632-rev54`,
+  `refs/arc/bootstrap/delivery-native-stack-composition/pre-member7-adoption`, the three under
+  `refs/arc/delivery-candidates/d2f24ab2-f5b2-4702-a545-3356082fa379/`, and `refs/arc/user/andrew/errands-remote`. They
+  are the only refs in the `delivery-candidates` namespace.
+- `refs/arc-window/` holds nothing.
+- `merge.arc-roadmap.name` and `merge.arc-roadmap.driver` are set in the clone's local configuration.
+- One identity-root `STATUS.USER.md`, in the primary checkout (`.arc/user/andrew/STATUS.USER.md`); no other checkout has
+  one.
+- `spike/delivery-rebuild-continuity-model` is present and stays (D5).
+
 ## After the merge
 
 Save these in `cohort-state-storage.md` at `integrate-work-unit.md` Step 11, after the merge and before `arc teardown`,
