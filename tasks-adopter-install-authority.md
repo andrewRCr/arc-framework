@@ -272,12 +272,12 @@ and costs about one configuration's audit as a cold process.
 - _Goal:_ For each configuration, the check sees exactly the Markdown `arc init` would write, rendered by the
   installer's own functions, and audits its links without touching disk.
 
-- _Outcome:_ `lib/install-check/closure.ts`: `renderInstallConfiguration` resolves one configuration's install and renders
-  each Markdown output through `renderTemplate` with in-memory reads and the maps `arc init` builds, keyed by manifest
-  output path (the function Task 6.1 compares against); `auditInstallConfiguration` runs `auditLinks` over an in-memory
-  I/O that knows every installed file and its directories, skipping `template-*` outputs, and names the configuration
-  and package source in each diagnostic; `checkInstallClosure` runs both over every derived configuration. The current
-  package audits clean in about 2.3 s.
+- _Outcome:_ `lib/install-check/closure.ts`: `renderInstallConfiguration` resolves one configuration's install and
+  renders each Markdown output through `renderTemplate` with in-memory reads and the maps `arc init` builds, keyed by
+  manifest output path (the function Task 6.1 compares against); `auditInstallConfiguration` runs `auditLinks` over an
+  in-memory I/O that knows every installed file and its directories, skipping `template-*` outputs, and names the
+  configuration and package source in each diagnostic; `checkInstallClosure` runs both over every derived configuration.
+  The current package audits clean in about 2.3 s.
 
 ### `[x]` **4.4 Hook-pattern pass and the skill relative-target rule — D5, D9**
 
@@ -299,11 +299,11 @@ and costs about one configuration's audit as a cold process.
 - _Goal:_ Auditing every derived configuration costs about one configuration, and `lint:arc:links` gets faster, without
   changing what either audit reports.
 
-- _Outcome:_ `auditLinks` and `headingAnchors` take a `MarkdownParseCache` keyed by content, so one parse serves a file's
-  links and anchors, and a file with none of `](`, `]:`, or `][` skips the link parse; `checkInstallClosure` shares
-  one cache across configurations and its own parses of the same content. Cold medians on the m4 mini: one
-  configuration 1.92 s before, 0.86 s after; all three 5.25 s before, 0.99 s after; `lint:arc:links` 2.00 s before,
-  1.48 s after, with the same 226 files validated. The two parse-counting test files run in the isolated mock tier.
+- _Outcome:_ `auditLinks` and `headingAnchors` take a `MarkdownParseCache` keyed by content, so one parse serves a
+  file's links and anchors, and a file with none of `](`, `]:`, or `][` skips the link parse; `checkInstallClosure`
+  shares one cache across configurations and its own parses of the same content. Cold medians on the m4 mini: one
+  configuration 1.92 s before, 0.86 s after; all three 5.25 s before, 0.99 s after; `lint:arc:links` 2.00 s before, 1.48
+  s after, with the same 226 files validated. The two parse-counting test files run in the isolated mock tier.
 
 ### `[x]` **4.6 Run the combined check against the index — D6, D9**
 
