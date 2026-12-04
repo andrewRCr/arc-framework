@@ -25,7 +25,7 @@ import { resolveReduceInvocation } from "../scripts/review-gate/runtime/reduce-i
 import { resolveFrontlineRunInvocation } from "../scripts/review-gate/runtime/frontline-invocation.js";
 import { createReviewCompositionContext } from "../scripts/review-gate/runtime/composition-context.js";
 import { readReviewLane } from "../scripts/review-gate/runtime/lane-read-composition.js";
-import { buildPrePublicationResumeCommand, readPrePublicationCall, scopeJudgmentTargetExamined, prepareSavedPrePublicationJudgment, prePublicationCompositionInput, postAttestJudgmentMismatch,
+import { advancedPrePublicationReplayRefusal, missingAdvancedPrePublicationJudgment, rebindAdvancedPrePublicationReplay, buildPrePublicationResumeCommand, readPrePublicationCall, scopeJudgmentTargetExamined, prepareSavedPrePublicationJudgment, prePublicationCompositionInput, postAttestJudgmentMismatch,
   type ReviewPrePublicationJudgment } from "./review-pre-publication-replay.js";
 import { reviewDiscoverableCommandInputSchema } from "./review-request-schema.js";
 import { confirmReviewCorrectionLeg } from "../scripts/review-gate/policy/review-next-pass.js";
@@ -4562,7 +4562,7 @@ export async function handleReviewPrePublication(
   const call = await readPrePublicationCall(input.data, dependencies);
   if (call.status === "failed") { emitFailure(call.error, call.stage); return; }
   const { root, schemaVersion: replaySchemaVersion } = call;
-  const replayInput = call.replay;
+  let replayInput = call.replay;
   let judgment = call.judgment;
 
   const emitOrderingConflict = (
@@ -4609,17 +4609,7 @@ export async function handleReviewPrePublication(
   };
 
   const emitAdvancedReplayRefusal = (reason: string): void => {
-    const refusal = ReviewCommandErrorEnvelopeSchema.parse({
-      schemaVersion: 1,
-      mode: "review-pre-publication",
-      diagnostics: [{ code: "invalid-input", message: reason }],
-      error: { code: "invalid-input", message: reason },
-      remedy: spineRemedy(
-        "The saved pre-publication command does not match the current Candidate boundary.",
-        "Re-enter the current Candidate's pre-publication procedure",
-        ["arc", "review", "pre-publication", input.data.name],
-      ),
-    });
+    const refusal = advancedPrePublicationReplayRefusal(input.data.name, reason);
     dependencies.write(`${JSON.stringify(refusal)}\n`);
     dependencies.setExitCode(1);
   };
@@ -4656,6 +4646,9 @@ export async function handleReviewPrePublication(
       ? parsedPendingBoundary.data
       : null;
     const pending = pendingBoundary?.postAttestContinuation;
+    const beforeCompose = await dependencies.readCandidate(root, input.data.name);
+    const advance = replaySchemaVersion === 2 ? rebindAdvancedPrePublicationReplay(replayInput, beforeCompose) : null;
+    if (advance !== null) ({ replay: replayInput, judgment } = advance);
     const callerJudgment = judgment;
     const plainReentry = input.data.resume === undefined
       && input.data.selfReview === undefined
@@ -4668,7 +4661,8 @@ export async function handleReviewPrePublication(
     if (advancedBoundary !== null) {
       const reentry = await readAdvancedPrePublicationReentry({ root, workUnit: input.data.name,
         currentHead: currentRootHead, boundary: advancedBoundary, replay: replayInput,
-        orderingRecoveryPresent: orderingRecovery !== undefined, plainReentry }, dependencies);
+        orderingRecoveryPresent: orderingRecovery !== undefined, plainReentry, reboundFrom: advance?.priorSubject },
+      { ...dependencies, readCandidate: () => Promise.resolve(beforeCompose) });
       if (reentry.status === "ordering-conflict") {
         emitFailure(new Error(reentry.message), "execution", "attestation-ordering-conflict");
         return;
@@ -4689,7 +4683,10 @@ export async function handleReviewPrePublication(
         scopeJudgmentTarget: savedReplay.scopeJudgmentTarget,
       };
     }
-    const beforeCompose = await dependencies.readCandidate(root, input.data.name);
+    if (replaySchemaVersion === 2 && missingAdvancedPrePublicationJudgment(beforeCompose, replayInput, savedReplay, input.data)) {
+      emitAdvancedReplayRefusal("The Candidate advanced through a verified response without a retained author judgment.");
+      return;
+    }
     if (replaySchemaVersion === 2 && beforeCompose.status === "current"
       && [replayInput, savedReplay, savedReplay === null ? null : pendingBoundary].some(retained =>
         retained?.candidateId !== undefined && (retained.candidateId !== beforeCompose.candidateId
@@ -4809,6 +4806,11 @@ export async function handleReviewPrePublication(
         : composition.code === "candidate-unexplained-delta" ? composition.code : undefined,
       orderingRecovery === undefined && composition.code === "candidate-unexplained-delta"
         ? composition.candidateContinuation : undefined);
+      return;
+    }
+    if (advance !== null && (composition.request.candidateId !== advance.replay.candidateId
+      || composition.request.candidate.subjectDigest !== advance.replay.candidateSubjectDigest)) {
+      emitAdvancedReplayRefusal("The Candidate changed while the retained author judgment was being composed.");
       return;
     }
     if (judgment.scopeJudgmentTarget !== undefined && !scopeJudgmentTargetExamined(

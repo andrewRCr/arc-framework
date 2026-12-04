@@ -25,6 +25,7 @@ import { readCandidateRecord, readCandidateRecordVersioned, writeCandidateRecord
 import { recordNativeFrontlineSkip } from "../../../src/scripts/review-gate/runtime/native-frontline-window.js";
 import { composePrePublicationReviewRequest } from "../../../src/scripts/review-gate/policy/pre-publication-request.js";
 import { createPrePublicationCompositionDependencies } from "../../../src/scripts/review-gate/policy/pre-publication-composition.js";
+import { PrePublicationReviewEnvelopeSchema } from "../../../src/scripts/review-gate/policy/pre-publication-procedure.js";
 import { resolveReviewPolicy } from "../../../src/scripts/review-gate/policy/review-policy-driver.js";
 import { readAdvancedPrePublicationReentry, readPrePublicationProgress } from "../../../src/handlers/review-pre-publication-progress.js";
 
@@ -136,7 +137,7 @@ async function fixture(project = true, head = "a".repeat(40)) {
     { ...checkout, projectId: createProjectIdentityReader(checkout.store) });
     return JSON.parse(output) as unknown;
   };
-  return { ...checkout, head, seedCandidate, seedMeta: h.seedMeta,
+  return { ...checkout, head, seedCandidate, seedMeta: h.seedMeta, invoke,
     run: (settled = false, lanes: unknown = { frontline: { invocation: { mode: "skip" } } }, resume?: string,
       overrides?: Parameters<typeof handleReviewPrePublication>[2]) => invoke(
       resume === undefined ? settled ? { selfReview: "settled", lanes: "lanes.json" } : {} : { resume }, lanes, overrides),
@@ -158,12 +159,61 @@ it("persists native full convergence and emits merge verification through the de
   const h = await fixture();
   const owner = await h.seedCandidate(true);
   await writeFile(join(h.cwd, ".arc/system/arc-config.yml"), "branch.base: main\nreview.standard_sources: [codex-pr]\n");
-  const result = await h.run(true);
+  const result = await runWithFreshJudgment(h);
   expect(result, JSON.stringify(result)).toMatchObject({ schemaVersion: 2, locus: "candidate-convergence-verification-pending",
     nextAction: { kind: "run-convergence-verification", verificationKind: "merge" } });
   expect((await readSubmissionBoundaryVersioned(h.cwd, "example", { store: h.store, owner })).boundary)
     .toMatchObject({ schemaVersion: 2, locus: "candidate-convergence-verification-pending",
       nextAction: { verificationKind: "merge" } });
+});
+
+const sensitiveChangeSet = { changeSetState: "known", contentKind: "code-bearing", reviewRisk: "sensitive",
+  changeDeterminacy: "ordinary", ownership: "self", surfaceAuthority: "ordinary" };
+
+function runWithFreshJudgment(h: Awaited<ReturnType<typeof fixture>>) {
+  return h.invoke({ changeSet: "change-set.json", lanes: "lanes.json", selfReview: "settled" }, {},
+    { readText: async source => JSON.stringify(source === "change-set.json" ? sensitiveChangeSet : {}) });
+}
+
+async function advancedReplayFixture() {
+  const h = await fixture();
+  const owner = await h.seedCandidate(true);
+  await writeFile(join(h.cwd, ".arc/system/arc-config.yml"), "branch.base: main\nreview.standard_sources: [codex-pr]\n");
+  const candidate = await readCandidateRecord(h.cwd, "example", { store: h.store, owner });
+  const response = candidate?.transitions.at(-1);
+  if (response?.transitionKind !== "review-response") throw new Error("expected a verified response");
+  return { h, response };
+}
+
+it("retains author judgment after a verified response advances the Candidate", async () => {
+  const { h, response } = await advancedReplayFixture();
+  const lanes = { frontline: { scopeMode: "whole-target", invocation: { mode: "skip" } },
+    standard: { scopeMode: "whole-target", ceilingOverride: { exhaustedPassCount: 2, nextPass: 3 } } };
+  const resume = encodePrePublicationReplayV2({ candidateId: response.candidateId,
+    candidateSubjectDigest: response.oldTarget.subject.subjectDigest, changeSet: sensitiveChangeSet,
+    selfReview: "settled", lanes, frontlineCeilingHeadSha: response.oldTarget.revision });
+  const result = await h.run(false, {}, resume);
+  expect(result, JSON.stringify(result)).toMatchObject({ locus: "candidate-convergence-verification-pending",
+    candidateSubjectDigest: response.newTarget.subject.subjectDigest,
+    reservation: { obligation: { reasons: ["sensitive-change-set", "frontline-inactive"] } } });
+  const envelope = PrePublicationReviewEnvelopeSchema.parse(result);
+  if (envelope.nextAction.kind !== "run-convergence-verification") throw new Error("expected convergence");
+  const next = decodePrePublicationReplayV2(replayTokenFromAction(envelope.nextAction.postAttestContinuation.nextAction.command, "example"));
+  expect(next).toEqual({ candidateId: response.candidateId, candidateSubjectDigest: response.newTarget.subject.subjectDigest,
+    changeSet: sensitiveChangeSet, selfReview: "settled",
+    lanes: { frontline: { scopeMode: "whole-target" }, standard: { scopeMode: "whole-target" } } });
+});
+
+it.each(["no token", "unproven token"])("names the judgment inputs for a verified advance with %s", async mode => {
+  const { h, response } = await advancedReplayFixture();
+  const resume = mode === "no token" ? undefined : encodePrePublicationReplayV2({ candidateId: response.candidateId,
+    candidateSubjectDigest: canonicalDigest("different subject"), selfReview: "settled", changeSet: sensitiveChangeSet });
+  const refused = await h.run(false, {}, resume);
+  expect(refused, JSON.stringify(refused)).toMatchObject({ error: { code: "invalid-input" },
+    remedy: { text: expect.stringMatching(/--change-set.*--lanes.*--self-review/u) } });
+  const recovered = await runWithFreshJudgment(h);
+  expect(recovered, JSON.stringify(recovered)).toMatchObject({ locus: "candidate-convergence-verification-pending",
+    reservation: { obligation: { reasons: ["sensitive-change-set", "frontline-inactive"] } } });
 });
 
 it("retains the project-identity remedy and reaches self-review after repair", async () => {
@@ -1030,7 +1080,7 @@ it("drops a native terminus when an approved fix advances the private Candidate 
         command: "arc review pre-publication example", interactionText: "Continue review after attestation." } } }, 2),
   old.version, { store: h.store, owner });
   const listing = await decisions.list();
-  const result = await h.run(true);
+  const result = await runWithFreshJudgment(h);
   expect(result, JSON.stringify(result)).toHaveProperty("terminus", null);
   const after = await decisions.list();
   if (listing.status !== "complete" || after.status !== "complete") throw new Error("Expected complete decisions");

@@ -26,13 +26,14 @@ import { createDefaultStorePorts } from "../lib/store/default-store-ports.js";
 import { retryEndedItemHistory } from "../lib/store/history-retry.js";
 import { nativeRefusalReport } from "../lib/store/native-refusal.js";
 import { reviewFailureSpineRemedy } from "../scripts/review-gate/runtime/project-identity-remedy.js";
+import { ApplicabilityPublicationConflict, resolvePublishedCandidateApplicability } from
+  "../scripts/review-gate/runtime/singleton-publication-applicability.js";
 import type { ReviewInvocationInput } from "../scripts/review-gate/runtime/invocation.js";
 import { resolveCandidateRecordRelativePath } from "../lib/store/kinds/review/paths.js";
 import { SlugSchema } from "../lib/kernel/schema/slug.js";
 import {
   CandidateApplicabilityResolutionInputSchema,
   CandidateApplicabilityResolutionResultSchema,
-  resolveCandidateApplicability,
 } from "../lib/work-unit/candidate-applicability-resolution.js";
 import {
   CandidateRecordVersionConflictError,
@@ -260,7 +261,7 @@ async function executeCandidateApplicabilityResolution(
       ? await resolveReviewApplicability(context, request)
       : await resolveReviewApplicabilityBatch(context, requests);
   } else {
-    resolution = await resolveCandidateApplicability({
+    resolution = await resolvePublishedCandidateApplicability({ cwd: root, workUnit: name, store, owner, exec: git, requireMutationOwner }, {
       readRecord: () => readCandidateRecordVersioned(root, name, { store, owner }),
       currentTarget,
       currentBase,
@@ -280,7 +281,7 @@ async function executeCandidateApplicabilityResolution(
   }
   if (resolution.state !== "resolved" && resolution.state !== "exact-replay") return resolution;
   const stagesSelection = resolution.mode === "candidate-applicability-resolve"
-    ? resolution.nextAction === "continue"
+    ? resolution.nextAction !== "establish-new-root"
     : resolution.nextAction === "continue" || resolution.nextAction === "request-review";
   if (!stagesSelection || store.capabilities.stateOffBranch) return resolution;
   const recordPath = resolveCandidateRecordRelativePath(name);
@@ -389,7 +390,11 @@ function executionFailedResult(error: unknown, workUnit: string, request: unknow
     reason: "execution-failed",
     ...(error instanceof CandidateSubjectUncollectableError
       ? { detail: error.message, remedy: uncollectableSubjectRemedy(workUnit) }
-      : nativeRefusalDetail(error, workUnit, request)),
+      : error instanceof ApplicabilityPublicationConflict
+        ? { detail: error.message, remedy: spineRemedy(error.message,
+          "Re-read the publication boundary and restore the exact matching record if needed, then retry the same selection",
+          ["arc", "candidate", "applicability", "resolve", workUnit, "-"], request) }
+        : nativeRefusalDetail(error, workUnit, request)),
   });
 }
 

@@ -3,6 +3,7 @@ import { assertEvidenceBoundCandidateHostedReservationPolicyAdmission } from "..
 import { readLaneProgressOwner, readLaneResponsePerformance } from "../../src/scripts/review-gate/lane-progress.js";
 import { LocalPrepareEnvelopeSchema } from "../../src/scripts/review-gate/core/review-command-envelope.js";
 import type { LocalReviewCoverageAdmission } from "../../src/scripts/review-gate/core/local-review-coverage.js";
+import { resolveCandidateRecordRelativePath } from "../../src/lib/store/kinds/review/paths.js";
 import { readConfigSettings } from "../../src/lib/config/status-reader.js";
 import type { ReviewStatusPolicyJudgment } from "../../src/scripts/review-gate/status-judgment.js";
 import { composePublishedSingletonReview } from "../../src/scripts/review-gate/status-singleton.js";
@@ -359,6 +360,49 @@ async function selectSingletonFreshReview(fixture: Awaited<ReturnType<typeof pub
 describe("pre-publication correction confirmation", () => {
   // Each Candidate rests on a committed meta, its reviews in the repository's own operation and disposition stores.
   useInRepoStoreForEach();
+
+  it.each(["covered", "targeted-check", null] as const)(
+    "admits the response's fix check after an author edit with selection %s", async choice => {
+      const fixture = await candidateFix(true, false, false, true, true);
+      const { cwd, git, base, predecessor } = fixture;
+      await writeFile(join(cwd, "source.ts"), "export const value = 3;\n");
+      await git("commit", "-am", "apply author check fix");
+      const headSha = await git("rev-parse", "HEAD");
+      if (choice !== null) {
+        const checkpoint = createIntegrationCheckpointDependencies(fixture);
+        const decision = await checkpoint.readCandidate("example", base);
+        if (decision === null || !("state" in decision) || decision.state !== "decision-required") {
+          throw new Error("expected an applicability decision");
+        }
+        const selector = await checkpoint.composeCandidateApplicabilityResolutionSelector("example", decision);
+        const resolution = await runHandlerAt(cwd, () => handleCandidateApplicabilityResolve("example", "-", undefined, {
+          readText: async () => JSON.stringify({ ...selector, choice, selectedBy: "andrew",
+            ...(choice === "targeted-check" ? { targetedEvidenceRef: "test://author-check" } : {}) }),
+        }));
+        expect(resolution.exitCode, resolution.stdout).toBe(0);
+        // Keep the test's Candidate record out of the reviewed head and cleanliness probe, as with off-branch state.
+        const path = resolveCandidateRecordRelativePath("example");
+        await git("reset", "HEAD", "--", path);
+        await git("update-index", "--assume-unchanged", "--", path);
+      }
+      if (predecessor.kind === "frontline") throw new Error("expected standard predecessor");
+      const { obligation, reasons, rubricVersion, rubricDigest, retrigger, count } = predecessor.requirement;
+      const target = await deriveLocalReviewTargetFromCoordinates({ cwd, exec: fixture.exec, repositoryId: predecessor.repositoryId,
+        coordinates: { kind: "change-set", baseRef: "main", diffBaseSha: base, headSha } });
+      const offered = await createLocalPrepareDependencies(fixture).validatePolicyAdmission({
+        repositoryId: predecessor.repositoryId, target, lineage: predecessor.admission.lineage,
+        workUnitId: "example", standardReview: { obligation, reasons, rubricVersion, rubricDigest, retrigger, count },
+        completePasses: 1, completedPasses: 1, attempts: [], terminalResponsePerformed: true,
+        predecessorOperationId: predecessor.producerId,
+      });
+      expect(offered).toMatchObject({ state: "coverage-required", action: {
+        choices: choice === null ? [{ requestedCoverage: "complete" }] : [{
+          requestedCoverage: "incremental", correctionScope: { predecessorProducerId: predecessor.producerId,
+            predecessorHeadSha: predecessor.target.headSha, headSha,
+            requiredFindings: [expect.objectContaining({ findingId: "finding-1" })] },
+        }, { requestedCoverage: "complete" }],
+      } });
+    });
 
   it("keeps a moved delivery member at its applicability stop without a delta check", async () => {
     const fixture = await candidateFix(false, true);

@@ -2,7 +2,7 @@
 import { spineRemedy } from "../scripts/integration/spine-refusal.js";
 import { ReviewCommandErrorEnvelopeSchema } from "../scripts/review-gate/core/review-command-envelope.js";
 import { canonicalize, type CanonicalDigest } from "../lib/kernel/index.js";
-import type { PrePublicationSavedGrantChecks, PrePublicationCompositionInput } from "../scripts/review-gate/policy/pre-publication-contract.js";
+import type { CandidateRead, PrePublicationSavedGrantChecks, PrePublicationCompositionInput } from "../scripts/review-gate/policy/pre-publication-contract.js";
 import type { ReviewTarget } from "../scripts/review-gate/core/gate-contract-v2-schema.js";
 import { PrePublicationLaneJudgmentsSchema, consumeFrontlineCeilingOverride } from "../scripts/review-gate/policy/pre-publication-request.js";
 import { decodePrePublicationReplay, encodePrePublicationReplay, type PrePublicationReplayInput,
@@ -36,6 +36,45 @@ interface ReplayAccess {
 function replayJudgment(replay: PrePublicationReplayInput): ReviewPrePublicationJudgment {
   return { selfReview: replay.selfReview, changeSet: replay.changeSet, lanes: replay.lanes,
     frontlineCeilingHeadSha: replay.frontlineCeilingHeadSha, scopeJudgmentTarget: replay.scopeJudgmentTarget };
+}
+
+/** Rebind author judgment after the recorded response proves the exact subject advance. */
+export function rebindAdvancedPrePublicationReplay(replay: PrePublicationReplayInput | null, candidate: CandidateRead):
+  { replay: PrePublicationReplayInput; judgment: ReviewPrePublicationJudgment; priorSubject: CanonicalDigest } | null {
+  if (replay === null || replay.attestationOrderingRecovery !== undefined || candidate.status !== "current"
+    || replay.candidateId !== candidate.candidateId || candidate.reviewResponsePriorSubject === undefined
+    || replay.candidateSubjectDigest !== candidate.reviewResponsePriorSubject) return null;
+  const { frontline, standard } = PrePublicationLaneJudgmentsSchema.parse(replay.lanes ?? {});
+  const lanes = {
+    ...(frontline?.scopeMode === undefined ? {} : { frontline: { scopeMode: frontline.scopeMode } }),
+    ...(standard?.scopeMode === undefined ? {} : { standard: { scopeMode: standard.scopeMode } }),
+  };
+  const rebound = { candidateId: candidate.candidateId, candidateSubjectDigest: candidate.subjectDigest,
+    selfReview: replay.selfReview, changeSet: replay.changeSet, lanes };
+  return { replay: rebound, judgment: replayJudgment(rebound), priorSubject: candidate.reviewResponsePriorSubject };
+}
+
+/** Name the author judgment that must be supplied when no bound replay can carry it. */
+export function advancedPrePublicationReplayRefusal(workUnit: string, reason: string):
+  ReturnType<typeof ReviewCommandErrorEnvelopeSchema.parse> {
+  return ReviewCommandErrorEnvelopeSchema.parse({
+    schemaVersion: 1, mode: "review-pre-publication",
+    diagnostics: [{ code: "invalid-input", message: reason }],
+    error: { code: "invalid-input", message: reason },
+    remedy: spineRemedy(
+      "Pre-publication needs author judgment for the current Candidate subject.",
+      "Supply change-set facts and lane judgments in JSON files and confirm that self-review is settled",
+      ["arc", "review", "pre-publication", workUnit, "--change-set", "change-set.json", "--lanes", "lanes.json", "--self-review", "settled"],
+    ),
+  });
+}
+
+/** Find a verified advance for which the call has neither a bound token nor fresh author judgment. */
+export function missingAdvancedPrePublicationJudgment(candidate: CandidateRead,
+  replay: PrePublicationReplayInput | null, saved: PrePublicationReplayInput | null, input: CallInput): boolean {
+  return candidate.status === "current" && candidate.reviewResponsePriorSubject !== undefined
+    && replay?.candidateId === undefined && saved?.candidateId === undefined
+    && (input.changeSet === undefined || input.lanes === undefined || input.selfReview === undefined);
 }
 
 /** Read caller sources and the selected strict replay contract with the existing request/execution error boundary. */

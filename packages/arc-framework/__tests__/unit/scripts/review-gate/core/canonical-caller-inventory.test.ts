@@ -111,6 +111,7 @@ describe("review-gate canonical serializer inventory", () => {
       "runtime/native-saved-grants.ts",
       "runtime/respond-command.ts",
       "runtime/respond-composition.ts",
+      "runtime/singleton-publication-applicability.ts",
       "status-errand.ts",
     ]);
 

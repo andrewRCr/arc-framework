@@ -1016,7 +1016,7 @@ describe.each(ARMS)("attest → pre-publication → publish on $arm", ({ store }
     expect(staleReplay.exitCode).toBe(1);
     expect(JSON.parse(staleReplay.stdout)).toMatchObject({
       error: { code: "invalid-input" },
-      remedy: { argv: ["arc", "review", "pre-publication", "example"] },
+      remedy: { text: expect.stringMatching(/--change-set.*--lanes.*--self-review/u) },
     });
     const readyBoundary = await readBoundary(repository, store);
     expect(readyBoundary).toMatchObject({ locus: "candidate-publish-ready", candidateId: pending.candidateId });

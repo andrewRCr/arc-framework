@@ -7,6 +7,7 @@
  * ahead of it are stubbed, the Candidate reduction it branches on is not.
  */
 import { withReviewReport } from "../fixtures/review-report-input.js";
+import { resumeVerifiedCandidate } from "./resume-verified-candidate.js";
 
 import { selectsCandidateLineageCase, type CandidateLineagePartition } from "./candidate-lineage-cases.js";
 import { makeInteractionContext } from "./interaction-context.js";
@@ -1545,6 +1546,7 @@ function registerReviewFixCandidateLineage(it: typeof vitestIt): void {
     expect((await runArc(["attest", "example", "--json"], root)).exitCode).toBe(0);
     await commitState(root, "verification");
 
+    const reviewedCandidate = await readCandidate(root);
     const reviewedHead = await git(root, ["rev-parse", "HEAD^{commit}"]);
     const review = await frontlineCandidateReviewToFindings(root, reviewedHead);
     const { source } = review;
@@ -1585,7 +1587,7 @@ function registerReviewFixCandidateLineage(it: typeof vitestIt): void {
         verificationEvidenceRefs: ["verification://focused-fix"],
       },
     }))).resolves.toMatchObject({ state: "candidate-advanced", nextAction: "continue-review" });
-    const resumed = await runArc(["review", "pre-publication", "example"], root);
+    const resumed = await resumeVerifiedCandidate(root, reviewedCandidate, onStore());
     expect(resumed.exitCode, resumed.stderr || resumed.stdout).toBe(0);
     expect(JSON.parse(resumed.stdout)).toMatchObject({
       locus: "candidate-review-pending",
