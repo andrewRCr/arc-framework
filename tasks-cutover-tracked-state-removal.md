@@ -355,19 +355,19 @@ where § 1 exempts it; and § 2.10's leftovers are gone from each of the owner's
 - _Outcome:_ Tasks 5.1.a and 5.1.b landed together in `f80c554feb`, so no commit on the branch lets a local review
   assert the planning lane while the command its refusal names is gone.
 
-### `[ ]` **5.2 `arc review planning-lane`, the lane attestation, and the merge-gate recipe — § 2.3, § 2.4, D10**
+### `[x]` **5.2 `arc review planning-lane`, the lane attestation, and the merge-gate recipe — § 2.3, § 2.4, D10**
 
 - _Goal:_ Nothing in the CLI or CI attests a planning lane, no project installs the merge-gate recipe, and nothing
   installed names it.
 
-    - `[ ]` **5.2.a `arc review planning-lane` and the lane attestation**
+    - `[x]` **5.2.a `arc review planning-lane` and the lane attestation**
         - The command, its handler, help, and policy entries, `classify-change.sh`'s `planning-lane` command with its
           variables, `arc-lane-attestation.yml` with its corpus entry, and `confirm-live-change-pair.sh` (both copies)
           with its recipe, manifest, and README entries, `LIVE_PAIR_SCRIPT`, and its test are gone, with the named test
           cases; `strategy-review-projection.md` drops the attestation guard. `TECHNICAL-OVERVIEW.md`'s merge-gating
           entry named neither the attestation nor the recipe. Commit `dee5c51035`.
 
-    - `[ ]` **5.2.b The merge-gate recipe, whole**
+    - `[x]` **5.2.b The merge-gate recipe, whole**
         - Both copies of `merge-gate/` and `setup-merge-gate.md` are gone with their recipe and manifest entries, the
           onboarding offers and link definitions, the template index entry, and the coupling audit's path; the four
           `review-gate-workflows.test.ts` recipe cases keep their guards on surviving files. § Auto-Merge Lane had
