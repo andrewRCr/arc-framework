@@ -1094,12 +1094,13 @@ cross-WU planning dependencies, and external tracker integration.
 
 ## Planning Module
 
-See [Planning Module Strategy](strategy-planning-module.md) **(arc-in-git)** — what arc-in-git
-installs, routing and promotion flow, inbox routing, and scaling guidance.
+See [Planning Module Strategy][planning-module] for arc-in-git capture, backlog routing and promotion, and scaling
+guidance.
 
 ---
 
 [team-coordination]: strategy-team-coordination.md
+[planning-module]: strategy-planning-module.md
 [concurrent-work]: strategy-concurrent-work.md
 [state-storage]: strategy-state-storage.md
 [run-errand]: ../../../system/workflows/arc/supplemental/run-errand.md
