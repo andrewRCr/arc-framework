@@ -1155,13 +1155,14 @@
       on `main`; `decompose-v3-repository-plan`'s `EPERM` cleanup on another random set; and `review-cli-surfaces`'s
       "closes stdin…", whose `#!/bin/sh` fake `git` cannot run on Windows, so the real `git ls-remote` against GitHub
       answers on `main` without the marker and outlasts `runCli`'s limit on the branch.
-    - Stopped for the Owner: `pre-publication-delta` (new on `main` with #1445) timed out at 30 s in four cases
-      ("covered" and "changed" applicability after a base advance, "withholds an applicability selection", "carries
-      applicability and publication refresh steps", "re-confirms a converged Candidate delta") in both branch runs,
-      where `main` passed them in 17–21 s and timed out its own "covered" case at 30.9 s. Branch cases ran 1.55 times
-      `main`'s on Windows but 0.92 times on macOS in the same runs, and the same job's
-      `pre-publication-correction-proof` ran 1.04 times `main`'s, so the file sits at its limit on hosted Windows rather
-      than being slowed by the branch.
+    - Accepted by the Owner as hosted-Windows timing variance (2026-12-04, 7:25 am CT): `pre-publication-delta` (new on
+      `main` with #1445) timed out at 30 s in four cases ("covered" and "changed" applicability after a base advance,
+      "withholds an applicability selection", "carries applicability and publication refresh steps", "re-confirms a
+      converged Candidate delta") in both branch runs, where `main` passed them in 17–21 s and timed out its own
+      "covered" case at 30.9 s. Branch cases ran 1.55 times `main`'s on Windows but 0.92 times on macOS in the same
+      runs, and the same job's `pre-publication-correction-proof` ran 1.04 times `main`'s. A Linux trace puts about 500
+      `git` process starts in each case, about 35 ms each on hosted Windows, nearly all from ARC's own handlers;
+      project-manager.ARC routes the fix (`git-read-reuse`).
 
 ### `[ ]` **Run the whole suite on the Windows/macOS pair on `main` after each merge, and record which commits pass**
 
