@@ -4317,6 +4317,25 @@
 
 - _Captured during:_ `cutover-decompose-removal`'s session-init, filing capture `7f8cad9b`.
 
+### `[ ]` **Parenthesize `validate-links.sh`'s `normalize_path` print so BSD awk parses it**
+- _Created:_ `2026-12-04`
+- _Id:_ `b39f69a4`
+
+- _Observation:_ `normalize_path` in `validate-links.sh` (line 72 in both copies) prints `result == "" ? "/" : result`
+  unparenthesized. The awk on GitHub's `macos-26-arm64` image `20261130.0538.1` rejects that line as a syntax error,
+  so the shipped commit hook's link check breaks on any Mac with that awk. 15 macOS E2E cases (`check-merge`,
+  `check-pre-commit-hook`, `init`, `markdown-commit-index`) fail the same way on `main` and on branches; the
+  2026-11-30 schedule passed on image `20261111.635`.
+
+- _Approach:_ write `print (result == "" ? "/" : result)` in the package source, sync the `.arc/` copy, and confirm
+  with a hosted macOS dispatch of the four E2E files (or the m4 mini's macOS runner, if its awk has the same parser).
+
+- _Files:_ `packages/arc-framework/arc/system/.internal/scripts/validate-links.sh`,
+  `.arc/system/.internal/scripts/validate-links.sh`
+
+- _Captured during:_ `adopter-install-authority`'s Phase 3 platform run `47245147482`, attributed against `main`'s
+  `47245245963` (Owner-approved capture, 2026-12-04).
+
 ## Work Unit
 
 ### `[ ]` **Re-derive stub launch from ordinary lifecycle status**
