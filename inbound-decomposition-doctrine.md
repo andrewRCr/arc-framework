@@ -94,3 +94,18 @@
 
 - _Captured during:_ `seam-decomposition` draft-design close, 2026-10-16.
 
+### `[ ]` **Re-derive machinery readiness against the store implementation once the old machine is deleted**
+- _Shapes:_ `§ Machinery readiness — re-derived 2026-08-21`
+- _Created:_ `2026-12-04`
+- _Id:_ `ad6dd2fa`
+
+- _Observation:_ `cutover-decompose-removal` deletes the repository-backed decomposition machine (candidate branches,
+  base advancement, the transition record) and leaves `arc decompose` on the store implementation alone. It also
+  closes `decompose-core-hardening` and `decompose-transform-integrity`, recording per-criterion evidence from the cut
+  made on the flipped repository. The section's closed and half-closed items describe the deleted machine, so the
+  re-derivation `96bafc9f` asks for should read the store implementation after that removal lands, with those two
+  closeouts as its evidence. § Member baseline's premise that the transition record pins the result base is
+  `fb0c3418`'s.
+
+- _Captured during:_ `cutover-decompose-removal` task generation, 2026-12-04.
+
