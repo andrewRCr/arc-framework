@@ -1,7 +1,7 @@
-<!-- Canonical technical-overview template. Rendered once at `arc init` / `arc join` time (per `classification.ts`)
-     into a hand-editable file in your project's `reference/` directory. Shape edits land here in the `.template`
-     file; content edits land in the rendered file. No parallel template exists in `reference/templates/` — this is
-     the sole canonical surface.
+<!-- Canonical technical-overview template. Rendered once at `arc init` / `arc join` time (Scaffolded in the
+     package's claims table) into a hand-editable file in your project's `reference/` directory. Shape edits land
+     here in the `.template` file; content edits land in the rendered file. No parallel template exists in
+     `reference/templates/` — this is the sole canonical surface.
 
      Visual conventions:
      - Use `_italic_` for sub-section intros that introduce a bullet group (e.g., "_Key characteristics:_" before

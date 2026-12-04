@@ -58,7 +58,7 @@
 ## Project Strategies
 
 - `project/strategy-package-project-sync.md`
-    - ALWAYS load when a sync question outruns the always-loaded rule — the file inventory and dependency map,
+    - ALWAYS load when a sync question outruns the always-loaded rule — where to find the self-hosting manifest,
       template-counterpart handling, what each safeguard actually checks; `DEV-RULES.PROJECT` § Package-Project
       Sync covers the routine edit-flow and never-copy rules.
 - `project/strategy-review-projection.md` - **Transitional.**

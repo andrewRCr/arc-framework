@@ -260,9 +260,10 @@ go through the package source and sync to `.arc/` — not the other way around. 
 are edited in `.arc/` (project-specific sections) or package source (framework sections); never
 `cp` between copies — that overwrites project-specific overrides silently.
 
-Pre-commit hooks catch the two mechanical failures of that rule. See [Package-Project Sync
-Strategy][package-sync] for what they check, the harness skill-directory drift hazard, the file
-inventory and dependency map, and template handling.
+Pre-commit hooks catch the two mechanical failures of that rule. See [Package-Project Sync Strategy][package-sync]
+for what they check, harness skill-directory drift, and template handling. The self-hosting manifest
+(`.arc/system/.internal/manifest.json`) records installed files and their classifications. The package claims table
+(`packages/arc-framework/init-recipe.json`) defines which files install and how they are classified.
 
 **npm spikes rewrite the root `package.json` under workspaces:** a throwaway `npm init` / `install` run from the
 repo root rewrites the workspaces root `package.json` (injecting the flattened dep tree and a wrong

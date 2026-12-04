@@ -1,7 +1,7 @@
-<!-- Canonical project-PRD template. Rendered once at `arc init` / `arc join` time (per `classification.ts`) into a
-     hand-editable file in your project's `reference/` directory. Shape edits land here in the `.template` file;
-     content edits land in the rendered file. No parallel template exists in `reference/templates/` — this is the
-     sole canonical surface.
+<!-- Canonical project-PRD template. Rendered once at `arc init` / `arc join` time (Scaffolded in the package's
+     claims table) into a hand-editable file in your project's `reference/` directory. Shape edits land here in the
+     `.template` file; content edits land in the rendered file. No parallel template exists in `reference/templates/`
+     — this is the sole canonical surface.
 
      Structural conventions:
      - **Required sections** (always present): Problem, Scope, Principles. Thin or TBD-marked content is valid; the
