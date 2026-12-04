@@ -62,7 +62,8 @@ function plainText(node: MarkdownNode): string {
   return node.value ?? (node.children ?? []).map(plainText).join("");
 }
 
-function decode(value: string): string {
+/** Decode a link component as the audit does, keeping malformed escapes as written. */
+export function decodeLinkComponent(value: string): string {
   try {
     return decodeURIComponent(value);
   } catch {
@@ -96,7 +97,7 @@ export function headingAnchors(markdown: string): Set<string> {
 }
 
 function resolveTarget(source: string, path: string): string {
-  const decoded = decode(path);
+  const decoded = decodeLinkComponent(path);
   const joined = decoded.startsWith("/") ? decoded.replace(/^\/+/, "") : posix.join(posix.dirname(source), decoded);
   return posix.normalize(joined).replace(/\/$/, "");
 }
@@ -122,7 +123,7 @@ function checkTarget(
   const kind = io.kind(resolved);
   if (kind === null) return `broken link -> ${url}`;
   if (hashAt === -1 || kind !== "file" || !resolved.endsWith(".md")) return null;
-  return anchors(resolved).has(decode(url.slice(hashAt + 1))) ? null : `missing anchor -> ${url}`;
+  return anchors(resolved).has(decodeLinkComponent(url.slice(hashAt + 1))) ? null : `missing anchor -> ${url}`;
 }
 
 interface PendingLink { source: string; url: string; line: number; column: number }

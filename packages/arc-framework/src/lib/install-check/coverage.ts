@@ -2,24 +2,13 @@
 
 import { fromMarkdown } from "mdast-util-from-markdown";
 import { parseFrontmatter } from "../frontmatter/generic.js";
-import {
-  PROJECTED_PERSONAL_PATTERN,
-  PROJECTED_PERSONAL_ROOT,
-  resolveArcPath,
-  resolveTemplateOutputPath,
-} from "../layout/index.js";
-import { projectionExcludePatterns } from "../store/projection/excludes.js";
+import { resolveArcPath, resolveTemplateOutputPath } from "../layout/index.js";
 import { claimedSkillNames, decideClaim, matchesClaimTarget } from "../template/claims-resolution.js";
 import type { InstallClaim, InstallClaimClass, InstallClaimsTable } from "../template/claims-schema.js";
-import { ARC_GITIGNORE_ENTRIES } from "../template/files.js";
 import type { InstallCheckDiagnostic } from "./diagnostics.js";
+import { matchingInstallIgnorePattern } from "./ignore-patterns.js";
 
 const ARC_ROOT = resolveArcPath({ kind: "arc-root" });
-const INSTALL_IGNORE_PATTERNS = [
-  ...ARC_GITIGNORE_ENTRIES,
-  ...projectionExcludePatterns(),
-  `${resolveArcPath({ kind: "editor-document-root" })}/`,
-];
 const SKILL_SOURCE = /^system\/\.internal\/skills\/([^/]+)\/SKILL\.md$/u;
 const SKILLS_README = "system/.internal/skills/README.md";
 
@@ -90,17 +79,9 @@ function readmeDiagnostics(
   return diagnostics;
 }
 
-function matchesInstallIgnore(path: string, pattern: string): boolean {
-  if (pattern === PROJECTED_PERSONAL_PATTERN) {
-    const prefix = `${PROJECTED_PERSONAL_ROOT}/`;
-    return path.startsWith(prefix) && path.indexOf("/", prefix.length) !== -1;
-  }
-  return path === pattern || path.startsWith(pattern.endsWith("/") ? pattern : pattern + "/");
-}
-
 function ignoredInstallPath(target: string, path: string): InstallCheckDiagnostic | undefined {
   const output = `${ARC_ROOT}/${resolveTemplateOutputPath(path)}`;
-  const pattern = INSTALL_IGNORE_PATTERNS.find((pattern) => matchesInstallIgnore(output, pattern));
+  const pattern = matchingInstallIgnorePattern(output);
   if (pattern === undefined) return undefined;
   return {
     code: "ignored-install-path",
