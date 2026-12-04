@@ -8,6 +8,7 @@ import { createReviewCompositionContext } from "./runtime/composition-context.js
 import { currentErrandDiffBase } from "./runtime/errand-review-target.js";
 import { errandPolicyGrants, readErrandStatusPassGrants, type NativeAutomaticGrants } from "./runtime/native-errand-grants.js";
 import { projectHostedSettlementRefusal, projectReviewDriverRefusal } from "./status-driver-refusal.js";
+import { readReviewStatusPassFailure } from "./status-pass-failure.js";
 import { pendingHostedSettlement } from "./hosted-response-completion.js";
 import { readTransientIdentitySnapshot } from "../../lib/errand/identity-snapshot.js";
 import { readConfigSettings } from "../../lib/config/status-reader.js";
@@ -796,6 +797,10 @@ export async function readErrandRoutedObligation(options: ReviewInvocationInput 
     const repositoryId = await resolveRepositoryIdentity(publisher, undefined, input);
     const store = family.ports.inFlight;
     const dispositionStore = family.ports.dispositions;
+    const failure = await readReviewStatusPassFailure({ ...input, operationStore: store, repositoryId,
+      headSha: input.target.headSha, route: { kind: "target", target: input.target },
+      lineage: { kind: "head-bound", vehicleKind: "errand", vehicleIdentity: selected.record.claimId, headSha: input.target.headSha } });
+    if (failure !== null) return failure;
     const { progress, grants } = await readErrandStatusPassGrants({ ...input, exec,
       operationStore: store, repositoryId, claimId: selected.record.claimId });
     if (progress.status === "unrecorded") {

@@ -97,6 +97,7 @@ it("views the later completed work unit when its slug has been reused", async ()
 
 it.each(["missing", "errand"] as const)("keeps a %s subject on the ordinary unknown-work-unit refusal", async scenario => {
   const f = await fixture();
+  await f.seedMeta("existing-work");
   if (scenario === "errand") {
     const record = TransientIdentityRecordV3Schema.parse({ version: 3, kind: "errand", purpose: "errand", slug: "fix-it", owner: "alice", intent: "Fix it",
       claimId: "a".repeat(32), branch: "chore/fix-it", origin: "description", originEntry: null, state: "open", savedHead: null,

@@ -85,7 +85,7 @@ it("preserves the post-status response replay refusal and offers the same findin
   const { createNativeHostedFindingsFixture } = await import("../helpers/store/native-hosted-refusal.js");
   const h = await createNativeHostedFindingsFixture();
   const fault = await refuseNativeListing(h.reference.store, { family: "review", kind: "review/evidence",
-    owner: h.primary.reference.owner }, 22);
+    owner: h.primary.reference.owner }, 23);
   const request = { repository: "owner/repo", remote: "origin" };
   const run = () => invokeNativeDelivery(h, "review-fix-continue", request, fault.store);
   const refused = await run();

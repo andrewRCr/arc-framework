@@ -101,6 +101,25 @@ it("keeps a full Errand's description and a later same-ID capture when unchanged
   expect(await repo.git(["branch", "--list", String(opened.identity?.branch)])).toBe("");
 }, ERRAND_TIMEOUT_MS);
 
+it("refreshes surviving projections after an isolated close removes the writer's Git directory", async () => {
+  const repo = await errandRepository();
+  const { checkout: sibling } = await openErrand(repo, "surviving-sibling", "--isolate", "--intent", "Keep this checkout");
+  const slug = "close-writer";
+  const { checkout: writer } = await openErrand(repo, slug, "--isolate", "--intent", "Close this checkout");
+  const gitDir = await repo.git(["rev-parse", "--absolute-git-dir"], writer);
+  const inboxPaths = [repo.root, sibling].map(root => join(root, ".arc", "user", "test-user", "USER-INBOX.md"));
+  const inbox = await repo.read(personalInbox);
+  const updated = inbox.content.trimEnd() + "\n\n" + capture("Refresh surviving checkouts");
+  for (const path of inboxPaths) expect(parseStampedFile(await readFile(path, "utf8")).content).toBe(inbox.content);
+  await repo.put(personalInbox, updated, inbox.version);
+
+  const closed = await repo.arc(["errand", "close", slug, "--json"], writer);
+  expect(closed.stdout + closed.stderr).not.toContain("Fan-out failed");
+  expect(resultJson(closed)).toMatchObject({ outcome: "applied", operation: "errand-close" });
+  await expect(access(gitDir)).rejects.toMatchObject({ code: "ENOENT" });
+  for (const path of inboxPaths) expect(parseStampedFile(await readFile(path, "utf8")).content).toBe(updated);
+}, ERRAND_TIMEOUT_MS);
+
 it.each(["full", "partial"] as const)("preserves %s close state while the queue is malformed and closes after queue repair", async protection => {
   const repo = await errandRepository(protection);
   const slug = "repair-queue";

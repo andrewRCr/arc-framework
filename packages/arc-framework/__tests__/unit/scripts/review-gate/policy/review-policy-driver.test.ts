@@ -353,20 +353,23 @@ describe("resolveReviewPolicy", () => {
     });
   });
 
-  it("requests PR creation when only hosted standard sources await coordinates", () => {
-    const prePrTarget = { ...target, pullRequest: null };
+  it.each(["work unit", "Errand"])("names the hosted continuation once the %s's pull request opens", vehicle => {
     expect(resolveReviewPolicy(withReviewNextPassContext({
-      schemaVersion: 1,
-      target: prePrTarget,
+      schemaVersion: 1, target: { ...target, pullRequest: null },
       lane: "standard",
       standardReview,
       sources: ["coderabbit-pr", "codex-pr"],
       completedPasses: 0,
       maxPasses: 2,
       attempts: [],
+      ...(vehicle === "Errand" ? { errandVehicle: true } : {}),
     }))).toMatchObject({
       state: "awaiting-change-request",
       nextAction: "open-change-request",
+      diagnostics: expect.arrayContaining([{ code: "source-awaits-change-request",
+        message: expect.stringMatching(vehicle === "Errand"
+          ? /Once the pull request is open.*arc review resolve.*Errand's own checkout.*target.*ready \/ hosted-request.*unchanged/u
+          : /Once the pull request is open.*arc review change-request resolve.*arc review status --target.*review-hosted-request.*unchanged/u) }]),
       payload: {
         lane: "standard",
         scope: "whole-target",

@@ -371,6 +371,7 @@ import {
   HostedIncrementalCoverageError,
   StaleLaneAttemptsError,
   StaleReviewTargetError,
+  hostedAwaitAdmissionRemedy,
   hostedRequestAdmissionRemedy,
   localPrepareAdmissionRemedy,
   reviewResolveError,
@@ -1932,7 +1933,7 @@ async function executeHostedReviewHandler(input: {
     submittedRequest = JSON.parse(await input.dependencies.readText(operand.data.input));
     request = input.requestSchema.parse(submittedRequest);
   } catch (error) {
-    emitHostedReviewError(input.mode, error, "request", input.dependencies);
+    emitHostedReviewError(input.mode, error, "request", input.dependencies, input.remedyFor?.(error));
     return;
   }
 
@@ -3820,6 +3821,7 @@ export async function handleReviewHostedAwait(
     resultSchema: HostedAwaitCommandResultSchema,
     dependencies,
     execute: dependencies.awaitResult,
+    remedyFor: hostedAwaitAdmissionRemedy,
   });
 }
 

@@ -23,6 +23,10 @@ import {
   handleReviewPrePublication,
 } from "../../src/handlers/review.js";
 import { HostedRequestResultSchema } from "../../src/scripts/review-gate/hosted/request.js";
+import { recordHostedRequestAdmission, recordHostedRequestConclusion } from "../../src/scripts/review-gate/lane-progress.js";
+import { resolveRepositoryIdentity } from "../../src/scripts/review-gate/hosts/local/git-common-state.js";
+import { createReviewCompositionContext } from "../../src/scripts/review-gate/runtime/composition-context.js";
+import { deriveHostedReviewTarget } from "../../src/scripts/review-gate/policy/hosted-review-target.js";
 import { resolveProcessInteractionContext } from "../../src/lib/command-input/interaction-context.js";
 import { CandidateReviewResponseEvidenceV1Schema, createCandidateReviewResponseEvidence } from
   "../../src/lib/work-unit/candidate-attestation.js";
@@ -68,6 +72,7 @@ import { initInTempRepo } from "../helpers/init-temp-repo.js";
 import { useInRepoStoreForEach } from "../helpers/in-repo-store-override.js";
 import { readStoreRecord, seedStore } from "../helpers/store/seed-store.js";
 import { seedWorkUnit } from "../helpers/store/seed-work-unit.js";
+import { createHostedHandleFixture } from "../fixtures/hosted-review.js";
 
 const WORK_UNIT = "example";
 const HEAD_REF = `feat/${WORK_UNIT}`;
@@ -976,6 +981,62 @@ async function retainsHostedSource(
 }
 
 describe("singleton hosted review after publication", () => {
+  it("holds the current pass after a removed source fails and offers the next attempt at a pushed head", async () => {
+    const fixture = await publishedSingleton();
+    const { root: cwd, headSha } = fixture;
+    const target = { repository: REPOSITORY, headRef: HEAD_REF, headSha };
+    const held = await readBoundary(cwd);
+    const candidate = await readCandidateRecordVersioned(cwd, WORK_UNIT, await access(cwd));
+    if (held.boundary === null || candidate.record === null) throw new Error("missing published Candidate");
+    const { candidateId, baseRevision } = candidate.record.attestation;
+    const exec = makeGitExec(cwd);
+    const workItem = await storedWorkItem(cwd);
+    const context = createReviewCompositionContext({ cwd, exec, workItem });
+    const store = context.family.ports.inFlight;
+    const repositoryId = await resolveRepositoryIdentity(context.publisher, undefined, context);
+    const reviewTarget = await deriveHostedReviewTarget({ cwd, exec, currentRepositoryId: repositoryId,
+      approvedHeadSha: headSha, baseRevision });
+    const hosted = createHostedHandleFixture({ repositoryId, reviewTarget,
+      target: { repository: REPOSITORY, headSha, pullRequest: PULL_REQUEST },
+      lineage: { kind: "candidate", candidateId } });
+    const recorded = await recordHostedRequestAdmission(store, { repositoryId, lineage: hosted.admission.lineage,
+      request: { schemaVersion: 1, provider: hosted.provider, target: hosted.target, coverage: "complete" },
+      reviewTarget, requirement: hosted.admission.requirement, actorIdentity: hosted.admission.actorIdentity,
+      authorizeCapacity: async () => undefined, now: hosted.artifact.createdAt });
+    if (recorded.state !== "admitted") throw new Error("expected hosted attempt admission");
+    const reason = "provider-supplemental-marker-unattributed";
+    await recordHostedRequestConclusion(store, { admission: recorded.admission, now: hosted.artifact.createdAt,
+      result: { schemaVersion: 1, mode: "review-hosted-request", provider: hosted.provider,
+        attemptedProviders: [hosted.provider], requestedCoverage: "complete", state: "terminal-failure",
+        nextAction: "stop", reason } });
+    const { obligation, reasons, rubricVersion, rubricDigest, retrigger, count } = hosted.admission.requirement;
+    const reservation = createStandardReviewReservation({ candidateId, sourceId: "codex-pr",
+      sources: ["codex-pr", "delegated-agent"], repository: REPOSITORY, headSha, obligation: {
+        obligation, reasons, rubricVersion, rubricDigest, retrigger, count,
+      } });
+    await writeSubmissionBoundary(cwd, IntegrationBoundaryLocusV2Schema.parse({ ...held.boundary, reservation }),
+      held.version, await access(cwd));
+    const status = (sourceId?: Parameters<typeof resolveReviewStatus>[0]["sourceId"]) => withHost(fixture.bin, () => resolveReviewStatus({
+      target: { ...target, headSha: fixture.headSha }, sourceId,
+    }, createReviewStatusPort({ cwd, exec })));
+    for (const sourceId of ["codex-pr", "delegated-agent", undefined] as const) {
+      const result = await status(sourceId);
+      expect(result).toMatchObject({ state: "blocked", nextAction: "stop", reason: "source-attempt-terminal",
+        detail: expect.stringContaining(reason), remedy: { text: expect.stringMatching(/new head.*push/iu),
+          argv: ["arc", "review", "status", "--target", JSON.stringify(target)] } });
+      if (result.state !== "blocked") throw new Error("expected blocked review");
+      expect(result.detail).toContain(hosted.provider);
+      expect(result.detail).toContain(recorded.admission.admissionId);
+    }
+    await advanceBase({ cwd, paths: ["unrelated.txt"], contents: { "unrelated.txt": "base advance\n" }, landing: "merge" });
+    await git(cwd, ["merge", "--no-edit", "origin/main"]);
+    await git(cwd, ["push", "origin", HEAD_REF]);
+    fixture.headSha = await git(cwd, ["rev-parse", "HEAD"]);
+    fixture.bin = await installHost(cwd);
+    expect(await status()).toMatchObject({ state: "review-required", nextAction: "review-hosted-request",
+      action: { provider: "codex-pr", target: { headSha: fixture.headSha } } });
+  }, HOSTED_REVIEW_LIFECYCLE_TIMEOUT_MS);
+
   it("retains the public next action through unreserved convergence and retry", async () => {
     const fixture = await publishedSingleton();
     expect((await readBoundary(fixture.root)).boundary)

@@ -25,6 +25,7 @@ import { ReviewPolicyCommandRequestSchema, ReviewResolveEnvelopeSchema, type Rev
 import { ReviewPolicyContextError } from "./review-policy-context.js";
 import { ReviewTerminalAttemptInputError } from "../policy/review-policy-evidence.js";
 import { PendingHostedSettlementError, hostedSettlementRemedy } from "../hosted-settlement-stop.js";
+import { ERRAND_HOSTED_AWAIT_INVOCATION_REFUSAL, ERRAND_HOSTED_INVOCATION_REFUSAL } from "../hosted/request.js";
 
 const RESOLVE_ARGV = ["arc", "review", "resolve", "-"] as const;
 
@@ -314,9 +315,14 @@ export function localPrepareAdmissionRemedy(error: unknown, submittedRequest?: u
  * Name the review status behind a hosted coverage or policy refusal.
  *
  * @param error - The failure the hosted request raised.
- * @returns The remedy re-reading the open change request's review status; otherwise `undefined`.
+ * @returns The remedy for submitting the Errand action or re-reading review status, if one applies.
  */
 export function hostedRequestAdmissionRemedy(error: unknown): SpineRemedy | undefined {
+  if (error instanceof ZodError && error.issues.some(issue => issue.code === "custom"
+    && issue.path[0] === "invocation" && issue.message === ERRAND_HOSTED_INVOCATION_REFUSAL)) {
+    return spineRemedy(ERRAND_HOSTED_INVOCATION_REFUSAL, "Resubmit the corrected action to",
+      ["arc", "review", "hosted", "request", "-"]);
+  }
   if (error instanceof PendingHostedSettlementError) {
     return hostedSettlementRemedy(error.pending, "requesting the hosted review again");
   }
@@ -328,4 +334,13 @@ export function hostedRequestAdmissionRemedy(error: unknown): SpineRemedy | unde
   return spineRemedy(ADMISSION_INVARIANT, admissionCorrection(error.admission, STATUS_ROUTE, error.allowsOwnerStop), [
     "arc", "review", "status", "--target", JSON.stringify(error.statusTarget),
   ]);
+}
+
+/** Route an Errand's invalid hosted await handle back to the await command. */
+export function hostedAwaitAdmissionRemedy(error: unknown): SpineRemedy | undefined {
+  if (!(error instanceof ZodError) || !error.issues.some(issue => issue.code === "custom"
+    && issue.path[0] === "handle" && issue.path[1] === "invocation"
+    && issue.message === ERRAND_HOSTED_AWAIT_INVOCATION_REFUSAL)) return undefined;
+  return spineRemedy(ERRAND_HOSTED_AWAIT_INVOCATION_REFUSAL, "Resubmit the corrected action to",
+    ["arc", "review", "hosted", "await", "-"]);
 }
