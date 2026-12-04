@@ -325,7 +325,7 @@ and costs about one configuration's audit as a cold process.
   `.arc/system/arc-checks.yml` at `gate: commit` with `reads_index: true`, the three inputs, and the default `widen`;
   `arc check run lint:arc:install` passes, and the increment selects it.
 
-### `[ ]` **4.8 Gate the commit on a closed install** — validate exit criterion at segment scope
+### `[x]` **4.8 Gate the commit on a closed install** — validate exit criterion at segment scope
 
 - _Goal:_ The exit criterion holds through `arc check`, including, on changed-scope requests, selection on a change to
   its inputs and on a global-input change and none on a change another check's inputs cover with no widening trigger,
