@@ -192,4 +192,15 @@ the over-specified text back to what the code does, or put the underlying design
 2026-12-03, 7:14 pm CT, after `naming-conventions`' task-list loop drew a finding on one cause in six consecutive
 looks.)
 
+**When `arc review frontline resolve -` returns `offered / bind-source` because no frontline source is configured, skip
+frontline without asking:**
+_Remove when: the capture "Skip an unbound frontline lane without an Owner stop" (`01b6caaa`) lands, or the Owner
+withdraws it._
+_Id:_ `21844e75`
+
+Re-invoke the same request with `invocation: { "mode": "skip" }`. This holds only while `review.frontline_sources` is
+empty and no `arc.frontlineSources` override names a source; an `obtain-authorization` offer for a bound source still
+goes to the Owner. (Owner, 2026-12-03, 7:32 pm CT, at `candidate-advance-review`'s frontline offer; extended to every
+session at 7:35 pm.)
+
 ---
