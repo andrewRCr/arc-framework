@@ -383,30 +383,19 @@ where § 1 exempts it; and § 2.10's leftovers are gone from each of the owner's
   classifier, and this repository's CODEOWNERS carries no auto-merge block or description of one.
 
     - `[ ]` **5.3.a The classifier and CI's lane**
-        - `isPlanningArtifactPath`, `isPlainPlanningContentChange`, `classifyPlanningPaths`, `classifyPlanningLane`, and
-          the `lane` path projection with its `lane-paths` command (`lib/change-facts.ts`). `isIntegrationTargetPath`
-          drops its planning-path exclusion in the same change, and its "does not target the planning record" cases for
-          `.arc/active/` artifacts and transition records go (`notes-cutover-tracked-state-removal.md` § Removal
-          decisions).
-        - `scripts/classify-change.sh`'s `lane` command and its usage text; its other commands stay.
-        - `ci.yml`: the `classify` job's `lane` output and steps, the lane in its name, its comment, and the `ci-ok`
-          line, and the `lane == 'reviewed'` conditions on the integration, store, E2E, and portability jobs, simplified
-          rather than left comparing an empty output, which would skip each job while `ci-ok` counts it passed. The two
-          `feat/cutover-flip` override guards stay, with their pin in `classify-change.test.ts`, as do the `classify`
-          job's other outputs and `portability-timing` among `ci-ok`'s needs.
-        - Prose that names the lane, of which only those words go: `DEV-RULES.PROJECT.md`'s Linux portability job "in
-          the reviewed lane", described by its surviving weight and event conditions, and the auto-merge lane in
-          `integrate-work-unit.md` and `session-handoff.template.md`, both copies.
-        - Tests: the `lane` command's cases in `classify-change.test.ts`, the lane cases in
-          `unit/lib/change-facts.test.ts` and `integration/change-facts.test.ts`, whose "does not expose planning-lane
-          classification through the legacy executable" stays as an absence check (§ 1), and in
-          `review-gate-workflows.test.ts` the assertion of the lane call and the job conditions "pins the focused ARC
-          contract slice and light-only CI invocation" pins, which compare `needs.classify.outputs.lane`.
+        - The planning classifier, the `lane` projection and `lane-paths` command, and `classify-change.sh`'s `lane`
+          command are gone; `isIntegrationTargetPath` keeps only its `backlog/` and `completed/` exclusions. `ci.yml`'s
+          `classify` job computes no lane, and the integration, store, E2E, and Linux portability jobs run on pull
+          requests by weight alone, the flip guards, other outputs, and `portability-timing` among `ci-ok`'s needs kept.
+          `DEV-RULES.PROJECT.md` and `TECHNICAL-OVERVIEW.md` describe the portability job and CI weight without the
+          lane; the auto-merge mentions in `integrate-work-unit.md` and `session-handoff.template.md` had already gone.
+          Commit `78a0d4141e`.
 
     - `[ ]` **5.3.b The CODEOWNERS block**
-        - `.github/CODEOWNERS`'s "Auto-merge lane: per-WU / per-cohort planning artifacts (UNOWNED)" block goes, and its
-          header and the "Reviewed lane: all code + constitutional docs" section heading describe the ownership that
-          remains, without claiming what the host requires for review.
+        - The auto-merge block is gone, the header and section heading describe the catch-all owner and the
+          constitutional surfaces, and `TECHNICAL-OVERVIEW.md` says what CODEOWNERS assigns.
+          `review-gate-workflows.test.ts` now requires every pattern to name an owner, replacing its transition-history
+          case. Commit `231bf59d5c`.
 
 ### `[ ]` **5.4 The changelog notice — D7**
 
