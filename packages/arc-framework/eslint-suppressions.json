@@ -1467,11 +1467,6 @@
       "count": 4
     }
   },
-  "src/lib/skills/generation.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
   "src/lib/skills/resolution.ts": {
     "sonarjs/cognitive-complexity": {
       "count": 1

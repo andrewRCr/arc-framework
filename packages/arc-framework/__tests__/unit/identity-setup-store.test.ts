@@ -61,7 +61,7 @@ it.each(["init", "join"] as const)("%s declines an occupied identity before chan
     chmod: async () => {}, exclusiveCreate: async () => {}, removeFile: async () => {} },
     confirmIdentityInUse: confirmPersonalIdentity(command === "init" ? initIdentityInUsePromptSite : joinIdentityInUsePromptSite, context,
       { ...CLACK_PROMPT_RENDERER, confirm: async () => ({ kind: "answered", value: false }) }) };
-  const operation = command === "join" ? runJoin({ ...options, prompts: { role: "maintainer", tools: [] } })
+  const operation = command === "join" ? runJoin({ ...options, skillNames: [], prompts: { role: "maintainer", tools: [] } })
     : runInit({ ...options, templateDir: await createTestPackage(), prompts: DEFAULT_PROMPTS, recipe: literalClaims([]),
       designateStateRemote: async () => ({ status: "ok", result: { state: "local" } }) });
   await expect(operation).rejects.toMatchObject({ code: "identity.in-use", whatToDo: expect.stringContaining("--identity <name>") });

@@ -2,7 +2,6 @@
 
 import { onTestFinished } from "vitest";
 import { createTemplateDir, rm } from "./integration.js";
-import { CANONICAL_SKILLS } from "../../src/lib/skills/index.js";
 import type { z } from "zod";
 import {
   InstallClaimsTableSchema,
@@ -36,8 +35,8 @@ export async function createTestPackage(files: Record<string, string> = {}): Pro
 }
 
 /** Package sources for fixtures that also generate editor skills. */
-export function canonicalSkillFixtures(): Record<string, string> {
-  return Object.fromEntries(CANONICAL_SKILLS.map((name) => [
+export function skillSourceFixtures(names: readonly string[]): Record<string, string> {
+  return Object.fromEntries(names.map((name) => [
     `system/.internal/skills/${name}/SKILL.md`,
     `---\nname: ${name}\ndescription: Test skill.\n---\n\n# ${name}\n`,
   ]));

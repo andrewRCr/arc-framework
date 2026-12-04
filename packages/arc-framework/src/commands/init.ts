@@ -43,7 +43,7 @@ import {
 } from "../lib/config/index.js";
 import { buildManifestFiles } from "../lib/classification.js";
 import { renderTemplate, type RenderContext } from "../lib/manifest/apply.js";
-import { resolveInstallSet, type InstallResolution } from "../lib/template/claims-resolution.js";
+import { claimedSkillNames, resolveInstallSet, type InstallResolution } from "../lib/template/claims-resolution.js";
 import { UserFacingError } from "../lib/errors.js";
 import { atomicWriteJson } from "../lib/fs.js";
 import {
@@ -257,6 +257,7 @@ export async function runInit(
       existingSkillDirs,
       cwd,
       { readFile: io.readFile },
+      claimedSkillNames(recipe, listing),
     );
     await writeSkillOutputs(skillResult, cwd, io.mkdir, io.writeFile);
 

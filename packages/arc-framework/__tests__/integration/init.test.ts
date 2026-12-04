@@ -34,6 +34,8 @@ import type { InitResult } from "../../src/commands/init.js";
 import type { Recipe } from "../../src/lib/types.js";
 import { needsRendering } from "../../src/lib/classification.js";
 import { loadRecipeFile } from "../../src/lib/template/recipe.js";
+import { claimedSkillNames } from "../../src/lib/template/claims-resolution.js";
+import { listPackageFiles } from "../../src/lib/template/package-listing.js";
 import { UserFacingError } from "../../src/lib/errors.js";
 import { getFrameworkVersion } from "../../src/lib/version.js";
 import { openPersonalIdentityStore } from "../../src/lib/personal-identity-setup.js";
@@ -860,6 +862,7 @@ describe("join integration", () => {
       cwd: tempDir,
       io,
       templateDir,
+      skillNames: claimedSkillNames(recipe, await listPackageFiles(templateDir)),
       internalTemplateDir,
       prompts: { role: "maintainer", tools: ["cursor"] },
       identityResult: "second-dev",

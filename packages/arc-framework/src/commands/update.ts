@@ -21,7 +21,7 @@ import {
   buildInstallConfig,
   buildTokenMap,
 } from "../lib/config/index.js";
-import { resolveInstallSet, type InstallResolution } from "../lib/template/claims-resolution.js";
+import { claimedSkillNames, resolveInstallSet, type InstallResolution } from "../lib/template/claims-resolution.js";
 import { listPackageFiles, type PackageListingFs } from "../lib/template/package-listing.js";
 import { refuseAmbiguousInstallClaims } from "../lib/template/recipe.js";
 import {
@@ -371,6 +371,7 @@ export async function runUpdate(
     existingSkillDirs,
     cwd,
     { readFile: io.readFile },
+    claimedSkillNames(recipe, listing),
   );
   await writeSkillOutputs(skillResult, cwd, io.mkdir, io.writeFile);
 

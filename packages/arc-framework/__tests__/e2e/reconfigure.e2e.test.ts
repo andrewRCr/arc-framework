@@ -7,7 +7,7 @@
  */
 
 import { execFile } from "node:child_process";
-import { readFile, writeFile, access } from "node:fs/promises";
+import { readFile, writeFile, access, mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
@@ -279,10 +279,18 @@ describe("arc join --reconfigure", () => {
     expect(role2.trim()).toBe("contributor");
   });
 
-  it("tool change cleans old skills and writes new ones", async () => {
+  it("tool change regenerates ARC skills and preserves the project skill", async () => {
+    const projectSkillDir = join(tmpDir, ".claude", "skills", "project-check");
+    const projectSkill = join(projectSkillDir, "SKILL.md");
+    const projectContent = "---\nname: project-check\ndescription: Run project checks.\n---\n";
+    await mkdir(projectSkillDir, { recursive: true });
+    await writeFile(projectSkill, projectContent, "utf-8");
+
     // Initial join with claude
     const join1 = await runArc(["join", "--yes", "--tools", "claude"], tmpDir);
     expect(join1.exitCode).toBe(0);
+    await expect(readFile(projectSkill, "utf-8"), "generation should preserve the project skill")
+      .resolves.toBe(projectContent);
 
     // Claude skills should exist
     expect(await pathExists(
@@ -295,6 +303,8 @@ describe("arc join --reconfigure", () => {
       tmpDir,
     );
     expect(reconf.exitCode).toBe(0);
+    await expect(readFile(projectSkill, "utf-8"), "cleanup should preserve the project skill")
+      .resolves.toBe(projectContent);
 
     // Old claude skills should be removed
     expect(await pathExists(

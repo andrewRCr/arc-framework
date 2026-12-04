@@ -7,13 +7,16 @@
 import { confirmPersonalIdentity } from "./identity-setup.js";
 import * as p from "../lib/terminal.js";
 import { joinIdentityPromptSite, joinIdentityInUsePromptSite } from "../prompts/identity-prompt-sites.js";
-import { unlink, rmdir } from "node:fs/promises";
+import { readFile, unlink, rmdir } from "node:fs/promises";
 
 import { runJoin, runJoinReconfigure, buildPostJoinMessage } from "../commands/join.js";
 import type { JoinPromptResult } from "../commands/join.js";
 import { resolveJoinCommandInput, type JoinCommandOptions } from "../commands/join-input.js";
 import { runJoinPrompts } from "../prompts/join-prompts.js";
-import { getArcTemplatePath, getInternalTemplatePath } from "../lib/paths.js";
+import { getArcTemplatePath, getInternalTemplatePath, getRecipePath } from "../lib/paths.js";
+import { claimedSkillNames } from "../lib/template/claims-resolution.js";
+import { listPackageFiles } from "../lib/template/package-listing.js";
+import { loadRecipeFile } from "../lib/template/index.js";
 import { getFrameworkVersion } from "../lib/version.js";
 import { createIOContext } from "../lib/io-context.js";
 import type { InteractionContext } from "../lib/command-input/interaction-context.js";
@@ -118,6 +121,7 @@ export async function handleJoin(opts: JoinOptions, context: InteractionContext,
   spinner.start(progress.label);
 
   try {
+    const skillNames = await loadJoinSkillNames(templateDir);
     const identity = identityResult === null ? null : SlugSchema.parse(identityResult);
     const store = identity === null ? undefined : storePorts.openStore?.({ cwd, exec: io.exec, identity })
       ?? createStore(createDefaultStorePorts({ checkoutRoot: cwd, exec: io.exec, identity }));
@@ -134,6 +138,7 @@ export async function handleJoin(opts: JoinOptions, context: InteractionContext,
       cwd,
       io,
       templateDir,
+      skillNames,
       internalTemplateDir: getInternalTemplatePath(),
       prompts,
       identityResult,
@@ -150,6 +155,12 @@ export async function handleJoin(opts: JoinOptions, context: InteractionContext,
   }
 
   p.outro("Done.");
+}
+
+async function loadJoinSkillNames(templateDir: string): Promise<readonly string[]> {
+  const table = await loadRecipeFile(getRecipePath(), (path) => readFile(path, "utf-8"));
+  const listing = await listPackageFiles(templateDir);
+  return claimedSkillNames(table, listing);
 }
 
 function reportJoinInputFailure(input: Exclude<InputResolution<unknown>, { kind: "resolved" }>): void {
@@ -235,6 +246,7 @@ async function handleJoinReconfigure(opts: JoinOptions, context: InteractionCont
       cwd,
       io,
       templateDir,
+      skillNames: await loadJoinSkillNames(templateDir),
       prompts,
       previousTools: currentTools,
       removeIO: { access: io.access, unlink, rmdir },

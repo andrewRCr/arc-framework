@@ -10,7 +10,7 @@ import { virtualIgnoreSetup } from "../helpers/ignore-setup.js";
 import { scriptGitExec } from "../helpers/git-exec-fake.js";
 import { readFile } from "node:fs/promises";
 import { sep } from "node:path";
-import { canonicalSkillFixtures, createTestPackage, literalClaims, makeClaimsTable } from "../helpers/claims-table.js";
+import { createTestPackage, literalClaims, makeClaimsTable, skillSourceFixtures } from "../helpers/claims-table.js";
 import { resolvePackagedInstall } from "../helpers/init-temp-repo.js";
 import { resolveInstallSet } from "../../src/lib/template/claims-resolution.js";
 import { loadRecipeFile } from "../../src/lib/template/recipe.js";
@@ -50,7 +50,6 @@ import {
 } from "../../src/lib/classification.js";
 import { getFrameworkVersion } from "../../src/lib/version.js";
 import type { InitPromptResult } from "../../src/prompts/init-prompts.js";
-import { CANONICAL_SKILLS } from "../../src/lib/skills/index.js";
 import { DEFAULT_PROMPTS } from "../helpers/integration.js";
 import { ARC_IGNORE_BLOCK } from "../helpers/arc-ignore-block.js";
 
@@ -343,7 +342,7 @@ async function mockIO(files: Record<string, string> = {}): Promise<IOContext & {
   const packageFiles = Object.fromEntries(Object.entries(files)
     .filter(([path]) => path.startsWith("/templates/"))
     .map(([path, content]) => [path.slice("/templates/".length), content]));
-  const templateDir = await createTestPackage({ ...canonicalSkillFixtures(), ...packageFiles });
+  const templateDir = await createTestPackage(packageFiles);
   const allFiles = {
     ...userTemplateFiles("/internal-templates"),
     ...files,
@@ -571,12 +570,19 @@ describe("runInit", () => {
     expect(roleSet![1][3]).toBe("maintainer");
   });
 
-  it("fresh mode: calls skill generation with selected tools", async () => {
+  it("fresh mode: generates the claimed skill for each selected tool", async () => {
+    const sources = skillSourceFixtures(["arc-workflow"]);
+    const skillPath = "arc-workflow/SKILL.md";
+    const sourcePath = `system/.internal/skills/${skillPath}`;
     const io = await mockIO({
       "/templates/README.md": "# hi",
       "/templates/system/arc-config.yml": "pm.mode: none",
+      ...Object.fromEntries(Object.entries(sources).map(([path, content]) => [`/templates/${path}`, content])),
     });
-    const recipe = minimalRecipe;
+    const recipe = makeClaimsTable([
+      ...minimalRecipe.claims.map(({ target, class: classification }) => ({ target, class: classification })),
+      { target: sourcePath, class: "Framework" },
+    ]);
 
     const result = await runInit({ ...boundStore(),
       cwd: "/project",
@@ -590,22 +596,11 @@ describe("runInit", () => {
 
     expect(result!.tools).toEqual(["claude", "cursor"]);
 
-    // Skill files written to disk for both resolved directories
-    const writeCalls = (io.writeFile as ReturnType<typeof vi.fn>).mock.calls;
-    const skillWrites = writeCalls.filter(
-      (c) =>
-        c[0].includes("/skills/arc-") && c[0].endsWith("/SKILL.md"),
-    );
-    // Each canonical skill × 2 directories (.claude/skills/ + .agents/skills/)
-    expect(skillWrites).toHaveLength(CANONICAL_SKILLS.length * 2);
-
-    // Gitignore entries added for skill directories
-    const gitignoreWrites = writeCalls
-      .filter((c) => c[0] === "/project/.gitignore")
-      .map((c) => c[1] as string);
-    const allGitignoreContent = gitignoreWrites.join("\n");
-    expect(allGitignoreContent).toContain(".claude/skills/arc-*/");
-    expect(allGitignoreContent).toContain(".agents/skills/arc-*/");
+    expect(await io.readFile(`/project/.claude/skills/${skillPath}`)).toBe(sources[sourcePath]);
+    expect(await io.readFile(`/project/.agents/skills/${skillPath}`)).toBe(sources[sourcePath]);
+    const gitignore = await io.readFile("/project/.gitignore");
+    expect(gitignore).toContain(".claude/skills/arc-*/");
+    expect(gitignore).toContain(".agents/skills/arc-*/");
   });
 
   it("returns null when prompts is null (user cancelled)", async () => {

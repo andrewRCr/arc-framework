@@ -366,7 +366,7 @@ it("joins without minting a project ID", async () => {
   await init(initialized);
   const r = await unpublishedClone(initialized);
   await runJoin({ cwd: r.cwd, io: makeIOContext(r.cwd), templateDir: getArcTemplatePath(), internalTemplateDir: getInternalTemplatePath(),
-    prompts: { role: "maintainer", tools: [] }, identityResult: "other-user", store: r.store });
+    skillNames: [], prompts: { role: "maintainer", tools: [] }, identityResult: "other-user", store: r.store });
   await expect(readProjectIdentityBinding(r.store)).rejects.toThrow("Project identity record is missing.");
 }, 60_000);
 

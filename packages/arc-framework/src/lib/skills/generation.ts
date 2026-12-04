@@ -1,7 +1,7 @@
 /**
- * Skill generation pipeline — canonical skills to per-tool copies.
+ * Skill generation pipeline — claimed skill sources to per-tool copies.
  *
- * Reads canonical SKILL.md files, resolves target directories, produces
+ * Reads claimed SKILL.md files, resolves target directories, produces
  * output entries for each skill × target combination, and writes them
  * to disk. Also handles codex YAML supplement generation.
  */
@@ -12,9 +12,7 @@ import {
   type WriteFileFn, type MkdirFn,
 } from "../template/index.js";
 import type { ReadIO } from "../types.js";
-import {
-  resolveSkillTargets, CANONICAL_SKILLS,
-} from "./resolution.js";
+import { resolveSkillTargets } from "./resolution.js";
 
 // --- Types ---
 
@@ -105,63 +103,49 @@ export function buildCodexYaml(frontmatter: SkillFrontmatter): string {
 // --- Generator ---
 
 /**
- * Generate per-tool skill copies from canonical skill definitions.
+ * Generate per-tool copies of the claimed skill sources.
  *
- * Reads canonical SKILL.md files, resolves target directories from selected
+ * Reads claimed SKILL.md files, resolves target directories from selected
  * tools, and produces output entries for each skill × target combination.
  * For targets with codex-yaml supplement, also generates `openai.yaml`.
  *
  * Modification detection: when an existing file at a target path differs from
- * the canonical content, a warning is emitted (the output still contains the
- * canonical content — the caller overwrites).
+ * the source content, a warning is emitted and the output contains the source content.
  *
  * @param tools - Selected tool identifiers from init prompts
- * @param canonicalSkillsDir - Absolute path to canonical skills directory
- *   (e.g., `/path/to/repo/<arc-dir>/system/.internal/skills`)
- * @param existingDirs - Skill directories that already exist in the repo
+ * @param sourceSkillsDir - Absolute path to the package's skill sources
+ * @param existingDirs - Existing skill directories, relative to the repository root
  * @param cwd - Repository root (for reading existing files during modification detection)
- * @param io - Injectable I/O dependencies
- * @returns Skill outputs and warnings
  */
 export async function generateSkills(
   tools: string[],
-  canonicalSkillsDir: string,
+  sourceSkillsDir: string,
   existingDirs: string[],
   cwd: string,
   io: SkillGenerationIO,
+  skillNames: readonly string[],
 ): Promise<SkillGenerationResult> {
   const targets = resolveSkillTargets(tools, existingDirs);
   if (targets.length === 0) {
     return { outputs: [], warnings: [], targetDirs: [] };
   }
 
-  // Read all canonical skill files
-  const canonicalContents = new Map<string, string>();
-  for (const name of CANONICAL_SKILLS) {
-    const path = join(canonicalSkillsDir, name, "SKILL.md");
+  const sourceContents = new Map<string, string>();
+  for (const name of skillNames) {
+    const path = join(sourceSkillsDir, name, "SKILL.md");
     const content = await io.readFile(path);
-    canonicalContents.set(name, content);
+    sourceContents.set(name, content);
   }
 
   const outputs: SkillOutput[] = [];
   const warnings: string[] = [];
 
   for (const target of targets) {
-    for (const name of CANONICAL_SKILLS) {
-      const content = canonicalContents.get(name);
-      if (!content) continue;
+    for (const [name, content] of sourceContents) {
       const outputPath = `${target.skillDir}/${name}/SKILL.md`;
 
-      // Modification detection — check existing file
-      try {
-        const existing = await io.readFile(join(cwd, outputPath));
-        if (existing !== content) {
-          warnings.push(
-            `Overwriting modified skill file: ${outputPath}`,
-          );
-        }
-      } catch {
-        // File doesn't exist — no warning needed
+      if (await skillWasModified(join(cwd, outputPath), content, io)) {
+        warnings.push(`Overwriting modified skill file: ${outputPath}`);
       }
 
       outputs.push({ path: outputPath, content });
@@ -183,6 +167,14 @@ export async function generateSkills(
     warnings,
     targetDirs: targets.map((t) => t.skillDir),
   };
+}
+
+async function skillWasModified(path: string, source: string, io: SkillGenerationIO): Promise<boolean> {
+  try {
+    return await io.readFile(path) !== source;
+  } catch {
+    return false;
+  }
 }
 
 // --- Write Pipeline ---
@@ -237,32 +229,29 @@ export interface SkillRemovalIO {
 /**
  * Remove ARC-generated skill files from the given target directories.
  *
- * Only removes directories whose names match entries in {@link CANONICAL_SKILLS},
- * and only when a `SKILL.md` file exists inside (confirming ARC ownership).
- * Never removes the parent skill directory itself or any non-ARC content.
+ * Removes `SKILL.md` and its generated supplement for each claimed skill.
+ * Removes the skill's directories when empty and preserves any other files.
  *
  * @param targetDirs - Skill directories to clean (relative to cwd)
- * @param cwd - Repository root
- * @param io - Injectable I/O (access, unlink, rmdir)
- * @returns Paths of removed skill directories (relative to cwd)
+ * @returns Paths relative to the repository root for skills whose files were removed
  */
 export async function removeArcSkills(
   targetDirs: string[],
   cwd: string,
   io: SkillRemovalIO,
+  skillNames: readonly string[],
 ): Promise<string[]> {
   const removed: string[] = [];
 
   for (const dir of targetDirs) {
-    for (const skillName of CANONICAL_SKILLS) {
+    for (const skillName of skillNames) {
       const skillDir = join(cwd, dir, skillName);
       const skillMdPath = join(skillDir, "SKILL.md");
 
-      // Only remove if SKILL.md exists — confirms this is an ARC skill
       try {
         await io.access(skillMdPath);
       } catch {
-        continue; // Not an ARC skill directory, skip
+        continue;
       }
 
       // Remove known files (SKILL.md + optional codex supplement)

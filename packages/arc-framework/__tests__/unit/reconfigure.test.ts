@@ -25,7 +25,7 @@ import type { IOContext } from "../../src/commands/init.js";
 import type { Manifest, InstallConfig } from "../../src/lib/types.js";
 import type { PlannedRemoval } from "../../src/lib/manifest/plan.js";
 import type { RemovalDecision } from "../../src/prompts/removal-prompts.js";
-import { canonicalSkillFixtures, createTestPackage, literalClaims, makeClaimsTable } from "../helpers/claims-table.js";
+import { createTestPackage, literalClaims, makeClaimsTable } from "../helpers/claims-table.js";
 import { ARC_IGNORE_BLOCK } from "../helpers/arc-ignore-block.js";
 
 // --- Helpers ---
@@ -86,7 +86,7 @@ async function mockIO(
   templateFiles: Record<string, string> = {},
   currentFiles: Record<string, string> = {},
 ): Promise<FixtureIO> {
-  const templateDir = await createTestPackage({ ...canonicalSkillFixtures(), ...templateFiles });
+  const templateDir = await createTestPackage(templateFiles);
   const manifestJson = JSON.stringify(manifest);
   const pristineJson = JSON.stringify(pristineStore);
   const absent = (): NodeJS.ErrnoException => Object.assign(new Error("ENOENT"), { code: "ENOENT" });

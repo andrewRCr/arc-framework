@@ -6,7 +6,7 @@
  * codex supplement generation, gitignore entries, and update regeneration.
  */
 
-import { describe, it, expect, afterEach } from "vitest";
+import { describe, it, expect, afterEach, beforeAll } from "vitest";
 
 import { mkdir } from "node:fs/promises";
 import {
@@ -22,11 +22,18 @@ import {
 import { loadRecipe, getArcTemplatePath, getInternalTemplatePath } from "../helpers/init-temp-repo.js";
 import { runInit } from "../../src/commands/init.js";
 import { runUpdate } from "../../src/commands/update.js";
-import { CANONICAL_SKILLS } from "../../src/lib/skills/index.js";
+import { claimedSkillNames } from "../../src/lib/template/claims-resolution.js";
+import { listPackageFiles } from "../../src/lib/template/package-listing.js";
 
 // --- Helpers ---
 
 const templateDir = getArcTemplatePath();
+let skillNames: readonly string[];
+
+beforeAll(async () => {
+  const [recipe, listing] = await Promise.all([loadRecipe(), listPackageFiles(templateDir)]);
+  skillNames = claimedSkillNames(recipe, listing);
+});
 
 async function initWithTools(
   tools: string[],
@@ -55,7 +62,7 @@ async function assertSkillsExist(
   dir: string,
   skillDir: string,
 ): Promise<void> {
-  for (const name of CANONICAL_SKILLS) {
+  for (const name of skillNames) {
     const path = join(dir, skillDir, name, "SKILL.md");
     const content = await readFile(path, "utf-8");
     expect(content.length, `${skillDir}/${name}/SKILL.md should not be empty`).toBeGreaterThan(0);
@@ -73,7 +80,7 @@ afterEach(async () => {
 });
 
 describe("skill generation (integration)", () => {
-  it("init with claude populates .claude/skills/ with all canonical skills", async () => {
+  it("init with claude populates .claude/skills/ with all claimed skills", async () => {
     tempDir = await initWithTools(["claude"]);
     await assertSkillsExist(tempDir, ".claude/skills");
   });
@@ -81,7 +88,6 @@ describe("skill generation (integration)", () => {
   it("fresh init installs the arc-errand entry skill", async () => {
     tempDir = await initWithTools(["claude"]);
 
-    expect(CANONICAL_SKILLS).toContain("arc-errand");
     expect(
       await readFile(join(tempDir, ".claude/skills/arc-errand/SKILL.md"), "utf-8"),
     ).toContain("name: arc-errand");
@@ -92,7 +98,7 @@ describe("skill generation (integration)", () => {
     await assertSkillsExist(tempDir, ".agents/skills");
 
     // Verify codex-yaml supplements exist
-    for (const name of CANONICAL_SKILLS) {
+    for (const name of skillNames) {
       const yamlPath = join(tempDir, ".agents/skills", name, "agents", "openai.yaml");
       const content = await readFile(yamlPath, "utf-8");
       expect(content).toContain("interface:");
@@ -122,7 +128,7 @@ describe("skill generation (integration)", () => {
     await assertSkillsExist(tempDir, ".codex/skills");
 
     // Codex-yaml supplements present
-    for (const name of CANONICAL_SKILLS) {
+    for (const name of skillNames) {
       const yamlPath = join(tempDir, ".codex/skills", name, "agents", "openai.yaml");
       const content = await readFile(yamlPath, "utf-8");
       expect(content).toContain("interface:");
@@ -147,7 +153,7 @@ describe("skill generation (integration)", () => {
   it("generated skill content matches canonical source byte-for-byte", async () => {
     tempDir = await initWithTools(["claude"]);
 
-    for (const name of CANONICAL_SKILLS) {
+    for (const name of skillNames) {
       const canonical = await readFile(
         join(templateDir, "system/.internal/skills", name, "SKILL.md"),
         "utf-8",

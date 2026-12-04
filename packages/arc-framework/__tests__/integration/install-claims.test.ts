@@ -34,10 +34,10 @@ describe("package install claims", () => {
     await Promise.all([cleanupTempDir(cwd), cleanupTempDir(templateDir)]);
   });
 
-  async function install(recipe: InstallClaimsTable) {
+  async function install(recipe: InstallClaimsTable, tools = "") {
     const input = await resolveInitCommandInput({
       cwd,
-      options: { name: "Claims test", pmMode: "none", tools: "", team: false, identity: "test-user" },
+      options: { name: "Claims test", pmMode: "none", tools, team: false, identity: "test-user" },
       context: { interaction: "forbidden" },
       prompt: async (supplied) => ({
         projectName: supplied.projectName ?? "",
@@ -55,6 +55,22 @@ describe("package install claims", () => {
       identityResult: value.identity ?? null,
     });
   }
+
+  it("installs and generates a new skill source matched by the package glob", async () => {
+    const skillDir = "system/.internal/skills/arc-new-workflow";
+    const skill = `${skillDir}/SKILL.md`;
+    const content = "---\nname: arc-new-workflow\ndescription: Run a new workflow.\n---\n";
+    await mkdir(join(templateDir, skillDir), { recursive: true });
+    await writeFile(join(templateDir, skill), content);
+    const recipe = makeClaimsTable([{ target: "system/.internal/skills/arc-*/SKILL.md", class: "Framework" }]);
+
+    await install(recipe, "claude");
+
+    expect(await readFile(join(cwd, ".arc", skill), "utf-8")).toBe(content);
+    expect(await listFiles(join(cwd, ".claude/skills")), "the harness should include the new claimed source")
+      .toContain("arc-new-workflow/SKILL.md");
+    expect(await readFile(join(cwd, ".claude/skills/arc-new-workflow/SKILL.md"), "utf-8")).toBe(content);
+  });
 
   it("writes exactly the resolved files and their classes", async () => {
     const recipe = makeClaimsTable([
