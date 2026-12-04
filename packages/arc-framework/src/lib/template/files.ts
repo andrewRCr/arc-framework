@@ -188,7 +188,7 @@ export async function writeArcIgnoreBlocks(
 }
 
 /** Machine-local files and every identity's personal root, excluded from Git. */
-const ARC_GITIGNORE_ENTRIES = [
+export const ARC_GITIGNORE_ENTRIES = [
   ".arc/system/.internal/pristine.json",
   ".arc/system/.internal/worktree-marker.json",
   PROJECTED_PERSONAL_PATTERN,
