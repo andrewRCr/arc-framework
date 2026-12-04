@@ -425,24 +425,13 @@ where § 1 exempts it; and § 2.10's leftovers are gone from each of the owner's
   starts from, and the window's leftovers are gone from each of the owner's clones; verification runs the census again
   if the head moves after.
 
-- _Note:_ The removal is a stop for the Owner, since it deletes refs and configuration. It runs only after task 1.1.a
-  confirmed the window closed and its import of the held delivery work, after task 4.3 removed the driver's installer,
-  and after this task's census and gates pass.
-
-    - Merge `main` in, then run § 2.11's census at that head, and confirm again by task 1.1.c's scan that no personal
-      ref holds a key with a `.internal` segment, at its tip or in its history.
-    - Run `arc check segment`, then the merge gate with its CI-only checks (`arc check gate merge --ci`), which adds the
-      build and the store suites the push gate leaves out, and the integration, E2E, and portability tiers, which the
-      local merge gate otherwise leaves to CI (`ci_only`); `lint:arc:links` comes with it from the commit gate. No
-      gate runs the integration content tier, so run `arc check run test:integration:content --range` by name. Record
-      the checks actually selected, the store suites as reach-selected or full; the hosted run at the verified head that
-      attests verification is task 6.1's.
-    - Run the § 1 reference search over tracked files outside `docs/`, placing every hit under an exemption.
-    - On each clone, list again at the approval point, since any build from before this change, `main`'s among them,
-      reinstalls the driver's configuration when setup or `arc update` runs (`configureRoadmapConflictRemedy`,
-      `lib/setup.ts`). With the owner present and approving, delete what that listing shows, list the whole set again
-      to confirm none of it remains, and record what was deleted; for a clone this session cannot reach, the evidence
-      is the owner's confirmation, recorded as such.
+- _Outcome:_ At `d94fab23ff`, with `main` at `0d8d09d32d` merged in, the census finds every inventory member absent and
+  none joined, and no personal ref holds a `.internal` segment at either tip or in its history. `arc check segment`, the
+  merge gate with its CI-only checks, and the content tier pass, with the store suites run in full, and the reference
+  search's 195 hits each sit under a § 1 exemption. Listed again at the approval point, this clone's six residue refs,
+  its `merge.arc-roadmap` configuration, and the primary checkout's identity-root `STATUS.USER.md` were removed with the
+  Owner's approval, and a final listing shows none of them; `notes-cutover-tracked-state-removal.md` § Task 5.6 records
+  what was deleted.
 
 ## **Phase 6:** Verification
 
