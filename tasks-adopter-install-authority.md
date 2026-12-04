@@ -305,7 +305,7 @@ and costs about one configuration's audit as a cold process.
   configuration 1.92 s before, 0.86 s after; all three 5.25 s before, 0.99 s after; `lint:arc:links` 2.00 s before,
   1.48 s after, with the same 226 files validated. The two parse-counting test files run in the isolated mock tier.
 
-### `[ ]` **4.6 Run the combined check against the index — D6, D9**
+### `[x]` **4.6 Run the combined check against the index — D6, D9**
 
 - _Goal:_ One command reads the file listing and every file's content from the index its gate supplies, never the
   working tree, and reports coverage and closure diagnostics together, each with its remedy.
