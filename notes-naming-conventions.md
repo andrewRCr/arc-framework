@@ -64,8 +64,10 @@ Every task in `tasks-naming-conventions.md` applies these; a task points here ra
    reads every call. Review reads the "design unit" group for any occurrence that means the family, and the "work item"
    group for any that means only a design unit.
 5. **Both copies.** A Framework file is edited in `packages/arc-framework/arc/`, and the `.arc/` mirror takes the same
-   edit. A Configurable file takes targeted edits in each copy, never `cp`, and a section this repository owns keeps
-   its wording. A `.template.md` file is edited in the package, and its rendered `.arc/` copy takes the rendered change.
+   edit. A Configurable file takes targeted edits in each copy, never `cp`, and a section this repository owns keeps its
+   wording. A `.template.md` file is edited in the package, and its rendered `.arc/` copy takes the rendered change,
+   except a `Scaffolded` file's: the `.arc/` copies of `PROJECT-PRD` and `TECHNICAL-OVERVIEW` are this repository's own
+   documents, which take only the internal-dev rule (task 1.1.a).
 6. **Install hashes, in the same change.** Every Framework or Configurable entry in
    `.arc/system/.internal/manifest.json` whose default the change alters takes, as its `pristine_hash`, the hash of that
    default as `renderTemplate` (`lib/manifest/apply.ts`) renders it for this installation. That is the hash
@@ -78,15 +80,16 @@ Every task in `tasks-naming-conventions.md` applies these; a task points here ra
    copy, and `lint:arc:triggers`, which checks `arc.methods` reachability in the package copy. `framework-sync.test.ts`
    holds each file the install manifest lists as Framework to its rendered package source, and no other. So a task
    compares the two copies, with `git diff --no-index`, of every file it changes under `packages/arc-framework/arc/`
-   that has an `.arc/` counterpart and no Framework entry in `.arc/system/.internal/manifest.json`, taking the list from
-   its diff: a Configurable file, a recipe entry this installation's settings leave out, such as
+   that has an `.arc/` counterpart and no Framework or `Scaffolded` entry in `.arc/system/.internal/manifest.json`,
+   taking the list from its diff: a Configurable file, a recipe entry this installation's settings leave out, such as
    `strategy-team-coordination.md` while team mode is off, or a mirrored file the manifest does not list at all, such as
    `park-`, `promote-` and `reopen-work-unit.md`, `template-cohort.md` and the template folder's `README.md`. A
    Configurable file's copies differ only in what this repository owns, its override sections, their frontmatter and
-   rendered template values, and the others' not at all. No check reads a § pointer in prose, so a task that renames a
-   heading searches the tracked files, both copies included, for the old heading's definition line, `§ <old heading>`
-   pointers and `#<old fragment>` link fragments, and finds none. Any other hit of the old heading text, such as a
-   stored name the spec keeps, is classed against the leftover-term check's allow-list (§ Leftover-term check).
+   rendered template values, and the others' not at all. A `Scaffolded` file is not compared, since its `.arc/` copy is
+   this repository's own document (rule 5). No check reads a § pointer in prose, so a task that renames a heading
+   searches the tracked files, both copies included, for the old heading's definition line, `§ <old heading>` pointers
+   and `#<old fragment>` link fragments, and finds none. Any other hit of the old heading text, such as a stored name
+   the spec keeps, is classed against the leftover-term check's allow-list (§ Leftover-term check).
 8. **This checkout runs its own build.** `arc agenda session-init` loads the briefs and workflows by the paths source
    names, and the projection lays this checkout's inboxes. After a commit that moves a loaded path (tasks 3.1, 3.5) or
    an inbox's laid name (task 2.2), rebuild with `npm run build:fast`. After 3.1 and 3.5, start the next session fresh
@@ -96,12 +99,13 @@ Every task in `tasks-naming-conventions.md` applies these; a task points here ra
    `process-task-loop.md` (`resolveLoadSetManifest`). The inboxes are not in the load set, so 2.2 needs no fresh
    session. Before task 2.2's first source edit, run `arc save` and settle anything `arc status` lists under `files` or
    `copies`, since the dev CLI rebuilds a stale build on its own and this checkout's first command after that edit
-   rebuilds it from no index; then check the old inbox files the rebuild holds as withheld and copy any edit across, run
-   `arc save`, which also clears the changed marks the rebuild leaves on the laid Markdown files, and delete each old
-   file only once `arc status` lists nothing under `files` or `copies` for the inbox's new file. This checkout lays its
-   own personal files, but identity-global paths (`resolvePersonalPaths` in `lib/personal-paths.ts`) point at the
-   primary checkout's, which keep the old names until the primary runs a build with the change. A display path naming an
-   `INBOX.USER.md` the primary does not have yet is that split, not a defect.
+   rebuilds it from no index; then check each old inbox file `arc status` lists under `files`, first, for a file held as
+   evidence-held, resolving the condition it reports and running a command, and copy any edit across, run `arc save`,
+   which also clears the rebuild's changed marks on the files it accepts, and delete each old file only once
+   `arc status` lists nothing under `files` or `copies` for the inbox's new file. This checkout lays its own personal
+   files, but identity-global paths (`resolvePersonalPaths` in `lib/personal-paths.ts`) point at the primary checkout's,
+   which keep the old names until the primary runs a build with the change. A display path naming an `INBOX.USER.md` the
+   primary does not have yet is that split, not a defect.
 9. **The leftover-term check.** Its text lives in § Leftover-term check, which task 1.1 writes. It runs from a scratch
    `.mts` under `packages/arc-framework`, which loads as ESM with the package's `typescript`, and is never committed.
    Every enumeration task (1.1, 2.1, 4.1), every segment verifier (1.7, 3.6, 5.5) and verification run it from there.
@@ -664,4 +668,67 @@ Each pass is recorded with `arc review adversarial record` once its fix-check ro
   proportionality run was due.
 - **Kept files:** `tasks-review-loop3-pass1-prompt.md`, `tasks-review-loop3-pass1.md`, `tasks-loop3-pass1-reviewed.md`,
   `tasks-loop3-pass1-notes-reviewed.md`, `tasks-loop3-pass1-spec-reviewed.md`.
-- **Stop:** none; the loop continues. Offered next: a fix check, round 1 since pass 1, then pass 2 (limit reached).
+- **Fix check, round 1:** headless Codex `gpt-6.2-sol` at `xhigh` on a disposable clone at `main` `6ce6ecd1be`, from the
+  pass's kept versions to the settled files; runner `independent`. Result: 1 major and 6 minor after source
+  verification; R1-F2, R1-F3 and R1-F5 minor (reviewer: major). Approved 2026-12-03 at 5:16 pm CT, all fixes local
+  corrections: R1-F1, rule 7 leaves `Scaffolded` files out of the copy comparison and rule 5 says why. R1-F3, § 10,
+  rollout, rule 8 and 5.4.b check each old inbox file `arc status` lists under `files`, first resolving any condition
+  its remedy names, and 2.2's Goal names the evidence-held state. R1-F4, a save clears the rebuild's marks only on the
+  files it accepts (§ 6, § 10, rollout, rule 8, 5.4.b). R1-F5, 1.1.c requires the pull request merged into `main`.
+  R1-F6, § 11 takes the ADR number when implementation starts. R1-F7, § 6, § 10 and 5.4.b state the removal refusal by
+  the index format the remover's build reads. Rejected: R1-F2, a deletion check that passes when the new inbox file is a
+  symbolic link, which needs the owner to make it one. Spec review over the changed contract: clean after one wording
+  correction in § 6. Kept: `tasks-fixcheck-loop3-pass1-r1-prompt.md`, `tasks-fixcheck-loop3-pass1-r1.md`, and the
+  round's launch copies `tasks-loop3-pass1-r1-reviewed.md`, `tasks-loop3-pass1-r1-notes-reviewed.md` and
+  `tasks-loop3-pass1-r1-spec-reviewed.md`.
+- **Fix check, round 2:** headless Codex `gpt-6.2-sol` at `xhigh` on a fresh clone at `main` `6ce6ecd1be`, from round
+  1's launch copies to the settled files; runner `independent`. Result: 6 minor after source verification; R2-F1, R2-F2,
+  R2-F4 and R2-F5 minor (reviewer: major). Approved 2026-12-03 at 5:37 pm CT, all local corrections: R2-F1, the recovery
+  step resolves a reported condition only for an evidence-held file, since a second identity's old file carries a
+  no-owner remedy that would move it. R2-F2, § 6 states once that a rebuild with incomplete evidence lays only the
+  records it listed in full and placed and leaves the index unsettled, so later commands rebuild until one has complete
+  evidence; criterion 3, 2.2's Goal and test, Testing and § Performance follow. R2-F3, § 6 drops the claim that a save
+  reports the marks it leaves. R2-F4, § 10's shipped-file scan leaves this repository's filled-in copies to the
+  internal-dev rule. R2-F5, 1.1.c checks the merge commit against `origin/main` and `HEAD`, without `baseRefName`.
+  R2-F6, the rollout's pre-merge fan-out condition reads by index format. Spec review over the changed contract: clean
+  after one precision correction in § 6. Round 3 declined at the same approval, the repairs being minor only. Kept:
+  `tasks-fixcheck-loop3-pass1-r2-prompt.md`, `tasks-fixcheck-loop3-pass1-r2.md`, and the round's launch copies
+  `tasks-loop3-pass1-r2-reviewed.md`, `tasks-loop3-pass1-r2-notes-reviewed.md` and
+  `tasks-loop3-pass1-r2-spec-reviewed.md`.
+- **Stop:** none; the loop continues. Pass 2 (limit reached) approved at 5:37 pm CT, launched after round 2's repairs
+  landed.
+
+### Third loop, pass 2 — 2026-12-03
+
+- **Evaluator:** headless Codex `gpt-6.2-astra` at `xhigh`, fresh context on a disposable clone at `main` `6ce6ecd1be`,
+  given the spec, the task list, this file's two execution sections and the four removals' specs, with this loop's pass
+  1 and both fix-check rounds as context; `task-audit` at `full`; runner `independent`.
+- **Result:** 2 major and 3 minor after source verification; P2-F3 and P2-F4 minor (reviewer: major). Not converged, and
+  the pass cap is reached.
+- **Fixes, all local corrections, approved 2026-12-03 at 6:30 pm CT:** P2-F1, § 6 states what each listing outcome lays:
+  a refused or unreadable family listing returns no records, while a problem with one entry leaves the family's other
+  records laid; the Testing case and 2.2's test take a refused personal listing (origin: round 2's repair). P2-F2, 1.1.c
+  and 4.1 take "work item" and "design unit" spaced or hyphenated, singular or plural, in source only in literals
+  containing whitespace, and 1.1.c names the release help's "work-item occupancy"; § 1's count says so. P2-F3, § 10's
+  inventory and 5.4's rehearsal list a record with open conflicts for its owner. P2-F4, 3.1 and 3.5 point to rule 8, and
+  each phase's closing task to rule 11 (origin, in part: pass 1's F9 fix). P2-F5, 2.2 asserts that each of the six
+  declarations lists both exclusions.
+- **Checks:** spec review over the changed contract: clean after one precision correction in § 6.
+- **Kept files:** `tasks-review-loop3-pass2-prompt.md`, `tasks-review-loop3-pass2.md`, `tasks-loop3-pass2-reviewed.md`,
+  `tasks-loop3-pass2-notes-reviewed.md`, `tasks-loop3-pass2-spec-reviewed.md`.
+- **Fix check, round 1:** headless Codex `gpt-6.2-sol` at `xhigh` on a fresh clone at `main` `6ce6ecd1be`, from the
+  pass's kept versions to the settled files; runner `independent`. Result: 3 minor after source verification (reviewer:
+  all major). Approved 2026-12-03 at 6:47 pm CT: R1-F1, § 6 says the rebuild lays every record a listing returned, an
+  inbox its family's listing did not return at a later rebuild that returns it, and gives the old files the withheld
+  mark only with complete evidence (`settleHeldMarks`); "once" leaves § 10's notice, the rollout, § User-facing impact
+  and 5.4.b, and criterion 3 and 2.2's Goal read "by the first rebuild with complete evidence", a propagation the spec
+  review found. R1-F3, 5.4.c's conflicted record holds no match in its own content, and § Non-Goals and § 7 say a
+  reference on a conflict's other side reaches its owner as that record's listing. Rejected: R1-F2, a second
+  partial-listing fixture, which the pass's approval had already declined. Spec review over the changed contract: clean
+  after that propagation. Round 2 declined at the same approval, the repairs being minor only. Kept:
+  `tasks-fixcheck-loop3-pass2-r1-prompt.md`, `tasks-fixcheck-loop3-pass2-r1.md`, and the round's launch copies
+  `tasks-loop3-pass2-r1-reviewed.md`, `tasks-loop3-pass2-r1-notes-reviewed.md` and
+  `tasks-loop3-pass2-r1-spec-reviewed.md`.
+- **Stop:** `cap-exhausted`, approved at 6:30 pm CT. The fix-check rounds since pass 2 ended at round 1 with minor-only
+  repairs (6:47 pm CT), and no pass 3 runs. Round 1's repairs are the final repair residual, which the post-settle
+  reread covers.
