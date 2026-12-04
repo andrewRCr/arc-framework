@@ -260,27 +260,12 @@ and costs about one configuration's audit as a cold process.
   can distinguish, so a key or value both the table and the CLI carry widens the matrix with no change to the check,
   and one no prompt can produce fails.
 
-    - Collect predicate keys from claim conditions and from the `arc:if` directives of the files `needsRendering`
-      selects, recognized as `renderConditionals` recognizes them; a file installed verbatim carries any directive as
-      text. A `select` prompt's values are its `options`, a `confirm` prompt's are `true` and `false`, keyed by its
-      `config_key`; take the cross product. Answers outside it are fixed: `tools`, and a fixed `project_name`, a sample
-      holding `(` and no space that `arc init` accepts as a project name, under which Task 4.4 refuses the
-      name-dependent links spec § 5.1 and § 5.3 list; Markdown syntax a project writes into its own name, and the
-      placements where spec § 5.1 says a name can change how the surrounding Markdown parses, stay outside the
-      guarantee. A second accepted sample, whose heading slug differs from the first's, renders each output carrying a
-      token a second time for Task 4.4's anchor rule.
-    - The CLI never reads the table's prompts, so a parity test holds them to the answers it accepts. It enumerates
-      every `ProjectManagementModeSchema.options` value (`commands/init-input.ts`) with each `teamMode` value through
-      `buildConfigMap`; the table's `select` and `confirm` prompts name exactly the keys it sets other than `tools`, and
-      each prompt offers exactly the values its key takes across those answers.
-    - Build `test-first` (one behavior at a time):
-        - a `select` key and a `confirm` key each contribute their values
-        - a key set by a multi-select prompt (`tools`) fails with its remedy
-        - a key no prompt sets fails with its remedy
-        - an `==` and a `!=` test on a value outside its key's set each fail with their remedy
-        - the package's current tree derives exactly `none`, `arc-in-git`, and `external`
-        - the table's prompts and the CLI's accepted answers agree; a prompt option the CLI rejects, and a prompt
-          missing a value its key takes (a `team.mode` select offering only `false`), each fail the parity test
+- _Outcome:_ `deriveInstallConfigurations` (`lib/install-check/configurations.ts`) collects predicates from claim
+  conditions and from rendered sources' `arc:if` lines through `parseArcIfLine`, now shared with `renderConditionals`,
+  and crosses only the referenced `select` and `confirm` keys; the current package derives `none`, `arc-in-git`, and
+  `external`. A multiselect or unprompted key, or a value outside its key's set, is refused. The fixed answers are
+  `tools: ["claude"]`, unreferenced prompts at their defaults, and `PROJECT_NAME_SAMPLES` (`closure(sample)`, then
+  `closure-alternate`). A parity test holds the prompts to the CLI's accepted answers.
 
 ### `[ ]` **4.3 Render and audit each configuration's install in memory — D5**
 
