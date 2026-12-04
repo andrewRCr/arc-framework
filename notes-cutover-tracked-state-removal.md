@@ -595,6 +595,11 @@ to the archive and this step goes.
 
 ## At landing and release
 
+- Send `project-manager.ARC` a step-by-step timing table of verification and integration at the merge or closeout, as
+  it asked on 2026-12-04 at 9:35 am CT for `review-orchestration-right-sizing`'s design: each step with its clock times
+  and length, each wait on the Owner as its own row with what was asked, estimates from turn times marked `~`, and the
+  hosted CI run IDs a step waited on, in the format of that design's integration timings file. The session's running
+  log is in the work unit's runs folder (`integration-timings-log.md`); the PM adds the section, not this session.
 - Set the changelog entry's `date` to the landing day; it carries the day it was written. If another change has keyed an
   entry at the same version first, merge this entry's lines into it rather than keying a second.
 - The first release that ships this change re-keys the entry when it publishes a version other than the one the entry is
