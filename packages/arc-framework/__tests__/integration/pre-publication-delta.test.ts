@@ -1,7 +1,8 @@
 /** Candidate delta reviews after an exact applicability selection advances the same root. */
-import { access, mkdir, writeFile } from "node:fs/promises";
+import { access, mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { parseMetaRecord } from "../../src/lib/active/meta-reader.js";
 import type { GitExec } from "../../src/lib/git/exec.js";
 import { createRawGitExec } from "../../src/lib/io-context.js";
 import type { CandidateManagedRecordV1 } from "../../src/lib/work-unit/candidate-attestation.js";
@@ -12,6 +13,7 @@ import { createDefaultStorePorts } from "../../src/lib/store/default-ports.js";
 import { resolveCandidateRecordRelativePath, resolveSubmissionBoundaryPath } from "../../src/lib/store/kinds/review/paths.js";
 import { handleAttest } from "../../src/handlers/lifecycle-delivery-review.js";
 import { handlePublish } from "../../src/handlers/lifecycle.js";
+import { materializeActiveMetaPath } from "../../src/handlers/lifecycle-shared.js";
 import { handleCandidateApplicabilityResolve } from "../../src/handlers/candidate.js";
 import { handleReviewLocalPrepare, handleReviewPrePublication } from "../../src/handlers/review.js";
 import { readCandidateRecordVersioned, writeCandidateRecord } from "../../src/lib/work-unit/candidate-record-store.js";
@@ -71,7 +73,7 @@ async function seedPendingFix(
     candidateId, candidateSubjectDigest: candidate.subject.subjectDigest, changeRequest: null, reservation: null }, 1), version);
 }
 
-async function prepareMovedCandidate(fullFinal: boolean, publication: boolean | "approved" | "unreadable") {
+async function prepareMovedCandidate(fullFinal: boolean, publication: boolean | "approved" | "unreadable" | "interrupted") {
   const cwd = await createTempRepoCore({ prefix: "arc-pre-publication-delta-", identity: "andrew" });
   roots.push(cwd);
   const realExec = makeGitExec(cwd);
@@ -117,7 +119,7 @@ async function prepareMovedCandidate(fullFinal: boolean, publication: boolean | 
   };
   const first = await prepare();
   if (first.state !== "ready") throw new Error("expected first complete review");
-  const pending = typeof publication === "string";
+  const pending = publication === "approved" || publication === "unreadable";
   await inProcessReview.attest(cwd, localReviewResult(first.payload, "first-review", pending
     ? [{ findingId: "finding-1", severity: "major", locus: "source.ts:1", evidenceUrlOrId: "test://finding" }] : []));
   const publisher = new RepositoryGitCommonStatePublisher(exec, cwd);
@@ -138,11 +140,14 @@ async function prepareMovedCandidate(fullFinal: boolean, publication: boolean | 
       { selfReview: "settled", changeSet: "-" },
       { readText: async () => JSON.stringify({ changeSetState: "known", ...routingFacts }) }));
     expect(reviewed.exitCode, reviewed.stderr || reviewed.stdout).toBe(0);
-    const published = await runHandlerAt(cwd, () => handlePublish("example", {
-      json: true, lastCompleted: "verification", action: "Open the pull request",
-    }));
-    expect(published.exitCode, published.stderr || published.stdout).toBe(0);
-    await commit("publish Candidate");
+    if (publication === "interrupted") await writeInterruptedPublicationClaim(cwd);
+    else {
+      const published = await runHandlerAt(cwd, () => handlePublish("example", {
+        json: true, lastCompleted: "verification", action: "Open the pull request",
+      }));
+      expect(published.exitCode, published.stderr || published.stdout).toBe(0);
+    }
+    await commit("record publication boundary");
   }
   if (publication === true && fullFinal) {
     const { candidateId } = candidate.attestation;
@@ -177,6 +182,16 @@ async function prepareMovedCandidate(fullFinal: boolean, publication: boolean | 
     });
   };
   return { cwd, exec, git, base, publishedHead, prepare, routingFacts, candidate, first, reader, status, commit };
+}
+
+async function writeInterruptedPublicationClaim(cwd: string) {
+  const { boundary, version } = await readSubmissionBoundaryVersioned(cwd, "example");
+  if (boundary?.schemaVersion !== 1 || boundary.locus !== "candidate-publish-ready") {
+    throw new Error("expected the readiness that authorized publication");
+  }
+  const { workUnit, candidateId, candidateSubjectDigest, reservation, terminus, standardLaneOwnerVersion } = boundary;
+  await writeSubmissionBoundary(cwd, projectPublicationBoundary({ workUnit, candidateId, candidateSubjectDigest,
+    reservation, terminus, standardLaneOwnerVersion, branch: "feat/example", changeRequest: null }, 1), version);
 }
 
 function resolveApplicability(cwd: string, selector: CandidateApplicabilityResolutionSelector,
@@ -311,6 +326,31 @@ async function compose(fixture: Awaited<ReturnType<typeof candidateDelta>>, lane
 describe("pre-publication delta coverage", () => {
   // Each case's Candidate rests on a committed meta and task list, which only the in-repo implementation reads.
   useInRepoStoreForEach();
+
+  it("requires new pre-publication review after an edit to a Candidate with an Active claim", async () => {
+    const fixture = await prepareMovedCandidate(false, "interrupted");
+    const { cwd, git, commit } = fixture;
+    const metaPath = materializeActiveMetaPath(cwd, "example");
+    expect(parseMetaRecord(await readFile(metaPath, "utf8")).state).toBe("Active");
+    const selector = await currentApplicabilitySelector(fixture);
+    const claim = await readSubmissionBoundaryVersioned(cwd, "example");
+    expect(claim.boundary).toMatchObject({ locus: "publication-pending",
+      candidateSubjectDigest: selector.priorTarget.subject.subjectDigest });
+
+    await selectApplicability(cwd, selector, "covered");
+    const selectedClaim = await readSubmissionBoundaryVersioned(cwd, "example");
+    const staged = await git("diff", "--cached", "--name-only");
+    await commit("record covered selection");
+    const retry = await runHandlerAt(cwd, () => handlePublish("example", { json: true, lastCompleted: "verification" }));
+    expect.soft(selectedClaim).toEqual(claim);
+    expect.soft(staged).toBe(resolveCandidateRecordRelativePath("example"));
+    expect(retry.exitCode, retry.stdout + retry.stderr).toBe(1);
+    expect(JSON.parse(retry.stdout)).toMatchObject({
+      reason: expect.stringContaining("Publication boundary does not match the current Candidate"),
+      remedy: { argv: ["arc", "review", "pre-publication", "example"] },
+    });
+    expect(parseMetaRecord(await readFile(metaPath, "utf8")).state).toBe("Active");
+  });
 
   it.each(["covered", "changed"] as const)("resolves status's %s applicability selection after an unrelated base advance", async choice => {
     const fixture = await prepareMovedCandidate(false, true);

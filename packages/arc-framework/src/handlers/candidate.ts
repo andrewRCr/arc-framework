@@ -48,6 +48,7 @@ import {
   resolveGitCandidateBaseRevision,
 } from "../lib/work-unit/git-candidate-subject.js";
 import type { CandidateMutationOwner } from "../lib/work-unit/candidate-mutation-owner.js";
+import { readRepositoryPublicationMeta } from "../lib/work-unit/verbs/publish.js";
 import { RepositoryDeliveryMemberLookup } from
   "../scripts/review-gate/hosts/local/delivery-member-lookup.js";
 import { projectGitReviewContributionApplicability } from
@@ -72,6 +73,7 @@ import {
   resolveCandidateMutationOwner,
   resolveCompletedCandidateWorkUnits,
 } from "./candidate-mutation-owner.js";
+import { lifecycleFs, projectActiveMetaPath } from "./lifecycle-shared.js";
 import { requireArcProjectRoot } from "./shared.js";
 
 const COMMAND_PATH = "candidate applicability resolve";
@@ -262,7 +264,11 @@ async function executeCandidateApplicabilityResolution(
       ? await resolveReviewApplicability(context, request)
       : await resolveReviewApplicabilityBatch(context, requests);
   } else {
-    ({ resolution, stageBoundary } = await resolvePublishedCandidateApplicability({ cwd: root, workUnit: name, store, owner, requireMutationOwner }, {
+    ({ resolution, stageBoundary } = await resolvePublishedCandidateApplicability({
+      cwd: root, workUnit: name, store, owner, requireMutationOwner,
+      readWorkUnitState: async () => (await readRepositoryPublicationMeta(
+        { cwd: root, indexFs: lifecycleFs }, projectActiveMetaPath(name))).state,
+    }, {
       readRecord: () => readCandidateRecordVersioned(root, name, { store, owner }),
       currentTarget,
       currentBase,

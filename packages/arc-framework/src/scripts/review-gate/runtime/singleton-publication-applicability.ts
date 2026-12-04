@@ -20,6 +20,7 @@ interface PublicationAccess {
   workUnit: string;
   store: Store;
   owner?: OwnerIdentity;
+  readWorkUnitState: () => Promise<string | null>;
   requireMutationOwner: () => Promise<void>;
 }
 
@@ -57,6 +58,9 @@ async function finishPendingRebind(access: PublicationAccess, record: CandidateM
   if (!isSingletonPublicationBoundary(boundary) || boundary.workUnit !== access.workUnit
     || boundary.candidateId !== selection.candidateId
     || boundary.candidateSubjectDigest !== selection.priorTarget.subject.subjectDigest) return false;
+  // Repository publication writes its claim before moving the work unit to Integrating.
+  if (boundary.locus === "publication-pending" && !access.store.capabilities.stateOffBranch
+    && await access.readWorkUnitState() !== "Integrating") return false;
   const rebound = withPublicationSubject(boundary, selection.currentTarget.subject.subjectDigest);
   if (rebound === boundary) return false;
 

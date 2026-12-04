@@ -220,48 +220,6 @@ it("retains author judgment after a verified response advances the Candidate", a
     lanes: { frontline: { scopeMode: "whole-target" }, standard: { scopeMode: "whole-target" } } });
 });
 
-it("refuses a bound replay when a response is recorded during composition at the same head", async () => {
-  const { h, owner, response } = await advancedReplayFixture();
-  const access = { store: h.store, owner };
-  const { record, version } = await readCandidateRecordVersioned(h.cwd, "example", access);
-  if (record === null) throw new Error("expected a Candidate record");
-  const composition = createPrePublicationCompositionDependencies({ ...h, workItem: owner, projectId: createProjectIdentityReader(h.store) });
-  const afterResponse = await composition.readCandidate("example");
-  if (afterResponse.status !== "current") throw new Error("expected a current Candidate");
-  await writeCandidateRecord(h.cwd, "example", { ...record, transitions: [] }, version, access);
-  const beforeResponse = await readCandidateRecordVersioned(h.cwd, "example", access);
-  const readHead = async () => (await h.exec("git", ["rev-parse", "HEAD"], { cwd: h.cwd })).stdout.trim();
-  const head = await readHead();
-  const boundary = await readSubmissionBoundaryVersioned(h.cwd, "example", access);
-  const decisions = createReviewDecisionPort(h.store, owner);
-  const beforeDecisions = await decisions.list();
-  const resume = encodePrePublicationReplayV2({ candidateId: response.candidateId,
-    candidateSubjectDigest: response.oldTarget.subject.subjectDigest, selfReview: "settled", changeSet: sensitiveChangeSet,
-    lanes: { standard: { ceilingOverride: { exhaustedPassCount: 0, nextPass: 1 } } } });
-  let versionAfterResponse: Awaited<ReturnType<typeof h.store.version>> | undefined;
-
-  const result = await h.run(false, {}, resume, {
-    readCandidate: async () => ({ ...afterResponse, reviewResponsePriorSubject: undefined,
-      subjectDigest: response.oldTarget.subject.subjectDigest }),
-    compose: async (_root, input, judgment) => {
-      await writeCandidateRecord(h.cwd, "example", record, beforeResponse.version, access);
-      versionAfterResponse = await h.store.version();
-      return composePrePublicationReviewRequest({ ...prePublicationCompositionInput(input.name, judgment),
-        expectedCandidates: input.expectedCandidates }, composition);
-    },
-  });
-
-  expect(await readHead()).toBe(head);
-  expect(result, JSON.stringify(result)).toMatchObject({
-    error: { code: "invalid-input", message: "The Candidate changed while the retained author judgment was being composed." },
-    remedy: { argv: ["arc", "review", "pre-publication", "example"] },
-  });
-  expect(versionAfterResponse).toBeDefined();
-  expect(await readSubmissionBoundaryVersioned(h.cwd, "example", access)).toEqual(boundary);
-  expect(await decisions.list()).toEqual(beforeDecisions);
-  expect(await h.store.version()).toEqual(versionAfterResponse);
-});
-
 it.each(["no token", "unproven token"])("names the judgment inputs for a verified advance with %s", async mode => {
   const { h, response } = await advancedReplayFixture();
   const resume = mode === "no token" ? undefined : encodePrePublicationReplayV2({ candidateId: response.candidateId,

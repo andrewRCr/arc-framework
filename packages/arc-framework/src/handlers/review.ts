@@ -146,7 +146,6 @@ import {
   PrePublicationLaneJudgmentsSchema,
   type CandidateRead,
   type PrePublicationComposition,
-  type PrePublicationCompositionInput,
 } from "../scripts/review-gate/policy/pre-publication-request.js";
 import {
   PrePublicationReviewEnvelopeSchema,
@@ -4276,7 +4275,7 @@ export interface ReviewPrePublicationHandlerDependencies extends PrePublicationP
   readBoundary(root: string, workUnit: string): Promise<VersionedSubmissionBoundary>;
   compose(
     root: string,
-    input: z.infer<typeof ReviewPrePublicationInputSchema> & Pick<PrePublicationCompositionInput, "expectedCandidates">,
+    input: z.infer<typeof ReviewPrePublicationInputSchema>,
     judgment: ReviewPrePublicationJudgment,
   ): Promise<PrePublicationComposition>;
   persistAcceptedFrontlineSkip(root: string, input: {
@@ -4435,7 +4434,7 @@ function defaultPrePublicationDependencies(
       const compositionDependencies = bindPrePublicationCarriedTerminus(
         createPrePublicationCompositionDependencies({ ...selectedInvocationFor(root), cwd: root, exec }), snapshot.boundary);
       const composition = await composePrePublicationReviewRequest(
-        { ...prePublicationCompositionInput(input.name, judgment), expectedCandidates: input.expectedCandidates },
+        prePublicationCompositionInput(input.name, judgment),
         compositionDependencies,
       );
       const existing = snapshot.boundary;
@@ -4706,20 +4705,15 @@ export async function handleReviewPrePublication(
     const progressBeforeCompose = beforeCompose.status === "current"
       ? await readPrePublicationProgress(dependencies, root, beforeCompose.candidateId, currentRootHead)
       : null;
-    const expectedCandidates = [replayInput, savedReplay].flatMap(replay =>
-      replay?.candidateId === undefined || replay.candidateSubjectDigest === undefined ? []
-        : [{ candidateId: replay.candidateId, subjectDigest: replay.candidateSubjectDigest }]);
-    const compositionInput = { ...input.data, expectedCandidates };
-    let composition = await dependencies.compose(root, compositionInput, judgment);
-    if (savedReplay !== null && savedReplay.candidateId === undefined && composition.status === "composed"
+    let composition = await dependencies.compose(root, input.data, judgment);
+    if (savedReplay !== null && composition.status === "composed"
       && pendingBoundary !== null
       && (composition.request.candidateId !== pendingBoundary.candidateId
         || composition.request.candidate.subjectDigest !== pendingBoundary.candidateSubjectDigest)) {
       judgment = callerJudgment;
-      composition = await dependencies.compose(root, compositionInput, judgment);
+      composition = await dependencies.compose(root, input.data, judgment);
     }
     if (composition.status === "refused") {
-      if (composition.candidateMismatch) { emitAdvancedReplayRefusal(composition.reason, "plain-reentry"); return; }
       if (composition.savedJudgmentMismatch && pending !== undefined) { emitJudgmentMismatch(pending.nextAction.command); return; }
       if (composition.savedScopeMismatch) {
         emitAdvancedReplayRefusal("The saved scope judgment no longer matches the current exact review target.");
@@ -4814,10 +4808,9 @@ export async function handleReviewPrePublication(
         ? composition.candidateContinuation : undefined);
       return;
     }
-    const { candidateId, candidate: { subjectDigest } } = composition.request;
-    if ([replayInput, savedReplay].some(replay => replay?.candidateId !== undefined
-      && (replay.candidateId !== candidateId || replay.candidateSubjectDigest !== subjectDigest))) {
-      emitAdvancedReplayRefusal("The Candidate changed while the retained author judgment was being composed.", "plain-reentry");
+    if (advance !== null && (composition.request.candidateId !== advance.replay.candidateId
+      || composition.request.candidate.subjectDigest !== advance.replay.candidateSubjectDigest)) {
+      emitAdvancedReplayRefusal("The Candidate changed while the retained author judgment was being composed.");
       return;
     }
     if (judgment.scopeJudgmentTarget !== undefined && !scopeJudgmentTargetExamined(
