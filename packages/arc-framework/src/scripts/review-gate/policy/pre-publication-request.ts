@@ -502,6 +502,11 @@ export async function composePrePublicationReviewRequest(
       candidateContinuation: candidate.continuation,
     };
   }
+  if (input.expectedCandidates?.some(expected =>
+    expected.candidateId !== candidate.candidateId || expected.subjectDigest !== candidate.subjectDigest)) {
+    return { status: "refused", code: "invalid-input", candidateMismatch: true,
+      reason: "The Candidate changed while the retained author judgment was being composed." };
+  }
 
   const assurance = await dependencies.readAssurance(input.workUnit);
   if (assurance.status === "refused") return { status: "refused", reason: assurance.reason };

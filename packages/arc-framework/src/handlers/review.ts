@@ -146,6 +146,7 @@ import {
   PrePublicationLaneJudgmentsSchema,
   type CandidateRead,
   type PrePublicationComposition,
+  type PrePublicationCompositionInput,
 } from "../scripts/review-gate/policy/pre-publication-request.js";
 import {
   PrePublicationReviewEnvelopeSchema,
@@ -4275,7 +4276,7 @@ export interface ReviewPrePublicationHandlerDependencies extends PrePublicationP
   readBoundary(root: string, workUnit: string): Promise<VersionedSubmissionBoundary>;
   compose(
     root: string,
-    input: z.infer<typeof ReviewPrePublicationInputSchema>,
+    input: z.infer<typeof ReviewPrePublicationInputSchema> & Pick<PrePublicationCompositionInput, "expectedCandidates">,
     judgment: ReviewPrePublicationJudgment,
   ): Promise<PrePublicationComposition>;
   persistAcceptedFrontlineSkip(root: string, input: {
@@ -4434,7 +4435,7 @@ function defaultPrePublicationDependencies(
       const compositionDependencies = bindPrePublicationCarriedTerminus(
         createPrePublicationCompositionDependencies({ ...selectedInvocationFor(root), cwd: root, exec }), snapshot.boundary);
       const composition = await composePrePublicationReviewRequest(
-        prePublicationCompositionInput(input.name, judgment),
+        { ...prePublicationCompositionInput(input.name, judgment), expectedCandidates: input.expectedCandidates },
         compositionDependencies,
       );
       const existing = snapshot.boundary;
@@ -4705,15 +4706,20 @@ export async function handleReviewPrePublication(
     const progressBeforeCompose = beforeCompose.status === "current"
       ? await readPrePublicationProgress(dependencies, root, beforeCompose.candidateId, currentRootHead)
       : null;
-    let composition = await dependencies.compose(root, input.data, judgment);
+    const expectedCandidates = [replayInput, savedReplay].flatMap(replay =>
+      replay?.candidateId === undefined || replay.candidateSubjectDigest === undefined ? []
+        : [{ candidateId: replay.candidateId, subjectDigest: replay.candidateSubjectDigest }]);
+    const compositionInput = { ...input.data, expectedCandidates };
+    let composition = await dependencies.compose(root, compositionInput, judgment);
     if (savedReplay !== null && savedReplay.candidateId === undefined && composition.status === "composed"
       && pendingBoundary !== null
       && (composition.request.candidateId !== pendingBoundary.candidateId
         || composition.request.candidate.subjectDigest !== pendingBoundary.candidateSubjectDigest)) {
       judgment = callerJudgment;
-      composition = await dependencies.compose(root, input.data, judgment);
+      composition = await dependencies.compose(root, compositionInput, judgment);
     }
     if (composition.status === "refused") {
+      if (composition.candidateMismatch) { emitAdvancedReplayRefusal(composition.reason, "plain-reentry"); return; }
       if (composition.savedJudgmentMismatch && pending !== undefined) { emitJudgmentMismatch(pending.nextAction.command); return; }
       if (composition.savedScopeMismatch) {
         emitAdvancedReplayRefusal("The saved scope judgment no longer matches the current exact review target.");

@@ -161,6 +161,8 @@ export interface PrePublicationCompositionDependencies {
 
 export interface PrePublicationCompositionInput {
   workUnit: string;
+  /** In-memory Candidate bindings that must still match before replay judgment can apply. */
+  expectedCandidates?: readonly { candidateId: CanonicalDigest; subjectDigest: CanonicalDigest }[];
   /** The author's report that an applicable self-review ran; applicability stays repository-owned. */
   selfReview?: Extract<PrePublicationSelfReviewState, "settled">;
   /**
@@ -201,6 +203,8 @@ export type PrePublicationComposition =
   | {
     status: "refused";
     reason: string;
+    /** Composition read a Candidate that differs from a retained replay's binding. */
+    candidateMismatch?: true;
     /** Explicit native inputs failed read-only comparison before either lane recorded grants. */
     savedJudgmentMismatch?: true;
     savedScopeMismatch?: true;

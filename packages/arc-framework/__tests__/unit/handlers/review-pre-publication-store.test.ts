@@ -236,7 +236,8 @@ it("refuses a bound replay when a response is recorded during composition at the
   const decisions = createReviewDecisionPort(h.store, owner);
   const beforeDecisions = await decisions.list();
   const resume = encodePrePublicationReplayV2({ candidateId: response.candidateId,
-    candidateSubjectDigest: response.oldTarget.subject.subjectDigest, selfReview: "settled", changeSet: sensitiveChangeSet });
+    candidateSubjectDigest: response.oldTarget.subject.subjectDigest, selfReview: "settled", changeSet: sensitiveChangeSet,
+    lanes: { standard: { ceilingOverride: { exhaustedPassCount: 0, nextPass: 1 } } } });
   let versionAfterResponse: Awaited<ReturnType<typeof h.store.version>> | undefined;
 
   const result = await h.run(false, {}, resume, {
@@ -245,19 +246,20 @@ it("refuses a bound replay when a response is recorded during composition at the
     compose: async (_root, input, judgment) => {
       await writeCandidateRecord(h.cwd, "example", record, beforeResponse.version, access);
       versionAfterResponse = await h.store.version();
-      return composePrePublicationReviewRequest(prePublicationCompositionInput(input.name, judgment), composition);
+      return composePrePublicationReviewRequest({ ...prePublicationCompositionInput(input.name, judgment),
+        expectedCandidates: input.expectedCandidates }, composition);
     },
   });
 
   expect(await readHead()).toBe(head);
   expect(result, JSON.stringify(result)).toMatchObject({
-    error: { code: "invalid-input" },
+    error: { code: "invalid-input", message: "The Candidate changed while the retained author judgment was being composed." },
     remedy: { argv: ["arc", "review", "pre-publication", "example"] },
   });
   expect(versionAfterResponse).toBeDefined();
-  expect(await h.store.version()).toEqual(versionAfterResponse);
-  expect(await decisions.list()).toEqual(beforeDecisions);
   expect(await readSubmissionBoundaryVersioned(h.cwd, "example", access)).toEqual(boundary);
+  expect(await decisions.list()).toEqual(beforeDecisions);
+  expect(await h.store.version()).toEqual(versionAfterResponse);
 });
 
 it.each(["no token", "unproven token"])("names the judgment inputs for a verified advance with %s", async mode => {
