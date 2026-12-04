@@ -376,7 +376,7 @@ changed so it plans, behaves the same.
   as an unedited Configurable takeover's baseline. Seven `apply.test.ts` cases pin these, including a held merge whose
   result is the new render, which the next plan takes over with and without a prior hash.
 
-### `[ ]` **5.3 Read raised copies in update and reconfigure and report held files — D8**
+### `[x]` **5.3 Read raised copies in update and reconfigure and report held files — D8**
 
 - _Goal:_ `arc update` and `arc init --reconfigure` feed the plan the copies it compares and tell the person which
   files they held, under which classes, and on which condition, with the takeover rule: an update takes a held file
