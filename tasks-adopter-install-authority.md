@@ -179,7 +179,7 @@ external-integration step, and no shipped text describes a strategy as present o
   `amend-design` workflow by `.arc/` path in code spans, and the amend-design door names the workflow's Entry gate
   section in prose; the seven reference definitions are gone, and the `.arc/` copies are rendered.
 
-### `[ ]` **3.2 Make strategy text match unconditional install — D3**
+### `[x]` **3.2 Make strategy text match unconditional install — D3**
 
 - _Goal:_ No shipped text tells a reader a strategy is present only in one mode, and each strategy's firing condition
   carries its relevance instead.
