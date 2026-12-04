@@ -287,3 +287,21 @@ it("runs every named-file batch under 7,000 characters and preserves a batch fai
     expect(batches.flatMap((list) => list.split(" "))).toEqual(files);
   }
 });
+
+it("runs named timing files first and alone, then batches the rest", async () => {
+  const batch = (await workflow()).jobs["portability-cross-platform"]?.steps.find((entry) => entry.name === "Run named files only");
+  if (batch?.run === undefined) throw new Error("Missing named-file batch script");
+  const timing = ["store-ref-projection-timing", "store-ref-timing"]
+    .map((name) => `packages/arc-framework/__tests__/integration/${name}.test.ts`);
+  const others = ["packages/arc-framework/__tests__/integration/a.test.ts", "packages/arc-framework/__tests__/unit/b.test.ts"];
+  const stub = 'npm() { [ "$1 $2 $3" = "run test:file --" ] || return 2; shift 3; printf "%s\\n" "$*"; ' +
+    '[ "$FAIL_TIMING" -eq 0 ] || [[ "$*" != *--maxWorkers=1 ]]; }';
+  for (const failure of [0, 1]) {
+    const result = await execa("bash", ["--noprofile", "--norc", "-eo", "pipefail", "-c", `${stub}\n${batch.run}`], {
+      env: { PORTABILITY_FILES: [others[0], timing[0], others[1], timing[1]].join(" "), FAIL_TIMING: String(failure) },
+      reject: false,
+    });
+    expect(result.exitCode, result.stderr).toBe(failure);
+    expect(result.stdout.split(/\r?\n/u)).toEqual([`${timing.join(" ")} --maxWorkers=1`, others.join(" ")]);
+  }
+});

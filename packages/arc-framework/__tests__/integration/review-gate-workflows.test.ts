@@ -236,8 +236,8 @@ describe("trusted review-gate workflows", () => {
     // The pair fires only on the weekly schedule or an explicit dispatch
     // opt-in, so PR synchronizes never bill hosted-runner multipliers.
     expect(jobValue(workflow, "portability-cross-platform").if).toBe(
-      "${{ needs.setup.result == 'success' && ((github.event_name == 'workflow_dispatch' && (inputs.run_portability_pair || inputs.portability_files)) || " +
-        "github.event_name == 'schedule') }}",
+      "${{ needs.setup.result == 'success' && ((github.event_name == 'workflow_dispatch' && !inputs.portability_timing_only && " +
+        "(inputs.run_portability_pair || inputs.portability_files)) || github.event_name == 'schedule') }}",
     );
     expect(jobValue(workflow, "portability-cross-platform").needs).toBe("setup");
     const triggers = (load(workflow) as { on?: Record<string, unknown> }).on;
@@ -276,9 +276,12 @@ describe("trusted review-gate workflows", () => {
         { name: "Log VM load", if: "${{ runner.os == 'macOS' }}", run: expect.stringContaining("vm_stat") },
       ]);
     }
-    const sharded = JSON.stringify(jobValue(workflow, "portability-cross-platform"));
+    const targeted = jobValue(workflow, "portability-cross-platform").steps as { name?: string }[];
+    const sharded = JSON.stringify(targeted.filter((step) => step.name !== "Run named files only"));
     expect(sharded).not.toContain("store-ref-timing.test.ts");
-    expect(sharded).not.toContain("portability_timing_only");
+    const profile = (diagnostic.steps as { id?: string; env?: Record<string, string> }[])
+      .find((step) => step.id === "measure")?.env?.ARC_STORE_PROFILE;
+    expect(profile).toBe("${{ github.event_name == 'workflow_dispatch' && !inputs.run_full_portability_pair && '1' || '' }}");
   });
 
   it("admits diagnostic full portability dispatches and gives main pushes independent concurrency", async () => {

@@ -125,10 +125,11 @@ and failure text:
 - A case failing on both with different text is compared before it is called pre-existing.
 - A timeout counts only after one rerun of its job.
 
-When `main` gives no verdict, the case is the unit's only if the branch changed source on the path it runs; otherwise
-report it as unattributed, with both run IDs. That holds when no completed run covers the file, when the run is older
-than the merge base and the changes since reach the case's path, when the file cannot run there (its setup fails or
-skips every case), and when the case passes in one attempt and fails in another on either side.
+When `main` gives no verdict, the case is the unit's only if the branch changed source on the path it runs and
+`git diff <run head>..<merge base>` changes nothing there; otherwise report it as unattributed, with both run IDs.
+`main` gives no verdict when no completed run covers the file, when the run is older than the merge base and the
+changes since reach the case's path, when the file cannot run there (its setup fails or skips every case), and when
+the case passes in one attempt and fails in another on either side.
 
 A `portability_files` dispatch attests nothing (§ Hosted CI before verification attests). `ci.yml` cancels a dispatch
 when another starts on the same ref, so never dispatch while a verification run is in progress on the branch, and when
