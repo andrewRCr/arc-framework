@@ -76,7 +76,7 @@ _Editable in place until activation, then frozen; changes after that append: `Am
       resolves (§ 7).
     - Stored records (backlog and active records, inbound records and the inboxes) keep their text, apart from this
       unit's own task list and two inbox lines. The landing inventory gives their owners every renamed reference they
-      hold (§ 7, § 10).
+      hold, one on the other side of an open conflict as that record's listing for review (§ 7, § 10).
     - Unshipped tooling and its documentation keep their wording on the same terms: `scripts/`,
       `packages/arc-framework/eslint/`, `eslint.config.js`, `eslint-suppressions.json`, the `tsconfig.shard-*.json`
       files, `.github/CODEOWNERS`, and the READMEs under `packages/arc-framework/src/`.
@@ -125,9 +125,9 @@ shorthand only; user-facing surfaces spell "design unit" out. The sweep adds tha
 - the errand entry reads "An errand is a standalone task: one self-evident concern that needs no written design".
   "Written" keeps the definition from implying that any design discussion makes a concern a design unit.
 
-**Existing uses of the new terms come first.** In shipped prose (package copy) "work item" appears on 19 lines in 11
-files. Most uses already mean the family and stay. These generic uses are reworded so they do not read as the new
-term:
+**Existing uses of the new terms come first.** In shipped prose (package copy) "work item", spaced or hyphenated,
+appears on 19 lines in 11 files. Most uses already mean the family and stay. These generic uses are reworded so they do
+not read as the new term:
 
 - `DEV-RULES.ARC` § Context quality, "Complete the current work item";
 - `session-loop.md`, "current work item";
@@ -354,7 +354,14 @@ for a missing index. The rebuild:
   (`lib/store/projection/status.ts`);
 - leaves the laid Markdown files marked changed until the next `arc save`, since it cannot tell which ones this checkout
   changed, and reports how many (`reportRebuildMarks` in `lib/store/projection/rebuild-notice.ts`); a save clears the
-  marks, so the next increment check selects only later edits.
+  marks on the files it accepts, so once those files are settled and saved, the next increment check selects only later
+  edits.
+
+When the store's listing reports a problem or a placement is unresolved, the rebuild still lays every record a listing
+returned whose placement resolved, but leaves the index unsettled and the old files evidence-held, so each later command
+rebuilds again (`planProjectionRefresh` in `refresh-plan.ts`). An inbox record its family's listing did not return is
+laid by the first later rebuild whose listing returns it (`readProjectionInventory` in `inventory.ts`). The old files
+take the withheld mark only at a rebuild with complete evidence (`settleHeldMarks` in `refresh.ts`).
 
 It reaches the current identity's personal files and the records the checkout selects. Another identity's personal files
 in the same checkout are not walked: when that identity next runs a command, the index already reads as an index, so an
@@ -381,13 +388,14 @@ when the target's index is in a format the remover's build does not read (`unusa
 `removal-check.ts`, through `checkWorktreeRemoval` in `lib/git/worktree-removal.ts`), and session start's worktree
 sweeps leave such a checkout in place. The check reads the target's index, not its build: a target updated but not yet
 run still holds a format-3 index under the old names, which an older remover reads and checks as usual, since nothing
-there has moved. The refusal's remedy, running `arc save` from the target, makes its index readable only when the target
-runs the remover's build, so the refusal holds until both checkouts are on one build and the target has run a command:
-an updated remover waits for the target to update, and an older remover's own checkout updates first. An older build run
-in an updated checkout reads format 4 as another format and rebuilds under its own names on the same terms, which is why
-the landing notice says to save before running one. One split remains: identity-global paths (`resolvePersonalPaths` in
-`lib/personal-paths.ts`) point at the primary checkout's personal files, so a checkout on an older build names
-`USER-INBOX.md` there after the primary has moved to `INBOX.USER.md`. The inbox's content is in the store either way.
+there has moved. The refusal's remedy, running `arc save` from the target, makes its index readable only when the
+target's build writes the format the remover's build reads, so the refusal holds until the target's index is in that
+format: an updated remover waits for the target to update and run a command, and an older remover's own checkout updates
+first. An older build run in an updated checkout reads format 4 as another format and rebuilds under its own names on
+the same terms, which is why the landing notice says to save before running one. One split remains: identity-global
+paths (`resolvePersonalPaths` in `lib/personal-paths.ts`) point at the primary checkout's personal files, so a checkout
+on an older build names `USER-INBOX.md` there after the primary has moved to `INBOX.USER.md`. The inbox's content is in
+the store either way.
 
 ### 7. Records outside the source
 
@@ -418,8 +426,9 @@ and listing on an older build are unaffected. A reader there briefly sees a poin
 checkout's strategy copy still says § USER-INBOX; this was accepted. Open metas need nothing, and the personal inbox's
 sections keep their names.
 
-Every other renamed reference in a stored record reaches its owner through the landing inventory, or for another
-identity's personal records through the landing notice (§ 8, § 10).
+Every other renamed reference in a stored record reaches its owner through the landing inventory, one on the other side
+of an open conflict as that record's listing for review, or for another identity's personal records through the landing
+notice (§ 8, § 10).
 
 **References in tracked internal-dev files.** A renamed path or name that is meant to resolve today is updated: a link,
 an instruction, or a statement of how things are now. A name inside a dated statement of what was true then stays,
@@ -624,9 +633,9 @@ the `USER-INBOX` comment that opens `__tests__/unit/session-init/inbox-state.tes
     - `init-recipe.json`;
     - the root `README.md`.
 
-  These are scanned as lines for every old term, except a section this repository owns inside a mirrored
-  Configurable file, such as the `assess-boundary-fit.override` section, which follows the internal-dev rule below
-  (§ Non-Goals).
+  These are scanned as lines for every old term, except this repository's filled-in copies § 7 lists, such as
+  `PROJECT-PRD.md`, and a section this repository owns inside a mirrored Configurable file, such as the
+  `assess-boundary-fit.override` section, which follow the internal-dev rule below (§ Non-Goals).
 - **Configuration:** `.markdownlint-cli2.jsonc`, `.arc/system/arc-checks.yml`, `eslint/architecture-imports.ts` and the
   install manifest, scanned for the path and name terms.
 - **Tests:** `packages/arc-framework/__tests__/`, scanned for the path and name terms only. Its TypeScript and
@@ -635,8 +644,8 @@ the `USER-INBOX` comment that opens `__tests__/unit/session-init/inbox-state.tes
   runs or asserts, such as `"arc wu reconcile dependent --apply --json"` in `wu-reconcile.e2e.test.ts`, is scanned. Its
   other files, the fixtures, are scanned as lines. The suite proves that tests pinning visible text were updated.
 - **Tracked internal-dev records and tooling:** the tracked records § 7 lists (the ADRs, project strategies and this
-  repository's filled-in configurable files), and the unshipped tooling § Non-Goals names, scanned as lines for the path
-  and name terms only.
+  repository's filled-in copies), and the unshipped tooling § Non-Goals names, scanned as lines for the path and name
+  terms only.
 - **Excluded:** this unit's own planning records (its spec, notes, task list and meta), which quote the old terms by
   design.
 - **Coverage.** A whole-repository search for the old terms, minus the surfaces above and the paths § Non-Goals
@@ -680,9 +689,10 @@ unit's notes beside the check:
    Apply the path and name patterns to each, and list each match by record, owner and state, executable task-list
    pointers first. Leave out matches that are stored names § Non-Goals keeps, such as `Current Workflow` values. A
    listing the store reports incomplete or unreadable, and a record that cannot be read, is listed as such, not counted
-   as clean. Archived records and machine-owned records (Errand records, cut maps, and review, delivery, registry and
-   history records) are not scanned: they hold history, or stored names that stay. This list is the landing inventory
-   (§ 8).
+   as clean. A record with open conflicts (`conflicts` in `StoreRecordSchema`, `lib/store/read.ts`) is listed for its
+   owner to review, since the other side of a conflict is not scanned. Archived records and machine-owned records
+   (Errand records, cut maps, and review, delivery, registry and history records) are not scanned: they hold history, or
+   stored names that stay. This list is the landing inventory (§ 8).
 4. `arc sync` again, and report the push result with the inventory; a failed, blocked or skipped push is reported, not
    passed over (`runStateLeg` in `handlers/sync-state-leg.ts`).
 
@@ -693,17 +703,19 @@ Another identity's personal records are never fetched here, so the landing notic
 
 The landing notice carries the inventory to the records' owners, with that request to other identities and the inboxes'
 new file names, which a withheld file's remedy relies on (§ 6). It tells each checkout's owner to save and settle before
-updating; that the first command on the new build rebuilds the checkout once; then to check each old inbox file
-`arc status` lists as withheld and copy any edit into the inbox's new file; to run `arc save`, which also clears the
-changed marks the rebuild leaves; and to delete each old file only once `arc status` lists nothing under `files` or
-`copies` for the inbox's new file. It also says that removing or closing a checkout refuses while its index is in a
-format the remover's build does not read, until both are on one build and the target has run a command.
+updating; that the first command on the new build rebuilds the checkout; then to check each old inbox file `arc status`
+lists under `files`, first, for a file held as evidence-held, resolving the condition it reports and running a command,
+and copy any edit into the inbox's new file; to run `arc save`, which also clears the rebuild's changed marks on the
+files it accepts; and to delete each old file only once `arc status` lists nothing under `files` or `copies` for the
+inbox's new file. It also says that removing or closing a checkout refuses while its index is in a format the remover's
+build does not read: an updated remover waits for that checkout to update and run a command, and an older remover
+updates its own checkout first.
 
 ### 11. ADR dispositions and deliverables
 
 The work delivers three ADR changes:
 
-- a **new ADR** for the `{TYPE}.{QUALIFIER}` convention, taking the next free number at activation;
+- a **new ADR** for the `{TYPE}.{QUALIFIER}` convention, taking the next free number when implementation starts;
 - an **amendment to ADR-021**;
 - a Tier 1 correction and a Tier 2 amendment to **ADR-022** (§ 7).
 
@@ -825,9 +837,9 @@ format 3 to the formats it refuses to parse. The regeneration's inbox behavior g
 
 - for each inbox, the rebuild from a format-3 index lays an existing record at its new path, holds the old file,
   edited or not, as ownerless and withheld, and never removes it, and an absent project inbox stays absent;
-- for the personal inbox, a rebuild from a format-3 index while the store's listing reports a problem holds the old file
-  under the evidence-held mark, and once the problem is repaired, the next command gives it the withheld mark with the
-  new remedy;
+- for the personal inbox, a rebuild from a format-3 index while the store refuses the listing of personal records holds
+  the old file under the evidence-held mark and lays no `INBOX.USER.md`, and once the store lists them again, the next
+  command lays `INBOX.USER.md` and gives the old file the withheld mark with the new remedy;
 - `arc status` lists a withheld old inbox file under `files` with its remedy, and the remedy tells the reader to reapply
   a record's edit in that record's file, without promising that the withheld path is projected again;
 - `lint:md:selection`, over a projection holding a withheld old personal inbox file, selects neither `USER-INBOX.md` nor
@@ -846,18 +858,19 @@ project's phase-close portability runs.
 There is no stored-data migration. Rollout:
 
 - **Before the merge:** the branch changes tracked files, and this unit's own task list (§ 7). The checkout building the
-  change rebuilds once under the new names, and fan-out keeps it and the other checkouts apart until they share a build
-  (§ 6).
+  change rebuilds under the new names, and fan-out keeps it and the other checkouts apart while their indexes are in
+  different formats (§ 6).
 - **At landing, after the merge:**
     - the landing step writes the two inbox lines and produces the landing inventory, which the landing notice carries
       to the records' owners (§ 10);
     - each checkout's owner saves before updating, and before running an older build in an updated checkout, then
       settles anything `arc status` lists under `files` or `copies` (§ 6).
 - **After updating:** each checkout's first command rebuilds it under the new names. Its owner then checks each old
-  inbox file the rebuild holds, which `arc status` lists as withheld, copies any edit into the inbox's new file, and
-  saves, which also clears the rebuild's changed marks, deleting the old file only once `arc status` lists nothing under
-  `files` or `copies` for the new one (§ 6). Each owner updates current references in its stored records when it next
-  works them, executable task-list pointers before that unit's verification (§ 8).
+  inbox file `arc status` lists under `files`, first, for a file held as evidence-held, resolving the condition it
+  reports and running a command, copies any edit into the inbox's new file, and saves, which also clears the rebuild's
+  changed marks on the files it accepts, deleting the old file only once `arc status` lists nothing under `files` or
+  `copies` for the new one (§ 6). Each owner updates current references in its stored records when it next works them,
+  executable task-list pointers before that unit's verification (§ 8).
 - **Other installations:** they follow § 8 by hand. Today only this repository's checkouts are on the store.
   CineXplorer moves onto it by hand, installing ARC fresh and carrying its state across, as the tracked-state removal
   specifies; a move after this landing carries its inbox content to the new names.
@@ -869,8 +882,8 @@ People see new words, a renamed CLI group and renamed files. Their behavior does
 - `arc wu reconcile` is gone, with no alias;
 - `arc design-unit reconcile` replaces it with identical options and behavior; its messages read in the new terms;
 - people and scripts that open `USER-INBOX.md` or `ATOMIC-INBOX.md` by path must use the new names after updating;
-- each checkout rebuilds its laid files once, on its first command after updating, and holds its old inbox files for
-  its owner to check and delete (§ 6).
+- each checkout rebuilds its laid files on its first command after updating, and holds its old inbox files for its owner
+  to check and delete (§ 6).
 
 ### Dependencies
 
@@ -892,12 +905,13 @@ stay as they are; only the inbox's surface name changes here.
 ### Performance
 
 The change costs one rebuild from no index per checkout, at its first projecting command after updating
-(`materializeProjectionRoot`), the same rebuild a missing or unreadable index already takes. A settled checkout's later
-commands run as before. The existing timing tests already cover that full materialization, beside settled starts, saves
-and fan-out (`store-ref-projection-timing.test.ts`). The runtime notices compare nine-sample medians of start, fan-out
-and materialization times against `projectionPerformanceBounds` in `lib/store/projection/timings.ts`, and report only
-when a median crosses its bound (`projectionTripwires`), so a one-time rebuild is one sample among nine. No new
-benchmark is added.
+(`materializeProjectionRoot`), the same rebuild a missing or unreadable index already takes; while the store's listing
+reports a problem, each later command rebuilds again (§ 6). A settled checkout's later commands run as before. The
+existing timing tests already cover that full materialization, beside settled starts, saves and fan-out
+(`store-ref-projection-timing.test.ts`). The runtime notices compare nine-sample medians of start, fan-out and
+materialization times against `projectionPerformanceBounds` in `lib/store/projection/timings.ts`, and report only when a
+median crosses its bound (`projectionTripwires`), so a one-time rebuild is one sample among nine. No new benchmark is
+added.
 
 ### Security and privacy
 
@@ -911,11 +925,11 @@ None. No trust boundary, permission or data flow changes.
 2. Every file and folder in § 2.3 exists at its new path, in both copies for a mirrored file and in the package for a
    package-only one, and none exists at its old path. `init-recipe.json` and the install manifest name only the new
    paths, and `framework-sync.test.ts` passes.
-3. After updating, a checkout's first projecting command rebuilds it from no index and lays the current identity's
-   existing personal inbox record as `INBOX.USER.md` and an existing project inbox record as `INBOX.PROJECT.md`. An
-   absent project inbox stays absent. No unsaved edit in an old inbox file is lost: the file is never removed while it
-   holds one, and the rebuild holds it withheld; once a rebuild has complete evidence, the remedy tells its owner to
-   reapply the edit in the record's file.
+3. After updating, a checkout's first projecting command rebuilds it from no index, and by the first rebuild with
+   complete evidence the current identity's existing personal inbox record is laid as `INBOX.USER.md` and an existing
+   project inbox record as `INBOX.PROJECT.md`. An absent project inbox stays absent. No unsaved edit in an old inbox
+   file is lost: the file is never removed while it holds one, and the rebuild holds it withheld; once a rebuild has
+   complete evidence, the remedy tells its owner to reapply the edit in the record's file.
 4. `strategy-file-classification.md` states the `{TYPE}.{QUALIFIER}` rule with its no-qualifier cases and explorer
    sort. The new ADR, the ADR-021 amendment and the ADR-022 correction and amendment are present.
 5. The leftover-term check returns nothing outside its allow-list, and its output is recorded in the task list's
