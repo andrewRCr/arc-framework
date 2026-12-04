@@ -437,6 +437,13 @@ where § 1 exempts it; and § 2.10's leftovers are gone from each of the owner's
 
 ### `[ ]` **6.1 Complete verification** — load and follow `verify-work-unit.md`
 
+- _Captures:_ inbound `bcc95649`, "Find what leaves `.arc/user/README.md` ignored after the hand migration, failing its
+  install's first commit", rejected (Owner, 2026-12-04). The cause reproduces only where a project's own rule ignores
+  `.arc/user/` itself: the installed link check then refuses `AGENT-BRIEF.CONTRIBUTOR.md`'s link to `user/README.md`.
+  That rule came from the 2026-12-02 runtime check's fixture, and no project the hand migration serves carries one:
+  CineXplorer and bookstore-app ignore `.arc/user/*/` and track `.arc/user/README.md`, and arc-portfolio and TaskFocus's
+  ARC branch ignore nothing under it. A remedy step for it would answer no observed failure.
+
 ---
 
 ## Success Criteria
