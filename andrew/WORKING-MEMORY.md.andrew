@@ -90,7 +90,8 @@ capture, stop as now. The known cases and their captures are listed in `PM-NOTES
 **Don't run `arc review local prepare` as a probe, and cancel a prepared local review only to re-run it locally — a
 cancelled dispatch blocks another source and an Owner-accepted stop at that head:**
 _Remove when: the work unit that takes "Let a prepared, unlaunched local review be withdrawn or superseded"
-(`USER-INBOX § Work Unit`) lands, so a cancelled dispatch that never ran no longer blocks its head._
+(`review-source-authority`'s inbound entry `2b684c4c`) lands, so a cancelled dispatch that never ran no longer blocks
+its head._
 _Id:_ `fc589155`
 
 `prepare` admits a pending local pass, and while it is pending `arc review hosted request` refuses "Hosted review
@@ -102,9 +103,8 @@ merge — never hand-edit review records.
 
 **At the integration checkpoint, a base conflict beyond ROADMAP has no typed path: merge by hand, and stop for
 approval before committing:**
-_Remove when: a typed `arc base merge` continuation for substantive conflicts ships (`USER-INBOX § Work Unit`, "Give
-the integration checkpoint a typed continuation for a base merge with substantive conflicts",
-`WU_Target: history-policy`)._
+_Remove when: a typed `arc base merge` continuation for substantive conflicts ships (`history-policy`'s inbound entry
+`90907993`, "Give the integration checkpoint a typed continuation for a base merge with substantive conflicts")._
 _Id:_ `3edf4733`
 
 Owner-approved, 2026-11-10, from `cohort-identity-verbs`' integration (13 conflicting paths).
