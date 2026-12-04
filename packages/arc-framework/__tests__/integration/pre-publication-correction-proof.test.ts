@@ -3,6 +3,7 @@ import { assertEvidenceBoundCandidateHostedReservationPolicyAdmission } from "..
 import { readLaneProgressOwner, readLaneResponsePerformance } from "../../src/scripts/review-gate/lane-progress.js";
 import { LocalPrepareEnvelopeSchema } from "../../src/scripts/review-gate/core/review-command-envelope.js";
 import type { LocalReviewCoverageAdmission } from "../../src/scripts/review-gate/core/local-review-coverage.js";
+import { resolveCandidateRecordRelativePath } from "../../src/lib/store/kinds/review/paths.js";
 import { readConfigSettings } from "../../src/lib/config/status-reader.js";
 import type { ReviewStatusPolicyJudgment } from "../../src/scripts/review-gate/status-judgment.js";
 import { composePublishedSingletonReview } from "../../src/scripts/review-gate/status-singleton.js";
@@ -28,7 +29,8 @@ import { responsePolicyRequestFixture } from "../fixtures/review-response-policy
 import { inProcessReview, localReviewResult, type PreparedLocalReview } from "../helpers/in-process-review.js";
 import { makeMetaFixture } from "../helpers/meta-fixture.js";
 import { RepositoryGitCommonStatePublisher } from "../../src/lib/git-common-state.js";
-import { CandidateReviewApplicabilitySelectionV1Schema, createCandidateAttestation, createCandidateReviewResponseEvidence } from "../../src/lib/work-unit/candidate-attestation.js";
+import { CandidateReviewApplicabilitySelectionV1Schema, createCandidateAttestation, createCandidateReviewResponseEvidence,
+  createCandidateVerificationResponseEvidence } from "../../src/lib/work-unit/candidate-attestation.js";
 import { readCandidateRecordVersioned, writeCandidateRecord } from "../../src/lib/work-unit/candidate-record-store.js";
 import { collectGitCandidateSubject } from "../../src/lib/work-unit/git-candidate-subject.js";
 import { ApprovedDispositionRecordSchema } from "../../src/scripts/review-gate/core/advisory-records.js";
@@ -356,9 +358,81 @@ async function selectSingletonFreshReview(fixture: Awaited<ReturnType<typeof pub
   return local;
 }
 
+async function recordAuthorSelection(fixture: Awaited<ReturnType<typeof candidateFix>>,
+  choice: "covered" | "targeted-check", value: number) {
+  const { cwd, git, base } = fixture;
+  await writeFile(join(cwd, "source.ts"), `export const value = ${value};\n`);
+  await git("commit", "-am", "apply author check fix");
+  const checkpoint = createIntegrationCheckpointDependencies(fixture);
+  const decision = await checkpoint.readCandidate("example", base);
+  if (decision === null || !("state" in decision) || decision.state !== "decision-required") {
+    throw new Error("expected an applicability decision");
+  }
+  const selector = await checkpoint.composeCandidateApplicabilityResolutionSelector("example", decision);
+  const resolution = await runHandlerAt(cwd, () => handleCandidateApplicabilityResolve("example", "-", undefined, {
+    readText: async () => JSON.stringify({ ...selector, choice, selectedBy: "andrew",
+      ...(choice === "targeted-check" ? { targetedEvidenceRef: "test://author-check" } : {}) }),
+  }));
+  expect(resolution.exitCode, resolution.stdout).toBe(0);
+  expect(JSON.parse(resolution.stdout)).toMatchObject({ state: "resolved", nextAction: "commit-selection" });
+  expect(await git("diff", "--cached", "--name-only")).toBe(resolveCandidateRecordRelativePath("example"));
+  await git("commit", "-m", "record applicability selection");
+}
+
+async function recordInterveningVerification(fixture: Awaited<ReturnType<typeof candidateFix>>) {
+  const { cwd, git } = fixture;
+  const { record, version } = await readCandidateRecordVersioned(cwd, "example");
+  const response = record?.transitions.at(-1);
+  if (record === null || response?.transitionKind !== "review-response") throw new Error("expected a recorded fix");
+  const verification = createCandidateVerificationResponseEvidence({
+    candidateId: response.candidateId, oldTarget: response.newTarget, newTarget: response.newTarget,
+    authorityRef: canonicalDigest("intervening verification"), verifiedBy: "andrew", verifiedAt: "2026-10-18T00:02:00Z",
+    applicability: "focused", verificationEvidenceRefs: ["test://independent-verification"], implementationChanged: false,
+  });
+  await writeCandidateRecord(cwd, "example", { ...record, transitions: [...record.transitions, verification] }, version);
+  await git("add", "--", resolveCandidateRecordRelativePath("example"));
+  await git("commit", "-m", "record intervening verification");
+}
+
 describe("pre-publication correction confirmation", () => {
   // Each Candidate rests on a committed meta, its reviews in the repository's own operation and disposition stores.
   useInRepoStoreForEach();
+
+  it.each([
+    { sequence: "covered", choices: ["covered"], incremental: true },
+    { sequence: "targeted-check", choices: ["targeted-check"], incremental: true },
+    { sequence: "no selection", choices: [], incremental: false },
+    { sequence: "successive selections", choices: ["covered", "targeted-check"], incremental: true },
+    { sequence: "an intervening verification", choices: ["covered"], incremental: false, verification: true },
+  ] as const)(
+    "offers correction coverage after $sequence", async ({ choices, incremental, ...setup }) => {
+      const fixture = await candidateFix(true, false, false, true, true);
+      const { cwd, git, base, predecessor } = fixture;
+      if ("verification" in setup) await recordInterveningVerification(fixture);
+      for (const [index, choice] of choices.entries()) await recordAuthorSelection(fixture, choice, index + 3);
+      if (choices.length === 0) {
+        await writeFile(join(cwd, "source.ts"), "export const value = 3;\n");
+        await git("commit", "-am", "apply author check fix");
+      }
+      const headSha = await git("rev-parse", "HEAD");
+      if (predecessor.kind === "frontline") throw new Error("expected standard predecessor");
+      const { obligation, reasons, rubricVersion, rubricDigest, retrigger, count } = predecessor.requirement;
+      const target = await deriveLocalReviewTargetFromCoordinates({ cwd, exec: fixture.exec, repositoryId: predecessor.repositoryId,
+        coordinates: { kind: "change-set", baseRef: "main", diffBaseSha: base, headSha } });
+      const offered = await createLocalPrepareDependencies(fixture).validatePolicyAdmission({
+        repositoryId: predecessor.repositoryId, target, lineage: predecessor.admission.lineage,
+        workUnitId: "example", standardReview: { obligation, reasons, rubricVersion, rubricDigest, retrigger, count },
+        completePasses: 1, completedPasses: 1, attempts: [], terminalResponsePerformed: true,
+        predecessorOperationId: predecessor.producerId,
+      });
+      expect(offered).toMatchObject({ state: "coverage-required", action: {
+        choices: incremental ? [{
+          requestedCoverage: "incremental", correctionScope: { predecessorProducerId: predecessor.producerId,
+            predecessorHeadSha: predecessor.target.headSha, headSha,
+            requiredFindings: [expect.objectContaining({ findingId: "finding-1" })] },
+        }, { requestedCoverage: "complete" }] : [{ requestedCoverage: "complete" }],
+      } });
+    });
 
   it("keeps a moved delivery member at its applicability stop without a delta check", async () => {
     const fixture = await candidateFix(false, true);

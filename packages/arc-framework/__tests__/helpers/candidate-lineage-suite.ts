@@ -7,6 +7,7 @@
  * ahead of it are stubbed, the Candidate reduction it branches on is not.
  */
 import { withReviewReport } from "../fixtures/review-report-input.js";
+import { captureCandidateFixResume, resumeVerifiedCandidate } from "./resume-verified-candidate.js";
 
 import { selectsCandidateLineageCase, type CandidateLineagePartition } from "./candidate-lineage-cases.js";
 import { makeInteractionContext } from "./interaction-context.js";
@@ -1539,12 +1540,13 @@ function registerReviewFixCandidateLineage(it: typeof vitestIt): void {
       .toMatchObject({ state: "ready", nextAction: "run-frontline" });
   }, SUBPROCESS_HEAVY_TIMEOUT);
 
-  it("resumes a Candidate change-set fix before requiring a new root", async () => {
+  async function resumeCandidateFix() {
     const root = await fixture();
     await git(root, ["remote", "add", "origin", "https://github.com/owner/repo.git"]);
     expect((await runArc(["attest", "example", "--json"], root)).exitCode).toBe(0);
     await commitState(root, "verification");
 
+    const reviewedCandidate = await readCandidate(root);
     const reviewedHead = await git(root, ["rev-parse", "HEAD^{commit}"]);
     const review = await frontlineCandidateReviewToFindings(root, reviewedHead);
     const { source } = review;
@@ -1562,6 +1564,7 @@ function registerReviewFixCandidateLineage(it: typeof vitestIt): void {
       policyRequest,
     }))).resolves.toMatchObject({ state: "ready-to-fix", nextAction: "apply-fix" });
 
+    const resume = onStore() ? undefined : await captureCandidateFixResume(root, reviewedCandidate);
     await writeFile(join(root, "reviewed.txt"), "reviewed change, fixed\n", "utf8");
     await git(root, ["add", "reviewed.txt"]);
     await git(root, ["commit", "-m", "apply approved fix"]);
@@ -1585,15 +1588,17 @@ function registerReviewFixCandidateLineage(it: typeof vitestIt): void {
         verificationEvidenceRefs: ["verification://focused-fix"],
       },
     }))).resolves.toMatchObject({ state: "candidate-advanced", nextAction: "continue-review" });
-    const resumed = await runArc(["review", "pre-publication", "example"], root);
+    const resumed = await (resume?.() ?? resumeVerifiedCandidate(root, reviewedCandidate, onStore()));
     expect(resumed.exitCode, resumed.stderr || resumed.stdout).toBe(0);
     expect(JSON.parse(resumed.stdout)).toMatchObject({
-      locus: "candidate-review-pending",
       target: { kind: "change-set", headSha: await git(root, ["rev-parse", "HEAD^{commit}"]) },
+      ...(onStore() ? { locus: "candidate-review-pending" } : {}),
     });
     const record = await readCandidate(root);
     expect(candidateReviewResponses(record ?? { transitions: [] })).toHaveLength(1);
-  }, SUBPROCESS_HEAVY_TIMEOUT);
+  }
+  it("resumes a Candidate change-set fix before requiring a new root", resumeCandidateFix, SUBPROCESS_HEAVY_TIMEOUT);
+  it("retains author judgment when resuming a verified Candidate fix", resumeCandidateFix, SUBPROCESS_HEAVY_TIMEOUT);
 
   it("replays an already-settled no-fix Candidate response at terminal settlement", async () => {
     const root = await fixture();
@@ -3312,6 +3317,7 @@ function registerRoutedReviewObligation(it: typeof vitestIt): void {
  * plan resolution refuses a base that holds no transition records.
  */
 const IN_REPO_SUBJECTS: ReadonlySet<string> = new Set([
+  "retains author judgment when resuming a verified Candidate fix",
   "preserves unstaged completed Candidate edits when another work unit owns the checkout",
   "keeps a settled-findings verdict outstanding until a complete clean pass",
   "advances the root Candidate after a private delivery-member frontline fix",
