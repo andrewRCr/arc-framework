@@ -1,6 +1,24 @@
 # Notes: Cutover Tracked-State Removal
 
+## Contents
+
+- **Planning:** [Task generation](#task-generation) · [Activation](#activation)
+- **The census:** [Before task generation](#census-before-task-generation) ·
+  [At the flip's landing](#census-at-the-flips-landing), re-run at [task 1.1](#task-11-at-96e0ee0276) and
+  [task 5.6](#task-56-at-d94fab23ff)
+- **Implementation:** [Removal rules](#removal-rules) · [Removal order](#removal-order) ·
+  [Removal mechanics](#removal-mechanics) · [Removal decisions](#removal-decisions)
+- **Cleanup and closeout:** [The window's leftovers](#the-windows-leftovers) · [After the merge](#after-the-merge) ·
+  [At landing and release](#at-landing-and-release)
+
 ## Task generation
+
+Each planning look before activation changed the spec; the entries below keep them in order. What lasted: the criteria
+name the verified head with `main` merged in; a removed option takes its input-schema field with it; § 2.7's recovery
+for a refused checkout runs in a new worktree and leaves the refused checkout untouched, its command lines settled by
+task 2.1.b's tests; the hand migration moves personal files out first, commits the move and the install, and publishes
+the base with `git push` and the store with `arc sync`; and § 2.9's census walks raw commit parents with replacement
+objects ignored.
 
 - The inbound items this unit held keep the numbers they had in `storage-cutover`'s buffer. Each is designed in the
   spec, moved with the internal collapse to `cutover-in-repo-removal`, or handed on by the spec's Non-Goals;
@@ -468,8 +486,8 @@ surface in the inventory. Task 1.1 re-runs the census from `37a9701d4f` and reco
   delegated agent of another model, under a project-wide relaxation the Owner approved on 2026-12-01 at 3:35 pm CT,
   relayed by `project-manager.ARC`. Planning artifacts and every judgment step stay with the primary, which reviews
   each diff against its task and the spec, runs the checks itself, and keeps the gates and the commit. The relaxation
-  ends at the prerelease, when the Owner re-reads it, or sooner if revoked; Errand `aa0b9e4e` writes it into
-  `DEV-RULES.PROJECT.md`, which then governs.
+  ends at the prerelease, when the Owner re-reads it, or sooner if revoked; Errand `aa0b9e4e` wrote it into
+  `DEV-RULES.PROJECT.md` § Engineering Standards, which governs it.
 - Cite files and symbols, not line numbers: the census at the flip's landing re-reads them at a different head.
 - Edit shipped files in the package source (`packages/arc-framework/arc/`), carry the same edit to `.arc/`, keep the
   two hook copies byte-identical, and refresh the changed files' hashes in `.arc/system/.internal/manifest.json`.
@@ -549,7 +567,7 @@ CT on 2026-12-03, before anything is deleted:
   one.
 - `spike/delivery-rebuild-continuity-model` is present and stays (D5).
 
- Task 5.6 removed all of it on 2026-12-04; § Task 5.6 records what was deleted.
+Task 5.6 removed all of it on 2026-12-04; § Task 5.6 records what was deleted.
 
 ## After the merge
 
