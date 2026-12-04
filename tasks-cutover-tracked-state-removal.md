@@ -280,7 +280,7 @@ use, and the ROADMAP conflict remedy with every surface that installs or invokes
       and the hooks `README.md`'s configuration table; `config-validate.e2e.test.ts` shows `hooks.task_numbering` drawing
       the unknown-key warning, and the status and config samples moved to `hooks.pre_push`. Commit `94a1a7021b`.
 
-### `[ ]` **4.3 The ROADMAP conflict remedy and its merge driver, in one change — § 2.5, D6**
+### `[x]` **4.3 The ROADMAP conflict remedy and its merge driver, in one change — § 2.5, D6**
 
 - _Goal:_ The remedy command, its library, base merge's remedy application, the hook's remedy block, and the merge
   driver whose failure text names the command leave in one commit, so no hook or installed driver is ever left calling
@@ -290,7 +290,7 @@ use, and the ROADMAP conflict remedy with every surface that installs or invokes
         - The identity case now sits in the hook invocation `describe` of `pre-commit-shell-invocation.test.ts`. Commit
           `4e1f16b908`.
 
-    - `[ ]` **4.3.b Remove the remedy, the merge driver, and every surface that invokes them, in one commit**
+    - `[x]` **4.3.b Remove the remedy, the merge driver, and every surface that invokes them, in one commit**
         - The remedy command and library, `--regenerate-roadmap` with base merge's remedy application and its
           `regenerable-refused` arm, the hook's remedy block with `pm_mode`, and the `arc-roadmap` driver with its
           installer, attribute writer, retry helper, and this repository's `.gitattributes` line leave in one commit,
