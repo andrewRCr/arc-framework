@@ -357,27 +357,12 @@ changed so it plans, behaves the same.
 - _Goal:_ `buildChangePlan` keeps an edited file under its recorded class and lets an unedited one take its claimed
   class, from inputs alone.
 
-    - A raise is Scaffolded to Configurable or Framework, or Configurable to Framework. `buildChangePlan` takes the
-      current copies of raised files and compares each copy's hash — as read, with CRLF normalized to LF, and with LF
-      expanded to CRLF — with the entry's `pristine_hash`; any match counts as unedited, since `hashContent` hashed
-      the render exactly as installed. An entry with no hash is held.
-    - The copies are an optional input: without it, `buildChangePlan` plans every file by its claimed class, as it
-      does today; with it, a raised file absent from the copies is missing from disk and held. Task 5.3 passes the
-      copies from both commands and makes the input required, so each task's commit passes both type checks; no
-      claim the package ships raises a class.
-    - A held file plans under its recorded class: a Configurable merge, or a Scaffolded skip. An unedited file plans
-      under its claimed class; under Configurable its merge carries the copy as its baseline.
-    - `reclassified` lists only files planned under a class other than the recorded one; held files go to a held list
-      the reports print instead.
-    - Build `test-first` (one behavior at a time):
-        - each raise direction holds an edited file under its recorded class, listed as held and not as reclassified
-        - each raise direction plans an unedited file under its claimed class
-        - a copy differing only by CRLF counts as unedited, as does one whose recorded render carried CRLF, read as
-          installed or checked out as LF
-        - a copy whose recorded render mixed line endings, checked out as LF, is held
-        - an entry with no `pristine_hash` is held, as is a raised file missing from disk
-        - without the copies input, a raised file plans under its claimed class
-        - an unedited file raised to Configurable carries its copy as the merge baseline
+- _Outcome:_ `buildChangePlan` takes an optional fourth input, `currentCopies` (`ReadonlyMap` of output path to text as
+  read). A raised file it cannot verify as unedited plans under its recorded class and goes to the plan's required
+  `held` list as a `HeldReclassification`: output path, recorded and claimed classes, and a condition of
+  `copy-differs`, `copy-missing`, or `no-recorded-hash`, the last named first when both apply. An unedited copy takes
+  its claimed class and is listed as reclassified. The plan-building helpers in three manifest unit tests gained
+  `held: []`.
 
 ### `[ ]` **5.2 Record the planned class and take over unedited files — D8**
 
