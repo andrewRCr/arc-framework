@@ -303,7 +303,7 @@ and costs about one configuration's audit as a cold process.
   links and anchors, and a file with none of `](`, `]:`, or `][` skips the link parse; `checkInstallClosure` shares
   one cache across configurations and its own parses of the same content. Cold medians on the m4 mini: one
   configuration 1.92 s before, 0.86 s after; all three 5.25 s before, 0.99 s after; `lint:arc:links` 2.00 s before,
-  1.48 s after, with the same 226 files validated.
+  1.48 s after, with the same 226 files validated. The two parse-counting test files run in the isolated mock tier.
 
 ### `[ ]` **4.6 Run the combined check against the index — D6, D9**
 
