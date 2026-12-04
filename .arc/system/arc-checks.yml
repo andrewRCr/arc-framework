@@ -233,6 +233,18 @@ checks:
       - docs/**
       - packages/arc-framework/src/scripts/audit-links.ts
       - packages/arc-framework/src/scripts/repo-root.ts
+  lint:arc:install:
+    command:
+      - npm
+      - run
+      - -s
+      - lint:arc:install
+    gate: commit
+    reads_index: true
+    inputs:
+      - packages/arc-framework/arc/**
+      - packages/arc-framework/init-recipe.json
+      - packages/arc-framework/src/**
   lint:ts:file:
     command:
       - npm
