@@ -403,15 +403,11 @@ where § 1 exempts it; and § 2.10's leftovers are gone from each of the owner's
   retired merge-gate recipe and the CI job to drop, the removed commands and options, the retired configuration keys,
   the retired ROADMAP merge driver, and the hook change.
 
-    - An entry in `packages/arc-framework/changelog/versions.json`, keyed by the version `package.json` names when this
-      change lands and dated the landing day, with one line under `highlights` and the removals under `breaking`, with
-      no compatibility alias. It is shipped text: it names no work unit.
-    - The recipe's retirement names what a project copied from it to drop: the `classify` job, its `needs: classify`
-      and lane conditions on the heavy jobs, and its place in `ci-ok`'s needs, so no required job is left skipped or
-      pointing at a removed job.
-    - `arc update` shows the entry only across a version change (`filterChangelogRange`, `lib/changelog.ts`), so the
-      first release that ships this change re-keys it if it publishes a different version, a prerelease among them
-      (D7); record that step for the release.
+- _Outcome:_ The `0.1.0` entry, keyed by `package.json`'s version, carries one highlight and seven breaking lines: the
+  recipe with the `classify` job, `needs: classify` and lane conditions, and `ci-ok` need a project drops; the removed
+  commands and options with their replacements; the ID-only inbox operands; the two keys; the driver's configuration and
+  attribute line; and the hook's dropped checks. It is dated the day it was written; setting the landing day and the
+  release re-key are recorded in `notes-cutover-tracked-state-removal.md` § At landing and release. Commit `d66a21bce5`.
 
 ### `[ ]` **5.5 The window's leftovers, listed on each of the owner's clones — § 2.10, D5**
 
