@@ -1134,20 +1134,34 @@
   (`47240685413`, whose Windows job overflowed the command line, then `47248834110`, `47253672125`, `47258255352` and
   `47262285863`) against `main`'s `47259860540` at `0d8d09d32d` for the 36 files batches 1–2 failed; `47267228821` for
   batches 3–4's 17 is still running:
-    - Pre-existing on Windows, the same error on both: 169 of the 181 cases failing on both, among them
-      `review-status-errand-correction`, `review-fan-out-lifecycle`, `check-pre-commit-hook` E2E,
-      `spawn-rollback-ownership`, `pre-commit-markdown-links` and `pre-commit-installed-validators`. The other 12 await
-      reruns: `integrate-base-movement` E2E (7) and `pre-publication-correction-proof` (1) fail on the branch ("no
-      reusable open change request", "Local review could not resolve") where `main` timed out, and `verify-integrity`
-      (4) timed out on the branch.
+    - Pre-existing on Windows, the same error on both: all 181 cases failing on both, settled by reruns on `main`
+      (`47271163111`) and the branch (`47272090822`) where one side had timed out, among them
+      `review-status-errand-correction`, `integrate-base-movement` E2E, `check-pre-commit-hook` E2E,
+      `spawn-rollback-ownership` and `verify-integrity`; and all 144 of batches 3–4's, the same on `main`'s
+      `47267228821` (`unit/reconfigure`, `subject-meta-projection`, `unit/init`, `manifest/apply`, `health` and others).
     - `decompose-v3-repository-plan`: `EPERM` removing a `decompose-worktrees` temporary directory, 17 cases on the
       branch and 18 on `main`, 7 of the branch's not among `main`'s, so the cleanup lock lands on cases at random.
-    - Timeouts awaiting their rerun in the unit's Phase 5 dispatch: macOS `session-init.e2e` "reopens substantial
-      integration work to an exact task…" (30 s in both branch runs, passing on `main` in 27 s), and Windows
-      `review-fan-out-lifecycle` "keeps a five-pass material-fix member outstanding…" (120 s once, passing on `main` in
-      113 s).
+    - Timeouts that passed on their rerun (`47267813515`): macOS `session-init.e2e` "reopens substantial integration
+      work to an exact task…" and Windows `review-fan-out-lifecycle` "keeps a five-pass material-fix member
+      outstanding…".
     - Pre-existing on macOS: 26 cases in `pre-commit-markdown-links`, `pre-commit-installed-validators`,
       `store-lifecycle-storage` and `init.e2e`, on both.
+- _Also (2026-12-03, `cutover-tracked-state-removal` Phase 5):_ the branch's `47267813515` at `d94fab23ff` (36 files),
+  reruns `47272090822` and `47278174706`, against `main`'s `47259860540`, `47271163111` and `47274208318` at
+  `0d8d09d32d`:
+    - macOS passed every file.
+    - Pre-existing on Windows: `command-input-no-input` E2E, `classify-change`, `session-init` E2E,
+      `review-fan-out-lifecycle`, `pre-publication-correction-proof` and `ci-check-plumbing`'s forecast case, the same
+      on `main`; `decompose-v3-repository-plan`'s `EPERM` cleanup on another random set; and `review-cli-surfaces`'s
+      "closes stdin…", whose `#!/bin/sh` fake `git` cannot run on Windows, so the real `git ls-remote` against GitHub
+      answers on `main` without the marker and outlasts `runCli`'s limit on the branch.
+    - Stopped for the Owner: `pre-publication-delta` (new on `main` with #1445) timed out at 30 s in four cases
+      ("covered" and "changed" applicability after a base advance, "withholds an applicability selection", "carries
+      applicability and publication refresh steps", "re-confirms a converged Candidate delta") in both branch runs,
+      where `main` passed them in 17–21 s and timed out its own "covered" case at 30.9 s. Branch cases ran 1.55 times
+      `main`'s on Windows but 0.92 times on macOS in the same runs, and the same job's
+      `pre-publication-correction-proof` ran 1.04 times `main`'s, so the file sits at its limit on hosted Windows rather
+      than being slowed by the branch.
 
 ### `[ ]` **Run the whole suite on the Windows/macOS pair on `main` after each merge, and record which commits pass**
 
