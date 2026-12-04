@@ -1130,6 +1130,22 @@
 
 - _Captured during:_ the Errand `windows-removal-suite-selection` (Owner-approved capture, 2026-11-16).
 
+- _Also (2026-12-03, `cutover-tracked-state-removal` Phase 4):_ the branch's file batches at `3363c81dee`
+  (`47240685413`, whose Windows job overflowed the command line, then `47248834110`, `47253672125`, `47258255352` and
+  `47262285863`) against `main`'s `47259860540` at `0d8d09d32d` for the 36 files batches 1–2 failed; `47267228821` for
+  batches 3–4's 17 is still running:
+    - Pre-existing on Windows, failing the same way on both: 181 cases across the 36 files, among them
+      `review-status-errand-correction`, `review-fan-out-lifecycle`, `check-pre-commit-hook` E2E,
+      `spawn-rollback-ownership`, `pre-commit-markdown-links` and `pre-commit-installed-validators`.
+    - `decompose-v3-repository-plan`: `EPERM` removing a `decompose-worktrees` temporary directory, 17 cases on the
+      branch and 18 on `main`, 7 of the branch's not among `main`'s, so the cleanup lock lands on cases at random.
+    - Timeouts awaiting their rerun in the unit's Phase 5 dispatch: macOS `session-init.e2e` "reopens substantial
+      integration work to an exact task…" (30 s in both branch runs, passing on `main` in 27 s), and Windows
+      `review-fan-out-lifecycle` "keeps a five-pass material-fix member outstanding…" (120 s once, passing on `main` in
+      113 s).
+    - Pre-existing on macOS: 26 cases in `pre-commit-markdown-links`, `pre-commit-installed-validators`,
+      `store-lifecycle-storage` and `init.e2e`, on both.
+
 ### `[ ]` **Run the whole suite on the Windows/macOS pair on `main` after each merge, and record which commits pass**
 
 - _Hold:_ `true`
