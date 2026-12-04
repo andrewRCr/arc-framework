@@ -63,6 +63,23 @@ describe("runRepointDesign — event-driven Design repoint", () => {
     ]);
   });
 
+  it("spec-finalized keeps the named pair and unrelated design entries in order", async () => {
+    const { ctx, calls } = buildCtx();
+    const result = await runRepointDesign(ctx, {
+      name: "demo-wu",
+      event: "spec-finalized",
+      currentDesign: [
+        "draft-demo-wu.md", "spec-demo-wu-prd.md", "spec-shared-foundation.md", "spec-demo-wu-rfc.md",
+        "spec-demo-wu.md",
+      ],
+    });
+    expect(result.status).toBe("ok");
+    expect(calls).toEqual([{
+      metaPath: ".arc/active/meta-demo-wu.md",
+      value: "spec-demo-wu-prd.md, spec-shared-foundation.md, spec-demo-wu-rfc.md",
+    }]);
+  });
+
   it("spec-finalized takes the direct (no-draft) path when Design is `[none]`", async () => {
     const { ctx, calls } = buildCtx();
     const result = await runRepointDesign(ctx, { name: "demo-wu", event: "spec-finalized", currentDesign: [] });

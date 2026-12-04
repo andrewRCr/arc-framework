@@ -267,7 +267,7 @@ function repointedDesign(
 ): string[] {
   if (pair !== undefined) {
     const filenames = pair.map(({ filename }) => filename);
-    return [...new Set([...current.filter((entry) => filenames.includes(entry)), ...filenames])];
+    return [...new Set([...current.filter((entry) => entry !== draft && entry !== spec), ...filenames])];
   }
   const target = event === "draft-created" ? draft : spec, superseded = event === "draft-created" ? spec : draft;
   const swapped = current.map((entry) => entry === superseded ? target : entry);
