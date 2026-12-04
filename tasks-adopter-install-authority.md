@@ -362,7 +362,8 @@ changed so it plans, behaves the same.
   `held` list as a `HeldReclassification`: output path, recorded and claimed classes, and a condition of
   `copy-differs`, `copy-missing`, or `no-recorded-hash`, the last named first when both apply. An unedited copy takes
   its claimed class and is listed as reclassified. The plan-building helpers in three manifest unit tests gained
-  `held: []`.
+  `held: []`. The close also captured `177436e815`, the incidental commit raising two join cases' limits, which
+  belongs to no task.
 
 ### `[ ]` **5.2 Record the planned class and take over unedited files — D8**
 
