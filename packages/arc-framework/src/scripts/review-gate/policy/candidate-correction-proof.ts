@@ -59,14 +59,21 @@ function carriesResponseSubject(
   candidate: CandidateManagedRecordV1,
   response: CandidateReviewResponseEvidenceV1,
   current: CandidateLineageTarget,
+  historical: boolean,
 ): boolean {
-  if (current.subject.subjectDigest === response.newTarget.subject.subjectDigest) return true;
-  return candidate.transitions.some(selection =>
-    selection.transitionKind === "applicability-selection"
-    && selection.candidateId === response.candidateId
-    && (selection.choice === "covered" || (selection.choice === "targeted-check" && selection.targetedEvidenceRef.length > 0))
-    && selection.priorTarget.subject.subjectDigest === response.newTarget.subject.subjectDigest
-    && selection.currentTarget.subject.subjectDigest === current.subject.subjectDigest);
+  const responseIndex = candidate.transitions.indexOf(response);
+  if (responseIndex < 0) return false;
+  let subject = response.newTarget.subject.subjectDigest;
+  for (const selection of candidate.transitions.slice(responseIndex + 1)) {
+    // A recorded review leg ends at its own subject, even if the live Candidate has since advanced.
+    if (historical && subject === current.subject.subjectDigest) return true;
+    if (selection.transitionKind === "review-applicability-selection") continue;
+    if (selection.transitionKind !== "applicability-selection" || selection.candidateId !== response.candidateId
+      || selection.priorTarget.subject.subjectDigest !== subject || selection.choice === "changed"
+      || (selection.choice === "targeted-check" && selection.targetedEvidenceRef.length === 0)) return false;
+    subject = selection.currentTarget.subject.subjectDigest;
+  }
+  return subject === current.subject.subjectDigest;
 }
 
 async function privateCandidateGitProof(
@@ -104,7 +111,7 @@ async function privateCandidateGitProof(
   const current = input.currentTarget.headSha === response.newTarget.revision
     ? produced : await collect(input.currentTarget.headSha);
   if (current.status !== "collected"
-    || !carriesResponseSubject(candidate, response, current.target)
+    || !carriesResponseSubject(candidate, response, current.target, historical)
     || await git(["rev-parse", "--verify", `${input.currentTarget.headSha}^{tree}`])
       !== input.currentTarget.headTree) return false;
   const live = await input.observeTarget();

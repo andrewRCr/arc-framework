@@ -4706,7 +4706,7 @@ export async function handleReviewPrePublication(
       ? await readPrePublicationProgress(dependencies, root, beforeCompose.candidateId, currentRootHead)
       : null;
     let composition = await dependencies.compose(root, input.data, judgment);
-    if (savedReplay !== null && composition.status === "composed"
+    if (savedReplay !== null && savedReplay.candidateId === undefined && composition.status === "composed"
       && pendingBoundary !== null
       && (composition.request.candidateId !== pendingBoundary.candidateId
         || composition.request.candidate.subjectDigest !== pendingBoundary.candidateSubjectDigest)) {
@@ -4808,9 +4808,10 @@ export async function handleReviewPrePublication(
         ? composition.candidateContinuation : undefined);
       return;
     }
-    if (advance !== null && (composition.request.candidateId !== advance.replay.candidateId
-      || composition.request.candidate.subjectDigest !== advance.replay.candidateSubjectDigest)) {
-      emitAdvancedReplayRefusal("The Candidate changed while the retained author judgment was being composed.");
+    const { candidateId, candidate: { subjectDigest } } = composition.request;
+    if ([replayInput, savedReplay].some(replay => replay?.candidateId !== undefined
+      && (replay.candidateId !== candidateId || replay.candidateSubjectDigest !== subjectDigest))) {
+      emitAdvancedReplayRefusal("The Candidate changed while the retained author judgment was being composed.", "plain-reentry");
       return;
     }
     if (judgment.scopeJudgmentTarget !== undefined && !scopeJudgmentTargetExamined(

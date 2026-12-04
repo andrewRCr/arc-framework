@@ -465,11 +465,42 @@ describe("pre-publication delta coverage", () => {
       expect((await readSubmissionBoundaryVersioned(cwd, "example")).boundary)
         .toEqual({ ...boundary, candidateSubjectDigest: selector.currentTarget.subject.subjectDigest });
       const staged = (await git("diff", "--cached", "--name-only")).split("\n");
-      expect(staged).toContain(resolveSubmissionBoundaryPath("example"));
-      if (!laterReview) expect(staged).toContain(resolveCandidateRecordRelativePath("example"));
+      if (laterReview) {
+        expect(staged).toEqual([""]);
+      } else {
+        expect(staged).toContain(resolveSubmissionBoundaryPath("example"));
+        expect(staged).toContain(resolveCandidateRecordRelativePath("example"));
+      }
     });
 
-  it("refuses a published boundary outside the applicability selection", async () => {
+  it("stages the repaired publication and Candidate together after a fresh selection", async () => {
+    const { fixture, boundary, selector, retry } = await interruptPublishedSelection("review/integration-boundary");
+    const { cwd, git } = fixture;
+    const candidatePath = resolveCandidateRecordRelativePath("example");
+    const boundaryPath = resolveSubmissionBoundaryPath("example");
+    expect((await readCandidateRecordVersioned(cwd, "example")).record?.transitions.at(-1))
+      .toMatchObject({ transitionKind: "applicability-selection", currentTarget: selector.currentTarget });
+    expect((await readSubmissionBoundaryVersioned(cwd, "example")).boundary).toEqual(boundary);
+    expect(await git("diff", "--cached", "--name-only")).toBe("");
+    await writeFile(join(cwd, "source.ts"), "export const value = 3;\n");
+    await git("commit", "--only", "-m", "move past interrupted selection", "--", "source.ts");
+
+    const stale = await retry();
+    expect(stale.exitCode, stale.stdout).toBe(1);
+    expect(JSON.parse(stale.stdout)).toMatchObject({ state: "stale-bound-input", reason: "current-target-changed" });
+    expect((await readSubmissionBoundaryVersioned(cwd, "example")).boundary)
+      .toEqual({ ...boundary, candidateSubjectDigest: selector.currentTarget.subject.subjectDigest });
+    expect(await git("diff", "--cached", "--name-only")).toBe("");
+
+    const fresh = await currentApplicabilitySelector(fixture);
+    expect(fresh.priorTarget).toEqual(selector.currentTarget);
+    await selectApplicability(cwd, fresh, "covered");
+    expect((await git("diff", "--cached", "--name-only")).split("\n").sort()).toEqual([candidatePath, boundaryPath].sort());
+    expect((await readSubmissionBoundaryVersioned(cwd, "example")).boundary)
+      .toEqual({ ...boundary, candidateSubjectDigest: fresh.currentTarget.subject.subjectDigest });
+  });
+
+  it("resolves applicability while keeping a published boundary on an unrelated subject", async () => {
     const fixture = await prepareMovedCandidate(true, true);
     const { cwd } = fixture;
     const selector = await currentApplicabilitySelector(fixture);
@@ -477,17 +508,9 @@ describe("pre-publication delta coverage", () => {
     if (boundary === null) throw new Error("expected a publication boundary");
     const mismatched = { ...boundary, candidateSubjectDigest: canonicalDigest("different Candidate subject") };
     await writeSubmissionBoundary(cwd, mismatched, version);
-    const candidate = await readCandidateRecordVersioned(cwd, "example");
-    const selected = await resolveApplicability(cwd, selector, "covered");
-    expect(selected.exitCode, selected.stdout).toBe(1);
-    expect(JSON.parse(selected.stdout)).toMatchObject({ state: "execution-unavailable",
-      detail: expect.stringContaining("Candidate subject"), remedy: expect.any(Object) });
-    expect((await readSubmissionBoundaryVersioned(cwd, "example")).boundary).toEqual(mismatched);
-    expect(await readCandidateRecordVersioned(cwd, "example")).toEqual(candidate);
-    const mismatchedSnapshot = await readSubmissionBoundaryVersioned(cwd, "example");
-    await writeSubmissionBoundary(cwd, boundary, mismatchedSnapshot.version);
-    const repaired = await resolveApplicability(cwd, selector, "covered");
-    expect(repaired.exitCode, repaired.stdout).toBe(0);
+    const before = await readSubmissionBoundaryVersioned(cwd, "example");
+    await selectApplicability(cwd, selector, "covered");
+    expect(await readSubmissionBoundaryVersioned(cwd, "example")).toEqual(before);
   });
 
   it.each(["approved", "unreadable", false] as const)("reads %s fix authority for a staged Candidate change", async authority => {

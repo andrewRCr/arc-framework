@@ -29,7 +29,7 @@ import { reviewFailureSpineRemedy } from "../scripts/review-gate/runtime/project
 import { ApplicabilityPublicationConflict, resolvePublishedCandidateApplicability } from
   "../scripts/review-gate/runtime/singleton-publication-applicability.js";
 import type { ReviewInvocationInput } from "../scripts/review-gate/runtime/invocation.js";
-import { resolveCandidateRecordRelativePath } from "../lib/store/kinds/review/paths.js";
+import { resolveCandidateRecordRelativePath, resolveSubmissionBoundaryPath } from "../lib/store/kinds/review/paths.js";
 import { SlugSchema } from "../lib/kernel/schema/slug.js";
 import {
   CandidateApplicabilityResolutionInputSchema,
@@ -213,6 +213,7 @@ async function executeCandidateApplicabilityResolution(
   };
 
   let resolution: CandidateApplicabilityCommandResult;
+  let stageBoundary = false;
   if ("kind" in input) {
     if (input.offer.workUnitId !== name) {
       throw new Error("Review applicability offer belongs to a different work unit.");
@@ -261,7 +262,7 @@ async function executeCandidateApplicabilityResolution(
       ? await resolveReviewApplicability(context, request)
       : await resolveReviewApplicabilityBatch(context, requests);
   } else {
-    resolution = await resolvePublishedCandidateApplicability({ cwd: root, workUnit: name, store, owner, exec: git, requireMutationOwner }, {
+    ({ resolution, stageBoundary } = await resolvePublishedCandidateApplicability({ cwd: root, workUnit: name, store, owner, requireMutationOwner }, {
       readRecord: () => readCandidateRecordVersioned(root, name, { store, owner }),
       currentTarget,
       currentBase,
@@ -277,7 +278,7 @@ async function executeCandidateApplicabilityResolution(
         },
       }),
       writeRecord,
-    }, input);
+    }, input));
   }
   if (resolution.state !== "resolved" && resolution.state !== "exact-replay") return resolution;
   const stagesSelection = resolution.mode === "candidate-applicability-resolve"
@@ -285,9 +286,10 @@ async function executeCandidateApplicabilityResolution(
     : resolution.nextAction === "continue" || resolution.nextAction === "request-review";
   if (!stagesSelection || store.capabilities.stateOffBranch) return resolution;
   const recordPath = resolveCandidateRecordRelativePath(name);
+  const paths = stageBoundary ? [recordPath, resolveSubmissionBoundaryPath(name)] : [recordPath];
   await requireMutationOwner();
-  await git("git", ["add", "--", recordPath], { cwd: root });
-  const staged = (await git("git", ["diff", "--cached", "--name-only", "--", recordPath], {
+  await git("git", ["add", "--", ...paths], { cwd: root });
+  const staged = (await git("git", ["diff", "--cached", "--name-only", "--", ...paths], {
     cwd: root,
     objectAccess: "local-only",
   })).stdout.trim();
