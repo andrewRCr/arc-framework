@@ -351,15 +351,10 @@ where § 1 exempts it; and § 2.10's leftovers are gone from each of the owner's
           `f80c554feb`.
 
     - `[ ]` **5.1.c Parse every review record under the changed schemas**
-        - With an uncommitted script, list the whole `review` family in this repository's store across owners, archived
-          records included, through a listing that reports its diagnostics and anything it missed, and parse every
-          record through its kind's registered codec, conflict records through `ConflictRecordSchema`; a live listing
-          may refresh the store's own snapshot ref (`refs/arc/tmp/version`, `lib/store/ref/manifest.ts`).
-        - Separately, parse the legacy local requirement for pull request #932 under
-          `.git/arc/review-gate/operations/`, which carries `auto-eligible-planning` and which no store record holds
-          (D11), under the changed schemas.
-        - Record the script's command, the counts by kind, and the #932 result in
-          `notes-cutover-tracked-state-removal.md` § Removal decisions.
+        - All 366 records the `review` listing returns parse under the changed schemas, and so does the #932 legacy
+          requirement; five archived candidates the listing refuses as malformed are refused identically by `main`'s
+          code, so they predate this change (capture `ffd94f46`). Counts and command in
+          `notes-cutover-tracked-state-removal.md` § Removal decisions. No tracked change.
 
 ### `[ ]` **5.2 `arc review planning-lane`, the lane attestation, and the merge-gate recipe — § 2.3, § 2.4, D10**
 
