@@ -4357,6 +4357,31 @@
 - _Captured during:_ `candidate-advance-review` (rank 2), complete pass 2, deferred by the Owner (2026-12-04); delivery
   is paused.
 
+### `[ ]` **Build each slow review-gate test fixture once and restore it for each case**
+- _Created:_ `2026-12-04`
+- _Id:_ `3bf958d7`
+
+- _Observation:_ on hosted Windows, `integration/pre-publication-delta.test.ts` (new with #1445) takes 17–21 s per
+  slow case on `main` against the 30 s limit, and four cases time out on `cutover-tracked-state-removal`'s branch. A
+  Linux Git trace (arc-offload run `5047d42f`, head `d94fab23ff`, 2026-12-04) counts about 500 `git` starts per case,
+  and hosted Windows pays about 35 ms per start. About half of each case is the shared fixture: attest, then local
+  prepare, review, push, pre-publication and publish (about 260 starts), rebuilt before every case body.
+
+- _Approach:_ build each fixture variant once in a setup hook with its own time limit (vitest's default is 10 s),
+  snapshot the temporary repository, and restore it at the same path for each case. First confirm the fixture
+  writes nothing outside its temporary directory. Estimate on hosted Windows: the four slow status cases from about
+  20 s to about 10 s, the delta cases to about 6 s. The same applies to
+  `integration/pre-publication-correction-proof.test.ts`, `integration/review-fan-out-lifecycle.test.ts` and
+  `e2e/session-init.e2e.test.ts`. Test-only: the cause, ARC's repeated Git reads, is `git-read-reuse`'s.
+- _Order:_ open after `candidate-advance-review` (it edits both pre-publication suites),
+  `cutover-tracked-state-removal` (it edits `pre-publication-delta.test.ts`) and `cutover-notes-removal` (it edits
+  `e2e/session-init.e2e.test.ts` and `helpers/session-init-fixtures.ts`) land. Read with `f5265bd8`, whose
+  timeouts half covers `session-init.e2e`'s 30 s Windows timeouts.
+
+- _Captured during:_ `cutover-tracked-state-removal`, hosted-Windows timeouts in `pre-publication-delta.test.ts`,
+  2026-12-04; routed by `project-manager.ARC` at the Owner's word (7:25 am CT: "the real cause we should fix for
+  sure - perhaps both fixes. but yeah, not here - take this to the PM and let them triage/sequence/route").
+
 ## Work Unit
 
 ### `[ ]` **Re-derive stub launch from ordinary lifecycle status**
