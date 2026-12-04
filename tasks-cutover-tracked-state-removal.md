@@ -251,7 +251,7 @@ use, and the ROADMAP conflict remedy with every surface that installs or invokes
   those checks carried still refuse at the store write, and the tracked-file advisories and the ROADMAP checks retire
   with them.
 
-    - `[ ]` **4.1.a Remove the eight checks from the hook**
+    - `[x]` **4.1.a Remove the eight checks from the hook**
         - The eight checks leave both hook copies with the `arc_role` read, the contributor notice,
           `skip_source_only_check`, and `task_numbering_mode`; `pm_mode` stays. The hooks `README.md` drops their
           warnings and the two nothing implemented, and § Role-Aware Behavior describes the contributor footer warning.
