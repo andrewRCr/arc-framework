@@ -11,11 +11,11 @@ const step = z.object({ id: z.string().optional(), name: z.string().optional(), 
 const job = z.object({ name: z.string().optional(), if: z.string().optional(), needs: z.union([z.string(), z.array(z.string())]).optional(),
   strategy: z.object({ matrix: z.record(z.string(), z.unknown()), "fail-fast": z.boolean().optional() }).optional(),
   steps: z.array(step) });
-async function workflow() {
-  return z.object({ on: z.object({ workflow_dispatch: z.object({ inputs: z.record(z.string(), z.unknown()) }) }),
-    jobs: z.record(z.string(), job) }).parse(load(await readFile(
-    new URL("../../../../.github/workflows/ci.yml", import.meta.url), "utf8")));
-}
+const workflowJobs = z.object({ jobs: z.record(z.string(), job) });
+const ciWorkflow = workflowJobs.extend({ on: z.object({ workflow_dispatch: z.object({ inputs: z.record(z.string(), z.unknown()) }) }) });
+const readWorkflow = async (name: string): Promise<unknown> => load(await readFile(
+  new URL(`../../../../.github/workflows/${name}`, import.meta.url), "utf8"));
+const workflow = async () => ciWorkflow.parse(await readWorkflow("ci.yml"));
 
 it("uses only the adopted literal matrices and admits scheduled writer runs", async () => {
   const value = await workflow();
@@ -186,9 +186,11 @@ it("saves each platform's durations once all its shards report from a run that t
 });
 
 it("runs full shards with shared durations and uploads each shard's JSON even after failure", async () => {
-  const full = z.object({ jobs: z.record(z.string(), job) }).parse(load(await readFile(
-    new URL("../../../../.github/workflows/full-portability.yml", import.meta.url), "utf8")));
-  const { runs } = z.object({ runs: z.object({ using: z.literal("composite"), steps: z.array(step) }) }).parse(load(
+  const full = workflowJobs.parse(await readWorkflow("full-portability.yml"));
+  const { inputs, runs } = z.object({
+    inputs: z.record(z.string(), z.object({ required: z.boolean().optional() })),
+    runs: z.object({ using: z.literal("composite"), steps: z.array(step) }),
+  }).parse(load(
     await readFile(new URL("../../../../.github/actions/full-portability-shard/action.yml", import.meta.url), "utf8")));
   const shard = full.jobs["full-portability"];
   expect(shard?.strategy?.matrix).toEqual({
@@ -203,7 +205,12 @@ it("runs full shards with shared durations and uploads each shard's JSON even af
   expect(shard?.strategy?.["fail-fast"]).toBe(false);
   expect(measure?.strategy).toEqual(shard?.strategy);
   for (const [job, artifact] of [[shard, "full-portability-duration-input"], [measure, "test-duration-input"]] as const) {
-    expect(job?.steps.find((entry) => entry.uses === "./.github/actions/full-portability-shard")?.with).toEqual({
+    const passed = job?.steps.find((entry) => entry.uses === "./.github/actions/full-portability-shard")?.with ?? {};
+    expect(Object.keys(passed).sort(), job?.name).toEqual(Object.keys(inputs).sort());
+    for (const [key, input] of Object.entries(inputs)) {
+      if (input.required) expect(passed[key], `${job?.name}: ${key}`).toEqual(expect.any(String));
+    }
+    expect(passed).toEqual({
       shard: "${{ matrix.shard }}", total: "${{ matrix.total }}", "duration-artifact": artifact,
     });
   }
@@ -216,6 +223,8 @@ it("runs full shards with shared durations and uploads each shard's JSON even af
   }
   expect(runs.steps.find((entry) => entry.name === "Run full test shard")).toMatchObject({
     run: "npm run test:full -- --shard=${{ inputs.shard }}/${{ inputs.total }} " +
+      "--exclude=__tests__/integration/store-ref-timing.test.ts " +
+      "--exclude=__tests__/integration/store-ref-projection-timing.test.ts " +
       "--reporter=default --reporter=json --outputFile=full-portability-report.json",
     env: { ARC_STORE_BURSTS: "1", ARC_STORE_CHECK: "full",
       ARC_TEST_DURATION_FILE: "${{ github.workspace }}/packages/arc-framework/.test-cost-runs/duration-input/${{ steps.durations.outputs.name }}" },
@@ -225,6 +234,27 @@ it("runs full shards with shared durations and uploads each shard's JSON even af
     with: {
       name: "full-portability-report-${{ runner.os }}-${{ inputs.shard }}-${{ github.run_attempt }}",
       path: "packages/arc-framework/full-portability-report.json",
+      "retention-days": 90,
+    },
+  });
+});
+
+it.each([
+  ["full-portability.yml", "full-portability-timing"],
+  ["ci.yml", "portability-timing"],
+])("uploads the per-case timing report even after failure in %s", async (file, jobId) => {
+  const timing = workflowJobs.parse(await readWorkflow(file)).jobs[jobId];
+  expect(timing?.steps.find((entry) => entry.id === "measure")).toMatchObject({
+    run: expect.stringContaining(
+      "--reporter=default --reporter=github-actions --reporter=json --outputFile=full-portability-timing-report.json"),
+  });
+  expect(timing?.steps.find((entry) => entry.name === "Upload full portability timing report")).toMatchObject({
+    uses: expect.stringMatching(/^actions\/upload-artifact@/u),
+    if: "${{ always() }}",
+    with: {
+      name: "full-portability-report-${{ runner.os }}-timing-${{ github.run_attempt }}",
+      path: "packages/arc-framework/full-portability-timing-report.json",
+      "if-no-files-found": "error",
       "retention-days": 90,
     },
   });

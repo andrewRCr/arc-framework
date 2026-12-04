@@ -112,9 +112,11 @@ Do not wait for it: carry on with the next phase and report the result at the ne
 
 Read a red dispatch against `main`'s recorded results. Each push to `main` runs the whole suite on both platforms in
 the `Full portability` workflow, and each shard keeps a per-case report for 90 days as the artifact
-`full-portability-report-<Windows|macOS>-<shard>-<attempt>`. Use the newest completed run whose head is an ancestor of
-the branch (`gh run list --workflow full-portability.yml --branch main --status completed`, then
-`git merge-base --is-ancestor`); a cancelled run gives no verdict. Download the failing platform's reports with
+`full-portability-report-<Windows|macOS>-<shard>-<attempt>`, the timing suites' report under `timing`. Use the newest
+completed run whose head is an ancestor of the branch (`gh run list --workflow full-portability.yml --branch main
+--status completed`, then `git merge-base --is-ancestor`); a cancelled run gives no verdict. Runs skip commits, so a run
+older than the branch's merge base stands for a case only when `git diff <run head>..<merge base>` changes nothing on
+the path the case runs; otherwise `main` gives no verdict for that case. Download the failing platform's reports with
 `gh run download <run> -p 'full-portability-report-<platform>-*'` and compare each failing case by file, full test name
 and failure text:
 
@@ -124,9 +126,9 @@ and failure text:
 - A timeout counts only after one rerun of its job.
 
 When `main` gives no verdict, the case is the unit's only if the branch changed source on the path it runs; otherwise
-report it as unattributed, with both run IDs. That holds when no completed run covers the file, when the file cannot
-run there (its setup fails or skips every case), and when the case passes in one attempt and fails in another on
-either side.
+report it as unattributed, with both run IDs. That holds when no completed run covers the file, when the run is older
+than the merge base and the changes since reach the case's path, when the file cannot run there (its setup fails or
+skips every case), and when the case passes in one attempt and fails in another on either side.
 
 A `portability_files` dispatch attests nothing (§ Hosted CI before verification attests). `ci.yml` cancels a dispatch
 when another starts on the same ref, so never dispatch while a verification run is in progress on the branch, and when

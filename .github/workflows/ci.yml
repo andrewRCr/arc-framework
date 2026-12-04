@@ -943,7 +943,9 @@ jobs:
   measure-full-portability:
     name: Measure full portability (${{ matrix.os }}, ${{ matrix.shard }}/${{ matrix.total }})
     needs: setup
-    if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_full_portability_pair }}
+    env:
+      VITEST_MAX_WORKERS: ''
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_full_portability_pair && !inputs.portability_timing_only }}
     permissions:
       contents: read
       actions: write
@@ -1116,7 +1118,7 @@ jobs:
     needs: setup
     env:
       VITEST_MAX_WORKERS: ''
-    if: ${{ needs.setup.result == 'success' && ((github.event_name == 'workflow_dispatch' && (inputs.run_portability_pair || inputs.portability_timing_only)) || github.event_name == 'schedule') }}
+    if: ${{ needs.setup.result == 'success' && ((github.event_name == 'workflow_dispatch' && (inputs.run_portability_pair || inputs.run_full_portability_pair || inputs.portability_timing_only)) || github.event_name == 'schedule') }}
     strategy:
       fail-fast: false
       matrix:
@@ -1166,10 +1168,19 @@ jobs:
       run: >-
         npm run test:file -- packages/arc-framework/__tests__/integration/store-ref-timing.test.ts
         packages/arc-framework/__tests__/integration/store-ref-projection-timing.test.ts --maxWorkers=1
+        --reporter=default --reporter=github-actions --reporter=json --outputFile=full-portability-timing-report.json
       env:
         ARC_E2E_SKIP_BUILD: '1'
         ARC_STORE_BURSTS: '1'
         ARC_STORE_PROFILE: ${{ github.event_name == 'workflow_dispatch' && '1' || '' }}
+    - name: Upload full portability timing report
+      if: ${{ always() }}
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+      with:
+        name: full-portability-report-${{ runner.os }}-timing-${{ github.run_attempt }}
+        path: packages/arc-framework/full-portability-timing-report.json
+        if-no-files-found: error
+        retention-days: 90
     - name: Upload timing measurements
       if: ${{ !cancelled() }}
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7

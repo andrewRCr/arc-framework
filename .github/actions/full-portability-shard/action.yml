@@ -44,6 +44,8 @@ runs:
     shell: bash
     run: >-
       npm run test:full -- --shard=${{ inputs.shard }}/${{ inputs.total }}
+      --exclude=__tests__/integration/store-ref-timing.test.ts
+      --exclude=__tests__/integration/store-ref-projection-timing.test.ts
       --reporter=default --reporter=json --outputFile=full-portability-report.json
     env:
       ARC_TEST_DURATION_FILE: ${{ github.workspace }}/packages/arc-framework/.test-cost-runs/duration-input/${{ steps.durations.outputs.name }}

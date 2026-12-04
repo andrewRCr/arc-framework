@@ -83,3 +83,61 @@ jobs:
         shard: ${{ matrix.shard }}
         total: ${{ matrix.total }}
         duration-artifact: full-portability-duration-input
+
+  full-portability-timing:
+    name: Full portability timing (${{ matrix.os }})
+    permissions:
+      contents: read
+      actions: write
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        persist-credentials: false
+    - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      with:
+        node-version: 'lts/*'
+        cache: npm
+    - run: npm ci
+    - name: Initialize approved dependency tools
+      run: npm run setup
+    - name: Build and prepare test runtime
+      run: npm run build
+    - name: Log VM load
+      if: ${{ runner.os == 'Windows' }}
+      shell: pwsh
+      run: |
+        Get-CimInstance Win32_Processor | Select-Object Name, NumberOfLogicalProcessors, LoadPercentage | Format-List
+        Get-CimInstance Win32_OperatingSystem |
+          Select-Object @{n='FreeMemoryMB';e={[math]::Round($_.FreePhysicalMemory / 1KB)}},
+            @{n='TotalMemoryMB';e={[math]::Round($_.TotalVisibleMemorySize / 1KB)}} | Format-List
+        Get-Process | Sort-Object CPU -Descending | Select-Object -First 10 Name, Id, CPU,
+          @{n='WorkingSetMB';e={[math]::Round($_.WorkingSet64 / 1MB)}} | Format-Table -AutoSize
+    - name: Log VM load
+      if: ${{ runner.os == 'macOS' }}
+      shell: bash
+      run: |
+        uptime
+        echo "CPUs: $(sysctl -n hw.ncpu), memory: $(( $(sysctl -n hw.memsize) / 1048576 )) MB"
+        vm_stat
+        top -l 1 -n 10 -o cpu -stats pid,command,cpu,mem
+    - id: measure
+      run: >-
+        npm run test:file -- packages/arc-framework/__tests__/integration/store-ref-timing.test.ts
+        packages/arc-framework/__tests__/integration/store-ref-projection-timing.test.ts --maxWorkers=1
+        --reporter=default --reporter=github-actions --reporter=json --outputFile=full-portability-timing-report.json
+      env:
+        ARC_E2E_SKIP_BUILD: '1'
+        ARC_STORE_BURSTS: '1'
+    - name: Upload full portability timing report
+      if: ${{ always() }}
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+      with:
+        name: full-portability-report-${{ runner.os }}-timing-${{ github.run_attempt }}
+        path: packages/arc-framework/full-portability-timing-report.json
+        if-no-files-found: error
+        retention-days: 90
