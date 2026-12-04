@@ -299,16 +299,11 @@ and costs about one configuration's audit as a cold process.
 - _Goal:_ Auditing every derived configuration costs about one configuration, and `lint:arc:links` gets faster, without
   changing what either audit reports.
 
-    - `auditLinks` accepts a parse cache keyed by content and shared across calls; one parse serves a file's links
-      and its heading anchors, where `headingAnchors` parses each target again today; a file containing none of
-      `](`, `]:`, or `][` skips the link parse.
-    - Build `test-first` (one behavior at a time):
-        - a shared cache parses each distinct content once across calls
-        - anchors come from the same parse as links
-        - a file with no link syntax is not parsed for links
-        - `__tests__/unit/scripts/audit-links.test.ts` and `__tests__/integration/audit-links.test.ts` keep their
-          results
-    - Record the cold-process cost of one configuration's audit before and after.
+- _Outcome:_ `auditLinks` and `headingAnchors` take a `MarkdownParseCache` keyed by content, so one parse serves a file's
+  links and anchors, and a file with none of `](`, `]:`, or `][` skips the link parse; `checkInstallClosure` shares
+  one cache across configurations and its own parses of the same content. Cold medians on the m4 mini: one
+  configuration 1.92 s before, 0.86 s after; all three 5.25 s before, 0.99 s after; `lint:arc:links` 2.00 s before,
+  1.48 s after, with the same 226 files validated.
 
 ### `[ ]` **4.6 Run the combined check against the index — D6, D9**
 
