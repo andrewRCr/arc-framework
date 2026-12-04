@@ -272,19 +272,12 @@ and costs about one configuration's audit as a cold process.
 - _Goal:_ For each configuration, the check sees exactly the Markdown `arc init` would write, rendered by the
   installer's own functions, and audits its links without touching disk.
 
-    - Resolve each configuration's install set from the tracked listing (Task 1.3) and render its Markdown through
-      `renderTemplate` (`lib/manifest/apply.ts`), which composes `renderTokens` and `renderConditionals`, with
-      in-memory reads and the tokens and overrides `buildTokenMap` and `buildConfigKeyOverrides`
-      (`lib/config/index.ts`) build from the configuration's answers, as `arc init` builds them; never copy their logic.
-    - Audit every installed Markdown output except names starting `template-`, with `auditLinks`
-      (`src/scripts/audit-links.ts`) over in-memory `LinkAuditIo` whose `kind` reports a directory when an installed
-      output lies beneath it.
-    - Expose each configuration's rendered outputs for Task 6.1's byte comparison.
-    - Build `test-first` (one behavior at a time):
-        - a broken link in installed content is reported with its configuration named
-        - a link to a conditionally installed file is reported only in the configurations that omit it
-        - a link to an installed directory passes
-        - `template-*` outputs are skipped; a `.template.md` source is audited under its output name
+- _Outcome:_ `lib/install-check/closure.ts`: `renderInstallConfiguration` resolves one configuration's install and renders
+  each Markdown output through `renderTemplate` with in-memory reads and the maps `arc init` builds, keyed by manifest
+  output path (the function Task 6.1 compares against); `auditInstallConfiguration` runs `auditLinks` over an in-memory
+  I/O that knows every installed file and its directories, skipping `template-*` outputs, and names the configuration
+  and package source in each diagnostic; `checkInstallClosure` runs both over every derived configuration. The current
+  package audits clean in about 2.3 s.
 
 ### `[ ]` **4.4 Hook-pattern pass and the skill relative-target rule — D5, D9**
 
