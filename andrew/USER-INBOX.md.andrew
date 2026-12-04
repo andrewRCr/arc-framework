@@ -3942,23 +3942,6 @@
 
 - _Captured during:_ `cutover-documentation`'s integration (Owner, 12:16 pm CT 2026-12-03).
 
-### `[ ]` **Keep `arc review status` from offering a hosted request the request verb refuses at that head**
-- _Created:_ `2026-12-03`
-- _Id:_ `83aaa373`
-
-- _Observation:_ once a hosted attempt ends in `terminal-failure` at a head, `arc review hosted request -` refuses
-  every hosted provider there ("hosted attempt 2 already ended in terminal failure at this head … a request at a later
-  head starts another attempt"). `arc review status --target <ref> --source codex-pr` still returned
-  `review-required / review-hosted-request` with a complete `codex-pr` action at that head, which the request then
-  refused. Status names neither the new-head remedy nor the local review it does admit there. Seen 2026-12-03 on #1433
-  at `12354d12d1`, after CodeRabbit's `provider-supplemental-marker-unattributed` failure.
-
-- _Approach:_ status reduces the terminal attempt at the current head and returns a typed stop naming the new-head
-  remedy and the admitted local alternative; or the request admits a different provider at the same head, if that is
-  the intended policy.
-
-- _Captured during:_ `cutover-documentation`'s integration (Owner, 12:16 pm CT 2026-12-03).
-
 ### `[ ]` **Bring the inbox drain's split-entry and running-Errand handling to the owner's-pass entry checks**
 - _Created:_ `2026-12-03`
 - _Id:_ `b56df0f3`
