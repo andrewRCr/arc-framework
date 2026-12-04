@@ -1,0 +1,229 @@
+findings:
+  - title: Batch 2.2 deletes two dependencies of a module kept until 2.3
+    severity: major
+    locus: Tasks 2.2 and 2.3, notes § Deleted modules by batch
+    evidence: >-
+      In packages/arc-framework/src/lib/work-unit/decompose-v3-operation.ts:12 and :19,
+      the operation imports decompose-v3-materializer and decompose-v3-result-report and calls both at
+      lines 413–414. Both dependencies are in 2.2. The operation is in 2.3, and decompose-v3-refusal.ts:23
+      imports its recovery type. The materializer in turn imports the refusal evidence type.
+    rationale: >-
+      The 2.2 source type check will encounter missing modules even after every CLI caller is gone.
+      Rebatch the mutually dependent files together, retaining their dependencies through that commit.
+      Moving the operation forward by itself leaves the refusal type import broken.
+    fails: Source-grounding propagation and task-audit ordering and dependency risks.
+
+  - title: Task 1.2 misses two test importers and the test for its new dispatch contract
+    severity: major
+    locus: Task 1.2 and its notes § Tests entry
+    evidence: >-
+      packages/arc-framework/__tests__/unit/handlers/decompose-dispatch.test.ts imports both deleted remedies
+      and asserts the old refusals for an injected in-repo store. __tests__/unit/lib/store/pre-flip-steps.test.ts
+      imports and calls both remedies alongside unrelated live cases. Neither suite appears in the task's list.
+      The surviving unit/handlers/decompose-store.test.ts exercises a store harness, and Task 3.2 uses a ref store.
+    rationale: >-
+      The two imports break the test type check in 1.2. Retire the two remedy assertions and replace the old
+      dispatch expectations with a check that a validated request reaches runStoreDecomposeCommand with the
+      supplied false-capability store. A ref-store run alone would pass with the old capability branch still present.
+    fails: Source-grounding propagation and task-audit test strategy gaps.
+
+  - title: Some tests assigned to whole-file or whole-case deletion cover surviving behavior
+    severity: major
+    locus: Task 1.2 preflight-handler suite and Task 2.1 in-repo render-identity case
+    evidence: >-
+      In packages/arc-framework/__tests__/unit/decompose-preflight-handler.test.ts:104 and :113, the tests assert
+      invalid-mode and missing-project diagnostics. Both returns precede store selection in src/handlers/decompose.ts.
+      In __tests__/unit/status/in-repo-render-identity.test.ts:80, a single equality assertion compares the composer,
+      staged view, staged render, tracked render, decomposition render and user view with
+      __tests__/fixtures/status/in-repo-render-identity.json. Even the tracked render uses the retiring tree helper as a fixture.
+    rationale: >-
+      Deleting the specified suite and the render case would remove checks on surviving interfaces.
+      Keep the pre-dispatch assertions. Remove the decomposition result from the golden comparison, replace its
+      fixture adapter where a surviving render needs one, and retain the remaining expected outputs.
+    fails: Source-grounding behavior check and Decision 5's mixed-suite preservation rule.
+
+  - title: The teardown E2E case already exercises the surviving store path
+    severity: major
+    locus: Task 1.3 and notes § Tests, Task 1.3
+    evidence: >-
+      packages/arc-framework/__tests__/e2e/teardown.e2e.test.ts:151 runs teardown on a marked branch with the
+      default store and checks staged-file preservation, husking and removal. The explicit in-repo override at
+      line 289 belongs to a different case. src/lib/work-unit/verbs/teardown.ts:1303 returns runStoreTeardown before
+      the candidate-cleanup path for this backend. In src/lib/git/in-flight-derivation.ts:480–505 the old marker
+      lookup suppresses both prepared entries and no-record-or-meta residue.
+    rationale: >-
+      Preserve the store safety assertions. For the changed in-repo behavior, retire the candidate-set lookup
+      and both exclusions, and adapt the prepared-entry and residue cases in unit/git/in-flight-derivation.test.ts
+      to assert ordinary branch treatment. Simply removing the prefix filter would widen marker-based suppression.
+    fails: Source-grounding behavior check and task-audit test strategy gaps on shared code.
+
+  - title: Several tests stop working before the batch that deletes their named subject
+    severity: major
+    locus: Task 1.2 and Phase 2's rule to remove each suite with its subject
+    evidence: >-
+      packages/arc-framework/__tests__/integration/schema-command/decomposition-provisioning.test.ts:66–83 obtains
+      its v3 starter through the built CLI with the in-repo override, then feeds it to the Git command. That route
+      disappears in 1.2, though the suite is assigned to 2.1. unit/work-unit/decompose-v3-thinning.test.ts:11 imports
+      the 2.1 finish operation although thinning is in 2.2. unit/work-unit/decompose-v3-refusal.test.ts:23 imports
+      the 2.1 Git operation schemas although the core refusal module is in 2.3.
+    rationale: >-
+      Assign the provisioning case at the dispatch change and the mixed suites' affected assertions and imports at
+      their first dependency deletion. A subject-name rule leaves either an incompatible fixture or unresolved test
+      imports between commits.
+    fails: Task-audit ordering and dependency risks and source-grounding propagation.
+
+  - title: The schema removal leaves a commit-gated source-text assertion behind
+    severity: major
+    locus: Task 2.3, notes § Tests and § References outside the import graph
+    evidence: >-
+      packages/arc-framework/__tests__/integration/review-gate-workflows.test.ts:286–290 requires both
+      registerDecomposeSchemas and a literal registration chain containing it. src/lib/local-vitest-runner.ts
+      includes review-gate-workflows in ARC_CONTRACT_SUITES, and .arc/system/arc-checks.yml declares
+      test:arc-contracts at the commit gate. The predecessor spec assigns that suite's lane and recipe assertions
+      to the predecessor.
+    rationale: >-
+      All the listed schema-ID tests can be updated and the 2.3 commit still fails. Update both registration
+      assertions in this batch and preserve their check on the surviving registry composition.
+    fails: Source-grounding propagation of the registry change.
+
+  - title: The last-caller inventory misses exports outside and inside the listed survivors
+    severity: major
+    locus: Tasks 1.1, 2.3 and 3.1, notes § Cut down, not deleted
+    evidence: >-
+      packages/arc-framework/src/handlers/decompose.ts:283 is the only production caller of readGitObjectBytes
+      from src/lib/io-context.ts. Its own unit test remains. After the planned cuts, v3SourceId in
+      src/lib/work-unit/decompose-content.ts is still exercised by the test that 2.3 redirects, but the store's
+      src/lib/decompose/source-facts.ts:61 uses cutSourceId. V3DecomposeSourceReference has no consumer.
+      V3DecomposeContentLocator, listed for removal, is still used within decompose-content.ts at lines 338 and 404.
+    rationale: >-
+      A search for references to already-deleted names cannot discover these orphans. Include exports of dependencies
+      whose importing call sites disappear, even when their defining files were initially outside the edit list.
+      Distinguish production consumers, tests of retired behavior and local type uses. The scanner still needs the
+      locator declaration when its external export goes.
+    fails: Source-grounding propagation and task-audit scope ambiguity over what counts as a live caller.
+
+  - title: The first suppression cleanup is scheduled after the handler loses its violations
+    severity: major
+    locus: Task 1.2 and Task 2.1's first whole-project suppression prune
+    evidence: >-
+      packages/arc-framework/eslint-suppressions.json records max-lines-per-function and cognitive complexity for
+      src/handlers/decompose.ts. The 100-line function limit in eslint.config.js applies to handleDecompose, whose
+      long Git arm leaves in 1.2. .arc/system/arc-checks.yml runs lint:ts:file on changed TypeScript at commit.
+      The focused runner forwards native ESLint arguments. In the lockfile's ESLint 10.4.1, SuppressionsService.applySuppressions
+      marks unmatched rows for a linted file unused and lib/cli.js returns 2 for them by default.
+    rationale: >-
+      Task 1.2 can fail its own commit lint before 2.1 gets to prune. Reconcile the affected suppressions in the
+      same increment that removes the violations and check again for changes caused by 1.3.
+    fails: Task-audit ordering and dependency risks.
+
+  - title: The segment command does not select all surviving decomposition suites
+    severity: major
+    locus: Task 3.2 and Phase 3 exit criterion
+    evidence: >-
+      packages/arc-framework/src/lib/checks/gates.ts maps segment to the push deadline. In .arc/system/arc-checks.yml,
+      test:integration and test:store are merge checks. Surviving suites include
+      __tests__/integration/store-decompose-reuse.test.ts and __tests__/integration/store-ref-decompose-companion-name.test.ts.
+      The latter exercises companion basenames under both store layouts.
+    rationale: >-
+      The listed segment command, CLI fixture and reference search can all succeed without exercising those
+      assertions. Name the surviving integration suites or an equivalent explicit run in 3.2 and record their
+      results before declaring the replication segment exhausted.
+    fails: Task-audit test strategy gaps and missing acceptance evidence.
+
+  - title: The cohort commands preview the closes and the exit check queries a different record kind
+    severity: major
+    locus: Tasks 4.1 and 4.2 and Phase 4 exit criterion
+    evidence: >-
+      packages/arc-framework/src/handlers/cohort.ts sets confirmed only for --yes. src/commands/cohort.ts
+      returns confirmationRequired before batchLifecycleWrites otherwise. A confirmed close rereads the cohort
+      and returns status closed, its reference and placement. Bare status composes user, config, active and
+      projection probes in src/handlers/status/session.ts:241. Named status calls readWorkUnit, which explicitly
+      rejects cohort/document in src/lib/store/lifecycle-write.ts:43.
+    rationale: >-
+      Following the two commands as printed closes neither cohort, and status cannot establish the promised
+      postcondition. After checking each preview, use its UID-bound confirmation command. Record each successful
+      close result with the intended cohort identity and completed placement, subcohort first.
+    fails: Source-grounding behavior check and task-audit missing acceptance criteria.
+
+  - title: The plan leaves the stored closeout format unspecified
+    severity: major
+    locus: Tasks 4.1 and 4.2, instructions to save each cohort's evidence
+    evidence: >-
+      Neither supplied cohort record has a Closeout section. packages/arc-framework/src/scripts/review-gate/readiness-store-cohort.ts
+      validates a completed cohort against its archived members. validCohortCloseout in readiness-artifact-facts.ts:157
+      requires one Closeout section with Closed, Final member, Member archives, Outcome and Follow-up fields.
+      runCohortClose updates placement using recordPut and preserves the existing content.
+    rationale: >-
+      A free-form evidence paragraph can meet the written task and close successfully while a later readiness
+      read of a member reports malformed-cohort-closeout. Specify the canonical section alongside the per-criterion
+      evidence and distinguish the historical final member from this change's role as closeout owner.
+    fails: Task-audit interface contracts and source-grounding propagation to a downstream reader.
+
+  - title: The parent cohort's reviewed-default criterion needs evidence outside lib/decompose
+    severity: major
+    locus: Task 4.2, evidence for ordinary installs defaulting to reviewed decomposition
+    evidence: >-
+      packages/arc-framework/src/lib/decompose/finish.ts and extraction-finish.ts compare the supplied authority
+      with the preview digest. The shipped arc/system/workflows/arc/work-unit-lifecycle/decompose-work-unit.md
+      steps 4 and 5 require specification review where applicable and human approval of the distribution.
+      The predecessor spec §§ 2.3–2.4 separately owns removal of the planning lane and its installable recipe.
+    rationale: >-
+      A caller can echo a valid digest without performing a review. Trace the shipped workflow and ordinary install
+      path at the build head for the parent's default-review criterion. Use the store code for the distinct claims
+      about version-bound application and origin-addressable history.
+    fails: Source-grounding reach and task-audit test strategy gaps in cohort evidence.
+
+  - title: The build-head checklist omits a prerequisite and the release timing condition
+    severity: major
+    locus: Task 1.1 versus spec § Problem / Context and § Consequences & Risks
+    evidence: >-
+      The task enumerates store selection, test backends and help. The spec's fourth prerequisite is the
+      representative flipped-copy cut, recorded in .arc/completed/2026-q4/36_cutover-flip/tasks-cutover-flip.md
+      Task 6.4.e. The spec also defers this release Should if it misses the start of the product-renaming sweep,
+      with the dependency change reserved to the Owner. Task 1.1 checks only the tracked-state predecessor for sequencing.
+    rationale: >-
+      The listed checks can all pass after the sweep has started. Include the release condition before code edits
+      and carry the recorded rehearsal evidence into the build-head check. Reusing the existing evidence satisfies
+      the fourth prerequisite without repeating the rehearsal.
+    fails: Task-audit unexposed assumptions and propagation of the spec's execution preconditions.
+
+  - title: The candidate worktree token loses its caller two batches earlier than recorded
+    severity: minor
+    locus: Notes § Cut down, not deleted, decompose-candidate.ts
+    evidence: >-
+      packages/arc-framework/src/lib/work-unit/git-decompose-v3-operation-io.ts:580 is the sole production use of
+      decomposeCandidateWorktreeToken and is in 2.1. decomposeCandidateBranch still has 2.3 consumers in
+      decompose-result-occupation.ts and decompose-v3-refusal.ts.
+    rationale: >-
+      The final whole-module deletion can remain in 2.3. Correct the individual last-use point so that the
+      build-head inventory does not report an expected difference as drift.
+    fails: Source-grounding accuracy of a last-caller claim.
+
+  - title: The exact source-line total overcounts each module by one
+    severity: minor
+    locus: Spec Decision 6 and notes § Deleted modules by batch
+    evidence: >-
+      Counting newline-terminated lines in the 31 named packages/arc-framework/src/lib/work-unit files at
+      0d8d09d32d gives 5,748, 4,498 and 2,426 lines, totalling 12,672. All 31 files end in a newline.
+      The recorded batch totals are higher by 13, 12 and 6 respectively.
+    rationale: >-
+      Correct the reproducible measurement. The corrected total remains above the stated 10,000-line threshold.
+    fails: Source-grounding accuracy of a measured inventory claim.
+
+withstood:
+  - >-
+    The 31 named modules exist at the stated basis. The production import trace also supports the notes' narrower
+    claim that git-decompose-v3-retirement-delta.ts was already unreachable.
+  - >-
+    planning-artifact-tuple.ts and validated-graduation-transaction.ts consume the v3 graduation types.
+    Store source-facts.ts, conservation.ts and cut-map-locator.ts consume the shared scanner and locator.
+    registerCutMapSchemas independently registers cut-map version 4.
+  - >-
+    The flip's Stage 2 record documents the inbound-held refusal, the 8.4-second execute, destination authoring,
+    approved terminal application and landed replay for operational-state-docs. The subcohort records the scaling
+    retirement, and inbound capture eabd48da identifies F16, F17 and F23 and their destination 384df645.
+  - >-
+    Task 5.1 correctly delegates the terminal verification procedure to verify-work-unit.md, which checks the full
+    success criteria and requires a saved verification record. The layer segment needs no separate segment verifier.
+
+verdict: "independent — The full task list at 0d8d09d32d is not ready to save as the implementation plan. Its batch order breaks type checking, its test inventory loses surviving coverage, and its closeout instructions cannot establish that either cohort closed."
