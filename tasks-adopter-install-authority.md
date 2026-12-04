@@ -370,23 +370,11 @@ changed so it plans, behaves the same.
 - _Goal:_ `applyChangePlan` records the class the plan used, so a hold lasts until the copy matches its recorded hash,
   and an unedited raised file ends with the new bytes, their hash, and, under Configurable, its new baseline.
 
-    - `buildEntry` takes the planned class instead of re-deriving it from the claim.
-    - A held Configurable merge that leaves the new render, because the package now ships the project's edit, records
-      that render's hash, so a later plan finds the copy matching and takes the file over. A clean merge that keeps an
-      edit, a conflicted merge, and a file kept local without its baseline leave a copy that differs from the bytes
-      its recorded hash covers.
-    - An unedited file raised to Configurable goes through the existing merge path: base and current match, so
-      `mergeFileContents` returns the new render, which is written, hashed, and stored as the baseline. Under
-      Framework the ordinary overwrite does this.
-    - Build `test-first` (one behavior at a time):
-        - a held Scaffolded file is carried forward as Scaffolded with its class and hash unchanged
-        - a held Configurable merge records Configurable and refreshes `pristine_hash`; a conflicted one keeps the old
-          entry
-        - a held Configurable merge whose result is the new render records a hash the next plan matches, and that plan
-          takes the file over, including one whose entry had no hash
-        - an unedited file raised to Configurable ends with the new bytes, a matching `pristine_hash`, and the new
-          render in the pristine store
-        - an unedited file raised to Framework is overwritten with a matching `pristine_hash`
+- _Outcome:_ Tests only. `buildEntry` already took the plan entry's class, since the install resolved from the claims
+  table (`6b37657275`), so `applyChangePlan` needed no change: it carries a held Scaffolded entry forward with its
+  hash, refreshes a clean held Configurable merge's hash and keeps the old entry on conflict, and stores the new render
+  as an unedited Configurable takeover's baseline. Seven `apply.test.ts` cases pin these, including a held merge whose
+  result is the new render, which the next plan takes over with and without a prior hash.
 
 ### `[ ]` **5.3 Read raised copies in update and reconfigure and report held files — D8**
 
