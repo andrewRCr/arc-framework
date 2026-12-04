@@ -6,10 +6,10 @@ disable-model-invocation: false
 
 # ARC Design Audit
 
-Standalone door to the [`design-audit`][design-audit-method] and
-[`assess-design-proportionality`][proportionality-method] methods — re-validate a **design** (not the artifact that
-records it) outside the planning ceremonies that run the rubrics automatically. Read-only — no edits. The user
-decides when an audit is worth its cost; never invoke this proactively.
+Standalone door to the `.arc/system/methods/design-audit.md` and `.arc/system/methods/assess-design-proportionality.md`
+methods — re-validate a **design** (not the artifact that records it) outside the planning ceremonies that run the
+rubrics automatically. Read-only — no edits. The user decides when an audit is worth its cost; never invoke this
+proactively.
 
 **When this door earns its use** — the between-ceremony moments no workflow fire-point covers:
 
@@ -22,8 +22,8 @@ decides when an audit is worth its cost; never invoke this proactively.
 - **Mid-impl escalation (rare).** Implementation evidence suggests the _design_ — not the task — is wrong.
   Task-level drift and re-grounding belong to the `arc-task-audit` door; reach here only when a confirmed finding
   implicates the design itself. Specificity picks the door, never confidence: a finding you can already point at
-  skips this rubric and enters [`amend-design`][amend-design] directly, and a finding this audit verifies routes
-  onward to that same gate.
+  skips this rubric and enters `.arc/system/workflows/arc/supplemental/amend-design.md` directly, and a finding this
+  audit verifies routes onward to that same gate.
 
 This door is **not** a pre-task ritual: pausing to re-ground a task-as-written before implementation is
 `arc-task-audit`'s role, not this one.
@@ -41,7 +41,3 @@ This door is **not** a pre-task ritual: pausing to re-ground a task-as-written b
 **Dispatch.** Load and run both public methods with the mapped inputs above. Report their combined recommendations
 through `design-audit`'s three severity levels — a standalone run has no exit gate; the user decides what resolves
 before the design is relied on.
-
-[design-audit-method]: ../../../methods/design-audit.md
-[proportionality-method]: ../../../methods/assess-design-proportionality.md
-[amend-design]: ../../../workflows/arc/supplemental/amend-design.md
