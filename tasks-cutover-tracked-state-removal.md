@@ -419,7 +419,7 @@ where § 1 exempts it; and § 2.10's leftovers are gone from each of the owner's
   listing is in `notes-cutover-tracked-state-removal.md` § The window's leftovers. Nothing was deleted. No tracked
   change.
 
-### `[ ]` **5.6 The inventory exhausted** — validate exit criterion at segment scope
+### `[x]` **5.6 The inventory exhausted** — validate exit criterion at segment scope
 
 - _Goal:_ The segment's exit criterion holds at this branch's head with `main` merged in, the head terminal verification
   starts from, and the window's leftovers are gone from each of the owner's clones; verification runs the census again
