@@ -3672,6 +3672,10 @@
   (`run_portability_pair=true`) went instead; it also runs the integration, E2E and store tiers, about 30 to 45 minutes
   of hosted time against a few minutes for a file dispatch.
 
+- _Observation (later):_ The input's real ceiling is Windows' command line, not the dispatch input: a 319-file,
+  23 KB list ran on macOS, but `npm run test:file` on Windows failed "The command line is too long" (cmd.exe's 8,191
+  characters) before running any test, and the job reported failure (run `47240685413`). Batches under about 7 KB fit.
+
 - _Approach:_ Add one sentence naming the fallback and its threshold, e.g. when the selection is too large for the
   input, dispatch `run_portability_pair=true`, which still attests nothing; or have the workflow take a directory or
   glob list.
