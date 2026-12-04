@@ -198,7 +198,7 @@ external-integration step, and no shipped text describes a strategy as present o
   indexed strategy. The no-manifest and unreadable-manifest cases retired with the read, and the mode-change case
   asserts that an indexed strategy missing after the switch is reported.
 
-### `[ ]` **3.4 Point inventory references at the claims table — D3**
+### `[x]` **3.4 Point inventory references at the claims table — D3**
 
 - _Goal:_ Every document that pointed at a hand-kept inventory names the claims table or the self-hosting manifest, so
   no reader is sent to a list that no longer exists.
