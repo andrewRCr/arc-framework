@@ -237,36 +237,22 @@ and costs about one configuration's audit as a cold process.
 - _Goal:_ Every way the table and the tree can disagree fails as a named defect with its remedy, before any install
   trips on it.
 
-    - A pure function over the tracked listing, the parsed table, method frontmatter, and the skills README.
-
     - `[ ]` **4.1.a Claim-to-file refusals**
-        - Build `test-first` (one behavior at a time), each refusing with its § 9 remedy and passing once it is
-          applied:
-            - a tracked file no claim matches
-            - a file two globs match with no literal claim
-            - two claims with the same target, literal or glob
-            - a claim matching no file, a literal with no source included
+        - `checkInstallCoverage` (`lib/install-check/coverage.ts`) takes the tracked listing, the parsed table, and a
+          content reader, and returns `InstallCheckDiagnostic`s (code, path, message, remedy). It reports an unclaimed
+          file, a file only competing globs match, a duplicated target, and a claim matching no source, reusing
+          `decideClaim` and `matchesClaimTarget`.
 
     - `[ ]` **4.1.b Class and placement refusals**
-        - Read only frontmatter for the `override-active` key's presence, never body text, through the generic reader
-          (`lib/frontmatter/generic.ts`) rather than the method frontmatter schema, which requires the key.
-        - Build `test-first` (one behavior at a time), each with its remedy and its passing repair:
-            - a method carrying `override-active` under a class other than Configurable
-            - a method claimed Configurable without the key; the methods README and non-method Configurable files are
-              unchecked
-            - a claim whose `.arc/` output path lies under an ignore pattern ARC's code writes for `.arc/`: an entry in
-              `ARC_GITIGNORE_ENTRIES` (`lib/template/files.ts`) — every directory under `.arc/user/`, including one that
-              is not an identity name (`.arc/user/shared_assets/guide.md`), which `isProjectedPath` misses, and the
-              machine-local `pristine.json` and `worktree-marker.json` — or a pattern `projectionExcludePatterns`
-              returns (`lib/store/projection/excludes.ts`: the lifecycle roots and `.arc/system/.local/`), or the
-              editor-schema directory `.arc/system/.internal/schemas/` (`lib/schema-command/editor-documents.ts`)
-            - a skill claim carrying a condition
-            - a claim matching a skill source whose directory lacks the `arc-` prefix
+        - A method's `override-active` key is read through `parseFrontmatter` and must be present exactly when it is
+          claimed Configurable; the methods README and non-method files are unchecked. A claim whose output lies under
+          `ARC_GITIGNORE_ENTRIES` (now exported; any directory under `.arc/user/`), a projection exclude, or the
+          editor-schema root is refused, as are a conditioned skill claim and a claimed skill source without `arc-`.
 
     - `[ ]` **4.1.c Skills README agreement**
-        - Build `test-first` (one behavior at a time):
-            - a "Default skill set" list — one bullet per skill, its name in a code span — missing a claimed skill, or
-              naming an unclaimed one, fails with the line to add or remove
+        - The "Default skill set" list, read as Markdown under its bold label or a heading, is compared with
+          `claimedSkillNames`; a missing skill prints the bullet to add and an unclaimed one prints its line to remove.
+          The current package yields no diagnostics.
 
 ### `[ ]` **4.2 Derive the configuration matrix from prompts and predicates — D5, D9**
 
