@@ -303,7 +303,7 @@ use, and the ROADMAP conflict remedy with every surface that installs or invokes
 - _Goal:_ `arc status --project` takes no `--staged` or `--write` and keeps no staged render, and the ROADMAP render
   helpers nothing reaches are gone.
 
-    - `[ ]` **4.4.a `arc status --project --staged` and `--write`**
+    - `[x]` **4.4.a `arc status --project --staged` and `--write`**
         - The options, their input fields and help, whose "Project rendering:" heading held only them, the staged status
           branch with `handleStagedProjectStatus`, and `resolveStagedTransitionOverlays` with the helpers only it used
           are gone; so is `createValidatedTransitionOverlay` (`lib/work-unit/transition-overlay.ts`), whose last caller
