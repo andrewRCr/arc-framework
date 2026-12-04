@@ -291,55 +291,12 @@ use, and the ROADMAP conflict remedy with every surface that installs or invokes
           `4e1f16b908`.
 
     - `[ ]` **4.3.b Remove the remedy, the merge driver, and every surface that invokes them, in one commit**
-        - `arc hook-remedy-roadmap-conflict` (`cli.ts`, its input policy in `command-input-registrations.ts`, and
-          `scripts/remedy-roadmap-conflict.ts`) and `lib/status/roadmap-conflict-auto-remedy.ts`, with both files'
-          entries in `eslint-suppressions.json`.
-        - `arc base merge --regenerate-roadmap` and base merge's remedy application: the option,
-          `baseRegenerateRoadmapPolicy`, and `"option.regenerate-roadmap"` in `baseCommandInputRegistrations`
-          (`handlers/base.ts`), with the `base merge` entry in `baseCommandInputPolicyDeclarations`, which keeps no
-          site; `conflictRemedy` through `scripts/base/merge.ts` and `scripts/base/merge-composition.ts`; and the
-          `regenerable-refused` result arm only the remedy produces.
-        - The remedy block in `CHECK[merge-conflict-markers]`, in both hook copies; `run_arc_cli` stays for
-          `validate_frontmatter`, and `pm_mode` goes once nothing reads it. The hooks `README.md`'s remedy text, both
-          copies.
-        - The merge driver, whose command tells a failed merge to run `arc hook-remedy-roadmap-conflict`
-          (`ROADMAP_MERGE_DRIVER_COMMAND`, `lib/setup.ts`): `ROADMAP_MERGE_ATTRIBUTE`, `ROADMAP_MERGE_DRIVER_NAME`,
-          `ROADMAP_MERGE_DRIVER_COMMAND`, and `configureRoadmapConflictRemedy`, with what only it reaches
-          (`setLocalGitConfigWithRetry`, `GIT_CONFIG_RETRY_DELAYS_MS`, and `RoadmapConflictRemedySetupOptions`). Its
-          callers: `configureGitIntegration`, which installs the local driver on every call and writes the attribute only
-          when `GitIntegrationOptions.enableRoadmapConflictRemedy` is set, as `arc init` sets it under `arc-in-git`
-          (`commands/init.ts`), while `arc join` calls it without (`commands/join.ts`); and `arc update`'s direct call
-          (`commands/update.ts`).
-        - The attribute writer, `writeArcGitattributesBlock` (`lib/template/files.ts`, re-exported by
-          `lib/template/index.ts`), with its `.gitattributes` case in `unit/template/files.test.ts`, and this
-          repository's `.gitattributes` line `.arc/backlog/ROADMAP.md merge=arc-roadmap`, with its managed block if
-          nothing else is in it.
-        - The workflow text the `review-gate-workflows.test.ts` cases below assert: `regenerable-refused / stop` in
-          `integrate-work-unit.md` and `run-errand.md`, both copies. Their dispatch of the `reconcile-regenerable` next
-          action stays under § 1's exemption, which that test still asserts.
-        - Tests: `integration/scripts/remedy-roadmap-conflict.test.ts`,
-          `unit/status/roadmap-conflict-auto-remedy.test.ts`; the remedy's `describe` in
-          `unit/scripts/pre-commit-shell-invocation.test.ts` ("runs the package-portable remedy before generic marker
-          rejection" and "keeps failed remedies and remaining markers as hard errors"); the remedy cases in
-          `unit/handlers/base.test.ts`, `unit/scripts/base/merge.test.ts`,
-          `unit/scripts/base/merge-composition.test.ts`, and `e2e/base-merge-hooks.e2e.test.ts` (its ROADMAP remedy
-          row); the `regenerable-refused` keys of the two `satisfies Record<BaseMergeResult["state"], …>` maps in
-          `integration/review-gate-workflows.test.ts`, with the `regenerable-refused / stop` text those cases assert;
-          the entries in `cli-loading-boundary.test.ts`, both remedy rows in `reach/store-suites.json`,
-          `no-input-matrix.ts`, and `e2e/run-cli.e2e.test.ts`; the driver's cases in `unit/setup.test.ts`,
-          `init.test.ts`, and `join.test.ts`; and `hook-remedy-roadmap-conflict` in `HOOK_COMMANDS`
-          (`integration/store/projection/tracked-state-hooks.test.ts`). The delivery eligibility tests
-          (`helpers/delivery-eligibility-arrangement.ts`, `integration/delivery-disjoint-eligibility.test.ts`) keep their
-          test-local driver under a name other than `arc-roadmap`.
-        - "offers a reconcile for an advance over the regenerable projection alone", under the in-repo describe
-          "regenerable base movement over the in-repo store" (`e2e/integrate-base-movement.e2e.test.ts`), takes the
-          checkpoint's continuation, `arc base merge … --regenerate-roadmap`: it keeps its assertion of the offer, as its
-          twin under a bound delivery plan does, and drops the continuation and what follows it. The neighbouring
-          terminal-merge case, whose continuation reruns the checkpoint, stays.
-        - The `reconcile-regenerable` next action and its `--regenerate-roadmap` continuations
-          (`scripts/integration/checkpoint.ts`, `scripts/integration/errand-merge.ts`) stay under § 1's exemption:
-          nothing produces them after the flip, and `cutover-in-repo-removal` removes them with ROADMAP's regenerable
-          marking (§ 2.5).
+        - The remedy command and library, `--regenerate-roadmap` with base merge's remedy application and its
+          `regenerable-refused` arm, the hook's remedy block with `pm_mode`, and the `arc-roadmap` driver with its
+          installer, attribute writer, retry helper, and this repository's `.gitattributes` line leave in one commit, with
+          their tests (all of `unit/setup.test.ts`, which held only the driver's cases). The delivery eligibility tests'
+          driver is now `fixture-merge`; the `reconcile-regenerable` offer and its continuations stay. Commit
+          `e3ba47e152`.
 
 ### `[ ]` **4.4 `arc status --project --staged` and the ROADMAP render helpers — § 2.5**
 
