@@ -37,7 +37,7 @@ import { createHostedHandleFixture } from "../../fixtures/hosted-review.js";
 import { reviewDecisionKey } from "../../../src/lib/store/kinds/review/decision/key.js";
 import { mapReviewReplayDecisions } from "../../../src/lib/store/kinds/review/mapping-replay-decisions.js";
 import { prepareNativeReviewTerminus } from "../../../src/scripts/review-gate/runtime/native-terminus-write.js";
-import { buildPrePublicationResumeCommand } from "../../../src/handlers/review-pre-publication-replay.js";
+import { buildPrePublicationResumeCommand, prePublicationCompositionInput } from "../../../src/handlers/review-pre-publication-replay.js";
 import { resolveNativeExtraPassJudgment } from "../../../src/scripts/review-gate/runtime/native-extra-pass.js";
 import { createReviewEvidencePort } from "../../../src/lib/store/kinds/review/evidence/access.js";
 import { performedEvidenceFixture } from "../../fixtures/review-evidence.js";
@@ -170,8 +170,8 @@ it("persists native full convergence and emits merge verification through the de
 const sensitiveChangeSet = { changeSetState: "known", contentKind: "code-bearing", reviewRisk: "sensitive",
   changeDeterminacy: "ordinary", ownership: "self", surfaceAuthority: "ordinary" };
 
-function runWithFreshJudgment(h: Awaited<ReturnType<typeof fixture>>) {
-  return h.invoke({ changeSet: "change-set.json", lanes: "lanes.json", selfReview: "settled" }, {},
+function runWithFreshJudgment(h: Awaited<ReturnType<typeof fixture>>, selfReview: "settled" | null = "settled") {
+  return h.invoke({ changeSet: "change-set.json", lanes: "lanes.json", selfReview: selfReview ?? undefined }, {},
     { readText: async source => JSON.stringify(source === "change-set.json" ? sensitiveChangeSet : {}) });
 }
 
@@ -182,8 +182,24 @@ async function advancedReplayFixture() {
   const candidate = await readCandidateRecord(h.cwd, "example", { store: h.store, owner });
   const response = candidate?.transitions.at(-1);
   if (response?.transitionKind !== "review-response") throw new Error("expected a verified response");
-  return { h, response };
+  return { h, owner, response };
 }
+
+it("continues a verified advance with fresh judgment when author self-review is inactive", async () => {
+  const { h } = await advancedReplayFixture();
+  const methods = join(h.cwd, ".arc/system/methods");
+  await mkdir(methods, { recursive: true });
+  await writeFile(join(methods, "code-review-author.md"),
+    "---\nname: code-review-author\ndescription: Author review\noverride-active: false\nactive: false\n---\n");
+  const refused = await h.run();
+  const recovered = await runWithFreshJudgment(h, null);
+  expect(recovered, JSON.stringify(recovered)).toMatchObject({ locus: "candidate-convergence-verification-pending",
+    reservation: { obligation: { reasons: expect.arrayContaining(["self-review-inactive"]) } } });
+  expect(refused).toMatchObject({ remedy: {
+    argv: ["arc", "review", "pre-publication", "example", "--change-set", "change-set.json", "--lanes", "lanes.json"],
+    text: expect.stringContaining("add --self-review settled when the author check ran"),
+  } });
+});
 
 it("retains author judgment after a verified response advances the Candidate", async () => {
   const { h, response } = await advancedReplayFixture();
@@ -214,6 +230,34 @@ it.each(["no token", "unproven token"])("names the judgment inputs for a verifie
   const recovered = await runWithFreshJudgment(h);
   expect(recovered, JSON.stringify(recovered)).toMatchObject({ locus: "candidate-convergence-verification-pending",
     reservation: { obligation: { reasons: ["sensitive-change-set", "frontline-inactive"] } } });
+});
+
+it.each(["examined", "no longer examined"] as const)("checks a carried scope confirmation when its target is %s", async state => {
+  const { h, owner, response } = await advancedReplayFixture();
+  const coordinates = { schemaVersion: 2, semanticsVersion: "review-gate/v2", kind: "change-set",
+    repositoryId: projectId, baseRef: "main", diffBaseSha: "b".repeat(40), diffBaseTree: "c".repeat(40),
+    headTree: "d".repeat(40) } as const;
+  const target = createReviewTarget({ ...coordinates, headSha: response.newTarget.revision });
+  const scopeJudgmentTarget = state === "examined" ? target
+    : createReviewTarget({ ...coordinates, headSha: response.oldTarget.revision });
+  const resume = encodePrePublicationReplayV2({ candidateId: response.candidateId,
+    candidateSubjectDigest: response.oldTarget.subject.subjectDigest, changeSet: sensitiveChangeSet, selfReview: "settled",
+    lanes: { standard: { scopeMode: "whole-target" } }, scopeJudgmentTarget });
+  const composition = createPrePublicationCompositionDependencies({ ...h, workItem: owner, projectId: createProjectIdentityReader(h.store) });
+  const result = await h.run(false, {}, resume, { compose: (_root, input, judgment) => composePrePublicationReviewRequest(
+    prePublicationCompositionInput(input.name, judgment), { ...composition,
+      deriveImmutableTarget: async () => ({ status: "resolved", target }) }) });
+
+  if (state === "no longer examined") {
+    expect(result).toMatchObject({ error: { code: "invalid-input", message: expect.stringContaining("exact review target") },
+      remedy: { text: expect.stringMatching(/--change-set.*--lanes/u) } });
+    return;
+  }
+  expect(result, JSON.stringify(result)).toMatchObject({ locus: "candidate-convergence-verification-pending" });
+  const envelope = PrePublicationReviewEnvelopeSchema.parse(result);
+  if (envelope.nextAction.kind !== "run-convergence-verification") throw new Error("expected convergence");
+  const next = decodePrePublicationReplayV2(replayTokenFromAction(envelope.nextAction.postAttestContinuation.nextAction.command, "example"));
+  expect(next).toMatchObject({ scopeJudgmentTarget, lanes: { standard: { scopeMode: "whole-target" } } });
 });
 
 it("retains the project-identity remedy and reaches self-review after repair", async () => {

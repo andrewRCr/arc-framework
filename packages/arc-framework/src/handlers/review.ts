@@ -4608,8 +4608,8 @@ export async function handleReviewPrePublication(
     dependencies.setExitCode(1);
   };
 
-  const emitAdvancedReplayRefusal = (reason: string): void => {
-    const refusal = advancedPrePublicationReplayRefusal(input.data.name, reason);
+  const emitAdvancedReplayRefusal = (reason: string, reentry: "fresh-judgment" | "plain-reentry" = "fresh-judgment"): void => {
+    const refusal = advancedPrePublicationReplayRefusal(input.data.name, reason, reentry);
     dependencies.write(`${JSON.stringify(refusal)}\n`);
     dependencies.setExitCode(1);
   };
@@ -4667,7 +4667,7 @@ export async function handleReviewPrePublication(
         emitFailure(new Error(reentry.message), "execution", "attestation-ordering-conflict");
         return;
       }
-      if (reentry.status === "replay-refused") { emitAdvancedReplayRefusal(reentry.message); return; }
+      if (reentry.status === "replay-refused") { emitAdvancedReplayRefusal(reentry.message, "plain-reentry"); return; }
       if (reentry.status === "continued") { dependencies.write(`${JSON.stringify(reentry.envelope)}\n`); return; }
     }
     const savedReplay = pending !== undefined

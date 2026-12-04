@@ -53,7 +53,7 @@ async function readRebind(access: PublicationAccess, record: CandidateManagedRec
   return { snapshot, rebound: withPublicationSubject(stored, current) };
 }
 
-async function finishRebind(access: PublicationAccess, record: CandidateManagedRecordV1 | null,
+async function writeRebind(access: PublicationAccess, record: CandidateManagedRecordV1 | null,
   input: CandidateApplicabilityResolutionInput): Promise<boolean> {
   const rebind = await readRebind(access, record, input);
   if (rebind === null) return false;
@@ -67,6 +67,10 @@ async function finishRebind(access: PublicationAccess, record: CandidateManagedR
       throw new ApplicabilityPublicationConflict("The singleton publication boundary changed during the selection.", { cause: error });
     }
   }
+  return true;
+}
+
+async function stageReboundBoundary(access: PublicationAccess): Promise<boolean> {
   if (access.store.capabilities.stateOffBranch) return false;
   const path = resolveSubmissionBoundaryPath(access.workUnit);
   await access.exec("git", ["add", "--", path], { cwd: access.cwd });
@@ -74,21 +78,25 @@ async function finishRebind(access: PublicationAccess, record: CandidateManagedR
   return staged.stdout.trim() !== "";
 }
 
-/** Resolve a Candidate selection and finish its published boundary write on both first execution and exact replay. */
+/** Rebind the published boundary before recording a selection, or finish a previously recorded selection. */
 export async function resolvePublishedCandidateApplicability(
   access: PublicationAccess,
   context: CandidateApplicabilityResolutionContext,
   input: CandidateApplicabilityResolutionInput,
 ): Promise<CandidateApplicabilityResolutionResult> {
   if (input.choice === "changed") return resolveCandidateApplicability(context, input);
+  let rebound = false;
   const resolution = await resolveCandidateApplicability({
     ...context,
     writeRecord: async (record, version) => {
-      await readRebind(access, record, input);
+      rebound = await writeRebind(access, record, input);
       return context.writeRecord(record, version);
     },
   }, input);
   if (resolution.state !== "resolved" && resolution.state !== "exact-replay") return resolution;
-  const { record } = await context.readRecord();
-  return await finishRebind(access, record, input) ? { ...resolution, nextAction: "commit-selection" } : resolution;
+  if (resolution.state === "exact-replay") {
+    const { record } = await context.readRecord();
+    rebound = await writeRebind(access, record, input);
+  }
+  return rebound && await stageReboundBoundary(access) ? { ...resolution, nextAction: "commit-selection" } : resolution;
 }

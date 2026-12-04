@@ -1014,10 +1014,14 @@ describe.each(ARMS)("attest → pre-publication → publish on $arm", ({ store }
       { env: OFFLINE_ENV },
     );
     expect(staleReplay.exitCode).toBe(1);
-    expect(JSON.parse(staleReplay.stdout)).toMatchObject({
+    const refusal = JSON.parse(staleReplay.stdout) as { remedy: { argv: string[] } };
+    expect(refusal).toMatchObject({
       error: { code: "invalid-input" },
-      remedy: { text: expect.stringMatching(/--change-set.*--lanes.*--self-review/u) },
+      remedy: { argv: ["arc", "review", "pre-publication", "example"] },
     });
+    const resumed = await runReturnedCommand(repository, refusal.remedy.argv.join(" "));
+    expect(resumed.exitCode, resumed.stdout).toBe(0);
+    expect(JSON.parse(resumed.stdout)).toMatchObject({ locus: "candidate-publish-ready", candidateId: pending.candidateId });
     const readyBoundary = await readBoundary(repository, store);
     expect(readyBoundary).toMatchObject({ locus: "candidate-publish-ready", candidateId: pending.candidateId });
     expect(readyBoundary).not.toHaveProperty("postAttestContinuation");

@@ -55,10 +55,6 @@ async function matchingPrivateCandidateResponse(
   return responses.length === 1 ? responses[0] ?? null : null;
 }
 
-function sameCandidateTarget(left: CandidateLineageTarget, right: CandidateLineageTarget): boolean {
-  return left.revision === right.revision && left.subject.subjectDigest === right.subject.subjectDigest;
-}
-
 function carriesResponseSubject(
   candidate: CandidateManagedRecordV1,
   response: CandidateReviewResponseEvidenceV1,
@@ -69,8 +65,8 @@ function carriesResponseSubject(
     selection.transitionKind === "applicability-selection"
     && selection.candidateId === response.candidateId
     && (selection.choice === "covered" || (selection.choice === "targeted-check" && selection.targetedEvidenceRef.length > 0))
-    && sameCandidateTarget(selection.priorTarget, response.newTarget)
-    && sameCandidateTarget(selection.currentTarget, current));
+    && selection.priorTarget.subject.subjectDigest === response.newTarget.subject.subjectDigest
+    && selection.currentTarget.subject.subjectDigest === current.subject.subjectDigest);
 }
 
 async function privateCandidateGitProof(

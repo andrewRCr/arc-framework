@@ -367,7 +367,6 @@ describe("pre-publication correction confirmation", () => {
       const { cwd, git, base, predecessor } = fixture;
       await writeFile(join(cwd, "source.ts"), "export const value = 3;\n");
       await git("commit", "-am", "apply author check fix");
-      const headSha = await git("rev-parse", "HEAD");
       if (choice !== null) {
         const checkpoint = createIntegrationCheckpointDependencies(fixture);
         const decision = await checkpoint.readCandidate("example", base);
@@ -380,11 +379,12 @@ describe("pre-publication correction confirmation", () => {
             ...(choice === "targeted-check" ? { targetedEvidenceRef: "test://author-check" } : {}) }),
         }));
         expect(resolution.exitCode, resolution.stdout).toBe(0);
-        // Keep the test's Candidate record out of the reviewed head and cleanliness probe, as with off-branch state.
+        expect(JSON.parse(resolution.stdout)).toMatchObject({ state: "resolved", nextAction: "commit-selection" });
         const path = resolveCandidateRecordRelativePath("example");
-        await git("reset", "HEAD", "--", path);
-        await git("update-index", "--assume-unchanged", "--", path);
+        expect(await git("diff", "--cached", "--name-only")).toBe(path);
+        await git("commit", "-m", "record applicability selection");
       }
+      const headSha = await git("rev-parse", "HEAD");
       if (predecessor.kind === "frontline") throw new Error("expected standard predecessor");
       const { obligation, reasons, rubricVersion, rubricDigest, retrigger, count } = predecessor.requirement;
       const target = await deriveLocalReviewTargetFromCoordinates({ cwd, exec: fixture.exec, repositoryId: predecessor.repositoryId,

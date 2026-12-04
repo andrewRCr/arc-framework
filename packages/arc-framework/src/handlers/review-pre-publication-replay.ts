@@ -50,21 +50,27 @@ export function rebindAdvancedPrePublicationReplay(replay: PrePublicationReplayI
     ...(standard?.scopeMode === undefined ? {} : { standard: { scopeMode: standard.scopeMode } }),
   };
   const rebound = { candidateId: candidate.candidateId, candidateSubjectDigest: candidate.subjectDigest,
-    selfReview: replay.selfReview, changeSet: replay.changeSet, lanes };
+    selfReview: replay.selfReview, changeSet: replay.changeSet, lanes, scopeJudgmentTarget: replay.scopeJudgmentTarget };
   return { replay: rebound, judgment: replayJudgment(rebound), priorSubject: candidate.reviewResponsePriorSubject };
 }
 
-/** Name the author judgment that must be supplied when no bound replay can carry it. */
-export function advancedPrePublicationReplayRefusal(workUnit: string, reason: string):
+/** Route a refused replay to the saved boundary or to fresh author judgment. */
+export function advancedPrePublicationReplayRefusal(workUnit: string, reason: string,
+  reentry: "fresh-judgment" | "plain-reentry"):
   ReturnType<typeof ReviewCommandErrorEnvelopeSchema.parse> {
+  const command = ["arc", "review", "pre-publication", workUnit];
   return ReviewCommandErrorEnvelopeSchema.parse({
     schemaVersion: 1, mode: "review-pre-publication",
     diagnostics: [{ code: "invalid-input", message: reason }],
     error: { code: "invalid-input", message: reason },
-    remedy: spineRemedy(
+    remedy: reentry === "plain-reentry" ? spineRemedy(
+      "The saved pre-publication command does not match the current Candidate boundary.",
+      "Re-enter the current Candidate's pre-publication procedure",
+      command,
+    ) : spineRemedy(
       "Pre-publication needs author judgment for the current Candidate subject.",
-      "Supply change-set facts and lane judgments in JSON files and confirm that self-review is settled",
-      ["arc", "review", "pre-publication", workUnit, "--change-set", "change-set.json", "--lanes", "lanes.json", "--self-review", "settled"],
+      "Supply --change-set facts and --lanes judgments in JSON files, and add --self-review settled when the author check ran",
+      [...command, "--change-set", "change-set.json", "--lanes", "lanes.json"],
     ),
   });
 }
@@ -74,7 +80,7 @@ export function missingAdvancedPrePublicationJudgment(candidate: CandidateRead,
   replay: PrePublicationReplayInput | null, saved: PrePublicationReplayInput | null, input: CallInput): boolean {
   return candidate.status === "current" && candidate.reviewResponsePriorSubject !== undefined
     && replay?.candidateId === undefined && saved?.candidateId === undefined
-    && (input.changeSet === undefined || input.lanes === undefined || input.selfReview === undefined);
+    && (input.changeSet === undefined || input.lanes === undefined);
 }
 
 /** Read caller sources and the selected strict replay contract with the existing request/execution error boundary. */
