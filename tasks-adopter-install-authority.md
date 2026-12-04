@@ -401,7 +401,8 @@ changed so it plans, behaves the same.
   Two `arc update` runs, and two `arc init --reconfigure` runs (`pm.mode` none to external to arc-in-git), each followed
   by a commit, held both edited files under their recorded classes with unchanged Scaffolded entries and a clean
   Configurable merge onto the new baseline, and reported them with the copy-differs condition each time. The unedited
-  and CRLF copies took Configurable and Framework, the new LF bytes, and a `pristine_hash` matching the copy.
+  and CRLF copies took Configurable and Framework, the new LF bytes, and a `pristine_hash` matching the copy. A
+  reconfigure dry run beforehand printed the same held and reclassified lines and left the tree unchanged.
 
 ## **Phase 6:** Install tests and self-hosting
 
