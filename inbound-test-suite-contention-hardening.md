@@ -696,3 +696,18 @@
 - _Captured during:_ `adopter-install-authority`, 2026-12-04; routed by `project-manager.ARC` (Owner, 8:25 am CT, in
   `process-task-loop.AIA`: "ask the PM - they already have a plan for this root issue, but see how this factors in").
 
+### `[ ]` **Re-derive the two join cases raised to 90 s by a one-time exception**
+- _Created:_ `2026-12-04`
+- _Id:_ `523d93ea`
+
+- _Observation:_ `store-ref-init-designation.test.ts`'s "names join when a clone lacks the published project
+  identity, then reads it after joining" and "joins without minting a project ID" went from 60 s to 90 s in
+  `177436e815` on `adopter-install-authority`'s branch, matching the file's four other cases on the same init, push
+  and clone chain. The Owner approved it at 8:30 am CT 2026-12-04 ("yes, as recommended - go ahead") as a one-time
+  exception to working-memory rule `2789f9f4`, which still holds for every other case. The evidence is `bde1c40b`.
+- _Approach:_ when `6bd28353` sets limits from measured hosted durations, re-derive these two with the rest rather
+  than keeping 90 s as given.
+
+- _Captured during:_ `adopter-install-authority`, 2026-12-04; routed by `project-manager.ARC` at that session's
+  request.
+
