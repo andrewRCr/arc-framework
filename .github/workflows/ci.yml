@@ -20,6 +20,10 @@ on:
         description: 'Also run the Windows/macOS portability pair'
         type: boolean
         default: false
+      run_full_portability_pair:
+        description: 'Diagnostic only: also run the full test suite on Windows and macOS'
+        type: boolean
+        default: false
       portability_store_full:
         description: 'Run every store suite in the portability runs, whatever the change reaches'
         type: boolean
@@ -40,7 +44,7 @@ on:
         description: 'Also run integration and store suites at the supported Git floor'
         type: boolean
         default: false
-  # Weekly full-tier duration refresh and cross-platform portability. The pair fires only here or
+  # Weekly full-tier duration refresh and targeted portability. The targeted pair fires only here or
   # on an explicit dispatch opt-in — never from PR synchronizes — so the weekly
   # cadence is a post-merge backstop against OS-specific concurrency-guard
   # regressions. The scheduled pair runs every native store suite; a dispatched one
@@ -936,6 +940,40 @@ jobs:
         include-hidden-files: true
         if-no-files-found: error
 
+  measure-full-portability:
+    name: Measure full portability (${{ matrix.os }}, ${{ matrix.shard }}/${{ matrix.total }})
+    needs: setup
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_full_portability_pair }}
+    permissions:
+      contents: read
+      actions: write
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+        shard: [1, 2, 3, 4, 5, 6, 7]
+        include:
+        - os: windows-latest
+          total: 7
+        - os: macos-latest
+          total: 5
+        exclude:
+        - os: macos-latest
+          shard: 6
+        - os: macos-latest
+          shard: 7
+    runs-on: ${{ matrix.os }}
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        fetch-depth: 0
+        persist-credentials: false
+    - uses: ./.github/actions/full-portability-shard
+      with:
+        shard: ${{ matrix.shard }}
+        total: ${{ matrix.total }}
+        duration-artifact: test-duration-input
+
   # Cross-platform legs keep their own install+build: OS-native deps make a
   # Linux node_modules cache unusable on Windows/macOS (Pass 1 is Linux-only).
   # Schedule and explicit dispatch opt-in retain native install/build per OS.
@@ -1016,7 +1054,36 @@ jobs:
       shell: bash
       run: |
         read -ra files <<< "$PORTABILITY_FILES"
-        npm run test:file -- "${files[@]}"
+        if (( ${#files[@]} == 0 )); then
+          echo "::error::No portability files supplied"
+          exit 1
+        fi
+        # Leave room for npm's command prefix within the Windows cmd.exe limit.
+        export LC_ALL=C
+        batch=()
+        length=0
+        failed=0
+        for file in "${files[@]}"; do
+          if (( ${#file} >= 7000 )); then
+            echo "::error::A portability file path exceeds the batch limit"
+            failed=1
+            continue
+          fi
+          if (( length > 0 && length + 1 + ${#file} >= 7000 )); then
+            npm run test:file -- "${batch[@]}" || failed=1
+            batch=()
+            length=0
+          fi
+          if (( length > 0 )); then
+            length=$((length + 1))
+          fi
+          batch+=("$file")
+          length=$((length + ${#file}))
+        done
+        if (( length > 0 )); then
+          npm run test:file -- "${batch[@]}" || failed=1
+        fi
+        exit "$failed"
       env:
         PORTABILITY_FILES: ${{ inputs.portability_files }}
         ARC_E2E_SKIP_BUILD: '1'

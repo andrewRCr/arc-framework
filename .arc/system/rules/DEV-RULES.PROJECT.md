@@ -89,22 +89,44 @@ to gates still have to pass by their declared deadlines.
 
 ### Platform feedback at phase close
 
-Windows and macOS defects otherwise surface only at verification, when each hosted pair run takes 30 to 45 minutes. At
-each phase close of a work unit that changes tests or platform-sensitive code (paths, processes, the file system, Git
-or shell invocation, line endings), start a Windows and macOS run of that phase's changed test files and the tests that
-import its changed source. Do not wait for it: carry on with the next phase and report the result at the next approval.
+Windows and macOS defects otherwise surface only after merge, in `main`'s whole-suite run. At each phase close of a work
+unit that changes tests or platform-sensitive code (paths, processes, the file system, Git or shell invocation, line
+endings), start a Windows and macOS run of that phase's changed test files and the tests that import its changed source.
+Do not wait for it: carry on with the next phase and report the result at the next approval.
 
 - List them from the package directory with `npx vitest list --filesOnly --changed <phase-start>`, and add by search
   any integration test that reaches the change through a file it reads, which no import graph shows. Each listed line
   names a project and a package-relative path: drop the project label and prefix `packages/arc-framework/` to name
   the file from the repository root. When nothing is selected, report that the phase has no platform evidence.
+- When the selection is nearly the whole suite, as when the phase changes a module almost every test imports, select
+  instead the phase's changed test files, the tests of its changed modules and the tests that read its changed
+  fixtures. Say so in the phase report and leave the whole suite to `main`'s run after merge; this needs no stop.
 - Push the phase and dispatch them on the hosted pair with `gh workflow run ci.yml --ref <branch> -f
-  portability_files="<files>"`, naming repository-relative paths. Each job takes a few minutes. A local Windows runner
-  may stand in for Windows on files that pass there on `main`, with the dispatch still covering macOS.
+  portability_files="<files>"`, naming repository-relative paths; the job runs them in batches that fit Windows'
+  command line. Each job takes a few minutes. A local Windows runner may stand in for Windows on files that pass there
+  on `main`, with the dispatch still covering macOS.
 - For quick native macOS feedback during the phase, run `arc-offload --runner m4-mini-macos npm run -s test:file --
   <file>` from the repository root for one test file. The hosted macOS dispatch supplies phase-close evidence.
 - When the phase changes test configuration or the lockfile, which no import graph bounds, say so in the report and
   leave the whole pair to verification's run.
+
+Read a red dispatch against `main`'s recorded results. Each push to `main` runs the whole suite on both platforms in
+the `Full portability` workflow, and each shard keeps a per-case report for 90 days as the artifact
+`full-portability-report-<Windows|macOS>-<shard>-<attempt>`. Use the newest completed run whose head is an ancestor of
+the branch (`gh run list --workflow full-portability.yml --branch main --status completed`, then
+`git merge-base --is-ancestor`); a cancelled run gives no verdict. Download the failing platform's reports with
+`gh run download <run> -p 'full-portability-report-<platform>-*'` and compare each failing case by file, full test name
+and failure text:
+
+- A case failing on both with the same failure is pre-existing: cite `main`'s run ID in the phase report.
+- A case failing only on the branch is the unit's.
+- A case failing on both with different text is compared before it is called pre-existing.
+- A timeout counts only after one rerun of its job.
+
+When `main` gives no verdict, the case is the unit's only if the branch changed source on the path it runs; otherwise
+report it as unattributed, with both run IDs. That holds when no completed run covers the file, when the file cannot
+run there (its setup fails or skips every case), and when the case passes in one attempt and fails in another on
+either side.
 
 A `portability_files` dispatch attests nothing (§ Hosted CI before verification attests). `ci.yml` cancels a dispatch
 when another starts on the same ref, so never dispatch while a verification run is in progress on the branch, and when
@@ -118,9 +140,10 @@ starts no CI. Once the merge gate passes, dispatch CI at the pushed verified hea
 (`gh workflow run ci.yml --ref <branch>`). Work-unit verification attests only on a passing run whose `headSha` is that
 head and that was dispatched with none of the diagnostic inputs set, recorded by run id in the verification record's
 `_Quality gates:_` entry, and in the verification commit body when verification makes one: `portability_timing_only`
-runs only the Windows and macOS timing job, `store_per_change` narrows the store run to its per-change form, and
-`portability_files` runs only the named files on the Windows/macOS pair, so each such run passes for its own purpose and
-attests nothing. Dispatch again after any later code change; planning-only commits need no new run.
+runs only the Windows and macOS timing job, `store_per_change` narrows the store run to its per-change form,
+`portability_files` runs only the named files on the Windows/macOS pair, and `run_full_portability_pair` adds the
+whole-suite pair for measurement, so each such run passes for its own purpose and attests nothing. Dispatch again after
+any later code change; planning-only commits need no new run.
 
 ### Test execution
 
@@ -130,10 +153,12 @@ quality gate. Test preparation may reuse a qualifying build, but the full `npm r
 type checks remain required.
 
 The Linux job `Portability (concurrency guards) (linux)` runs on pull requests in the reviewed lane with `heavy`
-CI weight. Hosted Windows and macOS runs come from the weekly schedule and explicit dispatches. For a
-platform-sensitive change outside a work unit's phase-close process, push the branch and run
-`gh workflow run ci.yml --ref <branch> -f run_portability_pair=true`. Check both platforms' results on the pushed
-head before the integration interlock.
+CI weight. After each push to `main`, the `Full portability` workflow runs the whole suite on Windows and macOS; a
+running run finishes and only the newest pending push waits, so a busy day skips some commits, and each completed
+run's conclusion records whether its commit passes. The weekly schedule and an explicit `run_portability_pair=true`
+dispatch run the targeted pair. For a platform-sensitive change outside a work unit's phase-close process, push the
+branch and run `gh workflow run ci.yml --ref <branch> -f run_portability_pair=true`. Check both platforms' results
+on the pushed head before the integration interlock.
 
 The store suites, every `store-ref-*` integration file, run in the `test:store` merge-gate check, selected by each
 suite's reach into the change, instead of in the integration tier. This departs from the quality-gates strategy's

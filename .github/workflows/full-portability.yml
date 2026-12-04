@@ -1,0 +1,85 @@
+name: Full portability
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: full-portability-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  duration-input:
+    name: Snapshot full portability durations
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: write
+    steps:
+    - name: Restore Linux duration cache
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+      with:
+        path: packages/arc-framework/.test-cost-runs/duration-input
+        key: arc-test-durations-Linux-${{ github.run_id }}
+        restore-keys: arc-test-durations-Linux-
+    - name: Restore Windows duration cache
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+      with:
+        path: packages/arc-framework/.test-cost-runs/duration-input/Windows
+        key: arc-test-durations-Windows-${{ github.run_id }}
+        restore-keys: arc-test-durations-Windows-
+    - name: Restore macOS duration cache
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+      with:
+        path: packages/arc-framework/.test-cost-runs/duration-input/macOS
+        key: arc-test-durations-macOS-${{ github.run_id }}
+        restore-keys: arc-test-durations-macOS-
+    - name: Prepare fallback duration input
+      run: |
+        directory=packages/arc-framework/.test-cost-runs/duration-input
+        mkdir -p "$directory"
+        touch "$directory/integration.json"
+    - name: Upload full portability duration input
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+      with:
+        name: full-portability-duration-input
+        path: packages/arc-framework/.test-cost-runs/duration-input/
+        include-hidden-files: true
+        if-no-files-found: error
+        overwrite: true
+
+  full-portability:
+    name: Full portability (${{ matrix.os }}, ${{ matrix.shard }}/${{ matrix.total }})
+    needs: duration-input
+    permissions:
+      contents: read
+      actions: write
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+        shard: [1, 2, 3, 4, 5, 6, 7]
+        include:
+        - os: windows-latest
+          total: 7
+        - os: macos-latest
+          total: 5
+        exclude:
+        - os: macos-latest
+          shard: 6
+        - os: macos-latest
+          shard: 7
+    runs-on: ${{ matrix.os }}
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        fetch-depth: 0
+        persist-credentials: false
+    - uses: ./.github/actions/full-portability-shard
+      with:
+        shard: ${{ matrix.shard }}
+        total: ${{ matrix.total }}
+        duration-artifact: full-portability-duration-input

@@ -268,6 +268,24 @@ describe("trusted review-gate workflows", () => {
     expect(sharded).not.toContain("portability_timing_only");
   });
 
+  it("admits diagnostic full portability dispatches and gives main pushes independent concurrency", async () => {
+    const ci = await read("ci.yml");
+    const full = await read("full-portability.yml");
+    expect(jobValue(ci, "measure-full-portability")).toMatchObject({
+      if: "${{ github.event_name == 'workflow_dispatch' && inputs.run_full_portability_pair }}",
+      needs: "setup",
+    });
+    expect(jobValue(ci, "ci_ok").needs).not.toContain("measure-full-portability");
+    expect(load(full)).toMatchObject({
+      on: { push: { branches: ["main"] } },
+      concurrency: {
+        group: "full-portability-${{ github.event_name }}-${{ github.ref }}",
+        "cancel-in-progress": false,
+      },
+    });
+    expect(ci).toContain("group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}");
+  });
+
   it("keeps the public review CLI inside the published graph", async () => {
     const tsup = await readFile(resolve(root, "packages/arc-framework/tsup.config.ts"), "utf8");
     const productionRegistry = await readFile(

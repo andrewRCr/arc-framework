@@ -1,14 +1,16 @@
 /** Duration-balanced jobs share one handed input and restrict persisted results to writer runs. */
 import { readFile } from "node:fs/promises";
+import { execa } from "execa";
 import { load } from "js-yaml";
 import { expect, it } from "vitest";
 import { z } from "zod";
 
-const step = z.object({ id: z.string().optional(), name: z.string().optional(), if: z.string().optional(),
+const step = z.object({ id: z.string().optional(), name: z.string().optional(), if: z.string().optional(), shell: z.string().optional(),
   uses: z.string().optional(), run: z.string().optional(), env: z.record(z.string(), z.string()).optional(),
   with: z.record(z.string(), z.unknown()).optional() });
 const job = z.object({ name: z.string().optional(), if: z.string().optional(), needs: z.union([z.string(), z.array(z.string())]).optional(),
-  strategy: z.object({ matrix: z.record(z.string(), z.unknown()) }).optional(), steps: z.array(step) });
+  strategy: z.object({ matrix: z.record(z.string(), z.unknown()), "fail-fast": z.boolean().optional() }).optional(),
+  steps: z.array(step) });
 async function workflow() {
   return z.object({ on: z.object({ workflow_dispatch: z.object({ inputs: z.record(z.string(), z.unknown()) }) }),
     jobs: z.record(z.string(), job) }).parse(load(await readFile(
@@ -18,7 +20,9 @@ async function workflow() {
 it("uses only the adopted literal matrices and admits scheduled writer runs", async () => {
   const value = await workflow();
   expect(Object.keys(value.on.workflow_dispatch.inputs))
-    .toEqual(["run_portability_pair", "portability_store_full", "portability_timing_only", "portability_files", "store_per_change", "run_git_floor"]);
+    .toEqual(["run_portability_pair", "run_full_portability_pair", "portability_store_full", "portability_timing_only",
+      "portability_files", "store_per_change", "run_git_floor"]);
+  expect(value.on.workflow_dispatch.inputs.run_full_portability_pair).toMatchObject({ type: "boolean", default: false });
   for (const [tier, indices] of [["unit", [1,2]], ["integration", [1,2,3,4]], ["store", [1,2,3,4,5,6]],
     ["e2e", [1,2,3,4]]] as const) {
     const adopted = value.jobs[tier];
@@ -179,4 +183,77 @@ it("saves each platform's durations once all its shards report from a run that t
   expect(merge?.run).toContain(`portability-results ${input}/\${{ matrix.os }}`);
   expect(save?.uses).toMatch(/^actions\/cache\/save@/u);
   expect(save?.with).toEqual({ path: `${input}/\${{ matrix.os }}`, key: "arc-test-durations-${{ matrix.os }}-${{ github.run_id }}" });
+});
+
+it("runs full shards with shared durations and uploads each shard's JSON even after failure", async () => {
+  const full = z.object({ jobs: z.record(z.string(), job) }).parse(load(await readFile(
+    new URL("../../../../.github/workflows/full-portability.yml", import.meta.url), "utf8")));
+  const { runs } = z.object({ runs: z.object({ using: z.literal("composite"), steps: z.array(step) }) }).parse(load(
+    await readFile(new URL("../../../../.github/actions/full-portability-shard/action.yml", import.meta.url), "utf8")));
+  const shard = full.jobs["full-portability"];
+  expect(shard?.strategy?.matrix).toEqual({
+    os: ["windows-latest", "macos-latest"],
+    shard: [1, 2, 3, 4, 5, 6, 7],
+    include: [{ os: "windows-latest", total: 7 }, { os: "macos-latest", total: 5 }],
+    exclude: [{ os: "macos-latest", shard: 6 }, { os: "macos-latest", shard: 7 }],
+  });
+  expect(shard?.needs).toBe("duration-input");
+  const ci = await workflow();
+  const measure = ci.jobs["measure-full-portability"];
+  expect(shard?.strategy?.["fail-fast"]).toBe(false);
+  expect(measure?.strategy).toEqual(shard?.strategy);
+  for (const [job, artifact] of [[shard, "full-portability-duration-input"], [measure, "test-duration-input"]] as const) {
+    expect(job?.steps.find((entry) => entry.uses === "./.github/actions/full-portability-shard")?.with).toEqual({
+      shard: "${{ matrix.shard }}", total: "${{ matrix.total }}", "duration-artifact": artifact,
+    });
+  }
+  const targetedInput = ci.jobs.setup?.steps ?? [];
+  const fullInput = full.jobs["duration-input"]?.steps ?? [];
+  for (const platform of ["Windows", "macOS"]) {
+    const name = `Restore ${platform} duration cache`;
+    expect(fullInput.find((entry) => entry.name === name)?.with)
+      .toEqual(targetedInput.find((entry) => entry.name === name)?.with);
+  }
+  expect(runs.steps.find((entry) => entry.name === "Run full test shard")).toMatchObject({
+    run: "npm run test:full -- --shard=${{ inputs.shard }}/${{ inputs.total }} " +
+      "--reporter=default --reporter=json --outputFile=full-portability-report.json",
+    env: { ARC_STORE_BURSTS: "1", ARC_STORE_CHECK: "full",
+      ARC_TEST_DURATION_FILE: "${{ github.workspace }}/packages/arc-framework/.test-cost-runs/duration-input/${{ steps.durations.outputs.name }}" },
+  });
+  expect(runs.steps.find((entry) => entry.name === "Upload full portability test report")).toMatchObject({
+    if: "${{ always() }}",
+    with: {
+      name: "full-portability-report-${{ runner.os }}-${{ inputs.shard }}-${{ github.run_attempt }}",
+      path: "packages/arc-framework/full-portability-report.json",
+      "retention-days": 90,
+    },
+  });
+});
+
+it("runs every named-file batch under 7,000 characters and preserves a batch failure", async () => {
+  const steps = (await workflow()).jobs["portability-cross-platform"]?.steps;
+  const batch = steps?.find((entry) => entry.name === "Run named files only");
+  expect(batch).toMatchObject({
+    if: "${{ github.event_name == 'workflow_dispatch' && inputs.portability_files }}",
+    shell: "bash",
+    env: { PORTABILITY_FILES: "${{ inputs.portability_files }}" },
+  });
+  if (batch?.run === undefined) throw new Error("Missing named-file batch script");
+
+  // Each supplied path is 69 characters. Adding path 100 still fits, while path 101 does not.
+  const files = Array.from({ length: 330 }, (_, index) => `packages/${String(index).padStart(3, "0")}/${"x".repeat(48)}.test.ts`);
+  const stub = [
+    "calls=0",
+    'npm() { [ "$1 $2 $3" = "run test:file --" ] || return 2; shift 3; printf "%s\\n" "$*";',
+    'calls=$((calls + 1)); [ "$calls" -ne 1 ] || [ "$FAIL_FIRST" -eq 0 ]; }',
+  ].join("\n");
+  for (const failure of [0, 1]) {
+    const result = await execa("bash", ["--noprofile", "--norc", "-eo", "pipefail", "-c", `${stub}\n${batch.run}`], {
+      env: { PORTABILITY_FILES: files.join(" "), FAIL_FIRST: String(failure) }, reject: false,
+    });
+    expect(result.exitCode, result.stderr).toBe(failure);
+    const batches = result.stdout.split(/\r?\n/u);
+    expect(batches.map((list) => list.length)).toEqual([6999, 6999, 6999, 2099]);
+    expect(batches.flatMap((list) => list.split(" "))).toEqual(files);
+  }
 });

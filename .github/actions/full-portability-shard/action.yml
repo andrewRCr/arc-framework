@@ -1,0 +1,60 @@
+name: Run full portability shard
+description: Build, run, and report one duration-balanced shard of the full test suite
+inputs:
+  shard:
+    description: Vitest shard index
+    required: true
+  total:
+    description: Number of shards for this platform
+    required: true
+  duration-artifact:
+    description: Name of the workflow's duration snapshot
+    required: true
+runs:
+  using: composite
+  steps:
+  - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+    with:
+      node-version: 'lts/*'
+      cache: npm
+  - run: npm ci
+    shell: bash
+  - name: Initialize approved dependency tools
+    run: npm run setup
+    shell: bash
+  - name: Build and prepare test runtime
+    run: npm run build
+    shell: bash
+  - name: Download full portability duration input
+    uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+    with:
+      name: ${{ inputs.duration-artifact }}
+      path: packages/arc-framework/.test-cost-runs/duration-input/
+  - name: Select duration input
+    id: durations
+    shell: bash
+    run: |
+      name=integration.json
+      if [ -s "packages/arc-framework/.test-cost-runs/duration-input/$RUNNER_OS/portability.json" ]; then
+        name="$RUNNER_OS/portability.json"
+      fi
+      echo "Duration input: $name"
+      echo "name=$name" >> "$GITHUB_OUTPUT"
+  - name: Run full test shard
+    shell: bash
+    run: >-
+      npm run test:full -- --shard=${{ inputs.shard }}/${{ inputs.total }}
+      --reporter=default --reporter=json --outputFile=full-portability-report.json
+    env:
+      ARC_TEST_DURATION_FILE: ${{ github.workspace }}/packages/arc-framework/.test-cost-runs/duration-input/${{ steps.durations.outputs.name }}
+      ARC_E2E_SKIP_BUILD: '1'
+      ARC_STORE_BURSTS: '1'
+      ARC_STORE_CHECK: full
+  - name: Upload full portability test report
+    if: ${{ always() }}
+    uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+    with:
+      name: full-portability-report-${{ runner.os }}-${{ inputs.shard }}-${{ github.run_attempt }}
+      path: packages/arc-framework/full-portability-report.json
+      if-no-files-found: error
+      retention-days: 90
