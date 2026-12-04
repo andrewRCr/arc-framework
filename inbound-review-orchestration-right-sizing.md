@@ -1581,3 +1581,26 @@
 
 - _Captured during:_ `naming-conventions` task generation, third review loop.
 
+### `[ ]` **Recover a published applicability selection's two-record write through every interruption**
+- _Created:_ `2026-12-04`
+- _Id:_ `3f6e71a0`
+- _Routed from:_ personal (andrew) § Work Unit
+
+- _Observation:_ resolving a `covered` or `targeted-check` Candidate applicability selection on a published singleton
+  unit writes two records: the Candidate selection, then the integration boundary rebound to the new subject (with its
+  staging on the in-repository backend). Three consecutive review looks on `candidate-advance-review` each found an
+  interruption window between them: a failed boundary write before a later subject-neutral selection; a boundary
+  written ahead of an interrupted selection, stranded once HEAD moved; and an interrupted `git add` of the rebound
+  boundary, never retried after a later selection because the resolver recognizes an exact replay only at the
+  record's tail. The first two were repaired (the rebind now finishes from the latest recorded selection); the third
+  was deferred here (Owner, 2026-12-03), since another per-site repair would stand in for the design.
+
+- _Approach:_ decide one recovery model for a record pair written by one command: an atomic multi-record write in the
+  store, or a typed repair verb that finishes a recorded transition's dependent writes (including staging), with
+  exact replay recognized through subject-neutral appends. Either touches the storage seam.
+
+- _Files:_ `packages/arc-framework/src/scripts/review-gate/runtime/singleton-publication-applicability.ts`,
+  `packages/arc-framework/src/lib/work-unit/candidate-applicability-resolution.ts` (exact replay at the tail).
+
+- _Captured during:_ `candidate-advance-review` (rank 2), fix check round 2, 2026-12-03.
+
