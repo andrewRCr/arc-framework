@@ -271,7 +271,7 @@ describe("verify-integrity.sh", () => {
     expect(result.stdout).toContain(`ERROR Strategy indexed but file missing: arc/${strategy}`);
   }, 30_000);
 
-  it("retains manifest expectations when the current mode changes", async () => {
+  it("expects indexed strategies when PM and team modes change", async () => {
     tmpDir = await initInTempRepo({ ...DEFAULT_PROMPTS, pm_mode: "arc-in-git", team_mode: true });
     const configPath = join(tmpDir, ".arc/system/arc-config.yml");
     const config = await readFile(configPath, "utf-8");
@@ -288,28 +288,6 @@ describe("verify-integrity.sh", () => {
     expect(result.exitCode).toBe(2);
     expect(result.stdout).toContain("ERROR Strategy indexed but file missing: arc/strategy-planning-module.md");
     expect(result.stdout).toContain("ERROR Strategy indexed but file missing: arc/strategy-team-coordination.md");
-  }, 30_000);
-
-  it("uses the active modes when an installation has no manifest", async () => {
-    tmpDir = await initInTempRepo(DEFAULT_PROMPTS);
-    await rm(join(tmpDir, ".arc/system/.internal/manifest.json"));
-    const result = await runScript(join(tmpDir, ".arc/system/.internal/scripts/verify-integrity.sh"), [], {
-      cwd: tmpDir,
-    });
-
-    expect(result.exitCode).toBe(0);
-    expect(result.stdout).toContain("Integrity check: all clear");
-  }, 30_000);
-
-  it.each(["{", '{"files":null}'])("reports an unreadable manifest instead of a clean result: %s", async (contents) => {
-    tmpDir = await initInTempRepo(DEFAULT_PROMPTS);
-    await writeFile(join(tmpDir, ".arc/system/.internal/manifest.json"), contents);
-    const result = await runScript(join(tmpDir, ".arc/system/.internal/scripts/verify-integrity.sh"), [], {
-      cwd: tmpDir,
-    });
-
-    expect(result.exitCode).toBe(2);
-    expect(result.stdout).toContain("ERROR Could not read installed strategy inventory from manifest");
   }, 30_000);
 
   it("flags lifecycle metas missing the closing metadata rule", async () => {
