@@ -137,8 +137,8 @@ suites, 38 of their runs repeating a pass on the identical tree. The stale text 
 
 **When every failing case in a hosted CI run is a time-limit failure, rerun the failed jobs once without asking.
 If the same case fails twice, stop for the Owner:**
-_Remove when: the capture "Set test time limits from measured hosted durations, not case by case" (`6bd28353`,
-`USER-INBOX § Work Unit`) lands, or a project rule replaces this one._
+_Remove when: the capture "Set test time limits from measured hosted durations, not case by case"
+(`test-suite-contention-hardening`'s inbound entry `6bd28353`) lands, or a project rule replaces this one._
 _Id:_ `2789f9f4`
 
 Owner rule, 2026-11-29. Name the failed attempt beside the pass, and leave the limits unchanged. A failure of any other
