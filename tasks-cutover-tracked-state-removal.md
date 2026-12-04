@@ -333,10 +333,6 @@ where § 1 exempts it; and § 2.10's leftovers are gone from each of the owner's
   surface authority, no routing path produces `auto-eligible-planning`, and every review record in this repository's
   store, with the legacy local requirement for pull request #932, still parses.
 
-- _Note:_ Tasks 5.1.a and 5.1.b land in one commit: the local routing input's refusal (`LocalReviewRoutingInputSchema`)
-  tells the caller to use `arc review planning-grooming resolve`, so the command and that refusal leave together, and
-  dropping the refusal alone would let a local review assert the planning lane.
-
     - `[ ]` **5.1.a Remove the planning-grooming command**
         - The command, its schema and envelope, and every registration and mention the task names are gone, with its
           test file, schema IDs, and its cases in the CLI surface, help, schema, inventory, and no-input tests; the
@@ -355,6 +351,9 @@ where § 1 exempts it; and § 2.10's leftovers are gone from each of the owner's
           requirement; five archived candidates the listing refuses as malformed are refused identically by `main`'s
           code, so they predate this change (capture `ffd94f46`). Counts and command in
           `notes-cutover-tracked-state-removal.md` § Removal decisions. No tracked change.
+
+- _Outcome:_ Tasks 5.1.a and 5.1.b landed together in `f80c554feb`, so no commit on the branch lets a local review
+  assert the planning lane while the command its refusal names is gone.
 
 ### `[ ]` **5.2 `arc review planning-lane`, the lane attestation, and the merge-gate recipe — § 2.3, § 2.4, D10**
 
