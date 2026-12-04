@@ -310,17 +310,11 @@ and costs about one configuration's audit as a cold process.
 - _Goal:_ One command reads the file listing and every file's content from the index its gate supplies, never the
   working tree, and reports coverage and closure diagnostics together, each with its remedy.
 
-    - A script under `src/scripts/` with a root `npm` script, in the shape of `lint:arc:links`; read the listing with
-      `git ls-files` and content from the index, honoring `GIT_INDEX_FILE` as `lint-markdown-underwrap.ts` does.
-    - Before reading, refuse when the script or its relative source imports differ from the index, as
-      `lint-markdown-underwrap.ts` does for its own: `assertIndexedMarkdownCheckerAlignment` over
-      `resolveIndexedMarkdownCheckerPaths` with the new script as its entry path (`lib/markdown/checker-alignment.ts`).
-      The npm launcher and the parser packages load from the working tree, as for the other code checks at the gate.
-    - Build `test-first` (one behavior at a time):
-        - a defect staged but absent from the working tree is reported
-        - a defect in the working tree but not staged is not
-        - a change to the check's own source, staged in part, refuses with the files to stage or revert
-        - the exit status fails on any diagnostic and passes on none
+- _Outcome:_ `npm run -s lint:arc:install` (`src/scripts/audit-install.ts`) first refuses, naming the files to stage or
+  revert, when its own source or relative imports differ from the index. It then reads the `arc/` listing, every file,
+  and `init-recipe.json` from the index `GIT_INDEX_FILE` names, runs the coverage check and then the closure check,
+  and prints each diagnostic with its remedy to standard error and a one-line count to standard output. It exits 1 on
+  any diagnostic or refusal. Over this repository's index: 162 files, 0 diagnostics, about 1.15 s wall.
 
 ### `[ ]` **4.7 Declare the check at the commit gate — D6**
 
