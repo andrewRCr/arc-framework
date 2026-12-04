@@ -171,7 +171,7 @@ directories) — the eleven newly claimed files with their classes, both strateg
 harness copies, hooks executable — `arc init --reconfigure` between `pm.mode` values adds or removes only the
 external-integration step, and no shipped text describes a strategy as present only in one mode.
 
-### `[ ]` **3.1 Name `.arc/` paths in skill sources from the repository root — D2**
+### `[x]` **3.1 Name `.arc/` paths in skill sources from the repository root — D2**
 
 - _Goal:_ Every link in a harness skill copy resolves, because skill sources carry no relative link target.
 
