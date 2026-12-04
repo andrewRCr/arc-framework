@@ -132,3 +132,23 @@ export function sourceDiagnostic(
   return null;
 }
 
+/** Carry the hosted continuation once, on the reserved source's missing-PR diagnostic. */
+export function changeRequestContinuation(
+  diagnostics: readonly ReviewDiagnostic[],
+  reserved: ReviewDiagnostic | null | undefined,
+  completedPasses: ReviewPolicyRequest["completedPasses"],
+  forcedSourceId: string | undefined,
+): ReviewDiagnostic[] {
+  const sourceOption = forcedSourceId === undefined ? "" : ` --source ${forcedSourceId}`;
+  const status = "run `arc review change-request resolve --head-ref <branch> --head-sha <sha>`, then pass its "
+    + `exact targetRef to \`arc review status --target <targetRef>${sourceOption}\`. `
+    + "Submit the `review-hosted-request` action unchanged.";
+  const continuation = completedPasses === 0
+    ? "for an Errand's first whole-target pass, re-run `arc review resolve -` from the Errand's own checkout with the "
+      + "opened pull request's target. Submit the `ready / hosted-request` action unchanged. For a work unit, " + status
+    : status;
+  return diagnostics.map(diagnostic => diagnostic === reserved
+    ? { ...diagnostic, message: `${diagnostic.message} Once the pull request is open, ${continuation}` }
+    : diagnostic);
+}
+

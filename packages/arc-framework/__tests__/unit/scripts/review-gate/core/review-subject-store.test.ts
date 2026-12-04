@@ -18,7 +18,7 @@ it("resolves a linked adopted head ref without a work-unit name in the branch", 
   });
   const input = { cwd: "/project", store: harness.store, projectId: harness.projectId, headRef: "opaque", headSha, memberLookup };
   expect(await resolveReviewSubject(input)).toEqual({ status: "resolved", workUnitId: "example", member: null,
-    workItem: primary.reference.owner });
+    workItem: primary.reference.owner, lifecycle: "Active" });
 });
 
 it("leaves an unlinked conventional branch unbound even when another repository links it", async () => {
