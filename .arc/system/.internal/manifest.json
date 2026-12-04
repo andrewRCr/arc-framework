@@ -615,7 +615,7 @@
     "system/workflows/arc/work-unit-lifecycle/in-flight-scope-check.md": {
       "classification": "Framework",
       "layer": "core",
-      "pristine_hash": "510570acb430b2dda81e6be49ca6a56cc93e788f72c2d2fe6bdc05805a2b9788"
+      "pristine_hash": "725f86ff9134a0cd710f5e6b82e9bb836a4d56ba601f88241600d59cbb3bb9f7"
     },
     "system/workflows/arc/work-unit-lifecycle/integrate-work-unit.md": {
       "classification": "Framework",

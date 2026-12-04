@@ -26,8 +26,8 @@ including remote-only ones with no local branch or worktree.
    `cohort`. An errand entry carries `branch`, `slug`, `remoteOnly`, and an optional `worktreePath`. The work unit being
    activated is not yet in the set — its worktree is new, or, for cold-start, still bare.
 2. **Degrade.** An empty `entries` means nothing else is in flight — skip silently and produce no output.
-   `reachable: false` (offline) means the set derives from last-known local refs: it may miss
-   cross-machine work, but the advisory still runs over what is known. Never gates.
+   The store-backed oracle reads local refs and stored records without fetching, so it may miss work that has yet to
+   be pulled. The advisory still runs over what is known and never gates.
 3. **Assess — apply [`assess-parallel-fit`][assess-parallel-fit].** Run **both reads** over the in-flight set: the
    new work unit's design is still ahead of it, so the design-load read applies alongside the overlap read. The
    method owns the judgment — the overlap rubric (disjoint / shared / foreign-owned), evidence-tiering, and the
