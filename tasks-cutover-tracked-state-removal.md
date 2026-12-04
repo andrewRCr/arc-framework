@@ -429,14 +429,10 @@ where § 1 exempts it; and § 2.10's leftovers are gone from each of the owner's
 - _Goal:_ Each of the owner's clones has a preliminary record of the window's leftovers it holds, which task 5.6 lists
   again at its approval point, once the merged head's census and gates pass, before removing what that list shows.
 
-    - On each of the owner's clones, list the six residue refs § 2.10 names, any hold under `refs/arc-window/`,
-      leftover machine-local `STATUS.USER.md` files, and the local `merge.arc-roadmap.*` configuration; record each
-      clone and what it holds. Nothing is deleted here.
-    - The machine-local status file is only `.arc/user/<identity>/STATUS.USER.md`, at the identity root
-      (`isExcludedProjectionFile`, `lib/store/projection/discovery-exclusions.ts`), looked for in each checkout of a
-      clone, linked worktrees among them; a deeper file of that name is a personal record and stays.
-    - For a clone this session cannot reach, the evidence is the owner's account of what it holds, recorded as such.
-    - `spike/delivery-rebuild-continuity-model` and the `delivery-candidates` namespace stay (D5).
+- _Outcome:_ This machine's clone, the only one in scope, holds all six residue refs, the `merge.arc-roadmap.*`
+  configuration, and the primary checkout's identity-root `STATUS.USER.md`, and nothing under `refs/arc-window/`; the
+  listing is in `notes-cutover-tracked-state-removal.md` § The window's leftovers. Nothing was deleted. No tracked
+  change.
 
 ### `[ ]` **5.6 The inventory exhausted** — validate exit criterion at segment scope
 
