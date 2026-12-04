@@ -26,10 +26,14 @@ unfinished switch and rehearsal already passed.
    `lib/work-unit/verbs/teardown.ts` and `lib/git/in-flight-derivation.ts`. Within that machine, whatever the store
    implementation imports survives; follow shared dependencies outward and delete a module or export only with
    its last caller. Neither a filename prefix nor the absence of a store import proves a shared dependency dead.
+   With the arm gone, `handleDecompose` passes every validated invocation to `runStoreDecomposeCommand`, whichever
+   store it composed: the in-repo store override (`ARC_IN_REPO_STORE`) gets no refusal of its own. The arm's dispatch
+   refusal (`inRepoDecomposeDispatchRefusal`) leaves with it, and so do the two remedies only it names
+   (`decomposeRevisionStep` and `decomposeDiscardStep`, `lib/store/pre-flip-steps.ts`).
 
 2. **Preserve the store implementation and shared helpers.** Keep `lib/decompose/`, `runStoreDecomposeCommand`
-   (`handlers/decompose-store.ts`), `decompose-content.ts`, and `decompose-command-renderer.ts`, except for obsolete
-   references explicitly covered below. Preserve preflight, additive creation, retirement, extraction, revision,
+   (`handlers/decompose-store.ts`), `decompose-content.ts`, and `decompose-command-renderer.ts`, except for exports
+   that served only the deleted machine (Decisions 3 and 4). Preserve preflight, additive creation, retirement, extraction, revision,
    discard, destination authoring, and preview/apply authority. In particular, keep `scanV3DecomposeContent`,
    `resolveV3DecomposeContentLocator`, and `renderV3DecomposeArgv`; their names do not make them obsolete.
    `runStoreDecomposeAdditive` atomically creates member/cohort scaffolds and the stored map before destination
@@ -54,6 +58,16 @@ unfinished switch and rehearsal already passed.
    while its live network helpers survive. Preserve every other live caller's dependency. This permits the old
    decomposition removal and the broader in-repo implementation removal to land in either order.
 
+   The same rule reaches exports. An export in a surviving module that served the deleted machine goes once no live
+   caller remains, including one that already had none, so every retained export has a live caller. An old-machine
+   module that surviving code still reaches only for types is cut down to what that code uses and is not moved into
+   it: in-repo graduation (`planning-artifact-tuple.ts`, `validated-graduation-transaction.ts`) reads the path-state
+   types `V3PlanCanonicalPathState` and `V3PlanObservedPathState` (`decompose-v3-plan.ts`) and `V3DecomposeMachine`
+   (`decompose-v3-schema.ts`), and `stateMatches` (`git-decomposition-object-readers.ts`) reads the first of them.
+   The production schema registry stops registering the old cut map (`registerDecomposeSchemas`, called from
+   `production-schema-registry.ts`): no command accepts that map once the repository-backed arm is gone, so
+   `arc schema` no longer lists the `decompose-cut-map` schema.
+
 5. **Inventory late, then remove callers before dependencies.** Take the exact source and test inventory from the
    fixed switch head or the landed base, recording the commit. Re-check the prerequisite contract there. Search
    imports, exports, schemas, option mappings, registrations, callers, tests, and fixtures; trace both direct and
@@ -66,6 +80,18 @@ unfinished switch and rehearsal already passed.
    14,100 source lines across 37 old-machine modules: it deletes one subsystem, and another branch or review would
    not reduce the subsystem a reviewer must understand. Exact counts are inventory results, not deletion criteria.
    Use existing verification and test harnesses; introduce no deletion framework or persistent inventory tooling.
+
+7. **Close the two decomposition cohorts.** The decomposition hardening subcohort (`decompose-core-hardening`) and
+   its parent (`decompose-transform-integrity`) close against their unchanged closeout criteria. Every member of
+   both has shipped or carries a recorded retirement. The representative real cut is the one made on the flipped
+   repository copy during the cutover's second rehearsal stage: it retired `operational-state-docs` into three
+   members, and its terminal batch applied after the distribution's approval with no repair. Each cohort record
+   gains its closeout: the evidence for each criterion, including the interrupted-execute caveat the parent carries;
+   its closeout owner, corrected from the storage cutover to this change; and, in the subcohort's, three findings from
+   the cutover's formal review (F16, F17, F23) recorded as routed to the work-unit capture `384df645` rather than open
+   against it. Where a criterion written for the repository-backed machine is met differently by the store
+   implementation, the record says how. A criterion the evidence does not meet returns for Owner direction instead
+   of closing. The records then close through `arc cohort close`, the subcohort first.
 
 **ADR dispositions:** none for these decisions. They remove unused implementation and references, preserve the
 existing store contract, and make tactical code-organization and verification choices; no new architecture or
@@ -107,10 +133,14 @@ at the Owner's call.
 
 - The recorded source/test inventory is exhausted: old repository-backed decomposition and its dead callers are
   removed, no dangling live reference remains, and every retained shared module/export has a live caller.
+  `arc decompose` passes every validated invocation to the store implementation, and `arc schema` no longer lists
+  the old cut map.
 - Both source and test type checks pass, and the surviving store-decomposition and shared-helper suites pass.
 - A disposable ref-store fixture completes retirement and extraction through the built `arc decompose` CLI,
   including preflight, additive creation, destination authoring, and approved finish. No decomposition candidate
   branch or base-advancement step is needed. The retained store behavior and preview/apply checks remain intact.
+- Both decomposition cohorts are closed, each record carrying its closeout evidence per criterion and its corrected
+  closeout owner, and the subcohort's recording the three routed findings.
 
 ## Open items
 
@@ -120,6 +150,10 @@ available, implementation and final task-file enumeration wait.
 
 ## Amendments
 
-None.
+- Amended 2026-12-03 — Decisions 1, 2 and 4 settle what the arm's removal leaves behind: every invocation goes to
+  the store implementation, exports left without a caller go, old-machine modules kept for their types are cut down
+  to those types, and the old cut map leaves the schema registry. Decision 7 and its success criterion add the
+  closure of the two decomposition cohorts. — Owner decisions at task generation's inventory review (2026-12-03,
+  10:00 pm CT), and the closure's placement in this change (Owner, 2026-11-27).
 
 ---
