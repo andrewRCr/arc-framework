@@ -331,6 +331,30 @@ surface in the inventory. Task 1.1 re-runs the census from `37a9701d4f` and reco
   the remedy, with the cohort's ref unchanged, and a hand edit inside the completed member `cutover-flip`'s section was
   taken in, the ref advancing with it.
 
+### Task 5.6, at `d94fab23ff`
+
+- **The merge:** `main` at `0d8d09d32d` (#1444–#1446) merged by hand without conflicts. `pre-publication-delta.test.ts`,
+  new on `main`, published through the removed `arc publish --last-completed`; the merge commit drops the option and
+  gives its task list a readable completed task, as task 3.2's publish fixtures do.
+- **The census:** of the census classes, `main` changed only `.gitattributes` (LF for the packaged templates and their
+  installed copies) and `init-recipe.json` (`strategy-state-storage.md`), both live, since the census at `96e0ee0276`;
+  no registration, hook, key, CI step, or shipped script. Every inventory member is absent at the head, and none joined.
+- **The store facts:** one personal ref, `refs/arc/user/andrew/personal`, local tip `9b044961a3` (451 commits, 209,668
+  paths) and `origin`'s `1e4ea5d634`, an ancestor (442 commits, 203,918 paths, scanned in the disposable bare repository
+  fetched by explicit refspec, not shallow): no `.internal` or `.internal.<person>` segment at either tip or in history.
+  No checkout holds a `.internal` folder below an identity root's own.
+- **The gates:** `arc check segment`, `arc check gate merge --ci`, and `arc check run test:integration:content --range`
+  passed. The merge gate selected every declared check but `test:retirement-release` (every changed file merged in
+  unchanged): the build, both type checks, `lint:ts`, `lint:arc:links`, and the unit, integration, store (a full run of
+  446 of 451 suites), contracts, E2E, and both portability checks.
+- **The reference search:** 46 terms over tracked files outside `docs/`, 195 hits, each placed: point-in-time records
+  (the changelog entry, ADRs, a dated analysis, a captured review body), absence tests, dormant code § Non-Goals keeps
+  with its references (the in-repo arms' pre-flip steps and `arc park` remedies, `arc user close` continuations,
+  `LAST_COMPLETED_REMEDY`, `runResume`'s pointer-record machinery, the staged ROADMAP renderers, `metaCohortDir`), the
+  `reconcile-regenerable` argument § 1 names, the surviving `resolveInboxEntryOperand`, and name collisions
+  ("merge-gate" for the merge quality gate).
+- **The leftovers at the approval point (10:36 pm CT):** unchanged from task 5.5's listing; `origin` holds none of them.
+
 ## Removal rules
 
 - **An option goes with its input field.** Its registration, its field in the command's input schema, its option
