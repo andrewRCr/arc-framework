@@ -232,24 +232,24 @@ class and then passes once its remedy is applied, keeps the default widening —
 on a change to one of its declared inputs and not on a change another check's inputs cover with no widening trigger —
 and costs about one configuration's audit as a cold process.
 
-### `[ ]` **4.1 Coverage check over the tracked listing — D4, D9**
+### `[x]` **4.1 Coverage check over the tracked listing — D4, D9**
 
 - _Goal:_ Every way the table and the tree can disagree fails as a named defect with its remedy, before any install
   trips on it.
 
-    - `[ ]` **4.1.a Claim-to-file refusals**
+    - `[x]` **4.1.a Claim-to-file refusals**
         - `checkInstallCoverage` (`lib/install-check/coverage.ts`) takes the tracked listing, the parsed table, and a
           content reader, and returns `InstallCheckDiagnostic`s (code, path, message, remedy). It reports an unclaimed
           file, a file only competing globs match, a duplicated target, and a claim matching no source, reusing
           `decideClaim` and `matchesClaimTarget`.
 
-    - `[ ]` **4.1.b Class and placement refusals**
+    - `[x]` **4.1.b Class and placement refusals**
         - A method's `override-active` key is read through `parseFrontmatter` and must be present exactly when it is
           claimed Configurable; the methods README and non-method files are unchecked. A claim whose output lies under
           `ARC_GITIGNORE_ENTRIES` (now exported; any directory under `.arc/user/`), a projection exclude, or the
           editor-schema root is refused, as are a conditioned skill claim and a claimed skill source without `arc-`.
 
-    - `[ ]` **4.1.c Skills README agreement**
+    - `[x]` **4.1.c Skills README agreement**
         - The "Default skill set" list, read as Markdown under its bold label or a heading, is compared with
           `claimedSkillNames`; a missing skill prints the bullet to add and an unclaimed one prints its line to remove.
           The current package yields no diagnostics.
