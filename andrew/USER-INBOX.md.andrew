@@ -3491,31 +3491,6 @@
   dispositions 2026-11-27 4:57 pm CT); routed by `project-manager.ARC` from
   `~/dev/agents/arc-framework/runs/cutover-flip/captures-for-pm.md` entry 49.
 
-### `[ ]` **Keep the author's routing facts when pre-publication re-enters after a Candidate advance**
-- _Hold:_ `true`
-- _Created:_ `2026-12-02`
-- _Id:_ `7080f5ce`
-- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
-  the held pool (Owner, 2026-12-02).
-
-- _Observation:_ After an approved pre-publication fix advances the Candidate (`arc review respond -` with
-  `verifiedFix` returns `candidate-advanced`), the retained pre-publication resume token refuses with "The saved
-  pre-publication judgment belongs to a different Candidate or Candidate subject". The refusal's remedy argv,
-  `arc review pre-publication <wu>`, carries no change-set routing facts and no lane scopes. Following it composes the
-  hosted-first standard-review reservation with reason `unknown-change-set` instead of the author's recorded facts
-  (`sensitive-change-set` here), and nothing reports the loss. The obligation happened to be the same (`required`,
-  `full-final`), but a `routine` documentation change would be silently promoted, and the reservation record misstates
-  why review is required. Re-entering with `--change-set`, `--lanes`, and `--self-review settled` restored the facts.
-
-- _Approach:_ Either carry the prior author judgment (routing facts and lane scope modes) across a Candidate advance
-  that a verified-fix replay produced, or make the remedy explicitly request new author judgment, naming the three
-  options, so a re-entry without them cannot compose an unestablished change set silently.
-
-- _Files:_ `packages/arc-framework/src/scripts/review-gate/policy/pre-publication-request.ts` (`routingInput`), the
-  pre-publication replay and refusal in `src/handlers/review-pre-publication-replay.ts`.
-
-- _Captured during:_ `cutover-documentation` pre-publication review, 2026-12-02 (frontline fix round at `0a3eb756d3`).
-
 ### `[ ]` **Match an archived selector diagnostic only within the requested owner's archive folder**
 - _Created:_ `2026-12-02`
 - _Id:_ `afc28597`
