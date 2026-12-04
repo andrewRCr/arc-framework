@@ -298,7 +298,7 @@ use, and the ROADMAP conflict remedy with every surface that installs or invokes
           tests' driver is now `fixture-merge`; the `reconcile-regenerable` offer and its continuations stay. Commit
           `e3ba47e152`.
 
-### `[ ]` **4.4 `arc status --project --staged` and the ROADMAP render helpers — § 2.5**
+### `[x]` **4.4 `arc status --project --staged` and the ROADMAP render helpers — § 2.5**
 
 - _Goal:_ `arc status --project` takes no `--staged` or `--write` and keeps no staged render, and the ROADMAP render
   helpers nothing reaches are gone.
@@ -310,7 +310,7 @@ use, and the ROADMAP conflict remedy with every surface that installs or invokes
           that resolver was. The derived-readiness diagnostic carries no remedy. `strategy-concurrent-work.md`'s bullet
           and clause had already left with `cutover-documentation`'s merge. Commit `4cedc314c2`.
 
-    - `[ ]` **4.4.b The ROADMAP render helpers nothing reaches**
+    - `[x]` **4.4.b The ROADMAP render helpers nothing reaches**
         - `renderRoadmapFromIndexResult`, `renderRoadmapFromIndex`, `withTrailingNewline`, `RoadmapIndexRenderResult`,
           and `ROADMAP_PATH` are gone; `renderRoadmapFromIndexViewResult` and `createIndexProjectViewFs` stay for rename
           and the executor, and the module's comments describe the index render. The render-assert, archive-staging, and
