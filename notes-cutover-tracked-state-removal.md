@@ -489,6 +489,14 @@ Calls the task list's grounding audit settled, each the one the spec allows:
   reports what it missed and parses every record through its kind's codec; no registered command reads them all. The
   legacy local requirement for pull request #932, which no store record holds (D11), is parsed separately. Task 5.1.c
   records the script's command, the counts by kind, and the #932 result here.
+- **Review records at `f80c554feb`:** the script ran as `node --import tsx parse-review-records.mts` from
+  `packages/arc-framework`, calling `store.list({ family: "review" })` and parsing each record through its
+  registration's parser (conflict records through `ConflictRecordSchema`; none exist). The listing returned 366 records
+  across 88 owners, all parsing: `review/adversarial-pass` 23, `review/candidate` 46, `review/decision` 11,
+  `review/evidence` 102, `review/integration-boundary` 51, and `review/outcome` 133. It reports `missed: true` for five
+  archived 2026-q3 `review/candidate` records it refuses as malformed, which `main`'s code at `2586256be3` refuses
+  identically, so they predate this change (personal-inbox capture `ffd94f46`). The #932 operation record parses under
+  `ReviewOperationStoreRecordSchema` with its `auto-eligible-planning` reasons.
 
 ## After the merge
 
