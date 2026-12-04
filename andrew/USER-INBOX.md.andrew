@@ -1134,9 +1134,12 @@
   (`47240685413`, whose Windows job overflowed the command line, then `47248834110`, `47253672125`, `47258255352` and
   `47262285863`) against `main`'s `47259860540` at `0d8d09d32d` for the 36 files batches 1–2 failed; `47267228821` for
   batches 3–4's 17 is still running:
-    - Pre-existing on Windows, failing the same way on both: 181 cases across the 36 files, among them
+    - Pre-existing on Windows, the same error on both: 169 of the 181 cases failing on both, among them
       `review-status-errand-correction`, `review-fan-out-lifecycle`, `check-pre-commit-hook` E2E,
-      `spawn-rollback-ownership`, `pre-commit-markdown-links` and `pre-commit-installed-validators`.
+      `spawn-rollback-ownership`, `pre-commit-markdown-links` and `pre-commit-installed-validators`. The other 12 await
+      reruns: `integrate-base-movement` E2E (7) and `pre-publication-correction-proof` (1) fail on the branch ("no
+      reusable open change request", "Local review could not resolve") where `main` timed out, and `verify-integrity`
+      (4) timed out on the branch.
     - `decompose-v3-repository-plan`: `EPERM` removing a `decompose-worktrees` temporary directory, 17 cases on the
       branch and 18 on `main`, 7 of the branch's not among `main`'s, so the cleanup lock lands on cases at random.
     - Timeouts awaiting their rerun in the unit's Phase 5 dispatch: macOS `session-init.e2e` "reopens substantial
