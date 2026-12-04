@@ -150,7 +150,7 @@ shipped text that matches them.
   directory installs with no edit. Splitting the install commands to fit the size gate retired their entries in
   `eslint-suppressions.json`.
 
-### `[ ]` **2.5 Generate and remove skills from the claimed skill set — D2**
+### `[x]` **2.5 Generate and remove skills from the claimed skill set — D2**
 
 - _Goal:_ The skills a project installs, generates into harness directories, and removes on `arc join` are exactly the
   claimed skill sources, so a new skill needs no list edit and every skill source installs.
