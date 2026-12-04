@@ -304,25 +304,11 @@ use, and the ROADMAP conflict remedy with every surface that installs or invokes
   helpers nothing reaches are gone.
 
     - `[ ]` **4.4.a `arc status --project --staged` and `--write`**
-        - The options (`cli.ts`) and help (`lib/cli-help-content.ts`), whose "Project rendering:" heading goes when no
-          option is left under it, with its pins in `unit/lib/cli-help.test.ts` and `e2e/run-cli.e2e.test.ts`, the
-          latter's "Unsupported by the ref store" pins for both options among them.
-        - The `staged` and `write` fields, their refinements, their option mapping, and their doc comments
-          (`StatusCliOptions` and `StatusCommandInputSchema`, `handlers/status/input.ts`); the in-repo staged branch with
-          `handleStagedProjectStatus`, the store arm's refusal, and the module header's mention of staged rendering
-          (`handlers/status/views.ts`); and `resolveStagedTransitionOverlays`
-          (`lib/status/roadmap-regeneration-assert.ts`), whose other caller left with the assert script, with the
-          private helpers only it uses (`readHeadTransitionRecord`, `TRANSITION_RECORD_PATH_RE`, and `escapeRegExp`).
-        - The markdown contract's derived-readiness remedy, which names `--staged --write` (`diagnosticRemedy`,
-          `lib/markdown/contracts.ts`), so that diagnostic carries no remedy, with `unit/markdown/contracts.test.ts` and
-          the `whatToDo` in `unit/markdown/format-plan.test.ts`.
-        - `strategy-concurrent-work.md`, both copies: the bullet on a commit blocked because the readiness view "wants"
-          a row, which ends in the rerender command, and the clause saying the pre-commit regen check refuses a stale
-          render. The rest of the doctrine's rewrite is the documentation change's.
-        - Tests: the `--staged` cases in `integration/status-project.test.ts` and
-          `unit/handlers/status/store-project.test.ts`, and the `resolveStagedTransitionOverlays` block in
-          `unit/status/roadmap-regeneration-assert.test.ts`, with its lineage-record fixture builders and the imports
-          only they used.
+        - The options, their input fields and help, whose "Project rendering:" heading held only them, the staged status
+          branch with `handleStagedProjectStatus`, and `resolveStagedTransitionOverlays` with the helpers only it used
+          are gone; so is `createValidatedTransitionOverlay` (`lib/work-unit/transition-overlay.ts`), whose last caller
+          that resolver was. The derived-readiness diagnostic carries no remedy. `strategy-concurrent-work.md`'s bullet
+          and clause had already left with `cutover-documentation`'s merge. Commit `4cedc314c2`.
 
     - `[ ]` **4.4.b The ROADMAP render helpers nothing reaches**
         - In `lib/status/roadmap-regeneration-assert.ts`: `renderRoadmapFromIndexResult`, `renderRoadmapFromIndex`,
