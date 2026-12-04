@@ -100,6 +100,7 @@ _Design decisions:_ `notes-cutover-tracked-state-removal.md` § Removal rules, �
 - _Goal:_ `arc store migrate` accepts no `--import` and reports no field only the import filled, its other modes
   (`--to`, `--trial`, `--leave-source`, and the reconcile with no target) behave as before, and no remedy names the
   option.
+    - _Amended in:_ 6.1 (A1)
 
 - _Outcome:_ `lib/store/ref/import/` and its 39 suites, the hidden `--import` option, its dispatch and ports
   (`importSource`, `reviewMapping`, and `fs.readBytes`, which only the transform used), the import-only report fields
@@ -498,3 +499,6 @@ where § 1 exempts it; and § 2.10's leftovers are gone from each of the owner's
         and the link audit.
 
 - `[ ]` Ready for integration.
+
+- `[ ]` On a base whose own ignore rules keep files under `.arc/` beyond `.arc/user/`, the hand migration's move and
+        install commits hold none of those files, which it saves outside the repository first (task 2.2, A1).
