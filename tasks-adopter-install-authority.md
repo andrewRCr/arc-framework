@@ -382,50 +382,13 @@ changed so it plans, behaves the same.
   files they held, under which classes, and on which condition, with the takeover rule: an update takes a held file
   over once its copy matches its recorded hash, and otherwise taking it over needs a migration.
 
-    - Both commands find the raised files by comparing each manifest entry's recorded class with resolution's class,
-      read their current copies once, before the write preflight, and pass the same copies to both `buildChangePlan`
-      calls (`update.ts` and `reconfigure.ts` plan once, recover baselines, and plan again), so the write preflight
-      checks the plan that is applied. With both commands passing them, the copies input to `buildChangePlan` becomes
-      required. A copy whose read reports that it does not exist (`ENOENT`), a dangling link included, is missing; any
-      other read failure, such as a copy it cannot read, a directory at its path, or a file where a directory above it
-      belongs, stops the command before it writes an installed file or the manifest, with the path, the error, and the
-      spec § 9 remedy (spec § 2.3).
-    - A held Scaffolded file is not a merge, so `resolveMissingBaselines` never reaches it; a held Configurable file
-      goes through baseline recovery and the merge unchanged, with the same outcomes as a Configurable file no claim
-      raised, a `manifest.baseline-missing` refusal among them. A takeover is a merge with its baseline, so the write
-      preflight (`refuseUnsafePlanWrites`) refuses an uncommitted change `git status` reports to its copy, as it does
-      for every merge: in `runUpdate` after its first plan, and in `runReconfigure` before its removal prompt and again
-      after it.
-    - The reports name each held file with its recorded and claimed classes and the Task 5.1 condition that held it —
-      its copy differs from the recorded hash, its copy is missing, or its entry has no hash — and state the standing
-      rule: an update takes a held file over once its copy matches its recorded hash, and otherwise taking it over needs
-      a migration. The reports print when the command completes; a refusal reports itself instead. They also list the
-      plan's `reclassified` files: `buildUpdateSummary` (`commands/update.ts`) for `arc update`, and `handleReconfigure`
-      (`handlers/init.ts`), which today lists conflicted and kept files beside its counts, for `arc init --reconfigure`,
-      and its dry-run report, `formatDryRunReport`, which today lists only additions, removals, and merges.
-    - Build `test-first` (one behavior at a time):
-        - an edited Scaffolded file raised to Configurable is held and reported, with no `manifest.baseline-missing`
-          refusal and no pristine store
-        - for each raise direction, an edited file stays held and reported across two updates, with the changes
-          between them committed and its recorded class asserted after each
-        - `arc init --reconfigure`, with a setting changed so it reaches planning, holds and reports as `arc update`
-          does
-        - a raised file edited from `resolveRemovals` while `arc init --reconfigure` waits on its removal prompt is
-          refused by the uncommitted-changes check, and once the edit is committed, running it again holds the file and
-          reports it
-        - `arc init --reconfigure` prints a held file as held and a planned class change as reclassified, with and
-          without `--dry-run`
-        - a raised script recorded Scaffolded and missing from disk is held, and `arc update` completes, reports it, and
-          does not write it
-        - a raised file's copy it cannot read, a directory at a raised file's path, and a file where a directory above
-          one belongs each refuse `arc update` with the path, the error, and the spec § 9 remedy, leaving the installed
-          files and the manifest unchanged; the unreadable copy completes once it is readable again
-        - a held Configurable file whose edit the next package version ships is merged by one update and, once that
-          update is committed, taken over by the next
-        - each held file is reported with the condition that held it: an edited copy, a missing copy, and an entry
-          with no hash
-        - a held Configurable file with no pristine store, whose copy, last installed render, and new render all
-          differ, makes `arc update` refuse with `manifest.baseline-missing` and no hold report
+- _Outcome:_ `readRaisedCopies` (`lib/manifest/raised-copies.ts`) reads each raised copy once in `planUpdate` and
+  `planReconfigure`, and both `buildChangePlan` calls take that map, now a required input. A read failure other than
+  absence refuses with `manifest.raised-copy-unreadable` and the remedy. Windows reports a copy below a file standing in
+  for a folder as `ENOENT`, so absence counts only once every existing folder above the copy is a directory; otherwise
+  the refusal names that file as `ENOTDIR`. `formatReclassificationReport` prints class changes and held files, with
+  their condition and the takeover rule, in the update summary and both reconfigure reports, built by
+  `handlers/reconfigure-report.ts`. The plan test for omitted copies retired with the optional input.
 
 ### `[ ]` **5.4 Hold and take over through real updates** — validate exit criterion at segment scope
 
