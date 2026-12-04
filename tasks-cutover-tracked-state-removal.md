@@ -287,8 +287,8 @@ use, and the ROADMAP conflict remedy with every surface that installs or invokes
   a command that is gone, and the type checks pass at that commit.
 
     - `[ ]` **4.3.a Move the hook-copy identity case out of the remedy tests**
-        - The case in `pre-commit-shell-invocation.test.ts` that keeps the project and packaged hook copies identical
-          sits inside the remedy's `describe`; move it out, so it outlives the remedy.
+        - The identity case now sits in the hook invocation `describe` of `pre-commit-shell-invocation.test.ts`. Commit
+          `4e1f16b908`.
 
     - `[ ]` **4.3.b Remove the remedy, the merge driver, and every surface that invokes them, in one commit**
         - `arc hook-remedy-roadmap-conflict` (`cli.ts`, its input policy in `command-input-registrations.ts`, and
