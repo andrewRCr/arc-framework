@@ -2,8 +2,9 @@
  * End-to-end tests for the non-TTY `arc view` contract.
  */
 
-import { access, chmod, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { access, chmod, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { tmpdir } from "node:os";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ArchiveQuarterSchema, SlugSchema } from "../../src/lib/kernel/index.js";
 import type { KindId } from "../../src/lib/store/catalog.js";
@@ -135,6 +136,42 @@ describe("arc view", () => {
     expect(spec.stdout).toContain("# Forming spec");
   });
 
+  it("names sync for an unsynced clone and reads the work unit after sync", async () => {
+    const fixture = await mkdtemp(join(tmpdir(), "arc-view-sync-"));
+    try {
+      const remote = join(fixture, "remote.git");
+      await git(cwd, ["init", "--bare", "--initial-branch=main", remote]);
+      await git(cwd, ["remote", "add", "origin", remote]);
+      await git(cwd, ["push", "-u", "origin", "main"]);
+      for (const args of [["store", "remote", "origin", "push", "--json"], ["sync", "--json"]]) {
+        const published = await runArcNoTty(args, cwd);
+        expect(published.exitCode, published.stdout + published.stderr).toBe(0);
+      }
+
+      const clone = join(fixture, "clone");
+      await git(fixture, ["clone", remote, clone]);
+      await git(clone, ["config", "arc.identity", "test-user"]);
+      await git(clone, ["config", "user.name", "ARC Test"]);
+      await git(clone, ["config", "user.email", "arc@example.invalid"]);
+      expect(await git(clone, ["for-each-ref", "refs/arc/"])).toBe("");
+
+      const view = ["view", "meta", "--for", "feature"];
+      const missing = await runArcNoTty(view, clone);
+      expect(missing.exitCode).toBe(1);
+      expect(missing.stderr, await git(clone, ["for-each-ref", "refs/arc/"])).toContain("arc sync");
+
+      const designated = await runArcNoTty(["store", "remote", "origin", "push", "--json"], clone);
+      expect(designated.exitCode, designated.stdout + designated.stderr).toBe(0);
+      const synced = await runArcNoTty(["sync", "--json"], clone);
+      expect(synced.exitCode, synced.stdout + synced.stderr).toBe(0);
+      const repaired = await runArcNoTty(view, clone);
+      expect(repaired.exitCode, repaired.stdout + repaired.stderr).toBe(0);
+      expect(repaired.stdout).toContain("meta · feature");
+    } finally {
+      await cleanupTempDir(fixture);
+    }
+  });
+
   it("resolves explicit targets and fails closed on misses", async () => {
     await seedWorkUnit(cwd, "planned", { identity: "test-user", content: listlessMeta("planned"),
       placement: { kind: "backlog", commitment: "planned" }, records: [{ kind: "work-item/spec", content: "# Planned spec\n" }] });
@@ -165,6 +202,7 @@ describe("arc view", () => {
     const missing = await runArcNoTty(["view", "meta", "--for", "missing"], cwd);
     expect(missing.exitCode).toBe(1);
     expect(missing.stderr).toContain("unavailable in this checkout");
+    expect(missing.stderr, await git(cwd, ["for-each-ref", "refs/arc/"])).not.toContain("arc sync");
 
     const invalid = await runArcNoTty(["view", "meta", "--for", "../bad"], cwd);
     expect(invalid.exitCode).toBe(1);
