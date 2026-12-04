@@ -7,6 +7,7 @@ import { dirname, join, relative } from "node:path";
 import { pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { createCommitCheckContext, readCommitCheckConfiguration, validateCommitMessage } from "../../src/lib/commit-check/index.js";
 import { createStore, selectStore } from "../../src/lib/store/create.js";
 import { createDefaultStorePorts } from "../../src/lib/store/default-store-ports.js";
 import { bindProjectionFanOut, disposeProjectionFanOut } from "../../src/lib/store/projection/fan-out-binding.js";
@@ -144,6 +145,24 @@ describe("the tracked-state refusal", () => {
     expect(present).toMatch(/^This repository holds a store/u);
     expect(present).not.toContain("arc store migrate --import");
     expect(present.slice(present.indexOf("2. Integrate"))).toBe(absent.slice(absent.indexOf("2. Integrate")));
+  });
+
+  it.each([[false, 4], [true, 2]] as const)("prints valid commit messages with store present: %s", async (holdsStore, count) => {
+    const root = await repository();
+    await track(root, ".arc/active/record.md");
+    if (holdsStore) await git(root, "update-ref", REGISTRY, "HEAD");
+    const remedy = refusalOf(await store(root).version()).remedy.text;
+    const commits = printedCommands(remedy).filter(command => command.startsWith("git commit -m "));
+    expect(commits).toHaveLength(count);
+    const context = createCommitCheckContext({
+      configuration: readCommitCheckConfiguration({}), mergeInProgress: false, resolveArtifact: () => "not-found",
+    });
+    for (const command of commits) {
+      const match = /^git commit -m '([^']+)' -m '([^']+)'$/u.exec(command);
+      if (match === null) throw new Error(`Expected a subject and footer in ${command}`);
+      expect(await validateCommitMessage(match.slice(1).join("\n\n"), context), command)
+        .toEqual({ kind: "validated", verdict: "pass", findings: [] });
+    }
   });
 
   it("directs recovery from a subdirectory to the repository top level for both Git commands", async () => {
@@ -344,7 +363,7 @@ async function refusedStatus(root: string): Promise<string> {
 }
 
 async function legacyProject(origin: string, publisher: string, refused: string): Promise<void> {
-  await put(publisher, ".gitignore", `${IGNORED}\n.arc/user/\nsrc/host-only.txt\n`);
+  await put(publisher, ".gitignore", `${IGNORED}\n.arc/user/\n.arc/active/*/temp-*\nsrc/host-only.txt\n`);
   await put(publisher, HIDDEN, "committed hidden\n");
   await put(publisher, STAGED, "committed stage\n");
   await put(publisher, OUTSIDE_CONE, "outside cone\n");
@@ -365,7 +384,11 @@ it("migrates a base that still tracks state by following the refusal", async () 
     cloneB: { config: { "arc.identity": IDENTITY, "remote.origin.arc-state": "push" } } });
   onTestFinished(cleanupClones);
   await legacyProject(origin, base, next);
-  await put(base, ".arc/user/owner/SESSION-NOTES.md", "personal notes\n");
+  const personal = "user/owner/SESSION-NOTES.md";
+  const draft = "active/example/temp-draft.md";
+  const localFiles = [personal, draft].flatMap(path => [`.arc/${path}`, `.arc-legacy/${path}`]);
+  await put(base, `.arc/${personal}`, "personal notes\n");
+  await put(base, `.arc/${draft}`, "ignored draft\n");
   expect(await git(base, "status", "--porcelain")).toBe("");
 
   const tip = await git(origin, "rev-parse", "refs/heads/main");
@@ -375,8 +398,8 @@ it("migrates a base that still tracks state by following the refusal", async () 
   const remedy = await refusedStatus(base);
   expect(remedy).not.toContain("arc store migrate --import");
   const check = printedScript(remedy, "Check the remote base");
-  const personal = join(parent, "saved personal files").replaceAll("\\", "/");
-  const fill = (command: string) => command.replaceAll("<base>", "main").replaceAll("<personal-path>", personal);
+  const saved = join(parent, "saved ARC files");
+  const fill = (command: string) => command.replaceAll("<base>", "main").replaceAll("<saved-path>", saved.replaceAll("\\", "/"));
   const shell = (command: string) => runRecoveryShell(base, `${printedCommand(remedy, "unset ")}\n${fill(command)}`);
   const migration = remedy.slice(0, remedy.indexOf("1. Pin the tips"));
   const run = (prefix: string) => shell(printedCommand(migration, prefix));
@@ -393,13 +416,16 @@ it("migrates a base that still tracks state by following the refusal", async () 
   await git(base, "config", "remote.origin.fetch", "+refs/heads/*:refs/remotes/origin/*");
 
   expect(await git(base, "branch", "--show-current")).toBe("main");
-  await run("mv .arc/user ");
+  await run("cp -R .arc ");
+  await run("git clean -f -d -x -q -- .arc");
+  expect((await run("git ls-files --others -- .arc")).stdout).toBe("");
   await run("mv .arc .arc-legacy");
   await run("git add -A -- .arc .arc-legacy");
-  await run("git commit -m 'Archive");
-  expect(await git(base, "ls-tree", "-r", "--name-only", "HEAD", "--", ".arc", ".arc-legacy/user")).toBe("");
+  await run("git commit -m 'chore(arc): archive");
+  expect(await git(base, "ls-tree", "-r", "--name-only", "HEAD", "--", ".arc", ...localFiles)).toBe("");
   expect(await git(base, "show", "HEAD:.arc-legacy/active/hidden.md")).toBe("committed hidden");
-  expect(await readFile(join(personal, "owner/SESSION-NOTES.md"), "utf8")).toBe("personal notes\n");
+  expect(await readFile(join(saved, personal), "utf8")).toBe("personal notes\n");
+  expect(await readFile(join(saved, draft), "utf8")).toBe("ignored draft\n");
 
   await runPrintedArc("arc init", "--yes", "--identity", IDENTITY, "--pm-mode", "none");
   await arcOk(base, ["status"]);
@@ -408,9 +434,13 @@ it("migrates a base that still tracks state by following the refusal", async () 
   await mkdir(hooks);
   await git(base, "config", "core.hooksPath", hooks);
   await run("git add --all");
-  await run("git commit -m 'Install");
-  expect(await git(base, "ls-tree", "-r", "--name-only", "HEAD", "--", ...STATE_ROOTS)).toBe("");
-  await run("git push");
+  await run("git commit -m 'chore(arc): install");
+  expect(await git(base, "ls-tree", "-r", "--name-only", "HEAD", "--", ...STATE_ROOTS, ...localFiles)).toBe("");
+  await git(base, "config", "branch.main.pushRemote", "wrong-remote");
+  const push = printedCommand(migration, 'git push origin "HEAD:');
+  const lookup = printedCommand(migration, 'remote_tip "refs/heads/$base"');
+  const published = await shell(`set -e\n${check}\n${push}\n${lookup}`);
+  expect(published.stdout.trimEnd().split("\n").at(-1)).toBe(await git(base, "rev-parse", "HEAD"));
   await runPrintedArc("arc sync");
 
   await git(next, "pull", "--ff-only");
@@ -619,7 +649,7 @@ async function integrate(fixture: RecoveryFixture, steps: Recovery) {
     if (pin === "<base-tip>") {
       await steps.run(path, "git rm -r -f -q --ignore-unmatch -- .arc/active/");
       const changed = await steps.run(path, "git diff-index --quiet --cached HEAD -- .arc/active/").then(() => false, () => true);
-      if (changed) await steps.run(path, "git commit -m 'Remove tracked ARC state'");
+      if (changed) await steps.run(path, "git commit -m 'chore(arc): remove tracked ARC state'");
     }
     const merge = await steps.run(path, `git merge --no-edit refs/heads/${pin}`).then(() => false, () => true);
     if (merge) {
@@ -640,7 +670,7 @@ async function integrate(fixture: RecoveryFixture, steps: Recovery) {
     if (merge) await steps.run(path, "git commit --no-edit");
     else if (archive && pin === "<base-tip>") {
       const changed = await steps.run(path, "git diff-index --quiet --cached HEAD -- .arc .arc-legacy").then(() => false, () => true);
-      if (changed) await steps.run(path, "git commit -m 'Take ARC trees from the base'");
+      if (changed) await steps.run(path, "git commit -m 'chore(arc): take ARC trees from the base'");
     }
   }
   return { hostConflicts, baseStopped, archiveBeforeTake };
@@ -700,7 +730,7 @@ describe("recovering a checkout that still tracks state", () => {
     expect(integration.baseStopped).toBe(false);
     expect(integration.archiveBeforeTake).toContain("local legacy");
     expect(await readFile(join(fixture.path, "src/host-only.txt"), "utf8")).toMatch(/^host tracked\r?\n$/u);
-    expect(await git(fixture.path, "log", "-1", "--format=%s")).toBe("Take ARC trees from the base");
+    expect(await git(fixture.path, "log", "-1", "--format=%s")).toBe("chore(arc): take ARC trees from the base");
     await git(fixture.path, "diff", "--ext-diff", "--exit-code", `refs/heads/${BASE_PIN}`, "HEAD^", "--", ".arc-legacy/legacy.md");
     const treeCheck = printedCommand(steps.remedy, "git diff-tree ");
     await expect(steps.inWorktree(treeCheck.replace(" HEAD -- ", " HEAD^ -- "))).rejects.toMatchObject({ code: 1 });

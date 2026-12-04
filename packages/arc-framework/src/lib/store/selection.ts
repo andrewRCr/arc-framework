@@ -12,7 +12,7 @@ import type { StoreRefusal } from "./refusal.js";
 export const IN_REPO_STORE_OVERRIDE = "ARC_IN_REPO_STORE";
 
 /** The roots under which a tracked file means the branch still carries state the ref store keeps. */
-export const TRACKED_STATE_ROOTS: readonly string[] = [...PROJECTED_LIFECYCLE_PATTERNS,
+const TRACKED_STATE_ROOTS: readonly string[] = [...PROJECTED_LIFECYCLE_PATTERNS,
   ".arc/system/.internal/candidates/", ".arc/system/.internal/transitions/"];
 
 /** The refusal a ref store composed over a tree that tracks ARC state returns from every operation. */
@@ -77,6 +77,8 @@ async function isUnbornHead(exec: GitExec): Promise<boolean> {
 const STATE_PATHS = TRACKED_STATE_ROOTS.join(" ");
 const LIST_STATE = "git ls-tree -r --full-tree --name-only";
 const HOLDS_STORE = "This repository holds a store.";
+const MAINTENANCE_CONTEXT = "-m 'Context: standalone (maintenance)'";
+const COMMIT_FORMAT = "If your project configures another commit format, reword each commit message to match it.";
 const FROM_TOP = "Run the Git commands from the repository's top level (`git rev-parse --show-toplevel`). "
   + "First clear case-insensitive pathspecs with `unset GIT_ICASE_PATHSPECS` in your POSIX shell or Git Bash.";
 
@@ -163,7 +165,8 @@ const INTEGRATE_TIPS = [
     + "them as described below and commit that merge before going on. Stop on any other error.",
   `Remove tracked state with \`git rm -r -f -q --ignore-unmatch -- ${STATE_PATHS}\`. Run `
     + `\`git diff-index --quiet --cached HEAD -- ${STATE_PATHS}\`. If the result is 1, `
-    + "commit with `git commit -m 'Remove tracked ARC state'`. Exit 0 means there is nothing to commit. Stop on other errors.",
+    + `commit with \`git commit -m 'chore(arc): remove tracked ARC state' ${MAINTENANCE_CONTEXT}\`. `
+    + "Exit 0 means there is nothing to commit. Stop on other errors.",
   "Merge the base with `git merge --no-edit refs/heads/<base-tip>`. If it stops for a reason other than conflicts, stop.",
   "At either merge, list unmerged state with "
     + `\`git diff --no-ext-diff --name-only --diff-filter=U -- ${STATE_PATHS}\`. If it lists paths, delete them using `
@@ -176,7 +179,7 @@ const INTEGRATE_TIPS = [
     + "`git checkout refs/heads/<base-tip> -- .arc .arc-legacy`.",
   "Resolve and stage any other conflicts as usual, then complete the stopped merge with `git commit --no-edit`. "
     + "If the base merge completed on its own, run `git diff-index --quiet --cached HEAD -- .arc .arc-legacy` "
-    + "after taking the two trees. If the result is 1, use `git commit -m 'Take ARC trees from the base'`. "
+    + `after taking the two trees. If the result is 1, use \`git commit -m 'chore(arc): take ARC trees from the base' ${MAINTENANCE_CONTEXT}\`. `
     + "Exit 0 means there is nothing to commit. Stop on other errors.",
 ].join("\n");
 
@@ -229,18 +232,24 @@ const CHECK_UNMIGRATED_BASE = [
   FETCH_REMOTE_TIP,
   "",
   'fetch_remote_tip "refs/heads/$base" &&',
-  `  ${LIST_STATE} FETCH_HEAD -- ${STATE_PATHS}`,
+  `  ${LIST_STATE} "$actual" -- ${STATE_PATHS}`,
   "```",
   "If the listing is empty, continue to step 1. If it lists tracked state, migrate it by hand on the base branch first.",
-  "Use a full, clean checkout of <base> at the fetched tip. If .arc/user/ exists, move it with "
-    + '`mv .arc/user "<personal-path>"`, replacing <personal-path> with an unused path outside the repository.',
+  "Use a full, clean checkout of <base> at the fetched tip. Save the whole .arc/ directory with "
+    + '`cp -R .arc "<saved-path>"`, replacing <saved-path> with an unused path outside the repository.',
+  "Remove untracked files under .arc/ with `git clean -f -d -x -q -- .arc`, then check that "
+    + "`git ls-files --others -- .arc` succeeds and prints nothing before continuing.",
+  "Project ignore rules that name .arc/ paths stop matching after the rename, so personal files, drafts, "
+    + "and other ignored files would otherwise be committed.",
   "With .arc-legacy/ absent, run `mv .arc .arc-legacy` and `git add -A -- .arc .arc-legacy`. "
-    + "Commit the move with `git commit -m 'Archive tracked ARC state'` so ARC can open the checkout.",
+    + `Commit the move with \`git commit -m 'chore(arc): archive tracked ARC state' ${MAINTENANCE_CONTEXT}\` so ARC can open the checkout.`,
   "Install fresh with `arc init`. Stage the install with `git add --all` and "
-    + "commit it with `git commit -m 'Install ARC'`. Carry the wanted state into the store from .arc-legacy/ "
-    + "and the saved personal files.",
-  "Publish the base with `git push` and the store with `arc sync`, which pushes the branch only where "
-    + "arc.pushInterlock is not manual, its default, so the base needs its own push. Then retry the refused command. "
+    + `commit it with \`git commit -m 'chore(arc): install ARC' ${MAINTENANCE_CONTEXT}\`. `
+    + "Carry the wanted state into the store from .arc-legacy/ and the saved copy.",
+  'In the shell where you ran the block, publish the base with `git push origin "HEAD:refs/heads/$base"`. '
+    + 'Then run `remote_tip "refs/heads/$base"` and verify that it prints the same commit as `git rev-parse HEAD`.',
+  "Publish the store with `arc sync`, which pushes the branch only when arc.pushInterlock is set away from its manual "
+    + "default. Then retry the refused command. "
     + "Other checkouts that still track state can follow the recovery steps below.",
 ].join("\n");
 
@@ -250,7 +259,7 @@ export async function trackedStateRefusal(exec: GitExec, roots: readonly string[
   const holdsStore = await storeImportedHere(exec);
   const opening = holdsStore ? HOLDS_STORE
     : "This repository does not hold a store. It may need a pull.";
-  const text = [opening, FROM_TOP, ...(holdsStore ? [] : [CHECK_UNMIGRATED_BASE]), PIN_TIPS,
+  const text = [opening, FROM_TOP, COMMIT_FORMAT, ...(holdsStore ? [] : [CHECK_UNMIGRATED_BASE]), PIN_TIPS,
     INTEGRATE_TIPS, CHECK_RECOVERY, FINISH_RECOVERY].join("\n\n");
   return { code: "tracked-state", class: "recoverable", roots: [...roots],
     condition: `This checkout's HEAD tracks ARC state under ${roots.join(", ")}, which this build of ARC keeps in its `
