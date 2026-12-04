@@ -286,57 +286,13 @@ and costs about one configuration's audit as a cold process.
   patterns ARC's code writes for `.arc/`, within the boundary for the project name that spec § 5.1 states; an ignore
   rule outside those lists is outside the check (spec Trust and safety).
 
-    - Beside `auditLinks`, not inside it, a pass over each audited output's source text sanitized as
-      `arc/system/.internal/scripts/validate-links.sh` sanitizes it, extracting inline links, definitions, and full
-      references with the hook's patterns; existence accepts a file or a directory holding one.
-    - A full reference's label holding a regular-expression metacharacter is refused, since the hook inserts the label
-      unescaped into `grep -qiE`; any other label must equal its definition's label byte for byte, since the hook's case
-      folding depends on its locale (a Turkish locale does not pair `I` with `i`) while identical text matches in every
-      locale. A label holding a code span is refused too: `sanitize` masks every code span to one placeholder, so two
-      different code-span labels match in the hook while the parser leaves the reference as text.
-    - Undefined references: parse each audited output again with a placeholder definition appended, after a blank line,
-      for every definition label its package source carries and the output lacks; a link or image reference resolved
-      only through a placeholder is refused as undefined. The hook's line patterns miss link text that wraps a line, and
-      the parser shows a collapsed or shortcut reference as text once its definition is gone.
-    - Each placeholder must parse back as a definition node, identified by its position after the output's end; one
-      that does not shows the output ends inside a block the rendering left open, and that output is refused with the
-      spec § 9 remedy.
-    - Name-dependent links: in a package Markdown source, a `{{TOKEN}}` placeholder inside a link, image, or definition
-      target, or inside a reference label on either side, is refused. Render each output carrying a token under both
-      of Task 4.2's samples and take `headingAnchors` of each: an anchor present under the first and absent under the
-      second is one the name produces, and a link whose fragment, decoded as `checkTarget` decodes it, resolves to one
-      is refused. Each refusal names the token and its remedy.
-    - Same-file anchors: each target that is only a `#fragment` in an audited output, which `auditLinks` and the hook
-      both skip, is checked against that output's heading anchors (`headingAnchors`, `src/scripts/audit-links.ts`),
-      taking targets from both the Markdown parse's links, images, and definitions and this pass's extraction. An empty
-      fragment, `#` alone, passes, as the hook passes it.
-    - Skill sources: any relative target the parse or the hook-pattern pass finds, except a `#fragment`-only one.
-    - Build `test-first` (one behavior at a time):
-        - a broken link inside an HTML comment, a `~~~` fence, an indented code block, a fence nested in a list, and
-          escaped brackets is each refused
-        - an undefined reference left by an `arc:if` block is refused, including one whose link text carries inline
-          markup, one whose link text wraps a line, and a collapsed reference; each passes with its definition kept
-        - an output an `arc:if` block leaves inside an open code fence or HTML comment after removing a definition is
-          refused — a fence whose closing line the block removes, one after a byte-order mark, and one an HTML block hid
-          in the source whose opening tag the block removes — and passes once the block's lines sit on one side; a fence
-          wholly inside an `arc:if` block passes
-        - a reference label holding `(` is refused with its rename remedy, even with a matching definition
-        - a usage and a definition whose labels are different code spans are refused, though the hook matches them, and
-          pass once both labels are the same plain text
-        - a label differing from its definition only by case (`[Install]` against `[install]:`) is refused with its
-          remedy, and passes once written as the definition is
-        - a `{{PROJECT_NAME}}` token inside a link target is refused with its remedy, as is an unknown `{{TOKEN}}`
-        - a token in a reference label, on one side or both and inside a code span, is refused naming the token, and
-          passes once both labels are the same plain text without it
-        - a fragment resolving to a heading carrying a token, written plainly or percent-encoded, is refused naming the
-          token, and passes once it names a heading without one
-        - a link to an HTML anchor whose `id` carries a token is refused, while a link to a fixed anchor beside it
-          passes
-        - a link to a fixed heading whose text holds the first sample's slug passes
-        - a same-file link whose heading an `arc:if` block removes is refused, including one whose link text spans a
-          line; one whose heading stays passes, as does a bare `#` definition
-        - a link to an installed directory passes both this pass and `auditLinks`
-        - a relative target in a skill source is refused when found by each source; a `#fragment` target passes
+- _Outcome:_ Beside `auditLinks`, each audited output gets `hook-links.ts`'s pass (the hook's sanitize and patterns
+  ported, with its existence, movable, and ignore rules), `reference-checks.ts`'s undefined-reference and open-block
+  detection by appended placeholder definitions and its `{{TOKEN}}` refusals in targets and labels, and
+  `target-checks.ts`'s name-dependent anchors (a second render under the alternate sample), same-file anchors, and
+  relative skill targets. The ignore patterns and their matcher live once in `ignore-patterns.ts`, shared with the
+  coverage check, and fragments decode through `auditLinks`' own `decodeLinkComponent`. The current package audits
+  clean, in about 4.8 s before the parse cache.
 
 ### `[ ]` **4.5 Keep the link audit near one configuration's cost — D5**
 
