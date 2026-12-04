@@ -131,9 +131,9 @@ describe("arc view", () => {
     await removeStoreRecord(cwd, IDENTITY, featureRecord("work-item/task-list"));
     await hold(cwd, featureRecord("work-item/spec"), "# Forming spec\n");
     const spec = await runArcNoTty(["view"], cwd);
-    // View presents the projected file, whose base stamp is one line of it.
-    expect(spec.stdout).toMatch(/^spec · feature · 2 lines · rendered /u);
+    expect(spec.stdout).toMatch(/^spec · feature · 1 line · rendered /u);
     expect(spec.stdout).toContain("# Forming spec");
+    expect(spec.stdout).not.toContain("<!-- arc-base:");
   });
 
   it("names sync for an unsynced clone and reads the work unit after sync", async () => {
@@ -187,7 +187,7 @@ describe("arc view", () => {
 
     const resolved = await runArcNoTty(["view", "spec", "--for", "planned"], cwd);
     expect(resolved.exitCode).toBe(0);
-    expect(resolved.stdout).toContain("spec · planned · 2 lines");
+    expect(resolved.stdout).toContain("spec · planned · 1 line");
     expect(resolved.stdout).toContain("# Planned spec");
 
     const provisionalResult = await runArcNoTty(["view", "meta", "--for", "provisional"], cwd);
@@ -272,9 +272,12 @@ describe("arc view", () => {
     expect(path.exitCode, path.stderr).toBe(0);
     const taskPath = path.stdout.trim();
     const heading = "### `[ ]` **1.1**";
-    const edited = (await readFile(taskPath, "utf8")).replace("### `[ ]` **1.1 First task**", heading);
-    await writeFile(taskPath, edited);
-    const line = edited.split("\n").indexOf(heading) + 1;
+    const originalHeading = "### `[ ]` **1.1 First task**";
+    const projectedTasks = await readFile(taskPath, "utf8");
+    expect(parseStampedFile(projectedTasks).stamp).not.toBeNull();
+    await writeFile(taskPath, projectedTasks.replace(originalHeading, heading));
+    const displayedTasks = FEATURE_TASKS.replace(originalHeading, heading);
+    const line = displayedTasks.split("\n").indexOf(heading) + 1;
     expect(line).toBeGreaterThan(0);
     const warning = `warning: Task list is malformed at line ${line}: task marker must include a valid id and title.`;
 
@@ -285,7 +288,7 @@ describe("arc view", () => {
 
     const full = await runArcNoTty(["view", "tasks"], cwd);
     expect(full.exitCode).toBe(0);
-    expect(full.stdout).toBe(edited);
+    expect(full.stdout).toBe(displayedTasks);
     expect(full.stderr).toContain(warning);
   });
 
@@ -311,7 +314,7 @@ describe("arc view", () => {
   );
 
   it.runIf(process.platform === "linux")(
-    "opens an anchor-capable pager at the shifted current-task line",
+    "opens an anchor-capable pager at the presented current-task line",
     async () => {
       const { binDir, logPath } = await installFakeBat(cwd);
       await git(cwd, ["config", "arc.viewRenderer", "bat"]);
@@ -325,8 +328,7 @@ describe("arc view", () => {
 
       expect(result.exitCode).toBe(0);
       const log = await readFile(logPath, "utf8");
-      // The projected file's base stamp sits above the task list, one line further down.
-      expect(log).toContain("BAT_PAGER=less -RFK +5");
+      expect(log).toContain("BAT_PAGER=less -RFK +4");
       expect(log).toContain("--paging=always --style=plain --language=md");
     },
   );

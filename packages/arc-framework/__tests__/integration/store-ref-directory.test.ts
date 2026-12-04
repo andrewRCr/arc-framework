@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { lstat, mkdir, readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { createRefStore } from "../../src/lib/store/create.js";
@@ -14,6 +14,30 @@ import { success } from "../helpers/store/suite-tools.js";
 const primary = RecordReferenceSchema.parse({ kind: "work-item/meta", owner: { type: "work-item", name: "alpha" } });
 const write = { action: "put" as const, reference: primary, content: makeMetaFixture("alpha"), expected: null,
   placement: { kind: "active" as const }, provenance: { verb: "start", lifecycleAction: "test" } };
+
+it.each(["push", "off"] as const)("explains how to restore the Git identity for a store write (arc-state=%s)", async (designation) => {
+  const f = await createRefReadFixture();
+  await f.exec("git", ["config", "remote.origin.arc-state", designation]);
+  await f.exec("git", ["config", "user.useConfigOnly", "true"]);
+  await f.exec("git", ["config", "--unset", "user.name"]);
+  await f.exec("git", ["config", "--unset", "user.email"]);
+  onTestFinished(() => { vi.unstubAllEnvs(); });
+  vi.stubEnv("GIT_CONFIG_GLOBAL", join(f.root, "missing-global-gitconfig"));
+  vi.stubEnv("GIT_CONFIG_NOSYSTEM", "1");
+  for (const key of ["EMAIL", "GIT_AUTHOR_NAME", "GIT_AUTHOR_EMAIL", "GIT_COMMITTER_NAME", "GIT_COMMITTER_EMAIL"]) {
+    vi.stubEnv(key, undefined);
+  }
+
+  await expect(f.store.write(write)).rejects.toMatchObject({
+    code: "store.git-identity-missing",
+    message: expect.stringMatching(/Git author or committer identity.*git config user\.name.*git config user\.email/u),
+  });
+
+  await f.exec("git", ["config", "user.name", "Code Person"]);
+  await f.exec("git", ["config", "user.email", "code-person@example.test"]);
+  const written = success(await f.store.write(write));
+  expect(success(await f.store.read({ reference: written.reference })).content).toBe(write.content);
+});
 
 describe("the separate ref store directory", () => {
   it.each(["sha1", "sha256"] as const)("creates a local-only bare reftable store with %s objects", async (format) => {
