@@ -353,7 +353,19 @@ surface in the inventory. Task 1.1 re-runs the census from `37a9701d4f` and reco
   `LAST_COMPLETED_REMEDY`, `runResume`'s pointer-record machinery, the staged ROADMAP renderers, `metaCohortDir`), the
   `reconcile-regenerable` argument § 1 names, the surviving `resolveInboxEntryOperand`, and name collisions
   ("merge-gate" for the merge quality gate).
-- **The leftovers at the approval point (10:36 pm CT):** unchanged from task 5.5's listing; `origin` holds none of them.
+- **The leftovers at the approval point:** listed again at 7:26 am CT on 2026-12-04, unchanged from task 5.5's listing
+  and the 10:36 pm CT one; `origin` holds none of them.
+- **Removed** with the Owner's approval (2026-12-04, 7:25 am CT), from this machine's clone, the only one in scope: the
+  six residue refs, each deleted against its listed tip (`9e24d102c5`, `d782bbb59a`, `3be686876f`, `fce6bb66e3`,
+  `9c7b32ec45`, `c477271760`); the `merge.arc-roadmap` configuration section; and the primary checkout's untracked
+  identity-root `STATUS.USER.md`, a render from 2026-11-27. Listed again after, none of them remains, nothing joined
+  their namespaces, and `spike/delivery-rebuild-continuity-model` stays (D5).
+- **Platform feedback, Phases 4–5:** every Windows failure is the same on `main` or the same mechanism
+  (`decompose-v3-repository-plan`'s `EPERM` cleanup), and macOS passes every file; personal-inbox capture `f5265bd8`
+  holds the run IDs and the comparison. Four `pre-publication-delta` cases, new on `main`, timed out at 30 s on Windows
+  in both branch runs and pass there on `main` in 17–21 s; the Owner accepted them as hosted-Windows timing variance
+  (2026-12-04, 7:25 am CT). A Linux trace puts about 500 `git` process starts in each case, nearly all from ARC's own
+  handlers, which went to the project's PM to route.
 
 ## Removal rules
 
@@ -536,6 +548,8 @@ CT on 2026-12-03, before anything is deleted:
 - One identity-root `STATUS.USER.md`, in the primary checkout (`.arc/user/andrew/STATUS.USER.md`); no other checkout has
   one.
 - `spike/delivery-rebuild-continuity-model` is present and stays (D5).
+
+ Task 5.6 removed all of it on 2026-12-04; § Task 5.6 records what was deleted.
 
 ## After the merge
 
