@@ -1,0 +1,98 @@
+You are performing one fresh adversarial-review pass.
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` and a meta's session context carry that context; read them only where this prompt
+names them.
+
+Rubric:
+The task-audit method, `.arc/system/methods/task-audit.md`, at `full` depth: its grounding floor
+(`.arc/system/methods/source-grounding.md` at `artifact` scope over the task list and its upstream chain) plus its
+eight-category analysis, applied to every task in the task list, with the spec and the notes companion read as one
+suite. Map each finding into `critical` / `major` / `minor` by task-audit's severity interpretation; grounding findings
+keep source-grounding's.
+Gate question: can this task list, with its spec and notes, be saved as the plan implementation executes against —
+every claim about code grounded in source, every task executable as written, and every spec decision and success
+criterion covered?
+Structural conventions, for reference only: `.arc/system/workflows/arc/generate-tasks.md` § Finalize the task list and
+`.arc/reference/strategies/arc/strategy-task-list-formatting.md`.
+
+Artifacts (paths — read them directly before forming any finding):
+- Under audit: `.arc/active/current/tasks-cutover-decompose-removal.md`
+- Upstream: `.arc/active/current/spec-cutover-decompose-removal.md`
+- Companion notes (part of the suite): `.arc/active/current/notes-cutover-decompose-removal.md`
+- Upstream captures: `.arc/active/current/inbound-cutover-decompose-removal.md`
+- Repository state: the source tree is checked out at `0d8d09d32d`, the planning basis the notes record. The planning
+  records in this list and the key files below that live under `.arc/active/`, `.arc/backlog/` and `.arc/completed/`
+  were copied in from the planning checkout; they are not tracked at that commit.
+- Key files, not necessarily complete:
+    - `packages/arc-framework/src/handlers/decompose.ts`, `packages/arc-framework/src/handlers/decompose-store.ts`
+    - `packages/arc-framework/src/lib/work-unit/` (the `decompose-*`, `git-decompose-*` and `git-owned-decompose-*`
+      modules), `packages/arc-framework/src/lib/decompose/`
+    - `packages/arc-framework/src/lib/work-unit/verbs/teardown.ts`, `packages/arc-framework/src/lib/git/in-flight-derivation.ts`
+    - `packages/arc-framework/src/lib/store/pre-flip-steps.ts`, `packages/arc-framework/src/lib/store/create.ts`,
+      `packages/arc-framework/src/lib/store/selection.ts`
+    - `packages/arc-framework/src/lib/local-vitest-runner.ts`, `packages/arc-framework/eslint.config.js`,
+      `packages/arc-framework/eslint-suppressions.json`
+    - `packages/arc-framework/__tests__/`
+    - `.arc/backlog/planned/decompose-transform-integrity/cohort-decompose-transform-integrity.md` and
+      `.arc/backlog/planned/decompose-transform-integrity/decompose-core-hardening/cohort-decompose-core-hardening.md`
+    - `.arc/active/in-flight/cutover-tracked-state-removal/spec-cutover-tracked-state-removal.md` (the change this one
+      builds after)
+    - `.arc/completed/2026-q4/36_cutover-flip/notes-cutover-flip.md` and `tasks-cutover-flip.md` (the storage
+      cutover's records)
+    - `.arc/system/workflows/arc/work-unit-lifecycle/verify-work-unit.md`
+
+Orientation (paths — read them directly before forming any finding):
+- `.arc/reference/briefs/AGENT-BRIEF.ARC.md`
+- `.arc/reference/briefs/AGENT-BRIEF.PROJECT.md`
+
+Read the complete current artifact and its governing rubric before using prior
+findings. On later passes, re-attack repairs after that read while checking the
+entire artifact for new failures.
+
+Prior findings and fixes:
+None. This is pass one.
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings:
+if the artifact holds up, say that plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the
+artifact is correct, complete, or cleared. Include it only where the absence of a finding
+is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result.
+Do not decide loop state, continuation, or authorization.
+
+Scope: this is a disposable clone. Change no file under review; write only under `review-probes/` and the report.
+Do the work yourself; don't delegate. Advisor: none for this run.
+
+Return exactly this report shape, as the whole content of the report file:
+
+```yaml
+findings:
+  - title:      # one line
+    severity:   # critical | major | minor
+    locus:      # the specific passage, file, symbol, or diff region at issue
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently
+    fails:      # supplied rubric item it fails, in the review's terms; none with its reason
+
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+
+verdict:        # one line keyed to the gate question, naming the runner (author | separation-failure | independent)
+                # by source-grounding's rule
+```
+
+For each finding, include source-grounded evidence. The primary will verify every
+finding against source before acting on it.
