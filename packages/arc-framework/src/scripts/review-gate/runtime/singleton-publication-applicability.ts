@@ -26,9 +26,13 @@ interface PublicationAccess {
   requireMutationOwner: () => Promise<void>;
 }
 
-async function readRebind(access: PublicationAccess, record: CandidateManagedRecordV1 | null,
-  input: CandidateApplicabilityResolutionInput) {
-  const selection = record?.transitions.at(-1);
+function latestSubjectTransition(record: CandidateManagedRecordV1 | null) {
+  return record?.transitions.filter(transition => transition.transitionKind !== "review-applicability-selection").at(-1);
+}
+
+async function checkRequestedBoundary(access: PublicationAccess, record: CandidateManagedRecordV1 | null,
+  input: CandidateApplicabilityResolutionInput): Promise<boolean> {
+  const selection = latestSubjectTransition(record);
   if (record?.attestation.workUnit !== access.workUnit || selection?.transitionKind !== "applicability-selection"
     || selection.choice === "changed" || selection.choice !== input.choice || selection.candidateId !== input.candidateId
     || selection.selectedBy !== input.selectedBy || selection.projectionDigest !== input.projectionDigest
@@ -39,64 +43,68 @@ async function readRebind(access: PublicationAccess, record: CandidateManagedRec
     || canonicalize(selection.currentTarget) !== canonicalize(input.currentTarget)) {
     throw new ApplicabilityPublicationConflict("The recorded Candidate applicability selection changed.");
   }
-  const snapshot = await readSubmissionBoundaryVersioned(access.cwd, access.workUnit, access);
-  const stored = snapshot.boundary;
-  if (!isSingletonPublicationBoundary(stored)) return null;
-  if (stored.workUnit !== access.workUnit || stored.candidateId !== selection.candidateId) {
+  const { boundary } = await readSubmissionBoundaryVersioned(access.cwd, access.workUnit, access);
+  if (!isSingletonPublicationBoundary(boundary)) return false;
+  if (boundary.workUnit !== access.workUnit || boundary.candidateId !== selection.candidateId) {
     throw new ApplicabilityPublicationConflict("The singleton publication boundary belongs to another Candidate.");
   }
-  const prior = selection.priorTarget.subject.subjectDigest;
-  const current = selection.currentTarget.subject.subjectDigest;
-  if (stored.candidateSubjectDigest !== prior && stored.candidateSubjectDigest !== current) {
+  if (boundary.candidateSubjectDigest !== selection.priorTarget.subject.subjectDigest
+    && boundary.candidateSubjectDigest !== selection.currentTarget.subject.subjectDigest) {
     throw new ApplicabilityPublicationConflict("The singleton publication boundary names a different Candidate subject.");
-  }
-  return { snapshot, rebound: withPublicationSubject(stored, current) };
-}
-
-async function writeRebind(access: PublicationAccess, record: CandidateManagedRecordV1 | null,
-  input: CandidateApplicabilityResolutionInput): Promise<boolean> {
-  const rebind = await readRebind(access, record, input);
-  if (rebind === null) return false;
-  await access.requireMutationOwner();
-  const { snapshot, rebound } = rebind;
-  if (snapshot.boundary !== rebound) {
-    try {
-      await writeSubmissionBoundary(access.cwd, rebound, snapshot.version, access);
-    } catch (error) {
-      if (!(error instanceof SubmissionBoundaryVersionConflictError)) throw error;
-      throw new ApplicabilityPublicationConflict("The singleton publication boundary changed during the selection.", { cause: error });
-    }
   }
   return true;
 }
 
+async function finishPendingRebind(access: PublicationAccess, record: CandidateManagedRecordV1 | null): Promise<boolean> {
+  if (record?.attestation.workUnit !== access.workUnit) return false;
+  const selection = latestSubjectTransition(record);
+  if (selection?.transitionKind !== "applicability-selection" || selection.choice === "changed") return false;
+
+  const { boundary, version } = await readSubmissionBoundaryVersioned(access.cwd, access.workUnit, access);
+  if (!isSingletonPublicationBoundary(boundary) || boundary.workUnit !== access.workUnit
+    || boundary.candidateId !== selection.candidateId
+    || boundary.candidateSubjectDigest !== selection.priorTarget.subject.subjectDigest) return false;
+  const rebound = withPublicationSubject(boundary, selection.currentTarget.subject.subjectDigest);
+  if (rebound === boundary) return false;
+
+  await access.requireMutationOwner();
+  try {
+    await writeSubmissionBoundary(access.cwd, rebound, version, access);
+  } catch (error) {
+    if (!(error instanceof SubmissionBoundaryVersionConflictError)) throw error;
+    throw new ApplicabilityPublicationConflict("The singleton publication boundary changed during the selection.", { cause: error });
+  }
+  return stageReboundBoundary(access);
+}
+
 async function stageReboundBoundary(access: PublicationAccess): Promise<boolean> {
   if (access.store.capabilities.stateOffBranch) return false;
+  await access.requireMutationOwner();
   const path = resolveSubmissionBoundaryPath(access.workUnit);
   await access.exec("git", ["add", "--", path], { cwd: access.cwd });
   const staged = await access.exec("git", ["diff", "--cached", "--name-only", "--", path], { cwd: access.cwd });
   return staged.stdout.trim() !== "";
 }
 
-/** Rebind the published boundary before recording a selection, or finish a previously recorded selection. */
+/** Finish any recorded publication rebind before resolving a request, then carry a newly recorded selection. */
 export async function resolvePublishedCandidateApplicability(
   access: PublicationAccess,
   context: CandidateApplicabilityResolutionContext,
   input: CandidateApplicabilityResolutionInput,
 ): Promise<CandidateApplicabilityResolutionResult> {
   if (input.choice === "changed") return resolveCandidateApplicability(context, input);
-  let rebound = false;
+  const stagedRepair = await finishPendingRebind(access, (await context.readRecord()).record);
   const resolution = await resolveCandidateApplicability({
     ...context,
     writeRecord: async (record, version) => {
-      rebound = await writeRebind(access, record, input);
+      await checkRequestedBoundary(access, record, input);
       return context.writeRecord(record, version);
     },
   }, input);
   if (resolution.state !== "resolved" && resolution.state !== "exact-replay") return resolution;
-  if (resolution.state === "exact-replay") {
-    const { record } = await context.readRecord();
-    rebound = await writeRebind(access, record, input);
-  }
-  return rebound && await stageReboundBoundary(access) ? { ...resolution, nextAction: "commit-selection" } : resolution;
+  const { record } = await context.readRecord();
+  const stagedSelection = await finishPendingRebind(access, record);
+  const published = await checkRequestedBoundary(access, record, input);
+  const stagedBoundary = stagedSelection || (published && await stageReboundBoundary(access));
+  return stagedRepair || stagedBoundary ? { ...resolution, nextAction: "commit-selection" } : resolution;
 }
