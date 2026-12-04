@@ -189,7 +189,7 @@ external-integration step, and no shipped text describes a strategy as present o
   their markers. The configurability strategy says what reconfiguring each mode changes, and the planning-module
   strategy separates the identity records every install seeds from what arc-in-git adds.
 
-### `[ ]` **3.3 Retire install-condition logic from `verify-integrity.sh` — D3**
+### `[x]` **3.3 Retire install-condition logic from `verify-integrity.sh` — D3**
 
 - _Goal:_ `verify-integrity.sh` expects every strategy `STRATEGY-INDEX.md` indexes, with no install-condition logic left
   in bash.
