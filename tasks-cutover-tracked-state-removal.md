@@ -276,12 +276,9 @@ use, and the ROADMAP conflict remedy with every surface that installs or invokes
 - _Goal:_ Neither key is in the configuration schema, its validator, or the shipped configuration, and a configuration
   that still holds one draws `arc config validate`'s unknown-key warning.
 
-    - Both keys' entries in `lib/config/schema.ts`, whose catalog `commands/config/validate.ts` derives its known keys
-      from, and `hooks.task_numbering`'s explicit row in its `VALIDATION_DOMAIN_ORDER`; `arc-config.yml` in both
-      copies; and the hooks `README.md`'s configuration rows in both copies.
-    - Tests: `unit/config/schema.test.ts`, the `hooks.task_numbering` line in `fixtures/config/cases.ts`, from which its
-      `PASS` count derives, and the `hooks.task_numbering` samples in `integration/config.test.ts` and
-      `unit/config/status-reader.test.ts`, moved to another `hooks.*` key.
+    - Both keys are gone from `lib/config/schema.ts`, the validator's domain order, both copies of `arc-config.yml`,
+      and the hooks `README.md`'s configuration table; `config-validate.e2e.test.ts` shows `hooks.task_numbering` drawing
+      the unknown-key warning, and the status and config samples moved to `hooks.pre_push`. Commit `94a1a7021b`.
 
 ### `[ ]` **4.3 The ROADMAP conflict remedy and its merge driver, in one change — § 2.5, D6**
 
