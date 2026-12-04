@@ -267,7 +267,7 @@ and costs about one configuration's audit as a cold process.
   `tools: ["claude"]`, unreferenced prompts at their defaults, and `PROJECT_NAME_SAMPLES` (`closure(sample)`, then
   `closure-alternate`). A parity test holds the prompts to the CLI's accepted answers.
 
-### `[ ]` **4.3 Render and audit each configuration's install in memory — D5**
+### `[x]` **4.3 Render and audit each configuration's install in memory — D5**
 
 - _Goal:_ For each configuration, the check sees exactly the Markdown `arc init` would write, rendered by the
   installer's own functions, and audits its links without touching disk.
