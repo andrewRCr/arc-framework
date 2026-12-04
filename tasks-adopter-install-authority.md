@@ -254,7 +254,7 @@ and costs about one configuration's audit as a cold process.
           `claimedSkillNames`; a missing skill prints the bullet to add and an unclaimed one prints its line to remove.
           The current package yields no diagnostics.
 
-### `[ ]` **4.2 Derive the configuration matrix from prompts and predicates — D5, D9**
+### `[x]` **4.2 Derive the configuration matrix from prompts and predicates — D5, D9**
 
 - _Goal:_ The closure check covers every configuration the table's conditions and the package's `arc:if` predicates
   can distinguish, so a key or value both the table and the CLI carry widens the matrix with no change to the check,
