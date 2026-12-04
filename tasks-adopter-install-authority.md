@@ -175,51 +175,37 @@ external-integration step, and no shipped text describes a strategy as present o
 
 - _Goal:_ Every link in a harness skill copy resolves, because skill sources carry no relative link target.
 
-    - Rewrite the seven relative reference definitions in the `arc-design-audit`, `arc-task-audit`, and
-      `arc-amend-design` skill sources as `.arc/` paths from the repository root in code spans, as the other skills
-      already name them; write their `.arc/` copies with `npm run -s render:framework -- <package-source.md>`.
+- _Outcome:_ The `arc-design-audit`, `arc-task-audit`, and `arc-amend-design` sources name their methods and the
+  `amend-design` workflow by `.arc/` path in code spans, and the amend-design door names the workflow's Entry gate
+  section in prose; the seven reference definitions are gone, and the `.arc/` copies are rendered.
 
 ### `[ ]` **3.2 Make strategy text match unconditional install — D3**
 
 - _Goal:_ No shipped text tells a reader a strategy is present only in one mode, and each strategy's firing condition
   carries its relevance instead.
 
-    - `STRATEGY-INDEX.md` loses its legend sentence on mode-gated strategies and the `(arc-in-git)` and `(team mode)`
-      markers; the planning-module entry's firing condition gains its mode — work under `pm.mode: arc-in-git`, or
-      deciding whether to adopt it. This is a Configurable file: edit the package source and this repository's copy.
-    - The same markers beside links in `strategy-work-planning.md` and `strategy-work-organization.md` go; prose that
-      describes arc-in-git behavior, such as shelving back to the backlog, stays.
-    - The Framework strategies' `.arc/` copies are written with `render:framework`.
-    - `strategy-configurability-architecture.md`'s reconfigure lines say what each mode does now: `pm.mode` adds or
-      removes the external-integration setup step; `team.mode` installs the same file set in every configuration
-      while setting `team.mode` in `arc-config.yml` and `user.notes_push` (`buildConfigKeyOverrides`,
-      `lib/config/index.ts`), and keeps its runtime consumers.
-    - `strategy-planning-module.md`'s "Layer" paragraph, its `USER-INBOX.md` sentence under "What It Installs", and
-      "Relationship to Core ARC" separate what `pm.mode: arc-in-git` adds from what every install creates:
-      `runPostInitSetup` (`lib/setup.ts`) seeds `USER-INBOX.md` and `WORKING-MEMORY.md` for a resolved identity in every
-      mode.
+- _Outcome:_ The index (both copies) drops the mode legend and its markers, and the planning-module entry fires on
+  work under `pm.mode: arc-in-git` or deciding whether to adopt it; the work-planning and work-organization links lose
+  their markers. The configurability strategy says what reconfiguring each mode changes, and the planning-module
+  strategy separates the identity records every install seeds from what arc-in-git adds.
 
 ### `[ ]` **3.3 Retire install-condition logic from `verify-integrity.sh` — D3**
 
 - _Goal:_ `verify-integrity.sh` expects every strategy `STRATEGY-INDEX.md` indexes, with no install-condition logic left
   in bash.
 
-    - Delete `strategy_expected`, its "excluded by install mode" branch, and the manifest read that feeds it
-      (`arc/system/.internal/scripts/verify-integrity.sh`, both copies).
-    - In `__tests__/integration/scripts/verify-integrity.test.ts`, the unreadable-manifest cases and "uses the active
-      modes when an installation has no manifest" retire with the manifest read; its other cases and the commit-msg
-      hook test in `init.test.ts` pass.
+- _Outcome:_ `verify-integrity.sh` (both copies) reads neither the manifest nor the PM and team modes and expects every
+  indexed strategy. The no-manifest and unreadable-manifest cases retired with the read, and the mode-change case
+  asserts that an indexed strategy missing after the switch is reported.
 
 ### `[ ]` **3.4 Point inventory references at the claims table — D3**
 
 - _Goal:_ Every document that pointed at a hand-kept inventory names the claims table or the self-hosting manifest, so
   no reader is sent to a list that no longer exists.
 
-    - The PRD and technical-overview templates' header comments "(per `classification.ts`)" and
-      `strategy-file-classification.md`'s pointer to a layer-annotated inventory name the claims table.
-    - `DEV-RULES.PROJECT.md` § Package-Project Sync's file-inventory pointer and `strategy-package-project-sync.md`
-      § File Inventory's hand counts and lists give way to the self-hosting manifest, already named there as the
-      reviewable inventory.
+- _Outcome:_ The PRD and technical-overview template headers and `strategy-file-classification.md` name the package's
+  claims table, and `DEV-RULES.PROJECT.md` § Package-Project Sync names the claims table and the self-hosting
+  manifest. `strategy-package-project-sync.md` § File Inventory gives its hand counts and lists way to those two.
 
 ### `[ ]` **3.5 Install from the claims table end to end** — validate exit criterion at segment scope
 
