@@ -311,22 +311,11 @@ use, and the ROADMAP conflict remedy with every surface that installs or invokes
           and clause had already left with `cutover-documentation`'s merge. Commit `4cedc314c2`.
 
     - `[ ]` **4.4.b The ROADMAP render helpers nothing reaches**
-        - In `lib/status/roadmap-regeneration-assert.ts`: `renderRoadmapFromIndexResult`, `renderRoadmapFromIndex`,
-          `withTrailingNewline`, and `RoadmapIndexRenderResult`, which only the assert script, the remedy, and tests
-          used, and `ROADMAP_PATH`, which those and the staged render used, with their test blocks.
-          `renderRoadmapFromIndexViewResult` and the index-backed view it renders from (`createIndexProjectViewFs`) stay,
-          for rename (`commands/rename.ts`) and the executor's ROADMAP effect (`executor-context-status.ts`); the module
-          header and that function's doc comment stop naming the pre-commit check and the staged path. Its own block in
-          `unit/status/roadmap-regeneration-assert.test.ts`, which takes `renderRoadmapFromIndex` as its oracle, stays
-          and asserts against `view.result.markdown` instead, keeping its transition-row cases, and its titles and
-          comments stop naming the hook and the `--staged` path.
-        - Tests that used a removed helper as the oracle for dormant code take the view's render instead:
-          `integration/archive-staging.test.ts`, which compares staged blob bytes, compares them with the view's
-          Markdown normalized to one trailing newline, and `unit/status/in-repo-render-identity.test.ts` builds its
-          `stagedRender` as `{ content, indeterminate }` from the view it already computes, keeping
-          `fixtures/status/in-repo-render-identity.json` and its exact comparison.
-        - The shared file's suppression counts in `eslint-suppressions.json` shrink as its code leaves, through the
-          whole-project `lint:ts` prune.
+        - `renderRoadmapFromIndexResult`, `renderRoadmapFromIndex`, `withTrailingNewline`, `RoadmapIndexRenderResult`,
+          and `ROADMAP_PATH` are gone; `renderRoadmapFromIndexViewResult` and `createIndexProjectViewFs` stay for rename
+          and the executor, and the module's comments describe the index render. The render-assert, archive-staging, and
+          render-identity tests read the view's Markdown, the identity fixture unchanged; the file's suppressions had
+          already shrunk with 4.4.a's prune. Commit `3363c81dee`.
 
 ## **Phase 5:** The planning lane, the merge-gate recipe, and the notice
 
