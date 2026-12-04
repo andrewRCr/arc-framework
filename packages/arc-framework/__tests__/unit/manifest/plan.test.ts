@@ -62,7 +62,7 @@ describe("buildChangePlan", () => {
         "reference/TECHNICAL-OVERVIEW.template.md",
       ];
 
-      const plan = buildChangePlan(manifest, resolved(templateFiles), {});
+      const plan = buildChangePlan(manifest, resolved(templateFiles), {}, new Map());
 
       expect(plan.additions).toHaveLength(1);
       expect(plan.additions[0]).toStrictEqual({
@@ -83,7 +83,7 @@ describe("buildChangePlan", () => {
       });
 
       // New file list is empty — all files removed
-      const plan = buildChangePlan(manifest, [], {});
+      const plan = buildChangePlan(manifest, [], {}, new Map());
 
       expect(plan.removals).toHaveLength(3);
 
@@ -98,7 +98,7 @@ describe("buildChangePlan", () => {
     test("skips removals for files not in old manifest", () => {
       // Manifest has no files, but diffFileLists would produce an empty removed set
       const manifest = makeManifest({});
-      const plan = buildChangePlan(manifest, [], {});
+      const plan = buildChangePlan(manifest, [], {}, new Map());
 
       expect(plan.removals).toHaveLength(0);
     });
@@ -120,7 +120,7 @@ describe("buildChangePlan", () => {
       };
 
       const plan = buildChangePlan(
-        manifest, resolved(templateFiles), pristineStore,
+        manifest, resolved(templateFiles), pristineStore, new Map(),
       );
 
       expect(plan.merges).toHaveLength(2);
@@ -144,7 +144,7 @@ describe("buildChangePlan", () => {
       });
       const templateFiles = ["reference/README.md"];
 
-      const plan = buildChangePlan(manifest, resolved(templateFiles), {});
+      const plan = buildChangePlan(manifest, resolved(templateFiles), {}, new Map());
 
       expect(plan.merges).toHaveLength(1);
       expect(plan.merges[0]!.pristineContent).toBeUndefined();
@@ -157,7 +157,7 @@ describe("buildChangePlan", () => {
       const manifest = await readManifest("manifest.json", async () => JSON.stringify(legacy));
       const templateFiles = ["reference/PROJECT-PRD.template.md"];
 
-      const plan = buildChangePlan(manifest!, resolved(templateFiles), {});
+      const plan = buildChangePlan(manifest!, resolved(templateFiles), {}, new Map());
 
       expect(plan.merges).toHaveLength(0);
       expect(plan.skipped).toHaveLength(1);
@@ -170,13 +170,13 @@ describe("buildChangePlan", () => {
 
   describe("reclassification detection", () => {
     test("detects classification changes between versions", () => {
-      // File was Configurable, now classifies as Framework
+      const outputPath = "reference/README.md";
+      const copy = "Unedited copy\n";
       const manifest = makeManifest({
-        "reference/README.md": configurableEntry(),
+        [outputPath]: { classification: "Configurable", pristine_hash: hashContent(copy) },
       });
-      const templateFiles = ["reference/README.md"];
 
-      const plan = buildChangePlan(manifest, resolved(templateFiles), {});
+      const plan = buildChangePlan(manifest, resolved([outputPath]), {}, new Map([[outputPath, copy]]));
 
       expect(plan.reclassified).toHaveLength(1);
       expect(plan.reclassified[0]).toBe(
@@ -195,7 +195,7 @@ describe("buildChangePlan", () => {
       ["Configurable", "Framework"],
     ] as const;
 
-    function planForClaim(entry: FileEntry, claimedClass: Classification, currentCopies?: ReadonlyMap<string, string>) {
+    function planForClaim(entry: FileEntry, claimedClass: Classification, currentCopies: ReadonlyMap<string, string>) {
       const manifest = makeManifest({ [outputPath]: entry });
       const { installed } = resolveInstallSet(literalClaims([templateFile], claimedClass), [templateFile], {});
       const pristineStore: Record<string, string> = entry.classification === "Configurable" ? { [outputPath]: render } : {};
@@ -269,18 +269,6 @@ describe("buildChangePlan", () => {
       expect(plan.reclassified).toEqual([]);
     });
 
-    test("uses the claimed class when current copies are omitted", () => {
-      const entry = { classification: "Scaffolded", pristine_hash: hashContent(render) } as const;
-      const plan = buildChangePlan(makeManifest({ [outputPath]: entry }), resolved([outputPath]), {});
-
-      expect(plan.merges).toStrictEqual([{
-        outputPath, templateFile: outputPath, classification: "Framework", pristineContent: undefined,
-      }]);
-      expect(plan.skipped).toEqual([]);
-      expect(plan.held).toEqual([]);
-      expect(plan.reclassified).toEqual([`${outputPath}: Scaffolded → Framework`]);
-    });
-
     test("uses the verified copy as read for the new Configurable merge base", () => {
       const entry = { classification: "Scaffolded", pristine_hash: hashContent(render) } as const;
       const copy = "original\r\n";
@@ -305,7 +293,7 @@ describe("buildChangePlan", () => {
       const manifestBefore = JSON.stringify(manifest);
       const pristineBefore = JSON.stringify(pristineStore);
 
-      buildChangePlan(manifest, resolved(["reference/README.md"]), pristineStore);
+      buildChangePlan(manifest, resolved(["reference/README.md"]), pristineStore, new Map());
 
       expect(JSON.stringify(manifest)).toBe(manifestBefore);
       expect(JSON.stringify(pristineStore)).toBe(pristineBefore);
@@ -320,7 +308,7 @@ describe("buildChangePlan", () => {
         "reference/PROJECT-PRD.template.md",
       ];
 
-      const plan = buildChangePlan(manifest, resolved(templateFiles), {});
+      const plan = buildChangePlan(manifest, resolved(templateFiles), {}, new Map());
 
       expect(plan.outputToTemplate).toEqual({
         "reference/README.md": "reference/README.md",

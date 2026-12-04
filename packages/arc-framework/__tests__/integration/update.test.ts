@@ -1470,6 +1470,7 @@ describe("buildUpdateSummary", () => {
     unchanged: 0,
     skipped: 0,
     reclassified: [],
+    held: [],
     previousVersion: "0.1.0",
     currentVersion: "0.1.0",
     skillWarnings: [],

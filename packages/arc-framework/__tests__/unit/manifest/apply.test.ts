@@ -398,7 +398,7 @@ describe("applyChangePlan", () => {
       const legacy = makeManifest({ [path]: entry });
       const manifest = await readManifest("manifest.json", async () => JSON.stringify(legacy));
       const { installed } = resolveInstallSet(literalClaims([path], "Configurable"), [path], {});
-      const plan = buildChangePlan(manifest!, installed, { [path]: "base" });
+      const plan = buildChangePlan(manifest!, installed, { [path]: "base" }, new Map());
       const { io, renderCtx } = mockRenderCtx({
         [join("/templates", path)]: "updated",
         [join(arcDir, path)]: "local",

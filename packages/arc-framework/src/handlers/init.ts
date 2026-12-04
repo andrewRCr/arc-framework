@@ -5,14 +5,14 @@
  */
 
 import { confirmPersonalIdentity } from "./identity-setup.js";
-import { checkBootstrapSummary } from "../lib/checks/bootstrap.js";
+import { formatDryRunReport, formatReconfigurationReport } from "./reconfigure-report.js";
 import * as p from "../lib/terminal.js";
 import { initIdentityPromptSite, initIdentityInUsePromptSite } from "../prompts/identity-prompt-sites.js";
 import { readFile } from "node:fs/promises";
 
 import { runInit, buildPostInitMessage, isArcInstalled } from "../commands/init.js";
 import { resolveInitCommandInput, type InitCommandOptions } from "../commands/init-input.js";
-import { runReconfigure, type DryRunResult, type ReconfigureResult } from "../commands/reconfigure.js";
+import { runReconfigure } from "../commands/reconfigure.js";
 import { runInitPrompts } from "../prompts/init-prompts.js";
 import { loadRecipeFile } from "../lib/template/index.js";
 import { readManifest } from "../lib/manifest/index.js";
@@ -318,11 +318,11 @@ async function applyReconfiguration(
 
     if ("dryRun" in result) {
       spinner.stop("Dry run complete — no changes applied.");
-      formatDryRunReport(result);
+      for (const line of formatDryRunReport(result)) p.log.info(line);
     } else {
       spinner.stop("Reconfiguration complete.");
 
-      reportReconfiguration(result);
+      for (const { level, text } of formatReconfigurationReport(result)) p.log[level](text);
     }
   } catch (err) {
     if (err === cancelledSymbol) {
@@ -335,77 +335,4 @@ async function applyReconfiguration(
   }
 
   p.outro("Done.");
-}
-
-function reportReconfiguration(result: ReconfigureResult): void {
-  const counts = [
-    [result.updated, "updated"],
-    [result.added.length, "added"],
-    [result.removed.length, "removed"],
-    [result.unchanged, "unchanged"],
-    [result.skipped, "skipped"],
-    [result.conflicts.length, "conflicts"],
-  ] as const;
-  const parts = counts.filter(([count]) => count > 0).map(([count, label]) => `${count} ${label}`);
-  if (parts.length > 0) {
-    p.log.info(parts.join(", "));
-  }
-
-  if (result.conflicts.length > 0) {
-    p.log.warn("Conflicts require manual resolution:");
-    for (const path of result.conflicts) {
-      p.log.warn(`  .arc/${path}`);
-    }
-  }
-
-  if (result.keptForReview.length > 0) {
-    p.log.info("Kept for review (may contain your changes):");
-    for (const path of result.keptForReview) {
-      p.log.info(`  .arc/${path}`);
-    }
-  }
-
-  for (const line of checkBootstrapSummary(result.checkBootstrap)) p.log.info(line);
-
-  if (result.keptByUser.length > 0) {
-    p.log.info("Kept on disk (removed from ARC tracking):");
-    for (const path of result.keptByUser) {
-      p.log.info(`  .arc/${path}`);
-    }
-  }
-}
-
-// --- Dry-run report formatting ---
-
-function formatDryRunReport(result: DryRunResult): void {
-  const hasChanges =
-    result.wouldAdd.length > 0 ||
-    result.wouldRemove.length > 0 ||
-    result.wouldMerge.length > 0;
-
-  if (!hasChanges) {
-    p.log.info("Nothing would change.");
-    return;
-  }
-
-  if (result.wouldAdd.length > 0) {
-    p.log.info(`Would add ${result.wouldAdd.length} file(s):`);
-    for (const f of result.wouldAdd) {
-      p.log.info(`  + .arc/${f.outputPath}`);
-    }
-  }
-
-  if (result.wouldRemove.length > 0) {
-    p.log.info(`Would remove ${result.wouldRemove.length} file(s):`);
-    for (const f of result.wouldRemove) {
-      p.log.info(`  - .arc/${f.outputPath} (${f.classification})`);
-    }
-  }
-
-  if (result.wouldMerge.length > 0) {
-    p.log.info(`Would re-render ${result.wouldMerge.length} file(s):`);
-    for (const f of result.wouldMerge) {
-      p.log.info(`  ~ .arc/${f.outputPath}`);
-    }
-  }
 }

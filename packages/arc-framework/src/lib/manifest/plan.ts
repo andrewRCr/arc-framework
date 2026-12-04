@@ -67,7 +67,8 @@ export interface FileChangePlan {
 
 // --- Plan Builder ---
 
-function raisesOwnership(recordedClass: Classification, claimedClass: Classification): boolean {
+/** Tell whether the claimed class gives ARC more ownership than the recorded class. */
+export function raisesOwnership(recordedClass: Classification, claimedClass: Classification): boolean {
   return (recordedClass === "Scaffolded" && claimedClass !== "Scaffolded")
     || (recordedClass === "Configurable" && claimedClass === "Framework");
 }
@@ -82,9 +83,9 @@ function assessRaise(
   outputPath: string,
   existing: FileEntry | undefined,
   claimedClass: Classification,
-  currentCopies: ReadonlyMap<string, string> | undefined,
+  currentCopies: ReadonlyMap<string, string>,
 ): { hold?: HeldReclassification; verifiedCopy?: string } {
-  if (!currentCopies || !existing || !raisesOwnership(existing.classification, claimedClass)) return {};
+  if (!existing || !raisesOwnership(existing.classification, claimedClass)) return {};
   const holdDetails = { outputPath, recordedClass: existing.classification, claimedClass };
   const recordedHash = existing.pristine_hash;
   if (recordedHash === undefined) return { hold: { ...holdDetails, condition: "no-recorded-hash" } };
@@ -99,7 +100,7 @@ function planKeptFile(
   resolved: InstallResolution["installed"][number],
   existing: FileEntry | undefined,
   pristineStore: Record<string, string>,
-  currentCopies: ReadonlyMap<string, string> | undefined,
+  currentCopies: ReadonlyMap<string, string>,
 ): void {
   const { outputPath, templatePath: templateFile, classification: claimedClass } = resolved;
   const { hold, verifiedCopy } = assessRaise(outputPath, existing, claimedClass, currentCopies);
@@ -124,10 +125,9 @@ function planKeptFile(
  *
  * Pure function — all inputs are pre-loaded data, no I/O or side effects.
  *
- * With current copies supplied, a raised claim uses the recorded class if the copy is missing,
+ * A raised claim uses the recorded class if the copy is missing,
  * the recorded hash is absent, or the copy fails to match it after checking line-ending variants.
- * A verified copy raised to Configurable supplies its merge base as read. Omitting the copies
- * plans all kept files by their claimed classes.
+ * A verified copy raised to Configurable supplies its merge base as read.
  *
  * @param pristineStore - Loaded pristine content keyed by output path.
  * @param currentCopies - Text as read for raised files, keyed by output path.
@@ -136,7 +136,7 @@ export function buildChangePlan(
   manifest: Manifest,
   installed: readonly InstallResolution["installed"][number][],
   pristineStore: Record<string, string>,
-  currentCopies?: ReadonlyMap<string, string>,
+  currentCopies: ReadonlyMap<string, string>,
 ): FileChangePlan {
   // Build output→template mapping
   const outputToTemplate: Record<string, string> = {};

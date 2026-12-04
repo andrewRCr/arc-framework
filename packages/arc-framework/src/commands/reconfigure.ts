@@ -32,6 +32,7 @@ import {
   type FileChangePlan,
   type RenderContext,
 } from "../lib/manifest/index.js";
+import { readRaisedCopies } from "../lib/manifest/raised-copies.js";
 import { preflightIgnoreFiles, writeArcIgnoreBlocks, ensureDir } from "../lib/template/index.js";
 import { applyExecutableInstallPermissions, installPermissionPaths } from "../lib/install-permissions.js";
 import { getFrameworkVersion } from "../lib/version.js";
@@ -91,6 +92,8 @@ export interface DryRunResult {
   wouldSkip: import("../lib/manifest/plan.js").PlannedSkip[];
   /** Classification changes detected. */
   reclassified: string[];
+  /** Raised claims held under their recorded classes. */
+  held: FileChangePlan["held"];
   /** Previous install config. */
   previousConfig: InstallConfig;
   /** New install config. */
@@ -121,6 +124,8 @@ export interface ReconfigureResult {
   skipped: number;
   /** Files whose classification changed. */
   reclassified: string[];
+  /** Raised claims held under their recorded classes. */
+  held: FileChangePlan["held"];
   /** Previous install config. */
   previousConfig: InstallConfig;
   /** New install config. */
@@ -179,6 +184,8 @@ export async function runReconfigure(
     cwd, arcDir, manifestPath, pristineStorePath, io, manifest, installed, renderCtx,
   });
 
+  const reportDetails = { previousConfig, newConfig: newInstallConfig, reclassified: plan.reclassified, held: plan.held };
+
   // Dry-run: return the plan without applying any changes
   if (options.dryRun) {
     return {
@@ -187,9 +194,7 @@ export async function runReconfigure(
       wouldRemove: plan.removals,
       wouldMerge: plan.merges,
       wouldSkip: plan.skipped,
-      reclassified: plan.reclassified,
-      previousConfig,
-      newConfig: newInstallConfig,
+      ...reportDetails,
     };
   }
 
@@ -259,9 +264,7 @@ export async function runReconfigure(
     ...fileChanges,
     checkBootstrap,
     keptByUser,
-    reclassified: plan.reclassified,
-    previousConfig,
-    newConfig: newInstallConfig,
+    ...reportDetails,
   };
 }
 
@@ -291,7 +294,8 @@ async function planReconfigure(options: {
   // Refuse before any preview, prompt, or write over a symbolic link on a path it writes, over uncommitted changes to
   // the files it writes, or over files already at the paths it adds, then where merging a customized file with no
   // baseline would drop its upstream changes
-  const initialPlan = buildChangePlan(manifest, installed, pristineStore);
+  const currentCopies = await readRaisedCopies(arcDir, manifest, installed, io.readFile);
+  const initialPlan = buildChangePlan(manifest, installed, pristineStore, currentCopies);
   await refuseUnsafePlanWrites({
     plan: initialPlan, cwd, arcDir, manifestPath, renderCtx, exec: io.exec, readFile: io.readFile,
     command: "reconfigure",
@@ -303,5 +307,5 @@ async function planReconfigure(options: {
   Object.assign(pristineStore, missing.recovered);
 
   // Build change plan (pure computation — old manifest vs new file list)
-  return buildChangePlan(manifest, installed, pristineStore);
+  return buildChangePlan(manifest, installed, pristineStore, currentCopies);
 }

@@ -36,6 +36,8 @@ import {
   type FileChangePlan,
   type RenderContext,
 } from "../lib/manifest/index.js";
+import { readRaisedCopies } from "../lib/manifest/raised-copies.js";
+import { formatReclassificationReport } from "../lib/manifest/reclassification-report.js";
 import { gitMergeFile, type GitExec } from "../lib/git/index.js";
 import { preflightIgnoreFiles, writeArcIgnoreBlocks } from "../lib/template/index.js";
 import { ensureDir } from "../lib/template/index.js";
@@ -102,6 +104,8 @@ export interface UpdateResult {
   skipped: number;
   /** Files whose classification changed between versions (path → "Old → New"). */
   reclassified: string[];
+  /** Raised claims held under their recorded classes. */
+  held: FileChangePlan["held"];
   /** Framework version before update. */
   previousVersion: string;
   /** Framework version after update. */
@@ -406,6 +410,7 @@ export async function runUpdate(
     checkBootstrap,
     migrated: [...migrated],
     reclassified: plan.reclassified,
+    held: plan.held,
     previousVersion: manifest.framework_version,
     currentVersion,
     skillWarnings: skillResult.warnings,
@@ -480,7 +485,8 @@ async function planUpdate(options: {
     const content = await io.readFile(path);
     return path === arcConfigPath ? migrateUserSyncPush(content).content : content;
   };
-  const initialPlan = buildChangePlan(manifest, installed, pristineStore);
+  const currentCopies = await readRaisedCopies(arcDir, manifest, installed, io.readFile);
+  const initialPlan = buildChangePlan(manifest, installed, pristineStore, currentCopies);
   await refuseUnsafePlanWrites({
     plan: initialPlan, cwd, arcDir, manifestPath, renderCtx, exec: io.exec, readFile: io.readFile, command: "update",
   });
@@ -508,7 +514,7 @@ async function planUpdate(options: {
   }
 
   // Build change plan (pure computation)
-  const plan = buildChangePlan(manifest, installed, pristineStore);
+  const plan = buildChangePlan(manifest, installed, pristineStore, currentCopies);
   return { plan, pristineStoreError };
 }
 
@@ -571,7 +577,8 @@ export function buildUpdateSummary(result: UpdateResult): string {
   details("Hook configurations upgraded (YAML comments are not preserved):", result.hookUpgrade.files);
   details("Hook upgrade warnings:", result.hookUpgrade.warnings);
   lines.push(...result.hookUpgrade.instructions);
-  details("File classification changed:", result.reclassified);
+  const classificationLines = formatReclassificationReport(result);
+  if (classificationLines.length > 0) lines.push("", ...classificationLines);
   details("Removed from framework but kept for review (may contain your changes):", result.keptForReview, "  .arc/");
   lines.push(...checkBootstrapSummary(result.checkBootstrap));
   return lines.join("\n");
