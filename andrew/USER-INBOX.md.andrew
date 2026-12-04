@@ -4288,6 +4288,23 @@
 
 - _Captured during:_ `cutover-decompose-removal`'s session init, 2026-12-03.
 
+### `[ ]` **Stamp inbox and Errand dates from the local calendar, not UTC**
+- _Created:_ `2026-12-04`
+- _Id:_ `08d5d5d0`
+
+- _Observation:_ `arc route` stamped a capture filed at 7:46 pm CT on 2026-12-03 with `_Created:_ 2026-12-04`. The
+  stamp is `now.toISOString().slice(0, 10)` (`lib/inbox/carry.ts`), the UTC date, so every evening capture west of UTC
+  is dated a day ahead. Errand adoption stamps the same way (`lib/inbox/errand-adoption.ts`), and so does the "today"
+  the stamps are aged against: the pending-age count (`lib/inbox/pending.ts`) and the reminder nudge
+  (`handlers/status.ts`, `handlers/status/session-evidence.ts`). Archive dating already reads the local calendar
+  (`lib/work-unit/verbs/archive-finalize.ts`; `localCalendarDate` in `scripts/check-adr-records.ts`).
+
+- _Approach:_ take every stamp and every "today" it is compared with from one local-calendar date, changing writers
+  and readers together so a capture's age and its reminder agree. The stamp validators that round-trip a parsed
+  `YYYY-MM-DD` (`errand-staleness-sweep.ts`, `notes-compaction-advisory.ts`) are correct as they are.
+
+- _Captured during:_ `cutover-decompose-removal`'s session-init, filing capture `7f8cad9b`.
+
 ## Work Unit
 
 ### `[ ]` **Re-derive stub launch from ordinary lifecycle status**
