@@ -365,7 +365,7 @@ changed so it plans, behaves the same.
   `held: []`. The close also captured `177436e815`, the incidental commit raising two join cases' limits, which
   belongs to no task.
 
-### `[ ]` **5.2 Record the planned class and take over unedited files — D8**
+### `[x]` **5.2 Record the planned class and take over unedited files — D8**
 
 - _Goal:_ `applyChangePlan` records the class the plan used, so a hold lasts until the copy matches its recorded hash,
   and an unedited raised file ends with the new bytes, their hash, and, under Configurable, its new baseline.
