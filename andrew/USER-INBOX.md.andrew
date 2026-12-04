@@ -4399,6 +4399,28 @@
 - _Captured during:_ `candidate-advance-review` (rank 2), admitting complete pass 3 by the Owner's override,
   2026-12-04.
 
+### `[ ]` **Read the Candidate once per pre-publication call and act on that snapshot**
+- _Created:_ `2026-12-04`
+- _Id:_ `62d1ca52`
+
+- _Observation:_ `arc review pre-publication` (`handlers/review.ts`, `handleReviewPrePublication`) checks retained
+  replays and the missing-judgment refusal against its own Candidate read, and composition
+  (`composePrePublicationReviewRequest`) reads the Candidate again. A verified response recorded between the two reads
+  at the same Git head lets a stale bound replay compose the new subject with the old invocation and grants, lets
+  composition's lane judgment record a ceiling grant on a subject the caller never saw, and lets a plain or lanes-only
+  call pass the fresh-judgment refusal and proceed on the advanced subject. Three repairs in a row each closed one path
+  and exposed the next, and the third broke the in-repository backend's own post-fix resume command, so they were cut
+  back; the race predates the change that found it and needs a concurrent response during one call.
+
+- _Approach:_ one Candidate read per call, passed to composition, so every check and every lane decision applies to the
+  same snapshot and a later call detects any movement; verify by recording a response between the reads for a bound, a
+  plain and a lanes-only call, with the decision store unchanged on refusal, on both backends.
+
+- _Files:_ `packages/arc-framework/src/handlers/review.ts`,
+  `packages/arc-framework/src/scripts/review-gate/policy/pre-publication-request.ts`.
+
+- _Captured during:_ `candidate-advance-review` (rank 2), complete pass 3, deferred by the Owner (2026-12-04).
+
 ## Work Unit
 
 ### `[ ]` **Re-derive stub launch from ordinary lifecycle status**
