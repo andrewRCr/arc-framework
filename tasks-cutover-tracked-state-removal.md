@@ -258,7 +258,7 @@ use, and the ROADMAP conflict remedy with every surface that installs or invokes
           `strategy-work-organization.md` says an orphan section is refused when the cohort record is edited;
           `strategy-concurrent-work.md`'s pointer left with `cutover-documentation`'s merge. Commit `969f23d66d`.
 
-    - `[ ]` **4.1.b Delete the scripts only they run**
+    - `[x]` **4.1.b Delete the scripts only they run**
         - The four scripts are gone with `cohort-live-context.ts`, `buildCohortMembership`,
           `reportOrphanCohortMemberSections`, the assert-only ROADMAP code, their tests and cases in shared suites, their
           lint entries, and the re-exports only they used; `metaCohortDir`, the cohort heading parsers, and the staged
