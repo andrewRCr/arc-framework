@@ -9,7 +9,7 @@ import { UserFacingError } from "../../../src/lib/errors.js";
 const ARC = "/project/.arc";
 
 function planWith(overrides: Partial<FileChangePlan>): FileChangePlan {
-  return { additions: [], removals: [], merges: [], skipped: [], reclassified: [], outputToTemplate: {}, ...overrides };
+  return { additions: [], removals: [], merges: [], skipped: [], reclassified: [], held: [], outputToTemplate: {}, ...overrides };
 }
 
 describe("plannedWritePaths", () => {

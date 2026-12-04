@@ -52,7 +52,7 @@ function merge(outputPath: string, overrides: Partial<PlannedMerge> = {}): Plann
 }
 
 function planWith(merges: PlannedMerge[]): FileChangePlan {
-  return { additions: [], removals: [], merges, skipped: [], reclassified: [], outputToTemplate: {} };
+  return { additions: [], removals: [], merges, skipped: [], reclassified: [], held: [], outputToTemplate: {} };
 }
 
 const renderCtx: RenderContext = { templateDir: "/templates", tokens: {}, config: {}, configKeyOverrides: {} };

@@ -1,10 +1,11 @@
 import { describe, test, expect } from "vitest";
 import { buildChangePlan } from "../../../src/lib/manifest/plan.js";
+import { hashContent } from "../../../src/lib/manifest/hash.js";
 import { readManifest } from "../../../src/lib/manifest/store.js";
 import { LayoutError, resolveTemplateOutputBindings } from "../../../src/lib/layout/index.js";
 import { literalClaims, makeClaimsTable } from "../../helpers/claims-table.js";
 import { resolveInstallSet } from "../../../src/lib/template/claims-resolution.js";
-import type { Manifest, FileEntry } from "../../../src/lib/types.js";
+import type { Classification, Manifest, FileEntry } from "../../../src/lib/types.js";
 
 // --- Helpers ---
 
@@ -181,6 +182,113 @@ describe("buildChangePlan", () => {
       expect(plan.reclassified[0]).toBe(
         "reference/README.md: Configurable → Framework",
       );
+    });
+  });
+
+  describe("raised claims", () => {
+    const outputPath = "reference/example.md";
+    const templateFile = "reference/example.template.md";
+    const render = "original\n";
+    const raises = [
+      ["Scaffolded", "Configurable"],
+      ["Scaffolded", "Framework"],
+      ["Configurable", "Framework"],
+    ] as const;
+
+    function planForClaim(entry: FileEntry, claimedClass: Classification, currentCopies?: ReadonlyMap<string, string>) {
+      const manifest = makeManifest({ [outputPath]: entry });
+      const { installed } = resolveInstallSet(literalClaims([templateFile], claimedClass), [templateFile], {});
+      const pristineStore: Record<string, string> = entry.classification === "Configurable" ? { [outputPath]: render } : {};
+      return buildChangePlan(manifest, installed, pristineStore, currentCopies);
+    }
+
+    test.each(raises)("holds an edited file when the claim raises %s to %s", (recordedClass, claimedClass) => {
+      const existingEntry = { classification: recordedClass, pristine_hash: hashContent(render) };
+      const plan = planForClaim(existingEntry, claimedClass, new Map([[outputPath, "edited\n"]]));
+
+      expect(plan.held).toStrictEqual([{ outputPath, recordedClass, claimedClass, condition: "copy-differs" }]);
+      expect(plan.reclassified).toEqual([]);
+      if (recordedClass === "Scaffolded") {
+        expect(plan.skipped).toStrictEqual([{ outputPath, existingEntry }]);
+        expect(plan.merges).toEqual([]);
+      } else {
+        expect(plan.merges).toStrictEqual([{ outputPath, templateFile, classification: recordedClass, pristineContent: render }]);
+        expect(plan.skipped).toEqual([]);
+      }
+    });
+
+    test.each(raises)("takes an unedited file from %s to %s", (recordedClass, claimedClass) => {
+      const existingEntry = { classification: recordedClass, pristine_hash: hashContent(render) };
+      const plan = planForClaim(existingEntry, claimedClass, new Map([[outputPath, render]]));
+
+      expect(plan.merges).toMatchObject([{ outputPath, templateFile, classification: claimedClass }]);
+      expect(plan.skipped).toEqual([]);
+      expect(plan.held).toEqual([]);
+      expect(plan.reclassified).toEqual([`${outputPath}: ${recordedClass} → ${claimedClass}`]);
+      if (claimedClass === "Framework") {
+        expect(plan.merges[0]?.pristineContent).toBe(recordedClass === "Configurable" ? render : undefined);
+      }
+    });
+
+    test.each([
+      ["LF render read as CRLF", "first\nsecond\n", "first\r\nsecond\r\n"],
+      ["CRLF render read as CRLF", "first\r\nsecond\r\n", "first\r\nsecond\r\n"],
+      ["CRLF render read as LF", "first\r\nsecond\r\n", "first\nsecond\n"],
+      ["CRLF render read with mixed endings", "first\r\nsecond\r\n", "first\r\nsecond\n"],
+    ])("takes over an unedited copy of a %s", (_scenario, rendered, copy) => {
+      const entry = { classification: "Scaffolded", pristine_hash: hashContent(rendered) } as const;
+      const plan = planForClaim(entry, "Framework", new Map([[outputPath, copy]]));
+
+      expect(plan.reclassified).toEqual([`${outputPath}: Scaffolded → Framework`]);
+      expect(plan.held).toEqual([]);
+    });
+
+    test("holds a file whose mixed render was checked out as LF", () => {
+      const entry = { classification: "Scaffolded", pristine_hash: hashContent("first\r\nsecond\n") } as const;
+      const plan = planForClaim(entry, "Framework", new Map([[outputPath, "first\nsecond\n"]]));
+
+      expect(plan.held).toStrictEqual([{
+        outputPath, recordedClass: "Scaffolded", claimedClass: "Framework", condition: "copy-differs",
+      }]);
+      expect(plan.skipped).toStrictEqual([{ outputPath, existingEntry: entry }]);
+      expect(plan.reclassified).toEqual([]);
+    });
+
+    test.each([
+      ["no-recorded-hash", undefined, new Map([[outputPath, render]])],
+      ["copy-missing", hashContent(render), new Map<string, string>()],
+    ] as const)("holds a raise with condition %s", (condition, pristine_hash, copies) => {
+      const entry: FileEntry = { classification: "Scaffolded" };
+      if (pristine_hash !== undefined) entry.pristine_hash = pristine_hash;
+      const plan = planForClaim(entry, "Framework", copies);
+
+      expect(plan.held).toStrictEqual([{
+        outputPath, recordedClass: "Scaffolded", claimedClass: "Framework", condition,
+      }]);
+      expect(plan.skipped).toStrictEqual([{ outputPath, existingEntry: entry }]);
+      expect(plan.reclassified).toEqual([]);
+    });
+
+    test("uses the claimed class when current copies are omitted", () => {
+      const entry = { classification: "Scaffolded", pristine_hash: hashContent(render) } as const;
+      const plan = buildChangePlan(makeManifest({ [outputPath]: entry }), resolved([outputPath]), {});
+
+      expect(plan.merges).toStrictEqual([{
+        outputPath, templateFile: outputPath, classification: "Framework", pristineContent: undefined,
+      }]);
+      expect(plan.skipped).toEqual([]);
+      expect(plan.held).toEqual([]);
+      expect(plan.reclassified).toEqual([`${outputPath}: Scaffolded → Framework`]);
+    });
+
+    test("uses the verified copy as read for the new Configurable merge base", () => {
+      const entry = { classification: "Scaffolded", pristine_hash: hashContent(render) } as const;
+      const copy = "original\r\n";
+      const plan = planForClaim(entry, "Configurable", new Map([[outputPath, copy]]));
+
+      expect(plan.merges).toStrictEqual([{
+        outputPath, templateFile, classification: "Configurable", pristineContent: copy,
+      }]);
     });
   });
 

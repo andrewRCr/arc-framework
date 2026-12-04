@@ -32,6 +32,7 @@ function emptyPlan(): FileChangePlan {
     merges: [],
     skipped: [],
     reclassified: [],
+    held: [],
     outputToTemplate: {},
   };
 }
