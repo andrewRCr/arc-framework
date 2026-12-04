@@ -395,6 +395,14 @@ changed so it plans, behaves the same.
 - _Goal:_ The exit criterion holds through `arc update` and `arc init --reconfigure`, changing a setting so it plans,
   against a fixture package whose table raises a claim.
 
+- _Outcome:_ At `65debbece9`, a copy of the built package installed two scratch projects; its table then raised four
+  claims (Scaffolded to Framework and to Configurable, Configurable to Framework twice) and each raised source gained a
+  line. In each project two raised files were edited, one left as installed, and one converted to CRLF and committed.
+  Two `arc update` runs, and two `arc init --reconfigure` runs (`pm.mode` none to external to arc-in-git), each followed
+  by a commit, held both edited files under their recorded classes with unchanged Scaffolded entries and a clean
+  Configurable merge onto the new baseline, and reported them with the copy-differs condition each time. The unedited
+  and CRLF copies took Configurable and Framework, the new LF bytes, and a `pristine_hash` matching the copy.
+
 ## **Phase 6:** Install tests and self-hosting
 
 _Purpose:_ Carry the closure result to what `arc init` writes, align this repository's tests with the claims table, and
