@@ -73,9 +73,8 @@ Total: 31 modules, 12,703 lines. `git-decompose-v3-retirement-delta.ts` was alre
   (`decompose-content.ts`); the six mode argv builders and `renderV3DecomposePreflightCommand`,
   `renderV3DecomposeExecuteCommand`, `renderV3DecomposeExtractCommand` and `renderV3DecomposeAdvanceBaseCommand`
   (`decompose-command-renderer.ts`), keeping `renderV3DecomposeArgv` and the `renderV3DecomposeCommandArgument` it
-  calls; `decomposeRevisionStep` and
-  `decomposeDiscardStep` (`lib/store/pre-flip-steps.ts`); `readLiveRemoteBranchTip` and its types
-  (`lib/git/remote-ref-reader.ts`); `completedWorkUnitMetaSlug` (`work-unit-slug.ts`).
+  calls; `decomposeRevisionStep` and `decomposeDiscardStep` (`lib/store/pre-flip-steps.ts`); `readLiveRemoteBranchTip`
+  and its types (`lib/git/remote-ref-reader.ts`); `completedWorkUnitMetaSlug` (`work-unit-slug.ts`).
 
 ### Shared residue that stays
 
