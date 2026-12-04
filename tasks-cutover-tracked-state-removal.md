@@ -409,7 +409,7 @@ where § 1 exempts it; and § 2.10's leftovers are gone from each of the owner's
   attribute line; and the hook's dropped checks. It is dated the day it was written; setting the landing day and the
   release re-key are recorded in `notes-cutover-tracked-state-removal.md` § At landing and release. Commit `d66a21bce5`.
 
-### `[ ]` **5.5 The window's leftovers, listed on each of the owner's clones — § 2.10, D5**
+### `[x]` **5.5 The window's leftovers, listed on each of the owner's clones — § 2.10, D5**
 
 - _Goal:_ Each of the owner's clones has a preliminary record of the window's leftovers it holds, which task 5.6 lists
   again at its approval point, once the merged head's census and gates pass, before removing what that list shows.
