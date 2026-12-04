@@ -2158,47 +2158,6 @@ reviewCmd
     await (await import("./handlers/review.js")).handleReviewPlanningLane(base, head, opts);
   });
 
-const planningGroomingResolveHelp = JSON.stringify({
-  schemaVersion: 1,
-  target: {
-    baseRef: "main",
-    diffBaseSha: "0".repeat(40),
-    headSha: "1".repeat(40),
-  },
-  routingFacts: {
-    contentKind: "documentation",
-    reviewRisk: "routine",
-    changeDeterminacy: "atomic",
-    ownership: "self",
-    surfaceAuthority: "planning-grooming",
-  },
-});
-
-reviewCmd
-  .command("planning-grooming")
-  .description("Transient planning-grooming review applicability")
-  .command("resolve")
-  .description("Resolve exact planning-grooming review exemption as JSON")
-  .usage("[file | -] [--schema]")
-  .argument("[input]", "Versioned JSON request file, or - for stdin")
-  .option("--schema", "Print the registered public request schema bundle")
-  .addOption(new Option("--json").hideHelp())
-  .hook("preAction", rejectUnsupportedReviewJson)
-  .addHelpText("after", `\nRequest JSON:\n  ${planningGroomingResolveHelp}\n`)
-  .action(withInteractionContext(
-    { machineReadable: true },
-    async (context, input: string | undefined, opts: { schema?: boolean }) => {
-      if (opts.schema === true) {
-        (await import("./handlers/review.js")).handleReviewRequestSchema(
-          "review-planning-grooming-resolve-request",
-          input,
-        );
-        return;
-      }
-      await (await import("./handlers/review.js")).handleReviewPlanningGroomingResolve(input ?? "", {}, context);
-    },
-  ));
-
 reviewCmd
   .command("resolve")
   .description("Resolve the next configured review-policy action as JSON")

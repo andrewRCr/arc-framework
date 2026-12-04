@@ -25,7 +25,7 @@ export const HELP_GROUPS: Readonly<Record<string, readonly (readonly [string, re
     ["Choose review work:", ["pre-publication", "resolve", "changeset", "lane", "adversarial"]],
     ["Run and respond:", ["frontline", "hosted", "local", "respond", "reduce", "terminus"]],
     ["Check readiness:", ["status", "readiness", "checks", "change-request", "merge-method"]],
-    ["Clear planning changes:", ["planning-lane", "planning-grooming"]],
+    ["Clear planning changes:", ["planning-lane"]],
   ],
   user: [
     ["Inspect and synchronize:", ["status", "sync", "save", "load", "push", "fetch", "pull"]],
@@ -183,7 +183,6 @@ export const COMMAND_HELP: Readonly<Record<string, HelpPage>> = {
     ],
   },
   "review changeset resolve": { summary: COMMAND_SUMMARIES["review changeset resolve"], notes: requestNotes },
-  "review planning-grooming resolve": { summary: COMMAND_SUMMARIES["review planning-grooming resolve"], notes: requestNotes },
   "review frontline run": { summary: COMMAND_SUMMARIES["review frontline run"], notes: requestNotes },
   "review hosted await": { summary: COMMAND_SUMMARIES["review hosted await"], notes: [...requestNotes, ["Timing:",
     "timeoutSeconds defaults to review.hosted_await_timeout_seconds and initialPollIntervalSeconds to "

@@ -72,7 +72,7 @@ describe("packaged review CLI surfaces", () => {
     expect(reviewHelp.exitCode).toBe(0);
     expect(reviewHelp.stdout).toContain("readiness");
     expect(reviewHelp.stdout).toContain("planning-lane");
-    expect(reviewHelp.stdout).toContain("planning-grooming");
+    expect(reviewHelp.stdout).not.toContain("planning-grooming");
     expect(reviewHelp.stdout).toContain("change-request");
     expect(reviewHelp.stdout).toContain("changeset");
     expect(reviewHelp.stdout).toContain("merge-method");
@@ -102,7 +102,6 @@ describe("packaged review CLI surfaces", () => {
 
   it.each([
     [["review", "changeset", "resolve"], "urn:arc:schema:review-chunking-resolve-request"],
-    [["review", "planning-grooming", "resolve"], "urn:arc:schema:review-planning-grooming-resolve-request"],
     [["review", "frontline", "run"], "urn:arc:schema:review-frontline-run-request"],
     [["review", "resolve"], "urn:arc:schema:review-resolve-request"],
     [["review", "hosted", "await"], "urn:arc:schema:review-hosted-await-request"],
@@ -179,21 +178,6 @@ describe("packaged review CLI surfaces", () => {
 
     expect(help.exitCode).toBe(0);
     expect(help.stdout).toContain("--schema");
-  });
-
-  it("documents the directly invokable planning-grooming request at command help", async () => {
-    const help = await runCli(["review", "planning-grooming", "resolve", "--help"], {
-      cwd: fixtureRoot,
-    });
-
-    expect(help.exitCode).toBe(0);
-    expect(help.stdout).toContain("diffBaseSha");
-    expect(help.stdout).toContain("routingFacts");
-    expect(help.stdout).toContain("contentKind");
-    expect(help.stdout).toContain("reviewRisk");
-    expect(help.stdout).toContain("changeDeterminacy");
-    expect(help.stdout).toContain("ownership");
-    expect(help.stdout).toContain("surfaceAuthority");
   });
 
   it.each([

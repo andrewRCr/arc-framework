@@ -1092,7 +1092,7 @@ describe("composePrePublicationReviewRequest", () => {
           reviewRisk: "routine",
           changeDeterminacy: "ordinary",
           ownership: "self",
-          surfaceAuthority: "planning-grooming",
+          surfaceAuthority: "ordinary",
         },
       },
       dependencies(),
@@ -1100,8 +1100,8 @@ describe("composePrePublicationReviewRequest", () => {
 
     expect(composition.status).toBe("composed");
     if (composition.status !== "composed") return;
-    expect(composition.request.standard.standardReview.obligation).toBe("exempt");
-    expect(composition.request.standard.standardReview.reasons).not.toContain("unknown-change-set");
+    expect(composition.request.standard.standardReview.obligation).toBe("recommended");
+    expect(composition.request.standard.standardReview.reasons).toContain("reviewed-routine-documentation");
     expect(composition.request.routingFacts.changeSetState).toBe("known");
     expect(composition.advisories).toHaveLength(0);
     expect(composition.routingDiagnostics).toBeUndefined();

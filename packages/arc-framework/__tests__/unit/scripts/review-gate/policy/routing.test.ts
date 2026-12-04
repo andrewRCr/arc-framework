@@ -18,7 +18,7 @@ const routineFacts: ReviewRoutingFacts = {
   reviewRisk: "routine",
   changeDeterminacy: "ordinary",
   ownership: "self",
-  surfaceAuthority: "planning-grooming",
+  surfaceAuthority: "ordinary",
   assurance: { workContext: "work-unit", workClass: "Light" },
   activity: { selfReview: true, frontlineReview: true },
 };
@@ -147,17 +147,8 @@ describe("review routing bases", () => {
     });
   });
 
-  it("resolves both routine documentation bases", () => {
-    expect(reduceReviewRouting(routineFacts)).toMatchObject({
-      authorSelfReview: "recommended",
-      frontlineAction: "skip",
-      standardReview: "exempt",
-      retrigger: "none",
-      reasons: ["auto-eligible-planning", "self-owned-artifact"],
-    });
-    expect(reduceReviewRouting({ ...routineFacts, ownership: "ownerless" }).reasons)
-      .toEqual(["auto-eligible-planning", "ownerless-artifact"]);
-    expect(reduceReviewRouting({ ...routineFacts, surfaceAuthority: "ordinary" })).toMatchObject({
+  it.each(["self", "ownerless"] as const)("routes routine documentation with %s ownership", (ownership) => {
+    expect(reduceReviewRouting({ ...routineFacts, ownership })).toMatchObject({
       authorSelfReview: "recommended",
       frontlineAction: "skip",
       standardReview: "recommended",
@@ -277,13 +268,13 @@ describe("review routing bases", () => {
     expect(noFrontline.reasons.at(-1)).toBe("frontline-inactive");
   });
 
-  it("keeps formative planning exempt inside a heavier work unit", () => {
+  it("preserves routine documentation review inside a heavier work unit", () => {
     expect(reduceReviewRouting({
       ...routineFacts,
       assurance: { workContext: "work-unit", workClass: "Novel" },
     })).toMatchObject({
-      standardReview: "exempt",
-      retrigger: "none",
+      standardReview: "recommended",
+      retrigger: "incremental",
       assuranceMode: "terminal-aggregate",
     });
   });

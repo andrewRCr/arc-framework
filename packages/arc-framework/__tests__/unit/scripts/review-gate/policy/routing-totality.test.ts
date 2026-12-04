@@ -32,7 +32,7 @@ const routineFacts: ReviewRoutingFacts = {
   reviewRisk: "routine",
   changeDeterminacy: "ordinary",
   ownership: "self",
-  surfaceAuthority: "planning-grooming",
+  surfaceAuthority: "ordinary",
   assurance: { workContext: "work-unit", workClass: "Light" },
   activity: { selfReview: true, frontlineReview: true },
 };
@@ -84,6 +84,9 @@ describe("review routing totality", () => {
                           if (!ReviewRoutingDecisionSchema.safeParse(decision).success) {
                             failures.push(`${JSON.stringify(facts)}: invalid decision`);
                           }
+                          if (decision.reasons.includes("auto-eligible-planning")) {
+                            failures.push(`${JSON.stringify(facts)}: retired routing reason`);
+                          }
                           const congruent = decision.standardReview === "exempt"
                             ? decision.retrigger === "none"
                             : decision.retrigger !== "none";
@@ -102,8 +105,8 @@ describe("review routing totality", () => {
       }
     }
 
-    expect(combinations).toBe(27_648);
-    expect(failures).toEqual([]);
+    expect(failures[0]).toBeUndefined();
+    expect(combinations).toBe(23_040);
   });
 
   it("pins every stable framework routing reason", () => {
@@ -204,26 +207,18 @@ describe("review routing promotion properties", () => {
           );
         }
 
-        for (const baseline of ["planning-grooming", "ordinary"] as const) {
-          const ordinary = reduceReviewRouting({
+        for (const surfaceAuthority of [
+          "design-authority",
+          "constitutional",
+          "unverifiable-derived",
+          "unknown",
+        ] as const) {
+          expectNotLower(selfOwned, reduceReviewRouting({
             ...routineFacts,
             contentKind,
             changeDeterminacy,
-            surfaceAuthority: baseline,
-          });
-          for (const surfaceAuthority of [
-            "design-authority",
-            "constitutional",
-            "unverifiable-derived",
-            "unknown",
-          ] as const) {
-            expectNotLower(ordinary, reduceReviewRouting({
-              ...routineFacts,
-              contentKind,
-              changeDeterminacy,
-              surfaceAuthority,
-            }));
-          }
+            surfaceAuthority,
+          }));
         }
       }
     }

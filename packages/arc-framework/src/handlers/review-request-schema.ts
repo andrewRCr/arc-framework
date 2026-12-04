@@ -20,7 +20,6 @@ import {
   REVIEW_TERMINUS_ACCEPT_REQUEST_SCHEMA_ID,
 } from "../scripts/review-gate/request-command-schemas.js";
 import { REVIEW_CHUNKING_RESOLVE_REQUEST_SCHEMA_ID } from "../scripts/review-gate/core/review-chunking-command-schema.js";
-import { REVIEW_PLANNING_GROOMING_RESOLVE_REQUEST_SCHEMA_ID } from "../scripts/review-gate/core/planning-grooming-command-schema.js";
 import { REVIEW_FRONTLINE_RUN_REQUEST_SCHEMA_ID } from "../scripts/review-gate/core/frontline-run-command-schema.js";
 import { createProductionSchemaRegistry } from "../production-schema-registry.js";
 
@@ -37,7 +36,6 @@ export function reviewDiscoverableCommandInputSchema() {
 export type ReviewPublicRequestSchemaId =
   | typeof REVIEW_ADVERSARIAL_RECORD_REQUEST_SCHEMA_ID
   | typeof REVIEW_CHUNKING_RESOLVE_REQUEST_SCHEMA_ID
-  | typeof REVIEW_PLANNING_GROOMING_RESOLVE_REQUEST_SCHEMA_ID
   | typeof REVIEW_FRONTLINE_RUN_REQUEST_SCHEMA_ID
   | typeof REVIEW_RESOLVE_REQUEST_SCHEMA_ID
   | typeof REVIEW_HOSTED_AWAIT_REQUEST_SCHEMA_ID

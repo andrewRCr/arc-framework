@@ -81,7 +81,6 @@ export const OwnershipRelationSchema = z.enum([
 export type OwnershipRelation = z.infer<typeof OwnershipRelationSchema>;
 
 export const SurfaceAuthoritySchema = z.enum([
-  "planning-grooming",
   "ordinary",
   "design-authority",
   "constitutional",
@@ -108,9 +107,7 @@ export const LocalReviewRoutingInputSchema = z.strictObject({
   reviewRisk: z.unknown().optional(),
   changeDeterminacy: z.unknown().optional(),
   ownership: z.unknown().optional(),
-  surfaceAuthority: z.unknown().optional().refine((value) => value !== "planning-grooming", {
-    message: "planning-grooming requires classified applicability; use arc review planning-grooming resolve instead",
-  }),
+  surfaceAuthority: z.unknown().optional(),
 });
 export type LocalReviewRoutingInput = z.infer<typeof LocalReviewRoutingInputSchema>;
 

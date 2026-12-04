@@ -139,30 +139,15 @@ function reduceReviewRoutingBase(facts: ReviewRoutingFacts): ReviewRoutingDecisi
   }
 
   if (facts.contentKind === "documentation") {
-    const autoEligible = facts.surfaceAuthority === "planning-grooming"
-      && (facts.ownership === "self" || facts.ownership === "ownerless");
-    return ReviewRoutingDecisionSchema.parse(autoEligible
-      ? {
-          schemaVersion: 1,
-          authorSelfReview: "recommended",
-          frontlineAction: "skip",
-          standardReview: "exempt",
-          retrigger: "none",
-          assuranceMode: "none",
-          reasons: [
-            "auto-eligible-planning",
-            facts.ownership === "self" ? "self-owned-artifact" : "ownerless-artifact",
-          ],
-        }
-      : {
-          schemaVersion: 1,
-          authorSelfReview: "recommended",
-          frontlineAction: "skip",
-          standardReview: "recommended",
-          retrigger: "incremental",
-          assuranceMode: "none",
-          reasons: ["reviewed-routine-documentation"],
-        });
+    return ReviewRoutingDecisionSchema.parse({
+      schemaVersion: 1,
+      authorSelfReview: "recommended",
+      frontlineAction: "skip",
+      standardReview: "recommended",
+      retrigger: "incremental",
+      assuranceMode: "none",
+      reasons: ["reviewed-routine-documentation"],
+    });
   }
 
   return ReviewRoutingDecisionSchema.parse(facts.changeDeterminacy === "atomic"

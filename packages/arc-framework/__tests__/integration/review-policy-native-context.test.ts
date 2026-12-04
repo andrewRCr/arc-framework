@@ -62,11 +62,9 @@ async function fixture(sources = "[delegated-agent]", project = true) {
 it.each(["frontline", "exempt", "source-free"] as const)("resolves an ownerless native %s request through the actual policy handler", async kind => {
   const h = await fixture(kind === "source-free" ? "[]" : "[delegated-agent]");
   const required = projectStandardReviewObligation(resolveReviewRouting({}).decision);
-  const standardReview = kind === "exempt" ? projectStandardReviewObligation(resolveReviewRouting({ schemaVersion: 1,
-    changeSetState: "known", contentKind: "documentation", reviewRisk: "routine", changeDeterminacy: "ordinary",
-    ownership: "self", surfaceAuthority: "planning-grooming", assurance: { workContext: "unscoped", workClass: "none" },
-    activity: { selfReview: true, frontlineReview: true } }).decision) : required;
-  if (kind === "exempt") expect(standardReview.obligation).toBe("exempt");
+  const standardReview = kind === "exempt" ? {
+    ...required, obligation: "exempt", retrigger: "none", reasons: ["auto-eligible-planning"],
+  } : required;
   const request = { schemaVersion: 1, lane: kind === "frontline" ? "frontline" : "standard", frontlineActive: true,
     target: { repository: "owner/repo", pullRequest: null, headSha: h.headSha }, standardReview, completedPasses: 0, attempts: [] };
   const expected = await h.run(request, false);
