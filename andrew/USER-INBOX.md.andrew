@@ -4322,29 +4322,3 @@
 - _Captured during:_ `naming-conventions` task generation, from the project-manager session's read of the inbox
   laid-name re-entry.
 
-### `[ ]` **Keep the trend count from resetting when one cause keeps recurring under approved fixes**
-- _WU_Target:_ `TBD`
-- _Shapes:_ `` `review-model.md` § Trend; `adversarial-review.md` § Sustained non-convergence. ``
-- _Created:_ `2026-12-04`
-- _Id:_ `16043aec`
-
-- _Observation:_ `review-model.md` § Trend restarts the count of looks on a cause at each Owner decision on it, and
-  `adversarial-review.md` § Sustained non-convergence raises its "the loop is stuck" signal only when one cause recurs
-  across three looks. In `naming-conventions`' third task-list loop (2026-12-03), one cause, the spec's description of a
-  rebuild with incomplete evidence, drew a finding in six consecutive looks: pass 1 (F2), fix-check rounds 1 and 2
-  (R1-F3, R2-F2), pass 2 (F1) and pass 2's round 1 (R1-F1, R1-F2). Each was an Owner-approved local correction, so the
-  count restarted every time and the signal never fired. Each repair made an over-specified description of existing
-  behavior more precise and overshot by one step; the loop closed only when the last fix cut the claim back to what the
-  code does. The Owner rates it high priority.
-
-- _Approach:_ Count looks on a cause across Owner decisions that approved local corrections to it, or make "recurring
-  despite approved fixes" its own trigger, so the design question reaches the Owner by the third look. Pair the offer
-  with a "say less" option: when per-site repairs keep overshooting, propose cutting the over-specified text back rather
-  than refining it again.
-
-
-- _Candidate homes:_ `review-orchestration-right-sizing` or `review-source-authority`, both planned; neither checked
-  for coupling yet.
-
-- _Captured during:_ `naming-conventions` task generation, third review loop.
-
