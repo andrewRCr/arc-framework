@@ -279,7 +279,7 @@ and costs about one configuration's audit as a cold process.
   and package source in each diagnostic; `checkInstallClosure` runs both over every derived configuration. The current
   package audits clean in about 2.3 s.
 
-### `[ ]` **4.4 Hook-pattern pass and the skill relative-target rule — D5, D9**
+### `[x]` **4.4 Hook-pattern pass and the skill relative-target rule — D5, D9**
 
 - _Goal:_ The check refuses every link the shipped hook would refuse, any relative target in a skill source, and any
   same-file anchor whose heading is missing, comparing each rendered output with the tracked package under the ignore
