@@ -44,7 +44,6 @@ import {
 } from "../lib/schema-command/editor-documents.js";
 import { applyExecutableInstallPermissions } from "../lib/install-permissions.js";
 import { materializeArcPath, resolveArcPath } from "../lib/layout/index.js";
-import { configureRoadmapConflictRemedy } from "../lib/setup.js";
 import { detectHookManager } from "../lib/hook-manager.js";
 import { upgradeGeneratedHooks, type HookUpgradeReport } from "../lib/hook-integration.js";
 import type { Recipe, Manifest } from "../lib/types.js";
@@ -468,13 +467,6 @@ export async function runUpdate(
   await writeSkillOutputs(skillResult, cwd, io.mkdir, io.writeFile);
 
   await writeArcIgnoreBlocks(cwd, skillGitignoreEntries(skillResult.targetDirs), io.readFile, io.writeFile, io);
-
-  // Refresh merge-driver wiring added after the original installation, and
-  // track the ROADMAP attribute only for arc-in-git projects.
-  await configureRoadmapConflictRemedy(
-    { cwd, exec: io.exec, readFile: io.readFile, writeFile: io.writeFile },
-    ic.pm_mode === "arc-in-git",
-  );
 
   const hookManager = await detectHookManager(cwd, io.access);
   const hookUpgrade: HookUpgradeReport = hookManager === null

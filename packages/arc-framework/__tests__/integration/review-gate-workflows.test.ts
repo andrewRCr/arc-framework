@@ -631,7 +631,6 @@ describe("trusted review-gate workflows", () => {
       "head-moved": "rerun-checkpoint",
       "head-contained-by-base": "rerun-checkpoint",
       conflict: "stop",
-      "regenerable-refused": "stop",
       blocked: "stop",
     } satisfies Record<BaseMergeResult["state"], BaseMergeResult["nextAction"]>;
 
@@ -639,7 +638,7 @@ describe("trusted review-gate workflows", () => {
       expect(gate).toContain(`\`${state} / ${nextAction}\``);
     }
     const stop = gate.search(
-      softWrappedPattern(/`blocked \/ stop`,\s+`conflict \/ stop`,\s+and\s+`regenerable-refused \/ stop`\s+stop\s+before\s+every\s+later\s+fire\s+point/u),
+      softWrappedPattern(/`blocked \/ stop`\s+and\s+`conflict \/ stop`\s+stop\s+before\s+every\s+later\s+fire\s+point/u),
     );
     expect(stop).toBeGreaterThan(-1);
     expect(gate.indexOf("`push-interlock`", stop)).toBeGreaterThan(stop);
@@ -657,7 +656,6 @@ describe("trusted review-gate workflows", () => {
       "head-moved": "rerun-checkpoint",
       "head-contained-by-base": "rerun-checkpoint",
       conflict: "stop",
-      "regenerable-refused": "stop",
       blocked: "stop",
     } satisfies Record<BaseMergeResult["state"], BaseMergeResult["nextAction"]>;
 

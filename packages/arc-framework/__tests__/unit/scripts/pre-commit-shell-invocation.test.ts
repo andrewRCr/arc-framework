@@ -140,27 +140,3 @@ describe("pre-commit hook shell-script invocation", () => {
     expect(projectPreCommitSource).toBe(preCommitSource);
   });
 });
-
-describe("ROADMAP conflict auto-remedy wiring", () => {
-  it("runs the package-portable remedy before generic marker rejection", () => {
-    const block = selectCheckBlock(preCommitSource, "merge-conflict-markers");
-
-    const markerCheckIndex = block.indexOf("conflict_markers=");
-    const remedyCommands = [
-      'node --import "$tsx_loader" packages/arc-framework/src/scripts/remedy-roadmap-conflict.ts',
-      "run_arc_cli hook-remedy-roadmap-conflict",
-    ];
-    for (const command of remedyCommands) {
-      expect(block.indexOf(command)).toBeGreaterThanOrEqual(0);
-      expect(block.indexOf(command)).toBeLessThan(markerCheckIndex);
-    }
-  });
-
-  it("keeps failed remedies and remaining markers as hard errors", () => {
-    const block = selectCheckBlock(preCommitSource, "merge-conflict-markers");
-
-    expect(block).toContain("roadmap_remedy_status");
-    expect(block).toContain("ROADMAP conflict auto-remedy failed");
-    expect(block.match(/errors=\$\(\(errors \+ 1\)\)/gu)).toHaveLength(2);
-  });
-});

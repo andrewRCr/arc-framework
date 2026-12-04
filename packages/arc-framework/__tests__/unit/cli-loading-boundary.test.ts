@@ -62,7 +62,6 @@ const expectedImplementationModules = [
   "./commands/store-migrate.js",
   "./commands/store-remote.js",
   "./commands/store-review-root-repair.js",
-  "./scripts/remedy-roadmap-conflict.js",
   "./scripts/validate-frontmatter.js",
 ] as const;
 const deferredActiveProjectionModules = [

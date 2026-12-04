@@ -82,10 +82,7 @@ delegation intentionally.
 - An unresolved CLI when `.arc/system/arc-checks.yml` is present; install `@arc-framework/cli` locally or globally
   and retry the commit
 - Base branch commit protection in `full` mode (all changes require branches and PR review)
-- Merge conflict markers in staged files (exception: under `pm.mode: arc-in-git`, ROADMAP uses a scoped merge
-  driver that preserves normal text merging and surfaces the regenerate-and-stage remedy as soon as a conflict
-  occurs; when `.arc/backlog/ROADMAP.md` is the **only** conflicted or marker-bearing path, the pre-commit fallback
-  also auto-regenerates and restages it from the staged-index projection before this check runs)
+- Merge conflict markers in staged files
 - Sensitive files (`.env`, `credentials.json`, etc.)
 - Meta-project references (task IDs, phase numbers) in added lines of production code
 

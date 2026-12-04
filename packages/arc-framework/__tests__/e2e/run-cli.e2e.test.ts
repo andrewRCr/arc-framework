@@ -43,7 +43,6 @@ describe("runCli", () => {
         expect(result.stdout).toContain("arc review <command> --help");
         expect(result.stdout).toContain("https://github.com/andrewRCr/arc-framework#readme");
         expect(result.stdout).toContain("https://github.com/andrewRCr/arc-framework/issues");
-        expect(result.stdout).not.toContain("hook-remedy-roadmap-conflict");
         expect(result.stdout).not.toContain("hook-validate-frontmatter");
       }
     } finally {

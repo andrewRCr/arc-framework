@@ -235,7 +235,7 @@
     "system/.internal/githooks/pre-commit": {
       "classification": "Framework",
       "layer": "core",
-      "pristine_hash": "c1305bd5398dc298f47746f4cd593cef85d3c4d25bbf12ac3fcc67a6f096d0ff"
+      "pristine_hash": "8a869344b11fcf31f301c1fbaceed49a8156b4e25c7212ffd50ec2de1b5d8196"
     },
     "system/.internal/githooks/pre-push": {
       "classification": "Framework",
@@ -245,7 +245,7 @@
     "system/.internal/githooks/README.md": {
       "classification": "Framework",
       "layer": "core",
-      "pristine_hash": "673dba2eaf179074a6abd797786bab2f634398ee948548cdd166c4f18e790887"
+      "pristine_hash": "f8a599d8ba04332c3724319132e7755e0ce77e9408ef49f2b5af82eedf4f62e9"
     },
     "system/.internal/harness-hooks/claude-code/compaction-recovery.settings.json": {
       "classification": "Framework",
@@ -600,7 +600,7 @@
     "system/workflows/arc/supplemental/run-errand.md": {
       "classification": "Framework",
       "layer": "core",
-      "pristine_hash": "a6cb42278c2efca93340a62286d8a703a0482ede51565fdd17c1818886375399"
+      "pristine_hash": "dce9955242f9e1c4e510d3ecd3c6bc4378f25ae999914d36c19d2c46867f2f27"
     },
     "system/workflows/arc/supplemental/drain-inbox.md": {
       "classification": "Framework",
@@ -640,7 +640,7 @@
     "system/workflows/arc/work-unit-lifecycle/integrate-work-unit.md": {
       "classification": "Framework",
       "layer": "core",
-      "pristine_hash": "01d4a5d42f8225d7a0cefe6380aa0299549ebaa822bba2914225e8d3b21f0bb8"
+      "pristine_hash": "2165833c15b0360de09b6b7fb39241f7b3d919ae287fd6fb38cb2c31e332beff"
     },
     "system/workflows/arc/work-unit-lifecycle/planning/init-work-unit.md": {
       "classification": "Framework",

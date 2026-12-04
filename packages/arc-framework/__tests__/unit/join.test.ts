@@ -106,9 +106,8 @@ describe("runJoin", () => {
     io = mockIO({
       // Existing ARC installation
       "/project/.arc/system/arc-config.yml": "pm.mode: none\n",
-      // Gitignore and gitattributes for block writes
+      // Gitignore for managed block writes
       "/project/.gitignore": "node_modules/\n",
-      "/project/.gitattributes": "",
       // Canonical skill templates
       ...canonicalSkillFiles("/templates"),
       // Internal templates for user directory setup
@@ -122,7 +121,6 @@ describe("runJoin", () => {
     io = mockIO({
       // No arc-config.yml — no installation
       "/project/.gitignore": "",
-      "/project/.gitattributes": "",
     });
     opts = baseOptions(io);
 
@@ -184,15 +182,6 @@ describe("runJoin", () => {
       "git",
       ["config", "core.hooksPath", ".arc/system/.internal/githooks"],
     ]);
-
-    // Repository-local driver wiring is restored on every developer join.
-    const mergeDriverCall = execCalls.find(
-      (c) => c[1]?.includes("merge.arc-roadmap.driver"),
-    );
-    expect(mergeDriverCall).toBeDefined();
-    expect(mergeDriverCall![1].join(" ")).toContain(
-      "arc hook-remedy-roadmap-conflict",
-    );
   });
 
   it("seeds the personal templates into the store", async () => {
@@ -304,7 +293,6 @@ describe("runJoinReconfigure", () => {
     const store = new Map<string, string>([
       ["/project/.arc/system/arc-config.yml", "pm.mode: none\n"],
       ["/project/.gitignore", "node_modules/\n"],
-      ["/project/.gitattributes", ""],
       ...Object.entries(canonicalSkillFiles("/templates")),
     ]);
 

@@ -24,7 +24,6 @@ GREEN="$ARC_GREEN"
 NC="$ARC_NC"
 
 hook_enabled=$(arc_config_get "hooks.pre_commit" "enabled")
-pm_mode=$(arc_config_get "pm.mode" "none")
 base_branch=$(arc_config_get "branch.base" "main")
 branch_protection=$(arc_config_get "branch.protection" "partial")
 tsx_loader=${ARC_TSX_LOADER:-tsx}
@@ -135,25 +134,6 @@ done
 # ============================================================================
 # CHECK[merge-conflict-markers]: Check for common merge conflict markers
 # ============================================================================
-# Under arc-in-git, regenerate and restage ROADMAP before the generic marker
-# check when it is the only conflicted or marker-bearing path. Wider conflicts
-# remain untouched and fall through to the hard error below.
-if [ "$pm_mode" = "arc-in-git" ]; then
-    roadmap_remedy_status=0
-    if [ -f packages/arc-framework/src/scripts/remedy-roadmap-conflict.ts ]; then
-        roadmap_remedy_output=$(node --import "$tsx_loader" packages/arc-framework/src/scripts/remedy-roadmap-conflict.ts 2>&1) || roadmap_remedy_status=$?
-    else
-        roadmap_remedy_output=$(run_arc_cli hook-remedy-roadmap-conflict 2>&1) || roadmap_remedy_status=$?
-    fi
-    if [ "$roadmap_remedy_status" -ne 0 ]; then
-        echo -e "${RED}Error: ROADMAP conflict auto-remedy failed:${NC}"
-        echo "$roadmap_remedy_output" | sed 's/^/   /'
-        errors=$((errors + 1))
-    elif [ -n "$roadmap_remedy_output" ]; then
-        echo -e "${GREEN}${roadmap_remedy_output}${NC}"
-    fi
-fi
-
 conflict_markers=$(git diff --cached --name-only --diff-filter=ACMR | while IFS= read -r file; do
     if git show ":$file" 2>/dev/null | grep -qE '^(<<<<<<<|=======|>>>>>>>)'; then
         echo "$file"

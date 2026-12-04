@@ -106,7 +106,7 @@
   },
   "src/cli.ts": {
     "arc/surface-names": {
-      "count": 2
+      "count": 1
     },
     "max-lines": {
       "count": 1
@@ -310,11 +310,6 @@
     },
     "jsdoc/require-jsdoc": {
       "count": 3
-    }
-  },
-  "src/handlers/base.ts": {
-    "arc/surface-names": {
-      "count": 1
     }
   },
   "src/handlers/candidate-mutation-owner.ts": {
@@ -1466,7 +1461,7 @@
   },
   "src/lib/setup.ts": {
     "arc/surface-names": {
-      "count": 4
+      "count": 1
     }
   },
   "src/lib/skills/generation.ts": {
@@ -1511,14 +1506,6 @@
       "count": 2
     },
     "arc/surface-names": {
-      "count": 1
-    }
-  },
-  "src/lib/status/roadmap-conflict-auto-remedy.ts": {
-    "arc/surface-names": {
-      "count": 4
-    },
-    "sonarjs/cognitive-complexity": {
       "count": 1
     }
   },
@@ -2406,14 +2393,8 @@
     }
   },
   "src/scripts/base/merge-composition.ts": {
-    "arc/surface-names": {
-      "count": 1
-    },
-    "max-depth": {
-      "count": 4
-    },
     "max-lines-per-function": {
-      "count": 2
+      "count": 1
     },
     "sonarjs/cognitive-complexity": {
       "count": 1
@@ -2421,9 +2402,6 @@
   },
   "src/scripts/base/merge.ts": {
     "max-lines-per-function": {
-      "count": 1
-    },
-    "sonarjs/cognitive-complexity": {
       "count": 1
     }
   },
@@ -2518,11 +2496,6 @@
       "count": 1
     },
     "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
-  "src/scripts/remedy-roadmap-conflict.ts": {
-    "arc/surface-names": {
       "count": 1
     }
   },

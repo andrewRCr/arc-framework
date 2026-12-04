@@ -258,12 +258,6 @@ checkCmd
     },
   ));
 
-program
-  .command("hook-remedy-roadmap-conflict", { hidden: true })
-  .action(async () => {
-    await (await import("./scripts/remedy-roadmap-conflict.js")).runRoadmapConflictAutoRemedyCommand();
-  });
-
 const storeCmd = program.command("store").description("Manage ARC state stored in Git refs");
 storeCmd.command("repair-review-roots")
   .description("Preview competing approvals and explicitly select one eligible branch while retaining every approved response.")
@@ -977,7 +971,6 @@ baseCmd
   .description("Merge one checkpointed base revision append-only")
   .requiredOption("--expected-base <oid>", "Exact base revision approved by the checkpoint")
   .requiredOption("--expected-head <oid>", "Exact Candidate head approved by the checkpoint")
-  .option("--regenerate-roadmap", "Apply the checkpoint-authorized ROADMAP-only conflict remedy")
   .action(withInteractionContext(
     { machineReadable: () => true },
     async (context, opts: BaseMergeOptions) => {

@@ -69,7 +69,7 @@ describe("disjoint delivery eligibility", () => {
     };
 
     await mkdir(join(repository, ".arc", "backlog"), { recursive: true });
-    await writeFile(join(repository, ".gitattributes"), ".arc/backlog/ROADMAP.md merge=arc-roadmap\n", "utf8");
+    await writeFile(join(repository, ".gitattributes"), ".arc/backlog/ROADMAP.md merge=fixture-merge\n", "utf8");
     await writeFile(join(repository, ".arc", "backlog", "ROADMAP.md"), "base readiness\n", "utf8");
     await git(["add", ".gitattributes", ".arc/backlog/ROADMAP.md"]);
     await git(["commit", "-m", "base readiness"]);
@@ -90,7 +90,7 @@ describe("disjoint delivery eligibility", () => {
     await git(["add", ".arc/backlog/ROADMAP.md"]);
     await git(["commit", "-m", "regenerate readiness"]);
     const observedTip = await git(["rev-parse", "HEAD"]);
-    await git(["config", "merge.arc-roadmap.driver", "false"]);
+    await git(["config", "merge.fixture-merge.driver", "false"]);
 
     const plan = deliveryStackPlanFixture();
     const candidates = ["candidate/first", "candidate/top"].map((ref, index) => ({
@@ -219,7 +219,7 @@ describe("disjoint delivery eligibility", () => {
     });
 
     await mkdir(join(repository, ".arc", "backlog"), { recursive: true });
-    await writeFile(join(repository, ".gitattributes"), ".arc/backlog/ROADMAP.md merge=arc-roadmap\n", "utf8");
+    await writeFile(join(repository, ".gitattributes"), ".arc/backlog/ROADMAP.md merge=fixture-merge\n", "utf8");
     await writeFile(join(repository, ".arc", "backlog", "ROADMAP.md"), "base readiness\n", "utf8");
     await git(["add", ".gitattributes", ".arc/backlog/ROADMAP.md"]);
     await git(["commit", "-m", "base readiness"]);
@@ -297,7 +297,7 @@ describe("disjoint delivery eligibility", () => {
     await writeFile(join(repository, ".arc", "backlog", "ROADMAP.md"), "advanced readiness\n", "utf8");
     await git(["add", ".arc/backlog/ROADMAP.md"]);
     await git(["commit", "-m", "regenerate readiness"]);
-    await git(["config", "merge.arc-roadmap.driver", "false"]);
+    await git(["config", "merge.fixture-merge.driver", "false"]);
     await git(["merge", "--no-ff", "--no-edit", "refs/heads/candidate/first"]);
     const observedTip = await git(["rev-parse", "HEAD"]);
     await git(["switch", "candidate/top"]);

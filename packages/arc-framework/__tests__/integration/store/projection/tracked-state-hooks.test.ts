@@ -33,7 +33,6 @@ const HOOK_COMMANDS: readonly Invocation[] = [
   { path: ["check", "pre-commit"], args: [] },
   { path: ["check", "commit-msg"], args: ["message.txt"] },
   { path: ["check", "pre-push"], args: ["origin", "https://example.invalid/project.git"] },
-  { path: ["hook-remedy-roadmap-conflict"], args: [] },
   { path: ["hook-validate-frontmatter"], args: [] },
 ];
 

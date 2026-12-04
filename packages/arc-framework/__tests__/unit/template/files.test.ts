@@ -6,7 +6,6 @@ import {
   copyWithRendering,
   writeArcManagedBlock,
   writeArcGitignoreBlock,
-  writeArcGitattributesBlock,
   writeArcIgnoreBlocks,
 } from "../../../src/lib/template/index.js";
 
@@ -344,7 +343,7 @@ describe("writeArcIgnoreBlocks", () => {
 
 
 describe("CRLF managed blocks", () => {
-  it.each([".ignore", ".gitignore", ".gitattributes"])("replaces an edited %s block and preserves surrounding bytes", async (name) => {
+  it.each([".ignore", ".gitignore"])("replaces an edited %s block and preserves surrounding bytes", async (name) => {
     const path = join("/repo", name);
     const before = "# repository preamble\r\n\r\n\r\n\r\n";
     const after = "\r\n# repository tail\r\n";
@@ -357,8 +356,7 @@ describe("CRLF managed blocks", () => {
       return text;
     };
     const write = async (file: string, content: string) => { files.set(file, content); };
-    const update = () => name === ".gitattributes" ? writeArcGitattributesBlock(path, ["new-entry"], read, write)
-      : writeArcIgnoreBlocks("/repo", [], read, write, virtualIgnoreSetup(files));
+    const update = () => writeArcIgnoreBlocks("/repo", [], read, write, virtualIgnoreSetup(files));
     await update();
     const written = files.get(path);
     expect(written?.startsWith(before)).toBe(true);

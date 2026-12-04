@@ -315,7 +315,6 @@ export async function runInit(
     // Git integration (hooks path)
     const hookSetupMessages = await configureGitIntegration({
       cwd, exec: io.exec, readFile: io.readFile, writeFile: io.writeFile, access: io.access,
-      enableRoadmapConflictRemedy: prompts.pm_mode === "arc-in-git",
     });
 
     // Skill generation — copy canonical skills to per-tool directories

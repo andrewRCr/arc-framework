@@ -12,7 +12,7 @@ const headOid = "b".repeat(40);
 describe("base merge handler", () => {
   it("carries the checkpoint Candidate head through the typed command contract", async () => {
     const write = vi.fn();
-    const merge = vi.fn(async (...args: [string, string, string, "regenerate-roadmap"?]) => ({
+    const merge = vi.fn(async (...args: [string, string, string]) => ({
       schemaVersion: 1,
       mode: "base-merge",
       state: "skipped-clean",
@@ -24,9 +24,7 @@ describe("base merge handler", () => {
     await handleBaseMerge({
       expectedBase: oid,
       expectedHead: headOid,
-      regenerateRoadmap: true,
-      json: true,
-    } as Parameters<typeof handleBaseMerge>[0], undefined, {
+    }, undefined, {
       resolveRoot: () => "/repo",
       merge,
       write,
@@ -37,7 +35,6 @@ describe("base merge handler", () => {
       expectedBase: oid,
       expectedHead: headOid,
     });
-    expect(merge).toHaveBeenCalledWith("/repo", oid, headOid, "regenerate-roadmap");
   });
 
   it("emits a schema-valid invalid-input refusal", async () => {

@@ -937,23 +937,6 @@ describe("runInit", () => {
     );
     expect(hooksPath).toBeDefined();
     expect(hooksPath![1]).toContain(".arc/system/.internal/githooks");
-
-    // The install configures the ROADMAP merge attribute and its conflict-surfacing driver.
-    const gitattributesWrite = writeCalls.find(
-      (c) => c[0] === "/project/.gitattributes",
-    );
-    expect(gitattributesWrite).toBeDefined();
-    expect(gitattributesWrite![1]).toContain(
-      ".arc/backlog/ROADMAP.md merge=arc-roadmap",
-    );
-
-    const mergeDriverCall = execCalls.find(
-      (c) => c[1]?.includes("merge.arc-roadmap.driver"),
-    );
-    expect(mergeDriverCall).toBeDefined();
-    expect(mergeDriverCall![1].join(" ")).toContain(
-      "arc hook-remedy-roadmap-conflict",
-    );
   });
 
   // --- init lock ---

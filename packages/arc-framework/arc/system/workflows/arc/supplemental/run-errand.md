@@ -520,7 +520,7 @@ This separate operation authorizes no merge. Otherwise, continue to the terminal
      contract and returns through Step 4 before fresh approval. When that result's `dependencyChange` is not null,
      reinstall the project's dependencies before requesting the checks. `skipped-clean / continue-reconcile`,
      `base-moved / rerun-checkpoint`, `head-moved / rerun-checkpoint`, and `head-contained-by-base / rerun-checkpoint`
-     return through Step 4 without gates or push. `conflict / stop`, `regenerable-refused / stop`, and `blocked / stop`
+     return through Step 4 without gates or push. `conflict / stop` and `blocked / stop`
      render the supplied explanation and stop; any other result is a contract violation. When the reconcile result
      carries `applicability`, review does not carry across the base movement it absorbs: surface its `verdict` and
      `reason`, and its `residual` when present, with the remedy. The new head's review status settles it through Step 4;
