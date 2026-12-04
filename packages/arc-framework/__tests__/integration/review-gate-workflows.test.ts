@@ -276,12 +276,11 @@ describe("trusted review-gate workflows", () => {
         { name: "Log VM load", if: "${{ runner.os == 'macOS' }}", run: expect.stringContaining("vm_stat") },
       ]);
     }
-    const targeted = jobValue(workflow, "portability-cross-platform").steps as { name?: string }[];
-    const sharded = JSON.stringify(targeted.filter((step) => step.name !== "Run named files only"));
+    const sharded = JSON.stringify(jobValue(workflow, "portability-cross-platform"));
     expect(sharded).not.toContain("store-ref-timing.test.ts");
     const profile = (diagnostic.steps as { id?: string; env?: Record<string, string> }[])
       .find((step) => step.id === "measure")?.env?.ARC_STORE_PROFILE;
-    expect(profile).toBe("${{ github.event_name == 'workflow_dispatch' && !inputs.run_full_portability_pair && '1' || '' }}");
+    expect(profile).toBe("${{ github.event_name == 'workflow_dispatch' && (inputs.portability_timing_only || !inputs.run_full_portability_pair) && '1' || '' }}");
   });
 
   it("admits diagnostic full portability dispatches and gives main pushes independent concurrency", async () => {
