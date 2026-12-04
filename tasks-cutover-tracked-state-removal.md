@@ -245,7 +245,7 @@ reaches and every reference to it.
 _Purpose:_ Remove every pre-commit check whose input is a tracked ARC state path, with the scripts and keys only they
 use, and the ROADMAP conflict remedy with every surface that installs or invokes it, in one change.
 
-### `[ ]` **4.1 The lifecycle hook checks and the scripts only they run — § 2.2, § 2.6**
+### `[x]` **4.1 The lifecycle hook checks and the scripts only they run — § 2.2, § 2.6**
 
 - _Goal:_ The pre-commit hook, in both copies, runs no check whose input is a tracked ARC state path; the record rules
   those checks carried still refuse at the store write, and the tracked-file advisories and the ROADMAP checks retire
@@ -265,7 +265,7 @@ use, and the ROADMAP conflict remedy with every surface that installs or invokes
           renderers stay. The two in-repo originating-meta cases now run in `unit/release/wu-resolution.test.ts`. Commit
           `9885665627`.
 
-    - `[ ]` **4.1.c Confirm the rules survive in their homes**
+    - `[x]` **4.1.c Confirm the rules survive in their homes**
         - `task-list.segmentation` refuses new numeric third-level grammar, `cohort.member-sections` refuses an orphan
           hand edit with nothing written, and the meta kind keeps `meta.field-block` and `meta.stage`; their seven test
           files pass unchanged from `main`, and `lint:md:descriptors`, which reads `template-tasks.md`, passes. No
