@@ -333,12 +333,12 @@ where § 1 exempts it; and § 2.10's leftovers are gone from each of the owner's
   surface authority, no routing path produces `auto-eligible-planning`, and every review record in this repository's
   store, with the legacy local requirement for pull request #932, still parses.
 
-    - `[ ]` **5.1.a Remove the planning-grooming command**
+    - `[x]` **5.1.a Remove the planning-grooming command**
         - The command, its schema and envelope, and every registration and mention the task names are gone, with its
           test file, schema IDs, and its cases in the CLI surface, help, schema, inventory, and no-input tests; the
           tests asserting shipped text names no planning-grooming stay. Commit `f80c554feb`.
 
-    - `[ ]` **5.1.b Remove `planning-grooming` from the routing input**
+    - `[x]` **5.1.b Remove `planning-grooming` from the routing input**
         - `SurfaceAuthoritySchema` and the schemas embedding it refuse `planning-grooming`; routine documentation always
           takes the `reviewed-routine-documentation` route, and the routing matrix produces no `auto-eligible-planning`,
           which `CoreRoutingReasonSchema` still parses (a legacy requirement in `review-retained-contracts/records.json`
