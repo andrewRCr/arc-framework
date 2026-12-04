@@ -18,6 +18,7 @@ describe("classifySurface", () => {
     ["packages/arc-framework/arc/system/.internal/githooks/pre-commit", "code"],
     ["packages/arc-framework/arc/system/.internal/githooks/README.md", "prose"],
     ["scripts/check-package-sync.sh", "code"],
+    ["packages/arc-framework/scripts/run-shellcheck.sh", "code"],
     ["packages/arc-framework/arc/reference/README.md", "prose"],
     ["AGENTS.md", "prose"],
     ["packages/arc-framework/init-recipe.json", "config"],

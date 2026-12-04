@@ -80,6 +80,7 @@ const SURFACE_RULES: readonly SurfaceRule[] = [
         path.startsWith("packages/arc-framework/bin/") ||
         path.startsWith("packages/arc-framework/examples/") ||
         path.startsWith("packages/arc-framework/eslint/") ||
+        path.startsWith("packages/arc-framework/scripts/") ||
         path.startsWith("packages/arc-framework/arc/system/.internal/githooks/") ||
         path.startsWith("packages/arc-framework/arc/system/.internal/harness-hooks/") ||
         path.startsWith("packages/arc-framework/arc/system/.internal/scripts/") ||
