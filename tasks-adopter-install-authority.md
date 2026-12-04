@@ -390,7 +390,7 @@ changed so it plans, behaves the same.
   their condition and the takeover rule, in the update summary and both reconfigure reports, built by
   `handlers/reconfigure-report.ts`. The plan test for omitted copies retired with the optional input.
 
-### `[ ]` **5.4 Hold and take over through real updates** — validate exit criterion at segment scope
+### `[x]` **5.4 Hold and take over through real updates** — validate exit criterion at segment scope
 
 - _Goal:_ The exit criterion holds through `arc update` and `arc init --reconfigure`, changing a setting so it plans,
   against a fixture package whose table raises a claim.
