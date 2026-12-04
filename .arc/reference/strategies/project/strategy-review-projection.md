@@ -86,12 +86,10 @@ stays with that pull request's integration interlock.
 
 - **No CI.** `ci.yml` runs only for pull requests into `main`, and the first projection opens against the base
   anchor `review-projection/<slug>/0`, so no projection pull request runs CI.
-- **No lane attestation.** `arc-lane-attestation.yml` skips `review-projection/` heads, and the review-defer
-  workflow skips pull requests that do not target `main`.
 - **No automatic hosted review.** CodeRabbit does not auto-review drafts. Comment `@coderabbitai review` on a
   projection for an extra read; its findings are attention like any other projection review.
 
 ## Retirement
 
 Retire with the register row: delete `scripts/review-projection.sh` and its integration test, this strategy and its
-`STRATEGY-INDEX` entry, the lane-attestation guard, and the `review-projection/` exclusion in in-flight discovery.
+`STRATEGY-INDEX` entry, and the `review-projection/` exclusion in in-flight discovery.

@@ -71,7 +71,6 @@ describe("packaged review CLI surfaces", () => {
 
     expect(reviewHelp.exitCode).toBe(0);
     expect(reviewHelp.stdout).toContain("readiness");
-    expect(reviewHelp.stdout).toContain("planning-lane");
     expect(reviewHelp.stdout).not.toContain("planning-grooming");
     expect(reviewHelp.stdout).toContain("change-request");
     expect(reviewHelp.stdout).toContain("changeset");
@@ -85,19 +84,6 @@ describe("packaged review CLI surfaces", () => {
     expect(hostedHelp.stdout).toContain("await");
     expect(hostedHelp.stdout).toContain("settle");
     expect(hostedHelp.stdout).toContain("dismiss");
-  });
-
-  it("names the full SHAs planning-lane needs in its help and its refusal", async () => {
-    const [help, refusal] = await Promise.all([
-      runCli(["review", "planning-lane", "--help"], { cwd: fixtureRoot }),
-      runCli(["review", "planning-lane", "origin/main", "b".repeat(40)], { cwd: fixtureRoot }),
-    ]);
-
-    expect(help.exitCode).toBe(0);
-    expect(help.stdout).toMatch(/^\s+base\s+Full base commit SHA, 40 or 64 hex characters$/mu);
-    expect(help.stdout).toMatch(/^\s+head\s+Full head commit SHA, the same width as base$/mu);
-    expect(refusal.exitCode).toBe(64);
-    expect(refusal.stderr).toContain("git rev-parse <ref>");
   });
 
   it.each([
@@ -339,33 +325,6 @@ exec "${realGit}" "$@"
 
     expect(result.exitCode).not.toBe(0);
     expect(`${result.stdout}${result.stderr}`).toMatch(/unknown command/iu);
-  });
-
-  it("classifies an exact planning change through the packaged CLI", async () => {
-    // The classifier reads planning state tracked on the branch, which the store refuses.
-    useInRepoStore();
-    await run("git", ["config", "user.email", "arc@example.invalid"], { cwd: fixtureRoot });
-    await run("git", ["config", "user.name", "ARC Test"], { cwd: fixtureRoot });
-    await run("git", ["add", "."], { cwd: fixtureRoot });
-    await run("git", ["commit", "-qm", "base"], { cwd: fixtureRoot });
-    const base = (await run("git", ["rev-parse", "HEAD"], { cwd: fixtureRoot })).stdout.trim();
-    const planningPath = join(fixtureRoot, ".arc", "active", "spec-demo.md");
-    await mkdir(join(fixtureRoot, ".arc", "active"), { recursive: true });
-    await writeFile(planningPath, "# Spec: Demo\n");
-    await run("git", ["add", "."], { cwd: fixtureRoot });
-    await run("git", ["commit", "-qm", "planning"], { cwd: fixtureRoot });
-    const head = (await run("git", ["rev-parse", "HEAD"], { cwd: fixtureRoot })).stdout.trim();
-
-    const result = await runCli([
-      "review",
-      "planning-lane",
-      base,
-      head,
-      "--repository",
-      fixtureRoot,
-    ], { cwd: fixtureRoot });
-
-    expect(result).toMatchObject({ exitCode: 0, stdout: "planning\n" });
   });
 
   it.each([

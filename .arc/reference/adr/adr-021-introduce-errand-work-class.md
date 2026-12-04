@@ -264,6 +264,13 @@ Under partial protection the origin stays in the inbox on start or abandon. `com
 `handlers/errand-entry-storage.ts` drops the starter's queue reference after opening. Close removes the version
 observed at start, retaining an edited entry through `removePartialOrigin` in `lib/inbox/partial-origin.ts`.
 
+**Amendment (2026-12-03):** ARC no longer ships the recommended recipe the Negative consequences name. Under
+[ADR-035][adr-035] planning state is untracked, so a planning auto-merge lane has no planning-only change set to
+classify. The recipe served only that lane: its `CODEOWNERS` skeleton, its `ci-ok` gate guidance, and its setup workflow
+are removed, together with `arc review planning-lane`, which the recipe's CI classification called, and the lane
+attestation workflow. Host-side merge configuration remains host-specific, and `arc merge lock` still provides the
+draft-state hold.
+
 ---
 
 [adr-019]: adr-019-work-unit-lifecycle-reform.md

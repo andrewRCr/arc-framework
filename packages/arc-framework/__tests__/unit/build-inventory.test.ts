@@ -19,7 +19,7 @@ describe("rich build inventory", () => {
       writeBuildFixtureFile(join(root, directory, "packages/cli/package.json"), '{"name":"@fixture/changed"}');
       writeBuildFixtureFile(join(root, directory, "packages/cli/src/cli.ts"), "export const marker = 2;");
     };
-    materialize(".cache/arc-lane-change-data");
+    materialize(".cache/checkout");
     expect(captureBuildInventory(packageRoot).identity).toBe(before);
     materialize("_arc_change_data");
     expect(captureBuildInventory(packageRoot).identity).not.toBe(before);

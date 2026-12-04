@@ -368,7 +368,6 @@ describe("repository command-input inventory", () => {
       "resume",
       "review change-request resolve",
       "review changeset resolve",
-      "review planning-lane",
       "review pre-publication",
       "review status",
       "review terminus accept",

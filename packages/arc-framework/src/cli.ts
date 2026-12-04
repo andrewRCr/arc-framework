@@ -105,7 +105,6 @@ import type {
 } from "./handlers/integration.js";
 import type {
   ReviewPrePublicationOptions,
-  ReviewPlanningLaneOptions,
   ReviewChangeRequestResolveOptions,
   ReviewMergeMethodResolveOptions,
   ReviewChecksAwaitOptions,
@@ -2147,16 +2146,6 @@ reviewCmd
   .hook("preAction", rejectUnsupportedReviewJson)
   .action(withInteractionContext({ machineReadable: () => true }, reviewRequestAction("review-readiness-request",
     async (input, context) => (await import("./handlers/review.js")).handleReviewReadiness(input, {}, context))));
-
-reviewCmd
-  .command("planning-lane")
-  .description("Classify an exact Git change for planning clearance")
-  .argument("<base>", "Full base commit SHA, 40 or 64 hex characters")
-  .argument("<head>", "Full head commit SHA, the same width as base")
-  .option("--repository <path>", "Repository containing both exact commits")
-  .action(async (base: string, head: string, opts: ReviewPlanningLaneOptions) => {
-    await (await import("./handlers/review.js")).handleReviewPlanningLane(base, head, opts);
-  });
 
 reviewCmd
   .command("resolve")

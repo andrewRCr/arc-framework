@@ -77,16 +77,6 @@
       "layer": "core",
       "pristine_hash": "afaf33a5d7cb515da51ef33060d347726db0796427570c5bb00942b06102a599"
     },
-    "reference/templates/arc/merge-gate/README.md": {
-      "classification": "Framework",
-      "layer": "core",
-      "pristine_hash": "331f6ecb9290ec6ea79509cc151d811067d28f63e7bc2d83df1f8822d705b5a5"
-    },
-    "reference/templates/arc/merge-gate/CODEOWNERS": {
-      "classification": "Framework",
-      "layer": "core",
-      "pristine_hash": "0a120f880824a7c1b9a144bffc673932cf34a1816cb74dfc536d4ff3766d18c4"
-    },
     "reference/templates/arc/work-unit/template-draft.md": {
       "classification": "Framework",
       "layer": "core",
@@ -432,11 +422,6 @@
       "layer": "core",
       "pristine_hash": "cf8902e49b89da3aa5405e610b48155d7d5b342d3c8ac1bad5cd98128c848a68"
     },
-    "system/.internal/scripts/confirm-live-change-pair.sh": {
-      "classification": "Framework",
-      "layer": "core",
-      "pristine_hash": "bf4638aee1eee7589ddce252b7757ac8efb7704451b36ce28e13c32c97d76ac5"
-    },
     "system/.internal/scripts/validate-config.sh": {
       "classification": "Framework",
       "layer": "core",
@@ -450,7 +435,7 @@
     "system/.internal/scripts/README.md": {
       "classification": "Framework",
       "layer": "core",
-      "pristine_hash": "f62b332827f446a07799598ec0fd9f8bc67ea222eca6ae08a91cf67d87e2cfb8"
+      "pristine_hash": "eb729c56f43d0754ae9be166df6db74ca7e431fa5da8ecfc165ff295f1410ee6"
     },
     "system/.internal/skills/arc-setup/SKILL.md": {
       "classification": "Framework",
@@ -535,7 +520,7 @@
     "system/workflows/arc/initial-setup/01_verify-and-configure.md": {
       "classification": "Framework",
       "layer": "core",
-      "pristine_hash": "935ac3bda952529fd69e100b5ce165b382cbd3869386cb14a9cf493ccb1d13f5"
+      "pristine_hash": "a8e3230c25d57afcd4a1d7cf0486f7d214d4a4aaa504d279512dbdc785f581fa"
     },
     "system/workflows/arc/initial-setup/02_define-project.md": {
       "classification": "Framework",
@@ -576,11 +561,6 @@
       "classification": "Framework",
       "layer": "core",
       "pristine_hash": "b9749b543544aa5de06fd2c08b0b97d129aa2c6c8ef3f961d58e5bd8b429faa4"
-    },
-    "system/workflows/arc/supplemental/setup-merge-gate.md": {
-      "classification": "Framework",
-      "layer": "core",
-      "pristine_hash": "57c245d4c36c23dc05d0a7e6e186f7d401191f363b32f62f40a3d3d4bcb6f508"
     },
     "system/workflows/arc/supplemental/add-agent.md": {
       "classification": "Framework",

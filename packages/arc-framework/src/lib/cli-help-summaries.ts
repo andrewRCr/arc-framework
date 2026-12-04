@@ -197,7 +197,6 @@ export const COMMAND_SUMMARIES: Readonly<Record<string, string>> = {
   "review lane": "Read review lineage history",
   "review lane read": "Read lineage rejections and standard-lane facts",
   "review readiness": "Validate lifecycle readiness for a head",
-  "review planning-lane": "Classify a Git change for planning clearance",
   "review resolve": "Resolve the next review-policy action",
   "review frontline": "Manage frontline pre-publication reviews",
   "review frontline resolve": "Resolve change-set facts and review intent",

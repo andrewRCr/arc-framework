@@ -40,11 +40,12 @@ describe("ARC help", () => {
   it("wraps qualifiers beside long registered command terms at 80 columns", () => {
     const root = program();
     const review = root.command("review").description("Review work");
-    review.command("planning-lane <base> <head>").option("--json", "Emit JSON");
+    const changeset = review.command("changeset");
+    changeset.command("resolve [input]").option("--schema", "Print the registered public request schema bundle");
     applyArcHelp(root);
-    const help = review.helpInformation();
-    expect(help).toContain("planning-lane [options] <base> <head>");
-    expect(help.replace(/\s+/gu, " ")).toContain("Classify a Git change for planning clearance");
+    const help = changeset.helpInformation();
+    expect(help).toContain("resolve [options] [input]");
+    expect(help.replace(/\s+/gu, " ")).toContain("Resolve a target's changeset-size recommendation");
     expect(help.split("\n").every((line) => line.length <= 80)).toBe(true);
   });
 

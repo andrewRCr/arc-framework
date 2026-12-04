@@ -26,7 +26,6 @@ import {
   handleReviewLocalAttest,
   handleReviewLocalPrepare,
   handleReviewLocalResume,
-  handleReviewPlanningLane,
   handleReviewPrePublication,
   handleReviewMergeMethodResolve,
   handleReviewChecksAwait,
@@ -485,91 +484,6 @@ const hostedStandardReview = {
   retrigger: "full-final" as const,
   count: 1 as const,
 };
-
-describe("handleReviewPlanningLane", () => {
-  it("parses the exact-change operands before invoking the classifier", async () => {
-    const classify = async (base: string, head: string, repository: string) =>
-      base === "a".repeat(40) && head === "b".repeat(40) && repository === "/repo"
-        ? "planning" as const
-        : "reviewed" as const;
-    const output: string[] = [];
-
-    await handleReviewPlanningLane(
-      "a".repeat(40),
-      "b".repeat(40),
-      { repository: " /repo " },
-      { classify, write: (text) => output.push(text) },
-    );
-
-    expect(output).toEqual(["planning\n"]);
-  });
-
-  const operandRefusal = "planning-lane: <base> and <head> must be full commit SHAs of the same width (40 or "
-    + "64 hex characters); resolve a ref or short SHA with `git rev-parse <ref>`\n";
-
-  it.each([
-    ["a ref name", "origin/main", "b".repeat(40), {}, [operandRefusal]],
-    ["a short SHA", "a".repeat(40), "bbbbbbb", {}, [operandRefusal]],
-    ["object IDs of different widths", "a".repeat(40), "b".repeat(64), {}, [operandRefusal]],
-    ["an empty repository path", "a".repeat(40), "b".repeat(40), { repository: " " },
-      ["planning-lane: --repository must name a non-empty path\n"]],
-  ])("refuses %s with the operands it needs, without invoking the classifier", async (_case, base, head, options, expected) => {
-    let classified = false;
-    const classify = async (): Promise<"planning"> => {
-      classified = true;
-      return "planning";
-    };
-    const output: string[] = [];
-    const errors: string[] = [];
-    const exitCodes: number[] = [];
-
-    await handleReviewPlanningLane(base, head, options, {
-      classify,
-      write: (text) => output.push(text),
-      writeError: (text) => errors.push(text),
-      setExitCode: (code) => exitCodes.push(code),
-    });
-
-    expect(classified).toBe(false);
-    expect(output).toEqual([]);
-    expect(errors).toEqual(expected);
-    expect(exitCodes).toEqual([64]);
-  });
-
-  it("renders the generic reviewed verdict without receipt-specific side effects", async () => {
-    const output: string[] = [];
-    const errors: string[] = [];
-    const exitCodes: number[] = [];
-
-    await handleReviewPlanningLane("a".repeat(40), "b".repeat(40), {}, {
-      classify: async () => "reviewed",
-      write: (text) => output.push(text),
-      writeError: (text) => errors.push(text),
-      setExitCode: (code) => exitCodes.push(code),
-    });
-
-    expect(output).toEqual(["reviewed\n"]);
-    expect(errors).toEqual([]);
-    expect(exitCodes).toEqual([]);
-  });
-
-  it("does not downgrade an unexpected classifier failure", async () => {
-    const output: string[] = [];
-    const errors: string[] = [];
-    const exitCodes: number[] = [];
-
-    await handleReviewPlanningLane("a".repeat(40), "b".repeat(40), {}, {
-      classify: vi.fn().mockRejectedValue(new Error("boom")),
-      write: (text) => output.push(text),
-      writeError: (text) => errors.push(text),
-      setExitCode: (code) => exitCodes.push(code),
-    });
-
-    expect(output).toEqual([]);
-    expect(errors).toEqual(["planning-lane classification failed\n"]);
-    expect(exitCodes).toEqual([1]);
-  });
-});
 
 describe("handleReviewReadiness", () => {
   it("emits exactly one validated readiness envelope through the handler seam", async () => {

@@ -60,10 +60,6 @@ import {
   createGitExec,
   createRawGitExec,
 } from "../lib/io-context.js";
-import {
-  classifyPlanningLane,
-  resolveChangeSet,
-} from "../lib/change-facts.js";
 import { readConfigSettings } from "../lib/config/status-reader.js";
 import type { ConfigSettings } from "../lib/config/schema.js";
 import { RepositoryDeliveryPlanStore, RepositoryDeliveryStateStore } from "../lib/delivery/local-stores.js";
@@ -484,25 +480,6 @@ export const REVIEW_PUBLIC_REQUEST_SCHEMA_PATHS = [
   "review terminus accept",
 ] as const;
 
-/** Syntax-owned exact-change input for the planning-lane classifier. */
-export const ReviewPlanningLaneInputSchema = z.object({
-  base: z.string().regex(/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/u),
-  head: z.string().regex(/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/u),
-  repository: z.string().trim().min(1).optional(),
-}).strict().refine(({ base, head }) => base.length === head.length, {
-  message: "base and head object ids must have the same width",
-});
-
-const reviewPlanningLaneInputRegistration = {
-  commandPath: "review planning-lane",
-  schema: ReviewPlanningLaneInputSchema,
-  schemaFields: {
-    "operand.base": "base",
-    "operand.head": "head",
-    "option.repository": "repository",
-  },
-} satisfies CommandInputRegistration;
-
 /** Canonical paths of the merge-lock commands sharing the same JSON request-source operand. */
 const MERGE_LOCK_JSON_COMMAND_PATHS = [
   "merge lock resolve",
@@ -615,7 +592,6 @@ export const reviewCommandInputRegistrations = [
     schema: reviewDiscoverableCommandInputSchema(),
     schemaFields: { "operand.input": "input", "option.schema": "schema" },
   })),
-  reviewPlanningLaneInputRegistration,
   reviewChangeRequestInputRegistration,
   reviewChecksAwaitInputRegistration,
   reviewStatusInputRegistration,
@@ -1405,76 +1381,6 @@ export const reviewCommandInputPolicyDeclarations = [
     )),
   },
 ] satisfies readonly CommandInputDeclaration[];
-
-export interface ReviewPlanningLaneOptions {
-  repository?: string;
-}
-
-export interface ReviewPlanningLaneHandlerDependencies {
-  classify(base: string, head: string, repository: string): Promise<"planning" | "reviewed">;
-  write(text: string): void;
-  writeError(text: string): void;
-  setExitCode(code: number): void;
-}
-
-function defaultReviewPlanningLaneDependencies(): ReviewPlanningLaneHandlerDependencies {
-  return {
-    classify: async (base, head, repository) => classifyPlanningLane(
-      await resolveChangeSet(createRawGitExec(repository), base, head),
-    ),
-    write: (text) => process.stdout.write(text),
-    writeError: (text) => process.stderr.write(text),
-    setExitCode: (code) => {
-      process.exitCode = code;
-    },
-  };
-}
-
-/** Ref names and short SHAs are refused, since the classifier reads two exact commits. */
-const PLANNING_LANE_OPERAND_REFUSAL = "planning-lane: <base> and <head> must be full commit SHAs of the same width "
-  + "(40 or 64 hex characters); resolve a ref or short SHA with `git rev-parse <ref>`\n";
-
-/**
- * Classify one exact Git change as planning or reviewed for the merge guard.
- *
- * @param base - Exact base commit SHA.
- * @param head - Exact proposed-head commit SHA.
- * @param options - Repository location containing both commits.
- * @param overrides - Test-only classifier and output boundaries.
- */
-export async function handleReviewPlanningLane(
-  base: string,
-  head: string,
-  options: ReviewPlanningLaneOptions,
-  overrides: Partial<ReviewPlanningLaneHandlerDependencies> = {},
-): Promise<void> {
-  const dependencies = { ...defaultReviewPlanningLaneDependencies(), ...overrides };
-  const input = ReviewPlanningLaneInputSchema.safeParse({
-    base,
-    head,
-    ...(options.repository === undefined ? {} : { repository: options.repository }),
-  });
-  if (!input.success) {
-    const fields = input.error.issues.map((issue) => issue.path[0]);
-    if (fields.some((field) => field !== "repository")) dependencies.writeError(PLANNING_LANE_OPERAND_REFUSAL);
-    if (fields.includes("repository")) dependencies.writeError("planning-lane: --repository must name a non-empty path\n");
-    dependencies.setExitCode(64);
-    return;
-  }
-  let result: "planning" | "reviewed";
-  try {
-    result = await dependencies.classify(
-      input.data.base,
-      input.data.head,
-      input.data.repository ?? process.cwd(),
-    );
-  } catch {
-    dependencies.writeError("planning-lane classification failed\n");
-    dependencies.setExitCode(1);
-    return;
-  }
-  dependencies.write(`${result}\n`);
-}
 
 export interface ReviewResolveHandlerDependencies {
   resolveRoot(cwd: string): string | null;

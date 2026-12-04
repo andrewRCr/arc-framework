@@ -27,17 +27,6 @@ function jobValue(workflow: string, name: string): Record<string, unknown> {
   return job as Record<string, unknown>;
 }
 
-function stepValue(workflow: string, jobName: string, stepId: string): Record<string, unknown> {
-  const steps = jobValue(workflow, jobName).steps;
-  if (!Array.isArray(steps)) throw new Error(`missing workflow steps: ${jobName}`);
-  const step = steps.find((candidate) => typeof candidate === "object"
-    && candidate !== null
-    && "id" in candidate
-    && candidate.id === stepId);
-  if (typeof step !== "object" || step === null) throw new Error(`missing workflow step: ${jobName}.${stepId}`);
-  return step as Record<string, unknown>;
-}
-
 function sectionBetween(content: string, start: string, end?: string): string {
   const startIndex = start.startsWith("#")
     ? content.indexOf(start)
@@ -87,12 +76,10 @@ describe("trusted review-gate workflows", () => {
     for (const job of linuxJobs) expect(jobValue(workflow, job)["runs-on"], job).toBe("ubuntu-latest");
 
     expect(jobValue(workflow, "portability-cross-platform")["runs-on"]).toBe("${{ matrix.os }}");
-    for (const name of ["docs.yml", "arc-lane-attestation.yml"]) {
-      const hostedWorkflow = await read(name);
-      const parsed = load(hostedWorkflow) as { jobs?: Record<string, Record<string, unknown>> };
-      for (const [job, value] of Object.entries(parsed.jobs ?? {})) {
-        expect(value["runs-on"], `${name}:${job}`).toBe("ubuntu-latest");
-      }
+    const docsWorkflow = await read("docs.yml");
+    const parsed = load(docsWorkflow) as { jobs?: Record<string, Record<string, unknown>> };
+    for (const [job, value] of Object.entries(parsed.jobs ?? {})) {
+      expect(value["runs-on"], `docs.yml:${job}`).toBe("ubuntu-latest");
     }
   });
 
@@ -360,13 +347,10 @@ describe("trusted review-gate workflows", () => {
     }
   });
 
-  it("retains only the lane attestation from the retired review-gate family", async () => {
+  it("keeps retired review-gate workflows out of CI", async () => {
     const names = (await readdir(resolve(root, ".github/workflows"))).filter((name) => /\.ya?ml$/u.test(name));
     expect(names.filter((name) => name.startsWith("review-gate"))).toEqual([]);
-    expect(names).toContain("arc-lane-attestation.yml");
-    // The clearance producer and its required status retired together — a surviving
-    // producer with no requirement is harmless, but a requirement with no producer
-    // blocks every pull request permanently.
+    expect(names).not.toContain("arc-lane-attestation.yml");
     expect(names).not.toContain("arc-clearance.yml");
   });
 
@@ -531,12 +515,9 @@ describe("trusted review-gate workflows", () => {
     );
   });
 
-  it("arms no auto-merge from the planning classifier", async () => {
+  it("keeps documented merge authority at the integration interlock", async () => {
     const paths = {
       errand: "system/workflows/arc/supplemental/run-errand.md",
-      setup: "system/workflows/arc/supplemental/setup-merge-gate.md",
-      readme: "reference/templates/arc/merge-gate/README.md",
-      codeowners: "reference/templates/arc/merge-gate/CODEOWNERS",
       initial: "system/workflows/arc/initial-setup/01_verify-and-configure.md",
       strategy: "reference/strategies/arc/strategy-work-organization.md",
       integration: "reference/strategies/arc/strategy-integration.md",
@@ -557,13 +538,8 @@ describe("trusted review-gate workflows", () => {
     ));
     expect(documents.errand).not.toMatch(/healthy\s+reading/u);
     const arming = /before\s+arming|ARC\s+arms|arms\s+auto-merge|never\s+arms|armed\s+by\s+ARC|arming\s+and\s+merge\s+authorities|and\s+is\s+not\s+armed/iu;
-    for (const name of ["setup", "readme", "codeowners", "initial"] as const) {
-      expect(documents[name], name).not.toMatch(arming);
-    }
-    expect(documents.setup).not.toContain("arc review planning-lane");
+    expect(documents.initial).not.toMatch(arming);
     expect(documents.initial).not.toMatch(/canonical\s+classifier/iu);
-    expect(documents.setup).toMatch(softWrappedPattern(/procedural\s+boundary[\s\S]*never\s+infer\s+merge\s+safety/iu));
-    expect(documents.readme).toMatch(softWrappedProse("so the integration interlock is the procedural boundary"));
     expect(documents.initial).toMatch(softWrappedPattern(/Draft-state\s+merge\s+lock[\s\S]*merge\.lock:\s*draft/iu));
     expect(documents.initial).toMatch(softWrappedProse("the integration interlock remains the merge authority"));
     expect(documents.integration).toMatch(/merge\.lock:\s*draft/iu);
@@ -870,181 +846,50 @@ describe("trusted review-gate workflows", () => {
     expect(resumeEntry).not.toMatch(softWrappedProse("repair change request"));
   });
 
-  it("attests the lane only from trusted pull-request-target code", async () => {
-    const [ci, workflow] = await Promise.all([read("ci.yml"), read("arc-lane-attestation.yml")]);
-    const parsed = load(workflow) as { on?: Record<string, unknown>; permissions?: unknown };
-    const stamp = jobValue(workflow, "lane-attestation");
-
+  it("keeps attestation jobs out of CI", async () => {
+    const ci = await read("ci.yml");
     expect(ci).not.toContain("planning-classify:");
     expect(ci).not.toContain("lane-attestation:");
-    expect(parsed.on).toEqual({
-      pull_request_target: { types: ["opened", "reopened", "synchronize", "edited"] },
-    });
-    // The dispatch producer retired with the required status; a surviving trigger
-    // would be a second entry point into a job that now only observes.
-    expect(parsed.on).not.toHaveProperty("repository_dispatch");
-    expect(parsed.on).not.toHaveProperty("pull_request");
-    expect(parsed.permissions).toEqual({});
-    expect(stamp.if).toContain("head.repo.full_name == github.repository");
-    // Review projections are stacked draft pull requests that never merge, so they spend no attestation run.
-    expect(stamp.if).toContain("!startsWith(github.event.pull_request.head.ref, 'review-projection/')");
-    expect(stamp.permissions).toEqual({
-      contents: "read",
-      "pull-requests": "read",
-      statuses: "write",
-    });
-    expect(stamp["runs-on"]).toBe("ubuntu-latest");
-
-    const trustedCheckout = stepValue(workflow, "lane-attestation", "lane-trusted-checkout");
-    expect(trustedCheckout.with).toMatchObject({
-      ref: "${{ github.workflow_sha }}",
-      "persist-credentials": false,
-    });
-    expect(trustedCheckout.with).not.toHaveProperty("path");
-    const target = stepValue(workflow, "lane-attestation", "lane-target");
-    expect(target.run).toContain('pull_request="$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER")"');
-    expect(target.run).toContain('test "$(jq -r .state <<<"$pull_request")" = open');
-    expect(target.run).toContain('test "$(jq -r .base.repo.full_name <<<"$pull_request")" = "$GITHUB_REPOSITORY"');
-    expect(target.run).toContain('test "$(jq -r .head.repo.full_name <<<"$pull_request")" = "$GITHUB_REPOSITORY"');
-
-    const steps = stamp.steps as Array<Record<string, unknown>>;
-    const buildIndex = steps.findIndex((step) => step.run === "npm run build");
-    const targetIndex = steps.findIndex((step) => step.id === "lane-target");
-    const resetIndex = steps.findIndex((step) => step.id === "lane-reset");
-    const dataIndex = steps.findIndex((step) => step.id === "lane-data");
-    const publishIndex = steps.findIndex((step) => step.id === "lane-status");
-    expect(buildIndex).toBeGreaterThanOrEqual(0);
-    expect(publishIndex).toBeGreaterThan(buildIndex);
-    expect(resetIndex).toBeGreaterThan(targetIndex);
-    expect(dataIndex).toBeGreaterThan(resetIndex);
-    const reset = stepValue(workflow, "lane-attestation", "lane-reset");
-    expect(reset.env).toMatchObject({
-      HEAD_SHA: "${{ steps.lane-target.outputs.head_sha }}",
-    });
-    expect(reset.run).toContain('gh api "repos/$GITHUB_REPOSITORY/statuses/$HEAD_SHA"');
-    expect(reset.run).toContain("-f state=pending -f context=arc-lane");
-
-    const dataCheckout = stepValue(workflow, "lane-attestation", "lane-data");
-    expect(dataCheckout.with).toMatchObject({
-      repository: "${{ steps.lane-target.outputs.head_repository }}",
-      ref: "${{ steps.lane-target.outputs.head_sha }}",
-      path: ".cache/arc-lane-change-data",
-      "fetch-depth": 0,
-      "persist-credentials": false,
-    });
-    expect(workflow).toContain(
-      "# Pull-request content is inert classification data; no command executes from this checkout.",
-    );
-
-    const publish = stepValue(workflow, "lane-attestation", "lane-status");
-    expect(publish.run).toContain(
-      'lane="$(node packages/arc-framework/dist/cli.js review planning-lane "$BASE_SHA" "$HEAD_SHA"',
-    );
-    expect(publish.run).toContain('--repository "$GITHUB_WORKSPACE/.cache/arc-lane-change-data")"');
-    expect(publish.run).not.toContain("npx arc");
-    expect(publish.run).toContain('test "$lane" = planning || test "$lane" = reviewed');
-    expect(publish.run).toContain('gh api "repos/$GITHUB_REPOSITORY/statuses/$HEAD_SHA"');
-    expect(publish.run).toContain("-f context=arc-lane");
-    expect(publish.run).toContain(
-      'bash .arc/system/.internal/scripts/confirm-live-change-pair.sh "$GITHUB_REPOSITORY"',
-    );
-
-    for (const step of steps.filter((candidate) => typeof candidate.run === "string")) {
-      expect(step["working-directory"]).not.toBe(".cache/arc-lane-change-data");
-      expect(step.run).not.toMatch(/(?:bash|node|npm|npx|tsx)\s+\.cache\/arc-lane-change-data\//u);
-    }
   });
 
-  it("records a terminal verdict on both classifier arms without vetoing either", async () => {
-    const [ci, attestation, codeowners] = await Promise.all([
+  it("keeps ci-ok as the CI verdict and preserves repository ownership", async () => {
+    const [ci, codeowners] = await Promise.all([
       read("ci.yml"),
-      read("arc-lane-attestation.yml"),
       readRepositoryFile(".github/CODEOWNERS"),
     ]);
-    const writers = [ci, attestation].flatMap((workflow, workflowIndex) =>
-      [...workflow.matchAll(/gh api "repos\/\$GITHUB_REPOSITORY\/statuses\/\$([A-Z_]+)"[\s\\]+-f state=(\w+) -f context=([\w-]+)/gu)]
-        .map((match) => ({ workflowIndex, sha: match[1], state: match[2], context: match[3] })));
-    // One pending reset and one terminal write, both on the same exact head. The
-    // attestation never publishes a failing state: it is not a required check, so a
-    // red verdict on an ordinary reviewed-lane change would report a problem that
-    // does not exist.
-    expect(writers).toEqual([
-      { workflowIndex: 1, sha: "HEAD_SHA", state: "pending", context: "arc-lane" },
-      { workflowIndex: 1, sha: "HEAD_SHA", state: "success", context: "arc-lane" },
-    ]);
     expect(ci).not.toContain("statuses/$HEAD_SHA");
-
-    // Both arms reach the single terminal write; only the eligible one confirms the
-    // live pair, and the description is where the verdict survives.
-    const publish = stepValue(attestation, "lane-attestation", "lane-status");
-    expect(publish.run).toContain('if [ "$lane" = planning ]; then');
-    expect(publish.run).toMatch(/description='planning lane; live pull-request pair confirmed/u);
-    expect(publish.run).toMatch(/else\s+description='reviewed lane;/u);
-    expect(publish.run).toContain('-f description="$description"');
-
     expect(codeowners).toContain("* @andrewRCr");
     expect(jobValue(ci, "ci_ok").name).toBe("ci-ok");
   });
 
-  it("ships the merge-gate host-policy inventory with live-pair support", async () => {
-    const [recipe, codeowners, recipeReadme, livePairScript] = await Promise.all([
-      readRepositoryFile("packages/arc-framework/init-recipe.json"),
-      readRepositoryFile("packages/arc-framework/arc/reference/templates/arc/merge-gate/CODEOWNERS"),
-      readRepositoryFile("packages/arc-framework/arc/reference/templates/arc/merge-gate/README.md"),
-      readRepositoryFile(
-        "packages/arc-framework/arc/system/.internal/scripts/confirm-live-change-pair.sh",
-      ),
-    ]);
+  it("ships onboarding and Errand guidance without the retired host-policy assets", async () => {
+    const recipe = await readRepositoryFile("packages/arc-framework/init-recipe.json");
     const inventory = JSON.parse(recipe) as { include_files: string[] };
-    const mergeGateShipped = [
+
+    expect(inventory.include_files).toContain("system/workflows/arc/initial-setup/01_verify-and-configure.md");
+    expect(inventory.include_files).toContain("system/workflows/arc/supplemental/run-errand.md");
+    for (const path of [
       "reference/templates/arc/merge-gate/README.md",
       "reference/templates/arc/merge-gate/CODEOWNERS",
       "system/workflows/arc/supplemental/setup-merge-gate.md",
       "system/.internal/scripts/confirm-live-change-pair.sh",
-    ];
-
-    for (const path of mergeGateShipped) {
-      expect(inventory.include_files).toContain(path);
-    }
-    expect(livePairScript.length).toBeGreaterThan(0);
-    expect(codeowners).toContain("/.arc/backlog/planned/*/*/spec-*.md");
-    expect(codeowners).toContain("/.arc/backlog/provisional/*/meta-*.md");
-    expect(recipeReadme).toContain('arc review planning-lane "$BASE_SHA" "$HEAD_SHA"');
-    expect(recipeReadme).toContain('[ "$HEAD_REPOSITORY" = "$GITHUB_REPOSITORY" ]');
-    expect(recipeReadme).toMatch(softWrappedProse("classification checkout must fetch branch refs"));
-  });
-
-  it("keeps every shipped host-policy asset byte-identical to its project mirror", async () => {
-    const paths = [
-      "reference/templates/arc/merge-gate/CODEOWNERS",
-      "reference/templates/arc/merge-gate/README.md",
-      "system/.internal/scripts/confirm-live-change-pair.sh",
-      "system/workflows/arc/supplemental/setup-merge-gate.md",
-      "system/workflows/arc/initial-setup/01_verify-and-configure.md",
-    ];
-
-    for (const path of paths) {
-      const [packaged, project] = await Promise.all([
-        readFile(resolve(root, `packages/arc-framework/arc/${path}`)),
-        readFile(resolve(root, `.arc/${path}`)),
-      ]);
-      expect(storedBytes(project), path).toBe(storedBytes(packaged));
+    ]) {
+      expect(inventory.include_files).not.toContain(path);
     }
   });
 
-  it("keeps authoritative transition history review-owned across merge-gate surfaces", async () => {
-    const [repositoryOwners, templateOwners, readme, setup] = await Promise.all([
-      readRepositoryFile(".github/CODEOWNERS"),
-      readRepositoryFile("packages/arc-framework/arc/reference/templates/arc/merge-gate/CODEOWNERS"),
-      readRepositoryFile("packages/arc-framework/arc/reference/templates/arc/merge-gate/README.md"),
-      readRepositoryFile("packages/arc-framework/arc/system/workflows/arc/supplemental/setup-merge-gate.md"),
+  it("keeps shipped onboarding byte-identical to its project mirror", async () => {
+    const path = "system/workflows/arc/initial-setup/01_verify-and-configure.md";
+    const [packaged, project] = await Promise.all([
+      readFile(resolve(root, `packages/arc-framework/arc/${path}`)),
+      readFile(resolve(root, `.arc/${path}`)),
     ]);
+    expect(storedBytes(project), path).toBe(storedBytes(packaged));
+  });
 
-    for (const owners of [repositoryOwners, templateOwners]) {
-      expect(owners).not.toContain("/.arc/system/.internal/transitions/*.json");
-    }
-    expect(readme).toMatch(softWrappedPattern(/transition-record\s+namespace\s+remains\s+review-owned/iu));
-    expect(setup).toMatch(softWrappedPattern(/transition-record\s+namespace\s+owned/iu));
+  it("keeps authoritative transition history review-owned in repository CODEOWNERS", async () => {
+    const owners = await readRepositoryFile(".github/CODEOWNERS");
+    expect(owners).not.toContain("/.arc/system/.internal/transitions/*.json");
   });
 
   it("offers review-source and merge-lock setup as independent default-off choices", async () => {

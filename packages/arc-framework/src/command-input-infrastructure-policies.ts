@@ -135,7 +135,6 @@ const rawGitCommandPaths = [
   "resume",
   "review changeset resolve",
   "review change-request resolve",
-  "review planning-lane",
   "review pre-publication",
   "review status",
   "review terminus accept",
