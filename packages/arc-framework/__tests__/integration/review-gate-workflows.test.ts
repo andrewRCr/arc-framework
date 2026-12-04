@@ -886,9 +886,12 @@ describe("trusted review-gate workflows", () => {
     expect(storedBytes(project), path).toBe(storedBytes(packaged));
   });
 
-  it("keeps authoritative transition history review-owned in repository CODEOWNERS", async () => {
+  it("gives every pattern in repository CODEOWNERS an owner", async () => {
     const owners = await readRepositoryFile(".github/CODEOWNERS");
-    expect(owners).not.toContain("/.arc/system/.internal/transitions/*.json");
+    const patterns = owners.split(/\r?\n/u).map((line) => line.trim())
+      .filter((line) => line !== "" && !line.startsWith("#"));
+    expect(patterns.length).toBeGreaterThan(0);
+    for (const line of patterns) expect(line, line).toMatch(/^\S+(?:\s+@\S+)+$/u);
   });
 
   it("offers review-source and merge-lock setup as independent default-off choices", async () => {

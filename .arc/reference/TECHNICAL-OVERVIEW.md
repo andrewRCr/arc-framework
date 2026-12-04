@@ -183,7 +183,7 @@ _CI & configuration:_
   code trees can skip heavy code/test/portability work while keeping documentation lint. A change to ARC prose or other
   content the integration suite reads still runs that suite, which runs at merge rather than at push. With
   `merge.lock: draft`, work-unit PRs open locked (draft) and release only at the lifecycle-ready exact-head interlock.
-  `.github/CODEOWNERS` marks the reviewed lane. Planning and backlog grooming save state to the ARC store.
+  `.github/CODEOWNERS` names the code owner of every path. Planning and backlog grooming save state to the ARC store.
 - **Runners**: every Linux job runs on GitHub-hosted `ubuntu-latest`, and the scheduled portability pair adds
   `windows-latest` and `macos-latest`. The repository is public, so no job routes to a self-hosted runner while fork
   pull requests run CI. The repository variable `ARC_CI_VITEST_MAX_WORKERS` retunes Vitest's worker count without a

@@ -1,69 +1,11 @@
-# CODEOWNERS — reviewed-lane ownership for the auto-merge lane.
-# Owned paths require code-owner review; the trailing unowned block clears the
-# auto-merge-lane paths so they need none. Last-match-wins, so the unowned block
-# is LAST. Owned paths are reviewed; unowned (trailing) paths auto-merge.
+# CODEOWNERS — code owners for this repository.
+# The catch-all owns every path; the constitutional surfaces below it are
+# named explicitly. The last matching pattern wins.
 
-# --- Reviewed lane: all code + constitutional docs (review required) -------
+# --- All paths: code and documentation --------------------------------------
 * @andrewRCr
 
 # Constitutional surfaces, called out explicitly.
 /.arc/system/rules/DEV-RULES.* @andrewRCr
 /.arc/reference/adr/ @andrewRCr
 /.arc/reference/strategies/ @andrewRCr
-
-# --- Auto-merge lane: per-WU / per-cohort planning artifacts (UNOWNED) ------
-# No owner clears the catch-all above. These patterns mirror the classifier's
-# supported directories and depths. The canonical classifier remains
-# authoritative for exact filenames, rename/copy endpoints, and type/mode
-# changes that CODEOWNERS cannot express.
-# Authoritative transition history remains owned by the catch-all above, as
-# does the rest of /.arc/system/.internal/.
-/.arc/active/draft-*.md
-/.arc/active/tasks-*.md
-/.arc/active/meta-*.md
-/.arc/active/notes-*.md
-/.arc/active/cohort-*.md
-/.arc/active/research-*.md
-/.arc/active/analysis-*.md
-/.arc/active/spec-*.md
-/.arc/backlog/planned/*/draft-*.md
-/.arc/backlog/planned/*/tasks-*.md
-/.arc/backlog/planned/*/meta-*.md
-/.arc/backlog/planned/*/notes-*.md
-/.arc/backlog/planned/*/cohort-*.md
-/.arc/backlog/planned/*/research-*.md
-/.arc/backlog/planned/*/analysis-*.md
-/.arc/backlog/planned/*/spec-*.md
-/.arc/backlog/planned/*/*/draft-*.md
-/.arc/backlog/planned/*/*/tasks-*.md
-/.arc/backlog/planned/*/*/meta-*.md
-/.arc/backlog/planned/*/*/notes-*.md
-/.arc/backlog/planned/*/*/cohort-*.md
-/.arc/backlog/planned/*/*/research-*.md
-/.arc/backlog/planned/*/*/analysis-*.md
-/.arc/backlog/planned/*/*/spec-*.md
-/.arc/backlog/planned/*/*/*/draft-*.md
-/.arc/backlog/planned/*/*/*/tasks-*.md
-/.arc/backlog/planned/*/*/*/meta-*.md
-/.arc/backlog/planned/*/*/*/notes-*.md
-/.arc/backlog/planned/*/*/*/cohort-*.md
-/.arc/backlog/planned/*/*/*/research-*.md
-/.arc/backlog/planned/*/*/*/analysis-*.md
-/.arc/backlog/planned/*/*/*/spec-*.md
-/.arc/backlog/provisional/*/draft-*.md
-/.arc/backlog/provisional/*/tasks-*.md
-/.arc/backlog/provisional/*/meta-*.md
-/.arc/backlog/provisional/*/notes-*.md
-/.arc/backlog/provisional/*/cohort-*.md
-/.arc/backlog/provisional/*/research-*.md
-/.arc/backlog/provisional/*/analysis-*.md
-/.arc/backlog/provisional/*/spec-*.md
-/.arc/backlog/provisional/*/*/draft-*.md
-/.arc/backlog/provisional/*/*/tasks-*.md
-/.arc/backlog/provisional/*/*/meta-*.md
-/.arc/backlog/provisional/*/*/notes-*.md
-/.arc/backlog/provisional/*/*/cohort-*.md
-/.arc/backlog/provisional/*/*/research-*.md
-/.arc/backlog/provisional/*/*/analysis-*.md
-/.arc/backlog/provisional/*/*/spec-*.md
-/.arc/backlog/ROADMAP.md
