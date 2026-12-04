@@ -327,7 +327,7 @@ the flip made refusal-only, inert, or vacuous, outside the shares § Non-Goals n
 unit, integration, E2E, and content tiers, and the link audit pass; the reference search finds a removed surface only
 where § 1 exempts it; and § 2.10's leftovers are gone from each of the owner's clones that held them.
 
-### `[ ]` **5.1 The planning-grooming command and its routing input — § 2.3, D11**
+### `[x]` **5.1 The planning-grooming command and its routing input — § 2.3, D11**
 
 - _Goal:_ No caller can assert the planning lane: the planning-grooming command is gone, `planning-grooming` is not a
   surface authority, no routing path produces `auto-eligible-planning`, and every review record in this repository's
@@ -346,7 +346,7 @@ where § 1 exempts it; and § 2.10's leftovers are gone from each of the owner's
           the conservative route as an unrecognized authority does. Each behavior failed before its change. Commit
           `f80c554feb`.
 
-    - `[ ]` **5.1.c Parse every review record under the changed schemas**
+    - `[x]` **5.1.c Parse every review record under the changed schemas**
         - All 366 records the `review` listing returns parse under the changed schemas, and so does the #932 legacy
           requirement; five archived candidates the listing refuses as malformed are refused identically by `main`'s
           code, so they predate this change (capture `ffd94f46`). Counts and command in
