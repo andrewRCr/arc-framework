@@ -294,7 +294,7 @@ and costs about one configuration's audit as a cold process.
   coverage check, and fragments decode through `auditLinks`' own `decodeLinkComponent`. The current package audits
   clean, in about 4.8 s before the parse cache.
 
-### `[ ]` **4.5 Keep the link audit near one configuration's cost — D5**
+### `[x]` **4.5 Keep the link audit near one configuration's cost — D5**
 
 - _Goal:_ Auditing every derived configuration costs about one configuration, and `lint:arc:links` gets faster, without
   changing what either audit reports.
