@@ -115,76 +115,40 @@ shipped text that matches them.
   `arc init --reconfigure`, manifest building, change planning, and the Markdown authority all resolve through it, and
   the old lists no longer exist.
 
-- _Note:_ The subtasks land as one commit — the table's new shape breaks every reader of `include_files` and
-  `conditions` at once — so this parent is proposed for review as one increment.
-
 - **Additional Context:** `notes-adopter-install-authority.md` § Implementation reminders
 
     - `[ ]` **2.4.a Author the claims**
-        - Re-derive the unclaimed files against the tree first; sibling work still adds and removes recipe entries.
-        - Claim today's membership with today's classes — Scaffolded for the PRD and technical-overview templates,
-          Configurable for every `CONFIGURABLE_FILES` entry, Framework otherwise — using one glob per directory whose
-          files share a class and literal claims for its exceptions (for example, `system/methods/*.md` Configurable
-          with `system/methods/README.md` Framework).
-        - Add the eleven unclaimed installable files (`branch-format` Configurable, the other ten Framework), make
-          `strategy-team-coordination.md` and `strategy-planning-module.md` unconditional, drop the `team.mode` arm,
-          and keep one conditional claim: `03_configure-external-integration.md` under `pm.mode == external`.
-        - Claim the skill sources with one unconditioned Framework glob, `system/.internal/skills/arc-*/SKILL.md`.
-        - Before the old code goes, compare in a scratch script: for each `pm.mode` and `team.mode`, resolution's set
-          equals `resolveFileList`'s plus the intended additions, each previously claimed file's class equals
-          `classifyFile`'s, and each addition carries the class named above.
+        - `init-recipe.json` holds the prompts and 41 claims: one glob per directory, literal claims for each
+          directory's other-class files, literals for the three top-level `reference/` templates, the skill-source glob,
+          and `03_configure-external-integration.md` under `pm.mode == external`. A scratch comparison against the old
+          recipe and hand lists, for every `pm.mode` and `team.mode`, found every old file with its old class, the
+          eleven additions with theirs, and both strategies in every configuration; it is kept re-runnable over a
+          changed recipe.
 
     - `[ ]` **2.4.b Install and update from resolution**
-        - `runInit` (`commands/init.ts`), `update.ts`, `reconfigure.ts`, `buildManifestFiles`, `buildChangePlan`, and
-          `buildEntry` in `applyChangePlan` read the install set and classes from resolution over the runtime
-          listing; the table is parsed by the Task 1.2 schema wherever it is loaded (`loadRecipeFile`).
-        - An ambiguous file refuses the command, naming the package defect; an unclaimed file does not install.
-        - In `runUpdate` and `runReconfigure` the executable-mode pass covers the new manifest's entries except the
-          Scaffolded ones the plan carried forward without writing (its skips), which the project owns; both pass
-          every entry today, and a held file (Task 5.1) may be missing from disk. A Scaffolded file the command adds
-          gets its mode like any other. Moved from Task 2.2, whose commands could not yet class a `.sh` Scaffolded.
-        - Build `test-first` (one behavior at a time):
-            - a fresh install writes exactly the resolved set with resolved classes
-            - a carried-forward Scaffolded `.sh` entry keeps its mode through `arc update` and `arc init --reconfigure`,
-              and a Scaffolded `.sh` file either command adds installs executable
-            - an ambiguous package file refuses `arc init` and `arc update` with the file named
-            - a new file under a glob-claimed directory installs with no table edit
-            - `arc update` over a package directory the walk cannot list, and over one holding an entry it cannot
-              examine, refuses with the path, the error, and the spec § 9 remedy, leaves the installed files and the
-              manifest unchanged, and completes once access is restored
+        - `runInit`, `runUpdate`, and `runReconfigure` walk the package once before any project I/O, resolve it,
+          refuse an ambiguous file as a package defect (`install.claim-ambiguous`), and hand the resolved entries to
+          `buildChangePlan`, `applyChangePlan`, and `buildManifestFiles`; `loadRecipeFile` parses the table with the
+          schema. The executable pass in `runUpdate` and `runReconfigure` leaves out the plan's skipped Scaffolded
+          entries (`installPermissionPaths`). The walk's listing seam is injectable, so a refused walk is tested
+          without changing file modes.
 
     - `[ ]` **2.4.c Markdown authority from resolution**
-        - `createMarkdownAuthority` and `loadMarkdownAuthorityContext` (`lib/markdown/authority.ts`) select sources
-          from resolution and read the deciding claim's class for package sources outside the install set, where
-          they fall back to `classifyFile` today.
-        - An unclaimed package source has no deciding claim; the authority routes it as Framework, as `classifyFile`
-          routes it today, and the coverage check refuses it at commit.
-        - Build `test-first` (one behavior at a time):
-            - a claimed source whose condition fails routes by its deciding class
-            - an unclaimed source routes as Framework
+        - `createMarkdownAuthority` selects sources from resolution over a walk of the package's `arc/` tree, routes a
+          package source outside the install set by its deciding claim, and routes an unclaimed source as Framework.
 
     - `[ ]` **2.4.d Retire the hand lists and their readers**
-        - `resolveFileList`, `classifyFile`, `SCAFFOLDED_FILES`, `CONFIGURABLE_FILES` and the comment above them,
-          `validateRecipe`, `evaluateCondition` and its pattern, and the `include_files` and `RecipeCondition` types.
-        - Move every test that builds or reads the old shape onto a small claims-table fixture helper — about 27 files
-          under `__tests__/`, from `unit/template/recipe.test.ts` to the harness-hook integrations; find them by the
-          retired names.
-        - In `framework-sync.test.ts`, the recipe-membership assertions in the per-file shipping tests retire, as do the
-          assertions pinning `strategy-package-project-sync.md` § File Inventory — its counts, which the new claims
-          change, and the `assess-evidence-applicability.md` row, which Task 3.4 removes with the list;
-          their pristine-content and trigger-row assertions stay, and the alignment test resolves through the table.
-        - Tests that pin mode-dependent membership by behavior rather than by a retired name change with it:
-          `init.test.ts` "excludes arc-in-git files when pm.mode=none" and `__tests__/e2e/reconfigure.e2e.test.ts`,
-          which use the planning-module strategy as their `pm.mode` signal, switch to
-          `03_configure-external-integration.md`, toggling `pm.mode` to and from `external`; `verify-integrity.test.ts`
-          "requires newly enabled mode strategies even when the manifest excludes them" retires, since both strategies
-          now install; `__tests__/e2e/init.e2e.test.ts` "init with --pm-mode arc-in-git installs arc-in-git files"
-          drops its planning-module assertion and keeps its `pm.mode` and projected-root assertions.
+        - The hand lists, `validateRecipe`, `evaluateCondition`, and the old recipe types are gone; tests build tables
+          through `__tests__/helpers/claims-table.ts`. The mode-dependent tests switch to the external-integration
+          workflow, and the tests and assertions that only pinned the old lists retire.
 
     - `[ ]` **2.4.e Self-hosting manifest entries**
-        - `.arc/system/.internal/manifest.json` gains an entry for each file this repository's install now resolves —
-          the eleven newly claimed files and `strategy-team-coordination.md` — with its class and the hash of its
-          `.arc/` copy, so the alignment test in `framework-sync.test.ts` passes.
+        - The tracked manifest gains the eleven newly claimed files and `strategy-team-coordination.md`, hashed from
+          their `.arc/` copies, in the writer's sorted order.
+
+- _Outcome:_ `init-recipe.json` is the only statement of what installs and as what, and a new file under a claimed
+  directory installs with no edit. Splitting the install commands to fit the size gate retired their entries in
+  `eslint-suppressions.json`.
 
 ### `[ ]` **2.5 Generate and remove skills from the claimed skill set — D2**
 
