@@ -51,7 +51,6 @@ describe("trusted review-gate workflows", () => {
       "needs: [classify, setup, build, lint-typecheck, unit, integration, store, e2e, portability, portability-cross-platform, " +
         "portability-timing]",
     );
-    expect(workflow).toContain("scripts/classify-change.sh lane --stdin0");
     expect(workflow).toContain("scripts/classify-change.sh portability --stdin0");
     expect(workflow).toContain("scripts/classify-change.sh integration --stdin0");
     expect(workflow).toContain("git diff --name-only -z");
@@ -310,7 +309,7 @@ describe("trusted review-gate workflows", () => {
       "github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') && needs.setup.result == 'success' }}";
     expect(jobValue(workflow, "unit").if).toBe(unitCondition);
     const broadSuiteCondition = "${{ !cancelled() && needs.setup.result == 'success' && needs.build.result == 'success' && " +
-      "((github.event_name == 'pull_request' && needs.classify.outputs.lane == 'reviewed' && " +
+      "((github.event_name == 'pull_request' && " +
       "needs.classify.outputs.weight != 'light') || github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') }}";
     const integrationTarget = "needs.classify.outputs.integration_target == 'true'";
     const contentSuiteCondition = broadSuiteCondition.replace(

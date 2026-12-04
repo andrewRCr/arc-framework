@@ -465,53 +465,8 @@ export function isPortabilitySurfacePath(path: string): boolean {
  */
 export function isIntegrationTargetPath(path: string): boolean {
   if (isPackagedArcPath(path)) return !isPackagedContentSensitivePath(path);
-  if (isCodeSurfacePath(path) || isPlanningArtifactPath(path)) return false;
+  if (isCodeSurfacePath(path)) return false;
   return !matchesAny(path, PLANNING_RECORD_GLOBS) && !matchesAny(path, REFERENCE_RECORD_GLOBS);
-}
-
-/** Whether a path belongs to the formative planning-artifact lane. */
-export function isPlanningArtifactPath(path: string): boolean {
-  const artifactName = "(?:draft|tasks|meta|notes|cohort|research|analysis|spec)-[a-z0-9]+(?:-[a-z0-9]+)*\\.md";
-  const workUnitDirectory = "[a-z0-9]+(?:-[a-z0-9]+)*";
-  return path === ".arc/backlog/ROADMAP.md"
-    || new RegExp(`^\\.arc/system/\\.internal/transitions/${workUnitDirectory}\\.json$`, "u").test(path)
-    || new RegExp(`^\\.arc/active/${artifactName}$`, "u").test(path)
-    // A planned work unit may sit under a cohort and one subcohort; provisional stubs never nest that deep.
-    || new RegExp(`^\\.arc/backlog/planned/(?:${workUnitDirectory}/){1,3}${artifactName}$`, "u").test(path)
-    || new RegExp(`^\\.arc/backlog/provisional/(?:${workUnitDirectory}/){1,2}${artifactName}$`, "u").test(path);
-}
-
-function isPlainPlanningContentChange(change: CanonicalChange): boolean {
-  switch (change.status) {
-    case "added":
-      return change.newMode === "100644";
-    case "deleted":
-      return change.oldMode === "100644";
-    case "modified":
-    case "renamed":
-    case "copied":
-      return change.oldMode === "100644" && change.newMode === "100644";
-    case "type-changed":
-      return false;
-  }
-}
-
-function classifyPlanningPaths(
-  changeSet: ChangeSet,
-  pathEligible: (path: string) => boolean,
-): "planning" | "reviewed" {
-  if (changeSet.changeSet === "unknown") return "reviewed";
-  for (const change of changeSet.changes) {
-    if (!isPlainPlanningContentChange(change)) return "reviewed";
-    const endpoints = [change.path, ...(change.previousPath === undefined ? [] : [change.previousPath])];
-    if (!endpoints.every(pathEligible)) return "reviewed";
-  }
-  return "planning";
-}
-
-/** Reduce canonical exact-ref changes to the planning-clearance lane. */
-export function classifyPlanningLane(changeSet: ChangeSet): "planning" | "reviewed" {
-  return classifyPlanningPaths(changeSet, isPlanningArtifactPath);
 }
 
 /** Reduce canonical changes to the CI-weight classification. */
@@ -549,17 +504,15 @@ function parseNulPaths(input: Uint8Array): string[] | null {
   }
 }
 
-type PathProjection = "classify" | "lane" | "portability" | "integration";
+type PathProjection = "classify" | "portability" | "integration";
 
 function projectPaths(kind: PathProjection, input: Uint8Array): string {
   const paths = parseNulPaths(input);
   if (paths === null || paths.length === 0) {
     if (kind === "classify") return "heavy";
-    if (kind === "lane") return "reviewed";
     return "true";
   }
   if (kind === "classify") return paths.some(isCodeSurfacePath) ? "heavy" : "light";
-  if (kind === "lane") return paths.every(isPlanningArtifactPath) ? "auto" : "reviewed";
   if (kind === "integration") return paths.some(isIntegrationTargetPath) ? "true" : "false";
   return paths.some(isPortabilitySurfacePath) ? "true" : "false";
 }
@@ -675,7 +628,6 @@ async function runExecutable(args: string[]): Promise<void> {
 
   const pathProjection = {
     "classify-paths": "classify",
-    "lane-paths": "lane",
     "portability-paths": "portability",
     "integration-paths": "integration",
   }[command ?? ""] as PathProjection | undefined;

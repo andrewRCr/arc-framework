@@ -7,7 +7,6 @@
 #
 #   classify <file>...   Decide a changed-file set as code (heavy) or docs (light).
 #   classify --stdin0    Same, but read NUL-delimited paths from standard input.
-#   lane --stdin0        Decide the legacy path-only scheduling lane.
 #   tree-hash <ref>      Compute a rebase/squash-stable code-tree identity at a ref.
 #
 # The pure subcommands (classify, tree-hash) run without network. Whether a
@@ -33,7 +32,6 @@ Usage: classify-change.sh <command> [args...]
 Commands:
   classify <file>...       Classify paths from argv
   classify --stdin0        Classify NUL-delimited paths from stdin
-  lane --stdin0            Classify NUL-delimited paths as auto or reviewed
   portability --stdin0     Print true when a path can affect the portability suite
   integration --stdin0     Print true when a path can affect the integration suite on a light run
   tree-hash <ref>           Compute the code-tree hash at a git ref
@@ -58,15 +56,6 @@ cmd_classify() {
     return
   fi
   printf '%s\0' "$@" | node "${CHANGE_FACTS_MODULE}" classify-paths
-}
-
-# Preserve the legacy path-only scheduling lane without newline parsing.
-cmd_lane() {
-  if [[ "${1:-}" != "--stdin0" ]] || [[ "$#" -ne 1 ]]; then
-    echo "lane: paths must be supplied as NUL-delimited standard input" >&2
-    return "${EX_USAGE}"
-  fi
-  node "${CHANGE_FACTS_MODULE}" lane-paths
 }
 
 # portability --stdin0 — print `true` when any changed path belongs to the
@@ -229,10 +218,6 @@ main() {
     classify)
       shift
       cmd_classify "$@"
-      ;;
-    lane)
-      shift
-      cmd_lane "$@"
       ;;
     portability)
       shift

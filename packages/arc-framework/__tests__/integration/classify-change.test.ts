@@ -93,37 +93,6 @@ describe("classify-change.sh harness", () => {
   });
 });
 
-describe("classify-change.sh lane", () => {
-  async function lane(files: string[]): Promise<string> {
-    const input = files.length === 0 ? Buffer.alloc(0) : Buffer.from(`${files.join("\0")}\0`);
-    const result = await runScript(CLASSIFY_SCRIPT, ["lane", "--stdin0"], { stdin: input });
-    expect(result.exitCode).toBe(0);
-    return result.stdout.trim();
-  }
-
-  it("preserves the legacy auto lane for planning artifacts", async () => {
-    expect(await lane([".arc/active/tasks-example.md", ".arc/backlog/planned/other/meta-other.md"])).toBe("auto");
-  });
-
-  it("admits exact transition records without admitting adjacent executable content", async () => {
-    expect(await lane([
-      ".arc/active/spec-origin.md",
-      ".arc/system/.internal/transitions/origin.json",
-    ])).toBe("auto");
-    expect(await lane([
-      ".arc/active/spec-origin.md",
-      ".arc/system/.internal/transitions/origin.json",
-      ".arc/system/.internal/scripts/check.sh",
-    ])).toBe("reviewed");
-  });
-
-  it("fails safe for empty, mixed, and arbitrary pathnames", async () => {
-    expect(await lane([])).toBe("reviewed");
-    expect(await lane([".arc/active/tasks-example.md", "README.md"])).toBe("reviewed");
-    expect(await lane([".arc/active/tasks-line\nbreak.md"])).toBe("reviewed");
-  });
-});
-
 describe("classify-change.sh portability", () => {
   async function portability(files: string[]): Promise<string> {
     const input = files.length === 0 ? Buffer.alloc(0) : Buffer.from(`${files.join("\0")}\0`);
@@ -192,14 +161,13 @@ describe("classify-change.sh integration", () => {
     expect(await integration(["packages/arc-framework/arc/system/methods/test-first.md"])).toBe("true");
     expect(await integration([".arc/system/workflows/arc/supplemental/run-errand.md"])).toBe("true");
     expect(await integration([".arc/system/arc-config.yml"])).toBe("true");
-    expect(await integration([".arc/active/tasks-example.md", ".arc/reference/QUICK-REFERENCE.md"])).toBe("true");
+    expect(await integration([".arc/completed/2026-q4/01_x/spec-x.md", ".arc/reference/QUICK-REFERENCE.md"])).toBe("true");
   });
 
   it("does not target code the weight covers or planning records", async () => {
     expect(await integration(["packages/arc-framework/src/lib/config.ts"])).toBe("false");
     expect(await integration(["packages/arc-framework/arc/reference/templates/template-tasks.md"])).toBe("false");
-    expect(await integration([".arc/active/tasks-example.md", ".arc/completed/2026-q4/01_x/spec-x.md"])).toBe("false");
-    expect(await integration([".arc/system/.internal/transitions/example.json"])).toBe("false");
+    expect(await integration([".arc/completed/2026-q4/01_x/spec-x.md"])).toBe("false");
   });
 
   it("fails safe for an empty path set and keeps unusual filenames intact", async () => {
