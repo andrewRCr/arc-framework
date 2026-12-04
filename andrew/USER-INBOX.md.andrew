@@ -1814,27 +1814,6 @@
 - _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
   the held pool (Owner, 2026-12-02).
 
-### `[ ]` **Keep the fix-check chain when an author-check fix lands after a review response**
-
-- _Observation:_ at `run-self-review` after a Candidate review response, the author check commits its approved fixes as
-  their own `(code review)` commit. That commit moves the head's Candidate subject off the subject the response
-  produced, and `privateCandidateGitProof` (`candidate-correction-proof.ts`) proves a fix-check chain only while the two
-  match, so `arc review local prepare` admits only a complete pass ("the fix-check chain is not proven"), even after the
-  Owner settled that delta with a `targeted-check` applicability selection. `projection-team-scale`'s fix check of
-  complete pass 2's repairs (pass 12, after `6b7429050e`) had to run as a complete pass instead.
-
-- _Approach:_ let the chain proof accept a delta that the Candidate's recorded applicability selection settles, or have
-  the author check's fixes ride the response's fix commit before its `verifiedFix` replay, as folding an author nit
-  already does.
-
-- _Captured during:_ `projection-team-scale` prepublication review, after complete pass 2's fix round.
-
-- _Hold:_ `true`
-- _Created:_ `2026-12-02`
-- _Id:_ `6da719f1`
-- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
-  the held pool (Owner, 2026-12-02).
-
 ### `[ ]` **Keep the store teardown from deleting a remote branch against an unrefreshed base**
 
 - _Observation:_ The store teardown (`runStoreTeardown`, `lib/work-unit/verbs/teardown-store.ts`) proves a retiring
