@@ -207,7 +207,7 @@ external-integration step, and no shipped text describes a strategy as present o
   claims table, and `DEV-RULES.PROJECT.md` § Package-Project Sync names the claims table and the self-hosting
   manifest. `strategy-package-project-sync.md` § File Inventory gives its hand counts and lists way to those two.
 
-### `[ ]` **3.5 Install from the claims table end to end** — validate exit criterion at segment scope
+### `[x]` **3.5 Install from the claims table end to end** — validate exit criterion at segment scope
 
 - _Goal:_ The exit criterion holds on real installs in scratch repositories, not only in unit tests.
 
