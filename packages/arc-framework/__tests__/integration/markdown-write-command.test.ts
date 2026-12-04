@@ -1,3 +1,4 @@
+import { literalClaims } from "../helpers/claims-table.js";
 import { execFile } from "node:child_process";
 import {
   lstat,
@@ -55,11 +56,8 @@ beforeEach(async () => {
   await git(primary, ["init", "-q", "-b", "main"]);
   await git(primary, ["config", "user.email", "test@example.com"]);
   await git(primary, ["config", "user.name", "Test User"]);
-  await writeFixtureFile(primary, "packages/arc-framework/init-recipe.json", JSON.stringify({
-    prompts: [],
-    include_files: [],
-    conditions: {},
-  }));
+  await writeFixtureFile(primary, "packages/arc-framework/arc/unclaimed.txt", "");
+  await writeFixtureFile(primary, "packages/arc-framework/init-recipe.json", JSON.stringify(literalClaims([])));
   await writeFixtureFile(primary, ".arc/system/.internal/manifest.json", JSON.stringify({
     schema_version: 1,
     framework_version: "test",

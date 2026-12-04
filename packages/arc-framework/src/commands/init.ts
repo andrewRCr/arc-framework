@@ -18,7 +18,6 @@ import { createStoreCommandPorts } from "./store-ports.js";
 import { join, dirname, relative, sep } from "node:path";
 import {
   ensureDir, writeArcIgnoreBlocks, preflightIgnoreFiles,
-  renderTokens, renderConditionals, renderConfigOverrides,
 } from "../lib/template/index.js";
 import { CROSS_WU_INSTANCE_FILES, configureGitIntegration, runPostInitSetup } from "../lib/setup.js";
 import { zedProjectionSettingsMessage } from "../lib/editor-settings.js";
@@ -32,7 +31,7 @@ import {
 } from "../lib/skills/index.js";
 import { getFrameworkVersion } from "../lib/version.js";
 import {
-  ARC_CONFIG_SUFFIX, ARC_CONFIG_TEMPLATE_PATH,
+  ARC_CONFIG_SUFFIX,
   INTERNAL_DIR_SEGMENTS, MANIFEST_FILENAME, PRISTINE_FILENAME,
   MANIFEST_SCHEMA_VERSION,
 } from "../lib/constants.js";
@@ -42,9 +41,9 @@ import {
   buildInstallConfig,
   buildTokenMap,
 } from "../lib/config/index.js";
-import {
-  resolveFileList, classifyFile, buildManifestFiles, needsRendering,
-} from "../lib/classification.js";
+import { buildManifestFiles } from "../lib/classification.js";
+import { renderTemplate, type RenderContext } from "../lib/manifest/apply.js";
+import { resolveInstallSet, type InstallResolution } from "../lib/template/claims-resolution.js";
 import { UserFacingError } from "../lib/errors.js";
 import { atomicWriteJson } from "../lib/fs.js";
 import {
@@ -54,11 +53,9 @@ import {
   nodeEditorDocumentsFs, writeEditorDocumentsOrThrow, type EditorDocumentsWriter,
 } from "../lib/schema-command/editor-documents.js";
 import { applyExecutableInstallPermissions } from "../lib/install-permissions.js";
-import {
-  materializeArcPath,
-  resolveArcPath,
-  resolveTemplateOutputBindings,
-} from "../lib/layout/index.js";
+import { materializeArcPath, resolveArcPath } from "../lib/layout/index.js";
+import { listPackageFiles, type PackageListingFs } from "../lib/template/package-listing.js";
+import { refuseAmbiguousInstallClaims } from "../lib/template/recipe.js";
 
 // --- Types ---
 
@@ -116,6 +113,7 @@ export interface InitOptions extends PersonalIdentitySetupOptions {
   cwd: string;
   io: IOContext;
   templateDir: string;
+  fs?: PackageListingFs;
   /** CLI-internal templates directory (user templates, etc.). */
   internalTemplateDir: string;
   recipe: Recipe;
@@ -168,8 +166,9 @@ export async function runInit(
   // Validate the complete template projection before acquiring the init lock
   // or performing any other filesystem effect.
   const config = buildConfigMap(prompts);
-  const templateFiles = resolveFileList(recipe, config);
-  const templateBindings = resolveTemplateOutputBindings(templateFiles);
+  const listing = await listPackageFiles(templateDir, options.fs);
+  const { installed, ambiguous } = resolveInstallSet(recipe, listing, config);
+  refuseAmbiguousInstallClaims(ambiguous);
 
   const lockPath = join(cwd, ".arc-init.lock");
 
@@ -221,77 +220,15 @@ export async function runInit(
 
     const arcDir = materializeArcPath(cwd, resolveArcPath({ kind: "arc-root" }));
 
-    // Build maps
-    const tokens = buildTokenMap(prompts);
-
-    // Build config_key overrides for arc-config.yml
-    const configKeyOverrides = buildConfigKeyOverrides(prompts);
-
-    // Render every file before writing any, so a symbolic link on these paths or a file already at one refuses the
-    // install first
-    const filesWritten: string[] = [];
-    const fileContents: Record<string, string> = {};
-    const templatePathMap: Record<string, string> = {};
-    const pristineStore: Record<string, string> = {};
-    const ARC_CONFIG_PATH = ARC_CONFIG_TEMPLATE_PATH;
-
-    const renderedFiles: Array<{ templatePath: string; outputRelPath: string; renderedContent: string }> = [];
-    for (const { templatePath, outputPath: outputRelPath } of templateBindings) {
-      // Render content: arc-config.yml has its own path, .template files get
-      // token + conditional rendering, everything else is copied as-is.
-      const raw = await io.readFile(join(templateDir, templatePath));
-      let renderedContent: string;
-      if (templatePath === ARC_CONFIG_PATH) {
-        renderedContent = renderConfigOverrides(raw, configKeyOverrides);
-      } else if (needsRendering(templatePath)) {
-        renderedContent = renderConditionals(renderTokens(raw, tokens), config, templatePath);
-      } else {
-        renderedContent = raw;
-      }
-      renderedFiles.push({ templatePath, outputRelPath, renderedContent });
-    }
-
-    const arcRoot = relative(cwd, arcDir).split(sep).join("/");
+    const renderCtx = {
+      templateDir, config, tokens: buildTokenMap(prompts), configKeyOverrides: buildConfigKeyOverrides(prompts),
+    };
+    const renderedFiles = await renderInstallFiles(installed, renderCtx, io.readFile);
     const internalDir = join(arcDir, ...INTERNAL_DIR_SEGMENTS);
-    const linked = await findSymlinkedWritePaths(cwd, [
-      ...renderedFiles.map((file) => join(arcDir, file.outputRelPath)),
-      join(internalDir, MANIFEST_FILENAME), join(internalDir, PRISTINE_FILENAME),
-      ...(identityResult && preparedIdentity === null
-        ? CROSS_WU_INSTANCE_FILES.map((filename) => join(arcDir, "user", identityResult, filename)) : []),
-    ]);
-    if (linked.length > 0) {
-      throw symlinkedWritePathsError(linked, "init");
-    }
-    const occupied = await findOccupiedPaths(cwd, renderedFiles.map((file) => ({
-      path: `${arcRoot}/${file.outputRelPath}`, content: file.renderedContent,
-    })), io.readFile);
-    if (occupied.length > 0) {
-      throw occupiedPathsError(occupied, "init");
-    }
+    await preflightInitWrites({ cwd, arcDir, internalDir, renderedFiles, io,
+      identityDirName: preparedIdentity === null ? identityResult : null });
 
-    await preflightIgnoreFiles(cwd, io.readFile, io);
-
-    for (const { templatePath, outputRelPath, renderedContent } of renderedFiles) {
-      const destPath = join(arcDir, outputRelPath);
-      const classification = classifyFile(templatePath);
-
-      // Write to .arc/
-      await ensureDir(dirname(destPath), io.mkdir);
-      await io.writeFile(destPath, renderedContent);
-      filesWritten.push(outputRelPath);
-      fileContents[outputRelPath] = renderedContent;
-      templatePathMap[outputRelPath] = templatePath;
-
-      // Collect pristine content for Framework and Configurable files (not Scaffolded)
-      if (classification !== "Scaffolded") {
-        pristineStore[outputRelPath] = renderedContent;
-      }
-    }
-
-    // Write manifest and pristine store to .arc/system/.internal/
-    await ensureDir(internalDir, io.mkdir);
-
-    const manifestFiles = buildManifestFiles(fileContents, templatePathMap);
+    const { filesWritten, manifestFiles, pristineStore } = await writeInstallFiles(arcDir, renderedFiles, io);
     const manifest: Manifest = {
       schema_version: MANIFEST_SCHEMA_VERSION,
       framework_version: getFrameworkVersion(),
@@ -299,9 +236,9 @@ export async function runInit(
       install_config: buildInstallConfig(prompts),
       files: manifestFiles,
     };
+    await ensureDir(internalDir, io.mkdir);
     await writeInitState(cwd, internalDir, manifest, pristineStore, io);
 
-    // Set executable permissions on hooks and shell scripts.
     await applyExecutableInstallPermissions(arcDir, filesWritten, io.chmod);
 
     // Git integration (hooks path)
@@ -343,6 +280,71 @@ export async function runInit(
   } finally {
     await io.removeFile(lockPath).catch(() => {});
   }
+}
+
+type RenderedInstallFile = InstallResolution["installed"][number] & { renderedContent: string };
+
+async function renderInstallFiles(
+  installed: InstallResolution["installed"], context: RenderContext, readFile: IOContext["readFile"],
+): Promise<RenderedInstallFile[]> {
+  const renderedFiles: RenderedInstallFile[] = [];
+  for (const entry of installed) {
+    const renderedContent = await renderTemplate(
+      context.templateDir, entry.templatePath, context.tokens, context.config, context.configKeyOverrides, readFile,
+    );
+    renderedFiles.push({ ...entry, renderedContent });
+  }
+  return renderedFiles;
+}
+
+async function preflightInitWrites(options: {
+  cwd: string;
+  arcDir: string;
+  internalDir: string;
+  renderedFiles: RenderedInstallFile[];
+  io: IOContext;
+  identityDirName: string | null;
+}): Promise<void> {
+  const { cwd, arcDir, internalDir, renderedFiles, io, identityDirName } = options;
+  const arcRoot = relative(cwd, arcDir).split(sep).join("/");
+  const linked = await findSymlinkedWritePaths(cwd, [
+    ...renderedFiles.map((file) => join(arcDir, file.outputPath)),
+    join(internalDir, MANIFEST_FILENAME), join(internalDir, PRISTINE_FILENAME),
+    ...(identityDirName
+      ? CROSS_WU_INSTANCE_FILES.map((filename) => join(arcDir, "user", identityDirName, filename)) : []),
+  ]);
+  if (linked.length > 0) {
+    throw symlinkedWritePathsError(linked, "init");
+  }
+  const occupied = await findOccupiedPaths(cwd, renderedFiles.map((file) => ({
+    path: `${arcRoot}/${file.outputPath}`, content: file.renderedContent,
+  })), io.readFile);
+  if (occupied.length > 0) {
+    throw occupiedPathsError(occupied, "init");
+  }
+
+  await preflightIgnoreFiles(cwd, io.readFile, io);
+}
+
+async function writeInstallFiles(arcDir: string, renderedFiles: RenderedInstallFile[], io: IOContext): Promise<{
+  filesWritten: string[];
+  manifestFiles: Manifest["files"];
+  pristineStore: Record<string, string>;
+}> {
+  const fileContents: Record<string, string> = {};
+  const pristineStore: Record<string, string> = {};
+  for (const { outputPath, classification, renderedContent } of renderedFiles) {
+    const destPath = join(arcDir, outputPath);
+    await ensureDir(dirname(destPath), io.mkdir);
+    await io.writeFile(destPath, renderedContent);
+    fileContents[outputPath] = renderedContent;
+    if (classification !== "Scaffolded") pristineStore[outputPath] = renderedContent;
+  }
+  return {
+    filesWritten: renderedFiles.map(({ outputPath }) => outputPath),
+    manifestFiles: buildManifestFiles(fileContents, renderedFiles),
+    pristineStore,
+  };
 }
 
 /** Designate the state remote at creation and acquire its registry before init can mint an identity. */

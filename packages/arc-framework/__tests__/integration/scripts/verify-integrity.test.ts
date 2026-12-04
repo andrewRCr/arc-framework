@@ -290,22 +290,6 @@ describe("verify-integrity.sh", () => {
     expect(result.stdout).toContain("ERROR Strategy indexed but file missing: arc/strategy-team-coordination.md");
   }, 30_000);
 
-  it("requires newly enabled mode strategies even when the manifest excludes them", async () => {
-    tmpDir = await initInTempRepo(DEFAULT_PROMPTS);
-    const configPath = join(tmpDir, ".arc/system/arc-config.yml");
-    const config = await readFile(configPath, "utf-8");
-    await writeFile(configPath, config
-      .replace("pm.mode: none", "pm.mode: arc-in-git")
-      .replace("team.mode: false", "team.mode: true"));
-    const result = await runScript(join(tmpDir, ".arc/system/.internal/scripts/verify-integrity.sh"), [], {
-      cwd: tmpDir,
-    });
-
-    expect(result.exitCode).toBe(2);
-    expect(result.stdout).toContain("ERROR Strategy indexed but file missing: arc/strategy-planning-module.md");
-    expect(result.stdout).toContain("ERROR Strategy indexed but file missing: arc/strategy-team-coordination.md");
-  }, 30_000);
-
   it("uses the active modes when an installation has no manifest", async () => {
     tmpDir = await initInTempRepo(DEFAULT_PROMPTS);
     await rm(join(tmpDir, ".arc/system/.internal/manifest.json"));

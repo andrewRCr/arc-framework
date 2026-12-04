@@ -1,4 +1,5 @@
 /** Setup preserves a selected person's records and stops before writes on a declined identity. */
+import { createTestPackage, literalClaims } from "../helpers/claims-table.js";
 import { expect, it } from "vitest";
 import { runPostInitSetup } from "../../src/lib/setup.js";
 import { runUserAdd } from "../../src/commands/user/add.js";
@@ -61,7 +62,7 @@ it.each(["init", "join"] as const)("%s declines an occupied identity before chan
     confirmIdentityInUse: confirmPersonalIdentity(command === "init" ? initIdentityInUsePromptSite : joinIdentityInUsePromptSite, context,
       { ...CLACK_PROMPT_RENDERER, confirm: async () => ({ kind: "answered", value: false }) }) };
   const operation = command === "join" ? runJoin({ ...options, prompts: { role: "maintainer", tools: [] } })
-    : runInit({ ...options, prompts: DEFAULT_PROMPTS, recipe: { prompts: [], conditions: {} },
+    : runInit({ ...options, templateDir: await createTestPackage(), prompts: DEFAULT_PROMPTS, recipe: literalClaims([]),
       designateStateRemote: async () => ({ status: "ok", result: { state: "local" } }) });
   await expect(operation).rejects.toMatchObject({ code: "identity.in-use", whatToDo: expect.stringContaining("--identity <name>") });
   expect(h.config.size).toBe(0);

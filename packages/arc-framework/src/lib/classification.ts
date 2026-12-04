@@ -1,13 +1,8 @@
-/**
- * File classification and recipe-based file resolution.
- *
- * Determines how each installed file behaves during `arc update` (Framework,
- * Configurable, or Scaffolded). Shared by init and update.
- */
+/** Template rendering eligibility and manifest entries for resolved installs. */
 
-import { hashContent } from "./manifest/index.js";
-import { evaluateCondition } from "./template/index.js";
-import type { Classification, FileEntry, Recipe } from "./types.js";
+import { hashContent } from "./manifest/hash.js";
+import type { InstallResolution } from "./template/claims-resolution.js";
+import type { FileEntry } from "./types.js";
 
 /**
  * Check whether a template file requires rendering (token/conditional processing).
@@ -24,142 +19,16 @@ export function needsRendering(templatePath: string): boolean {
   return /\.template\.[^/]+$/.test(templatePath);
 }
 
-// --- File Classification ---
-
-/**
- * Scaffolded files — user replaces all content. No pristine copy.
- * Uses template-relative paths (before .template stripping).
- *
- * CONSTRAINT: Removing entries (Scaffolded → Framework/Configurable) is safe — the
- * file gains a pristine baseline on next update. Adding entries that were previously
- * Framework or Configurable (managed → Scaffolded) is also safe — the file becomes
- * adopter-owned and stops receiving updates. However, the reverse (adding a path here
- * that was previously Scaffolded and is now being reclaimed as managed) would overwrite
- * adopter content with no pristine baseline for merge. This requires a migration story
- * and should never happen without deliberate planning.
- */
-const SCAFFOLDED_FILES: ReadonlySet<string> = new Set([
-  "reference/PROJECT-PRD.template.md",
-  "reference/TECHNICAL-OVERVIEW.template.md",
-]);
-
-/**
- * Configurable files — adopters customize specific sections. Gets pristine copy.
- * Uses template-relative paths (before .template stripping).
- */
-const CONFIGURABLE_FILES: ReadonlySet<string> = new Set([
-  // Rendered (have tokens or programmatic write)
-  "system/arc-config.yml",
-  "reference/briefs/AGENT-BRIEF.PROJECT.template.md",
-  "reference/QUICK-REFERENCE.template.md",
-  // Copied as-is (customized in place by adopters)
-  "system/rules/DEV-RULES.PROJECT.md",
-  "reference/strategies/STRATEGY-INDEX.md",
-  // Per-file methods — adopters toggle `override-active` and populate `.override` bodies
-  "system/methods/assess-boundary-fit.md",
-  "system/methods/assess-design-proportionality.md",
-  "system/methods/assess-draft-readiness.md",
-  "system/methods/assess-evidence-applicability.md",
-  "system/methods/adversarial-review.md",
-  "system/methods/classify-review-risk.md",
-  "system/methods/classify-work-unit.md",
-  "system/methods/route-discovered-work.md",
-  "system/methods/commit-footer.md",
-  "system/methods/commit-format.md",
-  "system/methods/pull-request-format.md",
-  "system/methods/design-audit.md",
-  "system/methods/disposition-report.md",
-  "system/methods/code-review-frontline.md",
-  "system/methods/code-review-standard.md",
-  "system/methods/implementation-audit.md",
-  "system/methods/review-chunking.md",
-  "system/methods/code-review-author.md",
-  "system/methods/issue-triage.md",
-  "system/methods/resolve-plan-segmentation.md",
-  "system/methods/resolve-planning-depth.md",
-  "system/methods/review-triage.md",
-  "system/methods/review-model.md",
-  "system/methods/planning-review.md",
-  "system/methods/code-review.md",
-  "system/methods/verification-review.md",
-  "system/methods/review-response.md",
-  "system/methods/session-state.md",
-  "system/methods/read-load-set.md",
-  "system/methods/assess-start-readiness.md",
-  "system/methods/discover-next-work.md",
-  "system/methods/assess-parallel-fit.md",
-  "system/methods/source-grounding.md",
-  "system/methods/spec-review.md",
-  "system/methods/task-audit.md",
-  "system/methods/test-first.md",
-  "system/methods/testing-standards.md",
-  "system/methods/validate-criteria.md",
-]);
-
-/**
- * Classify a file by its template-relative path.
- *
- * @param templatePath - Template-relative path (before .template stripping)
- * @returns Classification: Scaffolded, Configurable, or Framework (default)
- */
-export function classifyFile(templatePath: string): Classification {
-  if (SCAFFOLDED_FILES.has(templatePath)) return "Scaffolded";
-  if (CONFIGURABLE_FILES.has(templatePath)) return "Configurable";
-  return "Framework";
-}
-
-// --- Manifest File Building ---
-
-/**
- * Build the manifest `files` record from rendered file contents.
- *
- * @param fileContents - Map of output-relative paths to rendered content
- * @param templatePaths - Map of output-relative paths back to template paths (for classification)
- * @returns File entries keyed by output-relative path
- */
+/** Build manifest entries from the rendered contents and their resolved install classes. */
 export function buildManifestFiles(
   fileContents: Record<string, string>,
-  templatePaths?: Record<string, string>,
+  installed: readonly InstallResolution["installed"][number][],
 ): Record<string, FileEntry> {
   const entries: Record<string, FileEntry> = {};
-
-  for (const [outputPath, content] of Object.entries(fileContents)) {
-    const templatePath = templatePaths?.[outputPath] ?? outputPath;
-    entries[outputPath] = {
-      classification: classifyFile(templatePath),
-      pristine_hash: hashContent(content),
-    };
+  for (const { outputPath, classification } of installed) {
+    const content = fileContents[outputPath];
+    if (content === undefined) throw new Error(`Missing rendered content for "${outputPath}"`);
+    entries[outputPath] = { classification, pristine_hash: hashContent(content) };
   }
-
   return entries;
-}
-
-// --- File Resolution ---
-
-/**
- * Resolve the full list of files to install based on recipe and config.
- *
- * Starts with the recipe's unconditional `include_files`, then evaluates
- * each condition against the config map and adds matching files.
- * Deduplicates the result.
- *
- * @param recipe - The init recipe
- * @param config - Config map from buildConfigMap
- * @returns Deduplicated list of template-relative file paths to install
- */
-export function resolveFileList(
-  recipe: Recipe,
-  config: Record<string, string>,
-): string[] {
-  const files = new Set<string>(recipe.include_files ?? []);
-
-  for (const [condition, entry] of Object.entries(recipe.conditions)) {
-    if (evaluateCondition(condition, config)) {
-      for (const file of entry.include_files) {
-        files.add(file);
-      }
-    }
-  }
-
-  return [...files];
 }

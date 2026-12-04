@@ -1,5 +1,5 @@
 /**
- * Template domain — rendering, recipe evaluation, file operations.
+ * Template domain — rendering, claims loading, file operations.
  *
  * @module
  */
@@ -16,12 +16,9 @@ export {
 } from "./predicate.js";
 
 export {
-  validateRecipe,
-  evaluateCondition,
   getInitTokenNames,
   findResidualInitTokens,
   loadRecipeFile,
-  type RecipeValidationResult,
 } from "./recipe.js";
 
 export {

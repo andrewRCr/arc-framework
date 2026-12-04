@@ -1,6 +1,7 @@
+import { resolvePackagedInstall } from "../helpers/init-temp-repo.js";
 import { codeReviewSection } from "../helpers/code-review-section.js";
 import { readFile, readdir } from "node:fs/promises";
-import { dirname, relative, resolve } from "node:path";
+import { dirname, relative, resolve, sep } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
@@ -192,15 +193,14 @@ describe("prepublication workflow boundary", () => {
   });
 
   it("ships the preparation workflow through the installation recipe", async () => {
-    const recipe = JSON.parse(await readFile(resolve(ROOT, "packages/arc-framework/init-recipe.json"), "utf8")) as {
-      include_files: string[];
-    };
+    const { installed } = await resolvePackagedInstall();
+    const templatePaths = installed.map(({ templatePath }) => templatePath);
 
-    expect(recipe.include_files)
+    expect(templatePaths)
       .toContain("system/workflows/arc/work-unit-lifecycle/prepare-work-unit.md");
-    expect(recipe.include_files)
+    expect(templatePaths)
       .toContain("system/methods/pull-request-format.md");
-    expect(recipe.include_files).toContain("system/methods/validate-criteria.md");
+    expect(templatePaths).toContain("system/methods/validate-criteria.md");
   });
 
   it("routes scoped verification through the author check and independent companion", async () => {
@@ -309,10 +309,9 @@ describe("prepublication workflow boundary", () => {
     for (const root of ROOTS) {
       await expect(readFile(resolve(root, legacy), "utf8")).rejects.toMatchObject({ code: "ENOENT" });
     }
-    const recipe = JSON.parse(await readFile(resolve(ROOT, "packages/arc-framework/init-recipe.json"), "utf8")) as {
-      include_files: string[];
-    };
-    expect(recipe.include_files).not.toContain(legacy);
+    const { installed } = await resolvePackagedInstall();
+    const templatePaths = installed.map(({ templatePath }) => templatePath);
+    expect(templatePaths).not.toContain(legacy);
     const packageRoot = ROOTS[0]!;
     for (const file of await readdir(packageRoot, { recursive: true })) {
       if (!file.endsWith(".md")) continue;
@@ -333,11 +332,11 @@ describe("prepublication workflow boundary", () => {
   it("ships every pull-request method reference at its resolved installed path", async () => {
     const arcRoot = resolve(ROOT, "packages/arc-framework/arc");
     const methodPath = resolve(arcRoot, "system/methods/pull-request-format.md");
-    const [method, recipeText] = await Promise.all([
+    const [method, { installed }] = await Promise.all([
       readFile(methodPath, "utf8"),
-      readFile(resolve(ROOT, "packages/arc-framework/init-recipe.json"), "utf8"),
+      resolvePackagedInstall(),
     ]);
-    const recipe = JSON.parse(recipeText) as { include_files: string[] };
+    const templatePaths = installed.map(({ templatePath }) => templatePath);
     const targets = [...method.matchAll(/^\[[^\]]+\]:\s+([^#\s]+)(?:#\S+)?$/gmu)]
       .map((match) => match[1])
       .filter((target): target is string => target !== undefined);
@@ -346,7 +345,7 @@ describe("prepublication workflow boundary", () => {
     for (const target of targets) {
       const installedPath = resolve(dirname(methodPath), target);
       await expect(readFile(installedPath, "utf8")).resolves.not.toBe("");
-      expect(recipe.include_files).toContain(relative(arcRoot, installedPath));
+      expect(templatePaths).toContain(relative(arcRoot, installedPath).split(sep).join("/"));
     }
   });
 

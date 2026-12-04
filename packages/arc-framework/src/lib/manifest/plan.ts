@@ -8,8 +8,7 @@
  * @module
  */
 
-import { classifyFile } from "../classification.js";
-import { resolveTemplateOutputBindings } from "../layout/index.js";
+import type { InstallResolution } from "../template/claims-resolution.js";
 import { diffFileLists } from "./update-files.js";
 import type { Classification, FileEntry, Manifest } from "../types.js";
 
@@ -63,25 +62,24 @@ export interface FileChangePlan {
  * Pure function — all inputs are pre-loaded data, no I/O or side effects.
  *
  * @param manifest - Existing manifest (old state)
- * @param templateFiles - Template-relative file paths resolved from recipe + config
+ * @param installed - Resolved install entries for the target configuration
  * @param pristineStore - Loaded pristine content keyed by output path
  * @returns Plan describing all file changes needed
  */
 export function buildChangePlan(
   manifest: Manifest,
-  templateFiles: string[],
+  installed: readonly InstallResolution["installed"][number][],
   pristineStore: Record<string, string>,
 ): FileChangePlan {
-  const templateBindings = resolveTemplateOutputBindings(templateFiles);
-
   // Build output→template mapping
   const outputToTemplate: Record<string, string> = {};
-  for (const { templatePath, outputPath } of templateBindings) {
+  const byOutput = new Map(installed.map((entry) => [entry.outputPath, entry]));
+  for (const { templatePath, outputPath } of installed) {
     outputToTemplate[outputPath] = templatePath;
   }
 
   // Diff file lists
-  const newOutputFiles = templateBindings.map(({ outputPath }) => outputPath);
+  const newOutputFiles = [...byOutput.keys()];
   const oldOutputFiles = Object.keys(manifest.files);
   const diff = diffFileLists(oldOutputFiles, newOutputFiles);
 
@@ -93,10 +91,9 @@ export function buildChangePlan(
 
   // Process keep files (merge candidates or skips)
   for (const outputPath of diff.keep) {
-    const templateFile = outputToTemplate[outputPath];
-    if (!templateFile) continue;
-
-    const classification = classifyFile(templateFile);
+    const resolved = byOutput.get(outputPath);
+    if (!resolved) continue;
+    const { templatePath: templateFile, classification } = resolved;
     const existing = manifest.files[outputPath];
 
     // Detect classification changes
@@ -120,14 +117,9 @@ export function buildChangePlan(
 
   // Process added files
   for (const outputPath of diff.added) {
-    const templateFile = outputToTemplate[outputPath];
-    if (!templateFile) continue;
-
-    additions.push({
-      outputPath,
-      templateFile,
-      classification: classifyFile(templateFile),
-    });
+    const resolved = byOutput.get(outputPath);
+    if (!resolved) continue;
+    additions.push({ outputPath, templateFile: resolved.templatePath, classification: resolved.classification });
   }
 
   // Process removed files

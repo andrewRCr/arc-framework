@@ -28,10 +28,12 @@ import {
   readPristineStore,
   manifestPath,
 } from "../helpers/integration.js";
-import { loadRecipe, getArcTemplatePath, getInternalTemplatePath } from "../helpers/init-temp-repo.js";
+import { loadRecipe, getArcTemplatePath, getInternalTemplatePath, resolvePackagedInstall } from "../helpers/init-temp-repo.js";
 import { runInit, buildPostInitMessage } from "../../src/commands/init.js";
 import type { InitResult } from "../../src/commands/init.js";
 import type { Recipe } from "../../src/lib/types.js";
+import { needsRendering } from "../../src/lib/classification.js";
+import { loadRecipeFile } from "../../src/lib/template/recipe.js";
 import { UserFacingError } from "../../src/lib/errors.js";
 import { getFrameworkVersion } from "../../src/lib/version.js";
 import { openPersonalIdentityStore } from "../../src/lib/personal-identity-setup.js";
@@ -56,6 +58,7 @@ let recipe: Recipe;
 const templateDir = getArcTemplatePath();
 const internalTemplateDir = getInternalTemplatePath();
 const prompts = { ...DEFAULT_PROMPTS, project_name: "Integration Test Project" };
+const externalSetup = "system/workflows/arc/initial-setup/03_configure-external-integration.md";
 
 describe("init integration (fresh mode, pm.mode=none, tools=[claude])", () => {
   beforeEach(async () => {
@@ -152,11 +155,9 @@ describe("init integration (fresh mode, pm.mode=none, tools=[claude])", () => {
       (f) => f.endsWith(".md") && !f.startsWith("system/.internal/"),
     );
     // Identify which output files came from .template sources
-    const templateOutputs = new Set(
-      recipe.include_files!
-        .filter((f: string) => /\.template\.[^/]+$/.test(f))
-        .map((f: string) => f.replace(/\.template(\.[^/]+)$/, "$1")),
-    );
+    const { installed } = await resolvePackagedInstall(prompts);
+    const templateOutputs = new Set<string>(installed.filter(({ templatePath }) => needsRendering(templatePath))
+      .map(({ outputPath }) => outputPath));
 
     for (const file of mdFiles) {
       if (!templateOutputs.has(file)) continue;
@@ -534,13 +535,8 @@ describe("init integration (fresh mode, pm.mode=none, tools=[claude])", () => {
 
   // --- Conditional File Exclusion ---
 
-  it("excludes arc-in-git files when pm.mode=none", async () => {
-    try {
-      await stat(join(arcDir, "reference/strategies/arc/strategy-planning-module.md"));
-      expect.fail("The planning-module strategy should not exist for pm.mode=none");
-    } catch (err: unknown) {
-      expect((err as NodeJS.ErrnoException).code).toBe("ENOENT");
-    }
+  it("excludes the external integration workflow when pm.mode=none", async () => {
+    await expect(stat(join(arcDir, externalSetup))).rejects.toMatchObject({ code: "ENOENT" });
   });
 
   it("does not produce any completed-atomic files", async () => {
@@ -573,7 +569,7 @@ describe("init integration (fresh mode, pm.mode=arc-in-git)", () => {
     await cleanupTempDir(tempDir);
   });
 
-  it("includes arc-in-git conditional files and writes none into the projected roots", async () => {
+  it("records arc-in-git mode and leaves projected roots empty", async () => {
     const recipe = await loadRecipe();
     const io = makeIOContext(tempDir);
 
@@ -587,8 +583,7 @@ describe("init integration (fresh mode, pm.mode=arc-in-git)", () => {
       identityResult: "test-user",
     });
 
-    const planningModule = await stat(join(tempDir, ".arc/reference/strategies/arc/strategy-planning-module.md"));
-    expect(planningModule.isFile()).toBe(true);
+    await expect(stat(join(tempDir, ".arc", externalSetup))).rejects.toMatchObject({ code: "ENOENT" });
     const installed = await listFiles(join(tempDir, ".arc"), { skipInternal: false });
     expect(installed.filter((path) => /^(active|backlog|completed)\//.test(path.replaceAll("\\", "/")))).toEqual([]);
 
@@ -800,27 +795,26 @@ describe("init integration — template path boundary", () => {
     await cleanupTempDir(tempDir);
   });
 
-  it("rejects an unsafe enumerated source before creating installation files", async () => {
+  it("rejects a claim outside the package before creating installation files", async () => {
     const boundedTemplateDir = join(tempDir, "templates");
     await mkdir(boundedTemplateDir, { recursive: true });
     await writeFile(join(tempDir, "outside.template.md"), "outside\n", "utf-8");
-    const unsafeRecipe: Recipe = {
-      include_files: ["../outside.template.md"],
-      prompts: [],
-      conditions: {},
-    };
+    const tablePath = join(boundedTemplateDir, "init-recipe.json");
+    await writeFile(tablePath, JSON.stringify({
+      prompts: [], claims: [{ target: "../outside.template.md", class: "Framework" }],
+    }));
 
-    await expect(runInit({
+    await expect(loadRecipeFile(tablePath, (path) => readFile(path, "utf-8")).then((recipe) => runInit({
       cwd: tempDir,
       io: makeIOContext(tempDir),
       templateDir: boundedTemplateDir,
       internalTemplateDir,
-      recipe: unsafeRecipe,
+      recipe,
       prompts,
       identityResult: "test-user",
-    })).rejects.toMatchObject({
-      name: "LayoutError",
-      code: "layout.invalid-template-path",
+    }))).rejects.toMatchObject({
+      code: "RECIPE_INVALID",
+      why: expect.stringContaining("claims.0.target"),
     });
 
     await expect(stat(join(tempDir, ".arc"))).rejects.toMatchObject({ code: "ENOENT" });

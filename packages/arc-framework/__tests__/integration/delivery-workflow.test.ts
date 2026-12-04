@@ -1,3 +1,4 @@
+import { resolvePackagedInstall } from "../helpers/init-temp-repo.js";
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 
@@ -6,7 +7,6 @@ import { describe, expect, it } from "vitest";
 import { codeReviewSection } from "../helpers/code-review-section.js";
 import { indexOfSoftWrappedProse, softWrappedProse } from "../helpers/soft-wrapped-prose.js";
 
-import { classifyFile } from "../../src/lib/classification.js";
 import { createTaskCloseOperations } from "../../src/handlers/release/task-close.js";
 import { computeUnclosedTaskCommits } from "../../src/lib/locus/unclosed-task-commits.js";
 import { runTaskClose } from "../../src/lib/work-unit/verbs/task-close.js";
@@ -45,14 +45,15 @@ function expectProducerBackedResponseOrder(content: string): void {
 
 describe("packaged delivery workflow", () => {
   it("ships one framework-owned workflow with closed prepare/interlock/apply ordering", async () => {
-    const [packaged, installed, recipe] = await Promise.all([
+    const [packaged, installed, resolution] = await Promise.all([
       readFile(resolve(root, "packages/arc-framework/arc/system/workflows/arc/supplemental/deliver-stack.md"), "utf8"),
       readFile(resolve(root, ".arc/system/workflows/arc/supplemental/deliver-stack.md"), "utf8"),
-      readFile(resolve(root, "packages/arc-framework/init-recipe.json"), "utf8"),
+      resolvePackagedInstall(),
     ]);
     expect(installed).toBe(packaged);
-    expect(JSON.parse(recipe).include_files).toContain("system/workflows/arc/supplemental/deliver-stack.md");
-    expect(classifyFile("system/workflows/arc/supplemental/deliver-stack.md")).toBe("Framework");
+    expect(resolution.installed).toContainEqual(expect.objectContaining({
+      templatePath: "system/workflows/arc/supplemental/deliver-stack.md", classification: "Framework",
+    }));
     expect(packaged).toContain("arc delivery eligibility prepare");
     expect(packaged).toContain("arc delivery authoring locate");
     expect(packaged).not.toContain("refs/arc/delivery-candidates/{planId}/{chunkKey}");

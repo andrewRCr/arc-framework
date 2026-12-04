@@ -7,7 +7,9 @@ import yaml from "js-yaml";
 import { runReconfigure } from "../../src/commands/reconfigure.js";
 import { runUpdate, buildUpdateSummary } from "../../src/commands/update.js";
 import type { IOContext } from "../../src/commands/init.js";
-import type { FileEntry, Manifest, Recipe } from "../../src/lib/types.js";
+import type { FileEntry, Manifest } from "../../src/lib/types.js";
+import { resolveInstallSet } from "../../src/lib/template/claims-resolution.js";
+import { makeClaimsTable } from "../helpers/claims-table.js";
 import { buildManifestFiles } from "../../src/lib/classification.js";
 import { buildInstallConfig } from "../../src/lib/config/index.js";
 import { getFrameworkVersion } from "../../src/lib/version.js";
@@ -28,14 +30,17 @@ const oldFiles = {
   [retired[1]]: `---\nname: post-task-quality\ndescription: Extra checks\nactive: false\n---\n## post-task-quality.actions\n${fenced("npm run security")}\nInspect the security dashboard.\n`,
   [retired[2]]: `---\nname: post-unit-quality\ndescription: Extra checks\nactive: false\n---\n## post-unit-quality.actions\n${fenced("npm test")}\n`,
 };
-const recipe: Recipe = { include_files: ["README.md", "reference/QUICK-REFERENCE.template.md"], prompts: [], conditions: {} };
+const listing = ["README.md", "reference/QUICK-REFERENCE.template.md"];
+const recipe = makeClaimsTable([
+  { target: listing[0]!, class: "Framework" }, { target: listing[1]!, class: "Configurable" },
+]);
 async function setup(existingDeclaration?: string) {
   const cwd = await mkdtemp(join(tmpdir(), "arc-check-bootstrap-"));
   directories.push(cwd);
   const put = async (path: string, content: string) => { await mkdir(dirname(path), { recursive: true }); await writeFile(path, content); };
   const manifest: Manifest = { schema_version: 1, framework_version: getFrameworkVersion(), installed_at: "2026-01-01T00:00:00Z",
     install_config: buildInstallConfig({ project_name: "Checks", pm_mode: "none", tools: [], team_mode: false }),
-    files: buildManifestFiles(oldFiles, { "reference/QUICK-REFERENCE.md": "reference/QUICK-REFERENCE.template.md" }) };
+    files: buildManifestFiles(oldFiles, resolveInstallSet(recipe, listing, {}).installed) };
   const retiredSurfaces = JSON.parse(await readFile(new URL("../fixtures/retired-check-surfaces.json", import.meta.url), "utf8")) as Record<string, { entry: FileEntry; content: string }>;
   for (const path of retired) manifest.files[path] = retiredSurfaces[path]!.entry;
   for (const [path, content] of Object.entries(oldFiles)) await put(join(cwd, ".arc", path), content);

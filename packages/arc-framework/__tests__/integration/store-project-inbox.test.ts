@@ -1,8 +1,10 @@
 /** Semantic inbox access agrees with installation and the existing project viewer. */
+import { resolveArcPath } from "../../src/lib/layout/index.js";
+import { DEFAULT_PROMPTS } from "../helpers/integration.js";
+import { resolvePackagedInstall } from "../helpers/init-temp-repo.js";
 import { access, mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { resolveArcPath, resolveTemplateOutputPath } from "../../src/lib/layout/index.js";
 import { OwnerIdentitySchema, recordReferences } from "../../src/lib/store/index.js";
 import { resolveViewArtifact } from "../../src/lib/view-artifact.js";
 import { trackedWriteFixture } from "../helpers/store/tracked-write-fixture.js";
@@ -14,11 +16,10 @@ const inboxPath = ".arc/backlog/ATOMIC-INBOX.md";
 describe("project inbox surface", () => {
   it("maps the semantic scope to the existing viewer at a path no installed file occupies", async () => {
     const h = await trackedWriteFixture();
-    const recipe = JSON.parse(await readFile(new URL("../../init-recipe.json", import.meta.url), "utf8")) as {
-      include_files: string[]; conditions: Record<string, { include_files: string[] }>;
-    };
-    const installable = [recipe.include_files, ...Object.values(recipe.conditions).map((arm) => arm.include_files)].flat();
-    expect(installable.map((file) => `.arc/${resolveTemplateOutputPath(file)}`)).not.toContain(inboxPath);
+    for (const pm_mode of ["none", "external", "arc-in-git"]) {
+      const { installed } = await resolvePackagedInstall({ ...DEFAULT_PROMPTS, pm_mode });
+      expect(installed.map(({ outputPath }) => `.arc/${outputPath}`)).not.toContain(inboxPath);
+    }
     const path = join(h.root, inboxPath);
     await mkdir(dirname(path), { recursive: true });
     await writeFile(path, "# Inbox\n");

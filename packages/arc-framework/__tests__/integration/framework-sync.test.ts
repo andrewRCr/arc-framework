@@ -26,11 +26,12 @@ import { fileURLToPath } from "node:url";
 import { renderTokens, renderConditionals } from "../../src/lib/template/render.js";
 import { readManifest } from "../../src/lib/manifest/index.js";
 import { buildConfigMap, buildTokenMap } from "../../src/lib/config/index.js";
-import { classifyFile, resolveFileList } from "../../src/lib/classification.js";
-import { resolveTemplateOutputPath } from "../../src/lib/layout/index.js";
+import { resolveInstallSet } from "../../src/lib/template/claims-resolution.js";
+import { loadRecipe } from "../helpers/init-temp-repo.js";
+import { execFileAsync } from "../helpers/integration.js";
 import { editorDocumentReference } from "../../src/lib/schema-command/editor-documents.js";
 import { parseWorkflowFrontmatter } from "../../src/scripts/audit-method-triggers.js";
-import type { Manifest, Recipe } from "../../src/lib/types.js";
+import type { Manifest } from "../../src/lib/types.js";
 
 const currentDir = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT_DIR = resolve(currentDir, "../../../..");
@@ -313,14 +314,9 @@ describe("framework sync (self-hosting drift check)", () => {
     }
   });
 
-  it("ships pull-request formatting with recipe-derived classification and pristine content", async () => {
+  it("ships pull-request formatting with its resolved class and pristine content", async () => {
     const methodPath = "system/methods/pull-request-format.md";
-    const recipe = JSON.parse(await readFile(
-      join(REPO_ROOT_DIR, "packages/arc-framework/init-recipe.json"), "utf8",
-    )) as Recipe;
     const packaged = await readFile(join(PKG_ARC_DIR, methodPath), "utf8");
-    expect(resolveFileList(recipe, conditionals)).toContain(methodPath);
-    expect(classifyFile(methodPath)).toBe("Configurable");
     expect(await readFile(join(ARC_DIR, methodPath), "utf8")).toBe(packaged);
     expect(manifest.files[methodPath]).toEqual({ classification: "Configurable",
       pristine_hash: createHash("sha256").update(packaged).digest("hex") });
@@ -328,12 +324,7 @@ describe("framework sync (self-hosting drift check)", () => {
 
   it("ships discovered-work routing as a configurable core method", async () => {
     const methodPath = "system/methods/route-discovered-work.md";
-    const recipe = JSON.parse(await readFile(
-      join(REPO_ROOT_DIR, "packages/arc-framework/init-recipe.json"), "utf8",
-    )) as Recipe;
     const packaged = await readFile(join(PKG_ARC_DIR, methodPath), "utf8");
-    expect(resolveFileList(recipe, conditionals)).toContain(methodPath);
-    expect(classifyFile(methodPath)).toBe("Configurable");
     expect(await readFile(join(ARC_DIR, methodPath), "utf8")).toBe(packaged);
     expect(manifest.files[methodPath]).toEqual({
       classification: "Configurable",
@@ -343,12 +334,7 @@ describe("framework sync (self-hosting drift check)", () => {
 
   it("ships the state storage strategy as a Framework core file", async () => {
     const strategyPath = "reference/strategies/arc/strategy-state-storage.md";
-    const recipe = JSON.parse(await readFile(
-      join(REPO_ROOT_DIR, "packages/arc-framework/init-recipe.json"), "utf8",
-    )) as Recipe;
     const packaged = await readFile(join(PKG_ARC_DIR, strategyPath), "utf8");
-    expect(resolveFileList(recipe, conditionals)).toContain(strategyPath);
-    expect(classifyFile(strategyPath)).toBe("Framework");
     expect(await readFile(join(ARC_DIR, strategyPath), "utf8")).toBe(packaged);
     expect(manifest.files[strategyPath]).toEqual({
       classification: "Framework",
@@ -356,48 +342,40 @@ describe("framework sync (self-hosting drift check)", () => {
     });
   });
 
-  it("keeps residual evidence assessment registered across every shipment surface", async () => {
+  it("keeps residual evidence assessment and its trigger aligned", async () => {
     const methodPath = "system/methods/assess-evidence-applicability.md";
-    const recipeText = await readFile(join(REPO_ROOT_DIR, "packages/arc-framework/init-recipe.json"), "utf8");
-    const recipe = JSON.parse(recipeText) as Recipe;
     const packagedMethod = await readFile(join(PKG_ARC_DIR, methodPath), "utf8");
     const projectMethod = await readFile(join(ARC_DIR, methodPath), "utf8");
     const pristineHash = createHash("sha256").update(packagedMethod).digest("hex");
 
-    expect(recipe.include_files).toContain(methodPath);
-    expect(classifyFile(methodPath)).toBe("Configurable");
     expect(projectMethod).toBe(packagedMethod);
     expect(manifest.files[methodPath]).toEqual({
       classification: "Configurable",
       pristine_hash: pristineHash,
     });
 
-    const [packagedSessionOps, projectSessionOps, inventory] = await Promise.all([
+    const [packagedSessionOps, projectSessionOps] = await Promise.all([
       readFile(join(PKG_ARC_DIR, "reference/strategies/arc/strategy-session-operations.md"), "utf8"),
       readFile(join(ARC_DIR, "reference/strategies/arc/strategy-session-operations.md"), "utf8"),
-      readFile(join(ARC_DIR, "reference/strategies/project/strategy-package-project-sync.md"), "utf8"),
-    ]);
+      ]);
     const triggerRow = /\| assess-evidence-applicability\s+\| integrate \/ deliver \/ errand\s+\|[^\n]+\|/u;
-    const installedPaths = resolveFileList(recipe, conditionals);
-    const configurableCount = installedPaths.filter((path) => classifyFile(path) === "Configurable").length;
     expect(packagedSessionOps).toMatch(triggerRow);
     expect(projectSessionOps).toMatch(triggerRow);
-    expect(inventory).toContain(`### Configurable files (project sections expected to differ) — ${configurableCount}`);
-    expect(inventory).toContain(`- \`${methodPath}\``);
-    expect(inventory).toContain(`| Configurable   | ${configurableCount}`);
-    expect(inventory).toContain(`**Self-hosting installed files:** ${installedPaths.length}.`);
   });
 
-  it("keeps the self-hosting manifest aligned with recipe-derived membership and classification", async () => {
-    const recipeText = await readFile(join(REPO_ROOT_DIR, "packages/arc-framework/init-recipe.json"), "utf8");
-    const recipe = JSON.parse(recipeText) as Recipe;
-    const expected = resolveFileList(recipe, conditionals);
-    const expectedOutputs = expected.map((path) => resolveTemplateOutputPath(path)).sort();
-    expect(Object.keys(manifest.files).sort()).toEqual(expectedOutputs);
+  it("keeps the self-hosting manifest aligned with resolved membership and classification", async () => {
+    const prefix = "packages/arc-framework/arc/";
+    const [table, { stdout }] = await Promise.all([
+      loadRecipe(),
+      execFileAsync("git", ["ls-files", "-z", "--", prefix], { cwd: REPO_ROOT_DIR }),
+    ]);
+    const listing = stdout.split("\0").filter(Boolean).map((path) => path.slice(prefix.length));
+    const { installed, ambiguous } = resolveInstallSet(table, listing, conditionals);
+    expect(ambiguous).toEqual([]);
+    expect(Object.keys(manifest.files).sort()).toEqual(installed.map(({ outputPath }) => outputPath).sort());
 
-    for (const templatePath of expected) {
-      const outputPath = resolveTemplateOutputPath(templatePath);
-      expect(manifest.files[outputPath]?.classification, outputPath).toBe(classifyFile(templatePath));
+    for (const { outputPath, classification } of installed) {
+      expect(manifest.files[outputPath]?.classification, outputPath).toBe(classification);
     }
   });
 });

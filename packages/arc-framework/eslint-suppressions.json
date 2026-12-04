@@ -148,21 +148,8 @@
       "count": 1
     }
   },
-  "src/commands/init.ts": {
-    "max-lines-per-function": {
-      "count": 1
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
   "src/commands/join-input.ts": {
     "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
-  "src/commands/reconfigure.ts": {
-    "max-lines-per-function": {
       "count": 1
     }
   },
@@ -200,14 +187,6 @@
     }
   },
   "src/commands/status/schema.ts": {
-    "max-lines-per-function": {
-      "count": 1
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 3
-    }
-  },
-  "src/commands/update.ts": {
     "max-lines-per-function": {
       "count": 1
     },
@@ -408,17 +387,6 @@
   },
   "src/handlers/housekeep.ts": {
     "jsdoc/require-jsdoc": {
-      "count": 1
-    }
-  },
-  "src/handlers/init.ts": {
-    "jsdoc/require-jsdoc": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    },
-    "sonarjs/cognitive-complexity": {
       "count": 1
     }
   },
@@ -1339,14 +1307,6 @@
       "count": 1
     }
   },
-  "src/lib/manifest/apply.ts": {
-    "max-lines-per-function": {
-      "count": 1
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
   "src/lib/manifest/store.ts": {
     "sonarjs/cognitive-complexity": {
       "count": 1
@@ -1355,9 +1315,6 @@
   "src/lib/markdown/authority.ts": {
     "arc/surface-names": {
       "count": 3
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 1
     }
   },
   "src/lib/markdown/configuration.ts": {
@@ -1663,11 +1620,6 @@
     },
     "sonarjs/cognitive-complexity": {
       "count": 2
-    }
-  },
-  "src/lib/template/recipe.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
     }
   },
   "src/lib/test-cost/cli.ts": {

@@ -1,14 +1,15 @@
 /** Repository-relative authority and selection for Markdown operations. */
 
 import { join } from "node:path";
-
-import { classifyFile, resolveFileList } from "../classification.js";
+import { UserFacingError } from "../errors.js";
 import { buildConfigMap } from "../config/index.js";
 import { INTERNAL_DIR_SEGMENTS, MANIFEST_FILENAME } from "../constants.js";
 import { ArcError, validateManagedPath, type ManagedPath } from "../kernel/index.js";
-import { resolveArcPath, resolveTemplateOutputPath } from "../layout/index.js";
+import { resolveArcPath } from "../layout/index.js";
 import { readManifest, validateManifest } from "../manifest/index.js";
-import { loadRecipeFile, validateRecipe } from "../template/recipe.js";
+import { decideClaim, resolveInstallSet, type InstallResolution } from "../template/claims-resolution.js";
+import { loadRecipeFile, refuseAmbiguousInstallClaims } from "../template/recipe.js";
+import { listPackageFiles, type PackageListingFs } from "../template/package-listing.js";
 import type { Classification, Manifest, Recipe } from "../types.js";
 
 const PACKAGE_ARC_PREFIX = "packages/arc-framework/arc/";
@@ -37,6 +38,8 @@ export interface MarkdownPathIdentity {
 /** Inputs whose combined evidence defines current package/instance relationships. */
 export interface CreateMarkdownAuthorityOptions {
   readonly recipe: Recipe;
+  /** Source paths relative to the package template directory. */
+  readonly listing: readonly string[];
   readonly manifest: Manifest;
   readonly existingPaths: ReadonlySet<string>;
 }
@@ -46,6 +49,7 @@ export interface LoadMarkdownAuthorityOptions {
   readonly root: string;
   readonly readFile: (path: string) => Promise<string>;
   readonly lstat: (path: string) => Promise<MarkdownPathStat>;
+  readonly fs?: PackageListingFs;
 }
 
 /** Pure classifier over one validated current-install authority index. */
@@ -120,38 +124,36 @@ export function validateMarkdownPath(path: string): ManagedPath {
  * @returns A pure repository-relative classifier
  */
 export function createMarkdownAuthority(options: CreateMarkdownAuthorityOptions): MarkdownAuthority {
-  const manifestValidation = validateManifest(options.manifest);
+  validateAuthorityManifest(options.manifest);
+  const resolution = resolveInstallSet(options.recipe, options.listing, buildConfigMap(options.manifest.install_config));
+  return createResolvedMarkdownAuthority(options, resolution);
+}
+
+function validateAuthorityManifest(manifest: Manifest): void {
+  const manifestValidation = validateManifest(manifest);
   if (!manifestValidation.valid) {
     throw authorityError(
       `Invalid ARC manifest: ${manifestValidation.errors.join("; ")}`,
       "markdown.manifest-invalid",
     );
   }
-  const recipeValidation = validateRecipe(options.recipe);
-  if (!recipeValidation.valid) {
-    throw authorityError(`Invalid init recipe: ${recipeValidation.errors.join("; ")}`, "markdown.recipe-invalid");
-  }
+}
 
-  const selectedSources = resolveFileList(
-    options.recipe,
-    buildConfigMap(options.manifest.install_config),
-  );
+function createResolvedMarkdownAuthority(
+  options: Omit<CreateMarkdownAuthorityOptions, "listing">,
+  resolution: InstallResolution,
+): MarkdownAuthority {
+  refuseAmbiguousInstallClaims(resolution.ambiguous);
   const bySource = new Map<string, Relationship>();
   const byOutput = new Map<string, Relationship>();
 
-  for (const sourceRelative of selectedSources) {
-    const source = validateManagedPath(`${PACKAGE_ARC_PREFIX}${sourceRelative}`);
-    const outputRelative = resolveTemplateOutputPath(sourceRelative);
-    const output = validateManagedPath(`${PROJECT_ARC_PREFIX}${outputRelative}`);
-    const classification = classifyFile(sourceRelative);
-    const existing = byOutput.get(output);
-    if (existing !== undefined && existing.source !== source) {
-      throw authorityError(`Ambiguous package sources map to ${output}`, "markdown.relationship-ambiguous");
-    }
+  for (const { templatePath, outputPath, classification } of resolution.installed) {
+    const source = validateManagedPath(`${PACKAGE_ARC_PREFIX}${templatePath}`);
+    const output = validateManagedPath(`${PROJECT_ARC_PREFIX}${outputPath}`);
     if (!options.existingPaths.has(output)) {
       throw authorityError(`Mapped Framework output is missing: ${output}`, "markdown.output-missing");
     }
-    const manifestEntry = options.manifest.files[outputRelative];
+    const manifestEntry = options.manifest.files[outputPath];
     if (manifestEntry !== undefined && manifestEntry.classification !== classification) {
       throw authorityError(`Manifest classification contradicts recipe mapping for ${output}`, "markdown.manifest-contradiction");
     }
@@ -169,16 +171,7 @@ export function createMarkdownAuthority(options: CreateMarkdownAuthorityOptions)
 
       const sourceRelationship = bySource.get(path);
       if (sourceRelationship !== undefined) {
-        const { classification, output } = sourceRelationship;
-        if (classification === "Framework") {
-          return { path, kind: "package-framework", counterpart: output, classification };
-        }
-        return {
-          path,
-          kind: classification === "Configurable" ? "package-configurable" : "package-scaffold",
-          counterpart: output,
-          classification,
-        };
+        return packageIdentity(path, sourceRelationship.classification, sourceRelationship.output);
       }
 
       const outputRelationship = byOutput.get(path);
@@ -196,17 +189,7 @@ export function createMarkdownAuthority(options: CreateMarkdownAuthorityOptions)
       }
 
       if (path.startsWith(PACKAGE_ARC_PREFIX)) {
-        const sourceRelative = path.slice(PACKAGE_ARC_PREFIX.length);
-        const classification = classifyFile(sourceRelative);
-        return {
-          path,
-          kind: classification === "Framework"
-            ? "package-framework"
-            : classification === "Configurable"
-              ? "package-configurable"
-              : "package-scaffold",
-          classification,
-        };
+        return unmappedPackageIdentity(path, options.recipe);
       }
 
       const arcRelative = path.startsWith(PROJECT_ARC_PREFIX)
@@ -219,6 +202,28 @@ export function createMarkdownAuthority(options: CreateMarkdownAuthorityOptions)
       return { path, kind: "project-owned", classification: manifestEntry?.classification };
     },
   };
+}
+
+function unmappedPackageIdentity(path: ManagedPath, recipe: Recipe): MarkdownPathIdentity {
+  const sourceRelative = path.slice(PACKAGE_ARC_PREFIX.length);
+  const decision = decideClaim(recipe.claims, sourceRelative);
+  if (decision.kind === "ambiguous") {
+    refuseAmbiguousInstallClaims([{ path: sourceRelative, claimIndexes: decision.claimIndexes }]);
+  }
+  const classification = decision.kind === "decided" ? decision.claim.class : "Framework";
+  return packageIdentity(path, classification);
+}
+
+const PACKAGE_KIND: Record<Classification, MarkdownAuthorityKind> = {
+  Framework: "package-framework",
+  Configurable: "package-configurable",
+  Scaffolded: "package-scaffold",
+};
+
+function packageIdentity(
+  path: ManagedPath, classification: Classification, counterpart?: ManagedPath,
+): MarkdownPathIdentity {
+  return { path, classification, kind: PACKAGE_KIND[classification], ...(counterpart === undefined ? {} : { counterpart }) };
 }
 
 /**
@@ -253,18 +258,17 @@ export async function loadMarkdownAuthorityContext(
   try {
     recipe = await loadRecipeFile(recipePath, options.readFile);
   } catch (error) {
-    throw new ArcError("Cannot load valid Markdown authority recipe evidence", "markdown.recipe-invalid", {
+    const detail = error instanceof UserFacingError ? `${error.why} ${error.whatToDo}` : recipePath;
+    throw new ArcError(`Cannot load valid Markdown authority claims. ${detail}`, "markdown.recipe-invalid", {
       cause: error,
     });
   }
 
-  const recipeValidation = validateRecipe(recipe);
-  if (!recipeValidation.valid) {
-    throw authorityError(`Invalid init recipe: ${recipeValidation.errors.join("; ")}`, "markdown.recipe-invalid");
-  }
+  const listing = await listPackageFiles(join(options.root, PACKAGE_ARC_PREFIX), options.fs);
+  const resolution = resolveInstallSet(recipe, listing, buildConfigMap(manifest.install_config));
   const existingPaths = new Set<string>();
-  for (const sourceRelative of resolveFileList(recipe, buildConfigMap(manifest.install_config))) {
-    const output = validateManagedPath(`${PROJECT_ARC_PREFIX}${resolveTemplateOutputPath(sourceRelative)}`);
+  for (const { outputPath } of resolution.installed) {
+    const output = validateManagedPath(`${PROJECT_ARC_PREFIX}${outputPath}`);
     try {
       const stat = await options.lstat(join(options.root, ...output.split("/")));
       if (stat.isFile()) existingPaths.add(output);
@@ -273,7 +277,7 @@ export async function loadMarkdownAuthorityContext(
     }
   }
   return {
-    authority: createMarkdownAuthority({ recipe, manifest, existingPaths }),
+    authority: createResolvedMarkdownAuthority({ recipe, manifest, existingPaths }, resolution),
     manifest,
     recipe,
   };

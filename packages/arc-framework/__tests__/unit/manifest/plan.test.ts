@@ -1,7 +1,9 @@
 import { describe, test, expect } from "vitest";
 import { buildChangePlan } from "../../../src/lib/manifest/plan.js";
 import { readManifest } from "../../../src/lib/manifest/store.js";
-import { LayoutError } from "../../../src/lib/layout/index.js";
+import { LayoutError, resolveTemplateOutputBindings } from "../../../src/lib/layout/index.js";
+import { literalClaims, makeClaimsTable } from "../../helpers/claims-table.js";
+import { resolveInstallSet } from "../../../src/lib/template/claims-resolution.js";
 import type { Manifest, FileEntry } from "../../../src/lib/types.js";
 
 // --- Helpers ---
@@ -36,6 +38,14 @@ function scaffoldedEntry(): FileEntry {
   return { classification: "Scaffolded" };
 }
 
+function resolved(templatePaths: string[]) {
+  const recipe = makeClaimsTable(templatePaths.map((target) => ({
+    target,
+    class: target.endsWith(".template.md") ? "Scaffolded" : target.endsWith(".yml") ? "Configurable" : "Framework",
+  })));
+  return resolveInstallSet(recipe, templatePaths, {}).installed;
+}
+
 // --- Tests ---
 
 describe("buildChangePlan", () => {
@@ -51,7 +61,7 @@ describe("buildChangePlan", () => {
         "reference/TECHNICAL-OVERVIEW.template.md",
       ];
 
-      const plan = buildChangePlan(manifest, templateFiles, {});
+      const plan = buildChangePlan(manifest, resolved(templateFiles), {});
 
       expect(plan.additions).toHaveLength(1);
       expect(plan.additions[0]).toStrictEqual({
@@ -109,7 +119,7 @@ describe("buildChangePlan", () => {
       };
 
       const plan = buildChangePlan(
-        manifest, templateFiles, pristineStore,
+        manifest, resolved(templateFiles), pristineStore,
       );
 
       expect(plan.merges).toHaveLength(2);
@@ -133,7 +143,7 @@ describe("buildChangePlan", () => {
       });
       const templateFiles = ["reference/README.md"];
 
-      const plan = buildChangePlan(manifest, templateFiles, {});
+      const plan = buildChangePlan(manifest, resolved(templateFiles), {});
 
       expect(plan.merges).toHaveLength(1);
       expect(plan.merges[0]!.pristineContent).toBeUndefined();
@@ -146,7 +156,7 @@ describe("buildChangePlan", () => {
       const manifest = await readManifest("manifest.json", async () => JSON.stringify(legacy));
       const templateFiles = ["reference/PROJECT-PRD.template.md"];
 
-      const plan = buildChangePlan(manifest!, templateFiles, {});
+      const plan = buildChangePlan(manifest!, resolved(templateFiles), {});
 
       expect(plan.merges).toHaveLength(0);
       expect(plan.skipped).toHaveLength(1);
@@ -165,7 +175,7 @@ describe("buildChangePlan", () => {
       });
       const templateFiles = ["reference/README.md"];
 
-      const plan = buildChangePlan(manifest, templateFiles, {});
+      const plan = buildChangePlan(manifest, resolved(templateFiles), {});
 
       expect(plan.reclassified).toHaveLength(1);
       expect(plan.reclassified[0]).toBe(
@@ -187,7 +197,7 @@ describe("buildChangePlan", () => {
       const manifestBefore = JSON.stringify(manifest);
       const pristineBefore = JSON.stringify(pristineStore);
 
-      buildChangePlan(manifest, ["reference/README.md"], pristineStore);
+      buildChangePlan(manifest, resolved(["reference/README.md"]), pristineStore);
 
       expect(JSON.stringify(manifest)).toBe(manifestBefore);
       expect(JSON.stringify(pristineStore)).toBe(pristineBefore);
@@ -202,7 +212,7 @@ describe("buildChangePlan", () => {
         "reference/PROJECT-PRD.template.md",
       ];
 
-      const plan = buildChangePlan(manifest, templateFiles, {});
+      const plan = buildChangePlan(manifest, resolved(templateFiles), {});
 
       expect(plan.outputToTemplate).toEqual({
         "reference/README.md": "reference/README.md",
@@ -211,13 +221,11 @@ describe("buildChangePlan", () => {
     });
 
     test.each(["", "/absolute.md", "../outside.md", "nested\\file.md"])(
-      "rejects unsafe enumerated template path %j before constructing a plan",
+      "rejects unsafe enumerated template path %j at output projection",
       (templateFile) => {
-        const manifest = makeManifest({});
-
         let thrown: unknown;
         try {
-          buildChangePlan(manifest, [templateFile], {});
+          resolveTemplateOutputBindings([templateFile]);
         } catch (error) {
           thrown = error;
         }
@@ -227,13 +235,9 @@ describe("buildChangePlan", () => {
     );
 
     test("rejects template paths that transform to the same output path", () => {
-      const manifest = makeManifest({});
-
-      expect(() => buildChangePlan(
-        manifest,
-        ["reference/foo.md", "reference/foo.template.md"],
-        {},
-      )).toThrow(expect.objectContaining({ code: "layout.invalid-template-path" }));
+      const listing = ["reference/foo.md", "reference/foo.template.md"];
+      expect(() => resolveInstallSet(literalClaims(listing), listing, {}))
+        .toThrow(expect.objectContaining({ code: "layout.invalid-template-path" }));
     });
   });
 });

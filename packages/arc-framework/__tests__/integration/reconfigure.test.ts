@@ -9,7 +9,7 @@ import { stat } from "node:fs/promises";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { runReconfigure } from "../../src/commands/reconfigure.js";
-import type { Recipe } from "../../src/lib/types.js";
+import { literalClaims } from "../helpers/claims-table.js";
 import {
   cleanupTempDir,
   commitAll,
@@ -45,7 +45,7 @@ describe("reconfigure integration — install modes", () => {
   it("installs a hook added to the package as executable", async () => {
     await setupInitialState(tempDir, { [PRE_COMMIT]: { content: HOOK_SCRIPT, classification: "Framework" } });
     templateDir = await createTemplateDir({ [PRE_COMMIT]: HOOK_SCRIPT, [NEW_HOOK]: HOOK_SCRIPT });
-    const recipe: Recipe = { include_files: [PRE_COMMIT, NEW_HOOK], prompts: [], conditions: {} };
+    const recipe = literalClaims([PRE_COMMIT, NEW_HOOK]);
     await commitAll(tempDir);
 
     const result = await runReconfigure({

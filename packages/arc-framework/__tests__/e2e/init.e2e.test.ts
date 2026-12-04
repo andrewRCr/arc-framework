@@ -195,7 +195,7 @@ describe("init", () => {
     }
   }, 60_000);
 
-  it("init with --pm-mode arc-in-git installs arc-in-git files", async () => {
+  it("init with --pm-mode arc-in-git records the mode", async () => {
     const result = await runArc(
       ["init", "--yes", "--name", "test-project", "--pm-mode", "arc-in-git"],
       tmpDir,
@@ -203,8 +203,6 @@ describe("init", () => {
 
     expect(result.exitCode).toBe(0);
 
-    // arc-in-git specific files, none of them in a projected root
-    expect(await pathExists(join(tmpDir, ".arc", "reference", "strategies", "arc", "strategy-planning-module.md"))).toBe(true);
     for (const root of ["active", "backlog", "completed"]) {
       expect(await pathExists(join(tmpDir, ".arc", root)), root).toBe(false);
     }

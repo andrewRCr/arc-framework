@@ -3,14 +3,17 @@ import { virtualIgnoreSetup } from "../helpers/ignore-setup.js";
  * Unit tests for init command orchestration.
  *
  * Tests the decomposed init functions: mode detection, config/token assembly,
- * file resolution, and rendering pipeline. Integration tests (3.9) cover the
+ * file resolution, and rendering pipeline. Integration tests cover the
  * full init flow against real filesystems.
  */
 
 import { scriptGitExec } from "../helpers/git-exec-fake.js";
-import { readFileSync } from "node:fs";
-import { dirname, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { readFile } from "node:fs/promises";
+import { sep } from "node:path";
+import { canonicalSkillFixtures, createTestPackage, literalClaims, makeClaimsTable } from "../helpers/claims-table.js";
+import { resolvePackagedInstall } from "../helpers/init-temp-repo.js";
+import { resolveInstallSet } from "../../src/lib/template/claims-resolution.js";
+import { loadRecipeFile } from "../../src/lib/template/recipe.js";
 import { describe, it, expect, vi } from "vitest";
 import { createLifecycleHarness } from "../helpers/store/lifecycle-harness.js";
 
@@ -43,19 +46,13 @@ import {
   buildTokenMap,
 } from "../../src/lib/config/index.js";
 import {
-  resolveFileList, classifyFile, buildManifestFiles, needsRendering,
+  buildManifestFiles, needsRendering,
 } from "../../src/lib/classification.js";
 import { getFrameworkVersion } from "../../src/lib/version.js";
 import type { InitPromptResult } from "../../src/prompts/init-prompts.js";
-import type { Recipe } from "../../src/lib/types.js";
 import { CANONICAL_SKILLS } from "../../src/lib/skills/index.js";
 import { DEFAULT_PROMPTS } from "../helpers/integration.js";
 import { ARC_IGNORE_BLOCK } from "../helpers/arc-ignore-block.js";
-
-const __testdir = dirname(fileURLToPath(import.meta.url));
-const actualRecipe = JSON.parse(
-  readFileSync(resolve(__testdir, "../../init-recipe.json"), "utf-8"),
-) as Recipe;
 
 // --- Shared Fixtures ---
 
@@ -67,24 +64,6 @@ function makeInitResult(overrides: Partial<InitResult> = {}): InitResult {
     team_mode: false,
     ...overrides,
   };
-}
-
-/** Build stub canonical skill files for a template directory. */
-function canonicalSkillFiles(templateDir: string): Record<string, string> {
-  const files: Record<string, string> = {};
-  for (const name of CANONICAL_SKILLS) {
-    files[`${templateDir}/system/.internal/skills/${name}/SKILL.md`] = [
-      "---",
-      `name: ${name}`,
-      `description: Stub skill for testing.`,
-      "disable-model-invocation: false",
-      "---",
-      "",
-      `# ${name}`,
-      "",
-    ].join("\n");
-  }
-  return files;
 }
 
 // --- isArcInstalled ---
@@ -207,86 +186,23 @@ describe("buildInstallConfig", () => {
   });
 });
 
-// --- resolveFileList ---
+describe("shipped install claims", () => {
+  const externalSetup = "system/workflows/arc/initial-setup/03_configure-external-integration.md";
+  const teamStrategy = "reference/strategies/arc/strategy-team-coordination.md";
 
-describe("resolveFileList", () => {
-  const minimalRecipe: Recipe = {
-    include_files: ["README.md", "system/arc-config.yml"],
-    prompts: [],
-    conditions: {
-      "pm.mode == arc-in-git": {
-        include_files: ["reference/strategies/arc/strategy-planning-module.md"],
-      },
-    },
-  };
-
-  it("includes base files unconditionally", () => {
-    const files = resolveFileList(minimalRecipe, { "pm.mode": "none" });
-    expect(files).toContain("README.md");
-    expect(files).toContain("system/arc-config.yml");
-  });
-
-  it("includes files when condition matches", () => {
-    const files = resolveFileList(minimalRecipe, { "pm.mode": "arc-in-git" });
-    expect(files).toContain("reference/strategies/arc/strategy-planning-module.md");
-  });
-
-  it("excludes files when condition does not match", () => {
-    const files = resolveFileList(minimalRecipe, { "pm.mode": "none" });
-    expect(files).not.toContain("reference/strategies/arc/strategy-planning-module.md");
-  });
-
-  it("returns no duplicates", () => {
-    // Add README.md to a condition too — should still appear once
-    const recipe: Recipe = {
-      include_files: ["README.md"],
-      prompts: [],
-      conditions: {
-        "pm.mode == none": { include_files: ["README.md"] },
-      },
-    };
-    const files = resolveFileList(recipe, { "pm.mode": "none", "tools": "" });
-    expect(files.filter((f) => f === "README.md")).toHaveLength(1);
-  });
-
-  it("handles recipe with no include_files", () => {
-    const recipe: Recipe = { prompts: [], conditions: {} };
-    const files = resolveFileList(recipe, { "pm.mode": "none", "tools": "" });
-    expect(files).toEqual([]);
-  });
-});
-
-// --- resolveFileList (actual recipe: team-coordination conditionality) ---
-
-describe("resolveFileList — actual recipe", () => {
-  const TEAM_COORD = "reference/strategies/arc/strategy-team-coordination.md";
-  const EVIDENCE_APPLICABILITY_METHOD = "system/methods/assess-evidence-applicability.md";
-
-  it.each(["none", "external", "arc-in-git"])("omits retired membership for pm=%s", (pmMode) => {
-    for (const teamMode of ["false", "true"]) {
-      const files = resolveFileList(actualRecipe, { "pm.mode": pmMode, tools: "", "team.mode": teamMode });
-      expect(files.some((path) => path.startsWith("system/extensions/"))).toBe(false);
+  it.each(["none", "external", "arc-in-git"])("installs the appropriate files for pm.mode=%s", async (pm_mode) => {
+    for (const team_mode of [false, true]) {
+      const { installed } = await resolvePackagedInstall({ ...DEFAULT_PROMPTS, pm_mode, team_mode });
+      const paths = installed.map(({ templatePath }) => templatePath);
+      expect(paths.some((path) => path.startsWith("system/extensions/"))).toBe(false);
+      expect(paths).toContain(teamStrategy);
+      expect(paths.includes(externalSetup)).toBe(pm_mode === "external");
     }
   });
 
-  it("solo-mode excludes strategy-team-coordination.md", () => {
-    const files = resolveFileList(actualRecipe, {
-      "pm.mode": "none", "tools": "", "team.mode": "false",
-    });
-    expect(files).not.toContain(TEAM_COORD);
-  });
-
-  it("team-mode includes strategy-team-coordination.md", () => {
-    const files = resolveFileList(actualRecipe, {
-      "pm.mode": "none", "tools": "", "team.mode": "true",
-    });
-    expect(files).toContain(TEAM_COORD);
-  });
-
-  it("ships every planning method required by the installed authoring workflows", () => {
-    const files = resolveFileList(actualRecipe, {
-      "pm.mode": "none", "tools": "", "team.mode": "false",
-    });
+  it("ships every planning method required by the installed authoring workflows", async () => {
+    const { installed } = await resolvePackagedInstall();
+    const files = installed.map(({ templatePath }) => templatePath);
     expect(files).toContain("system/methods/classify-work-unit.md");
     expect(files).toContain("system/methods/route-discovered-work.md");
     expect(files).toContain("system/methods/assess-boundary-fit.md");
@@ -305,72 +221,67 @@ describe("resolveFileList — actual recipe", () => {
     expect(files).toContain("system/workflows/arc/draft-design.md");
   });
 
-  it("ships pull-request formatting as a configurable method", () => {
-    const method = "system/methods/pull-request-format.md";
-    for (const pm of ["none", "arc-in-git", "external"]) {
-      const files = resolveFileList(actualRecipe, { "pm.mode": pm, tools: "", "team.mode": "false" });
-      expect(files).toContain(method);
-      expect(files).not.toContain("reference/templates/arc/work-unit/template-pull-request.md");
-    }
-    expect(classifyFile(method)).toBe("Configurable");
-  });
-
-  it.each(["review-model", "planning-review", "code-review", "verification-review"])("ships %s in every project configuration", name => {
-    const method = `system/methods/${name}.md`;
-    for (const pm of ["none", "external", "arc-in-git"]) {
-      for (const team of ["false", "true"]) {
-        expect(resolveFileList(actualRecipe, { "pm.mode": pm, tools: "", "team.mode": team })).toContain(method);
+  it.each(["pull-request-format", "review-model", "planning-review", "code-review", "verification-review"])(
+    "installs %s as Configurable in every configuration",
+    async (name) => {
+      for (const pm_mode of ["none", "external", "arc-in-git"]) {
+        for (const team_mode of [false, true]) {
+          const { installed } = await resolvePackagedInstall({ ...DEFAULT_PROMPTS, pm_mode, team_mode });
+          expect(installed).toContainEqual(expect.objectContaining({
+            templatePath: `system/methods/${name}.md`, classification: "Configurable",
+          }));
+          expect(installed).not.toContainEqual(expect.objectContaining({
+            templatePath: "reference/templates/arc/work-unit/template-pull-request.md",
+          }));
+        }
       }
-    }
-    expect(classifyFile(method)).toBe("Configurable");
-  });
+    },
+  );
 
-  it("ships residual evidence assessment in pm.mode=none as a configurable method", () => {
-    const files = resolveFileList(actualRecipe, {
-      "pm.mode": "none", "tools": "", "team.mode": "false",
-    });
-
-    expect(files).toContain(EVIDENCE_APPLICABILITY_METHOD);
-    expect(classifyFile(EVIDENCE_APPLICABILITY_METHOD)).toBe("Configurable");
+  it("ships residual evidence assessment in pm.mode=none as a configurable method", async () => {
+    const { installed } = await resolvePackagedInstall();
+    expect(installed).toContainEqual(expect.objectContaining({
+      templatePath: "system/methods/assess-evidence-applicability.md", classification: "Configurable",
+    }));
   });
 });
 
-// --- classifyFile ---
-
-describe("classifyFile", () => {
-  it("classifies Scaffolded files", () => {
-    expect(classifyFile("reference/PROJECT-PRD.template.md")).toBe("Scaffolded");
-    expect(classifyFile("reference/TECHNICAL-OVERVIEW.template.md")).toBe("Scaffolded");
+describe("resolved package ownership", () => {
+  it("classifies Scaffolded files", async () => {
+    const { classifications } = await resolvePackagedInstall();
+    expect(classifications.get("reference/PROJECT-PRD.template.md")).toBe("Scaffolded");
+    expect(classifications.get("reference/TECHNICAL-OVERVIEW.template.md")).toBe("Scaffolded");
   });
 
-  it("classifies Configurable files", () => {
-    expect(classifyFile("system/arc-config.yml")).toBe("Configurable");
-    expect(classifyFile("system/methods/assess-design-proportionality.md")).toBe("Configurable");
-    expect(classifyFile("system/methods/assess-boundary-fit.md")).toBe("Configurable");
-    expect(classifyFile("system/methods/assess-cohort-fit.md")).toBe("Framework");
-    expect(classifyFile("system/methods/assess-draft-readiness.md")).toBe("Configurable");
-    expect(classifyFile("system/methods/adversarial-review.md")).toBe("Configurable");
-    expect(classifyFile("system/methods/classify-work-unit.md")).toBe("Configurable");
-    expect(classifyFile("system/methods/route-discovered-work.md")).toBe("Configurable");
-    expect(classifyFile("system/methods/commit-format.md")).toBe("Configurable");
-    expect(classifyFile("system/methods/design-audit.md")).toBe("Configurable");
-    expect(classifyFile("system/methods/review-chunking.md")).toBe("Configurable");
-    expect(classifyFile("system/methods/resolve-planning-depth.md")).toBe("Configurable");
-    expect(classifyFile("system/methods/source-grounding.md")).toBe("Configurable");
-    expect(classifyFile("system/methods/spec-review.md")).toBe("Configurable");
-    expect(classifyFile("system/methods/task-audit.md")).toBe("Configurable");
-    expect(classifyFile("system/rules/DEV-RULES.PROJECT.md")).toBe("Configurable");
-    expect(classifyFile("reference/briefs/AGENT-BRIEF.PROJECT.template.md")).toBe("Configurable");
-    expect(classifyFile("reference/QUICK-REFERENCE.template.md")).toBe("Configurable");
+  it("classifies Configurable files", async () => {
+    const { classifications } = await resolvePackagedInstall();
+    expect(classifications.get("system/arc-config.yml")).toBe("Configurable");
+    expect(classifications.get("system/methods/assess-design-proportionality.md")).toBe("Configurable");
+    expect(classifications.get("system/methods/assess-boundary-fit.md")).toBe("Configurable");
+    expect(classifications.has("system/methods/assess-cohort-fit.md")).toBe(false);
+    expect(classifications.get("system/methods/assess-draft-readiness.md")).toBe("Configurable");
+    expect(classifications.get("system/methods/adversarial-review.md")).toBe("Configurable");
+    expect(classifications.get("system/methods/classify-work-unit.md")).toBe("Configurable");
+    expect(classifications.get("system/methods/route-discovered-work.md")).toBe("Configurable");
+    expect(classifications.get("system/methods/commit-format.md")).toBe("Configurable");
+    expect(classifications.get("system/methods/design-audit.md")).toBe("Configurable");
+    expect(classifications.get("system/methods/review-chunking.md")).toBe("Configurable");
+    expect(classifications.get("system/methods/resolve-planning-depth.md")).toBe("Configurable");
+    expect(classifications.get("system/methods/source-grounding.md")).toBe("Configurable");
+    expect(classifications.get("system/methods/spec-review.md")).toBe("Configurable");
+    expect(classifications.get("system/methods/task-audit.md")).toBe("Configurable");
+    expect(classifications.get("system/rules/DEV-RULES.PROJECT.md")).toBe("Configurable");
+    expect(classifications.get("reference/briefs/AGENT-BRIEF.PROJECT.template.md")).toBe("Configurable");
+    expect(classifications.get("reference/QUICK-REFERENCE.template.md")).toBe("Configurable");
   });
 
-  it("classifies everything else as Framework", () => {
-    expect(classifyFile("README.md")).toBe("Framework");
-    expect(classifyFile("system/rules/DEV-RULES.ARC.md")).toBe("Framework");
-    expect(classifyFile("reference/briefs/AGENT-BRIEF.ARC.md")).toBe("Framework");
-    expect(classifyFile("system/workflows/arc/process-task-loop.template.md")).toBe("Framework");
-    // The method directory README falls through to Framework; method files are customizable.
-    expect(classifyFile("system/methods/README.md")).toBe("Framework");
+  it("classifies framework-owned package files", async () => {
+    const { classifications } = await resolvePackagedInstall();
+    expect(classifications.get("README.md")).toBe("Framework");
+    expect(classifications.get("system/rules/DEV-RULES.ARC.md")).toBe("Framework");
+    expect(classifications.get("reference/briefs/AGENT-BRIEF.ARC.md")).toBe("Framework");
+    expect(classifications.get("system/workflows/arc/process-task-loop.template.md")).toBe("Framework");
+    expect(classifications.get("system/methods/README.md")).toBe("Framework");
   });
 });
 
@@ -397,10 +308,12 @@ describe("buildManifestFiles", () => {
       "README.md": "# Hello",
       "reference/TECHNICAL-OVERVIEW.md": "# Technical overview",
     };
-    const templatePaths = {
-      "reference/TECHNICAL-OVERVIEW.md": "reference/TECHNICAL-OVERVIEW.template.md",
-    };
-    const entries = buildManifestFiles(fileContents, templatePaths);
+    const recipe = makeClaimsTable([
+      { target: "README.md", class: "Framework" },
+      { target: "reference/TECHNICAL-OVERVIEW.template.md", class: "Scaffolded" },
+    ]);
+    const listing = ["README.md", "reference/TECHNICAL-OVERVIEW.template.md"];
+    const entries = buildManifestFiles(fileContents, resolveInstallSet(recipe, listing, {}).installed);
 
     expect(entries).toStrictEqual({
       "README.md": { classification: "Framework", pristine_hash: expect.stringMatching(/^[a-f0-9]{64}$/) },
@@ -411,17 +324,7 @@ describe("buildManifestFiles", () => {
     });
   });
 
-  it("uses output path (not template path) for classification lookup", () => {
-    // PROJECT-PRD.template.md → Scaffolded via template path, but buildManifestFiles
-    // receives the output path (PROJECT-PRD.md). classifyFile checks template paths,
-    // so the output path doesn't match SCAFFOLDED_FILES and falls through to Framework.
-    const fileContents: Record<string, string> = {
-      "reference/PROJECT-PRD.md": "# Meta PRD",
-    };
-    const entries = buildManifestFiles(fileContents);
-    expect(entries["reference/PROJECT-PRD.md"]).toBeDefined();
-    expect(entries["reference/PROJECT-PRD.md"]!.classification).toBe("Framework");
-  });
+
 });
 
 // --- runInit (orchestrator) ---
@@ -436,24 +339,25 @@ function userTemplateFiles(internalDir: string): Record<string, string> {
 }
 
 /** Helper: create a mock IOContext with a virtual filesystem. */
-function mockIO(
-  files: Record<string, string> = {},
-  templateDir = "/templates",
-  internalDir = "/internal-templates",
-): IOContext {
+async function mockIO(files: Record<string, string> = {}): Promise<IOContext & { templateDir: string }> {
+  const packageFiles = Object.fromEntries(Object.entries(files)
+    .filter(([path]) => path.startsWith("/templates/"))
+    .map(([path, content]) => [path.slice("/templates/".length), content]));
+  const templateDir = await createTestPackage({ ...canonicalSkillFixtures(), ...packageFiles });
   const allFiles = {
-    ...canonicalSkillFiles(templateDir),
-    ...userTemplateFiles(internalDir),
+    ...userTemplateFiles("/internal-templates"),
     ...files,
   };
   const written: Record<string, string> = {};
   const virtualFiles = new Map(Object.entries(allFiles));
   const ignoreIO = virtualIgnoreSetup(virtualFiles);
   return {
+    templateDir,
     lstat: ignoreIO.lstat,
     writeEditorDocuments: async () => ({ ok: true, documents: [] }),
     readFile: vi.fn(async (path: string) => {
       if (virtualFiles.has(path)) return virtualFiles.get(path)!;
+      if (path.startsWith(templateDir + sep)) return readFile(path, "utf-8");
       throw Object.assign(new Error(`ENOENT: ${path}`), { code: "ENOENT" });
     }),
     writeFile: vi.fn(async (path: string, content: string) => {
@@ -476,36 +380,31 @@ function mockIO(
     exclusiveCreate: vi.fn(ignoreIO.exclusiveCreate),
     removeFile: vi.fn(async (path: string) => { virtualFiles.delete(path); }),
     _written: written,
-  } as IOContext & { _written: Record<string, string> };
+  } as IOContext & { templateDir: string; _written: Record<string, string> };
 }
 
 describe("runInit", () => {
 
-  const minimalRecipe: Recipe = {
-    include_files: ["README.md", "system/arc-config.yml"],
-    prompts: [
-      { id: "project_name", type: "text", message: "Project name?", token: "PROJECT_NAME" },
-      { id: "tools", type: "multiselect", message: "Tools?", options: ["claude"] },
-      { id: "pm_mode", type: "select", message: "PM?", options: ["none"], config_key: "pm.mode" },
-    ],
-    conditions: {},
-  };
+  const minimalRecipe = makeClaimsTable([
+    { target: "README.md", class: "Framework" },
+    { target: "system/arc-config.yml", class: "Configurable" },
+  ]);
 
   it("fresh mode: renders .template files with tokens, copies others as-is", async () => {
-    const recipe: Recipe = {
-      ...minimalRecipe,
-      include_files: ["README.template.md", "system/arc-config.yml"],
-    };
+    const recipe = makeClaimsTable([
+      { target: "README.template.md", class: "Framework" },
+      { target: "system/arc-config.yml", class: "Configurable" },
+    ]);
     const templateFiles: Record<string, string> = {
       "/templates/README.template.md": "# {{PROJECT_NAME}}",
       "/templates/system/arc-config.yml": "pm.mode: none\nbranch.base: main",
     };
-    const io = mockIO(templateFiles);
+    const io = await mockIO(templateFiles);
 
     await runInit({ ...boundStore(),
       cwd: "/project",
       io,
-      templateDir: "/templates",
+      templateDir: io.templateDir,
       internalTemplateDir: "/internal-templates",
       recipe,
       prompts: DEFAULT_PROMPTS,
@@ -534,13 +433,13 @@ describe("runInit", () => {
       "/templates/README.md": "# {{PROJECT_NAME}}",
       "/templates/system/arc-config.yml": "pm.mode: none\nbranch.base: main",
     };
-    const io = mockIO(templateFiles);
+    const io = await mockIO(templateFiles);
     const noToolsPrompts = { ...DEFAULT_PROMPTS, tools: [] as string[] };
 
     await runInit({ ...boundStore(),
       cwd: "/project",
       io,
-      templateDir: "/templates",
+      templateDir: io.templateDir,
       internalTemplateDir: "/internal-templates",
       recipe: minimalRecipe,
       prompts: noToolsPrompts,
@@ -557,19 +456,15 @@ describe("runInit", () => {
   });
 
   it("fresh mode: strips .template from output filenames", async () => {
-    const recipe: Recipe = {
-      include_files: ["reference/PROJECT-PRD.template.md"],
-      prompts: minimalRecipe.prompts,
-      conditions: {},
-    };
-    const io = mockIO({
+    const recipe = literalClaims(["reference/PROJECT-PRD.template.md"], "Scaffolded");
+    const io = await mockIO({
       "/templates/reference/PROJECT-PRD.template.md": "# Meta PRD",
     });
 
     await runInit({ ...boundStore(),
       cwd: "/project",
       io,
-      templateDir: "/templates",
+      templateDir: io.templateDir,
       internalTemplateDir: "/internal-templates",
       recipe,
       prompts: DEFAULT_PROMPTS,
@@ -583,23 +478,22 @@ describe("runInit", () => {
     expect(metaPrdWrite).toBeDefined();
   });
 
-  it("fresh mode: rejects unsafe enumerated template paths before filesystem effects", async () => {
-    const recipe: Recipe = {
-      include_files: ["../outside.template.md"],
-      prompts: minimalRecipe.prompts,
-      conditions: {},
-    };
-    const io = mockIO({});
+  it("fresh mode: rejects an escaping claim before filesystem effects", async () => {
+    const tablePath = "/package/init-recipe.json";
+    const io = await mockIO({});
+    const recipe = loadRecipeFile(tablePath, async () => JSON.stringify({
+      prompts: [], claims: [{ target: "../outside.template.md", class: "Framework" }],
+    }));
 
-    await expect(runInit({ ...boundStore(),
+    await expect(recipe.then((table) => runInit({ ...boundStore(),
       cwd: "/project",
       io,
-      templateDir: "/templates",
+      templateDir: io.templateDir,
       internalTemplateDir: "/internal-templates",
-      recipe,
+      recipe: table,
       prompts: DEFAULT_PROMPTS,
       identityResult: "andrew",
-    })).rejects.toThrow();
+    }))).rejects.toMatchObject({ code: "RECIPE_INVALID" });
     expect(io.exclusiveCreate).not.toHaveBeenCalled();
     expect(io.removeFile).not.toHaveBeenCalled();
     expect(io.readFile).not.toHaveBeenCalled();
@@ -607,17 +501,13 @@ describe("runInit", () => {
   });
 
   it("fresh mode: rejects colliding template outputs before acquiring the init lock", async () => {
-    const recipe: Recipe = {
-      include_files: ["reference/foo.md", "reference/foo.template.md"],
-      prompts: minimalRecipe.prompts,
-      conditions: {},
-    };
-    const io = mockIO({});
+    const recipe = literalClaims(["reference/foo.md", "reference/foo.template.md"]);
+    const io = await mockIO({ "/templates/reference/foo.md": "", "/templates/reference/foo.template.md": "" });
 
     await expect(runInit({ ...boundStore(),
       cwd: "/project",
       io,
-      templateDir: "/templates",
+      templateDir: io.templateDir,
       internalTemplateDir: "/internal-templates",
       recipe,
       prompts: DEFAULT_PROMPTS,
@@ -630,21 +520,17 @@ describe("runInit", () => {
   });
 
   it("fresh mode: stores identity via git config", async () => {
-    const io = mockIO({
+    const io = await mockIO({
       "/templates/README.md": "# hi",
       "/templates/system/arc-config.yml": "pm.mode: none",
     });
 
-    const recipe: Recipe = {
-      include_files: ["README.md", "system/arc-config.yml"],
-      prompts: minimalRecipe.prompts,
-      conditions: {},
-    };
+    const recipe = minimalRecipe;
 
     await runInit({ ...boundStore(),
       cwd: "/project",
       io,
-      templateDir: "/templates",
+      templateDir: io.templateDir,
       internalTemplateDir: "/internal-templates",
       recipe,
       prompts: DEFAULT_PROMPTS,
@@ -660,21 +546,17 @@ describe("runInit", () => {
   });
 
   it("fresh mode: sets arc.role to maintainer via git config", async () => {
-    const io = mockIO({
+    const io = await mockIO({
       "/templates/README.md": "# hi",
       "/templates/system/arc-config.yml": "pm.mode: none",
     });
 
-    const recipe: Recipe = {
-      include_files: ["README.md", "system/arc-config.yml"],
-      prompts: minimalRecipe.prompts,
-      conditions: {},
-    };
+    const recipe = minimalRecipe;
 
     await runInit({ ...boundStore(),
       cwd: "/project",
       io,
-      templateDir: "/templates",
+      templateDir: io.templateDir,
       internalTemplateDir: "/internal-templates",
       recipe,
       prompts: DEFAULT_PROMPTS,
@@ -690,20 +572,16 @@ describe("runInit", () => {
   });
 
   it("fresh mode: calls skill generation with selected tools", async () => {
-    const io = mockIO({
+    const io = await mockIO({
       "/templates/README.md": "# hi",
       "/templates/system/arc-config.yml": "pm.mode: none",
     });
-    const recipe: Recipe = {
-      include_files: ["README.md", "system/arc-config.yml"],
-      prompts: minimalRecipe.prompts,
-      conditions: {},
-    };
+    const recipe = minimalRecipe;
 
     const result = await runInit({ ...boundStore(),
       cwd: "/project",
       io,
-      templateDir: "/templates",
+      templateDir: io.templateDir,
       internalTemplateDir: "/internal-templates",
       recipe,
       prompts: { ...DEFAULT_PROMPTS, tools: ["claude", "cursor"] },
@@ -731,12 +609,12 @@ describe("runInit", () => {
   });
 
   it("returns null when prompts is null (user cancelled)", async () => {
-    const io = mockIO({});
+    const io = await mockIO({});
 
     const result = await runInit({ ...boundStore(),
       cwd: "/project",
       io,
-      templateDir: "/templates",
+      templateDir: io.templateDir,
       internalTemplateDir: "/internal-templates",
       recipe: minimalRecipe,
       prompts: null,
@@ -747,21 +625,17 @@ describe("runInit", () => {
   });
 
   it("fresh mode: writes .arc-manifest.json with file inventory", async () => {
-    const io = mockIO({
+    const io = await mockIO({
       "/templates/README.md": "# {{PROJECT_NAME}}",
       "/templates/system/arc-config.yml": "pm.mode: none",
     });
-    const recipe: Recipe = {
-      include_files: ["README.md", "system/arc-config.yml"],
-      prompts: minimalRecipe.prompts,
-      conditions: {},
-    };
+    const recipe = minimalRecipe;
 
     atomicWriteJson.mockClear();
     await runInit({ ...boundStore(),
       cwd: "/project",
       io,
-      templateDir: "/templates",
+      templateDir: io.templateDir,
       internalTemplateDir: "/internal-templates",
       recipe,
       prompts: DEFAULT_PROMPTS,
@@ -792,22 +666,22 @@ describe("runInit", () => {
   });
 
   it("fresh mode: writes pristine.json with Framework and Configurable content", async () => {
-    const io = mockIO({
+    const io = await mockIO({
       "/templates/README.md": "# framework file",
       "/templates/system/arc-config.yml": "pm.mode: none",
       "/templates/reference/PROJECT-PRD.template.md": "# scaffolded",
     });
-    const recipe: Recipe = {
-      include_files: ["README.md", "system/arc-config.yml", "reference/PROJECT-PRD.template.md"],
-      prompts: minimalRecipe.prompts,
-      conditions: {},
-    };
+    const recipe = makeClaimsTable([
+      { target: "README.md", class: "Framework" },
+      { target: "system/arc-config.yml", class: "Configurable" },
+      { target: "reference/PROJECT-PRD.template.md", class: "Scaffolded" },
+    ]);
 
     atomicWriteJson.mockClear();
     await runInit({ ...boundStore(),
       cwd: "/project",
       io,
-      templateDir: "/templates",
+      templateDir: io.templateDir,
       internalTemplateDir: "/internal-templates",
       recipe,
       prompts: DEFAULT_PROMPTS,
@@ -834,20 +708,16 @@ describe("runInit", () => {
   });
 
   it("fresh mode: returns correct filesWritten and tools for message building", async () => {
-    const io = mockIO({
+    const io = await mockIO({
       "/templates/README.md": "# hi",
       "/templates/system/arc-config.yml": "pm.mode: none",
     });
-    const recipe: Recipe = {
-      include_files: ["README.md", "system/arc-config.yml"],
-      prompts: minimalRecipe.prompts,
-      conditions: {},
-    };
+    const recipe = minimalRecipe;
 
     const result = await runInit({ ...boundStore(),
       cwd: "/project",
       io,
-      templateDir: "/templates",
+      templateDir: io.templateDir,
       internalTemplateDir: "/internal-templates",
       recipe,
       prompts: { ...DEFAULT_PROMPTS, tools: ["claude", "cursor"] },
@@ -860,7 +730,7 @@ describe("runInit", () => {
   });
 
   it("fresh mode: writes ARC's managed .ignore block", async () => {
-    const io = mockIO({ "/templates/README.md": "# hi", "/templates/system/arc-config.yml": "pm.mode: none" });
+    const io = await mockIO({ "/templates/README.md": "# hi", "/templates/system/arc-config.yml": "pm.mode: none" });
     const files = new Map<string, string>();
     const write = io.writeFile;
     (io as { writeFile: typeof write }).writeFile = async (path, content) => {
@@ -869,8 +739,8 @@ describe("runInit", () => {
     };
 
     await runInit({ ...boundStore(),
-      cwd: "/project", io, templateDir: "/templates", internalTemplateDir: "/internal-templates",
-      recipe: { include_files: ["README.md", "system/arc-config.yml"], prompts: minimalRecipe.prompts, conditions: {} },
+      cwd: "/project", io, templateDir: io.templateDir, internalTemplateDir: "/internal-templates",
+      recipe: minimalRecipe,
       prompts: DEFAULT_PROMPTS, identityResult: "andrew",
     });
 
@@ -879,7 +749,7 @@ describe("runInit", () => {
 
   it("fresh mode: sets up git integration (gitignore, hooks)", async () => {
     const existingGitignore = "node_modules/\n";
-    const io = mockIO({
+    const io = await mockIO({
       "/templates/README.md": "# hi",
       "/templates/system/arc-config.yml": "pm.mode: none",
       // Provide existing gitignore for append operations
@@ -893,16 +763,12 @@ describe("runInit", () => {
       return origReadFile(path);
     });
 
-    const recipe: Recipe = {
-      include_files: ["README.md", "system/arc-config.yml"],
-      prompts: minimalRecipe.prompts,
-      conditions: {},
-    };
+    const recipe = minimalRecipe;
 
     await runInit({ ...boundStore(),
       cwd: "/project",
       io,
-      templateDir: "/templates",
+      templateDir: io.templateDir,
       internalTemplateDir: "/internal-templates",
       recipe,
       prompts: { ...DEFAULT_PROMPTS, pm_mode: "arc-in-git" },
@@ -952,23 +818,19 @@ describe("runInit", () => {
   }
 
   it("lock held, not installed: rejects with INIT_IN_PROGRESS and writes no install output", async () => {
-    const io = mockIO({
+    const io = await mockIO({
       "/templates/README.md": "# hi",
       "/templates/system/arc-config.yml": "pm.mode: none",
     });
     (io.exclusiveCreate as ReturnType<typeof vi.fn>).mockRejectedValueOnce(lockHeldError());
 
-    const recipe: Recipe = {
-      include_files: ["README.md", "system/arc-config.yml"],
-      prompts: minimalRecipe.prompts,
-      conditions: {},
-    };
+    const recipe = minimalRecipe;
 
     await expect(
       runInit({ ...boundStore(),
         cwd: "/project",
         io,
-        templateDir: "/templates",
+        templateDir: io.templateDir,
         internalTemplateDir: "/internal-templates",
         recipe,
         prompts: DEFAULT_PROMPTS,
@@ -983,7 +845,7 @@ describe("runInit", () => {
     // A held lock means installed state is indeterminate (the holder may have
     // written arc-config.yml mid-install), so contention never reports
     // ALREADY_INSTALLED — a retry after the lock clears detects it instead.
-    const io = mockIO({
+    const io = await mockIO({
       "/templates/README.md": "# hi",
       "/templates/system/arc-config.yml": "pm.mode: none",
       // Present at the arc-config path so isArcInstalled's access check resolves.
@@ -991,17 +853,13 @@ describe("runInit", () => {
     });
     (io.exclusiveCreate as ReturnType<typeof vi.fn>).mockRejectedValueOnce(lockHeldError());
 
-    const recipe: Recipe = {
-      include_files: ["README.md", "system/arc-config.yml"],
-      prompts: minimalRecipe.prompts,
-      conditions: {},
-    };
+    const recipe = minimalRecipe;
 
     await expect(
       runInit({ ...boundStore(),
         cwd: "/project",
         io,
-        templateDir: "/templates",
+        templateDir: io.templateDir,
         internalTemplateDir: "/internal-templates",
         recipe,
         prompts: DEFAULT_PROMPTS,
@@ -1011,21 +869,17 @@ describe("runInit", () => {
   });
 
   it("successful init removes the lock file", async () => {
-    const io = mockIO({
+    const io = await mockIO({
       "/templates/README.md": "# hi",
       "/templates/system/arc-config.yml": "pm.mode: none",
     });
 
-    const recipe: Recipe = {
-      include_files: ["README.md", "system/arc-config.yml"],
-      prompts: minimalRecipe.prompts,
-      conditions: {},
-    };
+    const recipe = minimalRecipe;
 
     await runInit({ ...boundStore(),
       cwd: "/project",
       io,
-      templateDir: "/templates",
+      templateDir: io.templateDir,
       internalTemplateDir: "/internal-templates",
       recipe,
       prompts: DEFAULT_PROMPTS,
@@ -1040,23 +894,19 @@ describe("runInit", () => {
   });
 
   it("failed init still removes the lock file", async () => {
-    const io = mockIO({
+    const io = await mockIO({
       "/templates/README.md": "# hi",
       "/templates/system/arc-config.yml": "pm.mode: none",
     });
     (io.writeFile as ReturnType<typeof vi.fn>).mockRejectedValueOnce(new Error("disk full"));
 
-    const recipe: Recipe = {
-      include_files: ["README.md", "system/arc-config.yml"],
-      prompts: minimalRecipe.prompts,
-      conditions: {},
-    };
+    const recipe = minimalRecipe;
 
     await expect(
       runInit({ ...boundStore(),
         cwd: "/project",
         io,
-        templateDir: "/templates",
+        templateDir: io.templateDir,
         internalTemplateDir: "/internal-templates",
         recipe,
         prompts: DEFAULT_PROMPTS,

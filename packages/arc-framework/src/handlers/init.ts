@@ -12,7 +12,7 @@ import { readFile } from "node:fs/promises";
 
 import { runInit, buildPostInitMessage, isArcInstalled } from "../commands/init.js";
 import { resolveInitCommandInput, type InitCommandOptions } from "../commands/init-input.js";
-import { runReconfigure, type DryRunResult } from "../commands/reconfigure.js";
+import { runReconfigure, type DryRunResult, type ReconfigureResult } from "../commands/reconfigure.js";
 import { runInitPrompts } from "../prompts/init-prompts.js";
 import { loadRecipeFile } from "../lib/template/index.js";
 import { readManifest } from "../lib/manifest/index.js";
@@ -22,6 +22,7 @@ import { getFrameworkVersion } from "../lib/version.js";
 import { createIOContext } from "../lib/io-context.js";
 import { materializeArcPath, resolveArcPath } from "../lib/layout/index.js";
 import type { InteractionContext } from "../lib/command-input/interaction-context.js";
+import type { InstallConfig } from "../lib/types.js";
 import type { InputResolution } from "../lib/command-input/resolution.js";
 import {
   INTERNAL_DIR_SEGMENTS, MANIFEST_FILENAME,
@@ -33,6 +34,7 @@ import {
 
 export type InitOptions = InitCommandOptions;
 
+/** Resolve and run a fresh installation or a reconfiguration. */
 export async function handleInit(
   opts: InitOptions,
   context: InteractionContext,
@@ -167,69 +169,8 @@ async function handleReconfigure(
   const cwd = requireArcProjectRoot(startDir);
   if (!cwd) return;
 
-  // Require existing installation
-  if (!(await isArcInstalled(cwd, io.access))) {
-    p.log.error(formatError(new UserFacingError({
-      code: "NOT_INSTALLED",
-      whatHappened: "Cannot reconfigure — ARC is not installed",
-      why: "The --reconfigure flag requires an existing ARC installation.",
-      whatToDo: "Run 'arc init' first to install ARC, then use --reconfigure to change settings.",
-    })));
-    process.exitCode = 1;
-    return;
-  }
-
-  // Role gate: require maintainer (or unset)
-  let role: string | undefined;
-  try {
-    const result = await io.exec("git", ["config", "--get", "arc.role"]);
-    role = result.stdout.trim() || undefined;
-  } catch {
-    // Not set — treated as maintainer
-  }
-
-  if (role === "contributor") {
-    p.log.error(formatError(new UserFacingError({
-      code: "ROLE_FORBIDDEN",
-      whatHappened: "Contributors cannot reconfigure project settings",
-      why: "The --reconfigure flag changes project-wide settings stored in the manifest. Only maintainers can change these.",
-      whatToDo: "Ask a maintainer to run 'arc init --reconfigure', or change your role with 'arc join'.",
-    })));
-    process.exitCode = 1;
-    return;
-  }
-
-  // Read current manifest to get install_config
-  const internalDir = join(
-    materializeArcPath(cwd, resolveArcPath({ kind: "arc-root" })),
-    ...INTERNAL_DIR_SEGMENTS,
-  );
-  const manifestPath = join(internalDir, MANIFEST_FILENAME);
-  let manifest;
-  try {
-    manifest = await readManifest(manifestPath, io.readFile);
-  } catch (err) {
-    p.log.error(formatError(err instanceof UserFacingError ? err : new UserFacingError({
-      code: "MANIFEST_INVALID",
-      whatHappened: "The manifest file is invalid",
-      why: (err as Error).message,
-      whatToDo: "Run 'arc init' to recreate the manifest, or fix the JSON manually.",
-    })));
-    process.exitCode = 1;
-    return;
-  }
-  if (!manifest) {
-    p.log.error(formatError(new UserFacingError({
-      code: "MANIFEST_MISSING",
-      whatHappened: "Manifest not found",
-      why: "Expected .arc/system/.internal/manifest.json to exist.",
-      whatToDo: "Run 'arc init' to recreate the installation.",
-    })));
-    process.exitCode = 1;
-    return;
-  }
-
-  const currentConfig = manifest.install_config;
+  const currentConfig = await requireReconfigureConfig(cwd, io);
+  if (currentConfig === null) return;
 
   const resolvedInput = await resolveInitCommandInput({
     options: opts,
@@ -270,8 +211,78 @@ async function handleReconfigure(
     return;
   }
 
-  const newConfig = buildReconfigureConfig(promptResult, currentConfig);
+  await applyReconfiguration(opts, cwd, io, context, buildReconfigureConfig(promptResult, currentConfig));
+}
 
+async function requireReconfigureConfig(cwd: string, io: IOContext): Promise<InstallConfig | null> {
+  // Require existing installation
+  if (!(await isArcInstalled(cwd, io.access))) {
+    p.log.error(formatError(new UserFacingError({
+      code: "NOT_INSTALLED",
+      whatHappened: "Cannot reconfigure — ARC is not installed",
+      why: "The --reconfigure flag requires an existing ARC installation.",
+      whatToDo: "Run 'arc init' first to install ARC, then use --reconfigure to change settings.",
+    })));
+    process.exitCode = 1;
+    return null;
+  }
+
+  // Role gate: require maintainer (or unset)
+  let role: string | undefined;
+  try {
+    const result = await io.exec("git", ["config", "--get", "arc.role"]);
+    role = result.stdout.trim() || undefined;
+  } catch {
+    // Not set — treated as maintainer
+  }
+
+  if (role === "contributor") {
+    p.log.error(formatError(new UserFacingError({
+      code: "ROLE_FORBIDDEN",
+      whatHappened: "Contributors cannot reconfigure project settings",
+      why: "The --reconfigure flag changes project-wide settings stored in the manifest. Only maintainers can change these.",
+      whatToDo: "Ask a maintainer to run 'arc init --reconfigure', or change your role with 'arc join'.",
+    })));
+    process.exitCode = 1;
+    return null;
+  }
+
+  // Read current manifest to get install_config
+  const internalDir = join(
+    materializeArcPath(cwd, resolveArcPath({ kind: "arc-root" })),
+    ...INTERNAL_DIR_SEGMENTS,
+  );
+  const manifestPath = join(internalDir, MANIFEST_FILENAME);
+  let manifest;
+  try {
+    manifest = await readManifest(manifestPath, io.readFile);
+  } catch (err) {
+    p.log.error(formatError(err instanceof UserFacingError ? err : new UserFacingError({
+      code: "MANIFEST_INVALID",
+      whatHappened: "The manifest file is invalid",
+      why: (err as Error).message,
+      whatToDo: "Run 'arc init' to recreate the manifest, or fix the JSON manually.",
+    })));
+    process.exitCode = 1;
+    return null;
+  }
+  if (!manifest) {
+    p.log.error(formatError(new UserFacingError({
+      code: "MANIFEST_MISSING",
+      whatHappened: "Manifest not found",
+      why: "Expected .arc/system/.internal/manifest.json to exist.",
+      whatToDo: "Run 'arc init' to recreate the installation.",
+    })));
+    process.exitCode = 1;
+    return null;
+  }
+
+  return manifest.install_config;
+}
+
+async function applyReconfiguration(
+  opts: InitOptions, cwd: string, io: IOContext, context: InteractionContext, newConfig: InstallConfig,
+): Promise<void> {
   // Load recipe
   const templateDir = getArcTemplatePath();
   const recipe = await loadRecipeFile(getRecipePath(), (f) => readFile(f, "utf-8"));
@@ -284,7 +295,6 @@ async function handleReconfigure(
   const cancelledSymbol = Symbol("removal-cancelled");
 
   try {
-
     const resolveRemovals = async (removals: import("../lib/manifest/plan.js").PlannedRemoval[]) => {
       if (context.interaction === "allowed") spinner.stop("File changes detected.");
       const decisions = await resolveRemovalsInteractive(removals, context);
@@ -312,41 +322,7 @@ async function handleReconfigure(
     } else {
       spinner.stop("Reconfiguration complete.");
 
-      // Summary
-      const parts: string[] = [];
-      if (result.updated > 0) parts.push(`${result.updated} updated`);
-      if (result.added.length > 0) parts.push(`${result.added.length} added`);
-      if (result.removed.length > 0) parts.push(`${result.removed.length} removed`);
-      if (result.unchanged > 0) parts.push(`${result.unchanged} unchanged`);
-      if (result.skipped > 0) parts.push(`${result.skipped} skipped`);
-      if (result.conflicts.length > 0) parts.push(`${result.conflicts.length} conflicts`);
-
-      if (parts.length > 0) {
-        p.log.info(parts.join(", "));
-      }
-
-      if (result.conflicts.length > 0) {
-        p.log.warn("Conflicts require manual resolution:");
-        for (const path of result.conflicts) {
-          p.log.warn(`  .arc/${path}`);
-        }
-      }
-
-      if (result.keptForReview.length > 0) {
-        p.log.info("Kept for review (may contain your changes):");
-        for (const path of result.keptForReview) {
-          p.log.info(`  .arc/${path}`);
-        }
-      }
-
-      for (const line of checkBootstrapSummary(result.checkBootstrap)) p.log.info(line);
-
-      if (result.keptByUser.length > 0) {
-        p.log.info("Kept on disk (removed from ARC tracking):");
-        for (const path of result.keptByUser) {
-          p.log.info(`  .arc/${path}`);
-        }
-      }
+      reportReconfiguration(result);
     }
   } catch (err) {
     if (err === cancelledSymbol) {
@@ -359,6 +335,44 @@ async function handleReconfigure(
   }
 
   p.outro("Done.");
+}
+
+function reportReconfiguration(result: ReconfigureResult): void {
+  const counts = [
+    [result.updated, "updated"],
+    [result.added.length, "added"],
+    [result.removed.length, "removed"],
+    [result.unchanged, "unchanged"],
+    [result.skipped, "skipped"],
+    [result.conflicts.length, "conflicts"],
+  ] as const;
+  const parts = counts.filter(([count]) => count > 0).map(([count, label]) => `${count} ${label}`);
+  if (parts.length > 0) {
+    p.log.info(parts.join(", "));
+  }
+
+  if (result.conflicts.length > 0) {
+    p.log.warn("Conflicts require manual resolution:");
+    for (const path of result.conflicts) {
+      p.log.warn(`  .arc/${path}`);
+    }
+  }
+
+  if (result.keptForReview.length > 0) {
+    p.log.info("Kept for review (may contain your changes):");
+    for (const path of result.keptForReview) {
+      p.log.info(`  .arc/${path}`);
+    }
+  }
+
+  for (const line of checkBootstrapSummary(result.checkBootstrap)) p.log.info(line);
+
+  if (result.keptByUser.length > 0) {
+    p.log.info("Kept on disk (removed from ARC tracking):");
+    for (const path of result.keptByUser) {
+      p.log.info(`  .arc/${path}`);
+    }
+  }
 }
 
 // --- Dry-run report formatting ---

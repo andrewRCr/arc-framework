@@ -18,7 +18,9 @@ import {
   buildInstallConfig,
   buildTokenMap,
 } from "../lib/config/index.js";
-import { resolveFileList } from "../lib/classification.js";
+import { resolveInstallSet, type InstallResolution } from "../lib/template/claims-resolution.js";
+import { listPackageFiles, type PackageListingFs } from "../lib/template/package-listing.js";
+import { refuseAmbiguousInstallClaims } from "../lib/template/recipe.js";
 import {
   readManifest,
   buildChangePlan,
@@ -27,9 +29,11 @@ import {
   missingBaselineError,
   refuseUnsafePlanWrites,
   writeManifest,
+  type FileChangePlan,
+  type RenderContext,
 } from "../lib/manifest/index.js";
 import { preflightIgnoreFiles, writeArcIgnoreBlocks, ensureDir } from "../lib/template/index.js";
-import { applyExecutableInstallPermissions } from "../lib/install-permissions.js";
+import { applyExecutableInstallPermissions, installPermissionPaths } from "../lib/install-permissions.js";
 import { getFrameworkVersion } from "../lib/version.js";
 import { UserFacingError, manifestMissingError } from "../lib/errors.js";
 import { atomicWriteJson } from "../lib/fs.js";
@@ -59,6 +63,7 @@ export interface ReconfigureOptions {
   cwd: string;
   io: IOContext;
   templateDir: string;
+  fs?: PackageListingFs;
   recipe: Recipe;
   /** The new install config values (from settings screen prompts). */
   newInstallConfig: InstallConfig;
@@ -138,6 +143,10 @@ export async function runReconfigure(
   options: ReconfigureOptions,
 ): Promise<ReconfigureResult | DryRunResult> {
   const { cwd, io, templateDir, recipe, newInstallConfig } = options;
+  const listing = await listPackageFiles(templateDir, options.fs);
+  const config = buildConfigMap(newInstallConfig);
+  const { installed, ambiguous } = resolveInstallSet(recipe, listing, config);
+  refuseAmbiguousInstallClaims(ambiguous);
   const arcDir = materializeArcPath(cwd, resolveArcPath({ kind: "arc-root" }));
   const internalDir = join(arcDir, ...INTERNAL_DIR_SEGMENTS);
   const manifestPath = join(internalDir, MANIFEST_FILENAME);
@@ -162,42 +171,13 @@ export async function runReconfigure(
   const previousConfig = { ...manifest.install_config };
 
   // Build config maps from NEW install config
-  const config = buildConfigMap(newInstallConfig);
   const tokens = buildTokenMap(newInstallConfig);
   const configKeyOverrides = buildConfigKeyOverrides(newInstallConfig);
 
-  // Resolve new file list from recipe using NEW config
-  const templateFiles = resolveFileList(recipe, config);
-
-  // Load pristine store
-  let pristineStore: Record<string, string> = {};
-  try {
-    const raw = await io.readFile(pristineStorePath);
-    try {
-      pristineStore = JSON.parse(raw) as Record<string, string>;
-    } catch {
-      // Invalid JSON — proceed with empty store (rebuild during apply)
-    }
-  } catch {
-    // Missing pristine store — proceed with empty
-  }
   const renderCtx = { templateDir, tokens, config, configKeyOverrides };
-  // Refuse before any preview, prompt, or write over a symbolic link on a path it writes, over uncommitted changes to
-  // the files it writes, or over files already at the paths it adds, then where merging a customized file with no
-  // baseline would drop its upstream changes
-  const initialPlan = buildChangePlan(manifest, templateFiles, pristineStore);
-  await refuseUnsafePlanWrites({
-    plan: initialPlan, cwd, arcDir, manifestPath, renderCtx, exec: io.exec, readFile: io.readFile,
-    command: "reconfigure",
+  const plan = await planReconfigure({
+    cwd, arcDir, manifestPath, pristineStorePath, io, manifest, installed, renderCtx,
   });
-  const missing = await resolveMissingBaselines(initialPlan, manifest, arcDir, { readFile: io.readFile }, renderCtx);
-  if (missing.edits.length > 0) {
-    throw missingBaselineError(missing.edits, "reconfigure");
-  }
-  Object.assign(pristineStore, missing.recovered);
-
-  // Build change plan (pure computation — old manifest vs new file list)
-  const plan = buildChangePlan(manifest, templateFiles, pristineStore);
 
   // Dry-run: return the plan without applying any changes
   if (options.dryRun) {
@@ -243,9 +223,12 @@ export async function runReconfigure(
     { readFile: io.readFile, writeFile: io.writeFile, mkdir: io.mkdir },
     renderCtx,
   );
+  const { newManifestFiles, newPristineStore, ...fileChanges } = applyResult;
 
   // Restore executable installation modes, including on files this run adds
-  await applyExecutableInstallPermissions(arcDir, Object.keys(applyResult.newManifestFiles), io.chmod);
+  await applyExecutableInstallPermissions(
+    arcDir, installPermissionPaths(newManifestFiles, plan.skipped), io.chmod,
+  );
 
   // Regenerate skills
   const existingSkillDirs = await detectExistingSkillDirs(cwd, io.access);
@@ -267,24 +250,58 @@ export async function runReconfigure(
     framework_version: getFrameworkVersion(),
     installed_at: manifest.installed_at,
     install_config: buildInstallConfig(newInstallConfig),
-    files: applyResult.newManifestFiles,
+    files: newManifestFiles,
   };
   await writeManifest(manifestPath, newManifest);
-  await atomicWriteJson(pristineStorePath, applyResult.newPristineStore);
+  await atomicWriteJson(pristineStorePath, newPristineStore);
 
   return {
+    ...fileChanges,
     checkBootstrap,
-    updated: applyResult.updated,
-    conflicts: applyResult.conflicts,
-    pristineRebuilt: applyResult.pristineRebuilt,
-    added: applyResult.added,
-    removed: applyResult.removed,
-    keptForReview: applyResult.keptForReview,
     keptByUser,
-    unchanged: applyResult.unchanged,
-    skipped: applyResult.skipped,
     reclassified: plan.reclassified,
     previousConfig,
     newConfig: newInstallConfig,
   };
+}
+
+async function planReconfigure(options: {
+  cwd: string;
+  arcDir: string;
+  manifestPath: string;
+  pristineStorePath: string;
+  io: IOContext;
+  manifest: Manifest;
+  installed: InstallResolution["installed"];
+  renderCtx: RenderContext;
+}): Promise<FileChangePlan> {
+  const { cwd, arcDir, manifestPath, pristineStorePath, io, manifest, installed, renderCtx } = options;
+  // Load pristine store
+  let pristineStore: Record<string, string> = {};
+  try {
+    const raw = await io.readFile(pristineStorePath);
+    try {
+      pristineStore = JSON.parse(raw) as Record<string, string>;
+    } catch {
+      // Invalid JSON — proceed with empty store (rebuild during apply)
+    }
+  } catch {
+    // Missing pristine store — proceed with empty
+  }
+  // Refuse before any preview, prompt, or write over a symbolic link on a path it writes, over uncommitted changes to
+  // the files it writes, or over files already at the paths it adds, then where merging a customized file with no
+  // baseline would drop its upstream changes
+  const initialPlan = buildChangePlan(manifest, installed, pristineStore);
+  await refuseUnsafePlanWrites({
+    plan: initialPlan, cwd, arcDir, manifestPath, renderCtx, exec: io.exec, readFile: io.readFile,
+    command: "reconfigure",
+  });
+  const missing = await resolveMissingBaselines(initialPlan, manifest, arcDir, { readFile: io.readFile }, renderCtx);
+  if (missing.edits.length > 0) {
+    throw missingBaselineError(missing.edits, "reconfigure");
+  }
+  Object.assign(pristineStore, missing.recovered);
+
+  // Build change plan (pure computation — old manifest vs new file list)
+  return buildChangePlan(manifest, installed, pristineStore);
 }

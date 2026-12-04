@@ -43,6 +43,3 @@ export const CONFIG_KEY_SESSION_REMOTE_SYNC = "session.remote_sync";
 
 /** PM mode value for ARC's built-in project management. */
 export const PM_MODE_ARC_IN_GIT = "arc-in-git";
-
-/** Recipe condition string for arc-in-git file inclusion. */
-export const ARC_IN_GIT_CONDITION = `${CONFIG_KEY_PM_MODE} == ${PM_MODE_ARC_IN_GIT}`;

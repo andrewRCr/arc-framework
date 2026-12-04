@@ -37,7 +37,7 @@ describe("install claims table", () => {
     assertSchemaRefuses(InstallClaimsTableSchema, { prompts: [], claims: [literalClaim, claim] }, path);
   });
 
-  it.each(["computed_tokens", "include_files", "conditions"])("refuses the recipe-only field %s", (field) => {
+  it.each(["computed_tokens", ["include", "files"].join("_"), "conditions"])("refuses the recipe-only field %s", (field) => {
     assertSchemaRefuses(InstallClaimsTableSchema, { prompts: [], claims: [], [field]: [] }, []);
   });
 

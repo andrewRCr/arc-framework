@@ -1,3 +1,5 @@
+import { literalClaims } from "../../helpers/claims-table.js";
+import { resolveInstallSet } from "../../../src/lib/template/claims-resolution.js";
 import { join } from "node:path";
 import { describe, test, expect, vi } from "vitest";
 import { applyChangePlan } from "../../../src/lib/manifest/apply.js";
@@ -394,7 +396,8 @@ describe("applyChangePlan", () => {
       const entry = { classification: "Configurable", pristine_hash: pristineHash, layer: "core" } as const;
       const legacy = makeManifest({ [path]: entry });
       const manifest = await readManifest("manifest.json", async () => JSON.stringify(legacy));
-      const plan = buildChangePlan(manifest!, [path], { [path]: "base" });
+      const { installed } = resolveInstallSet(literalClaims([path], "Configurable"), [path], {});
+      const plan = buildChangePlan(manifest!, installed, { [path]: "base" });
       const { io, renderCtx } = mockRenderCtx({
         [join("/templates", path)]: "updated",
         [join(arcDir, path)]: "local",

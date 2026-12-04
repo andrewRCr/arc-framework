@@ -1,3 +1,4 @@
+import { resolvePackagedInstall } from "../helpers/init-temp-repo.js";
 import { codeReviewSection } from "../helpers/code-review-section.js";
 import { mkdir, mkdtemp, readFile, readdir, rm, stat, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -615,9 +616,8 @@ describe("PR lifecycle and review contracts", () => {
       expect(amendment).toContain("methods/planning-review.md#post-settle-reread");
     }
 
-    const recipe = JSON.parse(
-      await readFile(resolve(root, "packages/arc-framework/init-recipe.json"), "utf8"),
-    ) as { include_files: string[] };
+    const { installed } = await resolvePackagedInstall();
+    const templatePaths = installed.map(({ templatePath }) => templatePath);
     for (const path of [
       "system/methods/adversarial-review.md",
       "system/methods/planning-review.md",
@@ -626,7 +626,7 @@ describe("PR lifecycle and review contracts", () => {
       "system/workflows/arc/create-spec.md",
       "system/workflows/arc/generate-tasks.template.md",
     ]) {
-      expect(recipe.include_files).toContain(path);
+      expect(templatePaths).toContain(path);
     }
   });
 
@@ -764,8 +764,10 @@ describe("PR lifecycle and review contracts", () => {
   });
 
   it("ships the Errand review workflow", async () => {
-    const recipe = await readFile(resolve(root, "packages/arc-framework/init-recipe.json"), "utf8");
-    expect(recipe).toContain('"system/workflows/arc/supplemental/run-errand.md"');
+    const { installed } = await resolvePackagedInstall();
+    expect(installed).toContainEqual(expect.objectContaining({
+      templatePath: "system/workflows/arc/supplemental/run-errand.md",
+    }));
   });
 
 });

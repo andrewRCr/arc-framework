@@ -11,13 +11,12 @@
 import { join, dirname } from "node:path";
 import { unlink } from "node:fs/promises";
 
-import type { FileChangePlan } from "./plan.js";
-import { classifyFile } from "../classification.js";
+import type { FileChangePlan, PlannedMerge } from "./plan.js";
 import { hashContent } from "./hash.js";
 import { mergeFileContents } from "./merge.js";
 import type { FileMergeFn } from "./merge.js";
 import { ensureDir } from "../template/index.js";
-import type { FileEntry, Manifest } from "../types.js";
+import type { Classification, FileEntry, Manifest } from "../types.js";
 import type { ReadFileFn, WriteFileFn, MkdirFn } from "../template/index.js";
 import {
   renderTokens, renderConditionals, renderConfigOverrides,
@@ -153,102 +152,10 @@ export async function applyChangePlan(
       io.readFile,
     );
 
-  const buildEntry = (templateFile: string, content: string): FileEntry => {
-    const classification = classifyFile(templateFile);
-    const entry: FileEntry = { classification };
-    if (classification !== "Scaffolded") {
-      entry.pristine_hash = hashContent(content);
-    }
-    return entry;
-  };
-
-  // --- Process merges (keep-set, non-scaffolded) ---
-
   for (const entry of plan.merges) {
-    const updated = await render(entry.templateFile);
-    const currentPath = join(arcDir, entry.outputPath);
-
-    // Framework files: wholesale replacement — skip merge, write directly.
-    // Adopter modifications are intentionally overwritten; customization
-    // uses methods, check declarations, or config — not direct Framework edits.
-    if (entry.classification === "Framework") {
-      let current: string | undefined;
-      try {
-        current = await io.readFile(currentPath);
-      } catch {
-        // File missing from disk
-      }
-
-      if (current === updated) {
-        result.newPristineStore[entry.outputPath] = updated;
-        result.newManifestFiles[entry.outputPath] = buildEntry(entry.templateFile, updated);
-        result.unchanged++;
-      } else {
-        await ensureDir(dirname(currentPath), io.mkdir);
-        await io.writeFile(currentPath, updated);
-        result.newPristineStore[entry.outputPath] = updated;
-        result.newManifestFiles[entry.outputPath] = buildEntry(entry.templateFile, updated);
-        result.updated++;
-      }
-      continue;
-    }
-
-    // Configurable files: three-way merge preserving adopter customizations
-    let stored: string | undefined;
-    try {
-      stored = await io.readFile(currentPath);
-    } catch {
-      // File missing from disk — will be reinstalled
-    }
-
-    if (stored === undefined) {
-      await ensureDir(dirname(currentPath), io.mkdir);
-      await io.writeFile(currentPath, updated);
-      result.newPristineStore[entry.outputPath] = updated;
-      result.newManifestFiles[entry.outputPath] = buildEntry(entry.templateFile, updated);
-      result.updated++;
-      continue;
-    }
-
-    const current = io.migrate?.(currentPath, stored) ?? stored;
-
-    // With no stored baseline, the update stands in as the base, so the merge keeps the local content
-    const effectiveBase = entry.pristineContent ?? updated;
-    const keptLocal = entry.pristineContent === undefined && current !== updated;
-
-    const merged = await mergeFileContents(mergeFn, current, effectiveBase, updated);
-
-    // Rewriting the bytes already on disk would let a concurrent reader, such as another update's uncommitted-changes
-    // check, see the file truncated mid-write
-    if (merged.content !== stored) {
-      await ensureDir(dirname(currentPath), io.mkdir);
-      await io.writeFile(currentPath, merged.content);
-    }
-
-    if (keptLocal) {
-      result.pristineRebuilt.push(entry.outputPath);
-    }
-
-    if (merged.status !== "conflict") {
-      result.newPristineStore[entry.outputPath] = updated;
-      result.newManifestFiles[entry.outputPath] = buildEntry(entry.templateFile, updated);
-    } else {
-      result.newPristineStore[entry.outputPath] = effectiveBase;
-      const existing = oldManifest.files[entry.outputPath];
-      result.newManifestFiles[entry.outputPath] = existing ?? buildEntry(entry.templateFile, effectiveBase);
-    }
-
-    switch (merged.status) {
-      case "clean":
-        result.updated++;
-        break;
-      case "conflict":
-        result.conflicts.push(entry.outputPath);
-        break;
-      case "unchanged":
-        result.unchanged++;
-        break;
-    }
+    await applyMerge(entry, {
+      updated: await render(entry.templateFile), arcDir, oldManifest, mergeFn, io, result,
+    });
   }
 
   // --- Process additions ---
@@ -263,7 +170,7 @@ export async function applyChangePlan(
       result.newPristineStore[entry.outputPath] = rendered;
     }
 
-    result.newManifestFiles[entry.outputPath] = buildEntry(entry.templateFile, rendered);
+    result.newManifestFiles[entry.outputPath] = buildEntry(entry.classification, rendered);
     result.added.push(entry.outputPath);
   }
 
@@ -299,4 +206,106 @@ export async function applyChangePlan(
   }
 
   return result;
+}
+
+function buildEntry(classification: Classification, content: string): FileEntry {
+  const entry: FileEntry = { classification };
+  if (classification !== "Scaffolded") {
+    entry.pristine_hash = hashContent(content);
+  }
+  return entry;
+}
+
+async function applyMerge(entry: PlannedMerge, context: {
+  updated: string;
+  arcDir: string;
+  oldManifest: Manifest;
+  mergeFn: FileMergeFn;
+  io: ApplyIO;
+  result: ApplyResult;
+}): Promise<void> {
+  const { updated, arcDir, oldManifest, mergeFn, io, result } = context;
+  const currentPath = join(arcDir, entry.outputPath);
+
+  // Framework files: wholesale replacement — skip merge, write directly.
+  // Adopter modifications are intentionally overwritten; customization
+  // uses methods, check declarations, or config — not direct Framework edits.
+  if (entry.classification === "Framework") {
+    let current: string | undefined;
+    try {
+      current = await io.readFile(currentPath);
+    } catch {
+      // File missing from disk
+    }
+
+    if (current === updated) {
+      result.newPristineStore[entry.outputPath] = updated;
+      result.newManifestFiles[entry.outputPath] = buildEntry(entry.classification, updated);
+      result.unchanged++;
+    } else {
+      await ensureDir(dirname(currentPath), io.mkdir);
+      await io.writeFile(currentPath, updated);
+      result.newPristineStore[entry.outputPath] = updated;
+      result.newManifestFiles[entry.outputPath] = buildEntry(entry.classification, updated);
+      result.updated++;
+    }
+    return;
+  }
+
+  // Configurable files: three-way merge preserving adopter customizations
+  let stored: string | undefined;
+  try {
+    stored = await io.readFile(currentPath);
+  } catch {
+    // File missing from disk — will be reinstalled
+  }
+
+  if (stored === undefined) {
+    await ensureDir(dirname(currentPath), io.mkdir);
+    await io.writeFile(currentPath, updated);
+    result.newPristineStore[entry.outputPath] = updated;
+    result.newManifestFiles[entry.outputPath] = buildEntry(entry.classification, updated);
+    result.updated++;
+    return;
+  }
+
+  const current = io.migrate?.(currentPath, stored) ?? stored;
+
+  // With no stored baseline, the update stands in as the base, so the merge keeps the local content
+  const effectiveBase = entry.pristineContent ?? updated;
+  const keptLocal = entry.pristineContent === undefined && current !== updated;
+
+  const merged = await mergeFileContents(mergeFn, current, effectiveBase, updated);
+
+  // Rewriting the bytes already on disk would let a concurrent reader, such as another update's uncommitted-changes
+  // check, see the file truncated mid-write
+  if (merged.content !== stored) {
+    await ensureDir(dirname(currentPath), io.mkdir);
+    await io.writeFile(currentPath, merged.content);
+  }
+
+  if (keptLocal) {
+    result.pristineRebuilt.push(entry.outputPath);
+  }
+
+  if (merged.status !== "conflict") {
+    result.newPristineStore[entry.outputPath] = updated;
+    result.newManifestFiles[entry.outputPath] = buildEntry(entry.classification, updated);
+  } else {
+    result.newPristineStore[entry.outputPath] = effectiveBase;
+    const existing = oldManifest.files[entry.outputPath];
+    result.newManifestFiles[entry.outputPath] = existing ?? buildEntry(entry.classification, effectiveBase);
+  }
+
+  switch (merged.status) {
+    case "clean":
+      result.updated++;
+      break;
+    case "conflict":
+      result.conflicts.push(entry.outputPath);
+      break;
+    case "unchanged":
+      result.unchanged++;
+      break;
+  }
 }

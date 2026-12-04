@@ -1,3 +1,5 @@
+import { join, resolve } from "node:path";
+import { createTestPackage, literalClaims, makeClaimsTable } from "../../helpers/claims-table.js";
 import { describe, expect, it, vi } from "vitest";
 
 import {
@@ -8,12 +10,12 @@ import {
   planExplicitMarkdownFormat,
   validateMarkdownPath,
 } from "../../../src/lib/markdown/index.js";
-import type { Manifest, Recipe } from "../../../src/lib/types.js";
+import type { Manifest } from "../../../src/lib/types.js";
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 
-const recipe: Recipe = { prompts: [], include_files: [], conditions: {} };
+const recipe = makeClaimsTable([]);
 const manifest: Manifest = {
   schema_version: 1,
   framework_version: "test",
@@ -24,7 +26,7 @@ const manifest: Manifest = {
 
 describe("explicit Markdown format planning", () => {
   it("routes ordinary tables and managed meta tables without mutating files", async () => {
-    const authority = createMarkdownAuthority({ recipe, manifest, existingPaths: new Set() });
+    const authority = createMarkdownAuthority({ recipe, listing: [], manifest, existingPaths: new Set() });
     const contents = new Map([
       ["docs/table.md", "| A |\n| - |\n| 表 |\n"],
       [
@@ -63,18 +65,15 @@ describe("explicit Markdown format planning", () => {
   });
 
   it("formats an installed Framework source then projects stored tokens and conditionals", async () => {
-    const frameworkRecipe: Recipe = {
-      prompts: [],
-      include_files: ["reference/demo.template.md"],
-      conditions: {},
-    };
+    const listing = ["reference/demo.template.md"];
+    const frameworkRecipe = literalClaims(listing);
     const frameworkManifest: Manifest = {
       ...manifest,
       install_config: { project_name: "Demo Project", pm_mode: "arc-in-git", tools: [] },
       files: {},
     };
     const authority = createMarkdownAuthority({
-      recipe: frameworkRecipe,
+      recipe: frameworkRecipe, listing,
       manifest: frameworkManifest,
       existingPaths: new Set([".arc/reference/demo.md"]),
     });
@@ -109,7 +108,7 @@ describe("explicit Markdown format planning", () => {
   });
 
   it("formats a package Framework source outside the current recipe without projecting", async () => {
-    const authority = createMarkdownAuthority({ recipe, manifest, existingPaths: new Set() });
+    const authority = createMarkdownAuthority({ recipe, listing: [], manifest, existingPaths: new Set() });
     const path = validateMarkdownPath("packages/arc-framework/arc/reference/source-only.md");
     const plan = await planExplicitMarkdownFormat({
       root: "/repo",
@@ -124,13 +123,10 @@ describe("explicit Markdown format planning", () => {
   });
 
   it("projects only explicit installed Framework sources without treating outputs as source", async () => {
-    const frameworkRecipe: Recipe = {
-      prompts: [],
-      include_files: ["reference/demo.md"],
-      conditions: {},
-    };
+    const listing = ["reference/demo.md"];
+    const frameworkRecipe = literalClaims(listing);
     const authority = createMarkdownAuthority({
-      recipe: frameworkRecipe,
+      recipe: frameworkRecipe, listing,
       manifest,
       existingPaths: new Set([".arc/reference/demo.md"]),
     });
@@ -163,17 +159,14 @@ describe("explicit Markdown format planning", () => {
     "docs/project-owned.md",
     "packages/arc-framework/arc/reference/source-only.md",
   ])("refuses non-installed-Framework projection input %s before reading content", async (rawPath) => {
-    const frameworkRecipe: Recipe = {
-      prompts: [],
-      include_files: [
-        "reference/demo.md",
-        "reference/QUICK-REFERENCE.template.md",
-        "reference/PROJECT-PRD.template.md",
-      ],
-      conditions: {},
-    };
+    const frameworkRecipe = makeClaimsTable([
+      { target: "reference/demo.md", class: "Framework" },
+      { target: "reference/QUICK-REFERENCE.template.md", class: "Configurable" },
+      { target: "reference/PROJECT-PRD.template.md", class: "Scaffolded" },
+    ]);
+    const listing = frameworkRecipe.claims.map(({ target }) => target);
     const authority = createMarkdownAuthority({
-      recipe: frameworkRecipe,
+      recipe: frameworkRecipe, listing,
       manifest,
       existingPaths: new Set([
         ".arc/reference/demo.md",
@@ -206,11 +199,12 @@ describe("explicit Markdown format planning", () => {
       isSymbolicLink: () => false,
     };
 
+    const root = await createTestPackage({ "packages/arc-framework/arc/unclaimed.txt": "" });
     await expect(prepareExplicitMarkdownFormat({
-      root: "/repo",
+      root,
       paths: ["docs/table.md", ".arc/backlog/ROADMAP.md"],
       exec: vi.fn(async (_command: string, args: string[]) => ({
-        stdout: args.includes("--absolute-git-dir") ? "/repo/.git"
+        stdout: args.includes("--absolute-git-dir") ? join(root, ".git")
           : args.includes("--git-common-dir") ? ".git" : "tracked",
       })),
       lstat: vi.fn(async (path: string) => path.endsWith(".md") ? regularFile : directory),
@@ -230,11 +224,9 @@ describe("explicit Markdown format planning", () => {
     ["table formatting", prepareExplicitMarkdownFormat],
     ["Framework rendering", prepareFrameworkProjection],
   ])("rejects an implicit Framework output with a symlinked ancestor during %s", async (_name, prepare) => {
-    const frameworkRecipe: Recipe = {
-      prompts: [],
-      include_files: ["reference/demo.md"],
-      conditions: {},
-    };
+    const listing = ["reference/demo.md"];
+    const frameworkRecipe = literalClaims(listing);
+    const root = await createTestPackage({ "packages/arc-framework/arc/reference/demo.md": "# Demo\n" });
     const regularFile = {
       isFile: () => true,
       isDirectory: () => false,
@@ -253,14 +245,14 @@ describe("explicit Markdown format planning", () => {
     const readBytes = vi.fn();
 
     await expect(prepare({
-      root: "/repo",
+      root,
       paths: ["packages/arc-framework/arc/reference/demo.md"],
       exec: vi.fn(async (_command: string, args: string[]) => ({
-        stdout: args.includes("--absolute-git-dir") ? "/repo/.git"
+        stdout: args.includes("--absolute-git-dir") ? join(root, ".git")
           : args.includes("--git-common-dir") ? ".git" : "tracked",
       })),
       lstat: vi.fn(async (path: string) => {
-        if (path === "/repo/.arc/reference") return symbolicLink;
+        if (path === join(root, ".arc", "reference")) return symbolicLink;
         return path.endsWith(".md") ? regularFile : directory;
       }),
       realpath: vi.fn(async (path: string) => path),
@@ -276,11 +268,9 @@ describe("explicit Markdown format planning", () => {
     ["table formatting", prepareExplicitMarkdownFormat],
     ["Framework rendering", prepareFrameworkProjection],
   ])("rejects an implicit Framework output outside the repository during %s", async (_name, prepare) => {
-    const frameworkRecipe: Recipe = {
-      prompts: [],
-      include_files: ["reference/demo.md"],
-      conditions: {},
-    };
+    const listing = ["reference/demo.md"];
+    const frameworkRecipe = literalClaims(listing);
+    const root = await createTestPackage({ "packages/arc-framework/arc/reference/demo.md": "# Demo\n" });
     const regularFile = {
       isFile: () => true,
       isDirectory: () => false,
@@ -294,15 +284,15 @@ describe("explicit Markdown format planning", () => {
     const readBytes = vi.fn();
 
     await expect(prepare({
-      root: "/repo",
+      root,
       paths: ["packages/arc-framework/arc/reference/demo.md"],
       exec: vi.fn(async (_command: string, args: string[]) => ({
-        stdout: args.includes("--absolute-git-dir") ? "/repo/.git"
+        stdout: args.includes("--absolute-git-dir") ? join(root, ".git")
           : args.includes("--git-common-dir") ? ".git" : "tracked",
       })),
       lstat: vi.fn(async (path: string) => path.endsWith(".md") ? regularFile : directory),
-      realpath: vi.fn(async (path: string) => path === "/repo/.arc/reference/demo.md"
-        ? "/outside/demo.md"
+      realpath: vi.fn(async (path: string) => path === join(root, ".arc", "reference", "demo.md")
+        ? resolve(root, "..", "outside", "demo.md")
         : path),
       readText: vi.fn(async (path: string) => path.endsWith("manifest.json")
         ? JSON.stringify(manifest)
@@ -320,7 +310,7 @@ describe("prose format planning", () => {
     + Array.from({ length: 6 }, () => "word").join(" ") + "\n";
 
   it("rewraps ordinary and managed-meta prose while retaining the meta core table bytes", async () => {
-    const authority = createMarkdownAuthority({ recipe, manifest, existingPaths: new Set() });
+    const authority = createMarkdownAuthority({ recipe, listing: [], manifest, existingPaths: new Set() });
     const core = ["# Metadata: demo", "",
       "| **State** | **Owner** | **Branch** | **Class** | **Priority** |",
       "| --- | --- | --- | --- | --- |",
@@ -340,7 +330,8 @@ describe("prose format planning", () => {
   it("projects a formatted Framework source through the stored install configuration", async () => {
     const source = validateMarkdownPath("packages/arc-framework/arc/reference/demo.template.md");
     const output = validateMarkdownPath(".arc/reference/demo.md");
-    const authority = createMarkdownAuthority({ recipe: { prompts: [], include_files: ["reference/demo.template.md"], conditions: {} },
+    const authority = createMarkdownAuthority({ recipe: literalClaims(["reference/demo.template.md"]),
+      listing: ["reference/demo.template.md"],
       manifest, existingPaths: new Set([output]) });
     const contents = new Map([[source, "# {{PROJECT_NAME}}\n\n" + original], [output, "stale bytes\n"]]);
     const plan = await planExplicitMarkdownFormat({ root: "/repo", paths: [source], authority, manifest, prose: {},
@@ -351,7 +342,7 @@ describe("prose format planning", () => {
   });
 
   it("refuses an ambiguous multi-file line selection and succeeds after selecting one file", async () => {
-    const authority = createMarkdownAuthority({ recipe, manifest, existingPaths: new Set() });
+    const authority = createMarkdownAuthority({ recipe, listing: [], manifest, existingPaths: new Set() });
     const options = { root: "/repo", paths: [validateMarkdownPath("one.md"), validateMarkdownPath("two.md")],
       authority, manifest, prose: { line: 1 }, readBytes: async () => encoder.encode(original) };
     await expect(planExplicitMarkdownFormat(options)).rejects.toThrow("exactly one");

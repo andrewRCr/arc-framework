@@ -1,3 +1,4 @@
+import { resolvePackagedInstall } from "../helpers/init-temp-repo.js";
 import { readFile, readdir } from "node:fs/promises";
 import { resolve } from "node:path";
 
@@ -989,15 +990,15 @@ describe("trusted review-gate workflows", () => {
   });
 
   it("ships the merge-gate host-policy inventory with live-pair support", async () => {
-    const [recipe, codeowners, recipeReadme, livePairScript] = await Promise.all([
-      readRepositoryFile("packages/arc-framework/init-recipe.json"),
+    const [resolution, codeowners, recipeReadme, livePairScript] = await Promise.all([
+      resolvePackagedInstall(),
       readRepositoryFile("packages/arc-framework/arc/reference/templates/arc/merge-gate/CODEOWNERS"),
       readRepositoryFile("packages/arc-framework/arc/reference/templates/arc/merge-gate/README.md"),
       readRepositoryFile(
         "packages/arc-framework/arc/system/.internal/scripts/confirm-live-change-pair.sh",
       ),
     ]);
-    const inventory = JSON.parse(recipe) as { include_files: string[] };
+    const templatePaths = resolution.installed.map(({ templatePath }) => templatePath);
     const mergeGateShipped = [
       "reference/templates/arc/merge-gate/README.md",
       "reference/templates/arc/merge-gate/CODEOWNERS",
@@ -1006,7 +1007,7 @@ describe("trusted review-gate workflows", () => {
     ];
 
     for (const path of mergeGateShipped) {
-      expect(inventory.include_files).toContain(path);
+      expect(templatePaths).toContain(path);
     }
     expect(livePairScript.length).toBeGreaterThan(0);
     expect(codeowners).toContain("/.arc/backlog/planned/*/*/spec-*.md");

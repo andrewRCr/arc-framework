@@ -1,3 +1,4 @@
+import { literalClaims } from "../helpers/claims-table.js";
 import { execFile } from "node:child_process";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -25,11 +26,8 @@ async function writeFixtureFile(root: string, path: string, content: string): Pr
 }
 
 async function writeAuthorityFixture(root: string): Promise<void> {
-  await writeFixtureFile(root, "packages/arc-framework/init-recipe.json", JSON.stringify({
-    prompts: [],
-    include_files: [],
-    conditions: {},
-  }));
+  await writeFixtureFile(root, "packages/arc-framework/arc/unclaimed.txt", "");
+  await writeFixtureFile(root, "packages/arc-framework/init-recipe.json", JSON.stringify(literalClaims([])));
   await writeFixtureFile(root, ".arc/system/.internal/manifest.json", JSON.stringify({
     schema_version: 1,
     framework_version: "test",

@@ -39,3 +39,12 @@ export async function applyExecutableInstallPermissions(
     }
   }
 }
+
+/** Select manifest paths whose executable modes are still managed after applying a change plan. */
+export function installPermissionPaths(
+  files: Record<string, unknown>,
+  skipped: readonly { outputPath: string }[],
+): string[] {
+  const projectOwned = new Set(skipped.map(({ outputPath }) => outputPath));
+  return Object.keys(files).filter((path) => !projectOwned.has(path));
+}

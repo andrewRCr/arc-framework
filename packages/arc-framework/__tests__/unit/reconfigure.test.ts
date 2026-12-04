@@ -6,7 +6,8 @@
  * filesystem behavior.
  */
 
-import { join } from "node:path";
+import { readFile } from "node:fs/promises";
+import { join, sep } from "node:path";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
 // Mock atomicWriteJson — unit tests use virtual IO
@@ -21,9 +22,10 @@ vi.mock("../../src/lib/fs.js", async (importOriginal) => ({
 import { runReconfigure } from "../../src/commands/reconfigure.js";
 import type { DryRunResult, ReconfigureOptions, ReconfigureResult } from "../../src/commands/reconfigure.js";
 import type { IOContext } from "../../src/commands/init.js";
-import type { Recipe, Manifest, InstallConfig } from "../../src/lib/types.js";
+import type { Manifest, InstallConfig } from "../../src/lib/types.js";
 import type { PlannedRemoval } from "../../src/lib/manifest/plan.js";
 import type { RemovalDecision } from "../../src/prompts/removal-prompts.js";
+import { canonicalSkillFixtures, createTestPackage, literalClaims, makeClaimsTable } from "../helpers/claims-table.js";
 import { ARC_IGNORE_BLOCK } from "../helpers/arc-ignore-block.js";
 
 // --- Helpers ---
@@ -53,12 +55,20 @@ function makeManifest(overrides?: Partial<Manifest>): Manifest {
   };
 }
 
-const minimalRecipe: Recipe = {
-  include_files: ["reference/README.md", "system/arc-config.yml"],
-  computed_tokens: {},
-  prompts: [],
-  conditions: {},
-};
+const minimalRecipe = makeClaimsTable([
+  { target: "reference/README.md", class: "Framework" },
+  { target: "system/arc-config.yml", class: "Configurable" },
+]);
+const modeCondition = "pm.mode == arc-in-git";
+const overviewTemplate = "reference/TECHNICAL-OVERVIEW.template.md";
+const planningTemplate = "reference/strategies/arc/strategy-planning-module.md";
+const modeRecipe = makeClaimsTable([
+  ...minimalRecipe.claims.map(({ target, class: classification }) => ({ target, class: classification })),
+  { target: overviewTemplate, class: "Scaffolded", condition: modeCondition },
+  { target: planningTemplate, class: "Framework", condition: modeCondition },
+]);
+
+type FixtureIO = IOContext & { templateDir: string };
 
 /**
  * Build a mock IOContext for reconfigure tests.
@@ -70,17 +80,19 @@ const minimalRecipe: Recipe = {
  *   (for tests that need to distinguish template reads from on-disk reads, or that place a file the manifest does not
  *   list)
  */
-function mockIO(
+async function mockIO(
   manifest: Manifest,
   pristineStore: Record<string, string> = {},
   templateFiles: Record<string, string> = {},
   currentFiles: Record<string, string> = {},
-): IOContext {
+): Promise<FixtureIO> {
+  const templateDir = await createTestPackage({ ...canonicalSkillFixtures(), ...templateFiles });
   const manifestJson = JSON.stringify(manifest);
   const pristineJson = JSON.stringify(pristineStore);
   const absent = (): NodeJS.ErrnoException => Object.assign(new Error("ENOENT"), { code: "ENOENT" });
 
   return {
+    templateDir,
     readFile: vi.fn(async (path: string) => {
       if (path.endsWith("manifest.json")) return manifestJson;
       if (path.endsWith("pristine.json")) return pristineJson;
@@ -92,7 +104,8 @@ function mockIO(
       // An .arc/ file the manifest does not list is not installed yet
       const installed = /\/\.arc\/(.+)$/u.exec(path)?.[1];
       if (installed !== undefined && !(installed in manifest.files)) throw absent();
-      // Template reads and fallback current file reads
+      if (path.startsWith(templateDir + sep)) return readFile(path, "utf-8");
+      // Fallback current file reads
       for (const [key, val] of Object.entries(templateFiles)) {
         if (path.endsWith(key)) return val;
       }
@@ -136,37 +149,27 @@ function makeArcInGitSetup() {
   const templateFiles = {
     "reference/README.md": "# Readme",
     "system/arc-config.yml": "pm.mode: arc-in-git",
+    [overviewTemplate]: "# Technical overview for {{PROJECT_NAME}}",
+    [planningTemplate]: "# Planning Module",
   };
   const pristineStore = {
     "reference/README.md": "# Readme",
     "system/arc-config.yml": "pm.mode: arc-in-git",
     "reference/strategies/arc/strategy-planning-module.md": "# Planning Module",
   };
-  const recipe: Recipe = {
-    include_files: ["reference/README.md", "system/arc-config.yml"],
-    computed_tokens: {},
-    prompts: [],
-    conditions: {
-      "pm.mode == arc-in-git": {
-        include_files: [
-          "reference/TECHNICAL-OVERVIEW.template.md",
-          "reference/strategies/arc/strategy-planning-module.md",
-        ],
-      },
-    },
-  };
-  return { manifest, templateFiles, pristineStore, recipe };
+  return { manifest, templateFiles, pristineStore, recipe: modeRecipe };
 }
 
 // --- Tests ---
 
 describe("runReconfigure", () => {
   beforeEach(() => {
-    atomicWriteJson.mockClear();
+    vi.resetAllMocks();
+    atomicWriteJson.mockResolvedValue(undefined);
   });
   it("throws MANIFEST_MISSING when manifest does not exist", async () => {
-    const baseIO = mockIO(makeManifest());
-    const io: IOContext = {
+    const baseIO = await mockIO(makeManifest());
+    const io: FixtureIO = {
       ...baseIO,
       readFile: vi.fn(async (path: string) => {
         if (path.endsWith("manifest.json")) {
@@ -182,7 +185,7 @@ describe("runReconfigure", () => {
       await runReconfigure({
         cwd: "/project",
         io,
-        templateDir: "/templates",
+        templateDir: io.templateDir,
         recipe: minimalRecipe,
         newInstallConfig: {
           project_name: "New Name",
@@ -207,12 +210,12 @@ describe("runReconfigure", () => {
       "reference/README.md": "# Framework readme",
       "system/arc-config.yml": "pm.mode: none\nteam.mode: false",
     };
-    const io = mockIO(manifest, pristineStore, templateFiles);
+    const io = await mockIO(manifest, pristineStore, templateFiles);
 
     await runReconfigure({
       cwd: "/project",
       io,
-      templateDir: "/templates",
+      templateDir: io.templateDir,
       recipe: minimalRecipe,
       newInstallConfig: {
         project_name: "New Name",
@@ -235,12 +238,12 @@ describe("runReconfigure", () => {
 
   it("writes ARC's managed .ignore block", async () => {
     const files = { "reference/README.md": "# Framework readme", "system/arc-config.yml": "pm.mode: none" };
-    const io = mockIO(makeManifest(), files, files);
+    const io = await mockIO(makeManifest(), files, files);
     const written = new Map<string, string>();
     io.writeFile = async (path, content) => { written.set(path, content); };
 
     await runReconfigure({
-      cwd: "/project", io, templateDir: "/templates", recipe: minimalRecipe,
+      cwd: "/project", io, templateDir: io.templateDir, recipe: minimalRecipe,
       newInstallConfig: { project_name: "Test Project", pm_mode: "none", tools: ["claude"], team_mode: false },
     });
 
@@ -259,27 +262,13 @@ describe("runReconfigure", () => {
       "reference/README.md": "# Readme",
       "system/arc-config.yml": "pm.mode: none",
     };
-    const io = mockIO(manifest, pristineStore, templateFiles);
-
-    const recipeWithArcInGit: Recipe = {
-      include_files: ["reference/README.md", "system/arc-config.yml"],
-      computed_tokens: {},
-      prompts: [],
-      conditions: {
-        "pm.mode == arc-in-git": {
-          include_files: [
-            "reference/TECHNICAL-OVERVIEW.template.md",
-            "reference/strategies/arc/strategy-planning-module.md",
-          ],
-        },
-      },
-    };
+    const io = await mockIO(manifest, pristineStore, templateFiles);
 
     const result = await runReconfigure({
       cwd: "/project",
       io,
-      templateDir: "/templates",
-      recipe: recipeWithArcInGit,
+      templateDir: io.templateDir,
+      recipe: modeRecipe,
       newInstallConfig: {
         project_name: "Test Project",
         pm_mode: "arc-in-git",
@@ -297,12 +286,12 @@ describe("runReconfigure", () => {
 
   it("produces correct file removals when switching from arc-in-git to none", async () => {
     const { manifest, templateFiles, pristineStore, recipe } = makeArcInGitSetup();
-    const io = mockIO(manifest, pristineStore, templateFiles);
+    const io = await mockIO(manifest, pristineStore, templateFiles);
 
     const result = await runReconfigure({
       cwd: "/project",
       io,
-      templateDir: "/templates",
+      templateDir: io.templateDir,
       recipe,
       newInstallConfig: {
         project_name: "Test Project",
@@ -322,7 +311,7 @@ describe("runReconfigure", () => {
 
   it("resolveRemovals callback controls which files are kept vs removed", async () => {
     const { manifest, templateFiles, pristineStore, recipe } = makeArcInGitSetup();
-    const io = mockIO(manifest, pristineStore, templateFiles);
+    const io = await mockIO(manifest, pristineStore, templateFiles);
 
     // User chooses to keep the Framework file and remove the Scaffolded one
     const resolveRemovals = vi.fn(async () => [
@@ -341,7 +330,7 @@ describe("runReconfigure", () => {
     const result = await runReconfigure({
       cwd: "/project",
       io,
-      templateDir: "/templates",
+      templateDir: io.templateDir,
       recipe,
       newInstallConfig: {
         project_name: "Test Project",
@@ -364,7 +353,7 @@ describe("runReconfigure", () => {
 
   it("--yes mode applies classification-driven defaults via resolveRemovals", async () => {
     const { manifest, templateFiles, pristineStore, recipe } = makeArcInGitSetup();
-    const io = mockIO(manifest, pristineStore, templateFiles);
+    const io = await mockIO(manifest, pristineStore, templateFiles);
 
     const { resolveRemovalsNonInteractive } = await import(
       "../../src/prompts/removal-prompts.js"
@@ -376,7 +365,7 @@ describe("runReconfigure", () => {
     const result = await runReconfigure({
       cwd: "/project",
       io,
-      templateDir: "/templates",
+      templateDir: io.templateDir,
       recipe,
       newInstallConfig: {
         project_name: "Test Project",
@@ -405,12 +394,12 @@ describe("runReconfigure", () => {
       "reference/README.md": "# Readme",
       "system/arc-config.yml": "pm.mode: none",
     };
-    const io = mockIO(manifest, pristineStore, templateFiles);
+    const io = await mockIO(manifest, pristineStore, templateFiles);
 
     const result = await runReconfigure({
       cwd: "/project",
       io,
-      templateDir: "/templates",
+      templateDir: io.templateDir,
       recipe: minimalRecipe,
       newInstallConfig: {
         project_name: "Test Project",
@@ -437,23 +426,18 @@ describe("runReconfigure", () => {
       });
 
       // currentFiles distinguishes on-disk content from template content
-      const io = mockIO(
+      const io = await mockIO(
         manifest,
         { "reference/QUICK-REFERENCE.md": oldRendered },
-        { "QUICK-REFERENCE.template.md": templateContent },
+        { "reference/QUICK-REFERENCE.template.md": templateContent },
         { "reference/QUICK-REFERENCE.md": oldRendered },
       );
 
       const result = await runReconfigure({
         cwd: "/project",
         io,
-        templateDir: "/templates",
-        recipe: {
-          include_files: ["reference/QUICK-REFERENCE.template.md"],
-          computed_tokens: {},
-          prompts: [],
-          conditions: {},
-        },
+        templateDir: io.templateDir,
+        recipe: literalClaims(["reference/QUICK-REFERENCE.template.md"], "Configurable"),
         newInstallConfig: {
           project_name: "New Name",
           pm_mode: "none",
@@ -483,23 +467,18 @@ describe("runReconfigure", () => {
           },
         },
       });
-      const io = mockIO(
+      const io = await mockIO(
         manifest,
         {},
-        { "QUICK-REFERENCE.template.md": "# {{PROJECT_NAME}} Reference\n" },
+        { "reference/QUICK-REFERENCE.template.md": "# {{PROJECT_NAME}} Reference\n" },
         { "reference/QUICK-REFERENCE.md": "# Old Name Reference\n\nLocal notes.\n" },
       );
 
       await expect(runReconfigure({
         cwd: "/project",
         io,
-        templateDir: "/templates",
-        recipe: {
-          include_files: ["reference/QUICK-REFERENCE.template.md"],
-          computed_tokens: {},
-          prompts: [],
-          conditions: {},
-        },
+        templateDir: io.templateDir,
+        recipe: literalClaims(["reference/QUICK-REFERENCE.template.md"], "Configurable"),
         newInstallConfig: { project_name: "New Name", pm_mode: "none", tools: [], team_mode: false },
         dryRun,
       })).rejects.toThrow(expect.objectContaining({ code: "manifest.baseline-missing" }));
@@ -520,23 +499,18 @@ describe("runReconfigure", () => {
         },
       });
 
-      const io = mockIO(
+      const io = await mockIO(
         manifest,
         { "reference/README.md": oldRendered },
-        { "README.template.md": templateContent },
+        { "reference/README.template.md": templateContent },
         { "reference/README.md": oldRendered },
       );
 
       const result = await runReconfigure({
         cwd: "/project",
         io,
-        templateDir: "/templates",
-        recipe: {
-          include_files: ["reference/README.template.md"],
-          computed_tokens: {},
-          prompts: [],
-          conditions: {},
-        },
+        templateDir: io.templateDir,
+        recipe: literalClaims(["reference/README.template.md"]),
         newInstallConfig: {
           project_name: "Test Project",
           pm_mode: "none",
@@ -568,7 +542,7 @@ describe("runReconfigure", () => {
       });
 
       // Same content for template and current file — no rendering needed
-      const io = mockIO(
+      const io = await mockIO(
         manifest,
         { "reference/README.md": renderedContent },
         { "reference/README.md": renderedContent },
@@ -577,13 +551,8 @@ describe("runReconfigure", () => {
       const result = await runReconfigure({
         cwd: "/project",
         io,
-        templateDir: "/templates",
-        recipe: {
-          include_files: ["reference/README.md"],
-          computed_tokens: {},
-          prompts: [],
-          conditions: {},
-        },
+        templateDir: io.templateDir,
+        recipe: literalClaims(["reference/README.md"]),
         newInstallConfig: {
           project_name: "Test Project",
           pm_mode: "none",
@@ -602,11 +571,12 @@ describe("runReconfigure", () => {
       const outputPath = "reference/PROJECT-PRD.md";
       const entry = { classification: "Scaffolded", layer: "core" } as const;
       const manifest = makeManifest({ files: { [outputPath]: entry } });
+      const io = await mockIO(manifest, {}, { "reference/PROJECT-PRD.template.md": "# PRD\n" });
       const result = await runReconfigure({
         cwd: "/project",
-        io: mockIO(manifest),
-        templateDir: "/templates",
-        recipe: { ...minimalRecipe, include_files: ["reference/PROJECT-PRD.template.md"] },
+        io,
+        templateDir: io.templateDir,
+        recipe: literalClaims(["reference/PROJECT-PRD.template.md"], "Scaffolded"),
         newInstallConfig: { ...manifest.install_config, project_name: "New Name" },
         dryRun: true,
       });
@@ -629,27 +599,13 @@ describe("runReconfigure", () => {
         "reference/README.md": "# Readme",
         "system/arc-config.yml": "pm.mode: none",
       };
-      const io = mockIO(manifest, pristineStore, templateFiles);
-
-      const recipeWithArcInGit: Recipe = {
-        include_files: ["reference/README.md", "system/arc-config.yml"],
-        computed_tokens: {},
-        prompts: [],
-        conditions: {
-          "pm.mode == arc-in-git": {
-            include_files: [
-              "reference/TECHNICAL-OVERVIEW.template.md",
-              "reference/strategies/arc/strategy-planning-module.md",
-            ],
-          },
-        },
-      };
+      const io = await mockIO(manifest, pristineStore, templateFiles);
 
       const result = await runReconfigure({
         cwd: "/project",
         io,
-        templateDir: "/templates",
-        recipe: recipeWithArcInGit,
+        templateDir: io.templateDir,
+        recipe: modeRecipe,
         newInstallConfig: {
           project_name: "Test Project",
           pm_mode: "arc-in-git",
@@ -670,12 +626,12 @@ describe("runReconfigure", () => {
 
     it("reports files that would be removed with classification labels", async () => {
       const { manifest, templateFiles, pristineStore, recipe } = makeArcInGitSetup();
-      const io = mockIO(manifest, pristineStore, templateFiles);
+      const io = await mockIO(manifest, pristineStore, templateFiles);
 
       const result = await runReconfigure({
         cwd: "/project",
         io,
-        templateDir: "/templates",
+        templateDir: io.templateDir,
         recipe,
         newInstallConfig: {
           project_name: "Test Project",
@@ -713,23 +669,18 @@ describe("runReconfigure", () => {
         },
       });
 
-      const io = mockIO(
+      const io = await mockIO(
         manifest,
         { "reference/QUICK-REFERENCE.md": oldRendered },
-        { "QUICK-REFERENCE.template.md": templateContent },
+        { "reference/QUICK-REFERENCE.template.md": templateContent },
         { "reference/QUICK-REFERENCE.md": oldRendered },
       );
 
       const result = await runReconfigure({
         cwd: "/project",
         io,
-        templateDir: "/templates",
-        recipe: {
-          include_files: ["reference/QUICK-REFERENCE.template.md"],
-          computed_tokens: {},
-          prompts: [],
-          conditions: {},
-        },
+        templateDir: io.templateDir,
+        recipe: literalClaims(["reference/QUICK-REFERENCE.template.md"], "Configurable"),
         newInstallConfig: {
           project_name: "New Name",
           pm_mode: "none",
@@ -747,12 +698,12 @@ describe("runReconfigure", () => {
 
     it("no disk writes occur", async () => {
       const { manifest, templateFiles, pristineStore, recipe } = makeArcInGitSetup();
-      const io = mockIO(manifest, pristineStore, templateFiles);
+      const io = await mockIO(manifest, pristineStore, templateFiles);
 
       await runReconfigure({
         cwd: "/project",
         io,
-        templateDir: "/templates",
+        templateDir: io.templateDir,
         recipe,
         newInstallConfig: {
           project_name: "New Name",
@@ -781,12 +732,12 @@ describe("runReconfigure", () => {
         "reference/README.md": "# Readme",
         "system/arc-config.yml": "pm.mode: none",
       };
-      const io = mockIO(manifest, pristineStore, templateFiles);
+      const io = await mockIO(manifest, pristineStore, templateFiles);
 
       const result = await runReconfigure({
         cwd: "/project",
         io,
-        templateDir: "/templates",
+        templateDir: io.templateDir,
         recipe: minimalRecipe,
         newInstallConfig: {
           project_name: "Test Project",
@@ -814,14 +765,6 @@ describe("runReconfigure refusals before writing", () => {
     tools: ["claude"],
     team_mode: false,
   };
-  const arcInGitRecipe: Recipe = {
-    include_files: ["reference/README.md", "system/arc-config.yml"],
-    computed_tokens: {},
-    prompts: [],
-    conditions: {
-      "pm.mode == arc-in-git": { include_files: ["reference/TECHNICAL-OVERVIEW.template.md"] },
-    },
-  };
   const templateFiles = {
     "reference/README.md": "# Readme",
     "system/arc-config.yml": "pm.mode: none",
@@ -833,7 +776,7 @@ describe("runReconfigure refusals before writing", () => {
   };
 
   /** Report each porcelain status entry whose path a `git status` call names. */
-  function withStatus(io: IOContext, entries: string[]): IOContext {
+  function withStatus(io: FixtureIO, entries: string[]): FixtureIO {
     return {
       ...io,
       exec: vi.fn(async (_command: string, args: readonly string[]) => ({
@@ -845,14 +788,15 @@ describe("runReconfigure refusals before writing", () => {
     };
   }
 
-  function reconfigure(io: IOContext, dryRun = false): ReturnType<typeof runReconfigure> {
+  function reconfigure(io: FixtureIO, dryRun = false): ReturnType<typeof runReconfigure> {
     return runReconfigure({
-      cwd: "/project", io, templateDir: "/templates", recipe: arcInGitRecipe, newInstallConfig: toArcInGit, dryRun,
+      cwd: "/project", io, templateDir: io.templateDir, recipe: modeRecipe, newInstallConfig: toArcInGit, dryRun,
     });
   }
 
   beforeEach(() => {
-    atomicWriteJson.mockClear();
+    vi.resetAllMocks();
+    atomicWriteJson.mockResolvedValue(undefined);
   });
 
   it.each([
@@ -861,7 +805,7 @@ describe("runReconfigure refusals before writing", () => {
   ])("refuses %s over uncommitted changes to a file it rewrites, then runs once they are committed", async (
     _shape, dryRun,
   ) => {
-    const dirty = withStatus(mockIO(makeManifest(), pristineStore, templateFiles), [" M .arc/system/arc-config.yml"]);
+    const dirty = withStatus(await mockIO(makeManifest(), pristineStore, templateFiles), [" M .arc/system/arc-config.yml"]);
 
     await expect(reconfigure(dirty, dryRun)).rejects.toMatchObject({
       code: "manifest.uncommitted-changes",
@@ -875,12 +819,12 @@ describe("runReconfigure refusals before writing", () => {
     expect(dirty.writeFile).not.toHaveBeenCalled();
     expect(atomicWriteJson).not.toHaveBeenCalled();
 
-    const committed = withStatus(mockIO(makeManifest(), pristineStore, templateFiles), []);
+    const committed = withStatus(await mockIO(makeManifest(), pristineStore, templateFiles), []);
     await expect(reconfigure(committed, dryRun)).resolves.toBeDefined();
   });
 
   it("refuses an addition over a file already at its path, then adds it once the file is moved aside", async () => {
-    const occupied = mockIO(makeManifest(), pristineStore, templateFiles, {
+    const occupied = await mockIO(makeManifest(), pristineStore, templateFiles, {
       "reference/TECHNICAL-OVERVIEW.md": "# The project's own overview",
     });
 
@@ -892,7 +836,7 @@ describe("runReconfigure refusals before writing", () => {
     expect(occupied.writeFile).not.toHaveBeenCalled();
     expect(atomicWriteJson).not.toHaveBeenCalled();
 
-    const moved = await reconfigure(mockIO(makeManifest(), pristineStore, templateFiles)) as ReconfigureResult;
+    const moved = await reconfigure(await mockIO(makeManifest(), pristineStore, templateFiles)) as ReconfigureResult;
     expect(moved.added).toContain("reference/TECHNICAL-OVERVIEW.md");
   });
 
@@ -904,15 +848,15 @@ describe("runReconfigure refusals before writing", () => {
         { outputPath: "reference/TECHNICAL-OVERVIEW.md", classification: "Scaffolded", action },
       ],
     );
-    const toNone = (io: IOContext, action: "remove" | "keep"): ReturnType<typeof runReconfigure> => runReconfigure({
-      cwd: "/project", io, templateDir: "/templates", recipe: setup.recipe,
+    const toNone = (io: FixtureIO, action: "remove" | "keep"): ReturnType<typeof runReconfigure> => runReconfigure({
+      cwd: "/project", io, templateDir: io.templateDir, recipe: setup.recipe,
       newInstallConfig: { ...setup.manifest.install_config, pm_mode: "none" }, resolveRemovals: decide(action),
     });
-    const editedOverview = (): IOContext => withStatus(
-      mockIO(setup.manifest, setup.pristineStore, setup.templateFiles), [" M .arc/reference/TECHNICAL-OVERVIEW.md"],
+    const editedOverview = async (): Promise<FixtureIO> => withStatus(
+      await mockIO(setup.manifest, setup.pristineStore, setup.templateFiles), [" M .arc/reference/TECHNICAL-OVERVIEW.md"],
     );
 
-    const dirty = editedOverview();
+    const dirty = await editedOverview();
     await expect(toNone(dirty, "remove")).rejects.toMatchObject({
       code: "manifest.uncommitted-changes",
       why: expect.stringContaining(".arc/reference/TECHNICAL-OVERVIEW.md"),
@@ -920,10 +864,10 @@ describe("runReconfigure refusals before writing", () => {
     expect(dirty.writeFile).not.toHaveBeenCalled();
     expect(atomicWriteJson).not.toHaveBeenCalled();
 
-    const kept = await toNone(editedOverview(), "keep") as ReconfigureResult;
+    const kept = await toNone(await editedOverview(), "keep") as ReconfigureResult;
     expect(kept.keptByUser).toContain("reference/TECHNICAL-OVERVIEW.md");
 
-    const committed = withStatus(mockIO(setup.manifest, setup.pristineStore, setup.templateFiles), []);
+    const committed = withStatus(await mockIO(setup.manifest, setup.pristineStore, setup.templateFiles), []);
     const removed = await toNone(committed, "remove") as ReconfigureResult;
     expect(removed.removed).toContain("reference/TECHNICAL-OVERVIEW.md");
   });

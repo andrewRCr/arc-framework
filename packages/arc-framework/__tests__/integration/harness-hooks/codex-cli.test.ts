@@ -1,5 +1,6 @@
 /** Integration coverage for Codex harness hooks and compaction recovery. */
 
+import { resolvePackagedInstall } from "../../helpers/init-temp-repo.js";
 import { execFileSync } from "node:child_process";
 import {
   existsSync,
@@ -16,7 +17,6 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { describe, expect, it } from "vitest";
 
-import type { Recipe } from "../../../src/lib/types.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const packageRoot = resolve(__dirname, "../../..");
@@ -390,10 +390,11 @@ describe("Codex CLI compaction recovery hook recipe", () => {
     });
   });
 
-  it("ships hooks.json, an opt-in feature fragment, and shared hook scripts", () => {
-    const recipe = readJson<Recipe>(resolve(packageRoot, "init-recipe.json"));
+  it("ships hooks.json, an opt-in feature fragment, and shared hook scripts", async () => {
+    const { installed } = await resolvePackagedInstall();
+    const templatePaths = installed.map(({ templatePath }) => templatePath);
 
-    expect(recipe.include_files).toEqual(expect.arrayContaining([
+    expect(templatePaths).toEqual(expect.arrayContaining([
       "system/.internal/harness-hooks/codex-cli/features.config.toml",
       "system/.internal/harness-hooks/codex-cli/hooks.json",
       "system/.internal/harness-hooks/common/codex-recovery-marker.mjs",
@@ -402,7 +403,7 @@ describe("Codex CLI compaction recovery hook recipe", () => {
       "system/.internal/harness-hooks/common/post-tool-use-recover.mjs",
       "system/.internal/harness-hooks/common/user-prompt-recover.mjs",
     ]));
-    expect(recipe.include_files).not.toContain(
+    expect(templatePaths).not.toContain(
       "system/.internal/harness-hooks/common/post-compact-recover.mjs",
     );
     expect(existsSync(hooksPath)).toBe(true);

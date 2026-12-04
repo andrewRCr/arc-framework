@@ -21,7 +21,9 @@ import {
   buildInstallConfig,
   buildTokenMap,
 } from "../lib/config/index.js";
-import { resolveFileList } from "../lib/classification.js";
+import { resolveInstallSet, type InstallResolution } from "../lib/template/claims-resolution.js";
+import { listPackageFiles, type PackageListingFs } from "../lib/template/package-listing.js";
+import { refuseAmbiguousInstallClaims } from "../lib/template/recipe.js";
 import {
   readManifest,
   buildChangePlan,
@@ -31,6 +33,8 @@ import {
   refuseUnsafePlanWrites,
   writeManifest,
   type FileMergeFn,
+  type FileChangePlan,
+  type RenderContext,
 } from "../lib/manifest/index.js";
 import { gitMergeFile, type GitExec } from "../lib/git/index.js";
 import { preflightIgnoreFiles, writeArcIgnoreBlocks } from "../lib/template/index.js";
@@ -42,7 +46,7 @@ import { atomicWriteJson } from "../lib/fs.js";
 import {
   nodeEditorDocumentsFs, writeEditorDocumentsOrThrow,
 } from "../lib/schema-command/editor-documents.js";
-import { applyExecutableInstallPermissions } from "../lib/install-permissions.js";
+import { applyExecutableInstallPermissions, installPermissionPaths } from "../lib/install-permissions.js";
 import { materializeArcPath, resolveArcPath } from "../lib/layout/index.js";
 import { configureRoadmapConflictRemedy } from "../lib/setup.js";
 import { detectHookManager } from "../lib/hook-manager.js";
@@ -67,6 +71,7 @@ export interface UpdateOptions {
   cwd: string;
   io: IOContext;
   templateDir: string;
+  fs?: PackageListingFs;
   recipe: Recipe;
   /** Keep customized files that have no merge baseline as they are, instead of refusing the update. */
   keepLocalWithoutBaseline?: boolean;
@@ -176,38 +181,21 @@ function migrateUserSyncPush(yamlContent: string): ConfigMigrationResult {
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i] ?? "";
     const parsed = parseConfigLine(line);
-    if (!parsed) {
+    if (parsed?.key !== legacyKey) {
       migratedLines.push(line);
       continue;
     }
 
-    const trimmedValue = parsed.value.trim();
-
-    if (parsed.key === legacyKey) {
-      if (hasNewKey) {
-        changed = true;
-        removedLegacyBecauseNewKeyExists = true;
-        continue;
-      }
-
-      if (i !== lastLegacyIndex) {
-        changed = true;
-        droppedDuplicateLegacy = true;
-        continue;
-      }
-
-      migratedLines.push(
-        formatConfigLine(
-          parsed,
-          newKey,
-          translateLegacyNotesPushValue(trimmedValue),
-        ),
-      );
-      changed = true;
+    changed = true;
+    if (hasNewKey) {
+      removedLegacyBecauseNewKeyExists = true;
       continue;
     }
-
-    migratedLines.push(line);
+    if (i !== lastLegacyIndex) {
+      droppedDuplicateLegacy = true;
+      continue;
+    }
+    migratedLines.push(formatConfigLine(parsed, newKey, translateLegacyNotesPushValue(parsed.value.trim())));
   }
 
   if (removedLegacyBecauseNewKeyExists) {
@@ -309,37 +297,16 @@ export async function runUpdate(
   options: UpdateOptions,
 ): Promise<UpdateResult> {
   const { cwd, io, templateDir, recipe } = options;
+  const listing = await listPackageFiles(templateDir, options.fs);
   const arcDir = materializeArcPath(cwd, resolveArcPath({ kind: "arc-root" }));
   const internalDir = join(arcDir, ...INTERNAL_DIR_SEGMENTS);
   const manifestPath = join(internalDir, MANIFEST_FILENAME);
   const pristineStorePath = join(internalDir, PRISTINE_FILENAME);
 
-  // Read manifest — hard fail if missing or invalid
-  let manifest: Manifest | null;
-  try {
-    manifest = await readManifest(manifestPath, io.readFile);
-  } catch (err) {
-    throw new UserFacingError({
-      code: "MANIFEST_INVALID",
-      whatHappened: "The manifest file is invalid",
-      why: (err as Error).message,
-      whatToDo: "Run 'arc init' to recreate the manifest, or fix the JSON manually.",
-    });
-  }
-  if (!manifest) {
-    throw manifestMissingError("update");
-  }
+  const manifest = await readUpdateManifest(manifestPath, io.readFile);
 
-  // Downgrade prevention — block if current CLI version is lower than installed
   const currentVersion = getFrameworkVersion();
-  if (semverLt(currentVersion, manifest.framework_version)) {
-    throw new UserFacingError({
-      code: "MANIFEST_VERSION_UNSUPPORTED",
-      whatHappened: "Cannot downgrade the ARC framework",
-      why: `The installed version (${manifest.framework_version}) is newer than the current CLI version (${currentVersion}). Downgrading risks data loss in manifests and pristine stores.`,
-      whatToDo: `Use arc CLI version ${manifest.framework_version} or newer, or reinstall with 'arc init' if you intentionally want to start fresh.`,
-    });
-  }
+  refuseDowngrade(currentVersion, manifest.framework_version);
 
   // Rebuild config/token maps from stored install_config
   const { install_config: ic } = manifest;
@@ -347,66 +314,15 @@ export async function runUpdate(
   const tokens = buildTokenMap(ic);
   const configKeyOverrides = buildConfigKeyOverrides(ic);
 
-  // Resolve new file list from recipe using stored config
-  const templateFiles = resolveFileList(recipe, config);
+  const { installed, ambiguous } = resolveInstallSet(recipe, listing, config);
+  refuseAmbiguousInstallClaims(ambiguous);
 
-  // Load pristine store — JSON object keyed by output-relative path.
-  // Track whole-store failure for consolidated UX messaging.
-  let pristineStore: Record<string, string> = {};
-  let pristineStoreError: PristineStoreError = null;
-  try {
-    const raw = await io.readFile(pristineStorePath);
-    try {
-      pristineStore = JSON.parse(raw) as Record<string, string>;
-    } catch {
-      pristineStoreError = "invalid-json";
-    }
-  } catch (err) {
-    if ((err as NodeJS.ErrnoException).code === "ENOENT") {
-      pristineStoreError = "not-found";
-    } else {
-      pristineStoreError = "not-found"; // Permission or other read error
-    }
-  }
   const renderCtx = { templateDir, tokens, config, configKeyOverrides };
-  const arcConfigPath = join(arcDir, ARC_CONFIG_TEMPLATE_PATH);
-
-  // Refuse before any write over a symbolic link on a path it writes, over uncommitted changes to the files the update
-  // writes, or over files already at the paths it adds, then recover the baselines the manifest proves and refuse
-  // where merging a customized file with no baseline would drop its upstream changes
-  const readAsMerged = async (path: string): Promise<string> => {
-    const content = await io.readFile(path);
-    return path === arcConfigPath ? migrateUserSyncPush(content).content : content;
-  };
-  const initialPlan = buildChangePlan(manifest, templateFiles, pristineStore);
-  await refuseUnsafePlanWrites({
-    plan: initialPlan, cwd, arcDir, manifestPath, renderCtx, exec: io.exec, readFile: io.readFile, command: "update",
+  const { plan, pristineStoreError } = await planUpdate({
+    cwd, arcDir, manifestPath, pristineStorePath, io, manifest, installed, renderCtx,
+    keepLocalWithoutBaseline: options.keepLocalWithoutBaseline === true,
   });
-  const missing = await resolveMissingBaselines(
-    initialPlan, manifest, arcDir, { readFile: io.readFile, readAsMerged }, renderCtx,
-  );
-  if (missing.edits.length > 0 && options.keepLocalWithoutBaseline !== true) {
-    throw missingBaselineError(missing.edits, "update");
-  }
-  Object.assign(pristineStore, missing.recovered);
-
-  let templateHasReviewChunkingThresholds = false;
-  try {
-    const templateConfig = await io.readFile(join(templateDir, ARC_CONFIG_TEMPLATE_PATH));
-    templateHasReviewChunkingThresholds = templateConfig.includes("changeset.advisory_threshold_lines:")
-      && templateConfig.includes("changeset.advisory_threshold_files:");
-  } catch {
-    // The change plan owns missing-template diagnostics.
-  }
-  if (templateHasReviewChunkingThresholds) {
-    const pristineConfig = pristineStore[ARC_CONFIG_TEMPLATE_PATH];
-    if (pristineConfig !== undefined) {
-      pristineStore[ARC_CONFIG_TEMPLATE_PATH] = ensureChangesetAdvisoryThresholds(pristineConfig).content;
-    }
-  }
-
-  // Build change plan (pure computation)
-  const plan = buildChangePlan(manifest, templateFiles, pristineStore);
+  const arcConfigPath = join(arcDir, ARC_CONFIG_TEMPLATE_PATH);
 
   await preflightIgnoreFiles(cwd, io.readFile, io);
 
@@ -438,11 +354,12 @@ export async function runUpdate(
     },
     renderCtx,
   );
+  const { newManifestFiles, newPristineStore, ...fileChanges } = applyResult;
 
   // Restore executable installation modes even when file content is unchanged.
   await applyExecutableInstallPermissions(
     arcDir,
-    Object.keys(applyResult.newManifestFiles),
+    installPermissionPaths(newManifestFiles, plan.skipped),
     io.chmod,
   );
 
@@ -478,22 +395,15 @@ export async function runUpdate(
     framework_version: getFrameworkVersion(),
     installed_at: manifest.installed_at,
     install_config: buildInstallConfig(ic),
-    files: applyResult.newManifestFiles,
+    files: newManifestFiles,
   };
-  await writeUpdatedState(cwd, newManifest, applyResult.newPristineStore, io);
+  await writeUpdatedState(cwd, newManifest, newPristineStore, io);
 
   // Compose final result from apply result + update-specific fields
   return {
+    ...fileChanges,
     checkBootstrap,
-    updated: applyResult.updated,
     migrated: [...migrated],
-    conflicts: applyResult.conflicts,
-    pristineRebuilt: applyResult.pristineRebuilt,
-    added: applyResult.added,
-    removed: applyResult.removed,
-    keptForReview: applyResult.keptForReview,
-    unchanged: applyResult.unchanged,
-    skipped: applyResult.skipped,
     reclassified: plan.reclassified,
     previousVersion: manifest.framework_version,
     currentVersion,
@@ -502,6 +412,103 @@ export async function runUpdate(
     pristineStoreError,
     hookUpgrade,
   };
+}
+
+function refuseDowngrade(currentVersion: string, installedVersion: string): void {
+  if (semverLt(currentVersion, installedVersion)) {
+    throw new UserFacingError({
+      code: "MANIFEST_VERSION_UNSUPPORTED",
+      whatHappened: "Cannot downgrade the ARC framework",
+      why: `The installed version (${installedVersion}) is newer than the current CLI version (${currentVersion}). Downgrading risks data loss in manifests and pristine stores.`,
+      whatToDo: `Use arc CLI version ${installedVersion} or newer, or reinstall with 'arc init' if you intentionally want to start fresh.`,
+    });
+  }
+}
+
+async function readUpdateManifest(manifestPath: string, readFile: IOContext["readFile"]): Promise<Manifest> {
+  // Read manifest — hard fail if missing or invalid
+  let manifest: Manifest | null;
+  try {
+    manifest = await readManifest(manifestPath, readFile);
+  } catch (err) {
+    throw new UserFacingError({
+      code: "MANIFEST_INVALID",
+      whatHappened: "The manifest file is invalid",
+      why: (err as Error).message,
+      whatToDo: "Run 'arc init' to recreate the manifest, or fix the JSON manually.",
+    });
+  }
+  if (!manifest) {
+    throw manifestMissingError("update");
+  }
+  return manifest;
+}
+
+async function planUpdate(options: {
+  cwd: string;
+  arcDir: string;
+  manifestPath: string;
+  pristineStorePath: string;
+  io: IOContext;
+  manifest: Manifest;
+  installed: InstallResolution["installed"];
+  renderCtx: RenderContext;
+  keepLocalWithoutBaseline: boolean;
+}): Promise<{ plan: FileChangePlan; pristineStoreError: PristineStoreError }> {
+  const { cwd, arcDir, manifestPath, pristineStorePath, io, manifest, installed, renderCtx, keepLocalWithoutBaseline } = options;
+  // Load pristine store — JSON object keyed by output-relative path.
+  // Track whole-store failure for consolidated UX messaging.
+  let pristineStore: Record<string, string> = {};
+  let pristineStoreError: PristineStoreError = null;
+  try {
+    const raw = await io.readFile(pristineStorePath);
+    try {
+      pristineStore = JSON.parse(raw) as Record<string, string>;
+    } catch {
+      pristineStoreError = "invalid-json";
+    }
+  } catch {
+    pristineStoreError = "not-found";
+  }
+  const arcConfigPath = join(arcDir, ARC_CONFIG_TEMPLATE_PATH);
+
+  // Refuse before any write over a symbolic link on a path it writes, over uncommitted changes to the files the update
+  // writes, or over files already at the paths it adds, then recover the baselines the manifest proves and refuse
+  // where merging a customized file with no baseline would drop its upstream changes
+  const readAsMerged = async (path: string): Promise<string> => {
+    const content = await io.readFile(path);
+    return path === arcConfigPath ? migrateUserSyncPush(content).content : content;
+  };
+  const initialPlan = buildChangePlan(manifest, installed, pristineStore);
+  await refuseUnsafePlanWrites({
+    plan: initialPlan, cwd, arcDir, manifestPath, renderCtx, exec: io.exec, readFile: io.readFile, command: "update",
+  });
+  const missing = await resolveMissingBaselines(
+    initialPlan, manifest, arcDir, { readFile: io.readFile, readAsMerged }, renderCtx,
+  );
+  if (missing.edits.length > 0 && !keepLocalWithoutBaseline) {
+    throw missingBaselineError(missing.edits, "update");
+  }
+  Object.assign(pristineStore, missing.recovered);
+
+  let templateHasReviewChunkingThresholds = false;
+  try {
+    const templateConfig = await io.readFile(join(renderCtx.templateDir, ARC_CONFIG_TEMPLATE_PATH));
+    templateHasReviewChunkingThresholds = templateConfig.includes("changeset.advisory_threshold_lines:")
+      && templateConfig.includes("changeset.advisory_threshold_files:");
+  } catch {
+    // The change plan owns missing-template diagnostics.
+  }
+  if (templateHasReviewChunkingThresholds) {
+    const pristineConfig = pristineStore[ARC_CONFIG_TEMPLATE_PATH];
+    if (pristineConfig !== undefined) {
+      pristineStore[ARC_CONFIG_TEMPLATE_PATH] = ensureChangesetAdvisoryThresholds(pristineConfig).content;
+    }
+  }
+
+  // Build change plan (pure computation)
+  const plan = buildChangePlan(manifest, installed, pristineStore);
+  return { plan, pristineStoreError };
 }
 
 // --- Result reporting ---
@@ -522,109 +529,49 @@ async function writeUpdatedState(
  * @returns Formatted summary string for terminal display
  */
 export function buildUpdateSummary(result: UpdateResult): string {
-  const lines: string[] = [];
+  const version = result.previousVersion === result.currentVersion
+    ? `v${result.currentVersion} (no version change)`
+    : `v${result.previousVersion} → v${result.currentVersion}`;
+  const counts = [
+    [result.updated, "updated"],
+    [result.migrated.length, "migrated"],
+    [result.conflicts.length, "conflicts"],
+    [result.pristineRebuilt.length, "kept local"],
+    [result.added.length, "new"],
+    [result.removed.length, "removed"],
+    [result.unchanged, "unchanged"],
+    [result.skipped, "skipped"],
+  ] as const;
+  const parts = counts.filter(([count]) => count > 0).map(([count, label]) => `${count} ${label}`);
+  const lines = [version, parts.length > 0 ? parts.join(", ") : "No changes needed"];
+  const details = (heading: string, items: string[], prefix = "  "): void => {
+    if (items.length > 0) lines.push("", heading, ...items.map((item) => prefix + item));
+  };
 
-  // Version line
-  if (result.previousVersion === result.currentVersion) {
-    lines.push(`v${result.currentVersion} (no version change)`);
-  } else {
-    lines.push(`v${result.previousVersion} → v${result.currentVersion}`);
-  }
-
-  // Summary line
-  const parts: string[] = [];
-  if (result.updated > 0) parts.push(`${result.updated} updated`);
-  if (result.migrated.length > 0) parts.push(`${result.migrated.length} migrated`);
   if (result.conflicts.length > 0) {
-    parts.push(`${result.conflicts.length} conflicts`);
-  }
-  if (result.pristineRebuilt.length > 0) {
-    parts.push(`${result.pristineRebuilt.length} kept local`);
-  }
-  if (result.added.length > 0) parts.push(`${result.added.length} new`);
-  if (result.removed.length > 0) parts.push(`${result.removed.length} removed`);
-  if (result.unchanged > 0) parts.push(`${result.unchanged} unchanged`);
-  if (result.skipped > 0) parts.push(`${result.skipped} skipped`);
-
-  lines.push(parts.length > 0 ? parts.join(", ") : "No changes needed");
-
-  // Conflict details
-  if (result.conflicts.length > 0) {
-    lines.push("");
-    lines.push("Conflicts (resolve manually):");
-    for (const path of result.conflicts) {
-      lines.push(`  .arc/${path}`);
-    }
-    lines.push("");
+    details("Conflicts (resolve manually):", result.conflicts, "  .arc/");
     lines.push(
+      "",
       "Conflict markers (<<<<<<< / ======= / >>>>>>>) show both versions.",
-    );
-    lines.push(
       "Edit each file to keep the content you want, then remove the markers.",
     );
   }
-
-  // Customized files kept local for want of a merge baseline
   if (result.pristineRebuilt.length > 0) {
-    lines.push("");
     const cause = result.pristineStoreError === "invalid-json"
       ? " (pristine.json contains invalid JSON)"
       : result.pristineStoreError === "not-found" ? " (pristine.json not found)" : "";
-    lines.push(`No merge baseline for these customized files${cause}.`);
-    lines.push("They kept your version; any upstream changes to them were skipped:");
-    for (const path of result.pristineRebuilt) {
-      lines.push(`  .arc/${path}`);
-    }
+    lines.push("", `No merge baseline for these customized files${cause}.`,
+      "They kept your version; any upstream changes to them were skipped:",
+      ...result.pristineRebuilt.map((path) => `  .arc/${path}`));
   }
 
-  // Skill regeneration warnings
-  if (result.skillWarnings.length > 0) {
-    lines.push("");
-    lines.push("Skill warnings:");
-    for (const warning of result.skillWarnings) {
-      lines.push(`  ${warning}`);
-    }
-  }
-
-  // Migration warnings
-  if (result.migrationWarnings.length > 0) {
-    lines.push("");
-    lines.push("Migration warnings:");
-    for (const warning of result.migrationWarnings) {
-      lines.push(`  ${warning}`);
-    }
-  }
-
-  if (result.hookUpgrade.files.length > 0) {
-    lines.push("", "Hook configurations upgraded (YAML comments are not preserved):");
-    lines.push(...result.hookUpgrade.files.map(path => `  ${path}`));
-  }
-  if (result.hookUpgrade.warnings.length > 0) {
-    lines.push("", "Hook upgrade warnings:");
-    lines.push(...result.hookUpgrade.warnings.map(warning => `  ${warning}`));
-  }
+  details("Skill warnings:", result.skillWarnings);
+  details("Migration warnings:", result.migrationWarnings);
+  details("Hook configurations upgraded (YAML comments are not preserved):", result.hookUpgrade.files);
+  details("Hook upgrade warnings:", result.hookUpgrade.warnings);
   lines.push(...result.hookUpgrade.instructions);
-
-  // Reclassified files
-  if (result.reclassified.length > 0) {
-    lines.push("");
-    lines.push("File classification changed:");
-    for (const entry of result.reclassified) {
-      lines.push(`  ${entry}`);
-    }
-  }
-
-  // Kept-for-review details
-  if (result.keptForReview.length > 0) {
-    lines.push("");
-    lines.push(
-      "Removed from framework but kept for review (may contain your changes):",
-    );
-    for (const path of result.keptForReview) {
-      lines.push(`  .arc/${path}`);
-    }
-  }
-
+  details("File classification changed:", result.reclassified);
+  details("Removed from framework but kept for review (may contain your changes):", result.keptForReview, "  .arc/");
   lines.push(...checkBootstrapSummary(result.checkBootstrap));
   return lines.join("\n");
 }

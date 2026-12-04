@@ -1,3 +1,4 @@
+import { literalClaims } from "../helpers/claims-table.js";
 import { execFile } from "node:child_process";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -30,7 +31,8 @@ async function fixture(): Promise<string> {
   const root = await mkdtemp(join(tmpdir(), "arc-prose-e2e-"));
   fixtureParent = root;
   await git(root, ["init", "-q"]);
-  await put(root, "packages/arc-framework/init-recipe.json", JSON.stringify({ prompts: [], include_files: [], conditions: {} }));
+  await put(root, "packages/arc-framework/arc/unclaimed.txt", "");
+  await put(root, "packages/arc-framework/init-recipe.json", JSON.stringify(literalClaims([])));
   await put(root, ".arc/system/.internal/manifest.json", JSON.stringify({ schema_version: 1, framework_version: "test",
     installed_at: "2026-07-20", install_config: { project_name: "Demo", pm_mode: "arc-in-git", tools: [] }, files: {} }));
   return root;
@@ -52,8 +54,7 @@ describe("format:prose entry point", () => {
     const root = await fixture();
     const source = "packages/arc-framework/arc/reference/demo.template.md";
     const rendered = ".arc/reference/demo.md";
-    await put(root, "packages/arc-framework/init-recipe.json", JSON.stringify({ prompts: [],
-      include_files: ["reference/demo.template.md"], conditions: {} }));
+    await put(root, "packages/arc-framework/init-recipe.json", JSON.stringify(literalClaims(["reference/demo.template.md"])));
     await put(root, source, original);
     await put(root, rendered, original);
     await expect(run(root, [rendered]))
@@ -80,7 +81,7 @@ describe("format:prose entry point", () => {
     const root = await fixture();
     const neighbor = "neighbor ".repeat(20).trimEnd() + "\n";
     await put(root, "notes.md", original + "\n" + neighbor);
-    await git(root, ["add", "-f", "--", "notes.md", "packages/arc-framework/init-recipe.json", ".arc/system/.internal/manifest.json"]);
+    await git(root, ["add", "-f", "--", "notes.md", "packages/arc-framework/arc/unclaimed.txt", "packages/arc-framework/init-recipe.json", ".arc/system/.internal/manifest.json"]);
     await git(root, ["-c", "user.name=Test User", "-c", "user.email=test@example.com", "commit", "-qm", "fixture"]);
     const linked = join(root, "linked");
     await git(root, ["worktree", "add", "-qb", "prose-linked", linked]);
