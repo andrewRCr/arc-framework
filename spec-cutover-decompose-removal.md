@@ -76,10 +76,12 @@ unfinished switch and rehearsal already passed.
    dependencies, with obsolete-only tests and references removed alongside the corresponding code. Delete a suite
    or fixture only when its sole subject is deleted behavior; retain store/shared-helper assertions in mixed suites.
 
-6. **Keep one deletion concern.** This remains one work unit despite the historical pre-test estimate of about
-   14,100 source lines across 37 old-machine modules: it deletes one subsystem, and another branch or review would
-   not reduce the subsystem a reviewer must understand. Exact counts are inventory results, not deletion criteria.
-   Use existing verification and test harnesses; introduce no deletion framework or persistent inventory tooling.
+6. **Keep one deletion concern.** This remains one work unit at its measured size: 31 old-machine modules of 12,703
+   source lines and about 40 test files of roughly 22,000 lines, past the project's mark of about 10,000 changed lines
+   at which a work unit's boundary returns to the Owner, who kept it whole (2026-12-04). Nearly every changed line is a
+   deletion, each suite leaves with the module it covers, and another branch or review would not reduce the subsystem
+   a reviewer must understand. Exact counts are inventory results, not deletion criteria. Use existing verification
+   and test harnesses; introduce no deletion framework or persistent inventory tooling.
 
 7. **Close the two decomposition cohorts.** The decomposition hardening subcohort (`decompose-core-hardening`) and
    its parent (`decompose-transform-integrity`) close against their unchanged closeout criteria. Every member of
@@ -144,9 +146,8 @@ at the Owner's call.
 
 ## Open items
 
-No open design decisions. Exact files and existing verification cases are selected against the recorded fixed
-switch head or landed base before the task list is finalized. Until that basis and the prerequisite evidence are
-available, implementation and final task-file enumeration wait.
+No open design decisions. Exact files and existing verification cases were selected at the landed base, `main`
+`0d8d09d32d`, after the switch to the ref store landed; implementation re-checks them where its build starts.
 
 ## Amendments
 
@@ -155,5 +156,8 @@ available, implementation and final task-file enumeration wait.
   to those types, and the old cut map leaves the schema registry. Decision 7 and its success criterion add the
   closure of the two decomposition cohorts. — Owner decisions at task generation's inventory review (2026-12-03,
   10:00 pm CT), and the closure's placement in this change (Owner, 2026-11-27).
+- Amended 2026-12-04 — Decision 6 states the measured size in place of the earlier estimate and records that the
+  work unit stays whole at it; Open items records the landed base. — Owner decision at task generation's pre-save
+  stop (2026-12-04, 7:16 am CT).
 
 ---
