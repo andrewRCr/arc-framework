@@ -346,15 +346,15 @@ The other projects that track ARC state under the state roots named below (CineX
 from before its command-line tool, with no `.arc/system/` and no build that could run the import, which reads tracked
 records through the in-repo store (`lib/store/ref/import/source.ts`). They migrate by hand on the base branch, as
 CineXplorer's plan does: save `.arc/` outside the repository and remove every file Git does not track under it, the
-personal files under `.arc/user/` among them (A1); move `.arc/` to
-`.arc-legacy/`, the name the steps below look for, and commit the move, since `arc init` meets the refusal below while
-`HEAD` still tracks the roots; install ARC fresh with `arc init` and commit the install, since `runInit`
-(`commands/init.ts`) commits nothing; carry the wanted state across; and publish both, the base with `git push` and the
-store with `arc sync`, which pushes the branch only where `arc.pushInterlock` is not `manual`, its default
-(`decideWorktree`, `handlers/sync.ts`; `DEFAULT_PUSH_INTERLOCK`, `lib/config/resolved-settings.ts`), so the branches of
-other clones recover onto them. So removing the import from later builds takes nothing from any project. The import
-keeps two capability-false arms live, `readRepositoryIdentity` (through `lib/store/ref/import/entry.ts`) and
-`readRepositoryCandidateSupersessionChain` (through `import/review.ts`); they stay for the dormant machinery's removal.
+personal files under `.arc/user/` among them (A1); move `.arc/` to `.arc-legacy/`, the name the steps below look for,
+and commit the move, since `arc init` meets the refusal below while `HEAD` still tracks the roots; install ARC fresh
+with `arc init` and commit the install, since `runInit` (`commands/init.ts`) commits nothing; carry the wanted state
+across; and publish both, the base with `git push` and the store with `arc sync`, which pushes the branch only where
+`arc.pushInterlock` is not `manual`, its default (`decideWorktree`, `handlers/sync.ts`; `DEFAULT_PUSH_INTERLOCK`,
+`lib/config/resolved-settings.ts`), so the branches of other clones recover onto them. So removing the import from later
+builds takes nothing from any project. The import keeps two capability-false arms live, `readRepositoryIdentity`
+(through `lib/store/ref/import/entry.ts`) and `readRepositoryCandidateSupersessionChain` (through `import/review.ts`);
+they stay for the dormant machinery's removal.
 
 The refusal that meets a checkout whose `HEAD` still tracks a file under the state roots (`trackedStateRefusal` and
 `TRACKED_STATE_ROOTS`, `lib/store/selection.ts`: `.arc/active/`, `.arc/backlog/`, `.arc/completed/`,
@@ -468,10 +468,10 @@ Its tests, none of which has a `refs/arc-window/` ref, each first show that ever
 - a project whose base branch still tracks state, whose remedy names the hand migration and not the import; following it
   on the base branch, which holds a personal file under `.arc/user/` and a draft another of its ignore rules keeps under
   `.arc/` (A1), the move's commit holds neither and moves `.arc/` to `.arc-legacy/`, `arc init` and then `arc status`
-  succeed, the install's commit holds neither and tracks nothing under the
-  state roots, and once `git push` has published the base and `arc sync` the store, under the default
-  `arc.pushInterlock`, a second clone's checkout of the base holds `.arc-legacy/` and tracks nothing under the state
-  roots, and its pull brings the store's registry, with no work unit.
+  succeed, the install's commit holds neither and tracks nothing under the state roots, and once `git push` has
+  published the base and `arc sync` the store, under the default `arc.pushInterlock`, a second clone's checkout of the
+  base holds `.arc-legacy/` and tracks nothing under the state roots, and its pull brings the store's registry, with no
+  work unit.
 
 The review mapping goes with the import, as far as only the import reaches it. `mapReviewRecords`
 (`lib/store/kinds/review/mapping.ts`) has one production importer, `arc store migrate --import`
