@@ -102,34 +102,34 @@ Do not wait for it: carry on with the next phase and report the result at the ne
   instead the phase's changed test files, the tests of its changed modules and the tests that read its changed
   fixtures. Say so in the phase report and leave the whole suite to `main`'s run after merge; this needs no stop.
 - Push the phase and dispatch them on the hosted pair with `gh workflow run ci.yml --ref <branch> -f
-  portability_files="<files>"`, naming repository-relative paths; the job runs them in batches that fit Windows'
-  command line. Each job takes a few minutes. A local Windows runner may stand in for Windows on files that pass there
+  portability_files="<files>"`, naming repository-relative paths in at most 32,000 characters, which the job runs in
+  one call. Each job takes a few minutes. A local Windows runner may stand in for Windows on files that pass there
   on `main`, with the dispatch still covering macOS.
 - For quick native macOS feedback during the phase, run `arc-offload --runner m4-mini-macos npm run -s test:file --
   <file>` from the repository root for one test file. The hosted macOS dispatch supplies phase-close evidence.
 - When the phase changes test configuration or the lockfile, which no import graph bounds, say so in the report and
-  leave the whole pair to verification's run.
+  leave the whole suite to `main`'s run after merge.
 
 Read a red dispatch against `main`'s recorded results. Each push to `main` runs the whole suite on both platforms in
 the `Full portability` workflow, and each shard keeps a per-case report for 90 days as the artifact
-`full-portability-report-<Windows|macOS>-<shard>-<attempt>`, the timing suites' report under `timing`. Use the newest
+`full-portability-report-<Windows|macOS>-<shard>-<attempt>`, the timing suites' report under `timing`. Take the newest
 completed run whose head is an ancestor of the branch (`gh run list --workflow full-portability.yml --branch main
---status completed`, then `git merge-base --is-ancestor`); a cancelled run gives no verdict. Runs skip commits, so a run
-older than the branch's merge base stands for a case only when `git diff <run head>..<merge base>` changes nothing on
-the path the case runs; otherwise `main` gives no verdict for that case. Download the failing platform's reports with
-`gh run download <run> -p 'full-portability-report-<platform>-*'` and compare each failing case by file, full test name
-and failure text:
+--status completed`, then `git merge-base --is-ancestor`) and download the failing platform's reports with
+`gh run download <run> -p 'full-portability-report-<platform>-*'`. Matching each failing case by file and full test
+name, that run gives a verdict on it only when all of these hold:
 
-- A case failing on both with the same failure is pre-existing: cite `main`'s run ID in the phase report.
-- A case failing only on the branch is the unit's.
-- A case failing on both with different text is compared before it is called pre-existing.
-- A timeout counts only after one rerun of its job.
+- The run was not cancelled and completed the case on the same platform, passing or failing.
+- The case had one outcome in every attempt, in that run and in the branch's.
+- The run's head is the branch's merge base, or `git diff <run head>..<merge base>` changes nothing on the path the
+  case runs.
+- The branch's result is not a timing-suite case from a `portability_files` dispatch, which runs those suites after
+  its other files.
 
-When `main` gives no verdict, report the case as unattributed, with both run IDs, or the branch run's alone when no
-`main` run exists; a case in a test file the branch added is the unit's. `main` gives no verdict when no completed run
-covers the file, when the run is older than the merge base and the changes since reach the case's path, when the file
-cannot run there (its setup fails or skips every case), when the case passes in one attempt and fails in another on
-either side, and for a timing-suite case from a `portability_files` dispatch, which runs it after its other files.
+With a verdict, a case failing on both with the same failure text is pre-existing: cite `main`'s run ID in the phase
+report. One that passed on `main` is the unit's, and one failing on both with different text is compared before it is
+called pre-existing. A timeout counts only after one rerun of its job. Without a verdict, report the case as
+unattributed, with both run IDs, or the branch run's alone when no `main` run exists; a case in a test file the branch
+added is the unit's.
 
 A `portability_files` dispatch attests nothing (§ Hosted CI before verification attests). `ci.yml` cancels a dispatch
 when another starts on the same ref, so never dispatch while a verification run is in progress on the branch, and when

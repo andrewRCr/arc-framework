@@ -260,30 +260,29 @@ it.each([
   });
 });
 
-it("runs every named-file batch under 7,000 characters and preserves a batch failure", async () => {
+it("runs the named files in one direct runner call and refuses a list past the Windows process limit", async () => {
   const steps = (await workflow()).jobs["portability-cross-platform"]?.steps;
-  const batch = steps?.find((entry) => entry.name === "Run named files only");
-  expect(batch).toMatchObject({
+  const named = steps?.find((entry) => entry.name === "Run named files only");
+  expect(named).toMatchObject({
     if: "${{ github.event_name == 'workflow_dispatch' && inputs.portability_files }}",
     shell: "bash",
     env: { PORTABILITY_FILES: "${{ inputs.portability_files }}" },
   });
-  if (batch?.run === undefined) throw new Error("Missing named-file batch script");
+  if (named?.run === undefined) throw new Error("Missing named-file script");
 
-  // Each supplied path is 69 characters. Adding path 100 still fits, while path 101 does not.
+  // A Windows npm script stops at 8,191 characters; 330 paths of 69 characters run as one call.
   const files = Array.from({ length: 330 }, (_, index) => `packages/${String(index).padStart(3, "0")}/${"x".repeat(48)}.test.ts`);
-  const stub = [
-    "calls=0",
-    'npm() { [ "$1 $2 $3" = "run test:file --" ] || return 2; shift 3; printf "%s\\n" "$*";',
-    'calls=$((calls + 1)); [ "$calls" -ne 1 ] || [ "$FAIL_FIRST" -eq 0 ]; }',
-  ].join("\n");
+  const stub = 'node() { [ "$1 $2 $3" = "--import tsx packages/arc-framework/src/scripts/run-focused-tests.ts" ] || return 2; ' +
+    'shift 3; printf "%s\\n" "$*"; [ "$FAIL" -eq 0 ]; }';
+  const run = (list: readonly string[], failure: number) => execa("bash", ["--noprofile", "--norc", "-eo", "pipefail", "-c",
+    `${stub}\n${named.run}`], { env: { PORTABILITY_FILES: list.join(" "), FAIL: String(failure) }, reject: false });
   for (const failure of [0, 1]) {
-    const result = await execa("bash", ["--noprofile", "--norc", "-eo", "pipefail", "-c", `${stub}\n${batch.run}`], {
-      env: { PORTABILITY_FILES: files.join(" "), FAIL_FIRST: String(failure) }, reject: false,
-    });
+    const result = await run(files, failure);
     expect(result.exitCode, result.stderr).toBe(failure);
-    const batches = result.stdout.split(/\r?\n/u);
-    expect(batches.map((list) => list.length)).toEqual([6999, 6999, 6999, 2099]);
-    expect(batches.flatMap((list) => list.split(" "))).toEqual(files);
+    expect(result.stdout.split(/\r?\n/u)).toEqual([files.join(" ")]);
   }
+  const long = Array.from({ length: 500 }, (_, index) => files[index % files.length] ?? "");
+  const refused = await run(long, 0);
+  expect(refused.exitCode).toBe(1);
+  expect(refused.stdout).toBe("::error::The portability file list exceeds 32,000 characters; dispatch fewer files");
 });

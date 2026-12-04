@@ -1060,32 +1060,13 @@ jobs:
           echo "::error::No portability files supplied"
           exit 1
         fi
-        # Leave room for npm's command prefix within the Windows cmd.exe limit.
-        export LC_ALL=C
-        batch=()
-        length=0
-        failed=0
-        for file in "${files[@]}"; do
-          if (( ${#file} >= 7000 )); then
-            echo "::error::A portability file path exceeds the batch limit"
-            failed=1
-            continue
-          fi
-          if (( length > 0 && length + 1 + ${#file} >= 7000 )); then
-            npm run test:file -- "${batch[@]}" || failed=1
-            batch=()
-            length=0
-          fi
-          if (( length > 0 )); then
-            length=$((length + 1))
-          fi
-          batch+=("$file")
-          length=$((length + ${#file}))
-        done
-        if (( length > 0 )); then
-          npm run test:file -- "${batch[@]}" || failed=1
+        # npm's Windows command shell stops at 8,191 characters, so call the focused runner directly; a Windows process
+        # command line still stops at 32,767.
+        if (( ${#PORTABILITY_FILES} > 32000 )); then
+          echo "::error::The portability file list exceeds 32,000 characters; dispatch fewer files"
+          exit 1
         fi
-        exit "$failed"
+        node --import tsx packages/arc-framework/src/scripts/run-focused-tests.ts "${files[@]}"
       env:
         PORTABILITY_FILES: ${{ inputs.portability_files }}
         ARC_E2E_SKIP_BUILD: '1'
