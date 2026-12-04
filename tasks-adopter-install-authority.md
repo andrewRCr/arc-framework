@@ -352,7 +352,7 @@ consecutive updates and is reported, an unedited one — a copy of a uniform-end
 — takes the claimed class and new bytes with a matching `pristine_hash`, and `arc init --reconfigure`, with a setting
 changed so it plans, behaves the same.
 
-### `[ ]` **5.1 Plan a raised claim by the file's recorded state — D8**
+### `[x]` **5.1 Plan a raised claim by the file's recorded state — D8**
 
 - _Goal:_ `buildChangePlan` keeps an edited file under its recorded class and lets an unedited one take its claimed
   class, from inputs alone.
