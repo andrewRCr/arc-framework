@@ -4424,6 +4424,22 @@
 - _Captured during:_ `candidate-advance-review` (rank 2), the fix check after pass 3, deferred by the Owner
   (2026-12-04).
 
+### `[ ]` **Correct DEV-RULES.PROJECT's claim that a per-file lint run cannot notice a fixed violation**
+- _Created:_ `2026-12-04`
+- _Id:_ `3987ccf6`
+
+- _Observation:_ `DEV-RULES.PROJECT` § Size and complexity baseline says pruning examines only the files in the current
+  run, "so a per-file run can never notice that a violation was fixed." Under the lockfile's ESLint 10.4.1,
+  `SuppressionsService.applySuppressions` marks a linted file's unmatched suppression entries unused and the CLI exits
+  2 on them by default, so the commit gate's `lint:ts:file` fails on a file whose recorded violation was just removed.
+  Read as written, the rule leads a session to expect a green commit lint and defer the prune to a later whole-project
+  run.
+
+- _Approach:_ Restate the bullet: a per-file run fails on the linted file's now-unused entries, so prune with a
+  whole-project `lint:ts --prune-suppressions` in the commit that removes the violation.
+
+- _Captured during:_ `cutover-decompose-removal` task generation, 2026-12-04.
+
 ## Work Unit
 
 ### `[ ]` **Re-derive stub launch from ordinary lifecycle status**
