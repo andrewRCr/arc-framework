@@ -32,3 +32,24 @@
 - _Captured during:_ `cutover-tracked-state-removal`, hosted-Windows timeouts in `pre-publication-delta.test.ts`,
   2026-12-04; routed by `project-manager.ARC` at the Owner's word (7:25 am CT: "the real cause we should fix for
   sure - perhaps both fixes. but yeah, not here - take this to the PM and let them triage/sequence/route").
+
+### `[ ]` **Windows pays 65–80 ms per Git start; the join step rereads the same state about 30 times**
+- _Created:_ `2026-12-04`
+- _Id:_ `49384a59`
+
+- _Observation:_ measured by `adopter-install-authority` (2026-12-04) on the desktop Windows runner through
+  arc-offload with `GIT_TRACE2`, against Linux and hosted run `47239291548`. Each `git` start costs about 65–80 ms on
+  Windows against about 1 ms on Linux; `git.exe` alone takes about 40 ms, even for `--version`. The join case in
+  `store-ref-init-designation.test.ts` starts about 205 `git` processes: 1.4 s on Linux, about 20 s warm on the
+  desktop. The join step itself is 71 processes, about 7 s on both the desktop and hosted Windows, and about 30 of
+  them reread state already read: `for-each-ref refs/arc/` 17 times in three formats, `git --version` 5 times,
+  `worktree list` 4 times, and the `HEAD^{tree}` and `ls-tree` pair 3 times. A 1.6 s Node-side stretch between the
+  ignore guard and the store open (0.19 s on Linux) is unattributed. Inbound `190c857a` has the review-gate profile.
+- _Scope:_ `git --version`, `worktree list` and the `HEAD^{tree}` pair go through the Git execution seam, this unit's
+  scope. The `refs/arc/` reads are the ref store's own, which this draft's § Neighbors leaves to
+  `store-cross-call-sharing` (planned, unscheduled): decide at planning whether this unit takes them.
+
+- _Captured during:_ `adopter-install-authority`'s hosted-Windows time-limit failures in
+  `store-ref-init-designation.test.ts`, 2026-12-04; routed by `project-manager.ARC` (Owner, 8:25 am CT, in
+  `process-task-loop.AIA`: "ask the PM - they already have a plan for this root issue, but see how this factors in").
+
