@@ -5,7 +5,7 @@
  * reconstruct pristine baselines from stored install config).
  */
 
-import { evaluatePredicate, parsePredicate } from "./predicate.js";
+import { evaluatePredicate, parsePredicate, type Predicate } from "./predicate.js";
 
 /**
  * Replace `{{TOKEN}}` placeholders in content with values from the provided map.
@@ -22,6 +22,14 @@ export function renderTokens(
   return content.replace(/\{\{(\w+)\}\}/g, (match, key: string) => {
     return key in tokens ? (tokens[key] ?? match) : match;
   });
+}
+
+/** Recognize a complete `arc:if` line with a valid predicate. */
+export function parseArcIfLine(line: string): Predicate | undefined {
+  const predicateText = line.match(/^\s*<!--\s*arc:if\s+(\S.*)-->\s*$/s)?.[1];
+  if (predicateText === undefined) return undefined;
+  const parsed = parsePredicate(predicateText);
+  return parsed.ok ? parsed.predicate : undefined;
 }
 
 /**
@@ -47,15 +55,14 @@ export function renderConditionals(
   let including = true;
 
   for (const [index, line] of lines.entries()) {
-    const predicateText = line.match(/^\s*<!--\s*arc:if\s+(\S.*)-->\s*$/s)?.[1];
-    const parsed = predicateText === undefined ? undefined : parsePredicate(predicateText);
+    const predicate = parseArcIfLine(line);
     const endifMatch = line.match(/^\s*<!--\s*arc:endif\s*-->\s*$/);
 
-    if (parsed?.ok) {
+    if (predicate !== undefined) {
       includeStack.push(including);
       openingLines.push(index + 1);
       if (including) {
-        including = evaluatePredicate(parsed.predicate, config);
+        including = evaluatePredicate(predicate, config);
       }
       // If already excluding, nested blocks stay excluded
     } else if (endifMatch) {
