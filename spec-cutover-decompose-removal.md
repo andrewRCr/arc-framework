@@ -33,9 +33,10 @@ unfinished switch and rehearsal already passed.
 
 2. **Preserve the store implementation and shared helpers.** Keep `lib/decompose/`, `runStoreDecomposeCommand`
    (`handlers/decompose-store.ts`), `decompose-content.ts`, and `decompose-command-renderer.ts`, except for exports
-   that served only the deleted machine (Decisions 3 and 4). Preserve preflight, additive creation, retirement, extraction, revision,
-   discard, destination authoring, and preview/apply authority. In particular, keep `scanV3DecomposeContent`,
-   `resolveV3DecomposeContentLocator`, and `renderV3DecomposeArgv`; their names do not make them obsolete.
+   that served only the deleted machine (Decisions 3 and 4). Preserve preflight, additive creation, retirement,
+   extraction, revision, discard, destination authoring, and preview/apply authority. In particular, keep
+   `scanV3DecomposeContent`, `resolveV3DecomposeContentLocator`, and `renderV3DecomposeArgv`; their names do not make
+   them obsolete.
    `runStoreDecomposeAdditive` atomically creates member/cohort scaffolds and the stored map before destination
    authoring. `runStoreDecomposeFinish` checks the terminal preview's apply authority before retirement or
    extraction: retirement removes the origin, whereas extraction preserves it. The terminal batch lands the cut.
