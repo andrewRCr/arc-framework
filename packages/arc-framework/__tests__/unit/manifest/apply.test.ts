@@ -601,6 +601,185 @@ describe("applyChangePlan", () => {
     });
   });
 
+  describe("raised claims", () => {
+    const arcDir = "/project/.arc";
+
+    test("carries forward a held Scaffolded file with its recorded hash", async () => {
+      const path = "reference/PROJECT-PRD.md";
+      const current = "# Project requirements\n";
+      const entry = {
+        classification: "Scaffolded",
+        pristine_hash: hashContent("# Starter requirements\n"),
+      } as const;
+      const manifest = makeManifest({ [path]: entry });
+      const { installed } = resolveInstallSet(literalClaims([path], "Framework"), [path], {});
+      const { io, renderCtx } = mockRenderCtx({
+        [join("/templates", path)]: "# New package requirements\n",
+        [join(arcDir, path)]: current,
+      });
+      const currentCopies = new Map([[path, current]]);
+      const plan = buildChangePlan(manifest, installed, {}, currentCopies);
+
+      const result = await applyChangePlan(plan, arcDir, manifest, noopMerge, io, renderCtx);
+
+      expect(result.newManifestFiles[path]).toStrictEqual(entry);
+      expect(await io.readFile(join(arcDir, path))).toBe(current);
+      expect(result.newPristineStore[path]).toBeUndefined();
+    });
+
+    test("refreshes the baseline of a clean merge under a held Configurable class", async () => {
+      const path = "system/methods/project.md";
+      const currentPath = join(arcDir, path);
+      const base = "# Starter title\n\nShared text\n\nStarter footer\n";
+      const current = base.replace("Starter title", "Project title");
+      const updated = base.replace("Starter footer", "Package footer");
+      const merged = current.replace("Starter footer", "Package footer");
+      const manifest = makeManifest({
+        [path]: { classification: "Configurable", pristine_hash: hashContent(base) },
+      });
+      const { installed } = resolveInstallSet(literalClaims([path], "Framework"), [path], {});
+      const { io, renderCtx } = mockRenderCtx({
+        [join("/templates", path)]: updated,
+        [currentPath]: current,
+      });
+      const merge: FileMergeFn = async () => ({ content: merged, hasConflicts: false });
+      const currentCopies = new Map([[path, current]]);
+      const plan = buildChangePlan(manifest, installed, { [path]: base }, currentCopies);
+
+      const result = await applyChangePlan(plan, arcDir, manifest, merge, io, renderCtx);
+
+      expect(result.newManifestFiles[path]).toStrictEqual({
+        classification: "Configurable",
+        pristine_hash: hashContent(updated),
+      });
+      expect(await io.readFile(currentPath)).toBe(merged);
+      expect(result.newPristineStore[path]).toBe(updated);
+    });
+
+    test("keeps the recorded entry when a held Configurable merge conflicts", async () => {
+      const path = "system/methods/project.md";
+      const currentPath = join(arcDir, path);
+      const base = "# Starter title\n";
+      const current = "# Project title\n";
+      const updated = "# Package title\n";
+      const entry = { classification: "Configurable", pristine_hash: hashContent(base) } as const;
+      const manifest = makeManifest({ [path]: entry });
+      const { installed } = resolveInstallSet(literalClaims([path], "Framework"), [path], {});
+      const { io, renderCtx } = mockRenderCtx({
+        [join("/templates", path)]: updated,
+        [currentPath]: current,
+      });
+      const conflicted = `<<<<<<< current\n${current}=======\n${updated}>>>>>>> other\n`;
+      const merge: FileMergeFn = async () => ({ content: conflicted, hasConflicts: true });
+      const currentCopies = new Map([[path, current]]);
+      const plan = buildChangePlan(manifest, installed, { [path]: base }, currentCopies);
+
+      const result = await applyChangePlan(plan, arcDir, manifest, merge, io, renderCtx);
+
+      expect(result.conflicts).toStrictEqual([path]);
+      expect(result.newManifestFiles[path]).toStrictEqual(entry);
+      expect(await io.readFile(currentPath)).toBe(conflicted);
+      expect(result.newPristineStore[path]).toBe(base);
+    });
+
+    test.each([
+      { name: "with a recorded hash", hasRecordedHash: true },
+      { name: "without a recorded hash", hasRecordedHash: false },
+    ])("takes over a held Configurable file after the package ships its edit ($name)", async ({ hasRecordedHash }) => {
+      const path = "system/methods/project.md";
+      const currentPath = join(arcDir, path);
+      const base = "# Starter title\n\nShared text\n\nStarter footer\n";
+      const current = base.replace("Starter title", "Project title");
+      const updated = current.replace("Starter footer", "Package footer");
+      const manifest = makeManifest({
+        [path]: {
+          classification: "Configurable",
+          ...(hasRecordedHash ? { pristine_hash: hashContent(base) } : {}),
+        },
+      });
+      const { installed } = resolveInstallSet(literalClaims([path], "Framework"), [path], {});
+      const { io, renderCtx } = mockRenderCtx({
+        [join("/templates", path)]: updated,
+        [currentPath]: current,
+      });
+      const merge: FileMergeFn = async () => ({ content: updated, hasConflicts: false });
+      const currentCopies = new Map([[path, current]]);
+      const plan = buildChangePlan(manifest, installed, { [path]: base }, currentCopies);
+
+      const result = await applyChangePlan(plan, arcDir, manifest, merge, io, renderCtx);
+
+      expect(result.newManifestFiles[path]?.classification).toBe("Configurable");
+      const appliedCopy = await io.readFile(currentPath);
+      expect(appliedCopy).toBe(updated);
+
+      const appliedManifest = { ...manifest, files: result.newManifestFiles };
+      const appliedCopies = new Map([[path, appliedCopy]]);
+      const nextPlan = buildChangePlan(appliedManifest, installed, result.newPristineStore, appliedCopies);
+
+      expect(nextPlan.held).toStrictEqual([]);
+      expect(appliedManifest.files[path]?.pristine_hash).toBe(hashContent(appliedCopy));
+      const nextResult = await applyChangePlan(nextPlan, arcDir, appliedManifest, noopMerge, io, renderCtx);
+      expect(nextResult.newManifestFiles[path]).toStrictEqual({
+        classification: "Framework",
+        pristine_hash: hashContent(updated),
+      });
+    });
+
+    test("installs and stores the new render when an unedited file is raised to Configurable", async () => {
+      const path = "reference/PROJECT-PRD.md";
+      const template = "reference/PROJECT-PRD.template.md";
+      const currentPath = join(arcDir, path);
+      const base = "# Starter requirements\n";
+      const current = base.replaceAll("\n", "\r\n");
+      const updated = "# Updated requirements for test\n";
+      const manifest = makeManifest({
+        [path]: { classification: "Scaffolded", pristine_hash: hashContent(base) },
+      });
+      const { installed } = resolveInstallSet(literalClaims([template], "Configurable"), [template], {});
+      const { io, renderCtx } = mockRenderCtx({
+        [join("/templates", template)]: "# Updated requirements for {{PROJECT_NAME}}\n",
+        [currentPath]: current,
+      });
+      renderCtx.tokens.PROJECT_NAME = "test";
+      const currentCopies = new Map([[path, current]]);
+      const plan = buildChangePlan(manifest, installed, {}, currentCopies);
+
+      const result = await applyChangePlan(plan, arcDir, manifest, noopMerge, io, renderCtx);
+
+      expect(await io.readFile(currentPath)).toBe(updated);
+      expect(result.newManifestFiles[path]).toStrictEqual({
+        classification: "Configurable",
+        pristine_hash: hashContent(updated),
+      });
+      expect(result.newPristineStore[path]).toBe(updated);
+    });
+
+    test("overwrites an unedited file raised to Framework and records the new hash", async () => {
+      const path = "reference/PROJECT-PRD.md";
+      const currentPath = join(arcDir, path);
+      const current = "# Starter requirements\n";
+      const updated = "# Framework requirements\n";
+      const manifest = makeManifest({
+        [path]: { classification: "Scaffolded", pristine_hash: hashContent(current) },
+      });
+      const { installed } = resolveInstallSet(literalClaims([path], "Framework"), [path], {});
+      const { io, renderCtx } = mockRenderCtx({
+        [join("/templates", path)]: updated,
+        [currentPath]: current,
+      });
+      const currentCopies = new Map([[path, current]]);
+      const plan = buildChangePlan(manifest, installed, {}, currentCopies);
+
+      const result = await applyChangePlan(plan, arcDir, manifest, noopMerge, io, renderCtx);
+
+      expect(await io.readFile(currentPath)).toBe(updated);
+      expect(result.newManifestFiles[path]).toStrictEqual({
+        classification: "Framework",
+        pristine_hash: hashContent(updated),
+      });
+    });
+  });
+
   describe("skipped files", () => {
     test("carries forward scaffolded entries in manifest", async () => {
       const existingEntry: FileEntry = {
