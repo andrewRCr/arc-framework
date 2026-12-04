@@ -293,9 +293,9 @@ use, and the ROADMAP conflict remedy with every surface that installs or invokes
     - `[ ]` **4.3.b Remove the remedy, the merge driver, and every surface that invokes them, in one commit**
         - The remedy command and library, `--regenerate-roadmap` with base merge's remedy application and its
           `regenerable-refused` arm, the hook's remedy block with `pm_mode`, and the `arc-roadmap` driver with its
-          installer, attribute writer, retry helper, and this repository's `.gitattributes` line leave in one commit, with
-          their tests (all of `unit/setup.test.ts`, which held only the driver's cases). The delivery eligibility tests'
-          driver is now `fixture-merge`; the `reconcile-regenerable` offer and its continuations stay. Commit
+          installer, attribute writer, retry helper, and this repository's `.gitattributes` line leave in one commit,
+          with their tests (all of `unit/setup.test.ts`, which held only the driver's cases). The delivery eligibility
+          tests' driver is now `fixture-merge`; the `reconcile-regenerable` offer and its continuations stay. Commit
           `e3ba47e152`.
 
 ### `[ ]` **4.4 `arc status --project --staged` and the ROADMAP render helpers — § 2.5**
