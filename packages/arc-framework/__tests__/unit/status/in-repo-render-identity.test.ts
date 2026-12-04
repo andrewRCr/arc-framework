@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, it } from "vitest";
 import { composeProjectReadinessViewResult, mergeProjectReadinessRecords } from "../../../src/lib/status/project-view.js";
-import { renderRoadmapFromIndexResult, renderRoadmapFromIndexViewResult } from "../../../src/lib/status/roadmap-regeneration-assert.js";
+import { renderRoadmapFromIndexViewResult } from "../../../src/lib/status/roadmap-regeneration-assert.js";
 import { renderTrackedProjectReadinessViewResult } from "../../../src/lib/status/project-roadmap-render.js";
 import { createGitV3RepositoryTreeProjectViewFs, renderGitV3RepositoryTreeRoadmap } from "../../../src/lib/work-unit/git-decompose-v3-repository-plan.js";
 import type { V3RepositoryPlanTree } from "../../../src/lib/work-unit/decompose-v3-repository-plan.js";
@@ -58,7 +58,7 @@ async function renders() {
   });
   const options = { cwd, exec: indexExec(), currentBranch: null };
   const stagedView = await renderRoadmapFromIndexViewResult(options);
-  const stagedRender = await renderRoadmapFromIndexResult(options);
+  const stagedRender = { content: `${stagedView.result.markdown}\n`, indeterminate: stagedView.indeterminate };
   const tracked = await renderTrackedProjectReadinessViewResult({ cwd, exec: indexExec(), fs: createGitV3RepositoryTreeProjectViewFs(cwd, tree) });
   const decomposition = new TextDecoder().decode(await renderGitV3RepositoryTreeRoadmap({
     cwd, exec: indexExec(), readBlob: async () => null, readObject: async () => new Uint8Array(), cohortTemplate: new Uint8Array(),

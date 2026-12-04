@@ -1,9 +1,8 @@
-/** Compose the project readiness view from inputs read from the Git index. */
+/** Read project files from the Git index and compose the ROADMAP readiness view. */
 
 import { isAbsolute, relative, sep } from "node:path";
 
 import type { GitExec } from "../git/exec.js";
-import { resolveArcPath } from "../layout/index.js";
 import { buildLifecycleIndex } from "../work-unit/lifecycle-index.js";
 import { listParkedSlugs } from "../work-unit/lifecycle-resolver.js";
 import type { TransitionOverlayCompositionInput } from "../work-unit/transition-overlay.js";
@@ -18,9 +17,6 @@ import {
   type ProjectViewFs,
 } from "./project-view.js";
 import { resolveProjectErrandOracleContext } from "./project-oracle-context.js";
-
-/** Repo-relative path to the tracked project readiness view. */
-export const ROADMAP_PATH = resolveArcPath({ kind: "project-document", document: "roadmap" });
 
 /** Options for {@link createIndexProjectViewFs}. */
 export interface IndexProjectViewFsOptions {
@@ -44,12 +40,6 @@ export interface RenderRoadmapFromIndexOptions extends IndexProjectViewFsOptions
   currentBranch?: string | null;
   /** Optional explicit receipt-blind transition suppressions. */
   transitionOverlays?: readonly TransitionOverlayCompositionInput[];
-}
-
-/** ROADMAP content plus whether its source snapshot was determinate. */
-export interface RoadmapIndexRenderResult {
-  content: string;
-  indeterminate: boolean;
 }
 
 /** ROADMAP structured view plus whether its source snapshot was determinate. */
@@ -96,8 +86,7 @@ export function createIndexProjectViewFs(options: IndexProjectViewFsOptions): Pr
 }
 
 /**
- * Render the structured project readiness view from staged tree inputs and
- * local refs.
+ * Render ROADMAP Markdown and readiness facts from the Git index and local refs.
  *
  * @param options - Repo root, Git executor, and optional render metadata.
  * @returns The structured readiness view plus source determinacy.
@@ -154,38 +143,6 @@ async function resolveCurrentBranch(exec: GitExec, cwd: string): Promise<string 
   } catch {
     return null;
   }
-}
-
-/**
- * Render the project readiness view from staged tree inputs and local refs.
- *
- * @param options - Repo root, Git executor, and optional render metadata.
- * @returns Rendered content with a trailing newline, plus determinacy.
- */
-export async function renderRoadmapFromIndexResult(
-  options: RenderRoadmapFromIndexOptions,
-): Promise<RoadmapIndexRenderResult> {
-  const { result, indeterminate } = await renderRoadmapFromIndexViewResult(options);
-  return {
-    content: withTrailingNewline(result.markdown),
-    indeterminate,
-  };
-}
-
-/**
- * Render only the staged-index ROADMAP content.
- *
- * @param options - Repo root, Git executor, and optional render metadata.
- * @returns Rendered content with a trailing newline.
- */
-export async function renderRoadmapFromIndex(
-  options: RenderRoadmapFromIndexOptions,
-): Promise<string> {
-  return (await renderRoadmapFromIndexResult(options)).content;
-}
-
-function withTrailingNewline(content: string): string {
-  return content.endsWith("\n") ? content : `${content}\n`;
 }
 
 function repoPath(cwd: string, path: string): string {

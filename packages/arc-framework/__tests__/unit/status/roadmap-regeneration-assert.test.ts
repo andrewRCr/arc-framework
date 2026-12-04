@@ -2,7 +2,6 @@ import { describe, it, expect, vi } from "vitest";
 
 import {
   createIndexProjectViewFs,
-  renderRoadmapFromIndex,
   renderRoadmapFromIndexViewResult,
 } from "../../../src/lib/status/roadmap-regeneration-assert.js";
 import type { ExecResult, GitExec } from "../../../src/lib/git/exec.js";
@@ -151,33 +150,16 @@ describe("createIndexProjectViewFs", () => {
   });
 });
 
-describe("renderRoadmapFromIndex", () => {
-  it("renders the planned work unit from the staged index", async () => {
-    const exec = makeIndexExec({
-      ".arc/backlog/planned/ready/meta-ready.md": meta("ready", { priority: "P1" }),
-    });
-    const rendered = await renderRoadmapFromIndex({
-      cwd: "/repo",
-      exec,
-      baseBranch: "main",
-      renderedRef: "abc1234",
-    });
-
-    expect(rendered).toMatch(/\| ready\s+\| P1\s+\|/);
-  });
-});
-
 describe("renderRoadmapFromIndexViewResult", () => {
-  it("composes the same Markdown as the index renderer and includes structured facts", async () => {
+  it("renders a planned work unit from the Git index as Markdown and structured facts", async () => {
     const exec = makeIndexExec({
       ".arc/backlog/planned/ready/meta-ready.md": meta("ready", { priority: "P1" }),
     });
     const options = { cwd: "/repo", exec, baseBranch: "main", renderedRef: "abc1234" } as const;
 
     const view = await renderRoadmapFromIndexViewResult(options);
-    const markdown = await renderRoadmapFromIndex(options);
 
-    expect(`${view.result.markdown}\n`).toBe(markdown);
+    expect(view.result.markdown).toMatch(/\| ready\s+\| P1\s+\|/);
     expect(view.result.facts.some((fact) => fact.slug === "ready")).toBe(true);
     expect(exec).not.toHaveBeenCalledWith(
       "git",
@@ -191,11 +173,11 @@ describe("renderRoadmapFromIndexViewResult", () => {
     ["Integrating", "Active", ".arc/active/meta-transition.md", "| `Integrating` | transition"],
     ["Shipped", "Integrating", ".arc/completed/2026-q3/meta-transition.md", null],
   ] as const)(
-    "renders the same Markdown for a staged %s transition over an at-ref %s state",
-    async (stagedState, atRefState, path, activeRow) => {
+    "renders an indexed %s transition over an at-ref %s state",
+    async (indexState, atRefState, path, activeRow) => {
       const branch = "feat/transition";
       const exec = makeTransitionExec(
-        { [path]: transitionMeta("transition", stagedState, branch) },
+        { [path]: transitionMeta("transition", indexState, branch) },
         { branch, slug: "transition", atRefState },
       );
       const options = {
@@ -207,11 +189,9 @@ describe("renderRoadmapFromIndexViewResult", () => {
       } as const;
 
       const view = await renderRoadmapFromIndexViewResult(options);
-      const markdown = await renderRoadmapFromIndex(options);
 
-      expect(`${view.result.markdown}\n`).toBe(markdown);
-      if (activeRow === null) expect(markdown).not.toContain("| transition");
-      else expect(markdown).toContain(activeRow);
+      if (activeRow === null) expect(view.result.markdown).not.toContain("| transition");
+      else expect(view.result.markdown).toContain(activeRow);
     },
   );
 });
