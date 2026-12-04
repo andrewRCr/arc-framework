@@ -316,7 +316,7 @@ and costs about one configuration's audit as a cold process.
   and prints each diagnostic with its remedy to standard error and a one-line count to standard output. It exits 1 on
   any diagnostic or refusal. Over this repository's index: 162 files, 0 diagnostics, about 1.15 s wall.
 
-### `[ ]` **4.7 Declare the check at the commit gate — D6**
+### `[x]` **4.7 Declare the check at the commit gate — D6**
 
 - _Goal:_ `arc check` selects the check at the commit gate by its declared inputs — the package tree, the claims table,
   and CLI source — and the gate's default widening.
