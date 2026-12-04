@@ -179,4 +179,17 @@ a fix outside the findings' scope, a fix grows past what was approved, or a new 
 one ask carries the dispositions, the ceiling choice (`6f4872a6`) and this choice. (Owner, 2026-12-03, 5:22 pm CT, after
 #1433's integration stopped three times for applicability after approved fixes, waiting 69 min, 4 h 3 min and 7 min.)
 
+**When one cause has drawn a finding in three consecutive looks despite approved fixes, say so in the findings ask and
+recommend cutting back or settling the design question, not another repair:**
+_Remove when: `review-orchestration-right-sizing` lands its trend rule (its inbound entry `16043aec`), or the Owner
+withdraws it._
+_Id:_ `c61e28de`
+
+`review-model.md` § Trend restarts the count of looks on a cause at each Owner decision, so `adversarial-review.md`'s
+"the loop is stuck" signal never fires while each fix is approved. Count a cause's looks across approved local
+corrections instead. From the third, the findings round's ask names the recurrence and recommends one of two moves: cut
+the over-specified text back to what the code does, or put the underlying design question to the Owner. (Owner,
+2026-12-03, 7:14 pm CT, after `naming-conventions`' task-list loop drew a finding on one cause in six consecutive
+looks.)
+
 ---
