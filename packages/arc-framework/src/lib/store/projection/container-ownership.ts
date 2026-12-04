@@ -55,7 +55,7 @@ export async function resolveBacklogOwnership(input: BacklogOwnershipInput): Pro
     if (candidate.kind === "invalid") invalid.push(candidate.mark);
     if (candidate.kind === "owners") owners.push(...candidate.owners);
   }
-  return selectContainer(input.path, owners, invalid, containers);
+  return selectContainer(input, owners, invalid, containers);
 }
 
 async function readCandidateOwners(input: BacklogOwnershipInput, container: WorkItemContainer): Promise<CandidateProbe> {
@@ -71,7 +71,7 @@ export async function resolveEstablishedContainer(input: BacklogOwnershipInput, 
   const existing = await readEstablishedOwners(input, container);
   if (existing.kind === "refused") return existing;
   if (existing.owners.length === 0) return { kind: "absent" };
-  return selectContainer(input.path, existing.owners, [], [container]);
+  return selectContainer(input, existing.owners, [], [container]);
 }
 
 async function readEstablishedOwners(input: BacklogOwnershipInput, container: WorkItemContainer): Promise<
@@ -88,8 +88,10 @@ async function readEstablishedOwners(input: BacklogOwnershipInput, container: Wo
   return { kind: "owners", owners };
 }
 
-function selectContainer<T extends OwnedContainer>(path: string, owners: readonly T[], invalid: readonly RefusedMark[],
-  containers: readonly WorkItemContainer[]): T | Extract<BacklogOwnership, { kind: "refused" }> {
+function selectContainer<T extends OwnedContainer>(
+  { path, checkout }: Pick<BacklogOwnershipInput, "path" | "checkout">, owners: readonly T[], invalid: readonly RefusedMark[],
+  containers: readonly WorkItemContainer[],
+): T | Extract<BacklogOwnership, { kind: "refused" }> {
   const only = owners[0];
   if (owners.length === 1 && only !== undefined) return only;
   if (owners.length > 1) return { kind: "refused", mark: {
@@ -98,7 +100,7 @@ function selectContainer<T extends OwnedContainer>(path: string, owners: readonl
   } };
   if (invalid[0] !== undefined) return { kind: "refused", mark: invalid[0] };
   return { kind: "refused", mark: { reason: `No work-item container is established for ${path}.`,
-    remedy: { text: `Establish one work-item folder, then retry adoption. ${containers.map(stubCreationRemedy).filter(Boolean).join(" Or ")}` } } };
+    remedy: { text: `Establish one work-item folder, then run arc save from ${checkout}. ${containers.map(stubCreationRemedy).filter(Boolean).join(" Or ")}` } } };
 }
 
 function addStoredOwner(owners: StoredOwner[], incoming: StoredOwner): void {
@@ -171,7 +173,7 @@ async function matchStoredContainer(input: BacklogOwnershipInput, container: Wor
     return resolveArcPath(canonical) === resolveArcPath(container) ? { kind: "owned", container, record } : { kind: "absent" };
   } catch (error) {
     return { kind: "refused", mark: { reason: `Cannot establish the stored container for ${record.reference.owner.name}: ${error instanceof Error ? error.message : String(error)}`,
-      remedy: { text: "Repair the stored primary's placement and Cohort, then retry adoption." } } };
+      remedy: { text: `Repair the stored primary's placement and Cohort, then run arc save from ${input.checkout}.` } } };
   }
 }
 
@@ -191,14 +193,14 @@ async function readProspectiveOwner(input: BacklogOwnershipInput, container: Wor
     const gate = await gateRead({ path: join(input.checkout, metaPath), markdown: false });
     if (gate.kind === "absent" || gate.kind === "no-edit") return { kind: "absent" };
     if (gate.kind === "pending") return { kind: "refused", mark: { reason: `Prospective metadata ${metaPath} is ${gate.reason}.`,
-      remedy: { text: "Let the metadata save finish, then retry adoption." } } };
+      remedy: { text: `Let ${metaPath} in ${input.checkout} finish saving, then run arc save from ${input.checkout}.` } } };
     const content = parseStampedFile(await readFile(join(input.checkout, metaPath), "utf8")).content;
     const inspected = inspectProspectiveStub(container, content, input.identity);
     return inspected.kind === "refused" ? { kind: "invalid", mark: inspected.mark }
       : { kind: "prospective", container, metaPath, params: inspected.params };
   } catch (error) {
     return { kind: "refused", readFailure: true, mark: { reason: `Cannot read prospective metadata ${metaPath}: ${error instanceof Error ? error.message : String(error)}`,
-      remedy: { text: "Restore readable metadata at the named path, then retry adoption." } } };
+      remedy: { text: `Restore readable metadata at ${metaPath} in ${input.checkout}, then run arc save from ${input.checkout}.` } } };
   }
 }
 

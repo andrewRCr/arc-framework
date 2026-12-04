@@ -17,7 +17,7 @@ export async function readArchivedOwners(store: Pick<Store, "list">, kind: "work
     const first = result.diagnostics[0];
     return { kind: "refused", readFailure: true, mark: first === undefined ? {
       reason: "The archived work-item inventory is incomplete.",
-      remedy: { text: "Restore the missing archive inventory, then retry adoption." },
+      remedy: { text: "Restore the missing archive inventory, then run arc save from the checkout containing the unadopted file." },
     } : { reason: first.condition, remedy: first.remedy } };
   }
   return { kind: "records", records: result.records };

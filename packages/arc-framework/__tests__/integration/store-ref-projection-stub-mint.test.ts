@@ -194,7 +194,8 @@ it("keeps a pending minted stub unobservable while history lists its version wit
   readable = true;
   const context = { store, identity: SlugSchema.parse("andrew") };
   expect(await checkProjectionRemoval(f.root, context)).toEqual({ kind: "unobservable",
-    detail: `${path} in ${f.root}: The minted metadata version is not readable. Restore the stub's creation history` });
+    detail: `${path} in ${f.root}: The minted metadata version is not readable. `
+      + `Restore the stub's creation history, then run arc save from ${f.root}` });
   listed = true;
   expect(await checkProjectionRemoval(f.root, context)).toEqual({ kind: "passes" });
 });

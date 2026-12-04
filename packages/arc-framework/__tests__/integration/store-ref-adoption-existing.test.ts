@@ -264,7 +264,8 @@ it.each([
   } });
   const input = { store, checkout: f.root };
   const check = () => checkProjectionRemoval(input.checkout, { store, identity: SlugSchema.parse("andrew") });
-  expect(await check()).toEqual({ kind: "unobservable", detail: `${path} in ${f.root}: ${detail}` });
+  const save = fault === "incomplete" ? `, then run arc save from ${f.root}` : "";
+  expect(await check()).toEqual({ kind: "unobservable", detail: `${path} in ${f.root}: ${detail}${save}` });
   incomplete = false;
   expect(await check()).toMatchObject({ kind: "would-refuse", remedy: { text: expect.stringContaining(`arc edit ${path} then arc save`) } });
   expect(success(await store.read({ reference: archived.reference })).content).toBe(body);
