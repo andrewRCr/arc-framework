@@ -155,17 +155,10 @@ shipped text that matches them.
 - _Goal:_ The skills a project installs, generates into harness directories, and removes on `arc join` are exactly the
   claimed skill sources, so a new skill needs no list edit and every skill source installs.
 
-    - `CANONICAL_SKILLS` and its type retire (`lib/skills/resolution.ts`, `lib/skills/index.ts`); `generateSkills` and
-      `removeArcSkills` (`lib/skills/generation.ts`) take the claimed skill set, which their callers in `arc init`,
-      `arc update`, `arc init --reconfigure`, and `arc join` read from the table; `arc join`'s handler (`handlers/join.ts`)
-      loads the table, which it does not today.
-    - The skills README's opening paragraph says harness copies generate from the package's skill sources and stops
-      calling the installed directory the source of truth; its "Default skill set" list stays.
-    - Build `test-first` (one behavior at a time):
-        - generation writes one harness copy per claimed skill
-        - a skill source added under the claimed glob generates with no code change
-        - `removeArcSkills` removes the claimed skills' directories and leaves others
-        - an unprefixed project skill in a harness directory survives generation and `arc join`'s cleanup
+- _Outcome:_ `CANONICAL_SKILLS` is gone: `generateSkills` and `removeArcSkills` take the claimed skill set, which
+  `arc init`, `arc update`, and `arc init --reconfigure` read from the table and listing they already hold; `arc join`'s
+  handler loads the table and walks the package to read it. The skills README says harness copies generate from the
+  package's skill sources.
 
 ## **Phase 3:** Shipped text follows the install
 
