@@ -135,13 +135,13 @@ describe("pre-commit hook shell-script invocation", () => {
 
     expect(directShellInvocations).toEqual([]);
   });
-});
 
-describe("ROADMAP conflict auto-remedy wiring", () => {
   it("keeps the project and packaged hook copies identical", () => {
     expect(projectPreCommitSource).toBe(preCommitSource);
   });
+});
 
+describe("ROADMAP conflict auto-remedy wiring", () => {
   it("runs the package-portable remedy before generic marker rejection", () => {
     const block = selectCheckBlock(preCommitSource, "merge-conflict-markers");
 
