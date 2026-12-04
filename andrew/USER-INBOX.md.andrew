@@ -4317,6 +4317,22 @@
 
 - _Captured during:_ `cutover-decompose-removal` task generation, 2026-12-04.
 
+### `[ ]` **Tell a failed store-registry inspection apart from a missing registry**
+- _Created:_ `2026-12-04`
+- _Id:_ `953e5e5c`
+
+- _Observation:_ `storeImportedHere` (`lib/store/store-imported.ts`) returns false on any exception, and
+  `registryRefExists` falls back to the code repository on any filesystem error reading the separate store. The
+  tracked-state refusal then opens "This repository does not hold a store", so a permission or Git error can send an
+  operator into the hand migration or a pull instead of reporting the failed inspection.
+
+- _Approach:_ return a three-way result (present, absent, inspection failed) and have the refusal report a failed
+  inspection with its observed condition and a retry, per the recovery-complete refusal rule; keep a missing registry
+  as absence.
+
+- _Captured during:_ `cutover-tracked-state-removal`'s author check at verification (2026-12-04); the catch-all
+  predates that change.
+
 ## Work Unit
 
 ### `[ ]` **Re-derive stub launch from ordinary lifecycle status**
