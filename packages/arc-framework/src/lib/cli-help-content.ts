@@ -147,7 +147,6 @@ export const COMMAND_HELP: Readonly<Record<string, HelpPage>> = {
       ["Work views:", ["--project", "--user", "--conflicts"]],
       ["Session context:", ["--session-init", "--session-handoff", "--recover"]],
       ["Refresh:", ["--fetch", "--local", "--no-fetch"]],
-      ["Project rendering:", ["--staged", "--write"]],
       ["Context writes:", ["--write-compaction-seed"]],
       ["Options:", ["--json", "--help"]],
     ],

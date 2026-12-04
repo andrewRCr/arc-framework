@@ -1656,8 +1656,6 @@ program
   .option("--fetch", "Pull remote store state before rendering bare status, a slug, --user, --project, or --conflicts")
   .option("--local", "Skip the store pull requested by --fetch, regardless of flag order")
   .option("--no-fetch", "Cancel an earlier --fetch store pull")
-  .option("--staged", "Unsupported by the ref store. Use --project to render the store view")
-  .option("--write", "Unsupported by the ref store. Use --project to render the store view")
   .addOption(
     new Option(
       "--write-compaction-seed",

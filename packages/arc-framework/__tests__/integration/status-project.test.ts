@@ -40,10 +40,6 @@ function meta(slug: string, state: string, branch: string): string {
   ].join("\n");
 }
 
-function metaAt(slug: string, state: string, branch: string, priority: string): string {
-  return meta(slug, state, branch).replace("| P1 |", `| ${priority} |`);
-}
-
 async function commitAll(cwd: string, message: string): Promise<void> {
   await execFileAsync("git", ["add", "-A"], { cwd });
   await execFileAsync("git", ["-c", "core.hooksPath=/dev/null", "commit", "-m", message], { cwd });
@@ -65,7 +61,7 @@ async function runSlug(cwd: string, slug: string, opts: StatusCliOptions): Promi
   return (await runHandlerAt(cwd, () => handleStatus(slug, opts))).stdout;
 }
 
-// The project view over metas on branch refs, staged transition records, and the stored ROADMAP is the in-repo
+// The project view over metas on branch refs and the stored ROADMAP is the in-repo
 // implementation's, and `handleStatus` opens the default store itself, so those cases set the override; the store's
 // project view is `status-store-refresh-cli`'s and `unit/status/project-view`'s subject.
 describe("arc status --project", () => {
@@ -331,68 +327,25 @@ describe("arc status --project", () => {
     expect(output).toMatchObject({ state: "active", occupied: true, worktreePath: remote });
   });
 
-  it("renders --staged tree inputs from the git index, not the working tree", async () => {
+  it("writes project-readiness warnings to stderr without contaminating stdout", async () => {
     useInRepoStore();
-    repo = await createTempRepo("arc-status-staged-");
-    await execFileAsync("git", ["config", "arc.identity", "andrew"], { cwd: repo });
+    repo = await createTempRepo("arc-status-warning-channel-");
     await mkdir(join(repo, ".arc", "system"), { recursive: true });
-    await mkdir(join(repo, ".arc", "active"), { recursive: true });
+    await mkdir(join(repo, ".arc", "backlog", "planned", "warning-source"), { recursive: true });
+    await writeFile(join(repo, ".arc", "system", "arc-config.yml"), "branch.base: main\n");
     await writeFile(
-      join(repo, ".arc", "system", "arc-config.yml"),
-      "branch.base: main\nbranch.protection: partial\npm.mode: arc-in-git\n",
+      join(repo, ".arc", "backlog", "planned", "warning-source", "meta-warning-source.md"),
+      meta("warning-source", "Planning", "[none]")
+        .replace("- **Depends On:** [none]", "- **Depends On:** missing-dependency"),
     );
-    // HEAD: foo Active at P1.
-    await writeFile(join(repo, ".arc", "active", "meta-foo.md"), meta("foo", "Active", "[none]"));
-    await commitAll(repo, "scaffold foo");
+    await commitAll(repo, "scaffold warning source");
 
-    // Stage foo at P2, then dirty the working file to P3 (unstaged) so the index,
-    // the working tree, and HEAD all disagree.
-    await writeFile(join(repo, ".arc", "active", "meta-foo.md"), `${metaAt("foo", "Active", "[none]", "P2")}- **Design:** \`spec-foo.md\`\n`);
-    await writeFile(join(repo, ".arc", "active", "spec-foo.md"), "**Purpose:** Index thesis. More.\n");
-    await execFileAsync("git", ["add", "-A"], { cwd: repo });
-    await writeFile(join(repo, ".arc", "active", "meta-foo.md"), metaAt("foo", "Active", "[none]", "P3"));
-    await writeFile(join(repo, ".arc", "active", "spec-foo.md"), "**Purpose:** Worktree thesis. More.\n");
+    const output = await runProjectWithDiagnostics(repo, { project: true, local: true });
 
-    const staged = await runProject(repo, { project: true, staged: true });
-    const worktree = await runProject(repo, { project: true, local: true });
-
-    // --staged reads the index (P2); the working-tree render reads disk (P3).
-    expect(staged).toContain("Source scope: tree + local refs.");
-    expect(staged).toMatch(/\|\s*foo\s*\|\s*P2\b/u);
-    expect(staged).not.toMatch(/\|\s*foo\s*\|\s*P3\b/u);
-    expect(worktree).toMatch(/\|\s*foo\s*\|\s*P3\b/u);
-    const stagedJson = JSON.parse(await runProject(repo, { project: true, staged: true, json: true }));
-    expect(stagedJson.facts).toContainEqual(expect.objectContaining({
-      slug: "foo", purpose: "Index thesis.", owner: "andrew", state: "active",
-      position: { phase: "Active", location: "active" },
-    }));
+    expect(output.stdout).not.toContain("## Warnings");
+    expect(output.stdout).not.toContain("depends on missing work unit");
+    expect(output.stderr).toContain("warning: `warning-source` depends on missing work unit `missing-dependency`");
   });
-
-  it.each([
-    ["staged", { project: true, staged: true }],
-    ["live", { project: true, local: true }],
-  ] satisfies [string, StatusCliOptions][])(
-    "writes %s project-readiness warnings to stderr without contaminating stdout",
-    async (_mode, options) => {
-      useInRepoStore();
-      repo = await createTempRepo("arc-status-warning-channel-");
-      await mkdir(join(repo, ".arc", "system"), { recursive: true });
-      await mkdir(join(repo, ".arc", "backlog", "planned", "warning-source"), { recursive: true });
-      await writeFile(join(repo, ".arc", "system", "arc-config.yml"), "branch.base: main\n");
-      await writeFile(
-        join(repo, ".arc", "backlog", "planned", "warning-source", "meta-warning-source.md"),
-        meta("warning-source", "Planning", "[none]")
-          .replace("- **Depends On:** [none]", "- **Depends On:** missing-dependency"),
-      );
-      await commitAll(repo, "scaffold warning source");
-
-      const output = await runProjectWithDiagnostics(repo, options);
-
-      expect(output.stdout).not.toContain("## Warnings");
-      expect(output.stdout).not.toContain("depends on missing work unit");
-      expect(output.stderr).toContain("warning: `warning-source` depends on missing work unit `missing-dependency`");
-    },
-  );
 });
 
 function sectionBetween(markdown: string, start: string, end: string): string {

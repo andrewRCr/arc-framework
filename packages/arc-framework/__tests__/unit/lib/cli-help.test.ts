@@ -52,11 +52,11 @@ describe("ARC help", () => {
     const root = program();
     const status = root.command("status [slug]");
     for (const flag of ["--session-init", "--session-handoff", "--recover", "--user", "--project", "--fetch", "--local",
-      "--no-fetch", "--staged", "--write", "--write-compaction-seed", "--json"]) status.option(flag, flag);
+      "--no-fetch", "--write-compaction-seed", "--json"]) status.option(flag, flag);
     const order = status.options.map((option) => option.flags);
     applyArcHelp(root);
     const help = status.helpInformation();
-    const headings = ["Examples:", "Work views:", "Session context:", "Refresh:", "Project rendering:",
+    const headings = ["Examples:", "Work views:", "Session context:", "Refresh:",
       "Context writes:", "Options:", "Global options:", "Defaults:", "Choose one:"];
     for (let index = 1; index < headings.length; index += 1) {
       expect(help.indexOf(headings[index] ?? "")).toBeGreaterThan(help.indexOf(headings[index - 1] ?? ""));

@@ -1,23 +1,12 @@
 /** Compose the project readiness view from inputs read from the Git index. */
 
-import { isAbsolute, posix, relative, sep } from "node:path";
+import { isAbsolute, relative, sep } from "node:path";
 
 import type { GitExec } from "../git/exec.js";
-import { parseMetaRecord } from "../active/meta-reader.js";
 import { resolveArcPath } from "../layout/index.js";
 import { buildLifecycleIndex } from "../work-unit/lifecycle-index.js";
 import { listParkedSlugs } from "../work-unit/lifecycle-resolver.js";
-import { parseLineageRecord } from "../store/kinds/lineage/index.js";
-import {
-  resolveTransitionRecordRelativePath,
-  TRANSITION_RECORD_NAMESPACE,
-} from "../work-unit/transition-record-store.js";
-import { readTreeEntry } from "../work-unit/git-decomposition-object-readers.js";
-import {
-  createValidatedTransitionOverlay,
-  type TransitionOverlayCompositionInput,
-  type ValidatedTransitionOverlay,
-} from "../work-unit/transition-overlay.js";
+import type { TransitionOverlayCompositionInput } from "../work-unit/transition-overlay.js";
 
 import {
   composeProjectReadinessViewResult,
@@ -69,15 +58,6 @@ export interface RoadmapIndexViewResult {
   indeterminate: boolean;
 }
 
-function escapeRegExp(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
-}
-
-const TRANSITION_RECORD_PATH_RE = new RegExp(
-  `^${escapeRegExp(TRANSITION_RECORD_NAMESPACE)}/[^/]+\\.json$`,
-  "u",
-);
-
 /** What a staged-index name is: a directory prefix, a regular file, or another staged entry kind. */
 type IndexEntryKind = "directory" | "file" | "other";
 
@@ -113,74 +93,6 @@ export function createIndexProjectViewFs(options: IndexProjectViewFsOptions): Pr
       return stdout;
     },
   };
-}
-
-async function readHeadTransitionRecord(
-  options: IndexProjectViewFsOptions,
-  path: string,
-): Promise<string | null> {
-  const cwdExec: GitExec = async (command, args) => await options.exec(command, args, {
-    cwd: options.cwd,
-  });
-  const entry = await readTreeEntry(cwdExec, "HEAD", path);
-  if (entry === null) return null;
-  if (entry === false || entry.type !== "blob") {
-    throw new Error(`unable to read transition record at HEAD:${path}`);
-  }
-  const { stdout } = await options.exec("git", ["show", `HEAD:${path}`], { cwd: options.cwd });
-  return stdout;
-}
-
-/**
- * Resolve terminal transitions staged with the prospective ROADMAP tree.
- *
- * This adapter authenticates an added record's canonical origin path before granting
- * transition-overlay authority. Decomposition branches are deterministic; direct
- * transitions recover their retiring branch from the origin meta at HEAD.
- *
- * @param options - Repository root and Git executor for the staged index.
- * @returns Every validated suppression authority represented by the staged transition set.
- */
-export async function resolveStagedTransitionOverlays(
-  options: IndexProjectViewFsOptions,
-): Promise<readonly ValidatedTransitionOverlay[]> {
-  const { stdout } = await options.exec("git", [
-    "diff",
-    "--cached",
-    "--name-only",
-    "--diff-filter=AM",
-    "-z",
-    "--",
-    TRANSITION_RECORD_NAMESPACE,
-  ], { cwd: options.cwd });
-  const recordPaths = stdout.split("\0").filter((path) => TRANSITION_RECORD_PATH_RE.test(path));
-  const overlays = (await Promise.all(recordPaths.map(async (path) => {
-    const { stdout: content } = await options.exec("git", ["show", `:${path}`], { cwd: options.cwd });
-    const record = parseLineageRecord(content);
-    if (record === null || path !== resolveTransitionRecordRelativePath(record.origin.name)) {
-      return null;
-    }
-    if (await readHeadTransitionRecord(options, path) !== null) return null;
-    if (record.kind === "decompose") {
-      return createValidatedTransitionOverlay({ origin: record.origin.name, sourceBranch: `plan/${record.origin.name}` });
-    }
-    const { stdout: paths } = await options.exec("git", [
-      "ls-tree", "-r", "--name-only", "-z", "HEAD", "--", ".arc/active", ".arc/backlog",
-    ], { cwd: options.cwd });
-    const metaPaths = paths.split("\0").filter((candidate) =>
-      posix.basename(candidate) === `meta-${record.origin.name}.md`);
-    if (metaPaths.length !== 1 || metaPaths[0] === undefined) return null;
-    const { stdout: metaContent } = await options.exec(
-      "git",
-      ["show", `HEAD:${metaPaths[0]}`],
-      { cwd: options.cwd },
-    );
-    const sourceBranch = parseMetaRecord(metaContent).branch;
-    return sourceBranch === null
-      ? null
-      : createValidatedTransitionOverlay({ origin: record.origin.name, sourceBranch });
-  }))).filter((overlay): overlay is ValidatedTransitionOverlay => overlay !== null);
-  return overlays;
 }
 
 /**

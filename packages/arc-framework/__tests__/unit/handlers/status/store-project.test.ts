@@ -157,15 +157,3 @@ it("writes readiness warnings to stderr without contaminating stdout", async () 
   expect(output.stdout).not.toContain("depends on missing work unit");
   expect(output.stderr).toContain("warning: `warning-source` depends on missing work unit `fix-it`");
 });
-
-it.each([false, true])("refuses staged project status from an off-branch store (write=%s)", async write => {
-  const h = createLifecycleHarness();
-  const f = await fixture(h.store);
-  const before = await readdir(f.cwd, { recursive: true });
-  const result = await f.run({ staged: true, write });
-  expect(result.exitCode).toBe(1);
-  expect(result.stdout).toBe("");
-  expect(result.stderr).toMatch(/^Error \[unsupported\]: .*arc status --project/u);
-  expect(await readFile(join(f.cwd, "ROADMAP.md"), "utf8")).toBe("preserved view\n");
-  expect(await readdir(f.cwd, { recursive: true })).toEqual(before);
-});

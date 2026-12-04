@@ -96,7 +96,7 @@ describe("runCli", () => {
     const help = result.stdout;
     expect(result.exitCode).toBe(0);
     const headings = ["Usage:", "Examples:", "Arguments:", "Work views:", "Session context:", "Refresh:",
-      "Project rendering:", "Context writes:", "Options:", "Global options:", "Defaults:", "Choose one:"];
+      "Context writes:", "Options:", "Global options:", "Defaults:", "Choose one:"];
     let previous = -1;
     for (const heading of headings) {
       expect(help.indexOf(heading), heading).toBeGreaterThan(previous);
@@ -107,8 +107,7 @@ describe("runCli", () => {
     expect(help).toContain("arc status --session-init --json");
     expect(help).toMatch(/--session-handoff\s+Read session handoff context\. Requires --json/u);
     expect(help).toMatch(/--recover\s+Read session recovery context\. Requires --json/u);
-    expect(help).toMatch(/--staged\s+Unsupported by the ref store/u);
-    expect(help).toMatch(/--write\s+Unsupported by the ref store/u);
+    expect(help).not.toMatch(/--(?:staged|write)\s/u);
     expect(help).toMatch(/write the machine-local\s+compaction\s+recovery seed/u);
     expect(help.replace(/\s+/gu, " ")).toContain("Session initialization follows session.remote_sync for store pulls");
     expect(help).toMatch(/modes are mutually exclusive/u);

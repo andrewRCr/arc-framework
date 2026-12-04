@@ -221,7 +221,7 @@ describe("explicit Markdown format planning", () => {
       readBytes,
     })).rejects.toMatchObject({
       code: "markdown.derived-readiness",
-      whatToDo: "Run `npx arc status --project --staged --write`.",
+      whatToDo: "Inspect the format-explicit input at .arc/backlog/ROADMAP.md and retry.",
     });
     expect(readBytes).not.toHaveBeenCalled();
   });

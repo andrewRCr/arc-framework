@@ -146,9 +146,11 @@ describe("Markdown operation contracts", () => {
     expect(createMarkdownRouteDiagnostic("format-explicit", {
       path: validateMarkdownPath(".arc/backlog/ROADMAP.md"),
       kind: "derived-readiness",
-    })).toMatchObject({
+    })).toEqual({
+      operation: "format-explicit",
+      path: ".arc/backlog/ROADMAP.md",
       code: "markdown.derived-readiness",
-      remedy: { command: "npx arc status --project --staged --write" },
+      message: "Derived readiness Markdown must be regenerated",
     });
     expect(createMarkdownRouteDiagnostic("format-explicit", {
       path: validateMarkdownPath(".arc/active/meta-widget.md"),
