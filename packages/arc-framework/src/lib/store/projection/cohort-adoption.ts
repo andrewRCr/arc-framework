@@ -59,7 +59,7 @@ async function resolveArchivedCohort(root: ProjectionSelectionContext, path: str
     // An incomplete listing establishes nothing about the record, so it names the inventory, as the work-item archive does.
     return { kind: "refused", readFailure: true, mark: first === undefined ? {
       reason: "The archived cohort inventory is incomplete.",
-      remedy: { text: "Restore the missing cohort archive inventory, then retry adoption." },
+      remedy: { text: `Restore the missing cohort archive inventory, then run arc save from ${root.checkout}.` },
     } : { reason: first.condition, remedy: first.remedy } };
   }
   const matching: StoreRecord[] = [];
