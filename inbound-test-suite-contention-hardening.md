@@ -676,3 +676,23 @@
 
 - _Captured during:_ `cutover-flip`'s integration and cutover window (Owner, 2026-11-29 and 2026-11-30).
 
+### `[ ]` **Hosted Windows runs the store setup chain at 6–8 times its desktop time beside the lifecycle cases**
+- _Created:_ `2026-12-04`
+- _Id:_ `bde1c40b`
+
+- _Observation:_ in `store-ref-init-designation.test.ts`, "names join when a clone lacks the published project
+  identity, then reads it after joining" (60 s limit) timed out twice on hosted Windows on
+  `adopter-install-authority`'s branch, at the limit plus teardown. In run `47239291548` its join step took 7.1 s, as
+  on the desktop; the excess sat in the setup chain (publisher init with 72 `git` starts, store push with 44, commit
+  and clone, CLI reload), which ran beside `review-status-base-movement`'s lifecycle cases (53–65 s each) on the same
+  runner. Hosted ran init-only cases at about twice the desktop's time and the clone-and-join remainder at about 6–8
+  times. `main`'s one hosted Windows sample passed at 59.9 s with teardown; hosted Windows has no other `main` data,
+  since its schedule leaves the store suites out. The sibling "joins without minting a project ID" uses 74–89% of its
+  60 s limit there; four other cases in the file run the same init, push and clone chain under 90 s limits.
+- _Approach:_ evidence for `6bd28353`'s limits from measured hosted durations, and for keeping the store suites off a
+  runner while the lifecycle cases run. Inbound `190c857a` and the join entry in `git-read-reuse` hold the per-start
+  cost.
+
+- _Captured during:_ `adopter-install-authority`, 2026-12-04; routed by `project-manager.ARC` (Owner, 8:25 am CT, in
+  `process-task-loop.AIA`: "ask the PM - they already have a plan for this root issue, but see how this factors in").
+
