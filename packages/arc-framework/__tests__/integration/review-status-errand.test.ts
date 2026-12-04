@@ -1051,17 +1051,20 @@ describe("Errand review status", () => {
       rubricVersion: STANDARD_REVIEW_RUBRIC_IDENTITY.version,
       rubricDigest: STANDARD_REVIEW_RUBRIC_IDENTITY.digest, retrigger: "full-final", count: 1,
     };
-    const resolveStandard = async (checkout: string, expectedExitCodes: number[] = []): Promise<unknown> => {
+    const resolveStandard = async (
+      checkout: string, expectedExitCodes: number[] = [], pullRequest: number | null = target.pullRequest,
+    ): Promise<unknown> => {
       const output: string[] = [];
       const exitCodes: number[] = [];
+      const reviewTarget = { ...target, pullRequest };
       const previousCwd = process.cwd();
       process.chdir(checkout);
       try {
         await handleReviewResolve("-", {
           resolveRoot: () => checkout,
           readText: async () => JSON.stringify({
-            schemaVersion: 1, target, lane: "standard", frontlineActive: true, completedPasses: 0, attempts: [],
-            standardReview, scopeSelection: { mode: "whole-target", target },
+            schemaVersion: 1, target: reviewTarget, lane: "standard", frontlineActive: true, completedPasses: 0, attempts: [],
+            standardReview, scopeSelection: { mode: "whole-target", target: reviewTarget },
             invocation: { mode: "force", sourceId: "codex-pr" },
           }),
           write: (text) => output.push(text),
@@ -1078,6 +1081,11 @@ describe("Errand review status", () => {
       expect(resolved).toMatchObject({ state: "ready", nextAction: "hosted-request" });
       expect(resolved).not.toHaveProperty("action");
     };
+    await expect(resolveStandard(errandRoot, [], null)).resolves.toMatchObject({
+      state: "awaiting-change-request", nextAction: "open-change-request",
+      diagnostics: expect.arrayContaining([{ code: "source-awaits-change-request",
+        message: expect.stringMatching(/first.*arc review resolve -.*Errand's own checkout.*ready \/ hosted-request.*action unchanged.*arc review status --target <targetRef>.*review-hosted-request.*action unchanged/u) }]),
+    });
     await expect(resolveStandard(errandRoot)).resolves.toMatchObject({
       state: "ready", nextAction: "hosted-request",
       action: {

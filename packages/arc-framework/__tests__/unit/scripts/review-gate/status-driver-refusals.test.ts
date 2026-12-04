@@ -17,6 +17,29 @@ const standardReview = { obligation: requirement.obligation, reasons: requiremen
   rubricVersion: requirement.rubricVersion, rubricDigest: requirement.rubricDigest, retrigger: requirement.retrigger,
   count: requirement.count };
 
+it("carries a hosted pass failure with the outstanding delivery conjunction", () => {
+  const requestAdmission = resolveReviewPolicy({ schemaVersion: 1, target: handle.target, lane: "standard",
+    standardReview, sources: ["codex-pr"], maxPasses: 2, completedPasses: 0, attempts: [],
+    nextPassContext: { completePasses: 0, convergence: "none", responseDue: false, incremental: null } });
+  const input = {
+    targets: [{ ...handle.target, vehicle, position: 1, memberCount: 1, chunkKey: "first", title: "First member" }],
+    discharges: [{ discharged: false, detail: "Review is required.", nextSource: "codex-pr", requestAdmission,
+      completedPasses: 0, completePasses: 0, passCeiling: 2, attemptHistory: [] }],
+  };
+  const ordinary = composeDeliveryReviewObligation(input);
+  expect(ordinary).toMatchObject({ state: "review-required", action: { provider: "codex-pr" } });
+  expect(composeDeliveryReviewObligation({ ...input, passFailure: null })).toEqual(ordinary);
+
+  const detail = "The hosted source ended the current pass at this head.";
+  const passFailure = { state: "blocked" as const, reason: "source-attempt-terminal" as const, detail,
+    remedy: { invariant: detail, text: "Push a new head, then re-run status.",
+      argv: ["arc", "review", "status", "--work-unit", vehicle.workUnitId] } };
+  const blocked = composeDeliveryReviewObligation({ ...input, passFailure });
+  expect(blocked).toMatchObject({ ...passFailure, conjunction: { kind: "delivery", status: "outstanding",
+    members: [{ vehicle, target: handle.target, state: "outstanding" }] } });
+  expect(blocked).toHaveProperty("conjunction", "conjunction" in ordinary ? ordinary.conjunction : undefined);
+});
+
 it.each([true, false])("preserves singleton delta refusal and local recovery, configured=%s", async configured => {
   const request = { schemaVersion: 1, target: handle.target, lane: "standard", standardReview,
     sources: configured ? ["codex-pr", "delegated-agent"] : ["codex-pr"], maxPasses: 4, completedPasses: 1,

@@ -203,6 +203,20 @@ export function createHostedAdmission(
   return HostedAdmissionSchema.parse({ ...preimage, admissionId: hostedAdmissionId(preimage) });
 }
 
+/** Recovery guidance for an invocation attached to an Errand's hosted action. */
+export const ERRAND_HOSTED_INVOCATION_REFUSAL =
+  "a hosted source invocation requires one exact delivery-member vehicle. Drop `invocation` and submit the action "
+  + "otherwise unchanged to `arc review hosted request -`. If you need to obtain an action, for the Errand's first "
+  + "whole-target pass run `arc review resolve -` from the Errand's own checkout with the opened pull request's "
+  + "target and use the `ready / hosted-request` action. For a later pass, run "
+  + "`arc review change-request resolve --head-ref <branch> --head-sha <sha>` and pass its exact targetRef to "
+  + "`arc review status --target <targetRef>`. Use the `review-hosted-request` action.";
+
+/** Recovery guidance for an invocation attached to an Errand's hosted await handle. */
+export const ERRAND_HOSTED_AWAIT_INVOCATION_REFUSAL =
+  "a hosted source invocation requires one exact delivery-member vehicle. Drop `invocation` from the handle "
+  + "and resubmit the await action otherwise unchanged to `arc review hosted await -`.";
+
 export const HostedRequestHandleSchema = z.strictObject({
   schemaVersion: z.literal(1),
   provider: HostedProviderIdSchema,
@@ -225,7 +239,7 @@ export const HostedRequestHandleSchema = z.strictObject({
     context.addIssue({
       code: "custom",
       path: ["invocation"],
-      message: "a hosted source invocation requires one exact delivery-member vehicle",
+      message: ERRAND_HOSTED_AWAIT_INVOCATION_REFUSAL,
     });
   }
   if (handle.provider !== handle.admission.sourceId
@@ -335,7 +349,7 @@ export const HostedRequestEnvelopeSchema: z.ZodType<HostedRequestEnvelope> = z.s
     context.addIssue({
       code: "custom",
       path: ["invocation"],
-      message: "a hosted source invocation requires one exact delivery-member vehicle",
+      message: ERRAND_HOSTED_INVOCATION_REFUSAL,
     });
   }
 });
