@@ -382,7 +382,7 @@ where § 1 exempts it; and § 2.10's leftovers are gone from each of the owner's
 - _Goal:_ CI classifies no lane and still runs every job a pull request needs, `lib/change-facts.ts` exports no planning
   classifier, and this repository's CODEOWNERS carries no auto-merge block or description of one.
 
-    - `[ ]` **5.3.a The classifier and CI's lane**
+    - `[x]` **5.3.a The classifier and CI's lane**
         - The planning classifier, the `lane` projection and `lane-paths` command, and `classify-change.sh`'s `lane`
           command are gone; `isIntegrationTargetPath` keeps only its `backlog/` and `completed/` exclusions. `ci.yml`'s
           `classify` job computes no lane, and the integration, store, E2E, and Linux portability jobs run on pull
