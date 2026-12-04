@@ -4464,3 +4464,23 @@
 - _Captured during:_ `naming-conventions` task generation, from the project-manager session's read of the inbox
   laid-name re-entry.
 
+### `[ ]` **Correct the in-flight oracle's documented remote reach once its in-repo arm goes**
+- _WU_Target:_ `cutover-in-repo-removal`
+- _Shapes:_ `§ Scope — every dormant capability arm`
+- _Created:_ `2026-12-04`
+- _Id:_ `e580e152`
+
+- _Observation:_ on the store, `arc active in-flight` reads local refs and stored records, reports
+  `remoteEvidence: "not-applicable"`, and always returns `reachable: false`; the store-backed `arc errand check`
+  overlap always returns `reachable: true`. Installed text still describes the in-repo arm's remote reach:
+  `in-flight-scope-check.md`'s data input ("identity-filtered remote refs + PRs", "across machines"),
+  `QUICK-REFERENCE.template.md`'s comment that `arc active in-flight` "may fetch missing advertised candidate
+  objects", and `run-errand.md`'s "if the remote is unreachable the check degrades to local refs and says so". An
+  agent can treat an empty roster as complete without reading the warnings and `marks` the store arm returns.
+
+- _Approach:_ when the dormant arm leaves, rewrite those passages, in both copies, to the store arm's behavior, and
+  say to read `warnings` and `marks` (`degraded`, `indeterminate`) before treating an empty set as complete.
+
+- _Captured during:_ `cutover-tracked-state-removal`'s author check at verification (2026-12-04), which corrected only
+  the Degrade sentence it had edited.
+
