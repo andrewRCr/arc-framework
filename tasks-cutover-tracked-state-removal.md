@@ -286,7 +286,7 @@ use, and the ROADMAP conflict remedy with every surface that installs or invokes
   driver whose failure text names the command leave in one commit, so no hook or installed driver is ever left calling
   a command that is gone, and the type checks pass at that commit.
 
-    - `[ ]` **4.3.a Move the hook-copy identity case out of the remedy tests**
+    - `[x]` **4.3.a Move the hook-copy identity case out of the remedy tests**
         - The identity case now sits in the hook invocation `describe` of `pre-commit-shell-invocation.test.ts`. Commit
           `4e1f16b908`.
 
