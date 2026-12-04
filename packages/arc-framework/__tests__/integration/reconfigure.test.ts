@@ -42,7 +42,8 @@ describe("reconfigure integration — install modes", () => {
     }
   });
 
-  it("installs a hook added to the package as executable", async () => {
+  // Windows keeps no POSIX execute bit.
+  it.skipIf(process.platform === "win32")("installs a hook added to the package as executable", async () => {
     await setupInitialState(tempDir, { [PRE_COMMIT]: { content: HOOK_SCRIPT, classification: "Framework" } });
     templateDir = await createTemplateDir({ [PRE_COMMIT]: HOOK_SCRIPT, [NEW_HOOK]: HOOK_SCRIPT });
     const recipe = literalClaims([PRE_COMMIT, NEW_HOOK]);
