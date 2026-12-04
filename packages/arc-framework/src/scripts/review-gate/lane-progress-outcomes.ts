@@ -28,7 +28,6 @@ export async function publishEndedLaneOutcome(store: ReviewLaneTransitionStore, 
   const local = input.local;
   const value = mapReviewAttempt(input.attempt, input.lane, input.endedAt, {
     operations: new Map(local === undefined ? [] : [[local.state.operationId, local.state]]),
-    frontline: new Map(),
     receipts: local?.receipt === undefined ? [] : [local.receipt],
   });
   await store.outcomeWriter.create({ ...value,

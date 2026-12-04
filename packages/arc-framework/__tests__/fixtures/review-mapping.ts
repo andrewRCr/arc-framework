@@ -1,61 +1,25 @@
-/** Producer-generated local operations and their repository persistence envelopes. */
+/** Producer-backed fixtures for local and frontline review outcomes. */
 import type { ReviewLaneJudgment } from "../../src/scripts/review-gate/policy/review-policy-driver.js";
 import { LocalReviewResultReader } from "../../src/scripts/review-gate/hosts/local/review-result-reader.js";
 import { createLocalReviewPreparationFixture } from "./local-review-preparation.js";
 import { prepareLocalReview } from "../../src/scripts/review-gate/runtime/local-prepare.js";
 import { recordLocalReceiptConclusion } from "../../src/scripts/review-gate/lane-progress.js";
 import { createReviewReceipt, createReviewTarget } from "../../src/scripts/review-gate/core/gate-contract-v2.js";
-import { ReviewOperationStoreRecordSchema } from "../../src/scripts/review-gate/core/repository-record-schemas.js";
-import type { ReviewOperationState } from "../../src/scripts/review-gate/core/operation-state-schema.js";
 import type { LaneSubjectLineage } from "../../src/scripts/review-gate/core/lane-admission.js";
 import type { LocalReviewAuthority } from "../../src/scripts/review-gate/core/local-review-authority.js";
 import type { RecordReference } from "../../src/lib/store/identity.js";
 import { DeliveryReviewMemberVehicleSchema } from "../../src/lib/delivery/review-vehicle.js";
-import { canonicalDigest } from "../../src/lib/kernel/index.js";
 
-/** Work-item identity and liveness used by the fixture. */
-type ReviewMappingWorkItem =
-  | { slug: string; kind: "work-unit"; uid: string; live: boolean }
-  | { slug: string; kind: "errand"; uid: string; live: boolean; claimId: string };
-
-/** Source bytes and imported identities, supplied without filesystem access. */
-export interface ReviewMappingInput {
-  projectId: string;
-  gate: { path: string; bytes: Uint8Array }[];
-  candidates: {
-    workItem: string;
-    versions: { commit: string; content: string }[];
-    current: string | null;
-    boundary: string | null;
-  }[];
-  workItems: ReviewMappingWorkItem[];
-}
-
-/** Complete source accounting and oldest-first versions for each mapped record. */
+/** Oldest-first versions for each mapped record. */
 export interface ReviewMappingResult {
   records: { reference: RecordReference; contents: string[] }[];
-  listing: {
-    source: string;
-    outcome: "mapped" | "left-behind" | "in-flight";
-    reason?: string;
-    records: RecordReference[];
-  }[];
 }
 
-const mappingErrand = { kind: "errand" as const, slug: "review-errand", claimId: "claim-live",
-  uid: "123e4567-e89b-42d3-a456-426614174000", live: true };
-
-function mappingOperation(state: ReviewOperationState, version = 1) {
-  const record = ReviewOperationStoreRecordSchema.parse({ schemaVersion: 1, semanticsVersion: "review-operation-store/v1",
-    operationId: state.operationId, version, state });
-  return { path: `arc/review-gate/operations/operation-${canonicalDigest({ operationId: state.operationId }).slice(7)}.json`,
-    bytes: new TextEncoder().encode(JSON.stringify(record)) };
-}
+const mappingErrand = { slug: "review-errand", claimId: "claim-live" };
 
 export async function createLocalMappingFixture(context: {
   repositoryId?: string;
   lineage?: LaneSubjectLineage; vehicle?: LocalReviewAuthority["vehicle"];
-  imported?: Pick<ReviewMappingInput, "workItems" | "candidates">;
 } = {}) {
   const fixture = createLocalReviewPreparationFixture(context);
   const vehicle = context.vehicle ?? { kind: "errand" as const, identity: mappingErrand.slug, claimId: mappingErrand.claimId };
@@ -67,7 +31,7 @@ export async function createLocalMappingFixture(context: {
   }, member: null });
   fixture.dependencies.resolveVehicle = async () => ({ vehicle,
     authorIdentity: "author-1", member: null });
-  let target = fixture.changeSetTarget;
+  const target = fixture.changeSetTarget;
   fixture.deriveTarget.mockImplementation(async () => target);
   fixture.dependencies.readCurrentHeadSha = async () => target.headSha;
   fixture.dependencies.confirmTarget = async (attempted) => attempted.targetId === target.targetId
@@ -81,22 +45,7 @@ export async function createLocalMappingFixture(context: {
     return state;
   }
   const state = await prepare();
-  async function moveHead() {
-    const { targetId: ignored, ...coordinates } = target;
-    void ignored;
-    target = createReviewTarget({ ...coordinates, headSha: "e".repeat(40), headTree: "f".repeat(40) });
-    return prepare();
-  }
   const receipts: ReturnType<typeof createReviewReceipt>[] = [];
-  function input(): ReviewMappingInput {
-    return { projectId: state.repositoryId, ...(context.imported ?? { workItems: [mappingErrand], candidates: [] }),
-      gate: [...fixture.operations.values()].map(({ state, version }) => mappingOperation(state, version)).concat([{
-        path: "arc/review-gate/evidence/receipts-v2.json", bytes: new TextEncoder().encode(JSON.stringify({
-          schemaVersion: 2, semanticsVersion: "review-gate/v2", repositoryId: state.repositoryId,
-          ledgerVersion: receipts.length, receipts,
-        })),
-      }]) };
-  }
   async function conclude(result: "clean" | "findings" | "failed" = "findings", producer = state) {
     const state = producer;
     const receipt = createReviewReceipt({ target: state.target, requirement: state.requirement, request: state.request,
@@ -121,14 +70,12 @@ export async function createLocalMappingFixture(context: {
     outcomeStore: { readOutcome: async () => ({ version: 0, record: null, outcomeRef: null }),
       appendOutcome: async () => { throw new Error("Unexpected frontline result"); } },
   });
-  return { ...fixture, state, receipts, input, conclude, moveHead, prepare, resultReader };
+  return { ...fixture, state, receipts, conclude, prepare, resultReader };
 }
 
 export async function createFrontlineMappingFixture(repositoryId = "repo-1", result: "clean" | "findings" = "findings",
   boundCandidateId: `sha256:${string}` = `sha256:${"8".repeat(64)}`) {
   const { createFrontlineFixture } = await import("./frontline-review.js");
-  const { createReviewTarget } = await import("../../src/scripts/review-gate/core/gate-contract-v2.js");
-  const { FrontlineOutcomeStoreRecordSchema } = await import("../../src/scripts/review-gate/core/repository-record-schemas.js");
   const target = createReviewTarget({ schemaVersion: 2, semanticsVersion: "review-gate/v2", kind: "delivery-member",
     repositoryId, baseRef: "main", diffBaseSha: "a".repeat(40), diffBaseTree: "b".repeat(40),
     headSha: "c".repeat(40), headTree: "d".repeat(40) });
@@ -142,11 +89,5 @@ export async function createFrontlineMappingFixture(repositoryId = "repo-1", res
       ...coordinates, kind: "change-set" }) }, deliveryMember: vehicle,
   }, ...(result === "clean" ? {} : { findings: [{ findingId: "frontline-finding", severity: "minor" as const,
     locus: "src/example.ts:2", evidenceUrlOrId: "frontline-finding", sourceOrdinal: 1 }] }) });
-  const record = FrontlineOutcomeStoreRecordSchema.parse({ schemaVersion: 1, semanticsVersion: "frontline-outcome-store/v1",
-    operationId: fixture.admission.operationId, version: 1, record: fixture.outcomeRecord });
-  const input = { projectId: target.repositoryId, candidates: [],
-    workItems: [{ kind: "work-unit" as const, slug: "example", uid: mappingErrand.uid, live: true }],
-    gate: [mappingOperation(fixture.lane), { path: "arc/review-gate/outcomes/frontline-outcome.json",
-      bytes: new TextEncoder().encode(JSON.stringify(record)) }] };
-  return { fixture, input };
+  return { fixture };
 }

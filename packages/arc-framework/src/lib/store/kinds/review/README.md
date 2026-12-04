@@ -45,6 +45,5 @@ rename-following history can omit.
 facts. The review gate uses it to publish ended local and hosted attempts before clearing their pending state. The
 gate checks completed frontline attempts against outcomes already published by the frontline producer.
 
-`mapping-hosted.ts` and `mapping-frontline.ts` convert hosted and frontline admissions and results.
-`mapping-sources.ts` resolves the local operation or decodes the frontline outcome for an exact operation ID.
-`mapping-error.ts` attributes a failed mapping step to its source and retains the cause and any supplied join details.
+`mapping-hosted.ts` converts hosted admissions and sealed results. `mapping-sources.ts` resolves the original local
+operation by its exact operation ID.
