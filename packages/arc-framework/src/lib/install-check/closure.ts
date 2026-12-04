@@ -1,7 +1,7 @@
 /** Render and audit the Markdown that an install configuration produces. */
 
 import { posix, relative, sep } from "node:path";
-import { auditLinks, type LinkAuditIo } from "../../scripts/audit-links.js";
+import { auditLinks, type LinkAuditIo, type MarkdownParseCache } from "../../scripts/audit-links.js";
 import { needsRendering } from "../classification.js";
 import { buildConfigKeyOverrides, buildConfigMap, buildTokenMap } from "../config/index.js";
 import { resolveArcPath } from "../layout/index.js";
@@ -65,24 +65,27 @@ export async function renderInstallConfiguration(
 /**
  * Audit the Markdown an install writes and identify the answers behind each defect.
  * @param alternateOutputs - The same install rendered under the second sample project name.
+ * @param parseCache - Reuse rendered Markdown trees across configurations when auditing an install matrix.
  */
 export function auditInstallConfiguration(
   { installed, outputs, sourceContents }: RenderedInstall,
   table: InstallClaimsTable,
   answers: InstallConfigurationAnswers,
   alternateOutputs: RenderedInstall["outputs"] = new Map(),
+  parseCache: MarkdownParseCache = new Map(),
 ): InstallCheckDiagnostic[] {
   const sources = new Map(installed.map(({ outputPath, templatePath }) => [ARC_PREFIX + outputPath, templatePath]));
   const markdown = repositoryPaths(outputs);
   const paths = [...markdown.keys()].filter((path) => !posix.basename(path).startsWith("template-"));
   const io = installLinkIo(sources, markdown);
-  const { diagnostics } = auditLinks(paths, io);
+  const { diagnostics } = auditLinks(paths, io, parseCache);
   const configuration = configurationLabel(table, answers);
   const context: OutputAuditContext = {
     io,
     reported: new Set(diagnostics.map(withoutColumn)),
     tokens: buildTokenMap(answers),
-    anchors: compareSampleAnchors(markdown, repositoryPaths(alternateOutputs)),
+    anchors: compareSampleAnchors(markdown, repositoryPaths(alternateOutputs), parseCache),
+    parseCache,
   };
   return [
     ...diagnostics.map((diagnostic) => formatAuditLink(diagnostic, sources, configuration)),
@@ -138,13 +141,14 @@ interface OutputAuditContext {
   reported: ReadonlySet<string>;
   tokens: Record<string, string>;
   anchors: ReturnType<typeof compareSampleAnchors>;
+  parseCache: MarkdownParseCache;
 }
 
 function auditOutput(
-  path: string, templatePath: string, original: string, { io, reported, tokens, anchors }: OutputAuditContext,
+  path: string, templatePath: string, original: string, { io, reported, tokens, anchors, parseCache }: OutputAuditContext,
 ): OutputProblem[] {
   const content = io.readFile(path);
-  const markdown = readInstallMarkdown(content);
+  const markdown = readInstallMarkdown(content, parseCache);
   const hook = readHookLinks(content);
   const targets = [...new Set([...markdown.targets, ...hook.targets.map(({ target }) => target)])];
   const sourceWithTokens = needsRendering(templatePath) ? renderTokens(original, tokens) : original;
@@ -153,7 +157,7 @@ function auditOutput(
     ...undefinedReferences(markdown, sourceWithTokens),
     ...sourceTokenProblems(original),
     ...nameDependentAnchorProblems(path, targets, anchors),
-    ...sameFileAnchorProblems(content, targets, anchors.get(path)?.primary),
+    ...sameFileAnchorProblems(content, targets, anchors.get(path)?.primary, parseCache),
     ...skillTargetProblems(path, targets),
   ];
   const unique = new Map(problems.map((problem) => [problem.message, problem]));
@@ -222,6 +226,7 @@ export async function checkInstallClosure(
   if (diagnostics.length > 0) return diagnostics;
 
   const defects: InstallCheckDiagnostic[] = [];
+  const parseCache: MarkdownParseCache = new Map();
   for (const answers of configurations) {
     const rendered = await renderInstallConfiguration(listing, table, answers, readContent);
     const tokenNames = getInitTokenNames(table.prompts, buildTokenMap(answers));
@@ -230,7 +235,7 @@ export async function checkInstallClosure(
     const alternate = await renderInstallConfiguration(
       tokenSources, table, { ...answers, project_name: PROJECT_NAME_SAMPLES[1] }, readContent,
     );
-    defects.push(...auditInstallConfiguration(rendered, table, answers, alternate.outputs));
+    defects.push(...auditInstallConfiguration(rendered, table, answers, alternate.outputs, parseCache));
   }
   return defects;
 }

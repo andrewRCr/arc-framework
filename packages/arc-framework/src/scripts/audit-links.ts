@@ -1,7 +1,7 @@
 /**
  * Corpus audit for relative Markdown links across the installed `.arc/` layout.
  *
- * Every tracked `.arc/` Markdown file outside the archive and the template sources is parsed. Each relative link,
+ * The audit covers tracked `.arc/` Markdown outside the archive and the template sources. Each relative link,
  * image, and reference definition must name an existing file or directory, and a fragment into a Markdown file must
  * name a heading or HTML anchor that file renders. The commit hook checks staged files only, so a link broken by
  * renaming, moving, or re-heading its target elsewhere surfaces here.
@@ -42,14 +42,22 @@ export interface LinkAuditIo {
   ignoredTargets?(paths: readonly string[]): ReadonlySet<string>;
 }
 
+/** Parsed GFM documents keyed by exact Markdown content. Consumers treat the cached trees as read-only. */
+export type MarkdownParseCache = Map<string, ReturnType<typeof fromMarkdown>>;
+
 const LINK_NODE_TYPES = new Set(["link", "image", "definition"]);
 const EXTERNAL_TARGET = /^[a-z][a-z0-9+.-]*:/i;
 const HTML_ANCHOR = /<a\s[^>]*?\b(?:id|name)\s*=\s*["']([^"']+)["']/gi;
 // GitHub drops everything but letters, marks, numbers, connector punctuation, hyphens, and spaces from a heading.
 const NON_SLUG_CHARACTER = /[^\p{L}\p{M}\p{N}\p{Pc}\- ]/gu;
 
-function parse(markdown: string): MarkdownNode {
-  return fromMarkdown(markdown, { extensions: [gfm()], mdastExtensions: [gfmFromMarkdown()] });
+/** Parse Markdown with the audit's GFM extensions, reusing the tree for identical content. */
+export function parseAuditMarkdown(markdown: string, cache?: MarkdownParseCache): ReturnType<typeof fromMarkdown> {
+  const cached = cache?.get(markdown);
+  if (cached !== undefined) return cached;
+  const tree = fromMarkdown(markdown, { extensions: [gfm()], mdastExtensions: [gfmFromMarkdown()] });
+  cache?.set(markdown, tree);
+  return tree;
 }
 
 function visit(node: MarkdownNode, onNode: (node: MarkdownNode) => void): void {
@@ -72,11 +80,11 @@ export function decodeLinkComponent(value: string): string {
 }
 
 /** The fragment identifiers GitHub renders for a document's headings and HTML anchors. */
-export function headingAnchors(markdown: string): Set<string> {
+export function headingAnchors(markdown: string, parseCache?: MarkdownParseCache): Set<string> {
   const anchors = new Set<string>();
   // Like GitHub, a repeated slug takes the next numbered suffix no earlier heading already holds.
   const occurrences = new Map<string, number>();
-  visit(parse(markdown), (node) => {
+  visit(parseAuditMarkdown(markdown, parseCache), (node) => {
     if (node.type === "heading") {
       const base = plainText(node).toLowerCase().replace(NON_SLUG_CHARACTER, "").replaceAll(" ", "-");
       let slug = base;
@@ -128,7 +136,9 @@ function checkTarget(
 
 interface PendingLink { source: string; url: string; line: number; column: number }
 
-function readAuditLinks(paths: readonly string[], io: LinkAuditIo): (PendingLink | string)[] {
+function readAuditLinks(
+  paths: readonly string[], io: LinkAuditIo, parseCache: MarkdownParseCache,
+): (PendingLink | string)[] {
   const pending: (PendingLink | string)[] = [];
   for (const source of paths) {
     let markdown: string;
@@ -141,7 +151,9 @@ function readAuditLinks(paths: readonly string[], io: LinkAuditIo): (PendingLink
       );
       continue;
     }
-    visit(parse(markdown), (node) => {
+    // Relative links and definitions need bracket syntax. Autolinks have a URL scheme.
+    if (!markdown.includes("](") && !markdown.includes("]:") && !markdown.includes("][")) continue;
+    visit(parseAuditMarkdown(markdown, parseCache), (node) => {
       if (!LINK_NODE_TYPES.has(node.type) || node.url === undefined) return;
       const start = node.position?.start;
       pending.push({ source, url: node.url, line: start?.line ?? 0, column: start?.column ?? 0 });
@@ -150,9 +162,14 @@ function readAuditLinks(paths: readonly string[], io: LinkAuditIo): (PendingLink
   return pending;
 }
 
-/** Check links, images, and definitions against tracked-target rules, existence, and anchors. */
-export function auditLinks(paths: readonly string[], io: LinkAuditIo): LinkAuditResult {
-  const pending = readAuditLinks(paths, io);
+/**
+ * Check links, images, and definitions against tracked-target rules, existence, and anchors.
+ * @param parseCache - Share this cache across audits to reuse trees for identical Markdown.
+ */
+export function auditLinks(
+  paths: readonly string[], io: LinkAuditIo, parseCache: MarkdownParseCache = new Map(),
+): LinkAuditResult {
+  const pending = readAuditLinks(paths, io, parseCache);
   const targets = [...new Set(pending.flatMap(item => {
     const target = typeof item === "string" ? null : linkTarget(item.source, item.url);
     return target?.startsWith(".arc/") === true ? [target] : [];
@@ -160,7 +177,7 @@ export function auditLinks(paths: readonly string[], io: LinkAuditIo): LinkAudit
   const ignored = targets.length === 0 ? new Set<string>() : io.ignoredTargets?.(targets) ?? new Set<string>();
   const anchorCache = new Map<string, Set<string>>();
   const anchors = (path: string): Set<string> => {
-    const cached = anchorCache.get(path) ?? headingAnchors(io.readFile(path));
+    const cached = anchorCache.get(path) ?? headingAnchors(io.readFile(path), parseCache);
     anchorCache.set(path, cached);
     return cached;
   };

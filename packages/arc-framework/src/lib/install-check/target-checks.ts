@@ -1,7 +1,7 @@
 /** Check rendered anchor targets and the destinations carried by skill sources. */
 
 import { posix } from "node:path";
-import { decodeLinkComponent, headingAnchors } from "../../scripts/audit-links.js";
+import { decodeLinkComponent, headingAnchors, type MarkdownParseCache } from "../../scripts/audit-links.js";
 import type { InstallCheckDiagnostic } from "./diagnostics.js";
 
 const EXTERNAL_TARGET = /^[a-z][a-z0-9+.-]*:/iu;
@@ -16,13 +16,14 @@ interface SampleAnchors {
 export function compareSampleAnchors(
   outputs: ReadonlyMap<string, string>,
   alternateOutputs: ReadonlyMap<string, string>,
+  parseCache?: MarkdownParseCache,
 ): Map<string, SampleAnchors> {
   const samples = new Map<string, SampleAnchors>();
   for (const [path, alternate] of alternateOutputs) {
     const content = outputs.get(path);
     if (content === undefined) continue;
-    const primary = headingAnchors(content);
-    const alternateAnchors = headingAnchors(alternate);
+    const primary = headingAnchors(content, parseCache);
+    const alternateAnchors = headingAnchors(alternate, parseCache);
     const dependent = new Set([...primary].filter((anchor) => !alternateAnchors.has(anchor)));
     samples.set(path, { primary, dependent });
   }
@@ -54,10 +55,11 @@ export function sameFileAnchorProblems(
   content: string,
   targets: readonly string[],
   primary?: ReadonlySet<string>,
+  parseCache?: MarkdownParseCache,
 ): Omit<InstallCheckDiagnostic, "path">[] {
   const sameFile = targets.filter((target) => target.startsWith("#") && target.length > 1);
   if (sameFile.length === 0) return [];
-  const anchors = primary ?? headingAnchors(content);
+  const anchors = primary ?? headingAnchors(content, parseCache);
   return sameFile.filter((target) => !anchors.has(decodeLinkComponent(target.slice(1)))).map((target) => ({
     code: "missing-same-file-anchor",
     message: `same-file anchor has no heading -> ${target}`,

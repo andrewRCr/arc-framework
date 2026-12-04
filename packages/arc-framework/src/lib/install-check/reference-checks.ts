@@ -1,8 +1,9 @@
 /** Compare rendered references with the definitions carried by their package source. */
 
-import { fromMarkdown, type Extension } from "mdast-util-from-markdown";
+import { fromMarkdown } from "mdast-util-from-markdown";
 import { gfmFromMarkdown } from "mdast-util-gfm";
 import { gfm } from "micromark-extension-gfm";
+import { parseAuditMarkdown, type MarkdownParseCache } from "../../scripts/audit-links.js";
 import { undefinedReference, type InstallCheckDiagnostic } from "./diagnostics.js";
 import { readHookLinks } from "./hook-links.js";
 
@@ -21,10 +22,6 @@ function* walk(node: MarkdownNode): Generator<MarkdownNode> {
   }
 }
 
-function parse(content: string, extensions: Extension[] = []): ReturnType<typeof fromMarkdown> {
-  return fromMarkdown(content, { extensions: [gfm()], mdastExtensions: [gfmFromMarkdown(), ...extensions] });
-}
-
 function definitions(nodes: readonly MarkdownNode[]): Set<string> {
   return new Set(nodes.flatMap((node) => node.type === "definition" ? [node.identifier] : []));
 }
@@ -32,20 +29,23 @@ function definitions(nodes: readonly MarkdownNode[]): Set<string> {
 function sourceDefinitions(content: string): Map<string, string> {
   const labels = new Map<string, string>();
   // Copy the Markdown spelling. A normalized identifier can grow past the parser's label length limit.
-  parse(content, [{
-    exit: {
-      definitionLabel(token) {
-        const node = this.stack.at(-1);
-        if (node?.type === "definition") labels.set(node.identifier, this.sliceSerialize(token));
+  fromMarkdown(content, {
+    extensions: [gfm()],
+    mdastExtensions: [gfmFromMarkdown(), {
+      exit: {
+        definitionLabel(token) {
+          const node = this.stack.at(-1);
+          if (node?.type === "definition") labels.set(node.identifier, this.sliceSerialize(token));
+        },
       },
-    },
-  }]);
+    }],
+  });
   return labels;
 }
 
 /** Parse an installed output and collect its link, image, and definition targets. */
-export function readInstallMarkdown(content: string): ParsedInstallMarkdown {
-  const nodes = [...walk(parse(content))];
+export function readInstallMarkdown(content: string, parseCache?: MarkdownParseCache): ParsedInstallMarkdown {
+  const nodes = [...walk(parseAuditMarkdown(content, parseCache))];
   return { content, nodes, targets: nodes.flatMap((node) => "url" in node ? [node.url] : []) };
 }
 
@@ -58,7 +58,7 @@ export function sourceTokenProblems(content: string): Omit<InstallCheckDiagnosti
   const prefix = tokenMarkerPrefix(content);
   const markers = new Map(tokens.map((token) => [token, prefix + token.slice(2)]));
   const marked = content.replaceAll(pattern, (token) => markers.get(token) ?? token);
-  const nodes = [...walk(parse(marked))];
+  const nodes = [...walk(parseAuditMarkdown(marked))];
   const hook = readHookLinks(marked);
   const targets = [
     ...nodes.flatMap((node) => "url" in node ? [node.url] : []),
@@ -97,7 +97,7 @@ function probeFullReferenceLabels(content: string, prefix: string): string[] {
   }
   if (candidates.size === 0) return [];
   const placeholders = [...candidates].map((label) => `[${label}]: #`).join("\n");
-  return [...walk(parse(`${content}\n\n${placeholders}`))].flatMap((node) => {
+  return [...walk(parseAuditMarkdown(`${content}\n\n${placeholders}`))].flatMap((node) => {
     if (node.type !== "linkReference" && node.type !== "imageReference") return [];
     return node.referenceType === "full" && typeof node.label === "string" ? [node.label] : [];
   });
@@ -130,7 +130,7 @@ export function undefinedReferences(
   if (missing.length === 0) return [];
 
   const placeholders = missing.map(([, label]) => `${label}: #`).join("\n");
-  const augmented = [...walk(parse(`${body}\n\n${placeholders}`))];
+  const augmented = [...walk(parseAuditMarkdown(`${body}\n\n${placeholders}`))];
   // The parser discards a leading byte-order mark before assigning positions.
   const end = body.length - Number(body.startsWith("\uFEFF"));
   const appended = definitions(augmented.filter((node) => (node.position?.start.offset ?? -1) > end));

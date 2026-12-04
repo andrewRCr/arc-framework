@@ -1,13 +1,18 @@
 /** In-memory install rendering and link closure across configuration answers. */
 
-import { expect, it } from "vitest";
+import { fromMarkdown } from "mdast-util-from-markdown";
+import { beforeEach, expect, it, vi } from "vitest";
 import { buildConfigKeyOverrides, buildConfigMap, buildTokenMap } from "../../../src/lib/config/index.js";
 import {
   auditInstallConfiguration, checkInstallClosure, renderInstallConfiguration,
 } from "../../../src/lib/install-check/closure.js";
+import { deriveInstallConfigurations, PROJECT_NAME_SAMPLES } from "../../../src/lib/install-check/configurations.js";
 import type { InstallCheckDiagnostic } from "../../../src/lib/install-check/diagnostics.js";
 import { renderTemplate } from "../../../src/lib/manifest/apply.js";
 import { literalClaims, makeClaimsTable } from "../../helpers/claims-table.js";
+
+vi.mock("mdast-util-from-markdown", { spy: true });
+beforeEach(() => vi.resetAllMocks());
 
 const ANSWERS = { project_name: "Example", pm_mode: "none", team_mode: false, tools: ["claude"] };
 const PROMPTS = [
@@ -70,6 +75,35 @@ it("reports a conditional link target only in the installs that omit it", async 
 
   expect(diagnostics.map(({ message }) => message), "report the target only when pm.mode omits it")
     .toEqual(["Configuration pm.mode=none, team.mode=false: .arc/guide.md:1:1: broken link -> external.md"]);
+});
+
+it("parses each distinct rendered Markdown output once across configurations", async () => {
+  const index = "index.template.md";
+  const notes = "notes.template.md";
+  const files = new Map([
+    [index, "# {{PROJECT_NAME}}\n\n[Notes](notes.md#notes)\n"],
+    [notes, "# Notes\n\n[Here](#notes)\n\n" + ifExternal("External mode.")],
+  ]);
+  const listing = [...files.keys()];
+  const table = makeClaimsTable(listing.map((target) => ({ target, class: "Framework" })), PROMPTS);
+  const readContent = (path: string): string => readSource(files, path);
+  const { configurations } = deriveInstallConfigurations(listing, table, readContent);
+  expect(configurations).toHaveLength(2);
+
+  const distinctOutputs = new Set<string>();
+  for (const answers of configurations) {
+    const primary = await renderInstallConfiguration(listing, table, answers, readContent);
+    const alternate = await renderInstallConfiguration(
+      [index], table, { ...answers, project_name: PROJECT_NAME_SAMPLES[1] }, readContent,
+    );
+    for (const content of [...primary.outputs.values(), ...alternate.outputs.values()]) distinctOutputs.add(content);
+  }
+  expect(distinctOutputs.size).toBe(4);
+
+  expect(await checkInstallClosure(listing, table, readContent)).toEqual([]);
+  const parsed = vi.mocked(fromMarkdown).mock.calls.map(([content]) => content);
+  const counts = [...distinctOutputs].map((content) => parsed.filter((input) => input === content).length);
+  expect(counts, "parse the shared, conditional, and alternate Markdown once per distinct output").toEqual([1, 1, 1, 1]);
 });
 
 it.each([

@@ -1,13 +1,18 @@
 /** Link targets, heading anchors, and file selection for the installed-layout link audit. */
 
-import { describe, expect, it } from "vitest";
+import { fromMarkdown } from "mdast-util-from-markdown";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   auditLinks,
   headingAnchors,
   selectLinkAuditFiles,
   type LinkAuditIo,
+  type MarkdownParseCache,
 } from "../../../src/scripts/audit-links.js";
+
+vi.mock("mdast-util-from-markdown", { spy: true });
+beforeEach(() => vi.resetAllMocks());
 
 function fixtureIo(files: Record<string, string>, directories: readonly string[] = []): LinkAuditIo {
   return {
@@ -50,6 +55,49 @@ describe("headingAnchors", () => {
 });
 
 describe("auditLinks", () => {
+  it("parses each distinct content once across audits that share a cache", () => {
+    const cache: MarkdownParseCache = new Map();
+    const content = "[Guide](guide.md)";
+    const io = fixtureIo({
+      "a/source.md": content,
+      "a/guide.md": "# Guide",
+      "b/source.md": content,
+      "b/other.md": "[Reference](reference.md)",
+    });
+
+    expect(auditLinks(["a/source.md"], io, cache).diagnostics).toEqual([]);
+    expect(auditLinks(["b/source.md", "b/other.md"], io, cache).diagnostics).toEqual([
+      "b/source.md:1:1: broken link -> guide.md",
+      "b/other.md:1:1: broken link -> reference.md",
+    ]);
+    expect(fromMarkdown, "parse the two distinct documents once each").toHaveBeenCalledTimes(2);
+  });
+
+  it("uses the same parse for a document's links and its target anchors", () => {
+    const io = fixtureIo({
+      "source.md": "[Guide](guide.md#guide)",
+      "guide.md": "# Guide\n\n[Missing](missing.md)",
+    });
+
+    expect(auditLinks(["source.md", "guide.md"], io).diagnostics).toEqual([
+      "guide.md:3:1: broken link -> missing.md",
+    ]);
+    expect(fromMarkdown, "parse the guide once for both its links and anchors").toHaveBeenCalledTimes(2);
+  });
+
+  it("skips link parsing without link syntax and still checks targeted anchors", () => {
+    const io = fixtureIo({
+      "source.md": "[Guide](guide.md#guide) [Missing](guide.md#missing)",
+      "guide.md": "# Guide",
+      "notes.md": "# Notes\n\nSee <https://example.com> or write to team@example.com.",
+    });
+
+    expect(auditLinks(["source.md", "guide.md", "notes.md"], io).diagnostics).toEqual([
+      "source.md:1:25: missing anchor -> guide.md#missing",
+    ]);
+    expect(fromMarkdown, "parse only the link source and its anchor target").toHaveBeenCalledTimes(2);
+  });
+
   it.each([
     "/.arc/active/meta-example.md", "/.arc/backlog/planned/example/draft-example.md",
     "/.arc/completed/old/cohort-group.md", "/.arc/%61ctive/./meta-example.md",
