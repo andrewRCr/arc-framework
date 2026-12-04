@@ -345,7 +345,8 @@ The other projects that track ARC state under the state roots named below (CineX
 `bookstore-app`, and a TaskFocus branch) predate the store: the two read, CineXplorer and `arc-portfolio`, carry ARC
 from before its command-line tool, with no `.arc/system/` and no build that could run the import, which reads tracked
 records through the in-repo store (`lib/store/ref/import/source.ts`). They migrate by hand on the base branch, as
-CineXplorer's plan does: move the personal files under `.arc/user/` out of the repository; move `.arc/` to
+CineXplorer's plan does: save `.arc/` outside the repository and remove every file Git does not track under it, the
+personal files under `.arc/user/` among them (A1); move `.arc/` to
 `.arc-legacy/`, the name the steps below look for, and commit the move, since `arc init` meets the refusal below while
 `HEAD` still tracks the roots; install ARC fresh with `arc init` and commit the install, since `runInit`
 (`commands/init.ts`) commits nothing; carry the wanted state across; and publish both, the base with `git push` and the
@@ -365,8 +366,9 @@ a fresh install writes the same ref. Each kind gets a remedy it can follow:
 
 - **A project whose base branch still tracks state** has not migrated; no checkout of this repository takes this arm.
   Its remedy names the hand migration above, run on the base branch, and no longer the import, which no project known
-  to meet it can run. Moving `.arc/` takes the personal files kept ignored under `.arc/user/` to a path no ignore rule
-  covers, so the remedy moves them out of the repository first, and the move's commit holds none.
+  to meet it can run. Moving `.arc/` takes every file the project's ignore rules keep under it, the personal files
+  under `.arc/user/` and drafts alike, to a path no ignore rule covers, so the remedy saves `.arc/` outside the
+  repository and removes those files first, and neither the move's commit nor the install's holds one (A1).
 - **The base branch** takes the steps below as any live branch does, with the updated base as its host tip, so a
   commit only the checkout holds is kept.
 - **Any other live branch** was cut before its base moved: this repository has none left, and a project migrated by
@@ -464,8 +466,9 @@ Its tests, none of which has a `refs/arc-window/` ref, each first show that ever
   refusal, run again, still says the repository holds a store, the pull's warnings name the ref, and the steps stop
   there;
 - a project whose base branch still tracks state, whose remedy names the hand migration and not the import; following it
-  on the base branch, which holds a personal file under `.arc/user/`, the move's commit holds no personal file and moves
-  `.arc/` to `.arc-legacy/`, `arc init` and then `arc status` succeed, the install's commit tracks nothing under the
+  on the base branch, which holds a personal file under `.arc/user/` and a draft another of its ignore rules keeps under
+  `.arc/` (A1), the move's commit holds neither and moves `.arc/` to `.arc-legacy/`, `arc init` and then `arc status`
+  succeed, the install's commit holds neither and tracks nothing under the
   state roots, and once `git push` has published the base and `arc sync` the store, under the default
   `arc.pushInterlock`, a second clone's checkout of the base holds `.arc-legacy/` and tracks nothing under the state
   roots, and its pull brings the store's registry, with no work unit.
@@ -764,6 +767,8 @@ At this change's verified head, with `main` merged in:
    the personal files moved out of the repository first; on the base branch and any other live branch, its steps need
    none of the window's tooling, change nothing in the refused checkout, and publish nothing. § 2.7's tests pass, the
    refused command succeeding in the new worktree on a branch with no `refs/arc-window/` refs among them.
+10. On a base whose own ignore rules keep files under `.arc/` beyond `.arc/user/`, the hand migration's move and install
+    commits hold none of those files, which it saves outside the repository first (A1).
 
 ## Open Questions
 
@@ -776,6 +781,7 @@ the identity root's own (§ 2.9), and that `cohort.member-sections` refuses a ha
 
 ## Amendments
 
-[none]
+- **A1** — 2026-12-04 — spec-depth: the hand migration saves and clears every untracked file under `.arc/` before
+  the move. _Supersedes:_ none. _Trigger:_ F1 review. _Work:_ review-fix. _Revalidated:_ verify-work-unit.
 
 ---
