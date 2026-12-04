@@ -271,7 +271,7 @@ use, and the ROADMAP conflict remedy with every surface that installs or invokes
           files pass unchanged from `main`, and `lint:md:descriptors`, which reads `template-tasks.md`, passes. No
           tracked change.
 
-### `[ ]` **4.2 `hooks.contributor_protected_paths` and `hooks.task_numbering` — § 2.2**
+### `[x]` **4.2 `hooks.contributor_protected_paths` and `hooks.task_numbering` — § 2.2**
 
 - _Goal:_ Neither key is in the configuration schema, its validator, or the shipped configuration, and a configuration
   that still holds one draws `arc config validate`'s unknown-key warning.
