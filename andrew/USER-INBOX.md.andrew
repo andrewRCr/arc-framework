@@ -4165,12 +4165,13 @@
 - _Id:_ `0f6626f7`
 
 - _Observation:_ `npm run render:framework -- <package source>` writes the `.arc/` copy of an installed Framework
-  Markdown file but leaves that file's `pristine_hash` in `.arc/system/.internal/manifest.json` at the old content's
-  hash. The framework-sync alignment test compares the hash, so each Framework edit needs the hash recomputed by hand
-  with the code's `hashContent`, a step no rule or verb names.
+  Markdown file but leaves its `pristine_hash` in `.arc/system/.internal/manifest.json` at the old content's hash, and
+  nothing else maintains those hashes: on 2026-12-03, 78 of the manifest's 115 Framework entries did not match their
+  `.arc/` copies. Only a few pinned shipping tests in `framework-sync.test.ts` compare a hash, so an edit to one of
+  those files needs its hash recomputed by hand, while the rest drift unchecked.
 
-- _Approach:_ have the render write the new copy's hash into the manifest entry through the manifest writer, or name
-  the step in `DEV-RULES.PROJECT` § Package-Project Sync with a command that performs it.
+- _Approach:_ decide whether the self-hosting manifest's Framework hashes mean anything; if they do, have the render
+  write them through the manifest writer, and if not, stop pinning them in the shipping tests.
 
 - _Captured during:_ `adopter-install-authority` Task 2.5 (2026-12-03), rewriting the skills README's opening.
 
