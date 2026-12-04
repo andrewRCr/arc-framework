@@ -17,7 +17,7 @@
 
 - **Next Action:** Start Task 3.1 (the notes-era `arc user` subcommands) once `cutover-tracked-state-removal` lands
 
-- **State at Handoff:** `cada195dbff3e413c0bf7644b1ccbab3373bd20f`
+- **State at Handoff:** `69ca75201a97a0d123be47c62118979d906e6107`
 - **Commit at Handoff:** `873bfb3e3ebe4a3b4f96109e0e20fd756d541586`
 
 - **PR URL:** [none]
@@ -53,5 +53,11 @@
 - **One full-tier E2E case fails on the desktop WSL runner for a reason outside this unit:** `teardown.e2e.test.ts` ›
   "reports marked self-teardown as a live husk", where the long temp path wraps the boxed note's `Husk:` line. It
   passes on linux-box-host; captured as inbox Errand `899a8b55`.
+- **The Owner chose this unit as the first stacked delivery since the storage work** (2026-12-03, 7:21 pm CT, by way
+  of the project manager). Where the remaining phases split cleanly, keep them separable as possible stack members:
+  the notes-only deletions, then the edits shared with the tracked-state removal. Tell project-manager.ARC before
+  starting integration; it brings the Owner two decisions first (how stack members treat the exported spec copy, and
+  lifting the single-branch landing rule), and until both are answered the landing stays single-branch. The stack
+  lands with the Owner present, as delivery's first run on the store.
 
 ---
