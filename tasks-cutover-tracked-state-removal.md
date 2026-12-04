@@ -338,36 +338,17 @@ where § 1 exempts it; and § 2.10's leftovers are gone from each of the owner's
   dropping the refusal alone would let a local review assert the planning lane.
 
     - `[ ]` **5.1.a Remove the planning-grooming command**
-        - `src/scripts/review-gate/policy/planning-grooming-command.ts`,
-          `src/scripts/review-gate/core/planning-grooming-command-schema.ts`, and the planning-grooming envelope in
-          `src/scripts/review-gate/core/review-command-envelope.ts`.
-        - Its registrations and mentions: `cli.ts`, `handlers/review.ts`, `handlers/review-request-schema.ts`,
-          `core/register-review-schemas.ts`, `review-command-envelope-registry.ts`, `review-command-mode.ts`,
-          `runtime/project-identity-remedy.ts`, `command-input-infrastructure-policies.ts`, `lib/cli-help-content.ts`,
-          and `lib/cli-help-summaries.ts`.
-        - Tests: `planning-grooming-command.test.ts`, its schema IDs in `helpers/production-schema-ids.ts` and
-          `unit/kernel/authored-metadata.test.ts`, and the command's cases in the CLI surface, help, schema
-          registration, inventory, and no-input tests; tests asserting that shipped text names no planning-grooming
-          stay.
+        - The command, its schema and envelope, and every registration and mention the task names are gone, with its
+          test file, schema IDs, and its cases in the CLI surface, help, schema, inventory, and no-input tests; the
+          tests asserting shipped text names no planning-grooming stay. Commit `f80c554feb`.
 
     - `[ ]` **5.1.b Remove `planning-grooming` from the routing input**
-        - The tests that iterate the enum's options (`routing-totality.test.ts`) or pass the value change with it:
-          `integration/review-policy-native-context.test.ts`, `integration/review-gate-workflows-code-review.test.ts`,
-          `unit/scripts/review-gate/policy/routing.test.ts`, `pre-publication-request.test.ts`,
-          `unit/scripts/review-gate/review-semantic-schemas.test.ts`, `unit/handlers/review.test.ts`, and
-          `unit/handlers/review-local-store.test.ts`, with its case asserting the refusal the last behavior below
-          removes.
-        - Build `test-first` (one behavior at a time):
-            - `SurfaceAuthoritySchema` (`src/scripts/review-gate/policy/routing-schema.ts`) refuses
-              `planning-grooming`, and so does every schema that embeds it, `ReviewRoutingFactsSchema` among them.
-            - Documentation routing for a known, routine change set with ordinary authority and a self-owned or
-              ownerless artifact takes the routine documentation route (`reduceReviewRoutingBase`,
-              `src/scripts/review-gate/policy/routing.ts`), and no input produces `auto-eligible-planning`.
-            - A standard-review requirement carrying `auto-eligible-planning` still parses (`CoreRoutingReasonSchema`,
-              with its entry in `routing-reason-facts.ts`).
-            - `LocalReviewRoutingInputSchema` no longer carries the refusal whose remedy names the removed command,
-              and a `planning-grooming` value that reaches that permissive input normalizes to the conservative route,
-              as an unrecognized authority does.
+        - `SurfaceAuthoritySchema` and the schemas embedding it refuse `planning-grooming`; routine documentation always
+          takes the `reviewed-routine-documentation` route, and the routing matrix produces no `auto-eligible-planning`,
+          which `CoreRoutingReasonSchema` still parses (a legacy requirement in `review-retained-contracts/records.json`
+          keeps it under test). The local routing input drops its refusal, and a `planning-grooming` value there takes
+          the conservative route as an unrecognized authority does. Each behavior failed before its change. Commit
+          `f80c554feb`.
 
     - `[ ]` **5.1.c Parse every review record under the changed schemas**
         - With an uncommitted script, list the whole `review` family in this repository's store across owners, archived
