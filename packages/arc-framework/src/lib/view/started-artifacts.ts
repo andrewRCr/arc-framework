@@ -3,6 +3,7 @@
 import { dirname, isAbsolute, join, posix } from "node:path";
 import { parseMetaRecord } from "../active/meta-reader.js";
 import { SlugSchema } from "../kernel/index.js";
+import { parseStampedFile } from "../store/projection/stamp.js";
 import type { ProjectReadinessRecord } from "../status/project-view.js";
 import { createWorkUnitArtifactReader, readRegularWorkUnitArtifact, selectWorkUnitDesign, type WorkUnitArtifactReaders } from "../status/work-unit-purpose.js";
 import type { ResolvedViewArtifact, ResolvedViewTarget, ViewArtifactResult, ViewKind, ViewTargetResult } from "./types.js";
@@ -16,8 +17,16 @@ import type { ResolvedViewArtifact, ResolvedViewTarget, ViewArtifactResult, View
 export async function readViewArtifactContent(
   artifact: ResolvedViewArtifact, readFile: (path: string) => Promise<string>,
 ): Promise<string> {
-  if ("source" in artifact) return artifact.content;
-  return "ref" in artifact ? artifact.content : await readFile(artifact.path);
+  if ("source" in artifact || "ref" in artifact) return artifact.content;
+  const text = await readFile(artifact.path);
+  if (parseStampedFile(text).stamp === null) return text;
+
+  // Remove the stamp at its projection position, leaving notices and the rest of the file intact.
+  const lines = text.split("\n");
+  const frontmatter = (line: string): boolean => line === "---" || line === "---\r";
+  const stampIndex = frontmatter(lines[0] ?? "") ? lines.findIndex((line, index) => index > 0 && frontmatter(line)) + 1 : 0;
+  lines.splice(stampIndex, 1);
+  return lines.join("\n");
 }
 
 /**
