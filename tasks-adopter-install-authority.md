@@ -211,8 +211,13 @@ external-integration step, and no shipped text describes a strategy as present o
 
 - _Goal:_ The exit criterion holds on real installs in scratch repositories, not only in unit tests.
 
-    - Each `pm.mode`'s scratch install, staged, also passes the link check its first commit runs, the installed
-      `.arc/system/.internal/scripts/validate-links.sh --staged`.
+- _Outcome:_ At `a66b5f8498`, fresh installs for `none`, `arc-in-git`, and `external` (tools `claude,codex`) each held
+  exactly the claims table's resolution with its classes — 161, 161, and 162 files, the eleven newly claimed files and
+  both strategies among them — besides the manifest, pristine store, schema, and per-user state. All fourteen skills had
+  byte-identical `.claude/skills` and `.agents/skills` copies, and the three hooks and five scripts were executable.
+  Each install, staged, passed `validate-links.sh --staged` and its first commit's hooks. Reconfiguring `none` →
+  `external` → `arc-in-git` → `none` added and then removed only `03_configure-external-integration.md`, and no
+  installed Markdown marks a strategy as mode-only (scenario kept in the unit's runs folder, `phase3-exit-scenario`).
 
 ## **Phase 4:** Coverage and closure check
 
