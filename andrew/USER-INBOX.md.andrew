@@ -3626,21 +3626,6 @@
 - _Captured during:_ `adopter-install-authority` Task 1.1 (2026-12-02), pinning `02_define-project.template.md`'s
   render per `pm.mode`.
 
-### `[ ]` **Narrow the phase-close platform selection when a widely imported module changes**
-- _Created:_ `2026-12-03`
-- _Id:_ `3b6cd949`
-
-- _Observation:_ `DEV-RULES.PROJECT` § Platform feedback at phase close lists a phase's files with `npx vitest list
-  --filesOnly --changed <phase-start>`. For `adopter-install-authority` Phase 1 it listed 2,301 files, essentially the
-  whole suite, because `production-schema-registry.ts` and the template index it changed are imported nearly
-  everywhere. The rule then yields no narrowed dispatch: it is either a full pair run (30 to 45 minutes) or a
-  hand-picked list, and the phase used the 7 directly affected test files (run `47143920364`).
-
-- _Approach:_ have the rule name a fallback when the import-graph selection is the whole suite, such as the changed
-  test files plus the tests of the changed modules, with the full pair left to verification.
-
-- _Captured during:_ `adopter-install-authority` Phase 1 close (2026-12-03).
-
 ### `[ ]` **Install packaged hooks with LF endings whatever the source checkout holds**
 - _Created:_ `2026-12-03`
 - _Id:_ `10fee757`
