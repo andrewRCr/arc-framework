@@ -103,7 +103,9 @@ describe("trusted review-gate workflows", () => {
       jobs?: Record<string, { env?: Record<string, unknown> }>;
     };
     expect(parsed.env?.VITEST_MAX_WORKERS).toBe("${{ vars.ARC_CI_VITEST_MAX_WORKERS || '' }}");
-    expect(parsed.jobs?.["portability-cross-platform"]?.env?.VITEST_MAX_WORKERS).toBe("");
+    for (const job of ["portability-cross-platform", "portability-timing", "measure-full-portability"]) {
+      expect(parsed.jobs?.[job]?.env?.VITEST_MAX_WORKERS, job).toBe("");
+    }
   });
 
   it("times each CI test job and reports its advisory budget after the tests", async () => {
@@ -234,8 +236,8 @@ describe("trusted review-gate workflows", () => {
     // The pair fires only on the weekly schedule or an explicit dispatch
     // opt-in, so PR synchronizes never bill hosted-runner multipliers.
     expect(jobValue(workflow, "portability-cross-platform").if).toBe(
-      "${{ needs.setup.result == 'success' && ((github.event_name == 'workflow_dispatch' && (inputs.run_portability_pair || inputs.portability_files)) || " +
-        "github.event_name == 'schedule') }}",
+      "${{ needs.setup.result == 'success' && ((github.event_name == 'workflow_dispatch' && !inputs.portability_timing_only && " +
+        "(inputs.run_portability_pair || inputs.portability_files)) || github.event_name == 'schedule') }}",
     );
     expect(jobValue(workflow, "portability-cross-platform").needs).toBe("setup");
     const triggers = (load(workflow) as { on?: Record<string, unknown> }).on;
@@ -249,23 +251,59 @@ describe("trusted review-gate workflows", () => {
 
   it("measures the timing suites first on a VM of their own on each platform, after logging its load", async () => {
     const workflow = await read("ci.yml");
-    const timing = jobValue(workflow, "portability-timing");
-    expect(timing.if).toBe("${{ needs.setup.result == 'success' && ((github.event_name == 'workflow_dispatch' && " +
-      "(inputs.run_portability_pair || inputs.portability_timing_only)) || github.event_name == 'schedule') }}");
-    expect(timing.needs).toBe("setup");
-    expect(timing.strategy).toMatchObject({ matrix: { os: ["windows-latest", "macos-latest"] } });
-    expect(timing.strategy).not.toHaveProperty("matrix.shard");
-    const steps = timing.steps as { id?: string; name?: string; if?: string; run?: string; env?: Record<string, string> }[];
-    const measure = steps.findIndex((step) => step.id === "measure");
-    expect(steps[measure]?.run).toContain("__tests__/integration/store-ref-timing.test.ts");
-    expect(steps[measure]?.run).toContain("__tests__/integration/store-ref-projection-timing.test.ts --maxWorkers=1");
-    expect(steps[measure]?.env).toMatchObject({ ARC_STORE_BURSTS: "1" });
-    const load = steps.filter((step) => step.name === "Log VM load").map((step) => step.if);
-    expect(load).toEqual(["${{ runner.os == 'Windows' }}", "${{ runner.os == 'macOS' }}"]);
-    expect(steps.map((step) => step.name).lastIndexOf("Log VM load")).toBe(measure - 1);
+    const diagnostic = jobValue(workflow, "portability-timing");
+    expect(diagnostic.if).toBe("${{ needs.setup.result == 'success' && ((github.event_name == 'workflow_dispatch' && " +
+      "(inputs.run_portability_pair || inputs.run_full_portability_pair || inputs.portability_timing_only)) || " +
+      "github.event_name == 'schedule') }}");
+    expect(diagnostic.needs).toBe("setup");
+    const main = jobValue(await read("full-portability.yml"), "full-portability-timing");
+    expect(main).not.toHaveProperty("needs");
+    for (const timing of [diagnostic, main]) {
+      expect(timing["runs-on"]).toBe("${{ matrix.os }}");
+      expect(timing.strategy).toEqual({ "fail-fast": false, matrix: { os: ["windows-latest", "macos-latest"] } });
+      const steps = timing.steps as { id?: string; name?: string; if?: string; run?: string; env?: Record<string, string> }[];
+      const measure = steps.findIndex((step) => step.id === "measure");
+      expect(steps[measure]?.run?.split(" ").slice(0, 7)).toEqual([
+        "npm", "run", "test:file", "--",
+        "packages/arc-framework/__tests__/integration/store-ref-timing.test.ts",
+        "packages/arc-framework/__tests__/integration/store-ref-projection-timing.test.ts",
+        "--maxWorkers=1",
+      ]);
+      expect(steps[measure]?.env).toMatchObject({ ARC_E2E_SKIP_BUILD: "1", ARC_STORE_BURSTS: "1" });
+      expect(steps.findIndex((step) => step.run?.startsWith("npm run test:"))).toBe(measure);
+      expect(steps.slice(measure - 2, measure)).toMatchObject([
+        { name: "Log VM load", if: "${{ runner.os == 'Windows' }}", run: expect.stringContaining("Win32_Processor") },
+        { name: "Log VM load", if: "${{ runner.os == 'macOS' }}", run: expect.stringContaining("vm_stat") },
+      ]);
+    }
     const sharded = JSON.stringify(jobValue(workflow, "portability-cross-platform"));
     expect(sharded).not.toContain("store-ref-timing.test.ts");
-    expect(sharded).not.toContain("portability_timing_only");
+    const profile = (diagnostic.steps as { id?: string; env?: Record<string, string> }[])
+      .find((step) => step.id === "measure")?.env?.ARC_STORE_PROFILE;
+    expect(profile).toBe("${{ github.event_name == 'workflow_dispatch' && (inputs.portability_timing_only || !inputs.run_full_portability_pair) && '1' || '' }}");
+  });
+
+  it("admits diagnostic full portability dispatches and runs main's whole suite nightly", async () => {
+    const ci = await read("ci.yml");
+    const full = await read("full-portability.yml");
+    expect(jobValue(ci, "measure-full-portability")).toMatchObject({
+      if: "${{ github.event_name == 'workflow_dispatch' && inputs.run_full_portability_pair && !inputs.portability_timing_only }}",
+      needs: "setup",
+    });
+    expect(jobValue(ci, "ci_ok").needs).not.toContain("measure-full-portability");
+    expect(load(full)).toMatchObject({
+      on: { schedule: [{ cron: "17 9 * * *" }], workflow_dispatch: null },
+      concurrency: { group: "full-portability-${{ github.ref }}", "cancel-in-progress": false },
+    });
+    expect(Object.keys((load(full) as { on: Record<string, unknown> }).on)).toEqual(["schedule", "workflow_dispatch"]);
+    expect(ci).toContain("group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}");
+  });
+
+  it("selects workflow lint when a local action changes", async () => {
+    const checks = load(await readRepositoryFile(".arc/system/arc-checks.yml"));
+    expect(checks).toMatchObject({
+      checks: { "lint:workflows": { gate: "commit", inputs: expect.arrayContaining([".github/actions/**"]) } },
+    });
   });
 
   it("keeps the public review CLI inside the published graph", async () => {

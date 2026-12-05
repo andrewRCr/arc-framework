@@ -321,6 +321,7 @@ checks:
     gate: commit
     inputs:
       - .github/workflows/**
+      - .github/actions/**
       - .github/actionlint.*
       - scripts/lint-workflows.sh
     runtime_inputs:
