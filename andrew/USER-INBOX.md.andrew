@@ -3541,26 +3541,6 @@
 - _Captured during:_ `project-manager.AO`'s cross-repository comment-style plan, 2026-12-01; placed by
   `project-manager.ARC` at the Owner's ask (8:34 am).
 
-### `[ ]` **Say what to dispatch when a phase's changed tests overflow `portability_files`**
-- _Created:_ `2026-12-03`
-- _Id:_ `442b7ba4`
-
-- _Observation:_ `DEV-RULES.PROJECT` § Platform feedback at phase close says to dispatch the phase's changed test files
-  and their importers as `portability_files`, but a phase whose change reaches most of the suite selects far more than
-  the input can carry (3,128 and 2,283 files at two phase closes), and the rule names no fallback. The full pair
-  (`run_portability_pair=true`) went instead; it also runs the integration, E2E and store tiers, about 30 to 45 minutes
-  of hosted time against a few minutes for a file dispatch.
-
-- _Observation (later):_ The input's real ceiling is Windows' command line, not the dispatch input: a 319-file,
-  23 KB list ran on macOS, but `npm run test:file` on Windows failed "The command line is too long" (cmd.exe's 8,191
-  characters) before running any test, and the job reported failure (run `47240685413`). Batches under about 7 KB fit.
-
-- _Approach:_ Add one sentence naming the fallback and its threshold, e.g. when the selection is too large for the
-  input, dispatch `run_portability_pair=true`, which still attests nothing; or have the workflow take a directory or
-  glob list.
-
-- _Captured during:_ `cutover-tracked-state-removal` Phases 1–3.
-
 ### `[ ]` **Stop hand-pinning the no-input invocation counts beside the matrix**
 - _Created:_ `2026-12-03`
 - _Id:_ `48d0f944`
