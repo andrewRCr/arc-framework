@@ -1,14 +1,17 @@
 name: Full portability
 
+# A whole-suite run takes about 18 runner-hours across both platforms, so it runs nightly on main's head, when it does
+# not compete with daytime CI for runners; a dispatch takes a baseline on demand.
 on:
-  push:
-    branches: [main]
+  schedule:
+  - cron: '17 9 * * *'
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: full-portability-${{ github.event_name }}-${{ github.ref }}
+  group: full-portability-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -25,23 +28,11 @@ jobs:
         path: packages/arc-framework/.test-cost-runs/duration-input
         key: arc-test-durations-Linux-${{ github.run_id }}
         restore-keys: arc-test-durations-Linux-
-    - name: Restore Windows duration cache
-      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
-      with:
-        path: packages/arc-framework/.test-cost-runs/duration-input/Windows
-        key: arc-test-durations-Windows-${{ github.run_id }}
-        restore-keys: arc-test-durations-Windows-
-    - name: Restore macOS duration cache
-      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
-      with:
-        path: packages/arc-framework/.test-cost-runs/duration-input/macOS
-        key: arc-test-durations-macOS-${{ github.run_id }}
-        restore-keys: arc-test-durations-macOS-
     - name: Prepare fallback duration input
       run: |
         directory=packages/arc-framework/.test-cost-runs/duration-input
         mkdir -p "$directory"
-        touch "$directory/integration.json"
+        touch "$directory/unit.json" "$directory/e2e.json" "$directory/integration.json"
     - name: Upload full portability duration input
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
       with:
@@ -54,6 +45,7 @@ jobs:
   full-portability:
     name: Full portability (${{ matrix.os }}, ${{ matrix.shard }}/${{ matrix.total }})
     needs: duration-input
+    timeout-minutes: 150
     permissions:
       contents: read
       actions: write
@@ -61,17 +53,23 @@ jobs:
       fail-fast: false
       matrix:
         os: [windows-latest, macos-latest]
-        shard: [1, 2, 3, 4, 5, 6, 7]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]
         include:
         - os: windows-latest
-          total: 7
+          total: 14
         - os: macos-latest
-          total: 5
+          total: 9
         exclude:
         - os: macos-latest
-          shard: 6
+          shard: 10
         - os: macos-latest
-          shard: 7
+          shard: 11
+        - os: macos-latest
+          shard: 12
+        - os: macos-latest
+          shard: 13
+        - os: macos-latest
+          shard: 14
     runs-on: ${{ matrix.os }}
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

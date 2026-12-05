@@ -943,6 +943,7 @@ jobs:
   measure-full-portability:
     name: Measure full portability (${{ matrix.os }}, ${{ matrix.shard }}/${{ matrix.total }})
     needs: setup
+    timeout-minutes: 150
     env:
       VITEST_MAX_WORKERS: ''
     if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_full_portability_pair && !inputs.portability_timing_only }}
@@ -953,17 +954,23 @@ jobs:
       fail-fast: false
       matrix:
         os: [windows-latest, macos-latest]
-        shard: [1, 2, 3, 4, 5, 6, 7]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]
         include:
         - os: windows-latest
-          total: 7
+          total: 14
         - os: macos-latest
-          total: 5
+          total: 9
         exclude:
         - os: macos-latest
-          shard: 6
+          shard: 10
         - os: macos-latest
-          shard: 7
+          shard: 11
+        - os: macos-latest
+          shard: 12
+        - os: macos-latest
+          shard: 13
+        - os: macos-latest
+          shard: 14
     runs-on: ${{ matrix.os }}
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

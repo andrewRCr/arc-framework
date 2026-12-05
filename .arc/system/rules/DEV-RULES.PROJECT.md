@@ -89,10 +89,10 @@ to gates still have to pass by their declared deadlines.
 
 ### Platform feedback at phase close
 
-Windows and macOS defects otherwise surface only after merge, in `main`'s whole-suite run. At each phase close of a work
-unit that changes tests or platform-sensitive code (paths, processes, the file system, Git or shell invocation, line
-endings), start a Windows and macOS run of that phase's changed test files and the tests that import its changed source.
-Do not wait for it: carry on with the next phase and report the result at the next approval.
+Windows and macOS defects otherwise surface only after merge, in `main`'s nightly whole-suite run. At each phase close
+of a work unit that changes tests or platform-sensitive code (paths, processes, the file system, Git or shell
+invocation, line endings), start a Windows and macOS run of that phase's changed test files and the tests that import
+its changed source. Do not wait for it: carry on with the next phase and report the result at the next approval.
 
 - List them from the package directory with `npx vitest list --filesOnly --changed <phase-start>`, and add by search
   any integration test that reaches the change through a file it reads, which no import graph shows. Each listed line
@@ -100,7 +100,7 @@ Do not wait for it: carry on with the next phase and report the result at the ne
   the file from the repository root. When nothing is selected, report that the phase has no platform evidence.
 - When the selection is nearly the whole suite, as when the phase changes a module almost every test imports, select
   instead the phase's changed test files, the tests of its changed modules and the tests that read its changed
-  fixtures. Say so in the phase report and leave the whole suite to `main`'s run after merge; this needs no stop.
+  fixtures. Say so in the phase report and leave the whole suite to `main`'s nightly run; this needs no stop.
 - Push the phase and dispatch them on the hosted pair with `gh workflow run ci.yml --ref <branch> -f
   portability_files="<files>"`, naming repository-relative paths in at most 32,000 characters, which the job runs in
   one call. Each job takes a few minutes. A local Windows runner may stand in for Windows on files that pass there
@@ -108,15 +108,15 @@ Do not wait for it: carry on with the next phase and report the result at the ne
 - For quick native macOS feedback during the phase, run `arc-offload --runner m4-mini-macos npm run -s test:file --
   <file>` from the repository root for one test file. The hosted macOS dispatch supplies phase-close evidence.
 - When the phase changes test configuration or the lockfile, which no import graph bounds, say so in the report and
-  leave the whole suite to `main`'s run after merge.
+  leave the whole suite to `main`'s nightly run.
 
-Read a red dispatch against `main`'s recorded results. Each push to `main` runs the whole suite on both platforms in
-the `Full portability` workflow, and each shard keeps a per-case report for 90 days as the artifact
+Read a red dispatch against `main`'s recorded results. Each night the `Full portability` workflow runs the whole suite
+on both platforms at `main`'s head, and each shard keeps a per-case report for 90 days as the artifact
 `full-portability-report-<Windows|macOS>-<shard>-<attempt>`, the timing suites' report under `timing`. Take the newest
 completed run whose head is an ancestor of the branch (`gh run list --workflow full-portability.yml --branch main
---status completed`, then `git merge-base --is-ancestor`) and download the failing platform's reports with
-`gh run download <run> -p 'full-portability-report-<platform>-*'`. Matching each failing case by file and full test
-name, that run gives a verdict on it only when all of these hold:
+--status completed`, then `git merge-base --is-ancestor`) and download the failing platform's reports with `gh run
+download <run> -p 'full-portability-report-<platform>-*'`. Matching each failing case by file and full test name, that
+run gives a verdict on it only when all of these hold:
 
 - The run was not cancelled and completed the case on the same platform, passing or failing.
 - The case had one outcome in every attempt, in that run and in the branch's.
@@ -155,13 +155,13 @@ package-local filters stay native and package-relative. Focused execution does n
 quality gate. Test preparation may reuse a qualifying build, but the full `npm run build` declaration gate and both
 type checks remain required.
 
-The Linux job `Portability (concurrency guards) (linux)` runs on pull requests in the reviewed lane with `heavy`
-CI weight. After each push to `main`, the `Full portability` workflow runs the whole suite on Windows and macOS; a
-running run finishes and only the newest pending push waits, so a busy day skips some commits, and each completed
-run's conclusion records whether its commit passes. The weekly schedule and an explicit `run_portability_pair=true`
-dispatch run the targeted pair. For a platform-sensitive change outside a work unit's phase-close process, push the
-branch and run `gh workflow run ci.yml --ref <branch> -f run_portability_pair=true`. Check both platforms' results
-on the pushed head before the integration interlock.
+The Linux job `Portability (concurrency guards) (linux)` runs on pull requests in the reviewed lane with `heavy` CI
+weight. Each night the `Full portability` workflow runs the whole suite on Windows and macOS at `main`'s head, and `gh
+workflow run full-portability.yml` takes a run on demand; each completed run's conclusion records whether its commit
+passes. The weekly schedule and an explicit `run_portability_pair=true` dispatch run the targeted pair. For a
+platform-sensitive change outside a work unit's phase-close process, push the branch and run `gh workflow run ci.yml
+--ref <branch> -f run_portability_pair=true`. Check both platforms' results on the pushed head before the integration
+interlock.
 
 The store suites, every `store-ref-*` integration file, run in the `test:store` merge-gate check, selected by each
 suite's reach into the change, instead of in the integration tier. This departs from the quality-gates strategy's

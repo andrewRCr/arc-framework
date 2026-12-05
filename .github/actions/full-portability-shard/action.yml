@@ -30,16 +30,25 @@ runs:
     with:
       name: ${{ inputs.duration-artifact }}
       path: packages/arc-framework/.test-cost-runs/duration-input/
-  - name: Select duration input
-    id: durations
+  # The Windows and macOS records cover only the targeted pair's files, so every whole-suite shard balances on Linux's
+  # recorded durations for all its tiers.
+  - name: Combine Linux duration input
     shell: bash
     run: |
-      name=integration.json
-      if [ -s "packages/arc-framework/.test-cost-runs/duration-input/$RUNNER_OS/portability.json" ]; then
-        name="$RUNNER_OS/portability.json"
-      fi
-      echo "Duration input: $name"
-      echo "name=$name" >> "$GITHUB_OUTPUT"
+      node -e '
+        const { existsSync, readFileSync, writeFileSync } = require("node:fs");
+        const directory = process.env.DURATION_DIRECTORY;
+        const results = [];
+        for (const tier of ["unit", "e2e", "integration"]) {
+          const file = `${directory}/${tier}.json`;
+          const text = existsSync(file) ? readFileSync(file, "utf8") : "";
+          if (text.trim() !== "") results.push(...JSON.parse(text).results);
+        }
+        writeFileSync(`${directory}/whole-suite.json`, results.length === 0 ? "" : JSON.stringify({ results }));
+        console.log(`Whole-suite duration input: ${results.length} recorded files`);
+      '
+    env:
+      DURATION_DIRECTORY: packages/arc-framework/.test-cost-runs/duration-input
   - name: Run full test shard
     shell: bash
     run: >-
@@ -48,7 +57,7 @@ runs:
       --exclude=__tests__/integration/store-ref-projection-timing.test.ts
       --reporter=default --reporter=json --outputFile=full-portability-report.json
     env:
-      ARC_TEST_DURATION_FILE: ${{ github.workspace }}/packages/arc-framework/.test-cost-runs/duration-input/${{ steps.durations.outputs.name }}
+      ARC_TEST_DURATION_FILE: ${{ github.workspace }}/packages/arc-framework/.test-cost-runs/duration-input/whole-suite.json
       ARC_E2E_SKIP_BUILD: '1'
       ARC_STORE_BURSTS: '1'
       ARC_STORE_CHECK: full

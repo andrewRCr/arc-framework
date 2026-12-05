@@ -1,5 +1,7 @@
 /** Duration-balanced jobs share one handed input and restrict persisted results to writer runs. */
-import { readFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { execa } from "execa";
 import { load } from "js-yaml";
 import { expect, it } from "vitest";
@@ -9,6 +11,7 @@ const step = z.object({ id: z.string().optional(), name: z.string().optional(), 
   uses: z.string().optional(), run: z.string().optional(), env: z.record(z.string(), z.string()).optional(),
   with: z.record(z.string(), z.unknown()).optional() });
 const job = z.object({ name: z.string().optional(), if: z.string().optional(), needs: z.union([z.string(), z.array(z.string())]).optional(),
+  "timeout-minutes": z.number().optional(),
   strategy: z.object({ matrix: z.record(z.string(), z.unknown()), "fail-fast": z.boolean().optional() }).optional(),
   steps: z.array(step) });
 const workflowJobs = z.object({ jobs: z.record(z.string(), job) });
@@ -195,15 +198,16 @@ it("runs full shards with shared durations and uploads each shard's JSON even af
   const shard = full.jobs["full-portability"];
   expect(shard?.strategy?.matrix).toEqual({
     os: ["windows-latest", "macos-latest"],
-    shard: [1, 2, 3, 4, 5, 6, 7],
-    include: [{ os: "windows-latest", total: 7 }, { os: "macos-latest", total: 5 }],
-    exclude: [{ os: "macos-latest", shard: 6 }, { os: "macos-latest", shard: 7 }],
+    shard: Array.from({ length: 14 }, (_, index) => index + 1),
+    include: [{ os: "windows-latest", total: 14 }, { os: "macos-latest", total: 9 }],
+    exclude: [10, 11, 12, 13, 14].map((index) => ({ os: "macos-latest", shard: index })),
   });
   expect(shard?.needs).toBe("duration-input");
   const ci = await workflow();
   const measure = ci.jobs["measure-full-portability"];
   expect(shard?.strategy?.["fail-fast"]).toBe(false);
   expect(measure?.strategy).toEqual(shard?.strategy);
+  for (const bounded of [shard, measure]) expect(bounded?.["timeout-minutes"]).toBe(150);
   for (const [job, artifact] of [[shard, "full-portability-duration-input"], [measure, "test-duration-input"]] as const) {
     const passed = job?.steps.find((entry) => entry.uses === "./.github/actions/full-portability-shard")?.with ?? {};
     expect(Object.keys(passed).sort(), job?.name).toEqual(Object.keys(inputs).sort());
@@ -216,18 +220,17 @@ it("runs full shards with shared durations and uploads each shard's JSON even af
   }
   const targetedInput = ci.jobs.setup?.steps ?? [];
   const fullInput = full.jobs["duration-input"]?.steps ?? [];
-  for (const platform of ["Windows", "macOS"]) {
-    const name = `Restore ${platform} duration cache`;
-    expect(fullInput.find((entry) => entry.name === name)?.with)
-      .toEqual(targetedInput.find((entry) => entry.name === name)?.with);
-  }
+  expect(fullInput.filter((entry) => entry.name?.startsWith("Restore")).map((entry) => entry.name))
+    .toEqual(["Restore Linux duration cache"]);
+  expect(fullInput.find((entry) => entry.name === "Restore Linux duration cache")?.with)
+    .toEqual(targetedInput.find((entry) => entry.name === "Restore duration cache")?.with);
   expect(runs.steps.find((entry) => entry.name === "Run full test shard")).toMatchObject({
     run: "npm run test:full -- --shard=${{ inputs.shard }}/${{ inputs.total }} " +
       "--exclude=__tests__/integration/store-ref-timing.test.ts " +
       "--exclude=__tests__/integration/store-ref-projection-timing.test.ts " +
       "--reporter=default --reporter=json --outputFile=full-portability-report.json",
     env: { ARC_STORE_BURSTS: "1", ARC_STORE_CHECK: "full",
-      ARC_TEST_DURATION_FILE: "${{ github.workspace }}/packages/arc-framework/.test-cost-runs/duration-input/${{ steps.durations.outputs.name }}" },
+      ARC_TEST_DURATION_FILE: "${{ github.workspace }}/packages/arc-framework/.test-cost-runs/duration-input/whole-suite.json" },
   });
   expect(runs.steps.find((entry) => entry.name === "Upload full portability test report")).toMatchObject({
     if: "${{ always() }}",
@@ -285,4 +288,30 @@ it("runs the named files in one direct runner call and refuses a list past the W
   const refused = await run(long, 0);
   expect(refused.exitCode).toBe(1);
   expect(refused.stdout).toBe("::error::The portability file list exceeds 32,000 characters; dispatch fewer files");
+});
+
+it("balances whole-suite shards on Linux's recorded durations for every tier", async () => {
+  const { runs } = z.object({ runs: z.object({ steps: z.array(step) }) }).parse(load(
+    await readFile(new URL("../../../../.github/actions/full-portability-shard/action.yml", import.meta.url), "utf8")));
+  const combine = runs.steps.find((entry) => entry.name === "Combine Linux duration input");
+  if (combine?.run === undefined) throw new Error("Missing duration combination step");
+  const directory = await mkdtemp(join(tmpdir(), "whole-suite-durations-"));
+  try {
+    const record = (key: string, duration: number) => [key, { duration, failed: false }];
+    await writeFile(join(directory, "unit.json"), JSON.stringify({ version: "4", results: [record("unit:a.test.ts", 5)] }));
+    await writeFile(join(directory, "e2e.json"), "");
+    await writeFile(join(directory, "integration.json"),
+      JSON.stringify({ results: [record("integration:b.test.ts", 9), record("integration:c.test.ts", 2)] }));
+    const run = () => execa("bash", ["--noprofile", "--norc", "-eo", "pipefail", "-c", combine.run ?? ""],
+      { env: { DURATION_DIRECTORY: directory } });
+    expect((await run()).stdout).toBe("Whole-suite duration input: 3 recorded files");
+    expect(JSON.parse(await readFile(join(directory, "whole-suite.json"), "utf8"))).toEqual({
+      results: [record("unit:a.test.ts", 5), record("integration:b.test.ts", 9), record("integration:c.test.ts", 2)],
+    });
+    for (const tier of ["unit", "integration"]) await writeFile(join(directory, `${tier}.json`), "");
+    await run();
+    expect(await readFile(join(directory, "whole-suite.json"), "utf8")).toBe("");
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
 });

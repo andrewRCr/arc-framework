@@ -283,7 +283,7 @@ describe("trusted review-gate workflows", () => {
     expect(profile).toBe("${{ github.event_name == 'workflow_dispatch' && (inputs.portability_timing_only || !inputs.run_full_portability_pair) && '1' || '' }}");
   });
 
-  it("admits diagnostic full portability dispatches and gives main pushes independent concurrency", async () => {
+  it("admits diagnostic full portability dispatches and runs main's whole suite nightly", async () => {
     const ci = await read("ci.yml");
     const full = await read("full-portability.yml");
     expect(jobValue(ci, "measure-full-portability")).toMatchObject({
@@ -292,12 +292,10 @@ describe("trusted review-gate workflows", () => {
     });
     expect(jobValue(ci, "ci_ok").needs).not.toContain("measure-full-portability");
     expect(load(full)).toMatchObject({
-      on: { push: { branches: ["main"] } },
-      concurrency: {
-        group: "full-portability-${{ github.event_name }}-${{ github.ref }}",
-        "cancel-in-progress": false,
-      },
+      on: { schedule: [{ cron: "17 9 * * *" }], workflow_dispatch: null },
+      concurrency: { group: "full-portability-${{ github.ref }}", "cancel-in-progress": false },
     });
+    expect(Object.keys((load(full) as { on: Record<string, unknown> }).on)).toEqual(["schedule", "workflow_dispatch"]);
     expect(ci).toContain("group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}");
   });
 
