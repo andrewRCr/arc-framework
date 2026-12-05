@@ -5,6 +5,7 @@ import { projectionTimingNow, recordProjectionTiming, reportProjectionTripwires 
 import { prepareMaterializationSelection, refreshMaterializationLinks } from "./materialization-selection.js";
 import { projectionSettings } from "./settings.js";
 import { dirname, join } from "node:path";
+import { AdvisoryLockTimeoutError } from "../../advisory-lock.js";
 import { classifyFilesystemAccessFault } from "../../fs.js";
 import { ensureGitExcludePatterns, type GitExcludeResult } from "../../git/exclude.js";
 import { nodeWorktreeMarkerIgnoreFs } from "../../git/worktree-marker.js";
@@ -68,11 +69,18 @@ export type ProjectionMaterializationResult = { readonly kind: "materialized"; r
 /** Name Git's exclude file and its repair when the projection cannot add its patterns there; nothing has been laid. */
 function excludeRefusedMark(failure: Extract<GitExcludeResult, { ok: false }>): RefusedMark {
   const file = failure.path ?? "Git's info/exclude";
-  const cause = failure.error instanceof Error ? failure.error.message : String(failure.error);
-  const repair = failure.lockPath !== undefined && classifyFilesystemAccessFault(failure.error) !== undefined
-    ? `Make the directory ${dirname(failure.lockPath)} writable by ARC so it can create the exclude lock`
+  const { error, lockPath } = failure;
+  const cause = error instanceof Error ? error.message : String(error);
+  const reason = `Projection could not update ${file}: ${cause}`;
+  if (lockPath !== undefined && error instanceof AdvisoryLockTimeoutError && error.phase === "acquire") {
+    return { reason, remedy: {
+      text: `Wait for the holder of Git's exclude lock at ${lockPath} to release it, then run the command again.`,
+    } };
+  }
+  const repair = lockPath !== undefined && classifyFilesystemAccessFault(error) !== undefined
+    ? `Make the directory ${dirname(lockPath)} writable by ARC so it can create the exclude lock`
     : `Make ${file} a regular file ARC can read and write`;
-  return { reason: `Projection could not update ${file}: ${cause}`, remedy: { text: `${repair}, then run the command again.` } };
+  return { reason, remedy: { text: `${repair}, then run the command again.` } };
 }
 
 /** Lay the complete visible inventory while preserving every file without a trustworthy basis. */
