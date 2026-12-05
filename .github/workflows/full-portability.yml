@@ -84,6 +84,7 @@ jobs:
 
   full-portability-timing:
     name: Full portability timing (${{ matrix.os }})
+    timeout-minutes: 150
     permissions:
       contents: read
       actions: write

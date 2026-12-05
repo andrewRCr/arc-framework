@@ -1100,6 +1100,7 @@ jobs:
   # job alone.
   portability-timing:
     name: Portability timing (${{ matrix.os }})
+    timeout-minutes: 150
     permissions:
       contents: read
       actions: write # upload timing measurements

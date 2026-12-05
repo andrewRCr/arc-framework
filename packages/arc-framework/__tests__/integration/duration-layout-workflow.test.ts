@@ -207,7 +207,9 @@ it("runs full shards with shared durations and uploads each shard's JSON even af
   const measure = ci.jobs["measure-full-portability"];
   expect(shard?.strategy?.["fail-fast"]).toBe(false);
   expect(measure?.strategy).toEqual(shard?.strategy);
-  for (const bounded of [shard, measure]) expect(bounded?.["timeout-minutes"]).toBe(150);
+  for (const bounded of [shard, measure, full.jobs["full-portability-timing"], ci.jobs["portability-timing"]]) {
+    expect(bounded?.["timeout-minutes"], bounded?.name).toBe(150);
+  }
   for (const [job, artifact] of [[shard, "full-portability-duration-input"], [measure, "test-duration-input"]] as const) {
     const passed = job?.steps.find((entry) => entry.uses === "./.github/actions/full-portability-shard")?.with ?? {};
     expect(Object.keys(passed).sort(), job?.name).toEqual(Object.keys(inputs).sort());
