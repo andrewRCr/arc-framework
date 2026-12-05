@@ -24,10 +24,12 @@ export function resolveArchiveFinalizeFacts(params: { prUrl?: string; completed?
 }
 
 /** Explain how to fill the archived metadata's PR URL and persist the edit once the pull request exists. */
-export function archivePrUrlWarnings(prUrl: string | null, saveEdit: string): string[] {
-  return prUrl === null
-    ? [`The archived meta has no PR URL. Once the PR exists, set \`PR URL\` in the archived meta, then ${saveEdit}.`]
-    : [];
+export function archivePrUrlWarnings(prUrl: string | null, saveEdit: string, editCommand?: string): string[] {
+  if (prUrl !== null) return [];
+  const fillIn = editCommand === undefined
+    ? "set `PR URL` in the archived meta"
+    : `open the archived meta with \`${editCommand}\` and set its \`PR URL\``;
+  return [`The archived meta has no PR URL. Once the PR exists, ${fillIn}, then ${saveEdit}.`];
 }
 
 /** The clock's day as a `YYYY-MM-DD` stamp, in local components (matching the quarter label). */
