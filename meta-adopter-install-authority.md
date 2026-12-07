@@ -15,9 +15,9 @@
 - **Current Workflow:** `prepare-work-unit`
 - **Blockers:** [none]
 
-- **Next Action:** prepare-work-unit Step 1 — resolve the Candidate preparation locus (the Candidate is attested at `e5a2bf37f1`)
+- **Next Action:** prepare-work-unit Step 1 — resolve the Candidate preparation locus
 
-- **State at Handoff:** `0b14501975b8bd38fc8487b51cc987ffcf678ba3`
+- **State at Handoff:** `f1a7f88255443f2e2a72627052532bd5e1c9beb7`
 - **Commit at Handoff:** `e5a2bf37f1d3b2cebdbad949df7d07ba0322deec`
 
 - **PR URL:** [none]
