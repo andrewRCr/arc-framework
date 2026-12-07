@@ -9,16 +9,16 @@
   more per process start than Linux, so the same work that slows every session start times out the suite there.
 - **Class:** `Heavy` (derivation: what may be reused within a command, each reader's freshness, and the store's
   batched reads must be designed; composed from existing store and process-seam patterns, not invented).
-- **Readiness:** formalization-ready by the readiness check at loop exit (2026-12-07, 2:21 pm CT), pending the Owner's
-  approval at the draft's interlock. Direction approved 2026-12-07 (Owner, 10:33 am CT, with `project-manager.ARC`'s
-  eight changes) and revised at 10:50 am CT. The first design review (11:35 am CT) returned the draft to shaping, and
-  the decisions it left were approved at 11:46 am CT. The second review loop's first pass folded sixteen corrections
-  (12:11 pm CT). Its fix check found the same two causes in a third consecutive look, and the draft was cut back (12:33
-  pm CT): the ref-update session moved to `store-cross-call-sharing`, and mutable-read decisions joined the reader
-  fixes. A second fix check's five corrections folded at about 1 pm CT, and the second pass's thirteen at about 1:25 pm
-  CT, when the Owner accepted a stop at the loop's limit after one fix check of those folds. That fix check's eight
-  corrections folded at about 2 pm CT, and a check scoped to the counter's consistent use found six more, folded at
-  about 2:15 pm CT, where the loop ends.
+- **Readiness:** formalization-ready by the readiness check at loop exit (2026-12-07, 2:21 pm CT) and approved at the
+  draft's interlock (Owner, about 2:22 pm CT). Direction approved 2026-12-07 (Owner, 10:33 am CT, with
+  `project-manager.ARC`'s eight changes) and revised at 10:50 am CT. The first design review (11:35 am CT) returned the
+  draft to shaping, and the decisions it left were approved at 11:46 am CT. The second review loop's first pass folded
+  sixteen corrections (12:11 pm CT). Its fix check found the same two causes in a third consecutive look, and the draft
+  was cut back (12:33 pm CT): the ref-update session moved to `store-cross-call-sharing`, and mutable-read decisions
+  joined the reader fixes. A second fix check's five corrections folded at about 1 pm CT, and the second pass's thirteen
+  at about 1:25 pm CT, when the Owner accepted a stop at the loop's limit after one fix check of those folds. That fix
+  check's eight corrections folded at about 2 pm CT, and a check scoped to the counter's consistent use found six more,
+  folded at about 2:15 pm CT, where the loop ends.
 
 ---
 
@@ -124,9 +124,9 @@ counts when its reader, or another, made the same immutable read earlier in the 
 
 ### Who pays
 
-- Every person pays at each session start and in the review and candidate commands, and the repository's Markdown
-  fixer (`fix-markdown.ts`, behind `lint:md:fix`) pays over many paths: the per-item store reads and the repeated
-  reads.
+- Every person pays at each session start and in the review and candidate commands, and anyone running the repository's
+  Markdown fixer (`fix-markdown.ts`, behind `lint:md:fix`) over many paths pays too: the per-item store reads and the
+  repeated reads.
 - `store migrate` and `store remote` run rarely in a project's life, so their per-step work costs people little; it
   dominates the suite's Windows time.
 - The nightly whole-suite run on hosted Windows (run `47789551373`, 2026-12-07) timed out 283 cases: 177 in 43
@@ -554,7 +554,8 @@ decided with the cross-call scope. With the declines, the spec should sit well u
   exact definition is settled by measurement.
 - **Open (spec grounding, not design):** each fixture's runtime state; the withdraw suites' inline setup; the
   session-init fixture baseline.
-- **Next:** the draft's interlock (the Owner's approval to persist `Class` and save), then the post-settle reread,
-  the save, and the move to create-spec.
+- **Next:** create-spec. Verify each assumption in § Unknowns and Assumptions against a test, build the counter and
+  re-measure every target before the task list, and re-check phase 2's review-reader decisions against
+  `review-orchestration-right-sizing`'s draft.
 
 ---
