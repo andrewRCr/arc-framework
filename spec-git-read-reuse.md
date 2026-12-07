@@ -61,7 +61,8 @@ that head. The baselines the success criteria compare against are retaken at the
     - `lateFollowFixture` makes 34.8% of `store-ref-follow-copy-handoff`'s starts (a median of 249 per case, in all 24
       cases) and 18.4% of `store-ref-copy-journal-exits`'s (9 of 21 cases).
     - `prepareMovedCandidate` and `interruptPublishedSelection` make 46.3% of `pre-publication-delta`'s starts (5,644),
-      from seven `prepareMovedCandidate` variants across its 24 cases.
+      from seven `prepareMovedCandidate` variants across its 24 cases. `prepareMovedCandidate`'s body alone makes
+      39.8%.
 
 ### Who pays
 
@@ -132,8 +133,8 @@ Every part of this design applies one rule.
   command. No reader in this design reuses a configuration answer beyond one store call.
 - **Always fresh.** A read whose purpose is to detect movement is never served from an earlier answer. That covers:
     - revalidation of acquired records (§ 2.2);
-    - every read in an endpoint observation that resolves a ref, `HEAD`, the index or the worktree, such as
-      `observeEndpoints`' reads;
+    - every read in an endpoint observation that resolves a ref, `HEAD`, the index or the worktree, such as the
+      `HEAD` and base reads of `projectGitCandidateEffectiveTarget`'s `observeEndpoints`;
     - re-reads under a held lock or after the command's own write, such as push admission's re-read of designation
       and transport under the comparison lock;
     - the ref captures that store decisions act on.
@@ -242,13 +243,14 @@ The list is every reader in the top 90% of servable repeats (§ 5.3) in either t
       (`proveContributionFacts`) and does not verify them again.
     - The two `verifyCoordinate` copies (`git-contribution-proof.ts`, `chain-containment.ts`) become one reader.
 2. **The Candidate subject.** `collectGitCandidateSubject`'s merge-base read (`resolveSoleMergeBase`'s
-   `merge-base --all` of two full IDs) and `readEntries`' `ls-tree` of a tree by full ID stop repeating for the same
-   subject revision. The subject's changed-path diff (`diff --name-only`, which rename detection changes) and a staged
+   `merge-base --all` of two full IDs) and `readEntries`' `ls-tree` of a revision by full ID stop repeating for the
+   same subject revision. The subject's changed-path diff (`diff --name-only`, which rename detection changes) and a staged
    subject's index reads (`ls-files --stage`, `diff --cached`) keep their forms and are read as today.
 3. **The Candidate target base.** `readGitCandidateTargetBase`'s merge-base read (`resolveSoleMergeBase` of two full
-   IDs) stops repeating, whether `observeEndpoints` or the review status composition (`readRoutedObligation`) asks.
-   Its base-ref resolution (`resolveGitCandidateBaseRevision`) and every `readCommit` in `observeEndpoints` stay
-   fresh (§ 1).
+   IDs) stops repeating for the same pair, whichever caller asks. In the trigger files the callers are the hosted
+   applicability context's endpoint observation (`observeEndpoints` in `hosted-applicability-context.ts`) and the
+   review status composition (`readRoutedObligation`). Its base-ref resolution (`resolveGitCandidateBaseRevision`)
+   stays fresh (§ 1), as does every `readCommit` in `projectGitCandidateEffectiveTarget`'s endpoint observation.
 4. **The local review repository target.** `readGit` in `repository-target.ts` reads each object (`cat-file -t`, the
    tree peel, `rev-parse --verify`) once per target derivation.
 5. **Merge bases.** `readMergeBases` answers each revision pair once per caller.
@@ -292,8 +294,8 @@ After the reader fixes, § 5's counter measures servable repeats (§ 5.3) in `pr
 - **10% or below in both:** none is designed.
 - **Reported beside it:**
     - the most-repeated reads with their readers, so a memo is not designed to cover repeats an unfinished reader fix
-      should remove; servable reads the design keeps fresh, such as `observeEndpoints`' `readCommit`, count toward the
-      trigger and are named there;
+      should remove; servable reads the design keeps fresh, such as `projectGitCandidateEffectiveTarget`'s `readCommit`
+      of a target by full ID, count toward the trigger and are named there;
     - the repeats that are not servable, as their own figure (17.2% and 19.9% at `00c64171`), which no memo could
       serve;
     - the concurrent duplicates (§ 5.2), as their own figure (1.1% and 0.2% at `00c64171`), which only a holder that
@@ -602,9 +604,9 @@ for scale.
     - `markdown-fix`: per-path directory resolution is 1,124 of 1,183 starts.
     - Follow and copy suites: the fixture makes 34.8% and 18.4%. Built once in each file, it saves about 32% and
       16.5%; the copy suite's target is close to its basis.
-    - `pre-publication-delta` per case: the fixtures make 46.3% of starts. Built once for each of seven variants, with
-      one end-to-end case, they make about a third of that. With phases 1 and 2's 15% on what remains, the case total
-      falls about 40%.
+    - `pre-publication-delta` per case: `prepareMovedCandidate`'s body, which § 4 builds once, makes 39.8% of starts.
+      Built once for each of seven variants, with one end-to-end case, it makes about a third of that. With phases 1
+      and 2's 15% on what remains, the case total falls about 37%, close to the target.
 - **No target.** `store-ref-withdraw-entry-inverse.test.ts`, `review-fan-out-lifecycle.test.ts`,
   `session-init.e2e.test.ts` and the `delivery-position` review-fix case carry none: this design has no lever for the
   withdraw suites, the fan-out and session-init suites' fixtures are declined (§ 4), and the case is measured inside a
