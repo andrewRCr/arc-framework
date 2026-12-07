@@ -436,7 +436,7 @@ where § 1 exempts it; and § 2.10's leftovers are gone from each of the owner's
 
 ## **Phase 6:** Verification
 
-### `[ ]` **6.1 Complete verification** — load and follow `verify-work-unit.md`
+### `[x]` **6.1 Complete verification** — load and follow `verify-work-unit.md`
 
 - _Captures:_ inbound `bcc95649`, "Find what leaves `.arc/user/README.md` ignored after the hand migration, failing its
   install's first commit", rejected (Owner, 2026-12-04). The cause reproduces only where a project's own rule ignores
