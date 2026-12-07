@@ -24,11 +24,11 @@ unfinished switch and rehearsal already passed.
 1. **Delete the old machine by its callers.** Remove the remaining repository-backed arm of `handleDecompose`, the
    `decompose-v3` and `git-decompose-*` implementation in `lib/work-unit/`, and the old candidate callers in
    `lib/work-unit/verbs/teardown.ts` and `lib/git/in-flight-derivation.ts`. Within that machine, whatever the store
-   implementation imports survives; follow shared dependencies outward and delete a module or export only with
-   its last caller. Neither a filename prefix nor the absence of a store import proves a shared dependency dead.
-   With the arm gone, `handleDecompose` passes every validated invocation to `runStoreDecomposeCommand`, whichever
-   store it composed: the in-repo store override (`ARC_IN_REPO_STORE`) gets no refusal of its own. The arm's dispatch
-   refusal (`inRepoDecomposeDispatchRefusal`) leaves with it, and so do the two remedies only it names
+   implementation imports survives; follow shared dependencies outward and delete a module or export only with its last
+   caller. Neither a filename prefix nor the absence of a store import proves a shared dependency dead. With the arm
+   gone, `handleDecompose` passes every validated invocation inside an ARC project to `runStoreDecomposeCommand`,
+   whichever store it composed: the in-repo store override (`ARC_IN_REPO_STORE`) gets no refusal of its own. The arm's
+   dispatch refusal (`inRepoDecomposeDispatchRefusal`) leaves with it, and so do the two remedies only it names
    (`decomposeRevisionStep` and `decomposeDiscardStep`, `lib/store/pre-flip-steps.ts`).
 
 2. **Preserve the store implementation and shared helpers.** Keep `lib/decompose/`, `runStoreDecomposeCommand`
@@ -53,10 +53,10 @@ unfinished switch and rehearsal already passed.
 4. **Remove shared residue only when unused.** The candidate set includes the transition-record cluster
    (`git-transition-record-enumeration.ts`, `terminal-transition-record-writer.ts`, `transition-record-store.ts`),
    `transition-overlay.ts`, `artifactMatcher` and `pruneEmptyBacklogSource` in `mutators/relocate-artifacts.ts`,
-   `resolveProjectReadinessViewInput`, `deriveInFlight` and its branch-tree readers, and the unused `ProtectionMode`
-   type. For mixed modules, remove only obsolete exports: meta-at-ref readers may leave `remote-ref-reader.ts`
-   while its live network helpers survive. Preserve every other live caller's dependency. This permits the old
-   decomposition removal and the broader in-repo implementation removal to land in either order.
+   `resolveProjectReadinessViewInput`, `deriveInFlight` and its branch-tree readers, and the `ProtectionMode` type,
+   which surviving code still uses. For mixed modules, remove only obsolete exports: meta-at-ref readers may leave
+   `remote-ref-reader.ts` while its live network helpers survive. Preserve every other live caller's dependency. This
+   permits the old decomposition removal and the broader in-repo implementation removal to land in either order.
 
    The same rule reaches exports. Beyond the shared residue above, which leaves only with its last caller, and the
    type-only modules cut down below, exactly these exports leave surviving modules, and no other export does:
@@ -95,11 +95,12 @@ unfinished switch and rehearsal already passed.
    or fixture only when its sole subject is deleted behavior; retain store/shared-helper assertions in mixed suites.
 
 6. **Keep one deletion concern.** This remains one work unit at its measured size: 31 old-machine modules of 12,672
-   source lines and about 40 test files of roughly 22,000 lines, past the project's mark of about 10,000 changed lines
-   at which a work unit's boundary returns to the Owner, who kept it whole (2026-12-04). Nearly every changed line is a
-   deletion, each suite leaves with the module it covers, and another branch or review would not reduce the subsystem
-   a reviewer must understand. Exact counts are inventory results, not deletion criteria. Use existing verification
-   and test harnesses; introduce no deletion framework or persistent inventory tooling.
+   source lines, with test changes touching 57 files of 31,472 lines, 31 of them (18,632 lines) deleted whole, past the
+   project's mark of about 10,000 changed lines at which a work unit's boundary returns to the Owner, who kept it whole
+   (2026-12-04). Nearly every changed line is a deletion, each suite leaves with the module it covers, and another
+   branch or review would not reduce the subsystem a reviewer must understand. Exact counts are inventory results, not
+   deletion criteria. Use existing verification and test harnesses; introduce no deletion framework or persistent
+   inventory tooling.
 
 7. **Close the two decomposition cohorts.** The decomposition hardening subcohort (`decompose-core-hardening`) and
    its parent (`decompose-transform-integrity`) close against their unchanged closeout criteria. Every member of
@@ -156,8 +157,8 @@ sweep's work unit from starting (`runStoreActivate`).
 
 - The recorded source/test inventory is exhausted: old repository-backed decomposition and its dead callers are removed,
   no dangling live reference remains, shared residue stays only while a live caller needs it, and the exports Decision 4
-  lists are gone from their modules. `arc decompose` passes every validated invocation to the store implementation, and
-  `arc schema` no longer lists the old cut map.
+  lists are gone from their modules. `arc decompose` passes every validated invocation inside an ARC project to the
+  store implementation, and `arc schema` no longer lists the old cut map.
 - Both source and test type checks pass, and the surviving store-decomposition and shared-helper suites pass.
 - A disposable ref-store fixture completes retirement and extraction through the built `arc decompose` CLI,
   including preflight, additive creation, destination authoring, and approved finish. No decomposition candidate
@@ -193,5 +194,11 @@ No open design decisions. Exact files and existing verification cases were selec
 - Amended 2026-12-07 — Decision 4 lists the exports that leave surviving modules and no others, and the first success
   criterion follows it; Consequences & Risks has the Owner confirm at build start that the renaming sweep has not
   started. — Owner decisions at the task-list review's fourth fix check (2026-12-07, 11:58 am CT).
+- Amended 2026-12-07 — Decision 1 and the first success criterion say every validated invocation inside an ARC
+  project; Decision 4 names `ProtectionMode`'s live callers; Decision 6 gives the measured test counts. — Owner approval
+  at the task-list review's second pass (2026-12-07, 12:38 pm CT).
+- Amended 2026-12-07 — Decision 4 says only that `ProtectionMode` keeps live callers, which the notes list; Decision 6's
+  test counts include the suite that gains the grouping assertion. — Owner approval at the task-list review's first fix
+  check after its second pass (2026-12-07, 12:52 pm CT).
 
 ---
