@@ -25,9 +25,10 @@ planning basis and § References outside the import graph.
 
     - Record the build head in `notes-cutover-decompose-removal.md` and confirm the tracked-state removal has landed
       on it.
-    - Confirm with `arc status naming-conventions` that the product-renaming sweep has not started implementation. If
-      it has, stop for the Owner before any code change: this change then waits until after the sweep's deadline, and
-      that sweep's dependency on it is removed at the Owner's call.
+    - Before any code change, ask the Owner to confirm the product-renaming sweep has not started implementation,
+      showing `arc status naming-conventions --fetch` and any pull warning as supporting evidence. If it has started,
+      this change waits until after the sweep's deadline, and that sweep's dependency on it is removed at the Owner's
+      call.
     - Repeat the import search from `src/cli.ts` and the script entry points, with the string-reference search, and
       compare the result with that file's § Inventory at the planning basis. Re-derive the batches by § Deleted
       modules' ordering rule and each test's step by § Tests' assignment rule, and update the sections in place.
@@ -121,8 +122,7 @@ no reference to a deleted module or export outside the dated cost analysis.
 
 ### `[ ]` **3.1 Remove the exports left without a caller**
 
-- _Goal:_ Every export that served the deleted machine and stays in a surviving module has a live caller: production
-  code outside its module.
+- _Goal:_ The exports spec Decision 4 lists are gone from their surviving modules.
 
     - `decompose-content.ts`: `resolveV3DecomposeSourceUnit` with the source-reference schema only it parses and
       `V3DecomposeSourceReference`, and `v3SourceId`, whose last caller that is; `V3DecomposeContentLocator` loses its
@@ -175,7 +175,8 @@ lists F16, F17 and F23 as routed to capture `384df645`.
     - Add the `## Closeout` section and correct the closeout owner (`notes-cutover-decompose-removal.md` § Cohort
       closeout), with F16, F17 and F23 as the follow-up routed to capture `384df645`.
     - Save, then close it with `arc cohort close decompose-core-hardening`, confirming by the ID its preview names (the
-      preview's `--json` result carries the exact command), and record the result once it names that ID.
+      preview's `--json` result carries the exact command, which `confirmationRequired` builds and `renderCohort`
+      prints), and record the result once it names that ID.
     - A criterion the evidence does not meet goes to the Owner instead of closing.
 
 ### `[ ]` **4.2 Close `decompose-transform-integrity`**
@@ -191,7 +192,8 @@ lists F16, F17 and F23 as routed to capture `384df645`.
     - Add the `## Closeout` section and correct the closeout owner (`notes-cutover-decompose-removal.md` § Cohort
       closeout).
     - Save, then close it with `arc cohort close decompose-transform-integrity`, confirming by the ID its preview names
-      (the preview's `--json` result carries the exact command), and record the result once it names that ID.
+      (the preview's `--json` result carries the exact command, which `confirmationRequired` builds and `renderCohort`
+      prints), and record the result once it names that ID.
     - A criterion the evidence does not meet goes to the Owner instead of closing.
 
 ## **Phase 5:** Verification
@@ -203,7 +205,8 @@ lists F16, F17 and F23 as routed to capture `384df645`.
 ## Success Criteria
 
 - `[ ]` The recorded inventory is exhausted at the build head: the repository-backed decomposition machine and its dead
-  callers are removed, no dangling reference remains, and every retained shared module and export has a live caller.
+  callers are removed, no dangling reference remains, shared residue stays only while a live caller needs it, and the
+  exports spec Decision 4 lists are gone from their modules.
 
 - `[ ]` `arc decompose` passes every validated invocation to the store implementation, and `arc schema list` no longer
   shows `decompose-cut-map`.
