@@ -767,3 +767,16 @@
 
 - _Captured during:_ split from the `platform-path-defects` Errand (inbox `f5265bd8`), 2026-12-07.
 
+### `[ ]` **Use `git-read-reuse`'s draft for the timeout split; `d662b4df`'s counts are superseded**
+- _Created:_ `2026-12-07`
+- _Id:_ `822f293f`
+
+- _Observation:_ read with `13ac8a2e` and `d662b4df`. `git-read-reuse`'s per-case traces corrected the split of CI
+  run `47789551373`'s 283 Windows timeouts: 177 in store suites, of which 48 (not 42) leave with
+  `cutover-tracked-state-removal`'s deletion of the import suites; 52 in handler-heavy files; 5 large-corpus
+  `markdown-fix` cases, whose repeated Git directory resolution joins `git-read-reuse`'s phase 2; and 49 others,
+  12 of them `markdown-fix`'s small cases, which go to `ci-cross-platform-hardening`'s cause triage. The Owner
+  approved that draft's cut-back at about 1:25 pm CT 2026-12-07; its draft is the source for these counts from here.
+
+- _Captured during:_ `project-manager.ARC`, from `draft-design.GRR`'s correction, 2026-12-07.
+
