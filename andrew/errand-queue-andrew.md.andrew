@@ -2,11 +2,6 @@
 
 ## Queue
 
-### **Make `arc errand queue set` refuse a stale write instead of dropping another session's append**
-- _Inbox:_ `personal`
-- _Rank:_ `a1`
-- _Id:_ `27c114bc`
-
 ### **Say in prepare-work-unit what to do with the spec review copy a convergence attestation exports**
 - _Inbox:_ `personal`
 - _Rank:_ `a2`
