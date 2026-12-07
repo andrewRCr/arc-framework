@@ -208,16 +208,18 @@ its `package.json`) except for what npm leaves out, which its version and any `.
 `.gitignore`, `.npmrc`, symlinks, and names holding `*`, among others. The commit checks do not model that list; Success
 Criterion 3 compares the packed `arc/` files with the tracked ones once, at completion. The walk and the read of each
 raised file's current copy (§ 8.2) treat only a path that does not exist as absent: a copy whose read reports `ENOENT`,
-a dangling link included, is missing. Any other failure — a directory the walk cannot list, an entry it cannot examine,
-or a raised file's copy it cannot read, whether its access forbids it, a directory stands at its path, or a file stands
-where a directory above it belongs — stops the command before it writes an installed file or the manifest, naming its
-path and the error it met: a listing missing part of the tree would plan its installed files as removals
-(`buildChangePlan`), and `applyChangePlan` deletes a Framework removal; a copy taken as missing would hold its file on a
-false condition, and `applyChangePlan` treats a Configurable copy it cannot read as missing and writes the new version.
-A listed file no claim matches does not install; an ambiguous file makes the command refuse with the package defect
-named. The coverage check (§ 4) and the closure check (§ 5) read the tracked listing instead — the Git index the gate
-supplies (§ 6.1), which is what a commit records — and the coverage check keeps unclaimed files, ambiguous files, and
-duplicate claims out of what a clean checkout publishes.
+a dangling link included, is missing, unless a file stands where a folder above it belongs, which Windows also reports
+as `ENOENT`: `readRaisedCopies` then examines the folders above the copy under `.arc/` from the top, a missing one
+leaving the copy missing and a file refusing (A1). Any other failure — a directory the walk cannot list, an entry it
+cannot examine, or a raised file's copy it cannot read, whether its access forbids it, a directory stands at its path,
+or a file stands where a directory above it belongs — stops the command before it writes an installed file or the
+manifest, naming its path and the error it met: a listing missing part of the tree would plan its installed files as
+removals (`buildChangePlan`), and `applyChangePlan` deletes a Framework removal; a copy taken as missing would hold its
+file on a false condition, and `applyChangePlan` treats a Configurable copy it cannot read as missing and writes the new
+version. A listed file no claim matches does not install; an ambiguous file makes the command refuse with the package
+defect named. The coverage check (§ 4) and the closure check (§ 5) read the tracked listing instead — the Git index the
+gate supplies (§ 6.1), which is what a commit records — and the coverage check keeps unclaimed files, ambiguous files,
+and duplicate claims out of what a clean checkout publishes.
 
 #### 2.4 Conditions
 
@@ -796,8 +798,15 @@ Every failure names the offending file and what fixes it:
     as a cold process over all derived configurations, it costs about one configuration's audit.
 12. `run-shellcheck.sh` lives at `packages/arc-framework/scripts/run-shellcheck.sh`, its `.arc/` copy is gone, and
     `lint:sh` passes from the new path.
+13. A file standing where a folder above a raised file's copy belongs refuses `arc update` with the path and the
+    error on Windows as on Linux and macOS, leaving the installed files and the manifest unchanged (A1).
 
 ## Open Questions
 
 None open for design. Claim field names, the parse cache's interface, and how tests are organized across files are
 implementation detail.
+
+## Amendments
+
+- **A1** — 2026-12-07 — design: a copy below a file reads as `ENOENT` on Windows, so absence checks the folders above.
+  _Supersedes:_ § 2.3 ¶3. _Trigger:_ 5.3 door. _Work:_ none. _Revalidated:_ pending → 7.1.
