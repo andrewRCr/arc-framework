@@ -12,10 +12,10 @@
 - **Class:** `Heavy` (derivation: what may be reused within a command, each reader's freshness, the store's batched
   reads, and the write sessions' failure behavior must be designed; composed from existing store and process-seam
   patterns, not invented).
-- **Readiness:** formalization-ready by the author's readiness check, pending the second design review loop.
-  Direction approved 2026-12-07 (Owner, 10:33 am CT, with `project-manager.ARC`'s eight changes) and revised at
-  10:50 am CT. The first design review (pass 1, 11:35 am CT) returned the draft to shaping; its sixteen findings fold
-  here, with the scope change and the decisions it left approved at 11:35 and 11:46 am CT.
+- **Readiness:** maturing. Direction approved 2026-12-07 (Owner, 10:33 am CT, with `project-manager.ARC`'s eight
+  changes) and revised at 10:50 am CT. The first design review (11:35 am CT) returned the draft to shaping, and the
+  decisions it left were approved at 11:46 am CT. The second review loop's first pass (12:11 pm CT) folds sixteen
+  corrections here; a fix check and that loop's second pass follow.
 
 ---
 
@@ -46,12 +46,15 @@ repository constant in the same test case with no Git write between them, an upp
   `createReviewFactAccess`'s kind-wide `snapshot`: a median of 6 per command and up to 63. `readReviewReadinessBinding`
   takes three kind listings per call (a median of 8 per command), the reconcile alias loop adds 207, and project
   identity reads about 100.
-- _Handler readers:_ in `pre-publication-delta`, 14 readers hold all the repeated immutable reads, five hold 77% and
-  eight hold 93%: `verifyCoordinate` and `readContributionCoordinate` (the contribution proofs, which run the same
-  `rev-parse <oid>^{tree}` and `rev-parse --verify <oid>^{commit}` reads), `readGit` in the local review repository
-  target, `resolveSoleMergeBase` through the candidate subject (`merge-base --all`), `collectGitCandidateSubject`,
-  `readMergeBases`, `readCommit`, and the local review materialization. Half the repeats (52%) repeat the same reader's
-  own earlier read. Repository constants add 848 starts, 376 of them `resolveCommonDir`: each
+- _Handler readers:_ counted within each command and keyed by visible repository, most repeated immutable reads are a
+  reader repeating its own read: 18.4% of `pre-publication-delta`'s starts against 5.5% that repeat another reader's,
+  and 34.1% against 3.8% in `review-status-base-movement`. The contribution proofs (`verifyCoordinate` and
+  `readContributionCoordinate`, which run the same `rev-parse <oid>^{tree}` and `rev-parse --verify <oid>^{commit}`
+  reads) hold 44% of `pre-publication-delta`'s repeats and 66% of `review-status-base-movement`'s, and ten readers hold
+  90% in the first. After the proofs come `readGit` in the local review repository target, `resolveCommonDir`, the
+  candidate subject's reads (`collectGitCandidateSubject`, `readEntries`), the local review lock helpers
+  (`withRepositoryReviewOperationLock`, `withRepositoryLocalReviewLock`), `readMergeBases`, `readCommit` in the
+  effective target, and `ancestry`. Repository constants add 848 starts, 376 of them `resolveCommonDir`: each
   `RepositoryGitCommonStatePublisher` resolves its common directory once, but about ten call sites build a new publisher
   per call (the delivery repository entry, the local disposition record store, the local attest and prepare
   compositions, the pre-publication composition, and others). `rev-parse --verify <full-oid>` without a peel (392 in
@@ -72,22 +75,23 @@ repository constant in the same test case with no Git write between them, an upp
 
 - Each ref transaction (`updateRefTransaction`, through `update-ref --stdin`) starts its own process. Blob writes,
   `mktree`, and `commit-tree` add 2–5% each. "Config read repeats" are identical configuration and remote reads that
-  the shipped per-call scope (`withRefOperation`) does not already share.
+  the shipped per-call scope (`withRefOperation`) does not already share; the rows record no public-call or lock
+  boundary, so the figure includes reads a held lock requires fresh.
 
 ### Per command (2026-12-07)
 
-Grouping each test's product starts by the test statement that invoked them gives a per-command share:
+Each test statement's product starts grouped as one command, keyed by the visible repository and arguments. A repeat
+counts when its reader, or another, made the same immutable read earlier in the command:
 
-| File (commands)                             | Immutable, same reader | Immutable, across readers | Mutable, no write between | Store reads |
-| ------------------------------------------- | ---------------------: | ------------------------: | ------------------------: | ----------: |
-| `pre-publication-delta.test.ts` (236)       |                  10.2% |                      7.6% |                     14.8% |       10.3% |
-| `review-status-base-movement.test.ts` (591) |                  15.3% |                     18.3% |                     16.6% |       11.0% |
-| `delivery-position` review-fix case (31)    |                  18.9% |                     13.6% |                     15.6% |        8.0% |
-| `candidate-lineage.test.ts` (361)           |                   7.6% |                      6.6% |                     25.0% |       15.2% |
+| File                                  | Starts | Immutable, same reader | Immutable, another reader's |
+| ------------------------------------- | -----: | ---------------------: | --------------------------: |
+| `pre-publication-delta.test.ts`       | 12,076 |                  18.4% |                        5.5% |
+| `review-status-base-movement.test.ts` | 29,429 |                  34.1% |                        3.8% |
+| `delivery-position` review-fix case   |  4,949 |                  49.6% |                        2.7% |
+| `candidate-lineage.test.ts`           | 19,319 |                  23.5% |                        1.0% |
 
-Percentages are of all starts in the file. These are upper bounds: the counter keyed reads by arguments without the
-repository and counted failed reads, so repeats across repositories count as repeats. Phase 2's trigger is measured
-with the corrected counter it defines.
+These are upper bounds: the rows record no working directory or exit status, and arguments are cut at 160 characters.
+The rows behind every figure here are kept with the run evidence.
 
 ### Store-suite composition (2026-12-07)
 
@@ -95,8 +99,8 @@ with the corrected counter it defines.
   the cutover-window suites. `cutover-tracked-state-removal` deletes the import (`lib/store/ref/import/`) with its 39
   suites and the window's tooling with its suites, so those 48 timeouts leave with it.
 - _Withdraw suites:_ in `store-ref-withdraw-entry-inverse`, `readSyncRefs` captures are 25%, configuration reads about
-  10%, ref transactions 9%, `syncRefIsAncestor` checks 4%, and `arc.identity` reads 3.5%. Their fixture setup is inline
-  in the test bodies.
+  10%, ref transactions 9%, `syncRefIsAncestor` checks 4%, and `arc.identity` reads 3.5%, of which 128 (0.4%) repeat
+  within a command. Their fixture setup is inline in the test bodies.
 - _Follow and copy suites:_ named fixtures are 16–35% of starts (`lateFollowFixture` 16–30%, `followAccountFixture`
   35%). `preparedRefSync` already builds the shared prefix of `followFixture` once per file and copies it per test; the
   measured share is the per-case suffix (the migrate and follow steps). The rest is the cases' own migrate, remote, and
@@ -150,52 +154,57 @@ Every phase applies one rule. Nothing is remembered beyond one command, and no c
   staleness the shipped per-call store scope already accepts outside locks
   (`spec-store-operation-git-access.md` § 7.5), held for one command.
 - **Always fresh:** a read whose purpose is to detect movement is never served from an earlier answer. That covers
-  revalidation of acquired records, the final endpoint observation after a contribution proof, re-reads under a held
-  lock or after the command's own write (push admission's re-read of designation and transport under the comparison
-  lock, § 7.4), and a capture a following decision acts on beyond what its compare-and-swap covers.
+  revalidation of acquired records, every endpoint observation that validates a Candidate request, re-reads under a
+  held lock or after the command's own write (push admission's re-read of designation and transport under the
+  comparison lock, § 7.4), and the ref captures store decisions act on.
 - **Exact forms:** an immutable answer is keyed by repository, arguments, and every execution option that changes it.
   A diff qualifies only with rename detection pinned (`--no-renames`), since `diff.renames` changes its output.
 
 ### Phase 1 — store reads at one capture
 
-- **Batched point reads.** The `Store` contract gains a batched read of exact references and a batched lookup, each
-  evaluated against one capture of the store's tips:
-    - Each item gets its own result: a reference's read or refusal, a lookup's match, `not-found`, or ambiguity. The
-      claim admission check (`claimIdentityRefusal`) runs per item. Only a refusal that affects the whole capture fails
-      the call.
-    - The batched lookup takes the input kinds the measured callers use: slug and lineage.
-    - The ref backend reads the tips once and serves every item from one view (`readRefTips`, `captureRefViewState`,
-      `capturedRefView`, `lookupCapturedRefTrees`). The in-repository backend answers with its existing per-item reads.
+- **Batched point reads.** The `Store` contract gains a batched read of exact references and a batched slug lookup,
+  each answered from one listing of the store's tips:
+    - Each item gets its own result: a reference's read or refusal, or a slug's match, `not-found`, or ambiguity. Only
+      a refusal that affects the whole call fails it.
+    - The lookup takes slugs only: `artifactAliasLookup` is the loop that needs it, and the lineage lookup in
+      `queryUidDisposition` resolves one UID at a time.
+    - The ref backend lists the tips once (`readRefTips`) and acquires each exact reference through the point path
+      (`captureRefPointViewState`, with its scoped fallback for an unavailable subtree), reading objects through the
+      operation's batch reader; slugs match against the captured lookup trees (`readCapturedLookupTrees`,
+      `lookupCapturedRefTrees`). An intact record stays readable beside an unrelated unavailable subtree, which the
+      `store-ref-conflict-evidence.test.ts` case "keeps a known work-item subject readable beside an unavailable review
+      conflict subtree" requires of single reads today and the batched read meets too. The in-repository backend
+      answers with its existing per-item reads.
+    - The batch promises answers from one tip listing, not one committed store state: on the files backend a listing
+      can see a multi-ref transaction half-applied. Writes keep their record-version observations (a batch write's
+      `observations`) as the check that binds what they acted on.
     - The addition is recorded in `cohort-state-storage.md` § Shared contracts.
 - **The reconcile loops.** `artifactAliasTransitions` resolves every alias candidate through one batched lookup.
   `revalidateLifecycleRecords` reads every acquired record through one batched read and compares each version as it
-  does today. It stays fresh and keeps its per-record refusals; its ten callers (session init's reconcile, the
-  decompose paths, rename, the lifecycle executor, and others) keep calling it unchanged. One capture answers "did any
-  acquired record change" at a single instant, which binds the acquired record versions as the storage-evolution
-  strategy's freshness rule asks ("Freshness binds records, never the store").
+  does today. It stays fresh and keeps today's guarantee and per-record refusals: each acquired record's version is
+  compared against a read taken after preparation, which binds the acquired record versions as the storage-evolution
+  strategy's freshness rule asks ("Freshness binds records, never the store"). Its ten callers (session init's
+  reconcile, the decompose paths, rename, the lifecycle executor, and others) keep calling it unchanged.
 - **The review response port.** `createReviewResponsePort` keeps the outcomes listing it took for the life of its review
   port binding (`bindReviewFamilyPorts`) and passes its state to the evidence and selector reads, as `responses.ts`
   already does within one read. A review write through the same binding drops it, and a read under a held review lock
   takes a fresh listing. `readReviewReadinessBinding` reads through the same held listings, and a command binds its
   review ports once. Each request's diagnostics stay scoped to the kinds it reads.
-- **Repeated captures in the store suites.** A tip capture is reused only where every ref the following decision reads
-  is covered by the next transaction's compare-and-swap. `retainCopiedTips` keeps its fresh prefix capture, since a
-  sibling created concurrently has no expected value in its transaction. Repeated listings are 3.7–7.7% of the store
-  suites' starts.
 - Snapshot reads (`readSnapshotRecord`, through `snapshotView`) read a saved manifest and the objects it names without
   listing tips on the ordinary path; when saved objects are missing, `unavailableSnapshot` lists the history refs to
   name the remedy, and that stays.
 
 ### Phase 2 — repeated immutable reads
 
-Eight readers hold 93% of the removable repeats in `pre-publication-delta`, so the design-proportionality check
-returned `revise` on a seam memo first: the least elaborate design that meets the goal fixes those readers, and the
-seam memo follows only past a trigger registered now, before any re-measure (approved 2026-12-07, 10:50 am CT).
+Within each command, a reader repeating its own read is 18.4–49.6% of the starts in the four handler files measured,
+and another reader's read 1.0–5.5%. The design-proportionality check therefore returned `revise` on a seam memo first:
+fixing the hot readers meets the goal with no new mechanism, and a trigger registered now decides whether anything more
+is designed (approved 2026-12-07, 10:50 am CT).
 
 - _Reader fixes:_
-    - Each hot reader stops repeating its own reads (52% of the repeats), and readers that repeat each other's reads
-      share one answer. The contribution proofs (`verifyCoordinate`, `readContributionCoordinate`) run the same
-      coordinate reads and share one proof.
+    - Each hot reader stops repeating its own reads, and readers that repeat each other's reads share one answer, in
+      the order the command-local ranking gives: the contribution proofs (`verifyCoordinate`,
+      `readContributionCoordinate`) first, which run the same coordinate reads and share one proof.
     - The review and delivery compositions share one `RepositoryGitCommonStatePublisher` per command, passed down from
       where the command starts, instead of building one per call.
     - A bare `rev-parse --verify <full-oid>` is replaced by a local check only for an input already known to be a full
@@ -205,50 +214,26 @@ seam memo follows only past a trigger registered now, before any re-measure (app
       existence check is a defect to surface.
     - The peeled forms (`<oid>^{commit}`, `<oid>^{tree}`) check existence and type, so they stay, or a reader's several
       checks go through one `cat-file --batch-check`.
-- _Trigger for the seam memo:_ after the reader fixes, measure repeats of another reader's identical successful read
-  within one command, once each reader's repeats of its own reads are gone. A command is one CLI action or one
-  handler call; reads are keyed as the memo would key them (working directory, arguments, options that change the
-  answer). If those repeats exceed 10% of all starts in any of `pre-publication-delta.test.ts`,
-  `review-status-base-movement.test.ts`, or the `delivery-position` review-fix case, the memo goes in as designed
-  below; otherwise it does not. The trace records each start's working directory and exit status.
-- _The seam memo, if the trigger fires:_
-    - _Scope:_ one invocation scope per command, held in `AsyncLocalStorage` as `runWithMachineOutput` holds the
-      machine-output scope. The CLI opens it at each action's entry (`withInteractionContext` for the wrapped actions).
-      Commands spawned by tests (`runCli` runs the built CLI as a child process) and commands driven in-process through
-      Commander (`invokeStoreMigrate`, `invokeStoreRemote`) get it unchanged. The in-process harness entries that call
-      handlers directly (`runHandlerAt`, and `invoke` in the in-process review helper) open the same scope once per
-      call, so tests measure what people get. Outside a scope nothing is remembered.
-    - _Where:_ the production adapters (`createExecaGitExec`, `createExecaRawGitExec`) consult the scope, so every
-      executor built on them shares it: handlers' `createGitExec`, the store's default ports, and the test helper
-      `makeGitExec`.
-    - _What:_ successful answers under the reuse rule: object queries whose every revision operand is a full object ID,
-      optionally peeled to a commit or tree (`rev-parse [--verify] <oid>^{commit|tree}`, `cat-file -t|-e|-s <oid>`,
-      `merge-base [--all] <oid> <oid>`, `ls-tree <oid>`, `diff --name-only --no-renames` between two full object IDs),
-      and repository constants (`rev-parse --git-common-dir`, `--absolute-git-dir`, `--show-toplevel`,
-      `git --version`).
-    - _Hits:_ only buffered reads are served; a call with `outputFile` bypasses the memo. The memo keeps the raw output
-      and applies each adapter's own handling on a hit: the text adapter trims unless `preserveOutput` is set. An
-      aborted signal is checked before a hit is served, as `assertGitNotCanceled` does before a launch.
-    - _Key and exclusions:_ the resolved working directory, the arguments, and every execution option that changes the
-      answer (`objectAccess`, the bound environment). A call carrying `input`, `indexFile`, or a push gate is never
-      served from memory.
-    - _Invalidation within the scope:_ a worktree add, move, or remove, an `init`, or a `clone` run through the scope
-      drops the repository constants; a `gc`, `prune`, `repack`, or `maintenance` run drops the object answers; a
-      configuration or replace-ref write drops every answer for that repository.
-    - _Override:_ a per-call option that bypasses the memory for a freshness-sensitive caller. No global switch: no
-      caller has shown a need for one.
+- _Trigger for a seam memo:_ after the reader fixes, measure repeats of another reader's identical successful read
+  within one invocation. Invocations are each CLI action, each `runHandlerAt` call and in-process review `invoke`,
+  `invokeStoreMigrate` and `invokeStoreRemote`, and the tests' direct calls into a command's entry
+  (`resolveReviewStatus` through `createReviewStatusPort`, and `handleReviewLocalPrepare`). Reads are keyed by working
+  directory, arguments, and the options that change the answer; the trace records each start's working directory, exit
+  status, and invocation. If those repeats exceed 10% of all starts in `pre-publication-delta.test.ts`,
+  `review-status-base-movement.test.ts`, or the `delivery-position` review-fix case, a seam memo is designed as a
+  follow-on, scoped at the same invocations and admitting calls only through an allowlist of execution options.
+  Otherwise none is. Before any reader fix those repeats are 5.5%, 3.8%, and 2.7%.
 
 ### Phase 3 — repeated mutable reads, decided per reader
 
 Each decision applies the reuse rule and carries a test that changes the value between the two reads and shows the
 decided behavior.
 
-- **Endpoints and base:** the final `observeEndpoints` in `projectGitCandidateApplicability`, taken after the proof to
-  catch movement during it, stays fresh. The reads that fix where the command starts (the first `observeEndpoints`, the
-  live HEAD and base `projectGitCandidateEffectiveTarget` reads when no fixed target is given, `currentBase`, and
-  `resolveGitCandidateBaseRevision`'s `refs/remotes/origin/main`) are read once and passed down.
-- **Store identity:** the ref backend resolves `arc.identity` once per store instance instead of once per public
-  operation (`withOperationIdentity`). A command that writes `arc.identity` drops it.
+- **Endpoints and base:** every `observeEndpoints` call in `projectGitCandidateApplicability` stays fresh, including
+  the `currentBase` read inside it. On the subject-equality path the first call is the only movement check, as the unit
+  test "checks endpoint movement before the subject-equality fast path" requires. Only the reads that build the request
+  are read once and passed down: the live HEAD and base `projectGitCandidateEffectiveTarget` reads when no fixed target
+  is given.
 - **Push URL:** `readRemoteTransports` and `readNamedTransport` both run `remote get-url --push --all <name>` under
   different remembered keys. They derive from one remembered read, and each keeps its own validation (inbound
   `fcd78bcf`).
@@ -266,6 +251,13 @@ decided behavior.
   operation and resets it at the spec's refresh events. It also owns one ref-update session per repository, opened at
   the first transaction and closed when the operation ends. `store migrate` and `store remote` run each command
   as one operation (`runRefBackendMigrate`, `runRefBackendRemote`).
+- At the scope's directory events (`directoryEvent`, before a rename or removal such as the migration's layout switch),
+  the session is closed and its process awaited, where the scope already refreshes its readers; the next transaction
+  opens a new one.
+- The deadline rule stays per transaction: the sync deadline (`withRefSyncDeadline`) is checked before each
+  transaction starts, an admitted transaction runs to `commit` uninterruptibly as `updateRefTransaction` runs it
+  today, and none starts after expiry. `store-ref-transaction-deadline.test.ts` runs with two transactions in one
+  session, one on each side of the deadline.
 - Transaction boundaries do not change: each step's transaction commits before its effect, as journal-before-effect
   requires, and no lock is held between transactions.
 - Nothing else runs while a transaction is prepared. After `prepare` the session holds the transaction's ref locks, so
@@ -278,8 +270,8 @@ decided behavior.
 - The scope ends the session and waits for its process to exit on every way the operation ends: success, refusal, a
   thrown error, and an interrupt (the interrupt path today exits without cleanup, capture `65c3e82d`). It does so before
   anything removes the repository's directories, since on Windows a live `git` process keeps its file handles open and
-  the nightly already shows `EPERM` and `EBUSY` on cleanup. A Windows test ends a command mid-session and then removes
-  its temporary root.
+  the nightly already shows `EPERM` and `EBUSY` on cleanup. Windows tests switch a layout with a session open, and end
+  a command mid-session and then remove its temporary root.
 - A session holds no ref state between transactions: on Git 2.55, a later transaction in one session saw another
   process's ref write and a `pack-refs` in between and checked its expected value against them, on both the files and
   reftable backends. So a fetch between steps needs no new session, unlike the batch reader the scope resets.
@@ -318,12 +310,22 @@ decided behavior.
 
 - _Blob staging within a step:_ in the follow and copy suites, 37 and 6 of about 4,300 ref updates follow two blob
   writes, and 178 of 2,854 in withdraw; almost every step writes one blob or none, so staging saves no process.
-- _One store operation scope per command:_ `store migrate` and `store remote` already share configuration answers
-  within each call (`withRefOperation`). The repeats beyond that are 1.8% and 1.5% in the follow and copy suites and 8.6%
-  in withdraw, including `arc.identity`, which phase 3 takes. Widening the scope's staleness from one call to one
-  command buys too little. `store-cross-call-sharing` closes on this measurement (2026-12-07), to be reopened if ARC
-  gains a long-lived process (a server or watch mode) or a later profile puts cross-call configuration repeats above
-  5% of a command's starts.
+- _One store operation scope per command:_ declined as this unit's scope decision. `store migrate` and `store remote`
+  already share configuration answers within each call (`withRefOperation`). Identical configuration reads repeated
+  beyond that are 1.8% and 1.5% of the follow and copy suites' starts and 8.6% of withdraw's (8.2% without
+  `arc.identity`), measured without public-call or lock boundaries, so how much a wider scope could serve outside locks
+  is unknown. `store-cross-call-sharing` stays open for that question with a decision point: at this unit's landing
+  re-measure, withdraw's cross-call configuration repeats are measured with call and lock boundaries, and the Owner
+  schedules or closes it on the numbers.
+- _Capture reuse in the store suites:_ no capture site today is guarded on every branch. `markSwitchBegun` returns
+  without a transaction when its captured value already matches, so a compare-and-swap on its write branch protects
+  nothing on the other. Repeated listings are 3.7–7.7% of the store suites' starts.
+- _Identity once per store instance:_ a store instance can outlive one invocation (`lazyStore` keeps its backend, and
+  test helpers reuse instances across operations), and identity falls back to `user.name`, so a longer lifetime could
+  serve another invocation's identity. `withOperationIdentity` keeps it per public operation; within a command its
+  repeats are 0.4% of withdraw's starts.
+- _A seam memo designed now:_ another reader's repeats are 1.0–5.5% of starts before any reader fix, so the trigger
+  decides.
 - _Fewer steps per migration:_ declined (2026-12-07, 10:50 am CT). The per-step transactions are the migration's
   durability points, `store migrate` and `store remote` run rarely for people, and redesigning recovery to save test
   time is not proportionate. Native-Windows scale for large stores is `storage-native-windows-bulk-transport`'s.
@@ -331,19 +333,18 @@ decided behavior.
 ### ADR dispositions
 
 - **New ADR** (delivered by this unit): ARC reuses Git answers within one command and never across commands. It
-  records the reuse rule above, the store's batched reads against one capture (phase 1), hot readers first with the
-  seam memo behind a registered trigger (phase 2), and one ref-update session per store operation with unchanged
-  transaction boundaries (phase 4). Each was weighed against alternatives and is likely to be revisited as costs
-  change.
-- **Phase 3's per-reader decisions and phase 1's capture reuse:** covered by the new ADR, whose rule each applies.
-- **The measured declines** (blob staging, a command-wide store scope, fewer migration steps): `none`: nothing is
-  delivered, and the measurements are recorded here and at `store-cross-call-sharing`'s close.
+  records the reuse rule above, the store's batched point reads from one tip listing (phase 1), hot readers first
+  behind a registered trigger (phase 2), and one ref-update session per store operation with unchanged transaction
+  boundaries (phase 4). Its rejected alternatives record the measured declines: blob staging, a command-wide store
+  scope, fewer migration steps, capture reuse, identity per store instance, and a seam memo designed now. Each was
+  weighed against alternatives and is likely to be revisited as costs change.
+- **Phase 3's per-reader decisions:** covered by the new ADR, whose rule each applies.
 - **Phase 5's fixture reuse:** `none`: a tactical test-organization choice.
 - **The five-phase scope and order:** `none`: a temporary planning choice.
 
 ## Alternatives
 
-- **The per-item store loops (batched point reads against one capture, chosen):**
+- **The per-item store loops (batched point reads from one tip listing, chosen):**
     - _One `list` per loop:_ a listing covers exactly one family (`ListInputSchema`), while revalidation guards
       personal, work-item, and lineage records together.
     - _The command's store remembering its tip capture:_ no caller changes, but every read in a command would silently
@@ -355,10 +356,11 @@ decided behavior.
     - _Revalidation through `changes` restricted to the acquired records:_ needs a starting state version the callers
       do not hold.
 - **Repeated immutable reads:**
-    - _Reader fixes at the hot readers (chosen, with the registered trigger):_ no new mechanism; eight readers hold
-      93% of the measured repeats; repeats recur when new readers are added.
+    - _Reader fixes at the hot readers (chosen, with the registered trigger):_ no new mechanism; a reader's own
+      repeats are 18–50% of starts and another reader's 1–6%; repeats recur when new readers are added.
     - _A seam memo per command:_ catches every reader, current and future, with one mechanism, at the cost of an
-      ambient scope, a remembered-command grammar, invalidation rules, and an override.
+      ambient scope, a remembered-command grammar, invalidation rules, and an override; designed only if the trigger
+      fires.
     - _A memo per executor instance:_ no ambient state, but executor lifetimes vary (module-level executors live for
       the process, `makeGitExec` for a test case, the store's ports for their store), so the scope would be accidental
       rather than one command.
@@ -366,6 +368,9 @@ decided behavior.
 - **The store suites' remaining cost:**
     - _A ref-update session per store operation (chosen):_ removes the per-step process start, the cost
       Windows pays, without changing a durability point.
+    - _Capture reuse with every branch guarded:_ `markSwitchBegun`'s no-op branch would verify its expected value
+      too, through a transaction that only verifies, rather than taking a new capture; left for a measurement that
+      shows the 3.7–7.7% of repeated listings is worth it.
     - _Sessions for tree and blob writes too:_ 1.1–3.3% more each, at the cost of two more line protocols and a
       temporary file per blob.
     - _Per-file time limits set from measured hosted durations:_ `test-suite-contention-hardening`'s, for what still
@@ -387,7 +392,7 @@ decided behavior.
 ## Scope boundary (Won't Do)
 
 - No change to stored formats, record encoding, or ref topology. The `Store` contract gains phase 1's batched read and
-  batched lookup only, recorded in `cohort-state-storage.md` § Shared contracts.
+  batched slug lookup only, recorded in `cohort-state-storage.md` § Shared contracts.
 - No push transport or command-line capacity work (`storage-native-windows-bulk-transport`).
 - No change to the migration's step boundaries, transaction boundaries, or recovery design; no raised test time limit.
 - No process-wide or persisted cache, and no store scope wider than one public operation.
@@ -397,29 +402,31 @@ decided behavior.
 ## Success measures
 
 Baselines from 2026-12-07 at `main` `00c64171` on Linux; hosted Windows durations from the nightly run `47789551373`.
-Start counts are the commitments; each is measured with the corrected counter (phase 2), per command or per case as
-named, without fixture construction. Effects on the nightly's timeouts are hypotheses that `13ac8a2e`'s re-measure
-checks. Targets accepted 2026-12-07 (Owner, 11:46 am CT):
+Start counts are the commitments. A per-command target counts each invocation's starts with phase 2's counter; a
+per-case target is the file's total starts, setup and hooks included, divided by its cases, counted the same way on
+both revisions. Effects on the nightly's timeouts are hypotheses that `13ac8a2e`'s re-measure checks. Targets accepted
+2026-12-07 (Owner, 11:46 am CT) and revised 12:11 pm CT:
 
 | Measure                                                | Baseline                           | Target                                  |
 | ------------------------------------------------------ | ---------------------------------- | --------------------------------------- |
 | `arc status --session-init`, this repository           | 1,625 starts                       | at most 850 (phase 1 predicts ~790)     |
 | `--session-init` on a fixture at 20 and 200 work units | to take before building            | see below                               |
 | `pre-publication-delta.test.ts`, per command           | phase 2's counter, before building | at least 25% fewer starts               |
-| `pre-publication-delta.test.ts`, per case              | about 500 starts                   | at least 50% fewer starts, with phase 5 |
+| `pre-publication-delta.test.ts`, per case              | 507 starts                         | at least 50% fewer starts, with phase 5 |
 | `review-status-base-movement.test.ts`, per command     | phase 2's counter, before building | at least 25% fewer starts               |
 | `delivery-position` review-fix case                    | 5,329 starts                       | at least 25% fewer starts               |
-| `store-ref-follow-copy-handoff.test.ts`, per case      | median 716 starts                  | at least 25% fewer starts               |
-| `store-ref-copy-journal-exits.test.ts`, per case       | 609 starts                         | at least 25% fewer starts               |
-| `store-ref-withdraw-entry-inverse.test.ts`, per case   | 352 starts                         | at least 10% fewer starts               |
+| `store-ref-follow-copy-handoff.test.ts`, per case      | 730 starts                         | at least 20% fewer starts               |
+| `store-ref-copy-journal-exits.test.ts`, per case       | 609 starts                         | at least 20% fewer starts               |
+| `store-ref-withdraw-entry-inverse.test.ts`, per case   | 352 starts                         | at least 5% fewer starts                |
 
-- _Session-init fixture:_ two stores of 20 and 200 work units, a quarter of them finished, each with an inbox and
-  working memory; one `arc status --session-init` counted on each. Listings and batch readers stay within 10% between
-  the two; starts may grow only by the history walk that `terminal-reference-aliases.ts` takes for each finished unit
-  (`store.history`).
-- _Bases of the store-suite targets:_ in the follow and copy suites, repeated listings up to 3.8%, phase 4's session
-  up to 10.7%, and phase 5's fixtures 16–30%; in withdraw, repeated listings up to 7.7%, the session up to 6.1%, and
-  `arc.identity` 3.5%. Each is an upper bound, so the targets sit below their sum.
+- _Session-init fixture:_ a checkout holding a current work-unit claim, with the invoking person's inbox and working
+  memory, in two stores of 20 and 200 work units; a quarter of the units carry a renamed alias and a quarter a lineage
+  transition (decompose, abandon, or rename). One `arc status --session-init` is counted on each. Listings and batch
+  readers outside history walks stay within 10% between the two. History walks (`store.history`, each starting with its
+  own tip listing before `readCapturedRefHistory`) are counted separately, at most one per unit with a lineage
+  transition.
+- _Bases of the store-suite targets:_ in the follow and copy suites, phase 4's session up to 10.7% and phase 5's
+  fixtures 16–30%; in withdraw, the session up to 6.1%. Each is an upper bound, so the targets sit below their sum.
 
 **Hypotheses for the nightly's 229 Git-cost timeouts:**
 
@@ -432,19 +439,22 @@ checks. Targets accepted 2026-12-07 (Owner, 11:46 am CT):
 - Other store suites (16): not measured; no hypothesis.
 
 **Also:** no case limit is raised before the re-measure. Correctness: a test that changes the value between reads for
-each phase 3 decision; a concurrent-write test for each reused capture; an interruption test, a failed-transaction
-test, and a Windows mid-session cleanup test for phase 4's session.
+each phase 3 decision; for phase 4's session, an interruption test, a failed-transaction test, the two-transaction
+deadline test, and the Windows layout-switch and mid-session cleanup tests.
 
 ## Boundary fit
 
 `stays one WU`: one concern, Git process cost. Phase 4 changes the store's write seam and phase 5 changes only tests;
-each is independently deliverable, so a cut stays possible and would be dated at the split. With blob staging and the
-command-wide store scope dropped, the spec should sit well under the project's 1,500-line mark.
+each is independently deliverable, so a cut stays possible and would be dated at the split. Phase 4's failure handling
+composes behavior the operation scope already has (its close on exit, its directory events, the per-transaction
+deadline) and Git's own end of a session when its input closes. With the declines, the spec should sit well under the
+project's 1,500-line mark.
 
 ## Neighbors
 
-- `store-cross-call-sharing`: closes on phase 3's and the declines' measurements, with its reopen trigger; its inbound
-  entries go here (`fcd78bcf` to phase 3, `6fc9f9d9` to phase 1's capture reuse) or are disposed at the close.
+- `store-cross-call-sharing`: stays open with a decision point at this unit's landing re-measure (§ Not built) and
+  keeps `6fc9f9d9` and today's proxy figure; its inbound `fcd78bcf` (the push-URL read) is phase 3's here and moves at
+  that unit's next pass.
 - `cohort-state-storage.md`: owns the storage contract (§ Shared contracts) and the store-process-cost line this unit
   continues (§ Store process cost).
 - `storage-native-windows-bulk-transport`: keeps push capacity; this unit's writes stay local and on stdin.
@@ -475,14 +485,19 @@ command-wide store scope dropped, the spec should sit well under the project's 1
       the bare-ID check's object-format rule as the first design review settled them (11:35 am CT).
     - The first design review's sixteen findings fold here (11:35 am CT): the reuse rule, batched point reads, the
       review port's held listing, phase 3's decisions, and phase 5's snapshot boundary. Blob staging and the
-      command-wide store scope are not built; `store-cross-call-sharing` closes on its measurement
-      (`project-manager.ARC` agreed, with the reopen trigger).
+      command-wide store scope are not built.
     - Phase 4's ref-update session per store operation, with `project-manager.ARC`'s two conditions; the re-proposed
       targets with timeout effects as hypotheses; and store-suite timeouts still over their limit after the re-measure
       going to `test-suite-contention-hardening`'s per-file limits, not back to the migration's recovery design (Owner,
       11:46 am CT, `project-manager.ARC`'s view).
-- **Open (spec grounding, not design):** each reused capture's compare-and-swap coverage; each fixture's runtime
-  state; the withdraw suites' inline setup; the session-init fixture baseline; phase 4's Git for Windows check.
-- **Next:** a fresh design review (loop 2), then the draft's interlock.
+    - The second loop's first pass folds sixteen corrections (Owner, 12:11 pm CT, with `project-manager.ARC`'s view):
+      every endpoint observation stays fresh; batched reads promise one tip listing, not one state, and keep point
+      acquisition; the lookup takes slugs only; capture reuse, identity per store instance, and a seam memo designed
+      now are not built; `store-cross-call-sharing` stays open with a decision point; phase 4's session closes at
+      directory events and keeps the per-transaction deadline; targets use file totals per case, with the follow and
+      copy suites at 20% and withdraw at 5%.
+- **Open (spec grounding, not design):** each fixture's runtime state; the withdraw suites' inline setup; the
+  session-init fixture baseline; phase 4's Git for Windows check.
+- **Next:** the fix check of the second loop's first-pass folds, that loop's second pass, then the draft's interlock.
 
 ---
