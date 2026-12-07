@@ -45,3 +45,23 @@
 
 - _Captured during:_ `project-manager.ARC`'s triage of the first nightlies, 2026-12-07.
 
+### `[ ]` **Fix the whole-suite test failures on Windows and macOS**
+- _Created:_ `2026-12-07`
+- _Id:_ `3fefa06d`
+- _Routed from:_ personal (andrew) § Work Unit
+
+- _Observation:_ The first whole-suite run on the hosted pair (CI run 47374789108, a branch dispatch at
+  `34f5332565` on 2026-12-04) failed 1,549 of 44,220 cases on Windows across 285 files (unit 77, integration 160,
+  e2e 48) and 82 cases on macOS across 13 files (integration 6, e2e 7). Nothing had run these suites on either
+  platform before; the weekly pair runs a targeted selection. Windows failures are mostly assertion mismatches on path
+  separators ("backslashes are not allowed; use POSIX separators"), EBUSY and EPERM file locks on open and rmdir,
+  ENOENT, and 30–90 s timeouts. macOS failures are Markdown link resolution in the pre-commit hook (27 cases), store
+  lifecycle snapshots, `store-ref-invalid-name-reads`, and the commit-index, init, check-pre-commit-hook, check-merge
+  and candidate-lineage end-to-end tests.
+
+- _Approach:_ Triage by cause rather than file by file. That run's per-case reports
+  (`full-portability-report-<platform>-<shard>-1`, kept 90 days) list every failing case; once the whole-suite
+  workflow lands on `main`, its latest run gives the current set.
+
+- _Captured during:_ the `main-portability-baseline` Errand's measurement run.
+
