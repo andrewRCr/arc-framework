@@ -14,7 +14,7 @@ import type { JoinPromptResult } from "../commands/join.js";
 import { resolveJoinCommandInput, type JoinCommandOptions } from "../commands/join-input.js";
 import { runJoinPrompts } from "../prompts/join-prompts.js";
 import { getArcTemplatePath, getInternalTemplatePath, getRecipePath } from "../lib/paths.js";
-import { claimedSkillNames } from "../lib/template/claims-resolution.js";
+import { claimedSkillNamesForCommand } from "../lib/template/claims-resolution.js";
 import { listPackageFiles } from "../lib/template/package-listing.js";
 import { loadRecipeFile } from "../lib/template/index.js";
 import { getFrameworkVersion } from "../lib/version.js";
@@ -160,7 +160,7 @@ export async function handleJoin(opts: JoinOptions, context: InteractionContext,
 async function loadJoinSkillNames(templateDir: string): Promise<readonly string[]> {
   const table = await loadRecipeFile(getRecipePath(), (path) => readFile(path, "utf-8"));
   const listing = await listPackageFiles(templateDir);
-  return claimedSkillNames(table, listing);
+  return claimedSkillNamesForCommand(table, listing);
 }
 
 function reportJoinInputFailure(input: Exclude<InputResolution<unknown>, { kind: "resolved" }>): void {

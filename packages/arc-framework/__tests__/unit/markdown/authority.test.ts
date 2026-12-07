@@ -249,6 +249,31 @@ describe("Markdown authority", () => {
     });
   });
 
+  it.each([
+    { scenario: "a directory", lstat: async () => ({ isFile: () => false, isDirectory: () => true, isSymbolicLink: () => false }),
+      code: "markdown.not-file", whatToDo: "Move `.arc/system/rules/DEV-RULES.ARC.md` aside and retry." },
+    { scenario: "an access refusal", lstat: async () => { throw Object.assign(new Error("denied"), { code: "EACCES" }); },
+      code: "markdown.output-unreadable", whatToDo: "Restore access to `.arc/system/rules/DEV-RULES.ARC.md` and retry." },
+  ])("names the repair when $scenario stands at a mapped copy's path", async ({ lstat, code, whatToDo }) => {
+    const root = await mkdtemp(join(tmpdir(), "arc-blocked-copy-"));
+    onTestFinished(() => rm(root, { recursive: true, force: true }));
+    const source = join(root, "packages", "arc-framework", "arc", listing[0]!);
+    await mkdir(dirname(source), { recursive: true });
+    await writeFile(source, "# Rules\n");
+    const contents = new Map([
+      [join(root, ".arc", "system", ".internal", "manifest.json"), JSON.stringify(manifest)],
+      [join(root, "packages", "arc-framework", "init-recipe.json"), JSON.stringify(recipe)],
+    ]);
+
+    await expect(loadMarkdownAuthority({
+      root,
+      readFile: async (path) => contents.get(path) ?? Promise.reject(new Error(`missing ${path}`)),
+      lstat,
+      allowPendingFrameworkCopies: true,
+    }), "name the repair the path needs rather than a render that meets the same refusal")
+      .rejects.toMatchObject({ code, whatToDo });
+  });
+
   it("enumerates a NUL-safe selected scope for worktree and index views", async () => {
     const sharedPaths = [
       "packages/arc-framework/arc/system/rules/DEV-RULES.ARC.md",

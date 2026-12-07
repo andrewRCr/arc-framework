@@ -118,6 +118,19 @@ it("refuses a partially staged checker dependency and recovers after staging", a
 });
 
 it.each([
+  { scenario: "the claims table", path: recipe, content: `\uFEFF${JSON.stringify({ prompts: [], claims: baselineClaims })}`,
+    report: "RECIPE_INVALID" },
+  { scenario: "a reference definition", path: guide, content: "\uFEFF[guide]: guide.md\n\nSee [the guide][guide].\n",
+    report: "guide.md" },
+])("refuses a byte-order mark before $scenario as the installer and hook read it", async ({ path, content, report }) => {
+  await write(path, content);
+  await runGit(["add", "--", path]);
+
+  expect(await main(root), "read indexed bytes as written, without dropping a leading byte-order mark").toBe(1);
+  expect(stderr).toContain(report);
+});
+
+it.each([
   { scenario: "a clean index", path: guide, content: goodGuide, status: 0, files: 1, diagnostics: 0 },
   {
     scenario: "a coverage defect", path: `${packagePath}/arc/extra.txt`, content: "Unclaimed.\n",

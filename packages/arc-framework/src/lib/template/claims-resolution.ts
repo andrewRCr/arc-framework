@@ -3,6 +3,7 @@
 import { resolveTemplateOutputBindings } from "../layout/index.js";
 import type { InstallClaim, InstallClaimClass, InstallClaimsTable } from "./claims-schema.js";
 import { evaluatePredicate } from "./predicate.js";
+import { refuseAmbiguousInstallClaims } from "./recipe.js";
 
 type DecidedClaim = { kind: "decided"; claimIndex: number; claim: InstallClaim };
 
@@ -81,6 +82,19 @@ export function claimedSkillNames(table: InstallClaimsTable, listing: readonly s
     }
   }
   return [...names].sort();
+}
+
+/**
+ * List the claimed skills for a command, refusing an ambiguous claim as install resolution does.
+ *
+ * @param listing - Source paths relative to the package template root.
+ */
+export function claimedSkillNamesForCommand(table: InstallClaimsTable, listing: readonly string[]): string[] {
+  refuseAmbiguousInstallClaims(listing.flatMap((path) => {
+    const decision = decideClaim(table.claims, path);
+    return decision.kind === "ambiguous" ? [{ path, claimIndexes: decision.claimIndexes }] : [];
+  }));
+  return claimedSkillNames(table, listing);
 }
 
 /**

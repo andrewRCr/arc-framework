@@ -175,6 +175,29 @@ export function createMissingMarkdownCopyError(
   });
 }
 
+/**
+ * Build the refusal for a mapped copy path holding something other than a readable file.
+ *
+ * @param blocker - `not-file` when the path holds a directory or link, otherwise the error code examining it raised.
+ */
+export function createBlockedMarkdownCopyError(
+  output: ManagedPath, classification: Classification, blocker: string,
+): UserFacingError {
+  return blocker === "not-file"
+    ? new UserFacingError({
+      code: "markdown.not-file",
+      whatHappened: `Mapped ${classification} output is not a file: ${output}`,
+      why: "A directory or link stands where the install writes this copy",
+      whatToDo: `Move \`${output}\` aside and retry.`,
+    })
+    : new UserFacingError({
+      code: "markdown.output-unreadable",
+      whatHappened: `Mapped ${classification} output cannot be examined: ${output}`,
+      why: `Examining the path raised ${blocker}`,
+      whatToDo: `Restore access to \`${output}\` and retry.`,
+    });
+}
+
 function diagnosticRemedy(options: CreateMarkdownDiagnosticOptions, path: ManagedPath): MarkdownRemedy | undefined {
   switch (options.code) {
     case "markdown.table-alignment":

@@ -11,7 +11,9 @@ import { decideClaim, resolveInstallSet, type InstallResolution } from "../templ
 import { loadRecipeFile, refuseAmbiguousInstallClaims } from "../template/recipe.js";
 import { listPackageFiles, type PackageListingFs } from "../template/package-listing.js";
 import type { Classification, Manifest, Recipe } from "../types.js";
-import { createMissingMarkdownCopyError, isFrameworkMarkdownCopy, validateMarkdownPath } from "./contracts.js";
+import {
+  createBlockedMarkdownCopyError, createMissingMarkdownCopyError, isFrameworkMarkdownCopy, validateMarkdownPath,
+} from "./contracts.js";
 
 export { validateMarkdownPath } from "./contracts.js";
 
@@ -133,7 +135,10 @@ function validateAuthorityManifest(manifest: Manifest): void {
 }
 
 function createResolvedMarkdownAuthority(
-  options: Omit<CreateMarkdownAuthorityOptions, "listing"> & { readonly pendingOutputs?: ReadonlySet<string> },
+  options: Omit<CreateMarkdownAuthorityOptions, "listing"> & {
+    readonly pendingOutputs?: ReadonlySet<string>;
+    readonly blockedOutputs?: ReadonlyMap<string, string>;
+  },
   resolution: InstallResolution,
 ): MarkdownAuthority {
   refuseAmbiguousInstallClaims(resolution.ambiguous);
@@ -143,6 +148,8 @@ function createResolvedMarkdownAuthority(
   for (const { templatePath, outputPath, classification } of resolution.installed) {
     const source = validateManagedPath(`${PACKAGE_ARC_PREFIX}${templatePath}`);
     const output = validateManagedPath(`${PROJECT_ARC_PREFIX}${outputPath}`);
+    const blocker = options.blockedOutputs?.get(output);
+    if (blocker !== undefined) throw createBlockedMarkdownCopyError(output, classification, blocker);
     if (!options.existingPaths.has(output) && !options.pendingOutputs?.has(output)) {
       throw createMissingMarkdownCopyError(source, output, classification);
     }
@@ -273,24 +280,32 @@ export async function loadMarkdownAuthorityContext(
 async function readMarkdownCopyPaths(options: LoadMarkdownAuthorityOptions, resolution: InstallResolution): Promise<{
   existingPaths: ReadonlySet<string>;
   pendingOutputs: ReadonlySet<string>;
+  blockedOutputs: ReadonlyMap<string, string>;
 }> {
   const existingPaths = new Set<string>();
   const pendingOutputs = new Set<string>();
+  const blockedOutputs = new Map<string, string>();
   for (const { outputPath, classification } of resolution.installed) {
     const output = validateManagedPath(`${PROJECT_ARC_PREFIX}${outputPath}`);
-    try {
-      const stat = await options.lstat(join(options.root, ...output.split("/")));
-      if (stat.isFile()) existingPaths.add(output);
-    } catch (error) {
-      // A file standing in for a parent folder reads as ENOTDIR, or as ENOENT on Windows; the pending-path check refuses it.
-      if (options.allowPendingFrameworkCopies && isFrameworkMarkdownCopy(classification, output)
-        && typeof error === "object" && error !== null && "code" in error
-        && (error.code === "ENOENT" || error.code === "ENOTDIR")) {
-        pendingOutputs.add(output);
-      }
+    const state = await examineCopyPath(options, output);
+    if (state === "file") existingPaths.add(output);
+    else if (state !== "absent") blockedOutputs.set(output, state);
+    else if (options.allowPendingFrameworkCopies && isFrameworkMarkdownCopy(classification, output)) {
+      pendingOutputs.add(output);
     }
   }
-  return { existingPaths, pendingOutputs };
+  return { existingPaths, pendingOutputs, blockedOutputs };
+}
+
+/** Report a copy path as `file`, `absent`, `not-file`, or the error code examining it raised. */
+async function examineCopyPath(options: LoadMarkdownAuthorityOptions, output: string): Promise<string> {
+  try {
+    return (await options.lstat(join(options.root, ...output.split("/")))).isFile() ? "file" : "not-file";
+  } catch (error) {
+    const code = typeof error === "object" && error !== null && "code" in error ? String(error.code) : "an error";
+    // A file standing in for a parent folder reads as ENOTDIR, or as ENOENT on Windows; the pending-path check refuses it.
+    return code === "ENOENT" || code === "ENOTDIR" ? "absent" : code;
+  }
 }
 
 /** Load only the current Markdown authority classifier. */

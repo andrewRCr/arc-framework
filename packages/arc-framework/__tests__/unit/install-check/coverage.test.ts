@@ -228,6 +228,21 @@ it.each(["**Default skill set:**", "## Default skill set"])("reports a claimed s
   expect(checkInstallCoverage(listing, table, repaired)).toEqual([]);
 });
 
+it("reports a default-list bullet that names no skill in a code span", () => {
+  const listing = [GUIDE_SKILL, SKILLS_README];
+  const table = literalClaims(listing);
+  const plain = "- arc-forgotten — Description.\n";
+
+  expect(checkInstallCoverage(listing, table, readSkillsReadme(GUIDE_README + plain)), "print the unreadable line")
+    .toEqual([{
+      code: "unreadable-readme-skill",
+      path: SKILLS_README,
+      message: `"${SKILLS_README}" has a Default skill set line that names no skill in a code span: ${plain.trimEnd()}`,
+      remedy: "Write the skill name in a code span, as in - `arc-example`, or remove the line.",
+    }]);
+  expect(checkInstallCoverage(listing, table, readSkillsReadme(GUIDE_README))).toEqual([]);
+});
+
 it("reports an unclaimed skill in the default list and prints its full bullet for removal", () => {
   const listing = [GUIDE_SKILL, SKILLS_README];
   const table = literalClaims(listing);

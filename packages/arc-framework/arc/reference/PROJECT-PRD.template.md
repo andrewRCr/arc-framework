@@ -1,5 +1,5 @@
-<!-- Canonical project-PRD template. Rendered once at `arc init` / `arc join` time (Scaffolded in the package's
-     claims table) into a hand-editable file in your project's `reference/` directory. Shape edits land here in the
+<!-- Canonical project-PRD template. Rendered once, when ARC installs it (Scaffolded in the package's
+     claims table), into a hand-editable file in your project's `reference/` directory. Shape edits land here in the
      `.template` file; content edits land in the rendered file. No parallel template exists in `reference/templates/`
      — this is the sole canonical surface.
 

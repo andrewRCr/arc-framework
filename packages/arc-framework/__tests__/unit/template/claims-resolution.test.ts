@@ -3,6 +3,7 @@
 import { describe, expect, it } from "vitest";
 import {
   claimedSkillNames,
+  claimedSkillNamesForCommand,
   decideClaim,
   matchesClaimTarget,
   resolveInstallSet,
@@ -148,6 +149,17 @@ describe("claimedSkillNames", () => {
       [claimedSkillNames(table, listing), claimedSkillNames(literalOnly, listing)],
       "only listed skill sources matched by at least one claim should contribute unique names",
     ).toEqual([["arc-alpha", "arc-zulu"], ["arc-alpha"]]);
+  });
+
+  it("refuses an ambiguous claim before a command reads the claimed skills", () => {
+    const skill = "system/.internal/skills/arc-example/SKILL.md";
+    const claim = { target: skill, class: "Framework" };
+    const ambiguous = InstallClaimsTableSchema.parse({ prompts: [], claims: [claim, claim] });
+    const single = InstallClaimsTableSchema.parse({ prompts: [], claims: [claim] });
+
+    expect(() => claimedSkillNamesForCommand(ambiguous, [skill]), "name the package defect as install resolution does")
+      .toThrow(expect.objectContaining({ code: "install.claim-ambiguous" }));
+    expect(claimedSkillNamesForCommand(single, [skill])).toEqual(["arc-example"]);
   });
 
   it("omits matched skill sources without the framework prefix", () => {

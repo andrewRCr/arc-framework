@@ -58,7 +58,8 @@ export async function main(root = resolveRepoRoot()): Promise<number> {
       throw new Error(`Missing indexed install input: ${missing}. Restore or stage the file and retry.`);
     }
 
-    const decoder = new TextDecoder("utf-8", { fatal: true });
+    // Keep a leading byte-order mark, as the installer's reads and the shipped hook do
+    const decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
     const readText = (path: string): string => {
       const bytes = blobs.get(path);
       if (bytes === undefined) throw new Error(`Missing indexed install source: ${path}`);

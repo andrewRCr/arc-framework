@@ -26,7 +26,8 @@ import { fileURLToPath } from "node:url";
 
 import { renderTokens, renderConditionals } from "../../src/lib/template/render.js";
 import { readManifest } from "../../src/lib/manifest/index.js";
-import { buildConfigMap, buildTokenMap } from "../../src/lib/config/index.js";
+import { buildConfigKeyOverrides, buildConfigMap, buildTokenMap } from "../../src/lib/config/index.js";
+import { renderTemplate } from "../../src/lib/manifest/apply.js";
 import { readTypedProjectFile } from "../../src/lib/config/typed-file-reader.js";
 import { CheckDeclarationSchema } from "../../src/lib/checks/declaration.js";
 import { inputPathspecs } from "../../src/lib/checks/matching.js";
@@ -82,20 +83,24 @@ async function assertFormatInputs(
 }
 
 async function assertManifestAlignment(
-  installed: InstallResolution["installed"], files: Manifest["files"], readCopy: (path: string) => Promise<Buffer>,
+  installed: InstallResolution["installed"],
+  files: Manifest["files"],
+  readCopy: (path: string) => Promise<Buffer>,
+  readPristine: (file: InstallResolution["installed"][number]) => Promise<string>,
 ): Promise<void> {
   const missing = installed.filter(({ outputPath }) => !Object.hasOwn(files, outputPath));
-  const lines = await Promise.all(missing.map(async ({ templatePath, outputPath, classification }) => {
-    let copy: Buffer;
+  const lines = await Promise.all(missing.map(async (file) => {
+    const { templatePath, outputPath, classification } = file;
     try {
-      copy = await readCopy(outputPath);
+      await readCopy(outputPath);
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
       const refusal = createMissingMarkdownCopyError(validateManagedPath(`packages/arc-framework/arc/${templatePath}`),
         validateManagedPath(`.arc/${outputPath}`), classification);
       return { kind: "copy" as const, line: `${refusal.whatHappened}. ${refusal.whatToDo}` };
     }
-    const pristine_hash = createHash("sha256").update(copy).digest("hex");
+    // The baseline is what the package installs, so a copy already carrying project edits never becomes pristine
+    const pristine_hash = createHash("sha256").update(await readPristine(file)).digest("hex");
     const entry = JSON.stringify({ classification, pristine_hash });
     return { kind: "entry" as const, line: `${JSON.stringify(outputPath)}: ${entry}` };
   }));
@@ -217,6 +222,9 @@ describe("framework sync (self-hosting drift check)", () => {
   let manifest: Manifest;
   let tokens: Record<string, string>;
   let conditionals: Record<string, string>;
+  let configKeyOverrides: Record<string, string>;
+  const readPristine = ({ templatePath }: InstallResolution["installed"][number]): Promise<string> =>
+    renderTemplate(PKG_ARC_DIR, templatePath, tokens, conditionals, configKeyOverrides, path => readFile(path, "utf-8"));
 
   beforeAll(async () => {
     const loaded = await readManifest(
@@ -235,6 +243,7 @@ describe("framework sync (self-hosting drift check)", () => {
       tools: cfg.tools,
       team_mode: cfg.team_mode,
     });
+    configKeyOverrides = buildConfigKeyOverrides(cfg);
   });
 
   it("every Framework file in .arc/ matches its rendered package source", async () => {
@@ -475,19 +484,22 @@ describe("framework sync (self-hosting drift check)", () => {
   it("keeps the self-hosting manifest aligned with resolved membership and classification", async () => {
     const { installed, ambiguous } = await resolveTrackedInstall(conditionals);
     expect(ambiguous).toEqual([]);
-    await assertManifestAlignment(installed, manifest.files, path => readFile(join(ARC_DIR, path)));
+    await assertManifestAlignment(installed, manifest.files, path => readFile(join(ARC_DIR, path)), readPristine);
   });
 
-  it("prints the JSON entry to add for a missing manifest entry", async () => {
+  it("prints the JSON entry to add for a missing manifest entry from the package's pristine content", async () => {
     const outputPath = "system/methods/pull-request-format.md";
     const { installed } = await resolveTrackedInstall(conditionals);
     const { [outputPath]: removed, ...files } = manifest.files;
     expect(removed).toBeDefined();
-    const readCopy = (path: string) => readFile(join(ARC_DIR, path));
-    const hash = createHash("sha256").update(await readCopy(outputPath)).digest("hex");
+    const editedCopy = async (path: string) => path === outputPath
+      ? Buffer.from("A project edit the pristine hash must not record.\n")
+      : readFile(join(ARC_DIR, path));
+    const packaged = await readFile(join(PKG_ARC_DIR, outputPath));
+    const hash = createHash("sha256").update(packaged).digest("hex");
     const entry = `"${outputPath}": {"classification":"Configurable","pristine_hash":"${hash}"}`;
 
-    await expect(assertManifestAlignment(installed, files, readCopy)).rejects.toThrow(entry);
+    await expect(assertManifestAlignment(installed, files, editedCopy, readPristine)).rejects.toThrow(entry);
   });
 
   it.each([
@@ -499,7 +511,7 @@ describe("framework sync (self-hosting drift check)", () => {
     const absent = (path: string): Promise<Buffer> =>
       Promise.reject(Object.assign(new Error(`ENOENT: ${path}`), { code: "ENOENT" }));
 
-    await expect(assertManifestAlignment(installed, {}, absent)).rejects.toThrow(
+    await expect(assertManifestAlignment(installed, {}, absent, readPristine)).rejects.toThrow(
       `Mapped Framework output is missing: .arc/${outputPath}. ${remedy}`,
     );
   });

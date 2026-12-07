@@ -37,7 +37,7 @@ function isDefaultSkillLabel(node: ReturnType<typeof fromMarkdown>["children"][n
     && /^Default skill set:?$/u.test(parts.map((part) => part.value).join("").trim());
 }
 
-function defaultSkillItems(content: string): { name: string; line: string }[] {
+function defaultSkillItems(content: string): { name: string | undefined; line: string }[] {
   const { children } = fromMarkdown(content);
   const label = children.findIndex(isDefaultSkillLabel);
   const list = children[label + 1];
@@ -48,7 +48,7 @@ function defaultSkillItems(content: string): { name: string; line: string }[] {
     if (paragraph?.type !== "paragraph") return [];
     const name = paragraph.children.find((child) => child.type === "inlineCode")?.value;
     const line = lines[(item.position?.start.line ?? 0) - 1];
-    return name === undefined || line === undefined ? [] : [{ name, line }];
+    return line === undefined ? [] : [{ name, line }];
   });
 }
 
@@ -59,7 +59,7 @@ function readmeDiagnostics(
 ): InstallCheckDiagnostic[] {
   const claimed = new Set(claimedSkillNames(table, listing));
   const items = listing.includes(SKILLS_README) ? defaultSkillItems(readContent(SKILLS_README)) : [];
-  const documented = new Set(items.map(({ name }) => name));
+  const documented = new Set(items.flatMap(({ name }) => name ?? []));
   const diagnostics: InstallCheckDiagnostic[] = [...claimed].filter((name) => !documented.has(name)).map((name) => ({
     code: "undocumented-skill",
     path: SKILLS_README,
@@ -67,7 +67,14 @@ function readmeDiagnostics(
     remedy: `Add the line: - \`${name}\``,
   }));
   for (const { name, line } of items) {
-    if (!claimed.has(name)) {
+    if (name === undefined) {
+      diagnostics.push({
+        code: "unreadable-readme-skill",
+        path: SKILLS_README,
+        message: `"${SKILLS_README}" has a Default skill set line that names no skill in a code span: ${line}`,
+        remedy: "Write the skill name in a code span, as in - `arc-example`, or remove the line.",
+      });
+    } else if (!claimed.has(name)) {
       diagnostics.push({
         code: "unclaimed-readme-skill",
         path: SKILLS_README,
