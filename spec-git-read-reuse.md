@@ -242,10 +242,10 @@ The list is every reader in the top 90% of servable repeats (§ 5.3) in either t
     - `proveGitDeliveryContribution` accepts coordinates `readContributionCoordinate` already read in the same call
       (`proveContributionFacts`) and does not verify them again.
     - The two `verifyCoordinate` copies (`git-contribution-proof.ts`, `chain-containment.ts`) become one reader.
-2. **The Candidate subject.** `collectGitCandidateSubject`'s merge-base read (`resolveSoleMergeBase`'s `merge-base
-   --all` of two full IDs) and `readEntries`' `ls-tree` of a revision by full ID stop repeating for the same subject
-   revision. The subject's changed-path diff (`diff --name-only`, which rename detection changes) and a staged subject's
-   index reads (`ls-files --stage`, `diff --cached`) keep their forms and are read as today.
+2. **The Candidate subject.** `collectGitCandidateSubject`'s merge-base read (`resolveSoleMergeBase`'s
+   `merge-base --all` of two full IDs) and `readEntries`' `ls-tree` of a revision by full ID stop repeating for the
+   same subject revision. The subject's changed-path diff (`diff --name-only`, which rename detection changes) and a
+   staged subject's index reads (`ls-files --stage`, `diff --cached`) keep their forms and are read as today.
 3. **The Candidate target base.** `readGitCandidateTargetBase`'s merge-base read (`resolveSoleMergeBase` of two full
    IDs) stops repeating for the same pair, whichever caller asks. In the trigger files the callers are the hosted
    applicability context's endpoint observation (`observeEndpoints` in `hosted-applicability-context.ts`) and the
