@@ -126,13 +126,22 @@ Planning review history for this work unit's draft, kept for continuity across s
   (spec § Success Criteria). The copy suite's is tight: 9 of its 21 cases use the fixture. `pre-publication-delta`'s
   per-case 50% does not: its fixtures are 49.2% of starts across about eight variants in 24 cases, so building each
   once removes about two-thirds of that.
-- **Proposed at Gate 1, both changing text the Owner approved:**
-    - Restate `pre-publication-delta`'s per-case target from 50% to 35%. `project-manager.ARC` asked for a restatement
-      now, with margin under the basis or as a reported measure.
-    - Count only servable repeats in the trigger. Under the draft's definition, baseline repeats are 45.6% and 54.1%,
-      and reads the design keeps fresh or declines (17.2% and 19.9%) exceed 10% before any fix, so the trigger would
-      fire whatever the reader fixes did. `project-manager.ARC`: agreed, with the non-servable share reported beside
-      it.
+- **Restated, changing text the Owner approved** (Owner, 4:11 pm CT, with `project-manager.ARC`'s view):
+    - `pre-publication-delta`'s per-case target moves from 50% to 35%, pass/fail. Built once per variant, the fixtures'
+      share shrinks by about two-thirds, so the expected drop is about 43%. `project-manager.ARC` asked for a
+      restatement now, with margin under the basis or as a reported measure.
+    - The trigger counts only servable repeats, a closed list. Under the draft's definition, baseline repeats are 45.6%
+      and 54.1%, and reads the design keeps fresh or declines (17.2% and 19.9%) exceed 10% before any fix, so the
+      trigger would fire whatever the reader fixes did. The non-servable share is reported beside it.
+- **Author checks** (author-run, 2026-12-07). The proportionality check returned `revise` on one mechanism, and
+  spec-review found two minor grounding and coherence gaps. All three fixes were approved (Owner, 4:11 pm CT, with
+  `project-manager.ARC`'s view):
+    - The local check for a bare full-ID `rev-parse --verify`, approved in the draft at 11:35 am CT, is dropped. Those
+      reads are 0.7% and 1.3% of starts, half of them repeats the reader fixes remove; the object-format read the
+      check needs per invocation leaves a net 0.2–0.3%.
+    - § 3.1 item 3 names the reader the counter ranks: `readGitCandidateTargetBase`'s `resolveSoleMergeBase`.
+    - § 1's holder rule covers the answers this design adds, and names the shipped holders that stay.
+    - Mechanical: nested-list indentation and five over-long lines, so the lint passes.
 - **Left to create-spec by the draft:** which failure surfaces first in a batched read. A failure wins over an earlier
   item's refusal; no caller distinguishes the two.
 - **Assumptions verified at source, with corrections carried into the spec:** `revalidateLifecycleRecords` has twelve
