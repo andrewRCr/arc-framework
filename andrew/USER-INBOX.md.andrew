@@ -4128,6 +4128,21 @@
 - _Captured during:_ `git-read-reuse` planning, the owner's planning pass over inbound `49384a59` (2026-12-07); split
   from that entry's Git rereads, which fold into the draft.
 
+### `[ ]` **Stop `arc update` when it cannot read a Configurable copy that is not absent**
+- _Created:_ `2026-12-07`
+- _Id:_ `2dec1f58`
+
+- _Observation:_ `applyMerge` (`lib/manifest/apply.ts`) catches every read error on a Configurable copy as "missing"
+  and writes the new version over it, so a read that fails for a reason other than absence (an I/O error, a mode that
+  denies reading but allows writing) replaces a project's edits. A held raised file is exposed the same way when the
+  planner's read succeeds and the apply-time read fails. Reproduced by the `adopter-install-authority` author check
+  with an injected `EIO` on the second read; the catch predates that unit.
+
+- _Approach:_ treat only `ENOENT` as absence in both of `applyMerge`'s reads and stop with the path and error for any
+  other failure, before the manifest is written; a test should assert the file, the manifest, and the reported result.
+
+- _Captured during:_ `adopter-install-authority`'s verification author check (2026-12-07, finding 1).
+
 ## Work Unit
 
 ### `[ ]` **Re-derive stub launch from ordinary lifecycle status**
