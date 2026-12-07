@@ -59,14 +59,16 @@ unfinished switch and rehearsal already passed.
    decomposition removal and the broader in-repo implementation removal to land in either order.
 
    The same rule reaches exports. An export in a surviving module that served the deleted machine goes once no live
-   caller remains, including one that already had none, so every retained export has a live caller. An old-machine
-   module that surviving code still reaches only for types is cut down to what that code uses and is not moved into
-   it: in-repo graduation (`planning-artifact-tuple.ts`, `validated-graduation-transaction.ts`) reads the path-state
-   types `V3PlanCanonicalPathState` and `V3PlanObservedPathState` (`decompose-v3-plan.ts`) and `V3DecomposeMachine`
-   (`decompose-v3-schema.ts`), and `stateMatches` (`git-decomposition-object-readers.ts`) reads the first of them.
-   The production schema registry stops registering the old cut map (`registerDecomposeSchemas`, called from
-   `production-schema-registry.ts`): no command accepts that map once the repository-backed arm is gone, so
-   `arc schema` no longer lists the `decompose-cut-map` schema.
+   caller remains. The rule reaches each export whose last production caller this change removes, and two that already
+   had none: `stateMatches` and `changedPaths` (`git-decomposition-object-readers.ts`), left without a caller when the
+   earlier sealed decomposition apparatus retired. It does not reach other exports that were already unused. A live
+   caller is production code outside the export's module; a test, or a use inside the module, does not keep an export.
+   An old-machine module that surviving code still reaches only for types is cut down to what that code uses and is not
+   moved into it: in-repo graduation (`planning-artifact-tuple.ts`, `validated-graduation-transaction.ts`) reads the
+   path-state types `V3PlanCanonicalPathState` and `V3PlanObservedPathState` (`decompose-v3-plan.ts`) and
+   `V3DecomposeMachine` (`decompose-v3-schema.ts`). The production schema registry stops registering the old cut map
+   (`registerDecomposeSchemas`, called from `production-schema-registry.ts`): no command accepts that map once the
+   repository-backed arm is gone, so `arc schema` no longer lists the `decompose-cut-map` schema.
 
 5. **Inventory late, then remove callers before dependencies.** Take the exact source and test inventory from the
    fixed switch head or the landed base, recording the commit. Re-check the prerequisite contract there. Search
@@ -76,7 +78,7 @@ unfinished switch and rehearsal already passed.
    dependencies, with obsolete-only tests and references removed alongside the corresponding code. Delete a suite
    or fixture only when its sole subject is deleted behavior; retain store/shared-helper assertions in mixed suites.
 
-6. **Keep one deletion concern.** This remains one work unit at its measured size: 31 old-machine modules of 12,703
+6. **Keep one deletion concern.** This remains one work unit at its measured size: 31 old-machine modules of 12,672
    source lines and about 40 test files of roughly 22,000 lines, past the project's mark of about 10,000 changed lines
    at which a work unit's boundary returns to the Owner, who kept it whole (2026-12-04). Nearly every changed line is a
    deletion, each suite leaves with the module it covers, and another branch or review would not reduce the subsystem
@@ -129,7 +131,9 @@ unfinished prerequisites nor the late inventory justify implementing against tod
 prerequisite contract changes or fails, resolve its effect before implementation; do not compensate through an
 unapproved store-behavior change. This work does not hold the cutover window. As a release Should, if it misses the
 start of the product-renaming sweep, it waits until after the deadline and that sweep's dependency on it is removed
-at the Owner's call.
+at the Owner's call. The build checks the sweep has not started before it changes code; after that, the order of this
+change and the sweep is the Owner's to hold, when the sweep starts and when this change's merge is approved, since an
+open dependency does not stop the sweep's work unit from starting.
 
 ## Success Criteria
 
@@ -159,5 +163,13 @@ No open design decisions. Exact files and existing verification cases were selec
 - Amended 2026-12-04 — Decision 6 states the measured size in place of the earlier estimate and records that the
   work unit stays whole at it; Open items records the landed base. — Owner decision at task generation's pre-save
   stop (2026-12-04, 7:16 am CT).
+- Amended 2026-12-04 — Decision 4 defines a live caller, and Decision 6 corrects the measured source total. — Owner
+  approval of the task-list review's first-pass dispositions (2026-12-04, 9:26 am CT).
+- Amended 2026-12-04 — Decision 4 no longer names `stateMatches` as a reader of the path-state type: it has no live
+  caller, so it leaves under the same rule. — Owner decision during the task-list review (2026-12-04, 9:40 am CT).
+- Amended 2026-12-07 — Decision 4 names the two exports it reaches that already had no caller and leaves other
+  already-unused exports out; Consequences & Risks states that after the build starts the Owner holds this change's
+  order against the renaming sweep. — Owner decisions at the task-list review's second fix check (2026-12-07,
+  11:37 am CT).
 
 ---
