@@ -417,19 +417,19 @@ identity with the closure render, and a new Framework Markdown source commits on
 and the printed manifest entry is added, along with any `format:tables` line the assertion prints, while a new file of
 another kind is refused with the hand-placed-copy remedy.
 
-### `[ ]` **6.1 Derived-configuration install membership tests — D6**
+### `[x]` **6.1 Derived-configuration install membership tests — D6**
 
 - _Goal:_ Each real install in `init.test.ts` proves it wrote exactly the resolved set, and that its Markdown matches
   the render the closure check audited, so the closure result reaches what `arc init` writes.
 
-    - `[ ]` **6.1.a Derived-configuration block**
+    - `[x]` **6.1.a Derived-configuration block**
         - "fresh membership across recipe arms" derives its cases with `deriveInstallConfigurations` over the package
           listing — three, one per `pm.mode`, where it ran six — and each `runInit` asserts the POSIX-normalized tree,
           less per-user directories, the manifest, the pristine store and `system/.internal/schemas/`, equals the
           resolved set, and each Markdown output equals `renderInstallConfiguration`'s bytes; its records check for
           `system/extensions/` stays. An extra file and an appended byte each failed the block before it was restored.
 
-    - `[ ]` **6.1.b Retire what the block subsumes**
+    - `[x]` **6.1.b Retire what the block subsumes**
         - Six per-file "installs X" tests left the default block, whose per-user seed test now compares the seeded
           records byte for byte with the internal templates; the arc-in-git seed and no-completed-atomic tests retired,
           and its mode test keeps only the `pm.mode` assertion. The team-mode block is unchanged.
