@@ -9,6 +9,7 @@
 - [Implementation reminders](#implementation-reminders)
 - [Activation dispositions](#activation-dispositions)
 - [Execution dispositions](#execution-dispositions)
+- [A1: a raised copy below a file on Windows](#a1-a-raised-copy-below-a-file-on-windows)
 
 ---
 
@@ -118,3 +119,16 @@ carried two concerns, split by concern identity.
 | -------------------------------------------------------------------------------------------- | ------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Sixteen installed pages link to eight files the install leaves out, failing the first commit | fold (own-work coverage)                          | § 2.5 claims all eight, with both strategies unconditional; § 3.1's closure rule and the Phase 4 check refuse such a link; Success Criterion 3. Reproduced on this branch: 21 staged-link refusals on a fresh default install. Task 3.5 gains the staged link check. |
 | `AGENT-BRIEF.CONTRIBUTOR.md` links to an ignored `user/README.md`                            | hold `cutover-tracked-state-removal` (`bcc95649`) | Not reproduced on a fresh install, which ignores only `.arc/user/*/`; likely an ignore rule a hand-migrated project already carries, which § 2.7 of that unit's design governs                                                                                       |
+
+## A1: a raised copy below a file on Windows
+
+Before A1, the spec's § 2.3 ¶3 read: "a copy whose read reports `ENOENT`, a dangling link included, is missing. Any
+other failure — … or a raised file's copy it cannot read, whether its access forbids it, a directory stands at its
+path, or a file stands where a directory above it belongs — stops the command". The second half assumed that reading
+a path below a file fails with `ENOTDIR`, as it does on Linux and macOS; Windows reports `ENOENT`, so there the two
+halves disagreed. The refusal is the outcome the design needs: a copy taken as missing would be held on a false
+condition, and the plan would write the new version over that path.
+
+The case surfaced when Task 5.3's builder stopped on its Windows run. The folder check was chosen at that stop and
+landed with the task in `65debbece9`, before this amendment, so A1 records no corrective work; Success Criterion 13
+makes the Windows refusal a verification item. Agreed at the 2026-12-07 approval.
