@@ -6,20 +6,30 @@ import { listErrandQueue, setErrandQueue } from "../../../../src/lib/inbox/queue
 import { recordReferences, OwnerIdentitySchema } from "../../../../src/lib/store/identity.js";
 import { resolveQueueExecutionOffer } from "../../../../src/lib/inbox/offer.js";
 import type { Store } from "../../../../src/lib/store/contract.js";
+import type { InboxContext } from "../../../../src/lib/inbox/types.js";
 
 const request = (...ids: string[]) => ({ schemaVersion: 1, members: ids.map((id) => ({ id, inbox: "personal" })) });
+async function listedVersion(context: InboxContext): Promise<string | null> {
+  const listed = await listErrandQueue(context);
+  if (listed.state === "refused") throw new Error(listed.reason);
+  return listed.version;
+}
+/** Set the queue from a fresh listing, as every caller must. */
+async function setListed(context: InboxContext, ...ids: string[]) {
+  return setErrandQueue({ ...request(...ids), expectedVersion: await listedVersion(context) }, context);
+}
 describe("identity Errand queue", () => {
   it.each(["\n", "\r\n"])("retains heading-spanning comments when reranking a queue member with %j endings", async (newline) => {
     const h = createInboxHarness();
     await h.inbox("personal", [entry("11111111", "One"), entry("22222222", "Two"), entry("33333333", "Three")].join("\n\n"));
-    expect(await setErrandQueue(request("11111111", "22222222", "33333333"), h.context)).toMatchObject({ state: "set" });
+    expect(await setListed(h.context, "11111111", "22222222", "33333333")).toMatchObject({ state: "set" });
     const ref = recordReferences["personal/errand-queue"](OwnerIdentitySchema.parse({ type: "person", name: "test-user" }));
     const prior = success(await h.context.store.read({ reference: ref }));
     const comment = "<!--\n- _Id:_ `deadbeef`\nKeep this heading note.\n-->";
     success(await h.context.store.write({ action: "put", reference: ref, expected: prior.version,
       content: prior.content.replace("### **Two**", `### **Two** ${comment}`).replaceAll("\n", newline),
       provenance: { verb: "edit", lifecycleAction: "edit" } }));
-    expect(await setErrandQueue(request("22222222", "11111111", "33333333"), h.context)).toMatchObject({ state: "set" });
+    expect(await setListed(h.context, "22222222", "11111111", "33333333")).toMatchObject({ state: "set" });
     const saved = success(await h.context.store.read({ reference: ref }));
     expect(saved.content).toContain(comment.replaceAll("\n", newline));
     expect(await listErrandQueue(h.context)).toMatchObject({ state: "listed", members: [{ id: "22222222" }, { id: "11111111" }, { id: "33333333" }] });
@@ -27,17 +37,20 @@ describe("identity Errand queue", () => {
   it("repairs an admitted malformed rank through the whole-queue setter without overwriting a lost version", async () => {
     const h = createInboxHarness();
     await h.inbox("personal", [entry("11111111", "One"), entry("22222222", "Two")].join("\n\n"));
-    await setErrandQueue(request("11111111", "22222222"), h.context);
+    await setListed(h.context, "11111111", "22222222");
     const ref = recordReferences["personal/errand-queue"](OwnerIdentitySchema.parse({ type: "person", name: "test-user" }));
     const prior = success(await h.context.store.read({ reference: ref }));
     const outside = "Queue instructions.\n<!-- Preserve this note. -->\n";
     success(await h.context.store.write({ action: "put", reference: ref, expected: prior.version,
       content: outside + prior.content.replace(/- _Rank:_ `[^`]+`/u, '- _Rank:_ `bad rank`'), provenance: { verb: "edit", lifecycleAction: "edit" } }));
-    expect(await listErrandQueue(h.context)).toMatchObject({ state: "refused", remedy: { text: expect.stringContaining("arc errand queue set") } });
+    const malformed = await listErrandQueue(h.context);
+    expect(malformed).toMatchObject({ state: "refused", code: "record-malformed",
+      remedy: { text: expect.stringContaining("foundVersion") }, foundVersion: success(await h.context.store.read({ reference: ref })).version });
+    if (malformed.state !== "refused" || malformed.foundVersion === undefined) throw new Error("Expected a malformed queue's version.");
     const malformedVersion = success(await h.context.store.version());
-    expect(await setErrandQueue({ schemaVersion: 1, members: [{ inbox: "wrong", id: "11111111" }] }, h.context)).toMatchObject({ state: "refused", code: "invalid-input" });
+    expect(await setErrandQueue({ schemaVersion: 1, members: [{ inbox: "wrong", id: "11111111" }], expectedVersion: malformed.foundVersion }, h.context)).toMatchObject({ state: "refused", code: "invalid-input" });
     expect(success(await h.context.store.version())).toBe(malformedVersion);
-    const repaired = await setErrandQueue(request("22222222", "11111111"), h.context);
+    const repaired = await setErrandQueue({ ...request("22222222", "11111111"), expectedVersion: malformed.foundVersion }, h.context);
     expect(repaired).toMatchObject({ state: "set", members: [{ id: "22222222" }, { id: "11111111" }] });
     const saved = success(await h.context.store.read({ reference: ref }));
     expect(saved.content).toContain(outside);
@@ -49,16 +62,16 @@ describe("identity Errand queue", () => {
       success(await h.context.store.write({ action: "remove", reference: ref, expected: saved.version, provenance: { verb: "edit", lifecycleAction: "edit" } }));
       return h.context.store.write(input);
     };
-    expect(await setErrandQueue(request("11111111"), { ...h.context, store: racing })).toMatchObject({ state: "refused", code: "version-conflict" });
+    expect(await setErrandQueue({ ...request("11111111"), expectedVersion: saved.version }, { ...h.context, store: racing })).toMatchObject({ state: "refused", code: "version-conflict" });
     expect(await h.context.store.read({ reference: ref })).toMatchObject({ status: "refused", refusal: { code: "not-found" } });
-    expect(await setErrandQueue(request("11111111"), h.context)).toMatchObject({ state: "set", members: [{ id: "11111111" }] });
+    expect(await setListed(h.context, "11111111")).toMatchObject({ state: "set", members: [{ id: "11111111" }] });
   });
   it("sets, shows rank order, and moves only the member outside the earliest longest subsequence", async () => {
     const h = createInboxHarness(); await h.inbox("personal", [entry("11111111", "One"), entry("22222222", "Two"), entry("33333333", "Three")].join("\n\n"));
-    const initial = await setErrandQueue(request("11111111", "22222222", "33333333"), h.context);
+    const initial = await setListed(h.context, "11111111", "22222222", "33333333");
     expect(initial).toMatchObject({ state: "set", members: [{ id: "11111111" }, { id: "22222222" }, { id: "33333333" }] });
     if (initial.state === "refused") return;
-    const changed = await setErrandQueue(request("22222222", "11111111", "33333333"), h.context);
+    const changed = await setListed(h.context, "22222222", "11111111", "33333333");
     if (changed.state === "refused") throw new Error(changed.reason);
     expect(changed.members.map(({ id }) => id)).toEqual(["22222222", "11111111", "33333333"]);
     expect(changed.members.find(({ id }) => id === "11111111")?.rank).toBe(initial.members[0]?.rank);
@@ -68,15 +81,15 @@ describe("identity Errand queue", () => {
   it("refuses both inboxes' entries of one ID; choosing one then succeeds", async () => {
     const h = createInboxHarness(); await h.inbox("personal"); await h.inbox("project");
     const members = [{ inbox: "personal", id: "12345678" }, { inbox: "project", id: "12345678" }];
-    expect(await setErrandQueue({ schemaVersion: 1, members }, h.context)).toMatchObject({ state: "refused", reason: expect.stringContaining("personal:12345678"), remedy: { text: expect.stringContaining("project:12345678") } });
-    expect(await setErrandQueue({ schemaVersion: 1, members: members.slice(0, 1) }, h.context)).toMatchObject({ state: "set", members: [{ inbox: "personal", id: "12345678" }] });
+    expect(await setErrandQueue({ schemaVersion: 1, members, expectedVersion: null }, h.context)).toMatchObject({ state: "refused", reason: expect.stringContaining("personal:12345678"), remedy: { text: expect.stringContaining("project:12345678") } });
+    expect(await setErrandQueue({ schemaVersion: 1, members: members.slice(0, 1), expectedVersion: null }, h.context)).toMatchObject({ state: "set", members: [{ inbox: "personal", id: "12345678" }] });
   });
   it("keeps ranks in the stored bytes of untouched queue entries", async () => {
     const h = createInboxHarness(); await h.inbox("personal", [entry("11111111"), entry("22222222")].join("\n\n"));
-    await setErrandQueue(request("11111111"), h.context);
+    await setListed(h.context, "11111111");
     const ref = recordReferences["personal/errand-queue"](OwnerIdentitySchema.parse({ type: "person", name: "test-user" }));
     const before = success(await h.context.store.read({ reference: ref }));
-    await setErrandQueue(request("11111111", "22222222"), h.context);
+    await setListed(h.context, "11111111", "22222222");
     const after = success(await h.context.store.read({ reference: ref }));
     expect(after.content).toContain(before.content.trim());
   });
@@ -85,16 +98,20 @@ describe("identity Errand queue", () => {
 it("merges independent whole-queue moves and conflicts only when both writers change one member", async () => {
   const h = createInboxHarness();
   const inbox = await h.inbox("personal", ["11111111", "22222222", "33333333", "44444444"].map((id) => entry(id, id)).join("\n\n"));
-  await setErrandQueue(request("11111111", "22222222", "33333333", "44444444"), h.context);
-  await Promise.all([setErrandQueue(request("22222222", "11111111", "33333333", "44444444"), h.context), setErrandQueue(request("11111111", "22222222", "44444444", "33333333"), h.context)]);
+  await setListed(h.context, "11111111", "22222222", "33333333", "44444444");
+  const listed = await listedVersion(h.context);
+  await Promise.all([setErrandQueue({ ...request("22222222", "11111111", "33333333", "44444444"), expectedVersion: listed }, h.context),
+    setErrandQueue({ ...request("11111111", "22222222", "44444444", "33333333"), expectedVersion: listed }, h.context)]);
   const shown = await listErrandQueue(h.context);
   if (shown.state === "refused") throw new Error(shown.reason);
   expect(shown.members.map(({ id }) => id)).toEqual(["22222222", "11111111", "44444444", "33333333"]);
   const ref = recordReferences["personal/errand-queue"](OwnerIdentitySchema.parse({ type: "person", name: "test-user" }));
   expect(success(await h.context.store.read({ reference: ref })).conflicts).toEqual([]);
-  await Promise.all([setErrandQueue(request("44444444", "22222222", "11111111", "33333333"), h.context), setErrandQueue(request("22222222", "44444444", "11111111", "33333333"), h.context)]);
+  const merged = await listedVersion(h.context);
+  await Promise.all([setErrandQueue({ ...request("44444444", "22222222", "11111111", "33333333"), expectedVersion: merged }, h.context),
+    setErrandQueue({ ...request("22222222", "44444444", "11111111", "33333333"), expectedVersion: merged }, h.context)]);
   expect(success(await h.context.store.read({ reference: ref })).conflicts).toHaveLength(1);
-  expect(await setErrandQueue(request("44444444"), h.context)).toMatchObject({ state: "set" });
+  expect(await setListed(h.context, "44444444")).toMatchObject({ state: "set" });
   expect(success(await h.context.store.read({ reference: ref })).conflicts).toEqual([]);
   expect(await resolveQueueExecutionOffer(h.context)).toMatchObject({ result: { nextOffer: { key: "personal:44444444" } } });
   const source = success(await h.context.store.read({ reference: inbox.reference }));
@@ -103,7 +120,7 @@ it("merges independent whole-queue moves and conflicts only when both writers ch
     provenance: { verb: "edit", lifecycleAction: "edit" } })));
   const conflicted = success(await h.context.store.read({ reference: source.reference }));
   expect(conflicted.conflicts).toHaveLength(1);
-  expect(await setErrandQueue(request("44444444"), h.context)).toMatchObject({ state: "set" });
+  expect(await setListed(h.context, "44444444")).toMatchObject({ state: "set" });
   expect(success(await h.context.store.read({ reference: source.reference })).conflicts).toEqual(conflicted.conflicts);
   expect(await resolveQueueExecutionOffer(h.context)).toMatchObject({ result: { nextOffer: null, skipped: [{ id: "44444444" }] } });
   success(await h.context.store.write({ action: "put", reference: conflicted.reference, expected: conflicted.version,
@@ -112,6 +129,17 @@ it("merges independent whole-queue moves and conflicts only when both writers ch
 });
 
 describe("Errand queue replacement against a listed version", () => {
+  it("refuses a set that names no listed version and writes nothing, so another session's member survives", async () => {
+    const h = createInboxHarness();
+    await h.inbox("personal", [entry("11111111", "One"), entry("22222222", "Two"), entry("33333333", "Three")].join("\n\n"));
+    expect(await setListed(h.context, "11111111", "22222222")).toMatchObject({ state: "set" });
+    const before = success(await h.context.store.version());
+    expect(await setErrandQueue(request("11111111", "33333333"), h.context)).toMatchObject({ state: "refused", code: "invalid-input",
+      remedy: { text: expect.stringContaining("expectedVersion") } });
+    expect(success(await h.context.store.version())).toBe(before);
+    expect(await listErrandQueue(h.context)).toMatchObject({ members: [{ id: "11111111" }, { id: "22222222" }] });
+  });
+
   it("refuses members built from a superseded listing, then accepts them rebuilt from the current one", async () => {
     const h = createInboxHarness();
     await h.inbox("personal", [entry("11111111", "One"), entry("22222222", "Two"), entry("33333333", "Three")].join("\n\n"));
@@ -123,7 +151,7 @@ describe("Errand queue replacement against a listed version", () => {
     expect(read).toMatchObject({ state: "listed", version: first.version });
     if (read.state === "refused" || read.version === null) throw new Error("Expected a listed queue version.");
 
-    const other = await setErrandQueue(request("11111111", "22222222"), h.context);
+    const other = await setListed(h.context, "11111111", "22222222");
     expect(other).toMatchObject({ state: "set", members: [{ id: "11111111" }, { id: "22222222" }] });
     const stale = await setErrandQueue({ ...request("11111111", "33333333"), expectedVersion: read.version }, h.context);
     expect(stale).toMatchObject({ state: "refused", code: "queue-changed",

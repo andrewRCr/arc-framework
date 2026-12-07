@@ -46,7 +46,8 @@ the remedy supplies when it completes the read, or retry after repair before cla
 such as another listing, at once. A remedy that would write before § 3, such as replacing a malformed queue with
 `arc errand queue set`, gives the drain no authority of its own: put it in the routing plan as a separate decision and
 run it only once the Owner confirms it. Just before running a confirmed repair, read again: if the listing now succeeds,
-another session repaired it, so bring that listing back to the Owner instead of writing.
+another session repaired it, so bring that listing back to the Owner instead of writing. Otherwise pass that refusal's
+`foundVersion` as the repair's `expectedVersion`.
 
 A row carrying `survivor` goes to the carry step even if it is queued. Treat other matching queued captures as
 already triaged and preserve their execution disposition unless the Owner explicitly asks to revisit it.
@@ -202,8 +203,9 @@ change that landed before this drain and was confirmed in § 3. Drop an unverifi
 explicitly confirms dropping it and it is still missing. Use the resulting inbox and ID if the entry remains queued.
 Write the changed queue with `arc errand queue set <file | ->`, keeping its members in order and appending each newly
 approved Errand's entry once. Build the members from a queue read taken just before the set and pass that listing's
-`version` as `expectedVersion`. A `queue-changed` refusal means another session changed the queue after that read: read
-it again, rebuild the members from the new listing, keeping that session's changes, and set again:
+`version` as `expectedVersion`, which every set carries (`null` when the listing found no queue). A `queue-changed`
+refusal means another session changed the queue after that read: read it again, rebuild the members from the new
+listing, keeping that session's changes, and set again:
 
 ```json
 {"schemaVersion":1,"expectedVersion":"<listed-version>",

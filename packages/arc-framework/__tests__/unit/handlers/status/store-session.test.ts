@@ -26,7 +26,7 @@ it("counts queued personal captures separately and includes the survivor slot", 
   const h = fixture();
   await h.seed(recordReferences["personal/inbox"](OwnerIdentitySchema.parse({ type: "person", name: "alice" })),
     "## Errand\n\n### **Queued capture**\n- _Id:_ `abcdef12`\n- _Created:_ `2026-10-16`\n\nStored body.\n");
-  const queue = await setErrandQueue({ schemaVersion: 1, members: [{ inbox: "personal", id: "abcdef12" }] }, { store: h.store, identity: "alice", now: () => new Date("2026-10-16") });
+  const queue = await setErrandQueue({ schemaVersion: 1, members: [{ inbox: "personal", id: "abcdef12" }], expectedVersion: null }, { store: h.store, identity: "alice", now: () => new Date("2026-10-16") });
   expect(queue.state).toBe("set");
   const result = await h.probes.inboxState("alice");
   expect(result).toMatchObject({ executeBoundCount: 1, routableCount: 0, survivors: [] });
