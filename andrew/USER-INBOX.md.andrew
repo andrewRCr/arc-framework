@@ -4241,11 +4241,16 @@
   and staged in the attesting checkout's index. A session that resumes integration from another checkout has no
   staged copy and no verb to produce one, so its first push carries the earlier copy. A reconcile that edits the stored
   spec after the attestation (publication's dependency reconcile writes records without touching the index) leaves the
-  staged copy behind the stored spec. Found by review of the `prepare-review-copy` Errand (its pass 1, F1 and F2).
+  staged copy behind the stored spec. Integration's entry commits only a staged modification of a copy HEAD already
+  tracks, so a first-time export (staged as an addition) also reaches the first push uncommitted. Nothing checks the
+  staged bytes against the stored spec, and a path-limited commit records the worktree's bytes rather than the
+  index's; verification's export commit and integration's retry arm share that check. Found by review of the
+  `prepare-review-copy` Errand (its pass 1, F1 and F2; its fix check, F6 and F10).
 
 - _Approach:_ give integration's entry a way to re-derive the copy from the stored spec at the current Candidate (an
-  idempotent export verb, or the entry check exporting before it commits), so the commit integration Step 1 makes
-  always carries the stored spec's current text.
+  idempotent export verb, or the entry check exporting before it commits), validate the staged copy against it, and
+  commit the validated bytes, additions included, so the commit integration Step 1 makes always carries the stored
+  spec's current text.
 
 - _Captured during:_ the `prepare-review-copy` Errand's review, 2026-12-07.
 
@@ -4460,8 +4465,10 @@
   at integration's entry, but a stacked delivery never publishes it: its members are prepared before publication, and
   with state off-branch `CurrentDeliveryLifecycleContributionPathSource` excludes no lifecycle paths, so committing the
   copy on the work-unit branch afterwards makes `arc delivery publish` refuse `completeness-mismatched` (or `-dropped`
-  for a first copy). Deliveries therefore keep whatever copy the members were prepared with. Found by review of the
-  `prepare-review-copy` Errand (its pass 1, F4).
+  for a first copy). Deliveries therefore keep whatever copy the members were prepared with, and the refreshed copy
+  stays staged in the originating checkout, where integration Step 7's `git rm` of the copy then refuses ("changes
+  staged in the index"; reproduced). Found by review of the `prepare-review-copy` Errand (its pass 1, F4; its fix
+  check, F8).
 
 - _Approach:_ decide whether the review copy belongs in a delivery member at all; if it does, export it into the
   final member and revalidate that member's target and gate evidence before publication, or treat the copy as a
