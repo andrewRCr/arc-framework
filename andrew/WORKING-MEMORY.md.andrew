@@ -192,6 +192,24 @@ the over-specified text back to what the code does, or put the underlying design
 2026-12-03, 7:14 pm CT, after `naming-conventions`' task-list loop drew a finding on one cause in six consecutive
 looks.)
 
+**When disposing of findings from a review of a draft, spec or task list, fix only what changes the work, and cut the
+rest:**
+_Remove when: `review-orchestration-right-sizing` lands a disposition rule (its inbound entry `0f143119`), or the Owner
+withdraws it._
+_Id:_ `d7a97cf9`
+
+Recommend a fix only for a finding that changes the kind of work, its correctness, or what the build would otherwise
+miss: what gets deleted or kept, behavior a user or another unit sees, what a durable record says, whether a required
+check runs. Fix an error the step's own commit gate would catch only when the fix is a line or two. Cut a bookkeeping or
+trivia claim (counts, wording, descriptions of current behavior that change nothing built) rather than correct it. Run
+a fix-check round only when a fix under the first rule changes a step of the plan. The reviewer's brief and rubric stay
+unchanged: the rule governs dispositions only, every finding still goes to the Owner, and dismissing one stays the
+Owner's call. If a pass again finds many first-rule findings in new places, recommend cutting the plan back to its rules
+instead of another pass (`c61e28de`). (Owner, 2026-12-07, 1:15 pm CT, in `cutover-decompose-removal`'s task-list
+review: "anything that is implementation detail that doesn't actually impact anything during said impl - would be a
+minor local correction - isn't worth spending time on. anything that changes the kind of work (or correctness of it, or
+prevents it from missing things it would otherwise in impl itself), etc, is". Pass 3 then closed in about an hour.)
+
 **When `arc review frontline resolve -` returns `offered / bind-source` because no frontline source is configured, skip
 frontline without asking:**
 _Remove when: the capture "Skip an unbound frontline lane without an Owner stop" (`01b6caaa`) lands, or the Owner
