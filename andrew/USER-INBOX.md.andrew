@@ -4219,6 +4219,22 @@
 
 - _Captured during:_ cutover-tracked-state-removal integration, review fix round 1 (the manifest-baseline fix).
 
+### `[ ]` **Reconcile the findings round's commit template with the commit body's line cap**
+- _Created:_ `2026-12-07`
+- _Id:_ `0362753b`
+
+- _Observation:_ code-review § Findings round and review-triage ask a review-fix commit body to list every finding as
+  `<identity>: <severity> / <disposition> — <rationale>`. The commit check caps the body at 100 non-empty lines
+  (`hooks.body_max_lines`) of at most 100 characters each. A 62-finding set first failed `body.too-many-lines` at 131
+  lines. It fit only after every rationale was cut to one terse line, and a set approaching 100 findings cannot fit
+  at all.
+
+- _Approach:_ Either let the template group findings that share a cause, or point to the disposition set for
+  rationales past a threshold; or have the commit check exempt the disposition block. Decide which surface owns the
+  limit.
+
+- _Captured during:_ cutover-tracked-state-removal integration, the review fix commit `fa29bda4f1`.
+
 ## Work Unit
 
 ### `[ ]` **Re-derive stub launch from ordinary lifecycle status**
