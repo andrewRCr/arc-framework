@@ -4123,6 +4123,24 @@
 - _Captured during:_ `cutover-tracked-state-removal`'s pre-publication review (finding PROSE/prose-portability-dispatch,
   deferred 2026-12-07).
 
+### `[ ]` **Check editor-document provisioning when the store's `arc start` spawns a linked checkout**
+- _Created:_ `2026-12-07`
+- _Id:_ `80e90150`
+
+- _Observation:_ No installed-CLI test checks that `arc start` on the ref store provisions editor documents (the
+  generated directory and its clone-local exclude entry) in a spawned linked checkout.
+  `e2e/store-lifecycle-start.e2e.test.ts` checks them only for an in-place start (`--here`); its spawned cases check the
+  marker, checkout and branch. `integration/schema-command/work-unit-provisioning.test.ts` covers the shared
+  reconciler's provisioning directly, but not its wiring from `start-store.ts`. The one installed-CLI check of a linked
+  start's provisioning runs under the in-repo store, in `e2e/lifecycle-exit.e2e.test.ts`'s decomposition fixture case,
+  which `cutover-decompose-removal` deletes.
+
+- _Approach:_ Reset and assert the provisioning (`resetEditorDocumentsProvisioning`, `assertEditorDocumentsProvisioned`
+  in `e2e/editor-document-helpers.ts`) around the spawned-mode start in `e2e/store-lifecycle-start.e2e.test.ts`.
+
+- _Captured during:_ `cutover-decompose-removal` task generation, the task-list review's third pass (Owner-approved,
+  2026-12-07).
+
 ## Work Unit
 
 ### `[ ]` **Re-derive stub launch from ordinary lifecycle status**
