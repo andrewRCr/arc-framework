@@ -72,3 +72,45 @@
 
 - _Captured during:_ the portability split Errand's six-shard measurement (2026-10-31).
 
+### `[ ]` **Run a store operation's ref transactions through one `update-ref --stdin` process**
+- _Shapes:_ `its Approach and its decision point — a ref-update session per store operation, decided with the cross-call scope at git-read-reuse's landing re-measure`
+- _Created:_ `2026-12-07`
+- _Id:_ `56c3c8fa`
+
+- _Observation:_ each ref transaction (`updateRefTransaction`) starts its own `update-ref --stdin` process. Measured
+  2026-12-07 at `main` `00c64171`, one session per store operation would absorb up to 10.7% of
+  `store-ref-follow-copy-handoff`'s starts, 9.5% of `store-ref-copy-journal-exits`', and 6.1% of
+  `store-ref-withdraw-entry-inverse`'s; rows without `-C` or `--git-dir` cannot be told apart by repository, so these
+  are upper bounds. Git 2.53, ARC's floor, documents repeated transactions: `start` "may create a new empty transaction
+  when the current one has been committed or aborted already".
+
+- _Conditions:_ from `git-read-reuse`'s design reviews and `project-manager.ARC`.
+  1. Transaction boundaries do not change: each step's transaction commits before its effect, and no lock is held
+     between transactions.
+  2. Nothing else runs while a transaction is prepared: after `prepare`, only `commit` or `abort`, so lock hold time
+     stays as it is today.
+  3. A failed transaction ends its session: Git exits 128 and keeps the transactions already committed; the caller
+     maps the failure to today's refusal, and the next transaction opens a new process.
+  4. The operation scope ends the session and waits for its process on success, refusal, a thrown error, and an
+     interrupt, before anything removes the repository's directories; on Windows a live process keeps its handles open.
+  5. At the scope's directory events (`directoryEvent`, such as the migration's layout switch), the session is closed
+     and its process awaited.
+  6. Each transaction is admitted on the same deadline condition `updateRefTransaction` meets today.
+
+- _Unresolved:_
+    - A retained process keeps the configuration it started with. On Git 2.55, after a `core.hooksPath` change between
+      transactions, the retained process committed through the old hook where a fresh process refused, on files and
+      reftable. A transaction hook is write admission, so read-staleness rules do not cover it.
+    - The sync deadline has two boundaries: `refSyncDeadlineExpired` checks the signal or the clock end, while
+      `bindDeadline` admits an uninterruptible transaction while the signal is live, which
+      `store-ref-transaction-deadline.test.ts` ("admits a transaction after the clock end while the deadline signal
+      remains live") requires.
+
+- _Probes:_ kept with `git-read-reuse`'s run evidence. A session probe on Git 2.55 found that a later transaction in
+  one session saw another process's ref write and a `pack-refs` and checked its expected value against them, on files
+  and reftable. `ref-writer-hook-config.py` shows the hook binding above. Both still need a run on Git for Windows,
+  including line-by-line replies over its pipes.
+
+- _Captured during:_ `git-read-reuse` draft design, 2026-12-07; moved here by the Owner at 12:33 pm CT, with
+  `project-manager.ARC`'s view.
+
