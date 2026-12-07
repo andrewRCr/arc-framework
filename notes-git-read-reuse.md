@@ -108,5 +108,7 @@ Planning review history for this work unit's draft, kept for continuity across s
   all four criteria. The ADR dispositions gained the counter and targets (`none`, tactical) and the ref-update
   session's move (`none`, temporary). The loop-exit proportionality check found each remaining mechanism traced to a
   measured cost. `arc check increment` selected no checks: the planning records live in the store.
+- **Interlock (2026-12-07):** approved (Owner, about 2:22 pm CT). The post-settle reread found one wording fix in "Who
+  pays". `Class` `Heavy` persisted, Design pointed at the draft, and the unit advanced to create-spec.
 
 ---
