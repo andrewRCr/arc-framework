@@ -446,7 +446,7 @@ another kind is refused with the hand-placed-copy remedy.
   or a `!` exclusion. A synthetic Framework ADR the `.arc/reference/adr/**/*.md` glob selects fails it with the
   exclusion printed and passes once added. The inputs gained the seven methods it reported, and no other copy.
 
-### `[ ]` **6.3 Pending Framework Markdown through `render:framework` — D7, D9**
+### `[x]` **6.3 Pending Framework Markdown through `render:framework` — D7, D9**
 
 - _Goal:_ A new Framework Markdown source can be committed by running `render:framework`, while every other consumer
   keeps refusing a missing copy and names the remedy for the file's kind.
