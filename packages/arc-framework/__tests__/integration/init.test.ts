@@ -9,6 +9,7 @@
  */
 
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import { readFileSync } from "node:fs";
 import { mkdir, stat, writeFile } from "node:fs/promises";
 
 import {
@@ -33,6 +34,9 @@ import { runInit, buildPostInitMessage } from "../../src/commands/init.js";
 import type { InitResult } from "../../src/commands/init.js";
 import type { Recipe } from "../../src/lib/types.js";
 import { needsRendering } from "../../src/lib/classification.js";
+import { toForwardSlash } from "../../src/lib/fs.js";
+import { deriveInstallConfigurations } from "../../src/lib/install-check/configurations.js";
+import { renderInstallConfiguration } from "../../src/lib/install-check/closure.js";
 import { loadRecipeFile } from "../../src/lib/template/recipe.js";
 import { claimedSkillNames } from "../../src/lib/template/claims-resolution.js";
 import { listPackageFiles } from "../../src/lib/template/package-listing.js";
@@ -222,8 +226,13 @@ describe("init integration (fresh mode, pm.mode=none, tools=[claude])", () => {
   // --- User Directory ---
 
   it("seeds WORKING-MEMORY.md and USER-INBOX.md in user directory (cross-PM-mode)", async () => {
-    for (const [kind] of PERSONAL_SEEDS) {
-      expect(await seededPersonal(tempDir, makeIOContext(tempDir), "test-user", kind)).toContain("#");
+    const io = makeIOContext(tempDir);
+    for (const [kind, filename] of PERSONAL_SEEDS) {
+      const template = await readFile(join(internalTemplateDir, "user", filename));
+      const seeded = await seededPersonal(tempDir, io, "test-user", kind);
+      const content = seeded.replace(/^_Id:_ `[0-9a-f]+`\n/gmu, "");
+      expect(Buffer.from(content, "utf-8").equals(template), `${filename} differs from its internal template`)
+        .toBe(true);
     }
   });
 
@@ -276,18 +285,6 @@ describe("init integration (fresh mode, pm.mode=none, tools=[claude])", () => {
 
   // --- Specific File Presence ---
 
-  it("installs agent briefing files (ARC + PROJECT split)", async () => {
-    const arcBriefing = await stat(
-      join(arcDir, "reference/briefs/AGENT-BRIEF.ARC.md"),
-    );
-    expect(arcBriefing.isFile()).toBe(true);
-
-    const projectBriefing = await stat(
-      join(arcDir, "reference/briefs/AGENT-BRIEF.PROJECT.md"),
-    );
-    expect(projectBriefing.isFile()).toBe(true);
-  });
-
   it("resolves the pull-request method links in an installed core corpus", async () => {
     const method = await readFile(join(arcDir, "system/methods/pull-request-format.md"), "utf8");
     const targets = [...method.matchAll(/^\[[^\]]+\]:\s+([^#\s]+)/gmu)].map((match) => match[1]!);
@@ -296,80 +293,6 @@ describe("init integration (fresh mode, pm.mode=none, tools=[claude])", () => {
       const installed = join(arcDir, "system/methods", target);
       await expect(readFile(installed, "utf8")).resolves.not.toBe("");
     }
-  });
-
-  it("installs the canonical design-audit skill source as Framework", async () => {
-    const skillPath = "system/.internal/skills/arc-design-audit/SKILL.md";
-    expect((await stat(join(arcDir, skillPath))).isFile()).toBe(true);
-
-    const manifest = await readManifestFile(tempDir);
-    expect(manifest.files[skillPath]?.classification).toBe("Framework");
-  });
-
-  it("installs the canonical amend-design skill source as Framework", async () => {
-    const skillPath = "system/.internal/skills/arc-amend-design/SKILL.md";
-    expect((await stat(join(arcDir, skillPath))).isFile()).toBe(true);
-
-    const manifest = await readManifestFile(tempDir);
-    expect(manifest.files[skillPath]?.classification).toBe("Framework");
-  });
-
-  // --- Per-File Methods ---
-
-  it("installs every registered per-file method plus README in system/methods/", async () => {
-    const methodFiles = [
-      "assess-boundary-fit.md",
-      "assess-design-proportionality.md",
-      "assess-draft-readiness.md",
-      "assess-evidence-applicability.md",
-      "adversarial-review.md",
-      "route-discovered-work.md", "classify-review-risk.md", "classify-work-unit.md", "commit-footer.md",
-      "commit-format.md",
-      "pull-request-format.md",
-      "design-audit.md",
-      "disposition-report.md",
-      "code-review-frontline.md",
-      "code-review-standard.md",
-      "implementation-audit.md",
-      "review-chunking.md",
-      "code-review-author.md",
-      "issue-triage.md",
-      "resolve-plan-segmentation.md",
-      "resolve-planning-depth.md",
-      "review-model.md",
-      "planning-review.md",
-      "code-review.md",
-      "verification-review.md",
-      "review-response.md",
-      "review-triage.md",
-      "session-state.md",
-      "read-load-set.md",
-      "assess-start-readiness.md",
-      "discover-next-work.md",
-      "assess-parallel-fit.md",
-      "source-grounding.md",
-      "spec-review.md",
-      "task-audit.md",
-      "test-first.md",
-      "testing-standards.md",
-      "validate-criteria.md",
-      "README.md",
-    ];
-    for (const name of methodFiles) {
-      const s = await stat(join(arcDir, "system/methods", name));
-      expect(s.isFile(), `expected system/methods/${name}`).toBe(true);
-    }
-    await expect(stat(join(arcDir, "system/methods/assess-cohort-fit.md"))).rejects.toMatchObject({
-      code: "ENOENT",
-    });
-  });
-
-  it("installs the amend-design supplemental workflow as Framework", async () => {
-    const workflowPath = "system/workflows/arc/supplemental/amend-design.md";
-    expect((await stat(join(arcDir, workflowPath))).isFile()).toBe(true);
-
-    const manifest = await readManifestFile(tempDir);
-    expect(manifest.files[workflowPath]?.classification).toBe("Framework");
   });
 
   it(
@@ -403,18 +326,6 @@ describe("init integration (fresh mode, pm.mode=none, tools=[claude])", () => {
 
     },
   );
-
-  it("installs script files", async () => {
-    const validateConfig = await stat(
-      join(arcDir, "system/.internal/scripts/validate-config.sh"),
-    );
-    expect(validateConfig.isFile()).toBe(true);
-
-    const verifyIntegrity = await stat(
-      join(arcDir, "system/.internal/scripts/verify-integrity.sh"),
-    );
-    expect(verifyIntegrity.isFile()).toBe(true);
-  });
 
   // Windows keeps no POSIX execute bit.
   it.skipIf(process.platform === "win32")("sets executable permissions on hooks and scripts", async () => {
@@ -571,7 +482,7 @@ describe("init integration (fresh mode, pm.mode=arc-in-git)", () => {
     await cleanupTempDir(tempDir);
   });
 
-  it("records arc-in-git mode and leaves projected roots empty", async () => {
+  it("records pm.mode=arc-in-git in arc-config.yml", async () => {
     const recipe = await loadRecipe();
     const io = makeIOContext(tempDir);
 
@@ -584,61 +495,12 @@ describe("init integration (fresh mode, pm.mode=arc-in-git)", () => {
       prompts: { ...prompts, pm_mode: "arc-in-git" },
       identityResult: "test-user",
     });
-
-    await expect(stat(join(tempDir, ".arc", externalSetup))).rejects.toMatchObject({ code: "ENOENT" });
-    const installed = await listFiles(join(tempDir, ".arc"), { skipInternal: false });
-    expect(installed.filter((path) => /^(active|backlog|completed)\//.test(path.replaceAll("\\", "/")))).toEqual([]);
 
     const config = await readFile(
       join(tempDir, ".arc/system/arc-config.yml"),
       "utf-8",
     );
     expect(config).toContain("pm.mode: arc-in-git");
-  });
-
-  it("installs the per-user file set (WORKING-MEMORY, USER-INBOX) under arc-in-git", async () => {
-    const recipe = await loadRecipe();
-    const io = makeIOContext(tempDir);
-
-    await runInit({
-      cwd: tempDir,
-      io,
-      templateDir,
-      internalTemplateDir,
-      recipe,
-      prompts: { ...prompts, pm_mode: "arc-in-git" },
-      identityResult: "test-user",
-    });
-
-    const userDir = join(tempDir, ".arc/user/test-user");
-    for (const [kind, filename] of PERSONAL_SEEDS) {
-      // Each seeded record matches the internal template byte-for-byte, beside the identifier the store stamps per entry
-      const template = await readFile(join(internalTemplateDir, "user", filename), "utf-8");
-      const seeded = await seededPersonal(tempDir, io, "test-user", kind);
-      expect(seeded.replace(/^_Id:_ `[0-9a-f]+`\n/gmu, "")).toBe(template);
-    }
-
-    // Legacy user/ATOMIC-INBOX seed path retired — no longer seeded under any pm.mode.
-    await expect(stat(join(userDir, "ATOMIC-INBOX.md"))).rejects.toThrow();
-  });
-
-  it("does not produce any completed-atomic files in arc-in-git mode", async () => {
-    const recipe = await loadRecipe();
-    const io = makeIOContext(tempDir);
-
-    await runInit({
-      cwd: tempDir,
-      io,
-      templateDir,
-      internalTemplateDir,
-      recipe,
-      prompts: { ...prompts, pm_mode: "arc-in-git" },
-      identityResult: "test-user",
-    });
-
-    const allFiles = await listFiles(join(tempDir, ".arc"), { skipInternal: false });
-    const completedAtomic = allFiles.filter((f) => f.includes("completed-atomic"));
-    expect(completedAtomic).toEqual([]);
   });
 });
 
@@ -903,21 +765,57 @@ describe("join integration", () => {
   });
 });
 
-describe("fresh membership across recipe arms", () => {
-  it.each([
-    ["none", false], ["none", true], ["external", false], ["external", true],
-    ["arc-in-git", false], ["arc-in-git", true],
-  ] as const)("omits retired files and managed records for pm=%s, team=%s", async (pmMode, teamMode) => {
-    const cwd = await createTempRepo("arc-retired-install-");
+describe("fresh membership across recipe arms", async () => {
+  const [recipe, listing] = await Promise.all([loadRecipe(), listPackageFiles(templateDir)]);
+  const readSource = (path: string) => readFileSync(join(templateDir, path), "utf-8");
+  const { configurations, diagnostics } = deriveInstallConfigurations(listing, recipe, readSource);
+  expect(diagnostics, "could not derive install configurations").toEqual([]);
+
+  const varyingKeys = Object.keys(configurations[0] ?? {}).filter((key) =>
+    new Set(configurations.map((answers) => JSON.stringify(answers[key]))).size > 1);
+  const cases = configurations.map((answers) => ({
+    answers,
+    label: varyingKeys.map((key) => `${key}=${JSON.stringify(answers[key])}`).join(", ") || "defaults",
+  }));
+  it.each(cases)("matches the resolved tree and closure render for $label", async ({ answers }) => {
+    const cwd = await createTempRepo("arc-init-membership-");
+    const arcDir = join(cwd, ".arc");
     try {
-      await runInit({ cwd, io: makeIOContext(cwd), templateDir, internalTemplateDir,
-        recipe: await loadRecipe(), prompts: { ...prompts, pm_mode: pmMode, team_mode: teamMode },
-        identityResult: "test-user" });
-      await expect(stat(join(cwd, ".arc/system/extensions"))).rejects.toMatchObject({ code: "ENOENT" });
+      await runInit({
+        cwd,
+        io: makeIOContext(cwd),
+        templateDir,
+        internalTemplateDir,
+        recipe,
+        prompts: answers,
+        identityResult: "test-user",
+      });
+
+      const { installed, outputs } = await renderInstallConfiguration(listing, recipe, answers, readSource);
+      const resolvedPaths = installed.map(({ outputPath }) => outputPath).sort();
+      const installedPaths = (await listFiles(arcDir, { skipInternal: false }))
+        .map(toForwardSlash)
+        .filter((path) => !/^user\/[^/]+\//.test(path)
+          && path !== "system/.internal/manifest.json"
+          && path !== "system/.internal/pristine.json"
+          && !path.startsWith("system/.internal/schemas/"))
+        .sort();
+      expect(installedPaths, "installed tree differs from the resolved install set").toEqual(resolvedPaths);
+
+      for (const outputPath of resolvedPaths.filter((path) => path.endsWith(".md"))) {
+        const rendered = outputs.get(outputPath);
+        const disk = await readFile(join(arcDir, outputPath));
+        expect(
+          rendered !== undefined && disk.equals(Buffer.from(rendered, "utf-8")),
+          `installed Markdown differs from closure render at .arc/${outputPath}`,
+        ).toBe(true);
+      }
+
       for (const records of [(await readManifestFile(cwd)).files, await readPristineStore(cwd)]) {
         expect(Object.keys(records).some((path) => path.startsWith("system/extensions/"))).toBe(false);
       }
-      expect((await stat(join(cwd, ".arc/system/methods/test-first.md"))).isFile()).toBe(true);
-    } finally { await cleanupTempDir(cwd); }
+    } finally {
+      await cleanupTempDir(cwd);
+    }
   });
 });
