@@ -1,8 +1,8 @@
 # Metadata: Cutover Tracked-State Removal
 
-| **State** | **Owner** | **Branch**                            | **Class** | **Priority** |
-| --------- | --------- | ------------------------------------- | --------- | ------------ |
-| `Active`  | `andrew`  | `chore/cutover-tracked-state-removal` | `Heavy`   | `P1`         |
+| **State**     | **Owner** | **Branch**                            | **Class** | **Priority** |
+| ------------- | --------- | ------------------------------------- | --------- | ------------ |
+| `Integrating` | `andrew`  | `chore/cutover-tracked-state-removal` | `Heavy`   | `P1`         |
 
 - **Cohort:** `state-storage/storage-cutover`
 - **Depends On:** [none]
@@ -12,10 +12,10 @@
 - **Task List:** `tasks-cutover-tracked-state-removal.md`
 - **Review Rubric:** [none]
 
-- **Current Workflow:** `prepare-work-unit`
+- **Current Workflow:** `integrate-work-unit`
 - **Blockers:** [none]
 
-- **Next Action:** prepare-work-unit Step 1 — resolve the Candidate preparation locus, then Step 2's pre-publication review
+- **Next Action:** Resume publication at the idempotent push, then resolve or open the change request.
 
 - **State at Handoff:** `fa53fad07536b5fb8f4276ded0bfa1e395fa1451`
 - **Commit at Handoff:** `2987aa91d3398ba5529824dd56a8021d6e765590`
