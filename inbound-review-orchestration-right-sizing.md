@@ -1669,3 +1669,40 @@
 
 - _Captured during:_ `cutover-documentation`'s integration review, standard pass 2.
 
+### `[ ]` **Dispose of planning-review findings by whether they change the work, as the Owner ruled for CDR's task list**
+- _Created:_ `2026-12-07`
+- _Id:_ `0f143119`
+
+- _Observation:_ `cutover-decompose-removal`'s task-list review ended pass 2 (cap 2) with 11 major findings. Before
+  an over-cap pass 3, the Owner set its disposition rule (2026-12-07, 1:15 pm CT): "anything that is implementation
+  detail that doesn't actually impact anything during said impl - would be a minor local correction - isn't worth
+  spending time on. anything that changes the kind of work (or correctness of it, or prevents it from missing things
+  it would otherwise in impl itself), etc, is". As applied:
+  - Fix a finding only if it changes the kind of work, its correctness, or what the build would otherwise miss: what
+    gets deleted or kept, behavior a user or another unit sees, what a durable record says, whether a required check
+    runs.
+  - Fix an error the step's own commit gate would catch only when the fix is a line or two; it never triggers a
+    fix-check round by itself.
+  - Cut a bookkeeping or trivia claim (counts, wording, descriptions of current behavior that change nothing built)
+    rather than correct it.
+  - Run a fix-check round only when a fix under the first rule changes a step of the plan.
+  - The reviewer's brief and rubric stay unchanged. The rule governs dispositions only: every finding still goes to the
+    Owner, and dismissing one stays the Owner's call.
+  - If a pass again finds many first-rule findings in new places, cut the plan back to its rules instead of running
+    another pass.
+
+  Pass 3 returned 7 findings: 5 fixed, and 2 left as they were by the Owner's decision. Its one fix-check round found
+  only three overstated claims in the notes, which were cut, and the loop closed about an hour after the rule was set.
+  The record is `arc review adversarial` pass 3 for `cutover-decompose-removal` (activity `task-generation`), with its
+  notes' § Task-list review. Until this unit lands a disposition rule, working memory carries it for reviews of
+  drafts, specs and task lists.
+
+- _Approach:_ fold it into the throughline as the disposition test the findings ask carries (fix, cut, or gate-caught
+  and small). Read it with `16043aec` (the trend count), `0c9a1d94` (what the findings ask carries), `85478006`
+  (ending a lane once only approved minor fixes remain) and `a7c8e31a` (one material finding per cause). Decide whether
+  it extends to code review and verification, where "the build" is the change under review.
+
+- _Captured during:_ `project-manager.ARC`, from `generate-tasks.CDR`'s handoff. The Owner, 2026-12-07, 4:16 pm CT:
+  "pass it to the PM (the proposd entry) - it may be worth adding to WM or otherwise integrating, but let them route it
+  and decide".
+
