@@ -439,11 +439,13 @@ another kind is refused with the hand-placed-copy remedy.
 - _Goal:_ This repository's own checks fail with a printed fix when its manifest or its `format:tables` inputs drift
   from the claims table.
 
-- _Outcome:_ In `framework-sync.test.ts`, the alignment test stays strict and prints each missing entry as manifest JSON,
-  its resolved class and its copy's hash. A new assertion reads the live declaration and Markdown authority, matches
-  the `format:tables` inputs through `inputPathspecs` and `git ls-files` as the gate does, and prints the line to add
-  or remove: a missing `format-direct` copy's literal line, and for a selected refused copy its literal line to remove
-  or a `!` exclusion. A synthetic Framework ADR the `.arc/reference/adr/**/*.md` glob selects fails it with the
+    - _Amended in:_ 6.R (A2)
+
+- _Outcome:_ In `framework-sync.test.ts`, the alignment test stays strict and prints each missing entry as manifest
+  JSON, its resolved class and its copy's hash. A new assertion reads the live declaration and Markdown authority,
+  matches the `format:tables` inputs through `inputPathspecs` and `git ls-files` as the gate does, and prints the line
+  to add or remove: a missing `format-direct` copy's literal line, and for a selected refused copy its literal line to
+  remove or a `!` exclusion. A synthetic Framework ADR the `.arc/reference/adr/**/*.md` glob selects fails it with the
   exclusion printed and passes once added. The inputs gained the seven methods it reported, and no other copy.
 
 ### `[x]` **6.3 Pending Framework Markdown through `render:framework` — D7, D9**
@@ -460,6 +462,19 @@ another kind is refused with the hand-placed-copy remedy.
   missing folders. Every other consumer keeps `markdown.output-missing`, now built by `createMissingMarkdownCopyError`
   with the `render:framework` command for Framework Markdown and a hand-placed copy otherwise. Linux and Windows run
   all eight cases.
+
+### `[ ]` **6.R Name an absent copy's remedy in the alignment test — D6**
+
+- _Goal:_ When a resolved file has neither a manifest entry nor an `.arc/` copy, the alignment test prints the remedy
+  for the file's kind instead of failing to read the copy, so a new file of any other kind is refused at the commit gate
+  with the hand-placed-copy remedy (A2).
+
+    - `assertManifestAlignment` (`framework-sync.test.ts`) prints, for a missing entry whose copy is absent, the
+      remedy `createMissingMarkdownCopyError` (`lib/markdown/contracts.ts`) gives for its class and file type, and
+      still prints the JSON entry for a missing entry whose copy exists.
+    - Build `test-first` (one behavior at a time):
+        - a Framework text file with no entry and no copy prints the hand-placed-copy remedy
+        - a Framework Markdown file with no entry and no copy prints the `render:framework` command
 
 ### `[ ]` **6.4 Commit a new Framework source end to end** — validate exit criterion at segment scope
 
