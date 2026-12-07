@@ -1,0 +1,3 @@
+Andrew, the plan is **not ready to implement as written**. The independent audit found **11 major and 4 minor findings**. The deletion batches hold, but Task 1.3 can misreport ordinary branches, two tasks remove tests of surviving behavior, and the cohort closes can succeed before their evidence is stored.
+
+[Full YAML audit report](/home/andrew/dev/agents/arc-framework/runs/cdr-tasks-review-p2/review-clone/review-probes/adversarial-review.yaml)
