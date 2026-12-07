@@ -256,7 +256,7 @@ decided behavior.
 - The review readers feed base-movement handling, which `review-orchestration-right-sizing`'s draft (from 2026-12-08)
   may change; these decisions are re-checked against that draft before the task list.
 
-### Phase 4 — one ref-update session per store operation (proposed)
+### Phase 4 — one ref-update session per store operation
 
 - Durability needs one transaction per step, not one process per step. `update-ref --stdin` runs `start`, `prepare`,
   and `commit` repeatedly in one process, each transaction committed on its own; `updateRefTransaction` already drives
@@ -362,7 +362,7 @@ decided behavior.
       rather than one command.
     - _Callers marking reads as immutable:_ explicit, but every reader must opt in.
 - **The store suites' remaining cost:**
-    - _A ref-update session per store operation (chosen, proposed):_ removes the per-step process start, the cost
+    - _A ref-update session per store operation (chosen):_ removes the per-step process start, the cost
       Windows pays, without changing a durability point.
     - _Sessions for tree and blob writes too:_ 1.1–3.3% more each, at the cost of two more line protocols and a
       temporary file per blob.
@@ -398,7 +398,7 @@ decided behavior.
 Baselines from 2026-12-07 at `main` `00c64171` on Linux; hosted Windows durations from the nightly run `47789551373`.
 Start counts are the commitments; each is measured with the corrected counter (phase 2), per command or per case as
 named, without fixture construction. Effects on the nightly's timeouts are hypotheses that `13ac8a2e`'s re-measure
-checks. Targets proposed for the Owner's acceptance at readiness:
+checks. Targets accepted 2026-12-07 (Owner, 11:46 am CT):
 
 | Measure                                                | Baseline                           | Target                                  |
 | ------------------------------------------------------ | ---------------------------------- | --------------------------------------- |
@@ -476,13 +476,13 @@ command-wide store scope dropped, the spec should sit well under the project's 1
       review port's held listing, phase 3's decisions, and phase 5's snapshot boundary. Blob staging and the
       command-wide store scope are not built; `store-cross-call-sharing` closes on its measurement
       (`project-manager.ARC` agreed, with the reopen trigger).
-- **Open (Owner):**
-    1. Phase 4's ref-update session per store operation, proposed after `project-manager.ARC`'s review.
-    2. The targets, re-proposed after the review.
-    3. Where the store-suite timeouts still over their limit after the re-measure go.
+    - Phase 4's ref-update session per store operation, with `project-manager.ARC`'s two conditions; the re-proposed
+      targets with timeout effects as hypotheses; and store-suite timeouts still over their limit after the re-measure
+      going to `test-suite-contention-hardening`'s per-file limits, not back to the migration's recovery design (Owner,
+      11:46 am CT, `project-manager.ARC`'s view).
 - **Open (spec grounding, not design):** each reused capture's compare-and-swap coverage; each fixture's runtime
   state; the withdraw suites' inline setup; the session-init fixture baseline; phase 4's Git 2.53 and Git for Windows
   checks.
-- **Next:** the Owner's three decisions, then readiness, the loop-exit proportionality check, and a fresh design review.
+- **Next:** a fresh design review (loop 2), then the draft's interlock.
 
 ---
