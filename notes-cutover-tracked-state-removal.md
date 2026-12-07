@@ -10,6 +10,7 @@
   [Removal mechanics](#removal-mechanics) · [Removal decisions](#removal-decisions)
 - **Cleanup and closeout:** [The window's leftovers](#the-windows-leftovers) · [After the merge](#after-the-merge) ·
   [At landing and release](#at-landing-and-release)
+- **Amendments:** [A2](#amendment-a2)
 
 ## Task generation
 
@@ -551,6 +552,19 @@ Calls the task list's grounding audit settled, each the one the spec allows:
   archived 2026-q3 `review/candidate` records it refuses as malformed, which `main`'s code at `2586256be3` refuses
   identically, so they predate this change (personal-inbox capture `ffd94f46`). The #932 operation record parses under
   `ReviewOperationStoreRecordSchema` with its `auto-eligible-planning` reasons.
+
+## Amendment A2
+
+A2 (2026-12-07, design arm) supersedes the spec's Success Criterion 5 and its task-list copy, which read:
+"`SurfaceAuthoritySchema` has no `planning-grooming`, no routing path produces `auto-eligible-planning`, every review
+record in this repository's store parses under the changed schemas, and so does the legacy local requirement for pull
+request #932 (D11)."
+
+Five archived 2026-q3 Candidates (`integration-boundary-accuracy`, `decompose-extraction`,
+`delivery-native-stack-composition`, `plan-segmentation`, `test-suite-right-sizing`) carry path treatments and response
+fields older than this change, and the merge base's reader refuses them identically, so the clause could not hold until
+they are cleared, which capture `ffd94f46` owns. The verification companion's pass 1 reported it (F3); the replacement
+criterion excepts those five and keeps every other clause. Approved with that pass's dispositions on 2026-12-07.
 
 ## The window's leftovers
 
