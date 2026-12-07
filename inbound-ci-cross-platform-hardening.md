@@ -126,3 +126,24 @@
 - _Captured during:_ split from the `platform-path-defects` Errand (inbox `f5265bd8`), 2026-12-07; its two product
   defects (the macOS link check's `awk`, Windows path spelling in session-init and `arc recover audit`) stayed there.
 
+### `[ ]` **Make the session-envelope goldens compare on Windows: LF-pin them and fold native separators**
+- _Shapes:_ `Facets § 1, the cross-platform shake-out.`
+- _Created:_ `2026-12-07`
+- _Id:_ `edec6112`
+
+- _Observation:_ `e2e/session-envelope-compat` fails 8 of 13 cases on Windows, on two test-side causes and no product
+  one (arc-offload `desktop-windows` runs at `a876435882`, with and without the compaction-seed fix):
+    - The goldens in `__tests__/fixtures/session-envelope/` are `text=auto` with no `eol=lf`, so a Windows checkout
+      reads them with CRLF; `session-init-identity-missing` prints byte-identical JSON and still fails `toBe`.
+    - `normalizeSessionEnvelope` replaces a fixture root with its `/redacted/<role>` token but leaves the native
+      tail, giving `/redacted/worktree\.arc\user\…`. Once `\` is read as `/`, every golden matches its received
+      envelope field for field. ARC prints native `C:\…` paths by design: the worktree roster converts Git's listing
+      to native spelling, and the load-set and locus path schemas accept it.
+
+- _Approach:_ pin the goldens LF in `.gitattributes`, and in the normalizer turn `\` into `/` in the path tail after
+  a replaced native root; then add the suite to `PORTABILITY_SUITES` once hosted Windows passes it. The goldens
+  themselves need no change.
+
+- _Captured during:_ the `platform-path-defects` Errand (inbox `f5265bd8`), 2026-12-07; its product fix there was the
+  compaction seed's working-memory lookup.
+
