@@ -245,7 +245,7 @@ people, and redesigning recovery to save test time is not proportionate; native-
   14–25%, fewer processes in four sync-heavy store files; configuration, remote, and `ls-remote --get-url` were 16% of
   their processes) and its inbound entries (`fcd78bcf`, `6fc9f9d9`, `7086b310`) carry over rather than being
   re-derived.
-- _Decision (pending approval at this draft's interlock):_ one store operation scope per command, held by the
+- _Decision (Owner, 2026-12-07, 11:10 am CT):_ one store operation scope per command, held by the
   caller and adopted by every store call in that command through the shipped composition rule
   (`spec-store-operation-git-access.md` § 3.3: the coordinator opens a scope only when the context carries none). It
   keeps that spec's refresh events (§ 4: readers closed at a fetch or maintenance, remembered answers dropped at any
