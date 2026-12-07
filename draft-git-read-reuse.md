@@ -68,7 +68,9 @@ stack at spawn. Counts are top-level `git` starts.
 - _Markdown fix:_ the five large-corpus cases of `markdown-fix.test.ts` make 1,153 starts, and 562 of them resolve the
   checkout's Git directories again for each candidate path: `prepareMarkdownFix` validates each candidate through its
   own `validateExplicitMarkdownPaths` call, which resolves both directories (`resolveMarkdownGitDirectories`,
-  `resolveCheckoutGitDir`). The file's other cases make about 20 starts each.
+  `resolveCheckoutGitDir`). The file's other cases make about 20 starts each. On Windows each fixture also commits the
+  workspace `node_modules` junction as about 17,640 real files through one `git add --all` (personal capture
+  `e11055d8`, an Errand), which likely dominates every case's Windows time.
 - _Store suites:_ about 95% of their starts are product code, the production `store migrate` and `store remote` commands
   under test, driven through Commander; test code calling Git directly is 2–3%. Keyed by repository and command, with
   fetch, push, ref, and object writes ending a stretch:
@@ -124,8 +126,8 @@ counts when its reader, or another, made the same immutable read earlier in the 
   dominates the suite's Windows time.
 - The nightly whole-suite run on hosted Windows (run `47789551373`, 2026-12-07) timed out 283 cases: 177 in 43
   store-suite files, 52 in 14 review, candidate, and lifecycle files, the 5 large-corpus `markdown-fix` cases, and 49 in
-  13 other files (`markdown-fix`'s small cases, `verify-integrity`, `local-vitest-related`, and similar) where Git cost
-  is not the evident cause.
+  13 other files (`markdown-fix`'s small cases, `verify-integrity`, `local-vitest-related`, and similar) where this
+  unit's Git cost is not the evident cause; for `markdown-fix`'s cases, capture `e11055d8`'s fixture commit likely is.
   `test-suite-contention-hardening` raises no case limit before this unit lands and the suite is re-measured
   (`13ac8a2e`). The Owner's direction (2026-12-07, 7:31 am CT): "ideally not by raising timeouts but fixing root causes
   / improving perf/efficiency".
@@ -456,7 +458,8 @@ Targets accepted 2026-12-07 (Owner, 11:46 am CT) and revised at 12:11, 12:33, an
   withdraw has no lever in this unit, and their per-step transactions and captures remain. Whatever still exceeds its
   limit after the re-measure goes to `test-suite-contention-hardening` as a per-file limit set from measured hosted
   durations (its inbound `d662b4df`).
-- `markdown-fix`'s large-corpus cases (5): most clear, since about half their starts resolve directories per path.
+- `markdown-fix`'s large-corpus cases (5): no prediction until capture `e11055d8` lands, since its fixture commit
+  likely dominates their Windows time; the reader fix's target stands on process count.
 - Other store suites (16): not measured; no hypothesis.
 
 **Also:** no case limit is raised before the re-measure. Correctness: a test that changes the value between reads for
