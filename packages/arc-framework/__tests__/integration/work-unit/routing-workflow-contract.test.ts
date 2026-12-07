@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import { listInbox } from "../../../src/lib/inbox/listing.js";
 import { resolveQueueExecutionOffer } from "../../../src/lib/inbox/offer.js";
 import { listErrandQueue, setErrandQueue } from "../../../src/lib/inbox/queue.js";
+import type { InboxContext } from "../../../src/lib/inbox/types.js";
 import { removeInboxEntry } from "../../../src/lib/inbox/removal.js";
 import { routeEntry } from "../../../src/lib/inbox/route.js";
 import { SlugSchema } from "../../../src/lib/kernel/index.js";
@@ -13,6 +14,14 @@ import { readProjectionEditRights } from "../../../src/lib/store/projection/righ
 import { createInboxHarness, entry } from "../../helpers/inbox-harness.js";
 import { softWrappedPattern, softWrappedProse } from "../../helpers/soft-wrapped-prose.js";
 import { success } from "../../helpers/store/suite-tools.js";
+
+/** The version the queue lists now, or a malformed queue's found version, which every set must carry. */
+async function listedVersion(context: InboxContext): Promise<string | null> {
+  const listed = await listErrandQueue(context);
+  if (listed.state !== "refused") return listed.version;
+  if (listed.code === "record-malformed" && listed.foundVersion !== undefined) return listed.foundVersion;
+  throw new Error(`The queue listing refused: ${listed.reason}`);
+}
 
 const root = resolve(import.meta.dirname, "../../../../..");
 
@@ -266,7 +275,7 @@ describe("routing workflow contract", () => {
     await routeEntry({ to: "personal", section: "Errand", content: entry("11223344", "Previously queued") }, h.context);
     const queued = { inbox: "personal", id: "11223344" };
     const members = [queued];
-    expect(await setErrandQueue({ schemaVersion: 1, members }, h.context)).toMatchObject({ state: "set", members });
+    expect(await setErrandQueue({ schemaVersion: 1, members, expectedVersion: await listedVersion(h.context) }, h.context)).toMatchObject({ state: "set", members });
     await routeEntry({ to: "personal", section: "Errand", content: entry("55667788", "New capture") }, h.context);
     expect(await listInbox({ list: "personal" }, h.context))
       .toMatchObject({ entries: expect.arrayContaining([expect.objectContaining({ id: queued.id }),
@@ -308,7 +317,9 @@ describe("routing workflow contract", () => {
     const reads = section(workflow, "### 1. Read the inbox", "### 2.");
     expect(reads).toMatch(softWrappedPattern(/remedy\s+that\s+only\s+reads[^.]*at\s+once/u));
     expect(reads).toMatch(softWrappedPattern(/remedy\s+that\s+would\s+write\s+before[^.]*separate\s+decision/u));
-    expect(reads).toMatch(softWrappedPattern(/just\s+before\s+running\s+a\s+confirmed\s+repair,\s+read\s+again[^.]*another\s+session\s+repaired\s+it[^.]*instead\s+of\s+writing/iu));
+    expect(reads).toMatch(softWrappedPattern(/just\s+before\s+running\s+a\s+confirmed\s+repair,\s+read\s+again[^.]*another\s+session\s+changed\s+the\s+queue[^.]*instead\s+of\s+writing/iu));
+    expect(reads).toMatch(softWrappedPattern(/refuses\s+with\s+a\s+`foundVersion`\s+other\s+than\s+the\s+one\s+the\s+confirmed\s+repair\s+was\s+read\s+at[^.]*bring\s+it\s+back\s+to\s+the\s+Owner/u));
+    expect(reads).toMatch(softWrappedPattern(/pass\s+that\s+unchanged\s+`foundVersion`\s+as\s+the\s+repair's\s+`expectedVersion`/u));
     const split = section(workflow, "Split a capture", "- **Survivor**");
     expect(split).toMatch(softWrappedPattern(/remedy\s+that\s+changes\s+it[^.]*`arc reopen`[^.]*own\s+decision/u));
   });
@@ -345,7 +356,7 @@ describe("routing workflow contract", () => {
     const ids = ["11223344", "55667788", "aabbccdd"];
     await h.inbox("personal", ids.map(id => entry(id, `Capture ${id}`)).join("\n\n"));
     const members = ids.map(id => ({ inbox: "personal", id }));
-    expect(await setErrandQueue({ schemaVersion: 1, members }, h.context)).toMatchObject({ state: "set", members });
+    expect(await setErrandQueue({ schemaVersion: 1, members, expectedVersion: await listedVersion(h.context) }, h.context)).toMatchObject({ state: "set", members });
     const [moved, removed, kept] = await rows(h, "personal");
     if (!moved || !removed || !kept) throw new Error("Expected three queued captures");
 
@@ -368,7 +379,7 @@ describe("routing workflow contract", () => {
       /\b(?:interrupted|earlier)\b[^.]*\b(?:landed|settled|completed)\b/iu);
 
     const repaired = [{ inbox: "project", id: moved.id }, { inbox: "personal", id: kept.id }];
-    expect(await setErrandQueue({ schemaVersion: 1, members: repaired }, h.context)).toMatchObject({ state: "set", members: repaired });
+    expect(await setErrandQueue({ schemaVersion: 1, members: repaired, expectedVersion: await listedVersion(h.context) }, h.context)).toMatchObject({ state: "set", members: repaired });
     expect(await resolveQueueExecutionOffer(h.context)).toMatchObject({
       status: "ok", result: { nextOffer: { key: `project:${moved.id}` }, leftOut: [], skipped: [] },
     });
@@ -388,7 +399,7 @@ describe("routing workflow contract", () => {
     const member = { inbox: "personal", id };
     const [original] = await rows(h, "personal");
     if (!original) throw new Error("Expected the original capture");
-    expect(await setErrandQueue({ schemaVersion: 1, members: [member] }, h.context)).toMatchObject({ state: "set" });
+    expect(await setErrandQueue({ schemaVersion: 1, members: [member], expectedVersion: await listedVersion(h.context) }, h.context)).toMatchObject({ state: "set" });
     const move = { from: "personal", to, entryId: id, expectedVersion: original.version };
     expect(await routeEntry(move, h.context)).toMatchObject({ state: "routed" });
     success(await h.context.store.write({ action: "put", reference: saved.reference, expected: saved.version,
@@ -404,7 +415,7 @@ describe("routing workflow contract", () => {
       /\b(?:lands|settles|succeeds)\b[^.]*\bqueue\b/iu);
 
     expect(await routeEntry({ ...move, expectedVersion: survivor.version }, h.context)).toMatchObject({ state: "routed", carried: "replaced" });
-    expect(await setErrandQueue({ schemaVersion: 1, members: [] }, h.context)).toMatchObject({ state: "set", members: [] });
+    expect(await setErrandQueue({ schemaVersion: 1, members: [], expectedVersion: await listedVersion(h.context) }, h.context)).toMatchObject({ state: "set", members: [] });
     expect(await rows(h, "personal")).toEqual([]);
     expect(await rows(h, to)).toMatchObject([{ id, raw: expect.stringContaining("Surviving field notes") }]);
     expect(await resolveQueueExecutionOffer(h.context))

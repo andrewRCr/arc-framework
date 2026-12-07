@@ -144,7 +144,9 @@ it.each(["command", "integration"] as const)("%s lock retains the invocation's m
     expect(registryReads, "project identity observations in the original invocation").toBe(1);
   }, 30_000);
 
-async function errandLockFixture(root: "command" | "integration", linked: string, draft = true) {
+async function errandLockFixture(
+  root: "command" | "integration", linked: string, draft = true, headRepository: string | null = "Owner/Repo",
+) {
   const h = await createReviewRepositoryHarness();
   onTestFinished(h.cleanup);
   const { cwd, exec } = h.native, slug = "fix-thing", branch = "chore/fix-thing-0a1b2c3d";
@@ -163,7 +165,8 @@ async function errandLockFixture(root: "command" | "integration", linked: string
   const runner: HostedProcessRunner = { run: async args => {
     if (args[0] === "repo") return { stdout: JSON.stringify({ nameWithOwner: "owner/repo", defaultBranchRef: { name: "main" } }), stderr: "" };
     if (args[0] === "api") return { stdout: JSON.stringify({ number: 42, state: "open", draft,
-      head: { ref: branch, sha: head }, base: { repo: { full_name: "owner/repo" } } }), stderr: "" };
+      head: { ref: branch, sha: head, repo: headRepository === null ? null : { full_name: headRepository } },
+      base: { repo: { full_name: "owner/repo" } } }), stderr: "" };
     if (args[0] === "pr" && args[1] === "ready") {
       draft = args.includes("--undo");
       return { stdout: "", stderr: "" };
@@ -193,6 +196,21 @@ it.each(["command", "integration"] as const)("%s lock refuses an Errand whose he
     expect(await (await errandLockFixture(root, "chore/fix-thing-ffffffff")).release()).toMatchObject({ state: "blocked",
       payload: { reason: "readiness-failed" },
       diagnostics: expect.arrayContaining([expect.objectContaining({ code: "errand-branch-mismatch" })]) });
+  }, 30_000);
+
+it.each([
+  ["contributor/repo", "errand-head-repository-mismatch"],
+  [null, "errand-head-repository-unavailable"],
+] as const)("keeps the Errand locked with head repository %s even when the branch matches",
+  async (headRepository, code) => {
+    const fixture = await errandLockFixture("integration", "chore/fix-thing-0a1b2c3d", true, headRepository);
+    expect(await fixture.release()).toMatchObject({
+      state: "blocked",
+      payload: { reason: "readiness-failed" },
+      diagnostics: expect.arrayContaining([expect.objectContaining({
+        code, message: expect.stringMatching(/^pullRequest\.headRepository:/u),
+      })]),
+    });
   }, 30_000);
 
 type ErrandLockFixture = Awaited<ReturnType<typeof errandLockFixture>>;

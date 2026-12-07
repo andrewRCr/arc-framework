@@ -16,6 +16,7 @@ import { handleCandidateApplicabilityResolve } from "../../src/handlers/candidat
 import { handleIntegrationCheckpoint } from "../../src/handlers/integration.js";
 import { handleAttest } from "../../src/handlers/lifecycle-delivery-review.js";
 import { handlePublish } from "../../src/handlers/lifecycle.js";
+import { CandidateApplicabilityDecisionSelectionSchema } from "../../src/lib/work-unit/candidate-applicability-resolution.js";
 import { parseMetaRecord } from "../../src/lib/active/meta-reader.js";
 import {
   handleReviewHostedAwait,
@@ -1143,6 +1144,48 @@ describe("singleton hosted review after publication", () => {
     }));
     expect(checkpoint.exitCode, checkpoint.stdout + checkpoint.stderr).toBe(0);
     expect(JSON.parse(checkpoint.stdout), checkpoint.stdout).toMatchObject({ state: "ready" });
+  });
+
+  it("resolves an author edit after attestation carries publication across a clean base merge", async () => {
+    const path = "src/shared.ts";
+    const shared = (author: number, base: number) =>
+      `export const author = ${author};\n\n\n\n\n\n\n\nexport const base = ${base};\n`;
+    const { root } = await publishedSingleton(async cwd => {
+      await advanceBase({ cwd, paths: [path], contents: { [path]: shared(0, 0) }, landing: "merge" });
+      await git(cwd, ["merge", "--no-edit", "origin/main"]);
+      await writeFile(join(cwd, path), shared(1, 0));
+      await git(cwd, ["add", "--", path]);
+      await git(cwd, ["commit", "-m", "edit one shared entry"]);
+    });
+    const before = (await readBoundary(root)).boundary;
+    await advanceBase({ cwd: root, paths: [path], contents: { [path]: shared(0, 1) }, landing: "merge", generation: 1 });
+    await git(root, ["merge", "--no-edit", "origin/main"]);
+    expect(await readFile(join(root, path), "utf8")).toBe(shared(1, 1));
+    const attested = await runHandlerAt(root, () => handleAttest(WORK_UNIT, { json: true }, machineContext()));
+    expect(attested.exitCode, attested.stdout + attested.stderr).toBe(0);
+    const carried = await readBoundary(root);
+    expect(carried.boundary?.candidateSubjectDigest).not.toBe(before?.candidateSubjectDigest);
+    await commitState(root, "carry publication across the base merge");
+    await writeFile(join(root, path), shared(2, 1));
+    await git(root, ["commit", "-am", "apply author edit"]);
+    await git(root, ["push", "origin", HEAD_REF]);
+    const fixture = { root, headSha: await git(root, ["rev-parse", "HEAD"]), bin: await installHost(root) };
+    const status = await statusThroughPort(fixture);
+    expect(status).toMatchObject({ state: "blocked", reason: "candidate-applicability-required" });
+    if (status.state !== "blocked" || !("applicability" in status)) throw new Error("expected applicability selection");
+    const { resolutionSelector } = CandidateApplicabilityDecisionSelectionSchema.parse(status.applicability);
+    expect(carried.boundary?.candidateSubjectDigest).not.toBe(resolutionSelector.priorTarget.subject.subjectDigest);
+    expect(carried.boundary?.candidateSubjectDigest).not.toBe(resolutionSelector.currentTarget.subject.subjectDigest);
+    const selected = await runHandlerAt(root, () => handleCandidateApplicabilityResolve(WORK_UNIT, "-", undefined, {
+      readText: async () => JSON.stringify({ ...resolutionSelector, choice: "covered", selectedBy: "test-user" }),
+    }));
+    expect(selected.exitCode, selected.stdout + selected.stderr).toBe(0);
+    expect(JSON.parse(selected.stdout)).toMatchObject({ state: "resolved" });
+    expect(await readBoundary(root)).toEqual(carried);
+    expect(await statusThroughPort(fixture)).toMatchObject({
+      state: "blocked", reason: "candidate-publication-refresh-required",
+      remedy: { argv: ["arc", "attest", WORK_UNIT, "--json"] },
+    });
   });
 
   it.each([

@@ -10,7 +10,11 @@ import { readWorktreeMarker } from "../../src/lib/git/worktree-marker.js";
 import { readRoutingReceipts } from "../../src/lib/inbox/receipts.js";
 it("returns the capture and retires the failed claim after actual Git provisioning fails, then opens after ref-lock repair", async () => {
   const f = await repairCliFixture(), slug = "rollback-cli";
-  await repairCli(f, ["errand", "queue", "set", "-"], { stdin: JSON.stringify({ schemaVersion: 1, members: [{ inbox: "project", id: "12345678" }] }) });
+  const listed = await repairCli(f, ["errand", "queue", "--json"]);
+  expect(listed).toMatchObject({ exitCode: 0, result: { state: "listed" } });
+  const { version } = listed.result as { version: string | null };
+  expect(await repairCli(f, ["errand", "queue", "set", "-"], { stdin: JSON.stringify({ schemaVersion: 1, members: [{ inbox: "project", id: "12345678" }], expectedVersion: version }) }))
+    .toMatchObject({ exitCode: 0, result: { state: "set", members: [{ inbox: "project", id: "12345678" }] } });
   const original = await cliRows(f, "project");
   const store = f.h.context.store, batch = store.batch.bind(store);
   const lockHolder = "Existing Git ref-lock holder\n";

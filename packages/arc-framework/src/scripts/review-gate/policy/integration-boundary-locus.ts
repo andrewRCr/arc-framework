@@ -429,6 +429,25 @@ export function recoverAttestedSingletonPublicationBoundary(input: AttestedBound
   });
 }
 
+/** Identify publication records whose reservation belongs to a singleton Candidate. */
+export function isSingletonPublicationBoundary(stored: PublishedIntegrationBoundaryLocus | null): stored is Extract<
+  PublishedIntegrationBoundaryLocus, { locus: "publication-pending" | "hosted-review-pending" }
+> {
+  return stored !== null && stored.mode === "integration-boundary"
+    && (stored.locus === "publication-pending" || stored.locus === "hosted-review-pending")
+    && stored.reservation?.target.kind !== "delivery";
+}
+
+/** Carry the exact stored publication record to a subject established by its caller. */
+export function withPublicationSubject(
+  stored: PublishedIntegrationBoundaryLocus,
+  candidateSubjectDigest: NonNullable<PublishedIntegrationBoundaryLocus["candidateSubjectDigest"]>,
+): PublishedIntegrationBoundaryLocus {
+  if (stored.candidateSubjectDigest === candidateSubjectDigest) return stored;
+  const schema = stored.schemaVersion === 2 ? IntegrationBoundaryLocusV2Schema : IntegrationBoundaryLocusSchema;
+  return schema.parse({ ...stored, candidateSubjectDigest });
+}
+
 interface SingletonResponseRebindInput {
   stored: PublishedIntegrationBoundaryLocus | null;
   workUnit: string;
@@ -449,11 +468,7 @@ export function rebindSingletonPublicationResponseBoundary(input: SingletonRespo
 export function rebindSingletonPublicationResponseBoundary(input: SingletonResponseRebindInput): PublishedIntegrationBoundaryLocus | null {
   const response = CandidateReviewResponseEvidenceV1Schema.parse(input.response);
   const stored = input.stored;
-  const singleton = stored !== null
-    && stored.mode === "integration-boundary"
-    && (stored.locus === "publication-pending" || stored.locus === "hosted-review-pending")
-    && stored.reservation?.target.kind !== "delivery";
-  if (!singleton) {
+  if (!isSingletonPublicationBoundary(stored)) {
     if (input.requirePublished) {
       throw new Error("The hosted singleton response has no published Candidate boundary. "
         + "Restore the exact boundary and replay the approved response.");
@@ -472,8 +487,7 @@ export function rebindSingletonPublicationResponseBoundary(input: SingletonRespo
     throw new Error("The singleton publication boundary does not match the reviewed Candidate subject. "
       + "Reconcile the boundary and replay the approved response.");
   }
-  const rebound = { ...stored, candidateSubjectDigest: newDigest };
-  return stored.schemaVersion === 2 ? IntegrationBoundaryLocusV2Schema.parse(rebound) : parseIntegrationBoundaryLocus(rebound);
+  return withPublicationSubject(stored, newDigest);
 }
 
 interface CandidateReviewResumeInput extends CandidateSubjectCoordinates {

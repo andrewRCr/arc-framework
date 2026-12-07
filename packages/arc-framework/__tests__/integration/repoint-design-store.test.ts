@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { describe, expect, it, onTestFinished } from "vitest";
 import { selectStore } from "../../src/lib/store/create.js";
 import { createDefaultStorePorts } from "../../src/lib/store/default-ports.js";
-import { RecordReferenceSchema, type RecordReference } from "../../src/lib/store/index.js";
+import { RecordReferenceSchema, recordReferences, type RecordReference } from "../../src/lib/store/index.js";
 import { SlugSchema } from "../../src/lib/kernel/index.js";
 import { runPause, runResumePaused } from "../../src/lib/work-unit/verbs/pause-handover.js";
 import { runRepointDesign, type RepointDesignEvent } from "../../src/lib/work-unit/verbs/repoint-design.js";
@@ -25,7 +25,7 @@ const specRecord = { reference: spec, content: `# Spec (\`brief\`): ${name}\n` }
 type MetaOverrides = Parameters<typeof makeMetaFixture>[1];
 type TestStore = ReturnType<typeof selectStore>;
 
-async function seededRepository(withDraft: boolean, withSpec = true, metaFields: MetaOverrides = {}): Promise<{
+async function seededRepository(withDraft: boolean, withSpec = true, metaFields: MetaOverrides = {}, companions: SeedRecord[] = []): Promise<{
   root: string; store: TestStore;
 }> {
   const root = await createTempRepoCore({ prefix: "arc-repoint-design-" });
@@ -35,7 +35,7 @@ async function seededRepository(withDraft: boolean, withSpec = true, metaFields:
       design: withDraft ? [`draft-${name}.md`] : [], ...metaFields }) }];
   if (withDraft) records.push({ reference: draft, content: `# Draft: ${name}\n` });
   if (withSpec) records.push(specRecord);
-  await seedStore(root, identity, records);
+  await seedStore(root, identity, [...records, ...companions]);
   return { root, store: selectStore(createDefaultStorePorts({ checkoutRoot: root }), {}) };
 }
 
@@ -79,6 +79,43 @@ describe("repoint-design spec-finalized over the ref backend", () => {
     expect(result).toMatchObject({ status: "ok", design: `spec-${name}.md`, removedDraft: `draft-${name}.md` });
     expect(await store.read({ reference: draft })).toMatchObject({ status: "refused", refusal: { code: "not-found" } });
     expect(success(await store.read({ reference: meta })).fields).toMatchObject({ design: [`spec-${name}.md`] });
+  });
+
+  it("finalizes a paired spec only while both companions are stored and unchanged", async () => {
+    const names = [`spec-${name}-prd.md`, `spec-${name}-rfc.md`] as const;
+    const prd = { reference: recordReferences["work-item/companion"](meta.owner, "spec-prd"), content: "# Requirements\n" };
+    const rfc = { reference: recordReferences["work-item/companion"](meta.owner, "spec-rfc"), content: "# Design\n" };
+    const { root, store } = await seededRepository(true, false, {}, [prd, rfc]);
+    const before = success(await store.read({ reference: meta }));
+    const heldDraft = success(await store.read({ reference: draft }));
+
+    await removeStoreRecord(root, identity, rfc.reference);
+    expect(await finalize(root, store)).toMatchObject({
+      status: "rejected", reason: expect.stringContaining(names[1]),
+      refusal: { code: "not-found", remedy: { argv: ["arc", "save"] } },
+    });
+    expect(success(await store.read({ reference: meta }))).toEqual(before);
+    expect(success(await store.read({ reference: draft }))).toEqual(heldDraft);
+    await seedStore(root, identity, [rfc]);
+
+    const result = await finalize(root, { ...store, batch: async input => {
+      await removeStoreRecord(root, identity, prd.reference);
+      return store.batch(input);
+    } });
+    expect(result).toMatchObject({ status: "rejected", refusal: { code: "version-conflict" } });
+    expect(success(await store.read({ reference: meta }))).toEqual(before);
+    expect(success(await store.read({ reference: draft }))).toEqual(heldDraft);
+    await seedStore(root, identity, [prd]);
+
+    expect(await finalize(root, store)).toMatchObject({
+      status: "ok", design: names.join(", "), removedDraft: `draft-${name}.md`,
+    });
+    expect(success(await store.read({ reference: meta })).fields).toMatchObject({
+      design: names, currentWorkflow: "generate-tasks", nextAction: "[begin current workflow]",
+    });
+    expect(await store.read({ reference: draft })).toMatchObject({ status: "refused", refusal: { code: "not-found" } });
+    await seedStore(root, identity, [specRecord]);
+    expect(await finalize(root, store)).toMatchObject({ status: "ok", design: names.join(", ") });
   });
 
   it("repoints a work unit that never drafted without removing anything", async () => {

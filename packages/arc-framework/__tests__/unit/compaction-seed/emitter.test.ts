@@ -445,6 +445,29 @@ describe("emitCompactionSeed", () => {
     }
   });
 
+  it.each([
+    "/home/dev/repo/.arc/user/andrew/WORKING-MEMORY.md",
+    "C:\\Users\\dev\\repo\\.arc\\user\\andrew\\WORKING-MEMORY.md",
+  ])("keeps the envelope's identity-global working memory %s in the seed's load set", async (workingMemoryPath) => {
+    const result = await emit({
+      snapshotBranch: "main",
+      envelope: {
+        derivedLocusState: { ok: true, value: unresolvedWorkUnitFrame() },
+        loadSet: { ok: true, value: { ...LOAD_SET, entries: [
+          ...LOAD_SET.entries, { path: workingMemoryPath, readMode: { kind: "full" } },
+        ] } },
+      },
+    });
+
+    expect(result.status).toBe("written");
+    if (result.status === "written") {
+      expect(result.seed.loadSet.entries).toContainEqual({ path: workingMemoryPath, readMode: { kind: "full" } });
+      expect(result.seed.loadSet.entries).not.toContainEqual(
+        expect.objectContaining({ path: ".arc/user/andrew/WORKING-MEMORY.md" }),
+      );
+    }
+  });
+
   it("embeds the load-set manifest supplied by the session-init envelope", async () => {
     const result = await emit();
 

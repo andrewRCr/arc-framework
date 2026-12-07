@@ -122,7 +122,9 @@ describe("store archive finalize fields", () => {
 
   it("writes a placeholder and warns without --pr-url, and dates completion on the ship day", async () => {
     const { result, record, fields } = await archived({});
-    expect(result).toMatchObject({ status: "archived", warnings: [expect.stringMatching(/PR URL.*arc save/i)] });
+    expect(result).toMatchObject({ status: "archived", warnings: [
+      "The archived meta has no PR URL. Once the PR exists, open the archived meta with `arc edit <path>` and set its `PR URL`, then run `arc save`.",
+    ] });
     expect(record.content).toContain("- **PR URL:** [none]");
     expect(fields).toMatchObject({ prUrl: null, completed: "2026-10-14" });
   });
@@ -196,7 +198,7 @@ describe("store archive finalize fields", () => {
     const workflow = await readFile(new URL("../../../../arc/system/workflows/arc/work-unit-lifecycle/archive-work-unit.md", import.meta.url), "utf8");
     expect(ParsedMetaRecordSchema.parse(saved.fields).prUrl).toBeNull();
     const backfill = workflow.slice(workflow.indexOf("Omit it when"), workflow.indexOf("`--completed` defaults"));
-    expect(backfill).toMatch(/Owner[\s\S]*`PR URL`[\s\S]*archived meta[\s\S]*`arc save`[\s\S]*`arc view meta --for \{name\}`/u);
+    expect(backfill).toMatch(/Owner[\s\S]*`arc view meta --for \{name\} --path`[\s\S]*`arc edit <path>`[\s\S]*`PR URL`[\s\S]*`arc save`[\s\S]*`arc view meta --for \{name\}`/u);
     expect(backfill).toMatch(/refuses[\s\S]*surface[\s\S]*remedy[\s\S]*remedy\s+saves[\s\S]*verif(?:y|ication)/iu);
     expect(backfill).toMatch(/report\s+if\s+the\s+URL\s+is\s+still\s+missing/u);
 

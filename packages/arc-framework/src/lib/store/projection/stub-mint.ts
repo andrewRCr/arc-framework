@@ -23,7 +23,7 @@ export type MintedProjectionOwner = { readonly kind: "minted"; readonly index: P
 type MintRefusal = { readonly kind: "refused"; readonly mark: RefusedMark; readonly index?: ProjectionIndex; readonly readFailure?: true };
 type BoundMetadata = { readonly kind: "bound"; readonly index: ProjectionIndex; readonly record: StoreRecord } | MintRefusal;
 type StubReadRoot = Pick<ProjectionRootState, "checkout"> & { readonly context: Pick<ProjectionRootState["context"], "format"> };
-type MintedBasisRoot = Pick<ProjectionRootState, "store"> & { readonly context: Pick<ProjectionRootState["context"], "memo" | "verb"> };
+type MintedBasisRoot = Pick<ProjectionRootState, "store" | "checkout"> & { readonly context: Pick<ProjectionRootState["context"], "memo" | "verb"> };
 
 /** Current generation authority and the exact content captured by its creation receipt. */
 export interface MintedProjectionBasis { readonly kind: "basis"; readonly record: StoreRecord; readonly content: string }
@@ -45,7 +45,7 @@ export async function mintProjectionMetadata(root: ProjectionRootState, index: P
   if (version === undefined) throw new Error("A stub creation returned no version");
   const receipt: MintedStubReceipt = { reference: minted.receipt.reference, version };
   const pending = refused("The stub was created; its exact metadata basis is not yet bound.",
-    "Restore the minted record read and its creation history, then retry adoption.");
+    `Restore access to the minted record and its creation history, then run arc save from ${root.checkout}.`);
   index = await commitProjectionIndex({ location: root.location, checkout: root.checkout, checkpoint: root.context.checkpoint,
     index: withProjectionEntry(index, proposed.metaPath, {
       kind: "ownerless", stat: observed.read.stat, refused: pending.mark, minted: receipt,
@@ -66,7 +66,7 @@ export async function resumeProjectionStub(root: ProjectionRootState, index: Pro
 export async function readProjectionStubMetadata(root: StubReadRoot, path: string): Promise<{ kind: "observed"; read: TakeInRead } | MintRefusal> {
   const absolute = join(root.checkout, path), gate = await gateRead({ path: absolute, markdown: false });
   if (gate.kind !== "read") return refused("The proposed metadata is not ready to read.",
-    "Let the metadata save finish, or restore the proposed file, then retry adoption.");
+    `Let ${path} in ${root.checkout} finish saving or restore the file, then run arc save from ${root.checkout}.`);
   return { kind: "observed", read: { stat: gate.stat, blob: gitBlobId(await readFile(absolute), root.context.format) } };
 }
 
@@ -98,13 +98,13 @@ export async function readMintedProjectionBasis(root: MintedBasisRoot, receipt: 
   const current = await root.store.read({ reference: receipt.reference });
   if (current.status === "refused") return refusedRead(current.refusal, root.context.verb);
   if (!sameReference(current.result.reference, receipt.reference)) return refused("The minted metadata no longer has its created role.",
-    "Inspect the work item's current role, then reproject or repair the metadata before retrying adoption.");
+    `Inspect the work item's current role and reproject or repair the metadata, then run arc save from ${root.checkout}.`);
   if (current.result.version === receipt.version) return { kind: "basis", record: current.result, content: current.result.content };
   const history = await (root.context.memo ?? createHistoryMemo(root.store)).read(receipt.reference);
   if (history.status === "refused") return refusedRead(history.refusal, root.context.verb);
   const content = history.result.find(entry => entry.version === receipt.version)?.content;
   return content === undefined || content === null ? { ...refused("The minted metadata version is not readable.",
-    "Restore the stub's creation history, then retry adoption."), readFailure: true } : { kind: "basis", record: current.result, content };
+    `Restore the stub's creation history, then run arc save from ${root.checkout}.`), readFailure: true } : { kind: "basis", record: current.result, content };
 }
 
 /** A store or history read the basis could not complete; only an absent record is an answer rather than a failed read. */

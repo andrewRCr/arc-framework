@@ -1,6 +1,8 @@
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
+import { readViewArtifactContent } from "../../../src/lib/view/started-artifacts.js";
+import { renderStampedFile } from "../../../src/lib/store/projection/stamp.js";
 import { resolveComposedViewTarget } from "../../../src/handlers/view.js";
 import { mergeProjectReadinessRecords, type ProjectReadinessRecordCandidate } from "../../../src/lib/status/project-view.js";
 import type { WorkUnitArtifactReaders } from "../../../src/lib/status/work-unit-purpose.js";
@@ -37,6 +39,16 @@ function readers(files: Record<string, string>): WorkUnitArtifactReaders {
       ? { mode: "100644", bytes: new TextEncoder().encode(selectedMeta) } : null,
   };
 }
+
+it.each(["", "---\nTitle: Topic\n---\n"])("strips the projected stamp and retains notices and authored content", async frontmatter => {
+  const stamp = "a".repeat(40);
+  const body = `# Topic\n\n<!-- arc-base: ${stamp} -->\n`;
+  const notice = "This artifact has an open conflict.";
+  const stamped = renderStampedFile({ content: frontmatter + body, stamp, notices: [notice] }).replaceAll("\n", "\r\n");
+  const artifact = { status: "resolved", kind: "spec", path: "spec-topic.md", workUnit: "topic" } as const;
+  const content = await readViewArtifactContent(artifact, () => Promise.resolve(stamped));
+  expect(content).toBe(`${frontmatter}<!-- arc-notice: ${notice} -->\n${body}`.replaceAll("\n", "\r\n"));
+});
 
 describe("composed view target", () => {
   const started: ProjectReadinessRecordCandidate = {

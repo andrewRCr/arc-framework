@@ -59,7 +59,8 @@ implementation. If a "settle-before-starting" blocker lands here, the spec isn't
 
 {The amendment log. One row per amendment — the amendment's identity, and the only mandatory write on every arm.
 The first amendment adds this section when the form's template predates it; the row grammar and its token sets are
-defined once, in [`amend-design`][amend-design]. Replace the example row with the first real one.}
+defined once, in [`amend-design`][amend-design]. Replace the example row with the first real one.
+Before the first task list, use `_Work:_ generate-tasks` and `_Revalidated:_ pending → verify-work-unit`.}
 
 - **A1** — {YYYY-MM-DD} — design: {one-sentence summary of what the amendment settles}. _Supersedes:_
   § Scope boundary ¶2. _Trigger:_ 4.2 member. _Work:_ 4.R. _Revalidated:_ 4.R.c.

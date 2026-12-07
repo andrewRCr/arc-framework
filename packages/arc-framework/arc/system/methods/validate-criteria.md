@@ -50,6 +50,10 @@ forward, then use the complete diff and reachable tree to detect regressions acr
 group and union coherence. Resolve each recorded locus against the current task list before carrying it. A missing,
 ambiguous, or mismatched member report is an unresolved `[ ]`, not permission to reopen that member's bounded walk.
 
+An amendment recorded with `_Work:_ generate-tasks` feeds the first task list through the amended design. Validate
+its obligations in the ordinary criteria walk. On successful terminal verification, change its `_Revalidated:_`
+value from `pending → verify-work-unit` to `verify-work-unit`.
+
 One report has one exact `criteria-slice` and one shared `span`. Every criterion in that slice gets
 one entry. Its `locus` is the heading path plus 1-based ordinal — for example,
 `Success Criteria > Member 6 — refresh-and-native-landing > 2` — and must resolve to exactly one immutable criterion.
@@ -127,7 +131,7 @@ criterion; independent review has its own report-level verdict:
 A verdict never replaces the entry's `state`, which stays `[x]` / `[~]` / `[ ]` as above. A criterion superseded by
 the amendment is `[~]` citing the log row's id and carries no verdict.
 
-Locate a member's deltas through the `## Amendments` log. With corrective work, `_Work:_` names the parent whose closing
+Locate a member's deltas through the `## Amendments` log. When `_Work:_` names a corrective parent, its closing
 subtask carries the delta. For `_Work:_ none`, `_Revalidated:_` names the covering verifier; `pending → X.Z` names `X.Z`
 while the detour is open.
 

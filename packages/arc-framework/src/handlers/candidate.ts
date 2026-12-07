@@ -26,13 +26,14 @@ import { createDefaultStorePorts } from "../lib/store/default-store-ports.js";
 import { retryEndedItemHistory } from "../lib/store/history-retry.js";
 import { nativeRefusalReport } from "../lib/store/native-refusal.js";
 import { reviewFailureSpineRemedy } from "../scripts/review-gate/runtime/project-identity-remedy.js";
+import { ApplicabilityPublicationConflict, resolvePublishedCandidateApplicability } from
+  "../scripts/review-gate/runtime/singleton-publication-applicability.js";
 import type { ReviewInvocationInput } from "../scripts/review-gate/runtime/invocation.js";
-import { resolveCandidateRecordRelativePath } from "../lib/store/kinds/review/paths.js";
+import { resolveCandidateRecordRelativePath, resolveSubmissionBoundaryPath } from "../lib/store/kinds/review/paths.js";
 import { SlugSchema } from "../lib/kernel/schema/slug.js";
 import {
   CandidateApplicabilityResolutionInputSchema,
   CandidateApplicabilityResolutionResultSchema,
-  resolveCandidateApplicability,
 } from "../lib/work-unit/candidate-applicability-resolution.js";
 import {
   CandidateRecordVersionConflictError,
@@ -47,6 +48,7 @@ import {
   resolveGitCandidateBaseRevision,
 } from "../lib/work-unit/git-candidate-subject.js";
 import type { CandidateMutationOwner } from "../lib/work-unit/candidate-mutation-owner.js";
+import { readRepositoryPublicationMeta } from "../lib/work-unit/verbs/publish.js";
 import { RepositoryDeliveryMemberLookup } from
   "../scripts/review-gate/hosts/local/delivery-member-lookup.js";
 import { projectGitReviewContributionApplicability } from
@@ -71,6 +73,7 @@ import {
   resolveCandidateMutationOwner,
   resolveCompletedCandidateWorkUnits,
 } from "./candidate-mutation-owner.js";
+import { lifecycleFs, projectActiveMetaPath } from "./lifecycle-shared.js";
 import { requireArcProjectRoot } from "./shared.js";
 
 const COMMAND_PATH = "candidate applicability resolve";
@@ -212,6 +215,7 @@ async function executeCandidateApplicabilityResolution(
   };
 
   let resolution: CandidateApplicabilityCommandResult;
+  let stageBoundary = false;
   if ("kind" in input) {
     if (input.offer.workUnitId !== name) {
       throw new Error("Review applicability offer belongs to a different work unit.");
@@ -260,7 +264,11 @@ async function executeCandidateApplicabilityResolution(
       ? await resolveReviewApplicability(context, request)
       : await resolveReviewApplicabilityBatch(context, requests);
   } else {
-    resolution = await resolveCandidateApplicability({
+    ({ resolution, stageBoundary } = await resolvePublishedCandidateApplicability({
+      cwd: root, workUnit: name, store, owner, requireMutationOwner,
+      readWorkUnitState: async () => (await readRepositoryPublicationMeta(
+        { cwd: root, indexFs: lifecycleFs }, projectActiveMetaPath(name))).state,
+    }, {
       readRecord: () => readCandidateRecordVersioned(root, name, { store, owner }),
       currentTarget,
       currentBase,
@@ -276,17 +284,18 @@ async function executeCandidateApplicabilityResolution(
         },
       }),
       writeRecord,
-    }, input);
+    }, input));
   }
   if (resolution.state !== "resolved" && resolution.state !== "exact-replay") return resolution;
   const stagesSelection = resolution.mode === "candidate-applicability-resolve"
-    ? resolution.nextAction === "continue"
+    ? resolution.nextAction !== "establish-new-root"
     : resolution.nextAction === "continue" || resolution.nextAction === "request-review";
   if (!stagesSelection || store.capabilities.stateOffBranch) return resolution;
   const recordPath = resolveCandidateRecordRelativePath(name);
+  const paths = stageBoundary ? [recordPath, resolveSubmissionBoundaryPath(name)] : [recordPath];
   await requireMutationOwner();
-  await git("git", ["add", "--", recordPath], { cwd: root });
-  const staged = (await git("git", ["diff", "--cached", "--name-only", "--", recordPath], {
+  await git("git", ["add", "--", ...paths], { cwd: root });
+  const staged = (await git("git", ["diff", "--cached", "--name-only", "--", ...paths], {
     cwd: root,
     objectAccess: "local-only",
   })).stdout.trim();
@@ -389,7 +398,11 @@ function executionFailedResult(error: unknown, workUnit: string, request: unknow
     reason: "execution-failed",
     ...(error instanceof CandidateSubjectUncollectableError
       ? { detail: error.message, remedy: uncollectableSubjectRemedy(workUnit) }
-      : nativeRefusalDetail(error, workUnit, request)),
+      : error instanceof ApplicabilityPublicationConflict
+        ? { detail: error.message, remedy: spineRemedy(error.message,
+          "Re-read the publication boundary and restore the exact matching record if needed, then retry the same selection",
+          ["arc", "candidate", "applicability", "resolve", workUnit, "-"], request) }
+        : nativeRefusalDetail(error, workUnit, request)),
   });
 }
 

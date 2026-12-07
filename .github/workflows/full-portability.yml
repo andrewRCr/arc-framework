@@ -1,0 +1,142 @@
+name: Full portability
+
+# A whole-suite run takes about 18 runner-hours across both platforms, so it runs nightly on main's head, when it does
+# not compete with daytime CI for runners; a dispatch takes a baseline on demand.
+on:
+  schedule:
+  - cron: '17 9 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: full-portability-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  duration-input:
+    name: Snapshot full portability durations
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: write
+    steps:
+    - name: Restore Linux duration cache
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+      with:
+        path: packages/arc-framework/.test-cost-runs/duration-input
+        key: arc-test-durations-Linux-${{ github.run_id }}
+        restore-keys: arc-test-durations-Linux-
+    - name: Prepare fallback duration input
+      run: |
+        directory=packages/arc-framework/.test-cost-runs/duration-input
+        mkdir -p "$directory"
+        touch "$directory/unit.json" "$directory/e2e.json" "$directory/integration.json"
+    - name: Upload full portability duration input
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+      with:
+        name: full-portability-duration-input
+        path: packages/arc-framework/.test-cost-runs/duration-input/
+        include-hidden-files: true
+        if-no-files-found: error
+        overwrite: true
+
+  full-portability:
+    name: Full portability (${{ matrix.os }}, ${{ matrix.shard }}/${{ matrix.total }})
+    needs: duration-input
+    timeout-minutes: 150
+    permissions:
+      contents: read
+      actions: write
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]
+        include:
+        - os: windows-latest
+          total: 14
+        - os: macos-latest
+          total: 9
+        exclude:
+        - os: macos-latest
+          shard: 10
+        - os: macos-latest
+          shard: 11
+        - os: macos-latest
+          shard: 12
+        - os: macos-latest
+          shard: 13
+        - os: macos-latest
+          shard: 14
+    runs-on: ${{ matrix.os }}
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        fetch-depth: 0
+        persist-credentials: false
+    - uses: ./.github/actions/full-portability-shard
+      with:
+        shard: ${{ matrix.shard }}
+        total: ${{ matrix.total }}
+        duration-artifact: full-portability-duration-input
+
+  full-portability-timing:
+    name: Full portability timing (${{ matrix.os }})
+    timeout-minutes: 150
+    permissions:
+      contents: read
+      actions: write
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        persist-credentials: false
+    - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      with:
+        node-version: 'lts/*'
+        cache: npm
+    - run: npm ci
+    - name: Initialize approved dependency tools
+      run: npm run setup
+    - name: Build and prepare test runtime
+      run: npm run build
+    - name: Log VM load
+      if: ${{ runner.os == 'Windows' }}
+      shell: pwsh
+      run: |
+        Get-CimInstance Win32_Processor | Select-Object Name, NumberOfLogicalProcessors, LoadPercentage | Format-List
+        Get-CimInstance Win32_OperatingSystem |
+          Select-Object @{n='FreeMemoryMB';e={[math]::Round($_.FreePhysicalMemory / 1KB)}},
+            @{n='TotalMemoryMB';e={[math]::Round($_.TotalVisibleMemorySize / 1KB)}} | Format-List
+        Get-Process | Sort-Object CPU -Descending | Select-Object -First 10 Name, Id, CPU,
+          @{n='WorkingSetMB';e={[math]::Round($_.WorkingSet64 / 1MB)}} | Format-Table -AutoSize
+    - name: Log VM load
+      if: ${{ runner.os == 'macOS' }}
+      shell: bash
+      run: |
+        uptime
+        echo "CPUs: $(sysctl -n hw.ncpu), memory: $(( $(sysctl -n hw.memsize) / 1048576 )) MB"
+        vm_stat
+        top -l 1 -n 10 -o cpu -stats pid,command,cpu,mem
+    - id: measure
+      run: >-
+        npm run test:file -- packages/arc-framework/__tests__/integration/store-ref-timing.test.ts
+        packages/arc-framework/__tests__/integration/store-ref-projection-timing.test.ts --maxWorkers=1
+        --reporter=default --reporter=github-actions --reporter=json --outputFile=full-portability-timing-report.json
+      env:
+        ARC_E2E_SKIP_BUILD: '1'
+        ARC_STORE_BURSTS: '1'
+    - name: Upload full portability timing report
+      if: ${{ always() }}
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+      with:
+        name: full-portability-report-${{ runner.os }}-timing-${{ github.run_attempt }}
+        path: packages/arc-framework/full-portability-timing-report.json
+        if-no-files-found: error
+        retention-days: 90

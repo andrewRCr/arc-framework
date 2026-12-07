@@ -53,7 +53,7 @@ it.each([
   { name: "route", mode: "route", state: "routed", run: (ports: InboxHandlerPorts) => handleRoute(undefined, { to: "personal", section: "Errand" }, undefined, ports) },
   { name: "queue listing", mode: "errand-queue", state: "listed", run: (ports: InboxHandlerPorts) => handleErrandQueue({ json: true }, undefined, ports) },
   { name: "queue replacement", mode: "errand-queue", state: "set", run: (ports: InboxHandlerPorts) => handleErrandQueueSet("-", undefined,
-    { ...ports, readStdin: async () => JSON.stringify({ schemaVersion: 1, members: [] }) }) },
+    { ...ports, readStdin: async () => JSON.stringify({ schemaVersion: 1, members: [], expectedVersion: null }) }) },
 ])("preserves executable Store remedies in $name and continues after repair", async ({ mode, state, run }) => {
   const h = createInboxHarness(), out = sink(), read = h.context.store.read.bind(h.context.store);
   const remedy = { text: "Inspect and repair personal state, then retry.", argv: ["arc", "store", "fetch"] };
@@ -96,7 +96,7 @@ describe("store entry command adapters", () => {
     const routed = JSON.parse(out.value().stdout) as { entryId: string };
     const listed = sink(); await handleInbox("personal", { json: true }, undefined, { ...ports, output: listed.output });
     expect(JSON.parse(listed.value().stdout)).toMatchObject({ state: "listed", entries: [{ id: routed.entryId, version: expect.stringMatching(/^v1:/u) }] });
-    const queue = sink(); await handleErrandQueueSet("-", undefined, { ...ports, output: queue.output, readStdin: async () => JSON.stringify({ schemaVersion: 1, members: [{ inbox: "personal", id: routed.entryId }] }) });
+    const queue = sink(); await handleErrandQueueSet("-", undefined, { ...ports, output: queue.output, readStdin: async () => JSON.stringify({ schemaVersion: 1, members: [{ inbox: "personal", id: routed.entryId }], expectedVersion: null }) });
     expect(JSON.parse(queue.value().stdout)).toMatchObject({ state: "set", members: [{ id: routed.entryId }] });
     const show = sink(); await handleErrandQueue({ json: true }, undefined, { ...ports, output: show.output });
     expect(JSON.parse(show.value().stdout)).toMatchObject({ state: "listed", members: [{ id: routed.entryId, inbox: "personal" }] });

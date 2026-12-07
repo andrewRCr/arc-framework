@@ -30,5 +30,5 @@ export async function normalizeStubEdit(context: BaseSelectionContext, entry: Re
   try { return { status: "ok", result: normalizeMintedMetadata(content, minted.result) }; }
   catch (error) { return { status: "refused", refusal: { code: "record-malformed", class: "recoverable", reference: entry.reference,
     rule: "projection.stub-normalization", condition: `Cannot normalize the initial metadata: ${String(error)}`,
-    remedy: { text: "Repair the metadata's core table and lifecycle field anchors, then retry adoption." } } }; }
+    remedy: { text: "Repair the metadata's core table and lifecycle field anchors, then run arc save from the checkout containing the metadata." } } }; }
 }

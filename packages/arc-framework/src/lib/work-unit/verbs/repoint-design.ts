@@ -9,7 +9,7 @@
  *
  * - `draft-created` — `[none] → draft-<name>.md`, when a first draft is produced
  *   (conditional: a `Light` WU that drafts no design goes straight to a spec).
- * - `spec-finalized` — `draft-<name>.md → spec-<name>.md` at `create-spec`
+ * - `spec-finalized` — draft to single spec or PRD/RFC pair at `create-spec`
  *   finalization, riding the draft-retire edge. Over a store that keeps state off
  *   the branch, the same write removes the draft record, so the pointer never names
  *   a spec while the draft survives; the in-repo arm repoints only.
@@ -28,7 +28,7 @@
 
 import { posix } from "node:path";
 
-import { resolveArcPath } from "../../layout/index.js";
+import { companionArtifactName, resolveArcPath } from "../../layout/index.js";
 import { isSlugSafe } from "../../kernel/schema/slug.js";
 import { readWorkUnit, readOwnDraft, recordPut, batchLifecycleWrites, usesOffBranchState, workUnitMetaPath, workUnitArtifactName } from "../../store/lifecycle-write.js";
 import { recordReferences, sameOwner, type OwnerIdentity, type RecordReference } from "../../store/identity.js";
@@ -49,6 +49,17 @@ export type RepointDesignContext = Pick<ExecuteTransitionContext, "cwd" | "write
 
 /** The planning moment driving the repoint. */
 export type RepointDesignEvent = "draft-created" | "spec-finalized";
+
+interface SpecSelection {
+  filename: string;
+  key?: "spec-prd" | "spec-rfc";
+}
+
+interface StoredSpecSelection {
+  records: { record: StoreRecord; filename: string }[];
+  pair?: readonly SpecSelection[];
+  absentSingle?: RecordReference;
+}
 
 /** The outcome of a {@link runRepointDesign} run. */
 export type RepointDesignResult =
@@ -91,14 +102,8 @@ export async function runRepointDesign(
   const specRef = posix.basename(resolveArcPath({ kind: "work-unit-artifact", placement, slug: name, artifact: "spec" }));
   const current = params.currentDesign ?? [];
 
-  // Repoint swaps the WU's own draft↔spec member for the event's target, preserving
-  // order and any layered siblings, then dedups so the field stays authoritative —
-  // never both the draft and the spec for this WU, never a doubled target.
-  const targetRef = params.event === "draft-created" ? draftRef : specRef;
-  const supersededRef = params.event === "draft-created" ? specRef : draftRef;
-  const swapped = current.map((entry) => (entry === supersededRef ? targetRef : entry));
-  const withTarget = swapped.includes(targetRef) ? swapped : [...swapped, targetRef];
-  const next = withTarget.filter((entry, index) => withTarget.indexOf(entry) === index);
+  const pair = params.event === "spec-finalized" ? selectedSpecPair(current, name) : undefined;
+  const next = repointedDesign(current, draftRef, specRef, params.event, pair);
 
   const design = next.length === 0 ? "[none]" : next.join(", ");
   const metaPath = resolveArcPath({
@@ -121,16 +126,21 @@ async function repointThroughStore(cwd: string, store: Store, owner: OwnerIdenti
     return { status: "rejected", reason: `\`${owner.name}\` is not in Planning (state: ${fields.state}), so a draft can no `
       + "longer become its design; `arc repoint-design draft-created` runs only while a work unit plans." };
   }
-  const draft = workUnitArtifactName(record.reference.owner.name, "draft"), spec = workUnitArtifactName(record.reference.owner.name, "spec");
-  const next = repointedDesign(fields.design, draft, spec, event);
+  const name = record.reference.owner.name;
+  const draft = workUnitArtifactName(name, "draft"), spec = workUnitArtifactName(name, "spec");
+  const finalization = event === "spec-finalized"
+    ? await readFinalizationRecords(store, record, draft, spec, fields)
+    : undefined;
+  if (finalization?.status === "refused") return rejected(finalization.refusal);
+  const pair = finalization?.result.pair;
+  const next = repointedDesign(fields.design, draft, spec, event, pair);
   let content = writeMetaDesign(record.content, next);
-  // A replay after the spec is selected leaves the planning checkpoint later stages have moved.
-  if (event === "spec-finalized" && fields.state === "Planning" && !fields.design.includes(spec)) {
+  // Replaying after finalization leaves the planning checkpoint later work has moved.
+  const shouldAdvance = pair === undefined ? !fields.design.includes(spec) : fields.currentWorkflow === "create-spec";
+  if (event === "spec-finalized" && fields.state === "Planning" && shouldAdvance) {
     content = writeMetaNextAction(writeMetaCurrentWorkflow(content, "generate-tasks"), BEGIN_CURRENT_WORKFLOW_SENTINEL);
   }
   const metaPath = await workUnitMetaPath(cwd, record);
-  const finalization = event === "spec-finalized" ? await readFinalizationRecords(store, record, draft, spec) : undefined;
-  if (finalization?.status === "refused") return rejected(finalization.refusal);
   const retired = finalization?.result.draft;
   const writes: Mutation[] = [recordPut(record, { content })];
   if (retired !== undefined) writes.push({ action: "remove", reference: retired.reference, expected: retired.version });
@@ -155,23 +165,59 @@ async function readRepointSubject(store: Store, owner: OwnerIdentity): Promise<S
   return readWorkUnit(store, owner.name, owner);
 }
 
-/** The finalization's draft to retire and the observations its write holds, refused while either design record is conflicted. */
-async function readFinalizationRecords(store: Store, meta: StoreRecord, draftName: string, specName: string): Promise<StoreResult<{
-  draft?: StoreRecord; observations: RecordObservation[];
+/** Check the selected spec records and draft, then hold their versions and conflict sets through finalization. */
+async function readFinalizationRecords(
+  store: Store, meta: StoreRecord, draftName: string, specName: string, fields: ReturnType<typeof ParsedMetaRecordSchema.parse>,
+): Promise<StoreResult<{
+  draft?: StoreRecord; pair?: readonly SpecSelection[]; observations: RecordObservation[];
 }>> {
   const retired = await readOwnDraft(store, meta);
   if (retired?.status === "refused") return retired;
-  const storedSpec = await readStoredSpec(store, meta, specName);
-  if (storedSpec.status === "refused") return storedSpec;
-  const design = [...(retired === undefined ? [] : [{ record: retired.result, filename: draftName }]),
-    { record: storedSpec.result, filename: specName }];
+  const specs = await readFinalizationSpecs(store, meta, specName, fields);
+  if (specs.status === "refused") return specs;
+  const { records, pair, absentSingle } = specs.result;
+  const design = retired === undefined ? records : [{ record: retired.result, filename: draftName }, ...records];
   const conflicted = design.filter(each => each.record.conflicts.length > 0);
   const [first] = conflicted;
   if (first !== undefined) return { status: "refused", refusal: designConflictRefusal(first.record.reference, conflicted) };
-  // Observing both records holds their versions and conflict sets to what was checked here until the write commits.
-  const observations: RecordObservation[] = observeRecords([storedSpec.result, ...(retired === undefined ? [] : [retired.result])]);
+  const observations = observeRecords(design.map(({ record }) => record));
   if (retired === undefined) observations.push({ reference: recordReferences["work-item/draft"](meta.reference.owner), expected: null });
-  return { status: "ok", result: { ...(retired === undefined ? {} : { draft: retired.result }), observations } };
+  if (absentSingle !== undefined) observations.push({ reference: absentSingle, expected: null });
+  return { status: "ok", result: { ...(retired === undefined ? {} : { draft: retired.result }), pair, observations } };
+}
+
+/** Finalize the selected pair on replay, or recognize it at create-spec when the own single spec is absent. */
+async function readFinalizationSpecs(
+  store: Store, meta: StoreRecord, specName: string, fields: ReturnType<typeof ParsedMetaRecordSchema.parse>,
+): Promise<StoreResult<StoredSpecSelection>> {
+  const name = meta.reference.owner.name;
+  const namedPair = selectedSpecPair(fields.design, name);
+  if (namedPair !== undefined) return readStoredPair(store, meta, namedPair);
+  const single = await readStoredSpec(store, meta, { filename: specName });
+  if (single.status === "ok") return { status: "ok", result: { records: [{ record: single.result, filename: specName }] } };
+  if (single.refusal.code !== "not-found" || fields.state !== "Planning" || fields.currentWorkflow !== "create-spec") return single;
+  return readStoredPair(store, meta, pairedSpecs(name), single);
+}
+
+async function readStoredPair(
+  store: Store, meta: StoreRecord, pair: readonly SpecSelection[],
+  absentSingle?: Extract<StoreResult<StoreRecord>, { status: "refused" }>,
+): Promise<StoreResult<StoredSpecSelection>> {
+  const reads = await Promise.all(pair.map(async (member) => ({ member, read: await readStoredSpec(store, meta, member) })));
+  const records: StoredSpecSelection["records"] = [];
+  let missing: Extract<StoreResult<StoreRecord>, { status: "refused" }> | undefined;
+  for (const { member, read } of reads) {
+    if (read.status === "ok") records.push({ record: read.result, filename: member.filename });
+    else {
+      if (read.refusal.code !== "not-found") return read;
+      missing ??= read;
+    }
+  }
+  if (records.length === 0 && absentSingle !== undefined) return absentSingle;
+  if (missing !== undefined) return missing;
+  return { status: "ok", result: { records, pair,
+    ...(absentSingle === undefined ? {} : { absentSingle: recordReferences["work-item/spec"](meta.reference.owner) }),
+  } };
 }
 
 /** Name each conflicted design record and its resolve step; an observation only proves its conflict set did not change. */
@@ -184,8 +230,10 @@ function designConflictRefusal(reference: RecordReference, conflicted: readonly 
       + "resolve-by-hand line, run `arc save`, then rerun `arc repoint-design spec-finalized`." } };
 }
 
-async function readStoredSpec(store: Store, meta: StoreRecord, filename: string): Promise<StoreResult<StoreRecord>> {
-  const read = await store.read({ reference: recordReferences["work-item/spec"](meta.reference.owner) });
+async function readStoredSpec(store: Store, meta: StoreRecord, { filename, key }: SpecSelection): Promise<StoreResult<StoreRecord>> {
+  const owner = meta.reference.owner;
+  const reference = key === undefined ? recordReferences["work-item/spec"](owner) : recordReferences["work-item/companion"](owner, key);
+  const read = await store.read({ reference });
   if (read.status === "refused" && read.refusal.code === "not-found") {
     return { status: "refused", refusal: { ...read.refusal,
       condition: `No stored spec \`${filename}\` exists for this work unit.`,
@@ -205,7 +253,22 @@ function rejected(refusal: StoreRefusal): RepointDesignResult {
   return { status: "rejected", reason: refusal.condition, refusal };
 }
 
-function repointedDesign(current: readonly string[], draft: string, spec: string, event: RepointDesignEvent): string[] {
+function selectedSpecPair(current: readonly string[], name: string): SpecSelection[] | undefined {
+  const members = pairedSpecs(name);
+  return members.every(({ filename }) => current.includes(filename)) ? members : undefined;
+}
+
+function pairedSpecs(name: string): SpecSelection[] {
+  return (["spec-prd", "spec-rfc"] as const).map((key) => ({ key, filename: companionArtifactName(name, key) }));
+}
+
+function repointedDesign(
+  current: readonly string[], draft: string, spec: string, event: RepointDesignEvent, pair?: readonly SpecSelection[],
+): string[] {
+  if (pair !== undefined) {
+    const filenames = pair.map(({ filename }) => filename);
+    return [...new Set([...current.filter((entry) => entry !== draft && entry !== spec), ...filenames])];
+  }
   const target = event === "draft-created" ? draft : spec, superseded = event === "draft-created" ? spec : draft;
   const swapped = current.map((entry) => entry === superseded ? target : entry);
   return [...new Set(swapped.includes(target) ? swapped : [...swapped, target])];

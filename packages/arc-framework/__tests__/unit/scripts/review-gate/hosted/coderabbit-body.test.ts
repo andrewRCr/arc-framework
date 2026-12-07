@@ -363,6 +363,55 @@ describe("CodeRabbit bold-badge review body", () => {
 });
 
 describe("CodeRabbit review-body section headers", () => {
+  async function htmlReview(): Promise<HostedGitHubReview> {
+    // https://github.com/andrewRCr/arc-framework/pull/1433#pullrequestreview-6163888795
+    return {
+      id: "PRR_kwDOP8ODB88AAAABb2V6mw",
+      url: "https://github.com/andrewRCr/arc-framework/pull/1433#pullrequestreview-6163888795",
+      actorIdentity: "136622811",
+      state: "changes-requested",
+      headSha: "a".repeat(40),
+      submittedAt: "2026-12-03T00:00:00.000Z",
+      body: await readFile(new URL(
+        "../../../../fixtures/coderabbit-hosted/actionable-findings-v1-review-body.txt",
+        import.meta.url,
+      ), "utf8"),
+    };
+  }
+
+  it("identifies the outside-diff item when its review body supplies no severity", async () => {
+    const review = await htmlReview();
+    expect(parseCodeRabbitReviewBody(review)).toEqual({
+      kind: "malformed",
+      reason: "provider-body-finding-severity-unrecognized: " + JSON.stringify({
+        category: "outside-diff",
+        fingerprint: "4027c449b85b2f2dc0281312",
+        locus: "packages/arc-framework/arc/reference/strategies/arc/strategy-work-organization.md:1045-1046",
+        review: review.url,
+        remedy: "Read the finding in the provider review and obtain another review of the same head.",
+      }),
+    });
+  });
+
+  it("reads the HTML finding when its metadata includes a severity badge", async () => {
+    const review = await htmlReview();
+    const body = review.body.replace(
+      "<code>1045–1046</code> · ",
+      "<code>1045–1046</code> · <strong>🟡 Minor</strong> · ",
+    );
+    expect(parseCodeRabbitReviewBody({ ...review, body })).toMatchObject({
+      kind: "parsed",
+      actionableCount: 6,
+      supplementalCounts: { "outside-diff": 1, nitpick: 0, other: 0 },
+      findings: [{
+        fingerprint: "4027c449b85b2f2dc0281312",
+        locus: "packages/arc-framework/arc/reference/strategies/arc/strategy-work-organization.md:1045-1046",
+        severity: "minor",
+        sourceLabel: "Qualify the batch allocation fallback by protection mode.",
+      }],
+    });
+  });
+
   const nitpickHeader = "<summary>🧹 Nitpick comments: 1</summary>";
 
   async function colonCountReview(body = (text: string) => text): Promise<HostedGitHubReview> {
