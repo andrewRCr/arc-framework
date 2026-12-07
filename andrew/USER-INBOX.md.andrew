@@ -4128,6 +4128,17 @@
   whether the open Errand `completed-slug-reuse` is its home.
 - _Captured during:_ `cutover-tracked-state-removal`'s pre-publication review (finding N/n-001, deferred 2026-12-07).
 
+### `[ ]` **Qualify DEV-RULES.PROJECT's store-suite rule with the `main` and `portability_store_full` exceptions**
+- _Created:_ `2026-12-07`
+- _Id:_ `33f2931c`
+
+- _Observation:_ DEV-RULES.PROJECT § Test execution says a dispatched portability run whose change reaches no store
+  suite leaves them out, but the unnamed-file portability jobs run every store suite on `main` or with
+  `portability_store_full` (`.github/workflows/ci.yml:842`, `:886`). Both exceptions predate the cutover follow-ons.
+- _Approach:_ name both exceptions in the rule.
+- _Captured during:_ `cutover-tracked-state-removal`'s pre-publication review (finding PROSE/prose-portability-dispatch,
+  deferred 2026-12-07).
+
 ## Work Unit
 
 ### `[ ]` **Re-derive stub launch from ordinary lifecycle status**
