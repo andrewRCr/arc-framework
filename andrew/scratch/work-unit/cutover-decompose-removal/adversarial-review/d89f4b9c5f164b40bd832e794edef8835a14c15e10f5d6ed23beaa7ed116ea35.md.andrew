@@ -1,0 +1,257 @@
+findings:
+  - title: Explicit branch teardown reaches candidate cleanup on the default store
+    severity: major
+    locus: Task 1.3 and notes § Callers removed first and § Tests, Task 1.3
+    evidence: >-
+      In packages/arc-framework/src/handlers/lifecycle.ts:1858–1899, handleTeardown sends an explicit
+      --branch to runBranchTeardown. The off-branch early return is in runTeardown, a different entry
+      point. In src/lib/work-unit/verbs/teardown.ts:1180, runBranchTeardown tries candidate cleanup
+      when the branch exists and has the prefix. __tests__/e2e/teardown.e2e.test.ts:152–187 calls
+      exactly this CLI form from the marked worktree. The clean remove case on a non-Windows host
+      meets the self-disposition condition for candidate cleanup.
+    rationale: >-
+      Task 1.3 changes a reachable default-store command. The existing integration case with staged
+      generated content demonstrates the difference. The candidate helper restores the index and
+      worktree before removal in src/lib/work-unit/git-owned-decompose-candidate-cleanup.ts:151,
+      while ordinary branch teardown checks for a dirty checkout. Correct the caller inventory,
+      retain the CLI case as coverage of branch teardown, and verify preservation of staged content
+      on a marked, non-self branch after the special path leaves.
+    fails: Source-grounding behavior check across command entry points, and test strategy gaps in Task 1.3.
+
+  - title: Removing the entire residue filter changes reporting for ordinary branches
+    severity: major
+    locus: Task 1.3, the instruction to remove the three filters in git/in-flight-derivation.ts
+    evidence: >-
+      In packages/arc-framework/src/lib/git/in-flight-derivation.ts:498–504 the classifiedResidue
+      filter has two conditions. The first suppresses residue for any branch already in candidateEntries.
+      Only the second reads decompositionCandidateBranches. buildInputCandidates can emit a remote
+      ref and a worktree for one branch. classifyInput can find a work-unit meta in the worktree
+      and no meta in the remote ref. Lines 528–531 turn surviving no-record-or-meta residue into a
+      branch-residue warning. The prepared-member fixture in __tests__/unit/git/in-flight-derivation.test.ts:894
+      supplies just such a local meta.
+    rationale: >-
+      Deleting the filter as instructed can report the same branch as an in-flight entry and as
+      residue, with a spurious warning. Remove only its candidate-specific condition. In the tests,
+      the recordless branch should gain residue and a warning. The prepared member should gain an
+      entry and retain the ordinary same-branch residue suppression.
+    fails: Source-grounding propagation sweep and scope ambiguity in a shared status path.
+
+  - title: The handler cut leaves the surviving refusal type backed by a lint error
+    severity: major
+    locus: Task 1.2, handlers/decompose.ts and the same-commit lint requirement
+    evidence: >-
+      In packages/arc-framework/src/handlers/decompose.ts:153–177 the only value reads of the
+      private DecomposeDispatchRefusalSchema are in inRepoDecomposeDispatchRefusal, which the task
+      deletes. The exported DecomposeDispatchRefusal still supplies emitDecomposeOutcome and
+      src/handlers/decompose-store.ts:22,64. eslint.config.js:173 enables strictTypeChecked. A
+      focused lint probe on the surviving schema and type declarations reported
+      “'DecomposeDispatchRefusalSchema' is assigned a value but only used as a type.”
+      eslint-suppressions.json has no exemption for that rule on the handler.
+    rationale: >-
+      Following the listed deletions leaves the changed-file lint failing. Deleting the type along
+      with the schema breaks the store handler. Specify how Task 1.2 retains the dispatch refusal
+      type in a lint-clean form while preserving the store refusal envelope.
+    fails: Source-grounding propagation sweep and an unspecified surviving interface in Task 1.2.
+
+  - title: A failed build-head prerequisite can be recorded and left unresolved
+    severity: major
+    locus: Task 1.1 Goal and stop conditions, against spec § Consequences & Risks
+    evidence: >-
+      The spec requires the effect of any failed or changed prerequisite to be resolved before
+      implementation. The Goal's alternative requires recording each difference and escalating a
+      change in deletion scope or release order. Help text at packages/arc-framework/src/cli.ts:456–470
+      and the representative cut in .arc/completed/2026-q4/36_cutover-flip/tasks-cutover-flip.md,
+      Task 6.4.e, are independently checkable prerequisites. A regression in the help text can leave
+      the import graph, batch membership and release order identical.
+    rationale: >-
+      The checklist tells the implementer to detect that regression, but its stated completion
+      condition permits proceeding after recording it. Require an outcome for every failed
+      prerequisite before code changes, keeping the existing Owner decisions for scope and release order.
+    fails: Missing acceptance criteria and ordering risk at the entry to implementation.
+
+  - title: The rule for assigning mixed-suite edits conflicts with the required batch commits
+    severity: major
+    locus: Task 1.1 re-derivation instruction, Phase 2 purpose, and notes § Tests opening paragraph
+    evidence: >-
+      The notes say a mixed suite takes all its edits at its first breaking step. Tasks 2.2 and 2.3
+      themselves require edits in different commits to __tests__/unit/vitest-controller-logic.test.ts.
+      Its equality assertion at lines 39–60 includes both repository-plan and topology, also present
+      in packages/arc-framework/src/lib/local-vitest-runner.ts:29–30. The notes likewise change the
+      v3SourceId import of __tests__/unit/work-unit/decompose-content.test.ts in 2.3 and remove its
+      v3SourceId cases in 3.1.
+    rationale: >-
+      Applying the general rule during the mandatory build-head re-derivation would remove both
+      controller expectations in 2.2 while the runner still selects topology. Assign each assertion,
+      import or mock edit to its own breaking step. Reserve whole-file assignment for suites that
+      cover only behavior leaving at that step.
+    fails: Ordering and dependency risks across Tasks 1.1, 2.2, 2.3 and 3.1.
+
+  - title: The unique-commit teardown case already exercises the surviving fallback
+    severity: major
+    locus: Task 1.3 and notes § Tests, deletion of both integration/teardown.test.ts candidate cases
+    evidence: >-
+      packages/arc-framework/__tests__/integration/teardown.test.ts:592–617 creates a marked branch
+      with an unpublished commit and asserts that the branch survives runBranchTeardown. In
+      src/lib/work-unit/verbs/teardown.ts:1238–1240, tryCleanupDecomposeCandidate returns null when
+      the head is outside the base. runBranchTeardown then calls teardownBranchProjection. Its shipped
+      cleanup uses reconcileBranch with delete-merged and leaves the unmerged branch intact. The
+      retained self-disposition E2E cases create no unique commit.
+    rationale: >-
+      The branch-preservation assertion remains valid after removing candidate cleanup. Keep it in
+      the mixed integration suite, using its marked branch as a regression case for ordinary
+      merged-safe teardown. Deleting it discards evidence required by spec Decision 5.
+    fails: Test strategy gap and source-grounding propagation sweep for a proposed test deletion.
+
+  - title: Deleting the topology suite removes the shipped multi-member grouping assertion
+    severity: major
+    locus: Task 2.3 and notes § Tests, batch 2.3, whole deletion of decompose-v3-topology.test.ts
+    evidence: >-
+      packages/arc-framework/__tests__/integration/work-unit/decompose-v3-topology.test.ts:294–309
+      reads both copies of assess-boundary-fit.md and asserts that multiple new members must select
+      cohort, subcohort or at-cap. That case makes no call into the old topology module. The retained
+      decompose-v3-authority-boundary.test.ts:15–30 checks only that the copies agree. The placement
+      rule remains in packages/arc-framework/arc/system/methods/assess-boundary-fit.md:138.
+    rationale: >-
+      Both copies could lose the rule together and the remaining synchronization test would pass.
+      Carry the grouping assertion into the surviving authority-boundary suite when deleting the old
+      topology cases. This preserves the existing commit-gated check without retaining the old module.
+    fails: Test strategy gap under spec Decision 5's sole-subject rule for deleting suites.
+
+  - title: The segment command can select none of the required type, lint or shared-helper checks
+    severity: major
+    locus: Task 3.2 and the Phase 3 exit criterion
+    evidence: >-
+      In packages/arc-framework/src/lib/checks/request.ts:33 and resolve-request.ts:62–67, segment
+      uses a range and prefers the current branch's upstream as its base. When HEAD has already been
+      pushed and the trees match, selection.ts returns “not selected” for unchanged inputs.
+      .arc/system/arc-checks.yml declares typecheck, typecheck:test, lint:ts and test:unit with input
+      selection. The three explicit test:file paths omit __tests__/unit/work-unit/decompose-content.test.ts,
+      whose surviving cases exercise byte preservation and locator resolution. The separately named
+      integration, store and E2E tiers do not select that unit suite.
+    rationale: >-
+      All prescribed invocations can finish without running either type check, full typed lint, or
+      that shared-helper suite. Bind the segment range to the recorded build basis, or explicitly
+      invoke the missed project checks and unit suites. Require a passing result for the checked tree.
+    fails: Unexposed assumption about check selection and missing evidence for the segment success criterion.
+
+  - title: A successful cohort close can archive the document without its authored evidence
+    severity: major
+    locus: Tasks 4.1 and 4.2, “Save, then close”, and the Phase 4 exit criterion
+    evidence: >-
+      In packages/arc-framework/src/lib/store/projection/save-changed.ts:13–34,45–65,
+      saveProjectionChanges can return a version with pending or withheld edits still present.
+      src/handlers/save.ts sets exit code zero for that result. In src/commands/cohort.ts:35–48,83–91,
+      runCohortClose writes placement using recordPut and readClosedCohort reports the reference and
+      placement. Neither checks closeout content. src/scripts/review-gate/readiness-store-cohort.ts
+      checks closeout for the verifying work unit's own cohort and parent. This change belongs to
+      neither decomposition cohort. The verification workflow explicitly documents the successful-save
+      case in .arc/system/workflows/arc/work-unit-lifecycle/verify-work-unit.md:162–165.
+    rationale: >-
+      The expected UID and completed placement can both be correct while the stored document lacks
+      its criteria, corrected owner or routed findings. Before confirming each close, verify that
+      the intended edits have reached that UID's stored document and resolve outstanding edits for
+      it. Keep the existing UID and placement check for the close itself.
+    fails: Missing acceptance criteria at the save-to-close boundary for spec Decision 7.
+
+  - title: Replacing the owner in the combined cohort sentences also transfers the rehearsal evidence
+    severity: major
+    locus: Tasks 4.1 and 4.2, notes § Cohort closeout, Closeout owner bullet
+    evidence: >-
+      The two passages named in the notes combine rehearsal evidence and closeout under one owner:
+      cohort-decompose-core-hardening.md:61 and cohort-decompose-transform-integrity.md:150–153
+      under .arc/backlog/planned/decompose-transform-integrity/. The notes say both name this change
+      instead. In .arc/active/current/inbound-cutover-decompose-removal.md, capture f45d4d7d assigns
+      closure to this change and leaves the evidence with the flip. Coordination item 25 in
+      .arc/backlog/planned/state-storage/storage-cutover/cohort-storage-cutover.md assigns the cut to cutover-flip.
+    rationale: >-
+      Replacing storage-cutover with this change in those sentences would misattribute the evidence
+      in both completed records. Separate the two responsibilities when updating the sentences:
+      cutover-flip supplied the Stage 2 rehearsal evidence and cutover-decompose-removal owns closure.
+    fails: Scope ambiguity in the durable cohort edits against the upstream capture and spec Decision 7.
+
+  - title: The mock-file inventory uses every vi.mock call, including external dependencies
+    severity: major
+    locus: Tasks 1.1–3.1, notes § References outside the import graph, isolated-unit-mock-files.ts
+    evidence: >-
+      packages/arc-framework/__tests__/unit/isolated-mock-files.guard.test.ts:19–25,46–53 scans
+      unit test text for vi.mock( and compares the complete file set. It never inspects the module
+      specifier. The Task 3.1 file __tests__/unit/io-context.test.ts mocks only execa and is
+      explicitly listed in __tests__/helpers/isolated-unit-mock-files.ts:51.
+    rationale: >-
+      The notes instruct a step to update the list when a file loses its last internal mock. A file
+      that still mocks an external package must remain listed or the guard fails. Use the guard's
+      actual predicate when re-deriving or pruning entries.
+    fails: Source-grounding behavior check for the test-inventory maintenance rule.
+
+  - title: Decision 4 calls ProtectionMode unused despite retained production imports
+    severity: minor
+    locus: Spec Decision 4, the adjective “unused” in the shared-residue inventory
+    evidence: >-
+      packages/arc-framework/src/handlers/plan.ts:97 uses ProtectionMode for branch protection.
+      src/lib/session-init/stale-worktree-sweep.ts:175 and lifecycle-residue-sweep.ts:101 also use
+      the type. The notes correctly classify these as live callers.
+    rationale: >-
+      The deletion rule and the notes imply the right outcome, but the upstream description gives
+      the opposite reason. Identify the type as shared and live at the planning basis.
+    fails: Source-grounding accuracy of the stated caller status.
+
+  - title: The dispatch success criterion omits the project-root precondition
+    severity: minor
+    locus: Task 1.2 Goal, spec Decision 1, and both dispatch success criteria
+    evidence: >-
+      packages/arc-framework/src/handlers/decompose.ts:215–233 first validates the command input.
+      If resolveArcRoot then returns null, handleDecompose exits before composing a store.
+      The retained project-root case in __tests__/unit/decompose-preflight-handler.test.ts calls
+      it with a valid origin and preflight mode and expects exactly this exit. The notes expressly
+      preserve the check.
+    rationale: >-
+      The intended contract is recoverable from the notes. State that every validated invocation
+      inside an ARC project reaches the store dispatcher, so the acceptance text also holds for
+      the preserved outside-project case.
+    fails: Marginal acceptance-criterion ambiguity in the definition of a validated invocation.
+
+  - title: The status claims used to justify closeout evidence omit their source actors
+    severity: minor
+    locus: Notes § Cohort closeout, final sentence before Close results
+    evidence: >-
+      In packages/arc-framework/src/handlers/status.ts:191–201, bare status reaches
+      handleCompositeStatus. src/handlers/status/session.ts:235–251 composes user, configuration,
+      active and projection probes without a cohort lifecycle listing. For a named operand,
+      handleStoreLifecycleStatus calls resolveLifecycleSubject, whose readWorkUnit in
+      src/lib/store/lifecycle-write.ts:39–47 refuses a cohort/document as a work-unit primary.
+    rationale: >-
+      The conclusion about where to obtain a cohort's completed placement holds. Attribute the two
+      status paths to their actors in the notes. The nearby confirmationRequired and renderCohort
+      describe a different command.
+    fails: Source-grounding's requirement to name the actor for a shipped behavior claim.
+
+  - title: The measured test-file total does not describe the current inventory
+    severity: minor
+    locus: Spec Decision 6 and notes § Tests, “About 40 test files, roughly 22,000 lines”
+    evidence: >-
+      Resolving the test-file names in notes § Tests under packages/arc-framework/__tests__/ at
+      0d8d09d32d gives 56 distinct .test.ts files containing 31,440 lines, excluding helpers and
+      fixtures. This includes large mixed files such as unit/handlers/lifecycle-verbs.test.ts
+      where only some cases change.
+    rationale: >-
+      The present text does not distinguish the size of files touched from estimated lines removed.
+      Label the latter as an estimate if that is what 22,000 describes, and use the inventory count
+      for the touched files. The decision to keep the unit whole does not depend on the exact count.
+    fails: Source-grounding accuracy of Decision 6's reported measurement.
+
+withstood:
+  - >-
+    At 0d8d09d32d the 13, 9 and 9 whole modules have 5,748, 3,767 and 3,157 lines respectively.
+    The import order across those three batches holds, including the five-module cycle in 2.3 and
+    the decompose-v3-plan.ts dependency on decompose-v3-refusal.ts until the same-batch cut-down.
+  - >-
+    Decision 4's explicit survivor-export list covers the named removals across Tasks 1.2 and 3.1.
+    The schema registry has separate registration paths for decompose-cut-map version 3 and cut-map
+    version 4. The scanner, locator resolver and shared argv renderer still have store callers.
+  - >-
+    The Owner-confirmed rename prerequisite matches handleStoreLifecycleStatus reading local state
+    after a pull warning and runStoreActivate reporting dependency blockers after activation.
+    The JSON cohort preview also supplies a UID-bound confirmation command. Stage 2's run 14 records
+    the representative three-member cut, its 8.4-second execute and its approved finish with no repair.
+
+verdict: "No. Full task audit with artifact-scope grounding, runner independent. The instructions can change ordinary branch reporting, discard tests of surviving behavior, and close cohorts without their stored evidence."
