@@ -75,5 +75,13 @@ Planning review history for this work unit's draft, kept for continuity across s
     - Trend: the two recurring causes drew findings a fifth time. Six findings are on measurement figures and
       counters, and four on claims about shipped behavior. The new ones are a review-port binding key, the
       `markdown-fix` scope, and an ADR disposition.
+    - Approved (Owner, about 1:25 pm CT): all 13 fixes, including `markdown-fix`'s per-path directory resolution as
+      a phase 2 reader fix (`project-manager.ARC` agreed). At the loop's limit, the Owner accepted a stop after one
+      fix check of these folds, with no pass 3, on `project-manager.ARC`'s three conditions. Every shipped-behavior
+      claim cites a test, probe, or trace or is listed as an assumption for create-spec. The fix check confirms one
+      counter definition throughout. The stop carries both recurring causes to create-spec's review as residual risk.
+      Recorded with `arc review adversarial record` (record 3, stop reason `owner-accepted`). The settled draft is
+      kept as `dcbc851b….md`.
+    - Fix check of those folds: running headless on `fix-check`'s route.
 
 ---
