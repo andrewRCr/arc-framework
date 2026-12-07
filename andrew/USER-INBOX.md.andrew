@@ -4140,6 +4140,23 @@
 - _Captured during:_ `cutover-tracked-state-removal`'s verification companion pass (2026-12-07, finding F1, rejected
   there as owned by this unit).
 
+### `[ ]` **Run the hand-migration test's install commit through the installed hooks once both units are on `main`**
+- _Created:_ `2026-12-07`
+- _Id:_ `cf815a6d`
+
+- _Observation:_ `cutover-tracked-state-removal`'s hand-migration test (`store-selection-tracked-state.test.ts`,
+  "migrates a base that still tracks state by following the refusal") points `core.hooksPath` at an empty directory
+  before committing `arc init`'s install, because the shipped link check refused `strategy-work-organization.md`'s
+  links to `promote-work-unit.md` and `branch-format.md`, which `init-recipe.json` did not install.
+  `adopter-install-authority` makes every fresh install pass that link check.
+
+- _Approach:_ once both work units are on `main`, drop the empty hooks directory and its comment from that test, so
+  the install commit runs the hooks `arc init` installed, and confirm the test passes. Until then the test passes
+  without running the hooks.
+
+- _Captured during:_ `adopter-install-authority`'s verification (2026-12-07), from its inbound entry `0e6799e7`,
+  which `cutover-tracked-state-removal`'s verification companion raised (finding F1).
+
 ## Work Unit
 
 ### `[ ]` **Re-derive stub launch from ordinary lifecycle status**
