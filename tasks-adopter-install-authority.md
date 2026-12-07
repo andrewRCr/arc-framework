@@ -489,10 +489,13 @@ another kind is refused with the hand-placed-copy remedy.
 - _Goal:_ The exit criterion holds by adding a scratch Framework Markdown source and committing it through the gate,
   then removing it.
 
-    - Claim the scratch source Framework under `arc/reference/adr/`, where the `.arc/reference/adr/**/*.md` glob
-      selects its copy, so its commit also takes the exclusion the `format:tables` assertion prints.
-    - Time the integration tier on one runner at the work unit's base commit and at this head; the report gives both
-      times, and Goal 5 holds when the second is lower.
+- _Outcome:_ At `60abefbc49`, in a scratch clone with the real hooks, a scratch source under `arc/reference/adr/`
+  (claimed Framework by `reference/adr/*`) was refused at commit by `format:tables` with `markdown.output-missing` and
+  the `render:framework` command. Once rendered, the gate printed its manifest entry and the `format:tables`
+  exclusion; with both added the commit passed, and its removal committed back to the head's tree. A Framework text
+  file and a Configurable method were each refused with the hand-placed-copy remedy, the text file only after 6.R
+  (A2). Integration tier on `m5-air-ac`: 1,437.43 s at base `2586256be3` and 1,353.89 s at `60abefbc49`; a first
+  head run at `09d7d14237` took 1,473.30 s with 28 failures, which 6.R2 fixed (runs folder, `phase6-exit-scenario`).
 
 ## **Phase 7:** Verification
 
