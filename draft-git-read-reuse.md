@@ -17,7 +17,8 @@
   (12:33 pm CT): the ref-update session moved to `store-cross-call-sharing`, and mutable-read decisions joined the
   reader fixes. A second fix check's five corrections folded at about 1 pm CT, and the second pass's thirteen at about
   1:25 pm CT, when the Owner accepted a stop at the loop's limit after one fix check of those folds. That fix check's
-  eight corrections folded at about 2 pm CT, with one more check scoped to the counter's consistent use.
+  eight corrections folded at about 2 pm CT, and a check scoped to the counter's consistent use found six more,
+  folded at about 2:15 pm CT, where the loop ends.
 
 ---
 
@@ -40,17 +41,18 @@ stack at spawn. Counts are top-level `git` starts.
   readers. Two loops in the user-reference reconcile call the store once per item and cost 838 starts:
   `artifactAliasTransitions` calls `store.lookup` once per alias candidate (491 listings), and
   `revalidateLifecycleRecords` calls `store.read` once per acquired record (174 listings and 173 batch readers). Each
-  `lookupRefRecord` runs `readRefTips` before it consults the process-level lookup cache in `readCapturedLookupTrees`, so
-  a cached lookup still costs one full listing.
+  `lookupRefRecord` runs `readRefTips` before it consults the process-level lookup cache in `readCapturedLookupTrees`,
+  so a cached lookup still costs one full listing.
 - _Session-start growth:_ each `store.history` call starts with its own tip listing, and two probes walk the same
   finished units' history through `readTerminalReferenceAliases`: the current work unit's (`storeLineageEnumeration`)
   and the personal one (`resolveTerminalAliases`), 15 walks each here. The personal reconcile then looks up each
   former name a walk finds, and `resolveAliases` each distinct alias, one slug at a time, each lookup with its own
   listing. Both counts grow with finished and renamed units.
-- _Review commands:_ in `review-status-base-movement`, 1,838 full listings. 582 come through the review response
-  port's outcomes read (`createReviewResponsePort`, through `createReviewFactAccess`'s kind-wide `snapshot`), and every
-  read and list through the port takes a fresh listing. Another 94 evidence listings do not come through the port. `readReviewReadinessBinding`
-  takes three kind listings per call, the reconcile alias loop adds 207, and project identity reads about 100.
+- _Review commands:_ in `review-status-base-movement`, 1,838 full listings. 582 come through the review response port's
+  outcomes read (`createReviewResponsePort`, through `createReviewFactAccess`'s kind-wide `snapshot`), and every read
+  and list through the port takes a fresh listing. Another 94 evidence listings do not come through the port.
+  `readReviewReadinessBinding` takes three kind listings per call, the reconcile alias loop adds 207, and project
+  identity reads about 100.
 - _Handler readers:_ estimated on the statement grouping (§ Per command), keyed by visible repository, most repeated
   immutable reads are a reader repeating its own read: 18.4% of `pre-publication-delta`'s starts against 5.5% that
   repeat another reader's, and 34.1% against 3.8% in `review-status-base-movement`. The contribution proofs
@@ -66,8 +68,8 @@ stack at spawn. Counts are top-level `git` starts.
   without a peel (392 in `review-status-base-movement`) checks only the object ID's form, not that the object exists.
 - _Mutable repeats:_ the store resolves `arc.identity` on every snapshot read (1,370 in `review-status-base-movement`)
   and every lookup (416) through `resolveIdentity`; `withOperationIdentity` keeps it for one public operation only.
-- _Markdown fix:_ the five large-corpus cases of `markdown-fix.test.ts` make 1,153 starts, and 1,124 of them resolve the
-  checkout's Git directories again for each candidate path, two commands for each of 562 resolutions:
+- _Markdown fix:_ the five large-corpus cases of `markdown-fix.test.ts` make 1,163 starts, setup included, and 1,124 of
+  them resolve the checkout's Git directories again for each candidate path, two commands for each of 562 resolutions:
   `prepareMarkdownFix` validates each candidate through its own `validateExplicitMarkdownPaths` call, which resolves
   both directories (`resolveMarkdownGitDirectories`, `resolveCheckoutGitDir`). The file's other cases make about 20
   starts each. On Windows each fixture also commits the workspace `node_modules` junction as about 17,640 real files
@@ -249,12 +251,14 @@ registered now decides whether anything more is designed (approved 2026-12-07, 1
       (`resolveCanary`) come from separate executors in one command, which share the answer per repository.
     - The review readers feed base-movement handling, which `review-orchestration-right-sizing`'s draft (from
       2026-12-08) may change; these decisions are re-checked against that draft before the task list.
-- _Trigger for a seam memo:_ after the reader fixes, the counter (§ Success measures) measures the starts that
-  repeat another reader's identical successful read within the same invocation, keyed by working directory, arguments,
-  and the options that change the answer, with no ref-moving write and no newly taken ARC lock between the two. If they
-  exceed 10% of all starts in `pre-publication-delta.test.ts`, `review-status-base-movement.test.ts`, or the
-  `delivery-position` review-fix case, a seam memo is designed as a follow-on, scoped at the same invocations and
-  admitting calls only through an allowlist of execution options. Otherwise none is.
+- _Trigger for a seam memo:_ after the reader fixes, the counter (§ Success measures) measures the starts that repeat
+  an identical successful read made earlier in the same invocation, by the same reader or another, keyed by working
+  directory, arguments, and the options that change the answer, with a ref-moving write to that repository ending a
+  stretch. If they exceed 10% of all starts in `pre-publication-delta.test.ts` or `review-status-base-movement.test.ts`,
+  a seam memo is designed as a follow-on, scoped at the same invocations and admitting calls only through an allowlist
+  of execution options. Otherwise none is. The measurement lists the most-repeated reads with their call sites, so a
+  memo is not designed to cover repeats an unfinished reader fix should remove. This counts every remaining repeat
+  where the 10:50 am trigger counted only another reader's, so it fires more readily (Owner, about 2:15 pm CT).
 
 ### Phase 3 — build each slow fixture once per file
 
@@ -409,12 +413,15 @@ Targets accepted 2026-12-07 (Owner, 11:46 am CT) and revised at 12:11, 12:33, an
 - _The counter:_ one definition serves every per-command target and the trigger.
     - It counts every Git start in the file, the tests' own included; the tests stay unchanged between the two counts,
       so their starts are the same on both sides.
-    - An invocation is each CLI action, and each outermost call from test code into `src/`; a test helper's single Git
-      call is an invocation of one start and holds no repeat. That covers the harness
+    - An invocation is each CLI action, and each call from test code into `src/` with no `src/` frame above it; work a
+      test callback does inside an invocation belongs to that invocation. A test helper's single Git call is an
+      invocation of one start and holds no repeat. That covers the harness
       entries (`runHandlerAt`, the in-process review `invoke`, `invokeStoreMigrate`, `invokeStoreRemote`) and direct
       calls such as `resolveReviewStatus`, `checkpointIntegration`, and `composePrePublicationReviewRequest`, never a
       test statement. Each replayed `delivery review-fix continue` is its own invocation.
-    - The trace records each start's invocation, working directory, exit status, and the ARC locks held.
+    - The trace records each start's invocation, working directory, and exit status.
+    - Before its task list, create-spec builds the counter, re-measures every target with it, and restates any target
+      whose basis moves.
     - A per-command target compares a file's total starts before and after phases 1 and 2, with the file's tests
       unchanged; phase 3's fixture changes are measured by the per-case targets instead.
 - _Per-case targets:_ the file's total starts, setup and hooks included, divided by its cases, counted the same way on
@@ -428,7 +435,7 @@ Targets accepted 2026-12-07 (Owner, 11:46 am CT) and revised at 12:11, 12:33, an
 | `pre-publication-delta.test.ts`, per command        | the counter, before building | at least 15% fewer starts               |
 | `pre-publication-delta.test.ts`, per case           | 507 starts                   | at least 50% fewer starts, with phase 3 |
 | `review-status-base-movement.test.ts`, per command  | the counter, before building | at least 25% fewer starts               |
-| `markdown-fix.test.ts`, its five large-corpus cases | 1,153 starts                 | at least 80% fewer starts               |
+| `markdown-fix.test.ts`, its five large-corpus cases | 1,163 starts                 | at least 80% fewer starts               |
 | `store-ref-follow-copy-handoff.test.ts`, per case   | 730 starts                   | at least 15% fewer starts               |
 | `store-ref-copy-journal-exits.test.ts`, per case    | 609 starts                   | at least 15% fewer starts               |
 
@@ -443,8 +450,9 @@ Targets accepted 2026-12-07 (Owner, 11:46 am CT) and revised at 12:11, 12:33, an
   former name, and `resolveAliases`) are counted separately.
 - _Bases of the targets, estimated on the statement grouping:_ per command, `pre-publication-delta`'s immutable
   repeats are about 18% of starts from a reader's own reads and 6% from another's, and `review-status-base-movement`'s
-  about 34% and 4%. In the follow and copy suites, phase 3's fixtures are 16–30% of starts; in `markdown-fix`'s
-  large-corpus cases, per-path directory resolution is 1,124 of 1,153 starts. The targets sit below these estimates.
+  about 34% and 4%. As plain shares of all starts, `lateFollowFixture`'s frames carry 29.9% of the follow suite's
+  starts and 15.8% of the copy suite's, and per-path directory resolution is 1,124 of `markdown-fix`'s 1,163
+  large-corpus starts. The targets sit below these figures.
   `store-ref-withdraw-entry-inverse` and the `delivery-position` case carry no target: withdraw's only measured lever
   was the ref-update session, and the case cannot be split by command in the 2026-12-07 trace.
 
@@ -530,13 +538,19 @@ decided with the cross-call scope. With the declines, the spec should sit well u
       success unless every item read cleanly, and which failure surfaces first is create-spec's; the counter counts
       every start in the file; the session-start pass mark is the two loops' starts not growing with item count, with
       the 20/200 fixture as measurement only; `markdown-fix`'s target rises to 80%; and the lookup cache is unchanged
-      by this unit. A last check, scoped to the counter's consistent use, closes the loop; any mislabelled figure it
-      finds is corrected and carried with the residual risk below.
+      by this unit.
+    - The check scoped to the counter's consistent use (about 2:15 pm CT, with `project-manager.ARC`'s view): the
+      invocation that owns a test callback's work is the call outermost in `src/`; the trigger counts every repeat left
+      after the reader fixes and lists the most-repeated reads, revising the 10:50 am trigger toward firing; the
+      `delivery-position` case leaves the trigger; `markdown-fix`'s baseline includes its setup. The loop ends there,
+      with no further check.
 - **Residual risk carried to create-spec's review:** across both loops, two causes kept drawing findings: claims about
   shipped behavior made without behavior-grade grounding, and figures from a proxy grouping used as a decision basis.
-  create-spec verifies each assumption in § Unknowns and Assumptions against a test, and measures with the counter.
+  create-spec verifies each assumption in § Unknowns and Assumptions against a test. It builds the counter and
+  re-measures every target with it before its task list, restating any target whose basis moves, so the counter's
+  exact definition is settled by measurement.
 - **Open (spec grounding, not design):** each fixture's runtime state; the withdraw suites' inline setup; the
   session-init fixture baseline.
-- **Next:** the check scoped to the counter's consistent use, then the draft's interlock.
+- **Next:** the post-settle reread, then the draft's interlock.
 
 ---
