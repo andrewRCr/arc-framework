@@ -92,3 +92,37 @@
 
 - _Captured during:_ `project-manager.ARC`'s cause triage of the nightlies, 2026-12-07.
 
+### `[ ]` **Fix the Windows fixture failures in the locus, worktree-listing, conformance and user suites**
+- _Shapes:_ `Facets § 1, the cross-platform shake-out.`
+- _Created:_ `2026-12-07`
+- _Id:_ `c42fc517`
+
+- _Observation:_ diagnosed fixture defects behind part of `3fefa06d`'s Windows set:
+    - Six checkout-role suites fail on Windows at `main` (arc-offload `desktop-windows` run `18b04958`, 2026-11-16):
+      `unit/locus/subject-meta-projection` (22, `unresolved` where `resolved` is expected), `derived-reader` (3),
+      `derived-evidence` (2), `lifecycle-ports` (1, a message carrying Git's `C:/…` spelling where the test expects
+      the native path), `provisioning-runtime` (1, a copied relative skill link written as `..\..\.arc\…` where
+      `../../.arc/…` is expected; check whether that is a product defect) and `integration/locus-release` (1, raw
+      `git worktree list` spelling).
+    - Suites asserting on raw `git worktree list --porcelain` output with Git's spelling unchecked:
+      `errand-preservation-store-cli`, `lifecycle-default-locus-ports`, `spawn-rollback-ownership`,
+      `store-marker-creation`, `store-holder-reuse` and `schema-command/transient-provisioning`. A positive check fails
+      against a native path, and a negative one passes whatever Git lists, as at
+      `errand-projection-retirement.test.ts:210`. `registersCheckout`
+      (`__tests__/helpers/store/projection-retirement.ts`) is the resolved-path form.
+    - `integration/store-in-repo-conformance` item 9 (29 cases): the fixture cannot make a record unreadable on Windows,
+      so the unreadable-family and diagnostic-unreadable cases read `complete`.
+    - `integration/user.test.ts` cannot run on Windows: its `beforeAll` (`prepareNotesTemplates`) times out at 10 s,
+      skipping all 96 cases (CI runs `47216705968`, `47221578003`).
+    - Fakes that cannot run on Windows: `session-init.e2e`'s `git` and `gh` wrappers, and `review-cli-surfaces`'
+      `#!/bin/sh` fake `git` ("closes stdin…"), where the real `git ls-remote` answers instead.
+    - `constitution.test.ts` prints the domain-rules path as `.arc\system\rules\…`; check whether that is a product
+      defect.
+
+- _Approach:_ fix each as #1356 did (platform-native paths in fakes, resolved-path comparison against Git's listing),
+  confirm it on `desktop-windows`, and add it to `PORTABILITY_SUITES` by file once it passes there, `session-init.e2e`
+  included once it passes on hosted Windows.
+
+- _Captured during:_ split from the `platform-path-defects` Errand (inbox `f5265bd8`), 2026-12-07; its two product
+  defects (the macOS link check's `awk`, Windows path spelling in session-init and `arc recover audit`) stayed there.
+
