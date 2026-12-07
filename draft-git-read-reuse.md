@@ -12,9 +12,10 @@
 - **Class:** `Heavy` (derivation: what may be reused within a command, each reader's freshness, the store's batched
   reads, and the write sessions' failure behavior must be designed; composed from existing store and process-seam
   patterns, not invented).
-- **Readiness:** maturing. Direction approved 2026-12-07 (Owner, 10:33 am CT, with `project-manager.ARC`'s eight
-  changes) and revised at 10:50 am CT. The first design review (pass 1, 11:35 am CT) returned the draft to shaping:
-  its sixteen findings fold here, with the scope change approved then and reviewed by `project-manager.ARC`.
+- **Readiness:** formalization-ready by the author's readiness check, pending the second design review loop.
+  Direction approved 2026-12-07 (Owner, 10:33 am CT, with `project-manager.ARC`'s eight changes) and revised at
+  10:50 am CT. The first design review (pass 1, 11:35 am CT) returned the draft to shaping; its sixteen findings fold
+  here, with the scope change and the decisions it left approved at 11:35 and 11:46 am CT.
 
 ---
 
@@ -287,7 +288,8 @@ decided behavior.
   without `-C` or `--git-dir` cannot be told apart by repository. Tree and blob writes stay one process each: sessions
   for them would add 1.1–3.3% each, each with its own line protocol, and blob writes would need a temporary file per
   blob.
-- Before building: confirm repeated transactions in one process on Git 2.53, ARC's floor, and on Git for Windows,
+- Git 2.53, ARC's floor, documents repeated transactions: `start` "may create a new empty transaction when the
+  current one has been committed or aborted already". Before building, confirm the session on Git for Windows,
   including line-by-line replies over its pipes.
 
 ### Phase 5 — build each slow fixture once per file
@@ -380,8 +382,7 @@ decided behavior.
   reader depends on a fresh unreachable object outliving a prune.
 - _Windows cost:_ case time divided by Linux starts does not isolate the cost of a start on hosted Windows; the
   re-measure reads hosted case times directly.
-- _Write sessions on other platforms:_ phase 4's session behavior on Git 2.53 and Git for Windows is checked before
-  building.
+- _Write sessions on Windows:_ phase 4's session behavior on Git for Windows is checked before building.
 
 ## Scope boundary (Won't Do)
 
@@ -481,8 +482,7 @@ command-wide store scope dropped, the spec should sit well under the project's 1
       going to `test-suite-contention-hardening`'s per-file limits, not back to the migration's recovery design (Owner,
       11:46 am CT, `project-manager.ARC`'s view).
 - **Open (spec grounding, not design):** each reused capture's compare-and-swap coverage; each fixture's runtime
-  state; the withdraw suites' inline setup; the session-init fixture baseline; phase 4's Git 2.53 and Git for Windows
-  checks.
+  state; the withdraw suites' inline setup; the session-init fixture baseline; phase 4's Git for Windows check.
 - **Next:** a fresh design review (loop 2), then the draft's interlock.
 
 ---
