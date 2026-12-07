@@ -53,6 +53,7 @@ type AdvancedReentry = { status: "compose" } | { status: "ordering-conflict" | "
 export async function readAdvancedPrePublicationReentry(input: {
   root: string; workUnit: string; currentHead: string; boundary: AdvancedBoundary;
   replay: PrePublicationReplayInput | null; orderingRecoveryPresent: boolean; plainReentry: boolean;
+  reboundFrom?: CanonicalDigest;
 }, access: PrePublicationProgressAccess & { readCandidate(root: string, workUnit: string): Promise<CandidateRead> }): Promise<AdvancedReentry> {
   const { boundary, replay } = input;
   const candidate = await access.readCandidate(input.root, input.workUnit);
@@ -60,6 +61,10 @@ export async function readAdvancedPrePublicationReentry(input: {
     && candidate.candidateId === boundary.candidateId && candidate.subjectDigest === boundary.candidateSubjectDigest;
   if (input.orderingRecoveryPresent) return { status: "ordering-conflict",
     message: "The attestation-ordering recovery input is stale after the Candidate boundary advanced." };
+  if (input.reboundFrom !== undefined && boundary.schemaVersion === 2 && candidate.status === "current"
+    && replay?.candidateId === candidate.candidateId && replay.candidateSubjectDigest === candidate.subjectDigest
+    && boundary.candidateId === candidate.candidateId && boundary.candidateSubjectDigest === input.reboundFrom
+    && candidate.reviewResponsePriorSubject === input.reboundFrom) return { status: "compose" };
   if (replay !== null && (replay.candidateId === undefined || replay.candidateId !== boundary.candidateId
     || replay.candidateSubjectDigest !== boundary.candidateSubjectDigest || !matching)) {
     return { status: "replay-refused", message: "The saved command is unbound or stale for the current Candidate and subject." };

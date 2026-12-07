@@ -1,7 +1,7 @@
 /** Candidate subject proof for a fix head and its later record-only successors. */
 import type { GitExec } from "../../../lib/git/exec.js";
 import { collectGitCandidateSubject } from "../../../lib/work-unit/git-candidate-subject.js";
-import { candidateReviewResponses, type CandidateManagedRecordV1, type CandidateReviewResponseEvidenceV1 } from "../../../lib/work-unit/candidate-attestation.js";
+import { candidateReviewResponses, type CandidateLineageTarget, type CandidateManagedRecordV1, type CandidateReviewResponseEvidenceV1 } from "../../../lib/work-unit/candidate-attestation.js";
 import type { ReviewTarget } from "../core/gate-contract-v2-schema.js";
 import { laneSubjectOwnerMatches, type LaneSubjectLineage } from "../core/lane-admission.js";
 import type { LaneResponsePerformance } from "../core/operation-state-schema.js";
@@ -55,6 +55,27 @@ async function matchingPrivateCandidateResponse(
   return responses.length === 1 ? responses[0] ?? null : null;
 }
 
+function carriesResponseSubject(
+  candidate: CandidateManagedRecordV1,
+  response: CandidateReviewResponseEvidenceV1,
+  current: CandidateLineageTarget,
+  historical: boolean,
+): boolean {
+  const responseIndex = candidate.transitions.indexOf(response);
+  if (responseIndex < 0) return false;
+  let subject = response.newTarget.subject.subjectDigest;
+  for (const selection of candidate.transitions.slice(responseIndex + 1)) {
+    // A recorded review leg ends at its own subject, even if the live Candidate has since advanced.
+    if (historical && subject === current.subject.subjectDigest) return true;
+    if (selection.transitionKind === "review-applicability-selection") continue;
+    if (selection.transitionKind !== "applicability-selection" || selection.candidateId !== response.candidateId
+      || selection.priorTarget.subject.subjectDigest !== subject || selection.choice === "changed"
+      || (selection.choice === "targeted-check" && selection.targetedEvidenceRef.length === 0)) return false;
+    subject = selection.currentTarget.subject.subjectDigest;
+  }
+  return subject === current.subject.subjectDigest;
+}
+
 async function privateCandidateGitProof(
   input: PrivateCandidateCorrectionInput,
   candidate: CandidateManagedRecordV1,
@@ -90,7 +111,7 @@ async function privateCandidateGitProof(
   const current = input.currentTarget.headSha === response.newTarget.revision
     ? produced : await collect(input.currentTarget.headSha);
   if (current.status !== "collected"
-    || current.target.subject.subjectDigest !== response.newTarget.subject.subjectDigest
+    || !carriesResponseSubject(candidate, response, current.target, historical)
     || await git(["rev-parse", "--verify", `${input.currentTarget.headSha}^{tree}`])
       !== input.currentTarget.headTree) return false;
   const live = await input.observeTarget();

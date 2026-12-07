@@ -284,6 +284,14 @@ export async function runPublish(
   return runRepositoryPublish(ctx, { ...params, boundary: parseIntegrationBoundaryLocus(params.boundary) });
 }
 
+/** Read the repository work unit's publication metadata from its active path. */
+export async function readRepositoryPublicationMeta(
+  ctx: Pick<ExecuteTransitionContext, "cwd" | "indexFs">,
+  metaPath: string,
+) {
+  return parseMetaRecord(await ctx.indexFs.readFile(join(ctx.cwd, metaPath)));
+}
+
 async function runRepositoryPublish(ctx: ExecuteTransitionContext & CurrentWuReconcileHost,
   params: PublishParams & { boundary: IntegrationBoundaryLocus }): Promise<PublishResult> {
   const {
@@ -315,7 +323,7 @@ async function runRepositoryPublish(ctx: ExecuteTransitionContext & CurrentWuRec
     artifact: "meta",
   });
   try {
-    const meta = parseMetaRecord(await ctx.indexFs.readFile(join(ctx.cwd, metaPath)));
+    const meta = await readRepositoryPublicationMeta(ctx, metaPath);
     if (meta.state !== "Active" && meta.state !== "Integrating") {
       return {
         status: "rejected",

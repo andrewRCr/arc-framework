@@ -1,19 +1,28 @@
 /** Candidate delta reviews after an exact applicability selection advances the same root. */
-import { mkdir, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { access, mkdir, readFile, writeFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { parseMetaRecord } from "../../src/lib/active/meta-reader.js";
 import type { GitExec } from "../../src/lib/git/exec.js";
 import { createRawGitExec } from "../../src/lib/io-context.js";
 import type { CandidateManagedRecordV1 } from "../../src/lib/work-unit/candidate-attestation.js";
+import { canonicalDigest } from "../../src/lib/kernel/index.js";
+import { resolveWorkUnitSpecExportPath } from "../../src/lib/layout/index.js";
+import { createStore } from "../../src/lib/store/create.js";
+import { createDefaultStorePorts } from "../../src/lib/store/default-ports.js";
+import { resolveCandidateRecordRelativePath, resolveSubmissionBoundaryPath } from "../../src/lib/store/kinds/review/paths.js";
 import { handleAttest } from "../../src/handlers/lifecycle-delivery-review.js";
 import { handlePublish } from "../../src/handlers/lifecycle.js";
+import { materializeActiveMetaPath } from "../../src/handlers/lifecycle-shared.js";
 import { handleCandidateApplicabilityResolve } from "../../src/handlers/candidate.js";
 import { handleReviewLocalPrepare, handleReviewPrePublication } from "../../src/handlers/review.js";
-import { readCandidateRecordVersioned } from "../../src/lib/work-unit/candidate-record-store.js";
+import { readCandidateRecordVersioned, writeCandidateRecord } from "../../src/lib/work-unit/candidate-record-store.js";
 import { readSubmissionBoundaryVersioned, writeSubmissionBoundary } from "../../src/lib/store/kinds/review/integration-boundary/access.js";
 import { RepositoryGitCommonStatePublisher } from "../../src/lib/git-common-state.js";
 import { createRepositoryReviewResultReader } from "../../src/scripts/review-gate/hosts/local/review-result-reader-composition.js";
 import { LocalApprovedDispositionRecordStore } from "../../src/scripts/review-gate/hosts/local/disposition-record-store.js";
+import { checkpointDependencies } from "../helpers/integration-checkpoint.js";
+import { checkpointIntegration } from "../../src/scripts/integration/checkpoint.js";
 import { createIntegrationCheckpointDependencies } from "../../src/scripts/integration/checkpoint-composition.js";
 import { LocalPrepareEnvelopeSchema } from "../../src/scripts/review-gate/core/review-command-envelope.js";
 import { createPrePublicationCompositionDependencies } from "../../src/scripts/review-gate/policy/pre-publication-composition.js";
@@ -23,13 +32,14 @@ import { deriveReviewNextPassContext } from "../../src/scripts/review-gate/polic
 import { projectPrePublicationReview } from "../../src/scripts/review-gate/policy/pre-publication-procedure.js";
 import { prepareLocalReview } from "../../src/scripts/review-gate/runtime/local-prepare.js";
 import { createLocalPrepareDependencies } from "../../src/scripts/review-gate/runtime/local-prepare-composition.js";
+import type { ReviewInvocationInput } from "../../src/scripts/review-gate/runtime/invocation.js";
 import { createRespondDependencies } from "../../src/scripts/review-gate/runtime/respond-composition.js";
 import { readBasePosition, readRoutedObligation } from "../../src/scripts/review-gate/status-composition.js";
 import { resolveReviewStatus } from "../../src/scripts/review-gate/status.js";
 import { CandidateApplicabilityDecisionSelectionSchema } from "../../src/lib/work-unit/candidate-applicability-resolution.js";
 import type { CandidateApplicabilityResolutionSelector } from "../../src/lib/work-unit/candidate-applicability-resolution.js";
 import { createFixAuthorization } from "../../src/scripts/review-gate/core/fix-authorization.js";
-import { projectPublicationBoundary } from "../../src/scripts/review-gate/policy/integration-boundary-locus.js";
+import { createStandardReviewReservation, projectPublicationBoundary } from "../../src/scripts/review-gate/policy/integration-boundary-locus.js";
 import type { ReviewResult } from "../../src/scripts/review-gate/core/review-result.js";
 import { responsePolicyRequestFixture } from "../fixtures/review-response-policy.js";
 import { approvedRecord } from "../fixtures/review-response-proof.js";
@@ -63,7 +73,7 @@ async function seedPendingFix(
     candidateId, candidateSubjectDigest: candidate.subject.subjectDigest, changeRequest: null, reservation: null }, 1), version);
 }
 
-async function prepareMovedCandidate(fullFinal: boolean, publication: boolean | "approved" | "unreadable") {
+async function prepareMovedCandidate(fullFinal: boolean, publication: boolean | "approved" | "unreadable" | "interrupted") {
   const cwd = await createTempRepoCore({ prefix: "arc-pre-publication-delta-", identity: "andrew" });
   roots.push(cwd);
   const realExec = makeGitExec(cwd);
@@ -84,6 +94,11 @@ async function prepareMovedCandidate(fullFinal: boolean, publication: boolean | 
     owner: "andrew", branch: "feat/example", workClass: "Light", taskList: "tasks-example.md",
     lastCompleted: "verification" }));
   await writeFile(join(cwd, ".arc/active/tasks-example.md"), "# Task List: Example\n\n### `[x]` **1.1 Verification**\n");
+  const reviewCopy = resolveWorkUnitSpecExportPath("example");
+  if (publication === true && fullFinal) {
+    await mkdir(dirname(join(cwd, reviewCopy)), { recursive: true });
+    await writeFile(join(cwd, reviewCopy), "# Example specification\n");
+  }
   await writeFile(join(cwd, "source.ts"), "export const value = 1;\n");
   await git("add", "."); await git("commit", "-m", "contribution");
   const attested = await runHandlerAt(cwd, () => handleAttest("example", { json: true }));
@@ -104,7 +119,7 @@ async function prepareMovedCandidate(fullFinal: boolean, publication: boolean | 
   };
   const first = await prepare();
   if (first.state !== "ready") throw new Error("expected first complete review");
-  const pending = typeof publication === "string";
+  const pending = publication === "approved" || publication === "unreadable";
   await inProcessReview.attest(cwd, localReviewResult(first.payload, "first-review", pending
     ? [{ findingId: "finding-1", severity: "major", locus: "source.ts:1", evidenceUrlOrId: "test://finding" }] : []));
   const publisher = new RepositoryGitCommonStatePublisher(exec, cwd);
@@ -125,12 +140,33 @@ async function prepareMovedCandidate(fullFinal: boolean, publication: boolean | 
       { selfReview: "settled", changeSet: "-" },
       { readText: async () => JSON.stringify({ changeSetState: "known", ...routingFacts }) }));
     expect(reviewed.exitCode, reviewed.stderr || reviewed.stdout).toBe(0);
-    const published = await runHandlerAt(cwd, () => handlePublish("example", {
-      json: true, action: "Open the pull request",
-    }));
-    expect(published.exitCode, published.stderr || published.stdout).toBe(0);
-    await commit("publish Candidate");
+    if (publication === "interrupted") await writeInterruptedPublicationClaim(cwd);
+    else {
+      const published = await runHandlerAt(cwd, () => handlePublish("example", {
+        json: true, action: "Open the pull request",
+      }));
+      expect(published.exitCode, published.stderr || published.stdout).toBe(0);
+    }
+    await commit("record publication boundary");
   }
+  if (publication === true && fullFinal) {
+    const { candidateId } = candidate.attestation;
+    const { version } = await readSubmissionBoundaryVersioned(cwd, "example");
+    await writeSubmissionBoundary(cwd, projectPublicationBoundary({ workUnit: "example", branch: "feat/example",
+      candidateId, candidateSubjectDigest: candidate.subject.subjectDigest,
+      changeRequest: { repository: "owner/repo", pullRequest: 42 },
+      reservation: createStandardReviewReservation({ candidateId, sourceId: "codex-pr",
+        sources: ["codex-pr", "delegated-agent"], target: { kind: "pinned-head", repository: "owner/repo",
+          headSha: first.payload.target.headSha },
+        obligation: {
+          obligation: "required", reasons: ["sensitive-change-set"], retrigger: "full-final", count: 1,
+          rubricVersion: first.payload.reviewerPayload.guidance.rubricVersion,
+          rubricDigest: first.payload.reviewerPayload.guidance.rubricDigest,
+        } }) }, 1), version);
+    await commit("record hosted review reservation");
+  }
+  const publishedHead = await git("rev-parse", "HEAD");
+  if (publication === true && fullFinal) await git("rm", "--", reviewCopy);
   await writeFile(join(cwd, "source.ts"), "export const value = 2;\n");
   await git("commit", "-am", "plain successor after convergence");
   const status = async (headSha?: string) => {
@@ -139,27 +175,124 @@ async function prepareMovedCandidate(fullFinal: boolean, publication: boolean | 
       subject: { status: "resolved", workUnitId: "example", member: null } });
     return resolveReviewStatus({ target }, {
       observe: async () => ({ ...position, actualHeadSha: target.headSha, requiredChecks: "green",
-        routedObligation: await readRoutedObligation(cwd, exec, target, 42, undefined, position.currentBaseOid ?? undefined) }),
+        routedObligation: await readRoutedObligation(cwd, exec, target, 42, undefined, position.currentBaseOid ?? undefined,
+          undefined, { readRequest: async (repository, binding) => ({ status: "observed", request: { binding, repository,
+            headRepository: repository, headRef: target.headRef, headSha: target.headSha,
+            baseRef: "main", state: "open", draft: false } }) }) }),
     });
   };
-  return { cwd, exec, git, base, prepare, routingFacts, candidate, first, reader, status, commit };
+  return { cwd, exec, git, base, publishedHead, prepare, routingFacts, candidate, first, reader, status, commit };
+}
+
+async function writeInterruptedPublicationClaim(cwd: string) {
+  const { boundary, version } = await readSubmissionBoundaryVersioned(cwd, "example");
+  if (boundary?.schemaVersion !== 1 || boundary.locus !== "candidate-publish-ready") {
+    throw new Error("expected the readiness that authorized publication");
+  }
+  const { workUnit, candidateId, candidateSubjectDigest, reservation, terminus, standardLaneOwnerVersion } = boundary;
+  await writeSubmissionBoundary(cwd, projectPublicationBoundary({ workUnit, candidateId, candidateSubjectDigest,
+    reservation, terminus, standardLaneOwnerVersion, branch: "feat/example", changeRequest: null }, 1), version);
+}
+
+function resolveApplicability(cwd: string, selector: CandidateApplicabilityResolutionSelector,
+  choice: "covered" | "targeted-check" | "changed", invocation?: ReviewInvocationInput) {
+  return runHandlerAt(cwd, () => handleCandidateApplicabilityResolve("example", "-", undefined, {
+    readText: async () => JSON.stringify({ ...selector, selectedBy: "andrew", choice,
+      ...(choice === "targeted-check" ? { targetedEvidenceRef: "test://targeted-check" } : {}) }),
+  }, invocation));
+}
+
+async function checkpointPublishedCandidate(fixture: Awaited<ReturnType<typeof prepareMovedCandidate>>) {
+  const live = createIntegrationCheckpointDependencies(fixture);
+  const checkpoint = checkpointDependencies();
+  const { base, git } = fixture;
+  const head = await git("rev-parse", "HEAD");
+  return checkpointIntegration({ schemaVersion: 1, workUnit: "example" }, {
+    ...checkpoint,
+    readDrift: async () => ({ mode: "authoritative", verdict: "clean", state: "local-ahead", ahead: 3, behind: 0,
+      base: "main", baseOid: base, headOid: head, movement: "disjoint", register: null,
+      integrationEvidence: { coverage: "complete", scannedCommitCount: 0, events: [],
+        unclassifiedCommitCount: 0, truncated: false, limitations: [] },
+      overlap: { status: "available", substantivePaths: [], regenerablePaths: [] } }),
+    readMovementObservation: async () => ({ feasibility: { state: "clean", base, head },
+      admission: { state: "mergeable", repository: "owner/repo", changeRequest: 42, baseRef: "main", base, head } }),
+    readCandidate: live.readCandidate,
+    readCandidatePublication: live.readCandidatePublication,
+    composeReady: async input => {
+      const ready = await checkpoint.composeReady(input);
+      return { ...ready, approvedHead: head,
+        statusSummary: { ...ready.statusSummary, changeRequest: { ...ready.statusSummary.changeRequest, headSha: head } },
+        candidateTailDiff: { fromRevision: base, throughRevision: head, reference: `${base}..${head}` } };
+    },
+    createHandle: async () => ({ status: "created", handle: `checkpoint-v1:${head}:${canonicalDigest(head)}` }),
+  });
 }
 
 async function selectApplicability(cwd: string, selector: CandidateApplicabilityResolutionSelector,
   choice: "covered" | "targeted-check" | "changed") {
-  const selected = await runHandlerAt(cwd, () => handleCandidateApplicabilityResolve("example", "-", undefined, {
-    readText: async () => JSON.stringify({ ...selector, selectedBy: "andrew", choice,
-      ...(choice === "targeted-check" ? { targetedEvidenceRef: "test://targeted-check" } : {}) }),
-  }));
+  const selected = await resolveApplicability(cwd, selector, choice);
   expect(selected.exitCode, selected.stderr || selected.stdout).toBe(0);
   expect(JSON.parse(selected.stdout)).toMatchObject({ state: "resolved",
     nextAction: choice === "changed" ? "establish-new-root" : "commit-selection" });
 }
 
+async function currentApplicabilitySelector(fixture: Awaited<ReturnType<typeof prepareMovedCandidate>>) {
+  const checkpoint = createIntegrationCheckpointDependencies(fixture);
+  const decision = await checkpoint.readCandidate("example", fixture.base);
+  if (decision === null || !("state" in decision) || decision.state !== "decision-required") {
+    throw new Error(`expected Candidate applicability decision: ${JSON.stringify(decision)}`);
+  }
+  return checkpoint.composeCandidateApplicabilityResolutionSelector("example", decision);
+}
+
+async function interruptPublishedSelection(kind: "review/integration-boundary" | "review/candidate") {
+  const fixture = await prepareMovedCandidate(true, true);
+  const { cwd, exec } = fixture;
+  const { boundary } = await readSubmissionBoundaryVersioned(cwd, "example");
+  if (boundary?.reservation == null) throw new Error("expected a hosted reservation");
+  const selector = await currentApplicabilitySelector(fixture);
+  const candidate = await readCandidateRecordVersioned(cwd, "example");
+  const store = createStore(createDefaultStorePorts({ checkoutRoot: cwd, exec }));
+  const write = store.write;
+  let interrupted = false;
+  store.write = async request => {
+    if (!interrupted && request.reference.kind === kind) {
+      interrupted = true;
+      throw new Error("interrupted selection write");
+    }
+    return write(request);
+  };
+  const retry = () => resolveApplicability(cwd, selector, "covered", { cwd, exec, store });
+  const result = await retry();
+  expect(result.exitCode, result.stdout).toBe(1);
+  expect(interrupted).toBe(true);
+  return { fixture, boundary, candidate, selector, retry };
+}
+
+async function appendReviewApplicability(cwd: string, selector: CandidateApplicabilityResolutionSelector) {
+  const { record, version } = await readCandidateRecordVersioned(cwd, "example");
+  if (record === null) throw new Error("expected a recorded Candidate selection");
+  await writeCandidateRecord(cwd, "example", { ...record, transitions: [...record.transitions, {
+    transitionKind: "review-applicability-selection", schemaVersion: 1, semanticsVersion: "candidate-attestation/v1",
+    candidateId: selector.candidateId,
+    selector: { schemaVersion: 1, repositoryId: "repository-1", repository: "owner/repo", pullRequest: 42,
+      lane: "standard", sourceId: "codex-pr", priorAttemptId: "earlier-review",
+      priorHead: selector.priorTarget.revision, currentHead: selector.currentTarget.revision,
+      priorBase: selector.currentBase, currentBase: selector.currentBase },
+    projectionDigest: canonicalDigest("review applicability projection"),
+    residualDigest: canonicalDigest("review applicability residual"),
+    selectedBy: "andrew", selectedAt: "2026-08-23T12:00:00Z", choice: "covered",
+  }] }, version);
+}
+
 async function candidateDelta(fullFinal = false, choice: "covered" | "targeted-check" | "changed" = "covered",
-  carrySelector?: (status: Awaited<ReturnType<typeof resolveReviewStatus>>) => unknown) {
+  carrySelector?: (status: Awaited<ReturnType<typeof resolveReviewStatus>>) => unknown, rewrite = false) {
   const fixture = await prepareMovedCandidate(fullFinal, carrySelector !== undefined);
-  const { cwd, exec, base, candidate, status, commit } = fixture;
+  const { cwd, exec, base, candidate, status, commit, git } = fixture;
+  if (rewrite) {
+    const replacement = await git("commit-tree", "HEAD^{tree}", "-p", base, "-m", "replace contribution history");
+    await git("reset", "--keep", replacement);
+  }
   const checkpoint = createIntegrationCheckpointDependencies({ cwd, exec });
   const decision = await checkpoint.readCandidate("example", base);
   if (decision === null || !("state" in decision) || decision.state !== "decision-required") {
@@ -193,6 +326,31 @@ async function compose(fixture: Awaited<ReturnType<typeof candidateDelta>>, lane
 describe("pre-publication delta coverage", () => {
   // Each case's Candidate rests on a committed meta and task list, which only the in-repo implementation reads.
   useInRepoStoreForEach();
+
+  it("requires new pre-publication review after an edit to a Candidate with an Active claim", async () => {
+    const fixture = await prepareMovedCandidate(false, "interrupted");
+    const { cwd, git, commit } = fixture;
+    const metaPath = materializeActiveMetaPath(cwd, "example");
+    expect(parseMetaRecord(await readFile(metaPath, "utf8")).state).toBe("Active");
+    const selector = await currentApplicabilitySelector(fixture);
+    const claim = await readSubmissionBoundaryVersioned(cwd, "example");
+    expect(claim.boundary).toMatchObject({ locus: "publication-pending",
+      candidateSubjectDigest: selector.priorTarget.subject.subjectDigest });
+
+    await selectApplicability(cwd, selector, "covered");
+    const selectedClaim = await readSubmissionBoundaryVersioned(cwd, "example");
+    const staged = await git("diff", "--cached", "--name-only");
+    await commit("record covered selection");
+    const retry = await runHandlerAt(cwd, () => handlePublish("example", { json: true }));
+    expect.soft(selectedClaim).toEqual(claim);
+    expect.soft(staged).toBe(resolveCandidateRecordRelativePath("example"));
+    expect(retry.exitCode, retry.stdout + retry.stderr).toBe(1);
+    expect(JSON.parse(retry.stdout)).toMatchObject({
+      reason: expect.stringContaining("Publication boundary does not match the current Candidate"),
+      remedy: { argv: ["arc", "review", "pre-publication", "example"] },
+    });
+    expect(parseMetaRecord(await readFile(metaPath, "utf8")).state).toBe("Active");
+  });
 
   it.each(["covered", "changed"] as const)("resolves status's %s applicability selection after an unrelated base advance", async choice => {
     const fixture = await prepareMovedCandidate(false, true);
@@ -273,38 +431,156 @@ describe("pre-publication delta coverage", () => {
     expect(status.routedObligation).not.toHaveProperty("remedy");
   });
 
-  it("carries applicability and publication refresh steps before resuming review", async () => {
-    const fixture = await candidateDelta(false, "covered", status => {
-      expect(status).toMatchObject({ state: "blocked", nextAction: "stop", reason: "candidate-applicability-required",
-        detail: expect.stringContaining("Select one explicit authority outcome"),
-        applicability: { state: "decision-required", resolutionSelector: expect.any(Object) },
-        remedy: { argv: ["arc", "candidate", "applicability", "resolve", "example", "-"],
-          text: expect.stringMatching(/selectedBy.*choice.*targetedEvidenceRef.*resolutionSelector.*work unit's own checkout/u) } });
-      expect(status).not.toHaveProperty("remedy.stdin");
-      return status.state === "blocked" && "applicability" in status ? status.applicability : undefined;
+  it.each(["covered", "targeted-check"] as const)("keeps published review current after a %s selection", async choice => {
+    const fixture = await prepareMovedCandidate(true, true);
+    const { cwd, git, commit } = fixture;
+    const before = await readSubmissionBoundaryVersioned(cwd, "example");
+    if (before.boundary?.reservation == null) throw new Error("expected a hosted reservation");
+
+    const status = await fixture.status();
+    expect(status).toMatchObject({ state: "blocked", reason: "candidate-applicability-required" });
+    if (status.state !== "blocked" || !("applicability" in status)) throw new Error("expected an applicability offer");
+    const { resolutionSelector } = CandidateApplicabilityDecisionSelectionSchema.parse(status.applicability);
+    await selectApplicability(cwd, resolutionSelector, choice);
+    await commit("record applicability selection");
+    await git("push", "origin", "feat/example");
+
+    expect(await fixture.status()).toMatchObject({ state: "review-required" });
+    const checkpoint = await checkpointPublishedCandidate(fixture);
+    expect(checkpoint, JSON.stringify(checkpoint)).toMatchObject({ state: "ready" });
+    const after = await readSubmissionBoundaryVersioned(cwd, "example");
+    expect(after.boundary).toEqual({
+      ...before.boundary, candidateSubjectDigest: resolutionSelector.currentTarget.subject.subjectDigest,
     });
-    const stale = await fixture.status();
-    expect(stale).toMatchObject({
-      state: "blocked", nextAction: "stop", reason: "candidate-publication-refresh-required",
-      remedy: { argv: ["arc", "attest", "example", "--json"],
-        text: expect.stringMatching(/commit.*re-run.*status/iu) },
+    const exportPath = resolveWorkUnitSpecExportPath("example");
+    await expect(access(join(cwd, exportPath))).rejects.toMatchObject({ code: "ENOENT" });
+    expect(await git("ls-files", "--", exportPath)).toBe("");
+
+    const replay = await resolveApplicability(cwd, resolutionSelector, choice);
+    expect(replay.exitCode, replay.stderr || replay.stdout).toBe(0);
+    expect(JSON.parse(replay.stdout)).toMatchObject({ state: "exact-replay", nextAction: "continue" });
+    expect(await readSubmissionBoundaryVersioned(cwd, "example")).toEqual(after);
+
+    await writeSubmissionBoundary(cwd, before.boundary, after.version);
+    const repair = await resolveApplicability(cwd, resolutionSelector, choice);
+    expect(repair.exitCode, repair.stderr || repair.stdout).toBe(0);
+    expect(JSON.parse(repair.stdout)).toMatchObject({ state: "exact-replay" });
+    expect((await readSubmissionBoundaryVersioned(cwd, "example")).boundary).toEqual(after.boundary);
+  });
+
+  it("accepts a fresh published selection after a Candidate write is interrupted and HEAD moves", async () => {
+    const { fixture, boundary, candidate, selector, retry } = await interruptPublishedSelection("review/candidate");
+    const { cwd, git } = fixture;
+    expect(await readCandidateRecordVersioned(cwd, "example")).toEqual(candidate);
+    await writeFile(join(cwd, "source.ts"), "export const value = 3;\n");
+    await git("commit", "--only", "-m", "move past interrupted selection", "--", "source.ts");
+
+    const stale = await retry();
+    expect(stale.exitCode, stale.stdout).toBe(1);
+    expect(JSON.parse(stale.stdout)).toMatchObject({ state: "stale-bound-input", reason: "current-target-changed" });
+    const fresh = await currentApplicabilitySelector(fixture);
+    expect(fresh.priorTarget).toEqual(selector.priorTarget);
+    expect(fresh.currentTarget.subject.subjectDigest).not.toBe(selector.currentTarget.subject.subjectDigest);
+    await selectApplicability(cwd, fresh, "covered");
+    expect((await readCandidateRecordVersioned(cwd, "example")).record?.transitions.at(-1))
+      .toMatchObject({ transitionKind: "applicability-selection", choice: "covered", currentTarget: fresh.currentTarget });
+    expect((await readSubmissionBoundaryVersioned(cwd, "example")).boundary)
+      .toEqual({ ...boundary, candidateSubjectDigest: fresh.currentTarget.subject.subjectDigest });
+  });
+
+  it.each([{ laterReview: false, suffix: "on retry" }, { laterReview: true, suffix: "after a review applicability append" }])(
+    "finishes an interrupted published boundary write $suffix", async ({ laterReview }) => {
+      const { fixture, boundary, selector, retry } = await interruptPublishedSelection("review/integration-boundary");
+      const { cwd, git } = fixture;
+      expect((await readCandidateRecordVersioned(cwd, "example")).record?.transitions.at(-1))
+        .toMatchObject({ transitionKind: "applicability-selection", choice: "covered", currentTarget: selector.currentTarget });
+      expect((await readSubmissionBoundaryVersioned(cwd, "example")).boundary).toEqual(boundary);
+      if (laterReview) await appendReviewApplicability(cwd, selector);
+
+      const retried = await retry();
+      expect(retried.exitCode, retried.stdout).toBe(laterReview ? 1 : 0);
+      expect(JSON.parse(retried.stdout)).toMatchObject(laterReview
+        ? { state: "version-conflict", nextAction: "rerun" }
+        : { state: "exact-replay", nextAction: "commit-selection" });
+      expect((await readSubmissionBoundaryVersioned(cwd, "example")).boundary)
+        .toEqual({ ...boundary, candidateSubjectDigest: selector.currentTarget.subject.subjectDigest });
+      const staged = (await git("diff", "--cached", "--name-only")).split("\n");
+      if (laterReview) {
+        expect(staged).toEqual([""]);
+      } else {
+        expect(staged).toContain(resolveSubmissionBoundaryPath("example"));
+        expect(staged).toContain(resolveCandidateRecordRelativePath("example"));
+      }
     });
-    if (stale.state !== "blocked" || !("remedy" in stale)) throw new Error("expected publication refresh");
-    const attested = await runHandlerAt(fixture.cwd,
-      () => handleAttest(stale.remedy.argv[2], { json: stale.remedy.argv.includes("--json") }));
-    expect(attested.exitCode, attested.stderr || attested.stdout).toBe(0);
-    expect(JSON.parse(attested.stdout)).toMatchObject({ locus: { locus: "publication-pending" } });
-    await fixture.commit("refresh published Candidate");
-    expect(await fixture.status()).toMatchObject({ state: "settled", nextAction: "continue-reconcile" });
+
+  it("stages the repaired publication and Candidate together after a fresh selection", async () => {
+    const { fixture, boundary, selector, retry } = await interruptPublishedSelection("review/integration-boundary");
+    const { cwd, git } = fixture;
+    const candidatePath = resolveCandidateRecordRelativePath("example");
+    const boundaryPath = resolveSubmissionBoundaryPath("example");
+    expect((await readCandidateRecordVersioned(cwd, "example")).record?.transitions.at(-1))
+      .toMatchObject({ transitionKind: "applicability-selection", currentTarget: selector.currentTarget });
+    expect((await readSubmissionBoundaryVersioned(cwd, "example")).boundary).toEqual(boundary);
+    expect(await git("diff", "--cached", "--name-only")).toBe("");
+    await writeFile(join(cwd, "source.ts"), "export const value = 3;\n");
+    await git("commit", "--only", "-m", "move past interrupted selection", "--", "source.ts");
+
+    const stale = await retry();
+    expect(stale.exitCode, stale.stdout).toBe(1);
+    expect(JSON.parse(stale.stdout)).toMatchObject({ state: "stale-bound-input", reason: "current-target-changed" });
+    expect((await readSubmissionBoundaryVersioned(cwd, "example")).boundary)
+      .toEqual({ ...boundary, candidateSubjectDigest: selector.currentTarget.subject.subjectDigest });
+    expect(await git("diff", "--cached", "--name-only")).toBe("");
+
+    const fresh = await currentApplicabilitySelector(fixture);
+    expect(fresh.priorTarget).toEqual(selector.currentTarget);
+    await selectApplicability(cwd, fresh, "covered");
+    expect((await git("diff", "--cached", "--name-only")).split("\n").sort()).toEqual([candidatePath, boundaryPath].sort());
+    expect((await readSubmissionBoundaryVersioned(cwd, "example")).boundary)
+      .toEqual({ ...boundary, candidateSubjectDigest: fresh.currentTarget.subject.subjectDigest });
+  });
+
+  it("resolves applicability while keeping a published boundary on an unrelated subject", async () => {
+    const fixture = await prepareMovedCandidate(true, true);
+    const { cwd } = fixture;
+    const selector = await currentApplicabilitySelector(fixture);
+    const { boundary, version } = await readSubmissionBoundaryVersioned(cwd, "example");
+    if (boundary === null) throw new Error("expected a publication boundary");
+    const mismatched = { ...boundary, candidateSubjectDigest: canonicalDigest("different Candidate subject") };
+    await writeSubmissionBoundary(cwd, mismatched, version);
+    const before = await readSubmissionBoundaryVersioned(cwd, "example");
+    await selectApplicability(cwd, selector, "covered");
+    expect(await readSubmissionBoundaryVersioned(cwd, "example")).toEqual(before);
+  });
+
+  it.each(["approved", "unreadable", false] as const)("reads %s fix authority for a staged Candidate change", async authority => {
+    const fixture = await prepareMovedCandidate(false, authority);
+    const { cwd, git, publishedHead } = fixture;
+    await git("reset", "--keep", publishedHead);
+    await writeFile(join(cwd, "source.ts"), "export const value = 2;\n");
+    await git("add", "source.ts");
+
+    const read = await createPrePublicationCompositionDependencies(fixture).readCandidate("example");
+    if (authority === "approved") {
+      expect(read).toMatchObject({ status: "current", pendingReviewTarget: fixture.first.payload.target,
+        pendingFixRootHeadSha: publishedHead });
+    } else if (authority === "unreadable") {
+      expect(read).toMatchObject({ status: "blocked", reason: expect.stringContaining("candidate-review-fix-response-invalid"),
+        continuation: { kind: "re-enter" } });
+    } else {
+      expect(read).toMatchObject({ status: "blocked", continuation: { kind: "establish-new-root" } });
+    }
   });
 
   it("prepares the same Candidate's full-final delta without a coverage choice", async () => {
     const fixture = await candidateDelta(true);
     const prepared = await fixture.prepare();
-    expect(prepared).toMatchObject({ state: "ready", payload: { reviewerPayload: { correctionScope: {
-      predecessorProducerId: fixture.first.payload.operationId,
-      predecessorHeadSha: fixture.first.payload.target.headSha,
-    } } } });
+    expect(prepared).toMatchObject({ state: "ready", payload: { reviewerPayload: {
+      correctionScope: { predecessorProducerId: fixture.first.payload.operationId,
+        predecessorHeadSha: fixture.first.payload.target.headSha },
+      reviewerInstructions: expect.stringContaining(
+        `requested change set for this pass is ${fixture.first.payload.target.headSha}..${await fixture.git("rev-parse", "HEAD")}`),
+    } } });
     if (prepared.state !== "ready") throw new Error("expected delta preparation");
     await inProcessReview.attest(fixture.cwd, localReviewResult(prepared.payload, "full-final-delta", []));
     expect(resolveReviewPolicy((await compose(fixture)).standard)).toMatchObject({
@@ -326,6 +602,19 @@ describe("pre-publication delta coverage", () => {
       nextAction: { kind: "continue-pre-publication-review", command: "arc review pre-publication example",
         interactionText: "Resume Candidate review." }, projectionDisposition: "keep-staged-until-publication" }).reservation)
       .toBeNull();
+  });
+
+  it("accounts for a whole-change review as complete when the reviewed head is not ancestral", async () => {
+    const fixture = await candidateDelta(true, "covered", undefined, true);
+    await expect(fixture.git("merge-base", "--is-ancestor", fixture.first.payload.target.headSha, "HEAD")).rejects.toThrow();
+    const request = await compose(fixture);
+    expect(request.standard.nextPassContext?.incremental).toBeNull();
+    const prepared = await fixture.prepare();
+    if (prepared.state !== "ready") throw new Error(JSON.stringify(prepared));
+    expect(prepared.payload.reviewerPayload.correctionScope).toBeUndefined();
+    await inProcessReview.attest(fixture.cwd, localReviewResult(prepared.payload, "whole-change-review", []));
+    expect((await fixture.reader.readResult(prepared.payload.operationId)).admission.effectiveCoverage).toBe("complete");
+    expect((await compose(fixture)).standard.nextPassContext?.completePasses).toBe(2);
   });
 
   it("re-confirms a converged Candidate delta in pre-publication and respond", async () => {

@@ -258,6 +258,19 @@ export async function readPrePublicationResolutionSelector(input: {
     : { status: "unavailable", reason: "the decision changed while its selector was composed" };
 }
 
+function canHavePendingReviewFix(effective: CandidateEffectiveTargetProjection): effective is Extract<
+  CandidateEffectiveTargetProjection, { state: "changed" | "decision-required" | "staged-change" }
+> {
+  return effective.state === "changed" || effective.state === "decision-required" || effective.state === "staged-change";
+}
+
+function reviewResponsePriorSubject(record: CandidateManagedRecordV1, current: CanonicalDigest): CanonicalDigest | undefined {
+  const last = record.transitions.filter(transition => transition.transitionKind !== "review-applicability-selection").at(-1);
+  if (last?.transitionKind !== "review-response" || last.newTarget.subject.subjectDigest !== current) return undefined;
+  const prior = last.oldTarget.subject.subjectDigest;
+  return prior === current ? undefined : prior;
+}
+
 /**
  * Project the Candidate read used by prepublication, including an authorized pending fix re-entry.
  *
@@ -280,9 +293,11 @@ export function projectPrePublicationCandidateRead(input: {
       convergenceVerification: input.effective.convergenceVerification,
       convergenceScope: input.effective.convergenceScope,
     });
+    const reviewResponsePrior = reviewResponsePriorSubject(input.record, input.effective.recognizedTarget.subject.subjectDigest);
     return {
       status: "current",
       candidateId: input.effective.candidateId,
+      ...(reviewResponsePrior === undefined ? {} : { reviewResponsePriorSubject: reviewResponsePrior }),
       headSha: input.effective.recognizedTarget.revision,
       subjectDigest: input.effective.recognizedTarget.subject.subjectDigest,
       implementationChanged: input.effective.implementationChanged,
@@ -297,8 +312,7 @@ export function projectPrePublicationCandidateRead(input: {
       supersessionAncestors: input.supersessionAncestors ?? [],
     };
   }
-  const authorizedPendingFix = input.effective.state === "changed"
-    || input.effective.state === "decision-required";
+  const authorizedPendingFix = canHavePendingReviewFix(input.effective);
   if (authorizedPendingFix && input.pending.status === "selected"
     && input.pending.candidateId === baseline.candidateId) {
     const convergence = CandidateConvergenceProjectionSchema.parse({
@@ -735,7 +749,7 @@ export function createPrePublicationCompositionDependencies(options: ReviewInvoc
         rawExec: rawGit,
       });
       let pending: PendingCandidateReviewFixAuthority = { status: "none" };
-      if (effective.state === "changed" || effective.state === "decision-required") {
+      if (canHavePendingReviewFix(effective)) {
         try {
           pending = await readPendingCandidateReviewFixAuthority({
             ...input,

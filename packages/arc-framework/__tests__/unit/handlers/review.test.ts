@@ -2478,7 +2478,7 @@ describe("handleReviewPrePublication", () => {
 
     expect(JSON.parse(String(moved.write.mock.calls[0]?.[0]))).toMatchObject({
       error: { code: "invalid-input", message: expect.stringContaining("exact review target") },
-      remedy: { argv: ["arc", "review", "pre-publication", "example"] },
+      remedy: { argv: ["arc", "review", "pre-publication", "example", "--change-set", "change-set.json", "--lanes", "lanes.json"] },
     });
     expect(moved.persistBoundary).not.toHaveBeenCalled();
   });
@@ -2737,7 +2737,7 @@ describe("handleReviewPrePublication", () => {
   });
 
   it.each(["different Candidate", "different subject", "legacy unbound", "live Candidate advanced"])(
-    "refuses a %s saved command against an advanced boundary with a plain re-entry remedy",
+    "routes a %s saved command refused at an advanced boundary to plain re-entry",
     async (caseName) => {
       const initial = boundary({ compose: vi.fn(async () => ({ status: "composed", request, advisories: [] })) });
       await handleReviewPrePublication("example", {}, initial, undefined, inRepo);
