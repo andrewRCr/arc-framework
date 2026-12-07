@@ -3,6 +3,7 @@
  */
 
 import { z } from "zod";
+import { InboxRemovalIdSchema, InboxRemovalVersionSchema } from "../lib/inbox/removal.js";
 
 /** Options for the `arc user inbox-remove` subcommand. */
 export interface UserInboxRemoveOptions {
@@ -12,6 +13,6 @@ export interface UserInboxRemoveOptions {
 
 /** Exact entry ID and version observed in the personal inbox. */
 export const UserInboxRemoveInputSchema = z.object({
-  id: z.string({ error: "Provide --id <id>." }).regex(/^[0-9a-f]{8}$/u),
-  expectedVersion: z.string({ error: "Provide --expected-version <version>." }).regex(/^v1:[0-9a-f]{16}$/u),
+  id: InboxRemovalIdSchema,
+  expectedVersion: InboxRemovalVersionSchema,
 }).strict();

@@ -102,7 +102,7 @@ it("refuses an earlier copy journal on restart and preserves every journal ref",
 }, 60_000);
 
 it.each(["no-target migration", "targeted migration", "remote setting", "creation designation", "recorded remote move"] as const)(
-  "refuses an unreadable retained copy report during %s and continues after repair", async entry => {
+  "refuses an unreadable retained copy report during %s and keeps its landed account once readable", async entry => {
     const h = await switchFixture();
     const { root, git } = h.a;
     if (entry === "recorded remote move") {
@@ -126,14 +126,20 @@ it.each(["no-target migration", "targeted migration", "remote setting", "creatio
     const refused = await run();
     expect(refused).toMatchObject({ status: "refused", refusal: {
       code: "move-report-malformed", class: "recoverable", condition: expect.stringContaining(reportRef),
-      remedy: { text: `Finish the move with the build that wrote the report. Or read it first with git cat-file -p ${reportRef}, `
-        + `since deleting it discards its record of the copies already made and its notices; then run git update-ref -d ${reportRef} and run the move again.` },
+      remedy: { text: "Finish the move with the build that wrote the report." },
     } });
     expect((await git(["rev-parse", reportRef])).stdout.trim()).toBe(oldTip);
 
-    await git(["update-ref", "-d", reportRef, oldTip]);
+    const notice = { condition: "A landed copy needs inspection." };
+    const readable = { move: "remote", refs: olderReport.refs, notices: [notice] };
+    const readableTip = (await h.ports.execInput(["hash-object", "-w", "--stdin"], JSON.stringify(readable), { cwd: root })).trim();
+    await git(["update-ref", reportRef, readableTip, oldTip]);
     const resumed = await run();
     expect(resumed.status, JSON.stringify(resumed)).toBe("ok");
+    const landed = { refs: expect.arrayContaining([expect.objectContaining(olderReport.refs[0])]), notices: expect.arrayContaining([notice]) };
+    if (entry === "remote setting") expect(resumed).toMatchObject({ result: { report: landed } });
+    else if (entry === "creation designation") expect(resumed).toMatchObject({ result: { state: "set" } });
+    else expect(resumed).toMatchObject({ result: landed });
     if (entry === "targeted migration" || entry === "recorded remote move") {
       expect(resumed).toMatchObject({ result: { move: "remote" } });
       expect((await git(["for-each-ref", "--format=%(refname)", "refs/arc/tmp/migrate/move"])).stdout).toBe("");
