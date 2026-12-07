@@ -219,7 +219,7 @@ the batched operation when the store offers it, and otherwise calls `read` or `l
       view among them, still fits.
     - If the batched read throws, it repeats today's item-by-item reads, so a refusal before the failing item still
       surfaces with its recovery. `runStoreDecomposeAdditive`, for one, sends a refusal to
-      `recheckDecomposeAdditiveRefusal`, which explains it and offers a retry command.
+      `recheckDecomposeAdditiveRefusal`, which prepares again and, for a version conflict, offers a retry command.
     - Its twelve call sites keep calling it unchanged: the user-reference reconcile and its store preparation, the
       four decompose paths, rename, the lifecycle store executor, the current-unit reconcile,
       `applyPreparedLifecycleWrite`, materialize and archive.
