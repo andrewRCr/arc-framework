@@ -1,0 +1,106 @@
+You are performing one fresh adversarial-review pass.
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` and a meta's session context carry that context; read them only where this prompt
+names them.
+
+Goal: attack the specification `.arc/active/current/spec-git-read-reuse.md` and answer the gate question: is this spec
+ready for finalization? That means it is a complete, unambiguous technical contract that a task list can be built
+from and validated against; it carries every binding decision of its approved design draft; it is proportionate to
+its problem and fit for its purpose; and every claim about shipped code and every measured figure is grounded in the
+source at this checkout and the supplied evidence.
+
+Rubric (read each method file; apply its default section):
+- .arc/system/methods/spec-review.md at the `detailed` form, full depth: both common reader checks (reader
+  independence, binding completeness), coherence, and grounding through
+  .arc/system/methods/source-grounding.md (behavior-grade checks, propagation sweeps, named actors).
+- .arc/system/methods/assess-design-proportionality.md — does each material mechanism trace to a goal, constraint,
+  failure mode, or trust boundary; is there a less elaborate credible alternative; is rigor scaled to consequence?
+- .arc/system/methods/design-audit.md — efficacy, fit, and material proportionality.
+- The spec's form: .arc/reference/templates/arc/work-unit/spec/template-spec-detailed-rfc.md.
+- Standing rules: .arc/system/rules/DEV-RULES.ARC.md and .arc/system/rules/DEV-RULES.PROJECT.md;
+  .arc/reference/strategies/project/strategy-storage-evolution.md for the store-facing parts.
+
+Artifacts (paths relative to this clone — read them directly before forming any finding):
+- Artifact under audit: .arc/active/current/spec-git-read-reuse.md (copied in; not tracked in Git here).
+- Upstream chain: .arc/active/current/draft-git-read-reuse.md, the approved design draft the spec crystallizes. The
+  draft instructed the spec stage to build a counter, re-measure every target with it, and restate any target whose
+  basis moved; text the spec changes from the draft should be read against that instruction.
+- Records the spec cites (copied in; untracked here):
+  .arc/backlog/planned/state-storage/cohort-state-storage.md;
+  .arc/completed/2026-q4/25_store-operation-git-access/spec-store-operation-git-access.md;
+  .arc/backlog/planned/store-cross-call-sharing/draft-store-cross-call-sharing.md;
+  .arc/active/in-flight/cutover-notes-removal/spec-cutover-notes-removal.md.
+- Measurement evidence (review-evidence/counter/): the counter the spec's § 5 defines. `spawn-hook.mjs` is a Node
+  preload that records each Git start (arguments, working directory, Git environment subset, exit, JavaScript stack,
+  Vitest test name, invocation scope). `grr-plugin.mjs` is a Vite transform of the test modules and `grr-runtime.mjs`
+  its runtime, which open invocation scopes. `grr-vitest.config.mts` and `run.sh` run one test file under them with
+  `GIT_TRACE2_EVENT` set. `count.mjs` computes totals, repeats, servable repeats and reader rankings from one run;
+  `fixture-share.mjs` computes a fixture's share of a run's starts. `summaries/*.txt` are count.mjs and
+  fixture-share.mjs outputs for each run at main 00c64171; `runs-meta/` holds each run's head and result. The raw runs
+  (rows/*.jsonl and trace2/) are at /home/andrew/dev/agents/arc-framework/runs/git-read-reuse/counter/runs/<run>/; read
+  them there without writing, and re-run the analysis if you need to, for example
+  `node review-evidence/counter/count.mjs /home/andrew/dev/agents/arc-framework/runs/git-read-reuse/counter/runs/ppd-base`
+  (it only prints). Run names: ppd-base (pre-publication-delta.test.ts), rsbm-base
+  (review-status-base-movement.test.ts), markdown-fix-base, follow-copy-handoff-base, copy-journal-exits-base, and
+  session-init-here (one `arc status --session-init` in the author's checkout).
+- Source: packages/arc-framework/src and packages/arc-framework/__tests__ at this checkout (main 00c64171). The spec
+  names symbols in backticks; locate them with grep. Key areas, not necessarily complete: lib/store/ (the ref backend,
+  its read coordinator, lookup and operation scope), lib/work-unit/ (lifecycle revalidation and the Candidate
+  readers), lib/delivery/ and lib/evidence-applicability/ (contribution proofs), scripts/review-gate/ (review ports,
+  readiness, the local repository target and lock helpers), lib/git/, and the markdown fixer under scripts/.
+
+Orientation (paths — read them directly before forming any finding):
+- .arc/reference/briefs/AGENT-BRIEF.ARC.md
+- .arc/reference/briefs/AGENT-BRIEF.PROJECT.md
+
+Read the complete current artifact and its governing rubric before using prior
+findings. On later passes, re-attack repairs after that read while checking the
+entire artifact for new failures.
+
+Prior findings and fixes:
+None. This is pass one.
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings:
+if the artifact holds up, say that plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the
+artifact is correct, complete, or cleared. Include it only where the absence of a finding
+is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result.
+Do not decide loop state, continuation, or authorization.
+
+Scope: you may write only under review-probes/ in this clone and the report file; change no file under review and
+no repository. Probes that would mutate a repository run against a disposable copy under review-probes/. Do the work
+yourself; don't delegate.
+
+Return exactly this report shape, then a short list of what you could not check:
+
+```yaml
+findings:
+  - title:      # one line
+    severity:   # critical | major | minor
+    locus:      # the specific passage, file, symbol, or diff region at issue
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently
+    fails:      # supplied rubric item it fails, in the review's terms; none with its reason
+
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+
+verdict:        # one line keyed to the gate question
+```
+
+For each finding, include source-grounded evidence. The primary will verify every
+finding against source before acting on it.
