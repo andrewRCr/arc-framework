@@ -14,19 +14,26 @@ _Mode:_ `replication` through Phase 3 — closes when the recorded inventory is 
 _Design decisions:_ This change builds after the tracked-state removal lands: that change edits the decompose handler,
 teardown, the routing module and one old-machine module, and deletes the cutover-window scripts, which hold a caller
 this inventory counts. The inventory was taken at `main` `0d8d09d32d`; Task 1.1 re-checks it where the build starts.
-See `notes-cutover-decompose-removal.md` § Inventory at the planning basis.
+Each task prunes the suppression record in its own commit. See `notes-cutover-decompose-removal.md` § Inventory at the
+planning basis and § References outside the import graph.
 
 ### `[ ]` **1.1 Re-check the inventory and the prerequisites at the build head**
 
-- _Goal:_ The recorded inventory holds at the build head, or each difference is recorded and any change in what the
-  deletion rule keeps or removes has gone to the Owner before code changes.
+- _Goal:_ The recorded inventory and prerequisites hold at the build head and the release condition still allows the
+  build, or each difference is recorded and any change in what the deletion rule keeps or removes, or in the release
+  condition, has gone to the Owner before code changes.
 
     - Record the build head in `notes-cutover-decompose-removal.md` and confirm the tracked-state removal has landed
       on it.
+    - Confirm with `arc status naming-conventions` that the product-renaming sweep has not started implementation. If
+      it has, stop for the Owner before any code change: this change then waits until after the sweep's deadline, and
+      that sweep's dependency on it is removed at the Owner's call.
     - Repeat the import search from `src/cli.ts` and the script entry points, with the string-reference search, and
-      compare the result with that file's § Inventory at the planning basis; update the section in place.
+      compare the result with that file's § Inventory at the planning basis. Re-derive the batches by § Deleted
+      modules' ordering rule and each test's step by § Tests' assignment rule, and update the sections in place.
     - Re-check the prerequisite contract at the head: `createStore` composes the ref backend unless the in-repo
-      override is set, test callers name their backend, and `arc decompose --help` describes the store's modes.
+      override is set, test callers name their backend, `arc decompose --help` describes the store's modes, and the
+      flip's records hold the representative cut (Task 6.4.e - `tasks-cutover-flip.md`).
     - Stop for the Owner on a new live caller of an old-machine module, or a module or export the rule now keeps or
       deletes differently.
 
@@ -39,22 +46,28 @@ See `notes-cutover-decompose-removal.md` § Inventory at the planning basis.
       `inRepoDecomposeDispatchRefusal`, `readAdvanceBaseMap`, `emitV3DecomposeRefusal`, `v3DecomposeInvocation`,
       `v3DecomposeEmissionMode` and their imports. The input schema, its option mapping and the routing exports stay.
     - `lib/store/pre-flip-steps.ts`: remove `decomposeRevisionStep` and `decomposeDiscardStep`.
-    - Tests: `notes-cutover-decompose-removal.md` § Tests, Task 1.2.
+    - `unit/handlers/decompose-dispatch.test.ts` shows a validated request on a store without off-branch state
+      reaching `runStoreDecomposeCommand`, in place of its refusal cases.
+    - Other tests: `notes-cutover-decompose-removal.md` § Tests, Task 1.2.
+    - Prune the suppression record.
 
 ### `[ ]` **1.3 Remove the decomposition-candidate callers from teardown and in-flight derivation**
 
 - _Goal:_ Teardown and in-flight derivation treat a `chore/decompose-*` branch as an ordinary branch, with no
-  candidate cleanup left to reach.
+  candidate cleanup or suppression left to reach.
 
-    - `verbs/teardown.ts`: the `isDecomposeCandidateBranch` check, the `cleanupGitOwnedDecomposeCandidate` call, and any
-      import only that path used.
-    - `git/in-flight-derivation.ts`: the `isDecomposeCandidateBranch` filter.
+    - `verbs/teardown.ts`: the `isDecomposeCandidateBranch` check, `tryCleanupDecomposeCandidate` with its
+      `cleanupGitOwnedDecomposeCandidate` call, and any import only that path used.
+    - `git/in-flight-derivation.ts`: `deriveOwnedDecompositionCandidateBranches`, its call, and the three filters that
+      read its result, so entries, residue and warnings on such a branch are reported as on any other.
     - Tests: `notes-cutover-decompose-removal.md` § Tests, Task 1.3.
+    - Prune the suppression record.
 
 ## **Phase 2:** Delete the repository-backed machine
 
-_Purpose:_ Delete the 31 old-machine modules in three batches, each batch's modules imported only by modules already
-gone, so both type checks stay green at every commit; each suite goes with the module that is its only subject.
+_Purpose:_ Delete the 31 old-machine modules in three batches. A batch deletes a module only when every module
+importing it is already gone or goes in the same batch, so both type checks stay green at every commit; each test
+file or case goes with the first step that breaks it.
 
 ### `[ ]` **2.1 Delete the repository command layer**
 
@@ -65,33 +78,36 @@ gone, so both type checks stay green at every commit; each suite goes with the m
       batch 2.1.
     - `eslint.config.js`: the per-file rule for `git-decompose-transition-base-advancement.ts`, with its rows in the
       two eslint architecture tests.
-    - Prune the deleted files' entries with a whole-project `lint:ts --prune-suppressions`.
+    - Prune the suppression record.
 
-### `[ ]` **2.2 Delete the planning core**
+### `[ ]` **2.2 Delete the repository planning layer**
 
-- _Goal:_ The repository planning, topology, conservation, thinning and materialization modules are gone, and nothing
-  live imports them.
+- _Goal:_ The repository plan, projection, tree, conservation, retirement-delta, thinning, sweep, plan-composer and
+  preflight modules are gone, and nothing live imports them.
 
     - Modules, suites and mixed-suite cases: `notes-cutover-decompose-removal.md` § Deleted modules and § Tests,
       batch 2.2.
-    - `src/lib/local-vitest-runner.ts`: drop `work-unit/decompose-v3-repository-plan` and
-      `work-unit/decompose-v3-topology` from its suite list and any deleted suite from `PORTABILITY_SUITES`;
-      `unit/vitest-controller-logic.test.ts` follows.
-    - Prune the deleted files' suppression entries.
+    - `src/lib/local-vitest-runner.ts`: drop `work-unit/decompose-v3-repository-plan` from `ARC_CONTRACT_SUITES`,
+      with its row in `unit/vitest-controller-logic.test.ts`.
+    - Prune the suppression record.
 
-### `[ ]` **2.3 Cut the type-only modules down and delete the rest of the core**
+### `[ ]` **2.3 Delete the operation core and cut the type-only modules down**
 
-- _Goal:_ Of `decompose-v3-plan.ts` and `decompose-v3-schema.ts` only the types graduation and the delivery reader use
-  remain, `arc schema list` no longer shows `decompose-cut-map`, and the last old-machine modules are gone.
+- _Goal:_ The operation, materializer, result-report, topology, refusal, occupation, transition-record and remedy
+  modules are gone with `decompose-candidate.ts`; of `decompose-v3-plan.ts` and `decompose-v3-schema.ts` only the
+  types graduation uses remain; and `arc schema list` no longer shows `decompose-cut-map`.
 
     - `decompose-v3-plan.ts`: keep `V3PlanCanonicalPathState`, `V3PlanObservedPathState` and the schemas they are
       inferred from.
     - `decompose-v3-schema.ts`: keep `V3DecomposeMachine` and the declarations it is inferred from, as written; remove
-      `registerDecomposeSchemas` and its call in `production-schema-registry.ts`.
+      `registerDecomposeSchemas` and its call in `production-schema-registry.ts`, with the two registry assertions in
+      `integration/review-gate-workflows.test.ts`.
     - Modules, suites and mixed-suite cases: `notes-cutover-decompose-removal.md` § Deleted modules and § Tests,
-      batch 2.3, with `decompose-candidate.ts`'s exports that have no live caller (the whole module once
-      `scripts/cutover-window/` is gone).
-    - Prune the deleted files' suppression entries.
+      batch 2.3, with `decompose-candidate.ts` whole once `scripts/cutover-window/` is gone, or otherwise its exports
+      that have no live caller.
+    - `src/lib/local-vitest-runner.ts`: drop `work-unit/decompose-v3-topology` from `ARC_CONTRACT_SUITES`, with its
+      row in `unit/vitest-controller-logic.test.ts`.
+    - Prune the suppression record.
 
 ## **Phase 3:** Leftover exports and the inventory's close
 
@@ -105,21 +121,35 @@ no reference to a deleted module or export outside the dated cost analysis.
 
 ### `[ ]` **3.1 Remove the exports left without a caller**
 
-- _Goal:_ Every export that stays in a module this change touched has a live caller.
+- _Goal:_ Every export that served the deleted machine and stays in a surviving module has a live caller: production
+  code outside its module.
 
-    - `decompose-content.ts`: `resolveV3DecomposeSourceUnit`, `V3DecomposeContentLocator`.
+    - `decompose-content.ts`: `resolveV3DecomposeSourceUnit` with the source-reference schema only it parses and
+      `V3DecomposeSourceReference`, and `v3SourceId`, whose last caller that is; `V3DecomposeContentLocator` loses its
+      export and keeps its declaration, which the scanner in the module uses.
     - `decompose-command-renderer.ts`: the six mode argv builders and the four mode `render…Command` functions
-      (`notes-cutover-decompose-removal.md` § Cut down, not deleted); `renderV3DecomposeArgv` and
-      `renderV3DecomposeCommandArgument` stay.
+      (`notes-cutover-decompose-removal.md` § Cut down, not deleted); `renderV3DecomposeArgv` stays, and
+      `renderV3DecomposeCommandArgument` loses its export and keeps its declaration, which `renderV3DecomposeArgv`
+      calls.
+    - `lib/io-context.ts`: `readGitObjectBytes`, whose only caller was the removed arm.
+    - `git-decomposition-object-readers.ts`: `stateMatches`, with `GitDecompositionObjectReaderDependencies`, which only
+      it takes, and `changedPaths`.
     - `lib/git/remote-ref-reader.ts`: `readLiveRemoteBranchTip` and its types; `work-unit-slug.ts`:
       `completedWorkUnitMetaSlug`.
-    - Their test cases, and the suppression record pruned again if it changed.
+    - Their test cases and mock entries: `notes-cutover-decompose-removal.md` § Tests, Task 3.1.
+    - Prune the suppression record.
 
 ### `[ ]` **3.2 Prove the inventory exhausted and decomposition intact** — validate exit criterion at segment scope
 
 - _Goal:_ The segment's exit criterion is shown by a run of each check it names, recorded with its result.
 
-    - Run `arc check segment`, then the scenario on a disposable fixture through the built CLI.
+    - Run `arc check segment`.
+    - Run the test tiers the segment check leaves to the merge gate, which hold the surviving decomposition suites:
+      `test:integration`, `test:store` in full (`ARC_STORE_CHECK=full`) and `test:e2e`.
+    - Run `packages/arc-framework/__tests__/unit/lib/decompose/`,
+      `packages/arc-framework/__tests__/unit/handlers/decompose-store.test.ts` and
+      `packages/arc-framework/__tests__/unit/handlers/decompose-dispatch.test.ts` through `test:file`.
+    - Run the scenario on a disposable fixture through the built CLI.
     - Repeat the reference search over source, tests and configuration.
 
 ## **Phase 4:** Close the decomposition cohorts
@@ -129,8 +159,10 @@ first.
 
 _Mode:_ `layer` — closes on both cohort records closed with their evidence.
 
-_Exit criterion:_ `arc status` reports both cohorts closed, and each record carries its per-criterion evidence and
-corrected closeout owner; the subcohort's also lists F16, F17 and F23 as routed to capture `384df645`.
+_Exit criterion:_ A close confirmed by the previewed ID has reported each cohort closed and completed, the subcohort
+first, with each result recorded in `notes-cutover-decompose-removal.md`; each record carries the `## Closeout` section
+the readiness check reads, with its per-criterion evidence and corrected closeout owner, and the subcohort's follow-up
+lists F16, F17 and F23 as routed to capture `384df645`.
 
 ### `[ ]` **4.1 Close `decompose-core-hardening`**
 
@@ -140,8 +172,10 @@ corrected closeout owner; the subcohort's also lists F16, F17 and F23 as routed 
     - Evidence: every member shipped or retired; the flip's Stage 2 cut (`operational-state-docs` into three members,
       terminal batch applied after approval, no repair) for preserved content, actionable refusals and an expressive
       cut map; bounded cost recorded out of scope with `decompose-scaling`'s retirement.
-    - Record F16, F17 and F23 as routed to capture `384df645`, then save and run `arc cohort close
-      decompose-core-hardening`.
+    - Add the `## Closeout` section and correct the closeout owner (`notes-cutover-decompose-removal.md` § Cohort
+      closeout), with F16, F17 and F23 as the follow-up routed to capture `384df645`.
+    - Save, then close it with `arc cohort close decompose-core-hardening`, confirming by the ID its preview names (the
+      preview's `--json` result carries the exact command), and record the result once it names that ID.
     - A criterion the evidence does not meet goes to the Owner instead of closing.
 
 ### `[ ]` **4.2 Close `decompose-transform-integrity`**
@@ -149,11 +183,16 @@ corrected closeout owner; the subcohort's also lists F16, F17 and F23 as routed 
 - _Goal:_ The parent's record shows each closeout criterion met by recorded evidence, including its interrupted-execute
   caveat, names this change as its closeout owner, and is closed.
 
-    - Evidence: every direct and subcohort member shipped or retired; whether and how the store implementation keeps
-      reviewed decomposition the default and anchors each completed cut on its origin without a scheduler or status
-      record, traced in `lib/decompose/`; the Stage 2 cut's execute time for the interrupted-execute caveat.
-    - Save, then run `arc cohort close decompose-transform-integrity`; a criterion the evidence does not meet goes to
-      the Owner instead of closing.
+    - Evidence: every direct and subcohort member shipped or retired; reviewed decomposition as the ordinary default,
+      traced at the build head in the shipped `decompose-work-unit.md` (the specification review in step 4 and the
+      approval of the distribution in step 5) and its install through `init-recipe.json`; an origin-addressable
+      anchor for each completed cut without a scheduler or status record, traced in `lib/decompose/`; the Stage 2
+      cut's execute time for the interrupted-execute caveat.
+    - Add the `## Closeout` section and correct the closeout owner (`notes-cutover-decompose-removal.md` § Cohort
+      closeout).
+    - Save, then close it with `arc cohort close decompose-transform-integrity`, confirming by the ID its preview names
+      (the preview's `--json` result carries the exact command), and record the result once it names that ID.
+    - A criterion the evidence does not meet goes to the Owner instead of closing.
 
 ## **Phase 5:** Verification
 
@@ -164,8 +203,7 @@ corrected closeout owner; the subcohort's also lists F16, F17 and F23 as routed 
 ## Success Criteria
 
 - `[ ]` The recorded inventory is exhausted at the build head: the repository-backed decomposition machine and its dead
-  callers are removed, no dangling reference remains, and every retained module and export this change touched has a
-  live caller.
+  callers are removed, no dangling reference remains, and every retained shared module and export has a live caller.
 
 - `[ ]` `arc decompose` passes every validated invocation to the store implementation, and `arc schema list` no longer
   shows `decompose-cut-map`.
