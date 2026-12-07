@@ -1,4 +1,5 @@
 /** Use an owner-unbound conflict inventory only to explain an unmapped resolution token. */
+import { renderRemedyArgument } from "../../../scripts/integration/spine-refusal.js";
 import { formatConflictToken, parseConflictToken } from "../../status/conflict-token.js";
 import { familyOf } from "../catalog.js";
 import { ConflictRecordSchema } from "../conflict.js";
@@ -15,7 +16,7 @@ export async function lookupUnmappedResolution(store: Store, token: string): Pro
   if (listing.result.status === "absent") return refused(unknownResolution(token));
   const matches = listing.result.records.filter(record => formatConflictToken(record.reference) === token);
   if (matches.length > 1) return refused({ reason: `Ambiguous conflict token ${token}: ${matches.map(record => JSON.stringify(record.reference)).join("; ")}.`,
-    remedy: { text: "Choose the projecting checkout for the intended owner UID, then retry there." } });
+    remedy: { text: `Run arc save --resolve ${renderRemedyArgument(token)} from the checkout projecting the intended owner UID.` } });
   if (listing.result.missed || listing.result.diagnostics.length > 0) return refused({ reason: `The conflict inventory for ${token} is incomplete. ${listing.result.diagnostics.map(each => each.condition).join(" ")}`,
     remedy: { text: "Repair the reported inventory before retrying arc status --conflicts and arc save --resolve." } });
   const match = matches[0];
