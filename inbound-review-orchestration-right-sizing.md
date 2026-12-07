@@ -1627,3 +1627,28 @@
 
 - _Captured during:_ `candidate-advance-review` (rank 2), complete pass 3, deferred by the Owner (2026-12-04).
 
+### `[ ]` **Decide how a work unit's design reaches its reviewers, so the review copy can be turned off**
+- _Created:_ `2026-12-07`
+- _Id:_ `cb1a25b2`
+
+- _Observation:_ the Owner put this repository's review copy off on ARC's Errand queue (5:15 pm CT 2026-12-03),
+  `storage.track_design_docs: none`, once nothing reads the copy. `primary.ARC` found (2026-12-07) that no code reads
+  the exported `.arc/specs/<slug>/spec-<slug>.md`, but reviewers do: it is the only way the design reaches one. A
+  local pass reviews a plain detached `git worktree add` at the head with no ARC projection
+  (`review-gate/hosts/local/review-materialization.ts`); a hosted review sees the diff plus pull-request-format's
+  pinned "full design" link to the copy. The review guidance says only "governing project context", and nothing
+  passes the stored spec to either reviewer, so under `none` a unit's reviewers would not see its spec.
+- _Where the copy lives now:_ `exportWorkUnitSpec` writes and stages it at a Candidate's attest
+  (`handlers/lifecycle-delivery-review.ts:407`) and after a performed Candidate response
+  (`review-gate/runtime/respond-composition.ts:851`); the evidence path treatment marks it evidence-neutral, and the
+  response-head continuation accepts a change to only that file. The workflows commit it (verify, prepare, the
+  code-review method) and remove it at `integrate-work-unit` Step 7, before ship. Which member of a stack carries it
+  is not established (delivery's first stack, CNR, needs the answer).
+- _Decision for the draft:_ how each reviewer, local and hosted, receives the governing design (for example, the
+  local prepare brief supplying the stored spec, and a hosted equivalent), or that reviews go without it. Either
+  settles whether the copy, its lifecycle and the spec-copy question for stacks remain. Read with `995cf79a` (a
+  layered PRD/RFC design gets no copy at all), routed here beside this entry.
+
+- _Captured during:_ `primary.ARC`'s check of the `storage.track_design_docs: none` Errand's precondition,
+  2026-12-07; routed by `project-manager.ARC`.
+
