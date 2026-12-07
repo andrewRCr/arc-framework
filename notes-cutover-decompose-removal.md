@@ -248,3 +248,48 @@ reports no cohorts and named status refuses one, so each close's returned result
 ### Close results
 
 None yet.
+
+## Task-list review
+
+Planning review of `tasks-cutover-decompose-removal.md` at generate-tasks' Finalize, with the spec and these notes as
+its upstream chain: `Class: Heavy` (cap 2), fold verification on, and the independent pass recommended and accepted
+(Owner, 2026-12-04). Each pass is one fresh whole-target reviewer, headless Codex `gpt-6.2-astra` at `xhigh`, and each
+fix-check round headless Codex `gpt-6.2-sol` at `xhigh`, on a disposable clone at the planning basis `0d8d09d32d` with
+the planning records copied in. The pass rubric is `task-audit` at `full` depth with its source-grounding floor, over
+the task list with the spec and these notes as one suite; the rounds use the fix check's four axes. Every runner was
+`independent`. The author verified each finding at source before its set went to the Owner. Kept prompts and reports
+are in the work unit's scratch `adversarial-review/`, named by content hash, and each pass is recorded with
+`arc review adversarial record` once its fix-check rounds settle.
+
+### Pass 1 of 2 (2026-12-04)
+
+- **Returned:** 13 major and 2 minor (F1 to F15), all FIX as local corrections, approved 2026-12-04, 9:26 am CT, with
+  F7's live-caller definition and a fix check then pass 2. Two causes recurred: batches grouped by name rather than by
+  imports (F1, F5), and a test inventory built only from imports of deleted modules (F2, F3, F4, F6).
+- **Also approved:** the doctrine hold, routed to `decomposition-doctrine`'s inbound as `ad6dd2fa`; the ESLint pruning
+  capture, personal inbox `3987ccf6`; and removing `stateMatches` in Task 3.1 (2026-12-04, 9:40 am CT).
+- **Fix-check rounds 1 to 5:** critical and major findings per look ran 13 → 5 → 2 → 2 → 2 → 0.
+    - Round 1, R1 to R5 (5 major), all FIX: the third in-flight filter (R1); the export of
+      `renderV3DecomposeCommandArgument` (R2); Task 3.2 runs `test:integration`, a full `test:store` and `test:e2e`
+      whole (R3); cohort closes confirm by the previewed ID (R4); a success criterion for the renaming sweep (R5).
+    - Round 2, S1 to S3 (2 major, 1 minor), all FIX, each the third look on its cause. Owner decisions (2026-12-07,
+      11:37 am CT): the build checks the sweep once, at its start, and the Owner holds the order after that, replacing
+      R5's criterion (S1); Decision 4 names the two already-unused exports it reaches, `stateMatches` and
+      `changedPaths` (S2). S3 cut the close steps back to confirming by the previewed ID.
+    - Round 3, T1 to T3 (2 major, 1 minor), all FIX (2026-12-07, 11:49 am CT): the sweep check reads
+      `arc status naming-conventions --fetch` (T1); the success criteria and Task 3.1's Goal follow Decision 4's reach,
+      with a spec amendment line (T2); the added behavior claims name `runStoreActivate`, `confirmationRequired` and
+      `renderCohort` (T3).
+    - Round 4, U1 to U3 (2 major, 1 minor), all FIX, the sweep check and the export rule each at a fifth look. Owner
+      decisions (2026-12-07, 11:58 am CT): the Owner confirms at build start that the sweep has not started, with the
+      `--fetch` status as supporting evidence (U1); Decision 4 lists every export that leaves a surviving module, and
+      no other export leaves (U2). U3 named the actors in these notes' cohort-close claim.
+    - Round 5: no findings.
+- **Author corrections while grounding:** after pass 1, the preflight-handler suite's selected-mode refusal cases, both
+  in-flight-derivation cases, the result-report module in Task 2.3's Goal, `PORTABILITY_SUITES` dropped from
+  § References, and the Task 3.1 test cases and mock entry; after round 2, Decision 4's retained-export clause removed
+  and the survivor check described as a search for production imports; after round 4, Decision 4's list scoped past
+  the two type-only cut-downs, and Task 3.1's Goal reduced to the list.
+- **Stop:** none. The rounds converged at round 5, and pass 2 runs under the approval given with pass 1's set.
+- **Kept looks:** pass prompt `03410750…` and report `74da6879…`; rounds 1 to 5, prompts `5465226c…`, `f77dca96…`,
+  `00eac16a…`, `01f01cd8…`, `3db0bb7b…` and reports `e25610cf…`, `792b790a…`, `11a3cd22…`, `f65452c4…`, `f9247b74…`.
