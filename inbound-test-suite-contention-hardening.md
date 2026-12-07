@@ -746,3 +746,24 @@
 
 - _Captured during:_ `project-manager.ARC`, from `draft-design.GRR`'s per-call traces, 2026-12-07.
 
+### `[ ]` **Windows test cleanup fails with EBUSY or EPERM after timeouts and on random cases**
+- _Shapes:_ `Direction, the audit of non-timeout failures for temp-tree cleanup ownership.`
+- _Created:_ `2026-12-07`
+- _Id:_ `edd3e5b5`
+
+- _Observation:_
+    - `e2e/session-init` lines 575, 727 and 809 time out at 30 s on Windows, then EBUSY removing their
+      `arc-prepared-copy-*` temporary directories (`main` at `4d3241edb1`, CI runs `47216705968`, `47221578003`); the
+      2026-12-07 nightlies still time out three of its cases. macOS timed out line 575 once at 30.2 s, passing on rerun.
+    - `decompose-v3-repository-plan`: EPERM removing a `decompose-worktrees` temporary directory, 17 cases on a branch
+      and 18 on `main`, 7 of the branch's not among `main`'s, so the lock lands on cases at random.
+    - Unattributed timeouts: `user.test.ts:330` ("prevents a save from reading a torn identity-global load
+      materialization"), twice on one branch; and `notes-export-state-coherence`'s "projects mixed-uncontested
+      compaction divergence", which once read `git note out of date` instead of the divergence headline.
+
+- _Approach:_ the timeouts join `13ac8a2e`'s set and its re-measure after `git-read-reuse`; the cleanup failures look
+  like a timed-out case removing a tree its child processes still hold, so give each temporary tree one owner that
+  stops those processes before removing it.
+
+- _Captured during:_ split from the `platform-path-defects` Errand (inbox `f5265bd8`), 2026-12-07.
+
