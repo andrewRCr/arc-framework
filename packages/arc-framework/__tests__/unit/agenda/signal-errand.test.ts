@@ -68,7 +68,7 @@ describe("Errand signal entry", () => {
 
   it("resolves the queue head and hands its exact key to launch", async () => {
     const { input, inbox } = await createSignalAgendaFixture(entry("11111111", "Queued concern"));
-    expect(await setErrandQueue({ schemaVersion: 1, members: [{ id: "11111111", inbox: "personal" }] }, inbox.context))
+    expect(await setErrandQueue({ schemaVersion: 1, members: [{ id: "11111111", inbox: "personal" }], expectedVersion: null }, inbox.context))
       .toMatchObject({ state: "set" });
     input.signals = { errand: true, next: true, isolate: true };
     const agenda = await compile(input);
