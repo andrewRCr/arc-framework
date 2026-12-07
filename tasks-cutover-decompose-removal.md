@@ -30,11 +30,13 @@ planning basis and § References outside the import graph.
       this change waits until after the sweep's deadline, and that sweep's dependency on it is removed at the Owner's
       call.
     - Repeat the import search from `src/cli.ts` and the script entry points, with the string-reference search, and
-      compare the result with that file's § Inventory at the planning basis. Re-derive the batches by § Deleted
-      modules' ordering rule and each test's step by § Tests' assignment rule, and update the sections in place.
-    - Re-check the prerequisite contract at the head: `createStore` composes the ref backend unless the in-repo
-      override is set, test callers name their backend, `arc decompose --help` describes the store's modes, and the
-      flip's records hold the representative cut (Task 6.4.e - `tasks-cutover-flip.md`).
+      compare the result with that file's § Inventory at the planning basis. Re-derive the batches by § Deleted modules'
+      ordering rule and each test's step by § Tests' assignment rule, reading each test file or case listed for deletion
+      for an assertion of surviving behavior, and update the sections in place.
+    - Re-check the prerequisite contract at the head: `createStore` composes the ref backend unless the in-repo override
+      is set, surviving test callers use the ref backend or name an old-substrate subject, `arc decompose --help`
+      describes the store's modes, and the flip's records hold the representative cut (Task 6.4.e -
+      `tasks-cutover-flip.md`).
     - Stop for the Owner on a prerequisite that fails or has changed, a new live caller of an old-machine module, or a
       module or export the rule now keeps or deletes differently.
 
@@ -61,9 +63,10 @@ planning basis and § References outside the import graph.
   candidate cleanup or suppression left to reach.
 
     - `verbs/teardown.ts`: the `isDecomposeCandidateBranch` check in `runBranchTeardown`, `tryCleanupDecomposeCandidate`
-      with its `cleanupGitOwnedDecomposeCandidate` call, and any import only that path used. `arc teardown --branch`
-      reaches this path under every store, so a marked `chore/decompose-*` branch then takes ordinary branch teardown
-      (`notes-cutover-decompose-removal.md` § Callers removed first).
+      with its `cleanupGitOwnedDecomposeCandidate` call, `BranchTeardownParams.protection`, which only that path read,
+      with the argument `handlers/lifecycle.ts` passes for it, and any import only that path used.
+      `arc teardown --branch` reaches this path under every store, so a marked `chore/decompose-*` branch then takes
+      ordinary branch teardown (`notes-cutover-decompose-removal.md` § Callers removed first).
     - `git/in-flight-derivation.ts`: `deriveOwnedDecompositionCandidateBranches`, its call, the entries and warnings
       filters that read its result, and the residue filter's candidate condition, whose same-branch condition stays;
       entries, residue and warnings on such a branch are then reported as on any other.
@@ -194,9 +197,10 @@ lists F16, F17 and F23 as routed to capture `384df645`.
 
     - Evidence: every direct and subcohort member shipped or retired; reviewed decomposition as the ordinary default,
       traced at the build head in the shipped `decompose-work-unit.md` (the specification review in step 4 and the
-      approval of the distribution in step 5) and its install through `init-recipe.json`; an origin-addressable
-      anchor for each completed cut without a scheduler or status record, traced in `lib/decompose/`; the Stage 2
-      cut's execute time for the interrupted-execute caveat.
+      approval of the distribution in step 5) and its install through `init-recipe.json`; an origin-addressable anchor
+      for each completed cut without a scheduler or status record, traced in `lib/decompose/`; the representative cut's
+      execute time on run 14's copy for the interrupted-execute caveat (`notes-cutover-flip.md`, Run 14's step 7
+      replay).
     - Add the `## Closeout` section and correct the closeout owner (`notes-cutover-decompose-removal.md` § Cohort
       closeout).
     - Save, confirm that `arc status --json` reports a ready projection with no `files` or `copies` entry for the cohort
