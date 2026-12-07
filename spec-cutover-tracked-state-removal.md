@@ -769,6 +769,9 @@ At this change's verified head, with `main` merged in:
    refused command succeeding in the new worktree on a branch with no `refs/arc-window/` refs among them.
 10. On a base whose own ignore rules keep files under `.arc/` beyond `.arc/user/`, the hand migration's move and install
     commits hold none of those files, which it saves outside the repository first (A1).
+11. `SurfaceAuthoritySchema` has no `planning-grooming`, no routing path produces `auto-eligible-planning`, every review
+    record in this repository's store parses under the changed schemas but the five archived Candidates `main`'s reader
+    also refuses (capture `ffd94f46`), and so does the legacy local requirement for pull request #932 (D11, A2).
 
 ## Open Questions
 
@@ -783,5 +786,7 @@ the identity root's own (§ 2.9), and that `cohort.member-sections` refuses a ha
 
 - **A1** — 2026-12-04 — spec-depth: the hand migration saves and clears every untracked file under `.arc/` before
   the move. _Supersedes:_ none. _Trigger:_ F1 review. _Work:_ review-fix. _Revalidated:_ verify-work-unit.
+- **A2** — 2026-12-07 — design: the record-parse clause excepts five archived Candidates `main` also refuses.
+  _Supersedes:_ § Success Criteria 5. _Trigger:_ F3 review. _Work:_ none. _Revalidated:_ pending → 6.1.
 
 ---
