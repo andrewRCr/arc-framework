@@ -32,8 +32,8 @@ that head. The baselines the success criteria compare against are retaken at the
     - `revalidateLifecycleRecords` calls `store.read` once for each acquired record, which is 174 listings.
     - Every `lookupRefRecord` lists the store's tips (`readLookupTrees` → `readRefTips`) before it consults the
       process-level lookup cache in `readCapturedLookupTrees`, so even a cached lookup costs one full listing.
-    - A live `readRefRecord` of a reference that is not a work-item or cohort UID lists the tips too (`readBoundRecord`);
-      a UID read (`readUidRefRecord`) reads its ref directly.
+    - A live `readRefRecord` of a reference that is not a work-item or cohort UID lists the tips too
+      (`readBoundRecord`); a UID read (`readUidRefRecord`) reads its ref directly.
 - **Review and candidate commands.** Under § 5's definition, a start that repeats an identical successful read made
   earlier in the same invocation is 45.6% of `pre-publication-delta`'s starts and 54.1% of
   `review-status-base-movement`'s.
@@ -261,8 +261,8 @@ Two forms change how they read:
 
 - **Bare full IDs.** A bare `rev-parse --verify <full-oid>` is replaced by a local check, but only for an input already
   known to be a full object ID in the repository's own object format, read once per command.
-    - The check keeps today's behavior: Git checks a bare full ID's form, not the object's existence, and accepts it only
-      in the repository's format. A SHA-1 repository refuses a 64-digit ID and a SHA-256 repository a 40-digit one.
+    - The check keeps today's behavior: Git checks a bare full ID's form, not the object's existence, and accepts it
+      only in the repository's format. A SHA-1 repository refuses a 64-digit ID and a SHA-256 repository a 40-digit one.
       `GIT_OBJECT_ID_PATTERN` alone accepts both lengths.
     - Any other input still goes to Git.
     - A reader that meant to check existence is a defect, reported rather than preserved.
@@ -429,8 +429,8 @@ The concern stays one work unit: Git process cost, designed as one reuse rule ov
 ## Alternatives & Rationale
 
 - **The per-item store loops** — batched point reads from one tip listing, chosen. The rejected alternatives:
-    - _One `list` per loop:_ a listing covers exactly one family (`ListInputSchema`), while revalidation guards personal,
-      work-item and lineage records together.
+    - _One `list` per loop:_ a listing covers exactly one family (`ListInputSchema`), while revalidation guards
+      personal, work-item and lineage records together.
     - _The command's store remembering its tip capture:_ no caller changes, but every read in a command would silently
       see the command-start state, and revalidation would need a bypass.
     - _`lookup` accepting `asOf`, as `read` and `list` do:_ each snapshot lookup still reads the saved manifest and its
@@ -452,8 +452,8 @@ The concern stays one work unit: Git process cost, designed as one reuse rule ov
     - _A seam memo per command:_ catches every reader, current and future, with one mechanism. Its cost is an ambient
       scope, a remembered-command grammar, invalidation rules and an override. It is designed only if the trigger fires.
     - _A memo per executor instance:_ no ambient state, but executor lifetimes vary (module-level executors live for the
-      process, `makeGitExec` for a test case, the store's ports for their store), so the scope would be accidental rather
-      than one command.
+      process, `makeGitExec` for a test case, the store's ports for their store), so the scope would be accidental
+      rather than one command.
     - _Callers marking reads as immutable:_ explicit, but every reader must opt in.
 - **The trigger's numerator.** Servable repeats only, chosen. Repeats the design keeps fresh or does not change are
   17.2% and 19.9% at `00c64171`. Counted, they would fire the trigger whatever the reader fixes did, and a memo could
@@ -462,8 +462,8 @@ The concern stays one work unit: Git process cost, designed as one reuse rule ov
   rebuild, 18–35% of the follow and copy suites' starts. The rejected or deferred alternatives:
     - _A ref-update session per store operation:_ one `update-ref --stdin` process would run each step's transaction in
       turn, removing all but one transaction process per store operation. Not built here, for two unresolved behaviors:
-        - A retained process keeps the configuration it started with: on Git 2.55, after a `core.hooksPath` change between
-          transactions, it committed through the old hook where a fresh process refused.
+        - A retained process keeps the configuration it started with: on Git 2.55, after a `core.hooksPath` change
+          between transactions, it committed through the old hook where a fresh process refused.
         - The sync deadline has two admission boundaries: `bindDeadline` admits an uninterruptible transaction while the
           deadline signal is live, even past the clock end, as `store-ref-transaction-deadline.test.ts` requires.
 
