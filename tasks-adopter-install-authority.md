@@ -500,7 +500,7 @@ another kind is refused with the hand-placed-copy remedy.
 
 ## **Phase 7:** Verification
 
-### `[ ]` **7.1 Complete verification** — load and follow `verify-work-unit.md`
+### `[x]` **7.1 Complete verification** — load and follow `verify-work-unit.md`
 
 - _Quality gates:_ the forced merge gate passed at `1b3bfdca3d`, 21 checks with the six CI-only checks not selected. CI
   run `47896919657`, dispatched at that head with no diagnostic input, passed on its first attempt. Run `47908257802`,
