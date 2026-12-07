@@ -114,3 +114,19 @@
 - _Captured during:_ `git-read-reuse` draft design, 2026-12-07; moved here by the Owner at 12:33 pm CT, with
   `project-manager.ARC`'s view.
 
+### `[ ]` **Draft once `git-read-reuse`'s task list is finalized; build right after it lands, if its re-measure says so**
+- _Created:_ `2026-12-07`
+- _Id:_ `6f21615c`
+
+- _Decision:_ the Owner, 2:33 pm CT 2026-12-07 ("yes, agreed on both"), on `project-manager.ARC`'s proposal. This
+  unit's draft starts once `git-read-reuse`'s task list is finalized, designed on that unit's spec, not after it lands.
+  Its build follows `git-read-reuse`'s landing. That unit's landing re-measure now decides whether this build goes
+  ahead, no longer when design starts. The goal is a green `main` without raised timeouts: after
+  `cutover-tracked-state-removal` deletes the import suites, about 129 store-suite timeouts a night remain on Windows
+  (CI run `47789551373`), which `git-read-reuse`'s per-item reads and shared fixtures reduce first.
+
+- _Inputs:_ `56c3c8fa` (the persistent ref-update session, its six conditions and two probes) with the entries
+  already here. The design stays clear of `git-read-reuse`'s build in the store's read loops and `RefOperationScope`.
+
+- _Captured during:_ `project-manager.ARC`, 2026-12-07.
+
