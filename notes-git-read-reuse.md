@@ -56,5 +56,12 @@ Planning review history for this work unit's draft, kept for continuity across s
     - Trend: two causes have now drawn findings in three consecutive looks: repairs naming or replacing shipped paths
       without behavior-grade grounding, and proxy figures used as decision basis. That is sustained
       non-convergence; the next move goes to the Owner as a cut-back or a design question.
+    - Cut back (Owner, 12:33 pm CT, with `project-manager.ARC`'s view, which moved the session to the cross-call unit
+      at P2 rather than a new stub). Phase 1's batched reads are a contract on each item's single-call result. The
+      ref-update session moved to `store-cross-call-sharing` as inbound `56c3c8fa`, with a line in its draft's
+      decision point. The mutable-read decisions joined phase 2, and fixtures became phase 3. The two whole-file
+      traces carry no per-command claim. Targets were re-based below measured upper bounds, and the history-walk
+      growth is stated and counted. The settled draft is kept as `2f8ae3dc….md`.
+    - Fix check, round 2: running headless on `fix-check`'s route over that change.
 
 ---
