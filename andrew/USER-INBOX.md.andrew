@@ -4266,23 +4266,6 @@
 
 - _Captured during:_ the `planning-inbound-checks` Errand's standard-review fix check (deferred finding).
 
-### `[ ]` **Export a layered PRD and RFC design for review, not only a single-file spec**
-- _WU_Target:_ `TBD`
-- _Created:_ `2026-12-03`
-- _Id:_ `995cf79a`
-
-- _Observation:_ With `storage.track_design_docs: specs`, `exportWorkUnitSpec` (`lib/work-unit/design-export.ts`)
-  reads only the `work-item/spec` record and returns without exporting when it is absent. A layered design stores its
-  PRD and RFC as `work-item/companion` records (`spec-prd`, `spec-rfc`), so it reaches review with no copy at all. The
-  pull-request-format method still tells authors to link both review copies of a layered pair, which nothing produces.
-
-- _Approach:_ Either export both halves and teach the review-copy lifecycle about the pair (the Candidate response's
-  export, the evidence-neutral path treatment, and integration's removal and pre-checkpoint checks, which name only
-  `spec-{name}.md`), or drop the pair from the pull-request-format method. `strategy-state-storage.md` now says a
-  layered pair is not exported; change it with the fix.
-
-- _Captured during:_ `cutover-documentation`'s integration review, standard pass 2.
-
 ### `[ ]` **Re-lay a checkout when ARC's layout changes, so a renamed laid path never leaves the old file live**
 - _WU_Target:_ `TBD`
 - _Created:_ `2026-12-03`
