@@ -4141,6 +4141,26 @@
 - _Captured during:_ `cutover-decompose-removal` task generation, the task-list review's third pass (Owner-approved,
   2026-12-07).
 
+### `[ ]` **Restore the ARC Lane Attestation workflow, or retire it: every run since 2026-12-02 fails to start**
+- _Created:_ `2026-12-07`
+- _Id:_ `becfd909`
+
+- _Observation:_ `.github/workflows/arc-lane-attestation.yml` (`pull_request_target`; it posts the `arc-lane` status)
+  has ended in `startup_failure` on every pull request since 2026-12-02. The last success is run `46987867885`
+  (2026-12-02, 4:43 pm CT), the first failure run `46998850332`, and every run since has failed, #1462's
+  `47902105390` included. GitHub created no jobs and no check runs, so the API carries no error text; the run page
+  reports a workflow file issue. The file is unchanged since 2026-11-01 (`44896bd6d0`), its three actions are pinned to
+  full SHAs, and the repository's other workflows run under the same policy. Nothing fails visibly: the
+  `main-protection` ruleset requires only `ci-ok`, and nothing in `packages/arc-framework/src` reads `arc-lane`. That
+  is why five days of failures went unnoticed.
+
+- _Approach:_ read the startup error on the run page, fix it, and confirm that one run reaches its jobs on a
+  same-repository pull request. If the cause is a GitHub-side change to `pull_request_target`, or nothing should read
+  `arc-lane` any more, take the keep-or-retire question to `review-orchestration-right-sizing`, which decides the
+  review surfaces (`f56a55af`), instead of repairing it.
+
+- _Captured during:_ `project-manager.ARC`, from `primary.ARC`'s report at #1462's landing, 2026-12-07.
+
 ## Work Unit
 
 ### `[ ]` **Re-derive stub launch from ordinary lifecycle status**
