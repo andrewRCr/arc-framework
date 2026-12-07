@@ -65,3 +65,30 @@
 
 - _Captured during:_ the `main-portability-baseline` Errand's measurement run.
 
+### `[ ]` **The shake-out's cause map: shared test fixes first, then per-file work in parallel**
+- _Created:_ `2026-12-07`
+- _Id:_ `44031bd6`
+
+- _Observation:_ `main`'s three nightlies (CI runs `47503573614`, `47632426717`, `47789551373`) fail 1,446 Windows
+  cases and 80 macOS cases every night. Read against the test and product source, they group into a few shared
+  causes:
+  - in-memory filesystem fakes keyed by POSIX paths while the code joins native paths: about 205 cases, led by the
+    review-gate readiness tests (113);
+  - the POSIX fake root (`Invalid materialization root`): about 121;
+  - ENOENT on POSIX fixture paths: about 135;
+  - path spelling in assertions (separators, drive letters, Git's worktree listing): about 105;
+  - restricted hook subprocesses exiting 3221225781 (0xC0000135, a DLL not found; the restricted `PATH` in
+    `__tests__/helpers/restricted-git-path.ts` likely drops Git for Windows' DLL directory): 49;
+  - fake `gh` and `git` executables Windows cannot run or bypasses (extensionless or `#!/bin/sh`): about 70;
+  - POSIX `chmod` unreadability fixtures (`helpers/store/in-repo-fixture.ts` and others): about 34;
+  - file locks on cleanup (EPERM, EBUSY): 26 steady and 30 flaky.
+  About 431 cases in about 125 files are not yet classified. Timeouts and the product defects are homed elsewhere
+  (`dd1238b4`).
+- _Approach:_ land the shared fixes first, as soon as `cutover-tracked-state-removal` lands, since it changes 30 of
+  the test helpers; re-read the next nightly before classifying the remainder by hand. Then run the per-file fixes as
+  parallel Errands on disjoint file sets: 248 of the 313 failing Windows files touch no building unit's branch
+  (Owner, 7:40 am CT 2026-12-07, "sounds good across the board"). A Windows cutover-copy failure in
+  `src/scripts/cutover-window/copy.ts` (18 cases) looks like a product defect and is captured separately.
+
+- _Captured during:_ `project-manager.ARC`'s cause triage of the nightlies, 2026-12-07.
+
