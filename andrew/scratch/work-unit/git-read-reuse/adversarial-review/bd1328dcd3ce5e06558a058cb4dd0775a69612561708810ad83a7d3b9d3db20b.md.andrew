@@ -1,0 +1,103 @@
+```yaml
+findings:
+  - title: "Nested test callbacks can split an invocation"
+    severity: major
+    locus: "Draft lines 410–418 and 253–256"
+    evidence: >-
+      pre-publication-delta.test.ts:172–181 calls resolveReviewStatus with a test
+      callback that re-enters src/ through readRoutedObligation. The supplied
+      pre-publication-delta trace has 833 starts whose stacks name both functions.
+    rationale: >-
+      The counter leaves two possible invocation boundaries for those starts:
+      the original status call or the callback's re-entry into src/. Specify
+      which invocation owns work performed through test callbacks.
+    kind: counter-ambiguity
+
+  - title: "The trigger leaves reader identity and intervening locks underspecified"
+    severity: major
+    locus: "Draft lines 253–256 and 418"
+    evidence: >-
+      lib/git-common-state.ts:324–326 and
+      scripts/review-gate/hosts/local/git-common-state.ts:37–62 both use
+      resolveGitCommonDir. review-evidence/rank.js:9–16 distinguishes their
+      callers by skipping the shared helper. The trigger gives no reader
+      attribution rule. Its trace records locks held at each start, so a lock
+      acquired and released between starts can go unrecorded.
+    rationale: >-
+      Both choices affect the trigger numerator. Define reader identity and
+      record lock acquisitions within each invocation.
+    kind: counter-ambiguity
+
+  - title: "The delivery-position trigger leaves the denominator workload ambiguous"
+    severity: major
+    locus: "Draft lines 37, 253–257, and 410–417"
+    evidence: >-
+      The counter calls for all starts in a file. The trigger names one
+      delivery-position review-fix case, and the earlier measurement gives
+      only its start count. delivery-position-suite.ts:963–979 and 1182–1199
+      register two cases that run review-fix continue.
+    rationale: >-
+      The selected case and the whole file can yield different denominators.
+      Identify the exact replay case and define which starts belong to its workload.
+    kind: counter-ambiguity
+
+  - title: "The markdown-fix baseline leaves out fixture starts"
+    severity: major
+    locus: "Draft lines 421–432 and 447–448, inventory line 42"
+    evidence: >-
+      review-evidence/markdown-fix.jsonl.gz has exactly 1,153 starts under
+      the runMarkdownFix test frames at markdown-fix.test.ts:155 and :182.
+      The trace also records 10 fixture Git starts at lines 28–29 reached
+      from lines 142 and 172 of those same cases.
+    rationale: >-
+      The target uses 1,153 as its baseline, while the stated measure includes
+      setup and hooks. Measure the five cases with their setup and hooks.
+    kind: mislabelled-figure
+
+  - title: "The follow and copy fixture basis carries the wrong grouping label"
+    severity: minor
+    locus: "Draft lines 445–448 and inventory line 46"
+    evidence: >-
+      The draft and inventory label the 16–30% fixture share as statement-grouped.
+      Counting lateFollowFixture frames against all rows in the supplied copy and
+      follow traces gives 2,016/12,798 (15.8%) and 5,226/17,504 (29.9%).
+    rationale: >-
+      The fixture share supports the phase 3 targets. Label it as an estimate
+      of the share of traced starts attributed to the fixture.
+    kind: mislabelled-figure
+
+  - title: "The inventory omits the markdown-fix target basis"
+    severity: minor
+    locus: "Draft lines 70–71 and 447–448, inventory lines 45–47"
+    evidence: >-
+      Draft line 448 uses 1,124 of 1,153 starts as an explicit target basis.
+      The inventory includes the target row and the preceding percentage line.
+      It omits the count-based basis and its earlier presentation.
+    rationale: "The requested inventory needs to cover count-based target evidence too."
+    kind: inventory-gap
+
+withstood:
+  - "All 43 draft lines with a literal percent sign appear in the inventory."
+  - >-
+    rank.js reproduced the headline repeat shares and reader concentration figures.
+    The handler target bases are labelled statement-grouped estimates, both
+    per-command baselines call for fresh counter measurements, and the 10%
+    threshold applies to the post-fix measurement.
+  - >-
+    recut3.js reproduced the store repeat shares. The mixed tags for whole-trace
+    shares and grouped repeats on inventory lines 12–14 and 31–32 describe
+    contextual figures only.
+  - >-
+    basis.js reproduced separate statement-grouped counts of 85 and 544 starts.
+    Both counts stay outside the current baselines and trigger.
+
+verdict: "Condition (b) does not hold. Runner: Codex on linux-box."
+```
+
+Did not check
+
+- The rest of the design, implementation correctness, or hosted Windows results.
+- Historical captures and full-run totals absent from the supplied traces.
+- Post-fix target or trigger results.
+
+Andrew, no `-o` path was supplied, so I saved the report at [condition-b-report.yaml](/home/andrew/dev/agents/arc-framework/runs/git-read-reuse/review-clone/review-probes/condition-b-report.yaml).
