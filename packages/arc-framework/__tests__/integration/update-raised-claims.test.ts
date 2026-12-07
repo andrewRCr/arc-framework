@@ -1,6 +1,6 @@
 /** Exercise raised package claims against committed ARC installations. */
 
-import { chmod } from "node:fs/promises";
+import { chmod, rename } from "node:fs/promises";
 import { expect, it, onTestFinished } from "vitest";
 
 import { runReconfigure } from "../../src/commands/reconfigure.js";
@@ -186,7 +186,16 @@ it.skipIf(process.platform === "win32" || process.getuid?.() === 0)(
   },
 );
 
-it("refuses a directory at the path of a raised copy", async () => {
+async function expectTakeoverOnceRestored(options: UpdateOptions, copyPath: string) {
+  await mkdir(dirname(copyPath), { recursive: true });
+  await writeFile(copyPath, installedRender);
+
+  const result = await updateCommitted(options);
+  expect(result.reclassified).toEqual([`${outputPath}: Scaffolded → Framework`]);
+  expect(await readFile(copyPath, "utf-8")).toBe(newRender);
+}
+
+it("refuses a directory at the path of a raised copy and completes once it is moved aside", async () => {
   const { options, copyPath } = await readFailureFixture();
   await rm(copyPath);
   await mkdir(copyPath);
@@ -197,9 +206,13 @@ it("refuses a directory at the path of a raised copy", async () => {
   await expectReadRefusal(options, "EISDIR");
 
   expect(await readFile(occupant, "utf-8")).toBe(editedCopy);
+  const aside = join(options.cwd, "moved-aside");
+  await rename(copyPath, aside);
+  await expectTakeoverOnceRestored(options, copyPath);
+  expect(await readFile(join(aside, "occupant.md"), "utf-8")).toBe(editedCopy);
 });
 
-it("refuses a file blocking a parent directory of a raised copy", async () => {
+it("refuses a file blocking a parent directory of a raised copy and completes once it is moved aside", async () => {
   const { options, copyPath } = await readFailureFixture();
   const parent = dirname(copyPath);
   await rm(parent, { recursive: true });
@@ -209,6 +222,10 @@ it("refuses a file blocking a parent directory of a raised copy", async () => {
   await expectReadRefusal(options, "ENOTDIR");
 
   expect(await readFile(parent, "utf-8")).toBe(editedCopy);
+  const aside = join(options.cwd, "moved-aside");
+  await rename(parent, aside);
+  await expectTakeoverOnceRestored(options, copyPath);
+  expect(await readFile(aside, "utf-8")).toBe(editedCopy);
 });
 
 it("takes over a held Configurable file on the update after the package ships its edit", async () => {

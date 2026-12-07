@@ -24,7 +24,6 @@ import { lstat, mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { renderTokens, renderConditionals } from "../../src/lib/template/render.js";
 import { readManifest } from "../../src/lib/manifest/index.js";
 import { buildConfigKeyOverrides, buildConfigMap, buildTokenMap } from "../../src/lib/config/index.js";
 import { renderTemplate } from "../../src/lib/manifest/apply.js";
@@ -189,35 +188,6 @@ describe.each([["shipped", PKG_ARC_DIR], ["project", ARC_DIR]])("%s setup refere
   });
 });
 
-/**
- * Locate the package source for a `.arc/`-relative path.
- *
- * Templates are stored with a `.template.{ext}` suffix in package source;
- * non-template files use the plain path. Prefer the template variant — if
- * it exists, the file needs rendering; otherwise it's copied as-is.
- */
-async function loadPackageSource(
-  relPath: string,
-): Promise<{ content: string; rendered: boolean } | null> {
-  const plain = join(PKG_ARC_DIR, relPath);
-  const dotIdx = plain.lastIndexOf(".");
-  const template =
-    dotIdx >= 0
-      ? plain.slice(0, dotIdx) + ".template" + plain.slice(dotIdx)
-      : plain + ".template";
-  try {
-    const content = await readFile(template, "utf-8");
-    return { content, rendered: true };
-  } catch {
-    try {
-      const content = await readFile(plain, "utf-8");
-      return { content, rendered: false };
-    } catch {
-      return null;
-    }
-  }
-}
-
 describe("framework sync (self-hosting drift check)", () => {
   let manifest: Manifest;
   let tokens: Record<string, string>;
@@ -248,19 +218,19 @@ describe("framework sync (self-hosting drift check)", () => {
 
   it("every Framework file in .arc/ matches its rendered package source", async () => {
     const drifts: string[] = [];
+    const { installed } = await resolveTrackedInstall(conditionals);
+    const sources = new Map(installed.map(file => [file.outputPath, file]));
 
     for (const [relPath, entry] of Object.entries(manifest.files)) {
       if (entry.classification !== "Framework") continue;
 
-      const pkg = await loadPackageSource(relPath);
-      if (!pkg) {
-        drifts.push(`${relPath}: package source missing`);
+      const source = sources.get(relPath);
+      if (!source) {
+        drifts.push(`${relPath}: no package source installs it`);
         continue;
       }
 
-      const expected = pkg.rendered
-        ? renderConditionals(renderTokens(pkg.content, tokens), conditionals, relPath)
-        : pkg.content;
+      const expected = await readPristine(source);
 
       let actual: string;
       try {
