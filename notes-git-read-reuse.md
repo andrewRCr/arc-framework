@@ -31,5 +31,16 @@ Planning review history for this work unit's draft, kept for continuity across s
 
 - **Pass 1 of 2** (2026-12-07): independent, headless Codex as in loop 1, with loop 1's finding titles as context
   only. The reviewed versions are kept as `81e9d2ce….md` (draft) and `ca1b67bd….md` (notes).
+    - 3 critical, 12 major, 1 minor; all 16 verified, none refuted. Eleven originate in reshaping's folds, four in the
+      original draft's text, and the rest in phase 4's new text. Recorded with `arc review adversarial record`; the
+      verb numbered it record 2 of the `draft-readiness` activity.
+    - The same three causes as loop 1 drew findings again, a second look each. Repairs replaced shipped paths without
+      behavior-grade grounding; proxy figures served as decision basis; and design detail was written for pieces with
+      no confirmed site or consumer. A third look on any one stops for the Owner as a design question.
+    - Approved (Owner, 12:11 pm CT): 16 fixes, all local corrections or removals, with `project-manager.ARC`'s two
+      additions. The settled draft is kept as `584c8c7a….md`. `store-cross-call-sharing`'s decision point is
+      recorded in its draft.
+    - Fix check, round 1: approved; running headless on `fix-check`'s route, with both kept draft versions and the
+      account.
 
 ---
