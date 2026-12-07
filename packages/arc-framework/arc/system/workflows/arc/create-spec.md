@@ -172,11 +172,8 @@ Work the form to completeness across its substrate and validation surface:
   park it as an open question or push it into the task list. See [DEV-RULES.ARC][dev-rules-arc] § Design before
   implementation.
 
-**Novel overlay** (`Class == Novel`, advisory). At `detailed`, an invented model warrants an **ADR-companion** —
-an ADR under `reference/adr/` capturing the invented model's durable, cross-cutting rationale.
-**Subtype-keyed:** recommend it strongly at `detailed`·RFC, weak or omitted at `detailed`·PRD.
-Accept-or-decline, never a gate. An accepted ADR is a **non-moving artifact** — it stays under `reference/adr/`
-through the WU lifecycle. Keep the accepted ADR uncommitted until [activation][activate-work-unit].
+An ADR is a **non-moving artifact** under `reference/adr/`. Write it with the implementation and deliver it in
+the change that completes the work unit. See the [ADR lifecycle][adr-methodology].
 
 ## PROJECT-PRD alignment check
 
@@ -318,7 +315,7 @@ a second, separate approval:
    before running `arc repoint-design spec-finalized`. The repoint sets `Design` to the spec, retires any draft, and
    advances to `generate-tasks` with the `[begin current workflow]` sentinel.
 
-Leave any accepted ADR and moved research uncommitted for the first commit in [activation][activate-work-unit].
+Leave any moved research uncommitted for the first commit in [activation][activate-work-unit].
 
 ---
 
@@ -333,6 +330,7 @@ Run [generate-tasks.md](generate-tasks.md) when ready — it consumes this spec 
 [classify-work-unit]: ../../methods/classify-work-unit.md
 [assess-boundary-fit]: ../../methods/assess-boundary-fit.md
 [assess-draft-readiness]: ../../methods/assess-draft-readiness.md
+[adr-methodology]: ../../../reference/strategies/arc/strategy-adr-methodology.md#proposed
 [spec-review]: ../../methods/spec-review.md
 [template-spec-brief]: ../../../reference/templates/arc/work-unit/spec/template-spec-brief.md
 [template-spec-outline]: ../../../reference/templates/arc/work-unit/spec/template-spec-outline.md
