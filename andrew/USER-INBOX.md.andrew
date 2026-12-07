@@ -4161,6 +4161,22 @@
 
 - _Captured during:_ `project-manager.ARC`, from `primary.ARC`'s report at #1462's landing, 2026-12-07.
 
+### `[ ]` **Find why the ARC Lane Attestation workflow fails at startup on every pull request**
+- _Created:_ `2026-12-07`
+- _Id:_ `b7c36342`
+
+- _Observation:_ `arc-lane-attestation.yml` (`pull_request_target`) has ended in `startup_failure` on every run since
+  2026-12-02: 47 straight runs, the last success at 4:43 pm CT that day, across every PR since, among them #1459, #1460,
+  #1461 and #1462 (run `47902105390`). GitHub reports "likely failed because of a workflow file issue", but the file has
+  not changed since 2026-11-01, so the cause sits outside it: a referenced action, a ref the workflow reads, or a
+  repository or organization setting. The workflow is not a required check, so merges proceed, but the lane attestation
+  it publishes is never produced.
+
+- _Approach:_ read the startup error in the Actions UI for one run, compare the first failing run with the last
+  success, and restore the workflow; then confirm one green run on an open pull request.
+
+- _Captured during:_ the `platform-path-defects` Errand's merge checks, 2026-12-07.
+
 ## Work Unit
 
 ### `[ ]` **Re-derive stub launch from ordinary lifecycle status**
