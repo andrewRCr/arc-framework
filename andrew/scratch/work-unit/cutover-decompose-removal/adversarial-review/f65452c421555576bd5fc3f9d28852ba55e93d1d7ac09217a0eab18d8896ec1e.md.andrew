@@ -1,0 +1,67 @@
+findings:
+  - title: The rename prerequisite still accepts stale lifecycle state
+    severity: major
+    locus: .arc/active/current/tasks-cutover-decompose-removal.md:29 and .arc/active/current/notes-cutover-decompose-removal.md:20
+    evidence: >-
+      In packages/arc-framework/src/handlers/status/lifecycle.ts:235, `handleStoreLifecycleStatus` awaits
+      `pullStoreStatus` and then reads the local store regardless of the pull outcome. In
+      packages/arc-framework/src/handlers/status/store-locus.ts:22, incomplete pulls become warnings and
+      `no-remote` produces no pull warning. The source-function probe in review-probes/fix-check-04.mjs returned
+      `naming-conventions → planning` with exit 0 for both unreachable and no-remote pulls, with no warning in the
+      latter case. The registered-command test in
+      packages/arc-framework/__tests__/integration/status-store-refresh-cli.test.ts:79 also expects exit 0 on an
+      incomplete pull. .arc/reference/strategies/arc/strategy-team-coordination.md:212 makes cross-clone visibility
+      conditional on the other owner publishing the change.
+    rationale: >-
+      The task gives no stop condition when freshness cannot be established. A planning result can therefore look
+      like permission to begin deleting code while the rename sweep has already started elsewhere. The prerequisite
+      needs evidence of the sweep's current state or a stop when that evidence is unavailable.
+    fails: Closure (T1), behavioral grounding.
+
+  - title: Task 3.1 still directs removal of exports that Decision 4 excludes
+    severity: major
+    locus: .arc/active/current/tasks-cutover-decompose-removal.md:125 and :131, .arc/active/current/notes-cutover-decompose-removal.md:90, and .arc/active/current/spec-cutover-decompose-removal.md:62
+    evidence: >-
+      Decision 4 reaches exports whose last external production caller this change removes and names two
+      already-unused exceptions, `stateMatches` and `changedPaths`. Task 3.1 still strips the export from
+      `renderV3DecomposeCommandArgument` and removes the preflight, execute and extract render wrappers.
+      The production-reference probe in review-probes/fix-check-04-exports.py found no production reference outside
+      packages/arc-framework/src/lib/work-unit/decompose-command-renderer.ts for any of those four exports.
+      In that module at lines 4–16, the retained `renderV3DecomposeArgv` still reaches the argument helper through
+      `renderCommand`. The execute wrapper's only external use is in
+      packages/arc-framework/__tests__/unit/work-unit/decompose-v3-refusal.test.ts:8. Decision 3 separately directs
+      removal of the advance-base wrapper.
+    rationale: >-
+      The revised goal and both success criteria now point to the narrower rule, but the concrete deletion list
+      still tells an implementer to remove or de-export symbols that already lacked a live caller. Following
+      Decision 4 and following the Task 3.1 inventory yield different edits, even at the recorded planning basis.
+    fails: Closure (T2), propagation and completeness.
+
+  - title: The cohort-close notes still omit the actors for the JSON remedy
+    severity: minor
+    locus: .arc/active/current/notes-cutover-decompose-removal.md:237 (Cohort closeout)
+    evidence: >-
+      Tasks 4.1 and 4.2 now name `confirmationRequired` and `renderCohort`. The notes repeat the same
+      claim that the JSON preview carries the retry command by cohort UID without naming either actor.
+      In packages/arc-framework/src/commands/cohort.ts:76, `confirmationRequired` constructs
+      `refusal.remedy.argv`, and in packages/arc-framework/src/handlers/cohort.ts:43, `renderCohort`
+      serializes it. The source-function probe in review-probes/fix-check-04.mjs emitted the UID and
+      `--yes` in the JSON refusal.
+    rationale: >-
+      The behavior holds. The closeout notes contain the same shipped behavior claim the repair attributes
+      in the task list, so the source-grounding actor requirement also applies there.
+    fails: Propagation and completeness (T3), behavioral grounding (actor attribution).
+
+withstood:
+  - >-
+    The three settled copies match the current artifacts byte for byte. Their content diff contains the listed
+    repairs and the approved amendment after excluding the projection markers.
+  - >-
+    The activation attribution holds in the spec and notes. The `runStoreActivate` probe handed an open
+    dependency to the transition, and the store activation edge in `lifecycle-transitions.ts` declares only
+    the pause guard.
+  - >-
+    The cohort task instructions correctly attribute the JSON preview. The unconfirmed command returns the
+    UID-bound remedy before a batch write, and the renderer retains it in the JSON result.
+
+verdict: "Fold scope, independent. The repairs leave the pre-build freshness gate and the deletion scope unresolved, so the task list cannot be executed as written."
