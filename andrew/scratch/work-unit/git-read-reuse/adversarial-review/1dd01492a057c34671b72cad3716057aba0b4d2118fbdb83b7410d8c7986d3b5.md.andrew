@@ -1,0 +1,53 @@
+You are performing one fresh adversarial-review pass, scoped to a single condition.
+
+Use only the context supplied in this prompt plus files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` and a meta's session context carry that context; read them only where this prompt
+names them.
+
+This is a fix check scoped to one condition the Owner set on a design draft's review stop. The condition is:
+
+(b) One counter definition is applied everywhere it is used. Every per-command target and the seam-memo trigger use
+the counter defined in the draft's Success measures section, and no figure measured under another definition stands as
+a target's baseline or basis, or as the trigger's value, unless it is labelled an estimate under its named grouping.
+
+Check only (b). Do not review the rest of the design.
+
+Artifacts (paths relative to this clone):
+- The draft: .arc/active/current/draft-git-read-reuse.md (copied in; not tracked in Git here). The counter is in
+  § Success measures, "The counter".
+- review-evidence/percent-inventory.md: the author's list of every line of the draft that carries a percentage, each
+  with the author's tag for the grouping it uses. The tags are claims to test, not evidence.
+- review-evidence/: the trace rows (`*.jsonl.gz`; `a` = arguments cut at 160 characters, `stack` = the JavaScript stack
+  at spawn) and the scripts behind the draft's figures (rank.js, basis.js, recut3.js), with caller-split-v2-summary.txt.
+  You may re-run them, for example `zcat review-evidence/pre-publication-delta.jsonl.gz | node review-evidence/rank.js`.
+
+Steps:
+1. Read the counter definition and decide whether it is unambiguous: two engineers measuring the same file must get the
+   same count and the same invocation grouping.
+2. Confirm the inventory is complete: every line of the draft that carries a percentage, or a figure used as a target
+   basis or trigger value, appears in it.
+3. For each inventory line, check that its tag matches how the draft labels it and how the evidence scripts computed
+   it, and that a figure under a definition other than the counter is either labelled an estimate under its named
+   grouping or not used as a target's baseline or basis or the trigger's value.
+
+Scope: read-only. Write only under review-probes/ in this clone and the report file. Change no code or record. Do the
+work yourself; don't delegate.
+
+Do not manufacture findings: if (b) holds, say so plainly. `withstood` records decision-relevant attention without a
+finding. Do not edit the target, assign dispositions, or decide loop state.
+
+Return exactly this report shape, written to the -o path you were given (YAML):
+
+findings:
+  - title:      # one line
+    severity:   # critical | major | minor
+    locus:      # draft line(s) or inventory line(s)
+    evidence:   # paths + observations
+    rationale:  # why (b) fails here
+    kind:       # mislabelled-figure | counter-ambiguity | inventory-gap | other
+withstood:
+  - # decision-relevant check with no finding
+verdict:        # one line: does (b) hold? name the runner
+
+After the YAML, add a short list of what you did not check.
