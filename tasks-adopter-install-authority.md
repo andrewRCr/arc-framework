@@ -502,47 +502,79 @@ another kind is refused with the hand-placed-copy remedy.
 
 ### `[ ]` **7.1 Complete verification** — load and follow `verify-work-unit.md`
 
+- _Quality gates:_ the forced merge gate passed at `1b3bfdca3d`, 21 checks with the six CI-only checks not selected. CI
+  run `47896919657`, dispatched at that head with no diagnostic input, passed on its first attempt. Run `47908257802`,
+  dispatched there with the Windows and macOS pair, passed on its second attempt: the first failed only one
+  `store/projection/save-relock.test.ts` case at its 30 s limit on Windows, rerun once under the Owner's time-limit
+  rule. Every Windows and macOS shard passed.
+- _Success criteria:_ 15 criteria, all met; criterion 4's timing half is superseded by two measurable checks, both met.
+  The walk, the A1 delta, the timing samples and the independent review's record are in
+  `notes-adopter-install-authority.md` § Verification at the final head.
+- _Independent review:_ one pass of a cap of two, 18 findings: 3 fixed in `1b3bfdca3d`, 15 rejected; it converged with
+  settled findings. The author check's approved fixes landed in `51ca3cadbb`.
+
 ---
 
 ## Success Criteria
 
-- `[ ]` The coverage check passes with every file under the package's `arc/` claimed, and its tests refuse each § 4
+- `[x]` The coverage check passes with every file under the package's `arc/` claimed, and its tests refuse each § 4
   defect with its remedy and pass once the remedy is applied.
-- `[ ]` The closure check passes with zero diagnostics for every derived configuration, and its tests refuse a broken
+
+- `[x]` The closure check passes with zero diagnostics for every derived configuration, and its tests refuse a broken
   link, an undefined reference left by an `arc:if` block (inline-markup and wrapped link text included), a hook-only
   broken link such as one inside an HTML comment, a reference label the hook would read as a pattern, that holds a code
   span, or that differs from its definition's, any `{{TOKEN}}` in a link target or reference label, a link to an anchor
   the project name produces, a same-file anchor whose heading an `arc:if` block removes, a relative skill target, a key
   no `select` or `confirm` prompt sets, and a condition value its key never takes.
-- `[ ]` A fresh install for each `pm.mode` passes `validate-links.sh` over its rendered tree, and the packed `arc/`
+
+- `[x]` A fresh install for each `pm.mode` passes `validate-links.sh` over its rendered tree, and the packed `arc/`
   files (`npm pack --dry-run --json --ignore-scripts` in the package directory) equal the tracked ones, run once as
   completion evidence.
-- `[ ]` The derived-configuration block in `init.test.ts` runs three installs, each asserting whole-tree equality and
+
+- `[x]` The derived-configuration block in `init.test.ts` runs three installs, each asserting whole-tree equality and
   Markdown byte identity with the closure render. The integration tier runs faster than at the base commit, both timed
   on the same runner.
-- `[ ]` `include_files`, `SCAFFOLDED_FILES`, `CONFIGURABLE_FILES`, `CANONICAL_SKILLS`, `EXECUTABLE_GITHOOKS`,
+
+  **Superseded (timing half):** On the project manager's read, approved at verification, two checks replace "runs
+  faster than at the base commit", both met: the tier shows no slowdown beyond run-to-run noise, and the integration
+  files this change touches take less summed time (83 s at the base, 74–77 s at the head). On m5-air-ac,
+  `test:integration` ran 1,437 s at the base (one sample), 1,354 s at `60abefbc49`, and 1,466 s and 1,320 s at
+  `1b3bfdca3d`; the 146 s between two runs at one head exceeds any difference from the base, so the tier is not shown
+  to run faster.
+
+- `[x]` `include_files`, `SCAFFOLDED_FILES`, `CONFIGURABLE_FILES`, `CANONICAL_SKILLS`, `EXECUTABLE_GITHOOKS`,
   `strategy_expected`, `validateRecipe`, `evaluateCondition`'s parser, `fileLayer`, and the manifest's `layer` field are
   gone, and one parsed claims table feeds `arc init`, `arc update`, `arc init --reconfigure`, `arc join`, skill
   generation and removal, and the Markdown authority.
-- `[ ]` Guard tests show each raise direction holding an edited file across two updates with a report, an unedited file
+
+- `[x]` Guard tests show each raise direction holding an edited file across two updates with a report, an unedited file
   taking its claimed class and bytes with a matching `pristine_hash`, an entry with no hash held, a held file taken over
   once a merge leaves the new version and that merge is committed, each held file reported with the condition that held
   it, and `arc init --reconfigure` behaving the same.
-- `[ ]` A hook added under `system/.internal/githooks/` installs executable without being listed anywhere, through
+
+- `[x]` A hook added under `system/.internal/githooks/` installs executable without being listed anywhere, through
   `arc init`, `arc update`, and `arc init --reconfigure`.
-- `[ ]` No skill source carries a relative link target, and every link in a harness skill copy resolves.
-- `[ ]` The shipped-text changes in § 2.8 and § 3.3 are made, and `verify-integrity.sh` has no install-condition logic.
-- `[ ]` A new Framework Markdown source commits after `render:framework` writes its copy and the printed manifest entry
+
+- `[x]` No skill source carries a relative link target, and every link in a harness skill copy resolves.
+
+- `[x]` The shipped-text changes in § 2.8 and § 3.3 are made, and `verify-integrity.sh` has no install-condition logic.
+
+- `[x]` A new Framework Markdown source commits after `render:framework` writes its copy and the printed manifest entry
   is added, along with any `format:tables` line the assertion prints; another kind of new file is refused with the
   hand-placed-copy remedy; the alignment test prints a missing manifest entry; the `format:tables` assertion passes with
   every missing copy added.
-- `[ ]` The commit-gate check declares the § 6.1 inputs with the default widening, and on a changed-scope request is
+
+- `[x]` The commit-gate check declares the § 6.1 inputs with the default widening, and on a changed-scope request is
   selected on a change to one of them and not on a change another check's inputs cover with no widening trigger; it
   refuses a partially staged change to its own source, and as a cold process over every derived configuration costs
   about one configuration's audit.
-- `[ ]` `run-shellcheck.sh` lives at `packages/arc-framework/scripts/run-shellcheck.sh`, its `.arc/` copy is gone, and
+
+- `[x]` `run-shellcheck.sh` lives at `packages/arc-framework/scripts/run-shellcheck.sh`, its `.arc/` copy is gone, and
   `lint:sh` passes from the new path.
-- `[ ]` A file standing where a folder above a raised file's copy belongs refuses `arc update` with the path and the
+
+- `[x]` A file standing where a folder above a raised file's copy belongs refuses `arc update` with the path and the
   error on Windows as on Linux and macOS, leaving the installed files and the manifest unchanged (A1).
-- `[ ]` All quality gates pass (tests, linting, type checking)
-- `[ ]` Ready for integration
+
+- `[x]` All quality gates pass (tests, linting, type checking)
+
+- `[x]` Ready for integration
