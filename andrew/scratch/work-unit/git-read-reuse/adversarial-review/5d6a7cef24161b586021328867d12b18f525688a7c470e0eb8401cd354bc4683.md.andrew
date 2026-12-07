@@ -1,0 +1,135 @@
+```yaml
+findings:
+  - title: Batch reader shutdown can change which result revalidation sees first
+    severity: major
+    locus: draft-git-read-reuse.settled.md, Phase 1, lines 179–201
+    evidence: >-
+      The public read opens its own scope through packages/arc-framework/src/lib/store/ref/backend.ts:64–78
+      and read-operation.ts:13–21. withRefOperation awaits reader closure before returning
+      (operation-scope.ts:106–114). NativeBatchReader.close can throw after successful exchanges
+      (packages/arc-framework/src/lib/git/batch-reader.ts:123–138). revalidateLifecycleRecords compares
+      versions only after the public read resolves (lib/work-unit/prepared-lifecycle-write.ts:55–64).
+    rationale: >-
+      A single read can decode a changed version and then throw at shutdown before the caller compares
+      versions. A shared batch that exposes the item before shutdown can return the conflict. A shared
+      batch that waits for shutdown can let a failure from later work mask an earlier conflict.
+      Deferring the listing leaves the shared reader's final failure unassigned.
+    fails: closure and new failure
+
+  - title: UID reads can reach the listing path the batch is told to defer
+    severity: major
+    locus: draft-git-read-reuse.settled.md, lines 184–201 and 386
+    evidence: >-
+      packages/arc-framework/src/lib/store/ref/read-uid.ts:17–31,60–62 handles selected owner families
+      and returns null when the live ref has no commit. readBoundRecord then calls readRefTips and can
+      resolve an archived record (lib/store/ref/read.ts:47–57).
+    rationale: >-
+      Routing shared work by the presence of a UID can move a listing failure past the item whose single
+      read would encounter it. The mixed-failure case needs a live UID record that completes on the direct
+      path. The fallback case needs the listing failure at the UID item's position.
+    fails: behavioral grounding and closure
+
+  - title: The 94 evidence listings belong to the disposition reader
+    severity: major
+    locus: draft-git-read-reuse.settled.md, lines 50–53
+    evidence: >-
+      The full current-tip listings in review-evidence/rsbm.jsonl.gz include 582 starts through
+      evidence-root-selection/responses.ts. All 94 Object.evidence starts lack that frame and go through
+      listDispositionRecords in packages/arc-framework/src/lib/store/kinds/review/evidence/access.ts:33–39,
+      which calls loader.evidence without a saved state. The response port passes outcomes.asOf to its
+      evidence read (evidence-root-selection/responses.ts:16–29).
+    rationale: >-
+      The revised figures still attribute the independent disposition reader's cost to the response-port
+      change. Phase 1's estimate needs the two paths counted separately.
+    fails: closure and behavioral grounding
+
+  - title: The Markdown target basis counts one of two directory lookups per path
+    severity: major
+    locus: draft-git-read-reuse.settled.md, lines 69–72, 444–447 and 460
+    evidence: >-
+      The 1,153 rows in review-evidence/markdown-fix.jsonl.gz attributed to markdown-fix.test.ts:155
+      or :182 include 562 rev-parse --absolute-git-dir and 562 rev-parse --git-common-dir starts under
+      resolveMarkdownGitDirectories. The five cases come from the two it.each tables in
+      packages/arc-framework/__tests__/integration/markdown-fix.test.ts:139–190.
+      packages/arc-framework/src/lib/markdown/selection.ts:149–156 runs both commands per resolution.
+    rationale: >-
+      Directory resolution costs 1,124 starts, roughly 97% of this sample. The draft uses 562 starts and
+      roughly half in its motivation, target basis, and timeout hypothesis.
+    fails: behavioral grounding, propagation and completeness
+
+  - title: The product-start predicate includes Git calls the counter excludes
+    severity: major
+    locus: draft-git-read-reuse.settled.md, Success measures, lines 409–419
+    evidence: >-
+      The commit -m base row in review-evidence/pre-publication-delta.jsonl.gz comes from the test's
+      Git helper at packages/arc-framework/__tests__/integration/pre-publication-delta.test.ts:79–89.
+      makeGitExec (packages/arc-framework/__tests__/helpers/integration.ts:46–50) calls the adapter
+      at packages/arc-framework/src/lib/git/process-executor.ts:112–149. That adapter invokes
+      runCancelableGitProcess, whose source frame satisfies the literal predicate even when the
+      named adapter is excluded.
+    rationale: >-
+      A literal stack counter includes the fixture commit. A counter that excludes the executor's
+      helper frames drops it. Both per-command targets and the trigger depend on that choice.
+      Define the full executor boundary or classify by an explicit product entry.
+    fails: closure and new failure
+
+  - title: Decision prose still states statement-grouped estimates as invocation measurements
+    severity: major
+    locus: draft-git-read-reuse.settled.md, lines 54–56 and 223–226
+    evidence: >-
+      review-evidence/rank.js reduces the first integration or E2E test frame to a line key and divides
+      by every input row. Replaying it over the two saved traces reproduces the four percentages in
+      these passages. The pre-publication trace includes direct fixture Git calls from
+      packages/arc-framework/__tests__/integration/pre-publication-delta.test.ts:79–89.
+    rationale: >-
+      Both passages say the repeats were counted within commands. Phase 2 uses the figures immediately
+      to justify the reader-first decision. The caveat and qualified target bases elsewhere leave
+      these passages stating a different measurement.
+    fails: closure, propagation and completeness
+
+  - title: The session-init fixture can fail the target with a valid faster run
+    severity: major
+    locus: draft-git-read-reuse.settled.md, lines 427 and 435–443
+    evidence: >-
+      runCurrentWuReconcileSessionProbe resolves the claim before preparing reconciliation
+      (packages/arc-framework/src/lib/session-init/current-wu-reconcile.ts:44–49).
+      readActiveClaim calls store.lookup (lib/store/current-work-unit-marker.ts:67–70).
+      The slug loop can reuse that capture without opening a reader (lib/store/ref/lookup-trees.ts:25–47).
+      review-evidence/spawn.log has 491 listings and no batch reader attributed to artifactAliasLookup.
+      The personal surfaces' edits and advisories also feed per-subject lookups through
+      lib/user-reference-reconcile-store.ts:70–77 and lib/store/user-reference-targets.ts:13–40.
+    rationale: >-
+      An exact one-reader target can reject a warm capture. The fixture also allows personal contents
+      that mention additional renamed units as the store scales, adding listings outside the two named
+      exclusions. A fixture with fixed personal contents can avoid that growth. Specify a reader
+      ceiling and fix the workload inputs or exclusions governing the 10% comparison.
+    fails: closure and new failure
+
+  - title: The ADR treats a lookup-specific cache signature as a whole-store version
+    severity: major
+    locus: draft-git-read-reuse.settled.md, lines 158–160, 322–324 and 503–504
+    evidence: >-
+      packages/arc-framework/src/lib/store/ref/lookup-trees.ts:23–39 filters out personal-document
+      and project-inbox refs before signing the selected tips with identity and saved/live mode.
+      lib/store/ref/manifest.ts:41–43,57–74 includes registered state refs in the store version.
+      lib/store/registry.ts:164–172 registers both families.
+    rationale: >-
+      A personal-document update can change the store version while leaving the lookup signature
+      unchanged. The ADR's same-store-state language admits an implementation that keys by the whole
+      store version and loses valid hits. Define the exception by the captured inputs the cache uses.
+    fails: behavioral grounding and new failure
+
+withstood:
+  - The two-owner boundary matches bindReviewFamilyPorts and the locus roster's per-work-item review access. The draft now requires a two-owner acceptance case.
+  - The Candidate optimization is removed. The committed collector receives the initial coordinates and later observations serve movement checks. The saved point-read paragraph drops the listing-only unavailableSnapshot claim.
+  - The transaction counts are 2,422 of 17,504, 1,793 of 12,798, and 2,854 of 32,348. Their percentages agree in the draft and inbound 56c3c8fa. Both supplied Git probes reproduced locally on Git 2.55.0.
+  - Continuity carries both recurring risks to create-spec's review. The ADR dispositions include the retained history-walk and personal-alias costs.
+
+verdict: Independent fix check at fold scope on 00c64171, with eight findings. One advisor consultation covered reader shutdown. Saved to review-probes/fix-check.yaml because no -o path was supplied.
+```
+
+**Not checked**
+
+- Fresh Vitest runs, the unbuilt 20/200 fixture, or instrumented before-and-after counts.
+- A new hosted Windows run or evidence outside the supplied traces and timeout export.
+- A prior copy of inbound `56c3c8fa`. I scoped its Observation change from the supplied account.
