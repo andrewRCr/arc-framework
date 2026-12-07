@@ -8,6 +8,10 @@ const ESLINT_CONFIG_LOAD_TIMEOUT = 10_000;
 const ESLINT_FOCUSED_LINT_TIMEOUT = 30_000;
 const packageRoot = resolve(import.meta.dirname, "../..");
 const eslint = new ESLint({ cwd: packageRoot });
+// The project's configuration, parsing the text it is given rather than the file on disk, which typescript-eslint
+// otherwise reads when it infers a single run, as it does under CI.
+const textLinter = new ESLint({ cwd: packageRoot,
+  overrideConfig: [{ languageOptions: { parserOptions: { disallowAutomaticSingleRunInference: true } } }] });
 
 async function architectureOptions(filename: string): Promise<unknown> {
   const configuration = await eslint.calculateConfigForFile(resolve(packageRoot, filename)) as
@@ -29,7 +33,7 @@ describe("composed architecture configuration", () => {
       'import { createRefBackend } from "../lib/store/ref/backend.js";',
       "void [createInRepoBackend, createRefBackend];",
     ].join("\n");
-    const [result] = await eslint.lintText(source, { filePath: "src/scripts/run-focused-lint.ts" });
+    const [result] = await textLinter.lintText(source, { filePath: "src/scripts/run-focused-lint.ts" });
     expect(result?.messages.filter(({ ruleId }) => ruleId === "arc/architecture-imports"))
       .toEqual([1, 2].map((line) => expect.objectContaining({ line, message: expect.stringContaining("store-production") })));
   }, ESLINT_FOCUSED_LINT_TIMEOUT);
