@@ -463,7 +463,7 @@ another kind is refused with the hand-placed-copy remedy.
   with the `render:framework` command for Framework Markdown and a hand-placed copy otherwise. Linux and Windows run
   all eight cases.
 
-### `[ ]` **6.R Name an absent copy's remedy in the alignment test — D6**
+### `[x]` **6.R Name an absent copy's remedy in the alignment test — D6**
 
 - _Goal:_ When a resolved file has neither a manifest entry nor an `.arc/` copy, the alignment test prints the remedy
   for the file's kind instead of failing to read the copy, so a new file of any other kind is refused at the commit gate
