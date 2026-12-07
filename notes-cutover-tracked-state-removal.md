@@ -10,7 +10,7 @@
   [Removal mechanics](#removal-mechanics) · [Removal decisions](#removal-decisions)
 - **Cleanup and closeout:** [The window's leftovers](#the-windows-leftovers) · [After the merge](#after-the-merge) ·
   [At landing and release](#at-landing-and-release)
-- **Amendments:** [A2](#amendment-a2)
+- **Amendments:** [A2](#amendment-a2) · [A3](#amendment-a3)
 
 ## Task generation
 
@@ -566,6 +566,68 @@ fields older than this change, and the merge base's reader refuses them identica
 they are cleared, which capture `ffd94f46` owns. The verification companion's pass 1 reported it (F3); the replacement
 criterion excepts those five and keeps every other clause. Approved with that pass's dispositions on 2026-12-07.
 
+## Amendment A3
+
+A3 (2026-12-07, design arm, depth `low`, `Class` unchanged) cuts the tracked-state refusal's remedy back to prose. The
+hand-migration recovery it printed drew findings at three consecutive looks on one cause: the author check (fixed in
+`0d67feb408`), the companion pass (its F2, fixed in `7c9b2473b3`), and eleven findings in the pre-publication review's
+first complete pass. The Owner directed on 2026-12-07 at 12:00 pm CT that the procedure be cut back: each project
+migrates by hand when it moves, by its own plan, and `bookstore-app` is a demo repository for the documentation's
+screenshots, not a project to migrate. Approved with that pass's dispositions at 1:35 pm CT (finding D/ctsr-d-02).
+
+It supersedes § 2.7 ¶1's hand-migration sentences, which read:
+
+> The other projects that track ARC state under the state roots named below (CineXplorer, `arc-portfolio`,
+> `bookstore-app`, and a TaskFocus branch) predate the store: the two read, CineXplorer and `arc-portfolio`, carry ARC
+> from before its command-line tool, with no `.arc/system/` and no build that could run the import, which reads tracked
+> records through the in-repo store (`lib/store/ref/import/source.ts`). They migrate by hand on the base branch, as
+> CineXplorer's plan does: save `.arc/` outside the repository and remove every file Git does not track under it, the
+> personal files under `.arc/user/` among them (A1); move `.arc/` to `.arc-legacy/`, the name the steps below look for,
+> and commit the move, since `arc init` meets the refusal below while `HEAD` still tracks the roots; install ARC fresh
+> with `arc init` and commit the install, since `runInit` (`commands/init.ts`) commits nothing; carry the wanted state
+> across; and publish both, the base with `git push` and the store with `arc sync`, which pushes the branch only where
+> `arc.pushInterlock` is not `manual`, its default (`decideWorktree`, `handlers/sync.ts`; `DEFAULT_PUSH_INTERLOCK`,
+> `lib/config/resolved-settings.ts`), so the branches of other clones recover onto them. So removing the import from
+> later builds takes nothing from any project.
+
+and ¶2, which read:
+
+> The refusal that meets a checkout whose `HEAD` still tracks a file under the state roots (`trackedStateRefusal` and
+> `TRACKED_STATE_ROOTS`, `lib/store/selection.ts`: `.arc/active/`, `.arc/backlog/`, `.arc/completed/`,
+> `.arc/system/.internal/candidates/`, and `.arc/system/.internal/transitions/`) tells three kinds of checkout apart, as
+> it does now, by whether the repository holds the project registry ref (`storeImportedHere`), which the import and a
+> fresh `arc init` both write (`mintProjectIdentity`, `commands/init.ts`), and, where it does not, by whether the base
+> branch still tracks state. Its opening line says whether the repository holds a store, not that one was imported,
+> since a fresh install writes the same ref. Each kind gets a remedy it can follow:
+>
+> - **A project whose base branch still tracks state** has not migrated; no checkout of this repository takes this
+>   arm. Its remedy names the hand migration above, run on the base branch, and no longer the import, which no project
+>   known to meet it can run. Moving `.arc/` takes every file the project's ignore rules keep under it, the personal
+>   files under `.arc/user/` and drafts alike, to a path no ignore rule covers, so the remedy saves `.arc/` outside
+>   the repository and removes those files first, and neither the move's commit nor the install's holds one (A1).
+> - **The base branch** takes the steps below as any live branch does, with the updated base as its host tip, so a
+>   commit only the checkout holds is kept.
+> - **Any other live branch** was cut before its base moved: this repository has none left, and a project migrated by
+>   hand keeps its open branches, such as CineXplorer's. Its steps stop naming the window's branch comparison and
+>   checkout steps, which read the window's hold under `refs/arc-window/` (`readWindowHold`) and so refuse on any
+>   build once the window's close has removed it (`closeWindow`).
+
+¶3 (the worktree recovery's guarantee and its four steps) and ¶4 (their tests) are superseded whole; they are lines
+379–474 of the spec's review copy at `2987aa91d3`
+(`.arc/specs/cutover-tracked-state-removal/spec-cutover-tracked-state-removal.md`). Success criteria 9 and 10, also
+superseded, read:
+
+> 9. The tracked-state refusal names the hand migration, not the import, where the base branch still tracks state, with
+>    the personal files moved out of the repository first; on the base branch and any other live branch, its steps need
+>    none of the window's tooling, change nothing in the refused checkout, and publish nothing. § 2.7's tests pass, the
+>    refused command succeeding in the new worktree on a branch with no `refs/arc-window/` refs among them.
+> 10. On a base whose own ignore rules keep files under `.arc/` beyond `.arc/user/`, the hand migration's move and
+>     install commits hold none of those files, which it saves outside the repository first (A1).
+
+What stays from the hand migration is its base route, A1's save-and-clear step and the ignore-rule check among it, and
+the walkthrough test of that route; its install commit runs with hooks off until `adopter-install-authority` lands (its
+inbound `0e6799e7`). The pinning, integration, check and finish scripts go, with their tests.
+
 ## The window's leftovers
 
 The owner's only clone in scope is this machine's (`arc-framework/.git`, 15 checkouts). Task 5.5's listing, at 8:00 pm
@@ -614,6 +676,12 @@ to the archive and this step goes.
   and length, each wait on the Owner as its own row with what was asked, estimates from turn times marked `~`, and the
   hosted CI run IDs a step waited on, in the format of that design's integration timings file. The session's running
   log is in the work unit's runs folder (`integration-timings-log.md`); the PM adds the section, not this session.
+- Send `project-manager.ARC` (it owns `CINEXPLORER-MIGRATION.md`) the CineXplorer note it asked for on 2026-12-07 at
+  1:20 pm CT: that plan's step 2 defers to the recovery § 2.7 printed before A3, so it now carries its own steps. Send
+  § 2.7's landed wording and two hazards this review found: a legacy ignore rule over `.arc/system/` keeps the
+  install's configuration, manifest and hook out of a `git add --all` commit (pre-publication finding
+  S/s-ignored-install), and the installed pre-commit hook rejects the install's own commit on two broken links until
+  `adopter-install-authority` lands (S/s-install-hooks). The timing table includes verification's review rounds.
 - Set the changelog entry's `date` to the landing day; it carries the day it was written. If another change has keyed an
   entry at the same version first, merge this entry's lines into it rather than keying a second.
 - The first release that ships this change re-keys the entry when it publishes a version other than the one the entry is
