@@ -18,7 +18,9 @@ import { success } from "../../helpers/store/suite-tools.js";
 /** The version the queue lists now, or a malformed queue's found version, which every set must carry. */
 async function listedVersion(context: InboxContext): Promise<string | null> {
   const listed = await listErrandQueue(context);
-  return listed.state === "refused" ? listed.foundVersion ?? null : listed.version;
+  if (listed.state !== "refused") return listed.version;
+  if (listed.code === "record-malformed" && listed.foundVersion !== undefined) return listed.foundVersion;
+  throw new Error(`The queue listing refused: ${listed.reason}`);
 }
 
 const root = resolve(import.meta.dirname, "../../../../..");

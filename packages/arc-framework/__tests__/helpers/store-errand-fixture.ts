@@ -97,10 +97,14 @@ export async function listCapture(repo: ErrandRepository, list: string, id = "12
 
 export async function setProjectQueue(repo: ErrandRepository, ...ids: string[]): Promise<void> {
   const path = join(repo.root, ".git", "queue.json");
-  // A malformed queue's listing refuses with the version it read, which a repair passes on.
+  // A malformed queue's listing refuses with the version it read, which a repair passes on; any other refusal fails setup.
   const listing = await runArc(["errand", "queue", "--json"], repo.root);
-  const listed = resultJson(listing, listing.exitCode === 0 ? 0 : 1) as { version?: string | null; foundVersion?: string };
-  const expectedVersion = listed.version === undefined ? listed.foundVersion ?? null : listed.version;
+  const listed = resultJson(listing, listing.exitCode === 0 ? 0 : 1) as
+    { state: string; code?: string; reason?: string; version?: string | null; foundVersion?: string };
+  let expectedVersion: string | null;
+  if (listed.state === "listed" && listed.version !== undefined) expectedVersion = listed.version;
+  else if (listed.code === "record-malformed" && listed.foundVersion !== undefined) expectedVersion = listed.foundVersion;
+  else throw new Error(`The queue listing refused: ${listed.reason ?? JSON.stringify(listed)}`);
   await writeFile(path, JSON.stringify({ schemaVersion: 1, members: ids.map(id => ({ inbox: "project", id })), expectedVersion }));
   expect(resultJson(await runArc(["errand", "queue", "set", path], repo.root))).toMatchObject({ state: "set" });
 }

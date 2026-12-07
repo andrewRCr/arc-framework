@@ -49,7 +49,9 @@ export async function setErrandQueue(request: unknown, context: InboxContext): P
   const written = await context.store.write({ action: "put", reference: state.result.reference, content: rendered.content,
     ...(state.result.saved?.conflicts.length ? { resolves: state.result.saved.conflicts } : {}),
     expected: state.result.saved?.version ?? null, provenance: { verb: "errand-queue-set", lifecycleAction: "set" } });
-  if (written.status === "refused") return refused(written.refusal);
+  // A write the store finds stale means another session wrote after this set's read; the store's generic retry would
+  // reapply these members to that newer queue, so the caller rebuilds them from a fresh listing instead.
+  if (written.status === "refused") return refused(written.refusal.code === "version-conflict" ? staleWrite() : written.refusal);
   if (written.result.conflicts.length > 0) return refused(concurrentSet());
   // Report what is stored with its version, so a caller's next guarded set starts from the queue as it is.
   const stored = await readQueueState(context);
@@ -88,13 +90,20 @@ function concurrentSet(): InboxRefusal {
       argv: ["arc", "errand", "queue", "--json"] } };
 }
 
+const REBUILD = { text: "Read the queue again with `arc errand queue --json`, rebuild the members from that listing, and set them with its `version` as `expectedVersion`.",
+  argv: ["arc", "errand", "queue", "--json"] };
+
 /** Refuse a replacement built from a listing another writer has since superseded, so its members are not silently lost. */
 function staleExpectation(expected: string | null, current: string | null): InboxRefusal | null {
   if (expected === current) return null;
   return { code: "queue-changed",
     condition: `The queue changed after the listing at version ${expected ?? "none"} was read; it is now at version ${current ?? "none"}.`,
-    remedy: { text: "Read the queue again with `arc errand queue --json`, rebuild the members from that listing, and set them with its `version` as `expectedVersion`.",
-      argv: ["arc", "errand", "queue", "--json"] } };
+    remedy: REBUILD };
+}
+
+/** Refuse a set whose write found the queue changed after its read, without the store's retry-with-current-versions advice. */
+function staleWrite(): InboxRefusal {
+  return { code: "queue-changed", condition: "Another session wrote the queue after this set read it, so the set did not take effect.", remedy: REBUILD };
 }
 
 function duplicateMember(members: readonly { inbox: string; id: string }[]): InboxRefusal | null {

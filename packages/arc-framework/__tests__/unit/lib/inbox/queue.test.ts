@@ -62,7 +62,8 @@ describe("identity Errand queue", () => {
       success(await h.context.store.write({ action: "remove", reference: ref, expected: saved.version, provenance: { verb: "edit", lifecycleAction: "edit" } }));
       return h.context.store.write(input);
     };
-    expect(await setErrandQueue({ ...request("11111111"), expectedVersion: saved.version }, { ...h.context, store: racing })).toMatchObject({ state: "refused", code: "version-conflict" });
+    expect(await setErrandQueue({ ...request("11111111"), expectedVersion: saved.version }, { ...h.context, store: racing }))
+      .toMatchObject({ state: "refused", code: "queue-changed", remedy: { argv: ["arc", "errand", "queue", "--json"], text: expect.stringContaining("rebuild the members") } });
     expect(await h.context.store.read({ reference: ref })).toMatchObject({ status: "refused", refusal: { code: "not-found" } });
     expect(await setListed(h.context, "11111111")).toMatchObject({ state: "set", members: [{ id: "11111111" }] });
   });
@@ -166,6 +167,31 @@ describe("Errand queue replacement against a listed version", () => {
     const accepted = await setErrandQueue({ ...request(...rebuilt), expectedVersion: reread.version }, h.context);
     expect(accepted).toMatchObject({ state: "set", members: [{ id: "11111111" }, { id: "22222222" }, { id: "33333333" }] });
     expect(accepted.state === "set" && accepted.version !== reread.version).toBe(true);
+  });
+
+  it("refuses a first creation that another session's creation beat at write time, then keeps both entries rebuilt", async () => {
+    const h = createInboxHarness();
+    await h.inbox("personal", [entry("11111111", "One"), entry("22222222", "Two")].join("\n\n"));
+    expect(await listedVersion(h.context)).toBeNull();
+    const store = h.context.store, write = store.write.bind(store);
+    let competed = false;
+    const racing = { ...h.context, store: Object.assign(Object.create(store) as typeof store, { write: async (...args: Parameters<typeof write>) => {
+      if (!competed) {
+        competed = true;
+        expect(await setErrandQueue({ ...request("11111111"), expectedVersion: null }, h.context)).toMatchObject({ state: "set" });
+      }
+      return write(...args);
+    } }) };
+    const beaten = await setErrandQueue({ ...request("22222222"), expectedVersion: null }, racing);
+    expect(competed).toBe(true);
+    expect(beaten).toMatchObject({ state: "refused", code: "queue-changed",
+      remedy: { argv: ["arc", "errand", "queue", "--json"], text: expect.stringContaining("rebuild the members from that listing") } });
+    expect(JSON.stringify(beaten)).not.toContain("retry the whole batch");
+    const listed = await listErrandQueue(h.context);
+    if (listed.state === "refused") throw new Error(listed.reason);
+    expect(listed.members.map(({ id }) => id)).toEqual(["11111111"]);
+    const rebuilt = await setErrandQueue({ ...request(...listed.members.map(({ id }) => id), "22222222"), expectedVersion: listed.version }, h.context);
+    expect(rebuilt).toMatchObject({ state: "set", members: [{ id: "11111111" }, { id: "22222222" }] });
   });
 
   it("refuses a set that raced another session's, then accepts it rebuilt from the queue as stored", async () => {
