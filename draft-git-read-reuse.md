@@ -286,7 +286,7 @@ registered now decides whether anything more is designed (approved 2026-12-07, 1
   configuration it started with: on Git 2.55, after a `core.hooksPath` change between transactions, it committed
   through the old hook where a fresh process refused. And the sync deadline has two boundaries: `bindDeadline` admits
   an uninterruptible transaction while the deadline signal is live, even past the clock end, as
-  `store-ref-transaction-deadline.test.ts` requires. Its conditions and probes are in that unit's inbound.
+  `store-ref-transaction-deadline.test.ts` requires. Its conditions and probes are that unit's inbound `56c3c8fa`.
 - _Capture reuse in the store suites:_ no capture site today is guarded on every branch. `markSwitchBegun` returns
   without a transaction when its captured value already matches, so a compare-and-swap on its write branch protects
   nothing on the other. Repeated listings are 3.7–7.7% of the store suites' starts.
