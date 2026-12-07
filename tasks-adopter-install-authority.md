@@ -474,6 +474,16 @@ another kind is refused with the hand-placed-copy remedy.
   (`lib/markdown/contracts.ts`) gives its class and file type, and still prints the JSON entry for one whose copy
   exists. Cases for a Framework text file and a Framework Markdown file failed on the read error before the change.
 
+### `[ ]` **6.R2 Keep the Markdown checker's import graph clear of the store**
+
+- _Goal:_ The Markdown modules import nothing that reaches a store module, so the integration tier's Markdown suites pass
+  at the phase head.
+
+- _Outcome:_ `selection.ts` imports `isGitProcessError` from `git/process-error.ts` instead of the `git/index.ts`
+  barrel, whose value import had pulled store modules into the checker graph. At `09d7d14237` the integration tier
+  failed 28 cases across four Markdown files (`markdown-staged-gate`'s graph test among them); all 57 cases in those
+  files pass with the change.
+
 ### `[ ]` **6.4 Commit a new Framework source end to end** — validate exit criterion at segment scope
 
 - _Goal:_ The exit criterion holds by adding a scratch Framework Markdown source and committing it through the gate,
