@@ -4140,6 +4140,23 @@
 - _Captured during:_ `adopter-install-authority`'s verification (2026-12-07), from its inbound entry `0e6799e7`,
   which `cutover-tracked-state-removal`'s verification companion raised (finding F1).
 
+### `[ ]` **Let the cutover copy repair a copied linked worktree on Windows**
+- _Created:_ `2026-12-07`
+- _Id:_ `f2b344d1`
+
+- _Observation:_ on hosted Windows, 18 cases in `cutover-window-copy-safety.test.ts` and `cutover-window-copy.test.ts`
+  fail during setup: `git worktree: nonzero-exit … error: not a directory: …\copy\worktrees\1\.git`.
+  `src/scripts/cutover-window/copy.ts` writes the copied checkout's Git pointers and runs `git worktree repair`; on
+  Windows the repair rejects the copied pointer. Steady on `main`'s three nightlies (CI runs `47503573614`,
+  `47632426717`, `47789551373`); Linux and macOS pass. Medium confidence that the product, not the fixture, is at fault.
+
+- _Approach:_ reproduce on a Windows runner first; find which pointer `copy.ts` writes in a form Git for Windows
+  rejects (separators, a drive-relative path, or the pointer's own form), fix it in `copy.ts`, and confirm both suites
+  on Windows. An adopter's cutover on native Windows runs this copy.
+
+- _Captured during:_ `project-manager.ARC`'s cause triage of the nightlies, 2026-12-07; read with
+  `ci-cross-platform-hardening`.
+
 ## Work Unit
 
 ### `[ ]` **Re-derive stub launch from ordinary lifecycle status**
