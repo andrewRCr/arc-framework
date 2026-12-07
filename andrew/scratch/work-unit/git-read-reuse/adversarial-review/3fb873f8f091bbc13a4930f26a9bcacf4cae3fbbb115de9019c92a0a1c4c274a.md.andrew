@@ -1,0 +1,116 @@
+You are performing one fresh adversarial-review pass.
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` and a meta's session context carry that context; read them only where this prompt
+names them.
+
+This is a fix check: an independent check of the changes made to a reviewed design draft after a review pass. It
+attacks only what the changes did, reading the whole draft and its upstream chain for context.
+
+Rubric (four axes):
+- closure — does each approved change resolve the finding it answers?
+- behavioral grounding — every claim the changed text makes about what shipped code does is true at this checkout:
+  trace the named path or probe it (.arc/system/methods/source-grounding.md, default section, at `fold` scope).
+  Existence of a name alone does not pass.
+- propagation and completeness — each rule or decision a change made reaches every place in the draft it governs,
+  and the draft no longer states anything the changes retired (source-grounding's propagation sweep).
+- new failure — did a change introduce a defect: a contradiction, a broken behavior, an unsupported figure, or a
+  decision left open that two competent engineers would build differently
+  (.arc/system/methods/assess-draft-readiness.md, divergence test)?
+
+Artifacts (paths relative to this clone):
+- The two kept versions of the one planning artifact the change touched:
+  reviewed-versions/draft-git-read-reuse.reviewed.md (the version the previous fix check read) and
+  reviewed-versions/draft-git-read-reuse.settled.md (after the changes; identical to
+  .arc/active/current/draft-git-read-reuse.md).
+- Upstream chain and neighbors the draft cites (copied in where untracked):
+  .arc/completed/2026-q4/25_store-operation-git-access/spec-store-operation-git-access.md;
+  .arc/backlog/planned/store-cross-call-sharing/draft-store-cross-call-sharing.md and its inbound-*.md;
+  .arc/backlog/planned/state-storage/cohort-state-storage.md;
+  .arc/backlog/planned/state-storage/storage-native-windows-bulk-transport/draft-storage-native-windows-bulk-transport.md;
+  .arc/active/in-flight/cutover-tracked-state-removal/spec-cutover-tracked-state-removal.md.
+- Measurement evidence (review-evidence/): spawn-stack rows (`*.jsonl.gz`, one JSON object per Git start with `a` =
+  arguments cut at 160 characters and `stack` = the JavaScript stack at spawn), `spawn.log` (`arc status
+  --session-init`), timeouts.json (nightly run 47789551373), rank.js (command-local reader ranking), basis.js (per-command phase 1 and mutable-read counts), recut3.js (store
+  suite re-cut), and ref-writer-hook-config.py (the hook-binding probe). You may re-run them, for example
+  `zcat review-evidence/pre-publication-delta.jsonl.gz | node review-evidence/rank.js`.
+- Source: packages/arc-framework/src and packages/arc-framework/__tests__ at this checkout (main 00c64171).
+
+Orientation (paths — read them directly before forming any finding):
+- .arc/reference/briefs/AGENT-BRIEF.ARC.md
+- .arc/reference/briefs/AGENT-BRIEF.PROJECT.md
+
+Read the complete current artifacts, their upstream chain, and the four-axis rubric.
+Derive the change from both kept versions of each touched artifact, then check the
+findings' approved actions and the listed corrections and other approved changes
+against that diff. Attack the change in its whole-artifact context for closure,
+grounding, propagation, completeness, and new failure. The change, not the account,
+is the search frontier. If kept versions are unavailable, scope from the account
+alone and state that limitation in the report.
+
+Prior findings and fixes (the account; every action below was approved by the Owner, 12:33 pm CT):
+These are the findings of the previous fix check of this draft. Two causes had recurred across three consecutive
+looks, so the approved response is a cut-back, not local repairs.
+F1 (critical) The proposed point reader can fail on an unrelated blob (phase 1, batched point reads). Action: phase 1's
+   batched read and slug lookup become a behavior contract: each item returns what one `store.read` / `store.lookup` of
+   that item returns today, sharing only one tip listing and the operation's batch reader; no internal acquisition path
+   is prescribed; acceptance runs the existing single-read and lookup suites through the batched path.
+F2 (major) The slug batch omits a refusal that protects alias decisions. Action: the same contract, per-slug refusals
+   included.
+F3 (major) Session-init can walk the same terminal history twice. Action (Owner's scope choice): state that this growth
+   remains, and count history walks per probe in the session-init fixture at two record counts; no sharing design.
+F4 (major) The command-local ranking includes whole-file groupings. Action: drop the `delivery-position` case and
+   `candidate-lineage.test.ts` from every per-command claim, including the trigger's before-fix figure.
+F5 (major) The deadline fold leaves two incompatible admission boundaries. Action: phase 4 (the ref-update session)
+   leaves this unit for `store-cross-call-sharing` (P2), decided at this unit's landing re-measure; the deadline
+   question goes with it as an unresolved behavior.
+F6 (major) The retained writer can keep a superseded transaction hook. Action: as F5; recorded as unresolved in that
+   unit's new inbound entry.
+Other approved changes: the former phase 3 (mutable reads decided per reader) joins phase 2, and the former phase 5
+(fixtures) becomes phase 3; targets are re-based on measured upper bounds (pre-publication-delta per command 15%,
+review-status-base-movement per command 25%, follow and copy per case 15% resting on phase 3's fixtures alone, no
+withdraw or delivery-position target); the per-command evidence adds phases 1 and 3's figures from
+review-evidence/basis.js; the Readiness line, Purpose, Class basis, ADR dispositions, Alternatives, Unknowns, Scope
+boundary, Boundary fit, Neighbors, inbound table, and Continuity were updated to match.
+The change also touched another unit's records, copied in: store-cross-call-sharing's draft (its Decision point
+section) and its inbound (new entry `56c3c8fa`, carrying the ref-update session's conditions, unresolved behaviors,
+and probes). No kept prior version exists for those two; scope them from the account.
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Scope: read-only. Write only under review-probes/ in this clone and the report file. Change no code or record. Do the
+work yourself; don't delegate. If you have an advisor tool, consult it once before writing the report.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings:
+if the artifact holds up, say that plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the
+artifact is correct, complete, or cleared. Include it only where the absence of a finding
+is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result.
+Do not decide loop state, continuation, or authorization.
+
+Return exactly this report shape, written to the -o path you were given (YAML):
+
+findings:
+  - title:      # one line
+    severity:   # critical | major | minor
+    locus:      # the specific passage, file, symbol, or diff region at issue
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently
+    fails:      # supplied rubric axis it fails; none with its reason
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+verdict:        # one line; name the runner (independent, or which session files you loaded)
+
+For each finding, include source-grounded evidence. The primary will verify every
+finding against source before acting on it. After the YAML, add a short list of what you did not check.
