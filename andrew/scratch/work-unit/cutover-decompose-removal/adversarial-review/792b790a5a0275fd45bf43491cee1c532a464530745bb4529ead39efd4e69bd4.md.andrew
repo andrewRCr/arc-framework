@@ -1,0 +1,71 @@
+findings:
+  - title: The rename cutoff can lapse between verification and merge
+    severity: major
+    locus: .arc/active/current/tasks-cutover-decompose-removal.md:221 and notes-cutover-decompose-removal.md:20
+    evidence: >-
+      `cohort-storage-cutover.md:47` applies the cutoff when the sweep starts if this change has yet to land.
+      `verify-work-unit.md:21` and `:96` place the new success-criterion check before Candidate preparation and public
+      integration. `integrate-work-unit.md:625` and `:639` allow a later merge attempt after checks settle.
+      `mergeIntegration` in `packages/arc-framework/src/scripts/integration/merge.ts:669` checks the merging work unit's
+      lifecycle and proceeds to `mergePinned` at `:895`. The source probe in
+      `review-probes/cutover-decompose-fold-probe.cjs` reached that port after the simulated sweep changed from Planning
+      to Active, with the original head and checkpoint still valid.
+    rationale: >-
+      A verification record can pass while the sweep is still in Planning and carry through to a merge after it starts.
+      The release condition needs to govern the integration attempt and its retry path as well as final verification.
+    fails: Closure of R5 and propagation to the landing boundary.
+
+  - title: The reader inventory retains the orphaned changedPaths export
+    severity: major
+    locus: .arc/active/current/tasks-cutover-decompose-removal.md:136 and notes-cutover-decompose-removal.md:99
+    evidence: >-
+      `packages/arc-framework/src/lib/work-unit/git-decomposition-object-readers.ts:106` still exports `changedPaths`.
+      At `872b1e8e09^`, `configured-base-decomposition-anchor.ts:15` imported it and `transitionMatches` called it at
+      `:53`. The tracked source and test consumer sweep at `0d8d09d32d` found calls to other readers in the module and
+      zero callers or re-exports of this symbol. The amended inventory removes `stateMatches` and says the other
+      readers stay for delivery. Decision 4 of `spec-cutover-decompose-removal.md:62` includes old-machine exports that
+      already had no live caller.
+    rationale: >-
+      Task 3.1 as enumerated leaves an old decomposition export with no external caller. Delivery still uses the
+      module, so the last-caller rule needs to be applied per export.
+    fails: Propagation and completeness of the amended survivor inventory.
+
+  - title: The prescribed cohort preview omits the output mode that carries the remedy command
+    severity: minor
+    locus: .arc/active/current/tasks-cutover-decompose-removal.md:178 and :194, and notes-cutover-decompose-removal.md:234
+    evidence: >-
+      `confirmationRequired` builds the UID-bound `refusal.remedy.argv` in
+      `packages/arc-framework/src/commands/cohort.ts:76`. `renderCohort` and `renderRefusal` in
+      `packages/arc-framework/src/handlers/cohort.ts:43` and `:61` put that argv in JSON. The source probe's plain
+      preview printed the UID in the plan and the generic instruction to repeat with `--yes`. Its JSON preview
+      returned `arc cohort close <uid> --yes`.
+    rationale: >-
+      Both tasks give a plain-text preview invocation and then direct the implementer to use its remedy command.
+      The notes identify the JSON output that contains the command. Both task invocations need that output mode to
+      support the prescribed confirmation verbatim.
+    fails: Behavioral grounding of the R4 preview invocation.
+
+withstood:
+  - >-
+    R1 names all three `decompositionCandidateBranches` consumers. The probe exercised the selection block of
+    `deriveFromResolvedInputs` with the three exclusions removed. It observed ordinary residue with `branch-residue`
+    and an ordinary prepared entry with `branch-field-missing` under the same valid branch marker.
+  - >-
+    R2 preserves the shell rendering used by store decomposition. The caller sweep found no external consumer of
+    `renderV3DecomposeCommandArgument`, and the source probe produced identical quoting through
+    `renderV3DecomposeArgv` after making the helper private.
+  - >-
+    R3 covers the omitted ref-store and CLI suites. Probes of `selectRequestChecks`, `selectCheckInputs`, and
+    `resolveReachForm` confirmed that explicit named runs select the three merge tiers and that `full` selects the
+    store reach check's full form. `reachSuiteExclusions` and the store suite glob place the ref-store companion-name
+    test outside the ordinary integration tier and inside `test:store`. `resolveFocusedTarget` accepted all three
+    repository-relative operands. These were source and selection probes.
+  - >-
+    The UID confirmation in R4 preserves cohort identity. In the in-memory store probe, the JSON remedy closed the
+    previewed UID after the original slug was rebound, and the new holder stayed open.
+  - >-
+    The approved `stateMatches` deletion removes the only `GitDecompositionObjectReaderDependencies` consumer and
+    its only test calls. Both surviving graduation readers still justify keeping the path-state types, including
+    during the interval between Tasks 2.3 and 3.1.
+
+verdict: 'Fold scope, independent. No. Final verification leaves the landing cutoff unchecked at merge, the reader inventory retains an orphan, and both cohort tasks omit the JSON preview flag.'
