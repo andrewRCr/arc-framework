@@ -625,8 +625,8 @@ superseded, read:
 >     install commits hold none of those files, which it saves outside the repository first (A1).
 
 What stays from the hand migration is its base route, A1's save-and-clear step and the ignore-rule check among it, and
-the walkthrough test of that route; its install commit runs with hooks off until `adopter-install-authority` lands (its
-inbound `0e6799e7`). The pinning, integration, check and finish scripts go, with their tests.
+the walkthrough test of that route; its install commit runs with hooks off until `adopter-install-authority` lands (Errand
+`f1002422` turns them on then). The pinning, integration, check and finish scripts go, with their tests.
 
 ## The window's leftovers
 
