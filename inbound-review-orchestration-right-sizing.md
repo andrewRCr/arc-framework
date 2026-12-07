@@ -1652,3 +1652,20 @@
 - _Captured during:_ `primary.ARC`'s check of the `storage.track_design_docs: none` Errand's precondition,
   2026-12-07; routed by `project-manager.ARC`.
 
+### `[ ]` **Export a layered PRD and RFC design for review, not only a single-file spec**
+- _Created:_ `2026-12-07`
+- _Id:_ `995cf79a`
+- _Routed from:_ personal (andrew) § Work Unit
+
+- _Observation:_ With `storage.track_design_docs: specs`, `exportWorkUnitSpec` (`lib/work-unit/design-export.ts`)
+  reads only the `work-item/spec` record and returns without exporting when it is absent. A layered design stores its
+  PRD and RFC as `work-item/companion` records (`spec-prd`, `spec-rfc`), so it reaches review with no copy at all. The
+  pull-request-format method still tells authors to link both review copies of a layered pair, which nothing produces.
+
+- _Approach:_ Either export both halves and teach the review-copy lifecycle about the pair (the Candidate response's
+  export, the evidence-neutral path treatment, and integration's removal and pre-checkpoint checks, which name only
+  `spec-{name}.md`), or drop the pair from the pull-request-format method. `strategy-state-storage.md` now says a
+  layered pair is not exported; change it with the fix.
+
+- _Captured during:_ `cutover-documentation`'s integration review, standard pass 2.
+
