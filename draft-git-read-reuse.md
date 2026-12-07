@@ -15,7 +15,7 @@
   decisions it left were approved at 11:46 am CT. The second review loop's first pass folded sixteen corrections
   (12:11 pm CT). Its fix check found the same two causes in a third consecutive look, and the draft was cut back
   (12:33 pm CT): the ref-update session moved to `store-cross-call-sharing`, and mutable-read decisions joined the
-  reader fixes. A second fix check and that loop's second pass follow.
+  reader fixes. A second fix check's five corrections fold here (about 1 pm CT); that loop's second pass follows.
 
 ---
 
@@ -43,7 +43,9 @@ repository constant in the same test case with no Git write between them, an upp
   a cached lookup still costs one full listing.
 - _Session-start growth:_ each `store.history` call starts with its own tip listing, and two probes walk the same
   finished units' history through `readTerminalReferenceAliases`: the current work unit's (`storeLineageEnumeration`)
-  and the personal one (`resolveTerminalAliases`), 15 walks each here. Their count grows with finished units.
+  and the personal one (`resolveTerminalAliases`), 15 walks each here. The personal reconcile then looks up each
+  former name a walk finds, and `resolveAliases` each distinct alias, one slug at a time, each lookup with its own
+  listing. Both counts grow with finished and renamed units.
 - _Review commands:_ in `review-status-base-movement`, 1,838 full listings. About 660 come from the review response
   port (`createReviewResponsePort`), whose every read and list takes a fresh outcomes listing through
   `createReviewFactAccess`'s kind-wide `snapshot`: a median of 6 per command and up to 63. `readReviewReadinessBinding`
@@ -92,13 +94,15 @@ counts when its reader, or another, made the same immutable read earlier in the 
 | `review-status-base-movement.test.ts` | 29,429 |                  34.1% |                        3.8% |
 
 - On the same grouping, with a ref-moving write ending a stretch, the effective target's repeated HEAD and base reads
-  are 0.6% and 0.3% of starts, and merge-tree capability checks 0.1% each. In `review-status-base-movement`, the
-  readiness binding's repeated listings are at least 0.7% and the reconcile loops' 0.7%; most store listings' stacks
-  end inside the store, so the review response port's share cannot be split by command.
+  are up to 0.6% and 0.3% of starts, and merge-tree capability checks up to 0.1% each. In
+  `review-status-base-movement`, the readiness binding's repeated listings are up to 0.7% and the reconcile loops' up
+  to 0.7%; most store listings' stacks end inside the store, so the review response port's share cannot be split by
+  command.
 - The `delivery-position` case and `candidate-lineage.test.ts` traces carry no test-statement frame, so they cannot be
   split by command.
-- These are upper bounds: the rows record no working directory or exit status, and arguments are cut at 160
-  characters. The rows and scripts behind every figure here are kept with the run evidence.
+- These are upper bounds: one test statement can make several invocations, no lock boundary is recorded (so a read a
+  held lock keeps fresh can count as a repeat), the rows record no working directory or exit status, and arguments
+  are cut at 160 characters. The rows and scripts behind every figure here are kept with the run evidence.
 
 ### Store-suite composition (2026-12-07)
 
@@ -173,27 +177,31 @@ Every phase applies one rule. Nothing is remembered beyond one command, and no c
   Each runs as one public operation that lists the store's tips once and reads objects through that operation's batch
   reader:
     - Each item's result is what one `store.read` or `store.lookup` of that item returns today: the same record or
-      match, and the same refusal, including a lookup's per-slug refusal for an unreadable holder or an ambiguity. An
-      error thrown for one item ends the call, as it ends a loop of single calls today.
-    - The only change is shared state: every item is answered from one tip listing and one batch reader, where a loop
-      takes one of each per item. The live read (`readBoundRecord`) already takes its tips from one `readRefTips` call
-      and then reads only that record's own objects.
+      match, and the same refusal, including a lookup's per-slug refusal for an unreadable holder or an ambiguity.
+    - Results come back in item order, and an error thrown for one item is that item's result, met at its position.
+      A caller consuming them in order therefore stops at the same outcome as its loop of single calls today: an
+      earlier item's refusal or changed version still reaches it before a later item's error. An error that belongs
+      to no one item, such as a failed listing, ends the call.
+    - The only change is shared state: where a single call lists the store's tips today, the batch's items share one
+      listing, and all items share the operation's batch reader.
     - The lookup takes slugs only: `artifactAliasLookup` is the loop that needs it, and the lineage lookup in
       `queryUidDisposition` resolves one UID at a time.
     - The batch promises answers from one tip listing, not one committed store state: on the files backend a listing
       can see a multi-ref transaction half-applied. Writes keep their record-version observations (a batch write's
       `observations`) as the check that binds what they acted on.
     - Acceptance: the existing single-read and lookup suites pass through the batched path, with one item and with
-      several, and a batch mixing results (a record beside a missing, unreadable, or ambiguous one) returns each item's
-      single-call result.
+      several; a batch mixing results (a record beside a missing, unreadable, or ambiguous one) returns each item's
+      single-call result; and an item whose outcome ends a caller's loop, followed by one that throws, still ends it
+      with the earlier outcome.
     - The in-repository backend answers with its existing per-item reads. The addition is recorded in
       `cohort-state-storage.md` § Shared contracts.
 - **The reconcile loops.** `artifactAliasTransitions` resolves every alias candidate through one batched lookup.
-  `revalidateLifecycleRecords` reads every acquired record through one batched read and compares each version as it
-  does today. It stays fresh and keeps today's guarantee and per-record refusals: each acquired record's version is
-  compared against a read taken after preparation, which binds the acquired record versions as the storage-evolution
-  strategy's freshness rule asks ("Freshness binds records, never the store"). Its ten callers (session init's
-  reconcile, the decompose paths, rename, the lifecycle executor, and others) keep calling it unchanged.
+  `revalidateLifecycleRecords` reads every acquired record through one batched read and compares each version in item
+  order as it does today, returning the first refusal or version conflict. It stays fresh and keeps today's guarantee
+  and per-record refusals: each acquired record's version is compared against a read taken after preparation, which
+  binds the acquired record versions as the storage-evolution strategy's freshness rule asks ("Freshness binds records,
+  never the store"). Its ten callers (session init's reconcile, the decompose paths, rename, the lifecycle executor,
+  and others) keep calling it unchanged.
 - **The review response port.** `createReviewResponsePort` keeps the outcomes listing it took for the life of its review
   port binding (`bindReviewFamilyPorts`) and passes its state to the evidence and selector reads, as `responses.ts`
   already does within one read. A review write through the same binding drops it, and a read under a held review lock
@@ -240,12 +248,13 @@ registered now decides whether anything more is designed (approved 2026-12-07, 1
 - _Trigger for a seam memo:_ after the reader fixes, measure repeats of another reader's identical successful read
   within one invocation. Invocations are each CLI action, each `runHandlerAt` call and in-process review `invoke`,
   `invokeStoreMigrate` and `invokeStoreRemote`, and the tests' direct calls into a command's entry
-  (`resolveReviewStatus` through `createReviewStatusPort`, and `handleReviewLocalPrepare`). Reads are keyed by working
-  directory, arguments, and the options that change the answer; the trace records each start's working directory, exit
-  status, and invocation. If those repeats exceed 10% of all starts in `pre-publication-delta.test.ts`,
-  `review-status-base-movement.test.ts`, or the `delivery-position` review-fix case, a seam memo is designed as a
-  follow-on, scoped at the same invocations and admitting calls only through an allowlist of execution options.
-  Otherwise none is. Before any reader fix those repeats are 5.5% and 3.8% in the first two files.
+  (`resolveReviewStatus` through `createReviewStatusPort`, and `handleReviewLocalPrepare`); never a test statement. In
+  the `delivery-position` case, each replayed `delivery review-fix continue` is its own `runHandlerAt` call through
+  `runArcWithStdin`. Reads are keyed by working directory, arguments, and the options that change the answer; the trace
+  records each start's working directory, exit status, and invocation. If those repeats exceed 10% of all starts in
+  `pre-publication-delta.test.ts`, `review-status-base-movement.test.ts`, or the `delivery-position` review-fix case, a
+  seam memo is designed as a follow-on, scoped at the same invocations and admitting calls only through an allowlist of
+  execution options. Otherwise none is. Before any reader fix those repeats are 5.5% and 3.8% in the first two files.
 
 ### Phase 3 — build each slow fixture once per file
 
@@ -296,9 +305,10 @@ registered now decides whether anything more is designed (approved 2026-12-07, 1
   repeats are 0.4% of withdraw's starts.
 - _A seam memo designed now:_ another reader's repeats are 3.8–5.5% of starts before any reader fix, so the trigger
   decides.
-- _One history walk for both session-start probes:_ the growth stays. Each finished unit with a lineage transition
-  costs up to one walk per probe that reads it, each with its own listing; the session-init fixture counts them at two
-  record counts, so a later decision has the number.
+- _Sharing session start's history walks and batching its personal alias lookups:_ the growth stays. Each finished
+  unit with a lineage transition costs up to one walk per probe that reads it, and the personal reconcile one lookup
+  per former name and per distinct alias, each with its own listing. The session-init fixture counts both at two
+  record counts, so a later decision has the numbers (Owner, 12:33 pm and about 1 pm CT).
 - _Fewer steps per migration:_ declined (2026-12-07, 10:50 am CT). The per-step transactions are the migration's
   durability points, `store migrate` and `store remote` run rarely for people, and redesigning recovery to save test
   time is not proportionate. Native-Windows scale for large stores is `storage-native-windows-bulk-transport`'s.
@@ -393,12 +403,14 @@ both revisions. Effects on the nightly's timeouts are hypotheses that `13ac8a2e`
 - _Session-init fixture:_ a checkout holding a current work-unit claim, with the invoking person's inbox and working
   memory, in two stores of 20 and 200 work units. A quarter of the units carry a renamed alias and a quarter an
   abandon or decompose transition, which both probes read. One `arc status --session-init` is counted on each.
-  Listings and batch readers outside history walks stay within 10% between the two. History walks (`store.history`,
-  each starting with its own tip listing) are counted per probe, `storeLineageEnumeration` and
-  `resolveTerminalAliases`, at most one per probe for each unit whose transition that probe reads.
+  Listings and batch readers outside history walks and the personal alias lookups stay within 10% between the two.
+  History walks (`store.history`, each starting with its own tip listing) are counted per probe,
+  `storeLineageEnumeration` and `resolveTerminalAliases`, at most one per probe for each unit whose transition that
+  probe reads. The personal alias lookups (`resolveTerminalAliases`' lookup of each former name, and
+  `resolveAliases`) are counted separately.
 - _Bases of the targets:_ per command, `pre-publication-delta`'s repeats are up to 18.4% of starts from a reader's own
-  reads, 5.5% from another's, and 0.7% from the mutable reads phase 2 decides, about 25% in all;
-  `review-status-base-movement`'s are 34.1%, 3.8%, and at least 1.8% with phase 1's listings, about 40%. In the follow
+  reads, 5.5% from another's, and up to 0.7% from the mutable reads phase 2 decides, about 25% in all;
+  `review-status-base-movement`'s are 34.1%, 3.8%, and up to 1.8% with phase 1's listings, about 40%. In the follow
   and copy suites, phase 3's fixtures are 16–30% of starts. Each is an upper bound, so the targets sit below it.
   `store-ref-withdraw-entry-inverse` and the `delivery-position` case carry no target: withdraw's only measured lever
   was the ref-update session, and the case's repeats cannot be split by command.
@@ -469,8 +481,11 @@ decided with the cross-call scope. With the declines, the spec should sit well u
       at the same re-measure; mutable-read decisions join phase 2; the `delivery-position` and `candidate-lineage`
       traces carry no per-command claim; targets sit below measured upper bounds, with no withdraw or
       `delivery-position` target; session start's history-walk growth is stated and counted, not shared.
+    - The cut-back's fix check (about 1 pm CT): batched results come back in item order with a thrown item error at its
+      position; the trigger counts invocations, never test statements; statement-grouped figures are upper bounds;
+      the personal alias lookups' growth is stated and counted, as the history walks' is.
 - **Open (spec grounding, not design):** each fixture's runtime state; the withdraw suites' inline setup; the
   session-init fixture baseline.
-- **Next:** a second fix check of the folds, the second loop's second pass, then the draft's interlock.
+- **Next:** the second loop's second pass, its last, then the draft's interlock.
 
 ---
