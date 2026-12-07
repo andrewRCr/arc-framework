@@ -510,7 +510,8 @@ where § 1 exempts it; and § 2.10's leftovers are gone from each of the owner's
         - _Amended in:_ review-fix (A3)
         - **Deviation:** A1: the hand migration copies `.arc/` outside the repository, clears what Git does not track
           there, and moves it with `git mv`, rather than moving `.arc/user/` aside. Until `adopter-install-authority`
-          lands, the install's commit fails the shipped link check where hooks run (its inbound `0e6799e7`).
+          lands, the install's commit fails the shipped link check where hooks run (Errand `f1002422` turns its hooks
+          on then).
 
 - `[x]` All quality gates pass: the build, both type checks, the unit, integration, and E2E tiers, the content tier,
         and the link audit.
