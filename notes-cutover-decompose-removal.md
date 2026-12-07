@@ -310,3 +310,30 @@ are in the work unit's scratch `adversarial-review/`, named by content hash, and
 - **Stop:** none. The rounds converged at round 5, and pass 2 runs under the approval given with pass 1's set.
 - **Kept looks:** pass prompt `03410750…` and report `74da6879…`; rounds 1 to 5, prompts `5465226c…`, `f77dca96…`,
   `00eac16a…`, `01f01cd8…`, `3db0bb7b…` and reports `e25610cf…`, `792b790a…`, `11a3cd22…`, `f65452c4…`, `f9247b74…`.
+
+### Pass 2 of 2 (2026-12-07, limit reached)
+
+- **Prior findings supplied:** pass 1's and rounds 1 to 5's findings, approved actions and the author's corrections, as
+  context.
+- **Returned:** 11 major and 4 minor (P1 to P15), all FIX as local corrections, approved 2026-12-07, 12:38 pm CT, with
+  the spec amendment to Decisions 1, 4 and 6 and the first success criterion, a fix check, and the stop at the cap once
+  the rounds converge. Three causes had passed three looks: the test inventory (P2, P5, P6, P7, P11), Task 1.3's callers
+  (P1, P2, P6) and the cohort-close wording (P9, P10, P14). The fixes settled the test-assignment rule, grounded the
+  reach of `arc teardown --branch`, and cut the status claim.
+- **Fix-check rounds 1 and 2:** critical and major findings per look ran 11 → 4 → 2.
+    - Round 1, V1 to V6 (4 major, 2 minor), all FIX (2026-12-07, 12:52 pm CT): the pre-close check read the stored
+      document back (V1); batch 2.1 split the thinning suite (V2); the in-flight cases expect what the ordinary twin
+      case expects (V3); the teardown passage cut back (V4); Decision 6's counts and Decision 4's `ProtectionMode`
+      wording, with an amendment line (V5, V6).
+    - Round 2, W1 and W2 (2 major), both FIX (2026-12-07, 1:04 pm CT): `arc view` shows the projected file, so the
+      close went back to the projection-status check, and the Owner accepted its one gap, an edit the projection cannot
+      see (W1); a file whose every subject this change deletes goes whole at its first breaking step again, which
+      returns the thinning suite to batch 2.1 (W2).
+- **Author corrections while grounding:** after pass 2, Task 1.3 points to these notes for ordinary branch teardown,
+  Task 1.2 names `@typescript-eslint/no-unused-vars`, and the teardown passage stated candidate cleanup's self-teardown
+  exception, which V4 later cut; none after rounds 1 and 2.
+- **Stop:** `cap-exhausted`, under the Owner's approval with pass 2's set; round 3 was not run (Owner, 2026-12-07,
+  1:04 pm CT). Residual: round 2's repairs, W1's status check with its named gap and W2's rule sentence, had no
+  fix-check round; the post-settle re-read covered them.
+- **Kept looks:** pass prompt `4e2085e6…`, report `e61e995e…` and its findings `d89f4b9c…`; rounds 1 and 2, prompts
+  `7f866cf6…` and `8ccf84e1…`, reports `792d2d7c…` and `ea2bbc3b…`.
