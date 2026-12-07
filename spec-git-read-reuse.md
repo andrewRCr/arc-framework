@@ -3,9 +3,9 @@
 - **Origin:** [internal]
 
 - **Purpose:** Cut the Git processes ARC starts per command where the starts actually are. That means the ref store's
-  per-item reads, the repeated reads in a few hot readers, and the slow test fixtures rebuilt for every case. Each Git
-  start costs several times more on hosted Windows than on Linux, so the same repeats that slow every session start
-  time the suite out there.
+  per-item reads, the repeated reads in a few hot readers, and the slow test fixtures rebuilt for every case. Hosted
+  Windows pays far more per Git start than Linux, so the same starts that slow every session start time the suite out
+  there.
 
 ---
 
@@ -42,8 +42,8 @@ that head. The baselines the success criteria compare against are retaken at the
     listings and `arc.identity`.
 - **Hot readers.** Two files carry the trigger's measure. In each, the readers that make the servable repeats
   concentrate:
-  - In `pre-publication-delta`, PPD_N readers make them, and 11 make 91%.
-  - In `review-status-base-movement`, RSBM_N readers make them, and 7 make 91%.
+  - In `pre-publication-delta`, 22 readers make them, and 11 make 91%.
+  - In `review-status-base-movement`, 24 readers make them, and 7 make 91%.
   - The contribution coordinate reads lead in both: `verifyCoordinate` and `readContributionCoordinate`, which run the
     same `rev-parse --verify <oid>^{commit}` and `rev-parse <oid>^{tree}` pair. They make 42% and 66% of the servable
     repeats.
@@ -87,7 +87,7 @@ _Editable in place until activation, then frozen; changes after that append: `Am
 
 - No change to stored formats, record encoding or ref topology. The `Store` contract gains § 2.1's two batched reads
   and nothing else.
-- No change to push transport or command-line capacity.
+- No change to push transport or command-line capacity, which stay with `storage-native-windows-bulk-transport`.
 - No change to the migration's step boundaries, transaction boundaries or recovery design. `store migrate` and
   `store remote` keep one `update-ref --stdin` process per transaction.
 - No raised test time limit.
@@ -95,8 +95,9 @@ _Editable in place until activation, then frozen; changes after that append: `Am
 - No answer remembered across commands, and no cache that exists only in tests. The shipped lookup cache in
   `readCapturedLookupTrees` is unchanged.
 - No reuse of `arc.identity` across store operations, of store tip captures across calls, or of endpoint observations.
-- No change to the 49 nightly timeouts whose cause is not Git process cost, or to the store withdraw suites
-  (`store-ref-withdraw-*`), whose setup is inline and whose cost is per-step transactions this design keeps.
+- No change to the 49 nightly timeouts whose cause is not Git process cost, which `ci-cross-platform-hardening`
+  triages, or to the store withdraw suites (`store-ref-withdraw-*`), whose setup is inline and whose cost is per-step
+  transactions this design keeps.
 
 ## Proposed Design
 
@@ -112,12 +113,14 @@ Every part of this design applies one rule.
     command holds no review lock.
   - An object answer may miss another process's replace-ref or shallow-history change.
 
-  Configuration answers already accept this outside locks within one store call (`withRefOperation`'s
-  `RefOperationScope.remember`). This design adds no configuration reuse beyond that.
+  For configuration, the rule extends the staleness the shipped per-call store scope accepts outside locks
+  (`withRefOperation`'s `RefOperationScope.remember`, `spec-store-operation-git-access.md` § 7.5) from one call to one
+  command. No reader in this design reuses a configuration answer beyond one store call.
 - **Always fresh.** A read whose purpose is to detect movement is never served from an earlier answer. That covers:
   - revalidation of acquired records (§ 2.2);
   - every endpoint observation that validates a Candidate request;
-  - re-reads under a held lock or after the command's own write;
+  - re-reads under a held lock or after the command's own write, such as push admission's re-read of designation and
+    transport under the comparison lock;
   - the ref captures that store decisions act on.
 
   The unit test "checks endpoint movement before the subject-equality fast path" shows one endpoint observation.
@@ -351,7 +354,8 @@ A start repeats when it is a read identical to a successful read made earlier in
 
 #### 5.3 Servable reads
 
-A repeat is servable when a command-scoped memo could serve it under § 1's rule. This is a closed list:
+A repeat is servable when no write can change its answer, so a command-scoped memo could serve it with no invalidation.
+This is a closed list:
 
 - **Object reads by full ID.** `rev-parse`, `cat-file`, `ls-tree`, `diff-tree`, `merge-base`, `rev-list`, `show`,
   `merge-tree`, `log`, and `diff` with `--no-renames`, when every revision operand is a full object ID, optionally
@@ -389,10 +393,13 @@ This is a measurement with no pass mark. It records how session start grows with
   not landed, re-derive against it.
 - Phase 3 waits for `cutover-tracked-state-removal` and `cutover-notes-removal`, which edit
   `pre-publication-delta.test.ts`, `e2e/session-init.e2e.test.ts` and `helpers/session-init-fixtures.ts`.
-- Phase 2's review readers feed base-movement handling, which the review-orchestration right-sizing work may change.
-  Its design is re-read before this unit's task list, and § 3.1's review readers are re-checked against it.
+- Phase 2's review readers feed base-movement handling, which `review-orchestration-right-sizing` may change. Its
+  design is re-read before this unit's task list, and § 3.1's review readers are re-checked against it.
 - Measurement order: § 5.4's baselines and § 5.5's first counts before phase 1, the per-command counts after phase 2,
   the per-case counts after phase 3, and the trigger after phase 2.
+- After landing, the hosted suite is re-measured. On its numbers `store-cross-call-sharing` decides the ref-update
+  session and a wider store scope, and `test-suite-contention-hardening` sets per-file limits for what still exceeds
+  its limit.
 
 ### 7. ADR dispositions and records
 
@@ -403,7 +410,8 @@ This is a measurement with no pass mark. It records how session start grows with
   - The shipped lookup cache in `readCapturedLookupTrees` is outside this decision and unchanged.
 - **Phase 2's per-reader mutable-read decisions:** covered by the new ADR, whose rule each applies.
 - **Phase 3's fixture reuse:** `none`, a tactical test-organization choice.
-- **The three-phase scope and order:** `none`, a temporary planning choice.
+- **The three-phase scope and order, and the ref-update session's move to `store-cross-call-sharing`:** `none`, a
+  temporary planning choice.
 - **The counter and the targets:** `none`, a tactical measurement choice.
 - **Records.** The cohort record's § Shared contracts entry (§ 2.1).
 
@@ -459,22 +467,22 @@ The concern stays one work unit: Git process cost, designed as one reuse rule ov
     - The sync deadline has two admission boundaries: `bindDeadline` admits an uninterruptible transaction while the
       deadline signal is live, even past the clock end, as `store-ref-transaction-deadline.test.ts` requires.
 
-    It is decided with the cross-call store scope after this unit's landing re-measure.
+    `store-cross-call-sharing` decides it with the cross-call store scope at this unit's landing re-measure.
   - _Capture reuse in the store suites:_ no capture site is guarded on every branch. `markSwitchBegun` returns without
     a transaction when its captured value already matches, so a compare-and-swap on its write branch protects nothing
     on the other. Repeated store listings are left for a measurement that shows them worth it.
   - _Identity once per store instance:_ a store instance can outlive one invocation (`lazyStore` keeps its backend,
     and test helpers reuse instances across operations), and identity falls back to `user.name`. A longer lifetime
     could serve another invocation's identity. `withOperationIdentity` keeps it per public operation.
-  - _One store operation scope per command:_ how much a wider scope could serve outside locks is unmeasured. It is
-    decided with the cross-call question at the landing re-measure, which counts the withdraw suites' configuration
+  - _One store operation scope per command:_ how much a wider scope could serve outside locks is unmeasured.
+    `store-cross-call-sharing` decides it at the landing re-measure, which counts the withdraw suites' configuration
     repeats with call and lock boundaries.
   - _Fewer steps per migration:_ the per-step transactions are the migration's durability points, and
     `store migrate` and `store remote` run rarely for people. Redesigning recovery to save test time is not
     proportionate.
   - _Blob staging within a step:_ almost every step writes one blob or none, so staging saves no process.
-  - _Per-file time limits set from measured hosted durations:_ for what still exceeds its limit after this unit's
-    re-measure; that is not this design.
+  - _Per-file time limits set from measured hosted durations:_ `test-suite-contention-hardening` sets them for what
+    still exceeds its limit after this unit's re-measure; that is not this design.
 - **Session start's other per-item reads.** Sharing the history walks and batching the personal alias lookups was
   declined. Each finished unit with a lineage transition costs up to one walk per probe that reads it, and the personal
   reconcile costs one lookup per former name and per distinct alias. § 5.5 counts both at two record counts, so a later
@@ -497,8 +505,10 @@ The concern stays one work unit: Git process cost, designed as one reuse rule ov
   lock is held, which is § 1's accepted staleness.
 - **Performance.** On Linux the cost is process starts. Hosted Windows pays far more per start, so the same counts
   bound its time. The nightly timeouts are hypotheses checked at the re-measure, not claims:
+  - 48 store-suite timeouts (the import and cutover-window suites) leave with `cutover-tracked-state-removal`; this
+    unit claims none.
   - The handler files' review-status commands shed a quarter or more of their starts, and a fixture-dominated case
-    about a third.
+    about half.
   - Few follow, copy or withdraw store-suite timeouts clear: follow and copy rest on phase 3's fixtures alone, and
     withdraw keeps its per-step transactions.
   - The large-corpus `markdown-fix` cases get no Windows prediction: their fixture commits the workspace's
