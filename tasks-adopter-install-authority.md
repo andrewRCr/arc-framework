@@ -469,12 +469,10 @@ another kind is refused with the hand-placed-copy remedy.
   for the file's kind instead of failing to read the copy, so a new file of any other kind is refused at the commit gate
   with the hand-placed-copy remedy (A2).
 
-    - `assertManifestAlignment` (`framework-sync.test.ts`) prints, for a missing entry whose copy is absent, the
-      remedy `createMissingMarkdownCopyError` (`lib/markdown/contracts.ts`) gives for its class and file type, and
-      still prints the JSON entry for a missing entry whose copy exists.
-    - Build `test-first` (one behavior at a time):
-        - a Framework text file with no entry and no copy prints the hand-placed-copy remedy
-        - a Framework Markdown file with no entry and no copy prints the `render:framework` command
+- _Outcome:_ `assertManifestAlignment` (`framework-sync.test.ts`) lists a missing entry whose copy is absent under
+  "Create these copies, then add their manifest entries", with the refusal and remedy `createMissingMarkdownCopyError`
+  (`lib/markdown/contracts.ts`) gives its class and file type, and still prints the JSON entry for one whose copy
+  exists. Cases for a Framework text file and a Framework Markdown file failed on the read error before the change.
 
 ### `[ ]` **6.4 Commit a new Framework source end to end** — validate exit criterion at segment scope
 
