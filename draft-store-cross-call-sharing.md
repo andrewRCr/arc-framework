@@ -56,6 +56,9 @@
 - _Next step:_ at `git-read-reuse`'s landing re-measure, withdraw's cross-call configuration repeats are measured with
   public-call and lock boundaries, and the Owner schedules this unit or closes it on the numbers (Owner, 2026-12-07,
   12:11 pm CT, with `project-manager.ARC`'s view). `git-read-reuse` declines a command-wide store scope as its own
-  scope decision and takes the push-URL read (`fcd78bcf`) into its phase 3.
+  scope decision and takes the push-URL read (`fcd78bcf`) into its phase 2.
+- _Ref-update session:_ the same decision covers one `update-ref --stdin` process per store operation, moved here from
+  `git-read-reuse` (Owner, 2026-12-07, 12:33 pm CT, with `project-manager.ARC`'s view). Its conditions, unresolved
+  behaviors, and probes are inbound `56c3c8fa`.
 
 ---
