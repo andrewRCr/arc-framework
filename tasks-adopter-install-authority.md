@@ -496,6 +496,7 @@ another kind is refused with the hand-placed-copy remedy.
   file and a Configurable method were each refused with the hand-placed-copy remedy, the text file only after 6.R
   (A2). Integration tier on `m5-air-ac`: 1,437.43 s at base `2586256be3` and 1,353.89 s at `60abefbc49`; a first
   head run at `09d7d14237` took 1,473.30 s with 28 failures, which 6.R2 fixed (runs folder, `phase6-exit-scenario`).
+  One base sample; summed per-file time is flat (3,682 s and 3,678 s), so the lower total rests on scheduling.
 
 ## **Phase 7:** Verification
 
@@ -541,5 +542,7 @@ another kind is refused with the hand-placed-copy remedy.
   about one configuration's audit.
 - `[ ]` `run-shellcheck.sh` lives at `packages/arc-framework/scripts/run-shellcheck.sh`, its `.arc/` copy is gone, and
   `lint:sh` passes from the new path.
+- `[ ]` A file standing where a folder above a raised file's copy belongs refuses `arc update` with the path and the
+  error on Windows as on Linux and macOS, leaving the installed files and the manifest unchanged (A1).
 - `[ ]` All quality gates pass (tests, linting, type checking)
 - `[ ]` Ready for integration
