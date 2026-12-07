@@ -502,7 +502,7 @@ where § 1 exempts it; and § 2.10's leftovers are gone from each of the owner's
         `merge.arc-roadmap.*` configuration are gone from each of the owner's clones that held them (tasks 5.5 and
         5.6).
 
-- `[x]` The tracked-state refusal names the hand migration, not the import, where the base branch still tracks state,
+- `[~]` The tracked-state refusal names the hand migration, not the import, where the base branch still tracks state,
         with the personal files moved out of the repository first; on the base branch and any other live branch, its
         steps need none of the window's tooling, change nothing in the refused checkout, and publish nothing. Its tests
         pass, the refused command succeeding in the new worktree on a branch with no `refs/arc-window/` refs among them
@@ -517,7 +517,7 @@ where § 1 exempts it; and § 2.10's leftovers are gone from each of the owner's
 
 - `[x]` Ready for integration.
 
-- `[x]` On a base whose own ignore rules keep files under `.arc/` beyond `.arc/user/`, the hand migration's move and
+- `[~]` On a base whose own ignore rules keep files under `.arc/` beyond `.arc/user/`, the hand migration's move and
         install commits hold none of those files, which it saves outside the repository first (task 2.2, A1).
         - _Amended in:_ review-fix (A3)
 
@@ -525,3 +525,8 @@ where § 1 exempts it; and § 2.10's leftovers are gone from each of the owner's
         review record in this repository's store parses under the changed schemas but the five archived Candidates
         `main`'s reader also refuses (capture `ffd94f46`), and so does the legacy local requirement for pull request
         #932 (task 5.1.c, A2).
+
+- `[x]` The tracked-state refusal names its condition and, in prose with no printed scripts, the hand migration of a
+        base branch that still tracks state and the outcome any other branch must reach, naming neither the import nor
+        the window's tooling; following its base steps on a project that tracks state lets `arc status` succeed, the
+        install committed without its hooks until a fresh install passes its own link check (review-fix, A3).
