@@ -502,3 +502,8 @@ where § 1 exempts it; and § 2.10's leftovers are gone from each of the owner's
 
 - `[ ]` On a base whose own ignore rules keep files under `.arc/` beyond `.arc/user/`, the hand migration's move and
         install commits hold none of those files, which it saves outside the repository first (task 2.2, A1).
+
+- `[ ]` `SurfaceAuthoritySchema` has no `planning-grooming`, no routing path produces `auto-eligible-planning`, every
+        review record in this repository's store parses under the changed schemas but the five archived Candidates
+        `main`'s reader also refuses (capture `ffd94f46`), and so does the legacy local requirement for pull request
+        #932 (task 5.1.c, A2).
