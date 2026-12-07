@@ -128,11 +128,12 @@ Every part of this design applies one rule.
   A diff qualifies only with rename detection pinned (`--no-renames`), since `diff.renames` changes its output.
 - **Objects stay present.** ARC's only pruning is `maintainRefStore`'s `git maintenance run --auto`. Its `gc` keeps
   unreachable objects younger than `gc.pruneExpire`, so an object answered present stays present for a command.
-- **Where an answer lives.** A reused answer is held by an object whose lifetime is one command or less. Its holder is
-  either the reader's own call or an object the command creates where it starts and passes down explicitly, as § 3.1's
-  shared publisher is. No answer is held in module state, keyed by an executor instance, or reached through an
-  ambient context. One exception: the review lock marker of § 2.3 says only whether a lock is held, and holds no
-  answer.
+- **Where an answer lives.** An answer this design reuses is held by an object whose lifetime is one command or less.
+  Its holder is either the reader's own call or an object the command creates where it starts and passes down
+  explicitly, as § 3.1's shared publisher is. No such answer is held in module state, keyed by an executor instance,
+  or reached through an ambient context. The shipped holders stay as they are: the process-level lookup cache in
+  `readCapturedLookupTrees` and the per-executor capability answer (`capabilityByExec`). One exception: the review
+  lock marker of § 2.3 says only whether a lock is held, and holds no answer.
 
 ### 2. Phase 1 — store reads at one capture
 
@@ -238,9 +239,10 @@ The list is every reader in the top 90% of servable repeats (§ 5.3) in either t
    - The two `verifyCoordinate` copies (`git-contribution-proof.ts`, `chain-containment.ts`) become one reader.
 2. **The Candidate subject.** `collectGitCandidateSubject`, its merge-base read and `readEntries` read each subject
    revision's merge base, entries and diff once per subject.
-3. **The Candidate effective target.** `readCommit` and `resolveSoleMergeBase`, through
-   `projectGitCandidateEffectiveTarget`, stop repeating object reads by full ID. Its HEAD and base observations are
-   movement checks and stay fresh (§ 1).
+3. **The Candidate effective target.** `readGitCandidateTargetBase`'s merge-base read (`resolveSoleMergeBase`), which
+   `observeEndpoints` and the review status composition (`readRoutedObligation`) both call, and `readCommit`'s reads of
+   commits by full ID in `observeEndpoints` stop repeating. The HEAD read and the base ref read there are endpoint
+   observations and stay fresh (§ 1).
 4. **The local review repository target.** `readGit` in `repository-target.ts` reads each object (`cat-file -t`, the
    tree peel, `rev-parse --verify`) once per target derivation.
 5. **Merge bases.** `readMergeBases` answers each revision pair once per caller.
@@ -251,23 +253,16 @@ The list is every reader in the top 90% of servable repeats (§ 5.3) in either t
    - `withRepositoryLocalReviewLock` and `withRepositoryReviewOperationLock` take the common directory from the
      publisher instead of resolving it on every call.
 7. **Merge-tree capability.** `supportsMergeTreeWriteTree` remembers its answer per executor (`capabilityByExec`), but
-   one command builds several executors. The command's answer is shared per repository by passing it down with the
-   command's executor. Its canary (`resolveCanary`) is read once.
+   one command builds several executors. The command's answer is held by an object the command creates where it
+   starts and passed down with its executor, so each repository is probed once per command. Its canary
+   (`resolveCanary`) is read once.
 8. **Markdown fix.** `prepareMarkdownFix` resolves the checkout's Git directories once per fix run and validates every
    candidate against them. Each path keeps its own containment check (`assertOutsideGitDirectories`) and its own
    refusal.
 
-Two forms change how they read:
-
-- **Bare full IDs.** A bare `rev-parse --verify <full-oid>` is replaced by a local check, but only for an input already
-  known to be a full object ID in the repository's own object format, read once per command.
-    - The check keeps today's behavior: Git checks a bare full ID's form, not the object's existence, and accepts it
-      only in the repository's format. A SHA-1 repository refuses a 64-digit ID and a SHA-256 repository a 40-digit one.
-      `GIT_OBJECT_ID_PATTERN` alone accepts both lengths.
-    - Any other input still goes to Git.
-    - A reader that meant to check existence is a defect, reported rather than preserved.
-- **Peeled forms.** `<oid>^{commit}` and `<oid>^{tree}` check existence and type, so they stay. A reader's several
-  checks may go through one `cat-file --batch-check`.
+Every read keeps its form. A bare `rev-parse --verify <full-oid>` still goes to Git; a reader's repeats of it are
+removed with its other repeats. The peeled forms (`<oid>^{commit}`, `<oid>^{tree}`) check existence and type, and a
+reader's several checks may go through one `cat-file --batch-check`.
 
 #### 3.2 Mutable reads, decided per reader
 
@@ -555,8 +550,9 @@ for scale.
     - `review-status-base-movement` per command: 34.2%, plus the review listings § 2.3 removes.
     - `markdown-fix`: per-path resolution is 1,144 of 1,183 starts.
     - Follow and copy suites: the fixture makes 34.8% and 18.4%.
-    - `pre-publication-delta` per case: the fixtures make 49.2% of starts across about eight variants, before phases 1
-      and 2 act on the rest.
+    - `pre-publication-delta` per case: the fixtures make 49.2% of starts, in about eight variants across 24 cases.
+      Built once per variant, that share shrinks by about two-thirds; with phases 1 and 2's 15% on what remains, the
+      case total falls about 43%.
 - **No target.** `store-ref-withdraw-entry-inverse.test.ts` and the `delivery-position` review-fix case carry none:
   this design has no lever for the withdraw suites, and the case is measured inside a whole-file run.
 - **Correctness:** every test listed under § Cross-cutting Considerations › Testing passes.
