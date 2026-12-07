@@ -2,22 +2,21 @@
 
 | **State**  | **Owner** | **Branch**                       | **Class** | **Priority** |
 | ---------- | --------- | -------------------------------- | --------- | ------------ |
-| `Planning` | `andrew`  | `plan/cutover-decompose-removal` | `Light`   | `P1`         |
+| `Planning` | `andrew`  | `plan/cutover-decompose-removal` | `Heavy`   | `P1`         |
 
 - **Cohort:** `state-storage/storage-cutover`
 - **Depends On:** `cutover-flip`
 
 - **Origin:** [internal] — the `storage-cutover` cut (2026-11-03)
 - **Design:** `spec-cutover-decompose-removal.md`
-- **Task List:** [none]
+- **Task List:** `tasks-cutover-decompose-removal.md`
 - **Review Rubric:** [none]
 
 - **Current Workflow:** `generate-tasks`
 - **Blockers:** Task generation waits for the flip's fixed head at verification, after its Phase 6 rehearsal, or
   `main` after the flip lands.
 
-- **Next Action:** Resume at `generate-tasks` entry once the basis is available; read both PM briefs named in
-  SESSION-NOTES, record the basis commit, and re-check the prerequisite contract before enumerating files.
+- **Next Action:** Task list finalized — ready to activate
 
 - **Commit at Handoff:** `0ba2a3436e`
 
