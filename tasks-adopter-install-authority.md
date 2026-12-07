@@ -439,17 +439,12 @@ another kind is refused with the hand-placed-copy remedy.
 - _Goal:_ This repository's own checks fail with a printed fix when its manifest or its `format:tables` inputs drift
   from the claims table.
 
-    - The alignment test ("keeps the self-hosting manifest aligned…") stays strict and, on failure, prints the manifest
-      entry a missing file needs — its class and the hash of its `.arc/` copy.
-    - A new assertion: the `format:tables` `inputs` select every `.arc/` copy with a package counterpart that
-      `routeMarkdownFormatting` (`lib/markdown/authority.ts`) routes `format-direct`, and no copy with a package
-      counterpart that it refuses, whether through a literal entry or a glob, since `routeOrThrow`
-      (`lib/markdown/format-plan.ts`) refuses such an operand; a failure prints the line to add or remove — for a
-      refused copy, its literal entry or an exclusion for the glob that selects it.
-    - A Framework copy that the `.arc/reference/adr/**/*.md` glob selects fails the assertion, printing the exclusion to
-      add, and passes once it is added.
-    - Add the copies the inputs miss — at this writing `disposition-report`, `pull-request-format`, `read-load-set`,
-      `assess-start-readiness`, `discover-next-work`, `assess-parallel-fit`, and `branch-format`.
+- _Outcome:_ In `framework-sync.test.ts`, the alignment test stays strict and prints each missing entry as manifest JSON,
+  its resolved class and its copy's hash. A new assertion reads the live declaration and Markdown authority, matches
+  the `format:tables` inputs through `inputPathspecs` and `git ls-files` as the gate does, and prints the line to add
+  or remove: a missing `format-direct` copy's literal line, and for a selected refused copy its literal line to remove
+  or a `!` exclusion. A synthetic Framework ADR the `.arc/reference/adr/**/*.md` glob selects fails it with the
+  exclusion printed and passes once added. The inputs gained the seven methods it reported, and no other copy.
 
 ### `[ ]` **6.3 Pending Framework Markdown through `render:framework` — D7, D9**
 
