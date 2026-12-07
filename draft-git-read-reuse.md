@@ -6,13 +6,15 @@
   the Git process cost of ARC's commands as a whole, on that day's re-profile.
 - **Purpose:** Cut the Git processes ARC starts per command where the starts actually are: the ref store's per-item
   reads, repeated immutable reads in a handful of hot readers, repeated mutable reads with a once-per-command answer,
-  the store's per-blob writes and repeated captures in migration, and configuration lookups repeated across store calls.
-  Windows pays 35–80 ms per start, so the same work that slows every session start times out the suite there.
+  the store's per-blob writes and repeated captures in migration, configuration lookups repeated across store calls,
+  and test fixtures rebuilt for every case. Windows pays 35–80 ms per start, so the same work that slows every session
+  start times out the suite there.
 - **Class:** `Heavy` (derivation: the read scope, what is safe to remember, each reader's freshness, and the write
   path's recovery must be designed; composed from existing store and process-seam patterns, not invented).
 - **Readiness:** maturing. Direction approved 2026-12-07 (Owner, 10:33 am CT, with `project-manager.ARC`'s eight
-  changes). A re-cut of the same traces later that day corrected two lever sizes (phases 2 and 4); the revisions those
-  corrections propose are marked below and wait on the Owner.
+  changes); a re-cut of the same traces corrected two lever sizes, and the revisions they prompted were approved at
+  10:50 am CT with `project-manager.ARC`'s conditions: hot readers before a seam memo (phase 2), the migration's
+  recovery design declined (phase 4), and test-side fixture reuse added (phase 6).
 
 ---
 
@@ -67,6 +69,36 @@ upper bound for one command, because one stretch between writes can span several
     - 10.1% are configuration, remote, and `ls-remote --get-url` lookups repeated across store calls; fetch and push
       are 5.8%.
 
+### Per command (2026-12-07)
+
+Grouping each test's product starts by the test statement that invoked them gives a per-command share, a closer
+bound than the per-case figures above:
+
+| File (commands)                                    | Immutable, same reader | Immutable, across readers | Mutable, no write between | Store reads |
+| -------------------------------------------------- | ---------------------: | ------------------------: | ------------------------: | ----------: |
+| `pre-publication-delta.test.ts` (236)              |                  10.2% |                      7.6% |                     14.8% |       10.3% |
+| `review-status-base-movement.test.ts` (591)        |                  15.3% |                     18.3% |                     16.6% |       11.0% |
+| `delivery-position` review-fix case (31)           |                  18.9% |                     13.6% |                     15.6% |        8.0% |
+| `candidate-lineage.test.ts` (361)                  |                   7.6% |                      6.6% |                     25.0% |       15.2% |
+
+Percentages are of all starts in the file. Repository constants add 2–5% and bare `rev-parse --verify <full-oid>` up
+to 3%. Before any reader fix, two files are above phase 2's 10% trigger; the trigger is read after the reader fixes,
+which include sharing the contribution proofs' answers across their two readers.
+
+### Store-suite composition (2026-12-07)
+
+- _Import and cutover-window suites:_ 42 of the 177 store-suite timeouts are in the `store-ref-import-*` files, which
+  spend their starts reading the in-repo store for the one-time import, and 6 in the cutover-window suites.
+  `cutover-tracked-state-removal` deletes the import (`lib/store/ref/import/`) with its 39 suites and the window's
+  tooling with its suites, so those 48 timeouts leave with it.
+- _Withdraw suites:_ in `store-ref-withdraw-entry-inverse` (32,348 starts over 92 cases), `readSyncRefs` captures are
+  25%, configuration reads about 10%, `update-ref` per step 9%, `syncRefIsAncestor` checks 4%, and `arc.identity` reads
+  3.5%. Their fixture setup is inline in the test bodies, so its share is attributed line by line at spec grounding.
+- _Follow and copy suites:_ named fixtures are 16–35% of starts (`lateFollowFixture` 16–30%, `followAccountFixture`
+  35%); the rest is the cases' own migrate, remote, and resume steps.
+- `markdown-fix.test.ts`, among the other timed-out files, starts about 80 Git processes per case, so Git is not its
+  cost.
+
 ### Who pays
 
 - Every person pays at each session start and in the review and candidate commands: the per-item store reads, the
@@ -99,8 +131,9 @@ The traces, stack logs, and classifier are kept outside the repository with this
 ## Direction
 
 One unit for ARC's Git process cost, phased by payoff and risk. Phases 1–3 cut what people pay on every command;
-phases 4–5 cut the store suites' cost and the store's cross-call repeats. If the readiness gate splits phases 4–5 into
-their own member, that member builds alongside phases 1–3, not after them, and carries a date from the split.
+phases 4–5 cut the store's migration and cross-call cost; phase 6 cuts what the suite rebuilds for every case. Phase 6
+touches only tests and builds alongside the product phases with no file overlap. If the readiness gate splits phases
+4–5 into their own member, it carries a date from the split.
 
 ### Phase 1 — one store capture per command for the per-item loops
 
@@ -114,26 +147,37 @@ their own member, that member builds alongside phases 1–3, not after them, and
   and `list` already serve a captured state through `asOf`, and a snapshot read (`readSnapshotRecord`, through
   `snapshotView`) reads the saved manifest and the objects it names without listing tips. Taking a state version
   (`refStateVersion`) costs one listing, plus a manifest write when the version moved (`saveCapturedManifest`). The
-  public `lookup` takes no `asOf`. Which surface the loops use is open (§ Alternatives); the phase composes the
-  substrate through the public `Store` contract, so the in-repository backend answers the same contract, and any
-  contract change is recorded in `cohort-state-storage.md` § Shared contracts.
-- Other per-item store callers found by the same stack attribution (the review-status path's 1,838 listings) are
-  mapped at spec grounding and take the same treatment where they read without writing in between.
+  public `lookup` takes no `asOf`. _Settled (Owner, 2026-12-07, 11:07 am CT):_ callers take one explicit capture.
+  Record loops (the review evidence loader, the readiness binding, revalidation) read through one `list` at a single
+  state; the alias loop uses a batched `lookup` that resolves many inputs against one capture, reusing
+  `lookupCapturedRefTrees`. The batched lookup is a `Store` contract addition, answered by the in-repository backend
+  too, and recorded in `cohort-state-storage.md` § Shared contracts.
+- The review path repeats the pattern. Of `review-status-base-movement`'s 1,838 full listings, about 660 come from
+  the review evidence loader reading one fact at a time (`fact-access.ts` snapshots under the evidence-root-selection
+  `loader.ts` and `responses.ts`), 171 from `readReviewReadinessBinding`, about 100 from the project identity reads
+  (`readProjectIdentityBinding`), and 207 from the same reconcile alias loop. These take the same treatment where they
+  read without writing in between; spec grounding maps the rest.
 
 ### Phase 2 — repeated immutable reads
 
-_Approved direction:_ a memo at the Git execution seam for one command. _Proposed revision (pending the Owner):_ the
-re-cut shows eight readers hold 93% of the removable repeats in `pre-publication-delta`, so the design-proportionality
-check returns `revise`: the least elaborate design that meets the goal fixes those readers first, and the seam memo is
-added only if the per-command re-measure after them shows a cross-reader tail worth a shared mechanism.
+Eight readers hold 93% of the removable repeats in `pre-publication-delta`, so the design-proportionality check
+returned `revise` on a seam memo first: the least elaborate design that meets the goal fixes those readers, and the
+seam memo follows only past a trigger registered now, before any re-measure (approved 2026-12-07, 10:50 am CT).
+
+- _Trigger for the seam memo:_ after the reader fixes, if repeated immutable reads across readers (the drafted set,
+  repeats of another reader's identical read within one command) exceed 10% of starts in any of
+  `pre-publication-delta.test.ts`, `review-status-base-movement.test.ts`, or the `delivery-position` review-fix case,
+  measured per command, the memo goes in as designed below; otherwise it does not.
 
 - _Reader fixes:_ each hot reader stops repeating its own reads (52% of the repeats); readers that repeat each other's
   reads share one answer. The contribution proofs (`verifyCoordinate`, `readContributionCoordinate`) run the same
   coordinate reads and share one proof. `RepositoryGitCommonStatePublisher` resolves its common directory once per
-  publisher, as `b04dc82ed` did for another publisher. Bare `rev-parse --verify <full-oid>` calls are replaced by local
-  validation of the object ID format, since Git answers them without reading the object database; that keeps today's
-  behavior, and a reader that meant an existence check is a defect to surface, not to preserve silently.
-- _The seam memo, if the tail warrants it:_
+  publisher, as `b04dc82ed` did for another publisher. Bare `rev-parse --verify <full-oid>` calls, and only those, are
+  replaced by local validation of the object ID format, since Git checks a bare full object ID's format, not its
+  existence; that keeps today's behavior, and a reader that meant an existence check is a defect to surface, not to
+  preserve silently. The peeled forms (`<oid>^{commit}`, `<oid>^{tree}`) check existence and type, so they stay, or a
+  reader's several checks go through one `cat-file --batch-check`.
+- _The seam memo, if the trigger fires:_
     - _Scope:_ one invocation scope per command, held in `AsyncLocalStorage` as `runWithMachineOutput` holds the
       machine-output scope. The CLI opens it at each action's entry (`withInteractionContext` for the wrapped actions).
       Commands spawned by tests (`runCli` runs the built CLI as a child process) and commands driven in-process through
@@ -171,12 +215,13 @@ added only if the per-command re-measure after them shows a cross-reader tail wo
 
 ### Phase 4 — the migration and copy write path
 
-_Reach (re-cut):_ blob writes are 4.5% of the top store-suite file's starts and repeated captures with no write
-between them about 7%, so this phase reaches roughly a tenth of that file's starts, and phase 5 another tenth. The
-rest is per-step durability work (`update-ref` per step, a capture per step, tree and commit writes) that batching
-within a step cannot remove. _Proposed revision (pending the Owner):_ phases 4–5 stay in scope at that size, and the
-store-suite timeouts beyond their reach are named as a separate question: fewer migration steps per case is a change
-to the migration's recovery design, and fewer migration runs per test is test design. Neither is decided here.
+_Reach:_ blob writes are 4.5% of the top store-suite file's starts and repeated captures with no write between them
+about 7%, so this phase reaches roughly a tenth of that file's starts, and phase 5 another tenth. The rest is per-step
+durability work (`update-ref` per step, a capture per step, tree and commit writes) that batching within a step cannot
+remove. Fewer steps per migration is declined (approved 2026-12-07, 10:50 am CT): the per-step captures and ref
+transactions are the migration's durability points by design, `store migrate` and `store remote` run rarely for
+people, and redesigning recovery to save test time is not proportionate; native-Windows scale for large stores is
+`storage-native-windows-bulk-transport`'s. Fewer migration runs per test is phase 6.
 
 - `writeRefBlob` writes one blob per process unless the context carries a blob stage; `flushRefBlobStage` already
   writes a whole stage through one `hash-object -w --no-filters --stdin-paths`. The migration journal and record
@@ -200,24 +245,69 @@ to the migration's recovery design, and fewer migration runs per test is test de
   14–25%, fewer processes in four sync-heavy store files; configuration, remote, and `ls-remote --get-url` were 16% of
   their processes) and its inbound entries (`fcd78bcf`, `6fc9f9d9`, `7086b310`) carry over rather than being
   re-derived.
+- _Decision (pending approval at this draft's interlock):_ one store operation scope per command, held by the caller and adopted by every store call in that
+  command through the shipped composition rule (`spec-store-operation-git-access.md` § 3.3: the coordinator opens a
+  scope only when the context carries none). It keeps that spec's refresh events (§ 4: readers closed at a fetch or
+  maintenance, remembered answers dropped at any configuration change, nested call, restart, or store-directory
+  event, and only answers read since the newest held lock served under a lock), its key (§ 7.2), and its invariant
+  that push admission re-reads designation and transport under the comparison lock (§ 7.4). Bounding the sharing to
+  one command makes the cross-call problem `store-cross-call-sharing` left open (noticing another process's
+  configuration write between calls) the same accepted staleness the per-call scope already has outside locks (§ 7.5),
+  widened from one call to one command. Whether that widening is acceptable for each unlocked lookup is the phase's
+  design question.
 - This continues the storage cohort's store-process-cost line (`cohort-state-storage.md` § Store process cost:
   `store-operation-git-access` shipped the per-call scope and left sharing across calls as a follow-on).
   `store-cross-call-sharing`'s own record is disposed of as a lifecycle step once the fold settles.
 
+### Phase 6 — build each slow fixture once per file
+
+- Most store-suite and slow handler-suite cases rebuild an expensive fixture before the step they assert: in
+  `store-ref-follow-copy-handoff`, the shared late-follow fixture (`lateFollowFixture`, which migrates and follows) is
+  about 28% of the file's starts, and in `pre-publication-delta` the attest, prepare, review, push, pre-publication, and
+  publish fixture is about half of each case (inbound `3bf958d7`). Each fixture variant is built once per file in a
+  setup hook with its own time limit, snapshotted, and restored at the same path for each case whose subject it is not.
+  A few cases keep the whole migration or review flow end to end, so the setup path stays tested.
+- First confirm each fixture writes nothing outside its temporary directory; a fixture that does is restored in full or
+  left per case.
+- `3bf958d7` names the handler files (`pre-publication-delta`, `pre-publication-correction-proof`,
+  `review-fan-out-lifecycle`, `session-init.e2e`). Among the store files, the follow and copy suites carry named
+  fixtures worth 16–35% of their starts; the withdraw suites' setup is inline and is measured line by line; the import
+  suites leave with `cutover-tracked-state-removal`.
+- Test-only, so it overlaps no product phase's files; it waits for `cutover-tracked-state-removal` and
+  `cutover-notes-removal`, which edit `pre-publication-delta.test.ts`, `e2e/session-init.e2e.test.ts`, and
+  `helpers/session-init-fixtures.ts`.
+
+### ADR dispositions
+
+- **New ADR** (delivered by this unit): ARC reuses Git answers within one command and never across commands. It
+  records three settled decisions, each weighed against alternatives and likely to be revisited as costs change:
+  explicit store captures with a batched lookup (phase 1), hot readers first with the seam memo behind a registered
+  trigger (phase 2), and one store operation scope per command with its widened staleness (phase 5).
+- **Phase 3's per-reader freshness rule:** `none`: each decision is recorded beside its reader with a test, obvious
+  from code.
+- **Phase 4's within-step batching and the declined recovery redesign:** `none`: batching reuses the existing blob
+  stage without changing the migration's recovery design, and the decline changes nothing.
+- **Phase 6's fixture reuse:** `none`: a tactical test-organization choice.
+- **The six-phase scope and order:** `none`: a temporary planning choice.
+
 ## Alternatives
 
-- **The per-item store loops:**
+- **The per-item store loops (settled: explicit captures, with a batched lookup):**
+    - _One `list` at a single state for record loops, and a batched lookup for the alias loop (chosen):_ one capture
+      per loop through the contract, following the storage strategy's rule that freshness binds records.
+    - _The command's store scope remembering the tip capture:_ no caller changes, but every read in a command would
+      silently see the command-start state, a snapshot the contract does not have, and revalidation would need a
+      bypass.
     - _`lookup` accepting `asOf`, as `read` and `list` do:_ removes the listings and keeps one contract shape for
       reading at a captured state, but each snapshot lookup still reads the saved manifest and its objects, so a
       loop of lookups still starts processes per item unless the reads share one view.
-    - _A batched lookup over many inputs:_ one capture for the whole loop; a second contract shape for the same rule.
     - _Callers building their own index from one `list`:_ no contract change, but each caller re-implements the
       lookup rules `lookupCapturedRefTrees` already owns.
     - _Revalidation through a change query restricted to the acquired records:_ the contract's own freshness surface
       for "did these records change"; its process cost is unmeasured.
 - **Repeated immutable reads:**
-    - _Reader fixes at the hot readers (proposed lead):_ no new mechanism; eight readers hold 93% of the measured
-      repeats; repeats recur when new readers are added.
+    - _Reader fixes at the hot readers (chosen, with the registered trigger):_ no new mechanism; eight readers hold
+      93% of the measured repeats; repeats recur when new readers are added.
     - _A seam memo per command:_ catches every reader, current and future, with one mechanism, at the cost of an
       ambient scope, a remembered-command grammar, invalidation rules, and an override.
     - _A memo per executor instance:_ no ambient state, but executor lifetimes vary (module-level executors live for
@@ -246,39 +336,59 @@ to the migration's recovery design, and fewer migration runs per test is test de
 
 ## Scope boundary (Won't Do)
 
-- No change to stored formats, record encoding, or ref topology. Public `Store` contract changes are limited to what
-  phases 1 and 5 settle, each recorded in `cohort-state-storage.md` § Shared contracts.
+- No change to stored formats, record encoding, or ref topology. Public `Store` contract changes are limited to phase
+  1's batched lookup and whatever phase 5's command scope needs, each recorded in `cohort-state-storage.md` § Shared
+  contracts.
 - No push transport or command-line capacity work (`storage-native-windows-bulk-transport`).
-- No change to the migration's step boundaries or recovery design; no raised test time limit; no fixture snapshots,
-  which are test-side reuse (`3bf958d7`) and touch the 2–3% of store-suite starts test code makes itself.
+- No change to the migration's step boundaries or recovery design (declined under phase 4); no raised test time
+  limit.
 - No process-wide or persisted cache; nothing is remembered beyond one command.
 - The 54 nightly timeouts in files where Git cost is not the evident cause go to `ci-cross-platform-hardening`'s
   cause triage, not to this unit or to `test-suite-contention-hardening`'s limits.
 
 ## Success measures
 
-Baselines from 2026-12-07 at `main` `00c64171` on Linux. Targets are set once starts are tagged per command; the
-figures here are the measured upper bounds, not commitments.
+Baselines from 2026-12-07: start counts at `main` `00c64171` on Linux; hosted Windows durations from the nightly run
+`47789551373`. At the Linux start counts, hosted Windows pays about 38–49 ms per start, so a case's Windows time
+tracks its start count. Targets and predictions accepted (Owner, 2026-12-07, 11:07 am CT); each prediction is checked
+by `13ac8a2e`'s re-measure. The fixture baseline at two record counts is taken before building.
 
-- `arc status --session-init`: 1,625 starts on this repository; on a fixture, the count stays flat between two record
-  counts.
-- Hosted Windows `--session-init` wall time, the time people feel: baseline to take before building.
-- `pre-publication-delta.test.ts`: 12,167 starts, median about 520 per case; `review-status-base-movement.test.ts`:
-  31,364, median about 500, its lifecycle case 7,561; the `delivery-position` review-fix case: 5,329.
-- Store suites: `store-ref-follow-copy-handoff.test.ts` 17,523 starts, median 716 per case;
-  `store-ref-copy-journal-exits.test.ts` 12,798.
-- The nightly hosted Windows run: the store-suite and handler-file timeouts (229 of 283 in run `47789551373`) measured
-  again with no case limit raised; then `13ac8a2e`'s re-measure. Whether phases 4–5 clear the store-suite share is
-  the open question their reach raises.
+**Baselines and targets:**
+
+| Measure                                          | Baseline                                          | Target                                   |
+| ------------------------------------------------ | ------------------------------------------------- | ---------------------------------------- |
+| `arc status --session-init`, this repository     | 1,625 starts                                      | at most 800                              |
+| `--session-init` on a fixture, two record counts | not yet taken                                     | within 10% between the two counts        |
+| `pre-publication-delta.test.ts`                  | about 500 starts per case; Windows median 19.0 s  | 40% fewer starts; Windows median ≤ 12 s  |
+| `review-status-base-movement.test.ts`            | median about 500 per case; lifecycle case 7,561   | 40% fewer starts per case                |
+| `store-ref-follow-copy-handoff.test.ts`          | median 716 per case; every case fails on Windows  | 30% fewer starts per case                |
+| `store-ref-copy-journal-exits.test.ts`           | 609 per case; Windows median 34.8 s where passing | 30% fewer starts per case                |
+| `store-ref-withdraw-entry-inverse.test.ts`       | 352 per case; Windows median 17.4 s               | 15% fewer starts per case                |
+
+**Predicted effect on the nightly's Git-cost timeouts** (229 in run `47789551373`):
+
+- 48 leave with `cutover-tracked-state-removal`, which deletes the import suites (42) and the cutover-window suites
+  (6); this unit claims none of them.
+- Handler files (52): phases 1–3 remove roughly a quarter to a third of each command's starts, and phase 6 the
+  rebuilt fixture (about half of a `pre-publication-delta` case). Predicted: at least 40 clear.
+- Follow and copy suites (75): phases 4 and 5 about a tenth each, phase 6 the named fixtures' 16–35%. Predicted: at
+  least 50 clear.
+- Withdraw suites (38): phase 5's configuration reads, phase 3's `arc.identity` reads, and within-call capture reuse,
+  about 15–20% together. Predicted: about half clear; the rest is per-step sync work this unit does not change.
+- Other store suites (16): not yet measured; no prediction until they are.
+
+**Also:**
+
+- No case limit is raised.
 - Correctness: a concurrent-write test for each phase 3 freshness decision; an interruption test for each phase 4
   batched write.
 
 ## Boundary fit
 
 `stays one WU`, provisionally: one concern, Git process cost, with the design not yet stable enough for real cuts.
-Phases 4–5 change separate store subsystems (the migration write path, cross-call configuration sharing) and are
-independently deliverable, so the readiness gate re-reads the boundary; a cut there builds alongside phases 1–3 and is
-dated at the split. Size heads-up: five phases may forecast a spec near the project's 1,500-line mark, which returns
+Phases 4–5 change separate store subsystems (the migration write path, cross-call configuration sharing) and phase 6
+changes only tests; each is independently deliverable, so the readiness gate re-reads the boundary, and any cut is
+dated at the split. Size heads-up: six phases may forecast a spec near the project's 1,500-line mark, which returns
 the boundary decision to the Owner.
 
 ## Neighbors
@@ -288,7 +398,8 @@ the boundary decision to the Owner.
   continues (§ Store process cost).
 - `storage-native-windows-bulk-transport`: keeps push capacity; boundary under phase 4.
 - `review-orchestration-right-sizing`: may change the review readers phase 3 decides; re-checked before tasks.
-- `test-suite-contention-hardening`: holds limits until this unit's re-measure (`13ac8a2e`).
+- `test-suite-contention-hardening`: holds limits until this unit's re-measure (`13ac8a2e`); fixture reuse for the
+  timed-out files is this unit's phase 6.
 - `ci-cross-platform-hardening`: takes the timeouts outside Git cost; plans after this draft.
 - `cutover-tracked-state-removal`: changes `lib/git/index.ts`, `object-id.ts`, `foreign-artifact-detection.ts`, and
   `worktree-marker.ts`, not the process seam; build after it lands or re-derive.
@@ -296,24 +407,24 @@ the boundary decision to the Owner.
 ## Continuity
 
 - **Resolved:**
-    - Scope is Git process cost across five phases, with the store boundary settled (Owner, 2026-12-07, 10:33 am CT,
+    - Scope is Git process cost across six phases, with the store boundary settled (Owner, 2026-12-07, 10:33 am CT,
       with `project-manager.ARC`'s changes on order, write-path correctness, per-reader freshness, scope opening,
       measures, the other timeouts, and the fold).
-    - `Class` is `Heavy`; priority `P1`.
+    - `Class` is `Heavy`; priority `P1`; the slug stays `git-read-reuse`.
     - Nothing is remembered across commands, and no cache exists only in tests.
-- **Open:**
-    1. Phase 2's revision: reader fixes first, with the seam memo conditional on a measured cross-reader tail.
-    2. Phase 4's reach: keep phases 4–5 at about a fifth of the store-suite starts, and decide where the store-suite
-       timeouts beyond that go.
-    3. Phase 1's surface: `lookup` at a captured state, a batched lookup, caller-built indexes, or a restricted change
-       query for revalidation.
-    4. Phase 3's per-reader decisions, the review readers after right-sizing's draft.
-    5. Phase 4's step boundary map and each reused capture's concurrency argument.
-    6. Phase 5's fold: which shape, configuration-change detection, and `store-cross-call-sharing`'s disposition.
-    7. Per-command measurement and targets; Windows baselines.
-    8. Whether the slug should name the wider scope.
-- **Next:** settle open items 1–2 with the Owner and `project-manager.ARC`; tag starts per command and re-measure;
-  attribute the review-status path's per-item listings; read `spec-store-operation-git-access.md` §§ 3.3, 5, and 7
-  for phase 5.
+    - Phase 2 fixes the hot readers first, with the seam memo behind the registered 10% trigger; only the bare
+      full-object-ID verify is replaced locally (Owner, 2026-12-07, 10:50 am CT).
+    - Phases 4–5 stay at their measured reach; the migration's recovery redesign is declined; test-side fixture
+      reuse is phase 6, with `3bf958d7` routed into this unit's inbound list (same approval).
+    - Phase 1 reads through explicit captures: one `list` per record loop and a batched `lookup` for the alias loop;
+      targets and predictions accepted (Owner, 2026-12-07, 11:07 am CT).
+- **Open (spec grounding, not design):**
+    1. Phase 3's per-reader decisions under the settled rule, the review readers after right-sizing's draft.
+    2. Phase 4's step boundary map and each reused capture's concurrency argument, under the settled rule.
+    3. Phase 5: each unlocked lookup checked against the settled rule (one command's staleness, § 7.4's locked
+       re-reads kept fresh); `store-cross-call-sharing`'s disposition.
+    4. Phase 6: the withdraw suites' inline setup, line by line.
+    5. The `--session-init` fixture baseline at two record counts.
+- **Next:** the readiness gate and the planning review.
 
 ---
