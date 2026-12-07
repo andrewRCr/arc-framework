@@ -359,14 +359,15 @@ project known to meet it can run, and it reads only the checkout's tree, so its 
 repository holds a store. It gives two routes; the base route applies wherever a listing of the base branch's tree
 under the roots still shows a file, whatever the local registry says:
 
-- **The base branch** is migrated by hand on a checkout of it. Save `.arc/` outside the repository and remove every
-  file Git does not track under it, the personal files under `.arc/user/` among them, since the move would otherwise
-  carry every file the project's ignore rules keep under `.arc/` to a path no ignore rule covers (A1). Move `.arc/` to
+- **The base branch** is migrated by hand on a checkout of it. Save `.arc/` outside the repository and remove every file
+  Git does not track under it, the personal files under `.arc/user/` among them, since the move would otherwise carry
+  every file the project's ignore rules keep under `.arc/` to a path no ignore rule covers (A1). Move `.arc/` to
   `.arc-legacy/` and commit the move, since `arc init` meets this refusal while `HEAD` still tracks the roots. Install
   ARC with `arc init` and commit the install, since `runInit` (`commands/init.ts`) commits nothing, checking that the
-  project's ignore rules left none of the install out of the commit. Then publish the base with `git push` and the
-  store with `arc sync`, which pushes the branch only where `arc.pushInterlock` is not `manual`, its default
-  (`decideWorktree`, `handlers/sync.ts`; `DEFAULT_PUSH_INTERLOCK`, `lib/config/resolved-settings.ts`).
+  project's ignore rules left none of the install out of the commit. Carry the state the project still needs from
+  `.arc-legacy/` and the saved copy into the store, by whatever means it chooses (A4). Then publish the base with
+  `git push` and the store with `arc sync`, which pushes the branch only where `arc.pushInterlock` is not `manual`, its
+  default (`decideWorktree`, `handlers/sync.ts`; `DEFAULT_PUSH_INTERLOCK`, `lib/config/resolved-settings.ts`).
 - **Any other branch** must come to hold the migrated base and track nothing under the roots, with the state it wants
   carried into the store. The remedy states that outcome without commands: how a branch reaches it, and which open
   branches are worth carrying, is the project's call when it migrates.
@@ -375,15 +376,15 @@ The refusal is thrown before the projection starts (`registerProjectionHooks`,
 `lib/store/projection/command-hooks.ts`), so it writes nothing.
 
 Its tests, none of which has a `refs/arc-window/` ref, keep the routing cases: which checkouts it meets, and that its
-remedy is the same text whether or not the repository holds a store, names both routes, prints no script, and names
-neither the import, the window's tooling, nor the in-repo override. One walkthrough follows the base route on a project
-whose base branch still tracks state and holds a personal file under `.arc/user/` and a draft another of its ignore
-rules keeps under `.arc/` (A1): the move's commit holds neither and moves `.arc/` to `.arc-legacy/`, `arc init` and
-then `arc status` succeed, the install's commit holds neither and tracks nothing under the state roots, and once
-`git push` has published the base and `arc sync` the store, under the default `arc.pushInterlock`, a second clone's
-checkout of the base holds `.arc-legacy/` and tracks nothing under the state roots, and its pull brings the store's
-registry, with no work unit. Until a fresh install passes its own link check, the walkthrough commits the install with
-hooks off (A3).
+remedy is the same text whether or not the repository holds a store, names both routes and the base route's carry into
+the store (A4), prints no script, and names neither the import, the window's tooling, nor the in-repo override. One
+walkthrough follows the base route on a project whose base branch still tracks state and holds a personal file under
+`.arc/user/` and a draft another of its ignore rules keeps under `.arc/` (A1): the move's commit holds neither and moves
+`.arc/` to `.arc-legacy/`, `arc init` and then `arc status` succeed, the install's commit holds neither and tracks
+nothing under the state roots, and once `git push` has published the base and `arc sync` the store, under the default
+`arc.pushInterlock`, a second clone's checkout of the base holds `.arc-legacy/` and tracks nothing under the state
+roots, and its pull brings the store's registry, with no work unit. Until a fresh install passes its own link check, the
+walkthrough commits the install with hooks off (A3).
 
 The review mapping goes with the import, as far as only the import reaches it. `mapReviewRecords`
 (`lib/store/kinds/review/mapping.ts`) has one production importer, `arc store migrate --import`
@@ -688,6 +689,8 @@ At this change's verified head, with `main` merged in:
     branch that still tracks state and the outcome any other branch must reach, naming neither the import nor the
     window's tooling; following its base steps on a project that tracks state lets `arc status` succeed, the install
     committed without its hooks until a fresh install passes its own link check (A3).
+13. The tracked-state refusal's base route names carrying the state the project still needs from `.arc-legacy/` and
+    the saved copy into the store before the base and the store are published (A4).
 
 ## Open Questions
 
@@ -706,5 +709,7 @@ the identity root's own (§ 2.9), and that `cohort.member-sections` refuses a ha
   _Supersedes:_ § Success Criteria 5. _Trigger:_ F3 review. _Work:_ none. _Revalidated:_ 6.1.
 - **A3** — 2026-12-07 — design: the tracked-state refusal names the hand migration in prose. _Supersedes:_ § 2.7
   ¶1's hand migration and ¶2–4; SC 9, 10. _Trigger:_ D/ctsr-d-02 review. _Work:_ review-fix. _Revalidated:_ review-fix.
+- **A4** — 2026-12-07 — spec-depth: the refusal's base route carries the state the project still needs into the
+  store. _Supersedes:_ none. _Trigger:_ fc1-base-state-carry review. _Work:_ review-fix. _Revalidated:_ review-fix.
 
 ---
