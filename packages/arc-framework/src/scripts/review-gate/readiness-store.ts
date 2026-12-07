@@ -91,11 +91,26 @@ export async function evaluateStoredErrandReadiness(request: ErrandRequest, auth
     return [fact("vehicle-branch-mismatch", "pullRequest.headBranch",
       `The pull request now names "${branch}" and the approved Errand names "${errand.branch}". Recompose the request for the current pull request and obtain approval.`)];
   }
-  if (linked.kind === "linked" && workBranchName(linked.link.ref) === branch) return [];
+  if (linked.kind === "linked" && workBranchName(linked.link.ref) === branch) return errandHeadRepositoryFacts(request);
   const detail = linked.kind === "ambiguous" ? linked.reason : linked.kind === "linked"
     ? `The Errand links "${linked.link.ref}" in project ${repository} and the pull request names "${branch}".`
     : `The Errand has no branch link in project ${repository} for pull-request branch "${branch}".`;
   return [errandBranchMismatch(detail)];
+}
+
+function errandHeadRepositoryFacts(request: ErrandRequest): ReviewReadinessFact[] {
+  const { headRepository } = request.pullRequest;
+  const expected = request.target.repository;
+  const path = "pullRequest.headRepository";
+  if (headRepository == null) {
+    return [fact("errand-head-repository-unavailable", path,
+      "GitHub did not report the pull request's head repository. Refresh the pull request and retry when its head repository is available.")];
+  }
+  if (headRepository.toLowerCase() !== expected.toLowerCase()) {
+    return [fact("errand-head-repository-mismatch", path,
+      `The pull request's head repository is "${headRepository}". Use a pull request whose source branch is in "${expected}".`)];
+  }
+  return [];
 }
 
 function errandRecordFacts(record: StoreRecord, selected: RecordReference, slug: string, path: string,

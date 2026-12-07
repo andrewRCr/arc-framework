@@ -26,6 +26,7 @@ export const LivePullRequestSchema = z.strictObject({
   number: z.number().int().positive(),
   state: z.enum(["open", "closed"]),
   headBranch: z.string().min(1),
+  headRepository: RepositorySchema.nullish(),
   headSha: GitObjectIdSchema,
 });
 

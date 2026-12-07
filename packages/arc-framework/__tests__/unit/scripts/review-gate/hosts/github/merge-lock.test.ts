@@ -18,12 +18,12 @@ function repositoryJson() {
   return JSON.stringify({ nameWithOwner: "owner/repo", defaultBranchRef: { name: "main" } });
 }
 
-function pullRequestJson(draft: boolean) {
+function pullRequestJson(draft: boolean, headRepository: string | null = "contributor/repo") {
   return JSON.stringify({
     number: 42,
     state: "open",
     draft,
-    head: { ref: "feat/demo", sha: SHA },
+    head: { ref: "feat/demo", sha: SHA, repo: headRepository === null ? null : { full_name: headRepository } },
     base: { repo: { full_name: "owner/repo" } },
   });
 }
@@ -52,7 +52,7 @@ function unusedConfig(): never {
 }
 
 describe("GhMergeLockPort", () => {
-  it("reads the live lock state from the pull-request payload without a second round trip", async () => {
+  it("reads the live lock state and head repository in one pull-request request", async () => {
     const boundary = runner([pullRequestJson(true)]);
     const port = new GhMergeLockPort(boundary.port, unusedReadiness, unusedConfig);
 
@@ -61,6 +61,7 @@ describe("GhMergeLockPort", () => {
       number: 42,
       state: "open",
       headBranch: "feat/demo",
+      headRepository: "contributor/repo",
       headSha: SHA,
       locked: true,
     });
@@ -68,10 +69,10 @@ describe("GhMergeLockPort", () => {
   });
 
   it("reports an open pull request as unlocked", async () => {
-    const boundary = runner([pullRequestJson(false)]);
+    const boundary = runner([pullRequestJson(false, null)]);
     const port = new GhMergeLockPort(boundary.port, unusedReadiness, unusedConfig);
 
-    await expect(port.resolvePullRequest("owner/repo", 42)).resolves.toMatchObject({ locked: false });
+    await expect(port.resolvePullRequest("owner/repo", 42)).resolves.toMatchObject({ locked: false, headRepository: null });
   });
 
   it("rejects a pull-request payload with no readable lock state", async () => {
