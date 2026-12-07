@@ -727,3 +727,22 @@
 - _Captured during:_ `project-manager.ARC`'s triage of the first nightlies, 2026-12-07 (Owner, 7:30 am CT: "ok,
   agreed"). `git-read-reuse`'s PM brief cites this entry.
 
+### `[ ]` **Corrected timeout accounting for `13ac8a2e`: about 280 a night, 187 Git-cost candidates after CTSR**
+- _Created:_ `2026-12-07`
+- _Id:_ `d662b4df`
+
+- _Observation:_ read with `13ac8a2e`, whose title overstates the rate: 392 is the three-night union (193 steady +
+  199 flaky), and one nightly times out about 280 Windows cases (283 in CI run `47789551373`). By caller, that
+  night's 283 split into 177 in store suites (43 files), 52 in handler-heavy review, candidate and lifecycle files
+  (14) and 54 in others (13; verify-integrity, markdown-fix, local-vitest-related and similar). 42 of the 177 are in
+  the `store-ref-import-*` suites, which `cutover-tracked-state-removal` deletes with `lib/store/ref/import/`, so
+  after it lands the Git-cost candidates are 187: 52 handler-file and 135 store-suite.
+- _Where each goes:_ `git-read-reuse` (now "Git process cost", Heavy, P1; the Owner approved its direction at
+  10:33 am and its revisions at 10:50 am CT 2026-12-07) takes the 187 through six phases, including test-side fixture
+  reuse with `3bf958d7`, and predicts each phase's effect once Windows baselines are taken. The 54 others go to
+  `ci-cross-platform-hardening`'s cause triage first. Store cases whose subject is a heavy migration may still exceed
+  their limits after those phases; set those per file from measured hosted durations at the re-measure, and raise
+  nothing before it.
+
+- _Captured during:_ `project-manager.ARC`, from `draft-design.GRR`'s per-call traces, 2026-12-07.
+
