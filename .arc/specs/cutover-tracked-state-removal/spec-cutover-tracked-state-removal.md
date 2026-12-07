@@ -341,137 +341,49 @@ goes with it. If notes sync is gone by then, that code includes notes helpers, s
 (`commands/user/save-load.ts`) and `projectManifest` (`lib/user-sync/projection.ts`), and the notes writers the import's
 and the window tooling's test suites use to seed notes (`runUserSave` and `runUserLoad`, with the notes code they reach)
 go too, when those suites are their last callers. The import serves this repository alone, which ran it in the window.
-The other projects that track ARC state under the state roots named below (CineXplorer, `arc-portfolio`,
-`bookstore-app`, and a TaskFocus branch) predate the store: the two read, CineXplorer and `arc-portfolio`, carry ARC
-from before its command-line tool, with no `.arc/system/` and no build that could run the import, which reads tracked
-records through the in-repo store (`lib/store/ref/import/source.ts`). They migrate by hand on the base branch, as
-CineXplorer's plan does: save `.arc/` outside the repository and remove every file Git does not track under it, the
-personal files under `.arc/user/` among them (A1); move `.arc/` to `.arc-legacy/`, the name the steps below look for,
-and commit the move, since `arc init` meets the refusal below while `HEAD` still tracks the roots; install ARC fresh
-with `arc init` and commit the install, since `runInit` (`commands/init.ts`) commits nothing; carry the wanted state
-across; and publish both, the base with `git push` and the store with `arc sync`, which pushes the branch only where
-`arc.pushInterlock` is not `manual`, its default (`decideWorktree`, `handlers/sync.ts`; `DEFAULT_PUSH_INTERLOCK`,
-`lib/config/resolved-settings.ts`), so the branches of other clones recover onto them. So removing the import from later
-builds takes nothing from any project. The import keeps two capability-false arms live, `readRepositoryIdentity`
-(through `lib/store/ref/import/entry.ts`) and `readRepositoryCandidateSupersessionChain` (through `import/review.ts`);
-they stay for the dormant machinery's removal.
+The other repositories that track ARC state under the state roots named below predate the store: CineXplorer,
+`arc-portfolio`, and a TaskFocus branch, and `bookstore-app`, a demo repository for the documentation's screenshots
+rather than a project to migrate (A3). The two read, CineXplorer and `arc-portfolio`, carry ARC from before its
+command-line tool, with no `.arc/system/` and no build that could run the import, which reads tracked records through
+the in-repo store (`lib/store/ref/import/source.ts`). Each project migrates by hand when it moves, by its own plan,
+from the steps the refusal below names (A3), so removing the import from later builds takes nothing from any project.
+The import keeps two capability-false arms live, `readRepositoryIdentity` (through `lib/store/ref/import/entry.ts`)
+and `readRepositoryCandidateSupersessionChain` (through `import/review.ts`); they stay for the dormant machinery's
+removal.
 
 The refusal that meets a checkout whose `HEAD` still tracks a file under the state roots (`trackedStateRefusal` and
 `TRACKED_STATE_ROOTS`, `lib/store/selection.ts`: `.arc/active/`, `.arc/backlog/`, `.arc/completed/`,
-`.arc/system/.internal/candidates/`, and `.arc/system/.internal/transitions/`) tells three kinds of checkout apart, as
-it does now, by whether the repository holds the project registry ref (`storeImportedHere`), which the import and a
-fresh `arc init` both write (`mintProjectIdentity`, `commands/init.ts`), and, where it does not, by whether the base
-branch still tracks state. Its opening line says whether the repository holds a store, not that one was imported, since
-a fresh install writes the same ref. Each kind gets a remedy it can follow:
+`.arc/system/.internal/candidates/`, and `.arc/system/.internal/transitions/`) names that condition and states in
+prose what must become true, printing no scripts (A3). It names neither the import nor the window's tooling, which no
+project known to meet it can run, and it reads only the checkout's tree, so its text is the same whether or not the
+repository holds a store. It gives two routes; the base route applies wherever a listing of the base branch's tree
+under the roots still shows a file, whatever the local registry says:
 
-- **A project whose base branch still tracks state** has not migrated; no checkout of this repository takes this arm.
-  Its remedy names the hand migration above, run on the base branch, and no longer the import, which no project known
-  to meet it can run. Moving `.arc/` takes every file the project's ignore rules keep under it, the personal files
-  under `.arc/user/` and drafts alike, to a path no ignore rule covers, so the remedy saves `.arc/` outside the
-  repository and removes those files first, and neither the move's commit nor the install's holds one (A1).
-- **The base branch** takes the steps below as any live branch does, with the updated base as its host tip, so a
-  commit only the checkout holds is kept.
-- **Any other live branch** was cut before its base moved: this repository has none left, and a project migrated by
-  hand keeps its open branches, such as CineXplorer's. Its steps stop naming the window's branch comparison and
-  checkout steps, which read the window's hold under `refs/arc-window/` (`readWindowHold`) and so refuse on any build
-  once the window's close has removed it (`closeWindow`).
+- **The base branch** is migrated by hand on a checkout of it. Save `.arc/` outside the repository and remove every
+  file Git does not track under it, the personal files under `.arc/user/` among them, since the move would otherwise
+  carry every file the project's ignore rules keep under `.arc/` to a path no ignore rule covers (A1). Move `.arc/` to
+  `.arc-legacy/` and commit the move, since `arc init` meets this refusal while `HEAD` still tracks the roots. Install
+  ARC with `arc init` and commit the install, since `runInit` (`commands/init.ts`) commits nothing, checking that the
+  project's ignore rules left none of the install out of the commit. Then publish the base with `git push` and the
+  store with `arc sync`, which pushes the branch only where `arc.pushInterlock` is not `manual`, its default
+  (`decideWorktree`, `handlers/sync.ts`; `DEFAULT_PUSH_INTERLOCK`, `lib/config/resolved-settings.ts`).
+- **Any other branch** must come to hold the migrated base and track nothing under the roots, with the state it wants
+  carried into the store. The remedy states that outcome without commands: how a branch reaches it, and which open
+  branches are worth carrying, is the project's call when it migrates.
 
-For both, the remedy changes nothing in the refused checkout and publishes nothing. The work moves to a new worktree, so
-an attempt that fails or is abandoned is undone in Git by removing that worktree, its branch, and the branches pinning
-the tips, and the refused checkout keeps every byte it held, its index and the files Git ignores included, until its
-owner retires it. The store is the repository's, not the worktree's (`readRefRepository`,
-`lib/store/ref/repository.ts`), so what a pull brought and any record already carried stay after that removal: each
-attempt pulls again, and carrying resumes from the store's records as they stand. This section fixes that guarantee and
-the steps' order and checks, not their command lines, which run in a POSIX shell, Git Bash on Windows included, without
-GNU-only options, and which task 2.1.b's tests prove. The steps name the base as a placeholder the user fills in,
-usually `main`: a branch cut before a hand migration holds no ARC configuration to read it from, and the configuration
-reader supplies `main` for an absent `branch.base` (`lib/config/schema.ts`), so a guess could name a branch that never
-migrated. In order:
+The refusal is thrown before the projection starts (`registerProjectionHooks`,
+`lib/store/projection/command-hooks.ts`), so it writes nothing.
 
-1. **Pin the tips.** Pin the local tip, and fetch the host tip and the base's tip from the remote by branch name, so
-   that neither the clone's fetch settings nor the branch's upstream, which can name the base, chooses them; pin each
-   under a name no later fetch moves, a branch each, and use those names in every later step. Each tip fetched is the
-   remote's branch of exactly the name asked for, at the commit its lookup reported, so a branch whose name is itself a
-   full ref, which Git also matches to the short name, cannot stand in for it: a host branch the remote reports absent
-   skips that merge, an absent base or a lookup that fails stops the steps rather than reading as absent, and so does a
-   fetch that brings another commit.
-2. **Integrate in a new worktree**, a full checkout on a new branch at the pinned local tip. A new worktree takes the
-   refused checkout's sparse settings, under which the removal below leaves a state file outside the cone tracked, so
-   the new worktree turns them off first, leaving the refused checkout's own in place. Merge the host tip; remove every
-   tracked path under the state roots and commit the removal; then merge the base. An unmerged path under the state
-   roots, at either merge, resolves by deletion, since its content is in history and in the refused checkout. On a
-   project migrated by hand, `.arc/` and `.arc-legacy/` take the base's content whole once the base is merged, since a
-   branch's edit to a legacy file outside the roots follows the move into `.arc-legacy/` without a conflict and the move
-   leaves a rename/delete at each path it took out of the roots; a conflict there at the host's merge, which brings the
-   move where the host tip holds it, as the base branch's does, resolves the same way. The take is committed, with the
-   merge where the merge stopped, and in a commit of its own where the merge met no conflict and committed itself. The
-   branch's own edits there stay in history. Every other conflict is an ordinary one.
-3. **Check.** `HEAD` tracks nothing under the state roots; the pinned local and host tips are ancestors of `HEAD`, so a
-   merge option such as a configured squash cannot leave one out unnoticed; and, on a project migrated by hand, the
-   `.arc/` and `.arc-legacy/` trees `HEAD` holds are the base's, compared as trees, which no diff driver the project
-   configures can answer for. A failed check is met by removing the worktree and its branch and starting again, which
-   pins the tips afresh.
-4. **Finish there.** Pull the store without publishing (`arc status --fetch --skip-projection`), on every attempt, since
-   an earlier one may have left a partial pull: `git fetch` with its default refspec does not bring the store's refs,
-   and `arc sync` publishes the store (`finishStoreSync`, `handlers/sync.ts`). That pull exits 0 even when it is
-   incomplete, naming the failure among its warnings, where a store ref that failed to update appears only as a notice
-   (`pullStoreStatus`, `handlers/status/store-locus.ts`), and says nothing where there was no store to pull, so it is
-   confirmed twice: its report carries no warning, any warning stopping the steps until it is read, since on a retry a
-   registry an earlier attempt pulled answers the second check whatever this pull did; and the refused command, run
-   again in the refused checkout, where the refusal is thrown before the projection starts and so writes nothing
-   (`registerProjectionHooks`, `lib/store/projection/command-hooks.ts`), now opens by saying the repository holds a
-   store, which it reads from the registry the pull brought (`storeImportedHere`). A store a hand migration has just
-   published may hold no work unit; where one is known to be stored, it is then resolved there too
-   (`arc status <slug>`), which publishes nothing. Carry the wanted changes into the store's records: committed ones
-   from history, listed by commit (`git log -p --diff-merges=separate --full-history <base>..<local tip>` and
-   `<local tip>..<host tip>`, over the state roots and `.arc/user/`) rather than by comparing tips, which hides a change
-   a later commit reverts, with each merge shown against each parent whatever `log.diffMerges` sets, since a plain
-   listing hides a change a merge alone made and a combined one hides a merge that keeps one parent's side of one hunk
-   and the other's of another, and with every parent followed, since a listing limited to paths drops a side branch
-   whose edit a merge discarded; and uncommitted ones from the refused checkout's files and from its index, read without
-   changing either, every staged version, a conflicted entry's included, since a staged version can differ from both the
-   commit and the file. The steps end there. Running the refused command in the new worktree, following the remedy any
-   further refusal names, and publishing the branch are separate decisions, since the refused command can itself
-   publish: `arc sync`, refused over tracked state like any other command, pushes the store, and the branch too unless
-   `arc.pushInterlock` is `manual`, under the new branch's own name (`pushWorktreeBranch`, `lib/git/push-worktree.ts`),
-   which leaves the host branch and its pull request where they were. Pushed to the host branch by its full ref name
-   instead, the new branch fast-forwards it, keeping its history and pull request; the exact-name lookup then confirms
-   that the host branch holds the new branch's tip, since a push to a full ref name that has gone can update a branch
-   named like it. The refused checkout is retired once nothing in it is wanted.
-
-Its tests, none of which has a `refs/arc-window/` ref, each first show that every edit a flag hides is hidden from
-`git status`, then follow the steps as the refusal prints them, with the placeholders filled:
-
-- a live branch of a project migrated by hand, in a clone with no store, whose state remote holds a known work unit. The
-  base was migrated by hand as above, its move and its install committed, and the base published with `git push` and the
-  store with `arc sync`; the branch edits several state files, adds one, and edits a legacy file outside the roots; a
-  host-only commit adds a state file and tracks a file at a path the refused checkout ignores. The refused checkout is
-  sparse, its cone leaving out a state file the branch tracks, and holds an edit the assume-unchanged flag hides, a
-  staged edit that differs from the working tree, an untracked and an ignored file under the roots, a personal file
-  under `.arc/user/`, and a pending edit outside the roots. After the steps the refused checkout is byte for byte as it
-  was, its files, ignored ones included, its index, and its sparse settings; no remote ref moved; and in the new
-  worktree `HEAD` tracks no state, both tips are ancestors, `.arc/` and `.arc-legacy/` match the base's, the refused
-  command, run again in the refused checkout, says the repository holds a store, the known work unit resolves, and the
-  refused command, `arc status`, then succeeds;
-- the same branch with a squash merge configured for the new branch, where the check reports the host tip missing;
-- a base checkout of a project migrated by hand, behind its update and holding a commit of its own that edits a state
-  file, adds one, and edits a legacy file outside the roots, with an edit the skip-worktree flag hides and an ignored
-  file under the roots, whose state remote holds the fresh install's registry and no work unit: the checkout is
-  unchanged, and in the new worktree `HEAD` tracks no state, both tips are ancestors, `.arc/` and `.arc-legacy/` match
-  the base's, the pull's report carries no warning and the refusal, run again, says the repository holds a store, and
-  `arc status` succeeds;
-- the same base checkout with no store on its state remote, whose pull reports nothing: the refusal, run again, still
-  says no store is present, so the steps stop there;
-- a retry after an attempt that pulled the store, where a store ref the remote has since moved fails to update: the
-  refusal, run again, still says the repository holds a store, the pull's warnings name the ref, and the steps stop
-  there;
-- a project whose base branch still tracks state, whose remedy names the hand migration and not the import; following it
-  on the base branch, which holds a personal file under `.arc/user/` and a draft another of its ignore rules keeps under
-  `.arc/` (A1), the move's commit holds neither and moves `.arc/` to `.arc-legacy/`, `arc init` and then `arc status`
-  succeed, the install's commit holds neither and tracks nothing under the state roots, and once `git push` has
-  published the base and `arc sync` the store, under the default `arc.pushInterlock`, a second clone's checkout of the
-  base holds `.arc-legacy/` and tracks nothing under the state roots, and its pull brings the store's registry, with no
-  work unit.
+Its tests, none of which has a `refs/arc-window/` ref, keep the routing cases: which checkouts it meets, and that its
+remedy is the same text whether or not the repository holds a store, names both routes, prints no script, and names
+neither the import, the window's tooling, nor the in-repo override. One walkthrough follows the base route on a project
+whose base branch still tracks state and holds a personal file under `.arc/user/` and a draft another of its ignore
+rules keeps under `.arc/` (A1): the move's commit holds neither and moves `.arc/` to `.arc-legacy/`, `arc init` and
+then `arc status` succeed, the install's commit holds neither and tracks nothing under the state roots, and once
+`git push` has published the base and `arc sync` the store, under the default `arc.pushInterlock`, a second clone's
+checkout of the base holds `.arc-legacy/` and tracks nothing under the state roots, and its pull brings the store's
+registry, with no work unit. Until a fresh install passes its own link check, the walkthrough commits the install with
+hooks off (A3).
 
 The review mapping goes with the import, as far as only the import reaches it. `mapReviewRecords`
 (`lib/store/kinds/review/mapping.ts`) has one production importer, `arc store migrate --import`
@@ -772,6 +684,10 @@ At this change's verified head, with `main` merged in:
 11. `SurfaceAuthoritySchema` has no `planning-grooming`, no routing path produces `auto-eligible-planning`, every review
     record in this repository's store parses under the changed schemas but the five archived Candidates `main`'s reader
     also refuses (capture `ffd94f46`), and so does the legacy local requirement for pull request #932 (D11, A2).
+12. The tracked-state refusal names its condition and, in prose with no printed scripts, the hand migration of a base
+    branch that still tracks state and the outcome any other branch must reach, naming neither the import nor the
+    window's tooling; following its base steps on a project that tracks state lets `arc status` succeed, the install
+    committed without its hooks until a fresh install passes its own link check (A3).
 
 ## Open Questions
 
@@ -788,5 +704,7 @@ the identity root's own (§ 2.9), and that `cohort.member-sections` refuses a ha
   the move. _Supersedes:_ none. _Trigger:_ F1 review. _Work:_ review-fix. _Revalidated:_ verify-work-unit.
 - **A2** — 2026-12-07 — design: the record-parse clause excepts five archived Candidates `main` also refuses.
   _Supersedes:_ § Success Criteria 5. _Trigger:_ F3 review. _Work:_ none. _Revalidated:_ 6.1.
+- **A3** — 2026-12-07 — design: the tracked-state refusal names the hand migration in prose. _Supersedes:_ § 2.7
+  ¶1's hand migration and ¶2–4; SC 9, 10. _Trigger:_ D/ctsr-d-02 review. _Work:_ review-fix. _Revalidated:_ review-fix.
 
 ---
