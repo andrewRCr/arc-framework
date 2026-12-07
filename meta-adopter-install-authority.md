@@ -12,10 +12,10 @@
 - **Task List:** `tasks-adopter-install-authority.md`
 - **Review Rubric:** [none]
 
-- **Current Workflow:** `process-task-loop`
+- **Current Workflow:** `prepare-work-unit`
 - **Blockers:** [none]
 
-- **Next Action:** Start Task 1.1 — One evaluator for `arc:if` predicates and claim conditions
+- **Next Action:** Run or resume the typed pre-publication review procedure.
 
 - **State at Handoff:** `0bb4f01060f8dc0e7e73b659081a2a609cebb1ab`
 - **Commit at Handoff:** `ad454f95b3cb02c83942576669e7c87b3cfe2f62`
