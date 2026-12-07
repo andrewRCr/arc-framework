@@ -146,3 +146,21 @@
 
 - _Captured during:_ `project-manager.ARC`, from `create-spec.GRR`'s report, 2026-12-07.
 
+### `[ ]` **Consider a per-repository write epoch for sharing review listings across calls**
+- _Created:_ `2026-12-07`
+- _Id:_ `65f7ae1d`
+
+- _Observation:_ `git-read-reuse`'s spec review (pass 1, 2026-12-07) dropped its review-port held outcomes listing.
+  Invalidating on writes through the ports misses review records committed straight to the store:
+  `native-review-successor` and `native-terminus-persistence` commit through `store.batch` and `store.write`. The
+  response port is 5.6% of `review-status-base-movement`'s starts (582 listings plus 1,164 identity `config` reads),
+  with about 4.9% saveable, and 0% of `pre-publication-delta`'s. The alternative it named is a per-repository write
+  epoch: a counter that every mutating store operation and every review-lock acquisition advances. That needs a sweep
+  of every writer of `refs/arc`.
+
+- _Approach:_ weigh the epoch in this unit's build decision, with `83957ea2` (the `arc.identity` and store-listing
+  shares) and `56c3c8fa` (the ref-update session). All three are sharing across calls, bounded by writes and locks.
+  Measure the shares with `git-read-reuse`'s counter at its landing re-measure.
+
+- _Captured during:_ `project-manager.ARC`, from `create-spec.GRR`'s report, 2026-12-07.
+
