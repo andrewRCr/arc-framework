@@ -444,66 +444,80 @@ where § 1 exempts it; and § 2.10's leftovers are gone from each of the owner's
   That rule came from the 2026-12-02 runtime check's fixture, and no project the hand migration serves carries one:
   CineXplorer and bookstore-app ignore `.arc/user/*/` and track `.arc/user/README.md`, and arc-portfolio and TaskFocus's
   ARC branch ignore nothing under it. A remedy step for it would answer no observed failure.
+- _Quality gates:_ at `5dbf293d44`, `main` merged through #1455: `arc check gate merge --force` passed 21 checks, the
+  store suites in full (an earlier attempt's two snapshot-failed checks were rerun), and hosted CI run 47850441019
+  passed, dispatched with no diagnostic inputs. Runs at superseded heads: 47377810491 (`674e9824bf`) and 47834808126
+  (`c1c12d7b37`).
+- _Success criteria:_ 16 criteria: 15 met, one with a deviation (A1), and 1 superseded (A2). The author walk ran
+  whole-target over 669 files after the change-set resolver suggested chunks. The independent companion's pass 1 of 2
+  reported five: F2 and F4 fixed (`7c9b2473b3`, `5dbf293d44`), F3 closed by A2, F1 (owned by
+  `adopter-install-authority`) and F5 (older than this branch) rejected; its fix check found nothing, and no second pass
+  ran. The author check before it closed with 9 fixes (A1 among them) and 3 rejects.
 
 ---
 
 ## Success Criteria
 
-- `[ ]` The census at the verified head, with `main` merged in, finds no surface the flip made refusal-only, inert, or
+- `[x]` The census at the verified head, with `main` merged in, finds no surface the flip made refusal-only, inert, or
         vacuous outside the shares § Non-Goals names (task 5.6).
 
-- `[ ]` The pre-commit hook, in both copies, has no check whose input is a tracked ARC state path and no ROADMAP remedy
+- `[x]` The pre-commit hook, in both copies, has no check whose input is a tracked ARC state path and no ROADMAP remedy
         block, and the configuration schema has neither `hooks.contributor_protected_paths` nor `hooks.task_numbering`.
 
-- `[ ]` The CLI registers no `arc review planning-lane`, `arc review planning-grooming`, `arc
+- `[x]` The CLI registers no `arc review planning-lane`, `arc review planning-grooming`, `arc
         hook-remedy-roadmap-conflict`, `arc plan`, `arc housekeep`, or `arc park`, listed or hidden, and no `arc store
         migrate --import`.
 
-- `[ ]` Nothing of the window's tooling remains in source or the shipped scripts but the sealing guard's reach to `arc
+- `[x]` Nothing of the window's tooling remains in source or the shipped scripts but the sealing guard's reach to `arc
         user load` and the provenance field on the in-repo composition's result (`ComposedLifecycleIndexResult`).
 
-- `[ ]` `task-list.segmentation` refuses a numeric third task segment, `cohort.member-sections` refuses a hand edit
+- `[x]` `task-list.segmentation` refuses a numeric third task segment, `cohort.member-sections` refuses a hand edit
         naming an orphan member section, and `lint:md:descriptors` lints the task-list template.
 
-- `[ ]` `ci.yml` classifies no lane, `scripts/classify-change.sh` has no `lane` or `planning-lane` command,
+- `[x]` `ci.yml` classifies no lane, `scripts/classify-change.sh` has no `lane` or `planning-lane` command,
         `lib/change-facts.ts` exports no planning classifier, `arc-lane-attestation.yml` is gone, and CODEOWNERS carries
         no auto-merge block and no description of one.
 
-- `[ ]` `init-recipe.json` installs no merge-gate file and no script only the lane attestation ran, and nothing it
+- `[x]` `init-recipe.json` installs no merge-gate file and no script only the lane attestation ran, and nothing it
         installs names a removed command, option, check, or key.
 
-- `[ ]` `SurfaceAuthoritySchema` has no `planning-grooming`, no routing path produces `auto-eligible-planning`, every
+- `[~]` `SurfaceAuthoritySchema` has no `planning-grooming`, no routing path produces `auto-eligible-planning`, every
         review record in this repository's store parses, and so does the legacy local requirement for pull request #932
         (task 5.1.c).
+        - **Superseded:** A2 (2026-12-07) replaces it with the last criterion: five archived 2026-q3 Candidates fail
+          identically at the merge base, and capture `ffd94f46` owns clearing them.
 
-- `[ ]` `MACHINE_LOCAL_PATHS` holds the identity root's `.internal/` and no `<identity>/*/.internal/**`, a personal key
+- `[x]` `MACHINE_LOCAL_PATHS` holds the identity root's `.internal/` and no `<identity>/*/.internal/**`, a personal key
         with a `.internal` segment at any depth is refused with the remedy named, and no personal ref holds such a key,
         at its tip or in its history (tasks 1.1.c and 5.6).
 
-- `[ ]` A search of the repository's tracked files outside `docs/` finds a removed command, option, key, exported
+- `[x]` A search of the repository's tracked files outside `docs/` finds a removed command, option, key, exported
         symbol, or file path only in D7's changelog entry, the point-in-time records § 1 exempts, tests that assert a
         removed surface is absent, the dormant code § Non-Goals keeps, the old decomposition machine, and the
         regenerable reconcile § 2.5 keeps.
 
-- `[ ]` The six residue refs, any `refs/arc-window/` hold, leftover `STATUS.USER.md` files, and the local
+- `[x]` The six residue refs, any `refs/arc-window/` hold, leftover `STATUS.USER.md` files, and the local
         `merge.arc-roadmap.*` configuration are gone from each of the owner's clones that held them (tasks 5.5 and
         5.6).
 
-- `[ ]` The tracked-state refusal names the hand migration, not the import, where the base branch still tracks state,
+- `[x]` The tracked-state refusal names the hand migration, not the import, where the base branch still tracks state,
         with the personal files moved out of the repository first; on the base branch and any other live branch, its
         steps need none of the window's tooling, change nothing in the refused checkout, and publish nothing. Its tests
         pass, the refused command succeeding in the new worktree on a branch with no `refs/arc-window/` refs among them
         (tasks 2.1 and 2.2).
+        - **Deviation:** A1: the hand migration copies `.arc/` outside the repository, clears what Git does not track
+          there, and moves it with `git mv`, rather than moving `.arc/user/` aside. Until `adopter-install-authority`
+          lands, the install's commit fails the shipped link check where hooks run (its inbound `0e6799e7`).
 
-- `[ ]` All quality gates pass: the build, both type checks, the unit, integration, and E2E tiers, the content tier,
+- `[x]` All quality gates pass: the build, both type checks, the unit, integration, and E2E tiers, the content tier,
         and the link audit.
 
-- `[ ]` Ready for integration.
+- `[x]` Ready for integration.
 
-- `[ ]` On a base whose own ignore rules keep files under `.arc/` beyond `.arc/user/`, the hand migration's move and
+- `[x]` On a base whose own ignore rules keep files under `.arc/` beyond `.arc/user/`, the hand migration's move and
         install commits hold none of those files, which it saves outside the repository first (task 2.2, A1).
 
-- `[ ]` `SurfaceAuthoritySchema` has no `planning-grooming`, no routing path produces `auto-eligible-planning`, every
+- `[x]` `SurfaceAuthoritySchema` has no `planning-grooming`, no routing path produces `auto-eligible-planning`, every
         review record in this repository's store parses under the changed schemas but the five archived Candidates
         `main`'s reader also refuses (capture `ffd94f46`), and so does the legacy local requirement for pull request
         #932 (task 5.1.c, A2).
