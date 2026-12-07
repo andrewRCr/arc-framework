@@ -476,8 +476,8 @@ another kind is refused with the hand-placed-copy remedy.
 
 ### `[x]` **6.R2 Keep the Markdown checker's import graph clear of the store**
 
-- _Goal:_ The Markdown modules import nothing that reaches a store module, so the integration tier's Markdown suites pass
-  at the phase head.
+- _Goal:_ The Markdown modules import nothing that reaches a store module, so the integration tier's Markdown suites
+  pass at the phase head.
 
 - _Outcome:_ `selection.ts` imports `isGitProcessError` from `git/process-error.ts` instead of the `git/index.ts`
   barrel, whose value import had pulled store modules into the checker graph. At `09d7d14237` the integration tier
