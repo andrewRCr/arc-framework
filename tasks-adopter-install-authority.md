@@ -474,7 +474,7 @@ another kind is refused with the hand-placed-copy remedy.
   (`lib/markdown/contracts.ts`) gives its class and file type, and still prints the JSON entry for one whose copy
   exists. Cases for a Framework text file and a Framework Markdown file failed on the read error before the change.
 
-### `[ ]` **6.R2 Keep the Markdown checker's import graph clear of the store**
+### `[x]` **6.R2 Keep the Markdown checker's import graph clear of the store**
 
 - _Goal:_ The Markdown modules import nothing that reaches a store module, so the integration tier's Markdown suites pass
   at the phase head.
