@@ -312,6 +312,7 @@ const OUTSIDE_CONE = ".arc/backlog/outside.md";
 const HUNKS = ".arc/active/hunks.md";
 const DISCARD = ".arc/active/discard.md";
 const IGNORED = ".arc/active/ignored.tmp";
+const TRACKED_IGNORED = ".arc/active/notes.local.md";
 const RECOVERY_TIMEOUT = 90_000;
 
 function hunks(top: string, bottom: string): string {
@@ -362,8 +363,9 @@ async function refusedStatus(root: string): Promise<string> {
   return refusal.refusal.remedy.text;
 }
 
-async function legacyProject(origin: string, publisher: string, refused: string): Promise<void> {
-  await put(publisher, ".gitignore", `${IGNORED}\n.arc/user/\n.arc/active/*/temp-*\nsrc/host-only.txt\n`);
+async function legacyProject(origin: string, publisher: string, refused: string, trackedIgnored = false): Promise<void> {
+  const generic = trackedIgnored ? "*.local.md\n" : "";
+  await put(publisher, ".gitignore", `${IGNORED}\n.arc/user/\n.arc/active/*/temp-*\n${generic}src/host-only.txt\n`);
   await put(publisher, HIDDEN, "committed hidden\n");
   await put(publisher, STAGED, "committed stage\n");
   await put(publisher, OUTSIDE_CONE, "outside cone\n");
@@ -371,6 +373,10 @@ async function legacyProject(origin: string, publisher: string, refused: string)
   await put(publisher, DISCARD, "committed discarded path\n");
   await put(publisher, LEGACY, "common\n".repeat(12) + "old legacy\n");
   await put(publisher, "src/code.txt", "committed code\n");
+  if (trackedIgnored) {
+    await put(publisher, TRACKED_IGNORED, "tracked despite an ignore rule\n");
+    await git(publisher, "add", "-f", TRACKED_IGNORED);
+  }
   await commitAll(publisher, "seed the legacy project");
   await git(publisher, "push", origin, "main");
   await git(refused, "fetch", "origin");
@@ -383,7 +389,7 @@ it("migrates a base that still tracks state by following the refusal", async () 
   const { origin, cloneA: base, cloneB: next, cleanup: cleanupClones } = await setupMultiClone({ parent,
     cloneB: { config: { "arc.identity": IDENTITY, "remote.origin.arc-state": "push" } } });
   onTestFinished(cleanupClones);
-  await legacyProject(origin, base, next);
+  await legacyProject(origin, base, next, true);
   const personal = "user/owner/SESSION-NOTES.md";
   const draft = "active/example/temp-draft.md";
   const localFiles = [personal, draft].flatMap(path => [`.arc/${path}`, `.arc-legacy/${path}`]);
@@ -419,11 +425,11 @@ it("migrates a base that still tracks state by following the refusal", async () 
   await run("cp -R .arc ");
   await run("git clean -f -d -x -q -- .arc");
   expect((await run("git ls-files --others -- .arc")).stdout).toBe("");
-  await run("mv .arc .arc-legacy");
-  await run("git add -A -- .arc .arc-legacy");
+  await run("git mv .arc .arc-legacy");
   await run("git commit -m 'chore(arc): archive");
   expect(await git(base, "ls-tree", "-r", "--name-only", "HEAD", "--", ".arc", ...localFiles)).toBe("");
   expect(await git(base, "show", "HEAD:.arc-legacy/active/hidden.md")).toBe("committed hidden");
+  expect(await git(base, "show", `HEAD:${TRACKED_IGNORED.replace(".arc/", ".arc-legacy/")}`)).toBe("tracked despite an ignore rule");
   expect(await readFile(join(saved, personal), "utf8")).toBe("personal notes\n");
   expect(await readFile(join(saved, draft), "utf8")).toBe("ignored draft\n");
 

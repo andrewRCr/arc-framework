@@ -241,7 +241,7 @@ const CHECK_UNMIGRATED_BASE = [
     + "`git ls-files --others -- .arc` succeeds and prints nothing before continuing.",
   "Project ignore rules that name .arc/ paths stop matching after the rename, so personal files, drafts, "
     + "and other ignored files would otherwise be committed.",
-  "With .arc-legacy/ absent, run `mv .arc .arc-legacy` and `git add -A -- .arc .arc-legacy`. "
+  "With .arc-legacy/ absent, run `git mv .arc .arc-legacy`, which keeps every tracked file whatever the ignore rules say. "
     + `Commit the move with \`git commit -m 'chore(arc): archive tracked ARC state' ${MAINTENANCE_CONTEXT}\` so ARC can open the checkout.`,
   "Install fresh with `arc init`. Stage the install with `git add --all` and "
     + `commit it with \`git commit -m 'chore(arc): install ARC' ${MAINTENANCE_CONTEXT}\`. `
