@@ -1,0 +1,301 @@
+```yaml
+findings:
+  - title: The zero-listing guarantee omits archived UID reads and recovery attempts
+    severity: major
+    locus: "§ 2.1, lines 150–169"
+    evidence: >-
+      In lib/store/ref/read-uid.ts, readUidRefRecord returns null when the live UID ref is absent.
+      lib/store/ref/read.ts then calls readRefTips and readArchivedRecord, which searches quarter refs
+      and can return either the archived record or a refusal for an unreadable quarter.
+      __tests__/integration/store-ref-archive-acquisition.test.ts:112 requires an exact archived UID read
+      to return its content. store-ref-layout-vanish.test.ts:108 also exercises restarting a read.
+    rationale: >-
+      The direct UID path only justifies zero listings for a live hit. Applying the rule to every
+      UID-only batch leaves archived hits, genuine absence and corrupt archives indistinguishable.
+      Specify when the batch opens a shared fallback capture and whether the listing bound applies
+      per attempt when recovery restarts the operation.
+    fails: "Binding completeness, coherence and behavior-grade grounding."
+
+  - title: Forwarding readMany can discard the state and observations that authorize a write
+    severity: major
+    locus: "§§ 2.1–2.2, wrapper propagation and the twelve unchanged callers"
+    evidence: >-
+      handlers/derived-locus-state-probe.ts:58 pins scalar reads to stateVersion. The proposed
+      readMany input has no asOf. lib/store/projection/preparation-view.ts:32 records the versions,
+      absences and conflicts consumed by preparation, including a read of the record selected by
+      lookup. lib/store/rename-admission.ts:30 constructs RenamePlanView over input.before.
+      lib/store/lifecycle-rename.ts:119 passes that view to revalidation.
+    rationale: >-
+      A forwarded batch can read a newer version than its enclosing snapshot or omit evidence used
+      to admit a write. Rename admission also cannot acquire a live store in place of its supplied
+      before-view. Specify batch behavior for pinned and observing views, including the observations
+      each item contributes. TypeScript can check the method signature but cannot detect these losses.
+    fails: "Propagation sweep, storage-strategy fit and binding completeness."
+
+  - title: The history-retry wrapper has no batch refusal policy
+    severity: major
+    locus: "§ 2.1, per-item equivalence and history-retry.ts"
+    evidence: >-
+      lib/store/history-retry.ts:15–34 examines one StoreResult, pulls the history refs named by a
+      state-unresolvable refusal, and retries once on a successful pull. A failed pull preserves the
+      original refusal. __tests__/unit/lib/store/history-retry.test.ts exercises these outcomes.
+      The proposed methods return arrays of StoreResult.
+    rationale: >-
+      Direct forwarding exposes refusals a scalar call would recover from. Retrying items separately
+      can return results from different captures. Specify which history refs to pull, the retry unit,
+      and which ordered results survive a failed pull. A batch with two missing histories and one
+      successful item distinguishes the implementations.
+    fails: "Failure behavior, per-item compatibility and binding completeness."
+
+  - title: Direct review-store commits bypass the proposed listing invalidation
+    severity: major
+    locus: "§§ 1 and 2.3, particularly lines 212–214 and the write-then-read acceptance case"
+    evidence: >-
+      scripts/review-gate/runtime/native-review-successor.ts:22 reads authority through
+      StoredReviewResultReader, whose authority path calls responses.read. Lines 53–55 then commit
+      prepared evidence through input.store.batch. In the same runtime, native-terminus-persistence.ts
+      commits prepared review decisions through bound.store.batch and bound.store.write.
+    rationale: >-
+      A port can prepare a record without committing it. Invalidation attached only to successful
+      port writes misses these commits. A subsequent unlocked read through a warmed binding can pin
+      evidence or decisions to the state before the command's own write. Specify invalidation at the
+      successful commit boundary and test a warmed binding across a direct batch commit.
+    fails: "Freshness rule, propagation sweep and design efficacy."
+
+  - title: Reading an object successfully does not keep it present for the command
+    severity: major
+    locus: "§ 1, “Objects stay present,” and § 3.1's reuse of verified coordinates"
+    evidence: >-
+      lib/store/ref/maintain.ts:15 runs git maintenance run --auto. It neither retains the object
+      nor establishes its age. In a disposable Git 2.55 repository, rev-parse --verify
+      <oid>^{commit} succeeded for an already-old unreachable commit. Auto-maintenance with a
+      two-week prune expiry then succeeded, and the identical verification exited 128.
+      __tests__/e2e/delivery-terminal-recovery.e2e.test.ts:422 also exercises delivery after object loss.
+    rationale: >-
+      The grace period runs from the object's age, not from the verification. The accepted-staleness
+      list covers replace refs and shallow history but omits disappearance. State when a proof may
+      rely on earlier existence and when the consumer must establish that the object still exists.
+    fails: "Behavior-grade grounding and validity of a load-bearing design assumption."
+
+  - title: The servable-read grammar admits mutable answers and merges distinct executions
+    severity: major
+    locus: "§§ 1, 5.2 and 5.3, exact forms and read identity"
+    evidence: >-
+      review-evidence/counter/count.mjs:146–158 accepts git diff --no-renames --name-only <full-oid> --
+      because its one revision operand is a full ID. In a disposable checkout that command returned
+      an empty result, then a tracked pathname after a worktree edit with no ref movement.
+      count.mjs:39–47 also strips --no-replace-objects and --literal-pathspecs before constructing
+      the repeat key at line 124.
+    rationale: >-
+      Pinning rename detection does not pin the other side of a diff. Dropping answer-changing
+      options can also count different reads as identical. Define eligible argument forms precisely,
+      including both diff endpoints, and retain answer-changing options in the key. The trigger and
+      reader rankings depend on this classification.
+    fails: "Exact-form grounding, measurement validity and design efficacy."
+
+  - title: The Candidate reader instructions conflict with the freshness and exact-form rules
+    severity: major
+    locus: "§ 1 and § 3.1 items 2–3"
+    evidence: >-
+      lib/work-unit/git-candidate-subject.ts:225 uses an unpinned two-revision diff for a committed
+      subject and a --cached diff for a staged subject. Neither qualifies under § 5.3. A staged
+      rename probe produced only the destination under rename detection and both names with
+      --no-renames. Separately, git-candidate-effective-target.ts:129 reads explicit target IDs
+      inside observeEndpoints. git-candidate-applicability.ts:127 and :178 call that observer to
+      detect movement before and after proof work.
+    rationale: >-
+      One instruction says to remove repeated diff and full-ID reads. Others require preserving
+      their forms and keeping every endpoint observation fresh. An implementer could change the
+      path set used to derive a Candidate subject or skip a designated recheck. Identify the exact
+      reads eligible for sharing separately from the staged diff and each movement observation.
+    fails: "Coherence, named-reader grounding and compatibility."
+
+  - title: One merge-tree canary read per command loses a tested recovery path
+    severity: major
+    locus: "§ 3.1 item 7 and § 3.2, merge-tree capability"
+    evidence: >-
+      lib/git/merge-tree-capability.ts:32–44 tries HEAD and then a caller-supplied fallback commit.
+      An unusable canary deletes the cache entry. __tests__/unit/git/merge-tree-capability.test.ts:47–74
+      requires a subsequent probe to succeed after an initial false result and exercises a verified
+      fallback when HEAD is unusable.
+    rationale: >-
+      The first caller can lack a usable canary and a later caller can supply one in the same
+      repository and command. Caching that first false result suppresses a supported operation.
+      Distinguish a completed capability probe from an inconclusive attempt when specifying what
+      the command shares.
+    fails: "Binding completeness and behavior-grade compatibility."
+
+  - title: The spec reverses the approved bare-object-ID decision
+    severity: major
+    locus: "§ 3.1, lines 264–266, against draft-git-read-reuse.md:240–246"
+    evidence: >-
+      The draft requires a local form check for an already-known full ID in the repository's own
+      object format, one format read per command, and Git for other inputs. It also calls for
+      surfacing readers that meant to check existence. The spec says the bare form still goes to
+      Git. In this SHA-1 checkout, bare rev-parse --verify accepted an absent full-length ID for
+      which cat-file -e failed.
+    rationale: >-
+      The two texts prescribe different implementations and different treatment of a mistaken
+      existence check. Re-measuring a numerical target does not resolve that implementation
+      decision. The final contract needs to carry the selected behavior and its input boundary.
+    fails: "Binding completeness against the approved design."
+
+  - title: The follow-on trigger now makes a different decision on the same measured run
+    severity: major
+    locus: "§ 3.3 and Alternatives, against draft-git-read-reuse.md:256–263 and :546–549"
+    evidence: >-
+      The draft expressly broadens the 10% trigger to every remaining repeat and records that choice
+      in its decision history. The spec counts only servable repeats. Its own baseline puts the
+      excluded shares at 17.2% and 19.9%.
+    rationale: >-
+      The measurement explains why the approved trigger may fire even after successful reader
+      fixes. It also exposes a design decision. A post-fix run with 11% remaining repeats and
+      none servable requires a follow-on design under the draft and ends that work under the spec.
+      Settle which decision governs and retain both measured shares so the outcome is reproducible.
+    fails: "Binding completeness and design-to-spec coherence."
+
+  - title: Two target calculations use the wrong measured populations
+    severity: major
+    locus: "Introduction lines 51–58 and Success Criteria lines 549–556"
+    evidence: >-
+      review-evidence/counter/summaries/ppd-base.fixture.txt attributes 5,644 of 12,193 starts
+      to prepareMovedCandidate and interruptPublishedSelection, or 46.3%. The spec uses 49.2%.
+      In markdown-fix-base/rows, the five named cases have 1,183 starts, including 562
+      --absolute-git-dir and 562 --git-common-dir calls, for 1,124 directory calls.
+      The cited 1,144 is the whole file's servable-repeat count across 1,384 starts and 16 cases.
+      follow-copy-handoff-base.fixture.txt also reports 249 as the median fixture cost, with a
+      maximum of 375.
+    rationale: >-
+      Recalculate the claimed 43% combined saving from the measured fixture variants and the
+      retained end-to-end cases. Use the five-case directory count for the Markdown basis.
+      These corrections invalidate the stated derivations without by themselves disproving the
+      35% and 80% targets.
+    fails: "Source grounding of measured figures and proportionality of the performance commitments."
+
+  - title: The counter's total and invocation counts do not cover the same Git starts
+    severity: major
+    locus: "§ 5.1, “Every Git process start,” reconciliation and invocation assignment"
+    evidence: >-
+      review-evidence/counter/count.mjs:20–37 drops nested Trace2 sessions. The raw traces include
+      216 such starts in ppd-base and 3,035 in follow-copy-handoff-base, including rev-list and
+      pack-objects. Lines 92–112 assign invocations only to spawn-hook rows. The 1,172 trace-only
+      starts reported in rsbm-base therefore enter the denominator without entering repeat analysis.
+      Lines 101–105 reconcile streams by the larger count for each space-joined argument string.
+    rationale: >-
+      A top-level launch metric and an all-process metric give materially different fixture costs.
+      Taking the larger count also cannot recover two distinct launches when one is hook-only and
+      the other trace-only with identical arguments. Define the population, preserve argument
+      boundaries, reconcile physical starts, and report any unattributed portion explicitly.
+      A reported zero fallback count currently says nothing about the trace-only starts.
+    fails: "Counter contract, source grounding and validation quality."
+
+  - title: The counter counts an in-flight read as an earlier successful answer
+    severity: major
+    locus: "§§ 5.2–5.3, repeat identity and the servable numerator"
+    evidence: >-
+      review-evidence/counter/count.mjs:13–18 attaches eventual exit codes to starts, then
+      lines 112–136 process starts in launch order. Replaying the raw start and exit order with
+      the counter's own keys found 131 servable repeats in ppd-base and 57 in rsbm-base that
+      started before any earlier matching success had completed. The coordinate readers in
+      lib/evidence-applicability/git-contribution-facts.ts launch reads with Promise.all.
+    rationale: >-
+      An answer cache cannot serve those starts at launch. Sharing a pending operation can, with
+      different failure and retry behavior. Decide which mechanism the measure predicts and count
+      completed-answer reuse separately from concurrent duplicates.
+    fails: "Behavior-grade measurement and design efficacy."
+
+  - title: The measurement harness can stamp one checkout's head on another checkout's tests
+    severity: major
+    locus: "§ 5.4, comparison at the work branch's base and after each phase"
+    evidence: >-
+      review-evidence/counter/run.sh selects GRR_CHECKOUT, changes into it, and records its HEAD.
+      grr-vitest.config.mts imports the base configuration from a fixed author checkout and sets
+      both the Vitest root and the transform's test root to that fixed checkout.
+    rationale: >-
+      Selecting a second worktree can change the recorded revision while leaving test discovery
+      and instrumentation pointed at the first. Derive the config and both roots from the checkout
+      being measured, and verify that the executed test module belongs to the recorded head.
+      This affects repeatability of the phase comparisons.
+    fails: "Validation quality and grounding of the baseline procedure."
+
+  - title: The alias transition rule admits renamed cohorts
+    severity: major
+    locus: "§ 2.2, line 191"
+    evidence: >-
+      lib/work-unit/store-reconcile-context.ts:127–136 emits a rename only for a work-item/meta
+      match whose owner name differs from the slug. lib/store/ref/lookup-primary.ts includes cohort
+      former names in the same namespace and returns cohort/document for a cohort primary.
+    rationale: >-
+      Following “a match renamed from its slug yields a rename” can rewrite a work-unit reference
+      when the former slug belongs to a cohort. Preserve the record-kind guard and include a renamed
+      cohort among the equivalence cases.
+    fails: "Behavior-grade grounding and compatibility of reconciliation."
+
+  - title: The fixture tasks lack an identifiable setup boundary in three named suites
+    severity: major
+    locus: "§ 4, lines 293–313, and Open Questions"
+    evidence: >-
+      The spec calls for “matching fixtures” and “a few” full-flow cases.
+      __tests__/e2e/session-init.e2e.test.ts already builds two repository templates in beforeAll.
+      __tests__/integration/review-fan-out-lifecycle.test.ts uses multiple createHarness variants
+      and a createEightMemberHarness used once. pre-publication-delta.test.ts:328 selects its backend
+      through useInRepoStoreForEach, which helpers/in-repo-store-override.ts installs in beforeEach.
+      That helper separately supplies withInRepoStore for setup outside a case.
+    rationale: >-
+      Two task authors could cache already-shared work, build a one-use variant, or prepare a
+      different backend from the one the test exercises. Name the repeated setup and first
+      case-owned action for each affected variant, the backend used during file setup, and the
+      cases or selection rule that retain full-flow coverage. That is enough to scope the work
+      without prescribing fixture internals.
+    fails: "Reader independence, enumerable RFC design and material proportionality."
+
+  - title: The failure-wins rationale overlooks caller recovery
+    severity: minor
+    locus: "§ 2.1 and Alternatives, lines 438–440"
+    evidence: >-
+      lib/decompose/additive.ts:34–35 sends a revalidation refusal to recheckDecomposeAdditiveRefusal.
+      lib/decompose/additive-recheck.ts:11–19 prepares again and can return a typed cause and retry
+      command. A thrown error bypasses that branch.
+    rationale: >-
+      The spec does choose which failure wins, but its claim that no caller distinguishes the
+      outcomes is false. Document the lost recovery message and exercise the mixed refusal-and-throw
+      case at a caller that exposes the difference.
+    fails: "Behavior-grade grounding of the compatibility rationale."
+
+  - title: The introduction misidentifies a session probe and miscounts review-status cases
+    severity: minor
+    locus: "Introduction lines 24 and 29–33"
+    evidence: >-
+      The session-init-here rows put the 1,410 alias listings under runCurrentWuReconcileSessionProbe
+      and the 174 revalidation listings under createStoreUserReferencePrepareContext. They are
+      separate probes. rsbm-base/vitest.log reports 22 passed cases. count.mjs:189–192 counts
+      distinct display names that started Git, collapsing parameterized cases in
+      __tests__/integration/review-status-base-movement.test.ts:1191 and :1204 into 20 names.
+    rationale: >-
+      Point the two regression checks at their respective probes. Count completed Vitest case
+      identities for a per-case measure. The observed review-status mean is 31,361 / 22, or
+      1,425.5 starts per case.
+    fails: "Named-actor and numerical grounding."
+
+withstood:
+  - >-
+    The raw session-start evidence supports the two listing counts themselves. For the measured
+    slug lookups, readLookupTrees captures tips before readCapturedLookupTrees consults its cache.
+    Batching those calls addresses work the existing cache still performs.
+  - >-
+    The narrow case for deferring a retained update-ref process held up. In a disposable Git 2.55
+    repository, a retained process continued using its original hook configuration after a
+    core.hooksPath change. A fresh process honored the new rejecting hook. The existing transaction
+    deadline test also distinguishes clock expiry from a still-live admission signal.
+  - >-
+    Making per-path Markdown containment checks share the checkout-directory resolution has a
+    measured basis. The five cases contain 562 pairs of directory reads, and the design preserves
+    each candidate's containment check.
+
+verdict: "Not ready for finalization. The independent whole-spec review at 00c64171 found unresolved store and proof behavior, departures from the approved draft, and measurements that cannot yet validate the commitments as written."
+```
+
+**Could not check**
+
+- The supplied evidence excludes the logs for hosted Windows run `47789551373`. I could not independently verify its 283 timeouts, their breakdown, or their causes.
+- The post-phase counts, hosted re-measurement, and 20/200-work-unit comparison are future measurements. Their outcomes remain unverified.
