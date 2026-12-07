@@ -150,4 +150,33 @@ Planning review history for this work unit's draft, kept for continuity across s
   `rev-parse --verify` of a full ID was probed on SHA-1 and SHA-256 repositories: Git checks form and format, not
   existence.
 
+## Spec review — loop 1 (2026-12-07)
+
+- **Pass 1 of 2:** independent, headless Codex on `review`'s route, on a disposable clone at `00c64171` with the spec
+  and draft copied in. The reviewed versions are kept as `e5452cf0….md` (spec), `044bd8bb….md` (draft) and
+  `ac0ee7c1….md` (notes); the prompt as `e5c2f531….md` and the report as `87ddb78d….md`.
+    - 16 major, 2 minor; all 18 verified at source, none refuted. Two re-raised the Owner's 4:11 pm decisions (the
+      bare-ID check and the trigger's numerator).
+    - Trend: the draft loops' two recurring causes drew findings again, claims about shipped behavior and the
+      counter's measurement definitions, well past three looks. The ask recommended cut-backs rather than repairs.
+    - Before the ask, `project-manager.ARC` asked for counts of the three suites phase 3 would drop.
+      `pre-publication-correction-proof`: fixtures 32.5% across about 14 variants in 26 cases, servable repeats
+      39.9%. `review-fan-out-lifecycle`: 8.7% over the first 13 of 38 cases; its full count needs more than 1 GB and
+      was held while a game ran. `session-init.e2e` was not counted; it already builds its templates in `beforeAll`.
+    - Approved (Owner, about 4:45 pm CT, with `project-manager.ARC`'s view): all 18 dispositions.
+        - Cut-backs: the review port's held listing is dropped (`project-manager.ARC` routes a write-epoch idea to
+          `store-cross-call-sharing`); the batched reads are optional members with a per-item fallback; the two loops
+          repeat today's item-by-item reads after a thrown batch failure; phase 3 is narrowed to the follow, copy and
+          `pre-publication-delta` fixtures, with a 20% per-command target for `pre-publication-correction-proof`.
+        - Corrections: the listing bound holds per attempt, archive fallbacks included; object removal is accepted
+          staleness; an observer's ref and `HEAD` reads stay fresh while full-ID reads may be shared; the subject diff
+          keeps its form; merge-tree shares only a completed probe; reads may be shared in flight; the counter counts
+          top-level starts, keys every argument, needs two diff endpoints, runs the measured checkout's configuration
+          and reports concurrent duplicates; the figures are corrected (1,124 directory reads, 46.3% fixtures, about
+          40% expected per case, 22 review-status cases, the alias loop's probe); the bare-ID decline is recorded in
+          Alternatives. The trigger finding takes no change.
+    - The corrected counter is kept beside the reviewed one as `count-v2.mjs`. Recounted, servable repeats stay 28.4%
+      and 34.2%; concurrent duplicates are 1.1% and 0.2%.
+    - Fix check: approved (Owner, about 4:45 pm CT).
+
 ---
