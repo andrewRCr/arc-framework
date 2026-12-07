@@ -4170,6 +4170,23 @@
 - _Captured during:_ `cutover-tracked-state-removal`'s author check at verification (2026-12-04); the catch-all
   predates that change.
 
+### `[ ]` **Keep a task close from capturing an earlier incidental commit, and let a wrong capture be removed**
+- _Created:_ `2026-12-07`
+- _Id:_ `d106a902`
+
+- _Observation:_ `arc release commit --close=<id>` captures by default every commit on the branch that no task has
+  captured yet. An earlier incidental commit (its `Context:` footer reads "incidental during …") is swept into the
+  task's captures with only a `Captured <sha>` line after the fact, and `arc task` offers no verb to remove a capture,
+  so the wrong link stays in the stored meta and the task's completion note has to explain it. `process-task-loop`
+  item 5 says to commit without `--close` and close with `--commit <sha>` when an earlier commit is uncaptured, but
+  nothing at the close checks that condition.
+
+- _Approach:_ have the close refuse or ask before its default capture takes a commit other than the one the wrapper
+  just made, naming those commits and the `--commit <sha>` form; and add a way to remove a capture link from a task.
+
+- _Captured during:_ `adopter-install-authority` Task 5.1 close (2026-12-04): `--close=5.1` captured `5af55d5461` and
+  the incidental `177436e815` (raising two join cases' time limits during Phase 4's platform feedback).
+
 ## Work Unit
 
 ### `[ ]` **Re-derive stub launch from ordinary lifecycle status**
