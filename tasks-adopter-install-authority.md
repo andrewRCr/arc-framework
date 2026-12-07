@@ -423,18 +423,16 @@ another kind is refused with the hand-placed-copy remedy.
   the render the closure check audited, so the closure result reaches what `arc init` writes.
 
     - `[ ]` **6.1.a Derived-configuration block**
-        - "fresh membership across recipe arms" iterates Task 4.2's derived configurations — three, where it runs six;
-          each install asserts the tree `listFiles` lists, its paths normalized to POSIX before filtering and without
-          per-user directories and the installer's generated state (the manifest, the pristine store, and the editor
-          schemas under `system/.internal/schemas/`, which the fixture does not write), equals the resolved set, and
-          each installed Markdown output is byte-identical to Task 4.3's render from the same answers.
+        - "fresh membership across recipe arms" derives its cases with `deriveInstallConfigurations` over the package
+          listing — three, one per `pm.mode`, where it ran six — and each `runInit` asserts the POSIX-normalized tree,
+          less per-user directories, the manifest, the pristine store and `system/.internal/schemas/`, equals the
+          resolved set, and each Markdown output equals `renderInstallConfiguration`'s bytes; its records check for
+          `system/extensions/` stays. An extra file and an appended byte each failed the block before it was restored.
 
     - `[ ]` **6.1.b Retire what the block subsumes**
-        - The default block's per-file "installs X" tests retire; its per-user seed test gains the byte comparison
-          against the internal templates the arc-in-git seed test makes, and the arc-in-git seed test retires.
-        - The team-mode block stays; in the arc-in-git block the `pm.mode` configuration assertion stays, and the
-          whole-tree assertion subsumes its planning-module and projected-root assertions and the no-completed-atomic
-          test.
+        - Six per-file "installs X" tests left the default block, whose per-user seed test now compares the seeded
+          records byte for byte with the internal templates; the arc-in-git seed and no-completed-atomic tests retired,
+          and its mode test keeps only the `pm.mode` assertion. The team-mode block is unchanged.
 
 ### `[ ]` **6.2 Framework-sync assertions follow the claims table — D6**
 
