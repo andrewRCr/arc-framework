@@ -20,3 +20,28 @@
   class, or the host UI alone), and how its records account for them.
 
 - _Captured during:_ PM coordination with CineXplorer's session, 2026-10-30.
+
+### `[ ]` **Place this unit after `git-read-reuse` and take the whole-suite Windows/macOS shake-out, timeouts excepted**
+- _Created:_ `2026-12-07`
+- _Id:_ `dd1238b4`
+
+- _Observation:_ #1452 (2026-12-04) runs `main`'s whole suite on hosted Windows and macOS nightly, which is this
+  unit's facet 1 generalization; its predicted shake-out is now measured. The first three nightlies (CI runs
+  `47503573614`, `47632426717`, `47789551373`; 44,227 cases each) failed 1,549–1,585 cases on Windows in 285–289
+  files and 82–84 on macOS in 13–14. On Windows 1,446 cases fail every night; by first failure message about 840 are
+  assertion mismatches still to read per file, 135 missing-file errors (mostly POSIX fixture paths), 121
+  `Invalid materialization root` from POSIX fake roots, 69 path-spelling mismatches (separators, drive letters, Git's
+  worktree listing), 31 review commands' `unexpected-failure`, 30 shell fakes that cannot spawn (`EFTYPE`) and 26
+  file locks (EPERM, EBUSY). Capture `3fefa06d`, routed here beside this entry, holds the first measured run.
+- _Decision (Owner, 7:30 am CT 2026-12-07, "ok, agreed"):_ this unit takes that shake-out with `3fefa06d` and the
+  fixture parts of Errand `f5265bd8`, which `primary.ARC` routes here when it splits that capture; it plans right
+  after `git-read-reuse` and before `decomposition-doctrine`. Out of scope: the timeouts (about 390 Windows cases,
+  nearly all the night-to-night flakiness), which go to `git-read-reuse` (Git process cost) and
+  `test-suite-contention-hardening` (measured limits), and `f5265bd8`'s two product defects (the macOS link check's
+  `awk` and session-init's `\` paths), which `primary.ARC` fixes as an Errand first.
+- _Approach for the draft:_ triage the steady set by cause, not file by file; fold or drop this unit's other facets
+  (supply-chain pinning, the module-graph gate) at draft-design; read the held Windows Errands in
+  `project-manager.ARC`'s ranking ("Before Gate A's first native-Windows adoption") and fold what the shake-out covers.
+
+- _Captured during:_ `project-manager.ARC`'s triage of the first nightlies, 2026-12-07.
+
