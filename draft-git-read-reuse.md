@@ -266,11 +266,19 @@ decided behavior.
   the first transaction and closed when the operation ends. `store migrate` and `store remote` run each command
   as one operation (`runRefBackendMigrate`, `runRefBackendRemote`).
 - Transaction boundaries do not change: each step's transaction commits before its effect, as journal-before-effect
-  requires, and no lock is held between transactions, only between a transaction's `prepare` and `commit` as today.
+  requires, and no lock is held between transactions.
+- Nothing else runs while a transaction is prepared. After `prepare` the session holds the transaction's ref locks, so
+  its only next step is `commit` or `abort`, with no read, fetch, or other wait in between. Lock hold time stays what it
+  is today, which matters while other sessions write the same store.
 - A failed transaction ends its session: Git reports the failure on standard error and exits 128, and the
   transactions already committed stay. The caller maps that failure to the same refusal as today, and the next
   transaction opens a new process. An interrupted operation leaves what an interrupted single-transaction process
-  leaves today. The operation's end closes a live session cleanly.
+  leaves today.
+- The scope ends the session and waits for its process to exit on every way the operation ends: success, refusal, a
+  thrown error, and an interrupt (the interrupt path today exits without cleanup, capture `65c3e82d`). It does so before
+  anything removes the repository's directories, since on Windows a live `git` process keeps its file handles open and
+  the nightly already shows `EPERM` and `EBUSY` on cleanup. A Windows test ends a command mid-session and then removes
+  its temporary root.
 - A session holds no ref state between transactions: on Git 2.55, a later transaction in one session saw another
   process's ref write and a `pack-refs` in between and checked its expected value against them, on both the files and
   reftable backends. So a fetch between steps needs no new session, unlike the batch reader the scope resets.
@@ -423,8 +431,8 @@ checks. Targets proposed for the Owner's acceptance at readiness:
 - Other store suites (16): not measured; no hypothesis.
 
 **Also:** no case limit is raised before the re-measure. Correctness: a test that changes the value between reads for
-each phase 3 decision; a concurrent-write test for each reused capture; an interruption test and a failed-transaction
-test for phase 4's session.
+each phase 3 decision; a concurrent-write test for each reused capture; an interruption test, a failed-transaction
+test, and a Windows mid-session cleanup test for phase 4's session.
 
 ## Boundary fit
 
