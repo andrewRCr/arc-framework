@@ -1,0 +1,110 @@
+findings:
+  - title: Task 1.2 removes an installed-CLI regression for worktree provisioning
+    severity: major
+    locus: Task 1.2 and notes § Tests, Task 1.2, the decomposition fixture in e2e/lifecycle-exit.e2e.test.ts
+    evidence: >-
+      In packages/arc-framework/__tests__/e2e/lifecycle-exit.e2e.test.ts:525–534, the case clears prior provisioning,
+      runs `arc start origin --yes`, and checks the resulting worktree before invoking decompose.
+      The two helpers in __tests__/e2e/editor-document-helpers.ts check the generated directory and its Git exclude
+      entry. The production start path in src/commands/start.ts:820 passes the writer to reconcileWorkUnitWorktree.
+      The surviving integration/schema-command/work-unit-provisioning.test.ts calls the reconciler directly.
+    rationale: >-
+      Removing the fixture case loses the check that start wires provisioning into the installed command.
+      Move the reset, start, and both assertions to a surviving start E2E case before removing the decomposition fixture.
+    fails: Test strategy gaps. Spec Decision 5 and the notes require preserving assertions about surviving behavior.
+
+  - title: Batch 2.1 drops the byte-input regression for the shared Git executor
+    severity: major
+    locus: Task 2.1 and notes § Tests, batch 2.1, whole-file deletion of integration/decompose-v3-repository-plan.test.ts
+    evidence: >-
+      In packages/arc-framework/__tests__/integration/decompose-v3-repository-plan.test.ts:2400–2412, the test compares
+      the hash of a file with the hash produced by passing its bytes to createSpawnRawGitExec through stdin.
+      src/lib/change-facts.ts:298 forwards those bytes to the child process. The tracked-state-removal spec preserves
+      this part of change-facts.ts. In __tests__/integration/raw-git-files.test.ts:20–30, the successful spawn case
+      supplies inputFile. Its in-memory reference hash uses the separate createExecaRawGitExec implementation.
+    rationale: >-
+      Dropping the in-memory bytes in the spawn adapter can pass the surviving file-input comparison.
+      Move the hash comparison to the raw Git suite using its ordinary temporary repository.
+    fails: Test strategy gaps. The inventory classifies a suite with a surviving shared-helper assertion as wholly obsolete.
+
+  - title: Task 3.1 treats a scanner regression as a test of the deleted source-ID helper
+    severity: major
+    locus: Task 3.1 and notes § Tests, Task 3.1, the v3SourceId cases in unit/work-unit/decompose-content.test.ts
+    evidence: >-
+      packages/arc-framework/__tests__/unit/work-unit/decompose-content.test.ts:410–443 scans the same child under
+      two parents and after a body-only edit. Two assertions compare locators through v3SourceId. A third directly
+      compares digests of the scanned bytes. The surviving src/lib/decompose/source-facts.ts:58–62 emits both
+      unit.locator and digestBytes(unit.bytes) in store preflight.
+    rationale: >-
+      Deleting the case loses the regression that moving a heading changes its locator while editing only its body
+      preserves its locator and changes its digest. Compare the scanner's locators directly and retain the digest assertion.
+    fails: Test strategy gaps. The case exercises a scanner that spec Decision 2 explicitly preserves.
+
+  - title: The close confirmation binds the cohort ID but can still archive a different document revision
+    severity: major
+    locus: Tasks 4.1 and 4.2, the save, status, preview, and confirmation sequence, and the Phase 4 exit criterion
+    evidence: >-
+      In packages/arc-framework/src/commands/cohort.ts:35–46, preview and confirmation each call prepareCloseSubject.
+      The remedy carries the UID alone. At confirmation, recordPut uses the content and version just read
+      (src/lib/store/lifecycle-write.ts:77–83). readClosedCohort returns the reference and placement alone.
+      src/lib/store/projection/rights.ts:40 allows another checkout to edit a cohort document.
+    rationale: >-
+      A second successful save to the same UID can replace the evidence after the clean status check and before
+      confirmation. Every prescribed check then passes for a document missing its closeout. Both saves can be visible
+      to projection. Verify the evidence and owner line against the archived revision before accepting each result
+      and proceeding to the parent.
+    fails: Missing acceptance criteria. The checks establish identity and placement but leave Decision 7's required archived content unverified.
+
+  - title: Task 1.1 can stop the build for a valid default-store test
+    severity: minor
+    locus: Task 1.1, the “test callers name their backend” prerequisite and its mandatory stop
+    evidence: >-
+      The current spec's prerequisite and the notes' first table allow surviving tests to use the ref default.
+      .arc/completed/2026-q4/36_cutover-flip/tasks-cutover-flip.md, Task 3.6, explicitly accepts callers expecting
+      that default. packages/arc-framework/__tests__/e2e/store-lifecycle-paired-member-start.e2e.test.ts:29 runs
+      decompose through helpers/store-lifecycle-fixture.ts:25–27 without specifying a backend to the command.
+    rationale: >-
+      An implementer checking for an explicit backend selection can report an unmet prerequisite on precisely the
+      test that exercises the default. Use the spec's two alternatives in Task 1.1 so the stop has the same meaning there.
+    fails: Scope ambiguity. The intended prerequisite is recoverable from the spec, but its executable checklist is stricter.
+
+  - title: Task 1.3 leaves a candidate-only protection argument on ordinary branch teardown
+    severity: minor
+    locus: Task 1.3 and notes § Callers removed first, BranchTeardownParams.protection
+    evidence: >-
+      packages/arc-framework/src/lib/work-unit/verbs/teardown.ts:215 defines this field to select the candidate's base
+      authority. Its consumer is tryCleanupDecomposeCandidate at line 1229. runBranchTeardown's ordinary call at line
+      1184 omits it. src/handlers/lifecycle.ts:1873–1879 and the two retained integration/teardown.test.ts cases still
+      supply it. The separate work-unit teardown path at teardown.ts:1393 continues to use protection.
+    rationale: >-
+      Following the enumerated deletions leaves the branch handler computing an ignored option documented as controlling
+      base authority. Specify removal of this branch-only field and its explicit arguments alongside its consumer.
+    fails: Missing acceptance criteria. The candidate-specific input and its callers are absent from the teardown cleanup inventory.
+
+  - title: The rehearsal pointer leads to the wrong run for the parent's execute time
+    severity: minor
+    locus: Task 4.2, the interrupted-execute caveat, and notes § Prerequisite evidence pointers and § Cohort closeout
+    evidence: >-
+      Inbound capture f45d4d7d selects run 14. The named evidence pointer, Task 6.4.e in
+      .arc/completed/2026-q4/36_cutover-flip/tasks-cutover-flip.md:1671, gives 8.4 seconds.
+      The companion notes-cutover-flip.md:2535–2566 attributes that measurement to run 11.
+      Its run 14 replay at lines 2726–2729 records execute times of 8.9 seconds for the representative retirement
+      and 8.5 seconds for the second cut.
+    rationale: >-
+      Following the pointer can put run 11's measurement beside a run 14 attribution in the permanent closeout.
+      Point Task 4.2 to the run 14 replay and identify the retirement measurement.
+    fails: Source-grounding at artifact scope. The cited task establishes the cut but supplies a different run's timing.
+
+withstood:
+  - >-
+    At 0d8d09d32d the 31 old-machine modules total 12,672 lines. Their production import edges support the
+    13-, 9-, and 9-module batches, including the mutually dependent modules removed together in Task 2.3.
+  - >-
+    Task 1.3's revised in-flight change preserves the exclusion of residue for a branch already reported as an
+    entry. The ordinary-branch twin in unit/git/in-flight-derivation.test.ts supplies expectations for both
+    formerly suppressed cases.
+  - >-
+    Task 3.2 explicitly selects both type checks, lint, and unit tests even at a pushed head. Its separate full
+    integration, store, and E2E runs cover decomposition cases outside the filename-selected unit suites.
+
+verdict: "No. The plan would remove coverage for surviving behavior and can accept a closed cohort without its required evidence. Artifact scope, independent runner, no session files loaded."
