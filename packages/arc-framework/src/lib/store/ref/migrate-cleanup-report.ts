@@ -6,6 +6,7 @@ import { readBatchObjects } from "./batch-read.js";
 import { writeRefBlob } from "./tree-write.js";
 import { requireLayoutTransaction } from "./migrate-layout-build.js";
 import type { RefChange } from "../../git/ref-transaction.js";
+import { MigrationRefusal } from "./migrate-refusal.js";
 
 const reportRef = "refs/arc/tmp/migrate/copied/report", pendingRoot = "refs/arc/tmp/migrate/copied/deleting/";
 
@@ -42,6 +43,19 @@ export async function readRemoteCopyReport(code: RefBackendContext): Promise<Mig
   const ref = reportRef, tip = (await readSyncRefs(code, ref)).get(ref);
   if (!tip) return remoteCopyReport(new Map(), new Map(), []);
   const object = (await readBatchObjects(code, [tip])).get(tip);
-  if (object?.type !== "blob") throw new Error("A forwarded remote move has no retained copy report");
-  return MigrateReportSchema.parse(JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(object.bytes)));
+  const report = object?.type === "blob" ? parseCopyReport(object.bytes) : undefined;
+  if (report) return report;
+  throw new MigrationRefusal({ code: "move-report-malformed", class: "recoverable",
+    condition: `The persisted migration report at ${ref} is unreadable by this build.`,
+    remedy: { text: `Finish the move with the build that wrote the report, or run git update-ref -d ${ref} and run the move again.` } });
+}
+
+function parseCopyReport(bytes: Uint8Array): MigrateReport | undefined {
+  try {
+    const parsed = MigrateReportSchema.safeParse(JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes)));
+    return parsed.success ? parsed.data : undefined;
+  } catch (error) {
+    if (error instanceof SyntaxError || error instanceof TypeError) return undefined;
+    throw error;
+  }
 }

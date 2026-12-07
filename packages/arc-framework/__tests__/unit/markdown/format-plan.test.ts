@@ -194,7 +194,7 @@ describe("explicit Markdown format planning", () => {
   });
 
   it("resolves every authority route before the first selected content read", async () => {
-    const readBytes = vi.fn();
+    const readBytes = vi.fn(async () => encoder.encode("| A |\n| - |\n| longer |\n"));
     const regularFile = {
       isFile: () => true,
       isDirectory: () => false,
@@ -206,9 +206,8 @@ describe("explicit Markdown format planning", () => {
       isSymbolicLink: () => false,
     };
 
-    await expect(prepareExplicitMarkdownFormat({
+    const inputs = {
       root: "/repo",
-      paths: ["docs/table.md", ".arc/backlog/ROADMAP.md"],
       exec: vi.fn(async (_command: string, args: string[]) => ({
         stdout: args.includes("--absolute-git-dir") ? "/repo/.git"
           : args.includes("--git-common-dir") ? ".git" : "tracked",
@@ -219,11 +218,17 @@ describe("explicit Markdown format planning", () => {
         ? JSON.stringify(manifest)
         : JSON.stringify(recipe)),
       readBytes,
-    })).rejects.toMatchObject({
+    };
+    await expect(prepareExplicitMarkdownFormat({ ...inputs, paths: ["docs/table.md", ".arc/backlog/ROADMAP.md"] }))
+      .rejects.toMatchObject({
       code: "markdown.derived-readiness",
-      whatToDo: "Inspect the format-explicit input at .arc/backlog/ROADMAP.md and retry.",
+      whatToDo: "Omit the derived file at .arc/backlog/ROADMAP.md and retry any remaining paths.",
     });
     expect(readBytes).not.toHaveBeenCalled();
+
+    const retried = await prepareExplicitMarkdownFormat({ ...inputs, paths: ["docs/table.md"] });
+    expect(retried.files).toMatchObject([{ path: "docs/table.md", source: "gfm-table", changed: true }]);
+    expect(decoder.decode(retried.files[0]?.bytes)).toContain("| longer |");
   });
 
   it.each([

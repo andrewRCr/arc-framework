@@ -59,7 +59,9 @@ approved cross-work-unit context, and `scratch/` for portable freeform planning 
 
 Use `user/{identity}/scratch/` for freeform text such as notes, investigation logs, research captures, and reference
 links. Keep each file to at most 1 MiB (1,048,576 UTF-8 bytes). The store rejects files with a NUL byte in the first
-8,000 bytes. Outside `scratch/`, the identity directory holds only ARC's records, and a save refuses other files there.
+8,000 bytes. A personal key with a path component exactly equal to `.internal` at any depth is unreadable. ARC reserves
+`.arc/user/<identity>/.internal/` for its own use. Outside `scratch/`, the identity directory holds only ARC's records,
+and a save refuses other files there.
 
 ## Portability
 

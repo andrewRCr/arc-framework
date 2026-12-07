@@ -2,11 +2,10 @@
 import { expect } from "vitest";
 import { createKindRegistry } from "../../../src/lib/store/registry.js";
 import { PRODUCTION_REGISTRATIONS } from "../../../src/lib/store/kinds/registrations.js";
-import { StoreRecordSchema, type StoreRecord } from "../../../src/lib/store/index.js";
-import type { ReviewMappingResult } from "../../fixtures/review-mapping.js";
+import { StoreRecordSchema, type RecordReference, type StoreRecord } from "../../../src/lib/store/index.js";
 import { ruleView } from "./rule-view.js";
 
-export async function assertReviewMapping(result: ReviewMappingResult): Promise<void> {
+export async function assertReviewMapping(result: { records: readonly { reference: RecordReference; contents: readonly string[] }[] }): Promise<void> {
   const registry = createKindRegistry(PRODUCTION_REGISTRATIONS);
   const decoded = result.records.map(({ reference, contents }) => ({ reference, versions: contents.map((content) => {
     const parser = registry[reference.kind].parser;

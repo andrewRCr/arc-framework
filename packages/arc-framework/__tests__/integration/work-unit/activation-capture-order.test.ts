@@ -101,7 +101,7 @@ it.each(["retained aside edit", "rendered conflict"] as const)("retains the sour
   expect(await list()).toMatchObject({ state: "clear", entries: [] });
 }, LIFECYCLE_TIMEOUT_MS);
 
-it("continues capture removal after the reported save remedy records the disposition", async () => {
+it("preserves the capture when the in-repo backend refuses removal after recording the disposition", async () => {
   useInRepoStore();
   const h = await lifecycleRepository();
   const notes = ".arc/active/notes-example.md";
@@ -114,7 +114,8 @@ it("continues capture removal after the reported save remedy records the disposi
   await git(h.repo, ["add", "--", notes]);
   await git(h.repo, ["commit", "-m", "Create work unit notes"]);
   await writeFile(join(h.repo, notes), `# Notes: Example\n\n${disposition}\n`);
-  await writeFile(join(h.repo, inbox), `# User Inbox\n\n## Work Unit\n\n### \`[ ]\` **${title}**\n\n- WU_Target: example\n`);
+  const capture = `# User Inbox\n\n## Work Unit\n\n### \`[ ]\` **${title}**\n\n- WU_Target: example\n`;
+  await writeFile(join(h.repo, inbox), capture);
   const list = async () => {
     const result = await h.run(["user", "inbox-list", "--target", "example", "--json"]);
     expect(result.exitCode, result.output).toBe(0);
@@ -134,9 +135,13 @@ it("continues capture removal after the reported save remedy records the disposi
   if (/`arc save` refuses,[^.]*\b(?:surface|report)\b[^.]*\bcondition\b[^.]*\bremedy\b[^.]*\bcontinue\b/iu.test(gate)) {
     await git(h.repo, ["add", "--", notes]);
     await git(h.repo, ["commit", "-m", "Record capture disposition"]);
-    expect(await git(h.repo, ["show", `HEAD:${notes}`])).toContain(disposition);
-
-    await writeFile(join(h.repo, inbox), "# User Inbox\n\n## Work Unit\n");
   }
-  expect(await list(), "The saved disposition lets the capture gate finish after the remedy").toMatchObject({ state: "clear" });
+  expect(await git(h.repo, ["show", `HEAD:${notes}`])).toContain(disposition);
+  const removed = await h.run(["user", "inbox-remove", "--id", "12345678", "--expected-version", "v1:1234567890abcdef"]);
+  expect(removed.exitCode, removed.output).toBe(1);
+  expect(removed.stderr.trim()).toBe(
+    "ID removal requires stateOffBranch. Inbox removal is unsupported on the in-repo storage backend.",
+  );
+  expect(await readFile(join(h.repo, inbox), "utf8")).toBe(capture);
+  expect(await list()).toMatchObject({ state: "named", entries: [expect.objectContaining({ title })] });
 }, LIFECYCLE_TIMEOUT_MS);

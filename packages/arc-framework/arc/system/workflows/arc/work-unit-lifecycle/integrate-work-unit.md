@@ -707,7 +707,7 @@ Interpret a self-teardown result explicitly:
 - **Cannot husk:** Dirty tree, unproven preservation, and blocked user-surface reconciliation are atomic refusals —
   the worktree remains branched and unchanged. Resolve a dirty tree or user-surface block and re-run. If preservation
   cannot be proven in place, inspect and dispose from outside the worktree. Stop at this step until the refusal is
-  resolved; there is no `--force` escape.
+  resolved.
 
 An outside re-run may physically remove only a clean stamped husk whose live `HEAD` still equals its stamp. A dirty
 or moved-`HEAD` husk is refused. The no-argument sweep refuses to run from inside a husk.

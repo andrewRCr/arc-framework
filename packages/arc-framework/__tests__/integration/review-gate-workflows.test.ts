@@ -3,6 +3,9 @@ import { resolve } from "node:path";
 
 import { load } from "js-yaml";
 import { describe, expect, it } from "vitest";
+import type { Recipe } from "../../src/lib/types.js";
+import { RETIRED_HOST_POLICY_ASSETS } from "../helpers/retired-host-policy-assets.js";
+
 import { assertSchemaAccepts, assertSchemaRefuses } from "../helpers/schema-assertion.js";
 
 import type { BaseMergeResult } from "../../src/scripts/base/merge.js";
@@ -40,6 +43,19 @@ function sectionBetween(content: string, start: string, end?: string): string {
   return content.slice(startIndex, endIndex);
 }
 
+
+function codeownersViolations(content: string): string[] {
+  const rules = content.split(/\r?\n/u).flatMap((line) => {
+    const [pattern, ...owners] = (line.split("#", 1)[0] ?? "").trim().split(/\s+/u);
+    return pattern ? [{ pattern, owners }] : [];
+  });
+  const violations = rules.filter(({ owners }) => !owners.some((owner) => /^@[^@\s]+$|^[^@\s]+@[^@\s]+$/u.test(owner)))
+    .map(({ pattern }) => `ownerless rule ${pattern}`);
+  if (!rules.some(({ pattern, owners }) => pattern === "*" && owners.includes("@andrewRCr"))) {
+    violations.push("missing owned catch-all");
+  }
+  return violations;
+}
 
 describe("trusted review-gate workflows", () => {
   it("publishes CI truth as the single ci-ok roll-up", async () => {
@@ -889,30 +905,20 @@ describe("trusted review-gate workflows", () => {
     expect(ci).not.toContain("lane-attestation:");
   });
 
-  it("keeps ci-ok as the CI verdict and preserves repository ownership", async () => {
-    const [ci, codeowners] = await Promise.all([
-      read("ci.yml"),
-      readRepositoryFile(".github/CODEOWNERS"),
-    ]);
+  it("keeps ci-ok as the CI verdict", async () => {
+    const ci = await read("ci.yml");
     expect(ci).not.toContain("statuses/$HEAD_SHA");
-    expect(codeowners).toContain("* @andrewRCr");
     expect(jobValue(ci, "ci_ok").name).toBe("ci-ok");
   });
 
   it("ships onboarding and Errand guidance without the retired host-policy assets", async () => {
-    const recipe = await readRepositoryFile("packages/arc-framework/init-recipe.json");
-    const inventory = JSON.parse(recipe) as { include_files: string[] };
+    const recipe = JSON.parse(await readRepositoryFile("packages/arc-framework/init-recipe.json")) as Recipe;
+    const included = recipe.include_files ?? [];
+    const installable = [...included, ...Object.values(recipe.conditions).flatMap((arm) => arm.include_files)];
 
-    expect(inventory.include_files).toContain("system/workflows/arc/initial-setup/01_verify-and-configure.md");
-    expect(inventory.include_files).toContain("system/workflows/arc/supplemental/run-errand.md");
-    for (const path of [
-      "reference/templates/arc/merge-gate/README.md",
-      "reference/templates/arc/merge-gate/CODEOWNERS",
-      "system/workflows/arc/supplemental/setup-merge-gate.md",
-      "system/.internal/scripts/confirm-live-change-pair.sh",
-    ]) {
-      expect(inventory.include_files).not.toContain(path);
-    }
+    expect(included).toContain("system/workflows/arc/initial-setup/01_verify-and-configure.md");
+    expect(included).toContain("system/workflows/arc/supplemental/run-errand.md");
+    for (const path of RETIRED_HOST_POLICY_ASSETS) expect(installable).not.toContain(path);
   });
 
   it("keeps shipped onboarding byte-identical to its project mirror", async () => {
@@ -924,12 +930,17 @@ describe("trusted review-gate workflows", () => {
     expect(storedBytes(project), path).toBe(storedBytes(packaged));
   });
 
-  it("gives every pattern in repository CODEOWNERS an owner", async () => {
-    const owners = await readRepositoryFile(".github/CODEOWNERS");
-    const patterns = owners.split(/\r?\n/u).map((line) => line.trim())
-      .filter((line) => line !== "" && !line.startsWith("#"));
-    expect(patterns.length).toBeGreaterThan(0);
-    for (const line of patterns) expect(line, line).toMatch(/^\S+(?:\s+@\S+)+$/u);
+  it("assigns every active CODEOWNERS rule and gives the catch-all to the repository owner", async () => {
+    expect(codeownersViolations(await readRepositoryFile(".github/CODEOWNERS"))).toEqual([]);
+  });
+
+  it.each([
+    ["inline comments", "* @andrewRCr # repository owner\n/src/ @maintainer # code owner", []],
+    ["email owners", "* @andrewRCr\n/src/ code@example.com", []],
+    ["a commented catch-all", "# * @andrewRCr\n/src/ @maintainer", ["missing owned catch-all"]],
+    ["an ownerless rule", "* @andrewRCr\n/src/ # pending owner", ["ownerless rule /src/"]],
+  ])("parses CODEOWNERS with %s", (_name, content, violations) => {
+    expect(codeownersViolations(content)).toEqual(violations);
   });
 
   it("offers review-source and merge-lock setup as independent default-off choices", async () => {

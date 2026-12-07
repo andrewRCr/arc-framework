@@ -5,6 +5,7 @@ import { promisify } from "node:util";
 import { join, resolve } from "node:path";
 
 import { describe, expect, it } from "vitest";
+import { RETIRED_HOST_POLICY_ASSETS } from "../helpers/retired-host-policy-assets.js";
 
 const run = promisify(execFile);
 const root = resolve(import.meta.dirname, "../../../..");
@@ -29,6 +30,7 @@ describe("review-gate package boundary", () => {
       const packs = JSON.parse(stdout) as Array<{ files: Array<{ path: string }> }>;
       const paths = packs[0]?.files.map(({ path }) => path) ?? [];
       expect(paths).toContain("arc/system/workflows/arc/supplemental/run-errand.md");
+      for (const path of RETIRED_HOST_POLICY_ASSETS) expect(paths).not.toContain(`arc/${path}`);
       for (const file of ["README.md", "local.mjs", "local-inputs.mjs", "local-process.mjs", "local-runtime.mjs"]) {
         expect(paths).toContain(`examples/check-runner/${file}`);
       }

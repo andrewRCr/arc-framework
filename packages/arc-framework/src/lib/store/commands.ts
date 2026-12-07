@@ -13,7 +13,7 @@ import type { PullNotice } from "./sync.js";
 export const MigrateReportSchema = z.strictObject({
   move: z.enum(["layout", "remote"]),
   refs: z.array(z.strictObject({ ref: z.string().min(1), scope: z.enum(["project", "identity"]),
-    person: z.string().min(1).optional(), action: z.enum(["copy", "merge", "create", "delete"]) })),
+    person: z.string().min(1).optional(), action: z.enum(["copy", "merge", "delete"]) })),
   notices: z.array(z.strictObject({ condition: z.string().min(1), remedy: RemedySchema.optional() })),
 });
 /** A move's complete build and recovery report. */
@@ -37,7 +37,7 @@ const finished = { report: MigrateReportSchema.optional() };
 export const StoreCommandRefusalSchema = z.discriminatedUnion("code", [
   z.strictObject({ code: z.enum(["unsupported", "request-invalid"]), class: z.literal("terminal"), ...explained, ...finished }),
   z.strictObject({ code: z.enum(["no-state-remote", "role-conflict", "move-incomplete", "move-unfinished",
-    "move-record-malformed", "moved", "follow-refused"]), class: z.literal("recoverable"), ...explained, ...finished }),
+    "move-record-malformed", "move-report-malformed", "moved", "follow-refused"]), class: z.literal("recoverable"), ...explained, ...finished }),
   z.strictObject({ code: z.literal("store"), refusal: StoreRefusalSchema, ...finished }),
 ]);
 /** An explicit command's refusal, preserving a store refusal unchanged in its own arm. */

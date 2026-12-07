@@ -452,9 +452,9 @@ export interface ErrandOpenOptions {
   /** Emit the producer-validated mutation result without human decoration. */
   json?: boolean;
   /**
-   * Qualified ID of the originating inbox entry this errand adopts. Marks
-   * the record `inbox`-origin so `arc errand close` drops the capture; omitted
-   * for a free-description launch.
+   * Qualified ID of the inbox capture to adopt. With full protection, opening moves it into the Errand's
+   * description. With partial protection, opening records its origin for a version- or digest-bound removal
+   * attempt at close. Omit for a free-description launch.
    */
   fromInbox?: string;
   /**
@@ -710,11 +710,8 @@ export const ErrandLinkInputSchema = z.object({
 }).strict();
 
 /**
- * Link an already-open errand to a USER-INBOX capture.
- *
- * This is the late-adoption counterpart to `open --from-inbox`: it updates the
- * existing errand record to carry the inbox back-pointer, so the normal close or
- * promote path can drop the capture after the record is removed.
+ * Adopt an inbox capture for an already-open Errand with full protection. Linking moves the capture into the
+ * Errand's description and records its origin.
  */
 export async function handleErrandLink(
   slug: string,
@@ -1199,12 +1196,10 @@ export const ErrandCloseInputSchema = z
   .strict();
 
 /**
- * Complete an Errand after its exact full-mode merge or partial direct-base
- * result is proven, then retire its durable state and originating capture.
- *
- * Full protection finalizes the exact merged identity tail and refs. Partial
- * protection proves the direct-base push and pops its identity-free primary
- * role. Both modes remove only the recorded originating inbox capture.
+ * Complete an Errand and retire its durable state once its delivery is proven. Full protection finalizes
+ * the exact merged identity tail and refs. Partial protection proves the direct-base push, pops its
+ * identity-free primary role, and attempts to remove the originating inbox capture only if its recorded
+ * version or content digest still matches.
  */
 export async function handleErrandClose(
   slug: string,

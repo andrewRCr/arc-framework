@@ -31,12 +31,11 @@ const REFERENCES = [
 ] as const;
 
 // Dormant in-repo arms still emit these commands. Remove each entry with its arm.
-const DORMANT_EMITTED_COMMANDS = new Set([
-  "lib/work-unit/verbs/pause-handover.ts: arc park",
-  "handlers/lifecycle.ts: arc user close",
-  "lib/work-unit/lifecycle-executor.ts: arc user close",
-  "lib/work-unit/verbs/archive.ts: arc user close",
-]);
+const DORMANT_EMITTED_COMMANDS = [
+  "handlers/lifecycle.ts:1458: arc user close",
+  "lib/work-unit/lifecycle-executor.ts:777: arc user close",
+  "lib/work-unit/verbs/archive.ts:242: arc user close",
+];
 
 function referenceSection(content: string, heading: string): string {
   return content.split(/^#{2,3} /mu).find((part) => part.startsWith(`${heading}\n`)) ?? "";
@@ -83,18 +82,16 @@ function documentedInvocations(content: string): DocumentedInvocation[] {
  * keep prose out: comment lines are dropped, and the path must close the literal or run into an
  * option, an interpolation, or an operand — which a sentence carrying a command name never does.
  */
-function emittedInvocations(sourceText: string): DocumentedInvocation[] {
-  const code = sourceText
-    .split("\n")
-    .filter((line) => !/^\s*(?:\/\/|\/\*|\*)/u.test(line))
-    .join("\n");
-  const invocations: DocumentedInvocation[] = [];
+function emittedInvocations(sourceText: string): (DocumentedInvocation & { lineNumber: number })[] {
+  const code = sourceText.replace(/^[^\S\r\n]*(?:\/\/|\/\*|\*)[^\r\n]*/gmu, (line) => " ".repeat(line.length));
+  const invocations: ReturnType<typeof emittedInvocations> = [];
+  const source = ts.createSourceFile("commands.ts", sourceText, ts.ScriptTarget.Latest, true);
   const pattern = /[`'"]arc ((?:[a-z][a-z0-9-]*)(?: [a-z][a-z0-9-]*)*)(?=[`'"]| (?:-|\$\{|<|\[|\{))/gu;
   for (const match of code.matchAll(pattern)) {
     const words = match[1]?.split(" ") ?? [];
-    if (words.length > 0) invocations.push({ line: `arc ${match[1] ?? ""}`, words });
+    if (words.length > 0) invocations.push({ line: `arc ${match[1] ?? ""}`, words,
+      lineNumber: source.getLineAndCharacterOfPosition(match.index).line + 1 });
   }
-  const source = ts.createSourceFile("commands.ts", sourceText, ts.ScriptTarget.Latest, true);
   const visit = (node: ts.Node): void => {
     if (ts.isArrayLiteralExpression(node)) {
       const first = node.elements[0];
@@ -104,7 +101,8 @@ function emittedInvocations(sourceText: string): DocumentedInvocation[] {
           if (!ts.isStringLiteralLike(element) || !/^[a-z][a-z0-9-]*$/u.test(element.text)) break;
           words.push(element.text);
         }
-        if (words.length > 0) invocations.push({ line: `arc ${words.join(" ")}`, words });
+        if (words.length > 0) invocations.push({ line: `arc ${words.join(" ")}`, words,
+          lineNumber: source.getLineAndCharacterOfPosition(first.getStart(source)).line + 1 });
       }
     }
     ts.forEachChild(node, visit);
@@ -263,10 +261,9 @@ describe("documented command surface", () => {
 
     const unregistered = emitted
       .filter(({ invocation }) => resolveCommandPath(invocation.words, registered, operandCommands) === null)
-      .map(({ file, invocation }) => `${file}: ${invocation.line}`)
-      .filter((site) => !DORMANT_EMITTED_COMMANDS.has(site));
+      .map(({ file, invocation }) => `${file}:${invocation.lineNumber}: ${invocation.line}`);
 
-    expect(unregistered).toEqual([]);
+    expect(unregistered.sort()).toEqual([...DORMANT_EMITTED_COMMANDS].sort());
   });
 
   it.each(ReviewCommandModeSchema.options)("retries %s through a registered command taking its request", (mode) => {

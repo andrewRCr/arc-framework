@@ -7,15 +7,14 @@ import { createReviewCheckout } from "../../../../../helpers/store/review-checko
 import { createLocalReviewPreparationFixture } from "../../../../../fixtures/local-review-preparation.js";
 import { prepareLocalReview } from "../../../../../../src/scripts/review-gate/runtime/local-prepare.js";
 import { RepositoryGitCommonStatePublisher } from "../../../../../../src/lib/git-common-state.js";
+import type { ReviewOutcome } from "../../../../../../src/lib/store/kinds/review/outcome/schema.js";
 import { createReviewOutcomePort } from "../../../../../../src/lib/store/kinds/review/outcome/access.js";
 import { createReviewReceipt, createReviewTarget } from "../../../../../../src/scripts/review-gate/core/gate-contract-v2.js";
-import { mapReviewAttempt } from "../../../../../../src/lib/store/kinds/review/mapping-outcomes.js";
 import { canonicalDigest } from "../../../../../../src/lib/kernel/index.js";
 import { recordLocalReceiptConclusion, recordLaneAttempt, recordHostedRequestAdmission, acknowledgeHostedRequest,
 } from "../../../../../../src/scripts/review-gate/lane-progress.js";
 import { createHostedHandleFixture, createHostedTerminalAttemptFixture } from "../../../../../fixtures/hosted-review.js";
 import { createFrontlineFixture } from "../../../../../fixtures/frontline-review.js";
-import { mapHostedAttempt } from "../../../../../../src/lib/store/kinds/review/mapping-hosted.js";
 import { lifecycleSuccess } from "../../../../../helpers/store/lifecycle-harness.js";
 import { bindNativeReviewPorts } from "../../../../../helpers/store/native-review-ports.js";
 import { createProjectIdentityReader, ProjectIdentityError } from "../../../../../../src/lib/store/project-identity.js";
@@ -115,12 +114,21 @@ async function finishLocal(h: Awaited<ReturnType<typeof fixture>>) {
     applicabilityId: null, reviewRunId: "run-1", evaluatorIdentity: h.local.request.evaluatorIdentity,
     attestingRuntimeIdentity: h.local.attestation.runtimeIdentity, attestationMechanism: h.local.attestation.mechanism,
     providerEventIdentity: null, result: "clean", findings: [] });
-  const endedLane = await recordLocalReceiptConclusion(h.prepared.dependencies.operationStore,
+  const attempt = h.lane.attempts[0];
+  if (attempt?.local === undefined) throw new Error("Expected pending local admission");
+  await recordLocalReceiptConclusion(h.prepared.dependencies.operationStore,
     { state: h.local, receipt, now: h.local.updatedAt });
-  const attempt = endedLane.attempts[0];
-  if (attempt === undefined) throw new Error("Expected actual pending attempt");
-  const outcome = mapReviewAttempt(attempt, endedLane,
-    h.lane.updatedAt, { operations: new Map([[h.local.operationId, h.local]]), receipts: [receipt] });
+  const outcome: ReviewOutcome = {
+    schemaVersion: 1, attemptId: attempt.attemptId, lane: "standard", lineage: h.local.lineage,
+    logicalPass: attempt.logicalPass, retryGeneration: attempt.retryGeneration,
+    source: { sourceId: attempt.sourceId, kind: "local" }, target: h.local.target,
+    requestedCoverage: attempt.local.requestedCoverage, effectiveCoverage: attempt.local.requestedCoverage, chunkSeriesComplete: true,
+    outcome: "clean", findings: [], requirement: h.local.requirement, endedAt: h.lane.updatedAt,
+    local: { ...attempt.local, effectiveCoverage: attempt.local.requestedCoverage, request: h.local.request, attestation: h.local.attestation,
+      policyVersion: h.local.policyVersion, policyBindingDigest: h.local.policyBindingDigest,
+      attestationRuntimeKind: h.local.attestationRuntimeKind, sourceDigest: h.local.sourceDigest,
+      guidanceDigest: h.local.guidanceDigest, receipt },
+  };
   await h.outcomes.create(outcome);
   return outcome;
 }
@@ -192,7 +200,15 @@ it("round-trips hosted acknowledgment and prunes it by its admission identity", 
   const terminal = createHostedTerminalAttemptFixture({ admission: admitted.admission, artifact: handle.artifact, outcome: "clean" });
   const pending = progress.attempts[0];
   if (pending === undefined) throw new Error("Expected acknowledged attempt");
-  const outcome = mapHostedAttempt({ ...pending, ...terminal, outcome: "clean", terminalProducer: true }, progress, progress.updatedAt);
+  const { admission, target, requestedCoverage, effectiveCoverage, reviewTarget, requirement, actorIdentity, sealedResult } = terminal.hosted;
+  const outcome: ReviewOutcome = {
+    schemaVersion: 1, attemptId: terminal.attemptId, lane: "standard", lineage: admission.lineage,
+    logicalPass: pending.logicalPass, retryGeneration: pending.retryGeneration,
+    source: { sourceId: pending.sourceId, kind: "hosted" }, target: reviewTarget,
+    requestedCoverage, effectiveCoverage, outcome: "clean", findings: [], requirement, endedAt: progress.updatedAt,
+    hosted: { admission, target, requestedCoverage, effectiveCoverage, reviewTarget, requirement, actorIdentity,
+      handle, requestFailureReason: null, sealedResult },
+  };
   await h.outcomes.create(outcome);
   const ended = await h.operations.readOperation(progress.operationId);
   expect(ended).toMatchObject({ state: { completedPasses: 1, attempts: [{ outcome: "clean", hosted: { admission: admitted.admission } }] } });

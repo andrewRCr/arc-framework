@@ -83,6 +83,21 @@ it("refuses with CLI installation guidance and succeeds after installing it", as
   expect(await readFile(join(cwd, "receipt.txt"), "utf8")).toBe("executed");
 });
 
+it("blocks staged conflict markers until the repair is staged", async () => {
+  const cwd = await fixture({ missingCli: true, absent: true });
+  await writeFile(join(cwd, "data.txt"), "<<<<<<< HEAD\nours\n=======\ntheirs\n>>>>>>> other\n");
+  await exec("git", ["add", "data.txt"], { cwd });
+  await writeFile(join(cwd, "data.txt"), "repaired\n");
+
+  const refused = await commit(cwd);
+  expect(refused.exitCode, refused.output).toBe(1);
+  expect(refused.output).toMatch(/conflict markers[^\n]*\n\s+data\.txt/iu);
+
+  await exec("git", ["add", "data.txt"], { cwd });
+  const accepted = await commit(cwd);
+  expect(accepted.exitCode, accepted.output).toBe(0);
+});
+
 it("commits without a CLI when no declaration is present", async () => {
   const cwd = await fixture({ missingCli: true, absent: true });
   const result = await commit(cwd);

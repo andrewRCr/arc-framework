@@ -7,7 +7,7 @@ import { inboxOutput, type InboxHandlerPorts } from "./inbox-runtime.js";
 import type { InteractionContext } from "../lib/command-input/interaction-context.js";
 import type { UserInboxRemoveOptions } from "./user-inbox-remove-input.js";
 import { inboxRemoveByIdStep } from "../lib/store/pre-flip-steps.js";
-/** Remove an off-branch entry by its ID and exact version, or refuse ID options on the in-repo backend.
+/** Remove an off-branch entry by its ID and exact version, or refuse the command on the in-repo backend.
  * @param opts - ID and entry version.
  * @param interaction - Invocation subprocess policy.
  * @param ports - Optional backend and output boundary.
@@ -16,7 +16,7 @@ import { inboxRemoveByIdStep } from "../lib/store/pre-flip-steps.js";
 export async function handleStoreInboxRemove(opts: UserInboxRemoveOptions, interaction: InteractionContext | undefined, ports: InboxHandlerPorts): Promise<boolean> {
   const cwd = ports.cwd ?? process.cwd(), exec = createGitExec(interaction?.subprocess);
   const store = ports.store ?? createStore(createDefaultStorePorts({ checkoutRoot: cwd, exec }));
-  if (!store.capabilities.stateOffBranch) return rejectLegacyIdOptions(opts, ports);
+  if (!store.capabilities.stateOffBranch) return refuseInRepoRemoval(ports);
   const output = inboxOutput(ports);
   if (opts.id === undefined || opts.expectedVersion === undefined) {
     output.stderr("Use arc user inbox-remove --id <id> --expected-version <version>; read arc inbox personal.\n"); output.exit(1); return true;
@@ -26,8 +26,7 @@ export async function handleStoreInboxRemove(opts: UserInboxRemoveOptions, inter
   output.stdout(`${JSON.stringify(result)}\n`); output.exit(result.status === "ok" ? 0 : 1); return true;
 }
 
-function rejectLegacyIdOptions(opts: UserInboxRemoveOptions, ports: InboxHandlerPorts): boolean {
-  if (opts.id === undefined && opts.expectedVersion === undefined) return false;
+function refuseInRepoRemoval(ports: InboxHandlerPorts): true {
   const output = inboxOutput(ports);
   output.stderr(`ID removal requires stateOffBranch. ${inboxRemoveByIdStep()}\n`); output.exit(1); return true;
 }

@@ -1,6 +1,6 @@
 /** Validation of committed planning relocations used as retirement evidence. */
 
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, unlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -18,7 +18,11 @@ afterEach(async () => {
   await Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true, force: true })));
 });
 
-async function committedPark(options: { branch?: string; extraPath?: string } = {}) {
+const activeDraft = ".arc/active/draft-sample.md";
+const plannedDraft = ".arc/backlog/planned/sample/draft-sample.md";
+const roadmap = ".arc/backlog/ROADMAP.md";
+
+async function committedPark(options: { branch?: string; extraPath?: string; alter?: (root: string) => Promise<void> } = {}) {
   const root = await mkdtemp(join(tmpdir(), "arc-park-transition-"));
   roots.push(root);
   const rawExec = createExecaGitExec();
@@ -33,12 +37,15 @@ async function committedPark(options: { branch?: string; extraPath?: string } = 
     Cohort: "[none]",
   });
   await writeFile(join(root, ".arc/active/meta-sample.md"), meta);
-  await writeFile(join(root, ".arc/active/draft-sample.md"), "# Draft\n");
+  await writeFile(join(root, activeDraft), "# Draft\n");
+  await mkdir(join(root, ".arc/backlog"), { recursive: true });
+  await writeFile(join(root, roadmap), "# Roadmap: Project Status\n\n| Active | sample |\n");
   await exec("git", ["add", "."]);
   await exec("git", ["commit", "-m", "planning source"]);
   await mkdir(join(root, ".arc/backlog/planned/sample"), { recursive: true });
   await exec("git", ["mv", ".arc/active/meta-sample.md", ".arc/backlog/planned/sample/meta-sample.md"]);
-  await exec("git", ["mv", ".arc/active/draft-sample.md", ".arc/backlog/planned/sample/draft-sample.md"]);
+  await exec("git", ["mv", activeDraft, plannedDraft]);
+  await options.alter?.(root);
   if (options.extraPath !== undefined) await writeFile(join(root, options.extraPath), "unrelated\n");
   await exec("git", ["add", "."]);
   await exec("git", ["commit", "-m", "park planning"]);
@@ -80,6 +87,29 @@ describe("committed park transition validation", () => {
       branch: "plan/sample",
       commit: repo.parkHead,
     })).resolves.toMatchObject({ status: "resolved", transition: { commit: repo.parkHead } });
+  });
+
+  it.each([
+    { name: "edited destination bytes", alter: (root: string) => writeFile(join(root, plannedDraft), "# Edited draft\n"),
+      diagnostic: "does not relocate the complete source artifact group" },
+    { name: "an incomplete artifact group", alter: (root: string) => unlink(join(root, plannedDraft)),
+      diagnostic: "does not relocate the complete source artifact group" },
+    { name: "a surviving source artifact", alter: (root: string) => writeFile(join(root, activeDraft), "# Draft\n"),
+      diagnostic: "does not cover the complete relocation" },
+    { name: "an invalid ROADMAP change", alter: (root: string) => writeFile(join(root, roadmap), "# Roadmap: Project Status\n\n| Completed | sample |\n"),
+      diagnostic: "invalid ROADMAP lifecycle change: Active -> Completed" },
+  ])("rejects a relocation with $name", async ({ alter, diagnostic }) => {
+    const repo = await committedPark({ alter });
+
+    await expect(validateCommittedParkPlanningTransitionStrict({
+      cwd: repo.root,
+      exec: repo.exec,
+      readBlob: (ref, path) => readGitBlobBytes(repo.root, ref, path),
+    }, {
+      name: "sample",
+      branch: "plan/sample",
+      commit: repo.parkHead,
+    })).rejects.toThrow(diagnostic);
   });
 
   it("rejects unrelated changes in the park commit", async () => {

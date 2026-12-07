@@ -7,13 +7,7 @@ import { recordLocalReceiptConclusion } from "../../src/scripts/review-gate/lane
 import { createReviewReceipt, createReviewTarget } from "../../src/scripts/review-gate/core/gate-contract-v2.js";
 import type { LaneSubjectLineage } from "../../src/scripts/review-gate/core/lane-admission.js";
 import type { LocalReviewAuthority } from "../../src/scripts/review-gate/core/local-review-authority.js";
-import type { RecordReference } from "../../src/lib/store/identity.js";
 import { DeliveryReviewMemberVehicleSchema } from "../../src/lib/delivery/review-vehicle.js";
-
-/** Oldest-first versions for each mapped record. */
-export interface ReviewMappingResult {
-  records: { reference: RecordReference; contents: string[] }[];
-}
 
 const mappingErrand = { slug: "review-errand", claimId: "claim-live" };
 

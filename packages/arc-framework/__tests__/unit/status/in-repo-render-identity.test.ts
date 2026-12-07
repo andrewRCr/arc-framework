@@ -58,7 +58,6 @@ async function renders() {
   });
   const options = { cwd, exec: indexExec(), currentBranch: null };
   const stagedView = await renderRoadmapFromIndexViewResult(options);
-  const stagedRender = { content: `${stagedView.result.markdown}\n`, indeterminate: stagedView.indeterminate };
   const tracked = await renderTrackedProjectReadinessViewResult({ cwd, exec: indexExec(), fs: createGitV3RepositoryTreeProjectViewFs(cwd, tree) });
   const decomposition = new TextDecoder().decode(await renderGitV3RepositoryTreeRoadmap({
     cwd, exec: indexExec(), readBlob: async () => null, readObject: async () => new Uint8Array(), cohortTemplate: new Uint8Array(),
@@ -74,7 +73,7 @@ async function renders() {
     readLastRendered: async () => null,
     readReadyMine: async () => [{ workUnit: "ready", state: "Planning", class: "Light", priority: "P2", cohort: "parent/cohort" }],
   });
-  return { composer, stagedView, stagedRender, tracked, decomposition, user };
+  return { composer, stagedView, tracked, decomposition, user };
 }
 
 it("preserves the exact project facts and every in-repository rendered body", async () => {

@@ -12,7 +12,8 @@ import { createLifecycleHarness, lifecycleSuccess } from "../helpers/store/lifec
 import { dispatchRegisteredCli } from "../helpers/registered-cli.js";
 import { seedProjection } from "../helpers/store/projection/seeded-projection.js";
 import { renderStampedFile } from "../../src/lib/store/projection/stamp.js";
-import { readWorktreeMarker, resolveWorktreeMarkerPath } from "../../src/lib/git/worktree-marker.js";
+import { readWorktreeMarker, resolveWorktreeMarkerPath, writeWorktreeMarker } from "../../src/lib/git/worktree-marker.js";
+import { InboxResultSchema } from "../../src/lib/inbox/types.js";
 import { PROJECTION_INDEX_FILE } from "../../src/lib/store/projection/index-file.js";
 
 import { closeOrdinaryErrandAtRuntime } from "../../src/lib/errand/close-runtime.js";
@@ -67,6 +68,38 @@ async function invoke(h: Awaited<ReturnType<typeof fixture>>, argv: readonly str
     return { stdout, stderr, exitCode: process.exitCode ?? 0, result: stdout.trim().startsWith("{") ? JSON.parse(stdout) as unknown : null };
   } finally { binding.store = null; out.mockRestore(); err.mockRestore(); process.chdir(cwd); process.exitCode = exit; }
 }
+
+it.each([false, true])("closes a partial Errand with its original capture digest (edited=%s)", async edited => {
+  const h = await fixture("partial");
+  const reference = recordReferences["personal/inbox"](OwnerIdentitySchema.parse({ type: "person", name: "test-user" }));
+  const inbox = await h.seed(reference, "## Errand\n\n### **Concern**\n- _Created:_ `2026-01-01`\n\nOriginal capture\n");
+  const list = async () => {
+    const result = await invoke(h, ["inbox", "personal", "--json"]);
+    expect(result.exitCode, result.stderr).toBe(0);
+    const parsed = InboxResultSchema.parse(result.result);
+    if (parsed.state === "refused") throw new Error(parsed.reason);
+    return parsed.entries;
+  };
+  const [capture] = await list();
+  if (!capture) throw new Error("Expected stamped inbox capture");
+  const opened = await invoke(h, ["errand", "open", "legacy-partial", "--from-inbox", `personal:${capture.id}`, "--json"]);
+  expect(opened).toMatchObject({ result: { outcome: "applied" } });
+  const current = await readWorktreeMarker(h.root);
+  if (current.kind !== "present") throw new Error("Expected a partial Errand marker");
+  const marker = { ...current.marker, originEntry: "Concern",
+    originEntrySourceDigest: "sha256:80f285c4fb8caa3f9e973c232889cd80abaf8b96632ab3771327bac23c9162dc" as const };
+  delete marker.originEntryVersion;
+  await writeWorktreeMarker(h.root, marker);
+
+  if (edited) {
+    lifecycleSuccess(await h.store.write({ action: "put", reference: inbox.reference, expected: inbox.version,
+      content: inbox.content.replace("Original capture", "Edited capture"), provenance: { verb: "edit", lifecycleAction: "edit" } }));
+  }
+  expect(await invoke(h, ["errand", "close", "legacy-partial", "--json"])).toMatchObject({
+    result: { outcome: "applied", settlement: { disposition: edited ? "retained" : "removed" } },
+  });
+  expect(await list()).toMatchObject(edited ? [{ raw: expect.stringContaining("Edited capture") }] : []);
+}, 60_000);
 
 it.each([
   { protection: "full", action: "close" },

@@ -23,7 +23,7 @@ import { makeTempRoot } from "../../../helpers/temp-repo.js";
 const execFileAsync = promisify(execFile);
 const CREATE_MODULE = "../../../../src/lib/store/create.js";
 const cleanup: string[] = [];
-const ACTIVE_REMOVAL = /git rm\b[^`]*\.arc\/active\//u;
+const MIGRATION_REMEDY = "migrate it by hand on a checkout of the base";
 
 /** A registered command's path, with the arguments Commander needs to reach its action. */
 interface Invocation { readonly path: readonly string[]; readonly args: readonly string[] }
@@ -77,7 +77,7 @@ async function repository(tracksState: boolean): Promise<string> {
   const path = tracksState ? ".arc/active/meta-example.md" : ".arc/system/notes.md";
   await mkdir(dirname(join(root, path)), { recursive: true });
   await writeFile(join(root, path), "tracked\n", "utf8");
-  // An installed project, so the checkout keeps its ARC root once the remedy deletes the tracked state.
+  // An installed project, so the checkout keeps its ARC root after the tracked state is removed.
   await mkdir(join(root, ".arc", "system"), { recursive: true });
   await writeFile(join(root, ".arc", "system", "arc-config.yml"), "branch.base: main\n", "utf8");
   const identity = "test-user";
@@ -218,7 +218,7 @@ describe("a checkout whose HEAD tracks ARC state", () => {
       } });
     }
     expect(projectionProcessState().skip).toMatchObject({ reason: "tracked-state", mark: {
-      reason: expect.stringContaining(".arc/active/"), remedy: { text: expect.stringMatching(ACTIVE_REMOVAL) } } });
+      reason: expect.stringContaining(".arc/active/"), remedy: { text: expect.stringContaining(MIGRATION_REMEDY) } } });
     await expectUntouched(root);
   });
 
@@ -228,7 +228,7 @@ describe("a checkout whose HEAD tracks ARC state", () => {
     // The dispatch loads its own module graph, so the error is matched by shape rather than class identity.
     expect(result.error).toMatchObject({ name: "StoreRefusalError", offBranch: true, refusal: {
       code: "tracked-state", class: "recoverable", roots: [".arc/active/"],
-      remedy: { text: expect.stringMatching(ACTIVE_REMOVAL) } } });
+      remedy: { text: expect.stringContaining(MIGRATION_REMEDY) } } });
     expect(result.ran).toEqual([]);
     expect(result.operations).toEqual([]);
     await expectUntouched(root);
@@ -278,8 +278,8 @@ describe("a checkout whose HEAD tracks no ARC state", () => {
     }
 
     const diagnostic = await runSpawn();
-    expect(diagnostic).toContain("HEAD tracks ARC state");
-    expect(diagnostic).toMatch(ACTIVE_REMOVAL);
+    expect(diagnostic).toContain("HEAD tracks ARC state under .arc/active/");
+    expect(diagnostic).toContain(MIGRATION_REMEDY);
     expect(await exists(join(gitDir, PROJECTION_STATE_FOLDER))).toBe(false);
 
     await git(target, "rm", "-r", ".arc/active");

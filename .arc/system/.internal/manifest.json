@@ -20,7 +20,7 @@
     "reference/QUICK-REFERENCE.md": {
       "classification": "Configurable",
       "layer": "core",
-      "pristine_hash": "9b8afe829bf1a2136b59c5b9b8996b5cd801be416b655dc905549be67ef669e0"
+      "pristine_hash": "5175755052c450dcd1c386352108c356240da24bbee4c2dfcdc4247f600eacc8"
     },
     "reference/adr/README.md": {
       "classification": "Framework",
@@ -40,7 +40,7 @@
     "system/rules/DEV-RULES.PROJECT.md": {
       "classification": "Configurable",
       "layer": "core",
-      "pristine_hash": "dafa6163f13f15c504d58b2585b5472c39d89e565a9ab7399cc0e548f21344c2"
+      "pristine_hash": "0cbe359dba2b8c5a0d3fd6f31854490ccb7a8de3df9c13e7edc8492b99651782"
     },
     "system/rules/README.md": {
       "classification": "Framework",
@@ -210,7 +210,7 @@
     "system/arc-config.yml": {
       "classification": "Configurable",
       "layer": "core",
-      "pristine_hash": "6ded9636c185dc1f362c5e587cb58af518c22cbdee1027298de3051ac04f18c2"
+      "pristine_hash": "2ef64ac8d8eb1471bd72abaf2eb04f7f7a515120b9eb797332cd4ec88e2ff288"
     },
     "system/README.md": {
       "classification": "Framework",
@@ -620,7 +620,7 @@
     "system/workflows/arc/work-unit-lifecycle/integrate-work-unit.md": {
       "classification": "Framework",
       "layer": "core",
-      "pristine_hash": "2165833c15b0360de09b6b7fb39241f7b3d919ae287fd6fb38cb2c31e332beff"
+      "pristine_hash": "3871478f5722b00ebbd4f74b6277ddb6139815fa8afb467b7c81ad8bc2a8e840"
     },
     "system/workflows/arc/work-unit-lifecycle/planning/init-work-unit.md": {
       "classification": "Framework",
@@ -630,7 +630,7 @@
     "system/workflows/arc/work-unit-lifecycle/prepare-work-unit.md": {
       "classification": "Framework",
       "layer": "core",
-      "pristine_hash": "be2fb3ec47f06f94f99ad0e59c6b9af484c55b1a022b7827dae2d296188dd48d"
+      "pristine_hash": "2ef7891e10b13f8850e4e9c79c79cdd0d1f7ad8b642ec6222292710aaec189c2"
     },
     "system/workflows/arc/work-unit-lifecycle/verify-work-unit.md": {
       "classification": "Framework",
@@ -645,7 +645,7 @@
     "user/README.md": {
       "classification": "Framework",
       "layer": "core",
-      "pristine_hash": "0c6a64f7972ea93e7ecbdcb43a13c510cfa74b3864baa59f78cb01d378772ca3"
+      "pristine_hash": "19baebc6fa03331747c3a628fbc24469355771006e188f918f3035d75c44096c"
     },
     "reference/strategies/arc/strategy-planning-module.md": {
       "classification": "Framework",

@@ -31,10 +31,10 @@ export type MarkdownOperationInput =
 
 export type MarkdownOperation = MarkdownOperationInput["operation"];
 
-/** One exact next command owned by the operation that can resolve a finding. */
-export interface MarkdownRemedy {
-  readonly command: string;
-}
+/** The action or exact command that can resolve a finding. */
+export type MarkdownRemedy =
+  | { readonly command: string; readonly text?: never }
+  | { readonly text: string; readonly command?: never };
 
 /** Shared file-specific diagnostic record retained by every operation result. */
 export interface MarkdownDiagnostic {
@@ -142,6 +142,8 @@ function diagnosticRemedy(options: CreateMarkdownDiagnosticOptions, path: Manage
     case "markdown.table-alignment":
     case "markdown.meta-normalization":
       return { command: `npm run format:tables -- ${shellQuote(path)}` };
+    case "markdown.derived-readiness":
+      return { text: `Omit the derived file at ${path} and retry any remaining paths.` };
     case "markdown.wrong-direction":
       return options.remedyPath === undefined
         ? undefined
@@ -189,7 +191,7 @@ export function createMarkdownRouteDiagnostic(
         operation,
         path: identity.path,
         code: "markdown.derived-readiness",
-        message: "Derived readiness Markdown must be regenerated",
+        message: "Derived readiness Markdown cannot be formatted directly",
       });
     case "managed-meta":
       return createMarkdownDiagnostic({
@@ -279,7 +281,7 @@ export function adaptMarkdownOperationError(
     whatHappened: `${options.operation} failed for ${path}`,
     why,
     whatToDo: command === undefined
-      ? `Inspect the ${options.operation} input at ${path} and retry.`
+      ? options.diagnostic?.remedy?.text ?? `Inspect the ${options.operation} input at ${path} and retry.`
       : `Run \`${command}\`.`,
   });
 }

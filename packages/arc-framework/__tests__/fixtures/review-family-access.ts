@@ -11,13 +11,13 @@ import { OwnerIdentitySchema, recordReferences, type OwnerIdentity } from "../..
 import { TransientIdentityRecordSchema } from "../../src/lib/errand/identity-record.js";
 import { RepositoryGitCommonStatePublisher } from "../../src/lib/git-common-state.js";
 import { writeCandidateRecord } from "../../src/lib/store/kinds/review/candidate/access.js";
-import { composeReviewDispositionRecord } from "../../src/lib/store/kinds/review/evidence/composed-record.js";
 import { writeMetaCurrentWorkflow } from "../../src/lib/store/kinds/meta/writers.js";
 import type { CandidateManagedRecordV1 } from "../../src/lib/work-unit/candidate-attestation.js";
 import { LocalReviewResultReader } from "../../src/scripts/review-gate/hosts/local/review-result-reader.js";
 import { StoredReviewResultReader } from "../../src/scripts/review-gate/hosts/local/stored-result-reader.js";
 import { currentApprovedDispositionNode } from "../../src/scripts/review-gate/core/advisory-records.js";
-import { createNativeReviewApprovalEvidence, publishNativeReviewApproval } from
+import { createFixAuthorization } from "../../src/scripts/review-gate/core/fix-authorization.js";
+import { createNativeReviewApprovalEvidence } from
   "../../src/scripts/review-gate/runtime/native-review-approval.js";
 
 const repositoryId = "123e4567-e89b-42d3-a456-426614174099";
@@ -51,12 +51,16 @@ async function approveLocalReview(harness: ReturnType<typeof createReviewHarness
       appendOutcome: async () => { throw new Error("Unexpected frontline outcome"); } },
   });
   const producer = await new StoredReviewResultReader({ ...ports, readProjectId: harness.projectId }).readResult(state.operationId);
-  const approval = { ...approvedRecord(producer, [{ sourceVerification: "verified", verifiedSeverity: "major",
+  const cloneLocal = await resultReader.readResult(state.operationId);
+  const approval = { ...approvedRecord(cloneLocal, [{ sourceVerification: "verified", verifiedSeverity: "major",
     disposition: candidate === undefined ? "defer" : "fix" }]),
     candidate: candidate === undefined ? null : { workUnit: candidate.attestation.workUnit, candidateId: candidate.attestation.candidateId } };
-  const value = createNativeReviewApprovalEvidence(approval, currentApprovedDispositionNode(approval), outcome, local.dependencies.now());
-  const original = composeReviewDispositionRecord(outcome, [value], owner);
-  await publishNativeReviewApproval({ ...ports, record: original, readProjectId: harness.projectId, now: local.dependencies.now });
+  const node = currentApprovedDispositionNode(approval);
+  const original = { ...approval, approvedDispositionLineage: [{
+    ...node, fixAuthorization: candidate === undefined ? null
+      : createFixAuthorization({ dispositionState: node.approvedDisposition, oldTarget: outcome.target }),
+  }] };
+  await ports.evidence.create(createNativeReviewApprovalEvidence(original, node, outcome, local.dependencies.now()));
   return { fixture: { ...local, state, operations, resultReader }, original, outcome, producer, ports };
 }
 

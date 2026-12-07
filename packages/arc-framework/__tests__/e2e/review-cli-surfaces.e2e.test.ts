@@ -328,6 +328,31 @@ exec "${realGit}" "$@"
   });
 
   it.each([
+    { args: ["review", "planning-lane"], diagnostic: "unknown command" },
+    { args: ["review", "planning-grooming", "resolve"], diagnostic: "unknown command" },
+    { args: ["hook-remedy-roadmap-conflict"], diagnostic: "unknown command" },
+    { args: ["plan"], diagnostic: "unknown command" },
+    { args: ["housekeep"], diagnostic: "unknown command" },
+    { args: ["park"], diagnostic: "unknown command" },
+    { args: ["store", "migrate", "--import"], diagnostic: "unknown option '--import'" },
+    { args: ["user", "close"], diagnostic: "unknown command" },
+    { args: ["user", "inbox-mark-execute-bound"], diagnostic: "unknown command" },
+    { args: ["resume", "example", "--here"], diagnostic: "unknown option '--here'" },
+    { args: ["activate", "example", "--task", "1.1"], diagnostic: "unknown option '--task'" },
+    { args: ["publish", "--last-completed"], diagnostic: "unknown option '--last-completed'" },
+    { args: ["teardown", "--force"], diagnostic: "unknown option '--force'" },
+    { args: ["base", "merge", "--expected-base", "a".repeat(40), "--expected-head", "b".repeat(40), "--regenerate-roadmap"],
+      diagnostic: "unknown option '--regenerate-roadmap'" },
+    { args: ["status", "--project", "--staged"], diagnostic: "unknown option '--staged'" },
+    { args: ["status", "--project", "--write"], diagnostic: "unknown option '--write'" },
+  ])("rejects retired syntax $args before dispatch", async ({ args, diagnostic }) => {
+    const result = await runCli(args, { cwd: fixtureRoot });
+    expect(result.exitCode).not.toBe(0);
+    expect(result.stderr).toContain(`error: ${diagnostic}`);
+    expect(result.stdout).toBe("");
+  });
+
+  it.each([
     [["review", "readiness"], "review-readiness"],
     [["review", "resolve"], "review-resolve"],
     [["merge", "lock", "resolve"], "merge-lock-resolve"],

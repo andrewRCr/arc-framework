@@ -221,14 +221,7 @@ export async function handleUserInboxRemove(
   context?: InteractionContext,
   ports: InboxHandlerPorts = {},
 ): Promise<void> {
-  if (await handleStoreInboxRemove(opts, context, ports)) return;
-  p.intro("arc user inbox-remove");
-
-  const parsed = UserInboxRemoveInputSchema.safeParse(opts);
-  if (!parsed.success) {
-    p.log.error(z.prettifyError(parsed.error));
-    process.exitCode = 1;
-  }
+  await handleStoreInboxRemove(opts, context, ports);
 }
 
 // --- Save ---

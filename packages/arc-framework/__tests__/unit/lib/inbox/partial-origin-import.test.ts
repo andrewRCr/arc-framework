@@ -3,18 +3,20 @@ import { expect, it } from "vitest";
 import { createInboxHarness } from "../../../helpers/inbox-harness.js";
 import { seed, success } from "../../../helpers/store/suite-tools.js";
 import { settleStorePartialCapture } from "../../../../src/handlers/errand-entry-storage.js";
-import { inboxEntrySourceDigest } from "../../../../src/lib/user-sync/inbox-writer.js";
 import { listInbox } from "../../../../src/lib/inbox/listing.js";
 
 const original = "## Errand\n\n### **Concern**\n- _Created:_ `2026-01-01`\n\n<!-- Example identity:\n- _Id:_ `deadbeef`\n-->\nOriginal capture\n";
-const bindings = ["\n", "\r\n"].flatMap(newline => [
-  { title: "Concern", legacyTitle: "Concern" },
-  { title: "Outer **inner** tail", legacyTitle: "Outer" },
-].map(binding => ({ newline, ...binding })));
+const bindings = ["\n", "\r\n"].flatMap(newline => ([
+  { title: "Concern", legacyTitle: "Concern",
+    digest: "sha256:08670f971dbf15741764547d60f673f442d5d7faef727fa3c26c5f93bf087265",
+    stampedDigest: "sha256:4dafe4c04a5017eefb312ca078f69e48b4c6d68b1e45db2e8ff8ae1e60fec7b4" },
+  { title: "Outer **inner** tail", legacyTitle: "Outer",
+    digest: "sha256:2866c664a53b05130eeacf00fbbf4d4621a5630cbc5980a06f4431800b46f6ab",
+    stampedDigest: "sha256:e2c2cfdbe0020fe393c45998257c009949a791e536c89d0fe2bb70437d257e16" },
+] as const).map(binding => ({ newline, ...binding })));
 
-it.each(bindings)("settles unchanged $title after ID stamping through its original binding with $newline endings", async ({ newline, title, legacyTitle }) => {
+it.each(bindings)("settles unchanged $title after ID stamping through its original binding with $newline endings", async ({ newline, title, legacyTitle, digest }) => {
   const h = createInboxHarness(), originalCapture = original.replace("**Concern**", `**${title}**`).replaceAll("\n", newline);
-  const digest = inboxEntrySourceDigest(originalCapture, legacyTitle);
   await seed(h.fixture, h.fixture.reference("personal/inbox"), originalCapture);
   expect(await listInbox({ list: "personal" }, h.context)).toMatchObject({ entries: [{ title }] });
   const result = await settleStorePartialCapture({ originEntry: legacyTitle, originEntrySourceDigest: digest, parentCheckoutPath: null }, h.context);
@@ -22,9 +24,8 @@ it.each(bindings)("settles unchanged $title after ID stamping through its origin
   expect(await listInbox({ list: "personal" }, h.context)).toMatchObject({ entries: [] });
 });
 
-it.each(bindings)("retains $title whose prose changed after ID stamping with $newline endings", async ({ newline, title, legacyTitle }) => {
+it.each(bindings)("retains $title whose prose changed after ID stamping with $newline endings", async ({ newline, title, legacyTitle, digest }) => {
   const h = createInboxHarness(), originalCapture = original.replace("**Concern**", `**${title}**`).replaceAll("\n", newline);
-  const digest = inboxEntrySourceDigest(originalCapture, legacyTitle);
   const stamped = await seed(h.fixture, h.fixture.reference("personal/inbox"), originalCapture);
   success(await h.context.store.write({ action: "put", reference: stamped.reference, expected: stamped.version,
     content: stamped.content.replace("Original capture", "Edited capture"), provenance: { verb: "edit", lifecycleAction: "edit" } }));
@@ -33,10 +34,9 @@ it.each(bindings)("retains $title whose prose changed after ID stamping with $ne
   expect(await listInbox({ list: "personal" }, h.context)).toMatchObject({ entries: [{ raw: expect.stringContaining("Edited capture") }] });
 });
 
-it.each(bindings)("keeps the original digest for $title with a legacy ID and $newline endings", async ({ newline, title, legacyTitle }) => {
+it.each(bindings)("keeps the original digest for $title with a legacy ID and $newline endings", async ({ newline, title, legacyTitle, stampedDigest: digest }) => {
   const h = createInboxHarness(), originalCapture = original.replace("**Concern**", `**${title}**`)
     .replace("- _Created:_ `2026-01-01`", "- _Created:_ `2026-01-01`\n- _Id:_ `12345678`").replaceAll("\n", newline);
-  const digest = inboxEntrySourceDigest(originalCapture, legacyTitle);
   await seed(h.fixture, h.fixture.reference("personal/inbox"), originalCapture);
   expect(await settleStorePartialCapture({ originEntry: legacyTitle, originEntrySourceDigest: digest, parentCheckoutPath: null }, h.context))
     .toMatchObject({ disposition: "removed" });
@@ -45,7 +45,7 @@ it.each(bindings)("keeps the original digest for $title with a legacy ID and $ne
 
 it.each(["\n", "\r\n"])("retains ambiguous historical titles without removing either current identity with %j endings", async (newline) => {
   const h = createInboxHarness(), originalCapture = original.replace("**Concern**", "**Outer **inner** tail**").replaceAll("\n", newline);
-  const digest = inboxEntrySourceDigest(originalCapture, "Outer");
+  const digest = "sha256:2866c664a53b05130eeacf00fbbf4d4621a5630cbc5980a06f4431800b46f6ab";
   const saved = await seed(h.fixture, h.fixture.reference("personal/inbox"), originalCapture);
   success(await h.context.store.write({ action: "put", reference: saved.reference, expected: saved.version,
     content: `${saved.content}${newline}### **Outer **other** ending**${newline}- _Id:_ \`12345678\`${newline}${newline}Other concern${newline}`,

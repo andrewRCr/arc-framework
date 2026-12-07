@@ -1,19 +1,9 @@
+/** Seed an identity's personal records. */
+
 import { openPersonalIdentityStore, preparePersonalIdentitySetup, seedPersonalIdentityRecords } from "../../lib/personal-identity-setup.js";
 import type { UserAddOptions } from "./types.js";
 
-/**
- * Create a new user directory for a team member.
- *
- * Populates with the cross-WU instance file set (WORKING-MEMORY.md,
- * USER-INBOX.md) seeded from the internal templates. SESSION-NOTES is
- * per-WU and seeded when a legacy workspace is created.
- * Per R65b, the personal-workspace surface is cross-PM-mode — `pm.mode`
- * does not gate user-directory seeding. The wildcard gitignore block
- * written at `arc init` covers all user directories; no per-identity
- * gitignore entry is needed.
- *
- * @param options - Add options
- */
+/** Prepare the identity's inbox and working memory from the personal record templates. */
 export async function runUserAdd(
   options: UserAddOptions,
 ): Promise<void> {

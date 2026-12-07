@@ -22,6 +22,7 @@ describe("review family binding", () => {
 
   it.each(["absent", "in-repo"] as const)("retains native repository approvals with an %s store", async (mode) => {
     const { harness, owner, original } = await storedLocalApproval();
+    expect(original.source).toMatchObject({ kind: "attested-local", receiptRef: expect.stringMatching(/^arc-review-source:v1:/u) });
     const publisher: GitCommonStatePublisher = { list: async () => [], snapshot: async () => [],
       read: async () => JSON.stringify(original), update: async () => { throw new Error("Unexpected repository write"); } };
     const repository = { dispositions: new LocalApprovedDispositionRecordStore(publisher),

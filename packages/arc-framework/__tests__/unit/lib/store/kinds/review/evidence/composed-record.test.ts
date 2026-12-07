@@ -203,12 +203,20 @@ describe("composed approved disposition records", () => {
         result: { ...result.result, records: [...result.result.records].sort((a) =>
           a.reference.key === dispositionSet.dispositionSetId ? -1 : 1) } };
     };
-    const expected = ApprovedDispositionRecordSchema.parse({ ...original, currentDispositionSetId: dispositionSet.dispositionSetId,
-      approvedDispositionLineage: [{ ...original.approvedDispositionLineage[0], successorDispositionSetId: dispositionSet.dispositionSetId },
-        { ...original.approvedDispositionLineage[0], approvedDisposition: approved, advisoryFixTags: tags,
-          fixAuthorization: createFixAuthorization({ dispositionState: approved, oldTarget: outcome.target }),
-          predecessorDispositionSetId: original.currentDispositionSetId }],
-    });
+    const root = { approvedDisposition: approveDispositionState({
+      proposed: proposeDispositionSet(prior.value.dispositionSet),
+      approvedBy: prior.value.approval.approvedBy, approvedAt: prior.value.approval.approvedAt,
+    }), responsePolicyRequest: prior.value.responsePolicyRequest, fixAuthorization: null,
+    errandFixResponse: null, deliveryMemberFixResponse: null,
+    predecessorDispositionSetId: null, successorDispositionSetId: dispositionSet.dispositionSetId };
+    const expected = { ...original, currentDispositionSetId: dispositionSet.dispositionSetId,
+      approvedDispositionLineage: [root, {
+        approvedDisposition: approved, responsePolicyRequest: successor.responsePolicyRequest, advisoryFixTags: tags,
+        fixAuthorization: createFixAuthorization({ dispositionState: approved, oldTarget: outcome.target }),
+        errandFixResponse: null, deliveryMemberFixResponse: null,
+        predecessorDispositionSetId: original.currentDispositionSetId, successorDispositionSetId: null,
+      }],
+    };
     const composed = await evidence.readDispositionRecord(original.operationId);
     expect(composed).toEqual({ ...expected, source: { kind: "attested-local",
       receiptRef: bindReviewSourceReference({ kind: "attested-local", operationId: original.operationId,

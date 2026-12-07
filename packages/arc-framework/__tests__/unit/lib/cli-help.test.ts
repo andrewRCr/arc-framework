@@ -39,14 +39,15 @@ describe("ARC help", () => {
 
   it("wraps qualifiers beside long registered command terms at 80 columns", () => {
     const root = program();
+    root.configureOutput({ getOutHelpWidth: () => 80 });
     const review = root.command("review").description("Review work");
-    const changeset = review.command("changeset");
-    changeset.command("resolve [input]").option("--schema", "Print the registered public request schema bundle");
+    review.command("pre-publication <name>").option("--json", "Print the review procedure as JSON");
     applyArcHelp(root);
-    const help = changeset.helpInformation();
-    expect(help).toContain("resolve [options] [input]");
-    expect(help.replace(/\s+/gu, " ")).toContain("Resolve a target's changeset-size recommendation");
-    expect(help.split("\n").every((line) => line.length <= 80)).toBe(true);
+    const lines = review.helpInformation().split("\n");
+    const row = lines.findIndex((line) => /^\s+pre-publication\b/u.test(line));
+    expect(lines[row]).toMatch(/pre-publication \[options\] <name>\s+Resolve a work unit's pre-publication review$/u);
+    expect(lines[row + 1]).toMatch(/^\s+procedure$/u);
+    expect(lines.slice(row, row + 2).every((line) => line.length <= 80)).toBe(true);
   });
 
   it("groups status options in task order without changing registration order", () => {

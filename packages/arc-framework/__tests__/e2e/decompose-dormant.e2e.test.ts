@@ -19,14 +19,14 @@ it.each([
   { args: ["--revise", "cut.json", "--apply", authority], reason: "unsupported", remedy: decomposeRevisionStep("origin") },
   { args: ["--discard"], reason: "unsupported", remedy: decomposeDiscardStep() },
   { args: ["--discard", "--apply", authority], reason: "unsupported", remedy: decomposeDiscardStep() },
-  { args: ["--finish"], reason: "finish-map-operand", remedy: "arc decompose origin --finish <cut-map>" },
-  { args: ["--finish", "--apply", authority], reason: "finish-map-operand", remedy: "arc decompose origin --finish <cut-map>" },
-])("refuses $args as clean canonical JSON", async ({ args, reason, remedy }) => {
+  { args: ["--finish"], reason: "unsupported", terminal: true, remedy: "Finishing a decomposition is unsupported on the in-repo storage backend." },
+  { args: ["--finish", "--apply", authority], reason: "unsupported", terminal: true, remedy: "Finishing a decomposition is unsupported on the in-repo storage backend." },
+])("refuses $args as clean canonical JSON", async ({ args, reason, remedy, terminal }) => {
   const result = await runArcNoTty(["--no-input", "decompose", "origin", ...args], root);
   expect(result.exitCode).toBe(1);
   expect(result.stdout.length).toBeGreaterThan(0);
   const report = JSON.parse(result.stdout);
-  expect(report).toMatchObject({ status: "refused", reason, class: "recoverable", remedy: { text: expect.stringContaining(remedy) } });
+  expect(report).toMatchObject({ status: "refused", reason, class: terminal ? "terminal" : "recoverable", remedy: { text: terminal ? remedy : expect.stringContaining(remedy) } });
   expect(result.stdout).toBe(`${canonicalize(report)}\n`);
   expect(result.stderr).toContain(`${reason}\n${report.remedy.text}\n`);
 });

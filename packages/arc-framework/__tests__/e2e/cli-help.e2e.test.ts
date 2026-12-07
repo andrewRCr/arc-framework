@@ -91,20 +91,22 @@ describe("built CLI navigation", () => {
     expect(condition).toMatch(/\bmatch\w*\b/iu);
   });
 
-  it("distinguishes full-protection adoption by ID from inbox removal at close for a title", async () => {
-    const help = await runCli(["errand", "close", "--help"], { env: { ARC_IN_REPO_STORE: "1" } });
-    expect(help.exitCode).toBe(0);
-    const purpose = help.stdout.split("\nOptions:")[0]?.replace(/\s+/gu, " ").trim();
-    expect.soft(purpose).toMatch(/\bfull protection\b[^.]*\bmov\w*\b[^.]*\bdescription\b[^.]*\bopen\w*\b[^.]*\bID\b/iu);
-    expect.soft(purpose).toMatch(/\bclose\b[^.]*\bremov\w*\b[^.]*\bopen\w*\b[^.]*\btitle\b/iu);
-  });
-
-  it("scopes title-based inbox removal at close to branch-backed state", async () => {
+  it("explains that full protection moves the inbox entry into the description when opened by ID", async () => {
     const help = await runCli(["errand", "close", "--help"]);
     expect(help.exitCode).toBe(0);
     const purpose = help.stdout.split("\nOptions:")[0]?.replace(/\s+/gu, " ").trim();
-    expect.soft(purpose).toMatch(/\bbranch-backed\b[^.]*\bclose\b[^.]*\bremov\w*\b[^.]*\btitle\b[^.]*\binbox\b/iu);
-    expect.soft(purpose).not.toMatch(/\bimport\b/iu);
+    expect.soft(purpose).toMatch(/\bfull protection\b[^.]*\bmov\w*\b[^.]*\bdescription\b[^.]*\bopen\w*\b[^.]*\bID\b/iu);
+    expect.soft(purpose).not.toMatch(/\btitle\b|\bbranch-backed\b|\bimport\b/iu);
+  });
+
+  it("describes user add as preparing the identity's inbox and working memory", async () => {
+    const [group, command] = await Promise.all([runCli(["user", "--help"]), runCli(["user", "add", "--help"])]);
+    expect(group.exitCode).toBe(0);
+    expect(command.exitCode).toBe(0);
+    const purpose = "Prepare the identity's inbox and working memory";
+    const groupText = group.stdout.replace(/\s+/gu, " ");
+    expect(groupText).toContain(`Prepare an identity: add <identity> ${purpose}`);
+    expect(command.stdout.replace(/\s+/gu, " ")).toContain(purpose);
   });
 
   it("keeps deep command purposes, inherited flags, and structured-request discovery", async () => {

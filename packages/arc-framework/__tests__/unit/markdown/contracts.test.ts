@@ -150,7 +150,8 @@ describe("Markdown operation contracts", () => {
       operation: "format-explicit",
       path: ".arc/backlog/ROADMAP.md",
       code: "markdown.derived-readiness",
-      message: "Derived readiness Markdown must be regenerated",
+      message: "Derived readiness Markdown cannot be formatted directly",
+      remedy: { text: "Omit the derived file at .arc/backlog/ROADMAP.md and retry any remaining paths." },
     });
     expect(createMarkdownRouteDiagnostic("format-explicit", {
       path: validateMarkdownPath(".arc/active/meta-widget.md"),

@@ -22,6 +22,17 @@ describe("composed architecture configuration", () => {
     expect(await architectureOptions("src/lib/kernel/errors.ts")).toEqual([2, ["clack", "kernel", "store-production", "store-reference", "layout-private", "configured-identity"]]);
   });
 
+  it("refuses private backend value imports in the focused lint script", async () => {
+    const source = [
+      'import { createInRepoBackend } from "../lib/store/in-repo/backend.js";',
+      'import { createRefBackend } from "../lib/store/ref/backend.js";',
+      "void [createInRepoBackend, createRefBackend];",
+    ].join("\n");
+    const [result] = await eslint.lintText(source, { filePath: "src/scripts/run-focused-lint.ts" });
+    expect(result?.messages.filter(({ ruleId }) => ruleId === "arc/architecture-imports"))
+      .toEqual([1, 2].map((line) => expect.objectContaining({ line, message: expect.stringContaining("store-production") })));
+  });
+
   it.each([
     ["src/lib/layout/index.ts", "layout-dependencies"],
     ["src/lib/config/status-reader.ts", "layout-private"],

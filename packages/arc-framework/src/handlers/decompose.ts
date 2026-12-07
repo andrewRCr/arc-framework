@@ -141,8 +141,8 @@ function inRepoDecomposeDispatchRefusal(input: z.infer<typeof DecomposeCommandIn
     remedy: { text: input.discard === true ? decomposeDiscardStep() : decomposeRevisionStep(input.origin) },
   });
   if (input.finish === true) return DecomposeDispatchRefusalSchema.parse({
-    status: "refused", reason: "finish-map-operand", class: "recoverable", locus: "finish",
-    remedy: { text: `Supply the completed cut map with arc decompose ${input.origin} --finish <cut-map>.` },
+    status: "refused", reason: "unsupported", class: "terminal", locus: "finish",
+    remedy: { text: "Finishing a decomposition is unsupported on the in-repo storage backend." },
   });
   return undefined;
 }

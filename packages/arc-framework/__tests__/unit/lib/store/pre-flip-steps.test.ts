@@ -79,10 +79,10 @@ describe("pre-flip steps", () => {
       + " check, and the consumption fact");
   });
 
-  it("resume, handover, and ID removal name their pre-flip commands", () => {
+  it("names the in-repo steps for resume and handover and refuses inbox removal", () => {
     expect(resumeParkedStep("example")).toBe("Resume the parked work unit with arc resume example, which restores its"
       + " preserved branch.");
     expect(handoverStep()).toBe("Edit Owner in the work unit's meta and commit the edit.");
-    expect(inboxRemoveByIdStep()).toBe("Remove the entry by its title with arc user inbox-remove --inbox-title-file <file>.");
+    expect(inboxRemoveByIdStep()).toBe("Inbox removal is unsupported on the in-repo storage backend.");
   });
 });
