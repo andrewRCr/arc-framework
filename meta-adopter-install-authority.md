@@ -1,8 +1,8 @@
 # Metadata: adopter-install-authority
 
-| **State** | **Owner** | **Branch**                       | **Class** | **Priority** |
-| --------- | --------- | -------------------------------- | --------- | ------------ |
-| `Active`  | `andrew`  | `plan/adopter-install-authority` | `Heavy`   | `P1`         |
+| **State**     | **Owner** | **Branch**                       | **Class** | **Priority** |
+| ------------- | --------- | -------------------------------- | --------- | ------------ |
+| `Integrating` | `andrew`  | `plan/adopter-install-authority` | `Heavy`   | `P1`         |
 
 - **Cohort:** [none]
 - **Depends On:** [none]
@@ -12,10 +12,10 @@
 - **Task List:** `tasks-adopter-install-authority.md`
 - **Review Rubric:** [none]
 
-- **Current Workflow:** `prepare-work-unit`
+- **Current Workflow:** `integrate-work-unit`
 - **Blockers:** [none]
 
-- **Next Action:** prepare-work-unit Step 1 — resolve the Candidate preparation locus
+- **Next Action:** Resume publication at the idempotent push, then resolve or open the change request.
 
 - **State at Handoff:** `f1a7f88255443f2e2a72627052532bd5e1c9beb7`
 - **Commit at Handoff:** `e5a2bf37f1d3b2cebdbad949df7d07ba0322deec`
