@@ -1,0 +1,105 @@
+findings:
+  - title: A later batch error can mask the refusal that ends reconciliation today
+    severity: major
+    locus: "reviewed-versions/draft-git-read-reuse.settled.md:173–197, Phase 1 batch and reconcile contracts"
+    evidence: |
+      In packages/arc-framework/src/lib/work-unit/prepared-lifecycle-write.ts:55–64,
+      revalidateLifecycleRecords returns the first read refusal or version conflict before reading
+      the next record. In lib/work-unit/store-reconcile-context.ts:115–136, artifactAliasTransitions
+      likewise stops at the first lookup refusal other than not-found or ambiguous-match.
+      lib/store/ref/batch-read.ts:71–76 can rethrow an item-level failure, such as an output limit
+      on a lone query. The new draft makes a thrown item error end the batch and describes
+      revalidation as reading the batch before comparing versions.
+    rationale: |
+      If item A has changed and item B throws, today's revalidation returns A's version-conflict.
+      An eager batch rejects on B before the caller can compare A. An ordered consumer can preserve
+      A's refusal, but the draft also permits reading the whole batch first. Per-item equivalence
+      and the mixed-result acceptance case leave this distinction untested. Define which outcome
+      reaches each migrated caller and test an earlier caller-terminal outcome followed by a throw.
+    fails: "Closure and new failure"
+
+  - title: The new point-read baseline misstates both tip acquisition and object dependencies
+    severity: major
+    locus: "reviewed-versions/draft-git-read-reuse.settled.md:179–181, comparison with shipped single reads"
+    evidence: |
+      packages/arc-framework/src/lib/store/ref/read.ts:47–63 returns a successful readUidRefRecord
+      before readRefTips. lib/store/ref/read-uid.ts:17–48 shows the live UID path binding the ref
+      with cat-file queries. The listing fallback can resolve a name through other owner and
+      archive trees via lib/store/ref/reference-resolution.ts:70–83, and project reads add the
+      registry tree and identity blob via lib/store/ref/project-identity.ts:30–34.
+    rationale: |
+      A loop of live UID reads can use zero tip listings, and a name-only or project-owned
+      read can legitimately depend on objects outside its own record. The single-call result
+      contract can accommodate both behaviors. The accompanying account of one listing per item
+      and only the record's own objects gives the implementer a conflicting baseline.
+    fails: "Behavioral grounding"
+
+  - title: The session-init growth criterion still counts per-alias listings that Phase 1 leaves in place
+    severity: major
+    locus: "reviewed-versions/draft-git-read-reuse.settled.md:394–399, two-size session-init fixture"
+    evidence: |
+      packages/arc-framework/src/handlers/status/store-session.ts:50–57 invokes
+      createStoreUserReferencePrepareContext, which calls acquireStoreUserReferenceAuthority
+      (lib/user-reference-reconcile-store.ts:24–29). lib/store/user-reference-authority.ts:50–63
+      makes a separate slug lookup for each former name found by the terminal history walk.
+      Its resolveAliases at lines 76–97 makes a separate lookup for every distinct primary alias.
+      lib/store/ref/lookup-trees.ts:25–39 takes a tip listing before the lookup cache can answer.
+      Phase 1 names artifactAliasTransitions as the slug-batch consumer.
+    rationale: |
+      With one distinct live alias per renamed unit, the stated fixture allows five such lookups
+      at 20 units and 50 at 200. Those 45 extra listings sit outside history walks and survive
+      the named batching change. The fixture therefore measures another growing path against
+      the 10% criterion without establishing that the criterion fits the approved scope. State
+      how the fixture accounts for this path when judging the result.
+    fails: "Propagation and completeness"
+
+  - title: Delivery-position can still fire the per-command seam-memo trigger
+    severity: major
+    locus: "reviewed-versions/draft-git-read-reuse.settled.md:241–249, Phase 2 trigger"
+    evidence: |
+      The fold removes the delivery-position ranking and its 2.7% before-fix figure, but keeps
+      the case in the list that can trigger follow-on design. The delivery-position and
+      candidate-lineage spawn files have zero test-statement frames matching
+      review-evidence/rank.js:11 across 4,949 and 19,319 rows respectively.
+      packages/arc-framework/__tests__/helpers/delivery-position-suite.ts:4521–4527 calls
+      delivery review-fix continue twice from the same source statement, so even that statement
+      is insufficient to separate the invocations.
+    rationale: |
+      The approved removal stops at the baseline. The trigger still permits that workload
+      alone to cause a seam memo to be designed, despite the draft's statement that it carries
+      no per-command claim.
+    fails: "Closure and propagation and completeness"
+
+  - title: The new readiness percentage counts reads that the freshness rule keeps
+    severity: major
+    locus: "reviewed-versions/draft-git-read-reuse.settled.md:95–102 and 400–403, per-command evidence and target bases"
+    evidence: |
+      Re-running review-evidence/basis.js gives 205 readiness repeats and 544 combined repeats
+      in 29,429 review-status-base-movement rows. basis.js:8–24 resets at test source lines
+      and classified writes, but has no lock boundary. For example, rows 763 and 861 of
+      review-evidence/review-status-base-movement-spawn.jsonl.gz share the listing key.
+      Row 861 comes through prePublicationProgressUnchanged inside persistBoundaryOutcome,
+      which runs under the standard-lane lock according to
+      packages/arc-framework/src/handlers/review-pre-publication-persistence.ts:36–51 and
+      handlers/review-pre-publication-progress.ts:39–45. The same test-source-line proxy also
+      identifies distinct calls as one group, as the three resolveReviewStatus invocations via
+      one helper in __tests__/integration/review-status-base-movement.test.ts:1021–1029 show.
+    rationale: |
+      The new text presents 0.7% and 1.8% as minimum contributions to the target while also
+      calling the figures upper bounds. The tally includes reads the draft requires to remain
+      fresh and cannot establish a minimum at the promised invocation boundary. Label the
+      figures as source-statement proxies or measure again with invocation and lock boundaries
+      before using them as a basis for savings.
+    fails: "Behavioral grounding and new failure"
+
+withstood:
+  - The batch contract explicitly retains each slug's unreadable-holder refusal and ambiguity. The shipped lookup chooses whether unreadable evidence blocks the answer after selecting candidates in lookupCapturedRefTrees and lookupSkippedRefusal. The proposed contract preserves that distinction without prescribing a point-reader acquisition path.
+  - The session-init trace contains 15 history openings from storeLineageEnumeration and 15 from resolveTerminalAliases, with the same multiset of graph reads in both. Counting the two probes separately preserves the approved scope.
+  - The ref-update session and its unresolved deadline and hook behavior moved out of the three-phase build into store-cross-call-sharing inbound 56c3c8fa. The shipped deadline code and its clock-end test support the handoff. The supplied hook probe reproduced the retained-process commit and fresh-process refusal on both files and reftable under Git 2.55.0.
+
+verdict: "Independent fold fix check at 00c64171. Consulted the advisor once on batch error priority and independently checked the source."
+
+What I did not check
+
+- Prior versions of the receiving draft and inbound list were unavailable. I scoped those changes from the supplied account.
+- I did not run hosted Windows, the full test suites, or the proposed before-and-after fixtures and invocation counter.
