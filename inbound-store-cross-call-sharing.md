@@ -78,10 +78,10 @@
 - _Id:_ `56c3c8fa`
 
 - _Observation:_ each ref transaction (`updateRefTransaction`) starts its own `update-ref --stdin` process. Measured
-  2026-12-07 at `main` `00c64171`, one session per store operation would absorb up to 10.7% of
-  `store-ref-follow-copy-handoff`'s starts, 9.5% of `store-ref-copy-journal-exits`', and 6.1% of
-  `store-ref-withdraw-entry-inverse`'s; rows without `-C` or `--git-dir` cannot be told apart by repository, so these
-  are upper bounds. Git 2.53, ARC's floor, documents repeated transactions: `start` "may create a new empty transaction
+  2026-12-07 at `main` `00c64171` and counted by that caller (arguments cut at 160 characters hide some), transactions
+  are 13.8% of `store-ref-follow-copy-handoff`'s starts, 14.0% of `store-ref-copy-journal-exits`', and 8.8% of
+  `store-ref-withdraw-entry-inverse`'s; one session per store operation would remove all but one process per
+  operation. Git 2.53, ARC's floor, documents repeated transactions: `start` "may create a new empty transaction
   when the current one has been committed or aborted already".
 
 - _Conditions:_ from `git-read-reuse`'s design reviews and `project-manager.ARC`.
