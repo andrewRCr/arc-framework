@@ -1,0 +1,74 @@
+findings:
+  - title: Task 1.2 drops the installed-CLI check for linked-start editor provisioning
+    severity: major
+    locus: ".arc/active/current/notes-cutover-decompose-removal.md:147, § Tests, Task 1.2"
+    evidence: >-
+      packages/arc-framework/__tests__/e2e/lifecycle-exit.e2e.test.ts:390 sets the in-repo override.
+      At lines 525–535 the case clears the prior provisioning, graduates a planned stub via the installed
+      CLI, then calls assertEditorDocumentsProvisioned on the spawned checkout. The helper checks the
+      generated directory and clone-local exclude rule. In the ref-store arm,
+      packages/arc-framework/src/commands/start-store.ts:54–60 submits a detached spawn to
+      reconcileWorkUnitWorktree, whose provisionSpawnedWorktree calls writeEditorDocumentsOrThrow at
+      packages/arc-framework/src/lib/work-unit/mutators/reconcile-work-unit-worktree.ts:370–381,520.
+      packages/arc-framework/__tests__/e2e/store-lifecycle-start.e2e.test.ts:32–59 checks those outputs
+      on a cold start with --here. Its spawned cases check the marker, checkout and metadata.
+      store-lifecycle-paired-member-start.e2e.test.ts:44–63 checks graduated members' design artifacts.
+    rationale: >-
+      The in-repo dispatch is specific to the old fixture. Editor-document provisioning on a linked
+      graduation survives, and omitting it from that path would still pass the replacement cited in the
+      notes. Carry the directory and exclude assertions into an installed-CLI ref-store case that
+      graduates a planned stub into a linked checkout.
+    fails: closure and behavioral grounding
+  - title: A save before the projection check can replace the closeout evidence
+    severity: major
+    locus: ".arc/active/current/notes-cutover-decompose-removal.md:263, § Cohort closeout, governing Tasks 4.1 and 4.2"
+    evidence: >-
+      packages/arc-framework/src/lib/store/projection/status.ts:64–96 reports outstanding index marks
+      and copies. It reports no comparison against the revision saved by the closing session.
+      packages/arc-framework/src/commands/cohort.ts:35–46 selects the current record on confirmation
+      and writes that record with completed placement. In review-probes/check-cohort-window.mjs, the
+      primary saved one set of evidence, a linked checkout saved replacement text before the primary's
+      status check, and the primary reported ready with no files or copies entry for the cohort.
+      Confirmation by the previewed UID archived the replacement text.
+    rationale: >-
+      A clean projection can already agree with a replacement revision when status is read. The fold records
+      acceptance for a save after status and for edits invisible to the projection. The demonstrated save
+      is visible and lands earlier. The procedure can archive a different revision even when the steps
+      succeed and both recorded gaps are absent. Account for the interval from the closeout save through
+      the status check as well.
+    fails: closure and behavioral grounding
+  - title: Batch 2.1 overstates the uniqueness of its byte-input case
+    severity: minor
+    locus: ".arc/active/current/notes-cutover-decompose-removal.md:168, § Tests, batch 2.1"
+    evidence: >-
+      packages/arc-framework/__tests__/integration/git-executor-cancellation-stdin.test.ts:101–106,160–165
+      also successfully passes in-memory input to createSpawnRawGitExec in the native raw variant.
+      Its recovery assertion checks the shape of the resulting object ID.
+      packages/arc-framework/__tests__/integration/decompose-v3-repository-plan.test.ts:2400–2411
+      compares the result to the hash of the same bytes from a file. In review-probes/check-folds.mjs,
+      empty stdin still passed the object-ID shape check and produced a different hash.
+    rationale: >-
+      Moving the direct byte-for-byte regression is justified by its exact hash comparison. Describe
+      that comparison as the coverage being preserved so the inventory also accounts for the surviving
+      successful invocation.
+    fails: behavioral grounding and propagation and completeness
+
+withstood:
+  - >-
+    Task 1.1 now admits tests that exercise the default ref store implicitly, matching the spec and
+    selectStore. The new assertion-level recheck is carried into the notes' deletion rule. Counting the
+    listed test suites gives 58 files and 31,522 lines, with 31 whole suites and 18,632 lines, consistent
+    with the rounded counts in both artifacts.
+  - >-
+    Task 1.3 removes the candidate-only protection field, its explicit handler argument and both
+    test arguments. tryCleanupDecomposeCandidate is the field's sole reader on branch teardown.
+    checkWorktreeRemoval rejects a linked worktree with a staged file in ordinary teardown.
+  - >-
+    Task 3.1 keeps the scanner regression. The source probe confirmed that moving a child to a
+    different parent changes its locator, while a body edit preserves the locator and changes its
+    byte digest.
+  - >-
+    Task 4.2 now reaches notes-cutover-flip.md:2726–2729. Run 14's step 7 replay records 8.9 seconds
+    for the representative cut's execute half, in the recorded order of the two cuts.
+
+verdict: "No. The fold leaves a linked-start coverage gap and a closeout revision gap. Independent runner at fold scope."
