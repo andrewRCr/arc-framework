@@ -4108,6 +4108,21 @@
 - _Captured during:_ `adopter-install-authority` Task 5.1 close (2026-12-04): `--close=5.1` captured `5af55d5461` and
   the incidental `177436e815` (raising two join cases' time limits during Phase 4's platform feedback).
 
+### `[ ]` **Leave a blank line between a routed entry's heading and the fields `arc route` stamps**
+- _Created:_ `2026-12-07`
+- _Id:_ `7dba4ddf`
+
+- _Observation:_ `arc route` stamps its Created and Id fields directly under the entry's `###` heading, so every
+  routed entry fails markdownlint's MD022 (blanks around headings) until someone fixes it by hand. Several planned units'
+  inbound records show it (`inbound-docs-content-sweep.md`, `inbound-execution-delegation-doctrine.md`,
+  `inbound-release-lifecycle.md`, `inbound-rules-restructure.md`), and the entry routed to `adopter-install-authority`
+  on 2026-12-07 (`0e6799e7`) needed the same hand fix before its checkout's lint passed.
+
+- _Approach:_ have the verb stamp its fields after a blank line, matching the shape `USER-INBOX` entries already use,
+  and repair the existing entries in one pass.
+
+- _Captured during:_ `cutover-tracked-state-removal`'s verification (2026-12-07).
+
 ## Work Unit
 
 ### `[ ]` **Re-derive stub launch from ordinary lifecycle status**
