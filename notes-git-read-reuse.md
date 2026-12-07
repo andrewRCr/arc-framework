@@ -70,5 +70,10 @@ Planning review history for this work unit's draft, kept for continuity across s
 - **Pass 2 of 2** (2026-12-07): independent, headless Codex on `review`'s route, with this loop's 27 earlier finding
   titles and their approved changes as context. The reviewed versions are kept as `7c511e36….md` (draft) and
   `099d0c3f….md` (notes).
+    - 11 major, 2 minor; all 13 verified, none refuted (report `df37ead6….md`). Its withstood items
+      confirm the writer handoff, the one-listing promise, and the per-case measure.
+    - Trend: the two recurring causes drew findings a fifth time. Six findings are on measurement figures and
+      counters, and four on claims about shipped behavior. The new ones are a review-port binding key, the
+      `markdown-fix` scope, and an ADR disposition.
 
 ---
