@@ -94,5 +94,19 @@ Planning review history for this work unit's draft, kept for continuity across s
     - Condition (b) is closed by a check scoped to (b) alone, over the corrected draft (kept as `2558250a….md`) and a
       percentage inventory. If it finds only mislabelled figures, they are corrected and carried as residual risk,
       with no further check.
+    - That check (report `bd1328dc….md`) found 3 major counter ambiguities, 1 major and 1 minor mislabelled figure,
+      and 1 minor inventory gap; all verified. Approved (Owner, about 2:15 pm CT, with `project-manager.ARC`'s view).
+      The invocation that owns a test callback's work is the call outermost in `src/`. The trigger counts every repeat
+      left after the reader fixes, which revises the 10:50 am trigger toward firing, and lists the most-repeated
+      reads. `delivery-position` leaves the trigger, and `markdown-fix`'s baseline is 1,163 with setup. The fixture
+      shares are plain shares.
+    - The loop ends there with no further check. create-spec builds the counter and re-measures every target before
+      its task list, restating any whose basis moves. The final percentage inventory is kept with the run evidence.
+- **Loop exit (2026-12-07):** the author's reread found five coherence fixes. "Who pays" now names the Markdown
+  fixer as the repository script it is. The ranking is labelled statement-grouped, and a batch lists at most once.
+  One superseded history line is marked, and underfilled lines are rewrapped. The readiness check returned ready on
+  all four criteria. The ADR dispositions gained the counter and targets (`none`, tactical) and the ref-update
+  session's move (`none`, temporary). The loop-exit proportionality check found each remaining mechanism traced to a
+  measured cost. `arc check increment` selected no checks: the planning records live in the store.
 
 ---
