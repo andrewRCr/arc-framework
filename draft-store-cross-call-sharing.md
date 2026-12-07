@@ -46,4 +46,16 @@
   wait against a scope's reader (spec § Cross-cutting Considerations), and a reader kept across calls widens that
   window.
 
+## Decision point
+
+- _Measured 2026-12-07 by `git-read-reuse`:_ in the store suites, identical configuration and remote reads that the
+  shipped per-call scope does not already share are 1.8% of `store-ref-follow-copy-handoff`'s starts, 1.5% of
+  `store-ref-copy-journal-exits`', and 8.2% of `store-ref-withdraw-entry-inverse`'s without `arc.identity`. The trace
+  recorded no public-call or lock boundary, so the figure includes reads a held lock requires fresh. Inbound `6fc9f9d9`
+  measures the capture side and stays here.
+- _Next step:_ at `git-read-reuse`'s landing re-measure, withdraw's cross-call configuration repeats are measured with
+  public-call and lock boundaries, and the Owner schedules this unit or closes it on the numbers (Owner, 2026-12-07,
+  12:11 pm CT, with `project-manager.ARC`'s view). `git-read-reuse` declines a command-wide store scope as its own
+  scope decision and takes the push-URL read (`fcd78bcf`) into its phase 3.
+
 ---
