@@ -1,0 +1,108 @@
+findings:
+  - title: A ready projection can still precede a close without saved evidence
+    severity: major
+    locus: tasks-cutover-decompose-removal.md Tasks 4.1 and 4.2, and notes § Cohort closeout
+    evidence: >-
+      packages/arc-framework/src/lib/store/projection/status.ts:64-97 reads the local index and omits a record with no
+      listed flags or copies. discovery-links.ts:53-77 can clear pending and refused marks when an edit is behind a
+      symbolic link. The native fixture in packages/arc-framework/__tests__/integration/store-ref-projection-discovery.test.ts:64-86
+      exercises a ready start with unchanged store state and no pending, refused or unsent mark for an indexed link.
+      save-changed.ts:14-47 can return the current store version. packages/arc-framework/src/commands/cohort.ts:35-47,83-89
+      writes the placement of the currently stored record and checks the resulting placement. The write rules in
+      lib/store/kinds/cohort/check.ts and rules.ts:44-82 contain no authored-closeout check for this verb. The source
+      probe reproduced save OK, a ready snapshot with empty files and copies, and a close that kept the old body.
+    rationale: >-
+      The new predicate can pass while the authored bytes remain outside the store. Both close steps need a positive
+      readback of the authored section and owner correction for the cohort UID being confirmed.
+    fails: Closure and behavioral grounding of the pre-close evidence check.
+
+  - title: Batch 2.1 drops thinning tests whose subject survives to batch 2.2
+    severity: major
+    locus: notes-cutover-decompose-removal.md § Tests, batch 2.1, and § Deleted modules, batch 2.2
+    evidence: >-
+      packages/arc-framework/__tests__/unit/work-unit/decompose-v3-thinning.test.ts:7-17,217-319 exercises both
+      executeV3ExtractionSourceFinish and planV3ExtractionSourceThinning. The preview and apply cases at lines 238
+      and 250 lose their finish-operation dependency in batch 2.1. The no-op companion, byte-preservation and
+      empty-unit cases at lines 218, 277 and 309 call the planner in
+      packages/arc-framework/src/lib/work-unit/decompose-v3-thinning.ts, which the inventory keeps to batch 2.2.
+    rationale: >-
+      Deleting the file in batch 2.1 drops still-applicable assertions. Keeping it as-is leaves an import of a deleted
+      module. The batch instructions need to split its edits at the finish-operation and thinning boundaries.
+    fails: Closure and propagation of the mixed-suite assignment rule.
+
+  - title: The prepared-member test still needs its ordinary branch warning
+    severity: major
+    locus: notes-cutover-decompose-removal.md § Tests, Task 1.3, prepared-member in-flight expectations
+    evidence: >-
+      packages/arc-framework/__tests__/unit/git/in-flight-derivation.test.ts:894-924 sets Branch to [none] and asserts
+      empty warnings. The same fixture with a nonqualifying marker at lines 963-995 expects a branch-field-missing
+      warning. packages/arc-framework/src/lib/git/in-flight-derivation.ts:1546-1562 creates that warning and lines
+      525-542 currently suppress it for the candidate. A source probe with candidate suppression removed retained
+      empty same-branch residue and surfaced the warning.
+    rationale: >-
+      Updating the listed entry and residue expectations leaves an assertion that fails after Task 1.3. The test
+      directions need to cover the prepared member's warning as well.
+    fails: Propagation and completeness of the candidate-filter removal.
+
+  - title: The teardown account misstates the cleanup and deletion conditions
+    severity: major
+    locus: notes-cutover-decompose-removal.md § Callers removed first, teardown, cited from Task 1.3
+    evidence: >-
+      packages/arc-framework/src/lib/work-unit/git-owned-decompose-candidate-cleanup.ts:68-78,127-154 refuses unstaged
+      and untracked content as candidate-user-content before restoring staged changes. In
+      lib/work-unit/verbs/teardown.ts:1202-1238 the Windows return-null guard applies only to self teardown.
+      The ordinary path at lines 1013-1046 delegates local deletion to reconcileBranch. In
+      lib/work-unit/mutators/reconcile-branch.ts:85-99 and lib/git/branch-containment.ts:135-158, upstream containment
+      also permits the local deletion when the branch is unmerged. The probe exercised the staged and unstaged inputs,
+      the Windows self and outside cases, and an upstream-contained unmerged tip.
+    rationale: >-
+      The passage overstates what candidate cleanup restores and understates when ordinary teardown can delete the
+      local ref. The distinction determines what the survivor tests should preserve and what outcome to expect for
+      published branches.
+    fails: Behavioral grounding and new failure in the folded teardown description.
+
+  - title: The measured test inventory leaves out the new assertion destination
+    severity: minor
+    locus: spec-cutover-decompose-removal.md Decision 6 and notes § Tests, measured total
+    evidence: >-
+      The settled notes add an edit to
+      packages/arc-framework/__tests__/integration/work-unit/decompose-v3-authority-boundary.test.ts. It has 32 lines
+      at 0d8d09d32d. Recounting the named test suites gives 57 files and 31,472 lines. Excluding that destination
+      reproduces the recorded 56 files and 31,440 lines exactly. The whole-file subtotal is unaffected by this move.
+    rationale: >-
+      Both figures purport to measure the touched test files, and the count still describes the list before the approved
+      topology assertion move. The deletion rule and work-unit size decision still apply.
+    fails: Closure and propagation of the measured test count.
+
+  - title: The ProtectionMode caller account omits retained teardown types
+    severity: minor
+    locus: spec-cutover-decompose-removal.md Decision 4 and notes § Shared residue that stays
+    evidence: >-
+      packages/arc-framework/src/lib/work-unit/verbs/teardown.ts:62,186-215,335-343 imports ProtectionMode for both
+      work-unit and branch teardown parameters. The work-unit path still uses those parameters at lines 1320-1343
+      and 1387-1396 after candidate cleanup is gone. The tracked-state removal spec § 2.1 removes the --force option
+      and preserves dormant internals under § Non-Goals.
+    rationale: >-
+      Naming the plan handler and two sweeps corrects the unused-type claim but leaves out another caller at the
+      planning basis. The last-caller rule still protects the type.
+    fails: Propagation of the live-caller account.
+
+withstood:
+  - >-
+    Task 1.1 now stops for a failed or changed prerequisite before code changes. Task 1.2 and both success criteria
+    carry handleDecompose's project-root precondition. Only the deleted in-repo arm parses the refusal schema, while
+    decompose-store.ts continues to need the exported type.
+  - >-
+    Explicit branch teardown reaches runBranchTeardown under either store. The staged integration test, the unpublished
+    unique-commit test and the self-disposition E2E test still exercise ordinary teardown after the removal.
+  - >-
+    The topology assertion moves into a surviving ARC_CONTRACT_SUITES entry that already reads both method copies.
+    The isolated-mock guard's text predicate matched the 60 listed files and included external dependency mocks.
+  - >-
+    Task 3.2's explicit all-scope check selects the four declared checks even when a segment measured from an upstream
+    equal to HEAD selects none. The unit tier includes both ordinary and isolated-mock unit suites.
+  - >-
+    The cohort owner correction preserves cutover-flip's rehearsal credit and assigns only the closeout to this change.
+    The flip notes record both cuts replaying on run 14's copy, and the close preview's JSON carries a UID-bound remedy.
+
+verdict: "Fold scope, independent runner, no session files loaded. The task list, spec, and notes still require corrections before they can be executed as written."
