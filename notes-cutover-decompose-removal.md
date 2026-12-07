@@ -346,3 +346,28 @@ are in the work unit's scratch `adversarial-review/`, named by content hash, and
   fix-check round; the post-settle re-read covered them.
 - **Kept looks:** pass prompt `4e2085e6…`, report `e61e995e…` and its findings `d89f4b9c…`; rounds 1 and 2, prompts
   `7f866cf6…` and `8ccf84e1…`, reports `792d2d7c…` and `ea2bbc3b…`.
+
+### Pass 3, over the cap (2026-12-07)
+
+- **Approved over the cap** (Owner, 2026-12-07, 1:15 pm CT), with ground rules set before it ran: fix a finding that
+  changes the kind of work, its correctness or what the build would miss; fix one the step's own gate would catch only
+  when it takes a line or two; cut a bookkeeping claim rather than correct it; run a fix-check round only when a fix
+  changes a task step; and run no fourth pass if few findings change the work.
+- **Prior findings supplied:** every earlier pass's and round's findings with their approved actions, as context.
+- **Returned:** 4 major and 3 minor (P3-1 to P3-7), approved 2026-12-07, 1:36 pm CT.
+    - Fixed: the shared Git executor's byte-input case moves into `integration/raw-git-files.test.ts` (P3-2); the
+      scanner's hierarchy-movement case stays (P3-3); Task 1.1's backend prerequisite reads as the spec does (P3-5);
+      `BranchTeardownParams.protection` goes with candidate cleanup (P3-6); Task 4.2 points to run 14's replay (P3-7).
+    - Not changed: the in-repo start's provisioning assertions leave with their fixture case (P3-1); another session's
+      save before the close joins the accepted gap (P3-4).
+    - The test inventory, a cause past three looks, is re-checked at the build head: Task 1.1 reads each listed
+      deletion for an assertion of surviving behavior. Decision 6 and these notes round the test counts, with an
+      amendment line.
+- **Fix-check round 1:** 2 major and 1 minor (X1 to X3), all claims in these notes cut to what the source supports
+  (2026-12-07, 2:07 pm CT): the provisioning replacement (X1), the accepted close gap stated in general terms (X2), and
+  the byte-input case's uniqueness (X3). No fix changed a task step, so no further round ran. The store start's missing
+  installed-CLI provisioning check, which predates this change, went to personal inbox `80e90150`.
+- **Author corrections while grounding:** none.
+- **Stop:** `owner-accepted`, with no fourth pass (Owner, 2026-12-07, 1:36 pm CT). Residual: round 1's cuts had no
+  fix-check round; the post-settle re-read covered them.
+- **Kept looks:** pass prompt `6314a9c6…` and report `b94b3319…`; round 1 prompt `36c63a06…` and report `46545e9b…`.
