@@ -1,0 +1,128 @@
+You are performing one fresh adversarial-review pass.
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` and a meta's session context carry that context; read them only where this prompt
+names them.
+
+Goal: attack the design draft `.arc/active/current/draft-git-read-reuse.md` and answer the gate question: is this
+draft formalization-ready? That means every settle-able design decision is settled, the design is proportionate to its
+problem and fit for its stated purpose, and every claim about shipped code and every measured figure is grounded in the
+source at this checkout and the supplied evidence.
+
+Rubric (read each method file; apply its default section):
+- .arc/system/methods/assess-draft-readiness.md — the divergence test: where would two competent engineers handed
+  this draft build materially different things? Also its success-signal and ADR-disposition criteria.
+- .arc/system/methods/assess-design-proportionality.md — does each material mechanism trace to a goal, constraint,
+  failure mode, or trust boundary; is there a less elaborate credible alternative; is rigor scaled to consequence?
+- .arc/system/methods/design-audit.md — efficacy, fit, and material proportionality.
+- .arc/system/methods/source-grounding.md — every claim about what shipped code does names the code that does it,
+  and the claim is true at this checkout.
+- Standing rules: .arc/system/rules/DEV-RULES.ARC.md and .arc/system/rules/DEV-RULES.PROJECT.md;
+  .arc/reference/strategies/project/strategy-storage-evolution.md for the store-facing phases.
+
+Artifacts (paths relative to this clone — read them directly before forming any finding):
+- Artifact under audit: .arc/active/current/draft-git-read-reuse.md (copied in; not tracked in Git here).
+- Upstream chain and neighbors it cites (copied in where untracked):
+  .arc/completed/2026-q4/25_store-operation-git-access/spec-store-operation-git-access.md;
+  .arc/backlog/planned/store-cross-call-sharing/draft-store-cross-call-sharing.md and its inbound-*.md;
+  .arc/backlog/planned/state-storage/cohort-state-storage.md;
+  .arc/backlog/planned/state-storage/storage-native-windows-bulk-transport/draft-storage-native-windows-bulk-transport.md;
+  .arc/active/in-flight/cutover-tracked-state-removal/spec-cutover-tracked-state-removal.md.
+- Measurement evidence (review-evidence/): trace summaries; spawn-stack rows (`*.jsonl.gz`, one JSON object per Git
+  start with `a` = arguments cut at 160 characters and `stack` = the JavaScript stack at spawn, up to 14 frames;
+  `spawn.log` is `arc status --session-init` on the author's checkout); the nightly timeout list (timeouts.json, run
+  47789551373); the spawn hook and trace runner (spawn-hook.mjs, grr-trace.mjs); and the analysis scripts behind the
+  draft's figures: rank.js (command-local immutable repeats by reader), basis.js (per-command mutable-read and phase 1
+  repeats), and recut3.js (store-suite composition), plus ref-writer-hook-config.py, a probe of a retained
+  `update-ref --stdin` process across a hook configuration change. You may re-run them (for example
+  `zcat review-evidence/pre-publication-delta.jsonl.gz | node review-evidence/rank.js`).
+- Source: packages/arc-framework/src and packages/arc-framework/__tests__ at this checkout (main 00c64171). The draft
+  names symbols in backticks; locate them with grep.
+
+Orientation (paths — read them directly before forming any finding):
+- .arc/reference/briefs/AGENT-BRIEF.ARC.md
+- .arc/reference/briefs/AGENT-BRIEF.PROJECT.md
+
+Read the complete current artifact and its governing rubric before using prior
+findings. On later passes, re-attack repairs after that read while checking the
+entire artifact for new failures.
+
+Prior findings and fixes:
+This is the loop's second and last pass. Earlier looks in this loop, over earlier versions of this draft, found the
+items below; each was answered by an approved change (named after the arrow). Re-attack those changes after reading the
+whole current draft, and check the entire draft for new failures; the list is not the search frontier.
+Pass 1 (3 critical, 12 major, 1 minor):
+1. The first Candidate endpoint observation can be the only movement check -> every observation stays fresh.
+2. One ref listing does not guarantee the promised single-instant batch -> the batch promises one listing, not one state.
+3. The proposed whole-store view loses the fault isolation of an exact read -> later replaced by the per-item contract.
+4. A migration moves its repository while the proposed writer is still alive -> the writer left this unit.
+5. The retained writer needs a transaction-level deadline acceptance case -> the writer left this unit.
+6. The case targets count fixture construction on only one side of the comparison -> per-case targets are file totals.
+7. The 20/200 fixture does not define the session-init paths it is meant to exercise -> fixture defined.
+8. The eight-reader payoff was measured across a whole file -> command-local figures.
+9. The trigger's named harness entries miss a large part of its primary workload -> invocation list widened.
+10. Store-instance identity can outlive the command that selected it -> identity stays per public operation.
+11. The cross-call closure figure does not isolate reusable cross-call configuration reads -> that unit stays open.
+12. No positive capture-reuse site supports the store-suite savings estimate -> capture reuse not built.
+13. A raw Git memo hit can skip a required input-file failure -> memo design removed; trigger kept.
+14. The public lineage batch arm has no identified batch consumer -> slugs only.
+15. Several exact per-command figures lack a reproducible evidence source -> rows and scripts kept with the evidence.
+16. The measured declines lack a qualifying ADR disposition -> declines are the new ADR's rejected alternatives.
+Fix check of those changes (1 critical, 5 major):
+17. The proposed point reader can fail on an unrelated blob -> batched reads became a per-item behavior contract.
+18. The slug batch omits a refusal that protects alias decisions -> same contract, per-slug refusals included.
+19. Session-init can walk the same terminal history twice -> growth stated; walks counted per probe.
+20. The command-local ranking includes whole-file groupings -> two traces carry no per-command claim.
+21. The deadline fold leaves two incompatible admission boundaries -> the ref-update session moved to
+    store-cross-call-sharing (its inbound entry 56c3c8fa).
+22. The retained writer can keep a superseded transaction hook -> as 21.
+Fix check of the cut-back (5 major):
+23. A later batch error can mask the refusal that ends reconciliation today -> item-order results, item errors at
+    their position.
+24. The new point-read baseline misstates both tip acquisition and object dependencies -> the description was removed.
+25. The session-init growth criterion still counts per-alias listings that Phase 1 leaves in place -> growth stated;
+    counted separately.
+26. Delivery-position can still fire the per-command seam-memo trigger -> the trigger counts invocations, never test
+    statements.
+27. The new readiness percentage counts reads that the freshness rule keeps -> figures labelled upper bounds.
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Scope: read-only review. Write only under review-probes/ in this clone and the report file. Change no code or record.
+You may run read-only commands, the supplied scripts, and small probes (for example Git commands in a scratch
+repository under review-probes/). Do not re-run the full test traces. Do the work yourself; don't delegate. If you have
+an advisor tool, consult it once before writing the report.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings:
+if the artifact holds up, say that plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the
+artifact is correct, complete, or cleared. Include it only where the absence of a finding
+is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result.
+Do not decide loop state, continuation, or authorization.
+
+Return exactly this report shape, written to the -o path you were given (YAML):
+
+findings:
+  - title:      # one line
+    severity:   # critical | major | minor
+    locus:      # the specific passage, file, symbol, or diff region at issue
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently
+    fails:      # supplied rubric item it fails, in the review's terms; none with its reason
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+verdict:        # one line keyed to the gate question; name the runner (independent, or which session files you loaded)
+
+For each finding, include source-grounded evidence. The primary will verify every
+finding against source before acting on it. After the YAML, add a short list of what you did not check.
