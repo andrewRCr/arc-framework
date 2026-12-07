@@ -1,0 +1,21 @@
+```yaml
+findings: []
+
+withstood:
+  - >-
+    U1. Task 1.1 and the spec's Consequences & Risks require Andrew's confirmation before code changes.
+    The probe ran the named status path against separate stores. A successful pull still showed Planning
+    while activation was unpublished, an unreachable pull showed Planning with a warning, and status
+    showed Active after publication. The activation probe reached Active with the dependency still open.
+  - >-
+    U2. At 0d8d09d32d, the export and caller sweep matched Decision 4's 25 exports to their removal steps,
+    including the two pre-flip remedies in Task 1.2. Task 3.1's goal and both success criteria use the
+    explicit list. The two type-only cut-downs are accounted for in Task 2.3, and the already-unused
+    GitTreeEntry and V3DecomposeContentScanResult exports remain outside the list.
+  - >-
+    U3. The notes and Tasks 4.1 and 4.2 name confirmationRequired and renderCohort consistently.
+    The cohort probe showed the preview leaves the store unchanged, emits the UID-based remedy in
+    refusal.remedy.argv, and returns the same UID with completed placement after confirmation.
+
+verdict: "Fold scope, independent. The repairs resolve U1–U3 without introducing a defect in the reviewed changes. The task list can be executed as written with its spec and notes."
+```
