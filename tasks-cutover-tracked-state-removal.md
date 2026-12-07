@@ -530,3 +530,6 @@ where § 1 exempts it; and § 2.10's leftovers are gone from each of the owner's
         base branch that still tracks state and the outcome any other branch must reach, naming neither the import nor
         the window's tooling; following its base steps on a project that tracks state lets `arc status` succeed, the
         install committed without its hooks until a fresh install passes its own link check (review-fix, A3).
+
+- `[ ]` The tracked-state refusal's base route names carrying the state the project still needs from `.arc-legacy/`
+        and the saved copy into the store before the base and the store are published (review-fix, A4).
