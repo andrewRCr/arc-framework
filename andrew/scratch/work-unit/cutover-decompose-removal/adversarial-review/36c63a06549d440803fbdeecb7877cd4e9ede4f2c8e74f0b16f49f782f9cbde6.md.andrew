@@ -1,0 +1,140 @@
+You are performing one fresh adversarial-review pass.
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` and a meta's session context carry that context; read them only where this prompt
+names them.
+
+Rubric:
+A fix check of the folds landed in a task-list suite after its third review pass, on four axes:
+- closure — does each fix resolve its finding?
+- behavioral grounding — `.arc/system/methods/source-grounding.md` at `fold` scope, probe-backed;
+- propagation and completeness — source-grounding's propagation sweep;
+- new failure — did a fix introduce a defect?
+Map each finding into `critical` / `major` / `minor` by source-grounding's severity interpretation.
+Gate question: do the folds resolve the third pass's findings without introducing a defect, so that the task list,
+read with its spec and notes, can be executed as written?
+
+Artifacts (paths — read them directly before forming any finding):
+- Settled artifacts (current): `.arc/active/current/tasks-cutover-decompose-removal.md`,
+  `.arc/active/current/spec-cutover-decompose-removal.md`, `.arc/active/current/notes-cutover-decompose-removal.md`
+- Kept reviewed versions, the third pass's (read these by name):
+    - task list: `.arc/user/andrew/.internal/reviewed-versions/cutover-decompose-removal/339aed0a37ae5672a1c4ac1fc4c02fa714eb58d08b88a825990a73d42b123a94.md`
+    - spec: `.arc/user/andrew/.internal/reviewed-versions/cutover-decompose-removal/0752304872951ea051ccf94de0e2f675b4a3f48b31b91b26a292b4c1e133f0ad.md`
+    - notes: `.arc/user/andrew/.internal/reviewed-versions/cutover-decompose-removal/d6d337641955f5c6b484a98e96c7bf73bbc97e07ef38c7881c704dfcca754d51.md`
+- Kept settled versions, identical to the current artifacts (read these by name):
+    - task list: `.arc/user/andrew/.internal/reviewed-versions/cutover-decompose-removal/582dbd90080f71792ff90aaf3179c75aa777862e276560d60649b5756e201786.md`
+    - spec: `.arc/user/andrew/.internal/reviewed-versions/cutover-decompose-removal/31c2d948abc43f25f7f4b8bdf0a34b0926e0bf0b244394295483af170b6806d2.md`
+    - notes: `.arc/user/andrew/.internal/reviewed-versions/cutover-decompose-removal/5d46372345423f0bd94fa1693910dffd26bad6ad3288517f6f0936886ade96f3.md`
+- Upstream: `.arc/active/current/inbound-cutover-decompose-removal.md`;
+  `.arc/backlog/planned/decompose-transform-integrity/cohort-decompose-transform-integrity.md` and
+  `.arc/backlog/planned/decompose-transform-integrity/decompose-core-hardening/cohort-decompose-core-hardening.md`;
+  `.arc/backlog/planned/state-storage/storage-cutover/cohort-storage-cutover.md`;
+  `.arc/active/in-flight/cutover-tracked-state-removal/spec-cutover-tracked-state-removal.md` (the change this one
+  builds after); `.arc/completed/2026-q4/36_cutover-flip/notes-cutover-flip.md` and `tasks-cutover-flip.md`.
+- Repository state: the source tree is checked out at `0d8d09d32d`, the planning basis the notes record. The planning
+  records above that live under `.arc/active/`, `.arc/backlog/`, `.arc/completed/` and `.arc/user/` were copied in
+  from the planning checkout; they are not tracked at that commit.
+- Key source: `packages/arc-framework/src/handlers/decompose.ts`, `packages/arc-framework/src/lib/work-unit/`,
+  `packages/arc-framework/src/lib/git/in-flight-derivation.ts`, `packages/arc-framework/src/lib/io-context.ts`,
+  `packages/arc-framework/src/lib/local-vitest-runner.ts`, `packages/arc-framework/eslint-suppressions.json`,
+  `packages/arc-framework/src/scripts/review-gate/readiness-artifact-facts.ts`,
+  `packages/arc-framework/src/scripts/review-gate/readiness-store-cohort.ts`,
+  `packages/arc-framework/src/handlers/cohort.ts`, `packages/arc-framework/src/commands/cohort.ts`,
+  `packages/arc-framework/src/cli.ts`, `packages/arc-framework/src/lib/work-unit/decompose-command-renderer.ts`,
+  `packages/arc-framework/src/lib/work-unit/git-decomposition-object-readers.ts`, `.arc/system/arc-checks.yml`,
+  `packages/arc-framework/src/lib/work-unit/verbs/activate-deactivate-store.ts`,
+  `packages/arc-framework/src/handlers/status/lifecycle.ts`, `packages/arc-framework/src/lib/work-unit/decompose-content.ts`,
+  `packages/arc-framework/src/handlers/lifecycle.ts`, `packages/arc-framework/src/lib/work-unit/verbs/teardown.ts`,
+  `packages/arc-framework/src/lib/work-unit/git-owned-decompose-candidate-cleanup.ts`,
+  `packages/arc-framework/src/lib/checks/`, `packages/arc-framework/src/lib/store/projection/save-changed.ts`,
+  `packages/arc-framework/eslint.config.js`, `packages/arc-framework/src/lib/change-facts.ts`,
+  `packages/arc-framework/src/lib/decompose/source-facts.ts`, `packages/arc-framework/__tests__/`.
+
+Orientation (paths — read them directly before forming any finding):
+- `.arc/reference/briefs/AGENT-BRIEF.ARC.md`
+- `.arc/reference/briefs/AGENT-BRIEF.PROJECT.md`
+
+Read the complete current artifacts, their upstream chain, and the four-axis rubric.
+Derive the change from both kept versions of each touched artifact, then check the
+findings' approved actions and the listed corrections and other approved changes
+against that diff. Attack the change in its whole-artifact context for closure,
+grounding, propagation, completeness, and new failure. The change, not the account,
+is the search frontier. If kept versions are unavailable, scope from the account
+alone and state that limitation in the report.
+
+Prior findings and fixes:
+The third pass's findings as reported, each with its approved action (approved 2026-12-07):
+
+- (major) Task 1.2 removes an installed-CLI regression for worktree provisioning — Task 1.2 and notes § Tests, Task
+  1.2, the decomposition fixture case in `e2e/lifecycle-exit.e2e.test.ts`. Action: no move. Notes § Tests, Task 1.2
+  states that the case's `arc start` provisioning assertions reach only the in-repo store's start, which the in-repo
+  removal deletes, and that `e2e/store-lifecycle-start.e2e.test.ts` covers the default store's.
+- (major) Batch 2.1 drops the byte-input regression for the shared Git executor — notes § Tests, batch 2.1. Action:
+  fix. The byte-input case of `integration/decompose-v3-repository-plan.test.ts` moves into
+  `integration/raw-git-files.test.ts`, over that suite's temporary repository, before the suite goes.
+- (major) Task 3.1 treats a scanner regression as a test of the deleted source-ID helper — notes § Tests, Task 3.1.
+  Action: fix. The hierarchy-movement case of `unit/work-unit/decompose-content.test.ts` stays, comparing the scanned
+  locators directly in place of `v3SourceId`.
+- (major) The close confirmation binds the cohort ID but can still archive a different document revision — Tasks 4.1
+  and 4.2. Action: no change to the steps; notes § Cohort closeout records another session's save landing between the
+  status check and the confirmation as a second accepted gap beside the projection's.
+- (minor) Task 1.1 can stop the build for a valid default-store test — Task 1.1. Action: fix. The prerequisite reads
+  as the spec does: surviving test callers use the ref backend or name an old-substrate subject.
+- (minor) Task 1.3 leaves a candidate-only protection argument on ordinary branch teardown — Task 1.3, notes
+  § Callers removed first and § Tests, Task 1.3. Action: fix. `BranchTeardownParams.protection` goes with the argument
+  `handlers/lifecycle.ts` passes and the two kept cases' arguments in `integration/teardown.test.ts`.
+- (minor) The rehearsal pointer leads to the wrong run for the parent's execute time — Task 4.2. Action: fix. Task 4.2
+  points to the representative cut's execute time in run 14's step 7 replay in `notes-cutover-flip.md`.
+
+Corrections made while grounding the fixes: none.
+
+Other approved changes:
+- The test inventory: Task 1.1 reads each test file or case listed for deletion for an assertion of surviving
+  behavior when it re-derives the steps, and notes § Tests states that its lists are the planning basis's reading,
+  checked at each step before a file or case goes.
+- Spec Decision 6 and notes § Tests round the measured test counts, which now include the suite that gains the
+  byte-input case, with a spec amendment line.
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings:
+if the artifact holds up, say that plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the
+artifact is correct, complete, or cleared. Include it only where the absence of a finding
+is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result.
+Do not decide loop state, continuation, or authorization.
+
+Scope: this is a disposable clone. Change no file under review; write only under `review-probes/` and the report.
+Do the work yourself; don't delegate. Advisor: none for this run.
+
+Return exactly this report shape, as the whole content of the report file:
+
+```yaml
+findings:
+  - title:      # one line
+    severity:   # critical | major | minor
+    locus:      # the specific passage, file, symbol, or diff region at issue
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently
+    fails:      # supplied rubric item it fails, in the review's terms; none with its reason
+
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+
+verdict:        # one line keyed to the gate question, naming the runner (author | separation-failure | independent)
+                # by source-grounding's rule
+```
+
+For each finding, include source-grounded evidence. The primary will verify every
+finding against source before acting on it.
