@@ -1,0 +1,132 @@
+findings:
+  - title: Removing candidate suppression leaves the warning filter reading a deleted binding
+    severity: major
+    locus: .arc/active/current/tasks-cutover-decompose-removal.md:62 and notes-cutover-decompose-removal.md:40
+    evidence: >-
+      packages/arc-framework/src/lib/git/in-flight-derivation.ts creates
+      `decompositionCandidateBranches` at line 480 and reads it at lines 494,
+      504, and 542. The third read filters `visibleWarnings`, which is returned
+      at line 557. The residue test in
+      packages/arc-framework/__tests__/unit/git/in-flight-derivation.test.ts:864
+      asserts both residue and warnings. A source-slice probe ran the warning
+      expression against an exact marked candidate and confirmed that deleting
+      the binding while leaving the expression raises a ReferenceError.
+    rationale: >-
+      Task 1.3 names two consumers. Following those edits leaves an unresolved
+      binding, while retaining the filter would continue to hide the ordinary
+      branch diagnostics the task promises. Remove the warning exclusion in
+      Task 1.3 and specify the branch-residue and prepared-entry warning
+      expectations in its test edits.
+    fails: Behavioral grounding, propagation and completeness, and new failure.
+
+  - title: The survivor inventory retains an export with no external caller
+    severity: major
+    locus: .arc/active/current/tasks-cutover-decompose-removal.md:131 and notes-cutover-decompose-removal.md:94
+    evidence: >-
+      Spec Decision 4 at .arc/active/current/spec-cutover-decompose-removal.md:61
+      requires an external production caller for a retained export that served
+      the old machine. In
+      packages/arc-framework/src/lib/work-unit/decompose-command-renderer.ts:4,
+      `renderV3DecomposeCommandArgument` is exported, and a symbol search finds its
+      only use in the same module at line 11. The retiring render functions at
+      lines 60–85 called that same internal renderer. A source-slice probe
+      confirmed that making the argument helper private preserves
+      `renderV3DecomposeArgv` output.
+    rationale: >-
+      Task 3.1 explicitly keeps both renderer functions while applying the new
+      caller rule to the content locator's export. The renderer declaration
+      should survive for shell quoting, with only its export modifier removed.
+    fails: Closure of F7 and propagation and completeness.
+
+  - title: The segment still skips surviving ref-store and CLI decomposition cases
+    severity: major
+    locus: .arc/active/current/tasks-cutover-decompose-removal.md:144
+    evidence: >-
+      `checkRequestDeadline` and `selectRequestChecks` in
+      packages/arc-framework/src/lib/checks/gates.ts:14 select through the push
+      gate for a segment. .arc/system/arc-checks.yml:458 declares
+      `test:integration`, `test:store`, and `test:e2e` at merge.
+      packages/arc-framework/__tests__/reach/store-suites.json:6 includes
+      `integration/store-ref-cut-admission.test.ts` by glob. That suite directly
+      tests ref-store retirement and extraction apply and additive admission at
+      lines 29–75. The omitted suites under
+      packages/arc-framework/__tests__/e2e/ are
+      `store-lifecycle-paired-member-start.e2e.test.ts` at lines 29–40 and
+      `store-checkout-removal.e2e.test.ts` at lines 117–143. Both drive the surviving
+      CLI, including linked-checkout retirement in the latter. The source
+      selector probe confirmed that a segment selects none of their merge checks.
+    rationale: >-
+      The supplemental list leaves these cases without segment evidence. The
+      fixture cuts exercise the ordinary success path. The omitted suites
+      cover admission, paired design, and linked-checkout behavior. Derive the supplemental list
+      from the surviving suites across the merge-only tiers and pass
+      repository-relative operands under `packages/arc-framework/__tests/`
+      to `test:file`, as required by `resolveFocusedTarget` in
+      packages/arc-framework/src/lib/focused-test-input.ts:37.
+    fails: Closure of F9 and propagation and completeness.
+
+  - title: Slug-based confirmation can close a different cohort from the preview
+    severity: major
+    locus: .arc/active/current/tasks-cutover-decompose-removal.md:174 and tasks-cutover-decompose-removal.md:190
+    evidence: >-
+      `runCohortClose` in packages/arc-framework/src/commands/cohort.ts:35
+      selects the operand anew on both invocations. `confirmationRequired` at
+      line 76 emits confirmation argv using the previewed UID, expressly to
+      survive a slug rebound. `renderCohort` and `renderRefusal` in
+      packages/arc-framework/src/handlers/cohort.ts:43 show the UID in the
+      human-readable plan, but only the JSON result exposes the exact remedy
+      argv. With a rebound slug in an isolated selection port, the source
+      probe confirmed that the slug and the preview UID select different
+      references for the write.
+    rationale: >-
+      The added confirmation step permits repeating the shown slug command
+      with `--yes`. A slug that now resolves to another eligible cohort can
+      produce a successful close for a record whose plan was never checked.
+      Specify confirmation by the UID from the preview and verify that the
+      returned reference matches it.
+    fails: Behavioral grounding and new failure.
+
+  - title: The rename cutoff is checked at build start but applies at landing
+    severity: major
+    locus: .arc/active/current/tasks-cutover-decompose-removal.md:29 and notes-cutover-decompose-removal.md:20
+    evidence: >-
+      .arc/backlog/planned/state-storage/storage-cutover/cohort-storage-cutover.md:40
+      says a Should that has not landed when the rename sweep starts waits
+      until after the deadline, with the dependency edge dropped at the
+      Owner's call. .arc/active/current/spec-cutover-decompose-removal.md:133
+      carries that release condition. The folded checklist and note only apply
+      the check when this build starts. The later tasks and integration
+      success criterion carry no check for a start after Task 1.1.
+    rationale: >-
+      The build can pass Task 1.1 before the sweep starts and still miss the
+      landing cutoff if the Owner drops the dependency during implementation.
+      Carry the condition through the integration decision so the plan stops
+      in that interval as well.
+    fails: Closure of F13 and propagation and completeness.
+
+withstood:
+  - >-
+    The revised batch ordering closes the backward module dependencies among
+    the 31 deletions. The import and line-count probe reproduced 13, 9, and 9
+    modules and 5,748, 3,767, and 3,157 lines. The candidate worktree token's
+    only production importer is in batch 2.1.
+  - >-
+    The dispatch and preflight edits preserve the handler's input and
+    project-root refusals and give the new store dispatch a direct test. The
+    retained teardown E2E exercises `runStoreTeardown`, reached before the
+    legacy candidate cleanup. The status golden can retain its tracked view
+    by substituting the filesystem over the existing staged fixture.
+  - >-
+    The old schema registration has a direct registry assertion and a
+    registration-chain assertion in the commit-gated contracts suite. Both
+    are assigned to the schema deletion. The per-code-task suppression edits
+    also cover the first handler change, where the commit gate lints the
+    changed file.
+  - >-
+    The closeout template passed the stored readiness parser for a completed
+    member slug. The parent criterion can be grounded in the unconditional
+    install entry and workflow steps 4 and 5. Retirement has an
+    origin-keyed lineage record, and the surviving extraction origin gives
+    access to terminal cut-map history.
+
+verdict: "Fold scope, independent. The folds leave actionable gaps, so the task list and its companion artifacts cannot be executed as written."
