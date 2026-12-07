@@ -178,5 +178,18 @@ Planning review history for this work unit's draft, kept for continuity across s
     - The corrected counter is kept beside the reviewed one as `count-v2.mjs`. Recounted, servable repeats stay 28.4%
       and 34.2%; concurrent duplicates are 1.1% and 0.2%.
     - Fix check: approved (Owner, about 4:45 pm CT).
+    - Recorded as `spec-finalization` pass 1 of 2.
+    - Author grounding of the folds corrected three passages, each carrying out an approved action:
+        - § 3.1 item 3 named the wrong `observeEndpoints`. The repeated merge-base reads come from the hosted
+          applicability context's closure (882 in `review-status-base-movement`), which calls
+          `readGitCandidateTargetBase`; the `readCommit` reads kept fresh belong to
+          `projectGitCandidateEffectiveTarget`'s closure. § 1, § 3.1 and § 3.3 now name each by its owner.
+        - `readEntries` runs `ls-tree -r --full-tree` on a commit ID (and `ls-files --stage` for the index), so § 3.1
+          item 2 reads "a revision by full ID".
+        - The per-case basis: of the 46.3%, `prepareMovedCandidate`'s body is 39.8% and `interruptPublishedSelection`'s
+          own write, which § 4 keeps as case work, 6.5%. The expectation falls from about 40% to about 37%; the 35%
+          target stands.
+    - The decompose recovery wording now says what `recheckDecomposeAdditiveRefusal` does: it prepares again, and
+      offers a retry command for a version conflict.
 
 ---
