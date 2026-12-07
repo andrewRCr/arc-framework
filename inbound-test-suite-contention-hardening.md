@@ -711,3 +711,19 @@
 - _Captured during:_ `adopter-install-authority`, 2026-12-04; routed by `project-manager.ARC` at that session's
   request.
 
+### `[ ]` **Hosted Windows whole-suite timeouts: about 390 cases a night, nearly all the night-to-night flakiness**
+- _Created:_ `2026-12-07`
+- _Id:_ `13ac8a2e`
+
+- _Observation:_ `main`'s first three whole-suite nightlies on hosted Windows (CI runs `47503573614`,
+  `47632426717`, `47789551373`) time out 193 cases in 43 files every night and 199 more in 74 files on some nights:
+  199 of the 235 cases that change between nights, 129 of which flipped between two nights at the same head. Vitest's
+  JSON report records each as `Error: STACK_TRACE_ERROR`, not "timed out"; the durations sit at the case limits (30,
+  60, 90, 120 and 180 s). macOS times out 7 cases in 5 files, flaky only.
+- _Approach:_ set limits from these measured hosted durations with `6bd28353`; the cause is Git process cost
+  (`git-read-reuse`, inbound `190c857a` and `49384a59`, planned before this unit's turn), so re-measure after it lands
+  before raising any limit. Count `STACK_TRACE_ERROR` as a timeout in any tooling that reads these reports.
+
+- _Captured during:_ `project-manager.ARC`'s triage of the first nightlies, 2026-12-07 (Owner, 7:30 am CT: "ok,
+  agreed"). `git-read-reuse`'s PM brief cites this entry.
+
