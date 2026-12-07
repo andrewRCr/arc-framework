@@ -9,7 +9,8 @@
   more per process start than Linux, so the same work that slows every session start times out the suite there.
 - **Class:** `Heavy` (derivation: what may be reused within a command, each reader's freshness, and the store's
   batched reads must be designed; composed from existing store and process-seam patterns, not invented).
-- **Readiness:** maturing. Direction approved 2026-12-07 (Owner, 10:33 am CT, with `project-manager.ARC`'s eight
+- **Readiness:** formalization-ready by the readiness check at loop exit (2026-12-07, about 2:30 pm CT), pending the
+  Owner's approval at the draft's interlock. Direction approved 2026-12-07 (Owner, 10:33 am CT, with `project-manager.ARC`'s eight
   changes) and revised at 10:50 am CT. The first design review (11:35 am CT) returned the draft to shaping, and the
   decisions it left were approved at 11:46 am CT. The second review loop's first pass folded sixteen corrections
   (12:11 pm CT). Its fix check found the same two causes in a third consecutive look, and the draft was cut back
@@ -553,6 +554,7 @@ decided with the cross-call scope. With the declines, the spec should sit well u
   exact definition is settled by measurement.
 - **Open (spec grounding, not design):** each fixture's runtime state; the withdraw suites' inline setup; the
   session-init fixture baseline.
-- **Next:** the post-settle reread, then the draft's interlock.
+- **Next:** the draft's interlock (the Owner's approval to persist `Class` and save), then the post-settle reread,
+  the save, and the move to create-spec.
 
 ---
