@@ -15,9 +15,9 @@
 - **Current Workflow:** `generate-tasks`
 - **Blockers:** Activation waits for `cutover-tracked-state-removal` to land; the task list builds on it.
 
-- **Next Action:** Once `cutover-tracked-state-removal` lands: activate-work-unit Step 1 — pre-condition gate, then Task 1.1
+- **Next Action:** After `cutover-tracked-state-removal` lands: activate-work-unit Step 1 — pre-condition gate
 
-- **State at Handoff:** `d307aa8705a047d90d7f0de47aae5e6da22ea29c`
+- **State at Handoff:** `662c51d8eb29390e253b69377054317849efe535`
 - **Commit at Handoff:** `57499d2bea4bc50dddf09a2ddddc376b5983824a`
 
 - **PR URL:** [none]
