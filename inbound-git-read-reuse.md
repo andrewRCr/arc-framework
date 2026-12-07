@@ -53,3 +53,22 @@
   `store-ref-init-designation.test.ts`, 2026-12-04; routed by `project-manager.ARC` (Owner, 8:25 am CT, in
   `process-task-loop.AIA`: "ask the PM - they already have a plan for this root issue, but see how this factors in").
 
+### `[ ]` **Measure how session-init's store reads grow with the records a person holds**
+- _Created:_ `2026-12-07`
+- _Id:_ `7e639611`
+- _Routed from:_ personal (andrew) § Errand
+
+- _Observation:_ one `arc status --session-init --write-compaction-seed` on the ref store spawned 110 Git commands in
+  the store's own Git directory (`.git/arc/store`): 54 `for-each-ref` over all of `refs/arc/` and 52 `cat-file --batch`,
+  the same with 40 and 400 Candidate files, over a fixture holding one work unit. How the count grows with the records
+  held was not measured. `session-init.e2e`'s large-Candidate case now counts only code-repository commands, so its
+  batched-read assertions no longer see these; its 29-second deadline still bounds them in wall time.
+
+- _Approach:_ measure the store-directory spawns and their time across record counts; if they grow per record, read
+  through one listing and one batch per command, and give the large-Candidate case a bound on store reads.
+
+- _Hold rationale:_ deferred at the 2026-12-02 drain: a homeless atomic waiting for a queue; `project-manager.ARC` ranks
+  the held pool (Owner, 2026-12-02).
+
+- _Captured during:_ `cutover-flip`, Task 3.4.a.3, moving `session-init.e2e` onto the store.
+
