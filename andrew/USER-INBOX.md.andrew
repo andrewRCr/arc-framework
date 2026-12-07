@@ -4225,12 +4225,16 @@
   tracks, so a first-time export (staged as an addition) also reaches the first push uncommitted. Nothing checks the
   staged bytes against the stored spec, and a path-limited commit records the worktree's bytes rather than the
   index's; verification's export commit and integration's retry arm share that check. Found by review of the
-  `prepare-review-copy` Errand (its pass 1, F1 and F2; its fix check, F6 and F10).
+  `prepare-review-copy` Errand (its pass 1, F1 and F2; its fix check, F6 and F10). Integration now commits the copy
+  only as the first step of its first push, where no pre-publication step can normally be owed; a unit that changes
+  code and re-roots after publication but before that push can still owe one, and committing then triggers
+  `attestation-ordering-conflict` (its second fix check, F7).
 
 - _Approach:_ give integration's entry a way to re-derive the copy from the stored spec at the current Candidate (an
   idempotent export verb, or the entry check exporting before it commits), validate the staged copy against it, and
   commit the validated bytes, additions included, so the commit integration Step 1 makes always carries the stored
-  spec's current text.
+  spec's current text. Have it read the current Candidate's publication boundary first and refuse while a
+  pre-publication step is owed.
 
 - _Captured during:_ the `prepare-review-copy` Errand's review, 2026-12-07.
 
@@ -4260,11 +4264,15 @@
   comparison of its head against the local head (`src/scripts/review-gate/change-request.ts`). Integration Step 1's
   resume table then reopens the PR straight into review, so commits made after the reopen (task fixes, a refreshed
   review copy) are not pushed first and review resumes against the PR's earlier head. A reopen with `--keep-pr`
-  instead stops as `ambiguous` with a push remedy. Found by the fix check of the `prepare-review-copy` Errand's review
-  (F9 there).
+  instead stops as `ambiguous` with a push remedy. A spec review copy refreshed at an unchanged head is never committed
+  on either route: a retained PR at the local head resolves as `open`, integration commits the copy only before its
+  first push, so review sees the earlier copy, and the still-staged refresh later makes Step 7's `git rm` refuse
+  (reproduced). Found by the fix checks of the `prepare-review-copy` Errand's review (F9 in the first, F8 in the
+  second).
 
 - _Approach:_ compare the closed request's head with the local head, and give Step 1 a publish-and-confirm route before
-  reopening when they differ, keeping the reopen idempotent on retry.
+  reopening or reusing a request when they differ or a review-copy refresh is staged, keeping the reopen idempotent on
+  retry.
 
 - _Captured during:_ the `prepare-review-copy` Errand's review, 2026-12-07.
 
