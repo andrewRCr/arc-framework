@@ -144,8 +144,8 @@ For `run-convergence-verification`, use only the typed action's `nextAction.requ
 `{verificationEvidenceRef}` operand in `nextAction.attestArgv`, and invoke that exact argv. Never select a
 verification scope in prose or substitute the Candidate root task-list reference. Complete the final forced merge
 check without an intervening commit. Commit nothing between the attestation and re-entry either, including the review
-copy the attestation stages; [`integrate-work-unit.md`](integrate-work-unit.md) Step 1 commits that copy before its
-first push.
+copy the attestation stages; for a single-PR integration, [`integrate-work-unit.md`](integrate-work-unit.md) Step 1
+commits that copy before its first push.
 
 - `skipped | no-op | pass-complete / none` — lane complete.
 - `owner-accepted / none` — standard lane complete by the Work Unit Owner's explicit accepted-risk decision.
