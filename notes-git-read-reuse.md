@@ -82,6 +82,17 @@ Planning review history for this work unit's draft, kept for continuity across s
       counter definition throughout. The stop carries both recurring causes to create-spec's review as residual risk.
       Recorded with `arc review adversarial record` (record 3, stop reason `owner-accepted`). The settled draft is
       kept as `dcbc851b….md`.
-    - Fix check of those folds: running headless on `fix-check`'s route.
+    - Fix check of those folds (independent, headless): 8 major; all verified, none refuted (report `5d6a7cef….md`).
+      It could not confirm condition (b): the counter's product-start rule was ambiguous, and two passages were
+      mislabelled. Approved (Owner, about 2 pm CT, with `project-manager.ARC`'s view):
+        - A batched read never reports success unless every item read cleanly. Which failure surfaces first moves to
+          create-spec, which partly reverses the 1 pm and 1:25 rules.
+        - The counter counts every start in the file.
+        - The session-start pass mark is the two loops' starts not growing with item count.
+        - `markdown-fix`'s target rises to 80%.
+        - The lookup cache is unchanged by this unit.
+    - Condition (b) is closed by a check scoped to (b) alone, over the corrected draft (kept as `2558250a….md`) and a
+      percentage inventory. If it finds only mislabelled figures, they are corrected and carried as residual risk,
+      with no further check.
 
 ---
