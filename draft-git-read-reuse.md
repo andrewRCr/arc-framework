@@ -245,16 +245,16 @@ people, and redesigning recovery to save test time is not proportionate; native-
   14–25%, fewer processes in four sync-heavy store files; configuration, remote, and `ls-remote --get-url` were 16% of
   their processes) and its inbound entries (`fcd78bcf`, `6fc9f9d9`, `7086b310`) carry over rather than being
   re-derived.
-- _Decision (pending approval at this draft's interlock):_ one store operation scope per command, held by the caller and adopted by every store call in that
-  command through the shipped composition rule (`spec-store-operation-git-access.md` § 3.3: the coordinator opens a
-  scope only when the context carries none). It keeps that spec's refresh events (§ 4: readers closed at a fetch or
-  maintenance, remembered answers dropped at any configuration change, nested call, restart, or store-directory
-  event, and only answers read since the newest held lock served under a lock), its key (§ 7.2), and its invariant
-  that push admission re-reads designation and transport under the comparison lock (§ 7.4). Bounding the sharing to
-  one command makes the cross-call problem `store-cross-call-sharing` left open (noticing another process's
-  configuration write between calls) the same accepted staleness the per-call scope already has outside locks (§ 7.5),
-  widened from one call to one command. Whether that widening is acceptable for each unlocked lookup is the phase's
-  design question.
+- _Decision (pending approval at this draft's interlock):_ one store operation scope per command, held by the
+  caller and adopted by every store call in that command through the shipped composition rule
+  (`spec-store-operation-git-access.md` § 3.3: the coordinator opens a scope only when the context carries none). It
+  keeps that spec's refresh events (§ 4: readers closed at a fetch or maintenance, remembered answers dropped at any
+  configuration change, nested call, restart, or store-directory event, and only answers read since the newest held
+  lock served under a lock), its key (§ 7.2), and its invariant that push admission re-reads designation and
+  transport under the comparison lock (§ 7.4). Bounding the sharing to one command makes the cross-call problem
+  `store-cross-call-sharing` left open (noticing another process's configuration write between calls) the same
+  accepted staleness the per-call scope already has outside locks (§ 7.5), widened from one call to one command;
+  spec grounding checks each unlocked lookup against that rule.
 - This continues the storage cohort's store-process-cost line (`cohort-state-storage.md` § Store process cost:
   `store-operation-git-access` shipped the per-call scope and left sharing across calls as a follow-on).
   `store-cross-call-sharing`'s own record is disposed of as a lifecycle step once the fold settles.
