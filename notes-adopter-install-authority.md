@@ -24,8 +24,8 @@ rest are context only.
   hand-written `MANIFEST.in` lists drift; npm `files` and Cargo `include`/`exclude` derive broadly, with
   `npm pack --dry-run` and `cargo package --list` as previews. The dominant idiom is broad candidates, claims, and a
   fail-closed audit for unclaimed files.
-- **File class (primary-sourced).** dpkg conffiles and rpm `%config` / `%config(noreplace)` carry the class on the claim,
-  set at author time; no ecosystem keeps a class list apart from the install rule. Neither merges content.
+- **File class (primary-sourced).** dpkg conffiles and rpm `%config` / `%config(noreplace)` carry the class on the
+  claim, set at author time; no ecosystem keeps a class list apart from the install rule. Neither merges content.
 - **Removals (primary-sourced).** dpkg keeps a dropped conffile until a maintainer script removes it
   (`dpkg-maintscript-helper rm_conffile`); ARC already keeps an orphaned Configurable file for review and leaves
   Scaffolded files alone (`applyChangePlan`).
@@ -35,14 +35,14 @@ rest are context only.
 - **Installed-result checks (engineering, not idiom).** Template projects test real generated output across a few
   configurations (cookiecutter-django's documented split); no template tool checks dangling references between
   generated files.
-- **Secondary only, not relied on:** rpmbuild's unpackaged-files check, `.dpkg-dist` behavior, and whether Copier deletes
-  upstream-removed or condition-flipped files.
+- **Secondary only, not relied on:** rpmbuild's unpackaged-files check, `.dpkg-dist` behavior, and whether Copier
+  deletes upstream-removed or condition-flipped files.
 
 ## Check-doc fit
 
 - **Procedure evolution, Principles 1 and 4:** one source the CLI computes from.
-- **Knowledge evolution, Principle 4:** class in a central table rather than a per-file field; Principle 2: relevance
-  of the two newly unconditional strategies sits in their `STRATEGY-INDEX` firing conditions, so `knowledge-architecture`
+- **Knowledge evolution, Principle 4:** class in a central table rather than a per-file field; Principle 2: relevance of
+  the two newly unconditional strategies sits in their `STRATEGY-INDEX` firing conditions, so `knowledge-architecture`
   has no presence-marker scheme to undo; Principle 7: diagnostics carry the remedy.
 - **Storage evolution, Principle 7:** team mode configures conventions, not installed content.
 - **PM composition, Interim Boundaries:** installing the planning-module strategy changes document availability only;
