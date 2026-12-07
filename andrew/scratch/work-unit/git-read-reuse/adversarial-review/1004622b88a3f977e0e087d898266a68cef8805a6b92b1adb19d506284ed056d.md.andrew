@@ -1,0 +1,129 @@
+findings:
+  - title: "The proposed point reader can fail on an unrelated blob"
+    severity: critical
+    locus: "reviewed-versions/draft-git-read-reuse.settled.md:166-178, Phase 1 batched point reads"
+    evidence: >-
+      packages/arc-framework/src/lib/store/ref/view-state.ts:30-50 and :66-69 show that
+      `captureRefPointViewState` falls back to scoped paths only when tree traversal fails. When traversal
+      succeeds, `stateFromTrees` loads every entry's object from the selected ref. In
+      packages/arc-framework/src/lib/store/ref/batch-read.ts:71-82, an output-limit failure on a singleton
+      query is rethrown. The production bound is 64 MiB
+      (packages/arc-framework/src/lib/git/process-executor.ts:24). The live UID read in
+      packages/arc-framework/src/lib/store/ref/read-uid.ts:26-55 reads metadata, the target and its conflict evidence.
+      The case at packages/arc-framework/__tests__/integration/store-ref-conflict-evidence.test.ts:242-256
+      removes a subtree and therefore exercises the scoped fallback.
+    rationale: >-
+      An intact record beside an oversized blob in the same readable tree succeeds through today's live point
+      read. The named batch path loads the unrelated blob and can fail that item's acquisition. Sharing the tip
+      listing and reader requires preserving the live read's object boundary as well as its missing-subtree behavior.
+    fails: "closure and behavioral grounding (F3)"
+
+  - title: "The slug batch omits a refusal that protects alias decisions"
+    severity: major
+    locus: "reviewed-versions/draft-git-read-reuse.settled.md:168-175 and :183"
+    evidence: >-
+      packages/arc-framework/src/lib/store/ref/lookup.ts:40-53 and :138-164 show that
+      `lookupCapturedRefTrees` can return a refusal from an unreadable holder. The same damaged namespace can
+      yield a conclusive exact live match for one slug and a refusal for another.
+      packages/arc-framework/src/lib/work-unit/store-reconcile-context.ts:127-136 propagates such a refusal and
+      uses retired-name fallback specifically on `not-found`.
+    rationale: >-
+      The new result list gives a slug a match, absence, or ambiguity. Treating the unreadable-holder refusal as
+      absence can apply a retired-name transition with incomplete authority. Treating it as a call-wide failure can
+      discard an independent conclusive answer. The batch needs the existing per-slug refusal semantics.
+    fails: "propagation and completeness (F3 and F14)"
+
+  - title: "Session-init can walk the same terminal history twice"
+    severity: major
+    locus: "reviewed-versions/draft-git-read-reuse.settled.md:423-428, session-init fixture"
+    evidence: >-
+      packages/arc-framework/src/commands/status/run.ts:345-362 runs both reconcile probes for a resolved current
+      claim and identity. The current-work-unit path reaches `storeLineageEnumeration`
+      (packages/arc-framework/src/lib/work-unit/store-reconcile-context.ts:38-40 and :157-178). The personal path
+      reaches `resolveTerminalAliases` for abandon and decompose records
+      (packages/arc-framework/src/handlers/status/store-session.ts:50-57 and
+      packages/arc-framework/src/lib/store/user-reference-authority.ts:35-55). Each independently calls
+      `readTerminalReferenceAliases`, which calls `store.history` for each UID-bearing input. In
+      review-evidence/spawn.log, 15 history tip listings come through `storeLineageEnumeration` and 15 through
+      `resolveTerminalAliases`.
+    rationale: >-
+      The fixture permits abandon and decompose records, which reach both consumers in the same invocation.
+      Phase 1 specifies no history consolidation. A fixture populated with renames alone can meet the stated cap
+      because the personal path skips rename lineage, while an equally valid fixture populated with abandons can
+      fail it. The fixture and budget must identify which consumers and transition mix they exercise.
+    fails: "closure, behavioral grounding, and new failure (F7)"
+
+  - title: "The command-local ranking includes whole-file groupings"
+    severity: major
+    locus: "reviewed-versions/draft-git-read-reuse.settled.md:50-58, :82-95, and :200-226"
+    evidence: >-
+      review-evidence/rank.js:11-16 recognizes only an integration or E2E test-file frame and resets its seen map
+      only on a changed, non-null key. All 4,949 rows in delivery-position-review-fix.jsonl.gz and all 19,319 rows
+      in candidate-lineage.jsonl.gz lack that frame. The delivery trace does contain separate invocation sites in
+      packages/arc-framework/__tests__/helpers/delivery-position-suite.ts:3403 and :3448. Both call
+      `runArcWithStdin`, which opens a separate `runHandlerAt` at :323. Re-running rank.js reproduces the printed
+      figures while grouping each of those traces as one command.
+    rationale: >-
+      The disclosures about cwd, exit status and truncation leave this grouping error unexplained. The delivery
+      and Candidate rows allow repeats across distinct commands, and Phase 2 describes the delivery figure as the
+      before-fix value of its invocation-level trigger. The future counter is specified separately. The historical
+      table and its downstream claims need actual invocation evidence or wording that keeps the proxy out of
+      claims about command-local payoff.
+    fails: "closure and behavioral grounding (F8 and F15)"
+
+  - title: "The deadline fold leaves two incompatible admission boundaries"
+    severity: major
+    locus: "reviewed-versions/draft-git-read-reuse.settled.md:258-261 and :449-451"
+    evidence: >-
+      packages/arc-framework/src/lib/store/ref/sync-deadline.ts:25-31 keeps both a clock end and a timer signal.
+      `refSyncDeadlineExpired` checks both at :40-44, while `bindDeadline` admits an uninterruptible
+      `execInput` while the signal remains live at :60-63. `updateRefTransaction` uses that option
+      (packages/arc-framework/src/lib/git/ref-transaction.ts:46-51).
+      packages/arc-framework/__tests__/integration/store-ref-transaction-deadline.test.ts:105-121 explicitly
+      requires a transaction to commit after the clock end while the timer signal is still live.
+    rationale: >-
+      “None starts after expiry” can lead an implementer to check the clock end, breaking the shipped acceptance
+      case. Another implementer can preserve the signal gate and admit the same transaction. The two-transaction
+      test must specify the expiry event and assert that the second attempt sends no transaction start.
+    fails: "closure, behavioral grounding, and new failure (F5)"
+
+  - title: "The retained writer can keep a superseded transaction hook"
+    severity: major
+    locus: "reviewed-versions/draft-git-read-reuse.settled.md:251-257 and :449-451, session lifetime across refreshes"
+    evidence: >-
+      packages/arc-framework/src/lib/git/ref-transaction.ts:46-51 and
+      packages/arc-framework/src/lib/git/process-executor.ts:246-274 launch fresh Git for each transaction today.
+      packages/arc-framework/src/lib/store/ref/operation-scope.ts:52-69 treats configuration changes and directory
+      events separately. On Git 2.55.0, review-probes/ref-writer-hook-config.py changed `core.hooksPath` between
+      transactions. On files and reftable, the retained process used the old hook and committed. A fresh process
+      using the same protocol reached the new hook and refused.
+    rationale: >-
+      The directory refresh added by the fold preserves the layout-switch boundary. The retained process's
+      configuration lifetime remains open. A later transaction can commit across the changed hook setting
+      where today's operation refuses. The session lifetime rule needs to account for transaction configuration
+      that Git binds at startup.
+    fails: "propagation and completeness, and new failure in the revised writer lifetime"
+
+withstood:
+  - >-
+    The Candidate movement rule keeps the initial observation before subject equality, the post-proof observation,
+    and the handler's nested `currentBase` read fresh. The separate staged-current re-observation also falls under
+    the general movement rule.
+  - >-
+    The files-backend probe returned mixed old and new tips in one listing. The fold now promises one listing
+    and retains record-level write observations, which `checkRefObservations` checks against the write attempt's
+    before-state.
+  - >-
+    `switchLayout` reaches the scope's wrapped rename for both directions. The fold specifies close and await
+    before that operation, and calls for a Windows case with an open writer.
+  - >-
+    The draft leaves identity per operation, drops capture reuse from the target bases, keeps the measured
+    cross-call decision open, and records the declines under the new ADR. The narrower memo follow-on retains
+    the trigger and includes the direct review-status and local-prepare entries.
+verdict: "Independent fold fix check at 00c64171. Six findings. One bounded advisor consultation on interpreting the measurement proxy."
+
+What I did not check
+
+- Native Windows process behavior, hosted timings or new performance baselines.
+- The implementation of the proposed changes and the full integration suites.
+- Behavior outside the folded changes, except where needed to trace a claim or check propagation.
