@@ -47,8 +47,8 @@
   `commands/init.ts` 2.4 against 4.3; `commands/update.ts` 5.3 against 4.3; `lib/setup.ts` 3.2 against 3.2, 4.3 and 5.6;
   `init.test.ts` several against 4.3; `arc-config.yml` 3.2 against 4.2; `strategy-file-classification.md` 3.4 against
   3.2; `strategy-work-organization.md` 3.2 against 4.1 and 5.2; `DEV-RULES.PROJECT.md` 3.4 against 5.3; and
-  `production-schema-ids.ts` 1.2 against 5.1. Its inbound `0e6799e7` asks the second to land to commit the
-  hand-migration test's install with the installed hooks.
+  `production-schema-ids.ts` 1.2 against 5.1. Errand `f1002422` (personal inbox) commits the
+  hand-migration test's install with the installed hooks once both units are on main.
 - Each preparation and integration step goes on the runs folder's `integration-timings-log.md` as it happens;
   `notes-cutover-tracked-state-removal.md` § At landing and release says where the table goes at merge.
 
