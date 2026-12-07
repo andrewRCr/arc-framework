@@ -74,20 +74,8 @@ this entry dispatch on the `shipped` tail, which has already crossed initial pub
 
 Set `{branch}` to the `context.branch` that `arc locus --json` reports on the row whose subject is this work unit;
 activation can keep a linked branch whose name is not `{type}/{name}`. When no row holds the unit or its branch is null,
-stop and report that the unit's branch link is missing, and never construct the name.
-
-When an `integrating` entry continues singleton integration from the checkout that has `{branch}` checked out, check
-there for a staged modification of the review copy that local HEAD already tracks:
-
-```bash
-git diff --cached --name-only --diff-filter=M HEAD -- .arc/specs/{name}/spec-{name}.md
-```
-
-When it lists the copy, commit only that path as [`verify-work-unit.md`](verify-work-unit.md) Step 3 does, even when no
-attestation reported `designExport`.
-
-Resolve the branch head, then invoke `arc review change-request resolve --head-ref {branch} --head-sha {head-sha}`.
-Follow its typed state:
+stop and report that the unit's branch link is missing, and never construct the name. Resolve the branch head, then
+invoke `arc review change-request resolve --head-ref {branch} --head-sha {head-sha}`. Follow its typed state:
 
 | Resolver and change-request state              | Demonstrably already ran     | Resume at                                                      |
 | ---------------------------------------------- | ---------------------------- | -------------------------------------------------------------- |
@@ -115,11 +103,22 @@ when the archive has not run. Under `manual`, the archive awaits its own invocat
 merged `with-integration` resume enters the Step 10 tail, use Step 8's archive recovery route if completion of archive
 publication or cohort Closeout is unconfirmed.
 
+The push action starts with the review copy. In the checkout that has `{branch}` checked out, check for a staged
+modification of the review copy that local HEAD already tracks:
+
+```bash
+git diff --cached --name-only --diff-filter=M HEAD -- .arc/specs/{name}/spec-{name}.md
+```
+
+When it lists the copy, commit only that path as [`verify-work-unit.md`](verify-work-unit.md) Step 3 does, even when no
+attestation reported `designExport`, and take `{head-sha}` from the resulting branch head.
+
 > [!CAUTION]
 > `push-interlock` release — `workflowPush`: `-u origin {branch}`.
 
-**Push the WU branch upstream.** Re-entry from the no-PR resume row starts here; pushing an unchanged branch is
-idempotent, so both transitioned-but-unpushed and pushed-but-uncreated interruptions use this same resume action.
+**Push the WU branch upstream.** Re-entry from the no-PR resume row starts at the review-copy check above; pushing an
+unchanged branch is idempotent, so both transitioned-but-unpushed and pushed-but-uncreated interruptions use this same
+resume action.
 
 Invoke `arc review change-request resolve --head-ref {branch} --head-sha {head-sha}`. `none /
 create-change-request` continues below; `open / reuse-change-request` proceeds to Step 2; `closed-unmerged /
