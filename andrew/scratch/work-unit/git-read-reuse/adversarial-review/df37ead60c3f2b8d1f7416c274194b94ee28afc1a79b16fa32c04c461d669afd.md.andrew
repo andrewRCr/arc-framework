@@ -1,0 +1,249 @@
+findings:
+  - title: One command can require review ports for two different work-item owners
+    severity: major
+    locus: "Draft lines 206–210, especially “a command binds its review ports once.”"
+    evidence: >-
+      Session init in packages/arc-framework/src/handlers/status.ts calls the derived-locus probe.
+      In src/lib/locus/derived-reader.ts, the probe iterates registered worktrees.
+      For a changed Candidate, src/lib/locus/subject-meta.ts passes that row's work-item owner
+      to readPendingCandidateReviewFixAuthority. That function lists dispositions through the
+      selected family binding. In src/scripts/review-gate/runtime/family-ports.ts, bindReviewFamilyPorts
+      binds its evidence, outcomes, decisions, responses, and in-flight ports to one exact owner.
+    rationale: >-
+      With two changed Candidates and a pending fix only for the second, reusing the first binding
+      queries the wrong owner's dispositions and can report that the second Candidate needs a new root.
+      Reuse once per command and reuse once per selected store and owner produce different answers.
+      The binding key and a two-owner acceptance case belong in the design.
+    fails: "Draft readiness, divergence on an authority boundary. Design audit, correctness of the proposed reuse."
+
+  - title: A shared listing failure can still mask the first revalidation result
+    severity: major
+    locus: "Draft lines 177–196, ordered batch results and the exception for a failed listing."
+    evidence: >-
+      In packages/arc-framework/src/lib/store/ref/read.ts:38, readRefRecord can return a personal-identity
+      refusal before binding the repository. In readBoundRecord at line 49, a successful readUidRefRecord
+      also returns before readRefTips. The UID path reads the named ref and pinned objects directly in
+      src/lib/store/ref/read-uid.ts. In src/lib/work-unit/prepared-lifecycle-write.ts:55,
+      revalidateLifecycleRecords returns as soon as the first version differs.
+    rationale: >-
+      Give revalidation a changed live UID record first and a record that requires tip enumeration
+      second. If enumeration fails, the shipped loop returns the first record's version conflict
+      without attempting the listing. The draft also permits the listing failure to end the entire
+      batch. Ordering item-local errors cannot reconcile those outcomes. Specify where a shared
+      failure becomes observable to an ordered consumer and test this mixed-dependency case.
+    fails: "Draft readiness, incompatible results for the same inputs. Design audit, preservation of failure behavior."
+
+  - title: The measured Candidate endpoint repeats are movement checks
+    severity: major
+    locus: "Draft lines 97–99, 237–241, and 412–415, the request-building reads assigned to Phase 2."
+    evidence: >-
+      At packages/arc-framework/src/lib/work-unit/git-candidate-effective-target.ts:145–160,
+      the committed request already receives the observed HEAD and base, and the staged request
+      already receives the observed base. Reporting the source frames for rows counted by the
+      effective-target category in review-evidence/basis.js gives 23 staged HEAD reads, 23 final
+      HEAD reads and 23 final base reads in pre-publication-delta. The corresponding counts in
+      rsbm.jsonl.gz are 35, 33 and 33. These are the entire 69 and 101 repeats reported.
+      Lines 164–175 compare both the staged revision and the final observations with the initial endpoints.
+    rationale: >-
+      If HEAD moves from A to B for the staged read and back to A for the final read, the intermediate
+      observation is what detects movement. Passing A through loses that signal. Passing it as the
+      existing revision argument also selects the committed tree instead of the index in
+      git-candidate-subject.ts. The draft identifies no additional request-building read to eliminate
+      at this site after retaining its promised checks. Specify a different verified site or remove
+      this optimization and its contribution to the target.
+    fails: "Source grounding and design efficacy. The measured sites do not implement the proposed saving."
+
+  - title: The ranking can split one invocation and undercount its repeats
+    severity: major
+    locus: "Draft lines 55–65, 87–106, 249–258, and 412–415, including the claimed upper bounds."
+    evidence: >-
+      review-evidence/rank.js and basis.js clear their seen sets when the innermost integration-test
+      source line changes. In pre-publication-delta.jsonl.gz, 68 rows carry the single
+      handleReviewLocalPrepare invocation from pre-publication-delta.test.ts:660. Their innermost
+      lines are 83 for 45 rows, 113 for two, then 83 for 21. Line 83 is the fixture's Git executor.
+      On those identical rows, rank.js counts two cross-reader repeats with its supplied grouping
+      and three with one invocation key. Its denominator is also every input row.
+      caller-split-v2-summary.txt identifies 3,013 direct test reads and 347 direct test writes
+      among the 12,076 pre-publication starts.
+    rationale: >-
+      Grouping several invocations together can inflate a count, but fragmenting one demonstrably
+      lowers it. Including direct test Git in a denominator described as product starts changes
+      the percentage again. The scripts reproduce the printed numbers, but those numbers do not
+      establish invocation-level upper bounds or the stated before-fix values of the trigger.
+    fails: "Source grounding of measured figures and readiness of the quantitative success signal."
+
+  - title: The counter does not define which direct calls enter the percentage or how to compare invocations
+    severity: major
+    locus: "Draft lines 249–258 and 388–401, the 10% trigger and the 15% and 25% per-command targets."
+    evidence: >-
+      In packages/arc-framework/__tests__/integration/pre-publication-delta.test.ts:176, the fixture
+      calls resolveReviewStatus with hand-built dependencies. At lines 205–210 and 449 it calls
+      checkpointIntegration directly. At lines 319–322 and 586 it calls composePrePublicationReviewRequest
+      directly. Those last two functions are also used by src/handlers/integration.ts:123 and
+      src/handlers/review.ts:4436. The supplied trace contains 66 starts with the direct composition
+      at test line 586 on their stack. These paths fall outside the named wrappers.
+    rationale: >-
+      One counter can exclude those starts, another can put them only in “all starts,” and a third
+      can count each direct call as an invocation. The target also leaves open whether every matched
+      invocation must improve or whether a pooled reduction passes. Phase 3 changes how often fixture
+      invocations run, so pooling can show improvement even when an individual command costs the same.
+      Define the eligible population, denominator, and before-and-after comparison.
+    fails: "Draft readiness, divergence in whether the trigger fires and whether the success target passes."
+
+  - title: A file average hides a large same-reader cost in the timed-out Markdown cases
+    severity: major
+    locus: "Draft lines 120–131 and 383–384, exclusion of markdown-fix from Git-cost work."
+    evidence: >-
+      review-evidence/markdown-fix.jsonl.gz has 1,323 starts. Of these, 736 carry
+      integration/markdown-fix.test.ts:155, the runMarkdownFix call in two 180-path cases.
+      They include 362 rev-parse --absolute-git-dir and 362 rev-parse --git-common-dir starts.
+      Both cases appear at approximately 61 seconds in timeouts.json. In
+      packages/arc-framework/src/lib/markdown/fix-plan.ts, prepareMarkdownFix validates each
+      candidate separately. Each validation resolves both Git directories for the same root in
+      src/lib/markdown/selection.ts.
+    rationale: >-
+      The roughly 80-start file average cannot rule Git out for these cases. The trace identifies
+      a concrete alternative within the unit's stated purpose: resolve the two directories once
+      per fix while retaining the physical containment checks per path. The evidence does not
+      establish how much of the Windows timeout this explains, so routing these cases away on
+      the stated causal conclusion is premature.
+    fails: "Design proportionality and source grounding of the scope decision."
+
+  - title: The absolute session-init target has no reproducible input
+    severity: major
+    locus: "Draft lines 366–368 and 394–411, the commitment of at most 850 starts."
+    evidence: >-
+      review-evidence/spawn.log records the author's live checkout. The draft itself records
+      3,358 starts on December 4 and 1,625 on December 7, with the difference unreconciled.
+      The supplied clone has the source commit but no refs/arc state reproducing that run.
+      In packages/arc-framework/src/lib/work-unit/store-reconcile-context.ts:138,
+      artifactAliasCandidates derives lookup candidates from words and filenames in record
+      contents. Record count alone cannot reconstruct that workload. The separate 20/200 fixture
+      has a growth criterion and no absolute 850-start criterion.
+    rationale: >-
+      Two engineers can implement identical code and get different pass/fail results by measuring
+      different claims, histories, and record contents in “this repository.” Pin a restorable input
+      for the absolute commitment or attach an absolute before-and-after measure to a specified fixture.
+    fails: "Draft readiness, independently observable success signal."
+
+  - title: The response-port attribution is recoverable and differs from the draft
+    severity: major
+    locus: "Draft lines 50–54 and 97–101, the approximately 660 listings and the claimed lack of caller frames."
+    evidence: >-
+      In review-evidence/rsbm.jsonl.gz, all 1,838 full for-each-ref --exclude listings have an
+      integration-test frame. Exactly 582 carry evidence-root-selection/responses.ts and
+      Object.outcomes at loader.ts:33. Another 94 carry loader.ts:32 without responses.ts.
+      In packages/arc-framework/src/lib/store/kinds/review/evidence-root-selection/loader.ts,
+      line 32 reads evidence and line 33 reads outcomes. The response category in basis.js
+      searches for the factory names createReviewResponsePort or createReviewFactAccess,
+      which misses the returned methods that execute the reads.
+    rationale: >-
+      The statement-grouped attribution available elsewhere in the draft is available here too.
+      The missing factory name does not establish that the stack ended inside the store.
+      Separate response-outcome reads from evidence reads and distinguish total attributable
+      listings from repeats that a held binding could actually serve.
+    fails: "Source grounding of a material Phase 1 payoff claim."
+
+  - title: The workload table counts store writes as reads and lets repeats cross those writes
+    severity: major
+    locus: "Draft lines 27–37, the Store reads column and the definition of repeats between writes."
+    evidence: >-
+      review-evidence/grr-trace.mjs classifies an invocation mentioning refs/arc as store-or-batch
+      before testing its Git verb. It clears the repeat set only for the write category.
+      store-ref-follow-copy-handoff-summary.txt includes 651 fetches and 221 pushes in the
+      9,322 reported as store reads, and explicitly labels those operations store-or-batch.
+    rationale: >-
+      The column includes ref-moving operations, and those same operations fail to end a repeat
+      interval in the classifier. A reader cannot use this table to establish either the volume
+      of store reads or the promised absence of intervening writes. Reclassify the available
+      evidence or label the narrower facts the classifier actually establishes.
+    fails: "Source grounding of the workload measurements."
+
+  - title: Argument truncation omits identifiable ref transactions from two suite percentages
+    severity: major
+    locus: "Draft lines 76–85 and 293–299, the transaction shares and the retained-writer opportunity."
+    evidence: >-
+      In review-evidence/store-ref-follow-copy-handoff.jsonl.gz, 2,200 updateRefTransaction rows
+      show the full update-ref --no-deref --stdin, and 222 more end at update-ref --no-d.
+      src/lib/git/ref-transaction.ts:49 issues the same transaction in both cases.
+      That gives 2,422 of 17,504 starts, or 13.8%, against the stated 12.6%. The separate
+      trace summary also counts 2,422. In store-ref-copy-journal-exits.jsonl.gz, 1,640 complete
+      rows plus 145 visibly truncated rows establish at least 1,785 of 12,798, or 13.9%,
+      against the stated 12.8%.
+    rationale: >-
+      These missing rows can be identified from their caller and visible verb. Recalculate the
+      transaction shares and any dependent savings estimate before passing the figures to
+      store-cross-call-sharing. The discrepancy does not affect the reasons for moving the writer.
+    fails: "Source grounding of measured figures used by a neighboring design."
+
+  - title: The proposed ADR leaves the transition from shipped reuse ambiguous
+    severity: major
+    locus: "Draft lines 160–171, 319–323, 382, and 469, the staleness precedent and cross-command rule."
+    evidence: >-
+      spec-store-operation-git-access.md explicitly limits its observable staleness change to
+      configuration another process writes outside a lock. It does not grant the same precedent
+      for review records, replace refs, or shallow history. Separately,
+      packages/arc-framework/src/lib/store/ref/lookup-trees.ts keeps a module-level map keyed by
+      checkout root. readCapturedLookupTrees returns its prior capture when identity, mode, and
+      selected tips match. The map survives command completion. The draft itself identifies
+      this cache at lines 41–44.
+    rationale: >-
+      One implementation can retain the shipped lookup cache as an exception for reuse validated
+      by fresh tips. Another can remove it to satisfy “never across commands,” increasing the
+      very lookup cost under review. State which behavior the ADR governs and identify the
+      newly accepted record and Git-state staleness on its own terms.
+    fails: "Draft readiness, divergence in the ADR's scope. Source grounding of the compatibility claim."
+
+  - title: The decision to retain history-walk and personal-alias growth has no ADR disposition
+    severity: minor
+    locus: "Draft lines 309–312, 319–326, and 480–487."
+    evidence: >-
+      The draft explicitly settles that the two probes may walk the same terminal history and that
+      personal alias lookups remain per name. It gives these behaviors their own measurement and
+      acceptance treatment. The ADR section enumerates six rejected alternatives, omitting this
+      decision. Its other dispositions address mutable readers, fixture organization, and phase order.
+    rationale: >-
+      The accepted runtime growth is a separate tradeoff from implementation order. A spec author
+      cannot tell whether to record it among the ADR's rejected alternatives or carry a qualifying
+      reason for no ADR.
+    fails: "Draft readiness, criterion 4 requires a disposition for every settled decision."
+
+  - title: The saved point-read paragraph names a failure handler that point reads cannot enter
+    severity: minor
+    locus: "Draft lines 211–213, readSnapshotRecord and unavailableSnapshot."
+    evidence: >-
+      In packages/arc-framework/src/lib/store/ref/snapshot-read.ts, readSnapshotRecord passes a
+      reference to snapshotView. Line 55 calls unavailableSnapshot only when no reference was supplied.
+      A missing manifest returns state-unresolvable with empty historyRefs at line 48. Some point-read
+      object faults obtain a history remedy through src/lib/store/ref/write-views.ts:243 or 259 and
+      missing-history.ts, depending on the affected ref.
+    rationale: >-
+      The ordinary saved-read description holds. Its failure-path description would direct an
+      implementer or acceptance test to the listing branch and miss the actual point-read remedy.
+    fails: "Source grounding of shipped failure behavior."
+
+withstood:
+  - >-
+    Moving the retained ref writer out of this unit preserves a real admission boundary.
+    Inbound 56c3c8fa carries both hook rebinding and deadline behavior. The live-signal exception
+    in sync-deadline.ts and the corresponding store-ref-transaction-deadline.test.ts case support
+    the distinction the draft now makes.
+  - >-
+    The batch promise of one tip listing avoids a single-instant guarantee. Keeping record-version
+    observations on writes and keeping ambiguity and unreadable-holder refusals per slug are
+    consistent with the storage strategy. The outstanding batch finding concerns when a shared
+    failure reaches the caller.
+  - >-
+    The revised per-case measure counts setup and hooks on both revisions. That definition can
+    measure the benefit of building a fixture once per file without crediting product commands
+    with work merely moved out of a test body.
+
+verdict: >-
+  Not formalization-ready at 00c64171. Review-port ownership, batch failure ordering, Candidate movement checks,
+  and the measurement contract can change implementation or acceptance. Independent runner using the supplied
+  artifacts and source, with one bounded advisor consultation and no personal or meta session files loaded.
+
+# Not checked
+# - Live pending inbox count. The review clone has no refs/arc state for this work unit.
+# - Full trace reruns, hosted Windows execution, and historical timings beyond the supplied evidence.
+# - Realized performance of the proposed changes or restoration of runtime state in future fixture implementations.
