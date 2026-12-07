@@ -73,6 +73,7 @@ _Design decisions:_ `notes-cutover-tracked-state-removal.md` § Removal rules, �
 - _Goal:_ Nothing of the window's tooling remains in source, tests, scripts, or lint configuration except what stays for
   other changes, the sealing guard's reach to `arc user load` and the provenance field on the in-repo composition's
   result, and the build, both type checks, and the test tiers pass without it.
+    - _Amended in:_ review-fix (A3)
 
     - `[x]` **2.1.a Delete the tooling and its tests**
         - `src/scripts/cutover-window/`, its test helpers and tests (180 files, about 13,800 lines), the root
@@ -101,6 +102,7 @@ _Design decisions:_ `notes-cutover-tracked-state-removal.md` § Removal rules, �
   (`--to`, `--trial`, `--leave-source`, and the reconcile with no target) behave as before, and no remedy names the
   option.
     - _Amended in:_ 6.1 (A1)
+    - _Amended in:_ review-fix (A3)
 
 - _Outcome:_ `lib/store/ref/import/` and its 39 suites, the hidden `--import` option, its dispatch and ports
   (`importSource`, `reviewMapping`, and `fs.readBytes`, which only the transform used), the import-only report fields
@@ -505,6 +507,7 @@ where § 1 exempts it; and § 2.10's leftovers are gone from each of the owner's
         steps need none of the window's tooling, change nothing in the refused checkout, and publish nothing. Its tests
         pass, the refused command succeeding in the new worktree on a branch with no `refs/arc-window/` refs among them
         (tasks 2.1 and 2.2).
+        - _Amended in:_ review-fix (A3)
         - **Deviation:** A1: the hand migration copies `.arc/` outside the repository, clears what Git does not track
           there, and moves it with `git mv`, rather than moving `.arc/user/` aside. Until `adopter-install-authority`
           lands, the install's commit fails the shipped link check where hooks run (its inbound `0e6799e7`).
@@ -516,6 +519,7 @@ where § 1 exempts it; and § 2.10's leftovers are gone from each of the owner's
 
 - `[x]` On a base whose own ignore rules keep files under `.arc/` beyond `.arc/user/`, the hand migration's move and
         install commits hold none of those files, which it saves outside the repository first (task 2.2, A1).
+        - _Amended in:_ review-fix (A3)
 
 - `[x]` `SurfaceAuthoritySchema` has no `planning-grooming`, no routing path produces `auto-eligible-planning`, every
         review record in this repository's store parses under the changed schemas but the five archived Candidates
