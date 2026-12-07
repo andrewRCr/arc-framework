@@ -1,0 +1,77 @@
+findings:
+  - title: The sole pre-build rename check can read stale state
+    severity: major
+    locus: >-
+      Task 1.1 in .arc/active/current/tasks-cutover-decompose-removal.md:29 and
+      the one-check handoff in .arc/active/current/notes-cutover-decompose-removal.md:20.
+    evidence: >-
+      The fold deletes the verification-time criterion and leaves plain
+      `arc status naming-conventions` as the prescribed check before code changes.
+      `handleStoreLifecycleStatus` in packages/arc-framework/src/handlers/status/lifecycle.ts:235
+      calls `pullStoreStatus` only with `--fetch` and without `--local`.
+      The handler probe in review-probes/cutover-fold-probe.mjs rendered a local
+      Planning record with zero pulls while an Active record was available at the
+      synchronization boundary. The explicit fetch read Active.
+    rationale: >-
+      If activation has reached the store remote and the build clone has yet to
+      pull it, the prescribed check can let implementation begin after the cutoff.
+      The one-time check needs current evidence or Owner confirmation before edits.
+    fails: Behavioral grounding and closure at the pre-build handoff.
+
+  - title: The narrowed export rule still conflicts with completion criteria
+    severity: major
+    locus: >-
+      Decision 4 and Success Criteria in .arc/active/current/spec-cutover-decompose-removal.md:62
+      and :141, and Task 3.1 and Success Criteria in
+      .arc/active/current/tasks-cutover-decompose-removal.md:125 and :206.
+    evidence: >-
+      Decision 4 excludes other already-unused exports, and Task 3.1 and the notes
+      add `changedPaths`. Both success criteria still require a live caller for every
+      retained shared export. The source sweep found `GitTreeEntry` in
+      packages/arc-framework/src/lib/work-unit/git-decomposition-object-readers.ts:14
+      and `V3DecomposeContentScanResult` in
+      packages/arc-framework/src/lib/work-unit/decompose-content.ts:344.
+      Both are exported return types in modules the plan keeps, and neither has
+      a production import outside its declaring module at the planning basis.
+    rationale: >-
+      Following Decision 4 leaves existing exports that fail the written success
+      criteria. Applying the criteria literally expands the deletion scope. Task 3.1's
+      goal and both success criteria need to carry Decision 4's reach.
+    fails: Propagation and completeness of S2.
+
+  - title: Added behavior claims omit the source actors
+    severity: minor
+    locus: >-
+      .arc/active/current/spec-cutover-decompose-removal.md:135,
+      .arc/active/current/notes-cutover-decompose-removal.md:23, and Tasks 4.1 and 4.2
+      in .arc/active/current/tasks-cutover-decompose-removal.md:178 and :194.
+    evidence: >-
+      `runStoreActivate` in
+      packages/arc-framework/src/lib/work-unit/verbs/activate-deactivate-store.ts:40
+      proceeds to `executeTransition` while reconciliation reports a held dependency.
+      `confirmationRequired` constructs the UID remedy in
+      packages/arc-framework/src/commands/cohort.ts:76, and `renderCohort` in
+      packages/arc-framework/src/handlers/cohort.ts:43 serializes it under `--json`.
+      The fold states both behaviors without naming these source symbols.
+    rationale: >-
+      The activation and cohort probes support the claims in substance. Naming the
+      actors at the claims would make the statements traceable from the artifacts.
+    fails: Behavioral grounding under source-grounding's Name the actor rule.
+
+withstood:
+  - >-
+    The S1 fold places the order with the Owner after the initial check and removes
+    the obsolete verification-time criterion. The activation probe carried a held
+    dependency into the activation transition.
+  - >-
+    The S2 removal list now includes both `stateMatches` and `changedPaths`.
+    Both lost their last production callers at 872b1e8e09. The source sweep found
+    only the existing `stateMatches` test import and no `changedPaths` import.
+  - >-
+    The S3 command sequence has the required output path. In an in-memory store
+    probe, the plain preview showed the UID, the JSON preview included the exact
+    UID-based `--yes` command, and that command still selected the previewed record
+    after its slug was rebound. Child and parent each returned completed placement
+    when confirmed in order.
+
+verdict: "Fold scope, independent runner. The task list cannot be executed as written because the pre-build rename check can read stale state and the success criteria conflict with the approved export scope."
