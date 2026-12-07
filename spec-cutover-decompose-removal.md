@@ -58,11 +58,27 @@ unfinished switch and rehearsal already passed.
    while its live network helpers survive. Preserve every other live caller's dependency. This permits the old
    decomposition removal and the broader in-repo implementation removal to land in either order.
 
-   The same rule reaches exports. An export in a surviving module that served the deleted machine goes once no live
-   caller remains. The rule reaches each export whose last production caller this change removes, and two that already
-   had none: `stateMatches` and `changedPaths` (`git-decomposition-object-readers.ts`), left without a caller when the
-   earlier sealed decomposition apparatus retired. It does not reach other exports that were already unused. A live
-   caller is production code outside the export's module; a test, or a use inside the module, does not keep an export.
+   The same rule reaches exports. Beyond the shared residue above, which leaves only with its last caller, and the
+   type-only modules cut down below, exactly these exports leave surviving modules, and no other export does:
+
+   - `decompose-content.ts`: `resolveV3DecomposeSourceUnit`, `V3DecomposeSourceReference` with the schema it is
+     inferred from, `v3SourceId`, and the export of `V3DecomposeContentLocator`;
+   - `decompose-command-renderer.ts`: `v3DecomposePreflightArgv`, `v3DecomposeExecuteArgv`, `v3DecomposeExtractArgv`,
+     `v3DecomposeFinishPreviewArgv`, `v3DecomposeFinishApplyArgv`, `v3DecomposeAdvanceBaseArgv`,
+     `renderV3DecomposePreflightCommand`, `renderV3DecomposeExecuteCommand`, `renderV3DecomposeExtractCommand`,
+     `renderV3DecomposeAdvanceBaseCommand`, and the export of `renderV3DecomposeCommandArgument`;
+   - `io-context.ts`: `readGitObjectBytes`;
+   - `git-decomposition-object-readers.ts`: `stateMatches`, `GitDecompositionObjectReaderDependencies` and
+     `changedPaths`;
+   - `remote-ref-reader.ts`: `readLiveRemoteBranchTip`, `LiveRemoteBranchTipResult` and
+     `ReadLiveRemoteBranchTipOptions`;
+   - `work-unit-slug.ts`: `completedWorkUnitMetaSlug`;
+   - `pre-flip-steps.ts`: `decomposeRevisionStep` and `decomposeDiscardStep` (Decision 1).
+
+   Each served old decomposition and has no live caller once the deleted machine is gone: it loses its last one with
+   that machine, or already had none. A live caller is production code outside the export's module; a test, or a use
+   inside the module, does not keep an export. Other exports that were already unused stay.
+
    An old-machine module that surviving code still reaches only for types is cut down to what that code uses and is not
    moved into it: in-repo graduation (`planning-artifact-tuple.ts`, `validated-graduation-transaction.ts`) reads the
    path-state types `V3PlanCanonicalPathState` and `V3PlanObservedPathState` (`decompose-v3-plan.ts`) and
@@ -131,16 +147,17 @@ unfinished prerequisites nor the late inventory justify implementing against tod
 prerequisite contract changes or fails, resolve its effect before implementation; do not compensate through an
 unapproved store-behavior change. This work does not hold the cutover window. As a release Should, if it misses the
 start of the product-renaming sweep, it waits until after the deadline and that sweep's dependency on it is removed
-at the Owner's call. The build checks the sweep has not started before it changes code; after that, the order of this
-change and the sweep is the Owner's to hold, when the sweep starts and when this change's merge is approved, since an
-open dependency does not stop the sweep's work unit from starting.
+at the Owner's call. Before the build changes code, the Owner confirms the sweep has not started, since no read of the
+store can show an activation not yet published; after that, the order of this change and the sweep is the Owner's to
+hold, when the sweep starts and when this change's merge is approved, since an open dependency does not stop the
+sweep's work unit from starting (`runStoreActivate`).
 
 ## Success Criteria
 
-- The recorded source/test inventory is exhausted: old repository-backed decomposition and its dead callers are
-  removed, no dangling live reference remains, and every retained shared module/export has a live caller.
-  `arc decompose` passes every validated invocation to the store implementation, and `arc schema` no longer lists
-  the old cut map.
+- The recorded source/test inventory is exhausted: old repository-backed decomposition and its dead callers are removed,
+  no dangling live reference remains, shared residue stays only while a live caller needs it, and the exports Decision 4
+  lists are gone from their modules. `arc decompose` passes every validated invocation to the store implementation, and
+  `arc schema` no longer lists the old cut map.
 - Both source and test type checks pass, and the surviving store-decomposition and shared-helper suites pass.
 - A disposable ref-store fixture completes retirement and extraction through the built `arc decompose` CLI,
   including preflight, additive creation, destination authoring, and approved finish. No decomposition candidate
@@ -171,5 +188,10 @@ No open design decisions. Exact files and existing verification cases were selec
   already-unused exports out; Consequences & Risks states that after the build starts the Owner holds this change's
   order against the renaming sweep. — Owner decisions at the task-list review's second fix check (2026-12-07,
   11:37 am CT).
+- Amended 2026-12-07 — The first success criterion asks for a live caller only within Decision 4's reach, matching the
+  rule's stated scope. — Owner approval at the task-list review's third fix check (2026-12-07, 11:49 am CT).
+- Amended 2026-12-07 — Decision 4 lists the exports that leave surviving modules and no others, and the first success
+  criterion follows it; Consequences & Risks has the Owner confirm at build start that the renaming sweep has not
+  started. — Owner decisions at the task-list review's fourth fix check (2026-12-07, 11:58 am CT).
 
 ---
