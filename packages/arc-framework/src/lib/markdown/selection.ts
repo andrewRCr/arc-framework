@@ -2,7 +2,8 @@
 
 import { isAbsolute, join, relative, sep } from "node:path";
 
-import type { GitExec } from "../git/index.js";
+import { UserFacingError } from "../errors.js";
+import { isGitProcessError, type GitExec } from "../git/index.js";
 import { resolveCheckoutGitDir, resolveGitCommonDir } from "../git/exec.js";
 import { ArcError, type ManagedPath } from "../kernel/index.js";
 import { isMarkdownPathExcluded, validateMarkdownPath } from "./authority.js";
@@ -49,6 +50,12 @@ export interface ValidateExplicitMarkdownPathsOptions {
   readonly exec: GitExec;
   readonly lstat: (path: string) => Promise<MarkdownPathStat>;
   readonly realpath: (path: string) => Promise<string>;
+}
+
+/** Pending repository-relative write targets and the boundaries needed to validate them. */
+export interface ValidatePendingMarkdownPathsOptions
+  extends Pick<ValidateExplicitMarkdownPathsOptions, "root" | "exec" | "lstat" | "realpath"> {
+  readonly paths: readonly ManagedPath[];
 }
 
 /**
@@ -146,6 +153,25 @@ async function assertMarkdownPathSelected(
   }
 }
 
+async function assertPendingMarkdownPathNotIgnored(
+  options: ValidatePendingMarkdownPathsOptions,
+  path: ManagedPath,
+): Promise<void> {
+  try {
+    await options.exec("git", ["check-ignore", "-q", "--", `./${path}`], { cwd: options.root });
+  } catch (error) {
+    if (isGitProcessError(error) && error.kind === "nonzero-exit" && error.exitCode === 1) return;
+    throw new ArcError(`Cannot check Git ignore rules for ${path}. Check the repository and retry.`,
+      "markdown.selection-failed", { cause: error });
+  }
+  throw new UserFacingError({
+    code: "markdown.ignored",
+    whatHappened: `Markdown path is ignored or excluded: ${path}`,
+    why: "Git ignore rules match the pending copy",
+    whatToDo: `Update the Git ignore rules to include \`${path}\` and retry.`,
+  });
+}
+
 async function resolveMarkdownGitDirectories(options: ValidateExplicitMarkdownPathsOptions): Promise<readonly string[]> {
   try {
     const directories = await Promise.all([
@@ -220,6 +246,75 @@ export async function validateExplicitMarkdownPaths(
     if (finalStat.isSymbolicLink()) await assertRegularFileTarget(options, physical, path);
   }
   return paths;
+}
+
+async function nearestExistingMarkdownPath(
+  options: ValidatePendingMarkdownPathsOptions,
+  path: ManagedPath,
+): Promise<string> {
+  let native = options.root;
+  let finalStat: MarkdownPathStat | undefined;
+  const walked: string[] = [];
+  for (const segment of path.split("/")) {
+    const candidate = join(native, segment);
+    try {
+      finalStat = await options.lstat(candidate);
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException | undefined)?.code;
+      if (finalStat !== undefined && !finalStat.isDirectory() && (code === "ENOENT" || code === "ENOTDIR")) {
+        // Windows reports a path below a file as absent rather than ENOTDIR.
+        const blocker = walked.join("/");
+        throw new UserFacingError({
+          code: "markdown.not-directory",
+          whatHappened: `A file stands where a folder of ${path} belongs: ${blocker}`,
+          why: "Framework rendering needs a folder at every level above the pending copy",
+          whatToDo: `Move \`${blocker}\` aside and retry.`,
+        });
+      }
+      if (code === "ENOENT") return native;
+      throw new ArcError(
+        `Markdown path is missing or unreadable: ${path}. Restore access to the destination and retry.`,
+        "markdown.path-unreadable", { cause: error },
+      );
+    }
+    if (finalStat.isSymbolicLink()) {
+      throw new UserFacingError({
+        code: "markdown.symlink",
+        whatHappened: `Mutating Markdown path contains a symbolic link: ${path}`,
+        why: "Framework rendering needs a direct path to the pending copy",
+        whatToDo: `Replace symbolic links at or above \`${path}\` with real directories or files and retry.`,
+      });
+    }
+    native = candidate;
+    walked.push(segment);
+  }
+  if (!finalStat?.isFile()) {
+    throw selectionError(`Markdown path is not a regular file: ${path}. Move the blocking entry aside and retry.`,
+      "markdown.not-file");
+  }
+  return native;
+}
+
+/** Validate the nearest existing ancestor and Git ignore status of each pending write. */
+export async function validatePendingMarkdownPaths(
+  options: ValidatePendingMarkdownPathsOptions,
+): Promise<void> {
+  for (const path of options.paths) {
+    const native = await nearestExistingMarkdownPath(options, path);
+    const physical = await options.realpath(native).catch((error: unknown) => {
+      throw new ArcError(`Markdown path cannot be resolved: ${path}. Restore access to the destination and retry.`,
+        "markdown.path-unreadable", { cause: error });
+    });
+    if ((native !== options.root || physical !== options.root) && !isNativeDescendant(options.root, physical)) {
+      throw new UserFacingError({
+        code: "markdown.outside-repository",
+        whatHappened: `Markdown path escapes the repository: ${path}`,
+        why: `The existing destination resolves to ${physical}`,
+        whatToDo: `Restore the destination inside the repository at \`${path}\` and retry.`,
+      });
+    }
+    await assertPendingMarkdownPathNotIgnored(options, path);
+  }
 }
 
 function isSelectedMarkdownFile(

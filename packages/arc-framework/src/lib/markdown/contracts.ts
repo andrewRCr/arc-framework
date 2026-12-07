@@ -3,8 +3,9 @@
 import { Buffer } from "node:buffer";
 
 import { UserFacingError } from "../errors.js";
-import { ArcError, type ManagedPath } from "../kernel/index.js";
-import { validateMarkdownPath, type MarkdownPathIdentity } from "./authority.js";
+import { ArcError, validateManagedPath, type ManagedPath } from "../kernel/index.js";
+import type { Classification } from "../types.js";
+import type { MarkdownPathIdentity } from "./authority.js";
 
 /** Explicit worktree formatter input. */
 export interface ExplicitMarkdownFormatInput {
@@ -113,6 +114,20 @@ export interface StagedMarkdownLintResult {
   readonly diagnostics: readonly MarkdownDiagnostic[];
 }
 
+/** Validate one canonical repository-relative Markdown path. */
+export function validateMarkdownPath(path: string): ManagedPath {
+  let managed: ManagedPath;
+  try {
+    managed = validateManagedPath(path);
+  } catch {
+    throw new ArcError(`Invalid repository-relative Markdown path: ${path}`, "markdown.invalid-path");
+  }
+  if (!managed.endsWith(".md")) {
+    throw new ArcError(`Path is not Markdown: ${managed}`, "markdown.non-markdown");
+  }
+  return managed;
+}
+
 /** Build one discriminated operation input without widening its result type. */
 export function createMarkdownOperationInput(
   operation: "format-explicit",
@@ -137,6 +152,29 @@ function shellQuote(path: ManagedPath): string {
   return `'${path.replaceAll("'", `'\\''`)}'`;
 }
 
+function frameworkProjectionCommand(path: ManagedPath): string {
+  return `npm run render:framework -- ${shellQuote(path)}`;
+}
+
+/** Whether an installed copy can be created by Framework Markdown projection. */
+export function isFrameworkMarkdownCopy(classification: Classification, output: ManagedPath): boolean {
+  return classification === "Framework" && output.endsWith(".md");
+}
+
+/** Report a missing installed copy with the remedy for its class and file type. */
+export function createMissingMarkdownCopyError(
+  source: ManagedPath, output: ManagedPath, classification: Classification,
+): UserFacingError {
+  return new UserFacingError({
+    code: "markdown.output-missing",
+    whatHappened: `Mapped ${classification} output is missing: ${output}`,
+    why: `The install maps ${source} to this path`,
+    whatToDo: isFrameworkMarkdownCopy(classification, output)
+      ? `Run \`${frameworkProjectionCommand(source)}\`.`
+      : `Place the copy by hand at \`${output}\` and retry.`,
+  });
+}
+
 function diagnosticRemedy(options: CreateMarkdownDiagnosticOptions, path: ManagedPath): MarkdownRemedy | undefined {
   switch (options.code) {
     case "markdown.table-alignment":
@@ -149,7 +187,7 @@ function diagnosticRemedy(options: CreateMarkdownDiagnosticOptions, path: Manage
     case "markdown.framework-projection":
       return options.remedyPath === undefined
         ? undefined
-        : { command: `npm run render:framework -- ${shellQuote(validateMarkdownPath(options.remedyPath))}` };
+        : { command: frameworkProjectionCommand(validateMarkdownPath(options.remedyPath)) };
     case "markdown.derived-readiness":
       return { command: "npx arc status --project --staged --write" };
     default:

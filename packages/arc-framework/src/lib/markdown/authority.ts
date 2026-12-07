@@ -11,6 +11,9 @@ import { decideClaim, resolveInstallSet, type InstallResolution } from "../templ
 import { loadRecipeFile, refuseAmbiguousInstallClaims } from "../template/recipe.js";
 import { listPackageFiles, type PackageListingFs } from "../template/package-listing.js";
 import type { Classification, Manifest, Recipe } from "../types.js";
+import { createMissingMarkdownCopyError, isFrameworkMarkdownCopy, validateMarkdownPath } from "./contracts.js";
+
+export { validateMarkdownPath } from "./contracts.js";
 
 const PACKAGE_ARC_PREFIX = "packages/arc-framework/arc/";
 const PROJECT_ARC_PREFIX = ".arc/";
@@ -32,6 +35,8 @@ export interface MarkdownPathIdentity {
   readonly path: ManagedPath;
   readonly kind: MarkdownAuthorityKind;
   readonly counterpart?: ManagedPath;
+  /** The installed Framework Markdown counterpart is absent and can be projected. */
+  readonly pendingCounterpart?: true;
   readonly classification?: Classification;
 }
 
@@ -50,6 +55,8 @@ export interface LoadMarkdownAuthorityOptions {
   readonly readFile: (path: string) => Promise<string>;
   readonly lstat: (path: string) => Promise<MarkdownPathStat>;
   readonly fs?: PackageListingFs;
+  /** Record absent Framework Markdown copies so the renderer can create them. */
+  readonly allowPendingFrameworkCopies?: boolean;
 }
 
 /** Pure classifier over one validated current-install authority index. */
@@ -103,20 +110,6 @@ function isManagedMeta(path: ManagedPath): boolean {
     && (path.startsWith(".arc/active/") || path.startsWith(".arc/backlog/"));
 }
 
-/** Validate one canonical repository-relative Markdown path. */
-export function validateMarkdownPath(path: string): ManagedPath {
-  let managed: ManagedPath;
-  try {
-    managed = validateManagedPath(path);
-  } catch {
-    throw authorityError(`Invalid repository-relative Markdown path: ${path}`, "markdown.invalid-path");
-  }
-  if (!managed.endsWith(".md")) {
-    throw authorityError(`Path is not Markdown: ${managed}`, "markdown.non-markdown");
-  }
-  return managed;
-}
-
 /**
  * Build current package/instance authority from recipe, stored install config, and manifest evidence.
  *
@@ -140,7 +133,7 @@ function validateAuthorityManifest(manifest: Manifest): void {
 }
 
 function createResolvedMarkdownAuthority(
-  options: Omit<CreateMarkdownAuthorityOptions, "listing">,
+  options: Omit<CreateMarkdownAuthorityOptions, "listing"> & { readonly pendingOutputs?: ReadonlySet<string> },
   resolution: InstallResolution,
 ): MarkdownAuthority {
   refuseAmbiguousInstallClaims(resolution.ambiguous);
@@ -150,8 +143,8 @@ function createResolvedMarkdownAuthority(
   for (const { templatePath, outputPath, classification } of resolution.installed) {
     const source = validateManagedPath(`${PACKAGE_ARC_PREFIX}${templatePath}`);
     const output = validateManagedPath(`${PROJECT_ARC_PREFIX}${outputPath}`);
-    if (!options.existingPaths.has(output)) {
-      throw authorityError(`Mapped Framework output is missing: ${output}`, "markdown.output-missing");
+    if (!options.existingPaths.has(output) && !options.pendingOutputs?.has(output)) {
+      throw createMissingMarkdownCopyError(source, output, classification);
     }
     const manifestEntry = options.manifest.files[outputPath];
     if (manifestEntry !== undefined && manifestEntry.classification !== classification) {
@@ -171,7 +164,10 @@ function createResolvedMarkdownAuthority(
 
       const sourceRelationship = bySource.get(path);
       if (sourceRelationship !== undefined) {
-        return packageIdentity(path, sourceRelationship.classification, sourceRelationship.output);
+        const identity = packageIdentity(path, sourceRelationship.classification, sourceRelationship.output);
+        return options.pendingOutputs?.has(sourceRelationship.output)
+          ? { ...identity, pendingCounterpart: true }
+          : identity;
       }
 
       const outputRelationship = byOutput.get(path);
@@ -266,21 +262,35 @@ export async function loadMarkdownAuthorityContext(
 
   const listing = await listPackageFiles(join(options.root, PACKAGE_ARC_PREFIX), options.fs);
   const resolution = resolveInstallSet(recipe, listing, buildConfigMap(manifest.install_config));
+  const copyPaths = await readMarkdownCopyPaths(options, resolution);
+  return {
+    authority: createResolvedMarkdownAuthority({ recipe, manifest, ...copyPaths }, resolution),
+    manifest,
+    recipe,
+  };
+}
+
+async function readMarkdownCopyPaths(options: LoadMarkdownAuthorityOptions, resolution: InstallResolution): Promise<{
+  existingPaths: ReadonlySet<string>;
+  pendingOutputs: ReadonlySet<string>;
+}> {
   const existingPaths = new Set<string>();
-  for (const { outputPath } of resolution.installed) {
+  const pendingOutputs = new Set<string>();
+  for (const { outputPath, classification } of resolution.installed) {
     const output = validateManagedPath(`${PROJECT_ARC_PREFIX}${outputPath}`);
     try {
       const stat = await options.lstat(join(options.root, ...output.split("/")));
       if (stat.isFile()) existingPaths.add(output);
-    } catch {
-      // createMarkdownAuthority reports the path-specific missing-output failure.
+    } catch (error) {
+      // A file standing in for a parent folder reads as ENOTDIR, or as ENOENT on Windows; the pending-path check refuses it.
+      if (options.allowPendingFrameworkCopies && isFrameworkMarkdownCopy(classification, output)
+        && typeof error === "object" && error !== null && "code" in error
+        && (error.code === "ENOENT" || error.code === "ENOTDIR")) {
+        pendingOutputs.add(output);
+      }
     }
   }
-  return {
-    authority: createResolvedMarkdownAuthority({ recipe, manifest, existingPaths }, resolution),
-    manifest,
-    recipe,
-  };
+  return { existingPaths, pendingOutputs };
 }
 
 /** Load only the current Markdown authority classifier. */
