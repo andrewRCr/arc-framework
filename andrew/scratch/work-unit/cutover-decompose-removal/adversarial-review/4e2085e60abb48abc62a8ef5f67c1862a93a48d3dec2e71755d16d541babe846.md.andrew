@@ -1,0 +1,242 @@
+You are performing one fresh adversarial-review pass.
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` and a meta's session context carry that context; read them only where this prompt
+names them.
+
+Rubric:
+The task-audit method, `.arc/system/methods/task-audit.md`, at `full` depth: its grounding floor
+(`.arc/system/methods/source-grounding.md` at `artifact` scope over the task list and its upstream chain) plus its
+eight-category analysis, applied to every task in the task list, with the spec and the notes companion read as one
+suite. Map each finding into `critical` / `major` / `minor` by task-audit's severity interpretation; grounding findings
+keep source-grounding's.
+Gate question: can this task list, with its spec and notes, be saved as the plan implementation executes against —
+every claim about code grounded in source, every task executable as written, and every spec decision and success
+criterion covered?
+Structural conventions, for reference only: `.arc/system/workflows/arc/generate-tasks.md` § Finalize the task list and
+`.arc/reference/strategies/arc/strategy-task-list-formatting.md`.
+
+Artifacts (paths — read them directly before forming any finding):
+- Under audit: `.arc/active/current/tasks-cutover-decompose-removal.md`
+- Upstream: `.arc/active/current/spec-cutover-decompose-removal.md`
+- Companion notes (part of the suite): `.arc/active/current/notes-cutover-decompose-removal.md`
+- Upstream captures: `.arc/active/current/inbound-cutover-decompose-removal.md`
+- Repository state: the source tree is checked out at `0d8d09d32d`, the planning basis the notes record. The planning
+  records in this list and the key files below that live under `.arc/active/`, `.arc/backlog/` and `.arc/completed/`
+  were copied in from the planning checkout; they are not tracked at that commit.
+- Key files, not necessarily complete:
+    - `packages/arc-framework/src/handlers/decompose.ts`, `packages/arc-framework/src/handlers/decompose-store.ts`
+    - `packages/arc-framework/src/lib/work-unit/` (the `decompose-*`, `git-decompose-*` and `git-owned-decompose-*`
+      modules), `packages/arc-framework/src/lib/decompose/`
+    - `packages/arc-framework/src/lib/work-unit/verbs/teardown.ts`, `packages/arc-framework/src/lib/git/in-flight-derivation.ts`
+    - `packages/arc-framework/src/lib/store/pre-flip-steps.ts`, `packages/arc-framework/src/lib/store/create.ts`,
+      `packages/arc-framework/src/lib/store/selection.ts`
+    - `packages/arc-framework/src/lib/local-vitest-runner.ts`, `packages/arc-framework/eslint.config.js`,
+      `packages/arc-framework/eslint-suppressions.json`
+    - `packages/arc-framework/__tests__/`
+    - `.arc/backlog/planned/decompose-transform-integrity/cohort-decompose-transform-integrity.md` and
+      `.arc/backlog/planned/decompose-transform-integrity/decompose-core-hardening/cohort-decompose-core-hardening.md`
+    - `.arc/active/in-flight/cutover-tracked-state-removal/spec-cutover-tracked-state-removal.md` (the change this one
+      builds after)
+    - `.arc/completed/2026-q4/36_cutover-flip/notes-cutover-flip.md` and `tasks-cutover-flip.md` (the storage
+      cutover's records)
+    - `.arc/system/workflows/arc/work-unit-lifecycle/verify-work-unit.md`
+    - `packages/arc-framework/src/handlers/status/lifecycle.ts`,
+      `packages/arc-framework/src/lib/work-unit/verbs/activate-deactivate-store.ts`
+    - `packages/arc-framework/src/handlers/cohort.ts`, `packages/arc-framework/src/commands/cohort.ts`,
+      `packages/arc-framework/src/scripts/review-gate/readiness-artifact-facts.ts`
+    - `.arc/backlog/planned/state-storage/storage-cutover/cohort-storage-cutover.md`
+
+Orientation (paths — read them directly before forming any finding):
+- `.arc/reference/briefs/AGENT-BRIEF.ARC.md`
+- `.arc/reference/briefs/AGENT-BRIEF.PROJECT.md`
+
+Read the complete current artifact and its governing rubric before using prior
+findings. On later passes, re-attack repairs after that read while checking the
+entire artifact for new failures.
+
+Prior findings and fixes:
+These are context, not the search frontier: re-attack the repaired loci, and run the full rubric over the whole suite.
+
+Pass 1's findings as reported, each with its approved action (approved 2026-12-04):
+
+- F1 (major) Batch 2.2 deletes two dependencies of a module kept until 2.3 — Tasks 2.2 and 2.3, notes § Deleted modules
+  by batch. Action: fix. The notes state the ordering rule and re-derive the batches from it (2.2: nine modules; 2.3:
+  nine modules with `decompose-candidate.ts` and both cut-downs); Task 1.1 re-derives them at the build head; the
+  Phase 2 purpose, 2.2 and 2.3 titles and Goals follow.
+- F2 (major) Task 1.2 misses two test importers and the test for its new dispatch contract — Task 1.2 and notes
+  § Tests. Action: fix. Task 1.2 and notes § Tests, Task 1.2 add `unit/handlers/decompose-dispatch.test.ts` (a
+  validated request on a store without off-branch state reaches `runStoreDecomposeCommand`) and
+  `unit/lib/store/pre-flip-steps.test.ts`'s remedy cases; notes § References names
+  `helpers/isolated-unit-mock-files.ts`.
+- F3 (major) Some tests assigned to whole-file or whole-case deletion cover surviving behavior — Task 1.2
+  preflight-handler suite and Task 2.1 render-identity case. Action: fix. Notes § Tests, Task 1.2 and batch 2.1.
+- F4 (major) The teardown E2E case already exercises the surviving store path — Task 1.3 and notes § Tests, Task 1.3.
+  Action: fix. Task 1.3 and notes § Callers removed first and § Tests, Task 1.3.
+- F5 (major) Several tests stop working before the batch that deletes their named subject — Task 1.2 and Phase 2's
+  rule. Action: fix. Notes § Tests states the assignment rule and reassigns the suites; Phase 2 purpose follows.
+- F6 (major) The schema removal leaves a commit-gated source-text assertion behind — Task 2.3, notes § Tests and
+  § References. Action: fix. Task 2.3 and notes § Tests, batch 2.3 and § References; also
+  `unit/kernel/decompose-projection.test.ts`'s `V3DecomposeCutMapSchema` use.
+- F7 (major) The last-caller inventory misses exports outside and inside the listed survivors — Tasks 1.1, 2.3 and
+  3.1, notes § Cut down, not deleted. Action: fix. A live caller is production code outside the export's module,
+  defined in spec Decision 4 with an amendment line, in notes § Cut down and in the 3.1 Goal; Task 3.1 and the notes
+  add `readGitObjectBytes`, `v3SourceId`, `V3DecomposeSourceReference` with its schema, and the export (not the
+  declaration) of `V3DecomposeContentLocator`; the 3.1 Goal and the task list's first success criterion are scoped
+  as the spec words them.
+- F8 (major) The first suppression cleanup is scheduled after the handler loses its violations — Task 1.2 and 2.1.
+  Action: fix. Every code task prunes the record in its own commit; Phase 1 design decisions and notes § References.
+- F9 (major) The segment command does not select all surviving decomposition suites — Task 3.2. Action: fix.
+- F10 (major) The cohort commands preview the closes and the exit check queries a different record kind — Tasks 4.1,
+  4.2, Phase 4 exit criterion. Action: fix. Tasks 4.1 and 4.2, the exit criterion, notes § Cohort closeout.
+- F11 (major) The plan leaves the stored closeout format unspecified — Tasks 4.1 and 4.2. Action: fix. Notes § Cohort
+  closeout.
+- F12 (major) The parent cohort's reviewed-default criterion needs evidence outside lib/decompose — Task 4.2. Action:
+  fix.
+- F13 (major) The build-head checklist omits a prerequisite and the release timing condition — Task 1.1. Action: fix.
+  Task 1.1 and notes § Prerequisite evidence pointers.
+- F14 (minor) The candidate worktree token loses its caller two batches earlier than recorded — notes § Cut down.
+  Action: fix.
+- F15 (minor) The exact source-line total overcounts each module by one — spec Decision 6 and notes § Deleted modules.
+  Action: fix. Spec Decision 6 and the notes give 12,672 lines (5,748, 3,767, 3,157 by batch); the spec's amendment
+  line records it.
+
+Corrections made while grounding those fixes:
+- Notes § Tests, Task 1.2: `unit/decompose-preflight-handler.test.ts` also loses its selected-mode refusal cases with
+  their `v3DecomposeRemedy` import.
+- Notes § Tests, Task 1.3 and Task 1.3: both validated-candidate cases in `unit/git/in-flight-derivation.test.ts`;
+  `tryCleanupDecomposeCandidate` named in Task 1.3 and the notes.
+- Task 2.3 Goal: names the result-report module.
+- Notes § References: `PORTABILITY_SUITES` no longer mentioned; `ARC_CONTRACT_SUITES` named as the suite list.
+- Notes § Tests, Task 3.1: the test cases and mock entry for the 3.1 exports.
+
+Other approved changes: none.
+
+Fix-check round 1, over pass 1's folds; findings as reported, each with its approved action:
+
+- R1 (major) Removing candidate suppression leaves the warning filter reading a deleted binding — Task 1.3 and notes
+  § Callers removed first. Action: fix. Task 1.3 and the notes remove all three filters that read the candidate set
+  (entries, residue, warnings); notes § Tests, Task 1.3 has the two test cases expect the branch's residue, prepared
+  entry and warnings reported.
+- R2 (major) The survivor inventory retains an export with no external caller — Task 3.1 and notes § Cut down.
+  Action: fix. `renderV3DecomposeCommandArgument` loses its export and keeps its declaration.
+- R3 (major) The segment still skips surviving ref-store and CLI decomposition cases — Task 3.2. Action: fix. Task 3.2
+  runs the `test:integration`, `test:store` (full) and `test:e2e` tiers and the unit decomposition and handler suites
+  through `test:file` with repository-relative paths; notes § Tests adds a paragraph on why.
+- R4 (major) Slug-based confirmation can close a different cohort from the preview — Tasks 4.1 and 4.2. Action: fix.
+  Tasks 4.1 and 4.2, the Phase 4 exit criterion and notes § Cohort closeout confirm with the preview's remedy command,
+  which names the cohort's ID, and check that the result names that ID.
+- R5 (major) The rename cutoff is checked at build start but applies at landing — Task 1.1 and notes § Prerequisite
+  evidence pointers. Action: fix. A success criterion carries the release condition to final verification; the notes
+  state both check points.
+
+Corrections made while grounding those repairs: none.
+
+Other approved changes:
+- `stateMatches` (`git-decomposition-object-readers.ts`) leaves in Task 3.1 with
+  `GitDecompositionObjectReaderDependencies` and its test cases: spec Decision 4 no longer names it as a reader of the
+  path-state type, with an amendment line; Task 2.3's Goal, Task 3.1, and notes § Cut down and § Tests follow.
+
+Fix-check round 2, over round 1's repairs; findings as reported, each with its approved action:
+
+- S1 (major) The rename cutoff can lapse between verification and merge — Task list success criteria and notes
+  § Prerequisite evidence pointers. Action: fix, by Owner decision on who holds the condition: the plan checks it once,
+  before code changes (Task 1.1); after that the Owner holds the order of this change and the renaming sweep, when the
+  sweep starts and when this change's merge is approved. The success criterion added for the condition is removed;
+  spec § Consequences & Risks states the decision, with an amendment line; the notes follow.
+- S2 (major) The reader inventory retains the orphaned changedPaths export — Task 3.1 and notes § Cut down. Action:
+  fix, by Owner decision on the rule's reach: spec Decision 4 names the two exports it reaches that already had no
+  caller, `stateMatches` and `changedPaths`, and leaves other already-unused exports out of its reach, with an
+  amendment line; Task 3.1 and the notes add `changedPaths`.
+- S3 (minor) The prescribed cohort preview omits the output mode that carries the remedy command — Tasks 4.1 and 4.2.
+  Action: fix. Each task closes the cohort with `arc cohort close`, confirming by the ID its preview names, the
+  preview's `--json` result carrying the exact command.
+
+Corrections made while grounding those repairs:
+- Spec Decision 4: the clause saying every retained export has a live caller is removed, to agree with the rule's
+  stated reach.
+- Notes § Cut down: the survivor-export check is described as a search for production imports.
+
+Other approved changes: none.
+
+Fix-check round 3, over round 2's repairs; findings as reported, each with its approved action:
+
+- T1 (major) The sole pre-build rename check can read stale state — Task 1.1 and notes § Prerequisite evidence
+  pointers. Action: fix. Task 1.1 checks with `arc status naming-conventions --fetch`.
+- T2 (major) The narrowed export rule still conflicts with completion criteria — spec Decision 4 and Success Criteria,
+  Task 3.1 and the task list's Success Criteria. Action: fix, with Owner approval of the spec criterion's amendment:
+  the spec's first success criterion, the task list's first success criterion and Task 3.1's Goal ask for a live
+  caller only within Decision 4's reach; the spec gains an amendment line.
+- T3 (minor) Added behavior claims omit the source actors — spec § Consequences & Risks, notes § Prerequisite evidence
+  pointers, Tasks 4.1 and 4.2. Action: fix. The activation claims name `runStoreActivate`; the `--json` claim names
+  `confirmationRequired` and `renderCohort`.
+
+Corrections made while grounding those repairs: none.
+
+Other approved changes: none.
+
+Fix-check round 4, over round 3's repairs; findings as reported, each with its approved action:
+
+- U1 (major) The rename prerequisite still accepts stale lifecycle state — Task 1.1 and notes § Prerequisite evidence
+  pointers. Action: fix, by Owner decision: before any code change, Task 1.1 asks the Owner to confirm the renaming
+  sweep has not started, showing `arc status naming-conventions --fetch` and any pull warning as supporting evidence;
+  spec § Consequences & Risks states it, with an amendment line; the notes follow.
+- U2 (major) Task 3.1 still directs removal of exports that Decision 4 excludes — Task 3.1, notes § Cut down, spec
+  Decision 4. Action: fix, by Owner decision: spec Decision 4 lists every export that leaves a surviving module (beyond
+  the shared residue and the two type-only cut-downs) and states no other export does; the listed set is Task 3.1's;
+  the prose becomes the list's rationale; the spec's and the task list's first success criteria and Task 3.1's Goal
+  refer to the list; the notes describe the list and name already-unused exports that stay.
+- U3 (minor) The cohort-close notes still omit the actors for the JSON remedy — notes § Cohort closeout. Action: fix.
+  The notes name `confirmationRequired` and `renderCohort`.
+
+Corrections made while grounding those repairs:
+- Spec Decision 4: the list's scope excludes the two type-only modules cut down in Task 2.3, which also lose exports.
+- Task 3.1 Goal: states only that the listed exports are gone from their surviving modules.
+
+Other approved changes: none.
+
+Fix-check round 5, over round 4's repairs: no findings.
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings:
+if the artifact holds up, say that plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the
+artifact is correct, complete, or cleared. Include it only where the absence of a finding
+is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result.
+Do not decide loop state, continuation, or authorization.
+
+Scope: this is a disposable clone. Change no file under review; write only under `review-probes/` and the report.
+Do the work yourself; don't delegate. Advisor: none for this run.
+
+Return exactly this report shape, as the whole content of the report file:
+
+```yaml
+findings:
+  - title:      # one line
+    severity:   # critical | major | minor
+    locus:      # the specific passage, file, symbol, or diff region at issue
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently
+    fails:      # supplied rubric item it fails, in the review's terms; none with its reason
+
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+
+verdict:        # one line keyed to the gate question, naming the runner (author | separation-failure | independent)
+                # by source-grounding's rule
+```
+
+For each finding, include source-grounded evidence. The primary will verify every
+finding against source before acting on it.
