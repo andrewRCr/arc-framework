@@ -404,6 +404,16 @@ the boundary decision to the Owner.
 - `cutover-tracked-state-removal`: changes `lib/git/index.ts`, `object-id.ts`, `foreign-artifact-detection.ts`, and
   `worktree-marker.ts`, not the process seam; build after it lands or re-derive.
 
+## Inbound dispositions
+
+| Entry      | Outcome                     | Folded into                                                      | Reason                          |
+| ---------- | --------------------------- | ---------------------------------------------------------------- | ------------------------------- |
+| `190c857a` | fold                        | Earlier evidence; phase 2                                        | own-work coverage               |
+| `49384a59` | fold (Git rereads)          | Earlier evidence; phases 1, 2, 3, 5                              | own-work coverage               |
+| `49384a59` | errand (Node-side stretch)  | personal § Errand `50a0ab56`                                     | not Git process cost            |
+| `7e639611` | fold                        | Phase 1; success measures (two record counts)                    | own-work coverage               |
+| `3bf958d7` | fold                        | Phase 6                                                          | own-work coverage               |
+
 ## Continuity
 
 - **Resolved:**
@@ -425,6 +435,6 @@ the boundary decision to the Owner.
        re-reads kept fresh); `store-cross-call-sharing`'s disposition.
     4. Phase 6: the withdraw suites' inline setup, line by line.
     5. The `--session-init` fixture baseline at two record counts.
-- **Next:** the readiness gate and the planning review.
+- **Next:** the independent planning review, then the draft's interlock.
 
 ---
