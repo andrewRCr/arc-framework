@@ -1,0 +1,46 @@
+findings:
+  - title: Cohort closeout readback can display a refused edit and still let the close proceed
+    severity: major
+    locus: Tasks 4.1 and 4.2 (lines 185 and 203) and notes § Cohort closeout (lines 259–262)
+    evidence: >-
+      packages/arc-framework/src/handlers/view-store.ts:125 selects the cohort from the member's stored metadata.
+      packages/arc-framework/src/lib/view-artifact.ts:151–160 prefers the projected path when it exists, and
+      src/lib/view/started-artifacts.ts:16–20 reads that file. In review-probes/cohort-readback.mjs, the ref store
+      refused a projected edit under `cohort.member-sections` while `projectionSaveResult` returned `ok`.
+      Viewing through a completed direct member exited 0 and showed the new section and owner from disk.
+      The UID-confirmed close preserved the old stored content, and `storedCohortReadinessFacts` returned
+      `malformed-cohort-closeout`.
+    rationale: >-
+      The visual check can pass while neither closeout change is stored. Both tasks need evidence from the
+      stored record that the close will carry into completed placement. The close result verifies placement only.
+    fails: Closure and behavioral grounding.
+
+  - title: Batch 2.1 leaves the thinning suite's finish fixture tied to deleted types
+    severity: major
+    locus: Task 2.1 and notes § Tests (lines 163–164)
+    evidence: >-
+      packages/arc-framework/__tests__/unit/work-unit/decompose-v3-thinning.test.ts:158–215 defines `finishIO` with
+      `V3ExtractionSourceFinishIO` and `V3PartialPathPreimage`, imported at lines 7–11 from the module batch 2.1
+      deletes. Its only callers are the two cases at lines 238–275. The TypeScript probe in
+      review-probes/thinning-batch.mjs removed the specified import and both cases and reported five unresolved
+      references to the two types. `.arc/system/arc-checks.yml:269–284` runs `typecheck:test` at the commit gate.
+    rationale: >-
+      Deferring whole-suite deletion preserves ten planner cases until batch 2.2. The listed batch 2.1 edits
+      leave the finish-only fixture behind and break the intermediate test type check.
+    fails: Propagation and completeness, and new failure.
+
+withstood:
+  - >-
+    Removing the three candidate filters in memory produced ordinary in-flight results. The recordless branch
+    produced residue and `branch-residue`. The prepared branch produced an entry and `branch-field-missing`,
+    with no residue.
+  - >-
+    The narrowed teardown account matches the dispatch and fallthrough. With the candidate arm removed in memory,
+    marked `chore/decompose-*` and ordinary `chore/*` branches both retained the staged file and branch after a
+    dirty-worktree refusal. The `ProtectionMode` caller sweep found the plan handler, teardown types, and both
+    session-init sweeps at the planning basis.
+  - >-
+    The planning-basis recount found 57 distinct test suites totaling 31,472 lines, including the 32-line grouping
+    assertion destination, and 31 whole-suite deletions totaling 18,632 lines.
+
+verdict: 'Fold scope, independent runner, no session files loaded. The repairs leave an unverified cohort closeout and a batch 2.1 type-check failure, so the suite cannot be executed as written.'
