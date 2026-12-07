@@ -787,6 +787,6 @@ the identity root's own (§ 2.9), and that `cohort.member-sections` refuses a ha
 - **A1** — 2026-12-04 — spec-depth: the hand migration saves and clears every untracked file under `.arc/` before
   the move. _Supersedes:_ none. _Trigger:_ F1 review. _Work:_ review-fix. _Revalidated:_ verify-work-unit.
 - **A2** — 2026-12-07 — design: the record-parse clause excepts five archived Candidates `main` also refuses.
-  _Supersedes:_ § Success Criteria 5. _Trigger:_ F3 review. _Work:_ none. _Revalidated:_ pending → 6.1.
+  _Supersedes:_ § Success Criteria 5. _Trigger:_ F3 review. _Work:_ none. _Revalidated:_ 6.1.
 
 ---
