@@ -21,11 +21,13 @@ async function fixture(paths: readonly string[] = []) {
   const root = await createTempRepoCore({ prefix: "arc-markdown-fix-" });
   roots.push(root);
   await write(root, ".markdownlint-cli2.jsonc", JSON.stringify({ config: { default: true }, ...MARKDOWN_SELECTION }));
-  await write(root, ".git/info/exclude", ".arc/active/\n.arc/completed/\n.arc/user/\nignored.md\n");
+  await write(root, ".git/info/exclude", ".arc/active/\n.arc/completed/\n.arc/user/\nignored.md\n/node_modules\n");
   await write(root, "tracked.md");
   await write(root, "missing.md");
   await symlink(resolve(import.meta.dirname, "../../../../node_modules"), join(root, "node_modules"), "junction");
   await execa("git", ["add", "--all"], { cwd: root });
+  const stagedDependencies = await execa("git", ["ls-files", "--", "node_modules"], { cwd: root });
+  expect(stagedDependencies.stdout).toBe("");
   await execa("git", ["commit", "-qm", "fix corpus"], { cwd: root });
   const io: MarkdownFixIO = { exec: gitExec, rawGit: createRawGitExec(root), lstat, realpath,
     readText: path => readFile(path, "utf8"), readProjectedSelection: async (_root, options) => {
