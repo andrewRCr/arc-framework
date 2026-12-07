@@ -86,6 +86,9 @@ export class GhMergeLockPort implements MergeLockPort {
       number: integer(value.number, "pullRequest.number"),
       state: string(value.state, "pullRequest.state") === "open" ? "open" as const : "closed" as const,
       headBranch: string(head.ref, "pullRequest.head.ref"),
+      headRepository: head.repo == null
+        ? null
+        : string(object(head.repo, "pullRequest.head.repo").full_name, "pullRequest.head.repo.full_name"),
       headSha: string(head.sha, "pullRequest.head.sha"),
       locked: boolean(value.draft, "pullRequest.draft"),
     };

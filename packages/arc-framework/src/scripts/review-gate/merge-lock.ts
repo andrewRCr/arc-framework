@@ -405,6 +405,7 @@ async function gateCandidateReadiness(
     number: pullRequest.number,
     state: pullRequest.state,
     headBranch: pullRequest.headBranch,
+    headRepository: pullRequest.headRepository,
     headSha: pullRequest.headSha,
   });
   let readiness: ReviewReadinessEnvelope;
