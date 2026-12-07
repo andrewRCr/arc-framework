@@ -72,6 +72,16 @@ that workflow owns publication, state binding, member pull requests, and the lan
 rendering `recommendedActionText`; any other route also stops as an integration-entry contract violation. Do not perform
 this entry dispatch on the `shipped` tail, which has already crossed initial publication.
 
+When an `integrating` entry continues singleton integration, check for a staged modification of the review copy that
+local HEAD already tracks before resolving the branch head:
+
+```bash
+git diff --cached --name-only --diff-filter=M HEAD -- .arc/specs/{name}/spec-{name}.md
+```
+
+When it lists the copy, commit only that path as [`verify-work-unit.md`](verify-work-unit.md) Step 3 does, even when no
+attestation reported `designExport`.
+
 Set `{branch}` to the `context.branch` that `arc locus --json` reports on the row whose subject is this work unit;
 activation can keep a linked branch whose name is not `{type}/{name}`. When no row holds the unit or its branch is null,
 stop and report that the unit's branch link is missing, and never construct the name. Resolve the branch head, then
