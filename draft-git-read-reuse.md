@@ -9,16 +9,16 @@
   more per process start than Linux, so the same work that slows every session start times out the suite there.
 - **Class:** `Heavy` (derivation: what may be reused within a command, each reader's freshness, and the store's
   batched reads must be designed; composed from existing store and process-seam patterns, not invented).
-- **Readiness:** formalization-ready by the readiness check at loop exit (2026-12-07, about 2:30 pm CT), pending the
-  Owner's approval at the draft's interlock. Direction approved 2026-12-07 (Owner, 10:33 am CT, with `project-manager.ARC`'s eight
-  changes) and revised at 10:50 am CT. The first design review (11:35 am CT) returned the draft to shaping, and the
-  decisions it left were approved at 11:46 am CT. The second review loop's first pass folded sixteen corrections
-  (12:11 pm CT). Its fix check found the same two causes in a third consecutive look, and the draft was cut back
-  (12:33 pm CT): the ref-update session moved to `store-cross-call-sharing`, and mutable-read decisions joined the
-  reader fixes. A second fix check's five corrections folded at about 1 pm CT, and the second pass's thirteen at about
-  1:25 pm CT, when the Owner accepted a stop at the loop's limit after one fix check of those folds. That fix check's
-  eight corrections folded at about 2 pm CT, and a check scoped to the counter's consistent use found six more,
-  folded at about 2:15 pm CT, where the loop ends.
+- **Readiness:** formalization-ready by the readiness check at loop exit (2026-12-07, 2:21 pm CT), pending the Owner's
+  approval at the draft's interlock. Direction approved 2026-12-07 (Owner, 10:33 am CT, with `project-manager.ARC`'s
+  eight changes) and revised at 10:50 am CT. The first design review (11:35 am CT) returned the draft to shaping, and
+  the decisions it left were approved at 11:46 am CT. The second review loop's first pass folded sixteen corrections
+  (12:11 pm CT). Its fix check found the same two causes in a third consecutive look, and the draft was cut back (12:33
+  pm CT): the ref-update session moved to `store-cross-call-sharing`, and mutable-read decisions joined the reader
+  fixes. A second fix check's five corrections folded at about 1 pm CT, and the second pass's thirteen at about 1:25 pm
+  CT, when the Owner accepted a stop at the loop's limit after one fix check of those folds. That fix check's eight
+  corrections folded at about 2 pm CT, and a check scoped to the counter's consistent use found six more, folded at
+  about 2:15 pm CT, where the loop ends.
 
 ---
 
