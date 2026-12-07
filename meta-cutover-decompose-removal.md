@@ -15,9 +15,10 @@
 - **Current Workflow:** `generate-tasks`
 - **Blockers:** Activation waits for `cutover-tracked-state-removal` to land; the task list builds on it.
 
-- **Next Action:** Task list finalized — ready to activate
+- **Next Action:** Once `cutover-tracked-state-removal` lands: activate-work-unit Step 1 — pre-condition gate, then Task 1.1
 
-- **Commit at Handoff:** `0ba2a3436e`
+- **State at Handoff:** `d307aa8705a047d90d7f0de47aae5e6da22ea29c`
+- **Commit at Handoff:** `57499d2bea4bc50dddf09a2ddddc376b5983824a`
 
 - **PR URL:** [none]
 - **Completed:** [none]
@@ -32,22 +33,14 @@
 
 [none]
 
-### Additional Context
-
-- Stop at `generate-tasks` entry; no provisional task structure. Task generation waits for the basis the spec names:
-  the flip's fixed head (at its verification, after its Phase 6 rehearsal) or `main` after the flip lands. Record the
-  commit used.
-- The prerequisite contract, by the flip's task: `createStore`'s default (3.3); surviving test callers on the ref
-  backend or explicitly opted in (3.3, or 3.6 if the Owner adopts the flip's amendment A12, which stages in-process
-  tests by family); help describing store decomposition (4.2); the representative decomposition cut on a flipped
-  copy (the Phase 6 rehearsal, § 9.9). Re-check each at that head before enumerating files.
-- PM guidance, which the previous handoff replaced in these notes: the Owner's PM briefs
-  `cutover-decompose-removal-guardrails.md` and `cutover-follow-ons-planning.md` in
-  `~/dev/agents/arc-framework/pm/pm-briefs/`; a fresh session reads both before `generate-tasks`.
-
 ### Blockers
 
-Task generation waits for the flip's fixed head at verification, after its Phase 6 rehearsal, or
-`main` after the flip lands.
+- Activation waits for `cutover-tracked-state-removal` to land: it was integrating at this handoff, its publication
+  still pending. The task list builds on it (notes § Build order).
+
+### Additional Context
+
+- The task-list review is finished: passes 1 to 3 are recorded under `task-generation`, the third run over the cap and
+  ended `owner-accepted` with no further pass approved (notes § Task-list review).
 
 ---
