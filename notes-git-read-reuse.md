@@ -40,7 +40,21 @@ Planning review history for this work unit's draft, kept for continuity across s
     - Approved (Owner, 12:11 pm CT): 16 fixes, all local corrections or removals, with `project-manager.ARC`'s two
       additions. The settled draft is kept as `584c8c7a….md`. `store-cross-call-sharing`'s decision point is
       recorded in its draft.
-    - Fix check, round 1: approved; running headless on `fix-check`'s route, with both kept draft versions and the
-      account.
+    - Fix check, round 1 (independent, headless, 2026-12-07): 1 critical, 5 major; all six verified, none refuted.
+      Report kept as `1004622b….md` under the work unit's scratch `adversarial-review/`; its two probes are kept with
+      the run evidence.
+        - The batched read named a snapshot path (`captureRefPointViewState`) that loads a whole tree, where the
+          live read (`readBoundRecord`) reads only the record's own objects; and the slug batch dropped per-slug
+          refusals such as an unreadable holder's.
+        - The session-init fixture lets the same terminal history be walked twice: once by the current-work-unit
+          probe (`storeLineageEnumeration`) and once by the personal probe (`resolveTerminalAliases`), 15 each in
+          this repository.
+        - The per-command figures for the `delivery-position` case and `candidate-lineage.test.ts` group the whole
+          file as one command: none of their rows carry a test-statement frame.
+        - Phase 4's deadline text fits two admission boundaries, and a retained `update-ref` process keeps the hook
+          configuration it started with (probe on Git 2.55, files and reftable).
+    - Trend: two causes have now drawn findings in three consecutive looks: repairs naming or replacing shipped paths
+      without behavior-grade grounding, and proxy figures used as decision basis. That is sustained
+      non-convergence; the next move goes to the Owner as a cut-back or a design question.
 
 ---
