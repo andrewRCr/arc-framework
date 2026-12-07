@@ -36,7 +36,7 @@ anchor. Rename a heading only with every citing site updated in the same change.
 2. **Depth** — resolve the amendment's own derivation depth; it sets the rigor. § Depth and rigor
 3. **Capture** — write the record; on the spec-changing arms save it before corrective work.
    § The amendment record, § The capture save
-4. **Revise** — place the corrective work against the task it corrects. § Placement of revision work
+4. **Revise** — place the work in first derivation or against the task it corrects. § Placement of revision work
 5. **Sweep** — propagate over the footprint, forward and backward. § The propagation sweep
 6. **Close** — re-run the check that opened the detour. § Closure
 
@@ -48,8 +48,9 @@ anchor. Rename a heading only with every citing site updated in the same change.
 - **Arm** — which kind of change the evidence selects: `task`, `spec-depth`, or `design`. The gate returns one.
 - **Footprint** — the settled elements one amendment changes, plus what cites or depends on them. It bounds the
   sweep and the adversarial pass; nothing outside it is re-attacked.
-- **Detour** — the span from entry to closure. It is open while its corrective parent is open, or, for `_Work:_ none`,
-  while `_Revalidated:_` is pending, and carries no lifecycle state of its own.
+- **Detour** — the span from entry to closure. It stays open while its corrective parent is open. For
+  `_Work:_ none` and `_Work:_ generate-tasks`, it stays open while `_Revalidated:_` is pending. A detour carries
+  no lifecycle state of its own.
 
 **Effective report** and **delta** are defined in [`validate-criteria`][validate-criteria] and used here unchanged.
 
@@ -191,7 +192,7 @@ Two consequences are accepted.
 ## The amendment record
 
 One amendment has one identity in three projections: a log row in the design record, reasoning in the notes
-companion when it runs past a few lines, and revision work in the task list.
+companion when it runs past a few lines, and revision work in the task list when one exists.
 
 ### The log
 
@@ -200,9 +201,11 @@ and the first amendment adds it when the record's template predates it. One row 
 the row is the only mandatory write.
 
 ```markdown
-- **A1** — 2026-09-12 — design: exact-head correction verification enters the existing transition sequence.
+- **A1** — 2026-09-10 — design: preserve pending edits if the initial import fails. _Supersedes:_ none.
+  _Trigger:_ door. _Work:_ generate-tasks. _Revalidated:_ pending → verify-work-unit.
+- **A2** — 2026-09-12 — design: exact-head correction verification enters the existing transition sequence.
   _Supersedes:_ § Non-Goals ¶3. _Trigger:_ 7.7 member. _Work:_ 7.R. _Revalidated:_ 7.R.c.
-- **A2** — 2026-09-14 — task: wire the import command to its production callsite. _Supersedes:_ none.
+- **A3** — 2026-09-14 — task: wire the import command to its production callsite. _Supersedes:_ none.
   _Trigger:_ 2.3 segment. _Work:_ 2.R. _Revalidated:_ pending → 2.5.
 ```
 
@@ -215,11 +218,13 @@ The grammar is closed and defined here only. A row runs two lines at most, in th
 - `_Supersedes:_` — a section-and-paragraph locus, or `none`.
 - `_Trigger:_` — a site token, `segment` | `member` | `terminal` | `must-stop` | `review` | `door`, preceded by
   the detecting task id where one exists, or by the finding id at `review`.
-- `_Work:_` — the corrective parent's id, `review-fix` when the correction is a review-fix increment, or `none`
-  when the amendment only removes or relaxes obligations and needs no corrective work.
-- `_Revalidated:_` — the closing check: a task id, `verify-work-unit`, `review-fix`, or `pending → X.Z` while the
-  detour is open. For `_Work:_ none` at any entry site, use `pending → X.Z` until the next covering verifier
-  passes, then record that verifier's id.
+- `_Work:_` — `generate-tasks` before the first task list, the corrective parent's id, `review-fix` when the
+  correction is a review-fix increment, or `none` when the amendment only removes or relaxes obligations and
+  needs no corrective work.
+- `_Revalidated:_` — the closing check: a task id, `verify-work-unit`, `review-fix`, `pending → X.Z`, or
+  `pending → verify-work-unit`. For `_Work:_ generate-tasks`, use `pending → verify-work-unit` until terminal
+  verification passes, then record `verify-work-unit`. For `_Work:_ none`, use `pending → X.Z` until the next
+  covering verifier passes, then record that verifier's id.
 
 ### Where the change lands in the record
 
@@ -241,8 +246,9 @@ Reasoning lands in the `notes-{name}.md` companion, in a section keyed by the ro
 few lines; on the design arm, quote the superseded text there. Create the companion on first need, as
 [`task-audit`][task-audit] already prescribes.
 
-The task list carries the revision work, citing the row id in the corrective parent's `_Goal:_`. No
-forward-amendment paragraphs and no provenance in task bodies — the list stays a coherent forward artifact.
+When a corrective parent carries the revision work, cite the row id in its `_Goal:_`. Keep forward-amendment
+paragraphs and provenance in the design record and notes. Before the first task list, the amended design supplies
+the input for ordinary task derivation.
 
 ## The capture save
 
@@ -260,7 +266,7 @@ planning-review:
 
 Return corrections through the existing iteration and approval flow. No stage pointer or lifecycle state moves.
 
-On the **spec-depth and design arms** the capture — log row, revision tasks, body edit, criterion, notes entry,
+On the **spec-depth and design arms** the capture — log row, any revision tasks, body edit, criterion, notes entry,
 and the `Class` ratchet where the depth read requires one — lands **before corrective work begins**, saved at the stop
 where the Owner authorized it, so the point-in-time design is recoverable from the records' history.
 
@@ -296,8 +302,12 @@ Under a bound delivery plan the capture and its plan revision land together, bef
 
 ## Placement of revision work
 
-The id series, the R scheme's placement mechanics, and the retirement of parent reopening live in
-[the task-list formatting strategy][task-list-formatting]. What the amendment decides:
+**Before the first task list.** Record `_Work:_ generate-tasks` and save the amended design. The next
+`generate-tasks` run derives ordinary planned tasks from that design. Keep `_Revalidated:_ pending → verify-work-unit`
+until terminal verification passes.
+
+Once a task list exists, the id series, the R scheme's placement mechanics, and the retirement of parent reopening
+live in [the task-list formatting strategy][task-list-formatting]. What the amendment decides:
 
 - **Which parent takes the work.** A new `X.R` parent in the affected phase, ahead of that phase's verifiers.
   `X.Y.R` applies only while `X.Y` is still open — the gap surfaced inside the increment in flight. Revision work
@@ -346,19 +356,20 @@ The hit list is greppable wherever parent titles cite the design element they re
 
 ## Closure
 
-The detour is done when the check that opened it passes again; for `_Work:_ none`, it closes when the next covering
-verifier passes. Two facts the row carries are distinct: the detour is **open** while its corrective parent is open, or,
-for `_Work:_ none`, while `_Revalidated:_` is pending; `_Revalidated:_` names the check that closes the loop. They
-coincide at the member site and diverge elsewhere.
+A detour with a corrective parent stays open while that parent is open. Its closing check reruns the check that
+opened the detour. The parent and closing check coincide at the member site and can diverge elsewhere. For
+`_Work:_ none` and `_Work:_ generate-tasks`, the detour stays open while `_Revalidated:_` is pending and closes
+when the named verifier passes.
 
-| Site                   | `_Revalidated:_`                            | What the re-record contains                                 |
-| ---------------------- | ------------------------------------------- | ----------------------------------------------------------- |
-| `_Work:_ none`         | `pending → X.Z`, the next covering verifier | no corrective parent; closes on that verifier's evidence    |
-| member verifier        | the delta subtask's id                      | a delta against the member's boundary report                |
-| segment verifier       | the re-run verifier's own id                | the scenario's outcome — the verifier's ordinary completion |
-| terminal verification  | the verification rerun                      | none — the walk reruns against the current subject          |
-| review finding         | the review-fix increment's verification     | none — the increment's own evidence at its scope            |
-| must-stop / skill door | `pending → X.Z`, the next covering verifier | the parent closes on its own evidence                       |
+| Site                     | `_Revalidated:_`                            | What the re-record contains                                 |
+| ------------------------ | ------------------------------------------- | ----------------------------------------------------------- |
+| `_Work:_ generate-tasks` | `pending → verify-work-unit`                | closes on terminal verification of the amended design       |
+| `_Work:_ none`           | `pending → X.Z`, the next covering verifier | no corrective parent; closes on that verifier's evidence    |
+| member verifier          | the delta subtask's id                      | a delta against the member's boundary report                |
+| segment verifier         | the re-run verifier's own id                | the scenario's outcome — the verifier's ordinary completion |
+| terminal verification    | the verification rerun                      | none — the walk reruns against the current subject          |
+| review finding           | the review-fix increment's verification     | none — the increment's own evidence at its scope            |
+| must-stop / skill door   | `pending → X.Z`, the next covering verifier | the parent closes on its own evidence                       |
 
 **Member-site closure.** Run [`validate-criteria`][criteria-delta-check] over the changed criteria and the amendment's
 span; that method defines the delta's shape, a supplement to the preserved report rather than a second one. With
