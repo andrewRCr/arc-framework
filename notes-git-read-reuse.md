@@ -62,6 +62,13 @@ Planning review history for this work unit's draft, kept for continuity across s
       decision point. The mutable-read decisions joined phase 2, and fixtures became phase 3. The two whole-file
       traces carry no per-command claim. Targets were re-based below measured upper bounds, and the history-walk
       growth is stated and counted. The settled draft is kept as `2f8ae3dc….md`.
-    - Fix check, round 2: running headless on `fix-check`'s route over that change.
+    - Fix check, round 2 (independent, headless): 5 major; all verified, none refuted (report `806b2bfb….md`).
+      Approved (Owner, about 1 pm CT): batched results come back in item order, with a thrown item error at its
+      position; the wrong description of today's single read was removed; the trigger counts invocations, never test
+      statements; statement-grouped figures are labelled upper bounds; and the personal alias lookups' growth is stated
+      and counted separately (the Owner's choice over batching them).
+- **Pass 2 of 2** (2026-12-07): independent, headless Codex on `review`'s route, with this loop's 27 earlier finding
+  titles and their approved changes as context. The reviewed versions are kept as `7c511e36….md` (draft) and
+  `099d0c3f….md` (notes).
 
 ---
