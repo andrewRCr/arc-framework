@@ -16,23 +16,32 @@ The workflow rewrite is recorded under Task 5.7 - `tasks-cutover-flip.md`. Share
 All four held at the planning basis: the flip's Tasks 3.3, 3.6, 4.2.c and 6.4.e are closed, and its Stage 2 cut
 retired `operational-state-docs` into three members with no repair.
 
+The release condition is the product-renaming sweep's start. `naming-conventions` carries the sweep's dependency on
+this change and was in task generation at the planning basis. Task 1.1 checks it before any code changes: if the sweep
+has started implementation, this change waits until after the sweep's deadline and the Owner decides whether to drop
+that dependency. After that the Owner holds the order, when the sweep starts and when this change's merge is approved:
+store activation does not refuse on an open dependency, so nothing in the code keeps the sweep from starting first.
+
 ## Inventory at the planning basis
 
 Taken at `main` `0d8d09d32d`, after the flip landed (#1410). A one-off import graph of `src/` and `__tests__/`, rooted
 at `src/cli.ts` and the script entry points, found what no production root reaches once the callers below are gone; a
-search for string references (mocks, suite lists, configuration) ran beside it. Task 1.1 repeats both at the build head
-and updates this section in place.
+search for string references (mocks, suite lists, source reads, configuration) ran beside it. Task 1.1 repeats both at
+the build head and updates this section in place.
 
 ### Callers removed first
 
 - `handleDecompose`'s repository-backed arm (`handlers/decompose.ts`): everything after the `usesOffBranchState`
   branch, with `inRepoDecomposeDispatchRefusal`, `readAdvanceBaseMap`, `emitV3DecomposeRefusal`,
-  `v3DecomposeInvocation` and `v3DecomposeEmissionMode`. The input schema, its option mapping and the routing exports
-  stay; the exposed-option removal owns them.
-- Teardown (`verbs/teardown.ts`): the `isDecomposeCandidateBranch` check and the `cleanupGitOwnedDecomposeCandidate`
-  call.
-- In-flight derivation (`git/in-flight-derivation.ts`): the `isDecomposeCandidateBranch` filter. Afterwards a
-  `chore/decompose-*` branch is an ordinary branch to both.
+  `v3DecomposeInvocation` and `v3DecomposeEmissionMode`. The schema parse and the project-root check before the branch
+  stay, as do the input schema, its option mapping and the routing exports; the exposed-option removal owns them.
+- Teardown (`verbs/teardown.ts`): the `isDecomposeCandidateBranch` check and `tryCleanupDecomposeCandidate`, which
+  calls `cleanupGitOwnedDecomposeCandidate`. Store teardown returns before that path (`runStoreTeardown`), so a
+  `chore/decompose-*` branch under the default store already takes store teardown.
+- In-flight derivation (`git/in-flight-derivation.ts`): `deriveOwnedDecompositionCandidateBranches`, which filters
+  marked branches by `isDecomposeCandidateBranch`, and the three filters that read its set: prepared entries, residue
+  with no record or meta, and branch warnings. Removing only the prefix filter would leave the marker lookup suppressing
+  every marked branch. Afterwards a `chore/decompose-*` branch is an ordinary branch to both.
 
 The tracked-state removal takes the exposed options' share first: `--advance-base` and a map given to `--finish`, their
 input-schema fields and option mapping, `"advanceBase"` in `DECOMPOSE_MODE_KEYS`, and the store arm's refusals of them.
@@ -40,41 +49,60 @@ Task 1.1 confirms they are gone at the build head; any that remain stay with the
 
 ### Deleted modules, by batch
 
-All in `lib/work-unit/`; each batch's modules import only modules in the same or a later batch.
+All in `lib/work-unit/`. A batch deletes a module only when every module importing it is deleted in an earlier batch or
+the same one. The batches follow each module's level in the deletion set's import graph, the longest chain of deleted
+importers above it: batch 2.1 holds levels 0 to 2, batch 2.2 levels 3 to 7 and batch 2.3 levels 8 to 10. The set's one
+import cycle (`decompose-v3-operation`, `decompose-v3-refusal`, `decompose-v3-materializer`,
+`decompose-v3-result-report`, `decompose-result-occupation`) lies inside batch 2.3.
 
-- **Batch 2.1** (13 modules, 5,761 lines): `git-decompose-transition-base-advancement`, `git-decompose-v3-finish`,
+- **Batch 2.1** (13 modules, 5,748 lines): `git-decompose-transition-base-advancement`, `git-decompose-v3-finish`,
   `git-decompose-v3-operation`, `git-decompose-v3-retirement-delta`, `git-owned-decompose-candidate-cleanup`,
   `decompose-v3-execution-preflight`, `decompose-v3-finish`, `decompose-v3-refresh`,
   `git-decompose-v3-destination-validation`, `git-decompose-v3-operation-io`, `git-decompose-v3-repository-plan`,
   `decompose-v3-finish-operation`, `git-decompose-v3-preflight`.
-- **Batch 2.2** (12 modules, 4,510 lines): `decompose-v3-thinning`, `decompose-v3-repository-plan`,
+- **Batch 2.2** (9 modules, 3,767 lines): `decompose-v3-thinning`, `decompose-v3-repository-plan`,
   `decompose-v3-repository-projections`, `decompose-v3-retirement-delta`, `decompose-v3-conservation`,
-  `decompose-v3-repository-tree`, `decompose-v3-result-report`, `decompose-sweep`, `decompose-v3-materializer`,
-  `decompose-v3-plan-composer`, `decompose-v3-preflight`, `decompose-v3-topology`.
-- **Batch 2.3** (6 modules, 2,432 lines): `decompose-v3-refusal`, `decompose-v3-finish-remedies`,
-  `decompose-v3-operation`, `decompose-result-occupation`, `decompose-transition-record`,
-  `decompose-v3-remedy-definitions`.
+  `decompose-v3-repository-tree`, `decompose-sweep`, `decompose-v3-plan-composer`, `decompose-v3-preflight`.
+- **Batch 2.3** (9 modules, 3,157 lines): `decompose-v3-operation`, `decompose-v3-materializer`,
+  `decompose-v3-result-report`, `decompose-v3-topology`, `decompose-v3-refusal`, `decompose-result-occupation`,
+  `decompose-transition-record`, `decompose-v3-finish-remedies`, `decompose-v3-remedy-definitions`; with
+  `decompose-candidate.ts` and both cut-downs below. `decompose-v3-plan.ts` imports `decompose-v3-refusal`, so its
+  cut-down lands with that deletion.
 
-Total: 31 modules, 12,703 lines. `git-decompose-v3-retirement-delta.ts` was already unreachable before this change.
+Total: 31 modules, 12,672 lines. `git-decompose-v3-retirement-delta.ts` was already unreachable before this change.
 
 ### Cut down, not deleted
 
 - `decompose-v3-plan.ts` keeps `V3PlanCanonicalPathState`, `V3PlanObservedPathState` and the schemas they are inferred
   from. Readers: `planning-artifact-tuple.ts` and `validated-graduation-transaction.ts` (graduation's in-repo arm, which
-  the in-repo removal deletes) and `stateMatches` (`git-decomposition-object-readers.ts`, called only by its own test).
+  the in-repo removal deletes); `stateMatches` reads the first until Task 3.1 removes it.
 - `decompose-v3-schema.ts` keeps `V3DecomposeMachine` and the declarations it is inferred from, as written (narrowing
   them to the machine's fields would be a refactor), read by the same two graduation modules.
   `registerDecomposeSchemas` and its call in `production-schema-registry.ts` go, so `arc schema list` stops showing
   `decompose-cut-map 3`; the store's map stays registered as `cut-map 4` (`registerCutMapSchemas`).
-- `decompose-candidate.ts`: `decomposeCandidateBranch` and `decomposeCandidateWorktreeToken` lose their last callers in
-  batch 2.3. `isDecomposeCandidateBranch` keeps one caller at the basis, `scripts/cutover-window/decomposition.ts`,
-  which the tracked-state removal deletes; once that has landed the module goes whole.
-- Survivor exports left with no caller: `resolveV3DecomposeSourceUnit` and `V3DecomposeContentLocator`
-  (`decompose-content.ts`); the six mode argv builders and `renderV3DecomposePreflightCommand`,
-  `renderV3DecomposeExecuteCommand`, `renderV3DecomposeExtractCommand` and `renderV3DecomposeAdvanceBaseCommand`
-  (`decompose-command-renderer.ts`), keeping `renderV3DecomposeArgv` and the `renderV3DecomposeCommandArgument` it
-  calls; `decomposeRevisionStep` and `decomposeDiscardStep` (`lib/store/pre-flip-steps.ts`); `readLiveRemoteBranchTip`
-  and its types (`lib/git/remote-ref-reader.ts`); `completedWorkUnitMetaSlug` (`work-unit-slug.ts`).
+- `decompose-candidate.ts`: `decomposeCandidateWorktreeToken` loses its last caller in batch 2.1
+  (`git-decompose-v3-operation-io.ts`) and `decomposeCandidateBranch` its last in batch 2.3
+  (`decompose-result-occupation.ts`, `decompose-v3-refusal.ts`). Once Task 1.3 has run, `isDecomposeCandidateBranch`
+  keeps one caller at the basis, `scripts/cutover-window/decomposition.ts`, which the tracked-state removal deletes;
+  once that has landed the module goes whole in batch 2.3.
+- Survivor exports left with no caller. A live caller is production code outside the export's module; a test, or a use
+  inside the module, does not keep an export. Every export of each surviving module that the deleted code or the
+  edited callers import was checked for a remaining production import outside its module:
+    - `decompose-content.ts`: `resolveV3DecomposeSourceUnit`, with the source-reference schema only it parses and
+      `V3DecomposeSourceReference`; `v3SourceId`, whose other caller, the old decoder in `decompose-v3-schema.ts`,
+      leaves in batch 2.3; and the export of `V3DecomposeContentLocator`, whose declaration the scanner in the module
+      keeps using.
+    - `decompose-command-renderer.ts`: the six mode argv builders and `renderV3DecomposePreflightCommand`,
+      `renderV3DecomposeExecuteCommand`, `renderV3DecomposeExtractCommand` and `renderV3DecomposeAdvanceBaseCommand`;
+      and the export of `renderV3DecomposeCommandArgument`, whose declaration `renderV3DecomposeArgv` keeps calling.
+    - `lib/io-context.ts`: `readGitObjectBytes`, called only by the removed arm.
+    - `git-decomposition-object-readers.ts`: `stateMatches`, called only by its own test, with
+      `GitDecompositionObjectReaderDependencies`, which only it takes; and `changedPaths`, which has no caller or test.
+      Both lost their last caller when the sealed decomposition apparatus retired (2026-08-07), and are the only
+      already-unused exports the rule reaches. The module's other readers stay for delivery.
+    - `lib/store/pre-flip-steps.ts`: `decomposeRevisionStep` and `decomposeDiscardStep`, removed with the arm.
+    - `lib/git/remote-ref-reader.ts`: `readLiveRemoteBranchTip` and its types; `work-unit-slug.ts`:
+      `completedWorkUnitMetaSlug`.
 
 ### Shared residue that stays
 
@@ -87,40 +115,89 @@ handler and two session-init sweeps).
 
 ### Tests
 
-Suites whose only subject is deleted behavior go with the batch that deletes their subject; each imports a module of
-that batch or names it. Mixed suites lose only the cases on deleted behavior:
+Each test file or case goes with the first step that breaks it: the step that deletes the first module it imports or
+reads, or that removes the behavior its cases drive. A suite whose only subject is deleted behavior goes whole at that
+step; a mixed suite takes all its edits there and loses only the cases on deleted behavior.
 
-- Task 1.2: the arm's cases and module mocks in `unit/handlers/lifecycle-verbs.test.ts`; the refusal cases in
-  `e2e/decompose-dormant.e2e.test.ts`, keeping its help case; the decomposition fixture case in
-  `e2e/lifecycle-exit.e2e.test.ts`. `e2e/decompose-command-modes.e2e.test.ts` and
-  `unit/decompose-preflight-handler.test.ts` exercise only the arm and go whole.
-- Task 1.3: the candidate-branch cases in `integration/teardown.test.ts` and `e2e/teardown.e2e.test.ts`, and any
-  in-flight derivation case on that filter.
-- Batch 2.1: `unit/status/in-repo-render-identity.test.ts` loses its cases built on the git v3 repository tree;
-  `integration/schema-command/decomposition-provisioning.test.ts` drives the deleted command and goes unless a case
-  covers surviving provisioning. `fixtures/decompose-v3-archive/` goes with
-  `integration/decompose-v3-repository-plan.test.ts`.
-- Batch 2.2: `unit/lib/store/kinds/cohort/fanout-writer.test.ts` builds its input without `planV3DecomposeTopology`
-  and keeps the writer's assertions.
-- Batch 2.3: `unit/work-unit/decompose-v3-plan.test.ts` and `decompose-v3-schema.test.ts` test the deleted builders and
-  decoders and go unless a case covers a retained type; `fixtures/decompose-v3.ts` goes with its last user;
-  `unit/work-unit/decompose-content.test.ts` imports `v3SourceId` from `decompose-content.ts`;
-  `unit/lib/decompose/cut-map-decode.test.ts` drops its comparison with the old decoder; the schema listings
-  (`unit/kernel/decompose-projection.test.ts`, `unit/kernel/authored-metadata.test.ts`,
-  `unit/layout/record-addresses.test.ts`, `e2e/schema.e2e.test.ts`, `helpers/production-schema-ids.ts`) drop
-  `decompose-cut-map`.
+- **Task 1.2:**
+    - `unit/handlers/decompose-dispatch.test.ts`: its refusal cases and remedy imports give way to a case showing a
+      validated request on a store without off-branch state reaching `runStoreDecomposeCommand`.
+    - `unit/lib/store/pre-flip-steps.test.ts`: the two remedy cases.
+    - `unit/decompose-preflight-handler.test.ts`: keeps the missing-preflight-authority and project-root refusal
+      cases, which return before the store is chosen; loses the starter-map case, the selected-mode refusal cases (the
+      configuration read is in the arm) with their `v3DecomposeRemedy` import, and the `git-decompose-v3-preflight`
+      mock.
+    - `unit/handlers/lifecycle-verbs.test.ts`: the arm's cases and module mocks.
+    - `e2e/decompose-dormant.e2e.test.ts`: the refusal cases, keeping its help case; `e2e/lifecycle-exit.e2e.test.ts`:
+      the decomposition fixture case.
+    - Whole: `e2e/decompose-command-modes.e2e.test.ts` and
+      `integration/schema-command/decomposition-provisioning.test.ts`, which drive the arm through the CLI.
+- **Task 1.3:**
+    - `integration/teardown.test.ts`: the two candidate cases, which call `runBranchTeardown` directly.
+    - `e2e/teardown.e2e.test.ts`: the self-disposition case on a `chore/decompose-*` branch stays, retitled without
+      the candidate: it runs store teardown under the default store.
+    - `unit/git/in-flight-derivation.test.ts`: the two cases on a validated decomposition candidate expect ordinary
+      treatment, the branch's residue, prepared entry and warnings reported.
+- **Batch 2.1:**
+    - Whole: `integration/decompose-v3-preflight-read-only.test.ts`, `integration/decompose-v3-repository-plan.test.ts`
+      with `fixtures/decompose-v3-archive/`, `integration/work-unit/git-decompose-v3-operation-io.test.ts`,
+      `integration/work-unit/git-owned-decompose-candidate-cleanup.test.ts`, and in `unit/work-unit/`:
+      `decompose-v3-execution-preflight`, `decompose-v3-finish-operation`, `decompose-v3-finish`,
+      `decompose-v3-refresh`, `decompose-v3-refusal`, `decompose-v3-refusal-source-totality` (it reads batch 2.1
+      modules' source), `decompose-v3-thinning`, `git-decompose-v3-finish`, `git-decompose-v3-preflight`,
+      `git-decompose-v3-retirement-delta`.
+    - `unit/status/in-repo-render-identity.test.ts`: the decomposition render leaves its golden comparison and
+      `fixtures/status/in-repo-render-identity.json`; the tracked render reads the staged files through a test-local
+      file system in place of the repository-tree helper; the other expected outputs stay.
+    - `integration/eslint-architecture-rows.test.ts` and `unit/eslint-architecture-config.test.ts`: the
+      base-advancement rule's rows.
+- **Batch 2.2:**
+    - Whole: `integration/work-unit/decompose-v3-repository-plan.test.ts`, and in `unit/work-unit/`:
+      `decompose-sweep`, `decompose-v3-conservation`, `decompose-v3-plan-composer`, `decompose-v3-preflight`,
+      `decompose-v3-repository-tree`, `decompose-v3-retirement-delta`.
+    - `unit/vitest-controller-logic.test.ts`: the `work-unit/decompose-v3-repository-plan` row.
+- **Batch 2.3:**
+    - Whole: `integration/work-unit/decompose-v3-topology.test.ts`, and in `unit/work-unit/`:
+      `decompose-result-occupation`, `decompose-transition-record`, `decompose-v3-materializer`,
+      `decompose-v3-operation`, `decompose-v3-result-report`; `fixtures/decompose-v3.ts`, whose last users these are.
+    - `unit/work-unit/decompose-v3-plan.test.ts` and `decompose-v3-schema.test.ts` test the deleted builders and
+      decoders and go unless a case covers a retained type.
+    - `unit/lib/store/kinds/cohort/fanout-writer.test.ts` builds its input without `planV3DecomposeTopology` and keeps
+      the writer's assertions; `unit/work-unit/decompose-content.test.ts` imports `v3SourceId` from
+      `decompose-content.ts`; `unit/lib/decompose/cut-map-decode.test.ts` drops its comparison with the old decoder.
+    - `integration/review-gate-workflows.test.ts`: the registry assertions drop `registerDecomposeSchemas` and check
+      the surviving registration chain.
+    - The schema listings drop `decompose-cut-map`: `unit/kernel/decompose-projection.test.ts` (with its
+      `V3DecomposeCutMapSchema` use), `unit/kernel/authored-metadata.test.ts`, `unit/layout/record-addresses.test.ts`,
+      `e2e/schema.e2e.test.ts`, `helpers/production-schema-ids.ts`.
+    - `unit/vitest-controller-logic.test.ts`: the `work-unit/decompose-v3-topology` row.
+- **Task 3.1:** `unit/work-unit/decompose-content.test.ts`'s cases on `resolveV3DecomposeSourceUnit` and `v3SourceId`;
+  `unit/io-context.test.ts`'s `readGitObjectBytes` case and that entry in `unit/handlers/lifecycle-verbs.test.ts`'s
+  `io-context` mock; the `readLiveRemoteBranchTip` cases in `unit/git/remote-ref-reader.test.ts`; the
+  `completedWorkUnitMetaSlug` cases in `unit/work-unit/completed-index.test.ts`; the `stateMatches` cases in
+  `unit/work-unit/git-decomposition-object-readers.test.ts`.
 
 About 40 test files, roughly 22,000 lines, nearly all deleted.
+
+The surviving decomposition suites run at the merge deadline: at the planning basis, 47 surviving integration and E2E
+suites mention decomposition, among them the store suites. Task 3.2 therefore runs the integration, store and E2E tiers
+whole rather than a list of them.
 
 ### References outside the import graph
 
 - `eslint.config.js`: the per-file rule for `git-decompose-transition-base-advancement.ts`, with its rows in
   `integration/eslint-architecture-rows.test.ts` and `unit/eslint-architecture-config.test.ts` (batch 2.1).
-- `src/lib/local-vitest-runner.ts` lists `work-unit/decompose-v3-repository-plan` and `work-unit/decompose-v3-topology`
-  among its suites, and `PORTABILITY_SUITES` may name deleted suites; `unit/vitest-controller-logic.test.ts` asserts
-  the list (batch 2.2). `work-unit/decompose-v3-authority-boundary` stays: it checks method and workflow sync.
-- `eslint-suppressions.json` holds entries for most deleted files; each batch prunes them with a whole-project
-  `lint:ts --prune-suppressions`.
+- `src/lib/local-vitest-runner.ts`'s `ARC_CONTRACT_SUITES` names `work-unit/decompose-v3-repository-plan` (batch 2.2)
+  and `work-unit/decompose-v3-topology` (batch 2.3); `unit/vitest-controller-logic.test.ts` asserts the list.
+  `work-unit/decompose-v3-authority-boundary` stays: it checks method and workflow sync.
+- `integration/review-gate-workflows.test.ts` reads `production-schema-registry.ts` as text and asserts
+  `registerDecomposeSchemas` and the registration chain. It is an `ARC_CONTRACT_SUITES` member and runs at the commit
+  gate through `test:arc-contracts`, so its assertions change with the registration (batch 2.3).
+- `helpers/isolated-unit-mock-files.ts` lists the unit files that mock internal modules, and its guard test fails when
+  the list drifts: a step that deletes a listed file, or removes a listed file's last internal mock, updates it.
+- `eslint-suppressions.json` holds entries for `handlers/decompose.ts` and most deleted files. ESLint 10.4.1 exits 2 on
+  a linted file's unmatched entries, and the commit gate lints changed files, so each task prunes the record in its own
+  commit with a whole-project `lint:ts --prune-suppressions`, which also drops entries for deleted files.
 - `.arc/reference/supplemental/analysis/analysis-test-suite-cost-baseline.md` names deleted suites as a dated
   measurement and stays as written.
 
@@ -133,4 +210,34 @@ and deletes `scripts/cutover-window/`. This change builds after it lands (PM, 20
 builds alongside; whichever of the two lands second regenerates the suppressions. Nothing else in flight touches this
 set.
 
----
+## Cohort closeout
+
+Each cohort record gains one `## Closeout` section in the form the readiness check reads (`validCohortCloseout`):
+
+```markdown
+## Closeout
+
+- **Closed:** YYYY-MM-DD
+- **Final member:** `<slug>`
+- **Member archives:** <where each member's completed record is>
+- **Outcome:** <the evidence for each closeout criterion>
+- **Follow-up:** <what remains routed, or none>
+```
+
+- **Final member** is the cohort's last member to ship, a completed member of the cohort or of its subcohort. This
+  change is not a member of either cohort, so it is named as closeout owner in the coordination text, not here.
+- **Closeout owner:** `cohort-decompose-core-hardening.md` § Cross-cohort and `cohort-decompose-transform-integrity.md`
+  § Retired members each name `storage-cutover` as owning representative rehearsal evidence and closeout; both name
+  this change instead.
+- **Follow-up:** in the subcohort's, F16, F17 and F23 from the cutover's formal review, routed to capture `384df645`
+  (inbound `eabd48da`).
+
+`arc cohort close <cohort>` alone only previews the close and refuses with a remedy that repeats it by the cohort's ID
+with `--yes`; the `--json` result carries that command. Confirming with it keeps a name rebound between the two calls
+from redirecting the close. A confirmed close returns the cohort `closed` with its reference, which must carry the
+previewed ID, and its completed placement. Bare `arc status` reports no cohorts and named status refuses one,
+so each close's returned result is the record of it, kept below.
+
+### Close results
+
+None yet.
