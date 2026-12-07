@@ -111,4 +111,34 @@ Planning review history for this work unit's draft, kept for continuity across s
 - **Interlock (2026-12-07):** approved (Owner, about 2:22 pm CT). The post-settle reread found one wording fix in "Who
   pays". `Class` `Heavy` persisted, Design pointed at the draft, and the unit advanced to create-spec.
 
+## Create-spec (2026-12-07)
+
+- **Counter.** Built as the draft required, before the task list. A spawn hook records each Node process's Git
+  starts with their stack, and a transform of the test modules opens one invocation scope at each call from test code
+  into non-test code. Totals take the larger of the hook's count and Git's trace2 count for each argument vector,
+  since fixture shell scripts start Git processes no Node hook sees. The scripts and every run are kept with the run
+  evidence under `counter/`.
+- **Re-measured baselines** at `00c64171`: `pre-publication-delta` 12,193 starts, 508 per case (draft 507);
+  `review-status-base-movement` 31,361; `markdown-fix`'s large-corpus cases 1,183 (draft 1,163);
+  `store-ref-follow-copy-handoff` 730 per case (draft 730); `store-ref-copy-journal-exits` 611 per case (draft 609);
+  `arc status --session-init` in this checkout 2,564, of which the two batched loops make 1,584.
+- **Bases.** The per-command, `markdown-fix`, follow and copy targets still sit under their re-measured bases
+  (spec § Success Criteria). The copy suite's is tight: 9 of its 21 cases use the fixture. `pre-publication-delta`'s
+  per-case 50% does not: its fixtures are 49.2% of starts across about eight variants in 24 cases, so building each
+  once removes about two-thirds of that.
+- **Proposed at Gate 1, both changing text the Owner approved:**
+    - Restate `pre-publication-delta`'s per-case target from 50% to 35%. `project-manager.ARC` asked for a restatement
+      now, with margin under the basis or as a reported measure.
+    - Count only servable repeats in the trigger. Under the draft's definition, baseline repeats are 45.6% and 54.1%,
+      and reads the design keeps fresh or declines (17.2% and 19.9%) exceed 10% before any fix, so the trigger would
+      fire whatever the reader fixes did. `project-manager.ARC`: agreed, with the non-servable share reported beside
+      it.
+- **Left to create-spec by the draft:** which failure surfaces first in a batched read. A failure wins over an earlier
+  item's refusal; no caller distinguishes the two.
+- **Assumptions verified at source, with corrections carried into the spec:** `revalidateLifecycleRecords` has twelve
+  call sites, not ten; a UID read (`readUidRefRecord`) takes no tip listing; every forwarding `Store` wrapper must carry
+  the new operations; and each `createReviewCompositionContext` call builds its own binding. A bare
+  `rev-parse --verify` of a full ID was probed on SHA-1 and SHA-256 repositories: Git checks form and format, not
+  existence.
+
 ---
