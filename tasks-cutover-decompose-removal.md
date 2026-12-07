@@ -20,8 +20,8 @@ planning basis and § References outside the import graph.
 ### `[ ]` **1.1 Re-check the inventory and the prerequisites at the build head**
 
 - _Goal:_ The recorded inventory and prerequisites hold at the build head and the release condition still allows the
-  build, or each difference is recorded and any change in what the deletion rule keeps or removes, or in the release
-  condition, has gone to the Owner before code changes.
+  build, or each difference is recorded, and any failed or changed prerequisite, any change in what the deletion rule
+  keeps or removes, and any change in the release condition has gone to the Owner before code changes.
 
     - Record the build head in `notes-cutover-decompose-removal.md` and confirm the tracked-state removal has landed
       on it.
@@ -35,17 +35,20 @@ planning basis and § References outside the import graph.
     - Re-check the prerequisite contract at the head: `createStore` composes the ref backend unless the in-repo
       override is set, test callers name their backend, `arc decompose --help` describes the store's modes, and the
       flip's records hold the representative cut (Task 6.4.e - `tasks-cutover-flip.md`).
-    - Stop for the Owner on a new live caller of an old-machine module, or a module or export the rule now keeps or
-      deletes differently.
+    - Stop for the Owner on a prerequisite that fails or has changed, a new live caller of an old-machine module, or a
+      module or export the rule now keeps or deletes differently.
 
 ### `[ ]` **1.2 Route every `arc decompose` invocation to the store implementation**
 
-- _Goal:_ `handleDecompose` passes every validated invocation to `runStoreDecomposeCommand`, whichever store it
-  composed, and nothing in the command reaches the repository-backed machine.
+- _Goal:_ `handleDecompose` passes every validated invocation inside an ARC project to `runStoreDecomposeCommand`,
+  whichever store it composed, and nothing in the command reaches the repository-backed machine.
 
     - `handlers/decompose.ts`: remove the `usesOffBranchState` branch and the arm after it, with
       `inRepoDecomposeDispatchRefusal`, `readAdvanceBaseMap`, `emitV3DecomposeRefusal`, `v3DecomposeInvocation`,
       `v3DecomposeEmissionMode` and their imports. The input schema, its option mapping and the routing exports stay.
+      `DecomposeDispatchRefusal` stays exported for `decompose-store.ts` as a plain type of the same shape:
+      `DecomposeDispatchRefusalSchema` loses its last value use with the arm, and `@typescript-eslint/no-unused-vars`
+      rejects a value used only as a type.
     - `lib/store/pre-flip-steps.ts`: remove `decomposeRevisionStep` and `decomposeDiscardStep`.
     - `unit/handlers/decompose-dispatch.test.ts` shows a validated request on a store without off-branch state
       reaching `runStoreDecomposeCommand`, in place of its refusal cases.
@@ -57,18 +60,21 @@ planning basis and § References outside the import graph.
 - _Goal:_ Teardown and in-flight derivation treat a `chore/decompose-*` branch as an ordinary branch, with no
   candidate cleanup or suppression left to reach.
 
-    - `verbs/teardown.ts`: the `isDecomposeCandidateBranch` check, `tryCleanupDecomposeCandidate` with its
-      `cleanupGitOwnedDecomposeCandidate` call, and any import only that path used.
-    - `git/in-flight-derivation.ts`: `deriveOwnedDecompositionCandidateBranches`, its call, and the three filters that
-      read its result, so entries, residue and warnings on such a branch are reported as on any other.
+    - `verbs/teardown.ts`: the `isDecomposeCandidateBranch` check in `runBranchTeardown`, `tryCleanupDecomposeCandidate`
+      with its `cleanupGitOwnedDecomposeCandidate` call, and any import only that path used. `arc teardown --branch`
+      reaches this path under every store, so a marked `chore/decompose-*` branch then takes ordinary branch teardown
+      (`notes-cutover-decompose-removal.md` § Callers removed first).
+    - `git/in-flight-derivation.ts`: `deriveOwnedDecompositionCandidateBranches`, its call, the entries and warnings
+      filters that read its result, and the residue filter's candidate condition, whose same-branch condition stays;
+      entries, residue and warnings on such a branch are then reported as on any other.
     - Tests: `notes-cutover-decompose-removal.md` § Tests, Task 1.3.
     - Prune the suppression record.
 
 ## **Phase 2:** Delete the repository-backed machine
 
-_Purpose:_ Delete the 31 old-machine modules in three batches. A batch deletes a module only when every module
-importing it is already gone or goes in the same batch, so both type checks stay green at every commit; each test
-file or case goes with the first step that breaks it.
+_Purpose:_ Delete the 31 old-machine modules in three batches. A batch deletes a module only when every module importing
+it is already gone or goes in the same batch, so both type checks stay green at every commit; each test edit goes with
+the step that breaks it.
 
 ### `[ ]` **2.1 Delete the repository command layer**
 
@@ -143,7 +149,8 @@ no reference to a deleted module or export outside the dated cost analysis.
 
 - _Goal:_ The segment's exit criterion is shown by a run of each check it names, recorded with its result.
 
-    - Run `arc check segment`.
+    - Run `arc check segment`, then `arc check run typecheck typecheck:test lint:ts test:unit --all`, since a segment is
+      measured from the branch's upstream (`automaticBase`) and a pushed head selects none of them.
     - Run the test tiers the segment check leaves to the merge gate, which hold the surviving decomposition suites:
       `test:integration`, `test:store` in full (`ARC_STORE_CHECK=full`) and `test:e2e`.
     - Run `packages/arc-framework/__tests__/unit/lib/decompose/`,
@@ -174,8 +181,9 @@ lists F16, F17 and F23 as routed to capture `384df645`.
       cut map; bounded cost recorded out of scope with `decompose-scaling`'s retirement.
     - Add the `## Closeout` section and correct the closeout owner (`notes-cutover-decompose-removal.md` § Cohort
       closeout), with F16, F17 and F23 as the follow-up routed to capture `384df645`.
-    - Save, then close it with `arc cohort close decompose-core-hardening`, confirming by the ID its preview names (the
-      preview's `--json` result carries the exact command, which `confirmationRequired` builds and `renderCohort`
+    - Save, confirm that `arc status --json` reports a ready projection with no `files` or `copies` entry for the cohort
+      document, then close it with `arc cohort close decompose-core-hardening`, confirming by the ID its preview names
+      (the preview's `--json` result carries the exact command, which `confirmationRequired` builds and `renderCohort`
       prints), and record the result once it names that ID.
     - A criterion the evidence does not meet goes to the Owner instead of closing.
 
@@ -191,9 +199,10 @@ lists F16, F17 and F23 as routed to capture `384df645`.
       cut's execute time for the interrupted-execute caveat.
     - Add the `## Closeout` section and correct the closeout owner (`notes-cutover-decompose-removal.md` § Cohort
       closeout).
-    - Save, then close it with `arc cohort close decompose-transform-integrity`, confirming by the ID its preview names
-      (the preview's `--json` result carries the exact command, which `confirmationRequired` builds and `renderCohort`
-      prints), and record the result once it names that ID.
+    - Save, confirm that `arc status --json` reports a ready projection with no `files` or `copies` entry for the cohort
+      document, then close it with `arc cohort close decompose-transform-integrity`, confirming by the ID its preview
+      names (the preview's `--json` result carries the exact command, which `confirmationRequired` builds and
+      `renderCohort` prints), and record the result once it names that ID.
     - A criterion the evidence does not meet goes to the Owner instead of closing.
 
 ## **Phase 5:** Verification
@@ -208,8 +217,8 @@ lists F16, F17 and F23 as routed to capture `384df645`.
   callers are removed, no dangling reference remains, shared residue stays only while a live caller needs it, and the
   exports spec Decision 4 lists are gone from their modules.
 
-- `[ ]` `arc decompose` passes every validated invocation to the store implementation, and `arc schema list` no longer
-  shows `decompose-cut-map`.
+- `[ ]` `arc decompose` passes every validated invocation inside an ARC project to the store implementation, and
+  `arc schema list` no longer shows `decompose-cut-map`.
 
 - `[ ]` Both type checks pass, and the surviving store-decomposition and shared-helper suites pass.
 
