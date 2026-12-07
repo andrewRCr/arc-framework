@@ -3,7 +3,8 @@
 import { isAbsolute, join, relative, sep } from "node:path";
 
 import { UserFacingError } from "../errors.js";
-import { isGitProcessError, type GitExec } from "../git/index.js";
+import type { GitExec } from "../git/index.js";
+import { isGitProcessError } from "../git/process-error.js";
 import { resolveCheckoutGitDir, resolveGitCommonDir } from "../git/exec.js";
 import { ArcError, type ManagedPath } from "../kernel/index.js";
 import { isMarkdownPathExcluded, validateMarkdownPath } from "./authority.js";
