@@ -1,0 +1,580 @@
+# Task List: adopter-install-authority
+
+- **Design:** `spec-adopter-install-authority.md`
+
+---
+
+## **Phase 1:** Claims-table substrate
+
+_Purpose:_ Build the pure parts every consumer will read — the shared condition evaluator, the claim schema, and
+resolution — against fixtures before any consumer moves, so the substrate's contract settles on its own.
+
+_Mode:_ `layer` — closes on a settled condition evaluator, claims-table schema, and resolver.
+
+_Exit criterion:_ Resolution returns the installed set, each listed file's deciding class, and the ambiguous and
+unclaimed files for fixture tables and listings, and `renderConditionals` renders every package template unchanged
+through the shared evaluator.
+
+### `[x]` **1.1 One evaluator for `arc:if` predicates and claim conditions — D2**
+
+- _Goal:_ Template `arc:if` blocks and claim conditions are decided by one parser and evaluator, so `==` and `!=` mean
+  the same in both.
+
+- _Outcome:_ `lib/template/predicate.ts` adds `parsePredicate`, which returns a result instead of throwing and quotes
+  the text when it refuses, and `evaluatePredicate`, under which an unset key fails `==` and holds `!=`.
+  `renderConditionals` takes each directive's predicate text through both and leaves a line that does not parse as
+  text; `evaluateCondition` is unchanged until Task 2.4. Every package template rendered byte-identically before and
+  after under 18 `pm.mode` × `team.mode` × `tools` configurations, as did about 200,000 generated directive-line
+  variants. One snapshot per `pm.mode` pins `02_define-project.template.md`, and `render.ts`'s complexity
+  suppression, no longer needed, is pruned from the lint baseline.
+
+### `[x]` **1.2 Claims-table schema in the schema kernel — D2**
+
+- _Goal:_ A malformed claims table fails to parse with an error naming the offending claim, and every consumer receives
+  one parsed, typed form.
+
+    - `[x]` **1.2.a Claim and table schema**
+        - `InstallClaimsTableSchema` (`lib/template/claims-schema.ts`) is strict `{ prompts, claims }`: prompts keep
+          `RecipePrompt`'s shape and `validateRecipe`'s rules (unique ids, `options` on `select` and `multiselect`),
+          each refused at its prompt's index. A claim is `{ target, class, condition? }`, and each of its refusals is
+          reported at `claims.<index>`. The condition decodes through a `z.codec` over `parsePredicate`, so the parsed
+          form carries a `Predicate` while the schema still projects for input and output. A target refuses empty,
+          absolute, backslashed, `..` and `**` forms. `computed_tokens`, `include_files` and `conditions` are refused.
+
+    - `[x]` **1.2.b Register the schema**
+        - `registerInstallClaimsSchemas` registers `install-claims` v1 as `strict-current` and is composed in
+          `createProductionSchemaRegistry`; `PRODUCTION_SCHEMA_IDS` lists it.
+
+### `[x]` **1.3 Install-set resolution from claims, listing, and configuration — D2**
+
+- _Goal:_ One pure function says, for a parsed table, a listing of `arc/`, and an install configuration, which files
+  install, where, and as what — and, for every listed file, the class its deciding claim gives.
+
+    - `[x]` **1.3.a Matching and the deciding claim**
+        - `matchesClaimTarget` and `decideClaim` (`lib/template/claims-resolution.ts`): a `*` stays within one segment
+          and never matches a segment-leading `.`. A literal outranks every glob, and the one matching glob decides
+          otherwise. Two or more literals, or globs with no literal, tie as `ambiguous` with their claim indexes. The
+          deciding claim is chosen without regard to conditions.
+
+    - `[x]` **1.3.b The resolution result**
+        - `resolveInstallSet` returns `installed` (template path, output path through `resolveTemplateOutputBindings`,
+          class) in listing order, a `classifications` map holding the deciding class of every decided file whatever
+          its condition, and `unclaimed` and `ambiguous` reports. Layout refusals propagate as thrown errors.
+
+    - `[x]` **1.3.c The claimed skill set and the runtime listing**
+        - `claimedSkillNames` returns the sorted `arc-` names of listed `system/.internal/skills/<name>/SKILL.md`
+          sources that any claim matches, without evaluating conditions. `listPackageFiles`
+          (`lib/template/package-listing.ts`) walks through an injectable `readdir`/`stat` pair into sorted `/` paths
+          of regular files, `system/.internal/` and dot-files included. It skips an entry below the root that reports
+          `ENOENT`; any other failure, or any failure at the root, throws `package.listing-failed` naming the path and
+          the error, and the walk never returns a partial list.
+
+## **Phase 2:** One install authority
+
+_Purpose:_ Turn `init-recipe.json` into the claims table and move every install consumer onto resolution, retiring the
+hand lists, so a real install proves the authority end to end.
+
+_Mode:_ `slice` through Phase 3 — closes on real installs and reconfigures resolved from the claims table alone, with
+shipped text that matches them.
+
+### `[x]` **2.1 Retire the manifest's `layer` field — D2**
+
+- _Goal:_ No plan or manifest entry ARC builds carries `layer`, and a manifest written before this change still
+  validates, its leftover `layer` values dropped as it is read.
+
+- _Outcome:_ `layer` is gone from `FileEntry`, the plan entries, `buildChangePlan`, `buildManifestFiles`, and
+  `applyChangePlan`, with the arc-in-git sets that fed it; `validateManifest` no longer checks it, and `readManifest`
+  keeps only `classification` and `pristine_hash` on each entry, so a legacy entry carried forward as Scaffolded, kept
+  by a conflicted merge, or listed in a reconfigure dry run's skips carries none. The tracked manifest dropped its 149
+  values; the retired-check-surfaces fixture keeps its legacy `layer` values as an older install wrote them.
+
+### `[x]` **2.2 Derive hook install mode from its path — D2**
+
+- _Goal:_ A hook added under `system/.internal/githooks/` installs executable with no list to update, so Git never
+  skips it.
+
+- _Outcome:_ `isExecutableInstallPath` marks every file under `system/.internal/githooks/` except its `README.md`,
+  beside the `.sh` rule, and `EXECUTABLE_GITHOOKS` is gone. `runReconfigure` applies
+  `applyExecutableInstallPermissions` over the new manifest's entries, as `runUpdate` does, so a hook a newer package
+  adds installs executable. The pass's exclusion of carried-forward Scaffolded entries and its two cases moved to Task
+  2.4.b: no Scaffolded executable path exists until classes come from the claims table, so neither command could show
+  them failing first. The new hook's mode test skips on Windows, which keeps no execute bit.
+
+### `[x]` **2.3 Move `run-shellcheck.sh` out of the package tree — D2**
+
+- _Goal:_ `arc/` holds only installable content: the build script `lint:sh` runs lives outside it and outside the
+  published `files`, and `lint:sh` still lints every shell file it did, the runner included.
+
+- _Outcome:_ The runner lives at `packages/arc-framework/scripts/run-shellcheck.sh` and its `.arc/` copy is gone.
+  `lint:sh` and the check's `inputs` name `scripts/*.sh`, so the runner stays among the files it lints, and the
+  package's `npm pack` lists nothing under `scripts/`. The coupling audit classifies the package's `scripts/` as code.
+
+### `[x]` **2.4 Author the claims table and resolve every install consumer from it — D2, D7**
+
+- _Goal:_ `init-recipe.json` is the only statement of what installs and as what: `arc init`, `arc update`,
+  `arc init --reconfigure`, manifest building, change planning, and the Markdown authority all resolve through it, and
+  the old lists no longer exist.
+
+- **Additional Context:** `notes-adopter-install-authority.md` § Implementation reminders
+
+    - `[x]` **2.4.a Author the claims**
+        - `init-recipe.json` holds the prompts and 41 claims: one glob per directory, literal claims for each
+          directory's other-class files, literals for the three top-level `reference/` templates, the skill-source glob,
+          and `03_configure-external-integration.md` under `pm.mode == external`. A scratch comparison against the old
+          recipe and hand lists, for every `pm.mode` and `team.mode`, found every old file with its old class, the
+          eleven additions with theirs, and both strategies in every configuration; it is kept re-runnable over a
+          changed recipe.
+
+    - `[x]` **2.4.b Install and update from resolution**
+        - `runInit`, `runUpdate`, and `runReconfigure` walk the package once before any project I/O, resolve it,
+          refuse an ambiguous file as a package defect (`install.claim-ambiguous`), and hand the resolved entries to
+          `buildChangePlan`, `applyChangePlan`, and `buildManifestFiles`; `loadRecipeFile` parses the table with the
+          schema. The executable pass in `runUpdate` and `runReconfigure` leaves out the plan's skipped Scaffolded
+          entries (`installPermissionPaths`). The walk's listing seam is injectable, so a refused walk is tested
+          without changing file modes.
+
+    - `[x]` **2.4.c Markdown authority from resolution**
+        - `createMarkdownAuthority` selects sources from resolution over a walk of the package's `arc/` tree, routes a
+          package source outside the install set by its deciding claim, and routes an unclaimed source as Framework.
+
+    - `[x]` **2.4.d Retire the hand lists and their readers**
+        - The hand lists, `validateRecipe`, `evaluateCondition`, and the old recipe types are gone; tests build tables
+          through `__tests__/helpers/claims-table.ts`. The mode-dependent tests switch to the external-integration
+          workflow, and the tests and assertions that only pinned the old lists retire.
+
+    - `[x]` **2.4.e Self-hosting manifest entries**
+        - The tracked manifest gains the eleven newly claimed files and `strategy-team-coordination.md`, hashed from
+          their `.arc/` copies, in the writer's sorted order.
+
+- _Outcome:_ `init-recipe.json` is the only statement of what installs and as what, and a new file under a claimed
+  directory installs with no edit. Splitting the install commands to fit the size gate retired their entries in
+  `eslint-suppressions.json`.
+
+### `[x]` **2.5 Generate and remove skills from the claimed skill set — D2**
+
+- _Goal:_ The skills a project installs, generates into harness directories, and removes on `arc join` are exactly the
+  claimed skill sources, so a new skill needs no list edit and every skill source installs.
+
+- _Outcome:_ `CANONICAL_SKILLS` is gone: `generateSkills` and `removeArcSkills` take the claimed skill set, which
+  `arc init`, `arc update`, and `arc init --reconfigure` read from the table and listing they already hold; `arc join`'s
+  handler loads the table and walks the package to read it. The skills README says harness copies generate from the
+  package's skill sources.
+
+## **Phase 3:** Shipped text follows the install
+
+_Purpose:_ Make the shipped content describe and link to what installs now that both strategies are unconditional,
+so every configuration's install is closed before the check that proves it lands.
+
+_Exit criterion:_ A fresh `arc init` for each `pm.mode` installs exactly the resolved claim set besides the installer's
+generated state (the manifest, the pristine store, the editor schemas under `system/.internal/schemas/`, and per-user
+directories) — the eleven newly claimed files with their classes, both strategies, all fourteen skill sources and their
+harness copies, hooks executable — `arc init --reconfigure` between `pm.mode` values adds or removes only the
+external-integration step, and no shipped text describes a strategy as present only in one mode.
+
+### `[x]` **3.1 Name `.arc/` paths in skill sources from the repository root — D2**
+
+- _Goal:_ Every link in a harness skill copy resolves, because skill sources carry no relative link target.
+
+- _Outcome:_ The `arc-design-audit`, `arc-task-audit`, and `arc-amend-design` sources name their methods and the
+  `amend-design` workflow by `.arc/` path in code spans, and the amend-design door names the workflow's Entry gate
+  section in prose; the seven reference definitions are gone, and the `.arc/` copies are rendered.
+
+### `[x]` **3.2 Make strategy text match unconditional install — D3**
+
+- _Goal:_ No shipped text tells a reader a strategy is present only in one mode, and each strategy's firing condition
+  carries its relevance instead.
+
+- _Outcome:_ The index (both copies) drops the mode legend and its markers, and the planning-module entry fires on
+  work under `pm.mode: arc-in-git` or deciding whether to adopt it; the work-planning and work-organization links lose
+  their markers. The configurability strategy says what reconfiguring each mode changes, and the planning-module
+  strategy separates the identity records every install seeds from what arc-in-git adds.
+
+### `[x]` **3.3 Retire install-condition logic from `verify-integrity.sh` — D3**
+
+- _Goal:_ `verify-integrity.sh` expects every strategy `STRATEGY-INDEX.md` indexes, with no install-condition logic left
+  in bash.
+
+- _Outcome:_ `verify-integrity.sh` (both copies) reads neither the manifest nor the PM and team modes and expects every
+  indexed strategy. The no-manifest and unreadable-manifest cases retired with the read, and the mode-change case
+  asserts that an indexed strategy missing after the switch is reported.
+
+### `[x]` **3.4 Point inventory references at the claims table — D3**
+
+- _Goal:_ Every document that pointed at a hand-kept inventory names the claims table or the self-hosting manifest, so
+  no reader is sent to a list that no longer exists.
+
+- _Outcome:_ The PRD and technical-overview template headers and `strategy-file-classification.md` name the package's
+  claims table, and `DEV-RULES.PROJECT.md` § Package-Project Sync names the claims table and the self-hosting
+  manifest. `strategy-package-project-sync.md` § File Inventory gives its hand counts and lists way to those two.
+
+### `[x]` **3.5 Install from the claims table end to end** — validate exit criterion at segment scope
+
+- _Goal:_ The exit criterion holds on real installs in scratch repositories, not only in unit tests.
+
+- _Outcome:_ At `a66b5f8498`, fresh installs for `none`, `arc-in-git`, and `external` (tools `claude,codex`) each held
+  exactly the claims table's resolution with its classes — 161, 161, and 162 files, the eleven newly claimed files and
+  both strategies among them — besides the manifest, pristine store, schema, and per-user state. All fourteen skills had
+  byte-identical `.claude/skills` and `.agents/skills` copies, and the three hooks and five scripts were executable.
+  Each install, staged, passed `validate-links.sh --staged` and its first commit's hooks. Reconfiguring `none` →
+  `external` → `arc-in-git` → `none` added and then removed only `03_configure-external-integration.md`, and no
+  installed Markdown marks a strategy as mode-only (scenario kept in the unit's runs folder, `phase3-exit-scenario`).
+
+## **Phase 4:** Coverage and closure check
+
+_Purpose:_ Gate the commit on one check that proves every package file is claimed and every configuration's install is
+closed under its own links, as the shipped hook would judge it over the tracked package with the ignore patterns ARC's
+code writes for `.arc/` (spec § 4 item 6).
+
+_Mode:_ `slice` — closes on a declared commit-gate check that refuses each defect with its remedy and passes the tree.
+
+_Exit criterion:_ The declared check passes with zero diagnostics over every derived configuration, refuses each defect
+class and then passes once its remedy is applied, keeps the default widening — on a changed-scope request it is selected
+on a change to one of its declared inputs and not on a change another check's inputs cover with no widening trigger —
+and costs about one configuration's audit as a cold process.
+
+### `[x]` **4.1 Coverage check over the tracked listing — D4, D9**
+
+- _Goal:_ Every way the table and the tree can disagree fails as a named defect with its remedy, before any install
+  trips on it.
+
+    - `[x]` **4.1.a Claim-to-file refusals**
+        - `checkInstallCoverage` (`lib/install-check/coverage.ts`) takes the tracked listing, the parsed table, and a
+          content reader, and returns `InstallCheckDiagnostic`s (code, path, message, remedy). It reports an unclaimed
+          file, a file only competing globs match, a duplicated target, and a claim matching no source, reusing
+          `decideClaim` and `matchesClaimTarget`.
+
+    - `[x]` **4.1.b Class and placement refusals**
+        - A method's `override-active` key is read through `parseFrontmatter` and must be present exactly when it is
+          claimed Configurable; the methods README and non-method files are unchecked. A claim whose output lies under
+          `ARC_GITIGNORE_ENTRIES` (now exported; any directory under `.arc/user/`), a projection exclude, or the
+          editor-schema root is refused, as are a conditioned skill claim and a claimed skill source without `arc-`.
+
+    - `[x]` **4.1.c Skills README agreement**
+        - The "Default skill set" list, read as Markdown under its bold label or a heading, is compared with
+          `claimedSkillNames`; a missing skill prints the bullet to add and an unclaimed one prints its line to remove.
+          The current package yields no diagnostics.
+
+### `[x]` **4.2 Derive the configuration matrix from prompts and predicates — D5, D9**
+
+- _Goal:_ The closure check covers every configuration the table's conditions and the package's `arc:if` predicates
+  can distinguish, so a key or value both the table and the CLI carry widens the matrix with no change to the check,
+  and one no prompt can produce fails.
+
+- _Outcome:_ `deriveInstallConfigurations` (`lib/install-check/configurations.ts`) collects predicates from claim
+  conditions and from rendered sources' `arc:if` lines through `parseArcIfLine`, now shared with `renderConditionals`,
+  and crosses only the referenced `select` and `confirm` keys; the current package derives `none`, `arc-in-git`, and
+  `external`. A multiselect or unprompted key, or a value outside its key's set, is refused. The fixed answers are
+  `tools: ["claude"]`, unreferenced prompts at their defaults, and `PROJECT_NAME_SAMPLES` (`closure(sample)`, then
+  `closure-alternate`). A parity test holds the prompts to the CLI's accepted answers.
+
+### `[x]` **4.3 Render and audit each configuration's install in memory — D5**
+
+- _Goal:_ For each configuration, the check sees exactly the Markdown `arc init` would write, rendered by the
+  installer's own functions, and audits its links without touching disk.
+
+- _Outcome:_ `lib/install-check/closure.ts`: `renderInstallConfiguration` resolves one configuration's install and
+  renders each Markdown output through `renderTemplate` with in-memory reads and the maps `arc init` builds, keyed by
+  manifest output path (the function Task 6.1 compares against); `auditInstallConfiguration` runs `auditLinks` over an
+  in-memory I/O that knows every installed file and its directories, skipping `template-*` outputs, and names the
+  configuration and package source in each diagnostic; `checkInstallClosure` runs both over every derived configuration.
+  The current package audits clean in about 2.3 s.
+
+### `[x]` **4.4 Hook-pattern pass and the skill relative-target rule — D5, D9**
+
+- _Goal:_ The check refuses every link the shipped hook would refuse, any relative target in a skill source, and any
+  same-file anchor whose heading is missing, comparing each rendered output with the tracked package under the ignore
+  patterns ARC's code writes for `.arc/`, within the boundary for the project name that spec § 5.1 states; an ignore
+  rule outside those lists is outside the check (spec Trust and safety).
+
+- _Outcome:_ Beside `auditLinks`, each audited output gets `hook-links.ts`'s pass (the hook's sanitize and patterns
+  ported, with its existence, movable, and ignore rules), `reference-checks.ts`'s undefined-reference and open-block
+  detection by appended placeholder definitions and its `{{TOKEN}}` refusals in targets and labels, and
+  `target-checks.ts`'s name-dependent anchors (a second render under the alternate sample), same-file anchors, and
+  relative skill targets. The ignore patterns and their matcher live once in `ignore-patterns.ts`, shared with the
+  coverage check, and fragments decode through `auditLinks`' own `decodeLinkComponent`. The current package audits
+  clean, in about 4.8 s before the parse cache.
+
+### `[x]` **4.5 Keep the link audit near one configuration's cost — D5**
+
+- _Goal:_ Auditing every derived configuration costs about one configuration, and `lint:arc:links` gets faster, without
+  changing what either audit reports.
+
+- _Outcome:_ `auditLinks` and `headingAnchors` take a `MarkdownParseCache` keyed by content, so one parse serves a
+  file's links and anchors, and a file with none of `](`, `]:`, or `][` skips the link parse; `checkInstallClosure`
+  shares one cache across configurations and its own parses of the same content. Cold medians on the m4 mini: one
+  configuration 1.92 s before, 0.86 s after; all three 5.25 s before, 0.99 s after; `lint:arc:links` 2.00 s before, 1.48
+  s after, with the same 226 files validated. The two parse-counting test files run in the isolated mock tier.
+
+### `[x]` **4.6 Run the combined check against the index — D6, D9**
+
+- _Goal:_ One command reads the file listing and every file's content from the index its gate supplies, never the
+  working tree, and reports coverage and closure diagnostics together, each with its remedy.
+
+- _Outcome:_ `npm run -s lint:arc:install` (`src/scripts/audit-install.ts`) first refuses, naming the files to stage or
+  revert, when its own source or relative imports differ from the index. It then reads the `arc/` listing, every file,
+  and `init-recipe.json` from the index `GIT_INDEX_FILE` names, runs the coverage check and then the closure check,
+  and prints each diagnostic with its remedy to standard error and a one-line count to standard output. It exits 1 on
+  any diagnostic or refusal. Over this repository's index: 162 files, 0 diagnostics, about 1.15 s wall.
+
+### `[x]` **4.7 Declare the check at the commit gate — D6**
+
+- _Goal:_ `arc check` selects the check at the commit gate by its declared inputs — the package tree, the claims table,
+  and CLI source — and the gate's default widening.
+
+- _Outcome:_ The head had no diagnostic to fix (162 files, 0 diagnostics). `lint:arc:install` is declared in
+  `.arc/system/arc-checks.yml` at `gate: commit` with `reads_index: true`, the three inputs, and the default `widen`;
+  `arc check run lint:arc:install` passes, and the increment selects it.
+
+### `[x]` **4.8 Gate the commit on a closed install** — validate exit criterion at segment scope
+
+- _Goal:_ The exit criterion holds through `arc check`, including, on changed-scope requests, selection on a change to
+  its inputs and on a global-input change and none on a change another check's inputs cover with no widening trigger,
+  and the measured cold cost.
+
+- _Outcome:_ At `490451866c`, `arc check run lint:arc:install` passes with 0 diagnostics over 162 files and the three
+  derived configurations (`pm.mode` none, arc-in-git, external). Over temporary indexes built from that head, the
+  command refused each of 26 defects covering every install-check class in spec § 9, both skills README sides and both
+  unsupported-key forms included, printing that class's remedy, and passed with 0 diagnostics once each remedy was
+  applied. Changed-scope forecasts (`arc check increment --dry-run --force`) select it on a change to the package tree,
+  `init-recipe.json`, CLI source, and the lockfile, a global input; a change to `.arc/` Markdown that `lint:arc:links`
+  covers leaves it unselected. Cold medians on the Linux host: one configuration 1.05 s, all three 1.23 s, the whole
+  command 1.32 s.
+
+## **Phase 5:** Reclassification guard
+
+_Purpose:_ Keep a claim that raises ARC's ownership of a file from taking over a copy the project had edited when the
+command read it, through the update and reconfigure paths that plan it.
+
+_Mode:_ `slice` — closes on update and reconfigure holding edited raised files and taking over unedited ones.
+
+_Exit criterion:_ Over a fixture install with a raised claim, an edited file keeps its recorded class across two
+consecutive updates and is reported, an unedited one — a copy of a uniform-ending render the checkout converted included
+— takes the claimed class and new bytes with a matching `pristine_hash`, and `arc init --reconfigure`, with a setting
+changed so it plans, behaves the same.
+
+### `[x]` **5.1 Plan a raised claim by the file's recorded state — D8**
+
+- _Goal:_ `buildChangePlan` keeps an edited file under its recorded class and lets an unedited one take its claimed
+  class, from inputs alone.
+
+- _Outcome:_ `buildChangePlan` takes an optional fourth input, `currentCopies` (`ReadonlyMap` of output path to text as
+  read). A raised file it cannot verify as unedited plans under its recorded class and goes to the plan's required
+  `held` list as a `HeldReclassification`: output path, recorded and claimed classes, and a condition of
+  `copy-differs`, `copy-missing`, or `no-recorded-hash`, the last named first when both apply. An unedited copy takes
+  its claimed class and is listed as reclassified. The plan-building helpers in three manifest unit tests gained
+  `held: []`. The close also captured `177436e815`, the incidental commit raising two join cases' limits, which
+  belongs to no task.
+
+### `[x]` **5.2 Record the planned class and take over unedited files — D8**
+
+- _Goal:_ `applyChangePlan` records the class the plan used, so a hold lasts until the copy matches its recorded hash,
+  and an unedited raised file ends with the new bytes, their hash, and, under Configurable, its new baseline.
+
+- _Outcome:_ Tests only. `buildEntry` already took the plan entry's class, since the install resolved from the claims
+  table (`6b37657275`), so `applyChangePlan` needed no change: it carries a held Scaffolded entry forward with its
+  hash, refreshes a clean held Configurable merge's hash and keeps the old entry on conflict, and stores the new render
+  as an unedited Configurable takeover's baseline. Seven `apply.test.ts` cases pin these, including a held merge whose
+  result is the new render, which the next plan takes over with and without a prior hash.
+
+### `[x]` **5.3 Read raised copies in update and reconfigure and report held files — D8**
+
+- _Goal:_ `arc update` and `arc init --reconfigure` feed the plan the copies it compares and tell the person which
+  files they held, under which classes, and on which condition, with the takeover rule: an update takes a held file
+  over once its copy matches its recorded hash, and otherwise taking it over needs a migration.
+
+- _Outcome:_ `readRaisedCopies` (`lib/manifest/raised-copies.ts`) reads each raised copy once in `planUpdate` and
+  `planReconfigure`, and both `buildChangePlan` calls take that map, now a required input. A read failure other than
+  absence refuses with `manifest.raised-copy-unreadable` and the remedy. Windows reports a copy below a file standing in
+  for a folder as `ENOENT`, so absence counts only once every existing folder above the copy is a directory; otherwise
+  the refusal names that file as `ENOTDIR`. `formatReclassificationReport` prints class changes and held files, with
+  their condition and the takeover rule, in the update summary and both reconfigure reports, built by
+  `handlers/reconfigure-report.ts`. The plan test for omitted copies retired with the optional input.
+
+### `[x]` **5.4 Hold and take over through real updates** — validate exit criterion at segment scope
+
+- _Goal:_ The exit criterion holds through `arc update` and `arc init --reconfigure`, changing a setting so it plans,
+  against a fixture package whose table raises a claim.
+
+- _Outcome:_ At `65debbece9`, a copy of the built package installed two scratch projects; its table then raised four
+  claims (Scaffolded to Framework and to Configurable, Configurable to Framework twice) and each raised source gained a
+  line. In each project two raised files were edited, one left as installed, and one converted to CRLF and committed.
+  Two `arc update` runs, and two `arc init --reconfigure` runs (`pm.mode` none to external to arc-in-git), each followed
+  by a commit, held both edited files under their recorded classes with unchanged Scaffolded entries and a clean
+  Configurable merge onto the new baseline, and reported them with the copy-differs condition each time. The unedited
+  and CRLF copies took Configurable and Framework, the new LF bytes, and a `pristine_hash` matching the copy. A
+  reconfigure dry run beforehand printed the same held and reclassified lines and left the tree unchanged.
+
+## **Phase 6:** Install tests and self-hosting
+
+_Purpose:_ Carry the closure result to what `arc init` writes, align this repository's tests with the claims table, and
+give a new Framework Markdown source a way to commit.
+
+_Mode:_ `slice` — closes on derived-configuration install tests and a new Framework source committing through
+`render:framework`.
+
+_Exit criterion:_ The derived-configuration block runs three installs asserting whole-tree equality and Markdown byte
+identity with the closure render, and a new Framework Markdown source commits once `render:framework` writes its copy
+and the printed manifest entry is added, along with any `format:tables` line the assertion prints, while a new file of
+another kind is refused with the hand-placed-copy remedy.
+
+### `[x]` **6.1 Derived-configuration install membership tests — D6**
+
+- _Goal:_ Each real install in `init.test.ts` proves it wrote exactly the resolved set, and that its Markdown matches
+  the render the closure check audited, so the closure result reaches what `arc init` writes.
+
+    - `[x]` **6.1.a Derived-configuration block**
+        - "fresh membership across recipe arms" derives its cases with `deriveInstallConfigurations` over the package
+          listing — three, one per `pm.mode`, where it ran six — and each `runInit` asserts the POSIX-normalized tree,
+          less per-user directories, the manifest, the pristine store and `system/.internal/schemas/`, equals the
+          resolved set, and each Markdown output equals `renderInstallConfiguration`'s bytes; its records check for
+          `system/extensions/` stays. An extra file and an appended byte each failed the block before it was restored.
+
+    - `[x]` **6.1.b Retire what the block subsumes**
+        - Six per-file "installs X" tests left the default block, whose per-user seed test now compares the seeded
+          records byte for byte with the internal templates; the arc-in-git seed and no-completed-atomic tests retired,
+          and its mode test keeps only the `pm.mode` assertion. The team-mode block is unchanged.
+
+### `[x]` **6.2 Framework-sync assertions follow the claims table — D6**
+
+- _Goal:_ This repository's own checks fail with a printed fix when its manifest or its `format:tables` inputs drift
+  from the claims table.
+
+    - _Amended in:_ 6.R (A2)
+
+- _Outcome:_ In `framework-sync.test.ts`, the alignment test stays strict and prints each missing entry as manifest
+  JSON, its resolved class and its copy's hash. A new assertion reads the live declaration and Markdown authority,
+  matches the `format:tables` inputs through `inputPathspecs` and `git ls-files` as the gate does, and prints the line
+  to add or remove: a missing `format-direct` copy's literal line, and for a selected refused copy its literal line to
+  remove or a `!` exclusion. A synthetic Framework ADR the `.arc/reference/adr/**/*.md` glob selects fails it with the
+  exclusion printed and passes once added. The inputs gained the seven methods it reported, and no other copy.
+
+### `[x]` **6.3 Pending Framework Markdown through `render:framework` — D7, D9**
+
+- _Goal:_ A new Framework Markdown source can be committed by running `render:framework`, while every other consumer
+  keeps refusing a missing copy and names the remedy for the file's kind.
+
+- _Outcome:_ Only `prepareFrameworkProjection` loads the authority with `allowPendingFrameworkCopies`, which records
+  any absent Framework Markdown copy as `pendingCounterpart`; the command renders the selected ones. A pending path
+  skips the listing check and goes through `validatePendingMarkdownPaths` (`lib/markdown/selection.ts`): `git
+  check-ignore`, the symbolic-link refusal on each existing segment, containment of the nearest existing ancestor, and
+  `markdown.not-directory` when a file stands where a folder belongs, read as `ENOTDIR` or, on Windows, `ENOENT`. That
+  last refusal was added after review, since the case otherwise looped on its own remedy. The atomic writer creates
+  missing folders. Every other consumer keeps `markdown.output-missing`, now built by `createMissingMarkdownCopyError`
+  with the `render:framework` command for Framework Markdown and a hand-placed copy otherwise. Linux and Windows run
+  all eight cases.
+
+### `[x]` **6.R Name an absent copy's remedy in the alignment test — D6**
+
+- _Goal:_ When a resolved file has neither a manifest entry nor an `.arc/` copy, the alignment test prints the remedy
+  for the file's kind instead of failing to read the copy, so a new file of any other kind is refused at the commit gate
+  with the hand-placed-copy remedy (A2).
+
+- _Outcome:_ `assertManifestAlignment` (`framework-sync.test.ts`) lists a missing entry whose copy is absent under
+  "Create these copies, then add their manifest entries", with the refusal and remedy `createMissingMarkdownCopyError`
+  (`lib/markdown/contracts.ts`) gives its class and file type, and still prints the JSON entry for one whose copy
+  exists. Cases for a Framework text file and a Framework Markdown file failed on the read error before the change.
+
+### `[x]` **6.R2 Keep the Markdown checker's import graph clear of the store**
+
+- _Goal:_ The Markdown modules import nothing that reaches a store module, so the integration tier's Markdown suites
+  pass at the phase head.
+
+- _Outcome:_ `selection.ts` imports `isGitProcessError` from `git/process-error.ts` instead of the `git/index.ts`
+  barrel, whose value import had pulled store modules into the checker graph. At `09d7d14237` the integration tier
+  failed 28 cases across four Markdown files (`markdown-staged-gate`'s graph test among them); all 57 cases in those
+  files pass with the change.
+
+### `[x]` **6.4 Commit a new Framework source end to end** — validate exit criterion at segment scope
+
+- _Goal:_ The exit criterion holds by adding a scratch Framework Markdown source and committing it through the gate,
+  then removing it.
+
+- _Outcome:_ At `60abefbc49`, in a scratch clone with the real hooks, a scratch source under `arc/reference/adr/`
+  (claimed Framework by `reference/adr/*`) was refused at commit by `format:tables` with `markdown.output-missing` and
+  the `render:framework` command. Once rendered, the gate printed its manifest entry and the `format:tables`
+  exclusion; with both added the commit passed, and its removal committed back to the head's tree. A Framework text
+  file and a Configurable method were each refused with the hand-placed-copy remedy, the text file only after 6.R
+  (A2). Integration tier on `m5-air-ac`: 1,437.43 s at base `2586256be3` and 1,353.89 s at `60abefbc49`; a first
+  head run at `09d7d14237` took 1,473.30 s with 28 failures, which 6.R2 fixed (runs folder, `phase6-exit-scenario`).
+  One base sample; summed per-file time is flat (3,682 s and 3,678 s), so the lower total rests on scheduling.
+
+## **Phase 7:** Verification
+
+### `[x]` **7.1 Complete verification** — load and follow `verify-work-unit.md`
+
+- _Quality gates:_ the forced merge gate passed at `1b3bfdca3d`, 21 checks with the six CI-only checks not selected. CI
+  run `47896919657`, dispatched at that head with no diagnostic input, passed on its first attempt. Run `47908257802`,
+  dispatched there with the Windows and macOS pair, passed on its second attempt: the first failed only one
+  `store/projection/save-relock.test.ts` case at its 30 s limit on Windows, rerun once under the Owner's time-limit
+  rule. Every Windows and macOS shard passed.
+- _Success criteria:_ 15 criteria, all met; criterion 4's timing half is superseded by two measurable checks, both met.
+  The walk, the A1 delta, the timing samples and the independent review's record are in
+  `notes-adopter-install-authority.md` § Verification at the final head.
+- _Independent review:_ one pass of a cap of two, 18 findings: 3 fixed in `1b3bfdca3d`, 15 rejected; it converged with
+  settled findings. The author check's approved fixes landed in `51ca3cadbb`.
+
+---
+
+## Success Criteria
+
+- `[x]` The coverage check passes with every file under the package's `arc/` claimed, and its tests refuse each § 4
+  defect with its remedy and pass once the remedy is applied.
+
+- `[x]` The closure check passes with zero diagnostics for every derived configuration, and its tests refuse a broken
+  link, an undefined reference left by an `arc:if` block (inline-markup and wrapped link text included), a hook-only
+  broken link such as one inside an HTML comment, a reference label the hook would read as a pattern, that holds a code
+  span, or that differs from its definition's, any `{{TOKEN}}` in a link target or reference label, a link to an anchor
+  the project name produces, a same-file anchor whose heading an `arc:if` block removes, a relative skill target, a key
+  no `select` or `confirm` prompt sets, and a condition value its key never takes.
+
+- `[x]` A fresh install for each `pm.mode` passes `validate-links.sh` over its rendered tree, and the packed `arc/`
+  files (`npm pack --dry-run --json --ignore-scripts` in the package directory) equal the tracked ones, run once as
+  completion evidence.
+
+- `[x]` The derived-configuration block in `init.test.ts` runs three installs, each asserting whole-tree equality and
+  Markdown byte identity with the closure render. The integration tier runs faster than at the base commit, both timed
+  on the same runner.
+
+  **Superseded (timing half):** On the project manager's read, approved at verification, two checks replace "runs
+  faster than at the base commit", both met: the tier shows no slowdown beyond run-to-run noise, and the integration
+  files this change touches take less summed time (83 s at the base, 74–77 s at the head). On m5-air-ac,
+  `test:integration` ran 1,437 s at the base (one sample), 1,354 s at `60abefbc49`, and 1,466 s and 1,320 s at
+  `1b3bfdca3d`; the 146 s between two runs at one head exceeds any difference from the base, so the tier is not shown
+  to run faster.
+
+- `[x]` `include_files`, `SCAFFOLDED_FILES`, `CONFIGURABLE_FILES`, `CANONICAL_SKILLS`, `EXECUTABLE_GITHOOKS`,
+  `strategy_expected`, `validateRecipe`, `evaluateCondition`'s parser, `fileLayer`, and the manifest's `layer` field are
+  gone, and one parsed claims table feeds `arc init`, `arc update`, `arc init --reconfigure`, `arc join`, skill
+  generation and removal, and the Markdown authority.
+
+- `[x]` Guard tests show each raise direction holding an edited file across two updates with a report, an unedited file
+  taking its claimed class and bytes with a matching `pristine_hash`, an entry with no hash held, a held file taken over
+  once a merge leaves the new version and that merge is committed, each held file reported with the condition that held
+  it, and `arc init --reconfigure` behaving the same.
+
+- `[x]` A hook added under `system/.internal/githooks/` installs executable without being listed anywhere, through
+  `arc init`, `arc update`, and `arc init --reconfigure`.
+
+- `[x]` No skill source carries a relative link target, and every link in a harness skill copy resolves.
+
+- `[x]` The shipped-text changes in § 2.8 and § 3.3 are made, and `verify-integrity.sh` has no install-condition logic.
+
+- `[x]` A new Framework Markdown source commits after `render:framework` writes its copy and the printed manifest entry
+  is added, along with any `format:tables` line the assertion prints; another kind of new file is refused with the
+  hand-placed-copy remedy; the alignment test prints a missing manifest entry; the `format:tables` assertion passes with
+  every missing copy added.
+
+- `[x]` The commit-gate check declares the § 6.1 inputs with the default widening, and on a changed-scope request is
+  selected on a change to one of them and not on a change another check's inputs cover with no widening trigger; it
+  refuses a partially staged change to its own source, and as a cold process over every derived configuration costs
+  about one configuration's audit.
+
+- `[x]` `run-shellcheck.sh` lives at `packages/arc-framework/scripts/run-shellcheck.sh`, its `.arc/` copy is gone, and
+  `lint:sh` passes from the new path.
+
+- `[x]` A file standing where a folder above a raised file's copy belongs refuses `arc update` with the path and the
+  error on Windows as on Linux and macOS, leaving the installed files and the manifest unchanged (A1).
+
+- `[x]` All quality gates pass (tests, linting, type checking)
+
+- `[x]` Ready for integration
