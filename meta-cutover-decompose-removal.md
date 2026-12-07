@@ -5,7 +5,7 @@
 | `Planning` | `andrew`  | `plan/cutover-decompose-removal` | `Heavy`   | `P1`         |
 
 - **Cohort:** `state-storage/storage-cutover`
-- **Depends On:** `cutover-flip`
+- **Depends On:** `cutover-flip`, `cutover-tracked-state-removal`
 
 - **Origin:** [internal] — the `storage-cutover` cut (2026-11-03)
 - **Design:** `spec-cutover-decompose-removal.md`
@@ -13,8 +13,7 @@
 - **Review Rubric:** [none]
 
 - **Current Workflow:** `generate-tasks`
-- **Blockers:** Task generation waits for the flip's fixed head at verification, after its Phase 6 rehearsal, or
-  `main` after the flip lands.
+- **Blockers:** Activation waits for `cutover-tracked-state-removal` to land; the task list builds on it.
 
 - **Next Action:** Task list finalized — ready to activate
 
