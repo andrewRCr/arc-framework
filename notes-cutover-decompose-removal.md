@@ -16,11 +16,13 @@ The workflow rewrite is recorded under Task 5.7 - `tasks-cutover-flip.md`. Share
 All four held at the planning basis: the flip's Tasks 3.3, 3.6, 4.2.c and 6.4.e are closed, and its Stage 2 cut
 retired `operational-state-docs` into three members with no repair.
 
-The release condition is the product-renaming sweep's start. `naming-conventions` carries the sweep's dependency on
-this change and was in task generation at the planning basis. Task 1.1 checks it before any code changes: if the sweep
-has started implementation, this change waits until after the sweep's deadline and the Owner decides whether to drop
-that dependency. After that the Owner holds the order, when the sweep starts and when this change's merge is approved:
-store activation does not refuse on an open dependency, so nothing in the code keeps the sweep from starting first.
+The release condition is the product-renaming sweep's start. `naming-conventions` carries the sweep's dependency on this
+change and was in task generation at the planning basis. Task 1.1 asks the Owner to confirm it before any code change,
+with `arc status naming-conventions --fetch` as supporting evidence: that status reads the local store whatever the
+pull's outcome (`handleStoreLifecycleStatus`), so no read here proves the sweep has not started elsewhere. If it has
+started, this change waits until after the sweep's deadline and the Owner decides whether to drop that dependency. After
+that the Owner holds the order, when the sweep starts and when this change's merge is approved: store activation
+(`runStoreActivate`) does not refuse on an open dependency, so nothing in the code keeps the sweep from starting first.
 
 ## Inventory at the planning basis
 
@@ -85,24 +87,29 @@ Total: 31 modules, 12,672 lines. `git-decompose-v3-retirement-delta.ts` was alre
   (`decompose-result-occupation.ts`, `decompose-v3-refusal.ts`). Once Task 1.3 has run, `isDecomposeCandidateBranch`
   keeps one caller at the basis, `scripts/cutover-window/decomposition.ts`, which the tracked-state removal deletes;
   once that has landed the module goes whole in batch 2.3.
-- Survivor exports left with no caller. A live caller is production code outside the export's module; a test, or a use
-  inside the module, does not keep an export. Every export of each surviving module that the deleted code or the
-  edited callers import was checked for a remaining production import outside its module:
+- Survivor exports that leave: exactly the list in spec Decision 4, and no others. A live caller is production code
+  outside the export's module; a test, or a use inside the module, does not keep an export. Each listed export has
+  none once the deletion lands, and a check of every export of each surviving module the deleted code or the edited
+  callers import, for a remaining production import outside its module, found no other left without one. Exports that
+  were already unused and are not listed stay, such as `GitTreeEntry` and `V3DecomposeContentScanResult`, return types
+  of retained functions.
     - `decompose-content.ts`: `resolveV3DecomposeSourceUnit`, with the source-reference schema only it parses and
       `V3DecomposeSourceReference`; `v3SourceId`, whose other caller, the old decoder in `decompose-v3-schema.ts`,
       leaves in batch 2.3; and the export of `V3DecomposeContentLocator`, whose declaration the scanner in the module
       keeps using.
-    - `decompose-command-renderer.ts`: the six mode argv builders and `renderV3DecomposePreflightCommand`,
-      `renderV3DecomposeExecuteCommand`, `renderV3DecomposeExtractCommand` and `renderV3DecomposeAdvanceBaseCommand`;
-      and the export of `renderV3DecomposeCommandArgument`, whose declaration `renderV3DecomposeArgv` keeps calling.
+    - `decompose-command-renderer.ts`: the six mode argv builders, whose last caller is `decompose-v3-refusal.ts`;
+      `renderV3DecomposePreflightCommand`, `renderV3DecomposeExecuteCommand`, `renderV3DecomposeExtractCommand` and
+      `renderV3DecomposeAdvanceBaseCommand`, which already had no production caller; and the export of
+      `renderV3DecomposeCommandArgument`, used only inside the module, whose declaration `renderV3DecomposeArgv` keeps
+      calling.
     - `lib/io-context.ts`: `readGitObjectBytes`, called only by the removed arm.
     - `git-decomposition-object-readers.ts`: `stateMatches`, called only by its own test, with
       `GitDecompositionObjectReaderDependencies`, which only it takes; and `changedPaths`, which has no caller or test.
-      Both lost their last caller when the sealed decomposition apparatus retired (2026-08-07), and are the only
-      already-unused exports the rule reaches. The module's other readers stay for delivery.
+      Both lost their last caller when the sealed decomposition apparatus retired (2026-08-07). The module's other
+      readers stay for delivery.
     - `lib/store/pre-flip-steps.ts`: `decomposeRevisionStep` and `decomposeDiscardStep`, removed with the arm.
-    - `lib/git/remote-ref-reader.ts`: `readLiveRemoteBranchTip` and its types; `work-unit-slug.ts`:
-      `completedWorkUnitMetaSlug`.
+    - `lib/git/remote-ref-reader.ts`: `readLiveRemoteBranchTip`, `LiveRemoteBranchTipResult` and
+      `ReadLiveRemoteBranchTipOptions`; `work-unit-slug.ts`: `completedWorkUnitMetaSlug`.
 
 ### Shared residue that stays
 
@@ -233,10 +240,10 @@ Each cohort record gains one `## Closeout` section in the form the readiness che
   (inbound `eabd48da`).
 
 `arc cohort close <cohort>` alone only previews the close and refuses with a remedy that repeats it by the cohort's ID
-with `--yes`; the `--json` result carries that command. Confirming with it keeps a name rebound between the two calls
-from redirecting the close. A confirmed close returns the cohort `closed` with its reference, which must carry the
-previewed ID, and its completed placement. Bare `arc status` reports no cohorts and named status refuses one,
-so each close's returned result is the record of it, kept below.
+with `--yes`; the `--json` result carries that command (`confirmationRequired` builds it, `renderCohort` prints it).
+Confirming with it keeps a name rebound between the two calls from redirecting the close. A confirmed close returns the
+cohort `closed` with its reference, which must carry the previewed ID, and its completed placement. Bare `arc status`
+reports no cohorts and named status refuses one, so each close's returned result is the record of it, kept below.
 
 ### Close results
 
