@@ -4113,6 +4113,21 @@
 - _Captured during:_ `project-manager.ARC`'s cause triage of the nightlies, 2026-12-07; read with
   `ci-cross-platform-hardening`.
 
+### `[ ]` **Attribute the 1.6 s Node-side stretch in the Windows join before the store opens**
+- _Created:_ `2026-12-07`
+- _Id:_ `50a0ab56`
+
+- _Observation:_ `adopter-install-authority`'s Windows trace of the join case in `store-ref-init-designation.test.ts`
+  (2026-12-04, desktop Windows runner through arc-offload, against hosted run `47239291548`) found a 1.6 s stretch with
+  no Git process between the ignore guard and the store open, against 0.19 s on Linux. It is not Git process cost, so it
+  stays outside `git-read-reuse`, which takes the same entry's Git rereads (inbound `49384a59`).
+
+- _Approach:_ profile the join on a Windows runner (`--cpu-prof`) across that stretch, name the work in it (file system
+  calls, module loading, synchronous waits), and fix it if it is ARC's; otherwise record what it is.
+
+- _Captured during:_ `git-read-reuse` planning, the owner's planning pass over inbound `49384a59` (2026-12-07); split
+  from that entry's Git rereads, which fold into the draft.
+
 ## Work Unit
 
 ### `[ ]` **Re-derive stub launch from ordinary lifecycle status**
