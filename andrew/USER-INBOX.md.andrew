@@ -4202,6 +4202,23 @@
 - _Captured during:_ `project-manager.ARC`, 2026-12-07, from the Owner's ask to stop working around a red `main` in
   every unrelated session.
 
+### `[ ]` **Record the three missing pristine baselines in this repository's install manifest**
+- _Created:_ `2026-12-07`
+- _Id:_ `f8229ac7`
+
+- _Observation:_ A cache-free `arc update` (with `pristine.json` deleted) refuses because the manifest has no
+  baselines for `STRATEGY-INDEX.md`, `AGENT-BRIEF.PROJECT.md` and `assess-boundary-fit.md`. Those entries match
+  `main`, so the gap predates the tracked-state removal. The update passes only with `--keep-local-without-baseline`,
+  which skips those three entries.
+
+- _Approach:_ Record each entry's baseline the same way `arc init` and `arc update` compute `pristine_hash`: the
+  rendered package file for Configurable and Scaffolded entries, the file's bytes for Framework ones. Then confirm a
+  cache-free update passes without the flag.
+
+- _Files:_ `.arc/system/.internal/manifest.json`
+
+- _Captured during:_ cutover-tracked-state-removal integration, review fix round 1 (the manifest-baseline fix).
+
 ## Work Unit
 
 ### `[ ]` **Re-derive stub launch from ordinary lifecycle status**
