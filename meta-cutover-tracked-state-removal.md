@@ -12,10 +12,10 @@
 - **Task List:** `tasks-cutover-tracked-state-removal.md`
 - **Review Rubric:** [none]
 
-- **Current Workflow:** `process-task-loop`
+- **Current Workflow:** `prepare-work-unit`
 - **Blockers:** [none]
 
-- **Next Action:** Start Task 6.1 — Complete verification (load and follow `verify-work-unit.md`)
+- **Next Action:** Run or resume the typed pre-publication review procedure.
 
 - **State at Handoff:** `d47cbd82ad126373e0295940e781f1f1d3fb4656`
 - **Commit at Handoff:** `d94fab23ffbd552c0b572b0404e30413345926ce`
