@@ -451,24 +451,15 @@ another kind is refused with the hand-placed-copy remedy.
 - _Goal:_ A new Framework Markdown source can be committed by running `render:framework`, while every other consumer
   keeps refusing a missing copy and names the remedy for the file's kind.
 
-    - Loaded by `render:framework` (`prepareFrameworkProjection`, `lib/markdown/format-plan.ts`), the authority records
-      a selected Framework Markdown source with no copy as pending instead of refusing `markdown.output-missing`, and
-      `render:framework` writes its copy.
-    - `prepareFrameworkProjection` validates a pending copy's write path without the listing check, since Git has no
-      file to list (`assertMarkdownPathSelected`, `lib/markdown/selection.ts`), refusing it when Git would ignore it
-      (`git check-ignore`), and walks it through its nearest existing ancestor rather than the absent file
-      (`validateExplicitMarkdownPaths`), keeping the containment and symbolic-link refusals; `planFrameworkProjection`
-      plans an absent original as changed.
-    - Every other consumer, `format:tables` among them, keeps the refusal, naming
-      `render:framework <package-source.md>` for Framework Markdown and a hand-placed copy for any other class or file
-      type.
-    - Build `test-first` (one behavior at a time):
-        - `render:framework` writes the copy of a pending Framework Markdown source, including a new skill whose
-          `.arc/` skill directory does not exist yet
-        - a pending copy whose nearest existing ancestor is a symbolic link is refused, as is one at a path Git ignores
-        - `format:tables` refuses the same pending source with the `render:framework` remedy, and passes once the
-          copy exists
-        - a missing copy of a Configurable source is refused with the hand-placed-copy remedy, and passes once placed
+- _Outcome:_ Only `prepareFrameworkProjection` loads the authority with `allowPendingFrameworkCopies`, which records
+  any absent Framework Markdown copy as `pendingCounterpart`; the command renders the selected ones. A pending path
+  skips the listing check and goes through `validatePendingMarkdownPaths` (`lib/markdown/selection.ts`): `git
+  check-ignore`, the symbolic-link refusal on each existing segment, containment of the nearest existing ancestor, and
+  `markdown.not-directory` when a file stands where a folder belongs, read as `ENOTDIR` or, on Windows, `ENOENT`. That
+  last refusal was added after review, since the case otherwise looped on its own remedy. The atomic writer creates
+  missing folders. Every other consumer keeps `markdown.output-missing`, now built by `createMissingMarkdownCopyError`
+  with the `render:framework` command for Framework Markdown and a hand-placed copy otherwise. Linux and Windows run
+  all eight cases.
 
 ### `[ ]` **6.4 Commit a new Framework source end to end** — validate exit criterion at segment scope
 
