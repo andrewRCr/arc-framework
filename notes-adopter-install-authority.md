@@ -10,6 +10,7 @@
 - [Activation dispositions](#activation-dispositions)
 - [Execution dispositions](#execution-dispositions)
 - [A1: a raised copy below a file on Windows](#a1-a-raised-copy-below-a-file-on-windows)
+- [Verification at the final head](#verification-at-the-final-head)
 
 ---
 
@@ -132,3 +133,70 @@ condition, and the plan would write the new version over that path.
 The case surfaced when Task 5.3's builder stopped on its Windows run. The folder check was chosen at that stop and
 landed with the task in `65debbece9`, before this amendment, so A1 records no corrective work; Success Criterion 13
 makes the Windows refusal a verification item. Agreed at the 2026-12-07 approval.
+
+## Verification at the final head
+
+The criteria walk ran over the whole work unit, `2586256be3...1b3bfdca3d` (143 files, 11,083 changed lines), with the
+whole target selected for review (`sha256:7d76c4e8afaf86c5161d6db8e9ffc812050afc49e42051adcdde772817587dcd`). Evidence
+gathered at `51ca3cadbb` stands for the code `1b3bfdca3d` leaves unchanged; that commit changes two integration tests,
+so criteria 4, 10 and 13 were re-run at it. Each entry gives the criterion's ordinal under § Success Criteria and the
+first 12 hex digits of its digest.
+
+1. `0f25de6904d1`, met. The coverage check reports no problem over the 162 tracked `arc/` files.
+   `install-check/coverage.test.ts` and `audit-install.test.ts` refuse each § 4 defect with its remedy and pass once the
+   remedy is applied, including a skills line the README names in no code span.
+2. `7ffec68a2897`, met. The closure check reports zero diagnostics for `none`, `arc-in-git` and `external`;
+   `install-check/closure.test.ts`, `install-check/configurations.test.ts` and `scripts/audit-links.test.ts` refuse
+   every case the criterion lists.
+3. `f2f298611271`, met. Fresh installs for each `pm.mode` pass `validate-links.sh --staged` and their first commit
+   through the hooks; the dry-run pack holds 162 `arc/` files, equal to `git ls-files arc`.
+4. `98ebd168f3b3`, met, with its timing half superseded (below). `init.test.ts` runs the three derived installs, each
+   asserting whole-tree equality and Markdown byte identity with the closure render.
+5. `ea997e0e608a`, met. None of the retired names remains in `src/`, `arc/`, `.arc/system/` or `scripts/`; the parsed
+   claims table feeds `arc init`, `arc update`, `arc init --reconfigure`, `arc join` (refusing an ambiguous claim before
+   it reads the claimed skills), skill generation and removal, and the Markdown authority.
+6. `63eca903733e`, met. `update-raised-claims.test.ts`, `manifest/raised-copies.test.ts` and `manifest/plan.test.ts`
+   cover every listed case, and `reconfigure.test.ts` the reconfigure path; the Phase 5 scenario held and took over
+   files through real updates and a reconfigure.
+7. `b56845a6f3dd`, met. An unlisted hook installs `0755` through init, update and reconfigure.
+8. `d5d9218416de`, met. The closure check refuses a relative skill target, and each fresh install's harness copies
+   match their sources byte for byte.
+9. `d8cb1ce4ff5c`, met. The § 2.8 and § 3.3 text landed in Tasks 2.5 and 3.1–3.4; `verify-integrity.sh` expects every
+   indexed strategy, and its manifest section only reports whether the manifest exists.
+10. `6bd7a615acc5`, met. The Phase 6 scenario passes every step at `1b3bfdca3d`. Its variant with a
+    `.template.en.md` source was refused at `51ca3cadbb` with "package source missing" after the printed repairs, and
+    commits at `1b3bfdca3d`.
+11. `5aac763d58f7`, met. `lint:arc:install` declares the § 6.1 inputs at the commit gate with the default widening; its
+    selection, partial-staging refusal and cold-cost evidence are Task 4.7's.
+12. `3f1076a3e17e`, met. The runner lives at the new path, the `.arc/` copy is gone, and `lint:sh` passes.
+13. `dae3fec32676`, met (the A1 delta below).
+14. `5593b9f1ac7e`, met. The forced merge gate passed at `1b3bfdca3d` (21 checks, the 6 CI-only ones not selected), and
+    CI run `47896919657`, dispatched there with no diagnostic input, passed.
+15. `6e3400fca90d`, met.
+
+**A1 delta (criterion 13).** "Refuses a file blocking a parent directory of a raised copy and completes once it is
+moved aside" passes at `1b3bfdca3d` on Linux (m5-air-ac), macOS (m4-mini-macos) and Windows (desktop-windows): the
+update refuses with `ENOTDIR` and the path, leaves the manifest, the pristine store and the companion copy unchanged,
+and takes the file over once the blocker is moved aside and the copy restored.
+
+**Criterion 4's timing half.** `test:integration` on m5-air-ac:
+
+- base `2586256be3`, one sample: 1,437.43 s wall, 3,682 s summed per file
+- `60abefbc49`: 1,353.89 s, 3,678 s
+- `1b3bfdca3d`: 1,466.06 s, 3,989 s; the free rerun at the same head: 1,320.09 s, 3,556 s
+
+The 146 s between two runs at one head is about twice any difference from the base. File by file, the 1,466 s run's
+median ratio to `60abefbc49` is 1.015, with its extra time in a few heavy files this change leaves alone. The 23
+integration files the change touches sum to 83 s at the base and 74–77 s at the head. On the project manager's read,
+the timing half is superseded by two checks, both met: no tier slowdown beyond run-to-run noise, and lower summed time
+for the changed files (approved 2026-12-07, 2:08 pm CT).
+
+**Independent review.** One pass of a cap of two, three scoped reviewers over Phases 1–3, Phase 4 and Phases 5–6 plus a
+seam-and-aggregate reviewer, each from fresh context with the criteria markings withheld. It reported 18 findings:
+three fixed (the drift check's package-source lookup, recovery in two refusal tests, and the timing at the final head)
+and fifteen rejected as contrived inputs, behavior that predates this change, repeats of rejected author-check
+findings, or, for one, unsupported. Approved 2026-12-07, 12:02 pm CT; the pass converged with settled findings, so no
+second pass ran. Errand `95e9811f` takes the `arc join` skill cleanup it surfaced.
+
+**Windows.** The eight Markdown test files that fail on Windows fail identically at `main` (`f9e0869ab5`), 29 cases
+and one file, so none comes from this change; Errand `e11055d8` takes the fixture size behind their slow cleanup there.
