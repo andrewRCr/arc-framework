@@ -19,7 +19,17 @@ Planning review history for this work unit's draft, kept for continuity across s
       commits to it.
     - Kept files: the reviewed draft as `d155c9a3….md` under the identity's `reviewed-versions/git-read-reuse/`; the
       prompt `e164c2df….md` and report `23fcd315….md` under the work unit's scratch `adversarial-review/`.
-- **Next:** reshape, re-run readiness and the loop-exit proportionality check, then offer a fresh loop with a fresh cap
-  that takes loop 1's findings as context.
+- **Reshaping (2026-12-07):** the draft was rewritten as one document. It now has a reuse rule, five phases (fixtures
+  moved from phase 6 to phase 5), and a "Not built" section with the measurements behind each decline.
+    - The author's source-grounding sweep found all 88 named symbols and files.
+    - The loop-exit proportionality check returned `revise` on tree and blob write sessions, which were dropped, and
+      added a fresh listing under a held review lock.
+    - `project-manager.ARC` proposed the ref-update session (phase 4) and added its two conditions.
+    - Owner decisions at 11:46 am CT: phase 4, the re-proposed targets, and where leftover store-suite timeouts go.
+
+## Draft review — loop 2
+
+- **Pass 1 of 2** (2026-12-07): independent, headless Codex as in loop 1, with loop 1's finding titles as context
+  only. The reviewed versions are kept as `81e9d2ce….md` (draft) and `ca1b67bd….md` (notes).
 
 ---
