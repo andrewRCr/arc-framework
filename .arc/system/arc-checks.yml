@@ -51,6 +51,13 @@ checks:
       - .arc/system/methods/test-first.md
       - .arc/system/methods/testing-standards.md
       - .arc/system/methods/validate-criteria.md
+      - .arc/system/methods/assess-parallel-fit.md
+      - .arc/system/methods/assess-start-readiness.md
+      - .arc/system/methods/branch-format.md
+      - .arc/system/methods/discover-next-work.md
+      - .arc/system/methods/disposition-report.md
+      - .arc/system/methods/pull-request-format.md
+      - .arc/system/methods/read-load-set.md
       - .arc/reference/PROJECT-PRD.md
       - .arc/reference/TECHNICAL-OVERVIEW.md
       - '!**/node_modules/**'
