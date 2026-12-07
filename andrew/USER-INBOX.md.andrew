@@ -4271,6 +4271,23 @@
 - _Captured during:_ cutover-tracked-state-removal integration, the first fix check's deferred finding
   `fc1-install-hooks`.
 
+### `[ ]` **Publish the local head before integration reopens a closed PR**
+- _Created:_ `2026-12-07`
+- _Id:_ `476261ea`
+
+- _Observation:_ after `arc reopen` closes a work unit's PR (its default), the next integration entry resolves the
+  change request with `arc review change-request resolve`, which maps a `CLOSED` request to `closed-unmerged` with no
+  comparison of its head against the local head (`src/scripts/review-gate/change-request.ts`). Integration Step 1's
+  resume table then reopens the PR straight into review, so commits made after the reopen (task fixes, a refreshed
+  review copy) are not pushed first and review resumes against the PR's earlier head. A reopen with `--keep-pr`
+  instead stops as `ambiguous` with a push remedy. Found by the fix check of the `prepare-review-copy` Errand's review
+  (F9 there).
+
+- _Approach:_ compare the closed request's head with the local head, and give Step 1 a publish-and-confirm route before
+  reopening when they differ, keeping the reopen idempotent on retry.
+
+- _Captured during:_ the `prepare-review-copy` Errand's review, 2026-12-07.
+
 ## Work Unit
 
 ### `[ ]` **Re-derive stub launch from ordinary lifecycle status**
