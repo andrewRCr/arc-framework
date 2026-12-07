@@ -4072,6 +4072,18 @@
 - _Captured during:_ `cutover-tracked-state-removal`'s pre-publication review (finding
   CODE3/code3-decompose-doc-selection, deferred 2026-12-07).
 
+### `[ ]` **Give store-backed start a remedy that can act on an Active unit in planned placement**
+- _Created:_ `2026-12-07`
+- _Id:_ `0c9857b1`
+
+- _Observation:_ store-backed `arc start` tells an Active unit in planned placement to use `arc materialize`
+  (`commands/start.ts:148`, `handlers/start-store.ts:54`), which refuses that placement even for its owner, so the
+  remedy is a dead end. Reproduced at `2987aa91d3`; the merge base behaves the same.
+- _Approach:_ name a command that can act on that placement, or let materialize take it for the owner, with a test of
+  the refusal and the continuation.
+- _Captured during:_ `cutover-tracked-state-removal`'s pre-publication review (finding L1/l1-parked-start-remedy,
+  deferred 2026-12-07).
+
 ## Work Unit
 
 ### `[ ]` **Re-derive stub launch from ordinary lifecycle status**
