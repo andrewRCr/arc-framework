@@ -811,4 +811,4 @@ implementation detail.
 - **A1** — 2026-12-07 — design: a copy below a file reads as `ENOENT` on Windows, so absence checks the folders above.
   _Supersedes:_ § 2.3 ¶3. _Trigger:_ 5.3 door. _Work:_ none. _Revalidated:_ pending → 7.1.
 - **A2** — 2026-12-07 — task: the alignment test names an absent copy's remedy instead of failing to read it.
-  _Supersedes:_ none. _Trigger:_ 6.4 segment. _Work:_ 6.R. _Revalidated:_ pending → 6.4.
+  _Supersedes:_ none. _Trigger:_ 6.4 segment. _Work:_ 6.R. _Revalidated:_ 6.4.
