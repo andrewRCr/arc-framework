@@ -35,7 +35,8 @@ export type ErrandQueueResult = z.infer<typeof ErrandQueueResultSchema>;
 export async function setErrandQueue(request: unknown, context: InboxContext): Promise<ErrandQueueResult> {
   if (!context.store.capabilities.stateOffBranch) return unavailable("set");
   const parsed = ErrandQueueSetRequestSchema.safeParse(request);
-  if (!parsed.success) return refused({ code: "invalid-input", condition: parsed.error.message, remedy: { text: "Supply schemaVersion: 1, the whole members array, each with inbox and id, and expectedVersion: the version `arc errand queue --json` listed (`null` when it listed no queue)." } });
+  if (!parsed.success) return refused({ code: "invalid-input", condition: parsed.error.message, remedy: { text: "Read the queue with `arc errand queue --json`, rebuild the members from that listing, and supply schemaVersion: 1, the whole members array, each with inbox and id, and that listing's `version` as `expectedVersion` (`null` when it listed no queue).",
+    argv: ["arc", "errand", "queue", "--json"] } });
   const duplicate = duplicateMember(parsed.data.members);
   if (duplicate !== null) return refused(duplicate);
   const state = await readQueueState(context, "replace");

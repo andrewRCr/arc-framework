@@ -135,7 +135,7 @@ describe("Errand queue replacement against a listed version", () => {
     expect(await setListed(h.context, "11111111", "22222222")).toMatchObject({ state: "set" });
     const before = success(await h.context.store.version());
     expect(await setErrandQueue(request("11111111", "33333333"), h.context)).toMatchObject({ state: "refused", code: "invalid-input",
-      remedy: { text: expect.stringContaining("expectedVersion") } });
+      remedy: { argv: ["arc", "errand", "queue", "--json"], text: expect.stringMatching(/`arc errand queue --json`, rebuild the members from that listing[^.]*`version` as `expectedVersion`/u) } });
     expect(success(await h.context.store.version())).toBe(before);
     expect(await listErrandQueue(h.context)).toMatchObject({ members: [{ id: "11111111" }, { id: "22222222" }] });
   });

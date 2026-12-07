@@ -315,8 +315,9 @@ describe("routing workflow contract", () => {
     const reads = section(workflow, "### 1. Read the inbox", "### 2.");
     expect(reads).toMatch(softWrappedPattern(/remedy\s+that\s+only\s+reads[^.]*at\s+once/u));
     expect(reads).toMatch(softWrappedPattern(/remedy\s+that\s+would\s+write\s+before[^.]*separate\s+decision/u));
-    expect(reads).toMatch(softWrappedPattern(/just\s+before\s+running\s+a\s+confirmed\s+repair,\s+read\s+again[^.]*another\s+session\s+repaired\s+it[^.]*instead\s+of\s+writing/iu));
-    expect(reads).toMatch(softWrappedPattern(/refusal's\s+`foundVersion`\s+as\s+the\s+repair's\s+`expectedVersion`/u));
+    expect(reads).toMatch(softWrappedPattern(/just\s+before\s+running\s+a\s+confirmed\s+repair,\s+read\s+again[^.]*another\s+session\s+changed\s+the\s+queue[^.]*instead\s+of\s+writing/iu));
+    expect(reads).toMatch(softWrappedPattern(/refuses\s+with\s+a\s+`foundVersion`\s+other\s+than\s+the\s+one\s+the\s+confirmed\s+repair\s+was\s+read\s+at[^.]*bring\s+it\s+back\s+to\s+the\s+Owner/u));
+    expect(reads).toMatch(softWrappedPattern(/pass\s+that\s+unchanged\s+`foundVersion`\s+as\s+the\s+repair's\s+`expectedVersion`/u));
     const split = section(workflow, "Split a capture", "- **Survivor**");
     expect(split).toMatch(softWrappedPattern(/remedy\s+that\s+changes\s+it[^.]*`arc reopen`[^.]*own\s+decision/u));
   });
