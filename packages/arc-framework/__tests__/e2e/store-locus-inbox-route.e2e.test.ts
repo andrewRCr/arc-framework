@@ -39,6 +39,26 @@ async function receipts(root: string, ref: string, path: string) {
     RoutingReceiptSchema.parse(JSON.parse(await stateGit(root, ["show", `${ref}:${file}`])))));
 }
 
+it("rejects a malformed removal ID without changing the personal inbox and accepts the listed ID", async () => {
+  const root = await repository();
+  await insert(root, "personal", capture, "Errand");
+  const before = await listing(root, "personal");
+  const [original] = before;
+  if (original === undefined) throw new Error("Inserted entry was not readable");
+  const refs = await refSnapshot(root);
+  const args = (id: string) => ["user", "inbox-remove", "--id", id, "--expected-version", original.version];
+  const refused = await invoke(root, args("invalid-id"), 1);
+  expect(refused.stdout).toBe("");
+  expect(refused.stderr).toContain("✖ Provide --id <id>.\n  → at id\n"
+    + "Use arc user inbox-remove --id <id> --expected-version <version>; read arc inbox personal.\n");
+  expect(await refSnapshot(root)).toEqual(refs);
+  expect(await listing(root, "personal")).toEqual(before);
+
+  const removed = await invoke(root, args(original.id));
+  expect(JSON.parse(removed.stdout)).toEqual({ status: "ok", result: { disposition: "removed" } });
+  expect(await listing(root, "personal")).toEqual([]);
+}, SEQUENCE_TIMEOUT_MS);
+
 it("lists the inserted ID and version, refuses a stale move, and commits the refreshed move with both receipts", async () => {
   const root = await repository();
   const inserted = await insert(root);

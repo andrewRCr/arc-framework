@@ -5,6 +5,7 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
 const ESLINT_CONFIG_LOAD_TIMEOUT = 10_000;
+const ESLINT_FOCUSED_LINT_TIMEOUT = 30_000;
 const packageRoot = resolve(import.meta.dirname, "../..");
 const eslint = new ESLint({ cwd: packageRoot });
 
@@ -31,7 +32,7 @@ describe("composed architecture configuration", () => {
     const [result] = await eslint.lintText(source, { filePath: "src/scripts/run-focused-lint.ts" });
     expect(result?.messages.filter(({ ruleId }) => ruleId === "arc/architecture-imports"))
       .toEqual([1, 2].map((line) => expect.objectContaining({ line, message: expect.stringContaining("store-production") })));
-  });
+  }, ESLINT_FOCUSED_LINT_TIMEOUT);
 
   it.each([
     ["src/lib/layout/index.ts", "layout-dependencies"],

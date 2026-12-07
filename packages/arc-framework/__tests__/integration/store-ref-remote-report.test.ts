@@ -64,6 +64,43 @@ it("retains a landed merge's advisory condition and remedy when resuming its swi
 
 const reportRef = "refs/arc/tmp/migrate/copied/report";
 
+it("refuses an earlier copy journal on restart and preserves every journal ref", async () => {
+  const h = await switchFixture();
+  const { root, git } = h.a;
+  const pending = "refs/arc/tmp/migrate/pending-copy/", journalRef = `${pending}record`;
+  await expect(invokeStoreMigrate(["--to", h.to], { ...h.ports, exec: async (command, args, options) => {
+    const result = await h.ports.exec(command, args, options);
+    if (args.includes("push") && args.includes("--atomic") && args.includes(h.destinationDirectory)) {
+      throw new Error("Paused after the destination push");
+    }
+    return result;
+  } })).rejects.toThrow("Paused after the destination push");
+
+  const tip = (await git(["rev-parse", journalRef])).stdout.trim();
+  const journal = JSON.parse((await git(["cat-file", "blob", tip])).stdout) as {
+    settled: Record<string, unknown>; attempt: { report: Record<string, unknown> };
+  };
+  const earlierFields = { refused: [], brokenChains: [], reviewMapping: [], differingNotes: [] };
+  const earlier = { ...journal, settled: { ...journal.settled, ...earlierFields },
+    attempt: { ...journal.attempt, report: { ...journal.attempt.report, ...earlierFields } } };
+  const oldTip = (await h.ports.execInput(["hash-object", "-w", "--stdin"], JSON.stringify(earlier), { cwd: root })).trim();
+  await git(["update-ref", journalRef, oldTip, tip]);
+  const journalRefs = ["for-each-ref", "--format=%(refname) %(objectname)", pending];
+  const before = (await git(journalRefs)).stdout;
+  expect(before).toContain(`${journalRef} ${oldTip}`);
+  expect(before).toContain(`${pending}tips/`);
+
+  await expect(invokeStoreMigrate([], h.ports)).resolves.toMatchObject({ status: "refused", refusal: {
+    code: "move-report-malformed", class: "recoverable", condition: expect.stringContaining(journalRef),
+    remedy: { text: "Finish the move with the build that wrote the record." },
+  } });
+  expect((await git(journalRefs)).stdout).toBe(before);
+
+  await git(["update-ref", journalRef, tip, oldTip]);
+  expect(await invokeStoreMigrate([], h.ports)).toMatchObject({ status: "ok", result: { move: "remote" } });
+  expect((await git(journalRefs)).stdout).toBe("");
+}, 60_000);
+
 it.each(["no-target migration", "targeted migration", "remote setting", "creation designation", "recorded remote move"] as const)(
   "refuses an unreadable retained copy report during %s and continues after repair", async entry => {
     const h = await switchFixture();
@@ -89,7 +126,8 @@ it.each(["no-target migration", "targeted migration", "remote setting", "creatio
     const refused = await run();
     expect(refused).toMatchObject({ status: "refused", refusal: {
       code: "move-report-malformed", class: "recoverable", condition: expect.stringContaining(reportRef),
-      remedy: { text: `Finish the move with the build that wrote the report, or run git update-ref -d ${reportRef} and run the move again.` },
+      remedy: { text: `Finish the move with the build that wrote the report. Or read it first with git cat-file -p ${reportRef}, `
+        + `since deleting it discards its record of the copies already made and its notices; then run git update-ref -d ${reportRef} and run the move again.` },
     } });
     expect((await git(["rev-parse", reportRef])).stdout.trim()).toBe(oldTip);
 

@@ -47,7 +47,8 @@ export async function readRemoteCopyReport(code: RefBackendContext): Promise<Mig
   if (report) return report;
   throw new MigrationRefusal({ code: "move-report-malformed", class: "recoverable",
     condition: `The persisted migration report at ${ref} is unreadable by this build.`,
-    remedy: { text: `Finish the move with the build that wrote the report, or run git update-ref -d ${ref} and run the move again.` } });
+    remedy: { text: `Finish the move with the build that wrote the report. Or read it first with git cat-file -p ${ref}, `
+      + `since deleting it discards its record of the copies already made and its notices; then run git update-ref -d ${ref} and run the move again.` } });
 }
 
 function parseCopyReport(bytes: Uint8Array): MigrateReport | undefined {

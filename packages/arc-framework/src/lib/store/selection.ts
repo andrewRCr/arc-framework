@@ -76,12 +76,14 @@ async function isUnbornHead(exec: GitExec): Promise<boolean> {
 
 /** Build the refusal from the state roots tracked by the checkout. */
 function trackedStateRefusal(roots: readonly string[]): TrackedStateRefusal {
-  const text = "Where the base branch still tracks files under these roots (list its tree under them to check), "
+  const stateRoots = TRACKED_STATE_ROOTS.map((root) => `\`${root}\``).join(", ");
+  const text = `Where the base branch still tracks files under any of ARC's state roots (${stateRoots}; list its tree under them to check), `
     + "migrate it by hand on a checkout of the base: save `.arc/` outside the repository and remove every file Git does "
     + "not track under it, personal files under `.arc/user/` included; move `.arc/` to `.arc-legacy/` and commit the move; "
     + "install ARC with `arc init` and commit the install, checking that the project's ignore rules left none of the "
-    + "installed files out of that commit; then publish the base with `git push` and the store with `arc sync`.\n\n"
-    + "Any other branch must hold the migrated base and track nothing under these roots, with any state it still "
+    + "installed files out of that commit; carry the state the project still needs from `.arc-legacy/` and the saved "
+    + "copy into the store; then publish the base with `git push` and the store with `arc sync`.\n\n"
+    + "Any other branch must hold the migrated base and track nothing under those roots, with any state it still "
     + "needs carried into the store.\n\n"
     + "Then run the command again.";
   return { code: "tracked-state", class: "recoverable", roots: [...roots],

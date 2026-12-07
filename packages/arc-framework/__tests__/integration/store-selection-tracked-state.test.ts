@@ -121,15 +121,28 @@ describe("the tracked-state refusal", () => {
 
     const remedy = present.remedy.text;
     expect.soft(remedy).toBe(absent.remedy.text);
-    expect.soft(remedy).toContain("Where the base branch still tracks files under these roots");
+    expect.soft(remedy).toContain("Where the base branch still tracks files under any of ARC's state roots");
     expect.soft(remedy).toContain("migrate it by hand on a checkout of the base");
-    expect.soft(remedy).toContain("Any other branch must hold the migrated base and track nothing under these roots, "
+    expect.soft(remedy).toContain("Any other branch must hold the migrated base and track nothing under those roots, "
       + "with any state it still needs carried into the store.");
     for (const fragment of ["arc store migrate --import", "--import", "compare --branch", "refs/arc-window"]) {
       expect.soft(remedy).not.toContain(fragment);
     }
     expect.soft(JSON.stringify(present)).not.toContain("ARC_IN_REPO_STORE");
     expect.soft(remedy).not.toMatch(/```|~~~|\$\(|\|\||&&|\bfunction\s+\w+|\b\w+\s*\(\s*\)\s*\{/u);
+  });
+
+  it("names only the tracked root in the condition and all state roots in the base remedy", async () => {
+    const root = await repository();
+    await track(root, ".arc/active/meta-one.md");
+    const refusal = refusalOf(await store(root).version());
+    expect(refusal).toMatchObject({ code: "tracked-state", class: "recoverable", roots: [".arc/active/"],
+      condition: "This checkout's HEAD tracks ARC state under .arc/active/, which this build of ARC keeps in its store rather than on the branch." });
+    const listedRoots = STATE_ROOTS.map(stateRoot => `\`${stateRoot}\``).join(", ");
+    const base = refusal.remedy.text.split("\n\n")[0];
+    expect.soft(base).toContain(`(${listedRoots}; list its tree under them to check)`);
+    expect.soft(base).toContain("carry the state the project still needs from `.arc-legacy/` and the saved copy into the store; "
+      + "then publish the base with `git push`");
   });
 
   it("still refuses while the deletion is only staged, and opens once it is committed", async () => {
