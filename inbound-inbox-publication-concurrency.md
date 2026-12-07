@@ -12,3 +12,17 @@
   intact and returns it for reconsideration. Verify with a competing repair that lands after the setter's check.
 
 - _Captured during:_ the `errand-queue-set-version` Errand's standard pass 2 (Owner-approved deferral, 2026-12-07).
+
+### `[ ]` **Let a queue set settle only the conflicts its caller observed**
+- _Created:_ `2026-12-07`
+- _Id:_ `d6c1b71a`
+
+- _Observation:_ a record version digests the blob and the record's own metadata, not its conflict records, so a
+  conflict recorded after a caller's `arc errand queue --json` leaves the listed version unchanged. The set then passes
+  its version check and settles that conflict from its own later read (`resolves`), though the caller never saw it.
+
+- _Approach:_ bind a set's conflict settlement to what its caller observed, for example a listing version that covers
+  conflict records. Verify that a conflict recorded after a listing survives a set built from that listing.
+
+- _Captured during:_ the `errand-queue-set-version` Errand's standard pass 2 (Owner-approved deferral, 2026-12-07).
+
