@@ -33,7 +33,10 @@ import { inputPathspecs } from "../../src/lib/checks/matching.js";
 import {
   createMarkdownAuthority, loadMarkdownAuthority, routeMarkdownFormatting, type MarkdownAuthority,
 } from "../../src/lib/markdown/authority.js";
+import { validateManagedPath } from "../../src/lib/kernel/index.js";
+import { createMissingMarkdownCopyError } from "../../src/lib/markdown/contracts.js";
 import { resolveInstallSet, type InstallResolution } from "../../src/lib/template/claims-resolution.js";
+import { literalClaims } from "../helpers/claims-table.js";
 import { loadRecipe } from "../helpers/init-temp-repo.js";
 import { cleanupTempDir, createTempRepo, makeGitExec } from "../helpers/integration.js";
 import { editorDocumentReference } from "../../src/lib/schema-command/editor-documents.js";
@@ -82,11 +85,27 @@ async function assertManifestAlignment(
   installed: InstallResolution["installed"], files: Manifest["files"], readCopy: (path: string) => Promise<Buffer>,
 ): Promise<void> {
   const missing = installed.filter(({ outputPath }) => !Object.hasOwn(files, outputPath));
-  const entries = await Promise.all(missing.map(async ({ outputPath, classification }) => {
-    const pristine_hash = createHash("sha256").update(await readCopy(outputPath)).digest("hex");
-    return `${JSON.stringify(outputPath)}: ${JSON.stringify({ classification, pristine_hash })}`;
+  const lines = await Promise.all(missing.map(async ({ templatePath, outputPath, classification }) => {
+    let copy: Buffer;
+    try {
+      copy = await readCopy(outputPath);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+      const refusal = createMissingMarkdownCopyError(validateManagedPath(`packages/arc-framework/arc/${templatePath}`),
+        validateManagedPath(`.arc/${outputPath}`), classification);
+      return { kind: "copy" as const, line: `${refusal.whatHappened}. ${refusal.whatToDo}` };
+    }
+    const pristine_hash = createHash("sha256").update(copy).digest("hex");
+    const entry = JSON.stringify({ classification, pristine_hash });
+    return { kind: "entry" as const, line: `${JSON.stringify(outputPath)}: ${entry}` };
   }));
-  const message = entries.length ? ["Add these manifest entries", entries.join(",\n")].join("\n") : undefined;
+  const copies = lines.filter(({ kind }) => kind === "copy").map(({ line }) => line);
+  const entries = lines.filter(({ kind }) => kind === "entry").map(({ line }) => line);
+  const sections = [
+    ...(copies.length ? ["Create these copies, then add their manifest entries", ...copies] : []),
+    ...(entries.length ? ["Add these manifest entries", entries.join(",\n")] : []),
+  ];
+  const message = sections.length ? sections.join("\n") : undefined;
   expect(Object.keys(files).sort(), message).toEqual(installed.map(({ outputPath }) => outputPath).sort());
   for (const { outputPath, classification } of installed) {
     expect(files[outputPath]?.classification, outputPath).toBe(classification);
@@ -469,6 +488,20 @@ describe("framework sync (self-hosting drift check)", () => {
     const entry = `"${outputPath}": {"classification":"Configurable","pristine_hash":"${hash}"}`;
 
     await expect(assertManifestAlignment(installed, files, readCopy)).rejects.toThrow(entry);
+  });
+
+  it.each([
+    ["reference/adr/scratch-notes.txt", "Place the copy by hand at `.arc/reference/adr/scratch-notes.txt` and retry."],
+    ["reference/adr/scratch.md",
+      "Run `npm run render:framework -- 'packages/arc-framework/arc/reference/adr/scratch.md'`."],
+  ])("prints the remedy for a missing entry whose copy is absent at %s", async (outputPath, remedy) => {
+    const { installed } = resolveInstallSet(literalClaims([outputPath], "Framework"), [outputPath], {});
+    const absent = (path: string): Promise<Buffer> =>
+      Promise.reject(Object.assign(new Error(`ENOENT: ${path}`), { code: "ENOENT" }));
+
+    await expect(assertManifestAlignment(installed, {}, absent)).rejects.toThrow(
+      `Mapped Framework output is missing: .arc/${outputPath}. ${remedy}`,
+    );
   });
 });
 
