@@ -484,7 +484,7 @@ another kind is refused with the hand-placed-copy remedy.
   failed 28 cases across four Markdown files (`markdown-staged-gate`'s graph test among them); all 57 cases in those
   files pass with the change.
 
-### `[ ]` **6.4 Commit a new Framework source end to end** — validate exit criterion at segment scope
+### `[x]` **6.4 Commit a new Framework source end to end** — validate exit criterion at segment scope
 
 - _Goal:_ The exit criterion holds by adding a scratch Framework Markdown source and committing it through the gate,
   then removing it.
