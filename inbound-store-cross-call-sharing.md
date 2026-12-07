@@ -130,3 +130,19 @@
 
 - _Captured during:_ `project-manager.ARC`, 2026-12-07.
 
+### `[ ]` **Measure `arc.identity` and store-listing repeats in this unit's build decision**
+- _Created:_ `2026-12-07`
+- _Id:_ `83957ea2`
+
+- _Observation:_ `git-read-reuse`'s create-spec counter (baseline at `main` `00c64171`) found repeats its design
+  leaves alone. Its memo trigger counts only repeats a command-scoped memo could serve: object reads by full ID, and
+  common-dir, git-dir, toplevel and version. In `review-status-base-movement`, `arc.identity` repeats are 5.7% of
+  starts and store listings 6.4%, both outside that class. The `arc.identity` memo was declined there, leaving it to
+  this unit's decision.
+
+- _Approach:_ at `git-read-reuse`'s landing re-measure, which decides whether this unit is built, count both shares
+  per command with that unit's counter, beside the ref-transaction shares in `56c3c8fa`. Then design sharing for
+  them, or decline it with the figures.
+
+- _Captured during:_ `project-manager.ARC`, from `create-spec.GRR`'s report, 2026-12-07.
+
