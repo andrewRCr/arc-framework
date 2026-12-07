@@ -37,13 +37,17 @@ the build head and updates this section in place.
   branch, with `inRepoDecomposeDispatchRefusal`, `readAdvanceBaseMap`, `emitV3DecomposeRefusal`,
   `v3DecomposeInvocation` and `v3DecomposeEmissionMode`. The schema parse and the project-root check before the branch
   stay, as do the input schema, its option mapping and the routing exports; the exposed-option removal owns them.
-- Teardown (`verbs/teardown.ts`): the `isDecomposeCandidateBranch` check and `tryCleanupDecomposeCandidate`, which
-  calls `cleanupGitOwnedDecomposeCandidate`. Store teardown returns before that path (`runStoreTeardown`), so a
-  `chore/decompose-*` branch under the default store already takes store teardown.
+- Teardown (`verbs/teardown.ts`): the `isDecomposeCandidateBranch` check in `runBranchTeardown` and
+  `tryCleanupDecomposeCandidate`, which calls `cleanupGitOwnedDecomposeCandidate`. `handleTeardown` sends
+  `arc teardown --branch` to `runBranchTeardown`, which reaches the check under every store; only `runTeardown` returns
+  early to store teardown (`runStoreTeardown`). Afterwards a `chore/decompose-*` branch takes ordinary branch teardown
+  (`teardownBranchProjection`), as any branch does.
 - In-flight derivation (`git/in-flight-derivation.ts`): `deriveOwnedDecompositionCandidateBranches`, which filters
-  marked branches by `isDecomposeCandidateBranch`, and the three filters that read its set: prepared entries, residue
-  with no record or meta, and branch warnings. Removing only the prefix filter would leave the marker lookup suppressing
-  every marked branch. Afterwards a `chore/decompose-*` branch is an ordinary branch to both.
+  marked branches by `isDecomposeCandidateBranch`, and what reads its set: the prepared-entries filter, the residue
+  filter's condition on residue with no record or meta, and the branch-warnings filter. The residue filter's other
+  condition, which drops residue for a branch that already has an entry, stays. Removing only the prefix filter would
+  leave the marker lookup suppressing every marked branch. Afterwards a `chore/decompose-*` branch is an ordinary branch
+  to both.
 
 The tracked-state removal takes the exposed options' share first: `--advance-base` and a map given to `--finish`, their
 input-schema fields and option mapping, `"advanceBase"` in `DECOMPOSE_MODE_KEYS`, and the store arm's refusals of them.
@@ -118,13 +122,15 @@ transition-record cluster (`git-transition-record-enumeration.ts`, `terminal-tra
 `transition-record-store.ts`, read by lifecycle, reconcile, status, user, rename, abandon, delivery and the in-repo
 store), `transition-overlay.ts`, `artifactMatcher` and `pruneEmptyBacklogSource` (`mutators/relocate-artifacts.ts`),
 `resolveProjectReadinessViewInput`, `deriveInFlight` with the meta-at-ref readers, and `ProtectionMode` (the plan
-handler and two session-init sweeps).
+handler, teardown's parameter types and two session-init sweeps).
 
 ### Tests
 
-Each test file or case goes with the first step that breaks it: the step that deletes the first module it imports or
-reads, or that removes the behavior its cases drive. A suite whose only subject is deleted behavior goes whole at that
-step; a mixed suite takes all its edits there and loses only the cases on deleted behavior.
+Each test edit goes with the step that breaks it: the step that deletes a module the test imports or reads, or removes
+the behavior an assertion drives. A file whose every subject this change deletes goes whole at the first step that
+breaks it. A file with any surviving subject changes step by step: its imports, mocks and cases go with the steps that
+break them, and a case goes only when everything it asserts is deleted behavior; an assertion of surviving behavior
+stays, adapted, or moves into a surviving suite.
 
 - **Task 1.2:**
     - `unit/handlers/decompose-dispatch.test.ts`: its refusal cases and remedy imports give way to a case showing a
@@ -140,11 +146,13 @@ step; a mixed suite takes all its edits there and loses only the cases on delete
     - Whole: `e2e/decompose-command-modes.e2e.test.ts` and
       `integration/schema-command/decomposition-provisioning.test.ts`, which drive the arm through the CLI.
 - **Task 1.3:**
-    - `integration/teardown.test.ts`: the two candidate cases, which call `runBranchTeardown` directly.
-    - `e2e/teardown.e2e.test.ts`: the self-disposition case on a `chore/decompose-*` branch stays, retitled without
-      the candidate: it runs store teardown under the default store.
-    - `unit/git/in-flight-derivation.test.ts`: the two cases on a validated decomposition candidate expect ordinary
-      treatment, the branch's residue, prepared entry and warnings reported.
+    - `integration/teardown.test.ts`: both candidate cases stay, retitled without the candidate, on ordinary branch
+      teardown: the staged-content case expects a refusal that keeps the staged file and the branch, and the
+      unique-commit case still asserts that the unmerged branch survives.
+    - `e2e/teardown.e2e.test.ts`: the self-disposition case on a `chore/decompose-*` branch stays, retitled without the
+      candidate, as coverage of `arc teardown --branch`; its clean remove-mode run now takes ordinary branch teardown.
+    - `unit/git/in-flight-derivation.test.ts`: the two cases on a validated decomposition candidate expect what the
+      ordinary twin case, "does not suppress same-namespace evidence", expects for the same inputs.
 - **Batch 2.1:**
     - Whole: `integration/decompose-v3-preflight-read-only.test.ts`, `integration/decompose-v3-repository-plan.test.ts`
       with `fixtures/decompose-v3-archive/`, `integration/work-unit/git-decompose-v3-operation-io.test.ts`,
@@ -159,8 +167,8 @@ step; a mixed suite takes all its edits there and loses only the cases on delete
     - `integration/eslint-architecture-rows.test.ts` and `unit/eslint-architecture-config.test.ts`: the
       base-advancement rule's rows.
 - **Batch 2.2:**
-    - Whole: `integration/work-unit/decompose-v3-repository-plan.test.ts`, and in `unit/work-unit/`:
-      `decompose-sweep`, `decompose-v3-conservation`, `decompose-v3-plan-composer`, `decompose-v3-preflight`,
+    - Whole: `integration/work-unit/decompose-v3-repository-plan.test.ts`, and in `unit/work-unit/`: `decompose-sweep`,
+      `decompose-v3-conservation`, `decompose-v3-plan-composer`, `decompose-v3-preflight`,
       `decompose-v3-repository-tree`, `decompose-v3-retirement-delta`.
     - `unit/vitest-controller-logic.test.ts`: the `work-unit/decompose-v3-repository-plan` row.
 - **Batch 2.3:**
@@ -172,6 +180,9 @@ step; a mixed suite takes all its edits there and loses only the cases on delete
     - `unit/lib/store/kinds/cohort/fanout-writer.test.ts` builds its input without `planV3DecomposeTopology` and keeps
       the writer's assertions; `unit/work-unit/decompose-content.test.ts` imports `v3SourceId` from
       `decompose-content.ts`; `unit/lib/decompose/cut-map-decode.test.ts` drops its comparison with the old decoder.
+    - `integration/work-unit/decompose-v3-topology.test.ts`'s assertion that both copies of `assess-boundary-fit.md`
+      require `cohort`, `subcohort` or `at-cap` for a multi-member cut moves into
+      `integration/work-unit/decompose-v3-authority-boundary.test.ts` before the suite goes.
     - `integration/review-gate-workflows.test.ts`: the registry assertions drop `registerDecomposeSchemas` and check
       the surviving registration chain.
     - The schema listings drop `decompose-cut-map`: `unit/kernel/decompose-projection.test.ts` (with its
@@ -184,7 +195,7 @@ step; a mixed suite takes all its edits there and loses only the cases on delete
   `completedWorkUnitMetaSlug` cases in `unit/work-unit/completed-index.test.ts`; the `stateMatches` cases in
   `unit/work-unit/git-decomposition-object-readers.test.ts`.
 
-About 40 test files, roughly 22,000 lines, nearly all deleted.
+At the planning basis these steps touch 57 test files of 31,472 lines; 31 of them, 18,632 lines, are deleted whole.
 
 The surviving decomposition suites run at the merge deadline: at the planning basis, 47 surviving integration and E2E
 suites mention decomposition, among them the store suites. Task 3.2 therefore runs the integration, store and E2E tiers
@@ -200,8 +211,9 @@ whole rather than a list of them.
 - `integration/review-gate-workflows.test.ts` reads `production-schema-registry.ts` as text and asserts
   `registerDecomposeSchemas` and the registration chain. It is an `ARC_CONTRACT_SUITES` member and runs at the commit
   gate through `test:arc-contracts`, so its assertions change with the registration (batch 2.3).
-- `helpers/isolated-unit-mock-files.ts` lists the unit files that mock internal modules, and its guard test fails when
-  the list drifts: a step that deletes a listed file, or removes a listed file's last internal mock, updates it.
+- `helpers/isolated-unit-mock-files.ts` lists every unit test file with a `vi.mock(` call, whatever it mocks, and its
+  guard test (`unit/isolated-mock-files.guard.test.ts`) fails when the list drifts: a step that deletes a listed file,
+  or removes a listed file's last `vi.mock(` call, updates it.
 - `eslint-suppressions.json` holds entries for `handlers/decompose.ts` and most deleted files. ESLint 10.4.1 exits 2 on
   a linted file's unmatched entries, and the commit gate lints changed files, so each task prunes the record in its own
   commit with a whole-project `lint:ts --prune-suppressions`, which also drops entries for deleted files.
@@ -234,16 +246,21 @@ Each cohort record gains one `## Closeout` section in the form the readiness che
 - **Final member** is the cohort's last member to ship, a completed member of the cohort or of its subcohort. This
   change is not a member of either cohort, so it is named as closeout owner in the coordination text, not here.
 - **Closeout owner:** `cohort-decompose-core-hardening.md` § Cross-cohort and `cohort-decompose-transform-integrity.md`
-  § Retired members each name `storage-cutover` as owning representative rehearsal evidence and closeout; both name
-  this change instead.
+  § Retired members each name `storage-cutover` as owning representative rehearsal evidence and closeout; both then say
+  `cutover-flip` supplied the rehearsal evidence, Stage 2's cut on run 14's copy, and this change owns the closeout.
 - **Follow-up:** in the subcohort's, F16, F17 and F23 from the cutover's formal review, routed to capture `384df645`
   (inbound `eabd48da`).
 
 `arc cohort close <cohort>` alone only previews the close and refuses with a remedy that repeats it by the cohort's ID
 with `--yes`; the `--json` result carries that command (`confirmationRequired` builds it, `renderCohort` prints it).
 Confirming with it keeps a name rebound between the two calls from redirecting the close. A confirmed close returns the
-cohort `closed` with its reference, which must carry the previewed ID, and its completed placement. Bare `arc status`
-reports no cohorts and named status refuses one, so each close's returned result is the record of it, kept below.
+cohort `closed` with its reference, which must carry the previewed ID, and its completed placement. A close writes only
+the placement (`runCohortClose`), so before each close `arc status --json` must report a ready projection with no
+`files` or `copies` entry for the cohort document; `readProjectionStatus` lists there any record with a pending,
+withheld or refused edit. No command reads back another cohort's stored content (`arc view` shows the projected file
+when one exists, `presentStoreArtifact`), so an edit the projection cannot see, such as one behind a symbolic link,
+would go unchecked; this repository's cohort documents are ordinary files (Owner, 2026-12-07). Each close's returned
+result is the record of it, kept below.
 
 ### Close results
 
