@@ -4143,6 +4143,20 @@
 
 - _Captured during:_ `adopter-install-authority`'s verification author check (2026-12-07, finding 1).
 
+### `[ ]` **Remove a retired framework skill's harness copy on `arc update`**
+- _Created:_ `2026-12-07`
+- _Id:_ `da669754`
+
+- _Observation:_ when a framework skill is renamed or retired, `arc update` removes its `.arc/` source but leaves the
+  generated harness copy (such as `.claude/skills/arc-retired/SKILL.md`), so the old instructions stay discoverable.
+  `arc update` and `arc join` generate only the current claimed set and never remove an `arc-` directory outside it.
+  The behavior predates `adopter-install-authority`, which only changed where the skill set comes from.
+
+- _Approach:_ remove generated `arc-`-prefixed harness directories the prior install recorded and the current claimed
+  set no longer holds, leaving unprefixed project skills alone.
+
+- _Captured during:_ `adopter-install-authority`'s verification author check (2026-12-07, finding 7).
+
 ## Work Unit
 
 ### `[ ]` **Re-derive stub launch from ordinary lifecycle status**
