@@ -95,12 +95,12 @@ unfinished switch and rehearsal already passed.
    or fixture only when its sole subject is deleted behavior; retain store/shared-helper assertions in mixed suites.
 
 6. **Keep one deletion concern.** This remains one work unit at its measured size: 31 old-machine modules of 12,672
-   source lines, with test changes touching 57 files of 31,472 lines, 31 of them (18,632 lines) deleted whole, past the
-   project's mark of about 10,000 changed lines at which a work unit's boundary returns to the Owner, who kept it whole
-   (2026-12-04). Nearly every changed line is a deletion, each suite leaves with the module it covers, and another
-   branch or review would not reduce the subsystem a reviewer must understand. Exact counts are inventory results, not
-   deletion criteria. Use existing verification and test harnesses; introduce no deletion framework or persistent
-   inventory tooling.
+   source lines, with test changes touching about 58 files of some 31,500 lines, 31 of them (about 18,600 lines) deleted
+   whole, past the project's mark of about 10,000 changed lines at which a work unit's boundary returns to the Owner,
+   who kept it whole (2026-12-04). Nearly every changed line is a deletion, each suite leaves with the module it covers,
+   and another branch or review would not reduce the subsystem a reviewer must understand. Exact counts are inventory
+   results, not deletion criteria. Use existing verification and test harnesses; introduce no deletion framework or
+   persistent inventory tooling.
 
 7. **Close the two decomposition cohorts.** The decomposition hardening subcohort (`decompose-core-hardening`) and
    its parent (`decompose-transform-integrity`) close against their unchanged closeout criteria. Every member of
@@ -200,5 +200,7 @@ No open design decisions. Exact files and existing verification cases were selec
 - Amended 2026-12-07 — Decision 4 says only that `ProtectionMode` keeps live callers, which the notes list; Decision 6's
   test counts include the suite that gains the grouping assertion. — Owner approval at the task-list review's first fix
   check after its second pass (2026-12-07, 12:52 pm CT).
+- Amended 2026-12-07 — Decision 6 rounds the measured test counts, which now include the suite that gains the shared Git
+  executor's byte-input case. — Owner approval at the task-list review's third pass (2026-12-07, 1:36 pm CT).
 
 ---
