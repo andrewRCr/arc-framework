@@ -324,15 +324,18 @@ registered now decides whether anything more is designed (approved 2026-12-07, 1
 ### ADR dispositions
 
 - **New ADR** (delivered by this unit): ARC reuses a new Git answer within one command and never across commands; the
-  shipped lookup cache in `readCapturedLookupTrees` is outside this decision and unchanged. It
-  records the reuse rule above, the store's batched point reads from one tip listing (phase 1), and hot readers first
-  behind a registered trigger (phase 2). Its rejected alternatives record the measured declines: blob staging, a
+  shipped lookup cache in `readCapturedLookupTrees` is outside this decision and unchanged. It records the reuse rule
+  above, the store's batched point reads from one tip listing (phase 1), and hot readers first, `markdown-fix`'s among
+  them, behind a registered trigger (phase 2). Its rejected alternatives record the measured declines: blob staging, a
   command-wide store scope, fewer migration steps, capture reuse, identity per store instance, a seam memo designed
   now, and sharing session start's history walks and alias lookups. Each was weighed against alternatives and is
   likely to be revisited as costs change.
 - **Phase 2's per-reader decisions on mutable reads:** covered by the new ADR, whose rule each applies.
 - **Phase 3's fixture reuse:** `none`: a tactical test-organization choice.
-- **The three-phase scope and order:** `none`: a temporary planning choice.
+- **The three-phase scope and order, and the ref-update session's move to `store-cross-call-sharing`:** `none`: a
+  temporary planning choice.
+- **The counter and the targets:** `none`: a tactical measurement choice, which create-spec re-measures before its
+  task list.
 
 ## Alternatives
 
