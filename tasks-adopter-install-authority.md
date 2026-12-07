@@ -434,7 +434,7 @@ another kind is refused with the hand-placed-copy remedy.
           records byte for byte with the internal templates; the arc-in-git seed and no-completed-atomic tests retired,
           and its mode test keeps only the `pm.mode` assertion. The team-mode block is unchanged.
 
-### `[ ]` **6.2 Framework-sync assertions follow the claims table — D6**
+### `[x]` **6.2 Framework-sync assertions follow the claims table — D6**
 
 - _Goal:_ This repository's own checks fail with a printed fix when its manifest or its `format:tables` inputs drift
   from the claims table.
