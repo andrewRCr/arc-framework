@@ -32,26 +32,17 @@ async function readSelectedPrimary(cwd: string, store: Store, name: string, sele
 }
 
 /**
- * The work-unit generation a checkout's current marker names for this slug; absent when it names another subject or no
- * UID the store accepts.
+ * The exact work item a checkout's current marker binds for this slug, which neither the checkout's branch nor the slug
+ * may override; absent when the marker names another subject or no UID.
  */
-export async function readMarkedWorkUnitOwner(cwd: string, name: string): Promise<OwnerIdentity | undefined> {
+export async function readMarkedDeliveryWorkItem(store: Store, cwd: string, name: string): Promise<OwnerIdentity | undefined> {
   const marker = await readWorktreeMarker(cwd);
   if (marker.kind !== "present" || marker.marker.husk !== undefined) return undefined;
   const ownership = decodeWorktreeMarkerOwnership(marker.marker);
   if (ownership.kind !== "current" || ownership.subject.kind !== "work-unit" || ownership.subject.name !== name
     || ownership.subject.uid === undefined) return undefined;
-  const owner = OwnerIdentitySchema.safeParse({ type: "work-item", name, uid: ownership.subject.uid });
-  return owner.success ? owner.data : undefined;
-}
-
-/**
- * The exact work item a checkout's current marker binds for this slug, which neither the checkout's branch nor the slug
- * may override; absent when the marker names another subject or no UID.
- */
-export async function readMarkedDeliveryWorkItem(store: Store, cwd: string, name: string): Promise<OwnerIdentity | undefined> {
-  const owner = await readMarkedWorkUnitOwner(cwd, name);
-  return owner === undefined ? undefined : unwrapReviewRecordResult(store, await readWorkUnit(store, name, owner)).reference.owner;
+  const owner = OwnerIdentitySchema.parse({ type: "work-item", name, uid: ownership.subject.uid });
+  return unwrapReviewRecordResult(store, await readWorkUnit(store, name, owner)).reference.owner;
 }
 
 /** Confirm a completed owner and report its metadata coordinate without reading a projected native file. */

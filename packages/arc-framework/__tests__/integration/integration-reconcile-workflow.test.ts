@@ -129,6 +129,7 @@ describe("integration current-WU reconcile workflow", () => {
     expect(step).not.toContain("refresh publication boundary");
     expect(step).toMatch(softWrappedPattern(/refresh-shipped-delivery[\s\S]*payload\.attestArgv[\s\S]*restart\s+this\s+step/iu));
     expect(step).toMatch(softWrappedPattern(/refresh-shipped-delivery[\s\S]*does\s+not\s+enter\s+private\s+pre-publication\s+review/iu));
+    expect(step).toMatch(softWrappedPattern(/refresh-shipped-delivery[\s\S]*`blocked\s+\/\s+establish-new-root`\s+result\s+has\s+no\s+locus[\s\S]*intended\s+change\s+is\s+not\s+a\s+refresh\s+and\s+stops\s+for\s+direction/u));
   });
 
   it.each(WORKFLOWS)("orders typed procedures around the final integration interlock in %s", async (path) => {

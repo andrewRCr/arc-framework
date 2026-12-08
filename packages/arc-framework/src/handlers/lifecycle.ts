@@ -116,7 +116,6 @@ import type { OwnerIdentity } from "../lib/store/identity.js";
 import type { StoreRefusal, StoreResult } from "../lib/store/refusal.js";
 import { handleStoreMaterialize } from "./materialize-store.js";
 import { usesOffBranchState, readWorkUnit } from "../lib/store/lifecycle-write.js";
-import { readMarkedWorkUnitOwner } from "../lib/store/delivery-review-fix-input.js";
 import type { Store } from "../lib/store/contract.js";
 import { readLifecycleView } from "../lib/store/lifecycle-view.js";
 import { checkAdvancingPause } from "../lib/store/lifecycle-pause.js";
@@ -1432,8 +1431,7 @@ export async function handlePublish(
 
 type PublicationTarget = { name: string; record?: StoreRecord };
 
-/** Resolve publication through the selected work-unit identity before reading its evidence; an explicit slug binds the
- * generation this checkout's marker names, so a live namesake never displaces it. */
+/** Resolve publication through the selected work-unit identity before reading its evidence. */
 export async function resolvePublicationTarget(base: Pick<VerbBase, "cwd" | "store">, verb: "publish" | "reopen", slug?: string, json = false): Promise<PublicationTarget | null> {
   const store = base.store;
   if (!usesOffBranchState(store) || store === undefined) {
@@ -1441,10 +1439,8 @@ export async function resolvePublicationTarget(base: Pick<VerbBase, "cwd" | "sto
     return name === null ? null : { name };
   }
   if (slug !== undefined) {
-    const marked = await readMarkedWorkUnitOwner(base.cwd, slug);
-    const read = await readWorkUnit(store, slug, marked);
-    return read.status === "refused" && read.refusal.code === "not-found" && marked === undefined
-      ? { name: slug } : publicationRecordTarget(read, json);
+    const read = await readWorkUnit(store, slug);
+    return read.status === "refused" && read.refusal.code === "not-found" ? { name: slug } : publicationRecordTarget(read, json);
   }
   const current = await resolveCurrentWorkUnit({ cwd: base.cwd, store });
   if (current.status === "unbound") { refuseUnboundTarget(current.unbound, json); return null; }

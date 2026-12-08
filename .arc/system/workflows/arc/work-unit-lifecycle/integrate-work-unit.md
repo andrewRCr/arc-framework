@@ -557,9 +557,12 @@ absent, and commit and push it when one is staged:
 After the carried review finishes, restart this step at the review-copy check. Ordinary review and publication
 settlement remain authoritative; Candidate applicability supplies neither verdict.
 
-`candidate-publication-required / refresh-shipped-delivery` renders `payload.recommendedActionText` verbatim and
-invokes `payload.attestArgv` unchanged. Require its unchanged `delivery-status-required` locus, then restart this
-step at the review-copy check. This shipped continuation does not enter private pre-publication review or invoke `arc publish`.
+`candidate-publication-required / refresh-shipped-delivery` renders `payload.recommendedActionText` verbatim and invokes
+`payload.attestArgv` unchanged. Require its unchanged `delivery-status-required` locus, then restart this step at the
+review-copy check. A `blocked / establish-new-root` result has no locus: render its `recommendedActionText` and `delta`,
+then stop. When the change is not intended, set it aside from both the index and the working tree, for example with
+`git stash`, then restart this step; an intended change is not a refresh and stops for direction. This shipped
+continuation does not enter private pre-publication review or invoke `arc publish`.
 
 `terminal-rebind-required / reconcile-delivery-state` invokes its supplied `remedy.argv` with `remedy.stdin`
 unchanged. `rebound / rerun-checkpoint` restarts this step; every other typed result stops.
