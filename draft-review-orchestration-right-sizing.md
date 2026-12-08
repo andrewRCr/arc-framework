@@ -15,9 +15,11 @@
 
 - **Readiness:** maturing. The fresh review loop's pass 1 (2026-12-08, 3:19 pm CT) returned 5 critical, 20 major and 3
   minor findings, all supported at source. The Owner approved, with scope unchanged (3:39 pm CT): 7 fixes settled in
-  five decisions, 14 local corrections, and 7 deferrals to the spec (Carried to the spec). No further whole-draft pass
-  is planned at this stage; a fix check reads the fixes. The first loop (6 critical, 14 major, 3 minor) ended as
-  re-entered at 1:18 pm CT. The unit's notes hold both.
+  five decisions, 14 local corrections, and 7 deferrals to the spec (Carried to the spec). Its fix check, round 1 (4:32
+  pm CT), returned 3 critical, 9 major and 2 minor, all supported; the Owner approved 13 fixes and 1 deferral (4:45 pm
+  CT), with the moved-head rule settled by the question under it, since three looks in a row had broken it. No further
+  whole-draft pass is planned at this stage. The first loop (6 critical, 14 major, 3 minor) ended as re-entered at 1:18
+  pm CT. The unit's notes hold all three.
 - **Depth and Class:** `high`; `Heavy` confirmed on both triggers. Read as composing and cutting from existing
   patterns, so not `Novel`.
 - **Boundary fit:** `cut-map`, an extraction, decided by the Owner on 2026-12-08: three decided, independently
@@ -25,16 +27,16 @@
   read of what remained: stays one work unit, by the Owner's decision (12:27 pm CT), with its reason under Boundary.
 - **Resolved:** every decision not listed under Open is under Design, by subject.
 - **Open:**
-    - All five decisions from the fresh loop's pass 1 are made (3:49, 3:56 and 4:14 pm CT). A fix check reads
-      everything changed since the reviewed draft and is asked to break the would-land comparison.
+    - The fix check's round 1 repairs are written. A second round, given both sets of histories, waits for the Owner's
+      word.
     - Inbound entry `5d49a058` (from `review-evaluator-isolation`, 4:13 pm CT): what holds a review open on an
       Owner-directed additional pass from the publish-ready mark up to publication. It waits for the Owner's pass.
     - The stack's move off the Candidate stays unproven until `delivery-rebuild-continuity` designs it.
     - Not measured: how often verification changes tracked files, and what the author's criteria walk catches alone.
     - For the spec: where each workflow file this unit rewrites lands against the read budget (What the CLI carries).
     - For the spec: whether the first chunk can build alongside `frontline-lane-removal` (Coordination).
-- **Next:** the fix check, its dispositions, then `create-spec` on the Owner's acceptance. The boundary returns to the
-  Owner at the spec, as agreed.
+- **Next:** the fix check's second round and the open inbound entry, then `create-spec` on the Owner's acceptance. The
+  boundary returns to the Owner at the spec, as agreed.
 
 ---
 
@@ -66,8 +68,9 @@ The July capture's seam still holds and is kept as the test for what must surviv
   78 KB stays as judgment prose.
 - **Results name an action, not a command.** `arc review status` returns an action name and a payload, and only the
   workflow says which command takes it; the checkpoint's and merge's remedies do carry a runnable continuation, as do
-  the refusals of `arc review status` that offer a retry (`reviewStatusRetryRemedy`). The gap is the ordinary next
-  actions.
+  the refusals of `arc review status` that offer a retry (`reviewStatusRetryRemedy`) and its pre-publication
+  continuation (`arc review pre-publication <unit>`, from `readUnreservedObligation`). The gap is the other ordinary
+  next actions.
 - **Sessions do not read results.** 98% of 5,450 command runs were filtered or redirected.
 - **A replay of one landing's disposition sets** (`cutover-tracked-state-removal`, 2026-12-07, from its recorded
   proposals and approvals). Of the complete pass's 62 findings, 37 were fixes that agreed with the reviewer's grade
@@ -225,53 +228,63 @@ named code and constraints the specs need. The throughline above is what they se
   pm wording): the pull request's run, as it is. For this repository that run checks out GitHub's merge of the head
   into the current base (`github.sha`, `ci.yml`) and tests that commit, at the weight `scripts/classify-change.sh`
   gives the change. It runs the store suites the change reaches, where a dispatched run and every push to `main` run
-  them in full (`ARC_STORE_CHECK`). So the witness is a run on what will land, read at the merge checkpoint as required
-  checks are today, and the store suites rest on their per-change form before the merge and the full run on `main`
-  after it, which `DEV-RULES.PROJECT` § Test execution already accepts for the local merge gate. `DEV-RULES.PROJECT` §
-  Hosted CI before verification attests changes with this unit's build: the hand dispatch at the pushed head goes, and
-  the pull request's run witnesses verification before the merge. Its condition that a run with a diagnostic input
-  attests nothing stays, for any dispatched run. Integration and E2E results then arrive after publication, so a
-  failure there is fixed on an open pull request, and a project may run them locally first where that would cost more.
-  No attesting hosted run precedes the publication ask. Pushes do: activation pushes the work branch, and a phase close
-  pushes and dispatches a portability run that attests nothing (`DEV-RULES.PROJECT` § Platform feedback at phase
-  close). The publication ask covers opening the pull request, and an earlier push stays under the push interlock, as
-  now. Turned down: keeping the hand dispatch before the ask, which keeps the step this unit removes. Which head was
-  verified (the Owner, 2:06 pm CT, after the design review's findings 3 and 4): one binding point and no new record.
-  The CLI, which launches both reads, binds the head and the design parts it hands out at that launch, and each read's
-  record takes both from the launch; nothing reads `HEAD` afterwards. The author's criteria marks need a witness for
-  the head as well, on every path (design review, fresh loop, finding 4): an act the CLI records when the marks are
-  made at a head, which a re-mark with unchanged text at a new head also leaves. The store's record history cannot be
-  that act: `lib/store/ref/history.ts` skips a write that leaves a record's version unchanged, so a code-head trailer
-  on a task-list save would not show a second marking. The spec picks the act, and the session never types a head.
-  Every path then has a witness, the one with no criteria read included. Turned down: no witness where no criteria read
-  ran, with the report saying the marks are the author's alone, which puts an exception into "verification binds to an
-  exact head". The paths with no criteria read today are the declined offer and the skip where no subagent can run; a
-  setting that turns the read off is `review-activity-contracts`'.
+  them in full (`ARC_STORE_CHECK`). So the witness is a run on the head merged into base as base stood at the run, read
+  as required checks are today, on the head. A base move that Git merges cleanly starts no other run (`ci.yml` has no
+  trigger for a base-only push) and the earlier run still counts, as the checkpoint already admits a host test merge
+  that lags only the base (`testMergeLagsOnlyTheBase`); a project that wants a run on the current base uses the host's
+  rule requiring one (the Owner, 4:45 pm CT, after the fix check's finding 4). The store suites rest on their
+  per-change form before the merge and the full run on `main` after it, which `DEV-RULES.PROJECT` § Test execution
+  already accepts for the local merge gate. `DEV-RULES.PROJECT` § Hosted CI before verification attests changes with
+  this unit's build: the hand dispatch at the pushed head goes, and the pull request's run witnesses verification
+  before the merge. `code-review` § Findings round changes with it, in the package source and its installed copy: it
+  tells the session to dispatch the project's hosted CI once, at the converged head to be verified or published (fix
+  check, finding 9). Its condition that a run with a diagnostic input attests nothing stays, for any dispatched run.
+  Integration and E2E results then arrive after publication, so a failure there is fixed on an open pull request, and a
+  project may run them locally first where that would cost more. No attesting hosted run precedes the publication ask.
+  Pushes do: activation pushes the work branch, and a phase close pushes and dispatches a portability run that attests
+  nothing (`DEV-RULES.PROJECT` § Platform feedback at phase close). The publication ask covers opening the pull
+  request, and an earlier push stays under the push interlock, as now. Turned down: keeping the hand dispatch before
+  the ask, which keeps the step this unit removes. Which head was verified (the Owner, 2:06 pm CT, after the design
+  review's findings 3 and 4): one binding point and no new record. The CLI, which launches both reads, binds the head
+  and the design parts it hands out at that launch, and each read's record takes both from the launch; nothing reads
+  `HEAD` afterwards. The author's criteria marks need a witness for the head as well, on every path (design review,
+  fresh loop, finding 4): an act the CLI records when the marks are made at a head, which a re-mark with unchanged text
+  at a new head also leaves. The store's record history cannot be that act: `lib/store/ref/history.ts` skips a write
+  that leaves a record's version unchanged, so a code-head trailer on a task-list save would not show a second marking.
+  The spec picks the act, and the session never types a head. Every path then has a witness, the one with no criteria
+  read included. Turned down: no witness where no criteria read ran, with the report saying the marks are the author's
+  alone, which puts an exception into "verification binds to an exact head". The paths with no criteria read today are
+  the declined offer and the skip where no subagent can run; a setting that turns the read off is
+  `review-activity-contracts`'.
 
 - **A partial-protection Errand is reviewed before its push to base** (the Owner, 2026-12-08, 12:45 pm CT; `c968060e`).
   The fresh read runs locally on the unpushed commit, and the push to base is the landing. Two terms bind the read to
-  what lands (design review, fresh loop, findings 3 and 6). The read's range starts at the remote base, as
-  `pinRemoteBaseHead` reads `origin/<base>`, and never at the local base branch: on a partial Errand that branch is the
-  one being worked on, so its merge base with the head is the head. And the push sends the reviewed commit itself,
-  where `arc release push` sends the branch today, so a commit made after the read cannot land with it; a head that
-  moved after the read re-enters the rule under After the head moves. As for the landing: there is no pull request, no
-  later merge step and no check on a published head before it lands (`run-errand` § Ship — partial protection;
-  `settlePartialErrandAtRuntime` only compares the local head with the remote base afterwards). What approves that
-  landing (the Owner, 2:29 pm CT, after the design review's finding 6): no new stop, and the push keeps the project's
-  push interlock (corrected at 2:45 pm CT). Where that releases at the change gate (`arc.pushInterlock: on-workflow`),
-  a clean read lands under the gate already given; where it is `manual`, the shipped default, the push is the Owner's
-  explicit word, as now. On a read with findings, that look's ask also covers landing the fixed head once its fixes'
-  reads conclude clean, under the same interlock. The gates that precede the push are the project's commit and push
-  gates, as now. Where the push is refused because base moved, the session rebases the unpushed commit and the rule
-  under After the head moves decides: where the rebased commit would land what the reviewed one would, it pushes, and a
-  difference gets a read and an ask. Turned down: an exact-head ask before every partial push, which adds a stop no
-  partial Errand has today. Routing sets the obligation as for any Errand, and no branch or pull request is added. The
-  review's records are owned by the checkout's Errand marker (the `partial-errand` authority `openOrdinaryErrand`
-  writes) and are discarded at close, so ADR-042's sixth item stands: a partial Errand has no stored work-item record.
-  Turned down: a stored record for partial Errands, which reverses that item for a side effect; and shipping
-  `branch.protection: full` as the default (the project manager's input), which gives every Errand a branch and a pull
-  request, is a decision about protection modes, and leaves `partial` unreviewed for a project that chooses it. Until
-  this ships, `local-review-default` states the default's reach in `arc init`.
+  what lands (design review, fresh loop, findings 3 and 6). The read's range starts at the head's merge base with the
+  remote base's tip, as `pinRemoteBaseHead` fetches it. It never starts at that tip itself, which can hold commits the
+  Errand lacks and would show them as deletions (fix check, finding 5), and never at the local base branch: on a
+  partial Errand that branch is the one being worked on, so its merge base with the head is the head. And the push
+  sends the reviewed commit itself, where `arc release push` sends the branch today, so a commit made after the read
+  cannot land with it; a head that moved after the read re-enters the rule under After the head moves. The close path
+  keeps that term: where the local head and the remote base differ, `settlePartialErrandAtRuntime`'s remedy tells the
+  session to push the branch today, and `run-errand` § Ship — partial protection follows it; both return to the read
+  and the exact-commit push, and no continuation pushes the branch (fix check, finding 11). As for the landing: there
+  is no pull request, no later merge step and no check on a published head before it lands (`run-errand` § Ship —
+  partial protection; `settlePartialErrandAtRuntime` only compares the local head with the remote base afterwards).
+  What approves that landing (the Owner, 2:29 pm CT, after the design review's finding 6): no new stop, and the push
+  keeps the project's push interlock (corrected at 2:45 pm CT). Where that releases at the change gate
+  (`arc.pushInterlock: on-workflow`), a clean read lands under the gate already given; where it is `manual`, the
+  shipped default, the push is the Owner's explicit word, as now. On a read with findings, that look's ask also covers
+  landing the fixed head once its fixes' reads conclude clean, under the same interlock. The gates that precede the
+  push are the project's commit and push gates, as now. Where the push is refused because base moved, the session
+  rebases the unpushed commit and the rule under After the head moves decides: where the rebased commit would land what
+  the reviewed one would, it pushes, and a difference gets a read and an ask. Turned down: an exact-head ask before
+  every partial push, which adds a stop no partial Errand has today. Routing sets the obligation as for any Errand, and
+  no branch or pull request is added. The review's records are owned by the checkout's Errand marker (the
+  `partial-errand` authority `openOrdinaryErrand` writes) and are discarded at close, so ADR-042's sixth item stands: a
+  partial Errand has no stored work-item record. Turned down: a stored record for partial Errands, which reverses that
+  item for a side effect; and shipping `branch.protection: full` as the default (the project manager's input), which
+  gives every Errand a branch and a pull request, is a decision about protection modes, and leaves `partial` unreviewed
+  for a project that chooses it. Until this ships, `local-review-default` states the default's reach in `arc init`.
 - **Stored review records cross this unit's landing behind a version boundary** (the Owner, 3:49 pm CT, after the fresh
   loop's findings 11 and 13). This replaces "stored review shapes only gain" (2:45 pm CT), which rested on two claims
   the review refuted: that no unit re-runs a look, and that an older checkout's remedy is to merge base. This unit
@@ -379,45 +392,55 @@ stops then stand until this unit lands (12:37 pm CT, "ok, agreed - option 1"), a
 rule is binding design here, and its amendment to ADR-029 is delivered by this unit's build. Working-memory `a5444d78`
 stands until then.
 
-**The rule** (the Owner, 4:14 pm CT, "yes, agreed", after the fresh loop's findings 1 and 2 and an adversarial probe of
-the rule; it replaces the wordings of 12:54 and 1:45 pm CT):
+**The rule** (the Owner, 4:45 pm CT, "ok, agreed", after the fix check's findings 1, 3 and 10; it replaces the wordings
+of 12:54, 1:45 and 4:14 pm CT):
 
-- One comparison decides, and it asks what would land. A review carries when merging the current head into the base
-  branch's tip would land exactly what merging the reviewed change into that tip would land. Who moved the head does
-  not matter, and the comparison is the same at a moved head and an unmoved one.
-- The reviewed change is everything the reads of this change have covered, kept on the diff base the first read was
-  measured from (that look's `diffBaseSha`). A concluded read, of a fix's range or a complete pass, adds the difference
-  it accepted between the two would-land trees as they stood when it concluded. Nothing moves that base afterwards, so
-  a later read cannot erase what an earlier one covered. A head that only passed the comparison adds nothing.
+- One comparison decides, and it asks what would land. The last concluded read was admitted on a pair: a diff base and
+  a head. The CLI re-applies that pair's change onto the base branch's tip and compares the result with the current
+  head merged into that tip. Clean and equal carries the review. Who moved the head does not matter, and the comparison
+  is the same at a moved head and an unmoved one.
+- Each concluded read, of a fix's range or a complete pass, becomes the next starting point: the diff base and head it
+  was admitted on, not the ones observed when it concluded. So a base move during a read does not void it and is
+  measured afterwards like any other; a head that moved during the read is a stale target, as now
+  (`confirmLocalReviewTarget`). Nothing else is kept: no record of what earlier reads covered, and no verdict. A head
+  that only passed the comparison is never a starting point.
 - Otherwise nobody, session or Owner, judges the head covered, and a fresh read is given exactly what differs between
-  the two would-land trees. A path that conflicted when the reviewed change was merged is named to the reader as well,
-  since a conflict resolved to what Git kept shows no difference. The commits since the last read are context. The
-  reader is given a difference between two trees, so no path list is needed and the classifier's 200-path bound does
-  not apply.
+  the two would-land trees. A re-application that conflicts always gets a read, with the conflicted paths named, since
+  a conflict resolved to what Git kept shows no difference. The commits since the last read are context. The reader is
+  given a difference between two trees, so no path list is needed and the classifier's 200-path bound does not apply.
 - Reviewed content that base has removed, and content no read covered that would now land, both show in that
   difference, and the read takes them: the reader has the whole head and raises a loss as a finding if the change no
-  longer stands. No new look is owed for it.
+  longer stands. No new look is owed for it. The first limit below is the exception.
 - Where the current head does not merge cleanly into the tip there is nothing to compare. Base is reconciled first,
   which makes a new head (Where a hand-resolved base merge is read, below).
-- It is computed when a command needs it, against the base tip that command observes, and no verdict is stored. So base
-  moving can end a carry at an unmoved head, after a merge approval included. The merge checkpoint then stops with the
-  read as its continuation, and the merge approval, which binds the head, is asked again only if the head moves. This
-  replaces the unchanged-head exemption, under which base movement alone was settled by overlap measured from the
-  current merge base (`analyzeBaseOverlap`): base taking part of the reviewed change and then removing it read as
-  disjoint. What plans a base reconcile does not change (`composeCheckpointMovementPlan`, for a substantive path
-  overlap among its reasons): the comparison is added where that plan proceeds, and it decides at a reconciled head as
-  at any other.
+- It is computed wherever a command decides on the review, against the base tip that command observes: the publication
+  ask, the merge checkpoint, and the merge itself, since `mergeIntegration` plans again before it merges
+  (`readFinalPlan`) and `mergeErrand` plans its own. Closure is read at the same points (fix check, finding 2). So base
+  moving can end a carry at an unmoved head, after a merge approval included. The command then stops with the read as
+  its continuation, and the merge approval, which binds the head, is asked again only if the head moves. This replaces
+  the unchanged-head exemption, under which base movement alone was settled by overlap measured from the current merge
+  base (`analyzeBaseOverlap`): base taking part of the reviewed change and then removing it read as disjoint. What
+  plans a base reconcile does not change (`composeCheckpointMovementPlan`); the comparison is added where that plan
+  proceeds.
 - A comparison that could not run is neither a carry nor a difference: unverified endpoints, a missing or ambiguous
-  merge base, a Git failure, an unsupported `merge-tree`, or endpoints that moved during the read. The command stops
-  with a retry or a repair and keeps the normal path reachable. Where the reviewed commits cannot be recovered, the
-  look no longer describes the head, and the ask offers a new look or an accepted stop.
-- It has two consumers: a review pass, and an Owner-accepted stop (The Owner-accepted stop, below). A stop adds the
-  fixes it accepted unread to the reviewed change, as a read would, from the head those fixes were made at.
-- The limit. Where Git's own clean merge combines two edits wrongly, both sides of the comparison agree and the review
-  carries: a line the review deleted that base moved elsewhere in the file, a `merge=union` attribute, a configured
-  merge driver. Each needs both sides to edit one path, which the movement plan reads as an overlap and reconciles, so
-  the merged tree is a head with its own checks (`arc check new-head`, and the pull request's run). Tests on that tree
-  are the guard. A partial Errand has only the gates before its push.
+  merge base, a Git failure, or an unsupported `merge-tree`. The command stops with a retry or a repair and keeps the
+  normal path reachable. Where the reviewed commits cannot be recovered, the look no longer describes the head, and the
+  ask offers a new look or an accepted stop.
+- It has two consumers: a review pass, and an Owner-accepted stop (The Owner-accepted stop, below). The stop has its
+  own starting point: the head its approved fixes were made at, where no read concluded.
+- The first limit: content base already held at the last read is base's (the Owner, 4:45 pm CT). If base later removes
+  it, nothing unread lands and nothing is read; tests on the merged tree are the guard. The edge: where base takes one
+  of the change's own commits and later reverts it, the loss is read if no read concluded in between and carried if one
+  did. This declines the fresh loop's finding 1 and does not fix it. Turned down: one reviewed change kept on the first
+  read's diff base, with each read's accepted difference added (4:14 pm CT). The fix check showed three ways that
+  bookkeeping fails: a hand-resolved conflict read clean is asked again without end, an accepted change that restores a
+  path to its first-base value cannot be recorded, and a base move during a read credits the reader with a deletion it
+  never saw.
+- The second limit: where Git's own clean merge combines two edits wrongly, both sides of the comparison agree and the
+  review carries: a line the review deleted that base moved elsewhere in the file, a `merge=union` attribute, a
+  configured merge driver. Tests on the merged tree are the guard. The overlap planner does not make each such case a
+  new head: once base has absorbed the reviewed edit it measures from the new merge base and can read the movement as
+  disjoint (fix check, finding 6). A partial Errand has only the gates before its push.
 
 **The decisions behind it** (the Owner, 2026-12-08):
 
@@ -444,22 +467,24 @@ the rule; it replaces the wordings of 12:54 and 1:45 pm CT):
   33 Owner asks were applicability stops: 69 minutes, 4 hours 3 minutes, 1 minute, and 7 plus 3 minutes; the three long
   ones all followed approved fixes, and both movement checks run after such fixes returned findings.
 
-- The basis (2026-12-08). Two independent reviews broke the 12:54 pm wording. The fresh loop's review and an
-  adversarial probe then broke the 1:45 pm restatement, which re-applied the latest read's change onto the base the
-  head contains. The probe ran 40 scratch histories holding 42 decisions. The restatement decided 15 of them wrongly;
-  11 carried a review that should not carry, and seven of those needed base to take none of the reviewed content. In
-  the clearest, base fast-forwards to a commit in the middle of the branch that deleted a file the head restores: one
-  file was read and two would land. Two decisions demanded a read where the landing diff equalled the reviewed diff.
-  The would-land comparison decides 37 of the 42 as intended and adds no read on the ordinary histories; the other five
-  are the limit above. The author ran the probe's script again with the same result, and one more history: a complete
-  pass that moves the starting base loses content base had absorbed and later reverted, and a fixed base does not. This
-  is reproduced, not independently verified: the probe scored the rule against its own reading of each correct outcome.
-  The histories are the rule's acceptance cases (Carried to the spec). The shipped proof departs from both wordings:
-  `comparisonBase` returns the recorded `priorBase` only at an unchanged head and otherwise takes the merge base of the
-  reviewed head and the current base, so a history where base absorbs part of the change and reverts it reads accepted
-  today, on an Errand (`readCarriedErrandReview`) and on a work unit. The commit that shaped it (`a0886ff5dc`) does not
-  say why it recomputes; the spec finds the case it served before removing it. Captured as a deferred Errand so it can
-  be closed ahead of this unit.
+- The basis (2026-12-08). The rule was reworded three times in a day, each time after a review broke it: the 12:54 pm
+  wording (two reviews), the 1:45 pm restatement, which measured against the base the head contains and exempted an
+  unmoved head (the fresh loop's review and an adversarial probe), and the 4:14 pm kept reviewed change (the fix
+  check). The probe built 40 scratch histories holding 42 decisions; the restatement decided 15 wrongly, and 11 of
+  those carried a review that should not carry. In the clearest, base fast-forwards to a commit in the middle of the
+  branch that deleted a file the head restores: one file was read and two would land. The author ran the present rule
+  on the final decision of each of those histories that has one merge base, 39 of them: it differs from the probe's
+  expected outcome on two that are the first limit (`K1`, and `chain`, where the read is given the fix and not the
+  earlier loss) and on the five that are the second. On the fix check's eight histories it settles the kept conflict
+  and the restored path on the second comparison, reads the deletion when base moves during a read, and carries the
+  absorbed same-path edit, which is the second limit. This is the author's reproduction, not an independent
+  verification; the fix check's next round is given both sets, and they are the rule's acceptance cases (Carried to the
+  spec). The shipped proof differs from the rule in its comparison side and in one more place: `comparisonBase` returns
+  the recorded `priorBase` only at an unchanged head and otherwise takes the merge base of the reviewed head and the
+  current base, so a history where base absorbs part of the change and reverts it reads accepted today, on an Errand
+  (`readCarriedErrandReview`) and on a work unit. The commit that shaped it (`a0886ff5dc`) does not say why it
+  recomputes; the spec finds the case it served before removing it. Captured as a deferred Errand so it can be closed
+  ahead of this unit.
 
 What this unit decides on that basis:
 
@@ -473,14 +498,15 @@ What this unit decides on that basis:
 - Closure reads one chain: the latest complete pass, then every concluded read from its head to the current head, each
   with all findings disposed and their responses performed. A retained earlier attempt does not settle a lane by
   itself, as `projectHostedReservationDischarge` allows today. Closure is not the comparison: the chain says whether
-  every look is finished, and the reviewed change says what those looks covered.
+  every look is finished, and the comparison says whether the last read still describes what would land.
 - An unconsumed Owner decision for an additional complete pass keeps a published head's review open (`9021e687`, from
-  `review-evaluator-isolation`; the Owner, 3:57 pm CT there and 4:14 pm CT here). Closure at the merge checkpoint reads
-  the stored decision, and the lane stays open until that pass concludes at that head, by the route every vehicle has
-  for another complete pass. Today, where the boundary holds no hosted reservation, `readRoutedObligation` awaits
-  `composeNativePublishedStatusGrants`, discards its result and returns `readUnreservedObligation`, which reads
-  `candidate-publish-ready` and `publication-pending` as settled from the boundary's locus alone. The same decision
-  from the publish-ready mark up to publication is inbound entry `5d49a058`, open (Grooming Status).
+  `review-evaluator-isolation`; the Owner, 3:57 pm CT there and 4:14 pm CT here). Closure reads the stored decision
+  wherever the merge is decided, at the checkpoint and in the merge command's own plan, and the lane stays open until
+  that pass concludes at that head, by the route every vehicle has for another complete pass. Today, where the boundary
+  holds no hosted reservation, `readRoutedObligation` awaits `composeNativePublishedStatusGrants`, discards its result
+  and returns `readUnreservedObligation`, which reads `candidate-publish-ready` and `publication-pending` as settled
+  from the boundary's locus alone. The same decision from the publish-ready mark up to publication is inbound entry
+  `5d49a058`, open (Grooming Status).
 - A material fix that a base merge follows before its read: one read covers both, and the look that drew the fix did
   not meet the bar, so the lane rule already asks for another complete pass or an accepted stop. Today that case owes a
   complete pass (`confirmPerformedResponse` rejects a changed diff base and `proveReviewDeltaRange` needs a converged
@@ -654,8 +680,10 @@ From the inbound entries:
   back to ready under the look's ask.
 - A full-protection Errand's push moves behind its review. The throughline's second to fourth steps already say so; it
   is named here so no other unit has to hold it (2026-12-08, 3:55 pm CT, under the project's route-out rule). The code
-  pass reads the Errand's local head: `prepareLocalReview` consults no remote, and the policy target already names a
-  head with `pullRequest: null`. The push and the pull request come at publication, after the look's ask. Today
+  pass reads the Errand's local head, and the policy target already names a head with `pullRequest: null`. Admission
+  still asks the host whether a pull request exists (`resolveLocalPolicyTarget` calls `resolveChangeRequest`, which
+  runs `git ls-remote` and `gh pr list`) and accepts none; that read stays, so an unreachable host blocks a local
+  review as now (fix check, finding 8). The push and the pull request come at publication, after the look's ask. Today
   `run-errand` § Ship — full protection pushes the branch before it resolves review. A checkpoint pushed when a session
   leaves an Errand early stays under the push interlock, as now.
 - The independent criteria read runs by default and stays its own lens; it does not run where a project turns its audit
@@ -832,24 +860,24 @@ From the inbound entries:
   is measured from (the Owner, 12:38 pm CT; reworded at 2:06 pm CT after the design review's finding 5): from the head
   its approved fixes were made at, with that head's diff base, as the performed response records them (`newTarget`,
   observed when the response is confirmed); where the ask approved no fix, from the head it was accepted at. This is
-  the one addition to the reviewed change that is not a read: only the session's response record says that head holds
-  just the approved fixes, and the ask names that as part of the risk accepted. From there the rule under After the
-  head moves applies: where the head would land what the stop accepted, the stop holds; any difference ends it and the
-  session asks once; and a comparison that could not run is a retry. A stop accepts what was read, so content is what
-  it needs witnessed, not who moved the head. What it covers for verification (2:06 pm CT, after finding 7): given with
-  fixes, it accepts the criteria unconfirmed for those fixes as well as the fixes unread, in one stop with one record
-  (After the head moves). At an unmoved head the same comparison decides, since base can remove accepted content there;
-  `arc base drift`'s `movement: disjoint` no longer serves alone (`b6355673`). At zero passes (the Owner, 2:29 pm CT,
-  after the design review's finding 8 and `local-review-default`'s): a stop may be given before any pass, whatever the
+  the rule's one starting point that is not a read: only the session's response record says that head holds just the
+  approved fixes, and the ask names that as part of the risk accepted. From there the rule under After the head moves
+  applies: where the head would land what the stop accepted, the stop holds; any difference ends it and the session
+  asks once; and a comparison that could not run is a retry. A stop accepts what was read, so content is what it needs
+  witnessed, not who moved the head. What it covers for verification (2:06 pm CT, after finding 7): given with fixes,
+  it accepts the criteria unconfirmed for those fixes as well as the fixes unread, in one stop with one record (After
+  the head moves). At an unmoved head the same comparison decides, since base can remove accepted content there; `arc
+  base drift`'s `movement: disjoint` no longer serves alone (`b6355673`). At zero passes (the Owner, 2:29 pm CT, after
+  the design review's finding 8 and `local-review-default`'s): a stop may be given before any pass, whatever the
   obligation level, a `required` review included. It is always the Owner's explicit word at that head, recorded as
   accepted risk with no review run, and the session never skips a review by itself. Part of this exists today (fresh
   loop, finding 21): a work unit's standard-lane stop is honored at zero passes (`CompletedReviewPassCountSchema`
   admits zero and `resolveReviewPolicy` checks a bound terminus before it selects a source), and `code-review` lets an
-  Errand's Owner accept an unverified provider completion while claiming no pass. What is new is the Errand whose first
-  source cannot run, which has no stop today, and one rule for every vehicle; `bda801cf` asked for zero passes only at
-  a `recommended` obligation. It differs from project routing, which may only raise an obligation
-  (`applyProjectPromotion`): a setting lowers the floor for every change, and this accepts a risk for one head. Turned
-  down: no zero-pass stop at `required`, leaving a reviewer made available as the only exit.
+  Errand's Owner accept a verified provider completion whose reviewed commit is unproved, while claiming no pass. What
+  is new is the Errand whose first source cannot run, which has no stop today, and one rule for every vehicle;
+  `bda801cf` asked for zero passes only at a `recommended` obligation. It differs from project routing, which may only
+  raise an obligation (`applyProjectPromotion`): a setting lowers the floor for every change, and this accepts a risk
+  for one head. Turned down: no zero-pass stop at `required`, leaving a reviewer made available as the only exit.
 
 From the inbound entries:
 
@@ -913,7 +941,8 @@ From the inbound entries:
   archive follows the merge. Both stand and `lifecycle-incomplete` keeps its meaning under each. Under
   `with-integration` no stop separates the two; under `manual` the archive keeps its own invocation after delivery
   closeout, as `integrate-work-unit` Step 11 has it (the sixth step's wording, the Owner, 3:56 pm CT, after the fresh
-  loop's finding 22). Archiving writes to the store, so it does not move the head.
+  loop's finding 22). Where state is kept off the branch, archiving writes to the store and does not move the head;
+  where it is kept on the branch, see Carried to the spec.
 
 From the inbound entries:
 
@@ -1096,12 +1125,12 @@ By the other things that vary:
 | A change reviewed in chunks        | the ask groups by chunk; the series driver          | `chunk-scope-binding`    |
 | A unit mid-review when this lands  | redoes its review                                   | here                     |
 | An older checkout, a newer record  | the version boundary                                | `frontline-lane-removal` |
-| State kept on the branch           | every decision; each record change's form           | spec                     |
+| State kept on the branch           | the archive's commit; each record change's form     | spec                     |
 | The stack as a whole               | its own continuation and stops                      | the rebuild              |
 
 Grouping a chunked change's ask by chunk is designed here; the driver that runs a chunk series is
-`chunk-scope-binding`'s. This repository keeps state off the branch. Where a project keeps it on the branch the
-decisions are the same, and how each record change and the version boundary work there is for the spec;
+`chunk-scope-binding`'s. This repository keeps state off the branch, and the Design is written for that. A project that
+keeps it on the branch is in scope, and its particulars are for the spec (Carried to the spec);
 `frontline-lane-removal` lists that arm as an open point of its boundary.
 
 ### Carried to the spec
@@ -1132,12 +1161,15 @@ a particular the spec pins with the code in hand, and each carries the reviewer'
 - **The hosted-request owner index at teardown** (finding 25). Case: a request replayed after teardown.
   `readDurableHostedRequestReplay` returns `ambiguous-delivery` for an admitted entry whose operation is gone and
   `null` where no entry exists. The spec says when replay protection ends and who keeps or deletes the entry.
-- **How the reviewed change is kept** (the rule under After the head moves). The rule needs the first read's diff base
-  and the reviewed content on it, with each accepted difference added. The spec says where that is recorded, how a
-  difference is added (the probe used a three-way merge with the expected tree as the common ancestor), what happens
-  when adding one conflicts (the probe had the reader reconcile it), and which ref is the base tip for each vehicle, a
-  partial Errand's remote base included. The probe's 40 histories are the acceptance cases, with the five the limit
-  names marked as carried.
+- **Where a read's pair is recorded** (the rule under After the head moves). The rule needs, for each concluded read,
+  the diff base and head it was admitted on. A look's target stores `diffBaseSha` and `headSha` today; the spec
+  confirms they are the admitted pair on every path, a hosted read's included, and says which ref is the base tip for
+  each vehicle, a partial Errand's remote base included. The probe's 40 histories and the fix check's eight are the
+  acceptance cases, with the two limits' cases marked as carried.
+- **State kept on the branch** (fix check, finding 12; the Owner, 4:45 pm CT: in scope, for the spec). Case: under
+  `archive.cadence: with-integration` the archive is then a commit in the pull request, made after the reads, so it
+  moves the head (`runArchive` takes its store path only for off-branch state). The spec says how that head is carried
+  and approved, and what each record change and the version boundary look like there.
 
 ### Measures
 
