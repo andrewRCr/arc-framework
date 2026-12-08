@@ -97,29 +97,23 @@ compares the same tests on both revisions.
   that changes, pins, observes or retries a read leaves them out, so its callers read item by item as today.
 
     - `[ ]` **1.3.a The forwarding compositions**
-        - Build `test-first` (one behavior at a time):
-            - `refusingStore` answers each item with its refusal and starts nothing.
-            - `lazyStore` and `lazyReadStore` fix the capability when composed, as they fix `stateOffBranch`, and an
-              empty batch builds no backend.
-            - `selectStore`'s in-repository override offers neither; its ref path, `createRefStore` and
-              `createReadSourceStore` offer both.
-            - `withFanOut` forwards both when its inner store offers them.
-            - `RefOperationScope.wrapStore` runs both through `nested`, as it runs `read` and `lookup`: the outer batch
-              reader is reset before the call and configuration refreshed after it, on refusal or throw too, and an
-              empty batch skips `nested`.
+        - `selectStore`'s ref path now offers both (its in-repository override neither); `refusingStore` answers each
+          item with its refusal; `withFanOut` forwards each member its inner store offers, bound to it;
+          `RefOperationScope.wrapStore` runs each through `nested`, an empty batch skipping it. The lazy compositions'
+          forwarding landed with Task 1.2.
+        - Tests in `selection-override.test.ts`, `selection-tracked-state.test.ts`, `ref-construction.test.ts`,
+          `with-fan-out.test.ts` and `store-ref-operation-batches.test.ts` (reset before, refresh after, on success,
+          refusal and throw).
 
     - `[ ]` **1.3.b The views that leave them out**
-        - `storeAtVersion`, `createProjectionPreparationView`, the rename plan view in `rename-admission.ts`,
-          `retryEndedItemHistory`, `decomposeReadCache` and the in-repository backend (`lib/store/in-repo/`) offer
-          neither, and each other wrapper offers them only where it passes reads through unchanged.
-        - `decomposeReadCache` is a proxy that forwards every member it does not override, so it leaves `readMany` and
-          `lookupSlugs` out explicitly. A test over a batch-capable store shows neither is reachable through it.
-        - A view built by spreading a store inherits the batched members unless it removes them. The admission
-          planner's checked view (`lib/store/projection/admission-planner.ts`) spreads the store and checks `read`,
-          `list` and `lookup`, so it leaves both batched members out; `createPersonalCommandStore` spreads only the
-          in-repository store, which offers neither, and a test pins that it carries none.
-        - A test shows a caller of either loop over a version-pinned view running today's loop, and one over the
-          checked view getting every result checked.
+        - `decomposeReadCache` masks both members (`get`, `has`, own keys and descriptors), and the admission
+          planner's checked view deletes the members its spread inherits. The other named views and the
+          in-repository backend already list their members explicitly; `decomposeSurvivingStore`, which changes only
+          listings and passes point reads through, keeps forwarding them.
+        - Tests: `read-cache.test.ts`, `projection-preparation-reads.test.ts` (the preparation view, and the checked
+          view's caller getting each result checked), `rename-admission.test.ts`, `history-retry.test.ts`,
+          `store-in-repo-batch-capability.test.ts` (the in-repository backend and personal command view), and
+          `derived-locus-state-probe.test.ts` (revalidation over a version-pinned view reading item by item).
 
 ### `[ ]` **1.4 Acquired records revalidated in one read — § 2.2**
 
