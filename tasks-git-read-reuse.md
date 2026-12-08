@@ -275,7 +275,7 @@ its baseline.
         - The file's first case calls `lateFollowFixture()` in its own body; the other 23 restore from a template a
           `beforeAll` builds under a 60-second limit (about 1.9 s on Linux).
 
-### `[ ]` **3.3 The copy suite on the restored fixture — § 4**
+### `[x]` **3.3 The copy suite on the restored fixture — § 4**
 
 - _Goal:_ The cases of `store-ref-copy-journal-exits.test.ts` that use `lateFollowFixture()` with its defaults take
   the restored fixture, relying on the follow suite's first case for the end-to-end build.
