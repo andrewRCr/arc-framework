@@ -423,8 +423,8 @@
 - _Captured during:_ `store-operation-git-access` integration, hosted review response round, 2026-10-31.
 
 ### `[ ]` **Let a prepared, unlaunched local review be withdrawn or superseded**
-- _Shapes:_ `"Make an Owner-accepted review terminus bind thereafter, across every lane and every later subject"; decide`
-- _WU_Target:_ `review-source-authority`
+- _Shapes:_ `Open: the end-to-end walk of the local-only path, where a prepared review that never ran blocks its head`
+- _WU_Target:_ `local-review-default`
 - _Created:_ `2026-11-10`
 - _Id:_ `2b684c4c`
 
