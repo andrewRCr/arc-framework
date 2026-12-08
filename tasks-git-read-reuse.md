@@ -17,9 +17,8 @@ reconciles and for publication's reconcile each start no more Git processes at t
 existing single-read and slug-lookup suites pass through the batched reads; and § 5.5's fixture is counted at 20 and
 200 work units beside its counts at the base.
 
-_Design decisions:_ Until Task 2.8 has counted, new tests go in files other than the four per-command files
-(`pre-publication-delta`, `review-status-base-movement`, `pre-publication-correction-proof`, `markdown-fix`), so the
-per-command counts compare the same tests on both revisions.
+_Design decisions:_ Until Task 2.5 has counted, new tests go in files other than `markdown-fix.test.ts`, so its count
+compares the same tests on both revisions.
 
 ### `[ ]` **1.1 The baselines at the work branch's base — § 5.4, § 5.5**
 
@@ -30,11 +29,10 @@ per-command counts compare the same tests on both revisions.
   checkout, kept with this unit's run evidence. It is measurement tooling and is never committed. A run that reports
   itself incomplete gives no figure.
 
-    - `[ ]` **1.1.a The per-command and per-case baselines**
-        - Count `pre-publication-delta.test.ts`, `review-status-base-movement.test.ts`,
-          `pre-publication-correction-proof.test.ts`, `markdown-fix.test.ts`'s five large-corpus cases,
-          `store-ref-follow-copy-handoff.test.ts` and `store-ref-copy-journal-exits.test.ts`. Record total starts, the
-          runner's case count, servable and non-servable repeats, concurrent duplicates and the fixture shares.
+    - `[ ]` **1.1.a The file baselines**
+        - Count `markdown-fix.test.ts`'s five large-corpus cases, `store-ref-follow-copy-handoff.test.ts` and
+          `store-ref-copy-journal-exits.test.ts`. Record total starts, the runner's case count and the fixture
+          shares.
         - Compare each with its basis at `00c64171` in the spec's Success Criteria. If a basis has moved so far that its
           target no longer sits under it, stop for the Owner before Task 1.2: the targets are commitments, and
           restating one is not this list's call.
@@ -46,6 +44,15 @@ per-command counts compare the same tests on both revisions.
         - Count one `arc status --session-init` on each store. Report separately the history walks per probe
           (`store.history` in `storeLineageEnumeration` and `resolveTerminalAliases`) and the personal alias lookups
           (`resolveTerminalAliases`' lookup of each former name, and `resolveAliases`).
+
+    - `[ ]` **1.1.c The two loops' counts at two item counts**
+        - Write the workloads Tasks 1.4.b and 1.5.b's counting tests use, and record each loop's starts at both item
+          counts on each command path, before any change: session start's user-reference reconcile and current-unit
+          reconcile probe, and publication's reconcile and its revalidation. They are the loops' baseline in the
+          spec's Success Criteria.
+        - Each count takes only the Git processes started inside the loop's own call (`revalidateLifecycleRecords`,
+          `artifactAliasTransitions`) on the store the command composes. The reconcile's other work stays out of it:
+          `readPairedReferenceOwners`' lookups, and the reference edits and store write a rename transition plans.
 
 ### `[ ]` **1.2 Batched point reads in the ref backend — § 2.1**
 
@@ -145,8 +152,7 @@ per-command counts compare the same tests on both revisions.
               then completes returns that loop's result.
 
     - `[ ]` **1.4.b The counting tests on the two paths that revalidate**
-        - Write each counting test first and record its counts at both record counts before the change: they are the
-          loop's baseline in the spec's Success Criteria.
+        - Each test uses Task 1.1.c's workload and counts only the starts inside `revalidateLifecycleRecords`.
         - Through the store `arc status --session-init` composes, `createStoreUserReferencePrepareContext`'s
           revalidation starts no more Git processes at the larger of two acquired-record counts.
         - Publication's reconcile applies through `applyStoreCurrentWuReconcile`, which revalidates its prepared
@@ -168,13 +174,10 @@ per-command counts compare the same tests on both revisions.
               is returned.
 
     - `[ ]` **1.5.b The counting tests on the two reconciles that resolve aliases**
-        - Write each counting test first and record its counts at both candidate counts before the change: they are the
-          loop's baseline in the spec's Success Criteria.
+        - Each test uses Task 1.1.c's workload and counts only the starts inside `artifactAliasTransitions`.
         - Session start's current-unit reconcile probe and publication's reconcile (`runStorePublish` through
-          `reconcilePublication`) each start no more Git processes at the larger of two candidate counts, through the
-          stores their commands compose.
-        - Only the alias candidates vary between the two counts. The unit's paired spec references stay fixed:
-          `readPairedReferenceOwners` looks each up on its own after `artifactAliasTransitions`, outside this change.
+          `reconcilePublication`) each start no more Git processes in that loop at the larger of two candidate counts,
+          through the stores their commands compose.
 
 ### `[ ]` **1.6 Session start's loops at one listing** — validate exit criterion at segment scope
 
@@ -183,153 +186,47 @@ per-command counts compare the same tests on both revisions.
     - Request `arc check segment`, and run the counting tests and the single-read and slug-lookup suites.
     - Count § 5.5's fixture at 20 and 200 work units and record the counts beside Task 1.1.b's.
 
-## **Phase 2:** Repeated reads in hot readers
+## **Phase 2:** Repository constants and the push URL
 
-_Purpose:_ Give each review and delivery command one Git context that shares the common-state publisher and the
-answers § 3.1's readers repeat, suspended while a review lock is held; route those readers and § 3.2's push-URL read
-through the reuse rule; record that rule as an ADR; and measure the per-command targets and § 3.3's trigger.
+_Purpose:_ Share one common-state publisher across a local review command, resolve the Markdown fix's Git directories
+once per run, derive both push-URL readers from one remembered read, and record the reuse rule as an ADR.
 
-_Mode:_ `replication` — closes on every reader § 3.1 and § 3.2 name serving each servable answer once, with every
-movement check and every read under a review lock still fresh.
+_Mode:_ `replication` — closes on every reader § 3.1 and § 3.2 name reading its repository constant or remembered value
+once per command or operation scope, each keeping its own refusals.
 
-_Exit criterion:_ At the phase's head, with the per-command files' tests unchanged since Task 1.1.a, § 5's counter
-records `pre-publication-delta`, `review-status-base-movement` and `pre-publication-correction-proof` per command and
-`markdown-fix`'s five large-corpus cases, and § 3.3's trigger value is reported with its ranked list, the non-servable
-share and the concurrent duplicates.
+_Exit criterion:_ At the phase's head, the local review commands' counting test passes, and with
+`markdown-fix.test.ts`'s tests unchanged since Task 1.1.a, § 5's counter records its five large-corpus cases against
+their baseline.
 
-_Design decisions:_ The answers § 3.1's items 1–3 share live in the command's Git context (Task 2.1): one per command
-run, created where the command starts and passed down explicitly, holding only full-ID reads keyed by their exact
-arguments and options, and carrying nothing bound to a work item (§ 3.1, item 4). The two review-lock primitives
-suspend its holder while held. The Markdown fix, which never runs under a review lock, holds its directories in its
-own call.
+_Design decisions:_ Each answer this phase reuses lives in the reader's own call (the Markdown fix's directories), the
+store operation scope (the push URL), or the publisher a local review command creates where it starts and passes down
+explicitly. None lives in module state, is keyed by an executor, or is reached through an ambient context (§ 1).
 
-### `[ ]` **2.1 The command's Git context — § 3.1 (4), § 1**
+### `[ ]` **2.1 One common-state publisher per local review command — § 3.1 (1)**
 
-- _Goal:_ Each review and delivery command run creates one Git context where it starts, carrying one
-  `RepositoryGitCommonStatePublisher` per checkout it touches and the holder of the answers items 1–3 share. The holder
-  keeps only full-ID reads and serves nothing under a review lock; the context carries nothing bound to a work item; and
-  the review-lock primitives and the local review's source descriptor and release read the common directory from its
-  publisher.
+- _Goal:_ `arc review local prepare` and `arc review local attest` each create one `RepositoryGitCommonStatePublisher`
+  per checkout where they start and pass it down, so `rev-parse --git-common-dir` runs once per command and checkout,
+  while each composition binds its review family ports to its own work item as today.
 
-- _Note:_ The review-lock primitives are `withRepositoryReviewOperationLock` and `withRepositoryLocalReviewLock`
-  (`scripts/review-gate/hosts/local/git-common-state.ts`). Every lock member the compositions bind
-  (`withLocalReviewLock`, `withLaneOperationLock`, `withOperationLock`, `withStandardLaneLock`) is one of them.
+    - `[ ]` **2.1.a The review-lock primitives read the common directory from a publisher**
+        - `withRepositoryLocalReviewLock` and `withRepositoryReviewOperationLock` take an optional publisher from their
+          caller and read the common directory from it, a failed resolution not kept. A caller that passes none, such
+          as the hosted review and publication paths, resolves it as today.
 
-    - `[ ]` **2.1.a The context and its holder**
-        - Answers are keyed by repository, every argument, and every execution option that changes them (§ 1, exact
-          forms). Only reads whose revisions are full object IDs are held; a read still in flight is shared, and a read
-          that fails is not kept.
-        - Build `test-first` (one behavior at a time):
-            - Two identical reads through one context start one Git process, and a concurrent second read shares the
-              first while it is in flight.
-            - A read naming a ref, an abbreviated ID or `HEAD` starts a Git process every time.
-            - A read that fails is read again by the next caller.
-            - While the holder is suspended, a read starts even when the holder has its answer, a read in flight
-              when the suspension began is not shared, and nothing read meanwhile is kept.
-            - Suspensions nest: the holder resumes only once every hold has ended.
-
-    - `[ ]` **2.1.b The review-lock primitives take the context**
-        - Each primitive reads the common directory from the publisher for the checkout it locks, a failed
-          resolution not kept, and suspends the context's holder for the length of its action, on throw too.
-        - Build `test-first` (one behavior at a time):
-            - A test enumerates every review-lock primitive and fails for one that does not suspend the holder.
-            - Under each primitive, a reader starts its read even when the holder has the answer, and an answer read
-              there is not kept.
-            - Nested holds, such as local prepare's local review lock inside its lane-operation lock
-              (`replayFreshPendingAdmission`), keep the holder suspended until the outer hold ends.
-
-    - `[ ]` **2.1.c The review compositions share the context**
-        - A composition built through `createReviewCompositionContext` takes its publisher from the command's context
-          and binds its review family ports (`bindReviewFamilyPorts`) to its own invocation's work item, as today.
+    - `[ ]` **2.1.b The local review compositions share the command's publisher**
+        - A composition that builds its own publisher, directly (`createLocalAttestDependencies`) or through
+          `createReviewCompositionContext`, takes the command's instead, and binds its review family ports
+          (`bindReviewFamilyPorts`) to its own invocation's work item as today.
         - The local review's source descriptor (`createLocalReviewSourceDescriptor`) and its release
-          (`releaseWithinLock`) read the common directory from the publisher instead of calling `resolveGitCommonDir`.
-        - Build `test-first` (one behavior at a time):
-            - A hosted request that selects its work item after the command starts (`readHostedRequestContext`) binds
-              its review ports to that item, for an indexed replay and for a fresh selection.
+          (`releaseWithinLock`) read the common directory from the same publisher instead of calling
+          `resolveGitCommonDir`.
+        - Pre-publication's and delivery's compositions, and their direct resolutions, stay as they are.
 
-    - `[ ]` **2.1.d The delivery compositions share the context**
-        - Where a delivery composition builds its own publisher, it takes the one its command created. Delivery's
-          direct common-directory resolutions stay as they are.
-
-    - `[ ]` **2.1.e The counting test**
+    - `[ ]` **2.1.c The counting test**
         - `arc review local prepare` and `arc review local attest`, each counted as its own command run, resolve the
           common directory once per checkout they touch.
 
-### `[ ]` **2.2 Contribution coordinates read once — § 3.1 (1)**
-
-- _Goal:_ Within one command and outside review locks, each coordinate's commit and tree are read once:
-  `readContributionCoordinate` reads them in one Git process whose arguments name both, held by the command's Git
-  context and shared by every proof that names the coordinate; `proveGitDeliveryContribution` does not verify
-  coordinates `proveContributionFacts` has just read; and one coordinate verifier serves both delivery modules.
-
-    - `[ ]` **2.2.a The commit and its tree in one process**
-        - One `rev-parse <oid>^{commit} <oid>^{tree} --`, not a standard-input batch, so § 5.2's counter still
-          attributes its repeats. The `--` keeps a revision that fails from being read as a path, and the output's last
-          line is that separator. The peeled forms keep their meaning: they check existence and type, and a failure is
-          still a Git process failure, which `contributionReadFailure` reports as `git-failure`.
-        - Build `test-first` (one behavior at a time):
-            - An exact commit returns its coordinate from one Git start.
-            - A revision Git resolves to a different commit still raises `MalformedGitEvidenceError`, and a missing or
-              non-commit object still reaches `contributionReadFailure` with the reason it gets today.
-            - Two proofs in one command that name one coordinate read it once.
-
-    - `[ ]` **2.2.b The proof without verifying coordinates it was handed**
-        - `proveGitDeliveryContribution` accepts endpoints `proveContributionFacts` has just read through the command's
-          Git context, and `proveContributionFacts` passes them that way; every other caller is verified as today.
-        - Build `test-first` (one behavior at a time):
-            - A proof through `proveContributionFacts` starts no further commit or tree read for its endpoints.
-            - The same proof under a review-lock primitive verifies its endpoints as today.
-            - A direct caller whose coordinate's tree does not match still gets `contribution-endpoints-unverified`.
-
-    - `[ ]` **2.2.c One coordinate verifier**
-        - The two `verifyCoordinate` copies in `git-contribution-proof.ts` and `chain-containment.ts` become one
-          reader, and both modules' suites pass unchanged.
-
-### `[ ]` **2.3 The Candidate subject read once per argument list — § 3.1 (2), § 1**
-
-- _Goal:_ Within one command and outside review locks, `collectGitCandidateSubject` reads each merge-base pair and
-  each distinct `ls-tree` argument list once through the command's Git context, sharing the merge base with
-  `readMergeBases`, while the changed-path diff, a staged subject's index reads, and the `HEAD` and base reads keep
-  their forms and are read as today, and publication's refresh under the review operation lock reads the subject again.
-
-- _Note:_ The repeats come from repeated `projectGitCandidateEffectiveTarget` calls within one command
-  (`projectCheckoutSubjectMeta`, `readCandidate`, `readCandidateAuthorization`, `runAttest`, the integration
-  checkpoint's projection), delivery's re-derivation of its current target, and `privateCandidateGitProof`.
-
-    - `[ ]` **2.3.a The subject reads the context holds**
-        - The merge base (`resolveSoleMergeBase`'s `merge-base --all` of two full IDs) and `readEntries`' `ls-tree` of
-          a revision by full ID go through the context's holder. `readGitBlobEntries` splits a large path selection into
-          bounded pathspec batches and reads nothing for an empty one; its blob reads stay as they are.
-        - Build `test-first` (one behavior at a time):
-            - Two collections of one committed subject revision against one base in one command start each
-              `merge-base --all` and `ls-tree` argument list once between them.
-            - A path selection that spans several pathspec batches starts one `ls-tree` per batch, once.
-            - A different subject revision, or a different base that selects other paths, starts its own reads.
-            - Every collection reads its `diff --name-only`, and a staged subject's `ls-files --stage` and
-              `diff --cached`, again.
-
-    - `[ ]` **2.3.b A fresh subject under the review operation lock**
-        - A counting test shows publication's refresh of the Candidate authorization (`refreshCandidateAuthorization`)
-          reads the subject's merge base again under the review operation lock.
-
-    - `[ ]` **2.3.c The context passed to the collecting callers that repeat**
-        - The callers the note names take the command's Git context from where their command starts and pass it to
-          `projectGitCandidateEffectiveTarget` or `collectGitCandidateSubject`.
-        - Every other caller passes none and reads from Git as today; neither function creates a holder of its own.
-
-### `[ ]` **2.4 Merge bases answered once per command — § 3.1 (3)**
-
-- _Goal:_ `readMergeBases` answers each revision pair once per command through the command's Git context, sharing the
-  answer with the subject's merge-base read of the same pair, and a pair with no common ancestor still answers `null`.
-
-    - Build `test-first` (one behavior at a time):
-        - Two reads of one pair within one command start one Git process.
-        - `readMergeBases` and the subject's merge-base read of one pair (head, then base) start one Git process
-          between them, each keeping its own handling of a Git failure.
-        - A pair with no common ancestor answers `null` each time it is asked.
-        - A read that throws is read again, and a read under a review-lock primitive starts its own process.
-
-### `[ ]` **2.5 The Markdown fix's Git directories resolved once per run — § 3.1 (5)**
+### `[ ]` **2.2 The Markdown fix's Git directories resolved once per run — § 3.1 (2)**
 
 - _Goal:_ `prepareMarkdownFix` resolves the checkout's Git directories once per fix run and validates every candidate
   against them, each path keeping its own containment check (`assertOutsideGitDirectories`) and its own refusal.
@@ -342,7 +239,7 @@ own call.
           fixed.
         - A resolution that keeps failing skips each candidate with today's reason.
 
-### `[ ]` **2.6 The push URL from one remembered read per operation scope — § 3.2**
+### `[ ]` **2.3 The push URL from one remembered read per operation scope — § 3.2**
 
 - _Goal:_ Within one store operation scope, `readRemoteTransports` and `readNamedTransport` derive their URLs from one
   remembered `remote get-url` read for each remote and form, each keeping its own `validateNamedTransport` call.
@@ -353,71 +250,50 @@ own call.
         - A URL another process changes between two store calls is read fresh by the later call.
         - A read that fails is read again.
 
-### `[ ]` **2.7 The reuse rule recorded as an ADR — § 7**
+### `[ ]` **2.4 The reuse rule recorded as an ADR — § 7**
 
 - _Goal:_ An accepted ADR states that ARC reuses a Git answer within one command and never across commands. It records
-  § 1's rule, the review-lock primitives' suspension of the command's holder, the store's optional batched point reads
-  from one tip listing, and hot readers first behind the trigger, with the spec's declines as its rejected alternatives
-  and the shipped lookup cache in `readCapturedLookupTrees` outside the decision.
+  § 1's rule and the store's optional batched point reads from one tip listing, with the spec's declines as its
+  rejected alternatives and the shipped lookup cache in `readCapturedLookupTrees` outside the decision.
 
 - **Additional Context:** `strategy-adr-methodology.md` — load before writing.
 
     - Write the ADR in `.arc/reference/adr/` at the next free number and add its index entry. Its body stands without
       planning references, which stay in its Status section.
 
-### `[ ]` **2.8 The per-command counts and the trigger** — validate exit criterion at segment scope
+### `[ ]` **2.5 The Markdown fix's count** — validate exit criterion at segment scope
 
 - _Goal:_ Phase 2's exit criterion holds at the phase's head, with the scenario run and its result recorded.
 
-    - Request `arc check segment`.
-    - Count the four per-command files with § 5's counter, their tests unchanged since Task 1.1.a.
-    - Report the trigger: servable repeats in `pre-publication-delta.test.ts` and
-      `review-status-base-movement.test.ts`, whether either exceeds 10%, the most-repeated reads with their readers,
-      the non-servable share and the concurrent duplicates.
+    - Request `arc check segment`, and run the local review commands' counting test.
+    - Count `markdown-fix.test.ts`'s five large-corpus cases with § 5's counter, their tests unchanged since Task
+      1.1.a.
 
 ## **Phase 3:** Each slow fixture built once per file
 
-_Purpose:_ Once `main` carries both cutover removals, build each slow fixture § 4 names once per file and restore it
-for each case, then measure the per-case targets and the withdraw suite's configuration repeats.
+_Purpose:_ Build the late-follow fixture once per file and restore it for each case, then measure the per-case targets
+and the withdraw suite's configuration repeats.
 
 _Mode:_ `replication` — closes on every fixture variant § 4 names built once per file and restored for each case, with
-each file's first case still building it end to end.
+the follow suite's first case still building it end to end.
 
-_Exit criterion:_ At the phase's head, the follow, copy and `pre-publication-delta` suites pass with each fixture
-variant built once per file, nothing a fixture writes lands outside its temporary directory, and § 5's counter records
-each file's per-case count against its baseline.
+_Exit criterion:_ At the phase's head, the follow and copy suites pass with the late-follow fixture built once per file,
+nothing it writes lands outside its temporary directory, and § 5's counter records each file's per-case count against
+its baseline.
 
-### `[ ]` **3.1 `main` merged after both cutover removals, and the fixtures' containment confirmed — § 6, § 4**
+### `[ ]` **3.1 The late-follow fixture's containment confirmed — § 4**
 
-- _Goal:_ Phase 3 starts from a branch carrying `cutover-tracked-state-removal` and `cutover-notes-removal`, with a
-  supplemental merged-`main` count for each measured file the merge changed, and each fixture variant confirmed to
-  write only inside its temporary directory and to restore as a working copy.
+- _Goal:_ `lateFollowFixture()` with its defaults is confirmed to write only inside its temporary directory and to
+  restore as a working copy, before either suite takes the restored fixture.
 
-    - `[ ]` **3.1.a Merge `main`**
-        - Confirm `cutover-notes-removal` has shipped (`arc status cutover-notes-removal`); until it has, this phase
-          waits. Merge `main`, never rebasing the pushed branch, and re-read Phase 3's tasks against the merged test
-          files and helpers.
-
-    - `[ ]` **3.1.b The per-case comparisons the merge moved**
-        - Each per-case target is judged against Task 1.1.a's baseline at the work branch's base (§ 5.4).
-        - For each of the three per-case files whose tests or shared helpers the merge changed (both store suites
-          import `__tests__/helpers/store/follow.ts`), also count it with § 5's counter at the merged `main` commit,
-          and report that same-workload comparison beside the target as supplemental.
-
-    - `[ ]` **3.1.c Containment**
-        - For `lateFollowFixture()` with its defaults and each of the seven `prepareMovedCandidate` pairs, list what
-          the fixture writes outside its temporary directory and which of its files name the directory's path, and
-          build each as a template once. One that writes outside it is restored in full or left per case.
-        - Choose each template's shape from the files found to name its root, not from how the fixture was built.
-          `copyPreparedRepository` rewrites a `remote-bearing` copy's `.git/config`, refusing one whose configuration
-          does not name the root, and a `multi-clone` copy's non-object files that `prepareRepositoryTemplate`'s scan
-          found naming it; that scan refuses a template whose Git objects name the root. The moved candidate's
-          `url.<path>.insteadOf` rule is relative (`rev-parse --git-common-dir` answers `.git` in the fixture's
-          checkout) and needs no rewrite. A variant no shape restores is built per case.
-        - A test restores each template and shows the copy resolving its own review state and remote, not the
-          template's.
-        - If any variant has to stay per case, stop for the Owner before building the others: the per-case targets
-          assume every variant § 4 names is built once.
+    - List what the fixture writes outside its temporary directory and which of its files name the directory's path,
+      and build it as a template once. If it writes outside it, restore that in full or leave it per case.
+    - Choose the template's shape from the files found to name its root, not from how the fixture was built.
+      `copyPreparedRepository` rewrites a `remote-bearing` copy's `.git/config`, refusing one whose configuration does
+      not name the root, and a `multi-clone` copy's non-object files that `prepareRepositoryTemplate`'s scan found
+      naming it; that scan refuses a template whose Git objects name the root.
+    - A test restores the template and shows the copy resolving its own remotes and store state, not the template's.
+    - If the fixture has to stay per case, stop for the Owner: the follow and copy targets assume it is built once.
 
 ### `[ ]` **3.2 The follow suite's late-follow fixture built once — § 4**
 
@@ -442,28 +318,7 @@ each file's per-case count against its baseline.
 - _Goal:_ The cases of `store-ref-copy-journal-exits.test.ts` that use `lateFollowFixture()` with its defaults take
   the restored fixture, relying on the follow suite's first case for the end-to-end build.
 
-### `[ ]` **3.4 `pre-publication-delta`'s seven moved-candidate variants built once — § 4**
-
-- _Goal:_ Each of the seven `prepareMovedCandidate(fullFinal, publication)` pairs the file uses is built once per file
-  and restored for each case, `interruptPublishedSelection`'s interrupted write and `candidateDelta`'s steps staying
-  case work, and the file's first case still building its fixture in its own body.
-
-    - `[ ]` **3.4.a One template per argument pair**
-        - Build `(true, true)`, `(true, false)`, `(false, true)`, `(false, false)`, `(false, "interrupted")`,
-          `(false, "approved")` and `(false, "unreadable")` in a setup hook with its own time limit, under the
-          in-repository store (`withInRepoStore`), the backend `useInRepoStoreForEach` selects for each case.
-        - The templates are removed once per file, outside the `roots` list that `afterEach` empties and
-          `prepareMovedCandidate` joins today; restored copies and the end-to-end case keep per-case cleanup.
-        - A test shows a case after the first restoring from a template the first case's teardown left in place.
-
-    - `[ ]` **3.4.b The returned helpers rebound per case**
-        - Each restore copies to a fresh path, relocates the returned data, and rebinds the returned helpers (`git`,
-          `commit`, `status` and the rest) to the case's copy.
-
-    - `[ ]` **3.4.c The end-to-end case**
-        - The file's first case keeps building its fixture in its own body.
-
-### `[ ]` **3.5 The withdraw suite's cross-call configuration repeats — § Success Criteria**
+### `[ ]` **3.4 The withdraw suite's cross-call configuration repeats — § Success Criteria**
 
 - _Goal:_ The cross-call configuration repeats of `store-ref-withdraw-entry-inverse.test.ts` are counted at the
   phase's head with each public store call's and each lock's boundaries, as a measurement with no pass mark.
@@ -471,14 +326,13 @@ each file's per-case count against its baseline.
     - Extend the counter to mark public store call boundaries and lock holds, count the file, and record the repeats
       that cross a call boundary, separating those that cross a lock.
 
-### `[ ]` **3.6 The per-case counts** — validate exit criterion at segment scope
+### `[ ]` **3.5 The per-case counts** — validate exit criterion at segment scope
 
 - _Goal:_ Phase 3's exit criterion holds at the phase's head, with the scenario run and its result recorded.
 
     - Request `arc check segment`.
-    - Count `pre-publication-delta.test.ts`, `store-ref-follow-copy-handoff.test.ts` and
-      `store-ref-copy-journal-exits.test.ts` per case with § 5's counter against Task 1.1.a's baseline, with Task
-      3.1.b's merged-`main` comparison beside it for a file the merge changed.
+    - Count `store-ref-follow-copy-handoff.test.ts` and `store-ref-copy-journal-exits.test.ts` per case with § 5's
+      counter against Task 1.1.a's baseline.
 
 ## **Phase 4:** Verification
 
@@ -492,17 +346,7 @@ each file's per-case count against its baseline.
   user-reference reconciles, and publication's reconcile), the loop starts no more Git processes at the larger of two
   item counts, pinned by a counting test that stays in the suite.
 
-- `[ ]` `pre-publication-delta.test.ts` starts at least 15% fewer Git processes per command after phases 1 and 2 than at
-  the base, its tests unchanged.
-
-- `[ ]` `pre-publication-delta.test.ts` starts at least 35% fewer Git processes per case after phases 1–3.
-
-- `[ ]` `review-status-base-movement.test.ts` starts at least 16% fewer Git processes per command after phases 1 and 2.
-
-- `[ ]` `pre-publication-correction-proof.test.ts` starts at least 12% fewer Git processes per command after phases 1
-  and 2.
-
-- `[ ]` `markdown-fix.test.ts`'s five large-corpus cases start at least 80% fewer Git processes.
+- `[ ]` `markdown-fix.test.ts`'s five large-corpus cases start at least 80% fewer Git processes after phase 2.
 
 - `[ ]` `store-ref-follow-copy-handoff.test.ts` starts at least 15% fewer Git processes per case after phase 3.
 
@@ -512,22 +356,19 @@ each file's per-case count against its baseline.
   them with one item and with several, a mixed batch returns each item's own result, a batch with a failing item or
   failing shared work returns no results, and a store without them runs today's loops.
 
-- `[ ]` Every freshness-bearing read stays fresh: revalidation reads after preparation, publication's refresh of the
-  Candidate authorization under the review operation lock reads the subject's merge base again, no movement check or
-  read under a review lock is served from an earlier answer, and a test enumerating every review-lock primitive shows
-  each suspends the command's holder.
+- `[ ]` Every freshness-bearing read stays fresh: revalidation reads after preparation, and no movement check or read
+  under a review lock is served from an earlier answer.
 
-- `[ ]` The command's Git context holds only full-ID reads, gives readers making the same read one answer, and leaves
-  each review composition binding its ports to its own work item.
+- `[ ]` `arc review local prepare` and `arc review local attest` each resolve the Git common directory once per
+  checkout, each composition binding its review ports to its own work item.
 
 - `[ ]` The Markdown fix keeps its containment refusals with the Git directories resolved once and a failed resolution
   retried, and the push-URL value-change tests pass.
 
 - `[ ]` An accepted ADR records that ARC reuses a Git answer within one command and never across commands.
 
-- `[ ]` Reported, with no pass mark: § 3.3's trigger value with its ranked list, non-servable share and concurrent
-  duplicates; § 5.5's session-start counts before and after phase 1; and the withdraw suite's cross-call configuration
-  repeats with call and lock boundaries.
+- `[ ]` Reported, with no pass mark: § 5.5's session-start counts before and after phase 1, and the withdraw suite's
+  cross-call configuration repeats with call and lock boundaries.
 
 - `[ ]` No test time limit is raised, and no stored format, record encoding, ref topology, command output, refusal or
   exit status changes; the `Store` contract gains only the two optional batched reads.
