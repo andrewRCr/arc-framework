@@ -240,5 +240,29 @@ Planning review history for this work unit's draft, kept for continuity across s
           case) and `pre-publication-correction-proof` 12,622; servable shares 26.9%, 34.6% and 39.1%; non-servable
           17.7% and 20.9%; fixtures 46.2% (body 39.7%) and 32.4%. Every target still sits under its basis.
         - Round 3: approved, scoped to § 5 and the coverage statements.
+    - Fix check, round 3 (headless Codex, scoped to § 5 and the reader-coverage statements): kept versions
+      `37e535f9….md` → `2aeba50c….md` (spec) and `56ddcd4c….md` → `f0ab20e1….md` (notes); prompt `d895f9ab….md`,
+      report `40fc5e2d….md`.
+        - Runner `separation-failure`: the notes, a changed artifact the round must read, record the loop's own
+          approvals and figures. Accepted as counting (Owner, about 6:35 pm CT), with this note naming those entries
+          as what reached the reviewer; every finding was still verified at source.
+        - 6 major, all verified at source. Five are counter spellings that occur in no measured run (a synchronous
+          launch failure, a hook-launched Git under a Git parent, `--git-dir <path>` before `config`, `rev-parse --all`
+          and `--reflog`, the implicit `merge-tree` form). One is in the design: § 3.1 item 4's "once per target
+          derivation" removes almost none of `readGit`'s repeats, which sit across the derivation a local review
+          prepares from and `confirmLocalReviewTarget`'s re-derivation.
+        - Approved (Owner, about 6:35 pm CT, with `project-manager.ARC`'s view: "full-ID object reads are the reuse
+          rule's servable class, so sharing them across the command's target derivations is correct by construction";
+          the fail-closed counter "is the right end to a sixth look at spellings that move no figure"):
+            - Item 4 shares its full-ID reads across the command's target derivations through a holder the command
+              passes down; its `HEAD`, ref, format and status reads stay fresh. A test shows a target moved between
+              the derivations is still reported as `stale-target`. Coverage stays about 88%, 94% and 85%.
+            - The counter fails closed: each command's options are a closed list, any other option makes a read
+              unservable and is counted per run; any `git config` not recognized as a read ends every stretch;
+              `merge-tree` in any form is a write; nesting is decided by ancestry; global options are read in both
+              spellings; the spawn hook marks synchronous launch failures. Kept as `count-v5.mjs` and
+              `spawn-hook.mjs` (the previous hook as `spawn-hook.v4.mjs`); summaries in `summaries-v5/`. Every run
+              reports no unrecognized form, and every figure matches `count-v4.mjs`.
+        - Round 4: approved, scoped to item 4 and its test; then pass 2.
 
 ---
