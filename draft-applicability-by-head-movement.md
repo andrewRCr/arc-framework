@@ -12,7 +12,7 @@
 
 ## Grooming Status
 
-- **Readiness:** maturing. Scope is settled; what remains is under Open, each item with a lean and none decided.
+- **Readiness:** closed out for hand-over; this unit retires (Resolved). Nothing here goes to create-spec.
   Design review pass 1 (3 critical, 10 major, 1 minor) falsified the first design's reading of the contribution
   proof; the stage returned to shaping at the `high` depth and that loop ended as `re-entered` (the Owner, 12:16 pm
   CT). The fix check of its four local corrections was declined (12:28 pm CT), since shaping rewrote the sections
@@ -31,28 +31,25 @@
       applicability ask: both stops and working-memory `a5444d78` stand until `review-orchestration-right-sizing`
       lands. The covering test is stated here and built there. Removing the ask under `incremental` only was set
       aside after a trace (What the code does today). What left with the narrowing is under Dropped.
-- **Open:**
-    1. What Design 1 ships before `review-orchestration-right-sizing` lands. Lean: the ADR amendment only.
-    2. Design 1's wording by exact content, with its anchor and covering test. Lean: as written under Design 1.
-    3. When a hand resolution's read happens (F9). With the Owner in `review-orchestration-right-sizing`'s session,
-       which took the read up; not asked here. Today the read is the stop that already follows the push (Design 2).
-    4. A fixed head whose diff base moved (F2). Lean: the rule says so; nothing is built.
-    5. Whether the review classifier's path filter stays here. Lean: no; route it to
-       `review-orchestration-right-sizing`'s inbound list, where `classifyPathTreatment` survives the Candidate.
-    6. How the decided text's "not an intended departure" is worded, given D8.6 (F12). The Owner's.
-    7. Pass 1's findings on the dropped parts (F3, F4, F6 to F8, F10) were approved as fixes; proposed to read as
-       dropped with the scope. The Owner's.
-    8. The vehicle. The build is Errand-sized and Design 1's amendment belongs with the change that implements it
-       (`strategy-adr-methodology.md`: an ADR is written "with the implementation, in the change that completes the
-       work"). Lean: the hand-resolved merge rule lands as an Errand, Design 1 becomes binding design in
-       `review-orchestration-right-sizing`'s draft with its amendment delivered by that build, and this unit retires.
-       The Owner's.
-    9. Whether to remove the ask under `incremental` here as interim relief (the Owner's question through the
-       project manager, 12:50 pm CT). The review-level ask is already absent there for a merge-free range. The
-       Candidate-level ask remains, and what blocks deriving it is not the contribution witness
-       (`proveReviewDeltaRange` already proves such a range) but what carries verification across a fix, which is
-       with the Owner in `review-orchestration-right-sizing`'s session. Lean: the narrowing stands.
-- **Next:** the Owner's answers on 1, 2 and 4 to 9.
+    - Decided at 12:54 pm CT ("yes", to the nine items then open):
+        - The vehicle. The hand-resolved merge rule (Design 2) lands as an Errand through `guidance.ARC`. Design 1
+          is binding design in `review-orchestration-right-sizing`'s draft, with its ADR-029 amendment delivered by
+          that unit's build. This unit retires; the abandon is asked separately, once that session confirms it
+          holds the record.
+        - Design 1's wording by exact content, as written under Design, including the unchanged-head rule, for
+          which nothing is built.
+        - The review classifier's path filter leaves this unit; routed to `review-orchestration-right-sizing`'s
+          inbound list.
+        - Pass 1's findings on the dropped parts (F3, F4, F6 to F8, F10) are dropped with the scope. They were
+          recorded as fixes in the pass record, which stands as recorded.
+        - The note on D8.6: the Owner stop was a recorded decision with a reason ADR-029 had not weighed; what was
+          not intended was its cost, asked late, alone and once per stop.
+        - The ask under `incremental` stays in place. The review-level ask is already absent there for a merge-free
+          range; deriving the Candidate-level one waits on what carries verification across a fix.
+    - When a hand resolution's read happens (F9) is with the Owner in `review-orchestration-right-sizing`'s
+      session. Today it is the stop that already follows the push (Design 2).
+- **Open:** none here.
+- **Next:** `review-orchestration-right-sizing`'s session confirms it holds the record; then the abandon ask.
 
 ## Problem / Motivation
 
@@ -199,7 +196,7 @@ nontrivial"):
 
 ## Design
 
-Each item is a lean until its Open entry is answered. Each carries its ADR disposition.
+Decided by the Owner on 2026-12-08 (Grooming Status). Each item carries its ADR disposition.
 
 1. **What carries a review across a moved head, by content** (Open 1, 2).
     - **Where it is measured from.** The latest head whose content has been read: a look's head, or the end of a
