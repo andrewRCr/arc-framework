@@ -51,7 +51,7 @@ describe("repository store import boundaries", () => {
       "lib/work-unit/candidate-record-store.ts", "lib/work-unit/candidate-attestation.ts",
       "lib/work-unit/git-candidate-effective-target.ts", "scripts/review-gate/policy/integration-boundary-locus.ts",
       "scripts/review-gate/policy/candidate-review-fix-continuation.ts", "lib/work-unit/transition-record-store.ts",
-      "commands/user/save-load.ts", "commands/user/push-fetch.ts"];
+      "commands/user/save-load.ts"];
     expect(deferred.filter((path) => closure.has(join(sourceRoot, path)))).toEqual([]);
   });
 });

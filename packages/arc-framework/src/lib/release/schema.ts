@@ -62,7 +62,7 @@ const syncOutcomeShape = {
   exitCode: z.number(),
 };
 const SyncOutcomeSchema = z.union([
-  z.strictObject({ ...syncOutcomeShape, notes: z.string() }),
+  z.strictObject(syncOutcomeShape),
   // Off-branch state records the pull's token, then the push's, joined by ` | `.
   z.strictObject({ ...syncOutcomeShape, state: z.string() }),
 ]);

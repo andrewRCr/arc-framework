@@ -74,7 +74,7 @@ export async function inspectSyncWorktree(input: {
     const skipped = (action: string): LegOutcomeRecord => ({ action, result: "skipped", detail: reason });
     const storeLeg = input.stateOffBranch
       ? { state: { pull: skipped("pull"), push: skipped("push") } }
-      : { notes: skipped("skip") };
+      : {};
     if (!opts.dryRun) {
       await writeSyncAuditEntry({
         cwd, identity: input.identity, interlockState: input.interlockState,

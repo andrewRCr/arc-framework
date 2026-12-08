@@ -7,7 +7,6 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { GitExec } from "../../src/lib/git/exec.js";
 import { storeImported, StoreImportedError, storeImportedRefusal } from "../../src/lib/store/store-imported.js";
 import { runUserLoad, runUserSave } from "../../src/commands/user/save-load.js";
-import { runUserFetch, runUserPull, runUserPush } from "../../src/commands/user/push-fetch.js";
 import { transactTransientIdentities } from "../../src/lib/errand/identity-transaction.js";
 import { reconcileErrandPush } from "../../src/lib/errand/merge.js";
 import { TransientIdentityRecordV3Schema } from "../../src/lib/errand/identity-record.js";
@@ -112,7 +111,7 @@ describe("sealed writes", () => {
     expect(await readFile(path, "utf8")).toBe("# Saved for load\n");
   });
 
-  it("refuses every other notes writer, running no Git beyond the import lookup", async () => {
+  it("refuses rename and load, running no Git beyond the import lookup", async () => {
     const real = makeGitExec(root);
     const exec = vi.fn<GitExec>((command, args, execOptions) => real(command, args, execOptions));
     const io = { ...makeUserIO(root), exec };
@@ -120,29 +119,12 @@ describe("sealed writes", () => {
     const writers = [
       () => runUserRenameWorkspace({ cwd: root, exec, identity: IDENTITY, oldWuName: "alpha", newWuName: "beta" }),
       () => runUserLoad(options),
-      () => runUserPush(options), () => runUserFetch(options), () => runUserPull(options),
     ];
     await whileImported(async () => {
       for (const write of writers) await expect(write()).rejects.toBeInstanceOf(StoreImportedError);
     });
     expect(exec).toHaveBeenCalledTimes(writers.length);
     for (const [, args] of exec.mock.calls) expect(args).toEqual(expect.arrayContaining(["rev-parse", "--verify", REGISTRY]));
-  });
-
-  it("refuses a notes push given no checkout path by its executor's repository, not the process's", async () => {
-    expect(process.cwd()).not.toBe(root);
-    const origin = `${root}-origin`;
-    cleanup.push(origin);
-    await git(root, "init", "--bare", "--quiet", origin);
-    await git(root, "remote", "add", "origin", origin);
-    await git(root, "-c", "core.hooksPath=/dev/null", "push", "--quiet", "origin", "HEAD:refs/heads/main");
-    const push = () => runUserPush({ io: makeUserIO(root), identity: IDENTITY });
-    try {
-      await whileImported(async () => { await expect(push()).rejects.toBeInstanceOf(StoreImportedError); });
-      expect(await push()).toMatchObject({ kind: "pushed" });
-    } finally {
-      await git(root, "remote", "remove", "origin");
-    }
   });
 
   it("refuses to mint or publish an Errand identity, and mints one once the store is not imported", async () => {

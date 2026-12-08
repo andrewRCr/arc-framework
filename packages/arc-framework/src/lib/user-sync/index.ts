@@ -142,14 +142,12 @@ export {
 } from "./orphan-classification.js";
 
 export {
-  clearErrandPartialPushMarker,
   clearPartialPushMarker,
   getOrCreateMachineId,
   getUserInternalDir,
   isComparableSourceCommit,
   NO_COMPARABLE_SOURCE_COMMIT,
   readLocalSyncState,
-  recordErrandPartialPushMarker,
   recordPartialPushMarker,
   LocalSyncStateSchema,
   normalizeLocalSyncState,

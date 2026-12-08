@@ -2,7 +2,6 @@
 import { appendFile, mkdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it, onTestFinished } from "vitest";
-import { runUserFetch, runUserPull, runUserPush } from "../../src/commands/user/push-fetch.js";
 import { runUserLoad, runUserSave } from "../../src/commands/user/save-load.js";
 import { SlugSchema } from "../../src/lib/kernel/index.js";
 import { storeImported } from "../../src/lib/store/store-imported.js";
@@ -18,8 +17,6 @@ import { makeTempRoot } from "../helpers/temp-repo.js";
 
 const identity = SlugSchema.parse("test-user");
 const condition = "Git notes are retired. Personal state lives in the store.";
-const sync = "Run `arc sync` to pull store state. It also publishes store state to the configured push remote "
-  + "and can push local code commits when the branch push policy allows it.";
 const projectedFiles = "The projection keeps these files. No replacement step is needed.";
 const writers: [string, (options: UserSaveOptions) => Promise<unknown>, string][] = [
   ["save", runUserSave, "Run `arc save` to save personal state."],
@@ -27,10 +24,6 @@ const writers: [string, (options: UserSaveOptions) => Promise<unknown>, string][
   ["workspace rename", ({ cwd, io, identity }) =>
     runUserRenameWorkspace({ cwd, exec: io.exec, identity, oldWuName: "alpha", newWuName: "beta" }),
     projectedFiles],
-  ["push", runUserPush, sync],
-  ["push without a checkout path", ({ io }) => runUserPush({ io, identity }), sync],
-  ["fetch", runUserFetch, sync],
-  ["pull", runUserPull, sync],
 ];
 
 it.each(writers)("reports the notes refusal for %s on the default store", async (_name, write, guidance) => {

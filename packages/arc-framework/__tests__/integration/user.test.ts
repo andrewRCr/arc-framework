@@ -44,27 +44,18 @@ import {
   runUserLoad,
   findNearestUserNote,
   runUserAdd,
-  runUserPush,
-  runUserPull,
   UserSaveError,
   BACKUP_FILENAME,
-  hasLocalNotes,
-  hasRemoteNotes,
   type UserLoadOutcome,
   type UserLoadResult,
   type UserIOContext,
 } from "../../src/commands/user.js";
 import { runUserRenameWorkspace } from "../../src/lib/work-unit/rename-user-workspace.js";
-import { pushNotesWithReconcile } from "../../src/handlers/push-recovery.js";
-import { createSyncOutput } from "../../src/lib/sync-output.js";
 import { NO_COMPARABLE_SOURCE_COMMIT } from "../../src/lib/user-sync/index.js";
 import { useInRepoStoreForEach, withInRepoStore } from "../helpers/in-repo-store-override.js";
 import { openPersonalIdentityStore } from "../../src/lib/personal-identity-setup.js";
 import { personalReference } from "../helpers/store/personal-fixture.js";
 import { lifecycleSuccess } from "../helpers/store/lifecycle-harness.js";
-
-/** Human-mode SyncOutput stub — delegates through the file-scoped clack mock above. */
-const recoveryOutput = createSyncOutput(false);
 
 const initializedShape: PreparedRepositoryShape = {
   kind: "plain",
@@ -225,34 +216,12 @@ function createManualBarrier(): ManualBarrier {
   };
 }
 
-async function writeLocalSyncStateFixture(
-  tempDir: string,
-  identity: string,
-  state: Record<string, unknown>,
-): Promise<void> {
-  const syncStatePath = join(tempDir, ".arc", "user", identity, ".internal", ".sync-state.json");
-  await writeFile(syncStatePath, `${JSON.stringify(state, null, 2)}\n`, "utf-8");
-}
-
 async function readLocalSyncStateFixture(
   tempDir: string,
   identity: string,
 ): Promise<Record<string, unknown>> {
   const syncStatePath = join(tempDir, ".arc", "user", identity, ".internal", ".sync-state.json");
   return JSON.parse(await readFile(syncStatePath, "utf-8")) as Record<string, unknown>;
-}
-
-async function writePartialPushMarker(
-  tempDir: string,
-  identity: string,
-  localRefHash: string,
-  sourceCommit: string,
-): Promise<void> {
-  const current = await readLocalSyncStateFixture(tempDir, identity);
-  await writeLocalSyncStateFixture(tempDir, identity, {
-    ...current,
-    partialPush: { localRefHash, sourceCommit },
-  });
 }
 
 describe("user save and load", () => {
@@ -584,7 +553,8 @@ describe("user save and load", () => {
     await runUserSave({ cwd: tempDir, io, identity: "test-user" });
 
     const remoteDir = await addBareRemote(tempDir);
-    await runUserPush({ io, identity: "test-user" });
+    const ref = "refs/notes/arc/user/test-user";
+    await execFileAsync("git", ["-c", "core.hooksPath=/dev/null", "push", "origin", `${ref}:${ref}`], { cwd: tempDir });
     await makeCommit(tempDir, "post-save commit");
     await execFileAsync("git", ["-C", tempDir, "push", "origin", "HEAD"]);
 
@@ -595,7 +565,7 @@ describe("user save and load", () => {
     await execFileAsync("git", ["config", "user.name", "Shallow User"], { cwd: shallowDir });
 
     const shallowIO = makeUserIO(shallowDir);
-    await runUserPull({ cwd: shallowDir, io: shallowIO, identity: "test-user" });
+    await execFileAsync("git", ["fetch", "origin", `${ref}:${ref}`], { cwd: shallowDir });
 
     const shallowUserDir = join(shallowDir, ".arc", "user", "test-user");
     await mkdir(shallowUserDir, { recursive: true });
@@ -624,7 +594,8 @@ describe("user save and load", () => {
     await runUserSave({ cwd: tempDir, io, identity: "test-user" });
 
     const remoteDir = await addBareRemote(tempDir);
-    await runUserPush({ io, identity: "test-user" });
+    const ref = "refs/notes/arc/user/test-user";
+    await execFileAsync("git", ["-c", "core.hooksPath=/dev/null", "push", "origin", `${ref}:${ref}`], { cwd: tempDir });
 
     // Make many commits to push the noted commit beyond a shallow boundary
     for (let i = 0; i < 10; i++) {
@@ -639,7 +610,7 @@ describe("user save and load", () => {
     await execFileAsync("git", ["config", "user.name", "Shallow User"], { cwd: shallowDir });
 
     const shallowIO = makeUserIO(shallowDir);
-    await runUserPull({ cwd: shallowDir, io: shallowIO, identity: "test-user" });
+    await execFileAsync("git", ["fetch", "origin", `${ref}:${ref}`], { cwd: shallowDir });
 
     const shallowUserDir = join(shallowDir, ".arc", "user", "test-user");
     await mkdir(shallowUserDir, { recursive: true });
@@ -1656,26 +1627,9 @@ describe("user add", () => {
   });
 });
 
-describe("user push and pull", () => {
+describe("branch fetch and local user notes", () => {
   // Git-notes user state is written and read only by the pre-flip build, which builds the in-repo store.
   useInRepoStoreForEach();
-  let tempDir: string;
-  let remoteDir: string;
-  let cloneDir: string | undefined;
-
-  beforeEach(async () => {
-    tempDir = await copyPreparedRepository(remoteTemplate, remoteShape);
-    remoteDir = join(tempDir, PREPARED_REMOTE_PATH);
-    cloneDir = undefined;
-  });
-
-  afterEach(async () => {
-    vi.resetAllMocks();
-    mockIsCancel.mockReturnValue(false);
-    await cleanupTempDir(tempDir);
-    if (cloneDir) await cleanupTempDir(cloneDir);
-  });
-
   async function initRepoWithRemote(): Promise<{ repo: string; remote: string }> {
     const repo = await copyPreparedRepository(remoteTemplate, remoteShape);
     return { repo, remote: join(repo, PREPARED_REMOTE_PATH) };
@@ -1711,9 +1665,9 @@ describe("user push and pull", () => {
   ])("%s preserves an unpushed local user-notes save", async (_label, args) => {
     const { repo, remote } = await initRepoWithRemote();
     try {
-      const io = makeUserIO(repo);
       await saveUserMemory(repo, "test-user", "# Remote baseline\n");
-      await runUserPush({ io, identity: "test-user" });
+      const ref = "refs/notes/arc/user/test-user";
+      await execFileAsync("git", ["-c", "core.hooksPath=/dev/null", "push", "origin", `${ref}:${ref}`], { cwd: repo });
       const localTip = await saveUserMemory(repo, "test-user", "# Local unpushed\n");
 
       await execFileAsync("git", args, { cwd: repo });
@@ -1737,399 +1691,6 @@ describe("user push and pull", () => {
       await cleanupTempDir(repo);
       await cleanupTempDir(remote);
     }
-  });
-
-  it("push sends notes ref to remote, pull retrieves it in a clone", async () => {
-    const io = makeUserIO(tempDir);
-    const userDir = join(tempDir, ".arc", "user", "test-user");
-
-    // Save a note locally
-    await writeFile(
-      join(userDir, "WORKING-MEMORY.md"),
-      "# Portable notes",
-      "utf-8",
-    );
-    await runUserSave({ cwd: tempDir, io, identity: "test-user" });
-
-    // Push to remote
-    await runUserPush({ io, identity: "test-user" });
-
-    // Verify the note ref exists on the remote
-    const { stdout: remoteRefs } = await execFileAsync(
-      "git", ["ls-remote", remoteDir],
-    );
-    expect(remoteRefs).toContain("refs/notes/arc/user/test-user");
-
-    // Clone into a second repo and pull the notes
-    cloneDir = await mkdtemp(join(tmpdir(), "arc-clone-"));
-    await execFileAsync("git", ["clone", remoteDir, cloneDir]);
-    await execFileAsync(
-      "git", ["config", "user.email", "clone@test.com"], { cwd: cloneDir },
-    );
-    await execFileAsync(
-      "git", ["config", "user.name", "Clone User"], { cwd: cloneDir },
-    );
-
-    const cloneIO = makeUserIO(cloneDir);
-
-    // Pull the notes ref
-    await runUserPull({ cwd: cloneDir, io: cloneIO, identity: "test-user" });
-
-    // Load from the pulled note
-    const cloneUserDir = join(cloneDir, ".arc", "user", "test-user");
-    await mkdir(cloneUserDir, { recursive: true });
-    const loadResult = await runUserLoad({
-      cwd: cloneDir, io: cloneIO, identity: "test-user",
-    });
-    const loadedResult = expectLoaded(loadResult);
-    expect(loadedResult.fileCount).toBeGreaterThanOrEqual(1);
-
-    // Verify content arrived
-    const restored = await readFile(
-      join(cloneUserDir, "WORKING-MEMORY.md"), "utf-8",
-    );
-    expect(restored).toBe("# Portable notes");
-  });
-
-  it("force push overwrites diverged remote", async () => {
-    const io = makeUserIO(tempDir);
-    const userDir = join(tempDir, ".arc", "user", "test-user");
-
-    // Save and push initial notes
-    await writeFile(join(userDir, "WORKING-MEMORY.md"), "# Version 1", "utf-8");
-    await runUserSave({ cwd: tempDir, io, identity: "test-user" });
-    await runUserPush({ io, identity: "test-user" });
-
-    // Clone, save different notes, and push from clone (creates divergence)
-    cloneDir = await mkdtemp(join(tmpdir(), "arc-clone-"));
-    await execFileAsync("git", ["clone", remoteDir, cloneDir]);
-    await execFileAsync("git", ["config", "user.email", "c@t.com"], { cwd: cloneDir });
-    await execFileAsync("git", ["config", "user.name", "Clone User"], { cwd: cloneDir });
-    const cloneIO = makeUserIO(cloneDir);
-    const cloneUserDir = join(cloneDir, ".arc", "user", "test-user");
-    await mkdir(cloneUserDir, { recursive: true });
-    await writeFile(join(cloneUserDir, "WORKING-MEMORY.md"), "# Version 2 from clone", "utf-8");
-    await runUserSave({ cwd: cloneDir, io: cloneIO, identity: "test-user" });
-    // Force-push from clone — notes refs diverge since clone doesn't inherit them
-    await runUserPush({ io: cloneIO, identity: "test-user", force: true });
-
-    // Now save different notes locally (diverged from remote)
-    await writeFile(join(userDir, "WORKING-MEMORY.md"), "# Version 3 local", "utf-8");
-    await runUserSave({ cwd: tempDir, io, identity: "test-user" });
-
-    // Regular push should refuse the diverged topology before transport.
-    await expect(
-      runUserPush({ io, identity: "test-user" }),
-    ).resolves.toMatchObject({ kind: "refused", reason: "history-diverged" });
-
-    // Force push should succeed
-    await runUserPush({ io, identity: "test-user", force: true });
-
-    // A regular pull refuses rather than overwriting the clone's diverged local notes ref.
-    await expect(runUserPull({ cwd: cloneDir, io: cloneIO, identity: "test-user" }))
-      .resolves.toMatchObject({ kind: "refused-diverged" });
-    await runUserLoad({ cwd: cloneDir, io: cloneIO, identity: "test-user" });
-    const restoredInClone = await readFile(join(cloneUserDir, "WORKING-MEMORY.md"), "utf-8");
-    expect(restoredInClone).toBe("# Version 2 from clone");
-  });
-
-  it("reconciles a concurrent non-fast-forward via lossless notes-merge, preserving both sides", async () => {
-    const io = makeUserIO(tempDir);
-    const userDir = join(tempDir, ".arc", "user", "test-user");
-
-    // First worktree saves on its current commit and publishes.
-    await writeFile(join(userDir, "WORKING-MEMORY.md"), "# Local notes", "utf-8");
-    await runUserSave({ cwd: tempDir, io, identity: "test-user" });
-    await runUserPush({ io, identity: "test-user" });
-
-    // A second worktree clones, advances to a different commit, saves a note
-    // there, and force-publishes — so the remote notes ref annotates a commit
-    // the first worktree's ref does not carry (a disjoint, non-ff divergence).
-    cloneDir = await mkdtemp(join(tmpdir(), "arc-clone-"));
-    await execFileAsync("git", ["clone", remoteDir, cloneDir]);
-    await execFileAsync("git", ["config", "user.email", "c@t.com"], { cwd: cloneDir });
-    await execFileAsync("git", ["config", "user.name", "Clone User"], { cwd: cloneDir });
-    const cloneIO = makeUserIO(cloneDir);
-    const cloneUserDir = join(cloneDir, ".arc", "user", "test-user");
-    await mkdir(cloneUserDir, { recursive: true });
-    await makeCommit(cloneDir, "clone advances HEAD");
-    await execFileAsync("git", ["push", "origin", "HEAD:clone-work"], { cwd: cloneDir });
-    await writeFile(join(cloneUserDir, "WORKING-MEMORY.md"), "# Clone notes", "utf-8");
-    await runUserSave({ cwd: cloneDir, io: cloneIO, identity: "test-user" });
-    await runUserPush({ io: cloneIO, identity: "test-user", force: true });
-
-    // The first worktree re-saves on its own commit and preflight refuses divergence.
-    await writeFile(join(userDir, "WORKING-MEMORY.md"), "# Local notes v2", "utf-8");
-    await runUserSave({ cwd: tempDir, io, identity: "test-user" });
-    await expect(
-      runUserPush({ io, identity: "test-user" }),
-    ).resolves.toMatchObject({ kind: "refused", reason: "history-diverged" });
-
-    // Auto-reconcile: union-merge the divergent refs and re-push, no prompt.
-    await execFileAsync("git", ["fetch", "origin", "clone-work"], { cwd: tempDir });
-    const result = await pushNotesWithReconcile({ io, identity: "test-user", cwd: tempDir, output: recoveryOutput });
-    expect(result).toEqual({ kind: "reconciled" });
-    expect(mockSelect).not.toHaveBeenCalled();
-
-    // Lossless: the merged ref carries both worktrees' notes (distinct commits).
-    const { stdout: noteList } = await execFileAsync(
-      "git", ["notes", "--ref", "arc/user/test-user", "list"], { cwd: tempDir },
-    );
-    expect(noteList.trim().split("\n").filter(Boolean)).toHaveLength(2);
-
-    // Re-push landed: the remote tip matches the reconciled local tip.
-    const localTip = await readNotesRefTip(tempDir, "test-user");
-    const { stdout: remoteTip } = await execFileAsync(
-      "git", ["ls-remote", remoteDir, "refs/notes/arc/user/test-user"],
-    );
-    expect(remoteTip.trim().split(/\s+/u)[0]).toBe(localTip);
-  });
-
-  it("preserves a clean local merge when the merged publication proof refuses", async () => {
-    const io = makeUserIO(tempDir);
-    const userDir = join(tempDir, ".arc", "user", "test-user");
-    await writeFile(join(userDir, "WORKING-MEMORY.md"), "# Local notes", "utf-8");
-    await runUserSave({ cwd: tempDir, io, identity: "test-user" });
-    await runUserPush({ io, identity: "test-user" });
-
-    cloneDir = await mkdtemp(join(tmpdir(), "arc-clone-"));
-    await execFileAsync("git", ["clone", remoteDir, cloneDir]);
-    await execFileAsync("git", ["config", "user.email", "c@t.com"], { cwd: cloneDir });
-    await execFileAsync("git", ["config", "user.name", "Clone User"], { cwd: cloneDir });
-    const cloneIO = makeUserIO(cloneDir);
-    const cloneUserDir = join(cloneDir, ".arc", "user", "test-user");
-    await mkdir(cloneUserDir, { recursive: true });
-    await makeCommit(cloneDir, "unpublished clone commit");
-    await writeFile(join(cloneUserDir, "WORKING-MEMORY.md"), "# Clone notes", "utf-8");
-    await runUserSave({ cwd: cloneDir, io: cloneIO, identity: "test-user" });
-    await runUserPush({ io: cloneIO, identity: "test-user", force: true });
-
-    const remoteBefore = (await execFileAsync(
-      "git", ["ls-remote", remoteDir, "refs/notes/arc/user/test-user"],
-    )).stdout.trim().split(/\s+/u)[0];
-    await writeFile(join(userDir, "WORKING-MEMORY.md"), "# Local notes v2", "utf-8");
-    await runUserSave({ cwd: tempDir, io, identity: "test-user" });
-
-    const result = await pushNotesWithReconcile({
-      io,
-      identity: "test-user",
-      cwd: tempDir,
-      output: recoveryOutput,
-    });
-    expect(result).toMatchObject({ kind: "refused", reason: "unpublished-history" });
-
-    const { stdout: noteList } = await execFileAsync(
-      "git", ["notes", "--ref", "arc/user/test-user", "list"], { cwd: tempDir },
-    );
-    expect(noteList.trim().split("\n").filter(Boolean)).toHaveLength(2);
-    const remoteAfter = (await execFileAsync(
-      "git", ["ls-remote", remoteDir, "refs/notes/arc/user/test-user"],
-    )).stdout.trim().split(/\s+/u)[0];
-    expect(remoteAfter).toBe(remoteBefore);
-  });
-
-  it("surfaces (not silently pushes) a same-commit collision the union cannot resolve", async () => {
-    const io = makeUserIO(tempDir);
-    const userDir = join(tempDir, ".arc", "user", "test-user");
-
-    // First worktree saves on the current commit and publishes.
-    await writeFile(join(userDir, "WORKING-MEMORY.md"), "# Temp v1", "utf-8");
-    await runUserSave({ cwd: tempDir, io, identity: "test-user" });
-    await runUserPush({ io, identity: "test-user" });
-
-    // A second worktree clones and saves on the SAME commit (no HEAD advance),
-    // then force-publishes — so both refs annotate one commit with divergent
-    // single-line JSON manifests, the case cat_sort_uniq concatenates into an
-    // unparseable note while still exiting 0.
-    cloneDir = await mkdtemp(join(tmpdir(), "arc-clone-"));
-    await execFileAsync("git", ["clone", remoteDir, cloneDir]);
-    await execFileAsync("git", ["config", "user.email", "c@t.com"], { cwd: cloneDir });
-    await execFileAsync("git", ["config", "user.name", "Clone User"], { cwd: cloneDir });
-    const cloneIO = makeUserIO(cloneDir);
-    const cloneUserDir = join(cloneDir, ".arc", "user", "test-user");
-    await mkdir(cloneUserDir, { recursive: true });
-    await writeFile(join(cloneUserDir, "WORKING-MEMORY.md"), "# Clone v1", "utf-8");
-    await runUserSave({ cwd: cloneDir, io: cloneIO, identity: "test-user" });
-    await runUserPush({ io: cloneIO, identity: "test-user", force: true });
-
-    const remoteTipBefore = (await execFileAsync(
-      "git", ["ls-remote", remoteDir, "refs/notes/arc/user/test-user"],
-    )).stdout.trim().split(/\s+/u)[0];
-
-    // First worktree re-saves on the same commit and preflight refuses divergence.
-    await writeFile(join(userDir, "WORKING-MEMORY.md"), "# Temp v2", "utf-8");
-    await runUserSave({ cwd: tempDir, io, identity: "test-user" });
-    await expect(
-      runUserPush({ io, identity: "test-user" }),
-    ).resolves.toMatchObject({ kind: "refused", reason: "history-diverged" });
-
-    const result = await pushNotesWithReconcile({ io, identity: "test-user", cwd: tempDir, output: recoveryOutput });
-
-    // Surfaced as a conflict — the corrupt union is not silently pushed.
-    expect(result.kind).toBe("conflict");
-    if (result.kind === "conflict") {
-      expect(result.message).toMatch(/same file.*same annotated commit/iu);
-      expect(result.message).toContain("arc user push --force");
-      expect(result.message).not.toMatch(/unparseable note/iu);
-    }
-
-    // Remote untouched: nothing was pushed.
-    const remoteTipAfter = (await execFileAsync(
-      "git", ["ls-remote", remoteDir, "refs/notes/arc/user/test-user"],
-    )).stdout.trim().split(/\s+/u)[0];
-    expect(remoteTipAfter).toBe(remoteTipBefore);
-
-    // Local ref rolled back to a parseable note (this worktree's own save).
-    const { stdout: localNote } = await execFileAsync(
-      "git", ["notes", "--ref", "arc/user/test-user", "show", "HEAD"], { cwd: tempDir },
-    );
-    expect(() => JSON.parse(localNote) as unknown).not.toThrow();
-  });
-
-  it("pull with --identity fetches another developer's notes", async () => {
-    const io = makeUserIO(tempDir);
-
-    // Save notes under a different identity
-    const otherDir = join(tempDir, ".arc", "user", "other-dev");
-    await mkdir(otherDir, { recursive: true });
-    await writeFile(join(otherDir, "WORKING-MEMORY.md"), "# Other dev notes", "utf-8");
-    await runUserSave({ cwd: tempDir, io, identity: "other-dev" });
-    await runUserPush({ io, identity: "other-dev" });
-
-    // Clone and pull the other developer's notes
-    cloneDir = await mkdtemp(join(tmpdir(), "arc-clone-"));
-    await execFileAsync("git", ["clone", remoteDir, cloneDir]);
-    await execFileAsync("git", ["config", "user.email", "c@t.com"], { cwd: cloneDir });
-    await execFileAsync("git", ["config", "user.name", "Clone User"], { cwd: cloneDir });
-    const cloneIO = makeUserIO(cloneDir);
-
-    // Pull other-dev's notes (not our own identity)
-    await runUserPull({ cwd: cloneDir, io: cloneIO, identity: "other-dev" });
-
-    // Load under other-dev identity
-    const cloneOtherDir = join(cloneDir, ".arc", "user", "other-dev");
-    await mkdir(cloneOtherDir, { recursive: true });
-    const result = await runUserLoad({
-      cwd: cloneDir, io: cloneIO, identity: "other-dev",
-    });
-    expect(result).not.toBeNull();
-
-    const restored = await readFile(join(cloneOtherDir, "WORKING-MEMORY.md"), "utf-8");
-    expect(restored).toBe("# Other dev notes");
-  });
-
-  it("missing remote produces a clear error", async () => {
-    const userDir = join(tempDir, ".arc", "user", "test-user");
-    await writeFile(join(userDir, "WORKING-MEMORY.md"), "# Local only", "utf-8");
-    await runUserSave({ cwd: tempDir, io: makeUserIO(tempDir), identity: "test-user" });
-
-    // Remove the remote
-    await execFileAsync("git", ["-C", tempDir, "remote", "remove", "origin"]);
-    const io = makeUserIO(tempDir);
-
-    // Push without remote should fail with clear diagnostic
-    await expect(
-      runUserPush({ io, identity: "test-user" }),
-    ).rejects.toThrow(/origin/);
-
-    // Pull without remote returns a typed fetch failure with the underlying diagnostic.
-    await expect(
-      runUserPull({ cwd: tempDir, io, identity: "test-user" }),
-    ).resolves.toMatchObject({
-      kind: "remote-unavailable",
-      error: expect.objectContaining({ message: expect.stringContaining("origin") }),
-    });
-  });
-
-  it("hasLocalNotes returns true after save, false before", async () => {
-    const io = makeUserIO(tempDir);
-    const userDir = join(tempDir, ".arc", "user", "test-user");
-
-    // No notes yet
-    expect(await hasLocalNotes(io, "test-user")).toBe(false);
-
-    // Save a note
-    await writeFile(join(userDir, "WORKING-MEMORY.md"), "# Notes", "utf-8");
-    await runUserSave({ cwd: tempDir, io, identity: "test-user" });
-
-    // Now notes exist
-    expect(await hasLocalNotes(io, "test-user")).toBe(true);
-  });
-
-  it("hasRemoteNotes returns true after push", async () => {
-    const io = makeUserIO(tempDir);
-    const userDir = join(tempDir, ".arc", "user", "test-user");
-
-    // No remote notes yet
-    expect(await hasRemoteNotes(io, "test-user")).toBe(false);
-
-    // Save and push
-    await writeFile(join(userDir, "WORKING-MEMORY.md"), "# Notes", "utf-8");
-    await runUserSave({ cwd: tempDir, io, identity: "test-user" });
-    await runUserPush({ io, identity: "test-user" });
-
-    expect(await hasRemoteNotes(io, "test-user")).toBe(true);
-  });
-
-  it("warns on no-op push when matching local and remote notes are stale for HEAD", async () => {
-    const io = makeUserIO(tempDir);
-    const userDir = join(tempDir, ".arc", "user", "test-user");
-
-    await writeFile(join(userDir, "WORKING-MEMORY.md"), "# Saved before new work", "utf-8");
-    await runUserSave({ cwd: tempDir, io, identity: "test-user" });
-    await runUserPush({ cwd: tempDir, io, identity: "test-user" });
-    await makeCommit(tempDir, "work after save");
-
-    mockLog.warn.mockClear();
-    mockLog.info.mockClear();
-    mockSpinner.stop.mockClear();
-
-    const result = await pushNotesWithReconcile({ io, identity: "test-user", cwd: tempDir, output: recoveryOutput });
-
-    expect(result).toEqual({ kind: "noop" });
-    expect(mockSpinner.stop).toHaveBeenCalledWith(
-      "Remote user notes already match local user notes.",
-    );
-    expect(mockLog.warn).toHaveBeenCalledWith(
-      "Latest local user note is attached to a commit 1 commit(s) behind HEAD.",
-    );
-    expect(mockLog.info).toHaveBeenCalledWith(
-      "Run `arc user save` or `arc sync` before relying on handoff.",
-    );
-  });
-
-  it("clears a partial-push marker when arc user push recovers the notes ref", async () => {
-    const io = makeUserIO(tempDir);
-    const userDir = join(tempDir, ".arc", "user", "test-user");
-
-    await writeFile(join(userDir, "WORKING-MEMORY.md"), "# Needs push", "utf-8");
-    await runUserSave({ cwd: tempDir, io, identity: "test-user" });
-    const localRefHash = await readNotesRefTip(tempDir, "test-user");
-    const { stdout: head } = await execFileAsync("git", ["rev-parse", "HEAD"], { cwd: tempDir });
-    await writePartialPushMarker(tempDir, "test-user", localRefHash, head.trim());
-
-    await runUserPush({ cwd: tempDir, io, identity: "test-user" });
-    const syncState = await readLocalSyncStateFixture(tempDir, "test-user");
-
-    expect(syncState).not.toHaveProperty("partialPush");
-    expect(await hasRemoteNotes(io, "test-user")).toBe(true);
-  });
-
-  it("clears a partial-push marker when arc user push no-ops because remote already matches", async () => {
-    const io = makeUserIO(tempDir);
-    const userDir = join(tempDir, ".arc", "user", "test-user");
-
-    await writeFile(join(userDir, "WORKING-MEMORY.md"), "# Already pushed", "utf-8");
-    await runUserSave({ cwd: tempDir, io, identity: "test-user" });
-    await runUserPush({ cwd: tempDir, io, identity: "test-user" });
-    const localRefHash = await readNotesRefTip(tempDir, "test-user");
-    const { stdout: head } = await execFileAsync("git", ["rev-parse", "HEAD"], { cwd: tempDir });
-    await writePartialPushMarker(tempDir, "test-user", localRefHash, head.trim());
-
-    await runUserPush({ cwd: tempDir, io, identity: "test-user" });
-    const syncState = await readLocalSyncStateFixture(tempDir, "test-user");
-
-    expect(syncState).not.toHaveProperty("partialPush");
   });
 });
 

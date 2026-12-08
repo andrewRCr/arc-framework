@@ -371,61 +371,11 @@ export async function clearPartialPushMarker(
   });
 }
 
-/**
- * Record the errand-ref partial-push marker — the errand leg's mirror of
- * {@link recordPartialPushMarker}. Captures the local errand ref hash so a
- * later coherence probe can surface the unpushed errand records. Returns
- * `false` when no sync-state record or no local errand ref exists; callers must
- * surface that result rather than claiming durable recovery was recorded.
- */
-export async function recordErrandPartialPushMarker(
-  cwd: string,
-  io: CoreIO,
-  identity: string,
-): Promise<boolean> {
-  const refHash = await readLocalErrandRefHash(io, identity);
-  if (!refHash) return false;
-
-  return updateLocalSyncStateRecord(cwd, io, identity, (current) => {
-    if (!current) return null;
-    return {
-      ...current,
-      partialPushErrand: { localRefHash: refHash, sourceCommit: refHash },
-    };
-  });
-}
-
-/** Clear the errand-ref partial-push marker, preserving every other field (incl. the notes marker). */
-export async function clearErrandPartialPushMarker(
-  cwd: string,
-  io: CoreIO,
-  identity: string,
-): Promise<void> {
-  await updateLocalSyncStateRecord(cwd, io, identity, (state) => {
-    if (!state?.partialPushErrand) return null;
-    const next = { ...state };
-    delete next.partialPushErrand;
-    return next;
-  });
-}
-
 async function readLocalNotesRefHash(
   io: CoreIO,
   identity: string,
 ): Promise<string | null> {
   return readLocalRefHash(io, `${USER_NOTES_REF}/${identity}`);
-}
-
-/** The errand orphan state-ref for an identity; mirrors the notes-ref prefix convention. */
-function errandStateRef(identity: string): string {
-  return `refs/arc/user/${identity}/errands`;
-}
-
-async function readLocalErrandRefHash(
-  io: CoreIO,
-  identity: string,
-): Promise<string | null> {
-  return readLocalRefHash(io, errandStateRef(identity));
 }
 
 async function readLocalRefHash(io: CoreIO, ref: string): Promise<string | null> {

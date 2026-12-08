@@ -39,11 +39,6 @@
       "count": 1
     }
   },
-  "__tests__/integration/user.test.ts": {
-    "max-lines": {
-      "count": 1
-    }
-  },
   "__tests__/unit/active/meta-reader.test.ts": {
     "max-lines": {
       "count": 1
@@ -90,11 +85,6 @@
     }
   },
   "__tests__/unit/status/run.test.ts": {
-    "max-lines": {
-      "count": 1
-    }
-  },
-  "__tests__/unit/sync-orchestrator.test.ts": {
     "max-lines": {
       "count": 1
     }
@@ -200,19 +190,6 @@
     },
     "arc/surface-names": {
       "count": 3
-    }
-  },
-  "src/commands/user/paired-push.ts": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/commands/user/push-fetch.ts": {
-    "arc/module-doc-comment": {
-      "count": 1
-    },
-    "arc/store-raw-state": {
-      "count": 1
     }
   },
   "src/commands/user/save-load.ts": {
@@ -486,13 +463,7 @@
     "jsdoc/require-jsdoc": {
       "count": 1
     },
-    "max-lines": {
-      "count": 1
-    },
     "max-lines-per-function": {
-      "count": 1
-    },
-    "sonarjs/cognitive-complexity": {
       "count": 1
     }
   },
@@ -1542,11 +1513,6 @@
   "src/lib/user-surfaces.ts": {
     "arc/surface-names": {
       "count": 1
-    }
-  },
-  "src/lib/user-sync/branch-bounded-notes-export.ts": {
-    "arc/store-raw-state": {
-      "count": 2
     }
   },
   "src/lib/user-sync/cas-retry.ts": {

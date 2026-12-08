@@ -24,7 +24,6 @@ import {
   NO_COMPARABLE_SOURCE_COMMIT,
   readMaterializedBaselineStamp,
   readLocalSyncState,
-  recordErrandPartialPushMarker,
   recordPartialPushMarker,
   writeMaterializedBaselineStamp,
   writeLocalSyncState,
@@ -1818,59 +1817,6 @@ describe("LocalSyncState v4 schema", () => {
     });
 
     await expect(readLocalSyncState(cwd, io, identity)).rejects.toThrow("EACCES");
-  });
-
-  it("keeps both partial-push markers across concurrent sync-state writers", async () => {
-    const record = {
-      version: 4,
-      materializedManifestHash: "ab".repeat(8),
-      sourceCommit: "c".repeat(40),
-      sourceOperation: "save" as const,
-      savedAt: "2026-05-06T10:30:00.000Z",
-    };
-    await writeFile(syncStatePath, `${JSON.stringify(record, null, 2)}\n`, "utf-8");
-
-    let firstTwoReads = 0;
-    let releaseReads: () => void = () => {};
-    const readsReleased = new Promise<void>((resolve) => {
-      releaseReads = resolve;
-    });
-    const io = realFsIO({
-      exec: vi.fn(async (cmd: string, args: string[]) => {
-        if (cmd === "git" && args[0] === "rev-parse" && args[1] === "--verify") {
-          if (args[2] === "refs/notes/arc/user/andrew") {
-            return { stdout: `${"d".repeat(40)}\n`, stderr: "" };
-          }
-          if (args[2] === "refs/arc/user/andrew/errands") {
-            return { stdout: `${"e".repeat(40)}\n`, stderr: "" };
-          }
-        }
-        throw new Error(`unexpected git call: ${cmd} ${args.join(" ")}`);
-      }),
-      readFile: vi.fn(async (path: string) => {
-        if (path === syncStatePath && firstTwoReads < 2) {
-          firstTwoReads += 1;
-          if (firstTwoReads === 2) releaseReads();
-          await readsReleased;
-        }
-        return readFile(path, "utf-8");
-      }),
-    });
-
-    await Promise.all([
-      recordPartialPushMarker(cwd, io, identity),
-      recordErrandPartialPushMarker(cwd, io, identity),
-    ]);
-
-    const state = await readLocalSyncState(cwd, realFsIO(), identity);
-    expect(state!.partialPush).toEqual({
-      localRefHash: "d".repeat(40),
-      sourceCommit: record.sourceCommit,
-    });
-    expect(state!.partialPushErrand).toEqual({
-      localRefHash: "e".repeat(40),
-      sourceCommit: "e".repeat(40),
-    });
   });
 
   it("never produces malformed JSON on disk under concurrent writes", async () => {

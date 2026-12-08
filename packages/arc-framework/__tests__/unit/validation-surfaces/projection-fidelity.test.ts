@@ -144,11 +144,11 @@ describe("validation-surface projection fidelity", () => {
   const notes = "push:success";
   const state = "pull:success | push:success";
   it.each([
-    { label: "notes alone", cell: "notes-only", legs: { notes }, accepted: true },
+    { label: "worktree alone", cell: "worktree-only", legs: {}, accepted: true },
     { label: "state alone", cell: "state-only", legs: { state }, accepted: true },
-    { label: "neither leg", cell: "state-only", legs: {}, accepted: false },
+    { label: "retired notes leg", cell: "worktree-only", legs: { notes }, accepted: false },
     { label: "both legs", cell: "state-only", legs: { notes, state }, accepted: false },
-  ])("requires exactly one sync audit leg ($label)", ({ cell, legs, accepted }) => {
+  ])("matches sync audit outcome acceptance ($label)", ({ cell, legs, accepted }) => {
     const entry = {
       ...auditBase,
       command: "sync",

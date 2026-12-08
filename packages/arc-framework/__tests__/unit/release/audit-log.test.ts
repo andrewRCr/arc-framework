@@ -255,7 +255,7 @@ function syncEntry(overrides: Record<string, unknown> = {}): AuditEntry {
     },
     decision: "proceeded",
     refusalCode: null,
-    outcome: { kind: "sync", cell: "clean", worktree: "ran", notes: "ran", exitCode: 0 },
+    outcome: { kind: "sync", cell: "clean", worktree: "ran", exitCode: 0 },
     ...overrides,
   });
 }

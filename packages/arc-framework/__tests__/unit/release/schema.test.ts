@@ -46,7 +46,6 @@ const syncOutcome = {
   kind: "sync",
   cell: "clean",
   worktree: "ran",
-  notes: "ran",
   exitCode: 0,
 } as const;
 
