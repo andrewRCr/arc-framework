@@ -567,14 +567,12 @@ caller outside § 1's classes, and no clone of the owner's or `origin` holds a n
 - _Goal:_ The work branch carries the tracked-state removal from `main`, and the census at the merged head shows which
   of § 4's held pieces have lost their last caller outside the deletion set.
 
-    - Wait for `cutover-tracked-state-removal` to land; run `arc save`, then merge `main` (never rebase the pushed
-      branch), resolving overlaps with this change's earlier removals, unless Phase 3 already merged it. Regenerate
-      the session-envelope goldens once after the merge (`UPDATE_SESSION_ENVELOPE_GOLDENS=1`) rather than resolving
-      them by hand, and reconcile `HELP_GROUPS` (`lib/cli-help-content.ts`) with the merged command tree.
-    - Re-run the census: the import (`lib/store/ref/import/`), the window's tooling, their suites, and `arc user open`'s
-      reconcile are gone, so their calls leave § 1's classes. A held piece something else still reaches stops for the
-      spec. The run also records the callers of `removeStaleUserWuSubdir` (`commands/user/open.ts`), which the held
-      retired-subdirectory reconcile calls and the tracked-state removal keeps. Record the run in the notes.
+- _Outcome:_ Done ahead of Phase 3, as Task 3.1's note directs. `main` was merged in at `3803f2b580` (#1461). The only
+  conflict was `integration/user.test.ts`'s import list from the `commands/user.ts` barrel, and both sides' entries
+  leave it. The session-envelope goldens regenerated unchanged, and `HELP_GROUPS` matches the merged command tree. The
+  census found every remaining caller of a held piece inside § 1's classes, so Task 6.2 proceeds as written. It also
+  found the retired-subdirectory reconcile to be `removeStaleUserWuSubdir`'s last production caller
+  (`notes-cutover-notes-removal.md` § Census at task generation).
 
 ### `[ ]` **6.2 The notes save/load core and `UserIOContext`'s note fields — § 4, D2**
 
