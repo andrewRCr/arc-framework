@@ -154,8 +154,8 @@ CT, after #1433 needed a second decision at the ceiling once its last pass's min
 
 **When a findings ask approves fixes that will advance the Candidate, put the applicability choice for after them in the
 same ask:**
-_Remove when: `applicability-by-head-movement` lands an applicability rule that needs no Owner stop after approved
-fixes, or the Owner withdraws it._
+_Remove when: `review-orchestration-right-sizing` lands the removal of both applicability stops (its draft, § Design,
+After the head moves), or the Owner withdraws it._
 _Id:_ `a5444d78`
 
 The findings round's ask also carries the session's applicability recommendation for after the fixes, with its reason:
