@@ -92,7 +92,8 @@ export async function handleInit(
   const recipe = await loadRecipeFile(getRecipePath(), (f) => readFile(f, "utf-8"));
 
   // Run init with progress feedback
-  const spinner = p.spinner();
+  const interruption = new AbortController();
+  const spinner = p.spinner({ onInterrupt: () => { interruption.abort(); } });
   const progress = { spinner, label: "Installing ARC framework..." };
   spinner.start(progress.label);
 
@@ -105,8 +106,10 @@ export async function handleInit(
       recipe,
       prompts,
       identityResult,
+      signal: interruption.signal,
       confirmIdentityInUse: confirmPersonalIdentity(initIdentityInUsePromptSite, context, undefined, progress),
     });
+    if (interruption.signal.aborted) return;
 
     if (!result) {
       spinner.stop("Installation cancelled.");
@@ -116,6 +119,7 @@ export async function handleInit(
     spinner.stop("Installation complete.");
     p.note(buildPostInitMessage(result), "What's next");
   } catch (err) {
+    if (err === interruption.signal.reason && interruption.signal.aborted) return;
     spinner.stop("Setup failed.");
     if (isHandledError(err)) return;
     throw err;

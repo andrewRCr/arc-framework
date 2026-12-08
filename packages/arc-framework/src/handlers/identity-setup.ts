@@ -8,8 +8,7 @@ export interface InterruptedProgress { spinner: { clear(): void; start(message?:
 
 /**
  * Warn in every mode, then use the verb's declared proceed default or explicit answer.
- * A running spinner is cleared first: while it runs it takes Ctrl-C itself and ends the process with exit 0, so a
- * cancelled question would never reach the caller's refusal.
+ * Clear any running spinner so the question owns Ctrl-C and can return the caller's cancellation result.
  */
 export function confirmPersonalIdentity(site: PromptSite<"confirm">, context?: InteractionContext, renderer?: PromptRenderer,
   progress?: InterruptedProgress) {

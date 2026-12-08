@@ -66,7 +66,60 @@ export function cancel(...args: Parameters<typeof clack.cancel>): void {
   clack.cancel(...routed(args, 1));
 }
 
-/** Clack's spinner, routed off stdout inside a machine-output scope. */
-export function spinner(...args: Parameters<typeof clack.spinner>): ReturnType<typeof clack.spinner> {
-  return clack.spinner(...routed(args, 0));
+type SpinnerOptions = NonNullable<Parameters<typeof clack.spinner>[0]> & {
+  /** Tell a caller it can stop at its next safe interruption point. */
+  onInterrupt?: () => void;
+};
+
+/** Present progress while ARC owns Ctrl-C and waits for command cleanup. */
+export function spinner(options?: SpinnerOptions): ReturnType<typeof clack.spinner> {
+  const { onInterrupt, onCancel, ...presentation } = options ?? {};
+  let active = false;
+  let interrupted = false;
+  const inner = clack.spinner(...routed([{
+    ...presentation,
+    onCancel: () => {
+      detach();
+      onCancel?.();
+    },
+  }], 0));
+
+  function detach(): void {
+    if (interrupted) return;
+    active = false;
+    process.off("SIGINT", interrupt);
+  }
+
+  function interrupt(): void {
+    if (interrupted) return;
+    interrupted = true;
+    inner.cancel(presentation.cancelMessage ?? "Canceled");
+    // Let operations unwind through their own finally blocks and flush output.
+    process.exitCode = 130;
+    onInterrupt?.();
+    onCancel?.();
+  }
+
+  const finish = (method: "stop" | "cancel" | "error" | "clear") => (message?: string) => {
+    detach();
+    inner[method](message);
+  };
+
+  return {
+    start(message) {
+      if (interrupted || active) return;
+      active = true;
+      process.on("SIGINT", interrupt);
+      inner.start(message);
+      // Clack puts stdin in raw mode and handles the Ctrl-C byte with exit(0).
+      // In normal terminal mode, Ctrl-C reaches ARC as SIGINT instead.
+      if (process.stdin.isRaw) process.stdin.setRawMode(false);
+    },
+    stop: finish("stop"),
+    cancel: finish("cancel"),
+    error: finish("error"),
+    clear: finish("clear"),
+    message(message) { inner.message(message); },
+    get isCancelled() { return interrupted || inner.isCancelled; },
+  };
 }
