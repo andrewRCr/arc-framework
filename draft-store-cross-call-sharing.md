@@ -273,11 +273,11 @@ decided on that choice, and § Evidence from the prototypes what was measured.
       route around it.
     - _It keeps typed degradation._ A failed shared capture surfaces in each probe that needed it, never as an empty
       or clean result (`draft-session-init-performance.md`'s direction).
-    - _An object answer is not stable by its ID alone._ A configured refspec can map a fetched ref into
-      `refs/replace/`, so the command's own fetch can change what an object ID reads as (inbound `ebece4b5`). The
-      session opens after the pull's fetch, and a later store fetch or store write by the command ends it
-      (decision 32), so no answer is served across one. A probe that takes a review lock reads outside the session, by that spec's § 1. The
-      session shares store reads only; no memo of Git reads keyed by argument list is built.
+    - _An object answer is not stable by its ID alone._ A configured refspec can map a fetched ref into `refs/replace/`,
+      so the command's own fetch can change what an object ID reads as (inbound `ebece4b5`). The session opens after the
+      pull's fetch, and a later store fetch or store write by the command ends it (decision 32), so no answer is served
+      across one. A probe that takes a review lock reads outside the session, by that spec's § 1. The session shares
+      store reads only; no memo of Git reads keyed by argument list is built.
     - _Membership, by rule (decision 10)._ Session start reports and offers commands; no probe acts on what it read. So
       every probe reads the one snapshot, and what writes or must stay fresh is named in § The read session.
       A command that then acts (`arc wu reconcile --apply`) reads live under its own checks. Today's probes read at
@@ -363,12 +363,12 @@ construction:
   stamp with the store, not two store reads.
 
 **Evidence and its limit.** In the traced run the only `update-ref` starts are the pull's two, and no probe started
-`commit-tree`, `mktree` or `hash-object`. The reconcile probe prepares without applying
-(`CurrentWuReconcileSessionOp` omits `apply`), and `runOrphanBranchSweep` returns its `git branch -D` as an offered
-action. Per-probe source reads found no `Store` write or `batch` in any probe, and found each offered command
-(`arc wu reconcile --apply`, `arc resume`, `arc teardown`, `git branch -D`, `arc materialize`,
-`arc locus release`, `arc user reconcile-references --apply`) returned as data. Those reads stopped at the `Store` contract and did not
-follow every conditional branch, so the spec's own grounding re-checks this list per probe.
+`commit-tree`, `mktree` or `hash-object`. The reconcile probe prepares without applying (`CurrentWuReconcileSessionOp`
+omits `apply`), and `runOrphanBranchSweep` returns its `git branch -D` as an offered action. Per-probe source reads
+found no `Store` write or `batch` in any probe, and found each offered command (`arc wu reconcile --apply`, `arc
+resume`, `arc teardown`, `git branch -D`, `arc materialize`, `arc locus release`, `arc user reconcile-references
+--apply`) returned as data. Those reads stopped at the `Store` contract and did not follow every conditional branch, so
+the spec's own grounding re-checks this list per probe.
 
 **The questions the probes ask.** Five drive the cost of session start and the 1 s commands:
 
@@ -639,9 +639,9 @@ the morning trace's starts, and where each goes:
   `personal`, and one work unit's, which resolves the unit's primary first (`resolveWorkItemList`). The bar binds
   the `project` selector too.
 - **Where the counts block (decision 13).** One test file in the e2e tier, the tier for a full CLI invocation in a
-  temporary repository. CI's `e2e` job (`test:e2e`, at the merge gate and `ci_only`) is decision 6's "every pull request" with no new
-  declared check; `ci.yml` sets which changes skip it. Locally it runs by file at an increment boundary. It fails as a test does, naming the command, the fixture
-  size, the count and its bound.
+  temporary repository. CI's `e2e` job (`test:e2e`, at the merge gate and `ci_only`) is decision 6's "every pull
+  request" with no new declared check; `ci.yml` sets which changes skip it. Locally it runs by file at an increment
+  boundary. It fails as a test does, naming the command, the fixture size, the count and its bound.
 - **Where time is enforced, traced.** Both timing files skip unless `ARC_STORE_BURSTS` is `1`. Two jobs run them,
   each on Windows and macOS only: `ci.yml`'s `portability-timing` (on a dispatch with a portability input, and on
   schedule) and `full-portability.yml`'s `full-portability-timing` (nightly, at `main`'s head). No CI job runs them
@@ -746,10 +746,10 @@ operation, so `spec-git-read-reuse.md` § 1's lifetime rule holds with no new ho
   6.4%; that suite's code is `review-orchestration-right-sizing`'s.
 - **The rule, as numbers (decision 16).** At the re-measure, with public-call and lock boundaries
   recorded:
-    - The ref-update session is built if the ref transactions it would remove, those after the first in each
-      operation, are at least 10% of starts in two of the three files above (decision 43), both probes pass on
-      Git for Windows at ARC's floor, and each unresolved behavior has an answer that keeps the six conditions. Otherwise it is dropped. 10% is the share `git-read-reuse` set for its own memo
-      trigger.
+    - The ref-update session is built if the ref transactions it would remove, those after the first in each operation,
+      are at least 10% of starts in two of the three files above (decision 43), both probes pass on Git for Windows at
+      ARC's floor, and each unresolved behavior has an answer that keeps the six conditions. Otherwise it is dropped.
+      10% is the share `git-read-reuse` set for its own memo trigger.
     - Capture reuse is built only with the session, and only if the reusable captures are at least a further 5% of
       those files' starts. At about 3% of case time, the expected result is that it is dropped.
     - Each saving is reported with a hosted Windows figure beside the Linux one (inbound `7086b310`): one sync-heavy
@@ -930,13 +930,13 @@ Level 6's times at 200 and 500 units are the first set's; the second ranged 0.65
   prototype ran the agenda, a pull, a fan-out or a write, and no fixture's current unit has a handoff baseline. So
   whether session start holds 2 s at 2,000 units is not shown. What is shown is that its reads take 40 starts at
   every size and 1.7–1.9 s at that one.
-- **What still grows.** Session start gains 0.32 ms for each ended unit with a transition record and 0.68 ms for
-  each archived unit. It builds two record answers a unit and then serves kept results again 29,560 times at
-  2,000 units against 1,060 at 500 (records, excluded validations, folders and historical states counted
-  together), building each result's whole key each time. The 1 s commands, which ask once, gain 0.2–0.25 ms a unit: 0.71–0.85 s at 2,000 units against
-  0.39–0.42 s at 200, where level 5 took 0.73–0.84 s. A listing decoded once a snapshot and handed to each asker,
-  in place of answers rebuilt record by record, is where a build finds the difference. The 1.2–1.4 s projected for
-  that stays a projection.
+- **What still grows.** Session start gains 0.32 ms for each ended unit with a transition record and 0.68 ms for each
+  archived unit. It builds two record answers a unit and then serves kept results again 29,560 times at 2,000 units
+  against 1,060 at 500 (records, excluded validations, folders and historical states counted together), building each
+  result's whole key each time. The 1 s commands, which ask once, gain 0.2–0.25 ms a unit: 0.71–0.85 s at 2,000 units
+  against 0.39–0.42 s at 200, where level 5 took 0.73–0.84 s. A listing decoded once a snapshot and handed to each
+  asker, in place of answers rebuilt record by record, is where a build finds the difference. The 1.2–1.4 s projected
+  for that stays a projection.
 - **The change window's walk is cheap.** With projection on, a first `arc status` in the 2,000-unit checkout took
   113 s against the unswitched build's 22 minutes, kept its lease, and left the next command at 0.74 s and 31
   starts. Under a profiler `recordWindowStates` took 5 s where it had taken 1,020 s: 1,676 metadata blobs parsed
