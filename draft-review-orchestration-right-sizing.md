@@ -17,7 +17,7 @@
 - **Depth and Class:** `high`; `Heavy` confirmed on both triggers. Read as composing and cutting from existing
   patterns, so not `Novel`.
 - **Boundary fit:** `cut-map`, an extraction, decided by the Owner on 2026-12-08: three decided, independently
-  landable parts become their own work units and the coupled design stays here. Names are open (see Boundary).
+  landable parts become their own work units and the coupled design stays here. Names are under Boundary.
 - **Resolved (2026-12-08):**
     - Scope runs from verification through integration, for work units and Errands alike. One rule set for both
       vehicles is itself a cut (`62d67220`, `b838cc68`).
@@ -138,8 +138,8 @@
     - Three counters for one lane: complete passes, fix-check rounds, and the logical pass number.
     - Phase 2's alignment checks and the always-present completion notes: who reads them.
     - The author check's findings taking a full approval round.
-- **Next:** the Owner's choice of names and of the entries to take from `review-source-authority`; empty the
-  inbound list (two entries remain); run the cut; then the open items.
+- **Next:** run the cut (names agreed by the Owner, 2026-12-08: cohort `review-right-sizing`; members
+  `review-guidance-cut`, `applicability-by-head-movement`, `local-review-default`); then the open items.
 
 ---
 
@@ -202,6 +202,9 @@ add no stop. The clean row's proposal depends on the first open item below.
 - What the author's criteria walk is for, now that an independent criteria read always runs.
 - Where the verification task closes when both reads share one ask.
 - How a design reaches both reviewers (`cb1a25b2`), and how much detail the remaining text carries (`1cfca760`).
+- Whether a merge approval given ahead carries to a later head the tooling proves unchanged (`230c2f0b`). It would
+  amend "merge needs the Owner's approval of the exact head" above.
+- Which head movement voids an accepted stop: an approved fix and a disjoint base move do not; a new finding does.
 
 ---
 
@@ -310,21 +313,18 @@ ready. Groups are the seams the boundary decision will weigh.
 | `34b2d81e` | moved to the stack's unit  | The delivery continuation's stops.                                    |
 | `1042abaa` | moved to the stack's unit  | Its bound-delivery ordering; the singleton half is answered.          |
 | `5796e031` | moved to the doctrine      | When a Delivery Plan is warranted is `decomposition-doctrine`'s.      |
-| `3338762c` | waits on the terminus set  | Host review blockers sit beside the accepted stop this unit absorbs.  |
+| `3338762c` | moved to source authority  | A provider's stale review blocks only where a hosted reviewer runs.   |
 
 The five stack entries went to `delivery-rebuild-continuity` with this draft's delivery boundary, and a pointer entry
 there (`ffb58c84`) starts its re-scope from it; its present scope text excludes two of them, which the re-scope must
-admit. `5796e031` went to `decomposition-doctrine`. Both units are paused. `3338762c` is proposed for
+admit. `5796e031` went to `decomposition-doctrine`. Both units are paused. `3338762c` went to
 `review-source-authority`, beside its two host-blocker entries (`a1ad620a`, `6b2e3859`): a provider's
 `CHANGES_REQUESTED` review arises only where a hosted reviewer is used, which that unit owns. `cd677b05` arrived
 after the sort was confirmed and is folded beside `30b7936f`.
 
-Proposed from `review-source-authority`'s inbound list, the accepted stop the Owner agreed this unit absorbs
-(2026-12-08): `923cc4e6` (an accepted stop binds through later movement and every lane), `885a69d7` (a stop given at
-the disposition turn binds through the fix it approves, Errand included), `20148486` (one acceptance shape, or the
-reason not: two of its three instances go with the Candidate) and `f0e57a7a` (the Owner discharging a pending
-re-verification). `230c2f0b` (a merge approval carried to a later head the tooling proves unchanged) touches Merge
-authority and is proposed as an open item here, not a decided one.
+Five entries came from `review-source-authority`'s inbound list and are folded: the accepted stop this unit absorbs
+(`923cc4e6`, `885a69d7`, `20148486`, `f0e57a7a`) and, as an open item, a merge approval carried to a later head
+(`230c2f0b`). The inbound list is empty; Carried From Inbound holds each entry's substance.
 
 The owner-review class in `160d770a` is folded as an open item.
 
@@ -354,16 +354,13 @@ Decided (the Owner, 2026-12-08): the three parts are extracted as their own work
 here, and the throughline is their shared coordination, held by the cohort the cut creates. One work unit with a
 Delivery Plan was the alternative; no single review can hold the whole change.
 
-Names are open. The Owner's lean was that this unit's slug becomes the cohort's. The CLI does not allow it: the cut
-refuses a cohort named for its origin (`checkDecomposeNames`, `cohort-origin-name`), and renaming the origin first
-does not free the name, because a slug lookup resolves a former slug to the renamed unit (`preferredNameTrees`) and
-both the cut's cohort check (`checkNamespaceName`) and a rename's own admission (`checkCreationAdmission`) refuse a
-name a live unit holds, current or former. So this unit keeps its slug and the cohort takes a new one, or both take
-new ones. The existing cohort `review-protocol-alignment` is not the home: its Purpose is reconciling surfaces with
-the hosted-review protocol.
-
-Working names: cohort `review-right-sizing`; members `review-guidance-cut`, `applicability-by-head-movement` and
-`local-review-default`; this unit unchanged.
+Names (agreed by the Owner, 2026-12-08): cohort `review-right-sizing`; members `review-guidance-cut`,
+`applicability-by-head-movement` and `local-review-default`; this unit keeps its slug. The cohort cannot take this
+unit's slug: the cut refuses a cohort named for its origin (`checkDecomposeNames`, `cohort-origin-name`), and a
+rename does not free the name, because a slug lookup resolves a former slug to the renamed unit
+(`preferredNameTrees`) and both the cut's cohort check (`checkNamespaceName`) and a rename's admission
+(`checkCreationAdmission`) refuse a name a live unit holds, current or former. The existing cohort
+`review-protocol-alignment` is not the home: its Purpose is reconciling surfaces with the hosted-review protocol.
 
 ---
 
@@ -464,6 +461,36 @@ Grouped by the part that takes it.
 - `df71b130`: an accepted stop bound to the exact vehicle, branch, base, head, review progress and rationale; only the
   Owner's explicit judgment accepts it; accepted risk stays distinct from a clean result. `bda801cf` extends it to
   zero passes for a `recommended` obligation.
+- `923cc4e6`, `885a69d7`: an accepted stop is the Owner's standing decision about a unit's review, and today it is
+  built as direction bound to one subject and one lane. It is dropped when the Candidate advances
+  (`consumeOwnerAcceptedTerminus`, replayed at `candidate-fix-pending`), so the fix it authorized destroys it; it is
+  refused for the frontline lane ("owner-accepted terminus can be applied only to the standard lane"); and the stored
+  boundary keeps `kind: owner-accepted` while `arc review pre-publication` reads `terminus: null` until `--lanes`
+  supplies it again. An Errand's stop is per head: open pull request only, refused while a review request is pending,
+  and any changed target needs a new offer, so it cannot be given in the turn that approves a fix (#759 drew a
+  second metered pass that way). The ask: show the re-review a fix will trigger beside the dispositions; a stop given
+  there binds through the approved fix's head movement, on an Errand as on a singleton, and is recorded as accepted
+  risk, never as a clean result. The session may report that the head moved; it never revokes the stop, asks again or
+  routes another metered pass on movement alone. The pass count a carried stop holds is provenance of the judgment,
+  not authority over the new head (`readLaneProgressAcrossLineage`). The Owner's principle (2026-10-01): acceptance
+  overrides routed review policy, above all on token spend. Open against `df71b130` and `b6355673`: which movement
+  voids a stop. Retires working-memory `438cc21a`.
+- `20148486`: Owner acceptance has three instances of one shape: a review stop, a contribution's applicability, and a
+  Candidate movement the CLI cannot prove (the `applicability-selection` transition). Applicability by head movement
+  and the Candidate's removal take the second and third from the Errand and the singleton; `230c2f0b` would add a
+  fourth. Decide on one primitive after the stop binds correctly, and record the reason if not.
+- `f0e57a7a`: verification has no accepted stop. Once a re-verification is pending, the only exit is an attestation
+  of covering scope (`--scope focused|full` chooses what is supplied, never whether it applies). The ask: the Owner
+  may discharge a pending re-verification, never the first attestation, bound to the exact subject it accepts, and
+  without reusing the review stop's record, which carries lanes and a pass count. It is no remedy for a
+  re-verification demanded over a wrong subject.
+- `230c2f0b` (open): `arc errand merge` binds `approvedTarget.headSha` exactly and `DEV-RULES.ARC`
+  § Review-Increment Invariant allows no merge authority over a head that does not yet exist, so an approval given
+  ahead is asked again after a conflict-free base merge. The ask: an explicit prior approval covers a later head
+  inside a witnessed envelope: the only movement is a conflict-free base merge, the change's own diff against the
+  new base equals the approved diff (`arc base drift`, `movement: disjoint`), review resolves clean or exempt with no
+  new finding, and required checks are green. Anything else stops as now, and the carry is disclosed. It needs a
+  typed scope on the merge verbs and amends an invariant's text, which is the Owner's to decide.
 - `30d46b61`: a `focused` or `full` fix ran its suite twice, before the `verifiedFix` replay and again at Candidate
   convergence (880,283 ms in `quality-gate-hooks` over a tree differing only in record JSON).
 - `3f6e71a0`, `44d27cc6`: a published selection writes the Candidate selection and then the rebound boundary
