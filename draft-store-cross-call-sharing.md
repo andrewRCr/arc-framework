@@ -109,14 +109,26 @@ By the probe at the root of each start's stack:
 
 ### Where the 1 s commands spend their starts
 
-Spawn records in this unit's checkout at `a6cb1bece0`:
+Git's trace of one settled run each in this unit's checkout at `a6cb1bece0`, grouped by what each start is:
 
-- **`arc status --project`:** 60 of its 87 starts are tip listings under `StoreDependencyResolver.resolveName`, one
-  lookup for each dependency name, and 20 are `findTrackedStateRoots` from the fan-out the command's start runs.
-- **`arc locus`:** 55 of its 112 starts are batch readers, one an operation; 14 are `readClaimedWorkUnit` lookups and
-  14 are the identity `config` reads (`readConfiguredIdentity`) those lookups make, one of each for every checkout
-  it reads.
-- **`arc status`:** 44 starts, 12 of them batch readers, with no loop.
+| Command                | Starts | Tip listings | Batch readers | `arc.identity` | Tracked-state checks | Other            |
+| ---------------------- | -----: | -----------: | ------------: | -------------: | -------------------: | ---------------- |
+| `arc inbox personal`   |     19 |            3 |             3 |              4 |                    6 | 3                |
+| `arc status --json`    |     44 |            6 |            12 |              2 |                    8 | 16, 7 of them notes |
+| `arc status --project` |     86 |           65 |             5 |              1 |                    6 | 9                |
+| `arc locus`            |    112 |           26 |            55 |             19 |                    6 | 6                |
+
+- **`arc status --project`:** 60 of its tip listings sit under `StoreDependencyResolver.resolveName`, one lookup
+  for each dependency name.
+- **`arc locus`:** its batch readers are one an operation; 14 lookups are `readClaimedWorkUnit`'s, one for every
+  checkout it reads, and each operation resolves `arc.identity` again.
+- **`arc status`:** no loop. Seven starts read `refs/notes/arc/user/`, one of them an `ls-remote` round trip; that
+  code leaves with `cutover-notes-removal`.
+- **Every command checks for tracked state three times** (`findTrackedStateRoots`, two starts each): at the start
+  hook, at the store's first operation, and once more.
+- **A command start that finds pending edits is slower.** The first `arc status --project` after an edit to a
+  projected file wrote the edit back and ran a fan-out: 137 starts and 3.1 s against 86 and 2.2 s, with 26
+  tracked-state checks, 20 of them the fan-out's visits.
 
 Each is the same shape as session start at a smaller size: one store operation an item, each with its own listing,
 reader and identity read.
@@ -265,8 +277,9 @@ live. The three reads sized by need are leanings until the second prototype repo
   can `fetch`, and compares observed coordinates for movement. It is a delivery path and outside this unit.
 - Reads under a held lock and reads after a write, as § 1 of that spec says. No probe makes either.
 
-**What may read the snapshot although it compares two reads (decision 10).** These checks guard one read against another taken at
-a different moment, and none of them gates a write at session start. On one snapshot each passes by construction:
+**What may read the snapshot although it compares two reads (decision 10).** These checks guard one read against
+another taken at a different moment, and none of them gates a write at session start. On one snapshot each passes by
+construction:
 
 - `resolveAliases` refuses when a lookup no longer matches the listing it was captured beside, and `capturedLookup`
   (`lib/store/user-reference-targets.ts`) and `terminalAliasRecord` (`lib/user-reference-scratch.ts`) do the same.
@@ -300,10 +313,11 @@ reads are one or two calls each and read the same capture: the Errand and claim 
 the lineage and project-identity listings, and the personal records. `arc status`'s and `arc inbox`'s reads are not
 yet listed against this table.
 
-- **The session is a store view, not a new interface (decision 9).** `lookup` and `list` with a placement filter are already
-  questions and not scans, so the session is a read-only `Store` view over one capture that the handler passes to its
-  probes where it passes the store today, as `storeAtVersion` already is for one probe. It offers `readMany` and
-  `lookupSlugs`. Former names need no new read either (below), so the `Store` contract gains nothing here.
+- **The session is a store view, not a new interface (decision 9).** `lookup` and `list` with a placement filter
+  are already questions and not scans, so the session is a read-only `Store` view over one capture that the handler
+  passes to its probes where it passes the store today, as `storeAtVersion` already is for one probe. It offers
+  `readMany` and `lookupSlugs`. Former names need no new read either (below), so the `Store` contract gains nothing
+  here.
 - **Sized by need, in three places (leanings).**
     - _Names._ A live unit's current name is in its tree (`meta-<slug>.md` under `refs/arc/work/<uid>`), and an
       archived unit's is its folder name in the quarter's tree. The capture builds one index from those paths and
@@ -408,6 +422,23 @@ for this repository stay estimates until the check's fixture can measure them.
   it. Whether `lookupSlugs` matches through a name index built once is `git-read-reuse`'s build, measured at its
   landing; if it does not, the name index is the first read sized by need here.
 
+### Where the 1 s commands would land (estimates)
+
+From the settled traces above. `git-read-reuse` takes nothing off these commands. Time is not estimated: the first
+prototype's fixtures have one checkout and no dependency edges, so these loops do not run there (its counts fell
+from 28 to 22, 47 to 34 and 37 to 24 starts for `arc status --project`, `arc status` and `arc locus`).
+
+| Command                | Today | One tip listing, one reader (A) | Identity by composition | Notes code gone | Left |
+| ---------------------- | ----: | ------------------------------: | ----------------------: | --------------: | ---: |
+| `arc inbox personal`   |    19 |                              −4 |                      −3 |               — |   12 |
+| `arc status --json`    |    44 |                             −16 |                      −1 |              −7 |   20 |
+| `arc status --project` |    86 |                             −68 |                       — |               — |   18 |
+| `arc locus`            |   112 |                             −79 |                     −18 |               — |   15 |
+
+One tracked-state check a command, not three, would take four more off each row. It is a candidate, not yet a
+leaning: the check is the guard that refuses tracked state, and what may reuse its answer within one command is
+not yet read at source.
+
 ### The pull at session start
 
 - **Skip the lock and capture for an incoming ref whose tip equals the captured local tip** (leaning), keeping the
@@ -429,6 +460,10 @@ for this repository stay estimates until the check's fixture can measure them.
       (nine here, each one `merge-base`) keeps the locked path.
     - `spec-storage-ref-hardening.md` left dropping a `readSyncRefs` capture inside a sync call out of its own
       scope; it set no rule against it.
+- **One checkout scan a command (leaning).** `scanRegisteredWorktrees` ran `git worktree list` 23 times in the
+  traced session start, 14 under `deriveStoreInFlight`'s `holders` and 5 under `readPausedWork`'s. `holders` already
+  serves a supplied `CheckoutObservation` without another scan (`lib/locus/lifecycle-ports.ts`), so the command
+  supplies one.
 - **Leave the pull as it is and state the bar without it.** Decision 1 counts the pull's local work inside the bar,
   so this stands only if the skip cannot be shown safe.
 
@@ -475,6 +510,11 @@ for this repository stay estimates until the check's fixture can measure them.
     - renamed, abandoned and decomposed units with their history, a quarter of the store each way as
       `spec-git-read-reuse.md` § 5.5 has them;
     - twenty linked checkouts, as the projection timing test already builds.
+- **Where the counts block (leaning).** One declared check at the merge gate, not `ci_only`, so the local merge
+  gate and hosted CI both run it; its counts do not depend on the machine. It is requested by id at increment
+  boundaries for earlier feedback. Its inputs are the CLI's source, the fixture builder and the bounds table. Where
+  Linux wall time is enforced is not yet traced: the timing files are `store-ref-*`, which the `test:store` check
+  selects by reach, and CI's `portability-timing` job runs them on Windows and macOS on dispatch and schedule.
 - **Bounds.** Each bound is set from the fixture once the build lands: the measured count, with no margin, for
   starts and for records decoded, and a median bound for time, set as the timing suites set theirs. The draft fixes
   the rule, not the numbers.
@@ -582,11 +622,9 @@ Waiting on the second prototype (decision 12):
 
 Not yet shaped:
 
-- Which declared check carries the blocking counts and at which deadline. The timing suites are a Vitest project
-  (`integration-timing`) that CI's `portability-timing` job runs on dispatch and schedule, not on every pull
-  request, and no declared check names them.
-- The same per-step table for the 1 s commands, with `arc status`'s and `arc inbox`'s reads.
-- The fan-out's change in detail (personal capture `66d98e09`; one `git worktree list` a command).
+- Where Linux wall time is enforced for the per-command cases.
+- Whether a command may check for tracked state once, and the fan-out's per-sibling check (personal capture
+  `66d98e09`).
 - The store-suite tail's text.
 
 ### Unmeasured
