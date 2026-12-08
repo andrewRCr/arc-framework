@@ -1,0 +1,93 @@
+You are performing one fresh adversarial-review pass.
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` and a meta's session context carry that context; read them only where this prompt
+names them.
+
+Rubric:
+Read each method fully at its path, then attack the artifact against all four.
+- `.arc/system/methods/assess-draft-readiness.md` — the bar, and above all its divergence test (criterion 1), the
+  success signal (criterion 2) and the ADR dispositions (criterion 4). The work unit's inbound list lives in ARC's
+  store, which this clone does not hold, so criterion 3 cannot be checked here.
+- `.arc/system/methods/assess-design-proportionality.md`
+- `.arc/system/methods/design-audit.md`
+- `.arc/system/methods/source-grounding.md`, at scope `artifact`: every claim about what shipped code does, and the
+  propagation of every rule, list and removed invariant, checked at source.
+Gate question: is this design draft ready to be formalized into a spec, meaning every settle-able design decision is
+settled, each claim about shipped code holds at source, and the design is proportionate to its problem?
+
+Artifacts (paths — read them directly before forming any finding):
+- `review-input/draft-local-review-default.md` — the draft under review. It is a copy; the original is not tracked
+  in this repository.
+- `review-input/upstream/` — the upstream chain the draft cites: the cohort record
+  (`cohort-review-right-sizing.md`) and the draft that holds the shared throughline
+  (`draft-review-orchestration-right-sizing.md`). They define what this draft must fit; they are not under review.
+- `review-input/walk-evidence/` — the raw command results and evaluator reports of the end-to-end runs the draft
+  reports under "The Walk", in step order.
+- The repository at this checkout (`a6cb1bece0`) is the source the draft describes. Key files, not necessarily
+  complete: `packages/arc-framework/src/scripts/review-gate/` (policy, runtime, hosts), `packages/arc-framework/src/
+  lib/store/kinds/review/`, `packages/arc-framework/src/lib/store/registry.ts`, `packages/arc-framework/src/scripts/
+  integration/`, `packages/arc-framework/src/commands/config/`, `packages/arc-framework/src/lib/config/`,
+  `packages/arc-framework/src/lib/manifest/`,
+  `packages/arc-framework/arc/system/arc-config.yml`, `packages/arc-framework/arc/system/workflows/arc/`,
+  `packages/arc-framework/arc/system/methods/`, `.arc/reference/adr/`.
+
+Orientation (paths — read them directly before forming any finding):
+- `.arc/reference/briefs/AGENT-BRIEF.ARC.md`
+- `.arc/reference/briefs/AGENT-BRIEF.PROJECT.md`
+
+Read the complete current artifact and its governing rubric before using prior
+findings. On later passes, re-attack repairs after that read while checking the
+entire artifact for new failures.
+
+Prior findings and fixes:
+This is pass one of a fresh review loop. Two earlier loops on earlier versions of this draft each ended when the
+draft was returned to shaping. Their findings are in `review-input/ended-loops/`: `loop-1-pass-1-report.md` (a
+complete pass), `loop-1-fix-check-report.md` (the check of that pass's fixes) and `loop-2-pass-1-report.md` (a
+complete pass on the next version). They are the ended loops' findings, given as context and not as the search
+frontier: the draft has been reshaped since each, and what was done about each finding is not supplied. Attack the
+current draft as a whole.
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings:
+if the artifact holds up, say that plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the
+artifact is correct, complete, or cleared. Include it only where the absence of a finding
+is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result.
+Do not decide loop state, continuation, or authorization.
+
+Working conditions: this is a read-only review. Write only under `review-probes/`. The clone has no installed
+dependencies, so trace source instead of running it; run no build and no test suite. Do the work yourself; do not
+delegate.
+
+Return exactly this report shape, as Markdown, written to `review-probes/report.md` and also given as your final
+message:
+
+findings:
+  - title:      # one line
+    severity:   # critical | major | minor
+    locus:      # the specific passage, file, symbol, or diff region at issue
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently
+    fails:      # supplied rubric item it fails, in the review's terms; none with its reason
+
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+
+verdict:        # one line keyed to the fire-point's gate question; name the scope, the runner
+                #   (author | separation-failure | independent), and any session files you loaded
+
+For each finding, include source-grounded evidence. The primary will verify every
+finding against source before acting on it.
