@@ -33,14 +33,13 @@
     - A changed source list never strands a review in flight.
     - The off value turns code review off for an Errand as for a work unit.
     - The end-to-end walk ran in planning, on disposable projects; both halves reached a settled lane (The Walk).
+    - The default's reach is stated as it is: work units, and Errands under full protection.
 - **Open:**
     - What the removal does with frontline-era values inside standard-lane records, which the walk showed every
       standard review carries (The Walk, What the removal must reach).
     - What the clearing of stored frontline records removes, and when it runs against reviews in flight (`0811a49e`).
     - Whether `review-evaluator-isolation` is waited for or lands with the shipped default; decided with the
       before-or-after-prerelease call.
-    - Whether the shipped default reaching no Errand under `branch.protection: partial` is accepted (The Walk,
-      Errand half).
 - **Next:** the design for stored records.
 
 ## Entry Read (2026-12-08)
@@ -164,7 +163,18 @@ Each decided by the Owner on this unit's entry read.
   execution record was the alternative; it changes how the store ends an execution.
 - **The off value turns code review off for an Errand as for a work unit.** With an empty list
   `resolveReviewPolicy` returns `no-op`, and `readErrandRoutedObligation` still reports `review-required` for an
-  Errand head with no review; the Errand status path is brought into line.
+  Errand head with no review; the Errand status path is brought into line. Leaning, not decided: an explicit
+  `arc review local prepare` keeps working with an empty list, since off means no obligation and an explicit prepare
+  is an explicit ask.
+- **The default's reach is stated as it is.** Code review is on by default for a work unit and for an Errand under
+  `full` protection. Under the shipped `branch.protection: partial` an Errand is not reviewed, and the draft, and what
+  `arc init` says, state that. The gap is not intended: partial protection relaxes branches and pull requests, and a
+  local review needs neither. It is structural: a partial Errand has no claim, and `arc review local prepare` refuses
+  without one ("No single work unit or Errand is active at this checkout to review for"). Closing it needs an owner
+  for review records on an Errand that has none, which is the Errand's review binding
+  `review-orchestration-right-sizing` designs, so the concern is routed there and not built here. Taking it into
+  this unit was the alternative; it would be built on the model that unit replaces. It is not a regression: before
+  this unit nothing is reviewed by default.
 - **Stored frontline records are deleted, with no reader kept for them,** under the pre-release posture
   (`DEV-RULES.PROJECT` § Engineering Standards). The removal carries the step that clears them.
 
@@ -284,6 +294,7 @@ From the inbound entries:
 - A second reviewer on one change, whether as a required second source or a pass rule over model families. Trigger:
   a project asks for one.
 - Config migration, and notices for removed keys or the changed default.
+- Review for an Errand under partial protection (`review-orchestration-right-sizing`).
 
 ## Coordination
 
