@@ -371,4 +371,59 @@ draft retired. The spec carries every binding decision.
   captures are 25% of starts, configuration reads about 10%, ref transactions 9%, `syncRefIsAncestor` checks 4% and
   `arc.identity` reads 3.5%. Push-URL reads are 1.0–2.5% of the three store suites' starts.
 
+## Task generation (2026-12-08)
+
+- **Inbound entry check:** clear, with no personal capture and no pending inbound entry.
+- **§ 6's dependencies** at `origin/main` `3803f2b5`, 150 commits past `00c64171`:
+    - `cutover-tracked-state-removal` has shipped.
+    - `cutover-notes-removal` is Active at its task 3.1, so Phase 3 waits as § 6 says. Its branch changes only
+      `e2e/session-init.e2e.test.ts` and `helpers/session-init-fixtures.ts`, neither a Phase 3 file, and none of its
+      remaining tasks names one.
+    - Since `00c64171`, `main` changed the measured test files by three to six lines each.
+- **Right-sizing re-read (§ 6):** `review-orchestration-right-sizing`'s draft is still a pre-groom capture with no
+  design. Of its inbound entries only `2093f48b` (how many movement checks a command needs) bears on § 3.1's readers,
+  and it agrees with § 1 keeping every movement check fresh. § 3.1 is unchanged.
+- **Drift at `3803f2b5`:** of the spec-named files, `selection.ts` (the tracked-state refusal's text), `create.ts` (the
+  migrate import path) and `markdown/selection.ts` (a new pending-path validator) changed; no spec claim moved. The
+  symbol inventory and the lock-path trace are kept with the run evidence under `task-generation/`.
+- **Level, Class and segments:** `high`; `Heavy` confirmed. Three segments, one per spec phase: a `slice` for the store
+  reads, whose residual risk is whether the stores on each measured path forward the batched reads, then a
+  `replication` for the hot readers and another for the fixtures.
+- **Measured paths that reach § 2.2's loops** (the counter's attribution at `00c64171`):
+    - session start's current-unit reconcile probe, the alias loop, 1,410 starts;
+    - session start's user-reference reconcile, revalidation, 174 starts;
+    - publication's reconcile (`runStorePublish` through `reconcilePublication`), the alias loop, 414 starts in
+      `review-status-base-movement`; its apply revalidates through `applyStoreCurrentWuReconcile`.
+- **Phase 1 grounding audit:** nothing to decide. Folded into the tasks:
+    - A store view built by object spread inherits the batched members. The admission planner's checked view
+      (`admission-planner.ts`) spreads the store and checks `read`, `list` and `lookup`, so it must leave them out;
+      `createPersonalCommandStore` spreads only the in-repository store, which offers neither.
+    - Publication's counting test covers revalidation as well as the alias loop.
+    - `createRefReadFixture` already counts a ref store's Git processes.
+- **Subject repeats by caller,** for Task 2.2.c: in `pre-publication-delta`, 498 repeated subject merge-base and
+  `ls-tree` reads, nearly all from repeated `projectGitCandidateEffectiveTarget` calls within one command
+  (`projectCheckoutSubjectMeta`, `readCandidate`, `readCandidateAuthorization`, `project`) and delivery's
+  `currentTarget` re-derivation; `review-status-base-movement` adds `runAttest`; in
+  `pre-publication-correction-proof`, 498 come from `privateCandidateGitProof`.
+- **Phase 2 grounding audit:** stopped on a masked design decision. § 3.1 items 1–3 run under review locks on measured
+  paths: hosted requests (`executeHostedReviewHandler` inside `withRepositoryReviewOperationLock`), publication's
+  locked refresh, local prepare's lane-operation lock, and `respond`'s operation lock. The source trace confirms the
+  chains. In `review-status-base-movement`, 512 coordinate reads, 64 merge-base reads and 352 subject collections run
+  under a lock. § 1 keeps every object read under a review lock fresh, but the spec named no way a holder learns that a
+  lock is held. No target moves: the counter already counts lock-held reads as unservable.
+    - Approved (Owner, 7:35 am CT, with `project-manager.ARC`'s view): one command Git context carrying the shared
+      publishers and the holder of items 1–3's answers, whose holder the two review-lock primitives suspend themselves,
+      with a test enumerating every primitive. Pre-committed: had the amendment's spec review found a lock path that
+      bypasses the primitives, the item it touched would have dropped its sharing instead.
+    - Spec amended: § 1's review-lock rule and where an answer lives, § 3.1 items 1–4, Alternatives, and Testing.
+    - Spec review over the change (author): the two primitives are the only review locks, every other
+      `withAdvisoryLock` caller guarding store, notes, candidate-record, boundary or worktree state, and every lock
+      member the compositions bind goes to one of them, so no path bypasses them. `readMergeBases`' operands are all
+      `ObjectIdSchema`, and the Markdown fix runs only from `scripts/fix-markdown.ts`. Corrected inline: the context
+      is one per command rather than per checkout, so a lock suspends every reader in the command; holds nest; and a
+      read in flight when a hold begins is not shared.
+    - Phase 2 rewritten: the context leads as Task 2.1, and items 1–3 read through it.
+- **Cohort record:** § 2.1's entry in `cohort-state-storage.md` § Shared contracts is written at this stage's save, as
+  planning work rather than a task.
+
 ---
