@@ -1753,19 +1753,6 @@
       "count": 1
     }
   },
-  "src/lib/work-unit/decompose-sweep.ts": {
-    "arc/store-raw-state": {
-      "count": 1
-    }
-  },
-  "src/lib/work-unit/decompose-v3-conservation.ts": {
-    "max-lines-per-function": {
-      "count": 1
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
   "src/lib/work-unit/decompose-v3-finish-remedies.ts": {
     "arc/surface-names": {
       "count": 4
@@ -1787,11 +1774,6 @@
       "count": 1
     }
   },
-  "src/lib/work-unit/decompose-v3-plan-composer.ts": {
-    "arc/store-raw-state": {
-      "count": 1
-    }
-  },
   "src/lib/work-unit/decompose-v3-plan.ts": {
     "max-lines-per-function": {
       "count": 1
@@ -1800,58 +1782,12 @@
       "count": 1
     }
   },
-  "src/lib/work-unit/decompose-v3-preflight.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 2
-    }
-  },
   "src/lib/work-unit/decompose-v3-refusal.ts": {
     "arc/surface-names": {
       "count": 6
     }
   },
-  "src/lib/work-unit/decompose-v3-repository-plan.ts": {
-    "arc/store-raw-state": {
-      "count": 1
-    },
-    "arc/surface-names": {
-      "count": 2
-    },
-    "arc/work-unit-paths": {
-      "count": 2
-    },
-    "max-lines-per-function": {
-      "count": 1
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 2
-    }
-  },
-  "src/lib/work-unit/decompose-v3-repository-projections.ts": {
-    "jsdoc/require-jsdoc": {
-      "count": 3
-    }
-  },
-  "src/lib/work-unit/decompose-v3-repository-tree.ts": {
-    "arc/store-raw-state": {
-      "count": 1
-    },
-    "arc/surface-names": {
-      "count": 1
-    },
-    "jsdoc/require-jsdoc": {
-      "count": 13
-    }
-  },
   "src/lib/work-unit/decompose-v3-result-report.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
-  "src/lib/work-unit/decompose-v3-retirement-delta.ts": {
-    "max-lines-per-function": {
-      "count": 1
-    },
     "sonarjs/cognitive-complexity": {
       "count": 1
     }
@@ -1860,11 +1796,6 @@
     "max-lines-per-function": {
       "count": 1
     },
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
-  "src/lib/work-unit/decompose-v3-thinning.ts": {
     "sonarjs/cognitive-complexity": {
       "count": 1
     }

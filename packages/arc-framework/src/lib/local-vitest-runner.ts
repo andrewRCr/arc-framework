@@ -26,7 +26,6 @@ export const ARC_CONTRACT_SUITES = [
   "work-unit/decompose-doctrine-contract",
   "work-unit/decompose-workflow-contract",
   "work-unit/decompose-v3-authority-boundary",
-  "work-unit/decompose-v3-repository-plan",
   "work-unit/decompose-v3-topology",
   "work-unit/generate-tasks-delivery-authoring-contract",
   "work-unit/deliver-stack-entry-contract",
