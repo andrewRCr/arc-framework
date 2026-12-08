@@ -13,10 +13,10 @@ change, and who decides), so a part can land alone without the parts drifting ap
 
 `applicability-by-head-movement` retired on 2026-12-08 (the Owner, 12:54 pm CT), after being narrowed to its rule
 (12:30 and 12:37 pm CT). The rule for what carries a review across a moved head is binding design in
-`review-orchestration-right-sizing`'s draft (§ Design, After the head moves), as restated at 1:45 pm CT after that
-unit's design review reopened its measure; that unit builds it, removes both applicability stops, and delivers the
-amendment to ADR-029. Those stops stand until it lands. The rule for a hand-resolved base merge lands ahead as an
-Errand.
+`review-orchestration-right-sizing`'s draft (§ Design, After the head moves), as decided at 4:45 pm CT after three
+reviews of its measure: a review carries when the head would land, at base's tip, what the last read's change would, at
+a moved head or an unmoved one; that unit builds it, removes both applicability stops, and delivers the amendment to
+ADR-029. Those stops stand until it lands. The rule for a hand-resolved base merge lands ahead as an Errand.
 
 ### Shared contracts
 
@@ -105,8 +105,9 @@ draft and inbound list: a design-level read, confirmed when each unit is planned
     - `review-orchestration-right-sizing` takes its statement that head movement does not by itself void prior coverage
       (the integration part of `D7.4`) and the fourth item of its regression (`D7.6`).
     - `review-orchestration-right-sizing` takes `D7.1`, since the throughline is the stop discipline stated where
-      integration runs, and the regression's fifth item. Its decision that the independent criteria read always runs
-      has to be squared with `review.verification_audit` defaulting to `none`.
+      integration runs, and the regression's fifth item. Its decision that the independent criteria read runs by
+      default, except where a project turns the audit off or no fresh reader can run, has to be squared with
+      `review.verification_audit` defaulting to `none`.
     - What stays that unit's: the audit activity keys and their evaluator domain (`D7.2`, `D7.3`) and the
       planning-stage stop (`D7.5`).
 - `review-request-contracts`
