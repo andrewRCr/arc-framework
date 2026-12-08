@@ -149,7 +149,7 @@ Every part of this design applies one rule.
   options and configuration.
 - **Where an answer lives.** An answer this design reuses is held by an object whose lifetime is one command or less.
   Its holder is either the reader's own call or an object the command creates where it starts and passes down
-  explicitly, as § 3.1's shared publisher is. No such answer is held in module state, keyed by an executor instance,
+  explicitly, as § 3.1's shared publisher and local review target reads are. No such answer is held in module state, keyed by an executor instance,
   or reached through an ambient context. The shipped holders stay as they are: the process-level lookup cache in
   `readCapturedLookupTrees` and the per-executor capability answer (`capabilityByExec`).
 
@@ -255,8 +255,12 @@ stays fresh (item 3). Together the fixes below cover about 88% and 94% of the tw
    applicability context's endpoint observation (`observeEndpoints` in `hosted-applicability-context.ts`) and the
    review status composition (`readRoutedObligation`). Its base-ref resolution (`resolveGitCandidateBaseRevision`)
    stays fresh (§ 1), as does every `readCommit` in `projectGitCandidateEffectiveTarget`'s endpoint observation.
-4. **The local review repository target.** `readGit` in `repository-target.ts` reads each object (`cat-file -t`, the
-   tree peel, `rev-parse --verify`) once per target derivation.
+4. **The local review repository target.** `readGit` in `repository-target.ts` reads each object by full ID
+   (`cat-file -t <oid>`, the tree peel `rev-parse <oid>^{tree}`) once per command, across the command's target
+   derivations: the derivation a local review prepares from and the re-derivation `confirmLocalReviewTarget` runs to
+   detect a stale target. The answers are held by an object the command creates where it starts and passes down (§ 1).
+   Its reads of `HEAD`, the base ref, ref formats and the worktree's status stay fresh, so the re-derivation still
+   detects a moved target.
 5. **Merge bases.** `readMergeBases` answers each revision pair once per caller.
 6. **Common directory.**
     - The review and delivery compositions share one `RepositoryGitCommonStatePublisher` per command and checkout,
@@ -345,17 +349,18 @@ evidence, not shipped code.
 
 - **What counts.** Every Git process a Node process launches while a test file runs, directly or through a shell, the
   tests' own included. Git's own trace (`GIT_TRACE2_EVENT`) records each Git process with its ancestry
-  (`cmd_ancestry`): a process counts when its parent is not Git and its nearest ancestor other than a shell is Node. A
-  launch that fails before Git runs, such as one refused with `ENOENT`, starts no process. The tests stay unchanged
+  (`cmd_ancestry`): a process counts when its nearest ancestor other than a shell is Node. A launch that fails before
+  Git runs, such as one refused with `ENOENT`, starts no process. The tests stay unchanged
   between the two counts of a per-command criterion.
 - **Reported beside it.** The same trace reports, for each file, the Git processes outside the population, which still
   cost time on Windows:
     - those launched by other processes, such as a fixture's fake host CLI (`gh`, 1,172 in
       `review-status-base-movement`);
-    - those Git itself starts, such as `pack-objects` under a push (216 in `pre-publication-delta`).
+    - those whose nearest ancestor other than a shell is Git, such as `pack-objects` under a push (216 in
+      `pre-publication-delta`).
 - **Attribution.** Each Node process's spawn record (`ChildProcess.prototype.spawn` and the synchronous spawn
-  functions) attributes its launches to readers and invocations. At `00c64171`, its launches that ran match the
-  trace's count in every file measured.
+  functions) attributes its launches to readers and invocations, and marks a launch that failed, synchronous ones
+  included. At `00c64171`, its launches that ran match the trace's count in every file measured.
 - **Invocation.**
     - A Node process with no test code in it, such as the CLI, is one invocation.
     - In a test process, each call from test code to a function not defined in test code, made while no invocation is
@@ -378,10 +383,11 @@ finished is a concurrent duplicate, also reported on its own.
   answer-changing Git environment (`GIT_DIR`, `GIT_INDEX_FILE`, `GIT_OBJECT_DIRECTORY`, configuration parameters and
   the like) are the same.
 - **Stretches.** A ref-moving write to that repository ends the stretch: `update-ref`, `commit`, `fetch`, `push`,
-  `reset`, `switch`, a branch or tag change, and the like. A configuration write, any `git config` that sets, adds,
-  renames or removes a value, ends every stretch in the invocation, whatever its repository.
+  `reset`, `switch`, a branch or tag change, and the like. Any `git config` the counter does not recognize as a read,
+  a `--get` or `--list` form or a lone key with only options that do not write, ends every stretch in the invocation,
+  whatever its repository or spelling.
 - **Not repeats.** Commands fed by standard input (`--batch`, `--stdin`, `mktree`, `commit-tree`) never count, and
-  neither does `merge-tree --write-tree`, which writes objects.
+  neither does `merge-tree` in any form, which writes objects.
 
 #### 5.3 Servable reads
 
@@ -389,11 +395,12 @@ A repeat is servable when no write can change its answer, so a command-scoped me
 invalidation. This is a closed list:
 
 - **Object reads by full ID.** `rev-parse`, `cat-file`, `ls-tree`, `diff-tree`, `merge-base`, `rev-list`, `show` and
-  `log`, when every revision operand is a full object ID, optionally peeled (`^{commit}`, `^{tree}`). Operands that
-  name the index (`--cached`) or standard input exclude the read, and so do options that select refs (`--branches`,
-  `--tags`, `--remotes`, `--glob`, `--exclude`, with or without a value, and `--all` for `rev-list` and `log`). `diff`
-  and `merge-tree` are not on the list: a diff's output follows later options and configuration, and
-  `merge-tree --write-tree` writes objects.
+  `log`, when every revision operand is a full object ID, optionally peeled (`^{commit}`, `^{tree}`). Each command's
+  options are a closed list too: those that select no refs, reflogs or input and do not change the answer between
+  identical calls, such as `--verify`, `cat-file -t`, `ls-tree --full-tree` and `merge-base --all`. A full-ID read
+  with any other option is not servable, and the counter reports how many such reads each run had (none at
+  `00c64171`). `diff` and `merge-tree` are not on the list: a diff's output follows later options and configuration,
+  and `merge-tree` writes objects.
 - **Repository constants.** `rev-parse --git-common-dir`, `--absolute-git-dir` or `--git-dir`, and `--show-toplevel`,
   and `git --version`.
 
@@ -582,6 +589,8 @@ The concern stays one work unit: Git process cost, designed as one reuse rule ov
     - A batched read that throws after an earlier item's refusal still yields today's refusal from
       `recheckDecomposeAdditiveRefusal`; one that throws while today's loop then completes returns that loop's
       result.
+    - § 3.1 item 4: with its object reads shared, a target moved between the derivation a local review prepares from
+      and `confirmLocalReviewTarget` is still reported as `stale-target`.
     - § 3.1's markdown fix keeps its containment refusals with the directories resolved once.
     - § 3.2 has its value-change tests.
 - **Compatibility.** The `Store` contract gains two optional members. A store that lacks them reads item by item, as
