@@ -566,5 +566,12 @@ Rubric: task-audit at full depth with its source-grounding floor at artifact sco
   this session closed after the seed (commits on this branch, or state-only closes), may resume at the live cursor
   without a fresh ask. The first instance was the seed at Task 1.6 against the live cursor at 2.3, after 1.6, 2.1
   and 2.2 closed. Any other stop reason still stops for the Owner.
+- **Late-follow containment** (Task 3.1, traced with `strace` around one default `lateFollowFixture()` under an isolated
+  temp parent): the build writes only inside its returned root, the per-file `preparedRefSync` baseline it is built
+  from (`arc-ref-sync-*`, removed at file teardown) and the test runner's module cache. The user, XDG and system Git
+  configuration were unchanged and no other repository was written. No reachable object in any of the five
+  repositories names the root; five files do (both clones' `.git/config` and `.arc/system/arc-config.yml`, and
+  `cloneA/.git/arc/store/config`), plus cloned reflogs, all rewritten by the copy step. The baseline being a sibling
+  template, not state a case depends on, the fixture is built once rather than per case.
 
 ---
