@@ -230,3 +230,22 @@
 - _Captured during:_ `projected-markdown-checks` draft-design, 2026-10-17 (the Owner asked whether ARC's link rules are
   idiomatic).
 
+### `[ ]` **Four always-loaded rules a hook or lint could own (guidance audit)**
+- _Created:_ `2026-12-08`
+- _Id:_ `a708eff1`
+
+- _Observation:_ `DEV-RULES.ARC` carries 2.3 KB of rules that are mechanical to check, loaded at every session start
+  and after every compaction (classed at `3803f2b580`; mentions counted in the assistant text of 56 transcripts):
+  - never `--no-verify` or `ARC_SKIP` (named in 5 sessions);
+  - amend and rebase only of unpushed commits (5 sessions);
+  - the commit format, which the rule's own words say hooks enforce (28 sessions);
+  - no planning IDs, method names or `.arc/` paths in code, tests or durable documentation (6 sessions).
+  `pull-request-format` adds two of the same kind, loaded on demand: the title grammar under `merge.strategy: squash`,
+  which the method calls "guidance, not a runtime title check", and its process-vocabulary list.
+
+- _Approach:_ a refusal in the release wrapper or a hook for the first two; a lint over source comments and durable
+  documentation for the fourth; the prose then keeps one line each. The commit-format text can already shrink to a
+  pointer.
+
+- _Captured during:_ the guidance audit (`audit.ARC`, 2026-12-08), an investigation that changes no file.
+
