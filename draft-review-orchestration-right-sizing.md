@@ -71,10 +71,12 @@ The July capture's seam still holds and is kept as the test for what must surviv
 ## Throughline
 
 One page, stated without mechanism, so it reads the same whichever records carry it. Agreed as written by the Owner on
-2026-12-08; the open items it left were settled the same day and are under Design. Two lines changed the same
-day, after `applicability-by-head-movement` read the code (the Owner, 11:42 and 11:49 am CT, recorded in that unit's
-draft): the contribution proof subtracts base movement, so no overlap is left for the agent to judge, and a base
-conflict resolved by hand stops for the Owner only when it is a design question.
+2026-12-08; the open items it left were settled the same day and are under Design. Item 4 of What must hold was amended
+that day. Two lines are in question in `applicability-by-head-movement`'s planning: who judges an overlap with base
+movement, and when a base conflict resolved by hand stops for the Owner. A restatement of both (the Owner, 11:49 am CT)
+rested on the contribution proof subtracting base movement, which that unit's draft review then showed it does not
+always do. Both lines read here as first agreed until that unit settles them. The Owner's test for a hand resolution
+(11:42 am CT: it stops only when it is a design question) is recorded in that unit's draft.
 
 **What must hold**
 
@@ -100,16 +102,16 @@ conflict resolved by hand stops for the Owner only when it is a design question.
 
 | Decided by | What                                                                                               |
 | ---------- | -------------------------------------------------------------------------------------------------- |
-| The CLI    | Which look comes next; what a recorded approval already covers; base movement that Git merges      |
-|            | without a conflict; the next command and the state it needs. It carries results between steps.     |
-| The agent  | Verifying findings and proposing dispositions; authored text; resolving a base conflict that is    |
-|            | not a design question, disclosed at the merge ask.                                                 |
+| The CLI    | Which look comes next; what a recorded approval already covers; whether base movement is disjoint; |
+|            | the next command and the state it needs. It carries results between steps.                         |
+| The agent  | Verifying findings and proposing dispositions; authored text; a bounded overlap with base          |
+|            | movement, disclosed at the merge ask.                                                              |
 | The Owner  | The review terms, once; each look's dispositions; leaving the terms by another pass or an          |
 |            | accepted stop; publication; merge.                                                                 |
 
 Stops that occur whenever their condition does, at any level of autonomy: an unmet criterion, a design question, a
-red gate with no in-scope fix, a fix that grows past what was approved, and one cause drawing findings in three
-consecutive looks. A base conflict stops only when its resolution is a design question.
+red gate with no in-scope fix, a base conflict resolved by hand, a fix that grows past what was approved, and one
+cause drawing findings in three consecutive looks.
 
 **The Owner's decisions on a singleton landing**
 
@@ -387,8 +389,8 @@ From the inbound entries:
 
 - What ends an Owner-accepted stop (the Owner, 2026-12-08). It survives the fixes approved in the ask it was
   given with and a base move the CLI proves disjoint; the session reports the movement at the merge ask and never
-  asks again on movement alone. It ends when the session commits anything that ask did not cover, a
-  hand-resolved base conflict included; the session then reports and asks once. A stop given in the ask that approves
+  asks again on movement alone. It ends when the session commits anything that ask did not cover, or a
+  base overlap needs resolving by hand; the session then reports and asks once. A stop given in the ask that approves
   fixes means those fixes get no fresh read: that is the Owner accepting less, and the ask shows what the fixes
   would otherwise trigger. A finding that arrives later (from a hosted reviewer a project opted into, say) does
   not end the stop; it is verified and brought as its own dispositions ask. The record keeps the head and pass
@@ -512,7 +514,6 @@ A phase of this unit's build. From the inbound entries:
   code review's renderer and none of its records.
 - `bdcccc8f`: nothing lists or shows a stored pass, so a resuming session cannot take its history from the records.
 
-
 ### Measures
 
 From the inbound entries:
@@ -522,7 +523,6 @@ From the inbound entries:
   final exact-head approval. One landing ran 96 minutes 50 seconds from a clean pass to merge with unchanged sources.
 - `565d2303`, `d6c611ab`: per landing, from transcripts: Owner asks by kind, machine wait apart from attended time,
   commands and repeats, output size, head changes after review, full against partial passes.
-
 
 ---
 
@@ -592,7 +592,10 @@ rename does not free the name, because a slug lookup resolves a former slug to t
 - `review-request-contracts` sequenced its `D4` last as the part most exposed if request contracts collapse here;
   `35e0a2b8` is another instance of its `D4.4`.
 - `applicability-by-head-movement` also decides who commits a hand-resolved base merge and the read that follows it
-  (the Owner, 2026-12-08), which retires working-memory `3edf4733` there.
+  (the Owner, 2026-12-08). Its outcome settles the two throughline lines named in the throughline's opening paragraph.
+  From its code read: a prior attempt retained across a head move (`applicability: "retain-prior-attempt"`) can
+  discharge a review lane today (`projectHostedReservationDischarge`), so removing the applicability ask changes how a
+  lane closes under `full-final`, which this unit owns under What ends a review lane.
 - `review-source-authority` keeps the host's native-review blockers (`a1ad620a`, `6b2e3859`, `3338762c`); the
   Owner-accepted stop itself is designed here.
 - `git-read-reuse` re-checks its third phase against this draft: name any read whose freshness the design depends on.
