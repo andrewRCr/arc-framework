@@ -1,0 +1,96 @@
+You are performing one fresh adversarial-review pass.
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` and a meta's session context carry that context; read them only where this prompt
+names them.
+
+Rubric:
+The gate question: is this draft formalization-ready, a suitable input for the spec stage? Attack it against all
+four of these, each read in full with its referents:
+- `.arc/system/methods/assess-draft-readiness.md`: the four-criterion bar, and above all its divergence test
+  (where two competent engineers handed this draft would build materially different things, a design decision is
+  still open).
+- `.arc/system/methods/assess-design-proportionality.md`.
+- `.arc/system/methods/design-audit.md`.
+- `.arc/system/methods/source-grounding.md`, at scope `artifact`: every claim about what shipped code, tools,
+  workflows or configuration do is checked at source by tracing or probing, including propagation and
+  complete-list claims.
+
+Artifacts (paths — read them directly before forming any finding):
+- Under audit: `.arc/active/current/draft-store-cross-call-sharing.md` (copied into this clone; it is not tracked).
+- Upstream chain, also copied in: `.arc/active/in-flight/git-read-reuse/spec-git-read-reuse.md`,
+  `.arc/completed/2026-q4/25_store-operation-git-access/spec-store-operation-git-access.md`,
+  `.arc/completed/2026-q4/29_storage-ref-hardening/spec-storage-ref-hardening.md`,
+  `.arc/backlog/provisional/query-cache/draft-query-cache.md`,
+  `.arc/backlog/planned/state-storage/cohort-state-storage.md`,
+  `.arc/reference/supplemental/analysis/analysis-test-suite-cost-baseline.md`.
+- The clone is the repository at `a6cb1bece0`, the commit the draft's source claims are made against.
+- Key files, not necessarily complete: `packages/arc-framework/src/commands/status/run.ts`,
+  `packages/arc-framework/src/handlers/status.ts`, `packages/arc-framework/src/handlers/status/`,
+  `packages/arc-framework/src/commands/agenda/context.ts`, `packages/arc-framework/src/lib/store/ref/`,
+  `packages/arc-framework/src/lib/store/projection/`, `packages/arc-framework/src/lib/session-init/`,
+  `packages/arc-framework/src/lib/user-reference-reconcile-store.ts`,
+  `packages/arc-framework/__tests__/helpers/store/ref-projection-timing.ts`,
+  `packages/arc-framework/__tests__/integration/store-ref-projection-timing.test.ts`,
+  `.github/workflows/ci.yml`, `.github/workflows/full-portability.yml`,
+  `.arc/system/workflows/arc/session-lifecycle/session-init.md`.
+- The draft's measured figures come from runs whose raw evidence is kept outside the repository and cannot be
+  reproduced in this clone. Five of the run reports and logs are copied into `review-evidence/` so that the
+  draft's figures can be compared with them; they are measurement records, not part of the artifact under audit.
+  Work units and Errands the draft names that have no file here (`session-init-performance`,
+  `review-orchestration-right-sizing`, `store-replay-linear`, inbound and inbox entry IDs) are records in the
+  project's state store, which this clone does not carry.
+
+Orientation (paths — read them directly before forming any finding):
+- `.arc/reference/briefs/AGENT-BRIEF.ARC.md`
+- `.arc/reference/briefs/AGENT-BRIEF.PROJECT.md`
+
+Read the complete current artifact and its governing rubric before using prior
+findings. On later passes, re-attack repairs after that read while checking the
+entire artifact for new failures.
+
+Prior findings and fixes:
+None. This is pass one.
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings:
+if the artifact holds up, say that plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the
+artifact is correct, complete, or cleared. Include it only where the absence of a finding
+is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result.
+Do not decide loop state, continuation, or authorization.
+
+Return exactly this report shape:
+findings:
+  - title:      # one line
+    severity:   # critical | major | minor
+    locus:      # the specific passage, file, symbol, or diff region at issue
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently
+    fails:      # supplied rubric item it fails, in the review's terms; none with its reason
+
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+
+verdict:        # one line keyed to the gate question, naming the scope, the runner (author |
+                #   separation-failure | independent) by source-grounding's rule, and any session files it loaded
+
+For each finding, include source-grounded evidence. The primary will verify every
+finding against source before acting on it.
+
+Running notes for this environment: write only under `review-probes/` and the report; change no file under review.
+Probes must not write to any checkout, ref, remote or shared user state. Run no test tiers or suites. Do the work
+yourself; do not delegate, and do not call an advisor. Write the report early and keep it current, so a stopped run
+still leaves findings.
