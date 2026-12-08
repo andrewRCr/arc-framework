@@ -108,3 +108,50 @@ it.each(["unreadable", "missed", "diagnostic"] as const)("keeps %s inventory evi
   } finally { fault.mockRestore(); }
   expect(await selectProjectionView(input)).toEqual({ kind: "selected", references: [other.reference], missingPins: input.view.pins });
 });
+
+it.each(["mine", "all"] as const)("decides %s membership from scoped primaries without reading the inventory", async mode => {
+  const h = createLifecycleHarness();
+  const own = await h.seedMeta("alpha", { owner: "andrew" });
+  const mine = await h.seedMeta("beta", { owner: "andrew" }), foreign = await h.seedMeta("gamma", { owner: "bob" });
+  await h.seedMeta("delta", { owner: "andrew" });
+  const planned = await h.seedMeta("planned", { state: "Planning", owner: "andrew", currentWorkflow: "draft-design" },
+    { kind: "backlog", commitment: "planned" });
+  const errand = await seedErrand(h, "repair-mine", "andrew");
+  const input = { store: h.store, identity: SlugSchema.parse("andrew"), own: own.reference.owner,
+    view: { mode, pins: [SlugSchema.parse("missing")] } };
+  const full = await selectProjectionView(input);
+  const list = vi.spyOn(h.store, "list");
+  try {
+    const scoped = await selectProjectionView({ ...input, scope: [own, mine, foreign, planned, errand] });
+    expect(list).not.toHaveBeenCalled();
+    const expected = mode === "mine" ? [mine.reference, errand.reference] : [mine.reference, foreign.reference, errand.reference];
+    expect(scoped).toEqual({ kind: "selected", references: expected, missingPins: [] });
+    if (full.kind !== "selected") throw new Error("Expected a complete full selection");
+    expect(full.references).toEqual(expect.arrayContaining(expected));
+  } finally { list.mockRestore(); }
+});
+
+it("holds a scoped selection unavailable on a malformed active identity, as the inventory read would", async () => {
+  const h = createLifecycleHarness();
+  const own = await h.seedMeta("alpha", { owner: "andrew" });
+  const malformed = await h.seed(recordReferences["work-item/record"](OwnerIdentitySchema.parse({ type: "work-item", name: "broken" })),
+    "{\"version\":3}", { kind: "active" });
+  const input = { store: h.store, identity: SlugSchema.parse("andrew"), own: own.reference.owner, view: { mode: "mine" as const, pins: [] } };
+  expect(await selectProjectionView(input)).toMatchObject({ kind: "unavailable" });
+  expect(await selectProjectionView({ ...input, scope: [own, malformed] })).toMatchObject({ kind: "unavailable",
+    diagnostics: [expect.objectContaining({ reason: expect.stringMatching(/identity broken/u) })] });
+});
+
+it("reads the whole inventory under the cohort view even when given a scope", async () => {
+  const h = createLifecycleHarness();
+  await h.seed(recordReferences["cohort/document"](OwnerIdentitySchema.parse({ type: "cohort", name: "core" })),
+    "# Cohort: core\n\n**Parent:** [none]\n\n**Purpose:** Coordinate work.\n");
+  const own = await h.seedMeta("alpha", { owner: "andrew", cohort: "core" });
+  const peer = await h.seedMeta("beta", { owner: "bob", cohort: "core" });
+  const list = vi.spyOn(h.store, "list");
+  try {
+    expect(await selectProjectionView({ store: h.store, identity: SlugSchema.parse("andrew"), own: own.reference.owner,
+      view: { mode: "cohort", pins: [] }, scope: [own] })).toEqual({ kind: "selected", references: [peer.reference], missingPins: [] });
+    expect(list).toHaveBeenCalled();
+  } finally { list.mockRestore(); }
+});

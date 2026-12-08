@@ -85,13 +85,12 @@ for (const previous of ["nested", "flat"] as const) {
   }, AVAILABILITY_TIMEOUT_MS);
 }
 
-for (const fault of ["own-primary", "cohort", "view", "rebuild"] as const) {
+for (const fault of ["own-primary", "cohort", "rebuild"] as const) {
   it(`keeps uncertain placement during ${fault} failure and converges after read repair alone`, async () => {
-    const h = await fixture(), heldPath = fault === "view" ? peerPath : copy;
+    const h = await fixture(), heldPath = copy;
     const original = await readFile(join(h.f.root, heldPath), "utf8"), before = await h.disk();
     if (fault === "own-primary") success(await h.f.store.write(update(h.f, h.cohort, h.cohort.content + "\nA cohort update.\n")));
     if (fault === "cohort") success(await h.f.store.write(update(h.f, h.primary, h.primary.content + "\nAn independent metadata update.\n")));
-    if (fault === "view") success(await h.f.store.write(update(h.f, h.peer, h.peer.content.replace("Initial peer action", "Updated peer action"))));
     success(await h.f.store.write(update(h.f, h.personal, "Independent update.\n")));
     const version = success(await h.f.store.version());
     let failed = true;
@@ -103,8 +102,7 @@ for (const fault of ["own-primary", "cohort", "view", "rebuild"] as const) {
       read: input => failed && input.asOf === undefined && (fault === "own-primary" && input.reference.kind === "work-item/meta"
         && input.reference.owner.name === "alpha" || fault === "cohort" && input.reference.kind === "cohort/document")
         ? Promise.resolve({ status: "refused", refusal }) : h.f.store.read(input),
-      list: input => failed && input.family === "work-item" && input.owner === undefined
-        && (fault === "view" && input.kind === "work-item/meta" || fault === "rebuild")
+      list: input => failed && input.family === "work-item" && input.owner === undefined && fault === "rebuild"
         ? Promise.resolve({ status: "refused", refusal }) : h.f.store.list(input),
       changes: input => fault === "rebuild" ? Promise.resolve({ status: "refused", refusal: expired }) : h.f.store.changes(input),
     });
@@ -117,11 +115,31 @@ for (const fault of ["own-primary", "cohort", "view", "rebuild"] as const) {
     failed = false;
     await h.cycle(store);
     const content = parseStampedFile(await readFile(join(h.f.root, heldPath), "utf8")).content;
-    expect(content).toBe(fault === "own-primary" ? h.cohort.content + "\nA cohort update.\n"
-      : fault === "view" ? h.peer.content.replace("Initial peer action", "Updated peer action") : h.cohort.content);
+    expect(content).toBe(fault === "own-primary" ? h.cohort.content + "\nA cohort update.\n" : h.cohort.content);
     const current = await h.disk();
     expect(current.state).toBe(version);
     expect(current.reprojectionPending).toBeUndefined();
     expect(success(await h.f.store.version())).toBe(version);
   }, AVAILABILITY_TIMEOUT_MS);
 }
+
+it("lays a peer's update from its own primary while the active inventory listing fails", async () => {
+  const h = await fixture();
+  const updated = h.peer.content.replace("Initial peer action", "Updated peer action");
+  success(await h.f.store.write(update(h.f, h.peer, updated)));
+  const version = success(await h.f.store.version());
+  const refusal = StoreRefusalSchema.parse({ code: "namespace-corrupt", class: "terminal", namespace: "refs/arc/project/work-items",
+    condition: "Placement evidence unavailable: view", remedy: { text: "Repair the placement read and retry." } });
+  const inventoryReads: unknown[] = [];
+  const store = overrideEngineStore(h.f.store, {
+    list: input => {
+      if (input.family !== "work-item" || input.owner !== undefined) return h.f.store.list(input);
+      inventoryReads.push(input);
+      return Promise.resolve({ status: "refused", refusal });
+    },
+  });
+  await h.cycle(store);
+  expect(parseStampedFile(await readFile(join(h.f.root, peerPath), "utf8")).content).toBe(updated);
+  expect(inventoryReads).toEqual([]);
+  expect((await h.disk()).state).toBe(version);
+}, AVAILABILITY_TIMEOUT_MS);

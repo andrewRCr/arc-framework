@@ -89,7 +89,17 @@ export function lookupLifecycle(store: Store, input: Extract<LookupInput, { kind
 function indexedListing(result: StoreResult<ListingOutcome>): StoreResult<LifecycleIndexOutcome> {
   if (result.status === "refused") return result;
   if (result.result.status !== "complete") return { status: "ok", result: result.result };
-  const { records, ...evidence } = result.result;
+  return { status: "ok", result: indexCompleteListing(result.result) };
+}
+/** Index metas a caller already holds, as a complete listing of exactly those records would.
+ * @param records - Records of any kind; only metas enter the index.
+ * @returns The complete lifecycle outcome over those records.
+ */
+export function indexLifecycleRecords(records: readonly StoreRecord[]): LifecycleIndexOutcome {
+  return indexCompleteListing({ status: "complete", records: [...records], diagnostics: [], missed: false });
+}
+function indexCompleteListing(listing: Extract<ListingOutcome, { status: "complete" }>): LifecycleIndexOutcome {
+  const { records, ...evidence } = listing;
   const entries: LifecycleEntry[] = [];
   const diagnostics = [...evidence.diagnostics];
   for (const record of records) {
@@ -103,8 +113,7 @@ function indexedListing(result: StoreResult<ListingOutcome>): StoreResult<Lifecy
     entries: () => [...byIdentity.values()],
     get: (owner) => byIdentity.get(identityKey(owner)),
   };
-  return { status: "ok", result: { ...evidence, index, diagnostics,
-    missed: evidence.missed || diagnostics.length > evidence.diagnostics.length } };
+  return { ...evidence, index, diagnostics, missed: evidence.missed || diagnostics.length > evidence.diagnostics.length };
 }
 /** Stable grouping key shared by lifecycle entries and their identity-owned companion records. */
 export function identityKey(owner: OwnerIdentity): string {

@@ -17,7 +17,7 @@ const directories: string[] = [];
 beforeEach(() => { beginProjectionCommand(); });
 afterEach(async () => { beginProjectionCommand(); await removeGitBackedDirs(directories.splice(0)); });
 
-it("shares the primary re-lay's owner listing, view selection, and record reads for the whole round", async () => {
+it("shares the primary re-lay's owner listing and record reads for the whole round without reading the view inventory", async () => {
   let observed: ReturnType<typeof createRefusingStore> | undefined;
   const readTrace: unknown[] = [];
   const h = await createFanOutFixture(directories, { workItem: true,
@@ -39,7 +39,7 @@ it("shares the primary re-lay's owner listing, view selection, and record reads 
   }
   expect(observed.calls("version") - before.version).toBe(1);
   expect(observed.calls("changes") - before.changes).toBe(1);
-  expect(observed.calls("list") - before.list).toBe(3);
+  expect(observed.calls("list") - before.list).toBe(1);
   expect(observed.calls("read") - before.read).toBe(3);
   expect(readTrace).toHaveLength(3);
   expect(new Set(readTrace.map(query => JSON.stringify(query))).size).toBe(readTrace.length);
