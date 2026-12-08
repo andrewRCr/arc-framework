@@ -99,7 +99,7 @@ nontrivial"):
   checkpoint and at pre-publication's `candidate-unexplained-delta`.
 - **The reducer already sorts by cause, and these stops do not read it.** `reduceEvidenceApplicability` returns
   `fresh` for an approved fix and `carries` for base movement that is disjoint or merges cleanly. Outside tests only
-  `mergeErrand` reads its `judgmentRequired`.
+  the Errand's merge (`errand-merge.ts`) reads its `judgmentRequired`.
 - **The two classifiers disagree on generated paths.** `classifyCandidateApplicability` drops paths the Candidate
   subject does not treat as reviewable and recognizes the head when none remain;
   `classifyReviewContributionApplicability` has no such filter (`cb00f1db`'s residual of only generated paths).
@@ -164,6 +164,10 @@ Each decision carries its ADR disposition.
 
 This unit never changes how many complete passes the review terms require. "Covered" here means only that the
 earlier look keeps its place in the lane, as `retain-prior-attempt` means today.
+
+**Success signal.** A work unit whose head moved only by the session's own commits and by base merges reaches its
+merge ask with no applicability ask, and each such commit range and hand resolution shows a concluded read at the
+merged head. Replayed against `cutover-documentation`'s four applicability stops, the count is zero.
 
 ## Alternatives
 
