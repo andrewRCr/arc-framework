@@ -186,4 +186,82 @@ Dispositions, each `fix`:
 - `review-orchestration-right-sizing`'s session answered at 3:53 pm CT: make the readiness-binding change here, and it
   can hold a void after the pull request is open as an inbound entry.
 
+#### Third loop, pass 1 of 2 (2026-12-08)
+
+- **Artifact:** `draft-review-evaluator-isolation.md`, sha256
+  `be1af440288323076f09d998bc3b12ba0e8d253737ed002df6fe3588a0027a8a`; `notes-review-evaluator-isolation.md`, sha256
+  `8c2a3f308b6664f893f8b3858d70ea5620103473c204866013d1fd570416058d`.
+- **Look:** one fresh whole-target reviewer, headless Codex on the registry's review route, on a rebuilt push-disabled
+  disposable clone detached at fc3d5274b3. Given the draft, the cohort record, a neutral key-file list widened to the
+  commands the draft now names, and both earlier loops' findings as context only. It reported loading no author-side
+  session files. 553 s.
+- **Rubric:** unchanged; digest `sha256:0f81b73fe523b4f576e8f20cae077869342d4d06216fd9b94c4688fd2e243264`.
+- **Look files,** in the unit's scratch folder under `adversarial-review/`: prompt
+  `b2995ba4324d62c5520adbc3f610ce4851f32f6ea138c63d0fe76668c16d3284.md`; report
+  `374cb2bff33e5dc18d4668ab2d5f14b96d55e5e22d5f664f35de3066d79e005a.md`.
+- **Result:** 12 findings, verified at source as 6 critical and 6 major; none unsupported. Five are on the void (F2, F3,
+  F4, F5, F10), which has now drawn material findings in three consecutive looks.
+- **Approval:** the complete set, 12 fixes, approved on 2026-12-08 at 4:13 pm CT ("ok, agreed"), with the void's design
+  question settled: a void is the existing Owner-directed additional pass and nothing more, and directing that pass from
+  the publish-ready mark onward is `review-orchestration-right-sizing`'s (entries `5d49a058` and `9021e687`). This
+  reverses the 3:50 and 3:57 pm answers, which rested on the author's claim that one change to the readiness binding
+  would hold a void up to publication. A fix check of the folds was approved with it.
+- **Stored record:** `draft-readiness` number 3, stop reason not yet set, version
+  `sha256:c493f1fb648e7d220ab9f932634c78e1138af886843b77f3b5e2f0e290a1f0b7`.
+
+Dispositions, each `fix`:
+
+- **F1.** Verified critical. New design. Origin: the second reshape's narrowed fourth statement. `source-grounding.md` §
+  Runner makes reasoning carried by the caller's inputs a separation failure and a file the evaluator loaded itself
+  incidental. Fix: each named file or report says whether the evaluator found it or the caller directed it there, at
+  launch or later; caller-directed exposure is a separation failure.
+- **F2.** Verified critical. Local correction. Origin: the second reshape's void. `reaches` selects an additional-pass
+  decision only at its own head and pass count. Fix: a void asked at the findings ask is recorded once the fixes' check
+  has converged, as `code-review.md` § Convergence requires of each later complete pass; under `full-final` a complete
+  pass follows anyway.
+- **F3.** Verified critical. Local correction (the mechanism is withdrawn). Origin: the second reshape's
+  readiness-binding change. `readAdvancedPrePublicationReentry` refuses a fresh judgment at an unchanged ready boundary
+  before anything is recorded. Fix: the void is the existing Owner-directed additional pass and nothing more; directing
+  that pass from the publish-ready mark onward is routed to `review-orchestration-right-sizing` (the Owner, 4:13 pm CT,
+  reversing 3:50 and 3:57 pm).
+- **F4.** Verified critical. Local correction (the mechanism is withdrawn). Origin: the same fold. `isSettledStandard`
+  counts `awaiting-change-request` and `owner-accepted` as settled for publication. Fix: as F3; the fact goes with the
+  routed entry.
+- **F5.** Verified critical. Local correction (the mechanism is withdrawn). Origin: the same fold.
+  `readReviewReadinessBinding` supplies a `candidate` subject owner while a private member's decision carries a
+  `delivery-member` lineage. Fix: as F3; the fact goes with the routed entry.
+- **F6.** Verified critical. New design. Origin: the second reshape's session-init answer. `handleAgenda` calls
+  `composeSessionInitStatus` and `compileUniversalReads` emits a working-memory read; `handleRecoverStatus` prints a
+  load set. Fix: the root check moves to where a load set is built: `resolveLoadSetManifest`, whose six call sites must
+  each say whether they are in a review root.
+- **F7.** Verified major. Local correction. Origin: the second reshape's acceptance digest. `LocalAttestRequestSchema`
+  keeps `operationId` outside `result`, and the result's bindings are optional. Fix: the digest covers the prepared
+  review's id and the normalized result.
+- **F8.** Verified major. Local correction. Origin: the first reshape's refusal. `resolveLocalSource` in
+  `respond-command.ts` needs an attested producer. Fix: a stopped run's findings are verified and presented as a
+  standalone non-producer report, the route `code-review.md` § Author check defines.
+- **F9.** Verified major. Local correction. Origin: the second reshape's acceptance. `source-grounding.md` § Runner
+  requires an acceptance note naming what author reasoning reached the reviewer. Fix: each excluded kind in the fourth
+  statement carries a one-line description, kept with the acceptance in the receipt.
+- **F10.** Verified major. Local correction (the mechanism is withdrawn). Origin: the second reshape's void reach.
+  `integrate-work-unit.md` treats `Integrating` with no pull request as a resumable state. Fix: as F3; the fact goes
+  with the routed entry.
+- **F11.** Verified major. Local correction. Origin: the second reshape's expiry sentence. Resume compares the clock
+  with `cleanupTtlMs`; attest answers `expired` only when the materialization is gone. Fix: the draft states that.
+- **F12.** Verified major. Local correction. Origin: the original compaction scenario. `01_verify-and-configure.md` says
+  Codex silently skips untrusted or modified hook definitions. Fix: the scenario is scoped to active hooks, and the
+  draft states what happens when none fire.
+
+- **Folds, written at 4:20 pm CT:** Design's The disclosure, What attest does, A rerun, A void, Recovery in a review
+  root, the command list and the scenarios; Decisions (three entries); Boundary; Size; Alternatives; Unknowns; Scope
+  boundary; Grooming Status.
+- **Author grounding at fold scope:** `resolveLoadSetManifest`'s six call sites; `session-init.md` runs `arc agenda
+  session-init`; `reaches` binds an additional-pass decision to one head and pass count; attest's `expired` reads the
+  materialization and resume reads the clock; § Author check's standalone-report route. Two sentences were corrected in
+  grounding: a replaying prepare can supply a new time limit, where the fold had said it restarts the clock; and the
+  inactive-hooks case cites the probes' observation, where the fold had called it the usual case.
+- **Proportionality** for the two new-design folds: both remove a per-site rule in favour of one cut. F1 replaces "the
+  brief's content" with the runner rule's own cut between what the caller carried and what the evaluator found; F6
+  replaces per-command checks with one required field where every load set is built.
+
 ---
