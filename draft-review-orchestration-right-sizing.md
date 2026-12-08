@@ -33,6 +33,11 @@
           and which hosted run qualifies, with where its push sits (F11).
         - The sequence's variants: what approves a partial Errand's landing (F6); hosted-only sources and code review
           turned off (F8); and the archive under each cadence (F12).
+        - From `local-review-default`'s design review (the project manager's relay, 1:43 pm CT): a routed review that
+          cannot run has no exit today. An accepted stop needs a completed pass, so an Errand whose first pass cannot
+          run has none, and `bda801cf`'s zero-pass stop covers only a `recommended` obligation. Settled with F8. Entry
+          `2b684c4c` (a cancelled, unrun local review should not block another source or an accepted stop) is on its
+          way to the inbound list and is sorted with `982cfcf5`.
         - Four separate choices: how each read's findings count toward closing the lane (F10); what happens to each
           kind of review record at teardown (F16); when a planning pass record becomes final (F17); and three items
           carried as open (F18): hosted CI standing in for the local new-head check (`7d37c13d`), the opt-in
