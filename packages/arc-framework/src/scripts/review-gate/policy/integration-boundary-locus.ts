@@ -403,19 +403,19 @@ export function recoverAttestedOwnerTerminusBoundary(input: AttestedBoundaryReco
  * A subject the attestation recognized as the current Candidate's carries publication with it: the movement
  * is one the Candidate already accounts for, such as a base merge that combined cleanly with it.
  *
- * @param input - Stored boundary, exact Candidate coordinates, the observed integration lifecycle, and whether
- *   the attestation recognized the current subject as the same Candidate.
+ * @param input - Stored boundary, exact Candidate coordinates, whether the work unit is Integrating or Shipped, and
+ *   whether the attestation recognized the current subject as the same Candidate.
  * @returns The public boundary bound to the current subject, or null when publication authority cannot carry.
  */
 export function recoverAttestedSingletonPublicationBoundary(input: AttestedBoundaryRecoveryInput & {
-  stored: IntegrationBoundaryLocus | null; integrating: boolean;
+  stored: IntegrationBoundaryLocus | null; publicLifecycle: boolean;
 }): IntegrationBoundaryLocus | null;
 /** Retain native publication bindings through an exact singleton continuation. */
-export function recoverAttestedSingletonPublicationBoundary(input: AttestedBoundaryRecoveryInput & { integrating: boolean }): PublishedIntegrationBoundaryLocus | null;
+export function recoverAttestedSingletonPublicationBoundary(input: AttestedBoundaryRecoveryInput & { publicLifecycle: boolean }): PublishedIntegrationBoundaryLocus | null;
 /** Preserve the stored format after singleton lifecycle and Candidate admission. */
-export function recoverAttestedSingletonPublicationBoundary(input: AttestedBoundaryRecoveryInput & { integrating: boolean }): PublishedIntegrationBoundaryLocus | null {
+export function recoverAttestedSingletonPublicationBoundary(input: AttestedBoundaryRecoveryInput & { publicLifecycle: boolean }): PublishedIntegrationBoundaryLocus | null {
   const stored = input.stored;
-  if (!input.integrating
+  if (!input.publicLifecycle
     || stored === null
     || stored.workUnit !== input.workUnit
     || stored.candidateId !== input.candidateId

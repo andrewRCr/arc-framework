@@ -155,7 +155,10 @@ async function settled(input: SwapBatchInput, swap: PlannedSwap, entry: RecordEn
   const holdsStaged = stat?.type === "file" && stat.ino === swap.staged.stat.ino;
   if (!holdsStaged) return { entry, installed: false };
   // A read-back lays what write-back took in, so a file already pending before it waits for the next refresh.
-  const placed = { ...entry, pending: swap.staged.file.rendering?.keepPending === true || input.readBack && swap.original.pending };
+  const placed = { ...entry,
+    pending: swap.staged.file.rendering?.keepPending === true || input.readBack && swap.original.pending,
+    refused: !input.readBack && entry.refused?.origin === "refresh-read" ? null : entry.refused,
+  };
   return { entry: swap.copy === null ? { ...placed, inProgress: null } : placed, installed: true };
 }
 

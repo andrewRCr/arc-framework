@@ -66,11 +66,20 @@ describe("the swap", () => {
   });
 
   it("yields to a save that recreated the path before the link, the replaced version still recorded", async () => {
-    const { laid, file, swap } = await prepared();
+    const { laid, file, swap, replace } = await prepared();
+    const refused = { origin: "refresh-read" as const, reason: "Unreadable record", remedy: { text: "Repair the read." } };
     const text = renderStampedFile({ content: "# Cohort: one\n\nRecreated before the link.\n", stamp: laid.base.blob });
-    const result = await swap({ hooks: { afterMove: async () => writeFile(file, text) } });
+    const result = await swap({ files: [{ path: PATH, replace: { ...replace, entry: { ...replace.entry, refused } } }],
+      hooks: { afterMove: async () => writeFile(file, text) } });
     expect(await readFile(file, "utf8")).toBe(text);
-    expect(result.index.entries[PATH]).toMatchObject({ base: laid.base, written: laid.written, pending: true });
+    expect(result.index.entries[PATH]).toMatchObject({ base: laid.base, written: laid.written, pending: true, refused });
+  });
+
+  it("retains an untagged refusal when the staged file installs", async () => {
+    const { swap, replace, staged } = await prepared();
+    const refused = { reason: "Unreadable record", remedy: { text: "Repair the read." } };
+    const result = await swap({ files: [{ path: PATH, replace: { ...replace, entry: { ...replace.entry, refused } } }] });
+    expect(result.index.entries[PATH]).toMatchObject({ base: staged.base, pending: false, refused });
   });
 
   it("rebuilds an absent file by the link alone, its in-progress record cleared by the second write, kept where it yields", async () => {

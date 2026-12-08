@@ -91,6 +91,8 @@ describe("integration current-WU reconcile workflow", () => {
     expect(step).toContain("payload.recommendedActionText");
     expect(step).toMatch(/ordinary\s+pre-publication/u);
     expect(step).toMatch(softWrappedPattern(/resume-pre-publication[\s\S]*`publication-pending`\s+or\s+`hosted-review-pending`\s+locus\s+keeps\s+publication/u));
+    expect(step).toMatch(softWrappedPattern(/`blocked\s+\/\s+establish-new-root`\s+result\s+has\s+no\s+locus[\s\S]*`delta`,\s+then\s+stop/u));
+    expect(step).toMatch(softWrappedPattern(/aside\s+from\s+both\s+the\s+index\s+and\s+the\s+working\s+tree[\s\S]*restart\s+this\s+step[\s\S]*completed\s+verification,\s+the\s+returned\s+`continuation\.argv`/u));
     expect(step).not.toContain("publication-boundary commit");
     expect(step).toMatch(softWrappedPattern(/staged\s+change\s+to\s+the\s+review\s+copy[\s\S]*even\s+when\s+`designExport`\s+is\s+absent,\s+and\s+commit\s+and\s+push\s+it\s+when\s+one\s+is\s+staged/iu));
     expect(step).toContain("arc publish {name} --json");
@@ -127,6 +129,7 @@ describe("integration current-WU reconcile workflow", () => {
     expect(step).not.toContain("refresh publication boundary");
     expect(step).toMatch(softWrappedPattern(/refresh-shipped-delivery[\s\S]*payload\.attestArgv[\s\S]*restart\s+this\s+step/iu));
     expect(step).toMatch(softWrappedPattern(/refresh-shipped-delivery[\s\S]*does\s+not\s+enter\s+private\s+pre-publication\s+review/iu));
+    expect(step).toMatch(softWrappedPattern(/refresh-shipped-delivery[\s\S]*`blocked\s+\/\s+establish-new-root`\s+result\s+has\s+no\s+locus[\s\S]*intended\s+change\s+is\s+not\s+a\s+refresh\s+and\s+stops\s+for\s+direction/u));
   });
 
   it.each(WORKFLOWS)("orders typed procedures around the final integration interlock in %s", async (path) => {

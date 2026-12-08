@@ -56,8 +56,8 @@ async function readMetadata(ports: AttestInputPorts, name: string, newRoot: bool
   try { metaContent = await ports.readFile(materializeArcPath(ports.cwd, metaPath)); }
   catch {
     const archived = await ports.readArchivedMeta(name);
-    if (!newRoot || archived?.location !== "completed") return { status: "rejected",
-      reason: `\`arc attest\` requires an active record, or an archived record with \`--new-root\`, for \`${name}\`.`,
+    if (archived?.location !== "completed") return { status: "rejected",
+      reason: `\`arc attest\` requires an active or archived record for \`${name}\`.`,
       remedy: spineRemedy("Candidate attestation requires a resolvable work-unit record.",
         "Inspect the work-unit lifecycle state", ["arc", "status", name, "--json"]) };
     metaPath = validateManagedPath(archived.path);
@@ -98,8 +98,8 @@ export async function readAttestInput(ports: AttestInputPorts, name: string, new
   const basis = await readMetadata(ports, name, newRoot);
   if ("status" in basis) return basis;
   const lifecycle = basis.meta.state;
-  if (lifecycle !== "Active" && lifecycle !== "Integrating" && !(lifecycle === "Shipped" && newRoot)) return {
-    status: "rejected", reason: `\`arc attest\` requires \`${name}\` to be Active or Integrating, or Shipped with \`--new-root\`.`,
+  if (lifecycle !== "Active" && lifecycle !== "Integrating" && lifecycle !== "Shipped") return {
+    status: "rejected", reason: `\`arc attest\` requires \`${name}\` to be Active, Integrating, or Shipped.`,
     remedy: spineRemedy("Candidate attestation runs only from an active publication lifecycle.",
       "Inspect the work-unit lifecycle state", ["arc", "status", name, "--json"]) };
   const tasks = await readTasks(ports, basis, name, newRoot);

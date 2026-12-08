@@ -1125,7 +1125,7 @@ describe("integration checkpoint", () => {
       });
   });
 
-  it("uses archived-record attestation for a stale shipped singleton boundary", async () => {
+  it("names the Candidate-keeping attestation for a stale shipped singleton boundary", async () => {
     const deps = dependencies();
     deps.readDrift = async () => CLEAN_DRIFT;
     deps.readLifecycle = async () => ({
@@ -1147,12 +1147,12 @@ describe("integration checkpoint", () => {
         state: "candidate-publication-required",
         nextAction: "resume-pre-publication",
         payload: {
-          attestArgv: ["arc", "attest", "example", "--new-root", "--json"],
+          attestArgv: ["arc", "attest", "example", "--json"],
         },
       });
   });
 
-  it("uses the archived-record attestation entry when a shipped Candidate boundary is stale", async () => {
+  it("names the Candidate-keeping attestation when a shipped delivery boundary is stale", async () => {
     const deps = dependencies();
     deps.readDrift = async () => CLEAN_DRIFT;
     deps.readLifecycle = async () => ({
@@ -1174,7 +1174,7 @@ describe("integration checkpoint", () => {
         state: "candidate-publication-required",
         nextAction: "refresh-shipped-delivery",
         payload: {
-          attestArgv: ["arc", "attest", "example", "--new-root", "--json"],
+          attestArgv: ["arc", "attest", "example", "--json"],
         },
       });
   });
@@ -1234,7 +1234,7 @@ describe("integration checkpoint", () => {
         state: "candidate-publication-required",
         nextAction: "refresh-shipped-delivery",
         payload: {
-          attestArgv: ["arc", "attest", "example", "--new-root", "--json"],
+          attestArgv: ["arc", "attest", "example", "--json"],
         },
       });
   });
