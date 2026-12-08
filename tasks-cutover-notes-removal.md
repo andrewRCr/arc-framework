@@ -242,41 +242,23 @@ dormant path reads or writes notes state except through the pieces held for the 
   `arc config validate` warning that it is unknown.
 
     - `[ ]` **4.4.a Pin the retired keys' absence**
-        - `arc config status`, `arc config status --session-init --json`, the `config` slot of the session-init and
-          session-recover envelopes, and `arc agenda session-init`'s `residual.config` carry none of the three keys; the
-          wire-compatibility goldens (`e2e/session-envelope-compat.e2e.test.ts`, the recovery-audit goldens among them)
-          change with them.
-        - A configuration setting each of the three keys still loads, and `arc config validate` warns "Unknown key:
-          '<key>' (possible typo?)" for each.
+        - `e2e/session-envelope-compat.e2e.test.ts` pins the keys' absence from `arc config status`, its session-init
+          JSON, both envelopes' `config` slot, and the agenda's `residual.config`, and `e2e/config-validate.e2e.test.ts`
+          pins each key loading with the unknown-key warning; nine cases failed before the source change. The five
+          session-init and two recovery-audit goldens each lost exactly the three settings.
 
     - `[ ]` **4.4.b Remove the keys and their readers**
-        - Their schema entries (`lib/config/schema.ts`); `ConfigSessionInitSettingsSchema` (`commands/config/status.ts`)
-          and what it types, in place.
-        - `resolveNotesPushPolicy` and `NOTES_PUSH_GIT_CONFIG_KEY` (`lib/config/resolved-settings.ts`), with the
-          notes-push policy `resolveAllSettings` returns to every caller, and every other reader: `handlers/sync.ts`,
-          `lib/config/index.ts`, `lib/config/status-reader.ts` (`TOLERANT_POLICY_KEYS`), `commands/config/status.ts`,
-          `commands/config/types.ts`, `commands/config/validate.ts`, `commands/status/run.ts`, and
-          `commands/status/types.ts`.
-        - The writer, `buildConfigKeyOverrides` (`lib/config/index.ts`), loses `user.notes_push`'s solo and team
-          default, so `arc init`, `arc update`, `arc reconfigure`, and the Markdown template-format plan
-          (`lib/markdown/format-plan.ts`) write no notes key; their cases change with it.
-        - Every test and fixture that names a retired key or the resolved policy drops it, or loses the case that pins
-          it: a search of `__tests__/` for `notes_push`, `init_pull.notes`, `init_load.notes`, and `notesPush` finds
-          nothing outside 4.4.a's unknown-key cases, the migrator's cases Task 4.4.c removes, and assertions that a
-          surface carries none of them, such as Task 4.2's `notesPush` check. Among them are the shared configuration
-          cases (`fixtures/config/cases.ts`) and their readers, the session-envelope goldens, the resolved settings the
-          release handler and release suites build, the `arc.notesPush` override cases, and
-          `e2e/config-validate.e2e.test.ts`'s `user.notes_push` line.
+        - The schema entries, the session-init settings schema's three keys, the notes-push resolver and its
+          `arc.notesPush` read, the tolerant-policy entries, the validator's checks, and the solo and team default in
+          `buildConfigKeyOverrides` are gone, with every fixture and case that named them. Surviving cases that used a
+          retired key as a generic witness now use `session.init_pull.base` or `commit.format`.
 
     - `[ ]` **4.4.c Remove the migrator and the configuration entries**
-        - `migrateUserSyncPush` and `translateLegacyNotesPushValue` (`commands/update.ts`) with their cases.
-        - The keys' entries and comments, the solo/team default note for `user.notes_push` among them, in the shipped
-          template (`packages/arc-framework/arc/system/arc-config.yml`) and this repository's
-          `.arc/system/arc-config.yml`. `session.remote_sync`, `push.interlock`, `session.init_pull.worktree`, and
-          `session.init_pull.base` stay.
-        - Prune what this task left unused in the size gate's record: `lint:ts` names it,
-          `lint:ts --prune-suppressions` removes it, and the shrunk `eslint-suppressions.json` lands in the task's
-          commit.
+        - The migrator, its translation, and the `migrated` and `migrationWarnings` fields only it filled are gone from
+          `arc update`, along with the two seams that existed only for it: `ApplyIO.migrate` and
+          `BaselineReads.readAsMerged` (`lib/manifest/`), with their cases. Both `arc-config.yml` copies lose the three
+          entries and the team-mode note. The shipped configurability strategy's mention of `user.notes_push` is left to
+          Task 5.3.
 
 ## **Phase 5:** The notes machinery left without a caller, the strategy cut, the references, and the notice
 
