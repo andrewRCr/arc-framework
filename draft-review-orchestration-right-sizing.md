@@ -5,8 +5,8 @@
 - **Purpose:** Make the path from verification to merge lighter for the person and the agent while keeping a specific,
   repeatable structure: state the few approvals and checks that must hold and the decisions only the agent can make,
   move everything else into the CLI or into detail that arrives when it is needed, and cut what is left.
-- **State:** Draft — maturing (2026-12-08). The throughline, the inbound sort and the boundary are agreed and the cut
-  has landed; the open items remain.
+- **State:** Draft — maturing (2026-12-08). The throughline, the inbound sort and the boundary are agreed, the cut has
+  landed and the throughline's open items are decided. What is open is under Grooming Status.
 - **Created:** 2026-07-27
 
 ---
@@ -20,6 +20,17 @@
   landable parts become their own work units and the coupled design stays here. Names are under Boundary.
 - **Resolved:** every decision is under Design, by subject.
 - **Open:**
+    - Two throughline lines wait on `applicability-by-head-movement`: who judges an overlap with base movement, and
+      when a hand-resolved base conflict stops. With them, how a lane closes under `full-final` once the applicability
+      ask goes (Coordination).
+    - An unvalidated assumption under three decisions: that the contribution proof (`proveGitDeliveryContribution`) can
+      witness "only a clean base move happened, and the change's own diff is unchanged". The merge approval's carry,
+      item 4 of What must hold and the accepted stop surviving a disjoint base move all rest on it.
+      `applicability-by-head-movement`'s draft review reproduced cases where it cannot: clean base merges reporting
+      `contribution-diverged`, and a resolution to base's side reporting `mechanical-reapply`. The decisions stand as
+      made; what witnesses them is open.
+    - The trace of what the work-unit checkpoint guards that the Errand's merge does not is partial (The head-bound
+      model).
     - The stack's move off the Candidate stays unproven until `delivery-rebuild-continuity` designs it.
     - Not measured: how often verification changes tracked files, and what the author's criteria walk catches alone.
     - For the spec: whether `logicalPass` can leave the records.
@@ -128,8 +139,9 @@ add no stop. The clean row rests on the verification report arriving in the publ
 
 ## Design
 
-Decisions by subject, each with its date and the Owner's words where quoted, followed by what the inbound entries
-contribute: the facts, named code and constraints the specs need. The throughline above is what they serve.
+By subject. Each subsection gives its decisions, with their date and the Owner's words where quoted; then, where
+there are any, notes read from the code that decide nothing; then what the inbound entries contribute: the facts,
+named code and constraints the specs need. The throughline above is what they serve.
 
 ### Ground rules
 
@@ -202,6 +214,12 @@ contribute: the facts, named code and constraints the specs need. The throughlin
   a project has one; without it the gate asked at the head is. Which head was verified is named by the criteria
   read's pass record (`codeHead`), which always exists now that the read always runs. Since the verification task
   closes after both reads, the verified head is the one both reads read.
+
+- `delivery-rebuild-continuity` has been paused for some time and is likely stale; its re-scope starts from
+  this draft's decision on the Candidate.
+
+Read from the code; these decide nothing:
+
 - **What the work-unit checkpoint guards that the Errand's merge does not** (a partial trace): a missing
   Candidate; a change no recorded response explains (`candidate-unexplained-delta`); verification owed after a
   fix (`candidate-convergence-pending`); a stale publication (`candidate-publication-stale`); a pending hosted
@@ -215,8 +233,6 @@ contribute: the facts, named code and constraints the specs need. The throughlin
 - **The Candidate record's subject.** Its digest covers reviewable paths only, so changes to regenerable and
   evidence-neutral paths do not invalidate it. Since records left the branch at the storage flip, little that is
   not reviewable remains on a branch, and less still if the review copy goes.
-- `delivery-rebuild-continuity` has been paused for some time and is likely stale; its re-scope starts from
-  this draft's decision on the Candidate.
 
 From the inbound entries:
 
@@ -296,6 +312,9 @@ From the inbound entries:
 - No verification scope is approved per fix (the Owner, 2026-12-08; `30d46b61`, `767b88d8`). `arc check` selects
   what a fix's content needs, and the merge gate runs once at the head that is published. This makes working-memory
   `51581735` the design and retires it.
+
+Read from the code; this decides nothing:
+
 - **Kinds of look.** Author-run: the author check, the criteria walk, the landing alignment read. Fresh evaluator:
   the criteria read, the complete pass, the fix check and delta check (one instruction set apart from a `Closure`
   axis), and the movement check. The complete pass's rubric names "Intent and scope" and "Verification quality
@@ -318,7 +337,8 @@ From the inbound entries:
   `DEV-RULES.ARC` § Review finding mutation guard, which requires the complete disposition set before any fix;
   `autonomy-levels` may later make it a property of a level. Basis: in the replayed landing no disposition or
   severity differed between proposal and approval across 75 findings, and both checks run after approved fixes
-  found new problems, so the fresh read protects where the approval did not.
+  found new problems, so the fresh read protects where the approval did not. The recurrence stop (`16043aec`) and
+  the scope-growth stop (`a86947b2`, `b572603d`) apply to fixes made under it.
 - Built to compose with `autonomy-levels`, whose `merge-ready` level hands the agent "publication, review,
   in-scope fixes" and needs "a policy-authorized arm in the finding mutation guard". The advance word is that
   arm's first, narrower use, so three things hold. The arm names what authorizes it (the Owner's word for the
