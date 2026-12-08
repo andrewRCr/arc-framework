@@ -12,10 +12,10 @@
 - **Task List:** `tasks-cutover-decompose-removal.md`
 - **Review Rubric:** [none]
 
-- **Current Workflow:** `process-task-loop`
+- **Current Workflow:** `prepare-work-unit`
 - **Blockers:** [none]
 
-- **Next Action:** Task 1.1 — Re-check the inventory and the prerequisites at the build head
+- **Next Action:** Run or resume the typed pre-publication review procedure.
 
 - **State at Handoff:** `662c51d8eb29390e253b69377054317849efe535`
 - **Commit at Handoff:** `57499d2bea4bc50dddf09a2ddddc376b5983824a`
