@@ -230,3 +230,27 @@
 
 - _Captured during:_ the guidance audit (`audit.ARC`, 2026-12-08), an investigation that changes no file.
 
+### `[ ]` **A generated rule set for delegated runs, sized for one read (guidance audit)**
+- _Created:_ `2026-12-08`
+- _Id:_ `e9fc9283`
+
+- _Observation:_ A delegated headless run needs little of what a primary session loads, and today gets it
+  unreliably. From 797 headless Codex runs in this repository's checkouts (10-01 to 12-08) and the audit's pilot:
+  - Their briefs forbid commits, pushes, routing and `arc` commands, and `DEV-RULES.ARC` § Sub-agent scope keeps
+    every judgment step with the primary. The rules about approval stops, commit control, routing, handoff and
+    recovery cannot apply to them.
+  - 419 of 802 briefs point at `DEV-RULES.PROJECT` and 339 at `DEV-RULES.ARC`; 54% of the resulting reads came back
+    cut by Codex's limit on one command's output. Some briefs restate rules inline instead ("No planning references
+    in code, tests, comments or test names"), each delegating session choosing its own list.
+  - In the pilot, twelve build runs given 73 KB or 43 KB of rules produced patches that could not be told apart.
+    The pilot was too small to prove the rest is unneeded, but it found nothing the larger set added.
+  What binds a delegated author is what shows in its diff and report: no planning references in code, comments
+  written for the reader, the engineering and testing standards, staying inside the task's scope, and stopping to
+  report instead of deciding.
+- _Approach:_ mark each rule by who it binds (the session that holds the approvals, or anyone authoring a change),
+  and have the CLI compose the second set as one file of a few KB that the delegation method names in every brief.
+  Generated, so it cannot drift from the rules; small, so one read returns it whole. The same mark lets the load
+  set scope rules by phase later.
+- _Captured during:_ the guidance audit (`audit.ARC`, 2026-12-08), at the Owner's direction. Entries `442269c5` and
+  `038a6d2e` in this list carry the measurements.
+
