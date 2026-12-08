@@ -276,45 +276,21 @@ one § 2.1 keeps or holds code § 4 holds.
 - _Goal:_ What remains of `lib/user-sync/` and `commands/user/` is a module § 2.1 keeps or code § 4 holds, and nothing
   else in `src/` exists only for the notes code.
 
-- _Note:_ See `notes-cutover-notes-removal.md` § Held until Task 6.2 for the code this sweep leaves intact. Kept for the
-  in-repo removal: what `lib/user-surface-migration.ts` imports, the sealing guard, and the Errand helpers (§ 4).
-
-- _Context:_ Surviving suites that call notes-module helpers keep them, and the helpers stay:
-  `parseCrossWuEntries` (`unit/lib/store/concurrency/entries.test.ts`, `integration/store-personal-read.test.ts`) and
-  `CrossWuShape` (`unit/user-sync/schema.test.ts`) for `mergeCrossWuFile`; `isCasRejectionError`
-  (`integration/ref-tree-cas.test.ts`) for the Errand identity transaction; and the inbox writer's title-keyed
-  `removeInboxEntry` (`integration/store-personal-write.test.ts`), which those suites keep (§ 4). The `refs/notes/`
-  fixtures in `integration/check-source-git.test.ts` and `integration/decompose-v3-preflight-read-only.test.ts` test
-  generic Git administration, not notes sync, and stay. `unit/user-sync/schema.test.ts` loses only its local
-  sync-state cases, in Task 6.2.
-
     - `[ ]` **5.1.a Sweep the modules and exports**
-        - Every module and export in the deletion set that the census at this head finds no caller for outside it and
-          that the held pieces do not reach: among them `lib/user-sync/compaction-advisory.ts`,
-          `compaction-retention.ts`, `inference.ts`, `note-set-relation.ts`, `notes-merge.ts`,
-          `notes-publication-proof.ts`, and `cas-retry.ts`; `appendRemovalTombstones`, which has no production caller;
-          `lib/user-sync/parser.ts`'s uncalled `matchInboxEntryTitle`; and `commands/user/format.ts` short of the held
-          save summary, `ancestry-message.ts`, and `relative-time.ts`, with the notes result types in
-          `commands/user/types.ts` that import from removed modules.
-        - The `commands/user.ts` and `lib/user-sync/index.ts` barrels and the `lib/git/index.ts` re-exports keep only
-          what survives or is held. `lib/git/user-sync.ts` keeps `DirEntry` for good, and its I/O function types
-          (`ReadDirFn`, `ReadFileFn`, `WriteFileFn`) for the serializer until Task 6.2.
-        - Constants, fields, types, branches, and detail strings only removed code reached go too (§ 1), among them the
-          sealing guard's `sync` and `compact` guidance (`NOTES_GUIDANCE`, `lib/store/store-imported.ts`).
+        - `compaction-advisory.ts`, `compaction-retention.ts`, `inference.ts`, `note-set-relation.ts`, `notes-merge.ts`,
+          `notes-publication-proof.ts`, `cas-retry.ts`, `ancestry-message.ts`, and `relative-time.ts` are deleted, with
+          `buildLoadSummary`, `listBackupFiles`, `appendRemovalTombstones`, the uncalled `matchInboxEntryTitle`
+          duplicate, the publication-history reader and its parser, `isComparableSourceCommit`, and the sealing guard's
+          `sync` and `compact` guidance. The barrels keep only survivors and held code; each module left in
+          `lib/user-sync/` and `commands/user/` is a § 2.1 survivor, held code, or a helper a surviving suite keeps.
 
     - `[ ]` **5.1.b Remove the suites whose subject went**
-        - Each test whose subject this phase or an earlier one removed: among them the publication suites
-          (`integration/notes-publication-proof.test.ts`, `integration/notes-publication-history.test.ts`),
-          `integration/ref-tree-cas-retry.test.ts`, `unit/relative-time.test.ts`, what remains of
-          `unit/user-format.test.ts`, and the `unit/user-sync-*.test.ts` files of removed modules.
-          `integration/user.test.ts` loses its `buildLoadSummary` import and assertion and keeps its restore assertions
-          until Task 6.2, and `unit/user-sync-merge.test.ts` loses its `appendRemovalTombstones` cases. Survivors'
-          suites keep their surviving cases.
-        - Task 5.1's removed-surface search (`notes-cutover-notes-removal.md` § Removed-surface search) passes.
+        - The publication, CAS-retry, relative-time, load-summary, and removed modules' suites are deleted (11 in all).
+          The user suite loses its load-summary assertions and the merge and notes-ref suites their removed cases, and
+          the test-cost metrics examples drop a deleted suite's path.
 
     - `[ ]` **5.1.c Prune the size gate's record for the sweep**
-        - Run `lint:ts`, which names each suppression whose file or violation went, then `lint:ts --prune-suppressions`,
-          and commit the shrunk `eslint-suppressions.json`.
+        - The size-gate record dropped the deleted modules' entries and three counts.
 
 ### `[x]` **5.2 `strategy-user-notes-concurrency.md` cut to the notes lock — § 2.12, D6**
 
