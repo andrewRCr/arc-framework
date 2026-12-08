@@ -4293,6 +4293,23 @@
 
 - _Captured during:_ the `shipped-publication-refresh` Errand's second complete review pass (deferred finding).
 
+### `[ ]` **Require evidence that a Shipped work unit was published before `arc publish` resumes it**
+- _Created:_ `2026-12-08`
+- _Id:_ `4636ef33`
+
+- _Observation:_ `arc publish` resumes a Shipped unit's publication from a stored `candidate-publish-ready` boundary
+  (`lib/work-unit/verbs/publish-store.ts`, `inspectPublication`) without checking that the generation ever crossed
+  publication. A private unit archived straight from Active at readiness takes the same resume on a direct
+  `arc publish` and persists `publication-pending` without first publication's reconciliation. Both archive
+  transitions (from Active and from Integrating) write the same Shipped metadata, and no durable per-generation record
+  shows that a unit was published. Reproduced by a probe in the `shipped-publication-refresh` Errand's second complete
+  review pass.
+
+- _Approach:_ decide which durable fact proves prior publication (for example a record written at first publication)
+  and refuse the Shipped resume without it, with a refusal test for a unit archived from Active.
+
+- _Captured during:_ the `shipped-publication-refresh` Errand's second complete review pass (deferred finding).
+
 ## Work Unit
 
 ### `[ ]` **Re-derive stub launch from ordinary lifecycle status**
