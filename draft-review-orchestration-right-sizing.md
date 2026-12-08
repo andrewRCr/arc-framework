@@ -204,12 +204,13 @@ add no stop. The clean row's proposal depends on the first open item below.
 
 ---
 
-## Inbound Sort (proposed 2026-12-08; awaits the Owner's pass)
+## Inbound Sort (confirmed by the Owner, 2026-12-08)
 
-All 67 entries, read in full and sorted against the throughline. Nothing has been routed. `fold` means this design
-answers the entry; `hold` names the unit it would move to. No entry is dismissed: none is fully resolved in the
-current tree, and the two expected to be moot after the storage flip are not, because review operation, outcome and
-evidence records still live in the Git common directory. Groups are the seams the boundary decision will weigh.
+All 67 entries, read in full and sorted against the throughline. `fold` means this design answers the entry. No entry
+is dismissed: none is fully resolved in the current tree, and the two expected to be moot after the storage flip are
+not, because review operation, outcome and evidence records still live in the Git common directory. A folded entry
+stays in the inbound list until the draft carries its substance; the list empties at the pass that makes the draft
+ready. Groups are the seams the boundary decision will weigh.
 
 **The throughline and its measures**
 
@@ -294,19 +295,27 @@ evidence records still live in the Git common directory. Groups are the seams th
 | `bb743704` | fold    | Where the throughline lives once shipped.                                                  |
 | `b91d0368` | fold    | Corrects `bb743704`: the pass model is in `review-model`; a strategy carries rationale.    |
 
-**Routed out**
+**Routed out, or waiting to be**
 
-| Entry      | Outcome                             | Reason                                                         |
-| ---------- | ----------------------------------- | -------------------------------------------------------------- |
-| `b082df4c` | hold `delivery-rebuild-continuity`  | Stack member admission and scope.                              |
-| `fc876e9d` | hold `delivery-rebuild-continuity`  | Stack review-fix admission; its named stub does not exist.     |
-| `efacf5ba` | hold `delivery-rebuild-continuity`  | The stack's correction loop; the singleton form is `6b83a3b1`. |
-| `34b2d81e` | hold `delivery-rebuild-continuity`  | The delivery continuation's stops.                             |
-| `1042abaa` | hold `delivery-rebuild-continuity`  | Its bound-delivery ordering; the singleton half is answered.   |
-| `5796e031` | hold `delivery-rebuild-continuity`  | When a Delivery Plan is warranted (or the paused doctrine).    |
-| `1d2e3836` | hold `host-policy-evidence`         | The host check observation, not review.                        |
-| `3338762c` | hold `review-source-authority`      | Host review blockers at readiness; hosted review is opt-in.    |
-| `e7486ae8` | errand, deferred                    | A directory rename, after the cuts shrink the module.          |
+| Entry      | Outcome                    | Reason                                                                |
+| ---------- | -------------------------- | --------------------------------------------------------------------- |
+| `1d2e3836` | moved to its new home      | `host-policy-evidence`, Direction: the required-check read.           |
+| `e7486ae8` | moved, deferred Errand     | A directory rename, after the cuts shrink the module.                 |
+| `b082df4c` | waits for the stack's unit | Stack member admission; its review rule (size every read) folds here. |
+| `fc876e9d` | waits for the stack's unit | Stack review-fix admission; a fix's range is read, not path-matched.  |
+| `efacf5ba` | waits for the stack's unit | The stack's correction loop; the singleton form is `6b83a3b1`.        |
+| `34b2d81e` | waits for the stack's unit | The delivery continuation's stops.                                    |
+| `1042abaa` | waits for the stack's unit | Its bound-delivery ordering; the singleton half is answered.          |
+| `5796e031` | waits for the doctrine     | When a Delivery Plan is warranted is `decomposition-doctrine`'s.      |
+| `3338762c` | waits on the terminus set  | Host review blockers sit beside the accepted stop this unit absorbs.  |
+
+The five stack entries move to `delivery-rebuild-continuity` once this draft's delivery boundary is written: that unit
+is paused, its present scope text excludes two of them (review-fix authorization and review scope), and its re-scope
+starts from that boundary. `5796e031` moves to `decomposition-doctrine`, also paused. `3338762c` waits until the
+Owner-accepted stop entries in `review-source-authority`'s inbound list are read, since the Owner agreed this unit
+absorbs them (2026-12-08) and the host-blocker entries there sit beside them.
+
+The owner-review class in `160d770a` is folded as an open item.
 
 ---
 
