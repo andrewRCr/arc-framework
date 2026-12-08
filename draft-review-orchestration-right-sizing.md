@@ -27,6 +27,8 @@
 - **Open:**
     - All five decisions from the fresh loop's pass 1 are made (3:49, 3:56 and 4:14 pm CT). A fix check reads
       everything changed since the reviewed draft and is asked to break the would-land comparison.
+    - Inbound entry `5d49a058` (from `review-evaluator-isolation`, 4:13 pm CT): what holds a review open on an
+      Owner-directed additional pass from the publish-ready mark up to publication. It waits for the Owner's pass.
     - The stack's move off the Candidate stays unproven until `delivery-rebuild-continuity` designs it.
     - Not measured: how often verification changes tracked files, and what the author's criteria walk catches alone.
     - For the spec: where each workflow file this unit rewrites lands against the read budget (What the CLI carries).
@@ -384,9 +386,9 @@ the rule; it replaces the wordings of 12:54 and 1:45 pm CT):
   branch's tip would land exactly what merging the reviewed change into that tip would land. Who moved the head does
   not matter, and the comparison is the same at a moved head and an unmoved one.
 - The reviewed change is everything the reads of this change have covered, kept on the diff base the first read was
-  measured from (that look's `diffBaseSha`). A concluded read, of a fix's range or a complete pass, adds what it
-  accepted. Nothing moves that base afterwards, so a later read cannot erase what an earlier one covered. A head that
-  only passed the comparison adds nothing.
+  measured from (that look's `diffBaseSha`). A concluded read, of a fix's range or a complete pass, adds the difference
+  it accepted between the two would-land trees as they stood when it concluded. Nothing moves that base afterwards, so
+  a later read cannot erase what an earlier one covered. A head that only passed the comparison adds nothing.
 - Otherwise nobody, session or Owner, judges the head covered, and a fresh read is given exactly what differs between
   the two would-land trees. A path that conflicted when the reviewed change was merged is named to the reader as well,
   since a conflict resolved to what Git kept shows no difference. The commits since the last read are context. The
@@ -402,7 +404,9 @@ the rule; it replaces the wordings of 12:54 and 1:45 pm CT):
   read as its continuation, and the merge approval, which binds the head, is asked again only if the head moves. This
   replaces the unchanged-head exemption, under which base movement alone was settled by overlap measured from the
   current merge base (`analyzeBaseOverlap`): base taking part of the reviewed change and then removing it read as
-  disjoint.
+  disjoint. What plans a base reconcile does not change (`composeCheckpointMovementPlan`, for a substantive path
+  overlap among its reasons): the comparison is added where that plan proceeds, and it decides at a reconciled head as
+  at any other.
 - A comparison that could not run is neither a carry nor a difference: unverified endpoints, a missing or ambiguous
   merge base, a Git failure, an unsupported `merge-tree`, or endpoints that moved during the read. The command stops
   with a retry or a repair and keeps the normal path reachable. Where the reviewed commits cannot be recovered, the
@@ -411,8 +415,9 @@ the rule; it replaces the wordings of 12:54 and 1:45 pm CT):
   fixes it accepted unread to the reviewed change, as a read would, from the head those fixes were made at.
 - The limit. Where Git's own clean merge combines two edits wrongly, both sides of the comparison agree and the review
   carries: a line the review deleted that base moved elsewhere in the file, a `merge=union` attribute, a configured
-  merge driver. Tests on the merged tree are the guard, which the pull request's run supplies. A partial Errand has
-  none.
+  merge driver. Each needs both sides to edit one path, which the movement plan reads as an overlap and reconciles, so
+  the merged tree is a head with its own checks (`arc check new-head`, and the pull request's run). Tests on that tree
+  are the guard. A partial Errand has only the gates before its push.
 
 **The decisions behind it** (the Owner, 2026-12-08):
 
@@ -472,10 +477,10 @@ What this unit decides on that basis:
 - An unconsumed Owner decision for an additional complete pass keeps a published head's review open (`9021e687`, from
   `review-evaluator-isolation`; the Owner, 3:57 pm CT there and 4:14 pm CT here). Closure at the merge checkpoint reads
   the stored decision, and the lane stays open until that pass concludes at that head, by the route every vehicle has
-  for another complete pass. As that unit traced at `fc3d5274b3`, `readRoutedObligation` composes the published status
-  grants, drops the returned judgment and reads the review as settled from the stored mark
-  (`readUnreservedObligation`). Up to publication the rule is that unit's, which adds the decision to
-  `deriveReviewReadinessBinding`.
+  for another complete pass. Today, where the boundary holds no hosted reservation, `readRoutedObligation` awaits
+  `composeNativePublishedStatusGrants`, discards its result and returns `readUnreservedObligation`, which reads
+  `candidate-publish-ready` and `publication-pending` as settled from the boundary's locus alone. The same decision
+  from the publish-ready mark up to publication is inbound entry `5d49a058`, open (Grooming Status).
 - A material fix that a base merge follows before its read: one read covers both, and the look that drew the fix did
   not meet the bar, so the lane rule already asks for another complete pass or an accepted stop. Today that case owes a
   complete pass (`confirmPerformedResponse` rejects a changed diff base and `proveReviewDeltaRange` needs a converged
@@ -817,34 +822,34 @@ From the inbound entries:
 ### The Owner-accepted stop
 
 - What ends an Owner-accepted stop (the Owner, 2026-12-08). It survives the fixes approved in the ask it was given with
-  and a base move the CLI proves disjoint; the session reports the movement at the merge ask and never asks again on
-  movement alone. It ends when the session commits anything that ask did not cover, or a base overlap needs resolving
-  by hand; the session then reports and asks once. A stop given in the ask that approves fixes means those fixes get no
-  fresh read: that is the Owner accepting less, and the ask shows what the fixes would otherwise trigger. A finding
-  that arrives later (from a hosted reviewer a project opted into, say) does not end the stop; it is verified and
-  brought as its own dispositions ask. The record keeps the head and pass count the stop was given at as provenance and
-  reads as accepted risk, never as a clean result. Where it is measured from (the Owner, 12:38 pm CT; reworded at 2:06
-  pm CT after the design review's finding 5): from the head its approved fixes were made at, with that head's diff
-  base, as the performed response records them (`newTarget`, observed when the response is confirmed); where the ask
-  approved no fix, from the head it was accepted at. This is the one addition to the reviewed change that is not a
-  read: only the session's response record says that head holds just the approved fixes, and the ask names that as part
-  of the risk accepted. From there the rule under After the head moves applies: where the head would land what the stop
-  accepted, the stop holds; any difference ends it and the session asks once; and a comparison that could not run is a
-  retry. A stop accepts what was read, so content is what it needs witnessed, not who moved the head. What it covers
-  for verification (2:06 pm CT, after finding 7): given with fixes, it accepts the criteria unconfirmed for those fixes
-  as well as the fixes unread, in one stop with one record (After the head moves). At an unmoved head the same
-  comparison decides, since base can remove accepted content there; `arc base drift`'s `movement: disjoint` no longer
-  serves alone (`b6355673`). At zero passes (the Owner, 2:29 pm CT, after the design review's finding 8 and
-  `local-review-default`'s): a stop may be given before any pass, whatever the obligation level, a `required` review
-  included. It is always the Owner's explicit word at that head, recorded as accepted risk with no review run, and the
-  session never skips a review by itself. Part of this exists today (fresh loop, finding 21): a work unit's
-  standard-lane stop is honored at zero passes (`CompletedReviewPassCountSchema` admits zero and `resolveReviewPolicy`
-  checks a bound terminus before it selects a source), and `code-review` lets an Errand's Owner accept an unverified
-  provider completion while claiming no pass. What is new is the Errand whose first source cannot run, which has no
-  stop today, and one rule for every vehicle; `bda801cf` asked for zero passes only at a `recommended` obligation. It
-  differs from project routing, which may only raise an obligation (`applyProjectPromotion`): a setting lowers the
-  floor for every change, and this accepts a risk for one head. Turned down: no zero-pass stop at `required`, leaving a
-  reviewer made available as the only exit.
+  and a base move after which the head would still land what the stop accepted; the session reports the movement at the
+  merge ask and never asks again on movement alone. It ends when the session commits anything that ask did not cover,
+  or the comparison shows a difference, a hand-resolved base merge included; the session then reports and asks once. A
+  stop given in the ask that approves fixes means those fixes get no fresh read: that is the Owner accepting less, and
+  the ask shows what the fixes would otherwise trigger. A finding that arrives later (from a hosted reviewer a project
+  opted into, say) does not end the stop; it is verified and brought as its own dispositions ask. The record keeps the
+  head and pass count the stop was given at as provenance and reads as accepted risk, never as a clean result. Where it
+  is measured from (the Owner, 12:38 pm CT; reworded at 2:06 pm CT after the design review's finding 5): from the head
+  its approved fixes were made at, with that head's diff base, as the performed response records them (`newTarget`,
+  observed when the response is confirmed); where the ask approved no fix, from the head it was accepted at. This is
+  the one addition to the reviewed change that is not a read: only the session's response record says that head holds
+  just the approved fixes, and the ask names that as part of the risk accepted. From there the rule under After the
+  head moves applies: where the head would land what the stop accepted, the stop holds; any difference ends it and the
+  session asks once; and a comparison that could not run is a retry. A stop accepts what was read, so content is what
+  it needs witnessed, not who moved the head. What it covers for verification (2:06 pm CT, after finding 7): given with
+  fixes, it accepts the criteria unconfirmed for those fixes as well as the fixes unread, in one stop with one record
+  (After the head moves). At an unmoved head the same comparison decides, since base can remove accepted content there;
+  `arc base drift`'s `movement: disjoint` no longer serves alone (`b6355673`). At zero passes (the Owner, 2:29 pm CT,
+  after the design review's finding 8 and `local-review-default`'s): a stop may be given before any pass, whatever the
+  obligation level, a `required` review included. It is always the Owner's explicit word at that head, recorded as
+  accepted risk with no review run, and the session never skips a review by itself. Part of this exists today (fresh
+  loop, finding 21): a work unit's standard-lane stop is honored at zero passes (`CompletedReviewPassCountSchema`
+  admits zero and `resolveReviewPolicy` checks a bound terminus before it selects a source), and `code-review` lets an
+  Errand's Owner accept an unverified provider completion while claiming no pass. What is new is the Errand whose first
+  source cannot run, which has no stop today, and one rule for every vehicle; `bda801cf` asked for zero passes only at
+  a `recommended` obligation. It differs from project routing, which may only raise an obligation
+  (`applyProjectPromotion`): a setting lowers the floor for every change, and this accepts a risk for one head. Turned
+  down: no zero-pass stop at `required`, leaving a reviewer made available as the only exit.
 
 From the inbound entries:
 
@@ -1302,9 +1307,16 @@ than forecast, the cut returns to the Owner with measured numbers.
   list as a hold (the Owner, 2:31 pm CT, in that unit's session), to sit beside `f5b2bdc9` as one chunk-series driver
   built to this unit's continuation shape. This unit's dispatch stops at the lane's own steps and takes none of those
   verbs. Where this draft says the CLI launches both reads, it means the lane's admission step, where the head and the
-  design parts are bound, and not a verb that runs an evaluator. That unit also adds to a local review's result a
-  disclosure line and a run's standing, which this unit's findings ask shows; the standing is still a proposal with the
-  Owner there.
+  design parts are bound, and not a verb that runs an evaluator. That unit changes no lane reading (the Owner, 3:12 pm
+  CT, in that unit's session). Its design has a local result arrive with one rendered disclosure line, which this
+  unit's findings ask shows, and has `arc review local attest` refuse a run whose evaluator received the author's
+  reasoning, as a typed stop the session takes to the Owner as accept or rerun. Nothing is written or cancelled on that
+  refusal, so the cancel mark is not involved. A void of a run that counted is the lane's existing Owner-directed
+  additional complete pass (`code-review` § Convergence); that unit builds nothing at the publication boundary, and
+  what holds a review open on that decision is designed here (`9021e687`; `5d49a058`, open). So this unit's ask carries
+  one new stop and one new line, and the two units share no seam in the policy driver.
+- This unit's build rewrites `DEV-RULES.PROJECT` § Hosted CI before verification attests (The head-bound model). While
+  `guidance.ARC` owns edits to the rule files, that edit goes through the project manager.
 
 ## Inbound Sort (confirmed by the Owner, 2026-12-08)
 
