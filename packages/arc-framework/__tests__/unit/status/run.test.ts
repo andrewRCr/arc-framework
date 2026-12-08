@@ -11,6 +11,7 @@ import {
 } from "../../../src/commands/status.js";
 import { projectDerivedActiveSession } from "../../../src/commands/status/run.js";
 import { ActiveSessionInitResultSchema } from "../../../src/commands/active/schema.js";
+import { SessionInitProbeResultSchema } from "../../../src/commands/status/schema.js";
 import { buildBaseDistanceNotApplicable } from "../../../src/lib/git/base-distance.js";
 import type {
   HandoffSyncInterlock,
@@ -627,8 +628,9 @@ describe("runSessionInitStatus — orchestration", () => {
       ok: false,
       error: { kind: "runtime", message: "Session remote prerequisite failed: remote-configuration." },
     };
-    expect(result.sweep).toEqual(prerequisiteError);
-    expect(result.orphanBranchSweep).toEqual(prerequisiteError);
+    // The primary-only sweeps need a resolved worktree slot to establish the primary checkout.
+    expect("sweep" in result).toBe(false);
+    expect("orphanBranchSweep" in result).toBe(false);
     expect(result.materializableWorkUnits).toEqual(prerequisiteError);
     expect(result.workUnitState).toEqual(prerequisiteError);
   });
@@ -1723,8 +1725,8 @@ describe("runSessionInitStatus — worktree slot + user qualifier", () => {
 
   it("exposes only the derived session frame in the final public envelope", async () => {
     // Linked-worktree clean-resume state (active WU resolved, worktree clean) so
-    // the conditional roster / recovery / sweep slots all stay absent — this
-    // asserts the stable always-present set.
+    // the conditional roster / recovery slots and the primary-only sweeps and
+    // paused work all stay absent — this asserts the stable always-present set.
     const probes = sessionInitProbes({
       active: vi.fn(async () =>
         activeSessionInit({ resolution: "single", path: ".arc/active/meta-x.md" })),
@@ -1753,13 +1755,10 @@ describe("runSessionInitStatus — worktree slot + user qualifier", () => {
       "loadSet",
       "locusGuidance",
       "mode",
-      "orphanBranchSweep",
       "partialPushMarker",
-      "pausedWork",
       "recommendedCombinedPrompt",
       "releaseRouting",
       "retiredSubdirs",
-      "sweep",
       "user",
       "userReferenceReconcile",
       "worktree",
@@ -2300,34 +2299,18 @@ describe("runSessionInitStatus — stale-worktree sweep gating", () => {
     }
   });
 
-  it("runs the private cleanup sweep in a linked worktree without exposing its roster", async () => {
+  it.each(["andrew", null])("leaves the scans of other checkouts out of a linked worktree, identity=%s", async identity => {
     const probes = sessionInitProbes({
       worktree: vi.fn(async () => primaryClean.worktree()),
       active: vi.fn(async () => primaryClean.active()),
       worktreeIdentity: vi.fn(async () =>
         worktreeIdentity({ kind: "linked", path: "/wt/x" })),
     });
-    const result = await runSessionInitStatus({ identity: "andrew", role: "maintainer", probes });
-    expect(probes.cleanupRoster).toHaveBeenCalledTimes(1);
-    expect(probes.sweep).toHaveBeenCalledTimes(1);
-    expect("roster" in result).toBe(false);
-    expect(result.sweep?.ok).toBe(true);
-  });
-
-  it("retains private linked cleanup when developer identity is unresolved", async () => {
-    const probes = sessionInitProbes({
-      worktree: vi.fn(async () => primaryClean.worktree()),
-      active: vi.fn(async () => primaryClean.active()),
-      worktreeIdentity: vi.fn(async () =>
-        worktreeIdentity({ kind: "linked", path: "/wt/x" })),
-    });
-    const result = await runSessionInitStatus({ identity: null, role: "maintainer", probes });
-    expect(probes.cleanupRoster).toHaveBeenCalledTimes(1);
-    expect(probes.sweep).toHaveBeenCalledTimes(1);
-    expect(probes.orphanBranchSweep).not.toHaveBeenCalled();
-    expect("roster" in result).toBe(false);
-    expect(result.sweep?.ok).toBe(true);
-    expect("orphanBranchSweep" in result).toBe(false);
+    const result = await runSessionInitStatus({ identity, role: "maintainer", probes });
+    for (const probe of [probes.roster, probes.sweep, probes.orphanBranchSweep]) {
+      expect(probe).not.toHaveBeenCalled();
+    }
+    for (const slot of ["roster", "sweep", "orphanBranchSweep", "pausedWork"]) expect(slot in result).toBe(false);
   });
 
   it("skips the sweep when the roster probe failed in the primary worktree", async () => {
@@ -2780,6 +2763,18 @@ describe("runSessionInitStatus — inbox-state slot", () => {
       includeNudge: false,
     }));
   });
+
+  it.each(["andrew", null])("runs the primary-only scans on the primary coerce of an unresolved worktree identity, identity=%s",
+    async identity => {
+      const probes = sessionInitProbes({
+        worktreeIdentity: async () => { throw new Error("identity boom"); },
+      });
+      const result = await runSessionInitStatus({ identity, role: "maintainer", probes });
+      expect(probes.sweep).toHaveBeenCalledTimes(1);
+      expect(probes.orphanBranchSweep).toHaveBeenCalledTimes(1);
+      expect("pausedWork" in result).toBe(identity !== null);
+      if (identity === null) expect(SessionInitProbeResultSchema.safeParse(result).success).toBe(true);
+    });
 
   it("omits the slot when identity is absent", async () => {
     const probes = sessionInitProbes();

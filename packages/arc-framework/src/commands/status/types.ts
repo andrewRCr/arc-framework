@@ -695,8 +695,6 @@ export interface SessionInitProbes {
    * mode is a pass-through).
    */
   roster: () => Promise<WorktreeRosterResult>;
-  /** Private linked cleanup roster; never published or fed to general roster consumers. */
-  cleanupRoster?: () => Promise<WorktreeRosterResult>;
   /**
    * Branch-gone recovery resolver. Receives the already-resolved roster and the
    * current (branch-gone) branch from the orchestrator; the handler gathers the

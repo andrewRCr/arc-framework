@@ -1190,10 +1190,13 @@ describe("session-init envelope schema", () => {
     expectInvalid({ ...fixture("orient"), currentHusk: failed.currentHusk });
   });
 
-  it("enforces orphan and identity-scoped advisory presence", () => {
-    const missingOrphan = fixture("active-resume");
-    delete missingOrphan.orphanBranchSweep;
-    expectInvalid(missingOrphan);
+  it("enforces primary-only sweeps and identity-scoped advisory presence", () => {
+    expectInvalid(withoutKey(fixture("orient"), "orphanBranchSweep"));
+    for (const key of ["orphanBranchSweep", "sweep"] as const) {
+      const linked = fixture("active-resume");
+      linked[key] = fixture("orient")[key];
+      expectInvalid(linked);
+    }
 
     const identityAbsentLinked = fixture("identity-missing");
     const linkedWorktree = identityAbsentLinked.worktree as {
@@ -1211,7 +1214,7 @@ describe("session-init envelope schema", () => {
       expectInvalid(impossible);
     }
 
-    const primaryOnly = ["errandSweep", "inboxState"] as const;
+    const primaryOnly = ["errandSweep", "inboxState", "pausedWork"] as const;
     for (const key of primaryOnly) {
       expectInvalid(withoutKey(fixture("orient"), key));
 

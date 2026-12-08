@@ -17,8 +17,7 @@ export function compileCleanupOrientation(input: AgendaCompileInput): Orientatio
   const worktrees = staleWorktreeSurface(input);
   const missing = missingFoldersSurface(input);
   const orphans = orphanBranchesSurface(input);
-  const residues = linkedResiduesSurface(input);
-  return [husk, retirement, renames, worktrees, missing, orphans, residues].filter(surface => surface !== null);
+  return [husk, retirement, renames, worktrees, missing, orphans].filter(surface => surface !== null);
 }
 
 function currentHuskSurface(input: AgendaCompileInput): OrientationSurface | null {
@@ -127,8 +126,8 @@ function staleWorktreeSurface(input: AgendaCompileInput): OrientationSurface | n
   const lines = [`**Stale worktrees:** ${reports.length} shipped worktree(s) or stamped husk(s) linger:`];
   const choices: OfferChoice[] = [];
   for (const report of reports) {
-    lines.push(worktreeReportLine(report, false, saveCommand(input)));
-    choices.push(...worktreeCommands(report, false).map(action => cleanupChoice(input, action)));
+    lines.push(worktreeReportLine(report, saveCommand(input)));
+    choices.push(...worktreeCommands(report).map(action => cleanupChoice(input, action)));
   }
   return cleanupSurface("stale-worktrees", lines.join("\n"), choices);
 }
@@ -137,21 +136,19 @@ function worktreeRemedies(report: WorktreeReport): readonly { text: string; argv
   return report.kind !== "husk" && report.teardown !== undefined ? [report.teardown] : report.actions ?? [];
 }
 
-function worktreeCommands(report: WorktreeReport, linked: boolean): PublishedCommand[] {
+function worktreeCommands(report: WorktreeReport): PublishedCommand[] {
   if (report.decision.action !== "removable") return [];
-  if (report.kind === "husk" && (report.stamp.kind === "manual-only" || report.subject.kind === "errand"
-    || (linked && report.subject.kind === "branch"))) return [];
+  if (report.kind === "husk" && (report.stamp.kind === "manual-only" || report.subject.kind === "errand")) return [];
   return worktreeRemedies(report).flatMap(action => action.argv === undefined ? [] : [{ ...action, argv: action.argv }]);
 }
 
-function worktreeReportLine(report: WorktreeReport, linked: boolean, save: string): string {
+function worktreeReportLine(report: WorktreeReport, save: string): string {
   const external = report.decision.action === "external";
   const remedies = worktreeRemedies(report).map(action => external && action.checkout !== undefined
     ? `\`${action.text}\` in \`${action.checkout}\`` : `\`${action.text}\``).join(external ? " or " : "; ");
-  const label = linked ? `\`${report.worktreePath}\` — ${worktreeLabel(report)}` : worktreeLabel(report);
   const manual = report.kind === "husk" && (report.stamp.kind === "manual-only" || report.decision.action === "outside"
-    || report.subject.kind === "errand" || (linked && report.subject.kind === "branch"));
-  return `- ${label} — ${worktreeDisposition(report, linked)}${remedies === "" ? "" : `; ${remedies}`}`
+    || report.subject.kind === "errand");
+  return `- ${worktreeLabel(report)} — ${worktreeDisposition(report)}${remedies === "" ? "" : `; ${remedies}`}`
     + (manual ? `; ${manualHuskCleanup(report.worktreePath, save)}` : "");
 }
 
@@ -198,13 +195,12 @@ function huskLabel(report: Extract<WorktreeReport, { kind: "husk" }>): string {
   }
 }
 
-function worktreeDisposition(report: WorktreeReport, linked: boolean): string {
+function worktreeDisposition(report: WorktreeReport): string {
   if (report.kind === "husk" && report.stamp.kind === "manual-only") return `${report.stamp.reason}; cleanup requires a manual decision`;
   if (report.kind === "husk" && report.subject.kind === "errand") return "no shipped cleanup driver; surfaced for manual-only cleanup";
-  if (linked && report.kind === "husk" && report.subject.kind === "branch") return "no exact husk cleanup driver, manual-only";
   const decision = report.decision;
   switch (decision.action) {
-    case "removable": return removableWorktreeDisposition(report, linked);
+    case "removable": return removableWorktreeDisposition(report);
     case "blocked": return `${blockedReasonText(decision.reason, report.kind === "husk")}; surfaced, not removed`;
     case "external": return externalDisposition(report);
     case "outside": return "untrusted terminal evidence; surfaced for manual-only cleanup";
@@ -260,35 +256,11 @@ function orphanReportLine(report: OrphanBranchReport): string {
 }
 
 
-function huskProof(report: Extract<WorktreeReport, { kind: "husk" }>): string {
-  const stamp = report.stamp;
-  if (stamp.kind === "manual-only") return stamp.reason;
-  const remote = stamp.remoteRef?.disposition ?? "absent";
-  return `${stamp.authorization}; remote ${remote}`;
-}
-
-function linkedResiduesSurface(input: AgendaCompileInput): OrientationSurface | null {
-  const checkout = enteringCheckout(input);
-  if (checkout === null || checkout.primary) return null;
-  const sweep = input.envelope.sweep, orphanSweep = input.envelope.orphanBranchSweep;
-  const reports = sweep?.ok ? sweep.value.worktrees : [];
-  const orphans = orphanSweep?.ok ? orphanSweep.value.orphans : [];
-  const count = reports.length + orphans.length, warnings = orphanSweepWarnings(input);
-  if (count === 0 && warnings.length === 0) return null;
-  const heading = count > 0 ? `**Cleanup residues:** ${count} sibling husk(s) or orphan ref(s) linger:`
-    : "**Cleanup residues:** the orphan-branch sweep could not finish, so orphan refs may be unlisted:";
-  const save = saveCommand(input);
-  const lines = [heading, ...reports.map(report => worktreeReportLine(report, true, save)), ...orphans.map(orphanReportLine), ...warnings];
-  const commands = [...reports.flatMap(report => worktreeCommands(report, true)), ...orphans.flatMap(orphanCommands)];
-  return cleanupSurface("cleanup-residues", lines.join("\n"), commands.map(action => cleanupChoice(input, action)));
-}
-
-
-function removableWorktreeDisposition(report: WorktreeReport, linked: boolean): string {
+function removableWorktreeDisposition(report: WorktreeReport): string {
   switch (report.kind) {
     case "branched": return "clean & merged → clean up?";
     case "detached": return "ended & detached, clean & merged → clean up?";
-    case "husk": return `stamped husk, clean & exact HEAD${linked ? ` (${huskProof(report)})` : ""} → clean up?`;
+    case "husk": return "stamped husk, clean & exact HEAD → clean up?";
   }
 }
 

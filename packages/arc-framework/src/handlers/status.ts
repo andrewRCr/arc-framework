@@ -45,7 +45,7 @@ import {
   type InFlightWarning,
 } from "../lib/git/in-flight-derivation.js";
 import type { GitExec } from "../lib/git/index.js";
-import { filterRosterByIdentity, runIdentityScopedWorktreeRoster, runWorktreeRoster } from "../lib/git/index.js";
+import { filterRosterByIdentity, runWorktreeRoster } from "../lib/git/index.js";
 import { analyzeRecentRemoteBranchesSnapshot } from "../lib/git/recent-remote-branches.js";
 import { readLocalInFlightRefSnapshot } from "../lib/git/remote-ref-reader.js";
 import { analyzeSupersessionSnapshot, emptySupersessionResult } from "../lib/git/supersession.js";
@@ -693,20 +693,6 @@ export async function composeSessionInitStatus(
         },
       });
       return filterRosterByIdentity(roster, { identity, teamMode });
-    },
-    cleanupRoster: async () => {
-      const resolved = await resolvedSettingsP;
-      const teamMode = resolved.settings["team.mode"] === "true";
-      return runIdentityScopedWorktreeRoster({
-        exec,
-        store, cwd,
-        fs: {
-          readdir: (path) => readdir(path),
-          readFile: (path) => readFile(path, "utf8"),
-        },
-        identity,
-        teamMode,
-      });
     },
     recovery: async (context, roster, currentBranch) => {
       const [resolved, derivedRoster] = await Promise.all([resolvedSettingsP, getOptionalDerivedRoster()]);
