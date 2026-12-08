@@ -5,7 +5,7 @@
 | `Planning` | `andrew`  | [none]     | `Heavy`   | `P3`         |
 
 - **Cohort:** [none]
-- **Depends On:** `cutover-flip`
+- **Depends On:** `cutover-flip`, `store-cross-call-sharing`
 
 - **Origin:** [internal] — minted provisional at `storage-contract`'s draft close (2026-09-30), deferred behind
   a tripwire
