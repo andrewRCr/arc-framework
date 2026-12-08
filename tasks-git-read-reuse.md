@@ -198,14 +198,12 @@ ambient context (§ 1).
   remembered `remote get-url` read for each remote and form, each keeping its own `validateNamedTransport` call. The
   remembered read follows `RefOperationScope.remember`'s lock rule: under a newer held lock it is read again.
 
-    - Build `test-first` (one behavior at a time):
-        - Within one operation scope, with no lock taken between them, both readers' URLs come from one read of each
-          form.
-        - A URL changed from one valid value to another as the comparison lock is taken (`withComparisonWitness`) is
-          the one both readers see under the lock.
-        - A URL the operation's own configuration write changes is read fresh after the write.
-        - A URL another process changes between two store calls is read fresh by the later call.
-        - A read that fails is read again.
+- _Outcome:_ The memo moved from each reader to the shared `remote get-url` read (`readRemoteUrlOutput`, remembered by
+  remote and form through `rememberRefLookup`); each reader validates and parses on its own, its validation's
+  configuration reads already remembered. `RefOperationScope` is unchanged. `store-ref-transport-reuse.test.ts`
+  covers, through the public push and migration entry points, one read of each form within a scope, the replacement
+  URL seen under the later comparison lock, fresh reads after the operation's own configuration write and after
+  another process's change between store calls, and a retry after a failed read.
 
 ### `[ ]` **2.3 The reuse rule recorded as an ADR — § 7**
 
