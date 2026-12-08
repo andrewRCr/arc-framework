@@ -4809,6 +4809,25 @@
 
 - _Captured during:_ the `session-start-unit-scope` Errand's first review pass, on `compileStateFreshness`.
 
+### `[ ]` **Bound the named-file portability dispatch: shard it and give it a time limit**
+- _Created:_ `2026-12-08`
+- _Id:_ `33f18746`
+
+- _Observation:_ A `ci.yml` dispatch with `portability_files` drops shards 2–7 from `Portability targeted`, so one
+  runner per OS runs every named file through `run-focused-tests.ts`, and the job sets no `timeout-minutes`, so
+  GitHub's 6-hour default applies (the store suites job sets 45). `DEV-RULES.PROJECT` § Platform feedback at phase
+  close tells sessions "Each job takes a few minutes", but a phase that touches the store read path selects most
+  store suites. Run 48164001048 named 86 files: macOS took 53 minutes and Windows was still running after 1 h 50 min.
+  On `main`'s nightly 48028489830 those files take 313 minutes of file time on Windows across 14 shards, and 47 of
+  them already fail some Windows cases there (217 of the 313 minutes). While such a run is in progress, no other
+  `ci.yml` dispatch can start on the branch without cancelling it, so verification's attesting run waits behind it.
+
+- _Approach:_ Split named files across the shard matrix by measured durations, as the full mode already does, and
+  set a job time limit from measured times. Correct the rule's duration line, and say how to narrow a store-heavy
+  selection, for example by leaving to `main`'s nightly the files already failing there.
+
+- _Captured during:_ `git-read-reuse` Phase 2–3 platform feedback.
+
 ## Work Unit
 
 ### `[ ]` **Re-derive stub launch from ordinary lifecycle status**
