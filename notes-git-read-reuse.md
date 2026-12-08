@@ -553,4 +553,12 @@ Rubric: task-audit at full depth with its source-grounding floor at artifact sco
           (`decomposeSurvivingStore` passes `read` and `lookup` through; `withFanOut` and `invalidateRemovalHistory`
           list members explicitly). Unattacked residual: these four repairs, covered by the post-settle reread.
 
+## Execution (2026-12-08)
+
+- **Decision record's scope** (Owner, 12:16 pm CT, "yes, agreed", on `store-cross-call-sharing`'s draft proposal,
+  relayed by `project-manager.ARC`): the ADR scopes "never across commands" to answers a command holds in memory, so a
+  later persisted, tip-validated local index (`query-cache`) does not reverse it. It changes the record's wording
+  only; nothing built changes, and every read under a review lock and every movement check still reads fresh. Task
+  2.3's Goal states the unscoped form, so the change goes through the amend-design entry gate at Task 2.3.
+
 ---
