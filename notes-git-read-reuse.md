@@ -518,6 +518,20 @@ Rubric: task-audit at full depth with its source-grounding floor at artifact sco
           re-attacks these repairs. Settled versions spec `79f5294a`, tasks `18593f8d`; report `94404b9d`.
     - Review pass 2 (last of 2): headless Codex `gpt-6.2-astra`, xhigh, without the notes, over the whole reduced plan
       at spec `79f5294a` and tasks `18593f8d`, with pass 1's and both rounds' findings and actions as its account.
-      Prompt `1dbcf2e4`.
+      Prompt `1dbcf2e4`, report `c1fba240`, independent runner. Pass 1 recorded (`task-generation` pass 1, record
+      version `caea38ae`).
+        - 11 findings (9 major, 2 minor), all verified at source. P2-F1 the freshness criterion forbids the
+          common-directory reuse under prepare's nested locks; P2-F2 `decomposeReadCache`'s proxy forwards
+          `readMany` and `lookupSlugs` past its retained reads (`Reflect.get`); P2-F3 `RefOperationScope.remember`
+          re-reads under a newer held lock, so one push-URL read per operation is wrong across the comparison lock
+          (`withComparisonWitness`); P2-F4 a restored follow fixture's pointer is rewritten with forward slashes
+          (`rewriteRootForms`) while `relocate` keeps native spelling, so the suites' push intercept can miss on
+          Windows; P2-F5 spec § 4 still says objects, not reachable objects; P2-F6 Task 2.1.a ends red; P2-F7 the
+          counting test omits the Errand path (`readReviewCheckoutErrandSelection`); P2-F8 the withdraw measure's
+          comparison window is unsettled; P2-F9 nothing checks the cohort's Shared contracts entry; P2-F10 Task 1.1's
+          Goal promises a withdraw baseline; P2-F11 the Windows `node_modules` explanation predates `cc402711a8`
+          (on `main`, not yet in this checkout).
+        - Fourth consecutive look on § 3.1 item 1's publisher (P2-F1, P2-F6, P2-F7) after round 2's cut-back. Its
+          measured repeats sat in the review and Candidate suites that left the unit, and no target rests on it.
 
 ---
