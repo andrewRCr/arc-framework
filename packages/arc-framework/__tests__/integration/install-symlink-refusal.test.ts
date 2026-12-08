@@ -7,6 +7,7 @@
  * in the store, writing nothing in the personal directory.
  */
 
+import { makeClaimsTable } from "../helpers/claims-table.js";
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { mkdtemp, readdir, rename, symlink, unlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -145,7 +146,9 @@ describe("update integration — a linked directory under .arc/", () => {
     cwd: tempDir,
     io: makeIOContext(tempDir),
     templateDir,
-    recipe: { include_files: [FRAMEWORK_FILE, CONFIGURABLE_FILE], prompts: [], conditions: {} },
+    recipe: makeClaimsTable([
+      { target: FRAMEWORK_FILE, class: "Framework" }, { target: CONFIGURABLE_FILE, class: "Configurable" },
+    ]),
   });
 
   it("refuses a committed link before writing through it, and applies once the directory is back", async () => {

@@ -36,7 +36,6 @@ export function buildFileEntry(
 ): FileEntry {
   return {
     classification: "Framework",
-    layer: "core",
     pristine_hash: "abc123",
     ...overrides,
   };

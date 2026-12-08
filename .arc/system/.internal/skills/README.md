@@ -1,11 +1,10 @@
 # Skills
 
-Canonical SKILL.md definitions for ARC workflow triggers.
+SKILL.md definitions for ARC workflow triggers.
 
-Skills are thin dispatchers — they contain invocation instructions pointing to ARC workflows, not
-the workflows themselves. This directory is the **source of truth**. Tool-discoverable copies
-(`.claude/skills/`, `.agents/skills/`, etc.) are generated from these during `arc init` and
-`arc update` based on the user's selected tooling.
+Skills are thin dispatchers — they contain invocation instructions pointing to ARC workflows, not the workflows
+themselves. Tool-discoverable copies (`.claude/skills/`, `.agents/skills/`, etc.) are generated from the package's
+skill sources during `arc init`, `arc update`, `arc init --reconfigure`, and `arc join`, based on the selected tooling.
 
 **Naming convention:** Framework skills use the `arc-` prefix for namespace separation. Project
 and personal skills use no prefix.

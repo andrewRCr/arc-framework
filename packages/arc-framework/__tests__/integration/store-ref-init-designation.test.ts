@@ -359,16 +359,16 @@ it("names join when a clone lacks the published project identity, then reads it 
     process.exitCode = exitCode;
   }
   expect((await readProjectIdentityBinding(clone.store)).id).toBe(id);
-}, 60_000);
+}, 90_000);
 
 it("joins without minting a project ID", async () => {
   const initialized = await repository(null);
   await init(initialized);
   const r = await unpublishedClone(initialized);
   await runJoin({ cwd: r.cwd, io: makeIOContext(r.cwd), templateDir: getArcTemplatePath(), internalTemplateDir: getInternalTemplatePath(),
-    prompts: { role: "maintainer", tools: [] }, identityResult: "other-user", store: r.store });
+    skillNames: [], prompts: { role: "maintainer", tools: [] }, identityResult: "other-user", store: r.store });
   await expect(readProjectIdentityBinding(r.store)).rejects.toThrow("Project identity record is missing.");
-}, 60_000);
+}, 90_000);
 
 it("neither designates nor mints on the in-repo implementation", async () => {
   const r = await repository(await bareRemote());

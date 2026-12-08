@@ -1,7 +1,11 @@
 import { describe, test, expect } from "vitest";
 import { buildChangePlan } from "../../../src/lib/manifest/plan.js";
-import { LayoutError } from "../../../src/lib/layout/index.js";
-import type { Manifest, FileEntry } from "../../../src/lib/types.js";
+import { hashContent } from "../../../src/lib/manifest/hash.js";
+import { readManifest } from "../../../src/lib/manifest/store.js";
+import { LayoutError, resolveTemplateOutputBindings } from "../../../src/lib/layout/index.js";
+import { literalClaims, makeClaimsTable } from "../../helpers/claims-table.js";
+import { resolveInstallSet } from "../../../src/lib/template/claims-resolution.js";
+import type { Classification, Manifest, FileEntry } from "../../../src/lib/types.js";
 
 // --- Helpers ---
 
@@ -23,16 +27,24 @@ function makeManifest(
   };
 }
 
-function frameworkEntry(layer: "core" | "arc-in-git" = "core"): FileEntry {
-  return { classification: "Framework", layer, pristine_hash: "abc123" };
+function frameworkEntry(): FileEntry {
+  return { classification: "Framework", pristine_hash: "abc123" };
 }
 
-function configurableEntry(layer: "core" | "arc-in-git" = "core"): FileEntry {
-  return { classification: "Configurable", layer, pristine_hash: "def456" };
+function configurableEntry(): FileEntry {
+  return { classification: "Configurable", pristine_hash: "def456" };
 }
 
 function scaffoldedEntry(): FileEntry {
-  return { classification: "Scaffolded", layer: "core" };
+  return { classification: "Scaffolded" };
+}
+
+function resolved(templatePaths: string[]) {
+  const recipe = makeClaimsTable(templatePaths.map((target) => ({
+    target,
+    class: target.endsWith(".template.md") ? "Scaffolded" : target.endsWith(".yml") ? "Configurable" : "Framework",
+  })));
+  return resolveInstallSet(recipe, templatePaths, {}).installed;
 }
 
 // --- Tests ---
@@ -50,27 +62,16 @@ describe("buildChangePlan", () => {
         "reference/TECHNICAL-OVERVIEW.template.md",
       ];
 
-      const plan = buildChangePlan(manifest, templateFiles, {}, new Set());
+      const plan = buildChangePlan(manifest, resolved(templateFiles), {}, new Map());
 
       expect(plan.additions).toHaveLength(1);
-      expect(plan.additions[0]).toEqual({
+      expect(plan.additions[0]).toStrictEqual({
         outputPath: "reference/TECHNICAL-OVERVIEW.md",
         templateFile: "reference/TECHNICAL-OVERVIEW.template.md",
         classification: "Scaffolded",
-        layer: "core",
       });
     });
 
-    test("classifies added arc-in-git files with correct layer", () => {
-      const manifest = makeManifest({});
-      const templateFiles = ["reference/strategies/arc/strategy-planning-module.md"];
-      const arcInGitFiles = new Set(["reference/strategies/arc/strategy-planning-module.md"]);
-
-      const plan = buildChangePlan(manifest, templateFiles, {}, arcInGitFiles);
-
-      expect(plan.additions).toHaveLength(1);
-      expect(plan.additions[0]!.layer).toBe("arc-in-git");
-    });
   });
 
   describe("removals", () => {
@@ -82,7 +83,7 @@ describe("buildChangePlan", () => {
       });
 
       // New file list is empty — all files removed
-      const plan = buildChangePlan(manifest, [], {}, new Set());
+      const plan = buildChangePlan(manifest, [], {}, new Map());
 
       expect(plan.removals).toHaveLength(3);
 
@@ -97,7 +98,7 @@ describe("buildChangePlan", () => {
     test("skips removals for files not in old manifest", () => {
       // Manifest has no files, but diffFileLists would produce an empty removed set
       const manifest = makeManifest({});
-      const plan = buildChangePlan(manifest, [], {}, new Set());
+      const plan = buildChangePlan(manifest, [], {}, new Map());
 
       expect(plan.removals).toHaveLength(0);
     });
@@ -119,7 +120,7 @@ describe("buildChangePlan", () => {
       };
 
       const plan = buildChangePlan(
-        manifest, templateFiles, pristineStore, new Set(),
+        manifest, resolved(templateFiles), pristineStore, new Map(),
       );
 
       expect(plan.merges).toHaveLength(2);
@@ -127,14 +128,12 @@ describe("buildChangePlan", () => {
         outputPath: "reference/README.md",
         templateFile: "reference/README.md",
         classification: "Framework",
-        layer: "core",
         pristineContent: "old content",
       });
       expect(plan.merges[1]).toEqual({
         outputPath: "system/arc-config.yml",
         templateFile: "system/arc-config.yml",
         classification: "Configurable",
-        layer: "core",
         pristineContent: "old config",
       });
     });
@@ -145,44 +144,139 @@ describe("buildChangePlan", () => {
       });
       const templateFiles = ["reference/README.md"];
 
-      const plan = buildChangePlan(manifest, templateFiles, {}, new Set());
+      const plan = buildChangePlan(manifest, resolved(templateFiles), {}, new Map());
 
       expect(plan.merges).toHaveLength(1);
       expect(plan.merges[0]!.pristineContent).toBeUndefined();
     });
 
-    test("skips scaffolded files into the skipped list", () => {
-      const existingEntry = scaffoldedEntry();
-      const manifest = makeManifest({
-        "reference/PROJECT-PRD.md": existingEntry,
-      });
+    test("carries only declared fields into the skipped list for a legacy Scaffolded entry", async () => {
+      const outputPath = "reference/PROJECT-PRD.md";
+      const entry = { classification: "Scaffolded", layer: "core" } as const;
+      const legacy = makeManifest({ [outputPath]: entry });
+      const manifest = await readManifest("manifest.json", async () => JSON.stringify(legacy));
       const templateFiles = ["reference/PROJECT-PRD.template.md"];
 
-      const plan = buildChangePlan(manifest, templateFiles, {}, new Set());
+      const plan = buildChangePlan(manifest!, resolved(templateFiles), {}, new Map());
 
       expect(plan.merges).toHaveLength(0);
       expect(plan.skipped).toHaveLength(1);
-      expect(plan.skipped[0]).toEqual({
-        outputPath: "reference/PROJECT-PRD.md",
-        existingEntry,
+      expect(plan.skipped[0]?.outputPath).toBe(outputPath);
+      expect(plan.skipped[0]?.existingEntry).toStrictEqual({
+        classification: "Scaffolded",
       });
     });
   });
 
   describe("reclassification detection", () => {
     test("detects classification changes between versions", () => {
-      // File was Configurable, now classifies as Framework
+      const outputPath = "reference/README.md";
+      const copy = "Unedited copy\n";
       const manifest = makeManifest({
-        "reference/README.md": configurableEntry(),
+        [outputPath]: { classification: "Configurable", pristine_hash: hashContent(copy) },
       });
-      const templateFiles = ["reference/README.md"];
 
-      const plan = buildChangePlan(manifest, templateFiles, {}, new Set());
+      const plan = buildChangePlan(manifest, resolved([outputPath]), {}, new Map([[outputPath, copy]]));
 
       expect(plan.reclassified).toHaveLength(1);
       expect(plan.reclassified[0]).toBe(
         "reference/README.md: Configurable → Framework",
       );
+    });
+  });
+
+  describe("raised claims", () => {
+    const outputPath = "reference/example.md";
+    const templateFile = "reference/example.template.md";
+    const render = "original\n";
+    const raises = [
+      ["Scaffolded", "Configurable"],
+      ["Scaffolded", "Framework"],
+      ["Configurable", "Framework"],
+    ] as const;
+
+    function planForClaim(entry: FileEntry, claimedClass: Classification, currentCopies: ReadonlyMap<string, string>) {
+      const manifest = makeManifest({ [outputPath]: entry });
+      const { installed } = resolveInstallSet(literalClaims([templateFile], claimedClass), [templateFile], {});
+      const pristineStore: Record<string, string> = entry.classification === "Configurable" ? { [outputPath]: render } : {};
+      return buildChangePlan(manifest, installed, pristineStore, currentCopies);
+    }
+
+    test.each(raises)("holds an edited file when the claim raises %s to %s", (recordedClass, claimedClass) => {
+      const existingEntry = { classification: recordedClass, pristine_hash: hashContent(render) };
+      const plan = planForClaim(existingEntry, claimedClass, new Map([[outputPath, "edited\n"]]));
+
+      expect(plan.held).toStrictEqual([{ outputPath, recordedClass, claimedClass, condition: "copy-differs" }]);
+      expect(plan.reclassified).toEqual([]);
+      if (recordedClass === "Scaffolded") {
+        expect(plan.skipped).toStrictEqual([{ outputPath, existingEntry }]);
+        expect(plan.merges).toEqual([]);
+      } else {
+        expect(plan.merges).toStrictEqual([{ outputPath, templateFile, classification: recordedClass, pristineContent: render }]);
+        expect(plan.skipped).toEqual([]);
+      }
+    });
+
+    test.each(raises)("takes an unedited file from %s to %s", (recordedClass, claimedClass) => {
+      const existingEntry = { classification: recordedClass, pristine_hash: hashContent(render) };
+      const plan = planForClaim(existingEntry, claimedClass, new Map([[outputPath, render]]));
+
+      expect(plan.merges).toMatchObject([{ outputPath, templateFile, classification: claimedClass }]);
+      expect(plan.skipped).toEqual([]);
+      expect(plan.held).toEqual([]);
+      expect(plan.reclassified).toEqual([`${outputPath}: ${recordedClass} → ${claimedClass}`]);
+      if (claimedClass === "Framework") {
+        expect(plan.merges[0]?.pristineContent).toBe(recordedClass === "Configurable" ? render : undefined);
+      }
+    });
+
+    test.each([
+      ["LF render read as CRLF", "first\nsecond\n", "first\r\nsecond\r\n"],
+      ["CRLF render read as CRLF", "first\r\nsecond\r\n", "first\r\nsecond\r\n"],
+      ["CRLF render read as LF", "first\r\nsecond\r\n", "first\nsecond\n"],
+      ["CRLF render read with mixed endings", "first\r\nsecond\r\n", "first\r\nsecond\n"],
+    ])("takes over an unedited copy of a %s", (_scenario, rendered, copy) => {
+      const entry = { classification: "Scaffolded", pristine_hash: hashContent(rendered) } as const;
+      const plan = planForClaim(entry, "Framework", new Map([[outputPath, copy]]));
+
+      expect(plan.reclassified).toEqual([`${outputPath}: Scaffolded → Framework`]);
+      expect(plan.held).toEqual([]);
+    });
+
+    test("holds a file whose mixed render was checked out as LF", () => {
+      const entry = { classification: "Scaffolded", pristine_hash: hashContent("first\r\nsecond\n") } as const;
+      const plan = planForClaim(entry, "Framework", new Map([[outputPath, "first\nsecond\n"]]));
+
+      expect(plan.held).toStrictEqual([{
+        outputPath, recordedClass: "Scaffolded", claimedClass: "Framework", condition: "copy-differs",
+      }]);
+      expect(plan.skipped).toStrictEqual([{ outputPath, existingEntry: entry }]);
+      expect(plan.reclassified).toEqual([]);
+    });
+
+    test.each([
+      ["no-recorded-hash", undefined, new Map([[outputPath, render]])],
+      ["copy-missing", hashContent(render), new Map<string, string>()],
+    ] as const)("holds a raise with condition %s", (condition, pristine_hash, copies) => {
+      const entry: FileEntry = { classification: "Scaffolded" };
+      if (pristine_hash !== undefined) entry.pristine_hash = pristine_hash;
+      const plan = planForClaim(entry, "Framework", copies);
+
+      expect(plan.held).toStrictEqual([{
+        outputPath, recordedClass: "Scaffolded", claimedClass: "Framework", condition,
+      }]);
+      expect(plan.skipped).toStrictEqual([{ outputPath, existingEntry: entry }]);
+      expect(plan.reclassified).toEqual([]);
+    });
+
+    test("uses the verified copy as read for the new Configurable merge base", () => {
+      const entry = { classification: "Scaffolded", pristine_hash: hashContent(render) } as const;
+      const copy = "original\r\n";
+      const plan = planForClaim(entry, "Configurable", new Map([[outputPath, copy]]));
+
+      expect(plan.merges).toStrictEqual([{
+        outputPath, templateFile, classification: "Configurable", pristineContent: copy,
+      }]);
     });
   });
 
@@ -199,7 +293,7 @@ describe("buildChangePlan", () => {
       const manifestBefore = JSON.stringify(manifest);
       const pristineBefore = JSON.stringify(pristineStore);
 
-      buildChangePlan(manifest, ["reference/README.md"], pristineStore, new Set());
+      buildChangePlan(manifest, resolved(["reference/README.md"]), pristineStore, new Map());
 
       expect(JSON.stringify(manifest)).toBe(manifestBefore);
       expect(JSON.stringify(pristineStore)).toBe(pristineBefore);
@@ -214,7 +308,7 @@ describe("buildChangePlan", () => {
         "reference/PROJECT-PRD.template.md",
       ];
 
-      const plan = buildChangePlan(manifest, templateFiles, {}, new Set());
+      const plan = buildChangePlan(manifest, resolved(templateFiles), {}, new Map());
 
       expect(plan.outputToTemplate).toEqual({
         "reference/README.md": "reference/README.md",
@@ -223,13 +317,11 @@ describe("buildChangePlan", () => {
     });
 
     test.each(["", "/absolute.md", "../outside.md", "nested\\file.md"])(
-      "rejects unsafe enumerated template path %j before constructing a plan",
+      "rejects unsafe enumerated template path %j at output projection",
       (templateFile) => {
-        const manifest = makeManifest({});
-
         let thrown: unknown;
         try {
-          buildChangePlan(manifest, [templateFile], {}, new Set());
+          resolveTemplateOutputBindings([templateFile]);
         } catch (error) {
           thrown = error;
         }
@@ -239,14 +331,9 @@ describe("buildChangePlan", () => {
     );
 
     test("rejects template paths that transform to the same output path", () => {
-      const manifest = makeManifest({});
-
-      expect(() => buildChangePlan(
-        manifest,
-        ["reference/foo.md", "reference/foo.template.md"],
-        {},
-        new Set(),
-      )).toThrow(expect.objectContaining({ code: "layout.invalid-template-path" }));
+      const listing = ["reference/foo.md", "reference/foo.template.md"];
+      expect(() => resolveInstallSet(literalClaims(listing), listing, {}))
+        .toThrow(expect.objectContaining({ code: "layout.invalid-template-path" }));
     });
   });
 });

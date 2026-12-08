@@ -5,9 +5,8 @@ The CLI update system uses these classifications to determine merge strategy per
 `arc update`.
 
 **Scope:** Classification definitions, naming conventions, and merge strategy implications.
-For the complete file inventory with layer annotations, see the project's package-project-sync
-strategy. For directory structure and work organization, see
-[Work Organization Strategy](strategy-work-organization.md).
+The ARC package's claims table (`init-recipe.json`) defines installed files and their classifications. For directory
+structure and work organization, see [Work Organization Strategy](strategy-work-organization.md).
 
 ---
 
@@ -134,8 +133,8 @@ produced from package-source `*.template.md` files with mustache-token replaceme
 have a parallel `reference/templates/arc/**/template-*.md` entry. The package-source `.template`
 file is the canonical template; no second template surface exists for the same file class.
 
-**Governed files:** PROJECT-PRD, TECHNICAL-OVERVIEW, AGENT-BRIEF.PROJECT, and QUICK-REFERENCE. The CLI's init
-and join render pipeline defines the inventory.
+**Governed files:** PROJECT-PRD, TECHNICAL-OVERVIEW, AGENT-BRIEF.PROJECT, and QUICK-REFERENCE. The package's
+claims table declares which templates install.
 
 **Distinction from agent-facing templates.** `template-*.md` files in `reference/templates/arc/`
 (e.g., `template-spec-outline.md`, `template-tasks.md`, `template-adr.md`) are copy-ready templates

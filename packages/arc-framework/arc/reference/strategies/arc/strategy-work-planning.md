@@ -8,10 +8,9 @@ conventions for each stage.
 modes. The work unit's stored state and placement govern its lifecycle and projection. The arc-in-git layer
 supplies guidance for using the backlog as the project's planning pipeline.
 
-**Scope:** Planning artifact conventions, discovery guidance, and stage transitions. For backlog
-structure and triage, see [Planning Module][planning-module] **(arc-in-git)**. For active work
-categories and git workflow, see [Work Organization][work-org]. For task execution, see [Process
-Task Loop][process-loop].
+**Scope:** Planning artifact conventions, discovery guidance, and stage transitions. For backlog structure and triage,
+see [Planning Module][planning-module]. For active work categories and git workflow, see [Work Organization][work-org].
+For task execution, see [Process Task Loop][process-loop].
 
 ---
 
@@ -325,7 +324,7 @@ course-correction is still cheap.
 
 - [Adversarial Review][adversarial-review] — Fresh-context review and fold verification
 - [Source Grounding][source-grounding] — Behavior checks and propagation sweeps
-- [Planning Module][planning-module] — Backlog structure, triage flow, atomic tasks **(arc-in-git)**
+- [Planning Module][planning-module] — Backlog structure, triage flow, atomic tasks
 - [Work Organization][work-org] — Work categories, branching model, directory structure
 - [Draft Design Workflow][draft-design] — Design-shaping stage upstream of the spec
 - [Create Spec Workflow][create-spec] — Step-by-step spec creation process

@@ -6,7 +6,8 @@ import { renderMarkdownWriteExecution, runMarkdownWriteCommand } from "./markdow
 
 const USAGE = [
   "Usage: npm run render:framework -- <package-source.md> [<package-source.md> ...]",
-  "Paths must be tracked, installed Framework sources under packages/arc-framework/arc/ with existing .arc/ counterparts.",
+  "Select installed Framework Markdown sources under packages/arc-framework/arc/.",
+  "The command creates missing .arc/ counterparts and their parent directories.",
 ].join("\n");
 
 export async function main(args: readonly string[] = process.argv.slice(2)): Promise<number> {

@@ -25,8 +25,9 @@ how the store, the checkout, and synchronization fit together.
 
 ## What It Installs
 
-ARC installs this strategy when `pm.mode: arc-in-git` is selected. The module uses two inboxes for deferred capture
-and backlog stubs for work with a durable home. Paths below are relative to `.arc/`.
+ARC seeds `USER-INBOX.md` and `WORKING-MEMORY.md` for a resolved identity during setup in every PM mode. The planning
+module uses the personal inbox for live capture, the project inbox for deferred atomics, and backlog stubs for work
+with a durable home. Paths below are relative to `.arc/`.
 
 | Surface        | Path or command                         | Scope    | Use                                 |
 | -------------- | --------------------------------------- | -------- | ----------------------------------- |
@@ -180,14 +181,15 @@ project-specific tooling.
 
 ## Relationship to Core ARC
 
-Core ARC provides work-unit records, the personal inbox, Errands, and the project status view in every PM mode.
-The work-unit workflow uses the same store for planning and execution. A spawned start plans detached at base, an
-in-place start on the checkout's current HEAD. Activation creates the work branch from a detached or base checkout
-and adopts any other branch an in-place start kept. The work unit projects into the active layout for its checkout.
+Core ARC provides work-unit records, Errands, and the project status view in every PM mode. A resolved identity also
+has a personal inbox and working memory. The work-unit workflow uses the same store for planning and execution. A
+spawned start plans detached at base, an in-place start on the checkout's current HEAD. Activation creates the work
+branch from a detached or base checkout and adopts any other branch an in-place start kept. The work unit projects
+into the active layout for its checkout.
 
-The planning module adds conventions for using the project inbox for deferred atomics and the backlog tiers for
-spec-worthy work. In `none` or `external` mode, deferred routing follows the project's convention or tracker
-workflow. ARC's underlying store and verbs can still represent backlog and project inbox records.
+With `pm.mode: arc-in-git`, the planning module adds conventions for using the project inbox for deferred atomics
+and the backlog tiers for spec-worthy work. In `none` or `external` mode, deferred routing follows the project's
+convention or tracker workflow. ARC's underlying store and verbs can still represent backlog and project inbox records.
 
 ---
 

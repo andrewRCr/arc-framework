@@ -147,102 +147,15 @@ operationalizes a widely-recognized principle: ADRs should remain point-in-time 
 evolve into prescriptive design guides. See [ADR Methodology Strategy][adr-methodology] for
 the full ADR lifecycle.
 
-## File Inventory and Dependency Map
+## File Inventory
 
-Recipe-derived inventory of installed files by classification, layer, and sync status. Paths are relative to their
-respective roots (`.arc/` or `packages/arc-framework/arc/`).
+The package claims table (`packages/arc-framework/init-recipe.json`) defines which files install and how they are
+classified. The self-hosting manifest (`.arc/system/.internal/manifest.json`) records the resolved install inventory
+and each file's classification. Manifest paths are relative to `.arc/`.
 
-**Classification** determines update behavior (see [File Classification Strategy][file-class]
-for taxonomy definitions). **Layer** indicates which framework layer owns the file: **Core**
-(always installed) or **arc-in-git** (`pm.mode: arc-in-git` only). Most files are Core;
-arc-in-git files are annotated explicitly.
-
-### Framework files (must match between copies)
-
-Framework is the default classification: every resolved recipe path not listed in the classifier's Scaffolded or
-Configurable sets. The self-hosting configuration currently resolves 104 Framework files. Membership is derived from
-`init-recipe.json` plus `classification.ts`; the generated self-hosting manifest is the reviewable inventory, and
-`framework-sync.test.ts` verifies each installed Framework file against rendered package source.
-
-### Configurable files (project sections expected to differ) — 43
-
-- `system/rules/DEV-RULES.PROJECT.md`
-- `reference/QUICK-REFERENCE.md` · template counterpart
-- `reference/strategies/STRATEGY-INDEX.md`
-- `reference/briefs/AGENT-BRIEF.PROJECT.md` · template counterpart
-- `system/arc-config.yml`
-- `system/methods/assess-boundary-fit.md`
-- `system/methods/assess-design-proportionality.md`
-- `system/methods/assess-draft-readiness.md`
-- `system/methods/assess-evidence-applicability.md`
-- `system/methods/adversarial-review.md`
-- `system/methods/classify-review-risk.md`
-- `system/methods/classify-work-unit.md`
-- `system/methods/route-discovered-work.md`
-- `system/methods/commit-footer.md`
-- `system/methods/commit-format.md`
-- `system/methods/pull-request-format.md`
-- `system/methods/design-audit.md`
-- `system/methods/disposition-report.md`
-- `system/methods/code-review-frontline.md`
-- `system/methods/code-review-standard.md`
-- `system/methods/implementation-audit.md`
-- `system/methods/review-chunking.md`
-- `system/methods/code-review-author.md`
-- `system/methods/issue-triage.md`
-- `system/methods/resolve-plan-segmentation.md`
-- `system/methods/resolve-planning-depth.md`
-- `system/methods/review-model.md`
-- `system/methods/planning-review.md`
-- `system/methods/code-review.md`
-- `system/methods/verification-review.md`
-- `system/methods/review-response.md`
-- `system/methods/review-triage.md`
-- `system/methods/session-state.md`
-- `system/methods/read-load-set.md`
-- `system/methods/assess-start-readiness.md`
-- `system/methods/discover-next-work.md`
-- `system/methods/assess-parallel-fit.md`
-- `system/methods/source-grounding.md`
-- `system/methods/spec-review.md`
-- `system/methods/task-audit.md`
-- `system/methods/test-first.md`
-- `system/methods/testing-standards.md`
-- `system/methods/validate-criteria.md`
-
-### Package-only files (not in `.arc/` — expected)
-
-**Conditionally installed** (`pm.mode: external` only):
-
-- `system/workflows/arc/initial-setup/03_configure-external-integration.md`
-
-### Template counterparts (package `.template.md` → `.arc/` `.md`)
-
-- `reference/PROJECT-PRD.template.md` → `reference/PROJECT-PRD.md` (Scaffolded)
-- `reference/QUICK-REFERENCE.template.md` → `reference/QUICK-REFERENCE.md` (Configurable)
-- `reference/TECHNICAL-OVERVIEW.template.md` → `reference/TECHNICAL-OVERVIEW.md` (Scaffolded)
-- `reference/briefs/AGENT-BRIEF.PROJECT.template.md` → `reference/briefs/AGENT-BRIEF.PROJECT.md` (Configurable)
-- `system/workflows/arc/generate-tasks.template.md` → `system/workflows/arc/generate-tasks.md` (Framework)
-- `system/workflows/arc/process-task-loop.template.md` → `system/workflows/arc/process-task-loop.md` (Framework)
-- `system/workflows/arc/initial-setup/02_define-project.template.md` →
-  `system/workflows/arc/initial-setup/02_define-project.md` (Framework)
-- `system/workflows/arc/session-lifecycle/session-handoff.template.md` →
-  `system/workflows/arc/session-lifecycle/session-handoff.md` (Framework)
-
-### Summary
-
-| Classification | Count | Update Behavior                                       |
-| -------------- | ----- | ----------------------------------------------------- |
-| Framework      | 104   | Wholesale replaced. No conflicts.                     |
-| Configurable   | 43    | Three-way merge. Conflicts expected in user sections. |
-| Scaffolded     | 2     | Skip. Project-owned after init.                       |
-| Project-owned  | 0     | Ignore. User-created, not in template.                |
-
-**Self-hosting installed files:** 149. **Template counterparts:** 8. Conditional recipe arms change installed
-membership: external PM adds its setup workflow, arc-in-git adds the planning-module strategy, and team mode adds the
-team coordination strategy.
-
-_`DEV-RULES.{DOMAIN}.md` is a naming convention for adopter-created files and is not counted._
+[File Classification Strategy][file-class] explains how each classification determines update behavior.
+`framework-sync.test.ts` checks the manifest against the resolved claims and verifies installed Framework files
+against rendered package sources.
 
 ---
 

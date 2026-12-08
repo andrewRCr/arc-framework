@@ -1,6 +1,9 @@
-import { describe, expect, it, vi } from "vitest";
-import { join } from "node:path";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
 
+import { literalClaims, makeClaimsTable } from "../../helpers/claims-table.js";
 import { scriptGitExec } from "../../helpers/git-exec-fake.js";
 import {
   MARKDOWN_SELECTION,
@@ -13,13 +16,10 @@ import {
   validateExplicitMarkdownPaths,
   validateMarkdownSelectionConfig,
 } from "../../../src/lib/markdown/index.js";
-import type { Manifest, Recipe } from "../../../src/lib/types.js";
+import type { Manifest } from "../../../src/lib/types.js";
 
-const recipe: Recipe = {
-  prompts: [],
-  include_files: ["system/rules/DEV-RULES.ARC.md"],
-  conditions: {},
-};
+const listing = ["system/rules/DEV-RULES.ARC.md"];
+const recipe = literalClaims(listing);
 
 const manifest: Manifest = {
   schema_version: 1,
@@ -29,12 +29,43 @@ const manifest: Manifest = {
   files: {
     "system/rules/DEV-RULES.ARC.md": {
       classification: "Framework",
-      layer: "core",
     },
   },
 };
 
 describe("Markdown authority", () => {
+  it("routes a conditionally excluded package source by its deciding class", () => {
+    const path = "guides/external.md";
+    const recipe = makeClaimsTable([
+      { target: "guides/*.md", class: "Framework" },
+      { target: path, class: "Configurable", condition: "pm.mode == external" },
+    ]);
+    const authority = createMarkdownAuthority({
+      recipe, listing: [path], manifest: { ...manifest, files: {} }, existingPaths: new Set(),
+    });
+
+    expect(authority.classify(`packages/arc-framework/arc/${path}`)).toEqual({
+      path: `packages/arc-framework/arc/${path}`,
+      kind: "package-configurable",
+      classification: "Configurable",
+    });
+  });
+
+  it("routes an unclaimed package source as Framework without a counterpart", () => {
+    const path = "guides/unclaimed.md";
+    const authority = createMarkdownAuthority({
+      recipe: makeClaimsTable([]), listing: [path], manifest: { ...manifest, files: {} }, existingPaths: new Set(),
+    });
+    const identity = authority.classify(`packages/arc-framework/arc/${path}`);
+
+    expect(identity).toEqual({
+      path: `packages/arc-framework/arc/${path}`,
+      kind: "package-framework",
+      classification: "Framework",
+    });
+    expect(routeMarkdownFormatting(identity)).toEqual({ action: "format-direct", writes: [identity.path] });
+  });
+
   it("resolves the repository root through injected Git execution", async () => {
     const exec = vi.fn().mockResolvedValue({ stdout: "/repo\n" });
     const realpath = vi.fn().mockResolvedValue("/repo");
@@ -51,7 +82,7 @@ describe("Markdown authority", () => {
 
   it("gives mapped Framework source and rendered output one authority relationship", () => {
     const authority = createMarkdownAuthority({
-      recipe,
+      recipe, listing,
       manifest,
       existingPaths: new Set([
         "packages/arc-framework/arc/system/rules/DEV-RULES.ARC.md",
@@ -72,7 +103,7 @@ describe("Markdown authority", () => {
 
   it("routes Framework formatting source-first and refuses rendered-instance edits", () => {
     const authority = createMarkdownAuthority({
-      recipe,
+      recipe, listing,
       manifest,
       existingPaths: new Set([
         "packages/arc-framework/arc/system/rules/DEV-RULES.ARC.md",
@@ -95,7 +126,7 @@ describe("Markdown authority", () => {
 
   it("uses evaluated recipe mappings despite stale per-file manifest absence", () => {
     const authority = createMarkdownAuthority({
-      recipe,
+      recipe, listing,
       manifest: { ...manifest, files: {} },
       existingPaths: new Set([".arc/system/rules/DEV-RULES.ARC.md"]),
     });
@@ -112,7 +143,7 @@ describe("Markdown authority", () => {
 
   it("selects both authority copies for lint and rejects path-policy drift", () => {
     const authority = createMarkdownAuthority({
-      recipe,
+      recipe, listing,
       manifest,
       existingPaths: new Set([".arc/system/rules/DEV-RULES.ARC.md"]),
     });
@@ -189,7 +220,11 @@ describe("Markdown authority", () => {
   });
 
   it("loads Markdown authority from the original decomposed native root", async () => {
-    const root = "/repo/cafe\u0301";
+    const root = await mkdtemp(join(tmpdir(), "cafe\u0301-"));
+    onTestFinished(() => rm(root, { recursive: true, force: true }));
+    const source = join(root, "packages", "arc-framework", "arc", listing[0]!);
+    await mkdir(dirname(source), { recursive: true });
+    await writeFile(source, "# Rules\n");
     const output = ".arc/system/rules/DEV-RULES.ARC.md";
     const contents = new Map([
       [join(root, ".arc", "system", ".internal", "manifest.json"), JSON.stringify(manifest)],
@@ -212,6 +247,31 @@ describe("Markdown authority", () => {
     expect(authority.classify(output)).toMatchObject({
       kind: "rendered-framework", counterpart: "packages/arc-framework/arc/system/rules/DEV-RULES.ARC.md",
     });
+  });
+
+  it.each([
+    { scenario: "a directory", lstat: async () => ({ isFile: () => false, isDirectory: () => true, isSymbolicLink: () => false }),
+      code: "markdown.not-file", whatToDo: "Move `.arc/system/rules/DEV-RULES.ARC.md` aside and retry." },
+    { scenario: "an access refusal", lstat: async () => { throw Object.assign(new Error("denied"), { code: "EACCES" }); },
+      code: "markdown.output-unreadable", whatToDo: "Restore access to `.arc/system/rules/DEV-RULES.ARC.md` and retry." },
+  ])("names the repair when $scenario stands at a mapped copy's path", async ({ lstat, code, whatToDo }) => {
+    const root = await mkdtemp(join(tmpdir(), "arc-blocked-copy-"));
+    onTestFinished(() => rm(root, { recursive: true, force: true }));
+    const source = join(root, "packages", "arc-framework", "arc", listing[0]!);
+    await mkdir(dirname(source), { recursive: true });
+    await writeFile(source, "# Rules\n");
+    const contents = new Map([
+      [join(root, ".arc", "system", ".internal", "manifest.json"), JSON.stringify(manifest)],
+      [join(root, "packages", "arc-framework", "init-recipe.json"), JSON.stringify(recipe)],
+    ]);
+
+    await expect(loadMarkdownAuthority({
+      root,
+      readFile: async (path) => contents.get(path) ?? Promise.reject(new Error(`missing ${path}`)),
+      lstat,
+      allowPendingFrameworkCopies: true,
+    }), "name the repair the path needs rather than a render that meets the same refusal")
+      .rejects.toMatchObject({ code, whatToDo });
   });
 
   it("enumerates a NUL-safe selected scope for worktree and index views", async () => {
@@ -262,23 +322,20 @@ describe("Markdown authority", () => {
   });
 
   it("keeps Configurable and Scaffolded copies independently editable", () => {
-    const mixedRecipe: Recipe = {
-      prompts: [],
-      include_files: [
-        "system/rules/DEV-RULES.PROJECT.md",
-        "reference/PROJECT-PRD.template.md",
-      ],
-      conditions: {},
-    };
+    const mixedRecipe = makeClaimsTable([
+      { target: "system/rules/DEV-RULES.PROJECT.md", class: "Configurable" },
+      { target: "reference/PROJECT-PRD.template.md", class: "Scaffolded" },
+    ]);
     const mixedManifest: Manifest = {
       ...manifest,
       files: {
-        "system/rules/DEV-RULES.PROJECT.md": { classification: "Configurable", layer: "core" },
-        "reference/PROJECT-PRD.md": { classification: "Scaffolded", layer: "core" },
+        "system/rules/DEV-RULES.PROJECT.md": { classification: "Configurable" },
+        "reference/PROJECT-PRD.md": { classification: "Scaffolded" },
       },
     };
     const authority = createMarkdownAuthority({
       recipe: mixedRecipe,
+      listing: mixedRecipe.claims.map(({ target }) => target),
       manifest: mixedManifest,
       existingPaths: new Set([
         ".arc/system/rules/DEV-RULES.PROJECT.md",
@@ -298,7 +355,7 @@ describe("Markdown authority", () => {
 
   it("routes readiness output and managed meta files to their owning operations", () => {
     const authority = createMarkdownAuthority({
-      recipe,
+      recipe, listing,
       manifest,
       existingPaths: new Set([".arc/system/rules/DEV-RULES.ARC.md"]),
     });
@@ -312,14 +369,14 @@ describe("Markdown authority", () => {
   });
 
   it("fails closed on missing outputs and contradictory manifest evidence", () => {
-    expect(() => createMarkdownAuthority({ recipe, manifest, existingPaths: new Set() }))
+    expect(() => createMarkdownAuthority({ recipe, listing, manifest, existingPaths: new Set() }))
       .toThrow(/Mapped Framework output is missing/u);
     expect(() => createMarkdownAuthority({
-      recipe,
+      recipe, listing,
       manifest: {
         ...manifest,
         files: {
-          "system/rules/DEV-RULES.ARC.md": { classification: "Configurable", layer: "core" },
+          "system/rules/DEV-RULES.ARC.md": { classification: "Configurable" },
         },
       },
       existingPaths: new Set([".arc/system/rules/DEV-RULES.ARC.md"]),
@@ -445,12 +502,12 @@ describe("Markdown authority", () => {
       resolveMarkdownRepositoryRoot({ cwd: "/linked", exec, realpath }),
     ]);
     const primaryAuthority = createMarkdownAuthority({
-      recipe,
+      recipe, listing,
       manifest,
       existingPaths: new Set([".arc/system/rules/DEV-RULES.ARC.md"]),
     });
     const linkedAuthority = createMarkdownAuthority({
-      recipe,
+      recipe, listing,
       manifest,
       existingPaths: new Set([".arc/system/rules/DEV-RULES.ARC.md"]),
     });
