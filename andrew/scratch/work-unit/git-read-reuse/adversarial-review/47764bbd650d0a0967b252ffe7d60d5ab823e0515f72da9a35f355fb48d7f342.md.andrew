@@ -1,0 +1,67 @@
+```yaml
+findings:
+  - title: The coverage figures still credit reads outside the named preparation and confirmation paths
+    severity: major
+    locus: "spec-git-read-reuse.md § 3.1 item 4, § 1 Where an answer lives, and the dependent coverage figures"
+    evidence: >-
+      Replaying the saved rows with review-probes/round4/reader-pairs.mjs
+      reproduced 252, 825, and 1,152 servable readGit repeats in ppd-base,
+      rsbm-base, and ppcp-base. The recorded stacks attribute 116, zero, and
+      124 of those repeats to the checkout preparation and confirmation pair
+      named in item 4. In ppd-base, rows 333 and 381 repeat the same bare
+      full-ID rev-parse --verify between deriveImmutableTarget and
+      confirmNoPullRequestCandidatePriorProducer. Both reach resolveObject
+      through deriveLocalReviewTargetFromCoordinates
+      (pre-publication-composition.ts:189,874 and repository-target.ts:94–101,171–180).
+      The three runs contain 44, 219, and 212 bare full-ID verify repeats
+      attributed to readGit. Item 4 names two other Git forms, while § 3.1's
+      closing paragraph still says bare verify repeats are removed.
+    rationale: >-
+      A holder wired only through local preparation and confirmation misses
+      measured repeats in pre-publication, hosted request and discharge, and
+      correction proof. Even if every measured composition shares the two
+      forms named in item 4, omitting bare verify alone lowers the credited
+      shares from about 88%, 94%, and 85% to 86.3%, 92.2%, and 80.9%.
+      The spec needs to say which compositions and exact Git forms share
+      the holder, with coverage figures based on that scope.
+    fails: Closure, behavioral grounding, propagation and completeness
+
+  - title: Command-wide reuse can bypass a fresh check that a delivery member still exists
+    severity: major
+    locus: "spec-git-read-reuse.md § 3.1 item 4 and Cross-cutting Considerations › Correctness and freshness and Testing"
+    evidence: >-
+      For delivery-member targets, confirmLocalReviewTarget calls
+      verifyMemberCommits and returns current without re-deriving the checkout
+      or peeling either tree (repository-target.ts:142–153,272–309).
+      Attestation calls the same confirmation before and after publishing the
+      receipt inside the local review lock (local-attest-command.ts:127,368,409–411
+      and local-attest-composition.ts:64). In the disposable Git probe
+      review-probes/round4/target-probe.mjs, after removal of the pinned commit,
+      confirmation under the review lock refused with non-commit-head on a
+      fresh read and returned current when cat-file -t reused its earlier
+      answer. This matches the missing-member refusal covered by
+      local-review-target.test.ts:440–452.
+    rationale: >-
+      Item 4 names HEAD, base-ref, ref-format, and worktree-status reads as
+      fresh. Member confirmation issues none of them. Its object-type read
+      is the presence check, so sharing that answer can defeat the check.
+      Section 1 and Cross-cutting Considerations also require fresh reads
+      under review locks. The added checkout-movement test cannot distinguish
+      an implementation that preserves member confirmation from one that
+      returns current for a missing member.
+    fails: Behavioral grounding, propagation and completeness, new failure
+
+withstood:
+  - >-
+    For checkout change-set targets, the proposed lifetime reaches the
+    originally reported pair. A disposable probe sharing successful
+    object-type and tree reads kept HEAD, base-ref, ref-format, and status
+    reads fresh. Moving HEAD or changing the base branch's merge base
+    returned stale-target with cache hits, and dirtying the worktree preserved
+    the dirty-worktree refusal. Section 1 and item 4 explicitly give the
+    command ownership of the holder.
+
+verdict: "Fold scope, round 4, independent runner. The checkout path holds, but the prior coverage finding remains open and the broader reuse rule leaves member confirmation freshness unresolved. No personal or meta session files loaded."
+```
+
+- The holder and regression test are specified behavior. I checked the saved measurements and ran isolated probes against the shipped reader. End-to-end savings with the proposed holder remain unmeasured.
