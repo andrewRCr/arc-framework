@@ -161,3 +161,9 @@ The draft holds each decision, by subject. Settled so far:
   teardown (The head-bound model); one planning record per look (Pass records); hosted CI in place of the local
   new-head check and the owner-review record are non-goals. Added as open from this work: the record cutover, with
   entry `dc02b5e4`.
+- **The record cutover and `dc02b5e4`** (the Owner, 2026-12-08, 2:45 pm CT, "yes - agreed"): stored review shapes only
+  gain, so there is no cutover (The head-bound model); dropping the frontline shapes is a non-goal and left this unit
+  as a personal capture for the pre-release reset. Item 4 of what must hold was corrected to name the push interlock,
+  and two stale lines in the cohort record were corrected. A delegated source inventory of review record readers
+  returned partial; its report and `local-review-default`'s three review reports are the basis, with the cleanup sweep
+  read directly.
