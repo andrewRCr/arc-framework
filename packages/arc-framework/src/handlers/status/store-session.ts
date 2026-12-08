@@ -91,6 +91,7 @@ export function createStoreSessionProbes(context: StoreSessionContext) {
       if (active == null) return null;
       const settings = await context.readSettings();
       return runInboundBackPressure({ store: context.store, workUnit: active.subject.key,
+        ...(active.context.sessionType === "planning" ? { planningUnit: active.subject } : {}),
         countThreshold: positive(settings["inbound.retriage_after_entries"], 10),
         ageThresholdDays: positive(settings["inbound.retriage_after_days"], 30) });
     },
