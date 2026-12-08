@@ -271,12 +271,12 @@ phase's head; a reference search outside `docs/` finds a removed surface only wh
 § Non-Goals leaves it to the tracked-state removal; and every module left in `lib/user-sync/` and `commands/user/` is
 one § 2.1 keeps or holds code § 4 holds.
 
-### `[ ]` **5.1 The notes machinery no caller outside the deletion set reaches — § 2.1, § 2.10**
+### `[x]` **5.1 The notes machinery no caller outside the deletion set reaches — § 2.1, § 2.10**
 
 - _Goal:_ What remains of `lib/user-sync/` and `commands/user/` is a module § 2.1 keeps or code § 4 holds, and nothing
   else in `src/` exists only for the notes code.
 
-    - `[ ]` **5.1.a Sweep the modules and exports**
+    - `[x]` **5.1.a Sweep the modules and exports**
         - `compaction-advisory.ts`, `compaction-retention.ts`, `inference.ts`, `note-set-relation.ts`, `notes-merge.ts`,
           `notes-publication-proof.ts`, `cas-retry.ts`, `ancestry-message.ts`, and `relative-time.ts` are deleted, with
           `buildLoadSummary`, `listBackupFiles`, `appendRemovalTombstones`, the uncalled `matchInboxEntryTitle`
@@ -284,12 +284,12 @@ one § 2.1 keeps or holds code § 4 holds.
           `sync` and `compact` guidance. The barrels keep only survivors and held code; each module left in
           `lib/user-sync/` and `commands/user/` is a § 2.1 survivor, held code, or a helper a surviving suite keeps.
 
-    - `[ ]` **5.1.b Remove the suites whose subject went**
+    - `[x]` **5.1.b Remove the suites whose subject went**
         - The publication, CAS-retry, relative-time, load-summary, and removed modules' suites are deleted (11 in all).
           The user suite loses its load-summary assertions and the merge and notes-ref suites their removed cases, and
           the test-cost metrics examples drop a deleted suite's path.
 
-    - `[ ]` **5.1.c Prune the size gate's record for the sweep**
+    - `[x]` **5.1.c Prune the size gate's record for the sweep**
         - The size-gate record dropped the deleted modules' entries and three counts.
 
 ### `[x]` **5.2 `strategy-user-notes-concurrency.md` cut to the notes lock — § 2.12, D6**
