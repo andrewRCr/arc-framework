@@ -19,9 +19,9 @@ that head. The baselines the success criteria compare against are retaken at the
 | Workload                                                    |  Starts | Per case |
 | ----------------------------------------------------------- | ------: | -------: |
 | `arc status --session-init`, this repository                |   2,564 |        — |
-| `pre-publication-delta.test.ts` (24 cases)                  |  12,193 |      508 |
+| `pre-publication-delta.test.ts` (24 cases)                  |  12,164 |      507 |
 | `review-status-base-movement.test.ts` (22 cases)            |  30,189 |    1,372 |
-| `pre-publication-correction-proof.test.ts` (26 cases)       |  12,646 |      486 |
+| `pre-publication-correction-proof.test.ts` (26 cases)       |  12,622 |      485 |
 | `markdown-fix.test.ts`, its five large-corpus cases         |   1,183 |        — |
 | `store-ref-follow-copy-handoff.test.ts` (24 cases)          |  17,520 |      730 |
 | `store-ref-copy-journal-exits.test.ts` (21 cases)           |  12,833 |      611 |
@@ -40,20 +40,21 @@ that head. The baselines the success criteria compare against are retaken at the
       (`readUidRefRecord`), and otherwise lists the tips, searching the archive when the ref is absent
       (`readArchivedRecord`).
 - **Review and candidate commands.** Under § 5's definition, a start that repeats an identical successful read made
-  earlier in the same invocation is 45.6% of `pre-publication-delta`'s starts and 56.1% of
+  earlier in the same invocation is 44.6% of `pre-publication-delta`'s starts and 55.5% of
   `review-status-base-movement`'s.
-    - Reads a command-scoped memo could serve (§ 5.3) are 26.8% and 34.6%.
+    - Reads a command-scoped memo could serve (§ 5.3) are 26.9% and 34.6%.
     - The rest are reads the design keeps fresh or does not change, such as `HEAD` and base movement checks, store
       listings and `arc.identity`.
 - **Hot readers.** Two files carry the trigger's measure. In each, the readers that make the servable repeats
   concentrate:
-    - In `pre-publication-delta`, 19 readers make them, and 10 make 93%.
-    - In `review-status-base-movement`, 21 readers make them, and 6 make 91%.
+    - In `pre-publication-delta`, 19 readers make them, and § 3.1's fixes cover about 88% of them. The largest
+      remainder is `projectGitCandidateEffectiveTarget`'s `readCommit` of a target by full ID (186), which stays fresh.
+    - In `review-status-base-movement`, 21 readers make them, and § 3.1's fixes cover about 94%.
     - The contribution coordinate reads lead in both: `verifyCoordinate` and `readContributionCoordinate`, which run
       the same `rev-parse --verify <oid>^{commit}` and `rev-parse <oid>^{tree}` pair. They make 44% and 68% of the
       servable repeats.
-    - The same readers make most of `pre-publication-correction-proof`'s servable repeats, which are 39.0% of its
-      starts.
+    - § 3.1's fixes also cover about 85% of `pre-publication-correction-proof`'s servable repeats, which are 39.1% of
+      its starts.
 - **Markdown fix.** 1,124 of the large-corpus cases' 1,183 starts resolve the checkout's two Git directories
   (`--absolute-git-dir`, `--git-common-dir`) again for each candidate path. `prepareMarkdownFix` validates each
   candidate through its own `validateExplicitMarkdownPaths` call, which runs `resolveMarkdownGitDirectories`
@@ -61,9 +62,9 @@ that head. The baselines the success criteria compare against are retaken at the
 - **Fixtures.** Some fixtures are rebuilt for every case:
     - `lateFollowFixture` makes 34.8% of `store-ref-follow-copy-handoff`'s starts (a median of 249 per case, in all 24
       cases) and 18.4% of `store-ref-copy-journal-exits`'s (9 of 21 cases).
-    - `prepareMovedCandidate` and `interruptPublishedSelection` make 46.3% of `pre-publication-delta`'s starts (5,644),
+    - `prepareMovedCandidate` and `interruptPublishedSelection` make 46.2% of `pre-publication-delta`'s starts (5,620),
       from seven `prepareMovedCandidate` variants across its 24 cases. `prepareMovedCandidate`'s body alone makes
-      39.8%.
+      39.7%.
 
 ### Who pays
 
@@ -235,8 +236,9 @@ exactly as today.
 #### 3.1 Servable reads
 
 Each reader below stops repeating its own servable reads, and readers that repeat each other's reads share one answer.
-The list is every reader in the top 90% of servable repeats (§ 5.3) in either trigger file, ranked by the counter at
-`00c64171`.
+The list takes the readers that make the most servable repeats (§ 5.3) in either trigger file, ranked by the counter at
+`00c64171`, until they make 90% of them. `projectGitCandidateEffectiveTarget`'s `readCommit` is among those readers and
+stays fresh (item 3). Together the fixes below cover about 88% and 94% of the two files' servable repeats.
 
 1. **Contribution coordinates.**
     - `readContributionCoordinate` reads a commit and its tree in one Git process instead of two, refusing as today a
@@ -291,7 +293,7 @@ After the reader fixes, § 5's counter measures servable repeats (§ 5.3) in `pr
     - the most-repeated reads with their readers, so a memo is not designed to cover repeats an unfinished reader fix
       should remove; servable reads the design keeps fresh, such as `projectGitCandidateEffectiveTarget`'s `readCommit`
       of a target by full ID, count toward the trigger and are named there;
-    - the repeats that are not servable, as their own figure (18.8% and 21.5% at `00c64171`), which no memo could
+    - the repeats that are not servable, as their own figure (17.7% and 20.9% at `00c64171`), which no memo could
       serve;
     - the concurrent duplicates (§ 5.2), as their own figure (1.1% and 0.2% at `00c64171`), which only a holder that
       shares a pending read serves.
@@ -327,9 +329,9 @@ After the reader fixes, § 5's counter measures servable repeats (§ 5.3) in `pr
   suite's case for the same fixture.
 - **Files only.** Phase 3 changes only tests and test helpers, and shares no file with phases 1 and 2.
 - **Declined suites,** each on its measurement at `00c64171`:
-    - `pre-publication-correction-proof.test.ts`: its fixtures (`candidateFix`, `publishedSingletonFix`) make 32.5% of
+    - `pre-publication-correction-proof.test.ts`: its fixtures (`candidateFix`, `publishedSingletonFix`) make 32.4% of
       its starts across about 14 variants in 26 cases, so building each once saves little. Its servable repeats
-      (39.0%) come from § 3.1's readers, and its per-command target rests on phases 1 and 2.
+      (39.1%) come from § 3.1's readers, and its per-command target rests on phases 1 and 2.
     - `review-fan-out-lifecycle.test.ts`: its harnesses (`createHarness`, `createEightMemberHarness`) made 8.7% of the
       starts over the 13 of its 38 cases counted before the run reached its memory cap.
     - `session-init.e2e.test.ts`: it already builds its repository templates once in `beforeAll`.
@@ -341,15 +343,19 @@ After the reader fixes, § 5's counter measures servable repeats (§ 5.3) in `pr
 One counter serves every start-count criterion and the trigger. It is measurement tooling kept with this work unit's
 evidence, not shipped code.
 
-- **What counts.** Every Git process a Node process starts while a test file runs, the tests' own included, as each
-  Node process's spawn record (`ChildProcess.prototype.spawn` and the synchronous spawn functions) records it. The
-  tests stay unchanged between the two counts of a per-command criterion.
-- **Reported beside it.** Git's own trace (`GIT_TRACE2_EVENT`) reports, for each file, the Git starts outside the
-  population, which still cost time on Windows:
-    - starts by processes that are not Node, such as a fixture's fake host CLI written as a shell script, taken as the
-      trace's top-level starts beyond the spawn record's for each argument vector (1,172 in
+- **What counts.** Every Git process a Node process launches while a test file runs, directly or through a shell, the
+  tests' own included. Git's own trace (`GIT_TRACE2_EVENT`) records each Git process with its ancestry
+  (`cmd_ancestry`): a process counts when its parent is not Git and its nearest ancestor other than a shell is Node. A
+  launch that fails before Git runs, such as one refused with `ENOENT`, starts no process. The tests stay unchanged
+  between the two counts of a per-command criterion.
+- **Reported beside it.** The same trace reports, for each file, the Git processes outside the population, which still
+  cost time on Windows:
+    - those launched by other processes, such as a fixture's fake host CLI (`gh`, 1,172 in
       `review-status-base-movement`);
-    - Git processes that Git itself starts, such as `pack-objects` under a push (216 in `pre-publication-delta`).
+    - those Git itself starts, such as `pack-objects` under a push (216 in `pre-publication-delta`).
+- **Attribution.** Each Node process's spawn record (`ChildProcess.prototype.spawn` and the synchronous spawn
+  functions) attributes its launches to readers and invocations. At `00c64171`, its launches that ran match the
+  trace's count in every file measured.
 - **Invocation.**
     - A Node process with no test code in it, such as the CLI, is one invocation.
     - In a test process, each call from test code to a function not defined in test code, made while no invocation is
@@ -364,17 +370,18 @@ evidence, not shipped code.
 
 #### 5.2 Repeats
 
-A start repeats when it is a read identical to a successful read started earlier in the same invocation, by any
-reader. A repeat that starts before that earlier read has finished is a concurrent duplicate, also reported on its
+Repeats are counted over the spawn record's launches that ran. A start repeats when it is a read identical to a
+successful read started earlier in the same invocation, by any reader. A repeat that starts before that earlier read has finished is a concurrent duplicate, also reported on its
 own.
 
 - **Identity.** Two reads are identical when their repository, every argument, global options included, and
   answer-changing Git environment (`GIT_DIR`, `GIT_INDEX_FILE`, `GIT_OBJECT_DIRECTORY`, configuration parameters and
   the like) are the same.
 - **Stretches.** A ref-moving write to that repository ends the stretch: `update-ref`, `commit`, `fetch`, `push`,
-  `reset`, `switch`, a branch or tag change, and the like. So does a configuration write (`git config` setting or
-  removing a value).
-- **Not repeats.** Commands fed by standard input (`--batch`, `--stdin`, `mktree`, `commit-tree`) never count.
+  `reset`, `switch`, a branch or tag change, and the like. A configuration write, any `git config` that sets, adds,
+  renames or removes a value, ends every stretch in the invocation, whatever its repository.
+- **Not repeats.** Commands fed by standard input (`--batch`, `--stdin`, `mktree`, `commit-tree`) never count, and
+  neither does `merge-tree --write-tree`, which writes objects.
 
 #### 5.3 Servable reads
 
@@ -383,7 +390,8 @@ invalidation. This is a closed list:
 
 - **Object reads by full ID.** `rev-parse`, `cat-file`, `ls-tree`, `diff-tree`, `merge-base`, `rev-list`, `show` and
   `log`, when every revision operand is a full object ID, optionally peeled (`^{commit}`, `^{tree}`). Operands that
-  name the index (`--cached`), standard input or ref patterns exclude the read. `diff` and `merge-tree` are not on
+  name the index (`--cached`) or standard input exclude the read, and so do options that select refs (`--branches`,
+  `--tags`, `--remotes`, `--glob`, `--exclude`, with or without a value, and `--all` for `rev-list` and `log`). `diff` and `merge-tree` are not on
   the list: a diff's output follows later options and configuration, and `merge-tree --write-tree` writes objects.
 - **Repository constants.** `rev-parse --git-common-dir`, `--absolute-git-dir` or `--git-dir`, and `--show-toplevel`,
   and `git --version`.
@@ -478,7 +486,7 @@ The concern stays one work unit: Git process cost, designed as one reuse rule ov
   ports, so invalidating on port writes would miss them. Invalidation at every commit is cross-call sharing that
   writes invalidate, which `store-cross-call-sharing` decides.
 - **Repeated immutable reads.** Reader fixes at the hot readers were chosen, with the registered trigger: no new
-  mechanism, and the ranked readers make 91% or more of each trigger file's servable repeats. The rejected alternatives:
+  mechanism, and the listed fixes cover about 88% and 94% of the two trigger files' servable repeats. The rejected alternatives:
     - _A seam memo per command:_ catches every reader, current and future, with one mechanism. Its cost is an ambient
       scope, a remembered-command grammar, invalidation rules and an override. It is designed only if the trigger
       fires.
@@ -490,7 +498,7 @@ The concern stays one work unit: Git process cost, designed as one reuse rule ov
   trigger files' starts, and half are repeats the reader fixes already remove. The repository's object format, which
   the check would need, costs one read per invocation, leaving a net 0.2–0.3%.
 - **The trigger's numerator.** Servable repeats only, chosen. Repeats the design keeps fresh or does not change are
-  18.8% and 21.5% at `00c64171`. Counted, they would fire the trigger whatever the reader fixes did, and a memo could
+  17.7% and 20.9% at `00c64171`. Counted, they would fire the trigger whatever the reader fixes did, and a memo could
   serve none of them.
 - **The store suites' remaining cost.** Each slow fixture built once per file, chosen: it removes the per-case
   rebuild, 18–35% of the follow and copy suites' starts. The rejected or deferred alternatives:
@@ -519,9 +527,9 @@ The concern stays one work unit: Git process cost, designed as one reuse rule ov
     - _Fixture reuse in the correction-proof, fan-out and session-init suites:_ declined on their measurements (§ 4).
     - _Per-file time limits set from measured hosted durations:_ `test-suite-contention-hardening` sets them for what
       still exceeds its limit after this unit's re-measure; that is not this design.
-- **A command-wide merge-tree capability answer.** Declined. `supportsMergeTreeWriteTree`'s probe repeats once per
-  executor, 82 starts in `pre-publication-delta` (0.7%) and 34 in `review-status-base-movement` (0.1%). Its repeats
-  are `merge-tree --write-tree` executions, outside § 5.3's list, and the probe answers `false` alike for Git without
+- **A command-wide merge-tree capability answer.** Declined. `supportsMergeTreeWriteTree`'s probe, a canary read and two
+  `merge-tree --write-tree` executions, repeats once per executor; those executions write objects and are outside
+  § 5.3's list. The probe answers `false` alike for Git without
   the form and for a failed execution, so a shared answer could carry a transient failure across a command.
   `capabilityByExec` keeps its per-executor answer.
 - **Session start's other per-item reads.** Sharing the history walks and batching the personal alias lookups was
@@ -588,10 +596,10 @@ for scale.
 | Measure                                                  | At `00c64171`    | Target                                   |
 | -------------------------------------------------------- | ---------------- | ---------------------------------------- |
 | § 2.2's two loops, at two item counts                    | taken before § 2 | starts do not grow with the item count   |
-| `pre-publication-delta.test.ts`, per command             | 12,193 starts    | at least 15% fewer after phases 1 and 2  |
-| `pre-publication-delta.test.ts`, per case                | 508 starts       | at least 35% fewer after phases 1–3      |
+| `pre-publication-delta.test.ts`, per command             | 12,164 starts    | at least 15% fewer after phases 1 and 2  |
+| `pre-publication-delta.test.ts`, per case                | 507 starts       | at least 35% fewer after phases 1–3      |
 | `review-status-base-movement.test.ts`, per command       | 30,189 starts    | at least 25% fewer after phases 1 and 2  |
-| `pre-publication-correction-proof.test.ts`, per command  | 12,646 starts    | at least 20% fewer after phases 1 and 2  |
+| `pre-publication-correction-proof.test.ts`, per command  | 12,622 starts    | at least 20% fewer after phases 1 and 2  |
 | `markdown-fix.test.ts`, its five large-corpus cases      | 1,183 starts     | at least 80% fewer                       |
 | `store-ref-follow-copy-handoff.test.ts`, per case        | 730 starts       | at least 15% fewer after phase 3         |
 | `store-ref-copy-journal-exits.test.ts`, per case         | 611 starts       | at least 12% fewer after phase 3         |
@@ -600,13 +608,14 @@ for scale.
 - **Per case:** a file's total starts, setup and hooks included, divided by its cases, counted the same way on both
   revisions.
 - **Bases.** Each target sits under its basis at `00c64171`:
-    - `pre-publication-delta` per command: servable repeats are 26.8% of starts.
+    - `pre-publication-delta` per command: servable repeats are 26.9% of starts.
     - `review-status-base-movement` per command: servable repeats are 34.6%.
-    - `pre-publication-correction-proof` per command: servable repeats are 39.0%, most of them from § 3.1's readers.
+    - `pre-publication-correction-proof` per command: servable repeats are 39.1%, about 85% of them from § 3.1's
+      readers.
     - `markdown-fix`: per-path directory resolution is 1,124 of 1,183 starts.
     - Follow and copy suites: the fixture makes 34.8% and 18.4%. Built once in each file, it saves about 31% and
       15.5%: the build each file keeps costs 375 starts, since it also builds `preparedRefSync`'s template.
-    - `pre-publication-delta` per case: `prepareMovedCandidate`'s body, which § 4 builds once, makes 39.8% of starts.
+    - `pre-publication-delta` per case: `prepareMovedCandidate`'s body, which § 4 builds once, makes 39.7% of starts.
       Built once for each of seven variants, with one end-to-end case, it makes about a third of that. With phases 1
       and 2's 15% on what remains, the case total falls about 37%, close to the target.
 - **No target.** `store-ref-withdraw-entry-inverse.test.ts`, `review-fan-out-lifecycle.test.ts`,
