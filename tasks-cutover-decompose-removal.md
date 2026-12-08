@@ -45,16 +45,10 @@ planning basis and § References outside the import graph.
 - _Goal:_ Teardown and in-flight derivation treat a `chore/decompose-*` branch as an ordinary branch, with no
   candidate cleanup or suppression left to reach.
 
-    - `verbs/teardown.ts`: the `isDecomposeCandidateBranch` check in `runBranchTeardown`, `tryCleanupDecomposeCandidate`
-      with its `cleanupGitOwnedDecomposeCandidate` call, `BranchTeardownParams.protection`, which only that path read,
-      with the argument `handlers/lifecycle.ts` passes for it, and any import only that path used.
-      `arc teardown --branch` reaches this path under every store, so a marked `chore/decompose-*` branch then takes
-      ordinary branch teardown (`notes-cutover-decompose-removal.md` § Callers removed first).
-    - `git/in-flight-derivation.ts`: `deriveOwnedDecompositionCandidateBranches`, its call, the entries and warnings
-      filters that read its result, and the residue filter's candidate condition, whose same-branch condition stays;
-      entries, residue and warnings on such a branch are then reported as on any other.
-    - Tests: `notes-cutover-decompose-removal.md` § Tests, Task 1.3.
-    - Prune the suppression record.
+- _Outcome:_ `runBranchTeardown` no longer special-cases a `chore/decompose-*` branch, so such a branch takes ordinary
+  branch teardown, which refuses a dirty worktree and keeps an unmerged branch; `BranchTeardownParams.protection` and
+  the handler's argument for it are gone. In-flight derivation reports entries, residue and warnings on such a branch as
+  on any other. The four candidate test cases stay, retitled, as that coverage.
 
 ## **Phase 2:** Delete the repository-backed machine
 
