@@ -4531,6 +4531,24 @@
 
 - _Captured during:_ `project-manager.ARC`, from `draft-design.ABHM`'s retirement, 2026-12-08.
 
+### `[ ]` **Keep a headless review run's brief beside its report**
+- _Created:_ `2026-12-08`
+- _Id:_ `47320b80`
+
+- _Observation:_ `adversarial-review.md` says to "save each look's exact prompts before sending". A look run through
+  the host's `codex-run` gets its brief as a command-line argument, and `codex-run` records only the brief's first
+  line (`~/.local/state/agent-runs/runs.jsonl`), so the exact prompt has no copy unless the session writes one first.
+  In `applicability-by-head-movement`'s design review (pass 1, 2026-12-08) the prompt look file was reconstructed from
+  the command after sending and the pass record says so.
+
+- _Approach:_ The fix is in the host tool, not ARC: have `codex-run` write the full brief beside the report (for
+  example `REPORT.brief.md`), or take the brief from a file. ARC's method text needs no change.
+
+- _Scope:_ `~/dev/agents/tools/codex-run`; outside this repository.
+
+- _Captured during:_ `applicability-by-head-movement`'s draft-design, 2026-12-08; capture approved by the Owner at
+  12:56 pm CT.
+
 ## Work Unit
 
 ### `[ ]` **Re-derive stub launch from ordinary lifecycle status**
