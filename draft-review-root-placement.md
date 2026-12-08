@@ -45,8 +45,9 @@ From probes on throwaway projects built with the CLI at fc3d5274b3. The raw resu
   states for a folder never trusted. Neither stopped on a trust prompt.
 - **Whether reviewers run tests.** Of 203 kept reviewer logs on this project, none ran the project's tests; four ran
   `npm install` or `npm ci`.
-- **The pins a clone can fetch.** `createLocalReviewSourceDescriptor` already pins the head at
-  `refs/arc/review/local/<operationId>`, with predecessor and basis pins for a correction scope.
+- **The pins a clone can fetch.** `createLocalReviewSourceDescriptor` names the head's pin as
+  `refs/arc/review/local/<operationId>`, with predecessor and basis pins for a correction scope, and `ensurePins` writes
+  them when the source is materialized. A published descriptor alone does not show the refs exist yet.
 
 ## Not yet proven
 
