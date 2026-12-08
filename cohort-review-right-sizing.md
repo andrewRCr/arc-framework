@@ -43,15 +43,22 @@ Errand.
   review step (`run-errand` § Ship — partial protection) and has no stored record for a review to bind to, so the
   default reaches work units and full-protection Errands only. That is not intended (the Owner, 2026-12-08, 12:37 pm
   CT, in `local-review-default`'s planning). `local-review-default` states the limit in its draft and in `arc init`'s
-  text; `review-orchestration-right-sizing` holds the inbound entry (`c968060e`) for the partial Errand's review.
+  text; `review-orchestration-right-sizing` designs the partial Errand's review (`c968060e`, folded in its draft).
 
 ### Soft coordination
 
-- `local-review-default` stays one unit, reviewed in chunks (the Owner, 2026-12-08, 12:00 pm CT: "much of that is pure
-  deletion. we can chunk review"); it deletes about 13,400 lines whole. Nothing replaces the frontline lane now: that
-  is a non-goal with a trigger in its draft. It carries no migration and no notice, since ARC has no users beyond its
-  own projects.
-- `review-guidance-cut` and `local-review-default` both change `code-review-frontline` and `code-review-standard`.
+- `frontline-lane-removal` was cut from `local-review-default` (the Owner, 2026-12-08, 3:13 pm CT; cut at 3:23 pm CT),
+  after three design review loops there showed the removal is not mostly deletion, which was the reason one unit could
+  hold it: stored review records are suspended work a newer CLI has to resume, and the store has no version boundary.
+  `frontline-lane-removal` (`Heavy`) starts with that boundary, then deletes the lane, about 13,400 gross lines.
+  `local-review-default` (`Light`) keeps the shipped default and the off value, with no migration and no notice, since
+  ARC has no users beyond its own projects. Neither depends on the other; both change `arc-config.yml` and the setup
+  workflow's review-sources text, so whichever lands second re-reads the other's change there. Nothing replaces the
+  frontline lane: a second reviewer is a non-goal with a trigger in `local-review-default`'s draft.
+- `review-orchestration-right-sizing` lands after `frontline-lane-removal` (its `Depends On`; the Owner, 3:15 pm CT),
+  since its model assumes one lane. Its record changes go behind that unit's version boundary, and it withdrew its
+  "stored review shapes only gain" rule (3:49 pm CT).
+- `review-guidance-cut` and `frontline-lane-removal` both change `code-review-frontline` and `code-review-standard`.
   Whichever lands second re-reads its list against the other's change.
 - `review-guidance-cut` removes only text a command or another passage already states. Text that waits on CLI work
   stays until `review-orchestration-right-sizing` ships that work.
@@ -63,6 +70,10 @@ Errand.
 - `review-root-placement` is a new member (the Owner, 2:45 pm CT, in the same session): planned, `Heavy`, `P2`,
   depending on `review-evaluator-isolation`. It carries the live half of the retiring `review-checkout-lifecycle`:
   where a review checkout sits, and the worktree left registered after a crash.
+- `review-evaluator-launch` is a new member (the Owner, 3:50 pm CT, in `review-evaluator-isolation`'s planning):
+  planned, `Heavy`, `P2`, depending on `review-evaluator-isolation` and `local-review-default`. It lets ARC launch a
+  local review's evaluator itself; sandboxing is decided out. It meets `frontline-lane-removal` in code, not in order:
+  if it reuses the frontline command runner, it moves what it reuses out of the lane-named files.
 
 ### Cross-cohort
 
@@ -72,7 +83,7 @@ draft and inbound list: a design-level read, confirmed when each unit is planned
 **The protocol chain**
 
 - `review-source-authority`
-    - `local-review-default` precedes it. Its three design sections are written against the frontline lane: the
+    - `frontline-lane-removal` precedes it. Its three design sections are written against the frontline lane: the
       selection override's `lane` field and `lane-mismatch` reason; the capability re-cut, which is on `main` and goes
       with the lane, leaving its recorded hand-off to `chunk-scope-binding` moot; and the capability relocation, where
       `coderabbit-cli` is the only source that declares the frontline lane and the config schema derives a frontline
@@ -81,7 +92,11 @@ draft and inbound list: a design-level read, confirmed when each unit is planned
     - Its host-blocker entries (`a1ad620a`, `6b2e3859`, `3338762c`) wait on the Owner-accepted stop that
       `review-orchestration-right-sizing` designs.
     - `2b684c4c` (withdraw a prepared local review that never ran; working-memory `fc589155`) is on the main path once
-      local review is the default, and is in `local-review-default`'s inbound list (the Owner, 2026-12-08).
+      local review is the default. It is folded in `review-orchestration-right-sizing`'s draft, under The
+      Owner-accepted stop (the Owner, 1:43 pm CT).
+    - `local-review-default` makes hosted review an opt-in. The rule for a source list changed mid-review is
+      `review-source-authority`'s inbound entry `a5a53f8e`; until it lands, the project manager times this
+      repository's switch to `[delegated-agent]`.
     - No relation to `review-guidance-cut`.
 - `review-activity-contracts`
     - `local-review-default` precedes it and changes two premises. The audit keys are "disabled by default" because
@@ -96,7 +111,7 @@ draft and inbound list: a design-level read, confirmed when each unit is planned
       planning-stage stop (`D7.5`).
 - `review-request-contracts`
     - `--schema` is on every review verb already (working-memory `27687548`), so `D4.4` and `D4.5` are what remain.
-    - `local-review-default` removes the frontline verbs from its list, and with them one of `D4.4`'s two `targetId`
+    - `frontline-lane-removal` removes the frontline verbs from its list, and with them one of `D4.4`'s two `targetId`
       cases.
     - `review-orchestration-right-sizing` either consumes `D4.4`'s seam (the five caller-owned routing judgments go in
       and the command derives the projection) or absorbs it, since a driver that carries requests between steps leaves
@@ -122,10 +137,12 @@ draft and inbound list: a design-level read, confirmed when each unit is planned
 
 - `review-orchestration-right-sizing` is no longer the protocol chain's closing pass.
 - `local-review-default` builds ahead of `review-source-authority`, and the chain's first three units are re-read after
-  it lands.
+  it lands. The reason, the frontline lane, went to `frontline-lane-removal` at the split, so that unit builds ahead of
+  `review-source-authority` too (its draft, Coordination).
 - Planning order: `local-review-default` (with `review-evaluator-isolation` ahead of its change of the shipped default,
   or with it, and `review-root-placement` after that unit), then `review-guidance-cut`.
-  `applicability-by-head-movement` was first in this order until it retired.
+  `applicability-by-head-movement` was first in this order until it retired. `frontline-lane-removal` has no place in
+  it yet; `review-evaluator-launch` is designed after `local-review-default` and `review-evaluator-isolation`.
 - `delivery-rebuild-continuity`'s re-scope waits for `review-orchestration-right-sizing`'s final draft.
 - Whether each build falls before or after the deadline is decided later, with its size.
 
