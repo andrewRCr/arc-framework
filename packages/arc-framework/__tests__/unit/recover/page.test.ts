@@ -144,7 +144,8 @@ describe("recovery-audit page", () => {
     } }));
     expect(errand).toContain("Resume: process-task-loop for errand fix-it, before its parent work unit at"
       + " /redacted/parent, after the reads below.");
-    expect(errand).toContain("When process-task-loop leaves or closes, run the recovery audit again");
+    expect(errand).toContain("When process-task-loop leaves or closes, continue from the checkout its result restores:"
+      + " derive the fresh frame there with arc status --recover --json, never by auditing this seed again.");
 
     const planning = renderRecoverAuditPage({ ...value, recover: { ...recoverOf(value), recoveryFrame: { ok: true, value: {
       ...frame, workflow: "draft-design", sessionType: "planning",

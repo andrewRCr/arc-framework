@@ -141,8 +141,8 @@ function frameLines(frame: RecoveryLocusFrame): string[] {
       + " and the summary disagree."];
   }
   if (frame.subject.kind !== "work-unit") {
-    return [`When ${frame.workflow} leaves or closes, run the recovery audit again and continue from the frame it`
-      + " reports."];
+    return [`When ${frame.workflow} leaves or closes, continue from the checkout its result restores: derive the fresh`
+      + " frame there with arc status --recover --json, never by auditing this seed again."];
   }
   return frame.sessionType === "planning"
     ? [`The planning stage comes from the meta and may lag: confirm ${frame.workflow} against the compacted summary,`
