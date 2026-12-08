@@ -73,8 +73,7 @@
     - Consult when: the `test-first` / `testing-standards` methods don't settle it — TDD rationale, tier
       boundaries, worked examples
 - `project/strategy-user-notes-concurrency.md`
-    - Consult when: adding or modifying any mutator of shared user-notes state — canonical notes ref,
-      identity-global disk, `.sync-state.json`, partial-push markers, sync-state refs, temp refs, or notes locks
+    - Consult when: adding or changing a holder of the notes lock
 - `project/strategy-storage-evolution.md` - **Transitional.** Forward compatibility with the ref store
     - Consult when: planning changes to storage access or placement, concurrent writers, work-unit or record identity,
       history policy, or storage configuration. Retires when the history-policy, ghost-mode, and package-sourced
