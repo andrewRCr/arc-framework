@@ -30,6 +30,7 @@
     - For the spec: whether `logicalPass` can leave the records.
 - **Next:** the stage's source check over the draft, then the review offer. One gap keeps readiness open: the two
   throughline lines, until `applicability-by-head-movement` states its rule.
+
 ---
 
 ## Problem / Motivation
