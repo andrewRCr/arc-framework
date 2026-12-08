@@ -1,14 +1,12 @@
 /** Artifact alias resolution through the command store keeps Git starts flat as candidates grow. */
 import { expect, it } from "vitest";
-import { countLoopStarts, createLoopWorkload, type LoopWorkload, type LoopWorkloadSize } from "../helpers/store/reconcile-loop-workload.js";
-import { runCurrentWuReconcileSessionProbe } from "../../src/lib/session-init/current-wu-reconcile.js";
-import { workUnitMetaPath } from "../../src/lib/store/lifecycle-write.js";
-import { buildStoreCurrentWuReconcile } from "../../src/lib/work-unit/store-current-wu-reconcile.js";
+import { composeLoopPublication, composeLoopSession, countLoopStarts, createLoopWorkload,
+  type LoopWorkload, type LoopWorkloadSize } from "../helpers/store/reconcile-loop-workload.js";
 
-async function expectFlatAliasStarts(path: string, run: (workload: LoopWorkload) => Promise<void>): Promise<void> {
+async function measureAliasStarts(path: string, run: (workload: LoopWorkload) => Promise<void>, hideBatchMethods = false) {
   const measure = async (size: LoopWorkloadSize) => {
     const workload = await createLoopWorkload(size);
-    return countLoopStarts(workload.store, "artifactAliasTransitions", store => run({ ...workload, store }));
+    return countLoopStarts(workload.store, "artifactAliasTransitions", store => run({ ...workload, store }), hideBatchMethods);
   };
   const small = await measure({ units: 2, words: 5, companions: 1 });
   const large = await measure({ units: 8, words: 20, companions: 4 });
@@ -19,22 +17,28 @@ async function expectFlatAliasStarts(path: string, run: (workload: LoopWorkload)
   expect(large.items).toBeGreaterThan(small.items);
   expect(small.starts).toBeGreaterThan(0);
   expect(large.starts).toBeGreaterThan(0);
-  expect(large.starts).toBeLessThanOrEqual(small.starts);
+  return { small, large };
 }
 
 it("keeps Git starts flat for artifact aliases in session start's current-unit probe", async () => {
-  await expectFlatAliasStarts("session start", async ({ root, store, current, slug }) => {
-    const metaPath = await workUnitMetaPath(root, current);
-    const result = await runCurrentWuReconcileSessionProbe({ store }, { slug, metaPath, checkoutPath: root });
-    expect(result.status).toBe("clean");
+  const { small, large } = await measureAliasStarts("session start", async workload => {
+    const result = await composeLoopSession(workload);
+    expect(result.currentWuReconcile, JSON.stringify(result.active)).toMatchObject({ ok: true, value: { status: "clean" } });
   });
+  expect(large.starts).toBeLessThanOrEqual(small.starts);
 });
 
+async function preparePublication(workload: LoopWorkload): Promise<void> {
+  const { reconcile, op: { slug, metaPath } } = await composeLoopPublication(workload);
+  expect((await reconcile.prepare({ slug, metaPath })).status).toBe("clean");
+}
+
 it("keeps Git starts flat for artifact aliases when publication prepares its current-unit reconcile", async () => {
-  await expectFlatAliasStarts("publication prepare", async ({ root, store, current, slug }) => {
-    const metaPath = await workUnitMetaPath(root, current);
-    const op = { slug, metaPath, apply: true };
-    const result = await buildStoreCurrentWuReconcile(root, store).prepare(op);
-    expect(result.status).toBe("clean");
-  });
+  const { small, large } = await measureAliasStarts("publication prepare", preparePublication);
+  expect(large.starts).toBeLessThanOrEqual(small.starts);
+});
+
+it("starts more Git processes for more artifact aliases without batched lookup", async () => {
+  const { small, large } = await measureAliasStarts("publication prepare without batching", preparePublication, true);
+  expect(large.starts).toBeGreaterThan(small.starts);
 });

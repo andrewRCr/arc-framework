@@ -3,14 +3,22 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { ChildProcess } from "node:child_process";
 import { basename } from "node:path";
 import { onTestFinished } from "vitest";
+import { makeGitExec } from "../integration.js";
 import { createRefTestRepository } from "./ref-plant.js";
 import { makeMetaFixture } from "../meta-fixture.js";
+import { composeSessionInitStatus } from "../../../src/handlers/status.js";
+import { createSessionStatusContext } from "../../../src/handlers/status/session-context.js";
 import { createStore } from "../../../src/lib/store/create.js";
 import { createDefaultStorePorts } from "../../../src/lib/store/default-ports.js";
 import { OwnerIdentitySchema, RecordReferenceSchema, recordReferences, type RecordReference } from "../../../src/lib/store/identity.js";
+import { projectIdentityRecord } from "../../../src/lib/store/project-identity.js";
+import { workUnitMetaPath } from "../../../src/lib/store/lifecycle-write.js";
 import type { Store } from "../../../src/lib/store/contract.js";
 import type { StoreRecord } from "../../../src/lib/store/read.js";
 import { writeWorktreeMarker } from "../../../src/lib/git/worktree-marker.js";
+import { createRawGitExec, createUserIOContext } from "../../../src/lib/io-context.js";
+import { getInternalTemplatePath } from "../../../src/lib/paths.js";
+import { buildExecutorContext } from "../../../src/lib/work-unit/executor-context.js";
 
 /** The per-item loops a count can scope to, by the function that runs them. */
 export type ReconcileLoop = "revalidateLifecycleRecords" | "artifactAliasTransitions";
@@ -38,6 +46,8 @@ export async function createLoopWorkload(size: LoopWorkloadSize): Promise<LoopWo
   onTestFinished(repo.cleanup);
   await repo.exec("git", ["config", "arc.identity", identity]);
   const store = createStore(createDefaultStorePorts({ checkoutRoot: repo.root }));
+  const project = projectIdentityRecord("34567890-1234-4234-8234-123456789abc");
+  await put(store, project.reference, project.content);
   for (let index = 0; index < size.units; index += 1) await put(store, workItem(`unit-${index}`), makeMetaFixture(`unit-${index}`), true);
   const slug = "current-unit";
   const current = await put(store, workItem(slug), makeMetaFixture(slug), true);
@@ -56,18 +66,35 @@ export async function createLoopWorkload(size: LoopWorkloadSize): Promise<LoopWo
   return { root: repo.root, store, current, slug };
 }
 
+/** Run the session-init composition with the measured store in its operational context. */
+export async function composeLoopSession({ root, store }: LoopWorkload) {
+  const exec = makeGitExec(root), raw = createRawGitExec(root);
+  const context = await createSessionStatusContext(root, exec, raw, raw, undefined, { store });
+  return (await composeSessionInitStatus(context)).result;
+}
+
+/** Bind publication's reconcile ceremony and the fixture's current record. */
+export async function composeLoopPublication({ root, store, current, slug }: LoopWorkload) {
+  const io = { ...createUserIOContext(), exec: makeGitExec(root) };
+  const { currentWuReconcile } = buildExecutorContext({ cwd: root, io, store, identity, teamMode: false,
+    internalTemplateDir: getInternalTemplatePath() });
+  return { reconcile: currentWuReconcile, op: { slug, metaPath: await workUnitMetaPath(root, current), reference: current.reference } };
+}
+
 /** What one loop's own store calls started while `run` ran, and how many items those calls carried. */
 export interface LoopStarts<T> { result: T; starts: number; calls: number; items: number }
 
 /**
  * Run `run` over a pass-through view of `store` and count the Git processes started inside the store calls made from
- * `loop`. The view forwards every member the store has, so a store without a batched read stays without one.
+ * `loop`. Hiding the optional batch methods exercises the same loop's single-call fallback.
  */
-export async function countLoopStarts<T>(store: Store, loop: ReconcileLoop, run: (store: Store) => Promise<T>): Promise<LoopStarts<T>> {
+export async function countLoopStarts<T>(store: Store, loop: ReconcileLoop, run: (store: Store) => Promise<T>,
+  hideBatchMethods = false): Promise<LoopStarts<T>> {
   const scope = new AsyncLocalStorage<true>();
   let starts = 0, calls = 0, items = 0;
   const view = new Proxy(store, {
     get(target, property, receiver) {
+      if (hideBatchMethods && (property === "readMany" || property === "lookupSlugs")) return undefined;
       const member: unknown = Reflect.get(target, property, receiver);
       if (typeof member !== "function") return member;
       return (...args: unknown[]) => {
