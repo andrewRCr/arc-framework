@@ -221,3 +221,28 @@
 
 - _Captured during:_ the guidance audit (`audit.ARC`, 2026-12-08), an investigation that changes no file.
 
+### `[ ]` **Evaluation method: plant the failure, count caused actions, compare models (guidance audit)**
+- _Created:_ `2026-12-08`
+- _Id:_ `d7bd305b`
+
+- _Observation:_ The audit's pilot (entries `912ba401` and `6cc53980` in this list) could not tell its arms apart
+  because every run failed the judge. Anthropic's post "Unhobbling agent harnesses" (2026-12-08) has the opposite
+  flaw: its benchmark passes 99 to 100% in every arm, so it measures cost and cannot show a removal is safe. The
+  audit guide shipped with that post states the method both lacked, and three points apply here:
+  - A task set the agent nearly always passes cannot show that removing a guard is safe. First add the failure the
+    guard was written for.
+  - Use 20 to 30 tasks taken from real sessions, including ones that fail today, at full length. Run the unchanged
+    version several times first; a difference smaller than that spread is no result.
+  - Measure one change at a time, and count the cost of every call, delegated runs and retries included, per
+    completed task.
+- _Approach:_ three additions to what the harness measures.
+  - **Caused actions, not only pass or fail.** The post's costs came from actions an instruction caused (repeat
+    lookups, a reviewer on every call), not from the instruction's size. Count re-reads, re-runs, stops, reviews
+    and the work a primary session repeats after a delegated run.
+  - **Each model ARC is used with.** The post's evidence covers one Claude generation. Run the same scenarios on
+    the primary's model and on the headless delegate's model before a cut ships to every installation.
+  - **Spread between models.** The Owner holds that fixed steps standardize models to some degree. Measure it: the
+    same scenario on two models, with the steps and with only goal and criteria, comparing how far the outcomes
+    differ. Entry routed the same day to `composable-workflows` depends on the answer.
+- _Captured during:_ the guidance audit (`audit.ARC`, 2026-12-08), at the Owner's direction.
+
