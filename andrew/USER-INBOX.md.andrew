@@ -4271,7 +4271,9 @@
   checkout can target different generations. Every case ends in a refusal rather than a write to the wrong unit.
   Reproduced by probes in the `shipped-publication-refresh` fix check and second complete pass; a publish-only marker
   binding was tried there and cut back, because it left the commands disagreeing (uppercase marker UID, branch-only
-  link).
+  link). On `main`, a hand-edited uppercase marker UID also makes `arc attest --json` throw a raw `ZodError`
+  (`readMarkedDeliveryWorkItem`'s `OwnerIdentitySchema.parse`), since the marker reader accepts any UUID and the store
+  only a lowercase one.
 
 - _Approach:_ bind the checkout's own generation in the shared resolvers (`resolveNamedReviewWorkUnitInvocation` and
   `resolvePublicationTarget`) when no generation is selected: the marker's UID, else the branch link (as attestation's
