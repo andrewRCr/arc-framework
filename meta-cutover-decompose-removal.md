@@ -13,9 +13,9 @@
 - **Review Rubric:** [none]
 
 - **Current Workflow:** `process-task-loop`
-- **Blockers:** Activation waits for `cutover-tracked-state-removal` to land; the task list builds on it.
+- **Blockers:** [none]
 
-- **Next Action:** activate-work-unit Step 4 — Publish the work branch
+- **Next Action:** Task 1.1 — Re-check the inventory and the prerequisites at the build head
   Complete activate-work-unit Step 4 for origin branch plan/cutover-decompose-removal at 57499d2bea4bc50dddf09a2ddddc376b5983824a.
 
 - **State at Handoff:** `662c51d8eb29390e253b69377054317849efe535`
