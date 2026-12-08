@@ -23,14 +23,12 @@
 - **Open:**
     - Two throughline lines wait on `applicability-by-head-movement`'s rule being decided: who judges an overlap with
       base movement, and when a hand-resolved base conflict stops.
-    - Two design questions that moved here with that unit's narrowing, under After the head moves: what carries
-      verification across a fix, and where a hand-resolved base merge is read.
     - The stack's move off the Candidate stays unproven until `delivery-rebuild-continuity` designs it.
     - Not measured: how often verification changes tracked files, and what the author's criteria walk catches alone.
     - For the spec: whether `logicalPass` can leave the records.
-- **Next:** the two questions under After the head moves, then the two throughline lines once the rule is decided, then
-  the stage's review offer. The size forecast grew with the covering test and the stops' removal; the boundary returns
-  to the Owner at the spec, as agreed.
+- **Next:** the two throughline lines, once `applicability-by-head-movement`'s rule is decided, then the stage's review
+  offer. The size forecast grew with the covering test and the stops' removal; the boundary returns to the Owner at the
+  spec, as agreed.
 
 ---
 
@@ -335,16 +333,19 @@ What this unit decides on that basis:
   `reviewCoversCurrentBase`, and otherwise returns `null`. Its refusal half becomes a range read in place of a whole
   new look.
 
-Open, for the Owner:
-
-- What carries verification across a fix. A clean read of a fix's range does not show that a criterion verified by hand
-  still holds; today `decisionPresentation` in `candidate-applicability.ts` recommends `covered` only when review and
-  verification both cover the residual. With no scope approved per fix and no verification record, something must say
-  which criteria a fix touches.
-- Where a hand-resolved base merge is read. Today `run-errand` and `integrate-work-unit` Step 10 push the merged head
-  before review re-enters, `resolveReviewStatus` rejects a stale target, and an awaiting-merge Errand's
-  `matchingOrdinaryErrand` requires the recorded pull-request head. The Owner's test (11:42 am CT) decides when it
-  stops: only when the resolution is a design question.
+- What carries verification across a fix (the Owner, 12:48 pm CT). The fix's fresh read is given the success criteria
+  with the fix's range and names any criterion the fix could affect. The author re-marks each named criterion with
+  fresh evidence and the read confirms it; `arc check` covers the automated checks. The session does not say which
+  criteria a fix touches, since that would be judging a check on its own commits. An Errand has no criteria, so nothing
+  changes there. Today `decisionPresentation` in `candidate-applicability.ts` recommends `covered` only when review and
+  verification both cover the residual; that pairing is what this replaces.
+- Where a hand-resolved base merge is read (the Owner, 12:48 pm CT): locally, before the push. The session commits the
+  merge, a fresh read covers only where the resolution departs from Git's automatic merge, and then it pushes; an
+  unpushed merge is still reversible, and a head-bound read does not need the pull request to name that head. The
+  Owner's test (11:42 am CT) decides when it stops: only when the resolution is a design question. Today `run-errand`
+  and `integrate-work-unit` Step 10 push the merged head before review re-enters, `resolveReviewStatus` rejects a stale
+  target, and an awaiting-merge Errand's `matchingOrdinaryErrand` requires the recorded pull-request head, so all three
+  change.
 
 The findings are from that unit's first design-review pass (its findings 3, 4, 6, 7, 8, 9 and 10) and its code read;
 the symbols are named from that report and this unit's spec grounds each.
@@ -610,7 +611,8 @@ One list for the decisions above. Each ADR file is written with the build, in th
   an Errand or a singleton, and no verification record; the verification report arrives in the publication ask; the
   criteria read always runs; one ask per look, with the review terms shown once; every approved fix gets a fresh read;
   what ends a review lane; and what an Owner-accepted stop survives. It is also the throughline's shipped rationale,
-  which the cohort's closeout asks for.
+  which the cohort's closeout asks for. It also records what this unit decides under After the head moves, on the rule
+  that `applicability-by-head-movement`'s amendment to ADR-029 states; that amendment lands first.
 - **An amendment to ADR-029** (the CLI, agent and human division). Its third item keeps finding-driven fixes and
   pass-ceiling overrides with the human. Three decisions change how that authority is exercised without moving it:
   fixes may be approved in advance, once per unit; the author check's findings take the in-scope path; and a lane that
