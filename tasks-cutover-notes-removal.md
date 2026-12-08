@@ -372,83 +372,24 @@ caller outside § 1's classes, and no clone of the owner's or `origin` holds a n
   writer or reader.
 
     - `[ ]` **6.2.a The save/load core**
-        - `arc user save`: its registration, input declaration, help, and `handleUserSave`, with its cases in
-          `unit/user-handlers.test.ts` and `e2e/user.e2e.test.ts` and its place in
-          `unit/lib/cli-help-coverage.test.ts`'s `user` groups; `arc user --help` then lists none of the nine, and
-          running `arc user save` fails with `unknown command 'save'`, as `e2e/cli-help.e2e.test.ts` pins for a removed
-          command. The save summary it prints goes with it (`buildSaveSummary`, `hasSaveWarnings`), and with them what
-          remains of `commands/user/format.ts` and its barrel entries.
-        - `commands/user/save-load.ts` whole, with the sealing guard's calls in `runUserSave` and `runUserLoad`, and the
-          notes code only they reach (`notes-cutover-notes-removal.md` § Held until Task 6.2): the notes-ref readers
-          with the compaction manifest, `projectManifest`, orphan classification, the retired-subdirectory reconcile,
-          the materialized-baseline stamp, `resolveCurrentWuName`, the tombstone writers, `notesRef`
-          (`commands/user/shared.ts`), `lib/git/user-sync.ts`'s manifest, allowlist, size cap, secret exclusions, and
-          I/O function types (`isAllowedFile`, `MAX_FILE_SIZE`, `isSafeManifestPath`, `serialize`, `deserialize`,
-          `ReadDirFn`, `ReadFileFn`, `WriteFileFn`), `lib/git/ancestry.ts` (`filterCommitsReachableFromHead`,
-          `reduceCommitsToCausallyMaximal`), and anything else Task 6.1's census finds only they reach, with their
-          re-exports in `lib/git/index.ts` and the `lib/user-sync/index.ts` exports of what goes;
-          `lib/user-sync/compaction.ts`; `removeStaleUserWuSubdir` (`commands/user/open.ts`), with its direct case in
-          `integration/user.test.ts` and its `commands/user.ts` re-export, when Task 6.1's census found the reconcile
-          its last production caller; and the sealing guard's `save` guidance. What `lib/user-surface-migration.ts`
-          imports stays for the in-repo removal, and so does the guard's `projected-files` guidance, which
-          `arc rename`'s moved workspace move passes.
-        - The suites whose subject goes: `unit/save-load.test.ts`; the held modules' unit suites
-          (`unit/user-sync-notes-ref.test.ts`, `unit/user-sync-compaction-manifest.test.ts`,
-          `unit/user-sync-orphan-classification.test.ts`, `unit/user-sync-retired-subdir.test.ts`,
-          `unit/user-sync-current-wu.test.ts`, `unit/user-sync-compaction.test.ts`) and
-          `unit/user-sync-projection.test.ts`'s `projectManifest` cases, since `projection.ts` stays for
-          `stripTombstoneSections`; `unit/git/user-sync.test.ts`, the serializer's suite;
-          `integration/ancestry.test.ts`, the ancestry helpers' suite; `integration/notes-writer-refusal.test.ts`; the
-          cases left that drive the writers' own seal (`integration/store-imported-seal.test.ts`,
-          `e2e/user.e2e.test.ts`); and `integration/user.test.ts`'s remaining notes cases, the manifest helpers'
-          (`hashSyncManifest`, `serializeSplitUserManifest`) and the retired-subdirectory reconcile's among them.
-        - `e2e/race-worker.ts`'s `notes` arm and its `notesRef` import, with `e2e/state-ref-race.e2e.test.ts`'s two
-          notes-write cases; the notes lock keeps its own suite (`unit/user-sync-notes-lock.test.ts`).
-        - `e2e/wu-reconcile.e2e.test.ts`'s case "reconciles managed user targets without advancing notes or the
-          materialized baseline" drops its `arc user save` setup, its comparisons of the notes ref and the
-          materialized-baseline stamp, and the clause of its title that names them, and keeps its session
-          recommendation, inspect and apply, inbox edit, and working-memory and session-notes assertions.
-        - `unit/locus/user-sync-exclusion.test.ts` goes whole, since it tests the serializer, and leaves the portability
-          suite list (`PORTABILITY_SUITES`, `lib/local-vitest-runner.ts`), whose entries
-          `unit/vitest-controller-logic.test.ts` requires to name existing files;
-          `integration/store/projection/command-hooks.test.ts`'s case for both saves keeps its root `arc save` half; and
-          the agenda's husk-cleanup guidance (`manualHuskCleanup`, `commands/agenda/cleanup.ts`) names `arc save`
-          whatever the backend: `saveCommand` loses its `arc user save` arm, and the two cases in
-          `unit/agenda/cleanup.test.ts` that expect `arc user save` where no store is passed ("keeps manual-only cleanup
-          subject to inspection and saving personal state" and "quotes manual husk commands and keeps them
-          non-executable") expect `arc save`. The in-repo store's refusal of `arc save` and its hand-written handoff
-          stop naming `arc user save`: `projectionSaveStep` and `handoffWriteStep` (`lib/store/pre-flip-steps.ts`) lose
-          that clause, so the refusal names only the commit of edited tracked files, and the two cases in
-          `unit/lib/store/pre-flip-steps.test.ts` that expect it expect it absent.
-        - Task 5.3's reference sweep, re-run for what this task removes: among them `strategy-session-operations.md`'s
-          two mentions of `arc user save`, in both copies, where only the reference goes.
+        - `arc user save` is gone with its registration, help, handler, and save summary, and `e2e/cli-help.e2e.test.ts`
+          pins it as an unknown command. `save-load.ts`, `shared.ts`, `format.ts`, `notes-ref.ts`, `compaction.ts`,
+          `compaction-manifest.ts`, `materialized-baseline.ts`, `current-wu.ts`, `orphan-classification.ts`,
+          `retired-subdir.ts`, and `lib/git/ancestry.ts` are deleted, with `projectManifest`, the tombstone writers,
+          `wuNameOfPath`, `removeStaleUserWuSubdir`, the serializer in `lib/git/user-sync.ts` short of `DirEntry`, the
+          sealing guard's `save` guidance, and their suites. The agenda's husk guidance and the in-repo save and handoff
+          steps name `arc save` alone; the cases pinning them failed before the change. `strategy-session-operations.md`
+          already named no `arc user save` in either copy.
 
     - `[ ]` **6.2.b The local sync-state file**
-        - What remains of `lib/user-sync/sync-state.ts`: `LOCAL_SYNC_STATE_FILENAME`, `readLocalSyncState`,
-          `writeLocalSyncState`, `getUserInternalDir`, and `NO_COMPARABLE_SOURCE_COMMIT`;
-          `PersistedLocalSyncStateSchema` with its marker fields (`partialPush`, `partialPushErrand`) and its
-          `local-sync-state` registration (`lib/validation-surfaces/registry.ts`), and their barrel exports.
-        - `integration/local-sync-state.test.ts`, `unit/user-sync/sync-state-read.test.ts`,
-          `unit/user-sync/sync-state-write-validation.test.ts`, and `unit/user-sync/schema.test.ts`'s local sync-state
-          cases (`PersistedLocalSyncStateSchema`, `LocalSyncStateSchema`, `normalizeLocalSyncState`), whose
-          entry-contract cases stay. `unit/validation-surfaces/registry.test.ts` loses its local-state import, the
-          binding assertion, and `local-sync-state` in both of its schema inventories; its audit and configuration cases
-          stay. `unit/validation-surfaces/projection-fidelity.test.ts` loses its `PersistedLocalSyncStateSchema` import
-          and the "matches persisted sync-state runtime acceptance" case.
+        - The local sync-state file's reader, writer, paths, and `PersistedLocalSyncStateSchema` with its marker fields
+          are gone, with the `local-sync-state` validation surface and their suites and cases.
 
     - `[ ]` **6.2.c `UserIOContext`'s note writer and reader**
-        - `writeNote` and `readNote` (`commands/user/types.ts`) and `createUserIOContext`'s `writeGitNote` and
-          `readGitNote` (`lib/io-context.ts`); `makeUserIO` (`__tests__/helpers/integration.ts`) stops building them;
-          the `readNote` case in `integration/git-executor.test.ts` goes. The notes result and error types in
-          `commands/user/types.ts` go with them, `UserSaveError` and `UserSaveVerificationError` among them, with their
-          barrel exports and `isHandledError`'s `UserSaveError` branch (`handlers/shared.ts`); its `UserFacingError`
-          branch stays for its callers.
-        - The typed `UserIOContext` literals that set `readNote` and `writeNote` change with the interface:
-          `helpers/agenda-fixtures.ts`, `integration/user-inbox-remove.test.ts`, `unit/identity-setup-store.test.ts`,
-          `unit/status/run.test.ts`, `unit/user-inbox-store.test.ts`, `unit/work-unit/executor-context.test.ts`,
-          `unit/work-unit/store-withdrawal-recovery.test.ts`, and `unit/work-unit/verbs/promote-demote-store.test.ts`.
-        - Task 6.2's removed-surface search (`notes-cutover-notes-removal.md` § Removed-surface search) passes.
-        - Prune the size gate's record as in Task 5.1.c.
+        - `writeNote`, `readNote`, `writeGitNote`, and `readGitNote` are gone, with the notes result and error types and
+          `isHandledError`'s `UserSaveError` branch; the typed `UserIOContext` literals follow the interface. No source
+          reads or writes a `refs/notes/` ref or `.sync-state.json`. The size-gate record dropped the deleted modules'
+          entries.
 
 ### `[ ]` **6.3 The notes residue on the owner's clones and `origin` — § 5, D8**
 
