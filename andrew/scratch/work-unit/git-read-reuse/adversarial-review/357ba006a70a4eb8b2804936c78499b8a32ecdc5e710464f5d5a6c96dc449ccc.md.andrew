@@ -1,0 +1,99 @@
+```yaml
+findings:
+  - title: The follow-on trigger no longer implements the approved decision
+    severity: major
+    locus: "§ 3.3 and Alternatives, “The trigger’s numerator”"
+    evidence: "The approved draft, lines 256–263, explicitly counts every remaining identical successful read and says the broader numerator was chosen so the trigger would fire more readily. The spec counts only § 5.3 servable repeats. In `review-evidence/counter/summaries/ppd-base.txt`, those populations are 5,424 and 3,269 respectively."
+    rationale: "The difference changes the decision even with identical observations. For example, if reader fixes removed all 3,269 servable repeats and left the other starts intact, the draft would trigger at 2,155 of 8,895 starts, or 24.2%. The spec would decline at 0%. Re-measuring the targets explains the new figures. It does not reconcile the two decision rules."
+    fails: "Spec-review binding completeness. The criterion needs to carry the approved trigger or identify the decision that superseded it."
+
+  - title: A live UID with a readable commit can still need a tip listing
+    severity: major
+    locus: "Introduction lines 39–42 and § 2.1, “One operation”"
+    evidence: "In `packages/arc-framework/src/lib/store/ref/read-uid.ts`, `readUidContent` calls `readOpenConflicts` after resolving the live commit. In `conflicts-read.ts:32` and `:41`, a missing sibling conflict tree or blob calls `missingHistoryRefs` without a capture. In `missing-history.ts:15`, that takes a fresh `readRefTips` listing to determine whether the owner is still live. `__tests__/integration/store-ref-conflict-evidence.test.ts` exercises unavailable sibling objects beside live records."
+    rationale: "The live ref can resolve to a commit and the conflict object can be missing in the same read. Keeping the shipped recovery path violates the zero-listing claim. Inferring an empty `historyRefs` from the earlier commit observation can lose the recovery route if the owner ended in between. The batch needs an explicit observation rule for this refusal."
+    fails: "Source-grounding behavior and propagation. The listing bound omits a diagnostic read that determines the returned remedy."
+
+  - title: The optional batch methods lack a complete route through the default store
+    severity: major
+    locus: "§ 2.1, “Who offers them,” and the counting tests at lines 591–594"
+    evidence: "`createStore` in `packages/arc-framework/src/lib/store/create.ts` returns `withFanOut(selectStore(...))`. `withFanOut` in `projection/with-fan-out.ts` explicitly constructs its method table, so adding methods to the inner store does not expose them. Also, `lazyReadStore` returns its method table before its asynchronous backend selection. `selectStore` can produce either a ref backend or `selection.ts`’s `refusingStore`, both with `stateOffBranch: true`. `handlers/status/session-context.ts` uses this default composition."
+    rationale: "A task implementing the named forwarders can leave both session loops on single reads. Forwarding unconditionally at construction creates a different problem: the lazy wrapper can advertise a method the selected backend lacks. Specify how the fan-out and lazy layers expose the methods on first use, including the tracked-state refusal and the zero-start empty batch."
+    fails: "Spec-review binding completeness and source-grounding propagation through the measured entry point."
+
+  - title: Forwarding a nested store read has reader-lifetime and freshness obligations
+    severity: major
+    locus: "§ 2.1 lines 198–203, classification of `RefOperationScope.wrapStore`"
+    evidence: "In `packages/arc-framework/src/lib/store/ref/operation-scope.ts:73`, `wrapStore` routes both `read` and `lookup` through `nested`. `nested` resets the outer batch reader before the call and refreshes configuration in `finally`. The cited `spec-store-operation-git-access.md` § 4.6 requires both actions for a nested public call. `runRefBackendMigrate` and `runRefBackendRemote` supply this wrapper to their command implementations."
+    rationale: "A direct forward and a call through `nested` can return the same records while leaving different outer readers and configuration alive. The spec describes this wrapper as unchanged pass-through. Its batch methods need the same entry and exit behavior, including on refusal or throw."
+    fails: "Source-grounding behavior and storage-contract coherence."
+
+  - title: Candidate publication repeats a full-ID read specifically to refresh authority under a lock
+    severity: major
+    locus: "§ 1 lines 136–146, § 3.1 items 2–3, and Cross-cutting Considerations, “Correctness and freshness”"
+    evidence: "`publishCandidate` in `packages/arc-framework/src/handlers/lifecycle-delivery-review.ts` calls `readCandidateAuthorization` before `withRepositoryReviewOperationLock`, then calls it again through `refreshCandidateAuthorization` while holding that lock. In `ppd-base/rows`, starts `2867684:652` and `2867684:666` are the same `merge-base --all` over the same two full IDs in invocation `2867684:156`. The second stack runs through the locked refresh."
+    rationale: "The same pair satisfies item 2’s instruction to remove the repetition and § 1’s instruction to take a fresh observation under the lock. The local repository target’s explicit exception does not cover this Candidate subject reader. A counting test can reward sharing across the lock even though publication requests a new authorization. The contract needs to say where this reader’s reuse ends and test that boundary."
+    fails: "Spec-review coherence and source-grounding propagation to an authorization-bearing caller."
+
+  - title: A Git configuration override splits one repository into different write stretches
+    severity: major
+    locus: "§§ 5.1–5.2 and the review-status figures in the Introduction and § 3.3"
+    evidence: "`review-evidence/counter/count-v5.mjs:64` puts `-c key=value` into `repo`, and lines 142–149 use that string to clear reads after a ref write. The `rsbm-base` rows include 80 commits and 105 pushes prefixed with `-c core.hooksPath=/dev/null`. Re-running the supplied analysis with only that option removed from repository identity, while retaining it in exact argv, changes 16,742 repeats to 16,618 and 10,441 servable repeats to 10,421."
+    rationale: "The hook override changes how Git runs in the checkout. It does not give the commit a separate ref namespace. An earlier read can survive an intervening write to its own repository. On the supplied run alone, this changes the reported shares from 55.5% and 34.6% to 55.0% and 34.5%."
+    fails: "Source-grounding behavior and measured-figure accuracy. Repository identity for invalidation must be distinct from execution identity for matching reads."
+
+  - title: The closed servable list accepts reads whose answers demonstrably change
+    severity: major
+    locus: "§§ 1, 5.2 and 5.3, especially “no write can change its answer”"
+    evidence: "In `count-v5.mjs:193–202`, `log` accepts unrestricted `--format=.*`. In a disposable repository, two identical `git log -1 --format=%aN <full-id>` calls returned different author names after a `.mailmap` edit. The supplied counter reported one servable repeat. In a second probe, `cat-file -e <full-id>` succeeded before the command’s own `git prune --expire=now` and failed afterward. The counter again reported one servable repeat because `prune` is classified as a write but does not clear `seen` at lines 143–150."
+    rationale: "The first answer depends on a worktree file. The second depends on object availability after the command’s own write, outside the accepted external staleness. Both inflate the decision metric. The exact option forms and write boundaries need to exclude or invalidate these cases."
+    fails: "Source-grounding behavior and design-audit efficacy of the trigger."
+
+  - title: The repeat key drops answer-changing Git environment
+    severity: major
+    locus: "§ 5.2, “Identity”"
+    evidence: "`review-evidence/counter/spawn-hook.mjs:22` omits `GIT_CONFIG_GLOBAL`. In a disposable repository, two `git ls-tree --name-only <full-id>` calls with identical cwd and argv selected different global config files through that variable. With `core.quotePath` enabled Git returned an escaped filename. With it disabled Git returned the literal `café.txt`. The supplied hook and counter reported one servable repeat."
+    rationale: "These are distinct answers under the spec’s own identity rule. No configuration write occurs between the reads, so a stretch reset cannot repair the collision. The measurement needs to distinguish those environments or exclude calls it cannot compare."
+    fails: "Source-grounding behavior. The measured identity is weaker than the specified identity."
+
+  - title: Counted Git processes can lose their invocation or be discarded as failed launches
+    severity: major
+    locus: "§ 5.1, “What counts” and “Attribution,” and § 5.2’s population"
+    evidence: "Using the supplied preload and analyzer, one Node `execSync` running `git --version && git --version` produced two trace-counted starts, one shell spawn record and zero servable repeats. A separate `spawnSync` probe timed out after Git started. Trace2 counted one process, while the hook classified `ETIMEDOUT` with `SIGTERM` as a failed launch and the analyzer retained zero starts. The relevant paths are `spawn-hook.mjs:15–20,62–82` and `count-v5.mjs:29–34,126–135`."
+    rationale: "A shell spawn can own several Git processes, and a child can start before a synchronous call reports an error. The denominator includes these starts while the invocation analysis loses them. A run with this mismatch can still emit a threshold decision. It needs per-process attribution or an explicit incomplete result."
+    fails: "Source-grounding behavior and binding completeness of the measurement contract."
+
+  - title: The correction-proof target still credits repeats from readers expressly left unchanged
+    severity: major
+    locus: "§ 4 lines 330–333 and Success Criteria lines 625–628"
+    evidence: "`review-evidence/counter/summaries/ppcp-base.txt` attributes 1,152 of 4,929 servable repeats to `readGit` in `repository-target.ts`, the largest reader in that file. Sharing it is expressly declined at spec lines 500–512. Another 429 are attributed to `git` in `candidate-correction-proof.ts`, outside the § 3.1 list."
+    rationale: "The 39.1% figure measures all classified repeats. The statement that they come from § 3.1’s readers is false. The 15% target may still be achievable, but its stated basis includes at least 1,152 starts the design explicitly leaves in place."
+    fails: "Source-grounding of a measured target basis and design-audit causal grounding."
+
+  - title: The counter merges distinct Vitest cases with the same display name
+    severity: minor
+    locus: "§ 5.1 and Success Criteria, “Per case”"
+    evidence: "`spawn-hook.mjs:39–42` records only test type and name. `count-v5.mjs:235–238` counts distinct such names among Git starts. The `rsbm-base/vitest.log` records 22 passed cases. The focused and full `retains source codex-pr` names each occur in two suites. `summaries/rsbm-base.txt` consequently reports 20 cases and 1,509 starts per case. The spec’s 22 and 1,372 agree with Vitest."
+    rationale: "The current review-status commitment uses the file total, so this error does not change that target. It does mean the specified counter cannot reliably produce the per-case denominator when names collide or a case starts no Git process."
+    fails: "Source-grounding of the measurement tool. Use the runner’s case identities and executed-case count."
+
+  - title: The session-start introduction reports listings as the loops’ total process cost
+    severity: minor
+    locus: "Introduction lines 30–36"
+    evidence: "The `session-init-here/rows` contain 1,410 alias listings and 174 revalidation listings. Of the latter, 173 are immediately followed by a `NativeBatchReader` starting `cat-file --batch`. For example, starts `2772635:2122–2125` alternate listing and batch reader. This matches `readBoundRecord` calling `readBatchObjects` inside a public read’s `withRefOperation` scope."
+    rationale: "The 1,584 figure is grounded as a listing count. Calling it the starts those loops account for understates the cost that batching addresses."
+    fails: "Source-grounding precision for a measured figure."
+
+withstood:
+  - "The five Markdown cases account for 1,183 starts in the raw rows, including exactly 562 `--absolute-git-dir` and 562 `--git-common-dir` calls. `prepareMarkdownFix` and `validateExplicitMarkdownPaths` explain that cost."
+  - "Keeping single-item reads on `createProjectionPreparationView` and `retryEndedItemHistory` preserves observable behavior. The former records versions and conflict sets. The latter can pull missing history before retrying."
+  - "The retained `update-ref --stdin` alternative has a concrete configuration cost. On Git 2.55.0, a disposable probe committed a second transaction through the retained process after `core.hooksPath` changed. A fresh process refused the same kind of update under the new hook."
+
+verdict: "Andrew, the spec is not ready for finalization. The store and lock contracts still admit different implementations, and the counter changes a reported baseline and misclassifies observed reads. Scope: whole artifact. Runner: independent. Session files loaded: none."
+```
+
+Could not check:
+
+- The hosted Windows timeout breakdown against CI run `47789551373`. Its case log was outside the supplied evidence.
+- The full fan-out fixture share. Its recording stopped after 12 completed cases, with starts attributed to a thirteenth.
+- Post-change savings, fixture restoration, and the 20/200-work-unit measurements. The supplied runs are baselines.
