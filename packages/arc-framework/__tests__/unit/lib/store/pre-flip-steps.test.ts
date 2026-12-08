@@ -32,10 +32,12 @@ describe("pre-flip steps", () => {
 
   it.each([
     { list: "personal", target: undefined, step: /^Read the personal inbox, USER-INBOX\.md in your personal workspace\.$/u },
-    { list: "personal", target: "example", step: /^Run arc user inbox-list --target example, which lists the personal captures/u },
+    { list: "personal", target: "example",
+      step: /^Read the personal inbox, USER-INBOX\.md in your personal workspace, for the captures whose WU_Target names example\.$/u },
     { list: "project", target: undefined, step: /^Read the project inbox, \.arc\/backlog\/ATOMIC-INBOX\.md\.$/u },
-    { list: "example", target: undefined, step: /^Run arc user inbox-list --target example .*Inbound Buffer — Pending Integration/u },
-  ])("inbox $list (target $target) names the file or command that lists it", ({ list, target, step }) => {
+    { list: "example", target: undefined,
+      step: /^Read the personal inbox, USER-INBOX\.md in your personal workspace, for the captures whose WU_Target names example; .*Inbound Buffer — Pending Integration/u },
+  ])("inbox $list (target $target) names the file that lists it", ({ list, target, step }) => {
     expect(inboxListStep(list, target)).toMatch(step);
   });
 

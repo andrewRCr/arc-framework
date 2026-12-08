@@ -136,7 +136,6 @@ export const COMMAND_SUMMARIES: Readonly<Record<string, string>> = {
   "diff": "Compare installed and latest framework files",
   "user": "Manage personal ARC records and user notes",
   "user add": "Prepare the identity's inbox and working memory",
-  "user inbox-list": "List inbox captures naming a work unit",
   "user inbox-remove": "Remove a personal inbox entry by ID and version",
   "user save": "Save the user directory to Git notes",
   "user reconcile-references": "Inspect or repair managed user references",

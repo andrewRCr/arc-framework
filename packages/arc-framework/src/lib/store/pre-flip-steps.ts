@@ -47,18 +47,18 @@ export function handoffWriteStep(): string {
     + " the session's context, and save it with arc user save.";
 }
 
-/** Name the file or command that lists one inbox form.
+/** Name the file that lists one inbox form.
  * @param list - `personal`, `project`, or a work unit's slug.
  * @param target - The work unit a personal listing filters to.
  * @returns The pre-flip step.
  */
 export function inboxListStep(list: string, target?: string): string {
   if (list === "personal" && target === undefined) return `Read the personal inbox, ${personalInbox()} in your personal workspace.`;
-  if (list === "personal") return `Run arc user inbox-list --target ${target}, which lists the personal captures whose WU_Target`
-    + " names it.";
+  if (list === "personal") return `Read the personal inbox, ${personalInbox()} in your personal workspace,`
+    + ` for the captures whose WU_Target names ${target}.`;
   if (list === "project") return `Read the project inbox, ${projectInbox()}.`;
-  return `Run arc user inbox-list --target ${list} for the personal captures whose WU_Target names it; a backlog or Planning`
-    + " work unit holds its routed entries in its draft's Inbound Buffer — Pending Integration section.";
+  return `Read the personal inbox, ${personalInbox()} in your personal workspace, for the captures whose WU_Target names ${list};`
+    + " a backlog or Planning work unit holds its routed entries in its draft's Inbound Buffer — Pending Integration section.";
 }
 
 /** Name where each routed entry is written by hand.

@@ -191,8 +191,6 @@ export async function handleUserAdd(
   p.outro("Done.");
 }
 
-export { handleUserInboxList, type UserInboxListCommandOptions } from "./user-inbox-list.js";
-
 /** Remove a personal inbox entry by ID and version on the ref store. */
 export async function handleUserInboxRemove(
   opts: UserInboxRemoveOptions,

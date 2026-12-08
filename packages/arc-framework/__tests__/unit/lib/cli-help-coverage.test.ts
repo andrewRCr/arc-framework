@@ -19,7 +19,7 @@ const namespaces: Readonly<Record<string, readonly (readonly [string, readonly s
   user: [
     ["Inspect and synchronize:", ["save"]],
     ["Prepare an identity:", ["add"]],
-    ["Maintain notes and inbox:", ["reconcile-references", "inbox-list", "inbox-remove"]],
+    ["Maintain notes and inbox:", ["reconcile-references", "inbox-remove"]],
   ],
   errand: [
     ["Find and open work:", ["queue", "next", "check", "open", "link", "materialize"]],

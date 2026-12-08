@@ -100,10 +100,6 @@ import { editCommandInputRegistration, editCommandInputPolicyDeclarations } from
 import { saveCommandInputRegistration, saveCommandInputPolicyDeclarations } from "./handlers/save.js";
 import { editorCommandInputRegistration, editorCommandInputPolicyDeclarations } from "./handlers/editor.js";
 import { userCommandInputPolicyDeclarations, userCommandInputRegistrations } from "./handlers/user.js";
-import {
-  userInboxListCommandInputPolicyDeclarations,
-  userInboxListCommandInputRegistration,
-} from "./handlers/user-inbox-list.js";
 import type { CommandInputDeclaration } from "./lib/command-input/declaration.js";
 import { viewCommandInputPolicyDeclarations, viewCommandInputRegistration } from "./handlers/view.js";
 import {
@@ -144,7 +140,6 @@ export const commandInputRegistrations = [
   agendaCommandInputRegistration,
   logStandaloneInputRegistration,
   ...userCommandInputRegistrations,
-  userInboxListCommandInputRegistration,
   viewCommandInputRegistration,
   releaseSetupInstallInputRegistration,
   releaseSetupPrintPatternsInputRegistration,
@@ -199,7 +194,6 @@ export const commandInputPolicyDeclarations = [
   ...saveCommandInputPolicyDeclarations,
   ...editorCommandInputPolicyDeclarations,
   ...userCommandInputPolicyDeclarations,
-  ...userInboxListCommandInputPolicyDeclarations,
   ...viewCommandInputPolicyDeclarations,
   ...refStoreCommandInputPolicyDeclarations,
   ...validateFrontmatterInputPolicyDeclarations,
