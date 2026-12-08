@@ -6,6 +6,7 @@ import { onTestFinished } from "vitest";
 import { makeGitExec } from "../integration.js";
 import { createRefTestRepository } from "./ref-plant.js";
 import { makeMetaFixture } from "../meta-fixture.js";
+import { buildExecutor, openDefaultStore } from "../../../src/handlers/lifecycle-shared.js";
 import { composeSessionInitStatus } from "../../../src/handlers/status.js";
 import { createSessionStatusContext } from "../../../src/handlers/status/session-context.js";
 import { createStore } from "../../../src/lib/store/create.js";
@@ -17,8 +18,6 @@ import type { Store } from "../../../src/lib/store/contract.js";
 import type { StoreRecord } from "../../../src/lib/store/read.js";
 import { writeWorktreeMarker } from "../../../src/lib/git/worktree-marker.js";
 import { createRawGitExec, createUserIOContext } from "../../../src/lib/io-context.js";
-import { getInternalTemplatePath } from "../../../src/lib/paths.js";
-import { buildExecutorContext } from "../../../src/lib/work-unit/executor-context.js";
 
 /** The per-item loops a count can scope to, by the function that runs them. */
 export type ReconcileLoop = "revalidateLifecycleRecords" | "artifactAliasTransitions";
@@ -66,6 +65,16 @@ export async function createLoopWorkload(size: LoopWorkloadSize): Promise<LoopWo
   return { root: repo.root, store, current, slug };
 }
 
+/** The store a measured command builds when nothing is injected: session start's status context, publication's verb store. */
+export async function openCommandStore({ root }: LoopWorkload, command: "session" | "publication"): Promise<Store> {
+  const exec = makeGitExec(root);
+  if (command === "publication") return openDefaultStore(root, exec);
+  const raw = createRawGitExec(root);
+  const { store } = await createSessionStatusContext(root, exec, raw, raw);
+  if (store === undefined) throw new Error("The session status context composed no store");
+  return store;
+}
+
 /** Run the session-init composition with the measured store in its operational context. */
 export async function composeLoopSession({ root, store }: LoopWorkload) {
   const exec = makeGitExec(root), raw = createRawGitExec(root);
@@ -73,12 +82,13 @@ export async function composeLoopSession({ root, store }: LoopWorkload) {
   return (await composeSessionInitStatus(context)).result;
 }
 
-/** Bind publication's reconcile ceremony and the fixture's current record. */
+/** Bind publication's reconcile ceremony through the command's executor and the fixture's current record. */
 export async function composeLoopPublication({ root, store, current, slug }: LoopWorkload) {
   const io = { ...createUserIOContext(), exec: makeGitExec(root) };
-  const { currentWuReconcile } = buildExecutorContext({ cwd: root, io, store, identity, teamMode: false,
-    internalTemplateDir: getInternalTemplatePath() });
-  return { reconcile: currentWuReconcile, op: { slug, metaPath: await workUnitMetaPath(root, current), reference: current.reference } };
+  const { executor } = await buildExecutor({ identity, cwd: root, io, store,
+    defaultStoreBinding: { store, reopen: openDefaultStore } });
+  return { reconcile: executor.currentWuReconcile,
+    op: { slug, metaPath: await workUnitMetaPath(root, current), reference: current.reference } };
 }
 
 /** What one loop's own store calls started while `run` ran, and how many items those calls carried. */
