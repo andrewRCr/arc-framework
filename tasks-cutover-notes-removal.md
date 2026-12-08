@@ -235,25 +235,25 @@ dormant path reads or writes notes state except through the pieces held for the 
           shared-ID case call `lib/store/machine-id.ts` directly, so both convergence races still run. The local
           sync-state file keeps its marker fields until Task 6.2.
 
-### `[ ]` **4.4 The three notes keys, `arc.notesPush`, and the update migrator — § 2.9, D5**
+### `[x]` **4.4 The three notes keys, `arc.notesPush`, and the update migrator — § 2.9, D5**
 
 - _Goal:_ No configuration surface carries or reads `user.notes_push`, `session.init_pull.notes`, or
   `session.init_load.notes`, nothing reads `arc.notesPush`, and a configuration that still sets a key loads with
   `arc config validate` warning that it is unknown.
 
-    - `[ ]` **4.4.a Pin the retired keys' absence**
+    - `[x]` **4.4.a Pin the retired keys' absence**
         - `e2e/session-envelope-compat.e2e.test.ts` pins the keys' absence from `arc config status`, its session-init
           JSON, both envelopes' `config` slot, and the agenda's `residual.config`, and `e2e/config-validate.e2e.test.ts`
           pins each key loading with the unknown-key warning; nine cases failed before the source change. The five
           session-init and two recovery-audit goldens each lost exactly the three settings.
 
-    - `[ ]` **4.4.b Remove the keys and their readers**
+    - `[x]` **4.4.b Remove the keys and their readers**
         - The schema entries, the session-init settings schema's three keys, the notes-push resolver and its
           `arc.notesPush` read, the tolerant-policy entries, the validator's checks, and the solo and team default in
           `buildConfigKeyOverrides` are gone, with every fixture and case that named them. Surviving cases that used a
           retired key as a generic witness now use `session.init_pull.base` or `commit.format`.
 
-    - `[ ]` **4.4.c Remove the migrator and the configuration entries**
+    - `[x]` **4.4.c Remove the migrator and the configuration entries**
         - The migrator, its translation, and the `migrated` and `migrationWarnings` fields only it filled are gone from
           `arc update`, along with the two seams that existed only for it: `ApplyIO.migrate` and
           `BaselineReads.readAsMerged` (`lib/manifest/`), with their cases. Both `arc-config.yml` copies lose the three
