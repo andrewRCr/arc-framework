@@ -421,8 +421,15 @@ caller outside § 1's classes, and no clone of the owner's or `origin` holds a n
 
 - _Goal:_ Phase 6's exit criterion holds at the phase's head, with the scenario run and its result recorded.
 
-    - Request `arc check segment`; run the `src/` search for `refs/notes/` and sync-state ref reads and writes, the
-      census, and Task 6.3's listing against the kept commit list and rejected refs.
+- _Outcome:_ The exit criterion holds at `cd081f0043`, with `main` merged in at `3803f2b580`, the tracked-state
+  removal's landing. `src/` reads or writes no `refs/notes/` ref, sync-state ref, or `.sync-state.json`, and
+  `UserIOContext` keeps only `readDir` and `execInput` beside its core I/O. The census's 37 outside callers reach only
+  § 3's survivors and § 4's shared pieces. Task 6.3's listing, re-run against the kept commit list, found no notes-era
+  ref, file, or setting on the clone or `origin`. An export scan found `readTreeEntriesDiscriminating` left without a
+  caller; `cd081f0043` removed it under Task 5.1. `arc check segment` passed, and hosted run `48148962340`, the full
+  pair, passed on its second attempt; the first attempt's only failure was `git-executor-cancellation.test.ts` › "ends
+  the plain HTTP transport with its hung fetch" timing out on Windows (103 s; 3.4 s on the rerun, 2.4 s on `main`'s
+  nightly `48028489830`), on a path this change does not touch.
 
 ## **Phase 7:** Verification
 
