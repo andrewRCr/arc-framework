@@ -27,6 +27,23 @@ Recorded as the `draft-readiness` pass 1 record, which carries every finding's a
 - **For the fresh loop:** its first pass takes this loop's findings as context, labeled as the ended loop's, and not
   its fixes.
 
+### Loop 2 — ended as re-entered (2026-12-08)
+
+Recorded as the `draft-readiness` pass 2 record (the fresh loop's pass 1 of 2).
+
+- **Pass 1.** 14 findings; 4 critical, 6 major, 4 minor after the author's read. Verification was partial: the record's
+  accounts say which findings were read at source. Prompt `f7458c61…`, report `39c606b9…`, reviewed draft `7e43853f…`.
+- **Recurrence.** The third consecutive look with material findings on four causes: the landing, the delivery member,
+  the off value's exits, and this repository's source-list switch. Material findings by look: 12, 7, 10.
+- **Decision** (the Owner, 2:28 pm CT): cut back, not repair.
+    - No stored review schema changes in this unit, so there is no cutover. The frontline shapes' removal is open in
+      `review-orchestration-right-sizing` (`dc02b5e4`), which puts its timing to the Owner.
+    - The removal's rule: the CLI behaves as today's does with no frontline source configured.
+    - The default's reach is a work unit delivered as one change and a full-protection Errand. Local review of a
+      delivery plan's members is `delivery-rebuild-continuity`'s (`7e76ab20`).
+    - This repository's source-list switch is the project manager's to time.
+- **Withdrawn:** the landing rule and the quiet cutover; the project manager has dropped both from its notes.
+
 ### Probes kept from the review
 
 - With `review.standard_sources: []` on a throwaway full-protection Errand: `arc review local prepare`, `attest` and
