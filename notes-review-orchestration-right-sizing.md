@@ -249,3 +249,16 @@ The draft holds each decision, by subject. Settled so far:
   from the reviewed draft and given the script. Held until the fix check has attacked the rule: the cohort record's
   line that names the 1:45 pm restatement as binding, and the notice to the project manager for the rebuild. Entry
   `5d49a058` arrived at 4:13 pm CT from the same unit and waits for the Owner's fold.
+- Author grounding of the folds (4:20 to 4:40 pm CT), after the compaction's recovery. Checked at source:
+  `analyzeBaseOverlap` and `comparisonBase` as the four lookups reported them; the folded entry's trace
+  (`readRoutedObligation` awaits `composeNativePublishedStatusGrants`, discards the result and returns
+  `readUnreservedObligation`, which reads two loci as settled). Corrections that carry out the 4:14 pm decision as
+  approved: a read adds the would-land difference it accepted, since a complete pass's own diff omits what base
+  absorbed (the author's extra history); the reconcile planner (`composeCheckpointMovementPlan`) is unchanged and the
+  comparison is added where it proceeds, which is also why the limit's five cases reach a new head with its own checks;
+  the accepted stop's first sentence follows the comparison instead of `movement: disjoint`. Also written:
+  `review-evaluator-isolation`'s settled interface and the rule-file routing, in Coordination, and `5d49a058` under
+  Open after that unit withdrew its readiness-binding change (4:17 pm CT). Proportionality of the new rule, read
+  inline: the kept reviewed change answers finding 1, the tip endpoint answers finding 2 and the unread-file histories,
+  the alternative of stating the limit lands unread content, and the merge-tree computation is the proof's own
+  (`readMergeTreeComposition`); the new stored state and its conflict case are the cost, carried to the spec.
