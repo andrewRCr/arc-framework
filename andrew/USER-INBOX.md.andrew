@@ -4682,24 +4682,6 @@
 
 - _Captured during:_ Errand `archive-generation-operands`.
 
-### `[ ]` **Write routed inbound entries in a form that passes the Markdown check**
-- _Created:_ `2026-12-08`
-- _Id:_ `6e843c81`
-
-- _Observation:_ an entry `arc route` writes into an inbound list puts its field bullets directly under the entry's
-  heading, and an emptied list is left with two trailing blank lines. `lint:md:selection` reports both (`MD022`,
-  `MD032`, `MD012`). The lists are projected into every checkout, so `arc check increment` fails in any checkout whose
-  pass routed an entry: on 2026-12-08, routing `84e06486` into `chunk-scope-binding` left 18 findings on
-  `inbound-chunk-scope-binding.md` in `review-evaluator-isolation`'s checkout, most of them on entries routed weeks
-  earlier. A long `_Shapes:_` value is also cut at the first line: the parsed field keeps the first 120 columns and
-  the rest lands as an orphan line under `_Routed from:_` (seen on `f5b2bdc9` and `c134567b`).
-
-- _Approach:_ have the verb write a blank line after the heading and one trailing newline, and either keep a field
-  value on one line or refuse one that will not fit. Or leave inbound lists out of the Markdown check, as the personal
-  inbox already is.
-
-- _Captured during:_ `review-evaluator-isolation`, draft-design, 2026-12-08.
-
 ## Work Unit
 
 ### `[ ]` **Re-derive stub launch from ordinary lifecycle status**
