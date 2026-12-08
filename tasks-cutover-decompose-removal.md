@@ -75,7 +75,7 @@ the step that breaks it.
   entry and its controller test row. The store path's scaffold, allocation, binding and dependency suites under
   `unit/lib/decompose/` already assert the behavior these suites shared with it.
 
-### `[ ]` **2.3 Delete the operation core and cut the type-only modules down**
+### `[x]` **2.3 Delete the operation core and cut the type-only modules down**
 
 - _Goal:_ The operation, materializer, result-report, topology, refusal, occupation, transition-record and remedy
   modules are gone with `decompose-candidate.ts`; of `decompose-v3-plan.ts` and `decompose-v3-schema.ts` only the
