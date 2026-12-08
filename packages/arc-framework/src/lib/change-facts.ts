@@ -412,7 +412,6 @@ const PORTABILITY_SURFACE_GLOBS = [
   "packages/arc-framework/__tests__/unit/git/worktree-marker.test.ts",
   "packages/arc-framework/__tests__/unit/lib/release/commit-message-retry-store.test.ts",
   "packages/arc-framework/__tests__/integration/ref-tree-cas*.test.ts",
-  "packages/arc-framework/__tests__/integration/sync-state-ref*.test.ts",
   "packages/arc-framework/__tests__/e2e/state-ref-race.e2e.test.ts",
   "packages/arc-framework/__tests__/e2e/race-worker.ts",
   "packages/arc-framework/__tests__/e2e/true-race.ts",

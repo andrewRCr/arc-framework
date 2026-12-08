@@ -23,9 +23,7 @@ export {
   runUserSave,
 } from "./user/save-load.js";
 export {
-  clearPartialPushMarker,
   readLocalSyncState,
-  recordPartialPushMarker,
 } from "../lib/user-sync/index.js";
 export {
   buildLoadSummary,

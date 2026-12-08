@@ -1577,27 +1577,9 @@
       "count": 2
     }
   },
-  "src/lib/user-sync/sync-state-merge.ts": {
-    "arc/store-raw-state": {
-      "count": 1
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
-  "src/lib/user-sync/sync-state-publish.ts": {
-    "arc/store-raw-state": {
-      "count": 1
-    }
-  },
-  "src/lib/user-sync/sync-state-ref.ts": {
-    "arc/store-raw-state": {
-      "count": 1
-    }
-  },
   "src/lib/user-sync/sync-state.ts": {
     "jsdoc/require-jsdoc": {
-      "count": 5
+      "count": 3
     }
   },
   "src/lib/view-artifact.ts": {

@@ -1,5 +1,5 @@
 /**
- * Bounded true-race e2e smokes — the empirical backstop for the four
+ * Bounded true-race e2e smokes — the empirical backstop for the
  * same-machine write-safety guards.
  *
  * The deterministic interleave tests (unit/integration tier) force one specific
@@ -12,7 +12,6 @@
  * the in-process tests cannot.
  *
  * Per-guard coverage:
- *   - sync-state ref (D1): two entry-keyed writes both land in the ref tree.
  *   - errand ref (D1): two errand records both land in the ref tree.
  *   - user-notes (D4): two notes for two commits both land under the lock.
  *   - machine-id (D3): two first-callers converge on a single id.
@@ -38,7 +37,6 @@ const ROUNDS = 5;
 const RACERS = 2;
 
 const IDENTITY = "test-user";
-const SYNC_STATE_REF = `refs/arc/user/${IDENTITY}/sync-state`;
 const ERRANDS_REF = `refs/arc/user/${IDENTITY}/errands`;
 const NOTES_REF = `refs/notes/arc/user/${IDENTITY}`;
 
@@ -101,30 +99,6 @@ async function emptyCommit(repo: string, message: string): Promise<string> {
 }
 
 describe("true-race smokes — same-machine write-safety guards", () => {
-  it("sync-state ref (D1): two racing entry-keyed writes both land", async () => {
-    const dir = await createTempRepo("arc-race-syncstate-");
-    try {
-      const expectedKeys: string[] = [];
-      for (let round = 0; round < ROUNDS; round++) {
-        const keyA = `machine-${round}-a`;
-        const keyB = `machine-${round}-b`;
-        const results = await runRound([
-          ["sync-state", dir, IDENTITY, keyA],
-          ["sync-state", dir, IDENTITY, keyB],
-        ]);
-        expectAllOk(results, round);
-        expectedKeys.push(keyA, keyB);
-        // Exact cumulative match: every key from this and all prior rounds is still
-        // present, so a regression that clobbered an earlier round's entry is caught
-        // — not just that the current round's two writes landed.
-        const keys = await refTreeKeys(dir, SYNC_STATE_REF);
-        expect(keys, `round ${round}`).toEqual([...expectedKeys].sort());
-      }
-    } finally {
-      await cleanupTempDir(dir);
-    }
-  }, SMOKE_TIMEOUT_MS);
-
   it("errand ref (D1): two racing record writes both land", async () => {
     const dir = await createTempRepo("arc-race-errand-");
     try {

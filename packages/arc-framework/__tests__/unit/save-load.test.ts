@@ -8,7 +8,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { basename, dirname, join } from "node:path";
 import { mkdtemp, mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
-import { hostname, tmpdir } from "node:os";
+import { tmpdir } from "node:os";
 
 import {
   findNearestUserNote,
@@ -17,14 +17,11 @@ import {
   runUserSave,
 } from "../../src/commands/user/save-load.js";
 import {
-  clearPartialPushMarker,
   getMaterializedBaselineStampPath,
   getNotesLockPath,
-  getOrCreateMachineId,
   NO_COMPARABLE_SOURCE_COMMIT,
   readMaterializedBaselineStamp,
   readLocalSyncState,
-  recordPartialPushMarker,
   writeMaterializedBaselineStamp,
   writeLocalSyncState,
 } from "../../src/lib/user-sync/index.js";
@@ -1657,10 +1654,6 @@ describe("LocalSyncState v4 schema", () => {
     };
   }
 
-  function machineIdStore(root: string = cwd): string {
-    return join(root, ".git", "arc", "user", identity, ".internal", ".machine-id");
-  }
-
   it("reads v2 records without error and leaves savedAt undefined", async () => {
     const v2Record = {
       version: 2,
@@ -1718,92 +1711,6 @@ describe("LocalSyncState v4 schema", () => {
     const savedAtMs = Date.parse(onDisk.savedAt as string);
     expect(savedAtMs).toBeGreaterThanOrEqual(before);
     expect(savedAtMs).toBeLessThanOrEqual(after);
-  });
-
-  it("round-trips verifiedAt and partialPush across a v3 read and v4 write", async () => {
-    const v3Record = {
-      version: 3,
-      materializedManifestHash: "deadbeef".repeat(2),
-      sourceCommit: "c".repeat(40),
-      sourceOperation: "save" as const,
-      savedAt: "2026-05-06T10:30:00.000Z",
-      verifiedAt: "c".repeat(40),
-      partialPush: {
-        localRefHash: "d".repeat(40),
-        sourceCommit: "c".repeat(40),
-      },
-    };
-    await writeFile(syncStatePath, `${JSON.stringify(v3Record, null, 2)}\n`, "utf-8");
-
-    const beforeClear = await readLocalSyncState(cwd, realFsIO(), identity);
-    expect(beforeClear).not.toBeNull();
-    expect(beforeClear!.savedAt).toBe(v3Record.savedAt);
-    expect(beforeClear!.verifiedAt).toBe(v3Record.verifiedAt);
-    expect(beforeClear!.partialPush).toEqual(v3Record.partialPush);
-
-    await clearPartialPushMarker(cwd, realFsIO(), identity);
-
-    const afterClear = await readLocalSyncState(cwd, realFsIO(), identity);
-    expect(afterClear).not.toBeNull();
-    expect(afterClear!.partialPush).toBeUndefined();
-    expect(afterClear!.savedAt).toBe(v3Record.savedAt);
-    expect(afterClear!.verifiedAt).toBe(v3Record.verifiedAt);
-
-    const reReadFromDisk = JSON.parse(await readFile(syncStatePath, "utf-8")) as Record<string, unknown>;
-    expect(reReadFromDisk.version).toBe(4);
-    expect(reReadFromDisk.partialPush).toBeUndefined();
-    expect(reReadFromDisk.savedAt).toBe(v3Record.savedAt);
-
-    const localRefHash = "e".repeat(40);
-    const recordIo = realFsIO({
-      exec: vi.fn(async (cmd: string, args: string[]) => {
-        if (cmd === "git" && args[0] === "rev-parse" && args[1] === "--verify") {
-          return { stdout: localRefHash, stderr: "" };
-        }
-        throw new Error(`unexpected git call: ${cmd} ${args.join(" ")}`);
-      }),
-    });
-    await recordPartialPushMarker(cwd, recordIo, identity);
-
-    const afterRecord = await readLocalSyncState(cwd, realFsIO(), identity);
-    expect(afterRecord).not.toBeNull();
-    expect(afterRecord!.partialPush).toEqual({
-      localRefHash,
-      sourceCommit: v3Record.sourceCommit,
-    });
-    expect(afterRecord!.savedAt).toBe(v3Record.savedAt);
-    expect(afterRecord!.verifiedAt).toBe(v3Record.verifiedAt);
-  });
-
-  it("does not treat sync-state read failures as missing records", async () => {
-    const record = {
-      version: 4,
-      materializedManifestHash: "ab".repeat(8),
-      sourceCommit: "c".repeat(40),
-      sourceOperation: "save" as const,
-      savedAt: "2026-05-06T10:30:00.000Z",
-    };
-    await writeFile(syncStatePath, `${JSON.stringify(record, null, 2)}\n`, "utf-8");
-
-    const io = realFsIO({
-      exec: vi.fn(async (cmd: string, args: string[]) => {
-        if (cmd === "git" && args[0] === "rev-parse" && args[1] === "--verify") {
-          return { stdout: `${"d".repeat(40)}\n`, stderr: "" };
-        }
-        throw new Error(`unexpected git call: ${cmd} ${args.join(" ")}`);
-      }),
-      readFile: vi.fn(async (path: string) => {
-        if (path === syncStatePath) {
-          const err = new Error("EACCES: permission denied") as Error & { code?: string };
-          err.code = "EACCES";
-          throw err;
-        }
-        return readFile(path, "utf-8");
-      }),
-    });
-
-    await expect(recordPartialPushMarker(cwd, io, identity)).rejects.toThrow("EACCES");
-    expect(JSON.parse(await readFile(syncStatePath, "utf-8"))).toMatchObject(record);
   });
 
   it("rethrows non-ENOENT sync-state reads instead of treating them as missing", async () => {
@@ -1988,134 +1895,6 @@ describe("LocalSyncState v4 schema", () => {
     expect(state!.remoteMarkerProvenance).toEqual(record.remoteMarkerProvenance);
   });
 
-  const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-
-  it("generates and persists a new machine-id to .machine-id on first need when none is stored", async () => {
-    const id = await getOrCreateMachineId(cwd, realFsIO(), identity);
-
-    expect(id).toMatch(UUID_V4);
-    const onDisk = (await readFile(machineIdStore(), "utf-8")).trim();
-    expect(onDisk).toBe(id);
-    expect(await exists(join(internalDir, ".machine-id"))).toBe(false);
-  });
-
-  it("stores machine-id in the git common dir so sibling worktrees share it without checkout pollution", async () => {
-    const commonGitDir = join(cwd, ".git");
-    const siblingCwd = join(dirname(cwd), `${basename(cwd)}-sibling`);
-    await mkdir(siblingCwd, { recursive: true });
-    const exec = vi.fn(async (cmd: string, args: string[], options?: { cwd?: string }) => {
-      if (cmd === "git" && args[0] === "rev-parse" && args[1] === "--git-common-dir") {
-        return { stdout: `${commonGitDir}\n`, stderr: "" };
-      }
-      throw new Error(`unexpected git call from ${options?.cwd ?? "<none>"}: ${cmd} ${args.join(" ")}`);
-    });
-    const io = realFsIO({ exec });
-
-    const first = await getOrCreateMachineId(cwd, io, identity);
-    const second = await getOrCreateMachineId(siblingCwd, io, identity);
-
-    expect(second).toBe(first);
-    expect(exec).toHaveBeenCalledWith("git", ["rev-parse", "--git-common-dir"], { cwd });
-    expect(exec).toHaveBeenCalledWith("git", ["rev-parse", "--git-common-dir"], { cwd: siblingCwd });
-    const commonStore = join(commonGitDir, "arc", "user", identity, ".internal", ".machine-id");
-    expect((await readFile(commonStore, "utf-8")).trim()).toBe(first);
-    expect(await exists(join(cwd, ".arc", "user", identity, ".internal", ".machine-id"))).toBe(false);
-    expect(await exists(join(siblingCwd, ".arc", "user", identity, ".internal", ".machine-id"))).toBe(false);
-  });
-
-  it("returns the same machine-id on a subsequent read (idempotent — no regeneration)", async () => {
-    const first = await getOrCreateMachineId(cwd, realFsIO(), identity);
-    const second = await getOrCreateMachineId(cwd, realFsIO(), identity);
-
-    expect(second).toBe(first);
-    const onDisk = (await readFile(machineIdStore(), "utf-8")).trim();
-    expect(onDisk).toBe(first);
-  });
-
-  it("generates a random UUID, not derived from hostname or any environment value", async () => {
-    const id = await getOrCreateMachineId(cwd, realFsIO(), identity);
-
-    expect(id).toMatch(UUID_V4);
-    expect(id).not.toContain(hostname());
-
-    // A separate machine (distinct sync-state home) yields a distinct id — randomness, not a derived constant.
-    const otherCwd = await mkdtemp(join(tmpdir(), "arc-machine-id-test-"));
-    await mkdir(join(otherCwd, ".arc", "user", identity, ".internal"), { recursive: true });
-    try {
-      const otherId = await getOrCreateMachineId(otherCwd, realFsIO(), identity);
-      expect(otherId).not.toBe(id);
-    } finally {
-      await rm(otherCwd, { recursive: true, force: true });
-    }
-  });
-
-  it("adopts the winner's id when it loses the exclusive-create race (EEXIST read-back)", async () => {
-    const winnerId = "99999999-9999-4999-8999-999999999999";
-    // Force the lost-race branch: the injected create models a concurrent
-    // first-caller that already wrote the canonical id, so our create collides.
-    const losingCreate = vi.fn(async (path: string) => {
-      await mkdir(dirname(path), { recursive: true });
-      await writeFile(path, winnerId, "utf-8");
-      const err: NodeJS.ErrnoException = new Error("EEXIST: file already exists");
-      err.code = "EEXIST";
-      throw err;
-    });
-
-    const id = await getOrCreateMachineId(cwd, realFsIO(), identity, losingCreate);
-
-    expect(id).toBe(winnerId);
-    expect(losingCreate).toHaveBeenCalledOnce();
-    const onDisk = (await readFile(machineIdStore(), "utf-8")).trim();
-    expect(onDisk).toBe(winnerId);
-  });
-
-  it("rethrows a non-ENOENT read error rather than minting a second identity", async () => {
-    // A permission error reading .machine-id is not "no id yet": masking it would
-    // mint a fresh id and orphan this machine's sync-state marker key.
-    const eacces: NodeJS.ErrnoException = new Error("EACCES: permission denied");
-    eacces.code = "EACCES";
-    const io = { ...realFsIO(), readFile: vi.fn(async () => Promise.reject(eacces)) };
-
-    await expect(getOrCreateMachineId(cwd, io, identity)).rejects.toThrow("EACCES");
-    // The error aborted before any create — no id was written behind it.
-    expect(await exists(machineIdStore())).toBe(false);
-  });
-
-  it("adopts a legacy .sync-state.json machineId into .machine-id instead of minting fresh", async () => {
-    const legacyId = "abcdef01-1234-4abc-89ab-001122334455";
-    await writeFile(syncStatePath, `${JSON.stringify({ machineId: legacyId }, null, 2)}\n`, "utf-8");
-
-    const id = await getOrCreateMachineId(cwd, realFsIO(), identity);
-
-    // The established identity migrates, rather than a fresh mint orphaning its marker key.
-    expect(id).toBe(legacyId);
-    const onDisk = (await readFile(machineIdStore(), "utf-8")).trim();
-    expect(onDisk).toBe(legacyId);
-  });
-
-  it("adopts a legacy checkout-local .machine-id into the common-dir store", async () => {
-    const legacyId = "abcdef01-1234-4abc-89ab-001122334455";
-    const legacyPath = join(internalDir, ".machine-id");
-    await writeFile(legacyPath, legacyId, "utf-8");
-
-    const id = await getOrCreateMachineId(cwd, realFsIO(), identity);
-
-    expect(id).toBe(legacyId);
-    expect((await readFile(machineIdStore(), "utf-8")).trim()).toBe(legacyId);
-    expect((await readFile(legacyPath, "utf-8")).trim()).toBe(legacyId);
-  });
-
-  it("read-tolerates the legacy .sync-state.json machineId — never writes it back", async () => {
-    const legacyId = "abcdef01-1234-4abc-89ab-001122334455";
-    const before = `${JSON.stringify({ machineId: legacyId, materializedManifestHash: "x" }, null, 2)}\n`;
-    await writeFile(syncStatePath, before, "utf-8");
-
-    await getOrCreateMachineId(cwd, realFsIO(), identity);
-
-    // The adopt is a one-way read: the legacy record is left byte-identical.
-    expect(await readFile(syncStatePath, "utf-8")).toBe(before);
-  });
-
   it("drops the machineId field from records it writes, even when a prior record carried one", async () => {
     const priorRecord = {
       version: 4,
@@ -2131,23 +1910,5 @@ describe("LocalSyncState v4 schema", () => {
     const onDisk = JSON.parse(await readFile(syncStatePath, "utf-8")) as Record<string, unknown>;
     expect(onDisk.machineId).toBeUndefined();
     expect(onDisk.sourceCommit).toBe("b".repeat(40));
-  });
-
-  it("drops the legacy machineId field when clearing a partial-push marker", async () => {
-    const priorRecord = {
-      version: 4,
-      machineId: "abcdef01-1234-4abc-89ab-001122334455",
-      materializedManifestHash: "h",
-      sourceCommit: "a".repeat(40),
-      sourceOperation: "save" as const,
-      partialPush: { localRefHash: "d".repeat(40), sourceCommit: "a".repeat(40) },
-    };
-    await writeFile(syncStatePath, `${JSON.stringify(priorRecord, null, 2)}\n`, "utf-8");
-
-    await clearPartialPushMarker(cwd, realFsIO(), identity);
-
-    const onDisk = JSON.parse(await readFile(syncStatePath, "utf-8")) as Record<string, unknown>;
-    expect(onDisk.machineId).toBeUndefined();
-    expect(onDisk.partialPush).toBeUndefined();
   });
 });

@@ -85,17 +85,6 @@ export {
 } from "./compaction-advisory.js";
 
 export {
-  NOTES_COMPACTION_SYNC_MARKER_KEY,
-  deserializeNotesCompactionSyncMarker,
-  publishNotesCompactionSyncMarker,
-  readNotesCompactionSyncMarker,
-  serializeNotesCompactionSyncMarker,
-  writeNotesCompactionSyncMarker,
-  type NotesCompactionSyncMarker,
-  type PublishNotesCompactionMarkerOutcome,
-} from "./compaction-marker.js";
-
-export {
   isResolvedNoteValid,
   incomingNotesRef,
   incomingFetchRefspec,
@@ -142,13 +131,10 @@ export {
 } from "./orphan-classification.js";
 
 export {
-  clearPartialPushMarker,
-  getOrCreateMachineId,
   getUserInternalDir,
   isComparableSourceCommit,
   NO_COMPARABLE_SOURCE_COMMIT,
   readLocalSyncState,
-  recordPartialPushMarker,
   LocalSyncStateSchema,
   normalizeLocalSyncState,
   PartialPushMarkerSchema,
@@ -162,46 +148,6 @@ export {
   type PriorFileList,
   type RemoteMarkerProvenance,
 } from "./sync-state.js";
-
-export {
-  syncStateRef,
-  incomingSyncStateRef,
-  readEntries,
-  readEntry,
-  writeEntry,
-  pushSyncStateRef,
-  fetchSyncStateRef,
-  type SyncStateRefIO,
-  type SyncStateRefReadIO,
-} from "./sync-state-ref.js";
-
-export {
-  serializeSyncStateMarker,
-  deserializeSyncStateMarker,
-  syncStateMarkerKey,
-  evaluateMarkerLiveness,
-  isMarkerExpired,
-  SYNC_STATE_MARKER_TTL_DAYS,
-  readSyncStateMarker,
-  writeSyncStateMarker,
-  type SyncStateMarker,
-  type MarkerLiveness,
-  type AncestryResolver,
-} from "./sync-state-marker.js";
-
-export {
-  mergeSyncStateEntries,
-  reconcileSyncStatePush,
-  MAX_RECONCILE_ATTEMPTS,
-  type SyncStatePushOutcome,
-} from "./sync-state-merge.js";
-
-export {
-  publishSyncStateMarker,
-  type PublishSyncStateMarkerInput,
-  type PublishSyncStateMarkerOutcome,
-  type PublishSkipReason,
-} from "./sync-state-publish.js";
 
 export {
   acquireAdvisoryLock,

@@ -9,12 +9,11 @@ const READBACK_DELAY_MS = 2;
 
 /** Filesystem read boundary for machine-ID files. */
 export interface MachineIdFileAccess { readFile(path: string): Promise<string> }
-/** Dependencies and an optional legacy candidate, evaluated only when no shared ID exists. */
+/** The clone, identity, and I/O seams used to resolve the shared machine ID. */
 export interface MachineIdOptions {
   commonGitDir: string;
   identity: string;
   fs: MachineIdFileAccess;
-  candidate?: () => Promise<string | null>;
   exclusiveCreate?: (path: string, content: string) => Promise<void>;
   wait?: (milliseconds: number) => Promise<void>;
 }
@@ -29,7 +28,7 @@ export async function getOrCreateMachineId(options: MachineIdOptions): Promise<s
   const path = machineIdPath(options.commonGitDir, options.identity);
   const existing = await readMachineIdFile(options.fs, path);
   if (existing) return existing;
-  const candidate = await options.candidate?.() ?? randomUUID();
+  const candidate = randomUUID();
   try {
     await (options.exclusiveCreate ?? exclusiveCreateFile)(path, candidate);
     return candidate;

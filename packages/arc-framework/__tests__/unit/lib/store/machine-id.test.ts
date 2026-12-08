@@ -5,8 +5,7 @@ import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { readGitDirectories } from "../../../../src/lib/git/directories.js";
-import type { CoreIO } from "../../../../src/lib/types.js";
-import { getOrCreateMachineId as getNotesMachineId } from "../../../../src/lib/user-sync/sync-state.js";
+import { resolveGitCommonDir } from "../../../../src/lib/git/exec.js";
 import { scriptGitExec } from "../../../helpers/git-exec-fake.js";
 import { getOrCreateMachineId } from "../../../../src/lib/store/machine-id.js";
 
@@ -69,19 +68,17 @@ describe("store machine identity", () => {
   });
 
 
-  it("uses one ID for notes sync and the store for the same clone and identity", async () => {
+  it("uses one ID for the same clone and identity across common-dir resolvers", async () => {
     const checkout = await root();
     const commonGitDir = join(checkout, ".git");
     const { exec } = scriptGitExec([{ match: ["rev-parse", "--git-common-dir"], responses: [{ stdout: commonGitDir }] }]);
-    const io: CoreIO = {
-      exec, readFile: files.readFile,
-      writeFile: async (path, content) => { await writeFile(path, content); },
-      mkdir: async (path) => { await mkdir(path, { recursive: true }); },
-    };
-    const notes = await getNotesMachineId(checkout, io, identity);
+    const resolvedCommonGitDir = await resolveGitCommonDir(exec, checkout);
+    const fromCheckout = await getOrCreateMachineId({
+      commonGitDir: resolvedCommonGitDir, identity, fs: files,
+    });
     const store = await getOrCreateMachineId({ commonGitDir, identity, fs: files });
-    expect(store).toBe(notes);
-    expect(await getNotesMachineId(checkout, io, identity)).toBe(store);
+    expect(store).toBe(fromCheckout);
+    expect(await getOrCreateMachineId({ commonGitDir: resolvedCommonGitDir, identity, fs: files })).toBe(store);
   });
 
 });

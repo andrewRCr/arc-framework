@@ -23,9 +23,6 @@ function realIo(): CoreIO {
     writeFile: (path, content) => writeFile(path, content, "utf8"),
     mkdir: (path) => mkdir(path, { recursive: true }),
     exec: vi.fn(async (_command: string, args: string[]) => {
-      if (args[0] === "rev-parse" && args[1] === "--verify") {
-        return { stdout: "n".repeat(40), stderr: "" };
-      }
       throw new Error(`unexpected git arguments: ${args.join(" ")}`);
     }),
   };
