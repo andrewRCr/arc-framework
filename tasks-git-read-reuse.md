@@ -221,7 +221,8 @@ ambient context (§ 1).
   records by filename), so no entry was added. An independent read of the draft led to eight corrections toward the
   spec: every decline of § Alternatives & Rationale restored as a rejected alternative, the batched reads' listing
   exceptions stated, the wrapper rule narrowed to point reads and slug lookups, and the gain limited to the two loops.
-  Its finding that every read under a review lock should read fresh, wider than § 1's object-read rule, awaits review.
+  Its finding that every read under a review lock should read fresh, wider than § 1's object-read rule, was declined
+  on review, keeping § 1's form.
 
 ### `[x]` **2.4 The Markdown fix's count** — validate exit criterion at segment scope
 
