@@ -21,8 +21,9 @@
   from an outstanding reservation. All three readers follow it, on both the work-unit and Errand paths.
 
 - _Scope:_ `local-review-default` planned this for the work-unit path alone and dropped it when a design review
-  showed the rule incomplete; that unit's own switch of this repository's list does not need it. Traced at
-  `a6cb1bece0`.
+  showed the rule incomplete. Until this lands, a project that changes its list does so when no live unit's current
+  pass holds an attempt from a source the change removes; this repository's own switch to `[delegated-agent]` is
+  timed that way by hand. Traced at `a6cb1bece0`.
 
 - _Captured during:_ `local-review-default` draft-design, design review pass 1, 2026-12-08.
 
