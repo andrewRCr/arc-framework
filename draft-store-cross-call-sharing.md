@@ -423,17 +423,19 @@ third's level 6 (§ Evidence from the prototypes). Decisions 20 to 22, 24, 26 an
   listing diagnostic, an excluded record's content is still validated.
 - **Former names.** The registry's metadata records former names by UID (`lineageFormerSlugs`, written by
   `renameLineageOwner` at every rename of a unit with a UID, and merged at sync), and `lineageCandidates` already
-  resolves lineage lookups from it. `decodeRecord` reads the same entry for a lineage record, so a listed lineage
-  record carries its owner's former names as `aliases`, as a work unit's primary record does, and
-  `readTerminalReferenceAliases` reads them there with no history walk. The two agree on the 500-unit fixture for
-  all 350 lineage records, 70 of which have a former name from a rename before an abandon; in this repository's
-  store all 17 ended units have none by either. The registry's entry serves only reads that report (decision 34):
-  session start and the 1 s commands. A path that writes on the answer (`arc user reconcile-references --apply`,
-  `arc wu reconcile --apply`) keeps the history walk under its lock, since a lineage record's version
-  (`refRecordVersion`) does not cover its owner's former names. An absent entry reads as no former names, so the
-  spec shows that no store this build admits holds a rename without an entry: only `renameLineageOwner`, the sync
-  merge and the withdraw paths write one, and the 2026-11-30 import wrote none. `StoreRecordSchema` refuses
-  `aliases` on a lineage record today and is changed to admit them.
+  resolves lineage lookups from it. `decodeRecord` reads the same entry for a lineage record, so a listed lineage record
+  carries its owner's former names as `aliases`, as a work unit's primary record does, and
+  `readTerminalReferenceAliases` reads them there with no history walk. The two agree on the 500-unit fixture for all
+  350 lineage records, 70 of which have a former name from a rename before an abandon; in this repository's store all 17
+  ended units have none by either. The registry's entry serves only reads that report (decision 34): session start and
+  the 1 s commands. A path that writes on the answer (`arc user reconcile-references --apply`, `arc wu reconcile
+  --apply`) keeps the history walk under its lock, since a lineage record's version (`refRecordVersion`) does not cover
+  its owner's former names. Both reach the walk through builders their report paths share
+  (`lib/store/user-reference-authority.ts`, `lib/work-unit/store-reconcile-context.ts`), so each builder takes its
+  source from its caller. An absent entry reads as no former names, so the spec shows that no store this build admits
+  holds a rename without an entry: only `renameLineageOwner`, the sync merge and the withdraw paths write one, and the
+  2026-11-30 import wrote none. `StoreRecordSchema` refuses `aliases` on a lineage record today and is changed to admit
+  them.
 - **No re-read at session start (decision 20).** § The read session, what stays live.
 - **One decode a unit a command (decision 21).** A decoded record, a validated excluded record and a decoded
   archived folder are each kept for the command and served to every listing that asks for the same one. The second
@@ -595,11 +597,11 @@ the morning trace's starts, and where each goes:
   projection's first-run set-up (one `config` read and two `check-ignore`). The check counts after one warm-up run.
   The prototype's table counted first runs, so each of its figures includes those three.
 - **What "records decoded" counts (decisions 11, 13, 21 and 38).** A record is decoded when its content is parsed,
-  counted where the parse happens (`readRefContent`, which `decodeRecord`, the excluded-record validation and
-  `historicalState` all reach) and keyed by blob. Metadata blobs parsed (`parseRefMetadata`) are counted apart, the
-  same way. Each count has a bound at each store size, and a blob parsed twice through the session fails the check
-  whatever the total. The third prototype's counter counted record answers built, two a unit at session start from
-  one parse of the content, so its figures are not the check's.
+  counted where the parse happens (`readRefContent`, which `decodeRecord`, `historicalRecordState` and the claim and
+  cohort reads call, and where the excluded-record validation would count too) and keyed by blob. Metadata blobs parsed
+  (`parseRefMetadata`) are counted apart, the same way. Each count has a bound at each store size, and a blob parsed
+  twice through the session fails the check whatever the total. The third prototype's counter counted record answers
+  built, two a unit at session start from one parse of the content, so its figures are not the check's.
 - **What the larger store grows (decision 11).** The two fixtures hold the same live state: the same checkouts,
   current unit, active and backlog units and personal records. The larger adds ten times the ended units: archived,
   abandoned, decomposed and renamed. That is how a long-running project grows, and it is the case in which a
