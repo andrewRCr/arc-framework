@@ -106,7 +106,7 @@ no reference to a deleted module or export outside the dated cost analysis.
   `renderV3DecomposeCommandArgument` stay as private declarations. The hierarchy-movement case compares scanned locators
   directly.
 
-### `[ ]` **3.2 Prove the inventory exhausted and decomposition intact** — validate exit criterion at segment scope
+### `[x]` **3.2 Prove the inventory exhausted and decomposition intact** — validate exit criterion at segment scope
 
 - _Goal:_ The segment's exit criterion is shown by a run of each check it names, recorded with its result.
 
