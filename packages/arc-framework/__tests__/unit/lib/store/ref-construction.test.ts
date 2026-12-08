@@ -24,6 +24,8 @@ describe("ref store construction", () => {
     const store = createRefStore(ports);
     expect(calls).toEqual([]);
     expect(store.capabilities).toEqual({ stateOffBranch: true });
+    expect(store.readMany).toBeTypeOf("function");
+    expect(store.lookupSlugs).toBeTypeOf("function");
   });
 
   it("constructs a read source without consulting policy, topology, or process ports", () => {
@@ -31,6 +33,8 @@ describe("ref store construction", () => {
     const source = createReadSourceStore(ports, "upstream");
     expect(calls).toEqual([]);
     expect(source.capabilities).toEqual({ stateOffBranch: true });
+    expect(source.readMany).toBeTypeOf("function");
+    expect(source.lookupSlugs).toBeTypeOf("function");
   });
 
   it("exposes no mutation or synchronization operation from a read source", () => {

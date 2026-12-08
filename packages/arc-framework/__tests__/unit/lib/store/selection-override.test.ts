@@ -50,6 +50,8 @@ describe("operational store selection", () => {
     const callerPorts = ports(gitCalls);
     const store = selectStore(callerPorts, { ARC_IN_REPO_STORE: "1" });
     expect(store.capabilities.stateOffBranch).toBe(false);
+    expect(store).not.toHaveProperty("readMany");
+    expect(store).not.toHaveProperty("lookupSlugs");
     expect(projectionProcessState().composedCapabilities.get(checkoutRoot)).toBe(false);
     expect(await store.version()).toEqual({ status: "ok", result: "in-repo" });
     expect(built.inRepo).toEqual([callerPorts]);
@@ -63,6 +65,8 @@ describe("operational store selection", () => {
   ])("builds the ref backend from the caller's ports with the override %s", async (_case, environment) => {
     const store = selectStore(ports(), environment);
     expect(store.capabilities.stateOffBranch).toBe(true);
+    expect(store).not.toHaveProperty("readMany");
+    expect(store).not.toHaveProperty("lookupSlugs");
     expect(projectionProcessState().composedCapabilities.get(checkoutRoot)).toBe(true);
     expect(await store.version()).toEqual({ status: "ok", result: "ref" });
     expect(built.inRepo).toEqual([]);

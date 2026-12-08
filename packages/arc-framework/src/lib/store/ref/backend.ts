@@ -11,11 +11,11 @@ import { PullInputSchema, PushInputSchema } from "../sync.js";
 import { createRefBackendContext, type RefBackendContext } from "./context.js";
 import { refStateVersion } from "./manifest.js";
 import { readSnapshotRecord, listSnapshotRecords } from "./snapshot-read.js";
-import { readRefRecord, listRefRecords } from "./read.js";
+import { readRefRecord, readManyRefRecords, listRefRecords } from "./read.js";
 import { writeRefRecord, batchRefRecords } from "./write.js";
 import { historyRefRecord } from "./history.js";
 import { changesRefRecords } from "./changes.js";
-import { lookupRefRecord } from "./lookup.js";
+import { lookupRefRecord, lookupRefSlugs } from "./lookup.js";
 import { pushRefStore } from "./push.js";
 import { pullRefStore } from "./pull.js";
 import { readSourceContext } from "./read-source-namespace.js";
@@ -65,6 +65,7 @@ function refReadOperations(context: RefBackendContext, operations = createRefRea
   return {
     capabilities: { stateOffBranch: true },
     read: (input) => operations.read((reader) => input.asOf ? readSnapshotRecord(scoped(reader), input) : readRefRecord(scoped(reader), input)),
+    readMany: ({ references }) => operations.read((reader) => readManyRefRecords(scoped(reader), references)),
     list: (input) => operations.read((reader) => input.asOf ? listSnapshotRecords(scoped(reader), input) : listRefRecords(scoped(reader), input)),
     version: () => operations.read(async (reader) => {
       try { return { status: "ok", result: await refStateVersion(scoped(reader)) }; }
@@ -76,6 +77,7 @@ function refReadOperations(context: RefBackendContext, operations = createRefRea
     history: (input) => operations.read((reader) => historyRefRecord(scoped(reader), input)),
     changes: (input) => operations.read((reader) => changesRefRecords(scoped(reader), input)),
     lookup: (input) => operations.read((reader) => lookupRefRecord(scoped(reader), input)),
+    lookupSlugs: ({ slugs }) => operations.read((reader) => lookupRefSlugs(scoped(reader), slugs)),
   };
 }
 

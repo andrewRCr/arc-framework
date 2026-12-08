@@ -10,7 +10,7 @@ import type { RefMetadata } from "./metadata.js";
 import type { BatchObject, RefTreeEntry } from "./batch-read.js";
 import { lookupPrimary, preferredNameTrees } from "./lookup-primary.js";
 import { claimLookupCandidates, claimIdentityRefusal, claimPayloadRefusal } from "./lookup-claims.js";
-import { readLookupTrees } from "./lookup-trees.js";
+import { readLookupTrees, type RefLookupCapture } from "./lookup-trees.js";
 import type { Slug } from "../../kernel/schema/slug.js";
 import type { ArchivedFolder } from "./archive-read.js";
 import { completedLookupWinner } from "./lookup-ranking.js";
@@ -30,10 +30,27 @@ export async function lookupRefRecord(context: RefBackendContext, input: LookupI
   const identity = await context.identity();
   const missingIdentity = claimIdentityRefusal(input, identity);
   if (missingIdentity) return { status: "refused", refusal: missingIdentity };
-  return restartOnVanishedStore(context, async (bound) => {
-    const trees = await readLookupTrees(bound, identity);
-    return trees.status === "refused" ? trees : lookupCapturedRefTrees(bound, input, trees.result.trees, trees.result.unreadable);
+  return withLookupCapture(context, identity, (bound, capture) => matchLookupCapture(bound, input, capture));
+}
+
+/** Resolve every slug in order against one lookup capture per repository attempt. */
+export async function lookupRefSlugs(context: RefBackendContext, slugs: readonly Slug[]): Promise<StoreResult<LookupResult>[]> {
+  if (slugs.length === 0) return [];
+  const identity = await context.identity();
+  return withLookupCapture(context, identity, (bound, capture) => {
+    const results: StoreResult<LookupResult>[] = [];
+    for (const slug of slugs) results.push(matchLookupCapture(bound, { kind: "slug", slug }, capture));
+    return results;
   });
+}
+
+function withLookupCapture<T>(context: RefBackendContext, identity: string | null,
+  match: (bound: RefBackendContext, capture: StoreResult<RefLookupCapture>) => T): Promise<T> {
+  return restartOnVanishedStore(context, async (bound) => match(bound, await readLookupTrees(bound, identity)));
+}
+
+function matchLookupCapture(context: RefBackendContext, input: LookupInput, capture: StoreResult<RefLookupCapture>): StoreResult<LookupResult> {
+  return capture.status === "refused" ? capture : lookupCapturedRefTrees(context, input, capture.result.trees, capture.result.unreadable);
 }
 
 /** Match the same lookup rules against a caller's captured or prepared tree set. */

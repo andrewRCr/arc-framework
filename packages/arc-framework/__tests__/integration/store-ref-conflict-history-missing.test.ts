@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 
-import { RecordReferenceSchema, runStoreConflict } from "../../src/lib/store/index.js";
+import { createRefStore, RecordReferenceSchema, runStoreConflict } from "../../src/lib/store/index.js";
 import { expandStoredPath } from "../../src/lib/store/stored-path.js";
 import { createRefFixture } from "../helpers/store/ref-fixture.js";
 import { removeLooseObject } from "../helpers/store/ref-plant.js";
@@ -36,3 +36,35 @@ it.each(["default", "separate"] as const)("returns a live conflict's Missing his
   expect(Buffer.from(restored.stdout).toString().trim()).toBe(oid);
   expect(success(await runStoreConflict(ports, input))).toMatchObject({ status: "present", reference: conflict });
 }, 60_000);
+
+it("preserves the point-read refusal and its separate history diagnostic listing in a batch", async () => {
+  const f = await createRefFixture();
+  const reference = f.reference("work-item/companion");
+  const base = await seed(f, reference, "base\n");
+  success(await f.store.write(update(f, base, "current\n")));
+  const { conflicts } = success(await f.store.write(update(f, base, "incoming\n")));
+  const [conflict] = conflicts;
+  if (!conflict) throw new Error("Expected a conflict");
+  const home = expandStoredPath(conflict);
+  const oid = (await f.ports.exec("git", ["rev-parse", `${home.ref}:${home.path}`])).stdout.trim();
+  await removeLooseObject(f.root, oid);
+  const listings: string[][] = [];
+  const store = createRefStore({ ...f.ports, rawExec: (args, options) => {
+    if (args.includes("for-each-ref")) listings.push([...args]);
+    return f.ports.rawExec(args, options);
+  } });
+  const single = await store.read({ reference });
+  expect(single).toMatchObject({ status: "refused", refusal: {
+    code: "state-unresolvable", historyRefs: [], remedy: { text: expect.stringMatching(/restore|fetch/iu) },
+  } });
+  const singleListings = listings.splice(0);
+  expect(singleListings).toHaveLength(2);
+  expect(singleListings[0]).toContain("--exclude=refs/arc/history/");
+  expect(singleListings[1]).not.toContain("--exclude=refs/arc/history/");
+  if (!store.readMany) throw new Error("Expected a batched ref reader");
+  const absent = f.reference("work-item/companion", "absent");
+  const expected = await store.read({ reference: absent });
+  listings.length = 0;
+  expect(await store.readMany({ references: [absent, reference, absent] })).toEqual([expected, single, expected]);
+  expect(listings).toEqual(singleListings);
+});
