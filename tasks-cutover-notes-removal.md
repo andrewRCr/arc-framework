@@ -395,18 +395,18 @@ caller outside § 1's classes, and no clone of the owner's or `origin` holds a n
           reads or writes a `refs/notes/` ref or `.sync-state.json`. The size-gate record dropped the deleted modules'
           entries.
 
-### `[ ]` **6.3 The notes residue on the owner's clones and `origin` — § 5, D8**
+### `[x]` **6.3 The notes residue on the owner's clones and `origin` — § 5, D8**
 
 - _Goal:_ No clone of the owner's holds a notes-era ref in any namespace, a notes-era machine-local file, or the
   `arc.notesPush` setting, and `origin` holds no notes-era ref.
 
-    - `[ ]` **6.3.a List the residue on each clone**
+    - `[x]` **6.3.a List the residue on each clone**
         - The owner's one clone, the primary with its worktrees, walked as one Git directory, passed the shallow, graft,
           and private-ref stops, and `origin` held no notes-era ref. Five refs seeded 11,687 notes-era commits, none
           reachable from a protected ref; the listing named those five refs, 14 machine-local files, and
           `arc.notesPush`, and selected no other ref by its tip.
 
-    - `[ ]` **6.3.b Remove it, with the owner's approval**
+    - `[x]` **6.3.b Remove it, with the owner's approval**
         - With the Owner's approval, the moved-aside notes ref included, each ref was deleted at its listed ID with no
           refusal, and the files and setting went. The re-run against the kept commit list found nothing on the clone or
           `origin`.
