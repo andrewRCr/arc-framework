@@ -110,15 +110,14 @@ no reference to a deleted module or export outside the dated cost analysis.
 
 - _Goal:_ The segment's exit criterion is shown by a run of each check it names, recorded with its result.
 
-    - Run `arc check segment`, then `arc check run typecheck typecheck:test lint:ts test:unit --all`, since a segment is
-      measured from the branch's upstream (`automaticBase`) and a pushed head selects none of them.
-    - Run the test tiers the segment check leaves to the merge gate, which hold the surviving decomposition suites:
-      `test:integration`, `test:store` in full (`ARC_STORE_CHECK=full`) and `test:e2e`.
-    - Run `packages/arc-framework/__tests__/unit/lib/decompose/`,
-      `packages/arc-framework/__tests__/unit/handlers/decompose-store.test.ts` and
-      `packages/arc-framework/__tests__/unit/handlers/decompose-dispatch.test.ts` through `test:file`.
-    - Run the scenario on a disposable fixture through the built CLI.
-    - Repeat the reference search over source, tests and configuration.
+- _Outcome:_ At `5ab8ed5c0e` the exit criterion holds. `arc check segment` passed, and so did `typecheck`,
+  `typecheck:test`, `lint:ts` and `test:unit` with `--all`; `test:integration`, `test:store` (full, 446 of 451
+  suites) and `test:e2e` passed with `--all`; the decomposition unit suites and both handler suites passed (93 files).
+  Over a disposable ref-store fixture the built CLI retired a started origin (preflight, `--execute`, each member's
+  projected draft edited and saved, `--finish`, `--finish --apply`), leaving the origin nonexistent and both members
+  planned with their authored drafts, and extracted from one, keeping the origin with its retained section; after every
+  command no `chore/decompose-*` ref existed and `main` was unchanged locally and on the remote. The reference search
+  over source, tests, configuration and the shipped documentation found none outside the dated cost analysis.
 
 ## **Phase 4:** Close the decomposition cohorts
 
