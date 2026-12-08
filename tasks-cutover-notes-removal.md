@@ -417,7 +417,7 @@ caller outside § 1's classes, and no clone of the owner's or `origin` holds a n
 - _Outcome:_ Run with the Owner present; both listings, the removal, and where the kept commit list is held are in
   `notes-cutover-notes-removal.md` § Notes residue removal.
 
-### `[ ]` **6.4 Nothing notes-era left** — validate exit criterion at segment scope
+### `[x]` **6.4 Nothing notes-era left** — validate exit criterion at segment scope
 
 - _Goal:_ Phase 6's exit criterion holds at the phase's head, with the scenario run and its result recorded.
 
