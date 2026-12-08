@@ -3,7 +3,8 @@
 - **Origin:** [internal]
 
 - **Purpose:** Cut the Git processes ARC starts per command where the starts actually are. That means the ref store's
-  per-item reads, the repeated reads in a few hot readers, and the slow test fixtures rebuilt for every case. Hosted
+  per-item reads, repository constants read again within one command, and the slow test fixtures rebuilt for every
+  case. Hosted
   Windows pays far more per Git start than Linux, so the same starts that slow every session start time the suite out
   there.
 
@@ -45,8 +46,8 @@ that head. The baselines the success criteria compare against are retaken at the
     - Reads a command-scoped memo could serve (§ 5.3) are 24.8% and 26.7%.
     - The rest are reads the design keeps fresh or does not change, such as `HEAD` and base movement checks, store
       listings and `arc.identity`.
-- **Hot readers.** Two files carry the trigger's measure. In each, the readers that make the servable repeats
-  concentrate:
+- **Hot readers.** In those two files, the readers that make the servable repeats concentrate. They sit on the
+  Candidate code `review-orchestration-right-sizing` deletes, so they are not this unit's (§ Non-Goals):
     - The contribution coordinate reads lead in both: `verifyCoordinate` and `readContributionCoordinate`, which run
       the same `rev-parse --verify <oid>^{commit}` and `rev-parse <oid>^{tree}` pair. They make 48% and 76% of the
       servable repeats.
@@ -80,8 +81,8 @@ that head. The baselines the success criteria compare against are retaken at the
 
 1. A batched store read of N items takes one tip listing per attempt, and the reconcile loops that read item by item
    use it.
-2. The hot readers ranked in § 3.1 stop repeating their servable reads, and readers that repeat each other's reads
-   share one answer.
+2. A local review command resolves the Git common directory once per checkout, and the Markdown fix resolves the
+   checkout's Git directories once per run.
 3. The slow fixtures named in § 4 are built once per file rather than once per case.
 4. One recorded rule says when an answer may be reused within a command, so later readers follow it.
 5. The success criteria's start counts hold when measured by § 5's counter.
@@ -102,8 +103,15 @@ _Editable in place until activation, then frozen; changes after that append: `Am
 - No reuse of `arc.identity` across store operations, of store tip captures across calls, or of endpoint observations.
 - No change to how the review response port (`createReviewResponsePort`) and `readReviewReadinessBinding` list review
   records.
-- No fixture change in `pre-publication-correction-proof.test.ts`, `review-fan-out-lifecycle.test.ts` or
-  `session-init.e2e.test.ts` (§ 4).
+- No fixture change in `pre-publication-delta.test.ts`, `pre-publication-correction-proof.test.ts`,
+  `review-fan-out-lifecycle.test.ts` or `session-init.e2e.test.ts` (§ 4).
+- No change to the readers on the Candidate's paths: the contribution coordinates (`readContributionCoordinate`,
+  `verifyCoordinate`), the Candidate subject (`collectGitCandidateSubject`), their merge bases (`readMergeBases`),
+  and pre-publication's and delivery's compositions. No answer is shared across readers in a command, and no
+  seam-memo trigger is measured. Amended 2026-12-08 — taken out of this unit with the four targets that rested on
+  them (§ Success Criteria) — the Owner decided that `review-orchestration-right-sizing` deletes the Candidate record
+  for every vehicle. Those paths' measured repeats went to that unit as a design input, and the seam-memo question to
+  `store-cross-call-sharing`.
 - No change to the 49 nightly timeouts whose cause is not Git process cost, which `ci-cross-platform-hardening`
   triages, or to the store withdraw suites (`store-ref-withdraw-*`), whose setup is inline and whose cost is per-step
   transactions this design keeps.
@@ -142,20 +150,13 @@ Every part of this design applies one rule.
 - **Review locks.** An object read made while a review lock (`withRepositoryReviewOperationLock`,
   `withRepositoryLocalReviewLock`) is held is never served from an earlier answer, whether that answer was read before
   the lock was taken or under it.
-    - The two review-lock primitives take the command's Git context (§ 3.1) and suspend its holder for the length of
-      their action: while either is held, the holder serves no answer, a read still in flight included, and keeps
-      none read meanwhile, for every reader in the command. Holds nest, so the holder resumes only once the command
-      holds no review lock.
-    - The suspension lives in the primitives, not at their call sites. A test enumerates every review-lock primitive
-      and fails for one that does not suspend the holder.
 - **Exact forms.** An immutable answer is keyed by repository, every argument (global options included) and every
   execution option that changes it. A diff never qualifies: its rename detection and path quoting follow later
   options and configuration.
 - **Where an answer lives.** An answer this design reuses is held by an object whose lifetime is one command or less.
-  Its holder is the command's Git context (§ 3.1, item 4), one object per command run that the command creates where it
-  starts and passes down explicitly. A reader that never runs while a review lock is held may hold
-  its answers in its own call instead, as the Markdown fix does. No such answer is held in module state,
-  keyed by an executor instance, or reached through an ambient context. The shipped holders stay as they are: the
+  Its holder is either the reader's own call, as the Markdown fix's is, or an object the command creates where it
+  starts and passes down explicitly, as § 3.1's shared publisher is. No such answer is held in module state, keyed by
+  an executor instance, or reached through an ambient context. The shipped holders stay as they are: the
   process-level lookup cache in `readCapturedLookupTrees` and the per-executor capability answer (`capabilityByExec`).
 
 ### 2. Phase 1 — store reads at one capture
@@ -246,62 +247,25 @@ exactly as today.
   `readTerminalReferenceAliases`, and the personal reconcile's lookup of each former name (`resolveTerminalAliases`)
   and each distinct alias (`resolveAliases`). § 5.5 counts them so their growth is visible.
 
-### 3. Phase 2 — repeated reads in hot readers
+### 3. Phase 2 — repository constants and the push URL
 
-#### 3.1 Servable reads
+#### 3.1 Repository constants read once
 
-Each reader below stops repeating its own servable reads, and readers that repeat each other's reads share one answer.
-The list takes the readers that make the most servable repeats (§ 5.3) in either trigger file, ranked by the counter at
-`00c64171`. The local review target's `readGit` and the Candidate target base's merge-base are left as they are
-(§ Alternatives & Rationale), and reads in movement checks or under a review lock stay fresh (§ 1).
-
-1. **Contribution coordinates.**
-    - `readContributionCoordinate` reads a commit and its tree in one Git process instead of two
-      (`rev-parse <oid>^{commit} <oid>^{tree} --`, the `--` keeping a revision that fails from being read as a path),
-      refusing as today a commit Git resolves to anything else. The command's Git context holds the coordinate, so every
-      proof in the command that names it shares one read.
-    - `proveGitDeliveryContribution` accepts the coordinates `proveContributionFacts` has just read through
-      `readContributionCoordinate` and does not verify them again. While a review lock is held the holder serves
-      nothing, so they are verified as today.
-    - The two `verifyCoordinate` copies (`git-contribution-proof.ts`, `chain-containment.ts`) become one reader.
-2. **The Candidate subject.** `collectGitCandidateSubject`'s merge-base read (`resolveSoleMergeBase`'s
-   `merge-base --all` of two full IDs) and `readEntries`' `ls-tree` of a revision by full ID are held by the command's
-   Git context, so each stops repeating for the same arguments: one merge base per pair, and one `ls-tree` per distinct
-   pathspec batch (`readGitBlobEntries` splits a large path selection into bounded batches, and a different base selects
-   different paths). The subject's changed-path diff
-   (`diff --name-only`, which rename detection changes) and a staged subject's index reads (`ls-files --stage`,
-   `diff --cached`) keep their forms and are read as today. When publication refreshes the Candidate authorization
-   under the review operation lock (`refreshCandidateAuthorization`), the subject is read again (§ 1, review locks).
-3. **Merge bases.** `readMergeBases` answers each revision pair once per command through the command's Git context,
-   sharing the answer with the subject's merge-base read of the same pair.
-4. **The command's Git context.** One per command run, the CLI invocation, created where the command starts and passed
-   down explicitly. The review and delivery compositions share it instead of building a
-   `RepositoryGitCommonStatePublisher` per call.
-    - **What it carries.** One publisher for each checkout the command touches, and the holder of the answers items
-      1–3 share. It carries nothing bound to a work item: a composition built through `createReviewCompositionContext`
-      takes its publisher from the context and binds its review family ports (`bindReviewFamilyPorts`) to its own
-      invocation's work item as today, so a hosted request that selects its work item after the command starts binds
-      them then.
-    - **What it holds.** Only reads whose revisions are full object IDs, keyed by their exact arguments and execution
-      options (§ 1, exact forms). A read naming a ref, an abbreviated ID or `HEAD` goes to Git every time, so no ref
-      write the command makes can leave a held answer stale. The only other writes that could change these answers
-      are a replace ref and a move of the shallow boundary, and no ARC command makes either.
-    - **Who shares it.** Every reader making the same read gets one answer, whichever reader asked first. A caller
-      handed the context shares its answers; a caller without it reads from Git as today, and none creates a holder of
-      its own.
-    - **The common directory.** `withRepositoryLocalReviewLock` and `withRepositoryReviewOperationLock` read it from
-      the publisher for the checkout they lock instead of resolving it on every call, and suspend the holder while they
-      are held (§ 1). The local review's source descriptor (`createLocalReviewSourceDescriptor`) and its release
-      (`releaseWithinLock`) read it from the same publisher. Other direct resolutions, such as delivery's, stay as they
-      are.
-5. **Markdown fix.** `prepareMarkdownFix` resolves the checkout's Git directories once per fix run and validates every
+1. **Common directory.** A local review command (`arc review local prepare`, `arc review local attest`) creates one
+   `RepositoryGitCommonStatePublisher` per checkout where it starts and passes it down, instead of building one per
+   call.
+    - `withRepositoryLocalReviewLock` and `withRepositoryReviewOperationLock` read the common directory from the
+      publisher their caller passes instead of resolving it on every call. A local review command passes its own; a
+      caller that passes none resolves it as today.
+    - The local review's source descriptor (`createLocalReviewSourceDescriptor`) and its release
+      (`releaseWithinLock`) read it from the same publisher.
+    - A composition that builds its own publisher, directly (`createLocalAttestDependencies`) or through
+      `createReviewCompositionContext`, takes the command's instead, and binds its review family ports
+      (`bindReviewFamilyPorts`) to its own invocation's work item as today.
+    - Pre-publication's and delivery's compositions, and their direct resolutions, stay as they are (§ Non-Goals).
+2. **Markdown fix.** `prepareMarkdownFix` resolves the checkout's Git directories once per fix run and validates every
    candidate against them. Each path keeps its own containment check (`assertOutsideGitDirectories`) and its own
-   refusal.
-
-Every read keeps its form. A bare `rev-parse --verify <full-oid>` still goes to Git; a listed reader's repeats of it are
-removed with its other repeats. The peeled forms (`<oid>^{commit}`, `<oid>^{tree}`) check existence and type, and a
-reader's several checks may share one Git process whose arguments name each object. A standard-input batch is not
-used for them: § 5.2 attributes no repeat to a command fed by standard input, so its repeats would leave the trigger.
+   refusal. A failed resolution is not kept: the next candidate resolves again.
 
 #### 3.2 Mutable reads, decided per reader
 
@@ -311,23 +275,6 @@ decided behavior.
 - **Push URL.** `readRemoteTransports` and `readNamedTransport` both run `remote get-url` (and `--push --all`) under
   different remembered keys. They derive from one remembered read per operation scope, and each keeps its own
   validation (`validateNamedTransport`).
-
-#### 3.3 The trigger for a seam memo
-
-After the reader fixes, § 5's counter measures servable repeats (§ 5.3) in `pre-publication-delta.test.ts` and
-`review-status-base-movement.test.ts`.
-
-- **Above 10% in either file:** a command-scoped seam memo is designed as a follow-on. It is scoped to the same
-  invocations and admits calls only through an allowlist of execution options.
-- **10% or below in both:** none is designed.
-- **Reported beside it:**
-    - the most-repeated reads with their readers, so a memo is not designed to cover repeats an unfinished reader fix
-      should remove; servable reads the design leaves unshared, such as the local review target's `readGit`, count
-      toward the trigger and are named there;
-    - the repeats that are not servable, as their own figure (19.7% and 28.4% at `00c64171`), which no memo could
-      serve;
-    - the concurrent duplicates (§ 5.2), as their own figure (1.1% and 0.2% at `00c64171`), which only a holder that
-      shares a pending read serves.
 
 ### 4. Phase 3 — build each slow fixture once per file
 
@@ -339,30 +286,23 @@ After the reader fixes, § 5's counter measures servable repeats (§ 5.3) in `pr
       the late publication's write and its landing (`landLate`). The case's own work starts after
       `lateFollowFixture()` returns. The snapshot extends `preparedRefSync`'s per-file template (`templates`,
       `copyPreparedRepository`, `relocate`), whose restore starts no Git process.
-    - **`pre-publication-delta.test.ts`:** each of the seven `prepareMovedCandidate(fullFinal, publication)` argument
-      pairs the file uses: `(true, true)`, `(true, false)`, `(false, true)`, `(false, false)`,
-      `(false, "interrupted")`, `(false, "approved")` and `(false, "unreadable")`. The repeated setup is
-      `prepareMovedCandidate`'s whole body. The case's own work starts after it returns, including
-      `interruptPublishedSelection`'s interrupted write and `candidateDelta`'s steps. File setup runs under the
-      in-repository store (`withInRepoStore`), the backend `useInRepoStoreForEach` selects for each case.
 - **Runtime state.** Restoring files does not restore runtime state. What a fixture returns besides files is rebound
   per case:
     - the actor and virtual clock `preparedRefSync` reattaches (`attachRefSync`);
-    - closures over tip maps, such as `lateFollowFixture`'s `landLate`;
-    - `prepareMovedCandidate`'s returned helpers (`git`, `commit`, `status`), bound to the case's own copy.
+    - closures over tip maps, such as `lateFollowFixture`'s `landLate`.
 
   A restore copies to a fresh path and relocates the returned data, as `preparedRefSync` does. A variant whose objects
   would name its own path is built per case instead, as `preparedRefSync` already requires.
 - **Containment.** First confirm that each fixture writes nothing outside its temporary directory. A fixture that
   does is restored in full or left per case.
-- **End-to-end cases.** The first case of `store-ref-follow-copy-handoff.test.ts` and of `pre-publication-delta.test.ts`
-  keeps building its fixture in its own body, so the setup path stays tested. The copy suite relies on the follow
-  suite's case for the same fixture.
+- **End-to-end cases.** The first case of `store-ref-follow-copy-handoff.test.ts` keeps building its fixture in its
+  own body, so the setup path stays tested. The copy suite relies on the follow suite's case for the same fixture.
 - **Files only.** Phase 3 changes only tests and test helpers, and shares no file with phases 1 and 2.
 - **Declined suites,** each on its measurement at `00c64171`:
+    - `pre-publication-delta.test.ts`: `prepareMovedCandidate` builds a moved Candidate, on the code
+      `review-orchestration-right-sizing` deletes (§ Non-Goals).
     - `pre-publication-correction-proof.test.ts`: its fixtures (`candidateFix`, `publishedSingletonFix`) make 32.4% of
-      its starts across about 14 variants in 26 cases, so building each once saves little. Its per-command target
-      rests on phases 1 and 2.
+      its starts across about 14 variants in 26 cases, so building each once saves little.
     - `review-fan-out-lifecycle.test.ts`: its harnesses (`createHarness`, `createEightMemberHarness`) made 8.7% of the
       starts over the 13 of its 38 cases counted before the run reached its memory cap.
     - `session-init.e2e.test.ts`: it already builds its repository templates once in `beforeAll`.
@@ -371,7 +311,7 @@ After the reader fixes, § 5's counter measures servable repeats (§ 5.3) in `pr
 
 #### 5.1 The counter
 
-One counter serves every start-count criterion and the trigger. It is measurement tooling kept with this work unit's
+One counter serves every start-count criterion. It is measurement tooling kept with this work unit's
 evidence, not shipped code.
 
 - **What counts.** Every Git process a Node process launches while a test file runs, directly or through a shell, the
@@ -388,8 +328,8 @@ evidence, not shipped code.
 - **Attribution.** Each Node process's spawn record (`ChildProcess.prototype.spawn` and the synchronous spawn
   functions) attributes its launches to readers and invocations, and marks a launch that failed, synchronous ones
   included. At `00c64171`, its launches that ran match the trace's count in every file measured. A run where they
-  differ, or with a read form the counter does not recognize (§ 5.3), reports itself incomplete and gives no trigger
-  decision.
+  differ, or with a read form the counter does not recognize (§ 5.3), reports itself incomplete and gives no
+  figure.
 - **Invocation.**
     - A Node process with no test code in it, such as the CLI, is one invocation.
     - In a test process, each call from test code to a function not defined in test code, made while no invocation is
@@ -440,10 +380,8 @@ invalidation. This is a closed list:
 #### 5.4 Baselines
 
 Each baseline is taken with the counter at the work branch's base, before phase 1's first change, and recorded with
-that head. Units that land before this one change the test files the targets read.
-`pre-publication-delta.test.ts`'s pre-publication suite also runs on the in-repository store, and a later unit can
-move it to the ref store. The `00c64171` figures in § Introduction are that head's measurement and the bases of the
-targets below.
+that head. Units that land before this one change the test files the targets read. The `00c64171` figures in
+§ Introduction are that head's measurement and the bases of the targets below.
 
 #### 5.5 The session-start fixture
 
@@ -464,12 +402,12 @@ This is a measurement with no pass mark. It records how session start grows with
 - Phases 1 and 2 build after `cutover-tracked-state-removal` lands. That unit changes `lib/git/index.ts`,
   `object-id.ts`, `foreign-artifact-detection.ts` and `worktree-marker.ts`, which the readers above touch; if it has
   not landed, re-derive against it.
-- Phase 3 waits for `cutover-tracked-state-removal` and `cutover-notes-removal`, which edit
-  `pre-publication-delta.test.ts`, `e2e/session-init.e2e.test.ts` and `helpers/session-init-fixtures.ts`.
-- Phase 2's review readers feed base-movement handling, which `review-orchestration-right-sizing` may change. Its
-  design is re-read before this unit's task list, and § 3.1's review readers are re-checked against it.
-- Measurement order: § 5.4's baselines and § 5.5's first counts before phase 1, the per-command counts after phase 2,
-  the per-case counts after phase 3, and the trigger after phase 2.
+- Phase 3 waits for no other unit: `cutover-notes-removal` edits `e2e/session-init.e2e.test.ts` and
+  `helpers/session-init-fixtures.ts`, not the follow and copy suites or their helpers.
+- `review-orchestration-right-sizing` deletes the Candidate record; the readers on its paths are not this unit's
+  (§ Non-Goals). Phase 2's local review commands and review-lock primitives sit on code that unit keeps.
+- Measurement order: § 5.4's baselines and § 5.5's first counts before phase 1, the Markdown count after phase 2, and
+  the per-case counts after phase 3.
 - After landing, the hosted suite is re-measured. On its numbers `store-cross-call-sharing` decides the ref-update
   session and a wider store scope, and `test-suite-contention-hardening` sets per-file limits for what still exceeds
   its limit.
@@ -477,8 +415,7 @@ This is a measurement with no pass mark. It records how session start grows with
 ### 7. ADR dispositions and records
 
 - **New ADR (delivered by this unit).** ARC reuses a Git answer within one command and never across commands.
-    - It records the rule in § 1, the store's optional batched point reads from one tip listing (§ 2), and hot readers
-      first, behind the trigger (§ 3).
+    - It records the rule in § 1 and the store's optional batched point reads from one tip listing (§ 2).
     - Its rejected alternatives record the declines in § Alternatives & Rationale.
     - The shipped lookup cache in `readCapturedLookupTrees` is outside this decision and unchanged.
 - **Phase 2's per-reader mutable-read decisions:** covered by the new ADR, whose rule each applies.
@@ -497,7 +434,7 @@ The concern stays one work unit: Git process cost, designed as one reuse rule ov
 - Size forecast, against the project's three marks:
     - this spec is well under 1,500 lines;
     - the task list is three phases, well under 1,000 lines;
-    - the change set is estimated at 2,500–4,500 changed lines, under 10,000.
+    - the change set is estimated well under 10,000 changed lines.
 
 ## Alternatives & Rationale
 
@@ -526,42 +463,8 @@ The concern stays one work unit: Git process cost, designed as one reuse rule ov
   also committed straight to the store (`native-review-successor.ts`, `native-terminus-persistence.ts`), outside the
   ports, so invalidating on port writes would miss them. Invalidation at every commit is cross-call sharing that
   writes invalidate, which `store-cross-call-sharing` decides.
-- **Repeated immutable reads.** Reader fixes at the hot readers were chosen, with the registered trigger: no new
-  mechanism. The rejected alternatives:
-    - _A seam memo per command:_ catches every reader, current and future, with one mechanism. Its cost is an ambient
-      scope, a remembered-command grammar, invalidation rules and an override. It is designed only if the trigger
-      fires.
-    - _A memo per executor instance:_ no ambient state, but executor lifetimes vary (module-level executors live for
-      the process, `makeGitExec` for a test case, the store's ports for their store), so the scope would be accidental
-      rather than one command.
-    - _Callers marking reads as immutable:_ explicit, but every reader must opt in.
-- **Sharing the Candidate target base's merge-base.** Declined. `readGitCandidateTargetBase`'s merge-base repeats (916
-  in `review-status-base-movement`) are nearly all (906) made in the hosted applicability context's movement checks
-  (`observeEndpoints` in `hosted-applicability-context.ts`), which § 1 keeps fresh.
-- **Sharing the local review target's object reads.** Declined. `readGit` in `repository-target.ts` repeats its
-  full-ID reads (`rev-parse --verify <oid>`, `cat-file -t <oid>`, `rev-parse <oid>^{tree}`) across the target
-  derivations of one command: in local preparation and attestation (`prepareLocalReview`,
-  `attestLocalReviewFromWorkingState`), pre-publication (`confirmNoPullRequestCandidatePriorProducer`), hosted requests
-  and corrections (`handleReviewHostedRequest`, `confirmHostedCurrentCorrection`) and the candidate's Git proof
-  (`privateCandidateGitProof`). One holder would have to reach all of those compositions, and two kinds of its reads
-  must stay fresh:
-    - a delivery member's confirmation (`verifyMemberCommits`) reads each recorded commit's type to check that it still
-      exists;
-    - attestation confirms its target under the local review lock (`withLocalReviewLock`), before and after it appends
-      the receipt.
-
-  Those made outside a review lock or a movement check count toward § 3.3's trigger, and a seam memo designed from it
-  keeps the member check fresh too.
-- **Keeping shared answers out of review locks.** The review-lock primitives suspend the command's holder, chosen.
-  Keeping the holder out of every composition a lock action reaches was declined: about twenty lock sites bind their
-  compositions before the lock is taken, so each would need its own judgment. Dropping the sharing of items 1–3 was
-  declined too: the contribution coordinate reads alone make 48% and 76% of the two trigger files' servable repeats.
-- **A local check for a bare full-ID `rev-parse --verify`.** Declined. Those reads are 0.7% and 1.3% of the two
-  trigger files' starts, and the repository's object format, which the check would need, costs one read per
-  invocation.
-- **The trigger's numerator.** Servable repeats only, chosen. Repeats the design keeps fresh or does not change are
-  19.7% and 28.4% at `00c64171`. Counted, they would fire the trigger whatever the reader fixes did, and a memo could
-  serve none of them.
+- **Repeated immutable reads in the review paths.** Left to `review-orchestration-right-sizing`, which deletes the
+  Candidate code those reads sit on, and the seam-memo question to `store-cross-call-sharing` (§ Non-Goals).
 - **The store suites' remaining cost.** Each slow fixture built once per file, chosen: it removes the per-case
   rebuild, 18–35% of the follow and copy suites' starts. The rejected or deferred alternatives:
     - _A ref-update session per store operation:_ one `update-ref --stdin` process would run each step's transaction in
@@ -586,7 +489,7 @@ The concern stays one work unit: Git process cost, designed as one reuse rule ov
       `store migrate` and `store remote` run rarely for people. Redesigning recovery to save test time is not
       proportionate.
     - _Blob staging within a step:_ almost every step writes one blob or none, so staging saves no process.
-    - _Fixture reuse in the correction-proof, fan-out and session-init suites:_ declined on their measurements (§ 4).
+    - _Fixture reuse in the pre-publication, correction-proof, fan-out and session-init suites:_ declined (§ 4).
     - _Per-file time limits set from measured hosted durations:_ `test-suite-contention-hardening` sets them for what
       still exceeds its limit after this unit's re-measure; that is not this design.
 - **A command-wide merge-tree capability answer.** Declined. `supportsMergeTreeWriteTree`'s probe, a canary read and two
@@ -597,9 +500,6 @@ The concern stays one work unit: Git process cost, designed as one reuse rule ov
   declined. Each finished unit with a lineage transition costs up to one walk per probe that reads it, and the
   personal reconcile costs one lookup per former name and per distinct alias. § 5.5 counts both at two record
   counts, so a later decision has the numbers.
-- **Reading the Candidate's endpoints once.** Declined. The repeated `HEAD` and base reads in
-  `projectGitCandidateEffectiveTarget` are the staged read and the final re-observation, both movement checks, and
-  the committed request already receives the first observation.
 
 ## Cross-cutting Considerations
 
@@ -611,15 +511,13 @@ The concern stays one work unit: Git process cost, designed as one reuse rule ov
 
   Phase 2's mutable-read decisions each carry a test that changes the value between the two reads.
 - **Concurrency.** A batch is one tip listing, not one committed state (§ 2.1). Writes still bind what they acted on
-  through record-version observations. A read shared while in flight fails for every caller sharing it, as each
-  would have failed alone, and is not kept.
+  through record-version observations.
 - **Performance.** On Linux the cost is process starts. Hosted Windows pays far more per start, so the same counts
   bound its time. The nightly timeouts are hypotheses checked at the re-measure, not claims:
     - 48 store-suite timeouts (the import and cutover-window suites) leave with `cutover-tracked-state-removal`; this
       unit claims none.
-    - The handler files' review and candidate commands shed about the share their targets set, and a
-      fixture-dominated case about a third.
-    - `pre-publication-correction-proof`'s timeouts rest on phases 1 and 2.
+    - The review and candidate suites' timeouts wait for `review-orchestration-right-sizing`'s build, which rewrites
+      those suites.
     - `review-fan-out-lifecycle`'s and `session-init.e2e`'s timeouts are not this unit's; they go to
       `test-suite-contention-hardening`'s per-file limits.
     - Few follow, copy or withdraw store-suite timeouts clear: follow and copy rest on phase 3's fixtures alone, and
@@ -641,24 +539,14 @@ The concern stays one work unit: Git process cost, designed as one reuse rule ov
     - A batched read that throws after an earlier item's refusal still yields today's refusal from
       `recheckDecomposeAdditiveRefusal`; one that throws while today's loop then completes returns that loop's
       result.
-    - § 1's review-lock rule:
-        - a test enumerates every review-lock primitive and fails for one that does not suspend the command's holder;
-        - under each primitive, a reader starts its read even when the holder has the answer, and an answer read there
-          is not kept;
-        - publication's refresh of the Candidate authorization under the review operation lock reads the subject's
-          merge base again, counted by a test.
-    - § 3.1's command Git context:
-        - a read naming a ref goes to Git every time, and a full-ID read is held;
-        - two readers making one read, such as the subject's merge base and `readMergeBases` for the same pair, start
-          one Git process, as do two proofs naming one coordinate;
-        - a subject's `ls-tree` runs once per distinct pathspec batch, over a selection that spans several batches;
-        - a hosted request that selects its work item after the command starts binds its review ports to that item.
+    - § 3.1's shared publisher: `arc review local prepare` and `arc review local attest` each resolve the common
+      directory once per checkout, and each composition binds its review ports to its own work item.
     - § 3.1's markdown fix keeps its containment refusals with the directories resolved once, and a failed resolution is
       not kept: the next candidate resolves again.
     - § 3.2 has its value-change tests.
 - **Compatibility.** The `Store` contract gains two optional members. A store that lacks them reads item by item, as
   today. ARC is pre-release, so no stored state, format or command surface changes.
-- **User-facing impact.** Session start, review and candidate commands, and the Markdown fixer start fewer processes.
+- **User-facing impact.** Session start, the local review commands and the Markdown fixer start fewer processes.
   No output, refusal or exit status changes.
 - **Rollout.** No migration and no configuration. Each phase lands behind the existing quality gates.
 
@@ -670,34 +558,28 @@ for scale.
 | Measure                                                  | At `00c64171`    | Target                                   |
 | -------------------------------------------------------- | ---------------- | ---------------------------------------- |
 | § 2.2's two loops, at two item counts                    | taken before § 2 | starts do not grow with the item count   |
-| `pre-publication-delta.test.ts`, per command             | 12,164 starts    | at least 15% fewer after phases 1 and 2  |
-| `pre-publication-delta.test.ts`, per case                | 507 starts       | at least 35% fewer after phases 1–3      |
-| `review-status-base-movement.test.ts`, per command       | 30,189 starts    | at least 16% fewer after phases 1 and 2  |
-| `pre-publication-correction-proof.test.ts`, per command  | 12,622 starts    | at least 12% fewer after phases 1 and 2  |
-| `markdown-fix.test.ts`, its five large-corpus cases      | 1,183 starts     | at least 80% fewer                       |
+| `markdown-fix.test.ts`, its five large-corpus cases      | 1,183 starts     | at least 80% fewer after phase 2         |
 | `store-ref-follow-copy-handoff.test.ts`, per case        | 730 starts       | at least 15% fewer after phase 3         |
 | `store-ref-copy-journal-exits.test.ts`, per case         | 611 starts       | at least 12% fewer after phase 3         |
 
-- **Per command:** a file's total starts before and after phases 1 and 2, with the file's tests unchanged.
+- **Markdown fix:** the five cases' total starts before and after phase 2, with their tests unchanged.
 - **Per case:** a file's total starts, setup and hooks included, divided by the cases the test runner reports it ran,
   counted the same way on both revisions.
 - **Bases.** Each target sits under its basis at `00c64171`:
-    - `pre-publication-delta` per command: servable repeats are 24.8% of starts.
-    - `review-status-base-movement` per command: servable repeats are 26.7%.
-    - `pre-publication-correction-proof` per command: servable repeats are 25.9%.
     - `markdown-fix`: per-path directory resolution is 1,124 of 1,183 starts.
     - Follow and copy suites: the fixture makes 34.8% and 18.4%. Built once in each file, it saves about 31% and
       15.5%: the build each file keeps costs 375 starts, since it also builds `preparedRefSync`'s template.
-    - `pre-publication-delta` per case: `prepareMovedCandidate`'s body, which § 4 builds once, makes 39.7% of starts.
-      Built once for each of seven variants, with one end-to-end case, it makes about a third of that. With phases 1
-      and 2's 15% on what remains, the case total falls about 37%, close to the target.
 - **No target.** `store-ref-withdraw-entry-inverse.test.ts`, `review-fan-out-lifecycle.test.ts`,
   `session-init.e2e.test.ts` and the `delivery-position` review-fix case carry none: this design has no lever for the
   withdraw suites, the fan-out and session-init suites' fixtures are declined (§ 4), and the case is measured inside a
   whole-file run.
+- **Amended 2026-12-08 — four targets taken out:** `pre-publication-delta.test.ts` per command (at least 15% fewer)
+  and per case (at least 35%), `review-status-base-movement.test.ts` per command (at least 16%) and
+  `pre-publication-correction-proof.test.ts` per command (at least 12%). They rested on the Candidate paths'
+  readers and fixture, which left this unit when the Owner decided that `review-orchestration-right-sizing` deletes
+  the Candidate record (§ Non-Goals).
 - **Correctness:** every test listed under § Cross-cutting Considerations › Testing passes.
 - **Measurements with no pass mark:**
-    - § 3.3's trigger value, with its ranked list, the non-servable share and the concurrent duplicates;
     - § 5.5's session-start counts;
     - the cross-call configuration repeats of `store-ref-withdraw-entry-inverse.test.ts`, with call and lock
       boundaries.
@@ -709,6 +591,6 @@ for scale.
 None that block building. Two implementation details are left to each task's grounding:
 
 - any runtime state a fixture variant returns beyond what § 4 names, and its rebinding;
-- the exact signature that passes § 3.1's shared answers down each composition.
+- the exact signature that passes § 3.1's shared publisher down the local review compositions.
 
 ---
