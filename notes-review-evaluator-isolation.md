@@ -308,4 +308,58 @@ Dispositions, by verified grade and then the report's order:
   `DispositionTitleSchema`; `review-chunking.md` on a higher seam's child summaries; `arc locus --json` and
   `composeHandoffPathSet` as the two outputs named outside the guarantee.
 
+##### Fix check, round 2 since pass 1 (2026-12-08)
+
+- **Span:** the draft as round 1 read it (`e56b1d9b04f478ea7629bca77e7d63c45e86d9732d2674043e170e136507280e`) to the
+  draft with round 1's fixes and cuts (`4c5153626c73b732a5e8d590934baaf1f3d69ca8435ef5fb65313c9f3411fc2b`); the notes at
+  that launch were `652562be228abf3485f7921fbc865361eff392744e30a6750fc0fa326a4a7bef`.
+- **Look:** one fresh reviewer, headless Codex on the registry's review route, on a rebuilt disposable clone at
+  fc3d5274b3. Runner: independent, no author-side session files loaded. 399 s. Look files: prompt
+  `8918534ede547da66ed77090ac64b360d9ce33f52b08ad766d27a33ffc0e1476.md`; report
+  `f5af310b40afb1d8238d8e637d5124d617614af49cbcbc79f298844d4f65e282.md`.
+- **Result:** 10 findings, verified at source as 9 major and 1 minor.
+- **Approval:** the complete set, approved on 2026-12-08 at 5:01 pm CT ("yes - agreed"): the 10 fixes; one check where
+  every command starts, in place of the per-command recovery answers; a capture of the rubric concern for the project
+  manager to place; and pass 2 of the loop after the fixes.
+- **The single check** is a new-design fold, not a repair of one finding. The Owner's route-out rule of 4:54 pm CT
+  requires a cut or narrowing to say what the project loses and when it gets it back; the four-command guarantee
+  approved at 4:49 pm had no return. The project manager checked the replacement before it reached the Owner and set two
+  conditions, both in the draft: no added cost outside a root, and the allowed list as a project setting.
+
+Dispositions, in the report's order:
+
+- **F1** (major (reported critical); `fix`). A review prepared before this unit replays stored instructions that carry
+  titles (`replayReadyLocalAdmission`). Graded major: it needs a review prepared before the upgrade and attested after
+  it, on a pre-release product. Fix: the prepared review records that its instructions asked for a disclosure; attest
+  refuses one that did not, whatever it discloses, and the remedy is cancel and prepare again.
+- **F2** (major; `fix the claim; scope call`). The project rubric is read from the preparing checkout and printed
+  verbatim, so a change that edits its rubric can steer its own review. The draft's claim that ARC's printed text
+  carries nothing of the author's is corrected to name the three parts of that text. The rubric concern is a scope call
+  the Owner decided as a home elsewhere: personal inbox entry `50d529f5`, for the project manager to place.
+- **F3** (major; `fix`). The locus is free text and the instruction still names listed defect classes. Fix: the sentence
+  beside the pointers is reworded to ask for a sweep for siblings of whatever was fixed at those locations; the locus
+  stays, as the earlier evaluator's own text.
+- **F4** (major; `fix`). Procedure-assigned material has no answer in the fourth statement. Fix: the fourth statement's
+  kinds gain what the review procedure assigned, the aggregate's coverage facts included.
+- **F5** (major; `fix`). An acceptance after the head moved records nothing (`stale-target`). Fix: findings go by
+  whether a receipt was recorded.
+- **F6** (major; `fix`). The cited standalone route labels its report author self-review. Fix: the standalone report
+  names the run or chunk that produced it and why it has no receipt, and is not labelled author self-review.
+- **F7** (major; `fix`). The void section's "stored nowhere until the fixes land" is wrong: a supplied decision is
+  recorded at the ask's head and count and stops applying when a fix moves either. The claim is removed. The receiving
+  unit's session was sent the correction to entry `8a9f78da`.
+- **F8** (major; `fix`). Alternatives still said a decision cannot be recorded at a ready Candidate. The claim is
+  removed; the correction to entry `5d49a058` went to the receiving unit's session.
+- **F9** (major; `fix`). Under Codex the pre-compaction hook can select another registered checkout
+  (`resolveCodexExecutionCheckout`). The design states the guarantee as by the directory a command runs in and names
+  that case as working outside the root.
+- **F10** (minor; `fix`). Not every roster row carries a load set. The sentence went with the per-command design.
+
+- **Author grounding of the repairs:** `cli.ts`'s program-level `preAction` hook and `runDevBuildGuard`;
+  `writeMarkerFromResult` in `pre-compact-seed.mjs` for a seed command that exits non-zero; `markerClearCommand` in
+  `codex-recovery-marker.mjs` (a `node` script); `review-materialization.ts` (Git from the author's checkout, no ARC
+  command in the root); `arc-config.yml` as a tracked file; `resolveNativeExtraPassJudgment` and
+  `createNativeLocalPassJudgmentResolver` for the two corrected entries. Not traced, and listed under Unknowns: whether
+  attest run from inside a root resolves the same authority.
+
 ---
