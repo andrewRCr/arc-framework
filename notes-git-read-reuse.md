@@ -533,5 +533,24 @@ Rubric: task-audit at full depth with its source-grounding floor at artifact sco
           (on `main`, not yet in this checkout).
         - Fourth consecutive look on § 3.1 item 1's publisher (P2-F1, P2-F6, P2-F7) after round 2's cut-back. Its
           measured repeats sat in the review and Candidate suites that left the unit, and no target rests on it.
+        - Approved 10:35 am CT, with `project-manager.ARC`'s view, every finding `fix`: § 3.1 item 1 dropped (P2-F1,
+          P2-F6, P2-F7), its repeats routed to `review-orchestration-right-sizing` (entry `cd677b05`); P2-F2
+          `decomposeReadCache` leaves both batch members out (§ 2.1, Task 1.3.b); P2-F3 the push-URL tests follow
+          `RefOperationScope.remember`'s lock rule (Task 2.2); P2-F4 the restore test checks the intercepted push
+          operand, Windows spelling included (Task 3.1); P2-F5 reachable objects in § 4; P2-F8 cross-call repeats
+          defined in § 5.2 and pinned by a known pair (Task 3.4); P2-F9 the cohort's Shared contracts entry written
+          in this stage, shown at the pre-save stop; P2-F10 Task 1.1's Goal narrowed; P2-F11 the stale Windows
+          explanation cut. Ceiling: no third pass; one fix-check round on these folds, then the loop stops at the cap.
+    - Fix check round 1 since pass 2: headless Codex `gpt-6.2-sol`, xhigh, without the notes, over spec `79f5294a` →
+      `be281e05` and tasks `18593f8d` → `5f6ed649`, with the cohort record's § Shared contracts. Prompt `a83ea1cf`,
+      report `3183805f`, independent runner.
+        - 4 findings, all major, all verified at source: FC1 § 3.2 and Phase 2's mode kept a once-per-operation budget
+          the lock rule breaks; FC2 the copy suite's `h.to` must equal the restored pointer exactly
+          (`resolveLeaveSource`); FC3 overlapping calls and lock attribution undefined in the cross-call measure;
+          FC4 the cohort entry required a listing for every item (`readUidRefRecord` takes none).
+        - Approved 11:16 am CT, every finding `fix`, and the loop stops at the cap (`cap-exhausted`); a full pass only
+          if one would change design. Author sweep of every store wrapper in `src` for that question: no further gap
+          (`decomposeSurvivingStore` passes `read` and `lookup` through; `withFanOut` and `invalidateRemovalHistory`
+          list members explicitly). Unattacked residual: these four repairs, covered by the post-settle reread.
 
 ---
