@@ -101,6 +101,14 @@ it("refuses an archive given a former slug that a cohort takes before admission,
   expect(success(await f.store.read({ reference: arrival })).placement?.kind).not.toBe("completed");
 }, 60_000);
 
+it("archives by a former slug while it still selects the unit", async () => {
+  const f = await fixture();
+  const subject = await rename(f.store, await f.unit("old"), "current");
+  const archived = await f.invoke(["archive", "old", ...prUrl]);
+  expect(archived.exitCode ?? 0, output(archived)).toBe(0);
+  expect(success(await f.store.read({ reference: subject.reference })).placement).toMatchObject({ kind: "completed" });
+}, 60_000);
+
 it("renames a cohort that shares a work unit's UID with --cohort, so the archive's clash repair completes", async () => {
   const f = await fixture();
   const subject = await f.unit("subject"), uid = uidOf(subject);
