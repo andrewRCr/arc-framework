@@ -137,8 +137,9 @@ and handlers, so the user-visible surface goes and the machinery behind it loses
   `commands/user/compact.ts` are deleted whole, along with the four suites whose only subject they were.
   `handlers/shared.ts` lost the fetch reporting and the error helpers only it used. `unit/handlers-shared.test.ts` then
   had no module mock left, so it left the isolated tier. `e2e/cli-help.e2e.test.ts` pins each command as unknown and
-  absent from `arc user --help`. The kept suites keep their save, status, and `arc sync` assertions. Every remaining
-  search hit belongs to a later task or a point-in-time record. One of them is the materialize remedy in
+  absent from `arc user --help`. The no-input matrix lost its `user pull` row, so `unit/no-input-invocations.test.ts`
+  now counts the invocations without it. The kept suites keep their save, status, and `arc sync` assertions. Every
+  remaining search hit belongs to a later task or a point-in-time record. One of them is the materialize remedy in
   `handlers/lifecycle.ts`, which still names `arc user pull` until Task 5.3. The size-gate record dropped six unused
   entries.
 
