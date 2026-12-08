@@ -34,14 +34,20 @@
 - **Open:**
     1. What Design 1 ships before `review-orchestration-right-sizing` lands. Lean: the ADR amendment only.
     2. Design 1's wording by exact content, with its anchor and covering test. Lean: as written under Design 1.
-    3. When a hand resolution's read happens (F9). Lean: after the push, at the stop that exists today.
+    3. When a hand resolution's read happens (F9). With the Owner in `review-orchestration-right-sizing`'s session,
+       which took the read up; not asked here. Today the read is the stop that already follows the push (Design 2).
     4. A fixed head whose diff base moved (F2). Lean: the rule says so; nothing is built.
-    5. Whether the review classifier's path filter stays here. Lean: no; `cb00f1db` is already folded in
-       `review-orchestration-right-sizing`'s inbound sort.
+    5. Whether the review classifier's path filter stays here. Lean: no; route it to
+       `review-orchestration-right-sizing`'s inbound list, where `classifyPathTreatment` survives the Candidate.
     6. How the decided text's "not an intended departure" is worded, given D8.6 (F12). The Owner's.
     7. Pass 1's findings on the dropped parts (F3, F4, F6 to F8, F10) were approved as fixes; proposed to read as
        dropped with the scope. The Owner's.
-- **Next:** the Owner's answers on 1 to 7; then the readiness assessment and a fresh review loop offer.
+    8. The vehicle. The build is Errand-sized and Design 1's amendment belongs with the change that implements it
+       (`strategy-adr-methodology.md`: an ADR is written "with the implementation, in the change that completes the
+       work"). Lean: the hand-resolved merge rule lands as an Errand, Design 1 becomes binding design in
+       `review-orchestration-right-sizing`'s draft with its amendment delivered by that build, and this unit retires.
+       The Owner's.
+- **Next:** the Owner's answers on 1, 2 and 4 to 8.
 
 ## Problem / Motivation
 
@@ -200,8 +206,9 @@ Each item is a lean until its Open entry is answered. Each carries its ADR dispo
     - **An unchanged head** (Open 4). The proof is not consulted. Base movement alone is settled by overlap, as
       `mergeErrand` does today: disjoint or a clean merge carries, and anything else makes a new head.
     - **Two consumers.** A review pass, as above. An Owner-accepted stop: an accepted proof from the head the stop
-      was accepted at shows the head is still exactly what the Owner accepted. Whether the stop then survives is
-      `review-orchestration-right-sizing`'s to put to the Owner.
+      was accepted at shows the head is still exactly what the Owner accepted. Decided in
+      `review-orchestration-right-sizing`'s session (the Owner, 12:38 pm CT): the stop survives a base update that
+      makes a new head when the proof accepts that head, and any refusal ends it with one ask.
     - **What ships here** (Open 1). ADR-029's amendment. No workflow or method text changes: the CLI,
       `assess-evidence-applicability.md` and working-memory `a5444d78` still have `covered` offered, and text that
       said otherwise would contradict them until `review-orchestration-right-sizing` removes the stops.
@@ -215,9 +222,11 @@ Each item is a lean until its Open entry is answered. Each carries its ADR dispo
    Git's automatic merge". So a hand merge costs one ask where it costs two today, and no route for a read before the
    push is built. Under `review-orchestration-right-sizing` the resolution is a range to read under item 1.
    _ADR: amendment to ADR-029 (item 3)._
-3. **ADR-029 takes a dated amendment.** It records item 1's rule; D8.6's decision and reason; item 2's terms; and
-   that Decision 2's agent judgment keeps one use, the Errand merge's choice between `supplemental` and `fresh`,
-   which picks how much is read and never judges anything covered. _ADR: amendment to ADR-029._
+3. **ADR-029 takes a dated amendment.** It records item 1's rule, D8.6's decision and reason, and item 2's terms.
+   Decision 2 stands as written: it has the agent "select targeted verification, focused supplementation, or
+   complete review", which is how much is read, and never offered `covered`; that choice came with D8.6. So the
+   rule alters no decision of ADR-029 and an amendment, not a superseding ADR, is its form. _ADR: amendment to
+   ADR-029._
 
 Proposed to leave (Open 5): the review classifier's path filter. Its source in the Candidate's subject does not
 survive the Candidate, whether its case still occurs is unchecked, and `cb00f1db` is already folded in
