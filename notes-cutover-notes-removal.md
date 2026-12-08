@@ -77,6 +77,30 @@ Phase-close platform runs:
   Windows, not a regression of this unit's; its evidence was added to `test-suite-contention-hardening`'s inbound
   `6bd28353`, and the limit stays unchanged.
 
+## Notes residue removal
+
+Run on 2026-12-08 with the Owner present, against the owner's one clone, the primary with its worktrees; the Owner
+confirmed at 1:39 pm CT that no other clone counts. The listing script, both runs' output, and the kept commit list
+(`listing-1/notes-era-commits.txt`, 11,687 commits) are in
+`~/dev/agents/arc-framework/runs/cutover-notes-removal/task-6.3/`; they stay until verification has checked the Success
+Criterion.
+
+- **Listing 1** (1:44 pm CT): one Git directory, the clone's own, with none under `.git/arc/`; not shallow, no grafts,
+  and no private ref in any of its 19 worktrees. `origin` advertised 1,937 refs, none in a notes namespace or at a
+  notes-era tip. Five seed refs gave 11,687 notes-era commits, the count § 5 recorded on 2026-12-02, and none was
+  reachable from the 927 protected refs. Listed, each by its name: `refs/arc-backup/notes-pre-retirement`,
+  `refs/arc-backup/sync-state-pre-retirement`, `refs/arc/user/andrew/sync-state`,
+  `refs/backup/notes-arc-user-andrew-2026-07-06`, and the moved-aside `refs/retired-notes/arc/user/andrew`. No other
+  ref was selected by its tip, and none of § 5's other named refs existed. Also listed: 14 files (four notes-load
+  backups in the primary's `.internal/`, nine checkouts' `.sync-state.json`, and the materialized-baseline stamp) and
+  `arc.notesPush = manual`.
+- **Removal** (the Owner's approval, 1:46 pm CT, the moved-aside ref included): each ref was deleted at its listed ID
+  with no refusal, the 14 files were removed, and the setting was unset. Working memory `d143f1fb` dropped its sentence
+  naming the moved-aside ref.
+- **Listing 2** (1:47 pm CT), against the kept list: no ref, file, or setting listed; `origin` unchanged and clean; no
+  protected ref reaches a listed commit (924 refs and 18 worktrees by then, after another session removed a checkout of
+  its own).
+
 ## Census at task generation
 
 Run on 2026-12-01 at `2cbfb446f3`, the planning branch with `main` merged in after the flip (#1410), the projection
