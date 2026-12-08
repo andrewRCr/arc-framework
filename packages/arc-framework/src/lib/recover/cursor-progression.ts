@@ -33,8 +33,9 @@ const TERMINAL: ReadonlySet<TaskMarker> = new Set(["x", "~"]);
 
 /**
  * Explain a cursor that moved since the seed in a work unit's own checkout outside integration, from the stored task
- * list at the seed's state version and now: every seed task is kept in order with its kind, title and parent; every marker change on one is
- * a close; the seed's leaf is closed; and the live cursor is the stored list's first open leaf, after the seed's.
+ * list at the seed's state version and now: every seed task is kept in order with its kind, title and parent; every
+ * marker change on one is a close; the seed's leaf is closed; and the live cursor is the stored list's first open leaf,
+ * after the seed's.
  *
  * @param input - Seed, fresh probes and the checkout-bound task-list history reader.
  * @returns The closed and added task ids when the history explains the advance, or why it does not.
