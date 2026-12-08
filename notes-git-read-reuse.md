@@ -264,5 +264,25 @@ Planning review history for this work unit's draft, kept for continuity across s
               `spawn-hook.mjs` (the previous hook as `spawn-hook.v4.mjs`); summaries in `summaries-v5/`. Every run
               reports no unrecognized form, and every figure matches `count-v4.mjs`.
         - Round 4: approved, scoped to item 4 and its test; then pass 2.
+    - Fix check, round 4 (headless Codex, scoped to § 3.1 item 4, its test and § 1's holder sentence): kept versions
+      `2aeba50c….md` → `b602d9c0….md` (spec); the notes were left out of the round's clone and its brief says so.
+      Prompt `3a3021c5….md`, report `47764bbd….md`. Runner `independent`.
+        - 2 major, both verified at source. Most of `readGit`'s repeats sit in compositions item 4 did not name
+          (pre-publication's prior-producer check, hosted requests and corrections, the candidate's Git proof); a
+          delivery member's confirmation (`verifyMemberCommits`) reads each commit's type to check it still exists,
+          and attestation confirms its target under `withLocalReviewLock`, so a shared answer would defeat the check.
+          The widened item checked out for checkout targets.
+        - Recurrence: the coverage figures drew findings in rounds 2, 3 and 4.
+        - Approved (Owner, about 6:45 pm CT, with `project-manager.ARC`'s view: "Cut item 4… a correctness hazard,
+          and a third design for one item is the trend rule's case"; restate both targets at "about 70% of what its
+          readers reach", the ratio `pre-publication-delta` already has):
+            - § 3.1 item 4 is cut and its sharing declined under Alternatives with both reasons; a seam memo designed
+              from § 3.3's trigger keeps both kinds of read fresh. Items 5–7 become 4–6; the item 4 test is removed.
+            - The coverage percentages are cut from the Introduction, § 3.1, Alternatives and the success criteria's
+              bases, and the bare-ID decline drops its clause on repeats the reader fixes remove.
+            - Targets restated: `review-status-base-movement` per command 25% → 20%, `pre-publication-correction-proof`
+              per command 20% → 15%. Prompted by the cut: without item 4, § 3.1's readers reach about 29.9% and 24.1%
+              of those files' starts (21.5% in `pre-publication-delta`, against its 15%).
+        - Next: pass 2, the last the cap allows (approved).
 
 ---
