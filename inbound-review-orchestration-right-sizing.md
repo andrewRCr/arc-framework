@@ -1809,3 +1809,30 @@
 
 - _Captured during:_ the guidance audit (`audit.ARC`, 2026-12-08), an investigation that changes no file.
 
+### `[ ]` **Build the head-bound review model's Git reads without the repeats the Candidate paths measured**
+- _Shapes:_ `§ Direction So Far — the head-bound review model's readers.`
+- _Created:_ `2026-12-08`
+- _Id:_ `30b7936f`
+
+- _Observation:_ `git-read-reuse` measured repeated Git reads in the review and Candidate commands at `00c64171`. A
+  start that repeats an identical successful read made earlier in the same invocation is 44.6% of
+  `pre-publication-delta.test.ts`'s starts and 55.0% of `review-status-base-movement.test.ts`'s; reads a command-scoped
+  memo could serve are 24.8% and 26.7% (25.9% in `pre-publication-correction-proof.test.ts`). The contribution
+  coordinate reads (`verifyCoordinate` and `readContributionCoordinate`, the same `rev-parse --verify <oid>^{commit}`
+  and `rev-parse <oid>^{tree}` pair) make 48% and 76% of those servable repeats; the Candidate subject's merge base and
+  file listing (`collectGitCandidateSubject`), `readMergeBases` and `privateCandidateGitProof` make most of the rest.
+  All of them sit on the Candidate code this unit deletes, so `git-read-reuse` took those readers out of its scope
+  (Owner, 2026-12-08, 9:03 am CT) and leaves their reads to the design that replaces them.
+
+- _Approach:_ A design input, not a decision. When the head-bound model's readers are designed, read each exact-head
+  fact once per command and pass it down. What `git-read-reuse`'s task-list review established about reusing such
+  reads: key an answer on full object IDs and the exact argument list; while a review lock is held, serve no answer
+  read before the lock was taken and keep none read under it; bind each composition's review ports to its own work
+  item; and a command's own fetch can change a commit's `^{tree}` when a configured refspec maps a fetched ref into
+  `refs/replace/` (reproduced), so an object answer is not stable across a fetch the command makes. The
+  `prepareMovedCandidate` fixture (39.7% of `pre-publication-delta.test.ts`'s starts) was left per case for the same
+  reason, for this unit's rewrite of that suite.
+
+
+- _Captured during:_ `git-read-reuse`'s task-list review.
+
