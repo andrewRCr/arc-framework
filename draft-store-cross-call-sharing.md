@@ -330,6 +330,15 @@ reasonable … but a real team with a long running project - we need scalability
    the tripwire and scale figures; and `git-read-reuse`'s decision record scopes "never across commands" to answers
    a command holds in memory.
 
+6. **The check's enforcement** (12:30 pm CT, "agreed"). Two exact counts block every pull request: Git starts and
+   records decoded, each within its bound and equal at the two store sizes. Wall time is enforced where the timing
+   suites are calibrated and reported elsewhere; a slowdown that changes neither count is caught there, later.
+7. **The override** (same message). The bounds live in one checked-in table, and raising one is an ordinary reviewed
+   diff. There is no separate waiver mechanism.
+8. **A prototype before the spec** (same message). A throwaway prototype of the read session on session start,
+   built in a scratch copy with nothing committed to this unit's branch, replaces § Where session start would land's
+   estimates.
+
 ### Unmeasured
 
 - Every figure above is Linux. Hosted Windows and macOS are unmeasured for commands.
@@ -376,10 +385,9 @@ Dependencies: designed on `spec-git-read-reuse.md`; built after `git-read-reuse`
   `git-read-reuse`; that half its cost is in-process decoding; that the pull takes a lock and a capture per ref; that
   cost grows with every unit recorded; the bar's coverage, the go/no-go, that the unit stays whole, and the scale
   target with its seams for a later index.
-- **Open:** what blocks a merge in the latency check and where its time bound is enforced; the list of
-  question-shaped reads the session offers; the check's fixture; the same table for the 1 s commands; the pull's and
-  the fan-out's changes in detail; the store-suite tail's text.
-- **Next:** take the check's enforcement decision; prototype the read session on session start to replace the
-  estimates; then write the session's reads and the check's fixture.
+- **Open:** the list of question-shaped reads the session offers; the check's fixture; the same table for the 1 s
+  commands; the pull's and the fan-out's changes in detail; the store-suite tail's text.
+- **Next:** prototype the read session on session start to replace the estimates; then write the session's reads and
+  the check's fixture.
 
 ---
