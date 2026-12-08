@@ -284,5 +284,37 @@ Planning review history for this work unit's draft, kept for continuity across s
               per command 20% → 15%. Prompted by the cut: without item 4, § 3.1's readers reach about 29.9% and 24.1%
               of those files' starts (21.5% in `pre-publication-delta`, against its 15%).
         - Next: pass 2, the last the cap allows (approved).
+- **Pass 2 of 2 (limit reached):** independent, headless Codex on `review`'s route, on a disposable clone at
+  `00c64171` with the spec, draft and cited records; the notes were left out and the loop's 41 earlier findings and
+  their changes given as context. Reviewed versions `633dbfbe….md` (spec), `044bd8bb….md` (draft) and `d3825e71….md`
+  (notes); prompt `ec3b7c5b….md`, report `357ba006….md`.
+    - 10 major, 2 minor; all verified at source. One re-raised the Owner's 4:11 pm trigger decision.
+    - Trend: the counter's definitions drew findings a sixth time, shipped store behavior and freshness boundaries a
+      third time each. Five counter holes occur in no measured run; the `-c` override moved
+      `review-status-base-movement`'s shares by 0.1–0.5 points.
+    - Approved (Owner, about 7:10 pm CT, with `project-manager.ARC`'s view): 11 fixes, 1 reject.
+        - Review locks (Owner's choice of option A; `project-manager.ARC`: "a mechanical rule… removes the per-reader
+          judgment that keeps drawing findings"): an object answer read before a review lock is taken never serves a
+          read made while it is held. Publication's refreshed Candidate authorization reads the subject again, with a
+          test. Cost about 33 and 39 starts in the two trigger files.
+        - Store routing: `withFanOut` forwards the batched members; the lazy stores fix the capability at composition
+          (the in-repository override does not offer them, the refusing store answers each item with its refusal);
+          `wrapStore` runs them through `nested`; a missing-conflict-evidence refusal lists the tips as today when the
+          attempt took no listing.
+        - Counter: `-c` options no longer separate repositories; the key includes the variables that choose
+          configuration files; `log` and `show` formats are limited to mailmap-free placeholders; a launch stopped by
+          a signal or timeout ran; a run whose spawn record and trace disagree, or with an unrecognized form, reports
+          itself incomplete; cases are the runner's count. Kept as `count-v6.mjs` and `spawn-hook.mjs` (the previous
+          hook as `spawn-hook.v5.mjs`), summaries in `summaries-v6/`. `review-status-base-movement` becomes 55.0%
+          repeats, 34.5% servable and 20.5% non-servable; every other figure is unchanged, and no target moves.
+        - One-line corrections: the session-start 1,584 are the loops' tip listings; § 4's correction-proof clause on
+          § 3.1's readers is cut; the per-case denominator is the runner's case count.
+        - Rejected: the trigger's numerator (the Owner's 4:11 pm decision, recorded in Alternatives); the prune half
+          of the servable-list finding (§ 1 accepts object removal by gc or maintenance the command starts); the
+          correction-proof basis beyond its clause (the 15% target was set at round 4 against the readers' reach).
+    - Ceiling (Owner, about 7:10 pm CT, with `project-manager.ARC`'s view): one independent fix check scoped to the
+      store and lock folds, then an accepted stop with no pass 3. The counter's definitions carry as residual risk.
+      Pre-committed: if the check finds another freshness-boundary problem, sharing is cut back to stop at every lock
+      and boundary rather than repaired again.
 
 ---
