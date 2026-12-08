@@ -1,0 +1,257 @@
+```yaml
+findings:
+  - title: The contribution proof cannot identify what moved the head
+    severity: critical
+    locus: "Design 1 and 4, and the alternative that rejects examining the moved range (lines 127–143, 175–176)"
+    evidence: >-
+      In packages/arc-framework/src/lib/delivery/git-contribution-proof.ts, `proveGitDeliveryContribution`
+      merges the old reviewed head with the new predecessor. On conflict it returns those paths before
+      comparing the current tree. Three scratch Git histories distinguish the results. Two successive
+      clean base merges, the first importing an edit identical to the reviewed edit and the second reverting
+      that base edit, produced contribution-diverged on that file with no intervening branch edit.
+      A real hand resolution followed by a commit adding an unrelated file produced contribution-conflicted
+      listing only the conflict file. Finally, a post-look edit that conflicted with the base, resolved by
+      taking the base version, produced mechanical-reapply even though git show --remerge-diff showed the
+      hand resolution.
+    rationale: >-
+      Designing the read from the proof tag alone can charge a read for clean base movement, omit a
+      surviving authored file, or carry a hand resolution without reading it. The design needs to say how
+      it establishes the actual branch range, base parents and resolution, including mixed movement.
+      The existing tree comparison can still establish equality of contributions.
+    fails: "Source-grounding, false load-bearing behavior claim. Design-audit, mechanism validity. Assess-design-proportionality, adequacy-regression."
+
+  - title: A changed diff base can raise the review stop with no new commit to read
+    severity: critical
+    locus: "Restated second entry and Design 2–4 (lines 68–74, 131–143)"
+    evidence: >-
+      In packages/arc-framework/src/scripts/review-gate/policy/, `queryEarlierReviewAttempts` admits a
+      same-head producer when its diff base differs, `comparisonBase` uses the prior base for that case,
+      and `proveReviewDeltaRange` rejects equal heads. A scratch branch changed one line from root to
+      middle to reviewed. After the look, the base fast-forwarded to the already-existing middle commit.
+      The reviewed head stayed fixed. Replaying it onto middle with root as the explicit merge base
+      reported a conflict on that line. The proposed head-to-head range contained zero commits.
+    rationale: >-
+      No session resolved a conflict or made a new commit after this look. Admitting one merge to the
+      range proof cannot address it. Settle how changed review coordinates affect coverage at a fixed
+      head and what evidence, if any, must be read there.
+    fails: "Assess-draft-readiness, needs-design under the divergence test. Design-audit, unhandled reachable input."
+
+  - title: A code read does not establish that Candidate verification still covers the change
+    severity: critical
+    locus: "Design 3's shared covering test and the Candidate verification assumption (lines 135–139, 217–218)"
+    evidence: >-
+      In packages/arc-framework/src/lib/work-unit/, `decisionPresentation` in candidate-applicability.ts
+      recommends covered only when settled review AND verification cover the residual.
+      `reduceCandidateDurableBaselineRecord` in candidate-attestation.ts advances the target on covered
+      without creating a verification obligation. `projectEffectiveCandidateTarget` similarly carries
+      the baseline's convergence state on machine recognition. In scripts/integration/checkpoint.ts,
+      `checkpointIntegration` requests convergence verification only when it is pending.
+      The shipped verify-work-unit.md requires both a merge gate and a success-criteria walk.
+    rationale: >-
+      Start with satisfied verification, then change behavior relevant to a manually verified criterion.
+      A clean delta review would recognize the new head under Design 3 even if nobody reran the criterion
+      or established that its old evidence still applies. Decide what independently establishes verification
+      carry or triggers scoped verification before Candidate recognition.
+    fails: "Design-audit, false load-bearing assumption. Assess-design-proportionality, adequacy-regression at the verification boundary."
+
+  - title: The Candidate stop can occur before the first standard-review producer exists
+    severity: major
+    locus: "Design 2, Vehicles and Unknowns (lines 131–134, 202, 219–220)"
+    evidence: >-
+      In packages/arc-framework/src/scripts/review-gate/policy/pre-publication-request.ts,
+      `composePrePublicationReviewRequest` reads the Candidate and returns candidate-unexplained-delta
+      for a blocked subject before deriving lane progress. Make a reviewable edit after initial
+      attestation but before the first standard look. The Candidate classifier can request authority,
+      while `deriveReviewNextPassContext` in review-next-pass.ts returns incremental null for a missing
+      predecessor. `buildIncrementalCorrectionScope` also rejects a frontline predecessor.
+    rationale: >-
+      “Where either classifier returns decision-required” includes a head with no earlier standard
+      review to retain, no fix to recheck and no eligible delta-check basis. Specify how this case
+      reaches initial verification and review. Merely routing the refusal back to pre-publication
+      encounters the same blocked Candidate.
+    fails: "Assess-draft-readiness, needs-design. Design-audit, incomplete entry and recovery behavior."
+
+  - title: The range policy ends at the classifier's path bound
+    severity: major
+    locus: "Design 2 and the success signal (lines 131–134, 169–171)"
+    evidence: >-
+      packages/arc-framework/src/lib/evidence-applicability/schema.ts bounds residuals at 200 paths
+      and 16,384 path bytes. Both classifiers return classification-unavailable / residual-unbounded
+      outside those bounds, bypassing Design 2's decision-required trigger. The Candidate tests in
+      packages/arc-framework/__tests__/unit/work-unit/candidate-applicability.test.ts exercise that
+      outcome for both divergence and conflict. The pre-publication request reads that Candidate before
+      deriving a correction scope. Conversely, hosted-reservation-discharge-delta.test.ts already
+      exercises a published incremental delta check with unbounded path evidence.
+    rationale: >-
+      A single authored commit can have an exact, readable Git range and exceed the path-list limit.
+      Whether it gets that read, stops for a new root, or needs a costly full pass depends on the
+      entry point. Decide the outcome and qualify the success signal for genuine evidence failures.
+    fails: "Assess-draft-readiness, needs-design. Design-audit, failure-mode and goal coverage."
+
+  - title: Retaining an earlier attempt can settle the lane
+    severity: major
+    locus: "Design 3, the sentence closing Design, and the full-final unknown (lines 135–139, 166–167, 215–216)"
+    evidence: >-
+      In packages/arc-framework/src/scripts/review-gate/policy/hosted-reservation-discharge.ts,
+      `projectHostedReservationDischarge` can return discharged for a retained clean attempt whose
+      terminal policy returns pass-complete. It resolves that policy against the retained producer's
+      immutable target. For a current incremental producer under full-final, `deriveVerifiedTerminalSignal`
+      in review-policy-evidence.ts requires complete coverage. Under incremental it validates the
+      coverage chain instead. A concluded attempt can also have findings still awaiting an approved
+      and performed response, as lane-progress.ts and review-policy-evidence.ts distinguish.
+    rationale: >-
+      Feeding the old complete pass back as applicable and evaluating the newest incremental read as
+      terminal have different consequences. Specify which producer controls closure and what counts
+      as a settled covering read when results coexist. This determines whether a complete pass is
+      owed and whether outstanding findings still block.
+    fails: "Source-grounding, retain-prior-attempt has a stronger consumer than stated. Assess-draft-readiness, needs-design for the covering test."
+
+  - title: An unchecked material fix followed by a base merge already requires a complete pass
+    severity: major
+    locus: "Design 1, 2 and 4, and the promise to preserve complete-pass requirements (lines 127–143, 166–167)"
+    evidence: >-
+      In packages/arc-framework/src/scripts/review-gate/policy/, `confirmPerformedResponse` rejects a
+      changed diff base and `proveReviewDeltaRange` requires a converged predecessor. Performing an
+      approved material fix leaves its originating look unconverged. The integration tests in
+      packages/arc-framework/__tests__/integration/pre-publication-correction-proof.test.ts exercise
+      this sequence and require complete coverage on the singleton at the new base. The shipped
+      assess-evidence-applicability.md specifically directs the caller to dispatch that pass.
+    rationale: >-
+      Allowing one merge in the delta-range proof does not establish the unchecked repair at its
+      changed base. The draft leaves three materially different outcomes: substitute a narrow read
+      for the required complete pass, run both, or preserve the existing complete route. Settle which
+      evidence and authorization apply to this mixed case.
+    fails: "Assess-draft-readiness, divergence on a known case. Design-audit, compatibility with existing review terms."
+
+  - title: Automatic fix checks conflict with the shipped approval and convergence rules
+    severity: major
+    locus: "Design 2 and 8, and the text footprint (lines 131–134, 159–162, 234–235)"
+    evidence: >-
+      packages/arc-framework/arc/system/methods/review-model.md § Convergence and permission requires
+      approval for every fix-check round and normally ends fix checking for minor-only fixes below
+      full verification scope. review-triage.md makes successor authorization distinct from disposition
+      approval even when one reply grants both. `incrementalBasis` in review-next-pass.ts returns null
+      under full-final for a converged, nonbehavioral fix. The draft names code-review.md for revision
+      but leaves these governing rules saying the opposite.
+    rationale: >-
+      For the same approved minor fix, one implementation dispatches automatically and another honors
+      the existing stop or omits the check. State what authorizes the read, how an explicit decline
+      operates, and propagate that decision to the shared methods and admission policy.
+    fails: "Source-grounding, propagation. Assess-draft-readiness, needs-design on spending authority."
+
+  - title: The published vehicles lack the promised pre-push hand-resolution route
+    severity: major
+    locus: "Design 4–6 and the Errand vehicle (lines 140–153, 203–204)"
+    evidence: >-
+      packages/arc-framework/arc/system/workflows/arc/supplemental/run-errand.md Steps 4–6 push the
+      changed head before review re-entry and stop on substantive conflict. integrate-work-unit.md
+      Step 10 also pushes the typed merged head before re-entering the checkpoint. In
+      packages/arc-framework/src/scripts/review-gate/, status-composition.ts observes the remote
+      branch preferentially and `resolveReviewStatus` rejects a stale target. An awaiting-merge
+      Errand's `matchingOrdinaryErrand` requires the recorded PR head. `mergeErrand` offers a
+      bounded judgment or a conflict stop, without a Candidate selection.
+    rationale: >-
+      The read must bind a local merge while the open PR still names its parent, then remain usable
+      once that exact commit is pushed. State which local route admits and records it for each
+      vehicle. Also settle the timing of Design 6's fallback. A failed reader launch after the local
+      commit cannot supply the promised approval before that commit, and an Errand has no existing
+      selection to offer.
+    fails: "Design-audit, mechanism validity and failure behavior. Source-grounding, Errand workflow propagation."
+
+  - title: The existing resolve verbs cannot express all three Owner decisions
+    severity: major
+    locus: "Design 8 and the Owner-accepted stop non-goal (lines 159–162, 248–249)"
+    evidence: >-
+      `resolveReviewApplicability` in packages/arc-framework/src/scripts/review-gate/policy/review-applicability-resolution.ts
+      accepts covered or review-required, binds the status offer and re-derives a decision-required
+      projection. `resolveCandidateApplicability` in lib/work-unit/candidate-applicability-resolution.ts
+      likewise re-derives a decision for a new selection and accepts covered, targeted-check or changed.
+      Neither verb records an accepted stop. The shipped code-review.md § Stop line explicitly says
+      a published singleton takes no new Owner terminus.
+    rationale: >-
+      After the automatic read replaces the offer, a finding recommending a restart needs an exact
+      selector and a projection that still admits it. Accepting less needs a vehicle that supports
+      that decision. State the executable route and limits for each choice, including the published
+      singleton for which the draft assigns a new stop to another unit.
+    fails: "Source-grounding, false reachability claim. Assess-draft-readiness, needs-design on Owner re-entry."
+
+  - title: The Candidate path filter deliberately preserves conflicts and unknown paths
+    severity: major
+    locus: "What the code does today and Design 9 (lines 104–106, 163–164)"
+    evidence: >-
+      In packages/arc-framework/src/lib/work-unit/candidate-applicability.ts,
+      `classifyCandidateApplicability` consults current subject treatments only for contribution-diverged,
+      retains any path absent from those entries and passes conflict paths through unchanged whenever
+      subject equality has not already settled the result. A conflict path list from
+      `proveGitDeliveryContribution` contains no comparison with the current tree. The mixed Git probe
+      above returned the single conflict path while a separate authored file survived at the head.
+    rationale: >-
+      Copying the existing filter and filtering every refusal to an empty list implement different
+      policies. If the sole conflict path is generated, the broader interpretation can carry the
+      unread substantive file. State which proof establishes that all differences are known before
+      a path may be dropped.
+    fails: "Source-grounding, overbroad behavior claim. Design-audit, failure behavior."
+
+  - title: Explicit Owner selection predates the cited workflow fix
+    severity: major
+    locus: "Problem, historical attribution and the proposed ADR-029 amendment (lines 38–39, 47–51, 119–121, 154–158)"
+    evidence: >-
+      At 38f4bba21c on August 21, .arc/active/spec-delivery-native-stack-composition.md § D8.6 already
+      required an explicit covered Owner selection and explained that the agent would not claim
+      arbitrary changes semantically equivalent. At 5ef83d914c, `decisionPresentation` already
+      instructed the caller to record only the operator's explicit selection. The August 22 diff
+      at 2825c67c04 retains that instruction, adds selectionPromptText, and wires the checkpoint workflow.
+    rationale: >-
+      The identified wording change is real. The earlier spec supplies both a design decision and a
+      rationale that a history based on that commit alone misses. Distinguish the Owner's present
+      interpretation of ADR-029 from what the earlier delivery design actually recorded.
+    fails: "Source-grounding, historical claim used to justify a durable ADR amendment."
+
+  - title: A base advance does not always invalidate a recorded review selection
+    severity: major
+    locus: "From the inbound entries, 0ec3c87a (lines 279–281)"
+    evidence: >-
+      `readGitCandidateTargetBase` in packages/arc-framework/src/lib/work-unit/git-candidate-effective-target.ts
+      binds the singleton review base to the sole merge base. An unrelated advance need not change it.
+      When coordinates do change, `projectMechanicalReviewApplicabilityCarry` and
+      `reduceReviewApplicabilityAuthorityWithMechanicalCarry` can preserve a selection across a
+      mechanically proved segment with the same residual. The integration test
+      review-contribution-applicability.test.ts exercises an unrelated base advance. The cited
+      review resolver has selector-changed, projection-changed and residual-changed reasons.
+      current-base-changed belongs to candidate-applicability-resolution.ts.
+    rationale: >-
+      Staleness of an outstanding offer and applicability of an already-recorded selection are
+      different questions. The draft attributes a more conservative policy to shipped code than
+      either the source or the test supports.
+    fails: "Source-grounding, false behavior claim and incorrect refusal attribution."
+
+  - title: A stored covered choice does not show that the movement check ran
+    severity: minor
+    locus: "What the code does today, movement check (lines 114–115), versus inbound 2d185d57 (lines 289–290)"
+    evidence: >-
+      packages/arc-framework/arc/system/methods/assess-evidence-applicability.md allows covered without
+      a check. In packages/arc-framework/src/lib/work-unit/candidate-attestation.ts, only the
+      targeted-check variant requires targetedEvidenceRef. The review-level covered selection contains
+      no check reference.
+    rationale: >-
+      A covered record can look the same with or without an evaluator. Describe what the existing
+      record proves so it cannot be counted as a concluded read when replaying the four stops.
+    fails: "Source-grounding, misstatement of existing evidence."
+
+withstood:
+  - >-
+    The basic clean-merge case has direct support. In PR 1433, merge 0e3fdd2988 had an empty remerge
+    diff. Reapplying its first parent's contribution onto its second parent with the proof's Git
+    arguments reproduced the recorded merge tree exactly.
+  - >-
+    The proposed reuse of head-bound review progress has a concrete basis. IncrementalReviewScopeSchema
+    binds the predecessor producer, predecessor head, basis head, end head and required findings.
+    resolveIncrementalCoverageBasis checks the chain. These records can support range coverage
+    without storing a second covered verdict.
+  - >-
+    The ADR-029 and ADR-030 dates, their stated authority division and the check-integrity rule in
+    DEV-RULES.ARC agree with the draft. All nine numbered decisions carry an ADR disposition. The
+    proposed ordinary-work-unit path is observable through the routed action and the concluded read.
+
+verdict: "Not formalization-ready at artifact scope. Runner independent. Session files loaded: none. The movement, verification and authority decisions remain open. The supplied clone has no work-item ref to verify the zero-pending inbox criterion, and its Git history does not establish the reported Owner wait times or four-stop replay."
+```
