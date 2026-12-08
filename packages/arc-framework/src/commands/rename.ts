@@ -101,6 +101,9 @@ export async function runRenameCommand(
   command: RenameCommandContext,
   params: { sourceSlug: string; targetSlug: string; settleMove?: string; cohort?: boolean },
 ): Promise<RunRenameResult> {
+  if (params.cohort === true && params.settleMove !== undefined) {
+    return { status: "rejected", reason: "`--cohort` renames a cohort and `--settle-move` settles a work unit's checkout move; pass only one." };
+  }
   if (params.settleMove !== undefined) return settleStoreRenameMove(command, params, params.settleMove);
   if (command.store !== undefined && usesOffBranchState(command.store)) return runRename({
     store: command.store, cwd: command.cwd, exec: command.io.exec, baseBranch: command.baseBranch,

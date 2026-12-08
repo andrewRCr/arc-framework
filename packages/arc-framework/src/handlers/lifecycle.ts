@@ -85,7 +85,7 @@ import {
   type InRepoDirectRetirementDeps,
 } from "../lib/work-unit/direct-retirement-driver.js";
 import { runRenameCommand } from "../commands/rename.js";
-import { selectArchiveUid } from "./archive-operand.js";
+import { selectArchiveOperand } from "./archive-operand.js";
 import { reportRenameResult } from "./lifecycle-rename-report.js";
 import { runUserClose } from "../commands/user/close.js";
 import { createInRepoTerminalTransitionRecordWriter } from "../lib/work-unit/terminal-transition-record-writer.js";
@@ -1464,15 +1464,14 @@ export async function handleArchive(
   reportOutcome("Archived", lines, result.outcome);
 }
 
-/** The work unit an archive names: a UID selects its exact generation, and a typed slug travels on as the operand. */
+/** The work unit an archive names: a typed operand selects its exact generation once, and a typed slug travels on. */
 async function resolveArchiveTarget(slug: string | undefined, base: VerbBase): Promise<{ name: string; owner?: OwnerIdentity; operand?: string } | null> {
-  const uid = slug !== undefined && z.uuid().safeParse(slug).success ? slug.toLowerCase() : undefined;
-  if (uid === undefined || base.store === undefined || !usesOffBranchState(base.store)) {
+  if (slug === undefined || base.store === undefined || !usesOffBranchState(base.store)) {
     const name = await resolveVerbTargetOrReport("archive", slug, base.cwd, false, base.store);
-    return name === null ? null : { name, operand: slug };
+    return name === null ? null : { name };
   }
-  const selected = await selectArchiveUid(base.store, uid);
-  if (selected.status === "selected") return { name: selected.name, owner: selected.owner };
+  const selected = await selectArchiveOperand(base.store, slug);
+  if (selected.status === "selected") return selected.target;
   refuseWithRemedy(selected.condition, selected.remedy, false, selected.refusal);
   return null;
 }

@@ -12,6 +12,7 @@ import { repairCliFixture, repairCli } from "../helpers/repair-cli.js";
 import { seed, success, fixtureRenameProvenance } from "../helpers/store/suite-tools.js";
 import { plantRefPrimary } from "../helpers/store/ref-primary-plant.js";
 import { makeMetaFixture } from "../helpers/meta-fixture.js";
+import { runRenameCommand, type RenameCommandContext } from "../../src/commands/rename.js";
 
 const production = createKindRegistry(PRODUCTION_REGISTRATIONS);
 const prUrl = ["--pr-url", "https://github.com/o/r/pull/1"];
@@ -92,10 +93,11 @@ it("refuses an archive given a former slug that a cohort takes before admission,
   });
   expect(refused.exitCode, output(refused)).toBe(1);
   expect(output(refused)).toMatch(/`old`[^\n]*now selects/u);
-  expect(output(refused)).toContain("retry `arc archive current`");
+  const retry = /retry `arc archive (\S+)`/u.exec(output(refused))?.[1];
+  expect(retry).toBe(uidOf(subject));
   expect(success(await f.store.read({ reference: subject.reference })).placement).toEqual({ kind: "active" });
   if (arrival === undefined) throw new Error("The cohort never arrived");
-  const archived = await f.invoke(["archive", "current", ...prUrl]);
+  const archived = await f.invoke(["archive", retry ?? "", ...prUrl]);
   expect(archived.exitCode ?? 0, output(archived)).toBe(0);
   expect(success(await f.store.read({ reference: subject.reference })).placement).toMatchObject({ kind: "completed" });
   expect(success(await f.store.read({ reference: arrival })).placement?.kind).not.toBe("completed");
@@ -108,6 +110,28 @@ it("archives by a former slug while it still selects the unit", async () => {
   expect(archived.exitCode ?? 0, output(archived)).toBe(0);
   expect(success(await f.store.read({ reference: subject.reference })).placement).toMatchObject({ kind: "completed" });
 }, 60_000);
+
+it("settles the unit a former slug named, not a later completed namesake", async () => {
+  const f = await fixture();
+  const first = await rename(f.store, await f.unit("old"), "shared");
+  const archivedFirst = await f.invoke(["archive", "shared", ...prUrl]);
+  expect(archivedFirst.exitCode ?? 0, output(archivedFirst)).toBe(0);
+  const second = await f.unit("shared");
+  expect(uidOf(second)).not.toBe(uidOf(first));
+  const archivedSecond = await f.invoke(["archive", "shared", ...prUrl]);
+  expect(archivedSecond.exitCode ?? 0, output(archivedSecond)).toBe(0);
+  const archive = (result: { stdout: string; stderr: string }) => /Archive:\s+(\S+)/u.exec(output(result))?.[1];
+  expect(archive(archivedSecond)).not.toBe(archive(archivedFirst));
+  const settled = await f.invoke(["archive", "old"]);
+  expect(settled.exitCode ?? 0, output(settled)).toBe(0);
+  expect(archive(settled)).toBe(archive(archivedFirst));
+}, 60_000);
+
+it("refuses --cohort with --settle-move before reading any checkout or marker", async () => {
+  const untouched = new Proxy({}, { get: (_, key) => { throw new Error(`Settlement read ${String(key)}`); } }) as RenameCommandContext;
+  expect(await runRenameCommand(untouched, { sourceSlug: "shared", targetSlug: "group", settleMove: `sha256:${"0".repeat(64)}`, cohort: true }))
+    .toMatchObject({ status: "rejected", reason: expect.stringContaining("pass only one") });
+});
 
 it("renames a cohort that shares a work unit's UID with --cohort, so the archive's clash repair completes", async () => {
   const f = await fixture();
