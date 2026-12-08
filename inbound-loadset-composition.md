@@ -199,3 +199,25 @@
 
 - _Captured during:_ the guidance audit (`audit.ARC`, 2026-12-08), an investigation that changes no file.
 
+### `[ ]` **Consider carrying the constraints in the harness's instruction file (guidance audit)**
+- _Created:_ `2026-12-08`
+- _Id:_ `c5161800`
+
+- _Observation:_ A harness re-injects its instruction file after every compaction without a read or a recovery step.
+  In 56 Claude Code transcripts the instruction files arrived 619 times with no tool call, while the six
+  start-of-session files took 2,554 `Read` calls (43.3 MB) and `session-recover.md` was read 508 times to direct
+  them. `judgment-authority-model` already set the target that the always-loaded set shrinks to constraints only,
+  because constraints cannot go on demand.
+- _Approach:_ a design option, not a measured result: once the always-loaded rules are constraints only, deliver them
+  through the instruction file the harness already loads (`CLAUDE.md` imports another file with `@path`; this
+  repository's is one such import), so recovery restores them for free and reads only state. Open points to settle
+  first:
+  - size: `DEV-RULES.ARC` is 36 KB today, and Codex is believed to cap its project instruction file near 32 KB
+    (not checked for this audit);
+  - Codex reads `AGENTS.md` files and has no import, so the installer or a generated file would have to carry the
+    text;
+  - whether text in the instruction block costs less per turn than the same text read into the conversation was
+    not measured.
+- _Captured during:_ the guidance audit (`audit.ARC`, 2026-12-08), at the Owner's direction. Entry `977bccc5` in
+  this list carries the load measurements.
+
