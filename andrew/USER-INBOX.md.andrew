@@ -4673,6 +4673,26 @@
 - _Captured during:_ `review-orchestration-right-sizing` draft-design, from its design review's finding 1 (the Owner
   approved the capture, 2026-12-08, 1:45 pm CT).
 
+### `[ ]` **Resolve a context-defaulting lifecycle verb's checkout target once, as its generation**
+- _Created:_ `2026-12-08`
+- _Id:_ `8410a4cc`
+
+- _Observation:_ lifecycle verbs that default to the checkout's work unit (archive, activate, promote, deactivate,
+  resume, abandon) go through `resolveVerbTargetOrReport`, which resolves the checkout's exact owner, keeps only its
+  name, and then looks that name up again. A completion or a rebind between the reads can select a different
+  generation: once the bound unit completes, a live unit that formerly held its slug outranks it. `arc archive` now
+  carries the owner when its first checkout observation finds a unit, but its fallback still observes the checkout a
+  second time and keeps only the name.
+
+- _Approach:_ have the shared resolver return the selected owner from a single observation, reporting a refusal or the
+  candidate list from that same observation, and have each verb read that generation; add the two-observation case
+  (no unit at the first read, a bound unit at the second that completes before its lookup) as a test.
+
+- _Files:_ `src/handlers/lifecycle.ts` (`resolveVerbTargetOrReport`, `canonicalVerbTarget`, `resolveArchiveTarget`),
+  `src/lib/store/lifecycle-write.ts` (`readWorkUnit`).
+
+- _Captured during:_ Errand `archive-generation-operands`.
+
 ## Work Unit
 
 ### `[ ]` **Re-derive stub launch from ordinary lifecycle status**
