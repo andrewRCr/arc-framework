@@ -66,4 +66,36 @@ Recorded as the `draft-readiness` pass 3 record (the third loop's pass 1 of 2).
 - Surviving files import 63 exports from 27 lane-named modules at `a6cb1bece0`, counted from every import of a
   lane-named module by a file that is not lane-named.
 
+## Spec review (create-spec)
+
+Form `outline`, Class `Light` (cap 1). Each look is an independent Codex run on a disposable clone at `a6cb1bece0`,
+given the artifacts and none of the session's reasoning. Prompts and reports are kept by content hash in the
+identity's scratch folder for this unit, under `adversarial-review/`; reviewed spec versions under the identity's
+reviewed versions.
+
+### Pass 1 (limit reached)
+
+- 16 findings; after verification 11 major and 5 minor (the reviewer graded one critical and four more major). Prompt
+  `ff2548e5…`, report `56a5ecff…`, reviewed spec `f456293a…`, draft `bbe4232a…`.
+- **Approved** (the Owner, 4:57 pm CT, "yes, agreed"): 15 fixes, 1 reject (the quoted empty scalar: the validator
+  reports it, and reading it as off matches its evident intent).
+    - Question A, what `[]` means: keep D3 and state its rule. `[]` turns standard review off for a subject with no
+      standard review recorded; a recorded review behaves as today and belongs to `review-source-authority`'s
+      changed-list rule (`a5a53f8e`).
+    - Question B, delivery plans: pre-publication refuses for a private delivery member whose standard lane resolves
+      to local review, with a remedy naming `[]` or a hosted source ahead of `delegated-agent` with whole-target review.
+    - The ADR leaves the lane's removal out; a correction went to `frontline-lane-removal`'s inbound list (`d8f2bc80`).
+    - Scope additions: a remedy on the change-request lookup refusal, and a sentence in `code-review.md` § Local
+      operation saying the lane is not skipped when no fresh context can run.
+    - Fold tags: new design for the lookup remedy, D3's rule, the delivery refusal and the `code-review.md` sentence;
+      local correction for the rest.
+    - Next: fix check round 1, then one complete pass over the limit, as recommended at the ask.
+- **Recurrence named at the ask:** the meaning of `[]` (design loop 1's fix check, design loop 2, pass 1's F6–F7) and
+  delivery plans under the local default (design loops 2 and 3, pass 1's F4–F5). Each is settled by stating the rule
+  where it is decided, not by cutting behavior.
+- **Grounding corrections after the pass:** the Problem's claim that a review started with review off cannot continue
+  is limited to before a pull request exists; the Errand status case is a claim, not a head; D4 names the delivery
+  GitHub host's `gh pr create`; the Cost line counts changed `full`-protection Errands.
+- Fix check round 1: prompt `9991c7b7…`, settled spec `c46bce3b…`.
+
 ---
