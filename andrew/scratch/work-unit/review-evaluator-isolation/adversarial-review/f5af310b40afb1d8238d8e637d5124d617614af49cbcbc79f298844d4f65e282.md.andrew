@@ -1,0 +1,173 @@
+findings:
+  - title: A pending successor can replay an author-written title after the upgrade
+    severity: critical
+    locus: "Settled draft lines 232–238, 274–275, 302–304 and 396–399"
+    evidence: >-
+      In `packages/arc-framework/src/scripts/review-gate/core/local-prepare.ts`,
+      `publishLocalReviewPreparation` stores the rendered instructions. In `runtime/local-prepare.ts`,
+      `replayReadyLocalAdmission` returns `replayState.reviewerInstructions` verbatim, including after a
+      liveness renewal. The draft allows the evaluator of an older preparation to supply a missing
+      disclosure afterward.
+    rationale: >-
+      A successor prepared before the upgrade can read a preferred fix in an old printed title and
+      truthfully report that the caller supplied nothing beyond ARC's instructions. Attest can then
+      label the run independent. The compatibility rule needs to cover pending instructions already
+      delivered or replayed, while preserving retries of receipts already recorded.
+    fails: "Closure and propagation of the location-only pointer fix across upgrade and replay."
+
+  - title: Fresh preparations can still print change-specific author reasoning through the project rubric
+    severity: major
+    locus: "Settled draft lines 209–212 and 232–238, especially the exemption for ARC's printed text"
+    evidence: >-
+      `createLocalReviewRubricBindingPort` in `packages/arc-framework/src/scripts/review-gate/hosts/local/method-files.ts`
+      reads the selected method from the preparing checkout. `composeWorkUnitReviewAssurance` passes its
+      augmentation to local guidance. In `policy/standard-review-guidance.ts`,
+      `StandardReviewProjectDimensionSchema` accepts single-line instruction text and
+      `renderStandardReviewReviewerInstructions` prints it verbatim.
+    rationale: >-
+      A work unit that edits its active rubric can put its own conclusion about the reviewed change
+      into a newly printed instruction. The evaluator can receive that conclusion with an empty
+      caller disclosure. The draft needs to distinguish governing project criteria from change-specific
+      author reasoning carried through that same surface.
+    fails: "Behavioral grounding of the claim that printed instructions carry nothing of the author's."
+
+  - title: The stored locus is free text, and the successor is still told to sweep for listed defect classes
+    severity: major
+    locus: "Settled draft lines 149–150, 235–238 and 430"
+    evidence: >-
+      `ReviewFindingLocusSchema` in `packages/arc-framework/src/scripts/review-gate/core/finding-records.ts`
+      accepts up to 2,048 characters of trimmed text. `prepareDispositionProposal` copies the producer's
+      locus, `projectFixedFindingPointers` preserves it, and `localReviewerInstructions` interpolates it.
+      That renderer also directs the reviewer to sweep for siblings of the listed defect classes.
+      `__tests__/unit/scripts/review-gate/core/local-prepare.test.ts` checks the sweep instruction separately.
+    rationale: >-
+      A locus can contain a location followed by commentary, including reasoning repeated by an earlier
+      accepted evaluator. Dropping the title still prints that commentary. For a genuinely location-only
+      pointer, the opposite problem remains: the instruction names a defect class the evaluator was
+      never given. Specify what qualifies as a neutral location and how to perform the sibling sweep
+      from that location and the source.
+    fails: "Closure and propagation of the location-only rule to the retained field and its consuming instruction."
+
+  - title: Procedure-assigned reports still have no valid answer in the fourth disclosure statement
+    severity: major
+    locus: "Settled draft lines 209–218, 232–234 and 248–257"
+    evidence: >-
+      The draft adds `assigned` to the origin recorded in statements one and two. Statement four
+      still says everything supplied beyond ARC's printed text is the caller's, with a closed list
+      covering nothing, neutral source or scope pointers, and four kinds of author reasoning.
+      `.arc/system/methods/code-review-standard.md` lines 48–55 requires the aggregate to receive
+      structured reports and coverage facts. `review-chunking.md` lines 74–80 gives higher seams
+      bounded child summaries.
+    rationale: >-
+      A seam handed a required summary can mark it assigned in statement two. In statement four it
+      cannot truthfully call the summary nothing, a source pointer, or author reasoning. Restore an
+      explicit exception there for the materials assigned to that role, including the aggregate's
+      coverage facts.
+    fails: "Closure of the seam finding and propagation of the fourth origin across all five statements."
+
+  - title: Owner acceptance can leave a findings report without the receipt its routing rule requires
+    severity: major
+    locus: "Settled draft lines 284–296 and 418–422"
+    evidence: >-
+      `attestLocalReviewFromWorkingState` in
+      `packages/arc-framework/src/scripts/review-gate/runtime/local-attest-command.ts` checks the target
+      before appending. Lines 368–383 return `stale-target` with `receiptRecorded: false`. Lines
+      409–427 also allow `stale-target` after the append, with `receiptRecorded: true`.
+      `resolveLocalSource` in `runtime/respond-command.ts` requires a findings receipt.
+    rationale: >-
+      If the head moves while the Owner considers the stop, accepting the exact digest cannot create
+      a producer for the old head. The draft assigns standalone handling only when the Owner chose a
+      rerun, leaving a real finding without a route. Route by whether a receipt was actually recorded,
+      preserving unrecorded findings for verification against current source.
+    fails: "Closure and completeness of the accepted-versus-discarded findings rule."
+
+  - title: The standalone procedure would misidentify a discarded evaluator's findings as author self-review
+    severity: major
+    locus: "Settled draft lines 291–296 and 426–428"
+    evidence: >-
+      `.arc/system/methods/code-review.md` lines 54–65 defines its standalone route for the enabled
+      author check. `.arc/system/methods/review-triage.md` lines 175–179 expressly requires that report
+      to identify itself as author self-review and to avoid implying a separate evaluator. The draft
+      applies this route to discarded evaluator, chunk and seam reports.
+    rationale: >-
+      A replaced seam had a separate evaluator even though it produced no lane receipt. Following the
+      cited procedure literally loses that provenance. Specify the standalone report's actual run or
+      chunk and why it was discarded, while reusing source verification and complete-set approval.
+    fails: "Closure of the requirement to preserve each discarded report's findings and provenance."
+
+  - title: The void section still makes a timing claim that the approved cut was meant to remove
+    severity: major
+    locus: "Settled draft lines 324–333, especially “stored nowhere until the fixes land”"
+    evidence: >-
+      In `packages/arc-framework/src/scripts/review-gate/policy/pre-publication-lane-judgments.ts`,
+      `composePrePublicationLaneJudgment` resolves a supplied extra-pass judgment at the current head
+      and count. `resolveNativeExtraPassJudgment` in `runtime/native-extra-pass.ts` records an ordinary
+      additional grant before applying policy. `reaches` in `runtime/native-extra-pass-reach.ts` then
+      limits its use by head and count. `invalidAdditionalPassReason` also admits a converged findings
+      predecessor when no fix was approved.
+    rationale: >-
+      A grant can exist at the original head and cease to apply after a fix. A no-fix response can
+      leave that head current. Neither behavior is described by a general storage delay until fixes
+      land. The handoff can stand with the timing claim removed.
+    fails: "Closure of the approved cuts for re-entry and the no-fix case, and behavioral grounding."
+
+  - title: Alternatives still says an additional-pass decision cannot be recorded at a ready Candidate
+    severity: major
+    locus: "Settled draft lines 331–333 and 498–503"
+    evidence: >-
+      `readAdvancedPrePublicationReentry` in `packages/arc-framework/src/handlers/review-pre-publication-progress.ts`
+      refuses fresh judgment on a matching, unchanged advanced boundary. Separately, `prepareLocalReview`
+      resolves pass judgments before replay. `createNativeLocalPassJudgmentResolver` can record a fresh
+      next-ordinal grant, and `readReservedWorkUnitObligation` returns the optional reservation's
+      obligation without a ready-locus exclusion.
+    rationale: >-
+      The revised Design narrows its claim to the documented continuation, but Alternatives still
+      presents inability to record the decision as a current property of the Candidate. A reader can
+      carry that broader premise into the specification. Qualify the retained passage to the unchanged
+      pre-publication continuation or remove the historical behavior claim.
+    fails: "Propagation of the publication-boundary correction to the whole artifact."
+
+  - title: Codex can select another checkout before the proposed recovery-root check runs
+    severity: major
+    locus: "Settled draft lines 337–351, 359–375 and 408–411"
+    evidence: >-
+      `packages/arc-framework/arc/system/.internal/harness-hooks/common/pre-compact-seed.mjs` line 26
+      chooses `resolveCodexExecutionCheckout(raw)` ahead of the hook's own directory.
+      In `codex-recovery-marker.mjs` lines 83–97, that function selects the most recent command's
+      checkout if it is a registered, ready transient. A successful seed write then takes the normal
+      marker branch, and `buildRecoveryInstructions` emits its explicit seed path.
+    rationale: >-
+      A session launched in a review root can run one source-inspection command with a registered
+      Errand checkout as its working directory. On compaction, ARC can write that checkout's seed and
+      name it in the injection. An audit subsequently run in the review root can decline to follow
+      the path, but the four command-entry checks cannot prevent the earlier write or disclosure.
+      Account for hook checkout selection or narrow the guarantee to the actual invocation directory.
+    fails: "Propagation and behavioral grounding of recovery isolation through the unchanged Codex hook."
+
+  - title: Roster rows do not all contain load sets
+    severity: minor
+    locus: "Settled draft lines 355–358"
+    evidence: >-
+      `runLocusCli` in `packages/arc-framework/src/handlers/locus.ts` emits the roster as JSON.
+      `projectDerivedCheckoutRow` in `src/lib/locus/derived-roster.ts` gives free-primary and
+      unmanaged rows null context. `readDerivedLocusRoster` in `derived-reader.ts` lines 242–281
+      attaches a load set through a successfully resolved, eligible work-unit context.
+    rationale: >-
+      A sibling work-unit row can expose author paths, so excluding roster output remains meaningful.
+      The sentence should attribute a load set to resolved work-unit rows rather than to every
+      registered checkout.
+    fails: "Behavioral grounding of the narrowed roster description."
+
+withstood:
+  - >-
+    The caller-directed note now covers exposure by reference. Each directed file or report carries
+    a line describing what the evaluator read, and the receipt retains that line with the acceptance.
+  - >-
+    For an audit actually invoked in the review root, checking that directory before identity and seed
+    resolution covers both a missing seed and an explicit seed from the author's checkout.
+  - >-
+    The expiry and session-init cuts remove the two inaccurate baseline claims. The revised wording
+    allows preparation to restore the materialization and limits the seed-skip report to an invocation
+    that requested a seed write.
+
+verdict: "Round-two fix check at fold scope, independent, with no author-side session files loaded. The repairs do not fully close the reported findings."
