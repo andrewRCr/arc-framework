@@ -4258,6 +4258,24 @@
 
 - _Captured during:_ the `shipped-publication-refresh` Errand's first complete review pass (deferred finding F1).
 
+### `[ ]` **Carry an archived checkout's generation through review and integration commands when a live unit reuses its slug**
+- _Created:_ `2026-12-08`
+- _Id:_ `4ec9e4a5`
+
+- _Observation:_ `arc integrate checkpoint <slug>` and `arc review pre-publication <slug>` bind their work unit through
+  `resolveNamedReviewWorkUnitInvocation` (`scripts/review-gate/runtime/review-work-unit.ts`), which reads the slug alone
+  (`readWorkUnit(store, name)`), so when a new live unit reuses an archived, still-unmerged unit's slug, they select
+  the live unit from the archived checkout and stop (`lifecycle-incomplete`, "No managed Candidate record exists").
+  `arc publish <slug>` and `arc reopen <slug>` bind the generation the checkout's marker names, but fall back to the
+  slug when the checkout has no marker and only its branch links the archived generation. Every case ends in a refusal
+  rather than a write to the wrong unit. Reproduced by probes in the `shipped-publication-refresh` fix check.
+
+- _Approach:_ bind the checkout's own generation in the shared resolver when no generation is selected: the marker's
+  UID, else the branch link (as attestation's `resolveOwnedCandidateGeneration` does); cover it with a namesake e2e
+  from an archived singleton's stale publication through `arc integrate merge`.
+
+- _Captured during:_ the `shipped-publication-refresh` Errand's fix check (deferred finding).
+
 ## Work Unit
 
 ### `[ ]` **Re-derive stub launch from ordinary lifecycle status**
