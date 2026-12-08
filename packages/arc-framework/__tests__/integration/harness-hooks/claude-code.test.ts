@@ -202,6 +202,7 @@ describe("Claude Code compaction recovery hook recipe", () => {
   describe("rewrites the seed at the compaction boundary", () => {
     const SEED_ARGS = ["status", "--session-init", "--write-compaction-seed", "--json", "--skip-projection"];
     const FAKE_ARC = [
+      "import { spawn } from \"node:child_process\";",
       "import { writeFileSync } from \"node:fs\";",
       "const [record, mode] = [process.env.FAKE_ARC_RECORD, process.env.FAKE_ARC_MODE];",
       "writeFileSync(record, JSON.stringify({ args: process.argv.slice(2), cwd: process.cwd(), pid: process.pid }));",
@@ -209,9 +210,14 @@ describe("Claude Code compaction recovery hook recipe", () => {
       "if (mode === \"declined\") console.log(JSON.stringify({ compactionSeedWrite: { status: \"skipped\", reason: \"dirty-locus\" } }));",
       "if (mode === \"failed\") { console.error(\"seed write failed\"); process.exit(1); }",
       "if (mode === \"hung\") setTimeout(() => {}, 60_000);",
+      "if (mode === \"late-writer\") {",
+      "  const write = `setTimeout(() => require(\"node:fs\").writeFileSync(${JSON.stringify(process.env.FAKE_ARC_LATE)}, \"late\"), 3000)`;",
+      "  spawn(process.execPath, [\"-e\", write], { stdio: \"ignore\" });",
+      "  setTimeout(() => {}, 60_000);",
+      "}",
     ].join("\n");
 
-    function runCompact(mode: string, agentId?: string) {
+    function runCompact(mode: string, agentId?: string, env: NodeJS.ProcessEnv = {}) {
       const root = mkdtempSync(join(tmpdir(), "arc-claude-boundary-"));
       try {
         const fakeArcPath = join(root, "fake-arc.mjs");
@@ -224,6 +230,7 @@ describe("Claude Code compaction recovery hook recipe", () => {
           CLAUDE_PROJECT_DIR: root,
           FAKE_ARC_MODE: mode,
           FAKE_ARC_RECORD: record,
+          ...env,
         });
         const invoked = existsSync(record)
           ? JSON.parse(readFileSync(record, "utf8")) as { args: string[]; cwd: string; pid: number }
@@ -264,6 +271,23 @@ describe("Claude Code compaction recovery hook recipe", () => {
         expect(outcome.context).toBe(written.context);
       }
       expect(outcomes[2]!.elapsedMs).toBeLessThan(15_000);
+    }, 30_000);
+
+    it("stops every process the seed command started once the budget expires", async () => {
+      const lateDir = mkdtempSync(join(tmpdir(), "arc-claude-late-"));
+      try {
+        const late = join(lateDir, "late-write");
+        const { context, elapsedMs } = runCompact("late-writer", undefined, {
+          ARC_HOOK_SEED_TIMEOUT_MS: "500",
+          FAKE_ARC_LATE: late,
+        });
+        await new Promise((resolve) => setTimeout(resolve, Math.max(0, 4_000 - elapsedMs)));
+
+        expect(context).toContain("=== ARC post-compaction recovery ===");
+        expect(existsSync(late)).toBe(false);
+      } finally {
+        rmSync(lateDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+      }
     }, 30_000);
 
     it("does not seed a subagent's compaction", () => {

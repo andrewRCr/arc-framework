@@ -1,4 +1,4 @@
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 
 import { readHookInput } from "./codex-recovery-marker.mjs";
 
@@ -14,7 +14,7 @@ const hookCwd = process.env.CLAUDE_PROJECT_DIR || process.cwd();
 // The hook's own limit is 30 s; the seed write gets 20 s of it, so the injection always follows.
 const seedBudgetMs = 20_000;
 
-writeBoundarySeed();
+await writeBoundarySeed();
 
 // Single boundary marker (no PENDING/COMPLETE bracket): Claude injects immediately
 // at SessionStart(compact) with no pending window and no clear command to close on,
@@ -43,21 +43,49 @@ process.stdout.write(`${JSON.stringify({
 
 // Rewrite the compaction seed at the boundary. Claude Code can run PreCompact well before the compacted context takes
 // over, and work done in between is in the resumed context but not in that seed. A write that fails, is declined or
-// runs out of time leaves the PreCompact seed for recovery and changes nothing below. Output is discarded, so a
-// process the command leaves behind cannot hold the hook open.
-function writeBoundarySeed() {
+// runs out of time leaves the PreCompact seed for recovery and changes nothing below. On timeout every process the
+// command started is killed before the injection, so none can replace the seed while recovery reads it.
+async function writeBoundarySeed() {
+  let child;
   try {
-    spawnSync(`${arcCommand} status --session-init --write-compaction-seed --json --skip-projection`, {
+    child = spawn(`${arcCommand} status --session-init --write-compaction-seed --json --skip-projection`, {
       cwd: hookCwd,
       env: process.env,
       shell: true,
       stdio: "ignore",
-      timeout: seedTimeoutMs(),
-      killSignal: "SIGKILL",
       windowsHide: true,
+      // A process group of its own on POSIX, so the timeout can reach the command's descendants.
+      detached: process.platform !== "win32",
     });
   } catch {
-    // The injection never depends on the seed.
+    return; // The injection never depends on the seed.
+  }
+  const exited = new Promise((resolve) => {
+    child.once("exit", resolve);
+    child.once("error", resolve);
+  });
+  let timer;
+  const expired = new Promise((resolve) => {
+    timer = setTimeout(() => resolve("expired"), seedTimeoutMs());
+  });
+  if (await Promise.race([exited, expired]) === "expired") {
+    killProcessTree(child.pid);
+    await Promise.race([exited, new Promise((resolve) => setTimeout(resolve, 1_000))]);
+  }
+  clearTimeout(timer);
+}
+
+// Kill the shell and everything under it: the process group on POSIX, the tree from its still-running root on Windows.
+function killProcessTree(pid) {
+  if (pid === undefined) return;
+  try {
+    if (process.platform === "win32") {
+      spawnSync("taskkill", ["/pid", String(pid), "/T", "/F"], { stdio: "ignore", windowsHide: true });
+    } else {
+      process.kill(-pid, "SIGKILL");
+    }
+  } catch {
+    // Already gone.
   }
 }
 
