@@ -313,3 +313,11 @@ The draft holds each decision, by subject. Settled so far:
   choice of another complete pass is stored at the ask). Both are folded under Looks, findings and the ask without a
   separate ask here, on the fact that the Owner approved each route naming this unit and the fold is reversible in one
   turn; disclosed to the Owner in the next report. The inbound list is empty.
+- Fix check, round 2, launched at 4:53 pm CT (the Owner, 4:49 pm CT): one independent reviewer on a disposable clone at
+  `5f84d50571`, given the draft as round 1 read it (sha256
+  `f95613ac8a6a129cf1a161965e182c97d6ab9f165b3384c3536c482c7168ff8a`) and as it stands (sha256
+  `b4d97d6865e21b333d00648f58efda19e089806e663c62017d1068ff4d70c946`), both versions of the cohort record, round 1's
+  report, the pass's report as context, an account of the change, and both earlier looks' history scripts. The author's
+  own run of the rule on those histories was not given. Prompt look file
+  `d978642afc5426ff372850f658afff518b9027867175df8c6de42d3a60c7f068.md`. The project manager was told of `c0af2980`,
+  the rule's change and the fold of `28907845`.
