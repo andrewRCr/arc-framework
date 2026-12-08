@@ -110,60 +110,6 @@ Each item was decided by the Owner on 2026-12-08. Each names its alternatives an
   review state names a hosted source: an attempt, a reservation or a pending request (Traced, A changed source list).
   ADR: none; a project's own configuration value meets none of the five criteria.
 
-### The lane's removal
-
-- **The rule: the CLI behaves as today's does with no frontline source configured.** That is every default install, and
-  this repository since it dropped its frontline source on 2026-12-03. Wherever a surviving path consults the frontline
-  lane, it takes the result it gets today when the lane is skipped; `selectDeliveryReviewMember`, for one, keeps a
-  delivery plan's last member. The removal adds no behavior and changes none for such a project. ADR: covered by the new
-  ADR.
-- **What goes.** The `arc review frontline resolve` and `arc review frontline run` verbs; the frontline half of
-  `--lanes` and of every command's request and result; the `coderabbit-cli` source, the only one
-  `REVIEW_SOURCE_CAPABILITIES` declares for the lane, with `providers/coderabbit/executable.ts` and `process.ts`; the
-  settings `review.frontline_sources` and `review.frontline_max_passes` and the git config key `arc.frontlineSources`;
-  the advisory `unrecordedLaneAdvisory` writes for unrecorded frontline progress; the `code-review-frontline` method and
-  the lane's passages in the 18 other shipped content files (Size). The standard lane's hosted sources `coderabbit-pr`
-  and `codex-pr` stay. ADR: covered by the new ADR.
-- **Stored review schemas are untouched.** The property: every schema a stored review record is parsed with accepts
-  exactly what it accepts at `a6cb1bece0`, and the new CLI writes only records that CLI reads. Old and new CLIs
-  therefore read each other's records, in any checkout or clone, and the removal needs no cutover, hold or landing
-  check. A standard-lane record is written as today, with its constant fields (`frontlineActive: false`, the routing
-  reason `frontline-inactive`); no frontline-lane record is written; one a unit already holds is parsed and ignored. Two
-  command request schemas are embedded in stored records (Traced, What stored records embed): the stored copy is split
-  from the command's input, so the input drops the frontline half and the stored shape stays. The check: the review
-  records in this repository's 2026 Q4 archive and its in-flight records parse under the new CLI, and the records the
-  walk's path writes on the new CLI parse at `a6cb1bece0`. ADR: none; temporary, until the frontline shapes are removed.
-- **What that leaves, and where its removal stands.** About 1,000 lines of lane-named schema source that stored records
-  embed, and in shared schemas the `lane` enum's `frontline` value, `frontlineActive`, the reason `frontline-inactive`
-  and a decision's `lane-skip` choice. Their removal is open in `review-orchestration-right-sizing`, which holds it as
-  an inbound entry (`dc02b5e4`): that unit has no change to stored review kinds planned yet, and whether they change
-  shape there, and whether these shapes go with that change or in an Errand after it, is its question for the Owner.
-  This replaces the earlier decision to delete stored frontline records here with no reader kept (the Owner, 2026-12-08,
-  2:28 pm CT). Under the pre-release posture the shapes would go at once; they stay because removing them is the one
-  part of the removal that needs a cutover.
-- **Alternatives to leaving the schemas.** Narrowing them here, with a landing rule or a quiet cutover: three review
-  looks showed the readers and writers of these records have no closed list (the removal branch's own review, which runs
-  the new parsers before it lands; the cross-owner sweep in `createNativeLocalSourceSweepRecords`; lifecycle commands
-  outside `arc review`; an archived unit with an open pull request; other clones). Moving the whole removal to a later
-  unit: it delays what `review-source-authority` waits on and reopens the one-unit decision.
-- **The `lane` field stays in commands too, with `standard` as its one value.** Requests keep `lanes.standard` and the
-  lane keeps its name. Flattening the field out of every request and result was the alternative: it reshapes each of
-  them for no change in behavior, while the stored records keep the field. ADR: none; temporary, with the stored shapes.
-- **What a surviving file uses from a lane-named file moves.** A lane-named file is not deleted whole by its name.
-  Surviving files import 63 exports from 27 lane-named modules (counted from every import of a lane-named module at
-  `a6cb1bece0`); each goes with the frontline behavior that uses it, stays as stored schema, or moves under another
-  name, and the spec classifies all 63. Known to move: `parseReviewSourceIds`, which parses the standard list too;
-  `readNativeApprovedFixPassJudgment`, which reads conditional pass authority for the standard lane; and the response
-  binding, which carries a delivery plan's root Candidate head beside the selected member for requests the standard lane
-  shares. ADR: none; a tactical choice.
-- **Nothing takes the lane's place now.** Where a project wants a second reviewer, the choice was an ordered source or a
-  pass rule such as two model families for a sensitive class. Either is new mechanism: no setting asks for complete
-  passes from two sources, and no local review record names a model (Traced, Sources). No project asks for it: this
-  repository dropped its own frontline source on 2026-12-03. It becomes a non-goal with its trigger. ADR: covered by the
-  new ADR.
-- **Frontline defects that go moot with the lane.** `70ed5312` and `0811a49e`, both folded in
-  `review-orchestration-right-sizing`'s draft on the lane's removal.
-
 ### Planning boundaries
 
 - **`review-evaluator-isolation` is not absorbed.** It is its own design. Its order binds the shipped default only, not
@@ -183,27 +129,6 @@ Each item was decided by the Owner on 2026-12-08. Each names its alternatives an
   prepared review is run and attested, or cancelled only to be run again, or left behind by a new head. Building the
   mark here was the alternative; two review looks showed it incomplete on the Errand path. ADR: none; a planning
   boundary meets none of the five criteria.
-
-## Size
-
-Measured at `a6cb1bece0`.
-
-| Surface                                               | Files | Lines                |
-| ----------------------------------------------------- | ----- | -------------------- |
-| Source files named for the lane                       | 37    | 4,539                |
-| Test files named for the lane                         | 43    | 8,607                |
-| Other source files that name the lane                 | 117   | 1,062 matching lines |
-| Other test, fixture and helper files that name it     | 188   | 1,770 matching lines |
-| Shipped methods, workflows, strategies and config     | 19    | not sized            |
-
-- The extraction's figure is the first two rows plus `providers/coderabbit/executable.ts` and `process.ts` (249 lines):
-  about 13,400 gross lines. Matching lines under-count an edit, so the total is unknown above that floor, and not all of
-  the floor is deletion: about 1,000 source lines stay as stored schema, and what surviving files use moves (Design, The
-  lane's removal).
-- 34 of the 117 shared source files import a lane-named module, and 16 name the lane more than 15 times
-  (`handlers/review.ts` 158, `review-command-envelope.ts` 62, `pre-publication-request.ts` 60).
-- `AGENT-BRIEF.ARC` names `code-review-frontline` in its review-authority paragraph; that edit goes through the rule
-  files' owner.
 
 ## Traced
 
