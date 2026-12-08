@@ -13,9 +13,10 @@ change, and who decides), so a part can land alone without the parts drifting ap
 
 `applicability-by-head-movement` retired on 2026-12-08 (the Owner, 12:54 pm CT), after being narrowed to its rule
 (12:30 and 12:37 pm CT). The rule for what carries a review across a moved head is binding design in
-`review-orchestration-right-sizing`'s draft (§ Design, After the head moves), which builds it, removes both
-applicability stops, and delivers the amendment to ADR-029. Those stops stand until it lands. The rule for a
-hand-resolved base merge lands ahead as an Errand.
+`review-orchestration-right-sizing`'s draft (§ Design, After the head moves), as restated at 1:45 pm CT after that
+unit's design review reopened its measure; that unit builds it, removes both applicability stops, and delivers the
+amendment to ADR-029. Those stops stand until it lands. The rule for a hand-resolved base merge lands ahead as an
+Errand.
 
 ### Shared contracts
 
