@@ -203,3 +203,21 @@
 - _Captured during:_ the guidance audit (`audit.ARC`, 2026-12-08), an investigation that changes no file. The runs
   were in scratch clones with pushing disabled, and nothing was merged.
 
+### `[ ]` **Correction to `912ba401`: one rule was in the brief, and check what the model received**
+- _Created:_ `2026-12-08`
+- _Id:_ `6cc53980`
+
+- _Observation:_ Two corrections to the guidance audit's pilot as entry `912ba401` describes it.
+  - The pilot's brief told both arms to "change only what the fix and its test need", which is the anti-rider rule,
+    so that block was not tested. The blocks the tasks could show a violation of come to 3.1 KB, not 4.0 KB.
+  - The bounds check looked at the commands each run issued, not at what the model received. Codex returns about
+    10,000 tokens of one command's output, keeping the head and the tail, and cut every run's first read of the rule
+    files: about 9,500 of 19,500 tokens in the full arm and 1,900 of 11,900 in the minimal arm. Every run then read
+    the files again in pieces, and the session records show each full-arm run received the passages under test, so
+    the arms did differ as designed.
+
+- _Approach:_ a harness confirms from the session record that each arm's text reached the model, and keeps the rules
+  under test out of the brief.
+
+- _Captured during:_ the guidance audit (`audit.ARC`, 2026-12-08), an investigation that changes no file.
+
