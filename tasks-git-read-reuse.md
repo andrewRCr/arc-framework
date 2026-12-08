@@ -257,21 +257,21 @@ its baseline.
   Windows backslashes and the push interception missed; the copy step keeps each path form's spelling and rewrites
   reflogs naming the root. `store-ref-late-follow-restore.test.ts` passes on Linux and native Windows.
 
-### `[ ]` **3.2 The follow suite's late-follow fixture built once — § 4**
+### `[x]` **3.2 The follow suite's late-follow fixture built once — § 4**
 
 - _Goal:_ `store-ref-follow-copy-handoff.test.ts` builds `lateFollowFixture()` with its defaults once per file in a
   setup hook with its own time limit and restores it for each case, while its first case still builds the fixture in
   its own body.
 
-    - `[ ]` **3.2.a The template over the whole repeated setup**
+    - `[x]` **3.2.a The template over the whole repeated setup**
         - Met by Task 3.1's `prepareLateFollowFixture()`: its template ends after the move, the follower's pull and
           pointer write, and the late publication's landing, and a restore starts no Git process.
 
-    - `[ ]` **3.2.b Runtime state rebound per case**
+    - `[x]` **3.2.b Runtime state rebound per case**
         - Met by the same helper: each restore reattaches the checkouts' actor and clock and binds `landLate` to its
           copy.
 
-    - `[ ]` **3.2.c The end-to-end case**
+    - `[x]` **3.2.c The end-to-end case**
         - The file's first case calls `lateFollowFixture()` in its own body; the other 23 restore from a template a
           `beforeAll` builds under a 60-second limit (about 1.9 s on Linux).
 
