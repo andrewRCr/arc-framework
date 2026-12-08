@@ -47,6 +47,11 @@ unit.
 Under it, the host's build selection (`agent-run --which build`) picks the model. The primary reviews each diff against
 its task and the spec, runs the checks itself, and keeps the gates and the commit.
 
+**Deferred review, Tasks 3.1–6.4** (the Owner, 2026-12-08, 8:04 and 8:08 am CT). Every non-verification task is in
+one deferred-review range. Each task's work gets its own commit as it completes, and that commit closes the task. The
+branch is pushed at each phase close and at Task 5.5, and those runs' hosted CI is dispatched then. Task 6.3 still
+stops for the Owner, as its note requires, so the batch is reported when it reaches that task.
+
 ## Census at task generation
 
 Run on 2026-12-01 at `2cbfb446f3`, the planning branch with `main` merged in after the flip (#1410), the projection
