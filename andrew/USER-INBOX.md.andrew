@@ -4760,6 +4760,16 @@
 
 - _Captured during:_ `project-manager.ARC`, from `draft-design.SCCS`'s first design review, 2026-12-08.
 
+### `[ ]` **Carry a failed worktree-identity probe in the session-init envelope so primary-only slots can skip and still validate**
+- _Created:_ `2026-12-08`
+- _Id:_ `ff19d9e6`
+
+- _Observation:_ `runSessionInitStatus` (`commands/status/run.ts`) degrades a failed `worktreeIdentity` probe to `{ kind: "primary" }` in the published worktree slot, and the envelope schema (`commands/status/schema.ts`) reads that slot to decide which primary-only slots must be present. `errandSweep` and `inboxState` skip on a failed probe while the schema still requires them whenever an identity is configured, so `assertSessionInitProbeResult` (`handlers/status.ts`) throws and session start fails on that probe failure. The stale-worktree sweep, orphan-branch sweep and paused work run on the coerced primary instead, so they validate but run their scans in a linked checkout whose identity probe failed.
+
+- _Approach:_ publish the probe's failure distinctly (an unknown identity or a failed identity slot), have the schema require primary-only slots only on a confirmed primary, then gate all five on it, so a failed probe neither throws nor runs cross-checkout scans.
+
+- _Captured during:_ Errand `session-start-unit-scope`, 2026-12-08 (Owner, 4:19 pm, "agreed as recommended").
+
 ## Work Unit
 
 ### `[ ]` **Re-derive stub launch from ordinary lifecycle status**
