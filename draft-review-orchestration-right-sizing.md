@@ -25,14 +25,14 @@
 - **Resolved:** every decision not listed under Open is under Design, by subject.
 - **Open:**
     - Reopened by the review, each the Owner's to settle (labels are pass 1's, in the unit's notes):
-        - Four separate choices: how each read's findings count toward closing the lane (F10); what happens to each
-          kind of review record at teardown (F16); when a planning pass record becomes final (F17); and three items
-          carried as open (F18): hosted CI standing in for the local new-head check (`7d37c13d`), the opt-in
-          owner-review record (`160d770a`), and a cancelled, unrun admission's permission (`982cfcf5`), with what a
-          cancelled local review records (`2b684c4c`).
+        - The record cutover: stored review schemas are strict, so a CLI built before a change rejects a record that
+          carries a new field, and this design changes several stored kinds. No rule here yet says what happens to
+          units in flight when it lands. Entry `dc02b5e4` (drop the frontline shapes from stored review schemas; from
+          `local-review-default`) is in the inbound list and is decided with it.
     - The stack's move off the Candidate stays unproven until `delivery-rebuild-continuity` designs it.
     - Not measured: how often verification changes tracked files, and what the author's criteria walk catches alone.
     - For the spec: whether `logicalPass` can leave the records.
+    - For the spec: where each workflow file this unit rewrites lands against the read budget (What the CLI carries).
     - For the spec: whether the first chunk can build alongside `local-review-default` (Coordination).
     - Who owns the stage verbs that `review-evaluator-isolation`'s `84e06486` and this unit's dispatch both describe
       (Coordination).
@@ -314,15 +314,19 @@ From the inbound entries:
   one publisher per checkout is created where the command starts and passed down, and a counting test over every
   vehicle is the check. The spec lists the sites from the constructors and direct resolvers as they then stand. The
   common directory locates the review lock, so the rule that keeps reads under a lock fresh exempts it.
-- `7d37c13d` (open): after an overlapping reconcile the same tree is verified twice, by host CI and by
-  `arc check new-head --from <pre-merge head>`, which now runs the whole push-deadline set. No seam accepts host
-  evidence: pass keys include runtime fingerprints and host jobs are coarser than check IDs. Accepting it is an
-  authority change and amends the invariant's named local command.
+- `7d37c13d` (left out; see Non-goals): after an overlapping reconcile the same tree is verified twice, by host CI and
+  by `arc check new-head --from <pre-merge head>`, which now runs the whole push-deadline set.
 - `0151bc32`, `914da12d`: repository-common disposition, operation, outcome and source records have no terminal owner;
   landed residue once blocked an unrelated unit because integration parsed the whole evidence directory before scoping
-  by lineage. The Owner's view (2026-10-31): a unit's review records have no value after it ships and go with
-  teardown, adversarial passes included; this reverses `seam-delivery-review` § 10.4, which keeps them on the archive
-  ref. The machine-local hosted-request owner index (`identity/`) needs a pruning rule.
+  by lineage. The Owner's view (2026-10-31): a unit's review records have no value after it ships and go with teardown,
+  adversarial passes included; this reverses `seam-delivery-review` § 10.4, which keeps them on the archive ref. The
+  machine-local hosted-request owner index (`identity/`) needs a pruning rule. Decided (the Owner, 2:34 pm CT, after
+  the design review's finding 16), narrowing that view to what it was about: stored review records stay as they are.
+  Outcomes, evidence and decisions belong to the work item on the stored backend (`bindReviewFamilyPorts`) and archive
+  with it (`copyArchiveEntries`), and the store refuses to remove an adversarial pass; they cost nothing there and
+  block no other unit. Only the in-flight state in the Git common directory gets a terminal owner and goes at teardown,
+  which is the residue that blocked an unrelated unit. Turned down: deleting stored review records at archive, which
+  needs new delete paths and reverses a store rule.
 - `7facc33a` (open): a typed reconcile between fix rounds, through the same planner, placed so the next complete pass
   reads the resolution. No early base mutation is authorized; measure how often overlapping drift arrives first.
 
@@ -663,6 +667,18 @@ Read from the code; this decides nothing:
   the choice. `deriveVerifiedTerminalSignal` accepts only complete coverage at the current head today, and
   `projectHostedReservationDischarge` discharges through a retained clean attempt, so both change; the covering test is
   the rule under After the head moves.
+- Each read counts its own findings (the Owner, 2:34 pm CT, after the design review's finding 10). The lane's bar
+  counts the code pass's critical and major findings only, as `deriveVerifiedTerminalSignal` counts its own producer's
+  today; a criteria read's findings make no lane progress (`verification-review` § Independent companion), and each fix
+  they draw gets its fresh read like any fix. The one ask shows the two counts apart. So a clean code pass beside a
+  major criteria gap, fixed and read clean, meets the bar. Turned down: one combined count, under which nearly every
+  landing would miss the bar on its first look, since the criteria read nearly always finds a gap.
+- A cancelled local review that never ran (the Owner, 2:34 pm CT; `982cfcf5`, `2b684c4c`, after the design review's
+  finding 18). It blocks neither another source nor an accepted stop; an attested `failed` run still blocks, as now.
+  Its approval is not spent: it stays good for one replacement on the same source, scope and coverage, the terms a
+  pending retry must already keep (`conditional-retry-contract.ts`), and changing any of them is a new ask. A cancel is
+  told from a failed run by a mark of its own, since both write the same record today. Retires working-memory
+  `fc589155`. Turned down: leaving the approval spent, and the working-memory workaround with it.
 
 From the inbound entries:
 
@@ -704,9 +720,8 @@ From the inbound entries:
   read runs before `arc review changeset resolve`; no command returns pre-publication's exact target before its first
   call (`observeTarget`, `policy/pre-publication-composition.ts`); the resolver recommends chunks and derives none.
   Prefer scope and capacity signals to time or effort budgets; an exhausted effort yields an honest partial report.
-- `160d770a` (open): an opt-in owner-review obligation, a revision-bound record of "I read this diff", lapsing when
-  the head moves and separate from merge approval; GitHub never lets an author approve their own pull request, so it
-  lives outside the forge's approvals. Related and not absorbed: `c15b2509` in `autonomy-levels`.
+- `160d770a` (its owner-review class is left out; see Non-goals): local review before publication is decided under The
+  sequence up to publication.
 
 ### The Owner-accepted stop
 
@@ -767,15 +782,15 @@ From the inbound entries:
   is that one stop and its one record. A stack member keeps the state until `delivery-rebuild-continuity`.
 - `b6355673`: `run-errand` already holds an accepted stop when only the base moves and `arc base drift --json` reads
   the accepted head with `movement: disjoint`; a changed claim, pull request or head, or a new finding, voids it.
-- `2b684c4c` (from `local-review-default`; the Owner, 1:43 pm CT there and 2:06 pm CT here; open, decided with
-  `982cfcf5`): `arc review local cancel` ends a prepared local review that never ran as `terminal-failure` with
-  `consumedPass: false`, and the policy driver blocks on that record before it reaches the terminus check, so it stops
-  both another source and an accepted stop; only a new head clears it. `local-review-default`'s design review traced
-  three things at `a6cb1bece0`. An attested `failed` result writes the same record (`local-attest-command.ts`), so the
-  absence of a receipt cannot tell a cancel from a failed run, and a cancel needs a mark of its own on both store arms.
-  A mark on the stored attempt does not reach a full-protection Errand, whose `arc review resolve -` request the
-  session composes by hand (`bindReviewPolicyEvidence` returns the supplied attempt). A cancelled attempt that consumed
-  a conditional next-pass approval cannot read as never run until that approval's fate is decided
+- `2b684c4c` (from `local-review-default`; the Owner, 1:43 pm CT there and 2:06 pm CT here; decided under Looks,
+  findings and the ask): `arc review local cancel` ends a prepared local review that never ran as `terminal-failure`
+  with `consumedPass: false`, and the policy driver blocks on that record before it reaches the terminus check, so it
+  stops both another source and an accepted stop; only a new head clears it. `local-review-default`'s design review
+  traced three things at `a6cb1bece0`. An attested `failed` result writes the same record (`local-attest-command.ts`),
+  so the absence of a receipt cannot tell a cancel from a failed run, and a cancel needs a mark of its own on both
+  store arms. A mark on the stored attempt does not reach a full-protection Errand, whose `arc review resolve -`
+  request the session composes by hand (`bindReviewPolicyEvidence` returns the supplied attempt). A cancelled attempt
+  that consumed a conditional next-pass approval cannot read as never run until that approval's fate is decided
   (`conditional-retry-contract.ts`). On the native store the ended outcome is how an execution ends: it prunes the
   in-flight record and releases a shared source (`hosts/local/in-flight-outcomes.ts`, `source-sweep-records.ts`), so a
   cancel keeps its ended record. A refused hosted request names the holding operation and its exit. Retires
@@ -856,8 +871,8 @@ From the inbound entries:
   exports nothing for a layered design. `storage.track_design_docs: none` and the verb held as `d4111194` wait on this
   answer.
 - `982cfcf5`: `bindConditionalPendingAdmission` consumes a next-pass authorization when it publishes the pending
-  admission, before the run starts, so cancelling an unrun admission leaves spent permission. Decide whether it stays
-  spent, authorizes a replacement, or needs renewed approval. Working-memory `fc589155` is the interim.
+  admission, before the run starts, so cancelling an unrun admission leaves spent permission. Decided under Looks,
+  findings and the ask: it authorizes one replacement on the same terms.
 - `1cfca760`, the detail question (decided; see the decisions in Design): one text a little fuller than the strongest
   models need (the Owner's lean), detail that arrives from the CLI at the step or refusal that needs it, or a setting.
   A model's own judgment of whether it needs detail is unreliable. `workflow-eval-harness` judges a stripped version on
@@ -911,12 +926,20 @@ A phase of this unit's build. From the inbound entries:
 - `86a2b659`, `d9aee54d`: a pass is one `review/adversarial-pass` record of its own shape, written by
   `arc review adversarial record` in one call at the disposition approval; the CLI derives artifact versions and the
   pass number. Measure its calls and time against appending to a file.
+- One record per look (the Owner, 2:34 pm CT, after the design review's finding 17). A complete pass and each fix-check
+  round are each written once, at their own disposition approval, and a round's record names the pass whose fixes it
+  checks. The kind stays create-only (`registry.ts`) and nothing is unknown when a record is written;
+  `adversarial-review` § Pass record, which attaches a round's set to its pass's record, changes with it. Turned down:
+  keeping one record per pass with later rounds in the unit's notes, which leaves a resuming session unable to take its
+  history from the records (`bdcccc8f`); and delaying the record to successor launch, which leaves the last pass
+  unwritten.
 - From the design review's finding 4: `recordApprovedAdversarialPass` reads the checkout's `HEAD` and the stored
   artifact versions when it records, and `readArtifactVersions` requires one `work-item/spec`, which a layered design
   lacks. The record takes the head and the design parts from the launch that bound them (The head-bound model), a
   layered design's parts included.
 - `11aa9224`: the record admits fix-check finding sets with rounds, each finding's origin, fold tags and the author's
-  grounding corrections, or recording moves to successor launch. Stored passes hold rounds inconsistently today.
+  grounding corrections, or recording moves to successor launch; decided above as one record per look. Stored passes
+  hold rounds inconsistently today.
 - `438f2bfe`: a neutral render verb takes typed finding judgments and returns the report and evidence texts, reusing
   code review's renderer and none of its records.
 - `bdcccc8f`: nothing lists or shows a stored pass, so a resuming session cannot take its history from the records.
@@ -956,6 +979,15 @@ From the inbound entries:
   side that still reports `mechanical-reapply`, and two clean base merges that report `contribution-diverged`. That
   needs facts about the range, and the nearest shipped proof, `proveReviewDeltaRange`, proves the opposite shape.
   Reopen when a project's host requires a current base, or re-asks after base merges recur.
+- Hosted CI standing in for the local new-head check (`7d37c13d`; the Owner, 2:34 pm CT). After an overlapping
+  reconcile the same tree is verified by host CI and by `arc check new-head --from <pre-merge head>`. No seam accepts
+  host evidence: pass keys include runtime fingerprints and host jobs are coarser than check IDs. Accepting it changes
+  who attests and amends the named local command in `DEV-RULES.ARC` § Review-Increment Invariant. Reopen when
+  overlapping reconciles prove common enough for the second run to matter; that frequency is not measured.
+- An owner-review obligation (`160d770a`; the Owner, 2:34 pm CT): an opt-in, revision-bound record of "I read this
+  diff", lapsing when the head moves and separate from merge approval. Nothing in this unit's stated problem asks for
+  it. Related and not absorbed: `c15b2509` in `autonomy-levels`. Reopen when a project wants a person's read required
+  beside the fresh reads.
 
 ## Boundary (decided by the Owner, 2026-12-08)
 
@@ -1195,7 +1227,7 @@ sort (2026-12-08, from `local-review-default`) and is folded under The head-boun
 day from `store-cross-call-sharing` and is folded there too. `2b684c4c` arrived the same day from that unit (the Owner,
 1:43 pm CT there, confirmed here at 2:06 pm CT) and is folded under The Owner-accepted stop.
 
-The owner-review class in `160d770a` is folded as an open item.
+The owner-review class in `160d770a` is left out as a non-goal (the Owner, 2:34 pm CT).
 
 ## Provenance
 
