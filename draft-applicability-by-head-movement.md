@@ -47,7 +47,12 @@
        work"). Lean: the hand-resolved merge rule lands as an Errand, Design 1 becomes binding design in
        `review-orchestration-right-sizing`'s draft with its amendment delivered by that build, and this unit retires.
        The Owner's.
-- **Next:** the Owner's answers on 1, 2 and 4 to 8.
+    9. Whether to remove the ask under `incremental` here as interim relief (the Owner's question through the
+       project manager, 12:50 pm CT). The review-level ask is already absent there for a merge-free range. The
+       Candidate-level ask remains, and what blocks deriving it is not the contribution witness
+       (`proveReviewDeltaRange` already proves such a range) but what carries verification across a fix, which is
+       with the Owner in `review-orchestration-right-sizing`'s session. Lean: the narrowing stands.
+- **Next:** the Owner's answers on 1, 2 and 4 to 9.
 
 ## Problem / Motivation
 
@@ -170,6 +175,12 @@ nontrivial"):
   fires under both terms and has to be resolved first ("keeps the published singleton's plain-commit cadence" in
   `pre-publication-correction-proof.test.ts`, both cases run and passing at `a6cb1bece0`). Not established:
   approved fixes under `incremental` on a published singleton.
+- **The Candidate-level ask does not read the review terms.** `classifyCandidateApplicability`,
+  `candidate-applicability-resolution.ts`, `checkpoint-composition.ts` and `pre-publication-composition.ts` never
+  read `retrigger`. It fires for a commit no recorded fix response explains. An approved fix recorded as a
+  `review-response` transition does not raise it on a private Candidate: the test fixture `candidateFix` goes
+  straight to the fix check. Its choice attests verification as well as review (F3), and pre-publication reads the
+  Candidate before any review exists (F4). Not traced: a range holding a base merge under `incremental`.
 - **An Errand is never offered `covered`.** At a new head `readCarriedErrandReview` carries the review only when the
   proof is accepted and `reviewCoversCurrentBase` holds for both base moves; otherwise it returns `null` and the
   head takes a new look (`readUnreviewedErrandHead`). At a fixed head whose base moved, `mergeErrand` reduces the
