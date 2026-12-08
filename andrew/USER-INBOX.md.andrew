@@ -4276,6 +4276,23 @@
 
 - _Captured during:_ the `shipped-publication-refresh` Errand's fix check (deferred finding).
 
+### `[ ]` **Bind integration readiness to the committed head, not an index that recreates the Candidate's older subject**
+- _Created:_ `2026-12-08`
+- _Id:_ `4628d99d`
+
+- _Observation:_ the effective-target projection (`lib/work-unit/git-candidate-effective-target.ts`, the staged fast
+  path) accepts a staged subject that is current with the Candidate record before it compares the committed head. With
+  an overlapping file's pre-merge content restored into the index and working tree after a typed base merge, attestation
+  keeps publication and `arc integrate checkpoint` returns `ready`, although the pushed head carries the base's line;
+  clearing the reversal makes the same head stale again. Integrating units take the same path; Shipped units reach it
+  through the publication refresh. Reproduced by a probe in the `shipped-publication-refresh` Errand's second complete
+  review pass.
+
+- _Approach:_ have readiness (and the refresh's kept publication) bind the committed head's subject, or refuse when the
+  index and the committed subject differ, with a test that stages the pre-merge copy after an overlapping base merge.
+
+- _Captured during:_ the `shipped-publication-refresh` Errand's second complete review pass (deferred finding).
+
 ## Work Unit
 
 ### `[ ]` **Re-derive stub launch from ordinary lifecycle status**
