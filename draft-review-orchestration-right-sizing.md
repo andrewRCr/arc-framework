@@ -204,6 +204,112 @@ add no stop. The clean row's proposal depends on the first open item below.
 
 ---
 
+## Inbound Sort (proposed 2026-12-08; awaits the Owner's pass)
+
+All 67 entries, read in full and sorted against the throughline. Nothing has been routed. `fold` means this design
+answers the entry; `hold` names the unit it would move to. No entry is dismissed: none is fully resolved in the
+current tree, and the two expected to be moot after the storage flip are not, because review operation, outcome and
+evidence records still live in the Git common directory. Groups are the seams the boundary decision will weigh.
+
+**The throughline and its measures**
+
+| Entry      | Outcome | Reason                                                                                     |
+| ---------- | ------- | ------------------------------------------------------------------------------------------ |
+| `1cfca760` | fold    | It is the throughline; how much detail the remaining text carries stays open.              |
+| `dc028077` | fold    | The short path to merge is the page's subject and its decisions table.                     |
+| `565d2303` | fold    | The measure: figures per landing from transcripts, before and after each change.           |
+| `160d770a` | fold    | Local review before publication is decided; its opt-in owner-review class is open.         |
+
+**One head-bound model, applicability and records**
+
+| Entry      | Outcome | Reason                                                                                     |
+| ---------- | ------- | ------------------------------------------------------------------------------------------ |
+| `62d67220` | fold    | One applicability rule for every vehicle, sorted by what moved the head.                   |
+| `b838cc68` | fold    | One terminal sequence follows from one model.                                              |
+| `0ec3c87a` | fold    | Disjoint base movement is the CLI's to settle, and no stored selection goes stale.         |
+| `ac017017` | fold    | A clean read of a fix's range settles it with no ask.                                      |
+| `cb00f1db` | fold    | Its repair landed (#798); the repeated asks go with the applicability sort.                |
+| `2d185d57` | fold    | The agent runs the movement check for a bounded overlap and discloses it.                  |
+| `32793de1` | fold    | Status, resolve and admission must agree on a carried head.                                |
+| `b6355673` | fold    | The same movement sort decides what voids an accepted stop.                                |
+| `df71b130` | fold    | One model gives every vehicle the same accepted stop.                                      |
+| `30d46b61` | fold    | The convergence attestation it works around goes with the record.                          |
+| `3f6e71a0` | fold    | The two-record selection write goes with the record; no further per-site repair.           |
+| `44d27cc6` | fold    | The same write as `3f6e71a0`.                                                              |
+| `f56a55af` | fold    | The per-path manifest goes; the remaining surfaces are pruned to their readers.            |
+| `2093f48b` | fold    | The design names how many movement checks each command needs.                              |
+| `7facc33a` | fold    | Kept open: a reconcile between fix rounds waits on how often overlapping drift arrives.    |
+| `7d37c13d` | fold    | Kept open: whether a hosted run on the identical tree discharges the local check.          |
+| `0151bc32` | fold    | Which review records are durable under the model, and who collects them.                   |
+| `914da12d` | fold    | Review records go with teardown, as the Owner held on 2026-10-31.                          |
+| `0811a49e` | fold    | Stale responses retire by rule; the frontline lane it names is removed.                    |
+
+**Looks, findings and the ask**
+
+| Entry      | Outcome | Reason                                                                                     |
+| ---------- | ------- | ------------------------------------------------------------------------------------------ |
+| `0c9a1d94` | fold    | One ask per look carries the dispositions and what follows the fixes.                      |
+| `85478006` | fold    | A lane whose last pass met the bar closes without a second decision.                       |
+| `16043aec` | fold    | One cause in three consecutive looks is a stop, counted across approved fixes.             |
+| `0f143119` | fold    | In a plan, cut trivia; in code, fix minor findings.                                        |
+| `8a307cd4` | fold    | Every fix gets a fresh read of its range, recorded in the lane.                            |
+| `1b34b29e` | fold    | Which look comes next is the CLI's, from the review terms; settle before CineXplorer.      |
+| `9d4c9076` | fold    | What a fix check must re-carry, and on what evidence an earlier obligation ends.           |
+| `76e6fd86` | fold    | A fix check does not re-report deferred findings, and one may recur under its own ID.      |
+| `56906d2a` | fold    | A large disposition set is approved through a grouped view.                                |
+| `b572603d` | fold    | The recurrence stop and terms agreed before review apply to an Errand too.                 |
+| `a86947b2` | fold    | A fix that grows past what was approved is a stop.                                         |
+| `767b88d8` | fold    | The cost of a round: the verification scope of minor fixes and the gates it forces.        |
+| `bda801cf` | fold    | Review terms come from project policy, and accepting less is the Owner's.                  |
+| `cac81d52` | fold    | Its guards shipped (#1037); what remains is one sizing rule at every review entry.         |
+| `a06df87c` | fold    | With `cac81d52`: no whole-target read runs unsized.                                        |
+
+**What the CLI carries**
+
+| Entry      | Outcome | Reason                                                                                     |
+| ---------- | ------- | ------------------------------------------------------------------------------------------ |
+| `b4c2a732` | fold    | One typed answer to "what next for this review" at every site.                             |
+| `6b83a3b1` | fold    | An approved findings round is one resumable action.                                        |
+| `d6c611ab` | fold    | A machine wait is the CLI's to hold; an Owner decision is a typed pause.                   |
+| `5e92a50b` | fold    | One verb opens the change request.                                                         |
+| `46bbfc5a` | fold    | A response is recorded against the reviewed head, with a typed recovery.                   |
+| `5d1d57d6` | fold    | The CLI derives routing facts; no caller composes them.                                    |
+| `35e0a2b8` | fold    | The same; `review-request-contracts`' `D4.4` is the contract fix.                          |
+| `d5bc5ad7` | fold    | The guidance audit's review slice: what is cut, what needs CLI work, what stays.           |
+| `2ee5a63e` | fold    | With `d5bc5ad7`: the Errand's dispatch and the five sizing dispatches.                     |
+| `cb1a25b2` | fold    | The stored design reaches both fresh reads through the brief; kept open until settled.     |
+| `995cf79a` | fold    | With `cb1a25b2`: a layered design reaches them the same way.                               |
+| `70ed5312` | fold    | The frontline run it names is removed with the lane.                                       |
+| `982cfcf5` | fold    | Cancelling an unused admission; decided with the terms for another pass.                   |
+
+**Pass records and the doctrine's home**
+
+| Entry      | Outcome | Reason                                                                                     |
+| ---------- | ------- | ------------------------------------------------------------------------------------------ |
+| `86a2b659` | fold    | The criteria read always runs, so recording a pass in one call is on the main path.        |
+| `d9aee54d` | fold    | Corrects `86a2b659` to the shipped record shape.                                           |
+| `438f2bfe` | fold    | The CLI renders a pass's finding report.                                                   |
+| `11aa9224` | fold    | The pass record admits fix-check rounds and each finding's origin.                         |
+| `bdcccc8f` | fold    | A read verb for stored passes.                                                             |
+| `bb743704` | fold    | Where the throughline lives once shipped.                                                  |
+| `b91d0368` | fold    | Corrects `bb743704`: the pass model is in `review-model`; a strategy carries rationale.    |
+
+**Routed out**
+
+| Entry      | Outcome                             | Reason                                                         |
+| ---------- | ----------------------------------- | -------------------------------------------------------------- |
+| `b082df4c` | hold `delivery-rebuild-continuity`  | Stack member admission and scope.                              |
+| `fc876e9d` | hold `delivery-rebuild-continuity`  | Stack review-fix admission; its named stub does not exist.     |
+| `efacf5ba` | hold `delivery-rebuild-continuity`  | The stack's correction loop; the singleton form is `6b83a3b1`. |
+| `34b2d81e` | hold `delivery-rebuild-continuity`  | The delivery continuation's stops.                             |
+| `1042abaa` | hold `delivery-rebuild-continuity`  | Its bound-delivery ordering; the singleton half is answered.   |
+| `5796e031` | hold `delivery-rebuild-continuity`  | When a Delivery Plan is warranted (or the paused doctrine).    |
+| `1d2e3836` | hold `host-policy-evidence`         | The host check observation, not review.                        |
+| `3338762c` | hold `review-source-authority`      | Host review blockers at readiness; hosted review is opt-in.    |
+| `e7486ae8` | errand, deferred                    | A directory rename, after the cuts shrink the module.          |
+
+---
+
 ## Problem / Motivation
 
 ARC's process after implementation, verification through integration, is heavier, more rigid and more verbose than
