@@ -52,6 +52,12 @@ one deferred-review range. Each task's work gets its own commit as it completes,
 branch is pushed at each phase close and at Task 5.5, and those runs' hosted CI is dispatched then. Task 6.3 still
 stops for the Owner, as its note requires, so the batch is reported when it reaches that task.
 
+Phase-close platform runs:
+
+- **Phase 3** (`3fb788d2ff..931443911b`): run `48094205842`, dispatched as the full pair (`run_portability_pair`). The
+  import graph selected 555 test files, nearly the whole suite. A `portability_files` dispatch runs its list in one
+  unsharded job per OS, while the full pair shards the same set seven ways.
+
 ## Census at task generation
 
 Run on 2026-12-01 at `2cbfb446f3`, the planning branch with `main` merged in after the flip (#1410), the projection
