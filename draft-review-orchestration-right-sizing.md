@@ -25,18 +25,17 @@
   read of what remained: stays one work unit, by the Owner's decision (12:27 pm CT), with its reason under Boundary.
 - **Resolved:** every decision not listed under Open is under Design, by subject.
 - **Open:**
-    - Three decisions with the Owner, from the fresh loop's pass 1: the moved-head rule's two cases where base takes
-      reviewed content and later removes it (After the head moves); where a reopened singleton resumes; and whether a
-      look fixed entirely under the advance word stops. Two are decided (3:49 pm CT): which CI run counts, and how
-      stored records cross the landing.
-    - Still to write from that pass: the sixth step's wording for the manual cadence (finding 22), with the Owner, and
-      a table of which cases each core decision designs, leaves as today, or leaves to the spec.
+    - One decision with the Owner, from the fresh loop's pass 1: the moved-head rule's two cases where base takes
+      reviewed content and later removes it (After the head moves). It waits on an adversarial probe of the rule. Four
+      are decided (3:49 and 3:56 pm CT).
+    - Still to write from that pass: a table of which cases each core decision designs, leaves as today, or leaves to
+      the spec.
     - The stack's move off the Candidate stays unproven until `delivery-rebuild-continuity` designs it.
     - Not measured: how often verification changes tracked files, and what the author's criteria walk catches alone.
     - For the spec: where each workflow file this unit rewrites lands against the read budget (What the CLI carries).
     - For the spec: whether the first chunk can build alongside `frontline-lane-removal` (Coordination).
-- **Next:** the three remaining decisions with the Owner, then a fix check of the fixes and `create-spec` on the
-  Owner's acceptance. The boundary returns to the Owner at the spec, as agreed.
+- **Next:** the moved-head decision with the Owner, then a fix check of the fixes and `create-spec` on the Owner's
+  acceptance. The boundary returns to the Owner at the spec, as agreed.
 
 ---
 
@@ -114,7 +113,8 @@ review's findings on the sequence's variants (The sequence up to publication): i
 4. Publication. The pull request is for people and CI. For a partial Errand the push to base is the landing, and
    the sequence ends there.
 5. Checks on the published head. Base movement is handled without the Owner unless it is costly.
-6. The archive and the merge of the exact head, in the order the project's cadence sets, with no stop between.
+6. The merge of the exact head, and the archive: before the merge with no stop between under `with-integration`; after
+   it, on its own invocation, under `manual`.
 
 **Who decides**
 
@@ -615,11 +615,21 @@ From the inbound entries:
   into the last implementation task so that verification only reads.
 - Two workflows, split at publication (the Owner, 2026-12-08). One runs to the publication ask: gates, author check,
   criteria walk, both reads, the ask, fixes. One runs after it: push, checks, then the archive and the merge in the
-  cadence's order. `prepare-work-unit` goes. Release notes and completion content are composed before publication, so
-  on a clean landing nothing is authored after review. A fix made after publication, to a finding from a hosted
-  reviewer a project opted into, that changes a shipped outcome or adds a deferral refreshes the release notes and the
-  pull request's description with it, as `code-review` § Hosted settlement already requires of the description, and
-  counts as a deviation under Merge and after.
+  cadence's order. `prepare-work-unit` goes for a singleton and stays for a unit with a private delivery plan until
+  `delivery-rebuild-continuity`, since its first step dispatches that plan's private preparation. Release notes and
+  completion content are composed before publication, so on a clean landing nothing is authored after review. A fix
+  made after publication, to a finding from a hosted reviewer a project opted into, that changes a shipped outcome or
+  adds a deferral refreshes the release notes and the pull request's description with it, as `code-review` § Hosted
+  settlement already requires of the description, and counts as a deviation under Merge and after.
+- Reopening (the Owner, 3:56 pm CT, after the fresh loop's finding 9). A reopened singleton with no task resumes at the
+  reads of the first workflow. Review progress is bound to heads, so nothing is reset: an unchanged head keeps its
+  reads and its accepted stop, and a moved head follows the rule under After the head moves. Reopening withdrew the
+  pull request from review (`reopen-work-unit` closes it, or keeps it as a draft with `--keep-pr`), so putting it back
+  before people is a publication and is asked like any other; no stop is added. Reopened with a task, the unit goes
+  through execution and verification as now and then the same sequence. Today a no-task reopen returns to
+  `prepare-work-unit` in a Candidate-bearing state and resets the integration boundary to `candidate-review-pending`
+  (`reopen-store.ts`); both change for a singleton. Turned down: no second publication ask, with the pull request going
+  back to ready under the look's ask.
 - A full-protection Errand's push moves behind its review. The throughline's second to fourth steps already say so; it
   is named here so no other unit has to hold it (2026-12-08, 3:55 pm CT, under the project's route-out rule). The code
   pass reads the Errand's local head: `prepareLocalReview` consults no remote, and the policy target already names a
@@ -670,8 +680,9 @@ Read from the code; this decides nothing:
 
 ### Looks, findings and the ask
 
-- Each look ends in one ask that carries its dispositions and what follows the fixes: the reads the fixes get,
-  the next look, and the choice at the ceiling (`0c9a1d94`). Large sets are shown grouped (`56906d2a`).
+- Each look that leaves something to decide ends in one ask that carries its dispositions and what follows the fixes:
+  the reads the fixes get, the next look, and the choice at the ceiling (`0c9a1d94`). Large sets are shown grouped
+  (`56906d2a`).
 - Review terms come from project policy and are shown at a gate that already exists before review: the last task
   approval for a work unit, the change gate for an Errand. The Owner is asked again only when review would leave
   them.
@@ -691,6 +702,13 @@ Read from the code; this decides nothing:
   landing no disposition or severity differed between proposal and approval across 75 findings, and both checks run
   after approved fixes found new problems, so the fresh read protects where the approval did not. The recurrence stop
   (`16043aec`) and the scope-growth stop (`a86947b2`, `b572603d`) apply to fixes made under it.
+- A look that leaves nothing to decide does not stop (the Owner, 3:56 pm CT, after the fresh loop's finding 15). Before
+  publication, where every finding of a look was fixed under the advance word and the lane's bar is met, that look has
+  no ask: the fixes get their fresh reads, and the publication ask lists what was fixed. A decline, deferral, regrade,
+  new design or growth in scope still stops, as do a pass that found a critical or major finding and the recurrence
+  stop. After publication the look's ask stays, since it releases the push and any hosted settlement. This is the stop
+  test applied: that ask would change nothing the Owner approved. Turned down: keeping the stop so each look's fixes
+  are seen as they land.
 - Built to compose with `autonomy-levels`, whose `merge-ready` level hands the agent "publication, review,
   in-scope fixes" and needs "a policy-authorized arm in the finding mutation guard". The advance word is that
   arm's first, narrower use, so three things hold. The arm names what authorizes it (the Owner's word for the
@@ -869,8 +887,10 @@ From the inbound entries:
 - The archive's place (the Owner, 2:29 pm CT, after the design review's finding 12). Under `archive.cadence:
   with-integration`, the default, the unit is archived before the merge and the checkpoint requires it
   (`readLifecycleSummary` wants `Shipped` and completed); under `manual` it wants `Integrating` and active, and the
-  archive follows the merge. Both stand, `lifecycle-incomplete` keeps its meaning under each, and neither order adds a
-  stop. Archiving writes to the store, so it does not move the head.
+  archive follows the merge. Both stand and `lifecycle-incomplete` keeps its meaning under each. Under
+  `with-integration` no stop separates the two; under `manual` the archive keeps its own invocation after delivery
+  closeout, as `integrate-work-unit` Step 11 has it (the sixth step's wording, the Owner, 3:56 pm CT, after the fresh
+  loop's finding 22). Archiving writes to the store, so it does not move the head.
 
 From the inbound entries:
 
@@ -947,14 +967,14 @@ One list for the decisions above. Each ADR file is written with the build, in th
   turned down. It records these decisions: review, verification and merge bind to a head with no Candidate record for
   an Errand or a singleton, and no verification record, the head being bound by the CLI at the reads' launch and with
   the criteria marks; the verification report arrives in the publication ask; the criteria read runs by default and is
-  not an offer; one ask per look, with the review terms shown once; every approved fix gets a fresh read; what ends a
-  review lane, with each read counting its own findings; and what an Owner-accepted stop survives and covers, zero
-  passes included. It also records that a partial Errand's push lands under the push interlock with no merge step. The
-  ADR is this repository's internal rationale and is not installed (`DEV-RULES.PROJECT` § Audience Boundaries). The
-  throughline's shipped home, which the cohort's closeout asks for, is adopter-facing text that stands alone; the spec
-  places it, and `strategy-integration` is where integration doctrine already lives (design review, fresh loop, finding
-  23). It also records the rule for a moved head and what this unit decides under After the head moves, and displaces
-  ADR-029's second item at a moved head (next entry).
+  not an offer; one ask per look that leaves something to decide, with the review terms shown once; every approved fix
+  gets a fresh read; what ends a review lane, with each read counting its own findings; and what an Owner-accepted stop
+  survives and covers, zero passes included. It also records that a partial Errand's push lands under the push
+  interlock with no merge step. The ADR is this repository's internal rationale and is not installed
+  (`DEV-RULES.PROJECT` § Audience Boundaries). The throughline's shipped home, which the cohort's closeout asks for, is
+  adopter-facing text that stands alone; the spec places it, and `strategy-integration` is where integration doctrine
+  already lives (design review, fresh loop, finding 23). It also records the rule for a moved head and what this unit
+  decides under After the head moves, and displaces ADR-029's second item at a moved head (next entry).
 - **An amendment to ADR-029** (the CLI, agent and human division). Its third item keeps finding-driven fixes and
   pass-ceiling overrides with the human. Three decisions change how that authority is exercised without moving it:
   fixes may be approved in advance, once per unit; the author check's findings take the in-scope path; and a lane that
