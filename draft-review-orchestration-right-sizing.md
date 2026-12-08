@@ -777,8 +777,8 @@ One list for the decisions above. Each ADR file is written with the build, in th
   verification, focused supplementation, or complete review"); at a moved head the rule gives the carry and the range
   to the CLI, makes a read mandatory on a refusal, and leaves another complete pass with the Owner. That alters the
   item, so the new ADR records the rule as displacing it at a moved head, and the amendment notes the displacement, as
-  ADR-029's 2026-08-04 amendment did when ADR-031 displaced its fourth item. The item stands where the rule does not
-  reach: a bounded overlap at an unchanged head, and a stack member until `delivery-rebuild-continuity`.
+  ADR-029's 2026-08-04 amendment did when ADR-031 displaced its fourth item. The item still governs a stack member
+  until `delivery-rebuild-continuity`.
 - **An amendment to ADR-034.** Its 2026-09-10 amendment has the disposition approval authorize a verification scope per
   fix, bound by a lineage attestation. No scope is approved per fix, and the attestation goes with the Candidate for an
   Errand and a singleton; the amendment notes that the new ADR displaces it there.
