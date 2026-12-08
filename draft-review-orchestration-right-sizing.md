@@ -328,6 +328,7 @@ stands until then.
 - The Owner's explicit `covered` selection was a recorded decision, not an accident. The delivery spec's D8.6, in the
   tree at `38f4bba21c` (2026-08-21), required that a residual "may become applicable only through an explicit `covered`
   Owner selection", with its reason: "no agent is asked to claim that arbitrary changes are semantically equivalent."
+  `decisionPresentation` at `5ef83d914c` already said to record only the operator's explicit selection, and
   `2825c67c04` (2026-08-22) added the prompt text and the workflow's stop. ADR-029 had not weighed that reason. What
   was not intended was the stop's cost: asked late, alone and once per stop. On `cutover-documentation` (#1433) four of
   33 Owner asks were applicability stops: 69 minutes, 4 hours 3 minutes, 1 minute, and 7 plus 3 minutes; the three long
@@ -414,10 +415,12 @@ using the proof's own Git arguments. These decide nothing, and this unit's spec 
 - **The Candidate-level ask does not read the review terms.** `classifyCandidateApplicability`,
   `candidate-applicability-resolution.ts`, `checkpoint-composition.ts` and `pre-publication-composition.ts` never read
   `retrigger`. It fires for a commit no recorded fix response explains, and its choice attests verification as well as
-  review. After a plain commit on a published singleton only `full-final` raises the review-level ask, while the
-  Candidate-level one fires under both terms ("keeps the published singleton's plain-commit cadence" in
-  `pre-publication-correction-proof.test.ts`, passing at `a6cb1bece0`). Not established: approved fixes under
-  `incremental` on a published singleton, and a range holding a base merge under `incremental`.
+  review. An approved fix recorded as a `review-response` transition does not raise it on a private Candidate: the test
+  fixture `candidateFix` goes straight to the fix check. After a plain commit on a published singleton only
+  `full-final` raises the review-level ask, while the Candidate-level one fires under both terms ("keeps the published
+  singleton's plain-commit cadence" in `pre-publication-correction-proof.test.ts`, passing at `a6cb1bece0`). Not
+  established: approved fixes under `incremental` on a published singleton, and a range holding a base merge under
+  `incremental`.
 - **The two classifiers disagree on generated paths.** `classifyCandidateApplicability` filters a divergence only: it
   drops paths its subject marks as not reviewable, keeps any path the subject does not know, and never filters a
   conflict's paths. `classifyReviewContributionApplicability` has no filter. The Candidate's filter reads the
