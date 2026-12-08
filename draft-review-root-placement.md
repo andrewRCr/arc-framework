@@ -38,8 +38,8 @@ From probes on throwaway projects built with the CLI at fc3d5274b3. The raw resu
     - A clone under `.git/arc/`. Hides the store's history; still resolves the author's `node_modules`.
     - A clone outside the repository. Hides both; a module import from the root fails.
 - **A standalone clone.** A plain clone at the reviewed head had one ref, and `git log --all` listed only the code's
-  commits. `arc recover audit` there answered `stop` (`seed-missing`), and ARC wrote projection files into the
-  clone.
+  commits. `arc recover audit` there answered `stop` (`seed-missing`). The only file ARC left in the clone was local
+  state under `.arc/system/.local/`; no work-unit record was projected there.
 - **Headless harnesses in a directory never seen before.** Codex (`codex exec`) ran and disabled the project's
   tracked configuration. Claude Code 2.1.339 (`claude -p`) ran and fired the tracked hooks, which its documentation
   states for a folder never trusted. Neither stopped on a trust prompt.
