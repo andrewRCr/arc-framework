@@ -378,7 +378,7 @@ describe("session-init E2E — real remote-access boundaries", () => {
           "#!/bin/sh",
           `printf '%s\\n' "$*" >> ${JSON.stringify(trace)}`,
           "case \" $* \" in",
-          "  *refs/notes/arc/user/test-user*|*refs/arc/user/test-user/errands*|*refs/arc/tmp/transient-discovery/*)",
+          "  *refs/arc/user/test-user/errands*|*refs/arc/tmp/transient-discovery/*)",
           "    exit 1",
           "    ;;",
           "esac",

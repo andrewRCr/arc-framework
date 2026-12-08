@@ -15,9 +15,9 @@ export interface UserIOContext extends CoreIO {
   /** Read directory entries (name + size) from a user directory. */
   readDir: (dirPath: string) => Promise<DirEntry[]>;
   /**
-   * Stdin-fed git executor for batch object reads, reachability proofs, and
-   * orphan-state-ref blob/tree plumbing. Optional — callers that omit it must
-   * explicitly handle proof-unavailable or skip additive state-ref work.
+   * Stdin-fed git executor for operations that pipe input to Git, such as
+   * building the Errand state ref's blobs and trees. Optional — an operation
+   * that needs it refuses when it is absent.
    */
   execInput?: GitExecInput;
 }

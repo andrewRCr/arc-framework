@@ -23,8 +23,6 @@ export interface StateLegResult {
   readonly tripwires?: HandoffTripwireReport;
 }
 
-type StatePushRecord = LegOutcomeRecord & { result: Exclude<LegOutcomeRecord["result"], "cancelled"> };
-
 /** Pull and consume the store, ask for or report a remote's designation, then push and report the push's figures.
  * A stopping pull, a designation left unmade, or a failed push publishes no state, or none further, and fails the leg.
  */
@@ -97,7 +95,7 @@ function pullRecord(result: PullResult): LegOutcomeRecord {
   return { action: "pull", result: "noop", ...(result.status === "noop" ? {} : { detail: result.status }) };
 }
 
-function pushRecord(result: StoreResult<PushResult>): StatePushRecord {
+function pushRecord(result: StoreResult<PushResult>): LegOutcomeRecord {
   if (result.status === "refused") return failedPush(result.refusal);
   const stopped = stoppedPushRecord(result.result);
   if (stopped !== undefined) return stopped;
@@ -110,7 +108,7 @@ function pushRecord(result: StoreResult<PushResult>): StatePushRecord {
     ? { action: "push", result: "success" } : { action: "push", result: "noop" };
 }
 
-function stoppedPushRecord(result: PushResult): StatePushRecord | undefined {
+function stoppedPushRecord(result: PushResult): LegOutcomeRecord | undefined {
   // Publication can stop while discovering its destination or pulling the basis for the push.
   const observed = projectPull(result);
   const designation = pullDesignation(observed);
@@ -127,7 +125,7 @@ function stoppedPushRecord(result: PushResult): StatePushRecord | undefined {
   return undefined;
 }
 
-function failedPush(failure: StoreRefusal): StatePushRecord {
+function failedPush(failure: StoreRefusal): LegOutcomeRecord {
   const parts = [failure.condition];
   if ("message" in failure && failure.message !== failure.condition) parts.push(failure.message);
   const detail = stripVTControlCharacters(renderExplained(parts, failure.remedy)).replace(/(?![\n\t])\p{Cc}/gu, "");

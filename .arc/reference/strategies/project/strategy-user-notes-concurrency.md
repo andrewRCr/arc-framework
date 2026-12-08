@@ -2,7 +2,9 @@
 
 The per-identity notes lock serializes a read-modify-write of an identity's personal state that cannot carry a native
 expected-version check, or whose plan must not change between its read and its write. **Every holder takes the lock
-through `getNotesLockPath` and `lib/advisory-lock.ts`, around its whole read-modify-write** · `[invariant]`.
+through `getNotesLockPath` and `lib/advisory-lock.ts`, and holds it from the read that decides a write through that
+write, unless the write checks its own expected version: then the hold ends before the write, and a version conflict
+replans under a fresh hold** · `[invariant]`.
 
 Consult this strategy before adding or changing a holder of the notes lock.
 
@@ -12,7 +14,8 @@ Consult this strategy before adding or changing a holder of the notes lock.
   `<common dir>/arc/user/{identity}/.internal/` (`lib/user-sync/notes-lock.ts`), so every checkout of a clone
   shares one lock per identity.
 - **Primitive:** the advisory lock in `lib/advisory-lock.ts`, an exclusive-create lockfile that records the holder's
-  PID, acquisition time, and a per-acquisition token.
+  PID, acquisition time, and a per-acquisition token. It cannot be re-entered: a second acquisition waits, even
+  from the process that holds it, so a holder releases its hold before calling a writer that takes the lock itself.
 
 ## Holders
 
@@ -46,7 +49,8 @@ drops a same-process sibling's acquisition.
 
 When reviewing a holder of the notes lock, ask:
 
-- Does the read that decides the write run inside the same hold as the write?
+- Does the read that decides the write run inside the same hold as the write? Where the write checks its own
+  expected version instead, does the hold end before the write, so a writer that takes the lock never waits on it?
 - Does it take the lock through `getNotesLockPath` and `lib/advisory-lock.ts`, never through a lockfile of its own?
 - Where a backend write also checks an expected version, does a conflict re-read and replan rather than write a stale
   plan?

@@ -198,7 +198,7 @@ function cellNameFor(worktree: WorktreeAction): string {
 /** One leg's action and result, with the detail and push-gate refusal that explain a failure. */
 export interface LegOutcomeRecord {
   action: string;
-  result: "success" | "skipped" | "blocked" | "failed" | "noop" | "cancelled";
+  result: "success" | "skipped" | "blocked" | "failed" | "noop";
   detail?: string;
   /** Why the push gate refused a failed worktree push, when the gate recorded a refusal for it. */
   gate?: PushGateRefusal;
