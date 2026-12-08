@@ -29,10 +29,67 @@ the Errand and the singleton onto one head-bound model. No member records a depe
 
 ### Cross-cohort
 
-- `review-protocol-alignment` designs hosted review (`review-source-authority`, `host-policy-evidence`), which becomes
-  an opt-in under `local-review-default`.
+How the members sit against the review protocol chain and the units beside it. Read on 2026-12-08 from each unit's
+draft and inbound list: a design-level read, confirmed when each unit is planned.
+
+**The protocol chain**
+
+- `review-source-authority`
+    - `local-review-default` precedes it. Its three design sections are written against the frontline lane: the
+      selection override's `lane` field and `lane-mismatch` reason; the capability re-cut, which is on `main` and goes
+      with the lane, leaving its recorded hand-off to `chunk-scope-binding` moot; and the capability relocation, where
+      `coderabbit-cli` is the only source that declares the frontline lane and the config schema derives a frontline
+      domain. Built first, those are built and then removed.
+    - Its inbound entries on frontline targets and outcomes (`c7d9455d`, `26b6845e`) go moot.
+    - Its host-blocker entries (`a1ad620a`, `6b2e3859`, `3338762c`) wait on the Owner-accepted stop that
+      `review-orchestration-right-sizing` designs.
+    - `2b684c4c` (withdraw a prepared local review that never ran; working-memory `fc589155`) is on the main path once
+      local review is the default. Proposed, not decided: `local-review-default` takes it.
+    - No relation to `applicability-by-head-movement` or `review-guidance-cut`.
+- `review-activity-contracts`
+    - `local-review-default` precedes it and changes two premises. The audit keys are "disabled by default" because
+      both lanes ship with empty source lists. The hosted guidance trim and its parity check serve blocks this
+      repository carries only while it uses a hosted reviewer.
+    - `applicability-by-head-movement` takes its statement that head movement does not by itself void prior coverage
+      (the integration part of `D7.4`) and the fourth item of its regression (`D7.6`).
+    - `review-orchestration-right-sizing` takes `D7.1`, since the throughline is the stop discipline stated where
+      integration runs, and the regression's fifth item. Its decision that the independent criteria read always runs
+      has to be squared with `review.verification_audit` defaulting to `none`.
+    - What stays that unit's: the audit activity keys and their evaluator domain (`D7.2`, `D7.3`) and the
+      planning-stage stop (`D7.5`).
+- `review-request-contracts`
+    - `--schema` is on every review verb already (working-memory `27687548`), so `D4.4` and `D4.5` are what remain.
+    - `local-review-default` removes the frontline verbs from its list, and with them one of `D4.4`'s two `targetId`
+      cases.
+    - `review-orchestration-right-sizing` either consumes `D4.4`'s seam (the five caller-owned routing judgments go in
+      and the command derives the projection) or absorbs it, since a driver that carries requests between steps leaves
+      none composed by hand. That is decided when the driver is designed, so it is built once.
+- `delivery-review-cardinality`
+    - Optional and triggered by field evidence. Local review by default removes its first trigger, repeated provider
+      requests, for a project with no hosted source, and `applicability-by-head-movement` changes who decides the
+      applicability its baseline relies on. No member waits on it.
+
+**Beside the chain**
+
+- `host-policy-evidence` precedes `review-orchestration-right-sizing`, which consumes its host-read shape (`f56a55af`).
+  No relation to the other members.
+- `review-evaluator-isolation` gains weight, since local evaluators become the default reviewers. It precedes
+  `local-review-default`'s change of the shipped default, or lands with it.
+- `review-operation-state-isolation` shrinks under `review-orchestration-right-sizing`. Review records leaving at
+  teardown removes landed units' residue (`0151bc32`, `914da12d`), and `03aa4c68` goes with the Candidate for the
+  Errand and the singleton. What remains is skew among live units' records and a stack member's status, which stays
+  until `delivery-rebuild-continuity` moves the stack. Its blocker is live today, so it does not wait for that build.
 - `delivery-rebuild-continuity` moves the stack onto the head-bound model.
 - `autonomy-levels` decides which of the remaining stops a level releases.
+
+**For the order (a proposal; the order is the project's to set)**
+
+- `applicability-by-head-movement` has no relation to the chain and can build ahead of it.
+- `local-review-default` builds ahead of `review-source-authority`: the chain's first three units are designed against
+  a lane and a default it removes, so each is re-read after it lands.
+- `review-guidance-cut` is independent of the chain.
+- `review-orchestration-right-sizing` no longer reads as a closing pass over the finished chain: it takes parts of
+  three chain units, and those units shrink before they are built.
 
 ### Closeout criteria
 
