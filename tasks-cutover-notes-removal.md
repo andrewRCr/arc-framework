@@ -157,7 +157,7 @@ and handlers, so the user-visible surface goes and the machinery behind it loses
   `sync-status.ts` goes with Task 5.3's sweep, and the rest belong to Tasks 4.1 and 5.1 or the in-repo migration. The
   size-gate record dropped the deleted modules' entries and one unused `handlers/user.ts` entry.
 
-### `[ ]` **3.3 `arc user inbox-list`, which `arc inbox` replaces — § 2.2**
+### `[x]` **3.3 `arc user inbox-list`, which `arc inbox` replaces — § 2.2**
 
 - _Goal:_ `arc user` registers no `inbox-list`, and `arc inbox` with `--target` still lists the captures naming a work
   unit through `listInboxEntriesNamingTarget`.
