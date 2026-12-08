@@ -10,8 +10,8 @@
 - **Commitment:** planned, P2, Heavy: a command-wide read session with its freshness rules, and a latency check that
   holds on shared runners, are design to author, composed from shipped parts. Depends on `store-operation-git-access`
   (landed); designed on `spec-git-read-reuse.md`.
-- **Readiness:** rough. The evidence is taken and the directions are leanings. The bar's coverage, the go/no-go and
-  the boundary and the scale target are decided (§ Decided); the mechanisms are not yet shaped.
+- **Readiness:** rough. The evidence is taken, and the bar, the direction, the check's enforcement, the scale target
+  and the boundary are decided (§ Decided). The mechanisms are not yet shaped (§ Open).
 
 ---
 
@@ -21,7 +21,8 @@
 
 The bar (inbound `6721746c`): session start at most 2 s, other read commands at most 1 s, and a write's projection
 fan-out within its 750 ms budget (`tenFileFanOut` in `projectionPerformanceBounds`, which is Linux's row: the same
-function gives Windows 6,000 ms and macOS 2,800 ms). Nothing fails today when a command gets slower.
+function gives Windows 6,000 ms and macOS 2,800 ms). Nothing fails today when a command gets slower. § Decided, items
+1 and 2, say what the bar covers and which commands it binds.
 
 Measured 2026-12-08 at `a6cb1bece0` with the built CLI: wall time over two or three runs, and Git processes counted
 from Git's own trace (`GIT_TRACE2_EVENT`, top-level processes). Linux, Git 2.55.0, 20 registered checkouts, 448 refs
@@ -56,22 +57,41 @@ One CPU profile of `arc status --session-init --json` in this unit's checkout, 2
 So process starts are about half the cost and decoding the same captures again is the other half. A design that only
 removes Git processes leaves the decoding.
 
-A spawn record of the same command attributes its 1,993 starts by caller:
+A spawn record of the same command gives two cuts of its 1,993 starts. By the caller that made each start:
 
 | Starts | Caller                                                                                                   |
 | -----: | -------------------------------------------------------------------------------------------------------- |
 |    819 | Tip listings under `artifactAliasTransitions`, one lookup per alias candidate.                           |
 |    353 | `revalidateLifecycleRecords`: 177 tip listings and 176 batch readers, one read per acquired record.      |
-|    222 | The store pull (`probeStoreUserPull`): one `fetch` and 206 `readSyncRefs` captures, 197 of them per ref. |
+|    222 | The store pull's own Git work (`probeStoreUserPull`): 208 ref listings, the `fetch` and 13 others.       |
 |     96 | `readTerminalReferenceAliases`' history walks: 32 listings and 64 `rev-list`.                            |
 |   ~125 | Tip listings from about 90 other store operations, each its own `withRefOperation`.                      |
 |   ~330 | `cat-file --batch` readers (`NativeBatchReader`) those operations open, one per operation.               |
 |     23 | `git worktree list` under `scanRegisteredWorktrees`, 14 of them one per unit in `deriveStoreInFlight`.   |
 |     28 | `findTrackedStateRoots`: 22 from the fan-out's visits to 11 checkouts, two starts a visit.               |
 
-- **What `git-read-reuse` takes.** Its phase 1 batches the first two rows: about 1,170 of the 1,995 starts here, and
-  about 9.7 of the 21 s by the spans those loops occupy. In the primary there is no alias loop, so it takes about 350
-  of 521 starts.
+By the probe at the root of each start's stack:
+
+| Probe (root frame)                       | Starts | Store reads behind them                         |
+| ---------------------------------------- | -----: | ----------------------------------------------- |
+| `runCurrentWuReconcileSessionProbe`      |    872 | 821 lookups, 3 listings, 16 history listings    |
+| `createStoreUserReferencePrepareContext` |    232 | 179 reads, 4 lookups, 17 history listings       |
+| `probeStoreUserPull`                     |    248 | 205 sync-ref captures, the fetch, a fan-out     |
+| `runStaleWorktreeSweep`                  |     26 | 22 lookups, 3 listings                          |
+| `deriveStoreInFlight`                    |     19 | 2 listings, 14 `git worktree list`              |
+| `runDerivedLocusStateProbe`              |     17 | 14 lookups                                      |
+| `runIdentityScopedWorktreeRoster`        |     15 | 14 lookups                                      |
+| `planScratchReconcile`                   |     14 | 9 lookups, 5 reads                              |
+| `readPausedWork`                         |      7 | 2 listings, 5 `git worktree list`               |
+| Batch readers, caller not recorded       |    504 | one `cat-file --batch` an operation             |
+
+- **The pull's two figures are one count cut two ways.** Its own 222 starts are 205 `readSyncRefs` captures, 3 other
+  ref listings, 9 `merge-base`, 2 `update-ref`, 2 `git --version` and the `fetch`. The other 26 under its root are the
+  projection refresh it starts (`syncAndNotify`, `flushProjectionFanOut`): 24 of the 28 `findTrackedStateRoots`
+  starts, one `git worktree list` and one `log`.
+- **What `git-read-reuse` takes.** Its phase 1 batches the first two caller rows: about 1,170 of the 1,995 starts
+  here, and about 9.7 of the 21 s by the spans those loops occupy. In the primary there is no alias loop, so it takes
+  about 350 of 521 starts.
 - **What remains, estimated from this one traced run and to be re-measured at its landing:** about 820 starts and
   10 s or more in a work-unit checkout, and about 170 starts in the primary. Session start stays several times over
   2 s after `git-read-reuse` lands, whatever its Windows re-measure says.
@@ -81,8 +101,10 @@ A spawn record of the same command attributes its 1,993 starts by caller:
   `readClaimedWorkUnit` lookups run, each with its own tip listing.
 - **The pull is not a read.** `mergeRefSets` calls `mergeCapturedSyncRef` for every incoming ref, and each call takes
   `withRefLocks` and a `readSyncRefs` capture before it finds the ref unchanged. A pull that changes nothing takes one
-  lock and one capture per ref, 197 here. Its two remote round trips (`ls-remote` 0.27 s, `fetch` 0.28 s) are a fixed
-  0.55 s of a 2 s bar.
+  lock and one capture per ref, 197 here. In the traced run the pull occupied 1.6 s of the 21 s, and no other probe
+  read `refs/arc/` before it ended.
+- **Two remote round trips are a fixed 0.55 s of a 2 s bar:** the pull's `fetch` (0.28 s) and the code remote's
+  `ls-remote --heads` under `readRemoteHeadSnapshot` (0.27 s).
 
 ### Where the 1 s commands spend their starts
 
@@ -101,7 +123,8 @@ reader and identity read.
 ### Growth with the store
 
 `git-read-reuse`'s session-start fixtures (its § 5.5: one checkout, no remote, 20 and 200 work units, a quarter renamed
-and a quarter abandoned or decomposed) timed at `a6cb1bece0`, three runs each:
+and a quarter abandoned or decomposed) timed at `a6cb1bece0`, three runs each, at load 2.1–2.5 for the first column
+and 7.9–8.7 for the second:
 
 | Command                            | 20 units          | 200 units             |
 | ---------------------------------- | ----------------- | --------------------- |
@@ -110,9 +133,11 @@ and a quarter abandoned or decomposed) timed at `a6cb1bece0`, three runs each:
 | `arc status --json`                | 0.50 s, 44        | 0.60–0.67 s, 44       |
 | `arc locus`                        | 0.50 s, 34        | 0.57–0.61 s, 34       |
 
-- **Session start grows with every unit the project has ever had:** about 3.5 Git starts and 15 ms a unit. Most of
-  the starts are `readTerminalReferenceAliases`' history walks, one per unit with a rename, abandon or decompose
-  transition, in each of two probes; `git-read-reuse` counts them and leaves them.
+- **Session start grows with every unit the project has ever had:** about 3.5 Git starts a unit, and 9–15 ms a unit
+  depending on load. The 200-unit run took 3.7–5.2 s at load 7.9, 2.7–3.2 s at load 5.9 on a copy of the fixture
+  (§ What the prototype showed, level 0) and 2.6 s under a profiler on a quiet machine. Most of the starts are
+  `readTerminalReferenceAliases`' history walks, one per unit with a rename, abandon or decompose transition, in each
+  of two probes; `git-read-reuse` counts them and leaves them.
 - **Reads grow even where their starts do not.** `arc status --project` takes the same 25 starts at both sizes and
   0.2 s longer: about 1 ms a unit of decoding. At that slope it passes 1 s at roughly 500–600 units.
 - So a bar stated at one store size hides the slope. A project that keeps its history needs a command's cost to
@@ -166,16 +191,19 @@ baseline above was taken at `a6cb1bece0`:
 
 ## Alternatives
 
-Leanings only. Each is elaborated after § Open decisions is answered.
+Decision 5 takes A with D for this unit, leaves C as planned later work and so declines B. Decisions 6 and 7 settle
+the check's enforcement and its override. Each subsection below states what is decided and what is still a leaning.
 
 ### Reads within one command
 
-- **A. One command-held read session (leaning).** The command composes its store once with a session that outlives
-  a single call: one tip capture, one object reader, and decoded captures reused while the tips they were decoded from
-  are unchanged. Probes that may see command-start state read through it; reads that exist to detect movement do not.
+- **A. One command-held read session (taken, decision 5).** The command composes its store once with a session that
+  outlives a single call: one tip capture, one object reader, and decoded captures reused while the tips they were
+  decoded from are unchanged. Probes that may see command-start state read through it; reads that exist to detect
+  movement do not.
     - _It composes shipped parts._ `withRefOperation` already runs inside a supplied `operationScope` instead of
-      opening its own. `storeAtVersion` pins `read` and `list` to one state version for the derived-locus probe.
-      `readCapturedLookupTrees` reuses its decoded capture when the tip signature matches.
+      opening its own. `storeAtVersion` pins `read` and `list` to one state version for the derived-locus probe, and
+      forwards `lookup`, `history` and `changes` unpinned. `readCapturedLookupTrees` reuses its decoded capture when
+      the tip signature matches.
     - _It inherits `spec-git-read-reuse.md` § 1._ The holder is an explicit object whose lifetime is one command,
       never module state or an ambient context. Revalidation, movement checks, reads under a held lock and reads
       after the command's own writes stay fresh. The session is captured after the pull.
@@ -189,44 +217,172 @@ Leanings only. Each is elaborated after § Open decisions is answered.
       or clean result (`draft-session-init-performance.md`'s direction).
     - _An object answer is not stable by its ID alone._ A configured refspec can map a fetched ref into
       `refs/replace/`, so the command's own fetch can change what an object ID reads as (inbound `ebece4b5`).
-    - _Membership, by rule (leaning)._ Session start reports and offers commands; no probe acts on what it read. The
-      reconcile probes prepare without applying (`CurrentWuReconcileSessionOp` omits `apply`), and
-      `runOrphanBranchSweep` returns its `git branch -D` as an offered action. So every probe reads the one snapshot
-      taken after the pull, and two things stay live: the pull itself, and `revalidateLifecycleRecords`, which keeps
-      `spec-git-read-reuse.md`'s fresh batched read. A command that then acts (`arc wu reconcile --apply`) reads live
-      under its own checks. Today's probes read at different moments across 22 s, so one snapshot is more consistent
-      than what ships, not less.
+    - _Membership, by rule (leaning)._ Session start reports and offers commands; no probe acts on what it read. So
+      every probe reads the one snapshot, and what writes or must stay fresh is named in § The read session, shaped.
+      A command that then acts (`arc wu reconcile --apply`) reads live under its own checks. Today's probes read at
+      different moments across 22 s, so one snapshot is more consistent than what ships, not less.
+- **B. Fix each caller (declined by decision 5).** Batch or hoist each repeated read where it sits, as
+  `git-read-reuse` does for its two loops. No new concept, but about 90 separate operations remain, each with its own
+  listing, reader and decode, and nothing stops the next probe adding another.
+- **C. A cache that outlives the command (planned later work, decision 5).** This is `query-cache`'s design: a local
+  index keyed by ref tips and checked on read. Its tripwire is "A read path exceeds its latency budget", and
+  `git-read-reuse`'s decision record, which says an answer is never reused across commands, now scopes that to answers
+  a command holds in memory. Named here as what holds the bar past the size A and D reach; not designed here.
+- **D. Reads sized by need (taken with A, decision 5).** A makes a command's starts independent of the store's size
+  but still decodes every unit once. D keeps that decode off units the command does not need: resolve a name or select
+  by placement from the cheapest evidence (a tip listing, one batched read of metadata blobs, a parse of only the
+  fields the question asks), and decode in full only what is returned. The history walks become one batched read or a
+  read of the registry's lineage records instead of one walk a unit. D is what makes the bar hold at ten times
+  today's store; it does not make cost independent of size, which only C does.
 
-  The traced starts by probe, in this unit's checkout:
+A's fixed floor is the CLI's own start (0.2 s) plus, at session start, the two remote round trips (0.55 s).
 
-  | Probe (root frame)                       | Starts | Store reads behind them                      |
-  | ---------------------------------------- | -----: | -------------------------------------------- |
-  | `runCurrentWuReconcileSessionProbe`      |    872 | 821 lookups, 3 listings, 16 history listings |
-  | `createStoreUserReferencePrepareContext` |    232 | 179 reads, 4 lookups, 17 history listings    |
-  | `probeStoreUserPull`                     |    248 | 205 sync-ref captures, the fetch             |
-  | `runStaleWorktreeSweep`                  |     26 | 22 lookups, 3 listings                       |
-  | `deriveStoreInFlight`                    |     19 | 2 listings, 14 `git worktree list`           |
-  | `runDerivedLocusStateProbe`              |     17 | 14 lookups                                   |
-  | `runIdentityScopedWorktreeRoster`        |     15 | 14 lookups                                   |
-  | `planScratchReconcile`                   |     14 | 9 lookups, 5 reads                           |
-  | `readPausedWork`                         |      7 | 2 listings, 5 `git worktree list`            |
-  | Batch readers, caller not recorded       |    504 | one `cat-file --batch` an operation          |
+### The read session, shaped (leanings)
 
-- **B. Fix each caller.** Batch or hoist each repeated read where it sits, as `git-read-reuse` does for its two
-  loops. No new concept, but about 90 separate operations remain, each with its own listing, reader and decode, and
-  nothing stops the next probe adding another.
-- **C. A cache that outlives the command.** This is `query-cache`'s deferred design: a local index keyed by ref tips
-  and checked on read. Its tripwire is "A read path exceeds its latency budget", and `git-read-reuse`'s decision
-  record says an answer is never reused across commands. Named here as what holds the bar past the size A and D
-  reach; not designed here.
-- **D. Reads sized by need (leaning, with A).** A makes a command's starts independent of the store's size but still
-  decodes every unit once. D keeps that decode off units the command does not need: resolve a name or select by
-  placement from the cheapest evidence (a tip listing, one batched read of metadata blobs, a parse of only the fields
-  the question asks), and decode in full only what is returned. The history walks become one batched read or a read
-  of the registry's lineage records instead of one walk a unit. D is what makes the bar hold at ten times today's
-  store; it does not make cost independent of size, which only C does.
+Shaped 2026-12-08 against source at `a6cb1bece0`. Every item is a leaning until it is agreed.
 
-A's fixed floor is the CLI's own start (0.2 s) plus, at session start, the pull's two remote round trips (0.55 s).
+**When the snapshot is taken.** Three things write before or around the probes, and the session opens after them:
+
+- The command's start (`startProjection`) can write a checkout's pending edits back to the store
+  (`writeBackProjectionFiles`) and queue a fan-out round. This holds for read commands too: one traced
+  `arc status --project` ran `commit-tree` and `update-ref` there.
+- The pull (`probeStoreUserPull`) fetches and merges, and `withFanOut` wraps `store.pull` in `syncAndNotify`, which
+  requests a fan-out round whether or not the pull changed anything.
+- In `runSessionInitStatus` the pull starts beside the other eager probes. In store mode none of those reads
+  `refs/arc/`: `partialPushMarker` returns a fixed result, and the rest, `retiredSubdirs` among them, read Git
+  configuration, files and the code remote. Every probe that reads the store starts after that group resolves.
+
+**What stays live.**
+
+- `revalidateLifecycleRecords`, which at session start runs in the user-reference preparation
+  (`createStoreUserReferencePrepareContext`), not in the current unit's reconcile, whose prepare path does not call
+  it. It keeps `spec-git-read-reuse.md`'s fresh batched read: one listing and one reader. The records it checks were
+  acquired from the snapshot, so the window in which another writer's change shows as a version conflict widens from
+  one preparation to the time since the snapshot. The conflict is reported with its retry, as today.
+- `deliveryPosition`, which reads delivery state through `lib/delivery/local-stores.ts` and not the `Store` contract,
+  can `fetch`, and compares observed coordinates for movement. It is a delivery path and outside this unit.
+- Reads under a held lock and reads after a write, as § 1 of that spec says. No probe makes either.
+
+**What may read the snapshot although it compares two reads.** These checks guard one read against another taken at
+a different moment, and none of them gates a write at session start. On one snapshot each passes by construction:
+
+- `resolveAliases` refuses when a lookup no longer matches the listing it was captured beside, and `capturedLookup`
+  (`lib/store/user-reference-targets.ts`) and `terminalAliasRecord` (`lib/user-reference-scratch.ts`) do the same.
+- `corroborateMarkerIdentity` and `readWorkUnitLineage` compare a read's reference with its lookup's.
+- `validateStoreHuskEvidence` reads current store evidence because the checkout's stamp is untrusted. It compares the
+  stamp with the store, not two store reads.
+
+**Evidence and its limit.** In the traced run the only `update-ref` starts are the pull's two, and no probe started
+`commit-tree`, `mktree` or `hash-object`. The reconcile probe prepares without applying
+(`CurrentWuReconcileSessionOp` omits `apply`), and `runOrphanBranchSweep` returns its `git branch -D` as an offered
+action. Per-probe source reads found no `Store` write or `batch` in any probe, and found each offered command
+(`arc wu reconcile --apply`, `arc teardown`, `git branch -D`, `arc materialize`, `arc locus release`,
+`arc user reconcile-references --apply`) returned as data. Those reads stopped at the `Store` contract and did not
+follow every conditional branch, so the spec's own grounding re-checks this list per probe.
+
+**The questions the probes ask.** Five drive the cost of session start and the 1 s commands:
+
+| Question                    | Asked through                                              | Today                                 |
+| --------------------------- | ---------------------------------------------------------- | ------------------------------------- |
+| Resolve a name              | `store.lookup` by slug, from four callers                  | A capture a call; every tree scanned  |
+| Resolve a checkout's claim  | `store.lookup` by claim (`readClaimedWorkUnit`)            | A capture and identity read a call    |
+| Select units by placement   | `listLifecycleIndex` with `locations`, eight calls a start | Every unit decoded, then filtered     |
+| Former names of ended units | `readTerminalReferenceAliases`, from four callers          | A `store.history` walk a unit         |
+| One unit's records          | `acquireLifecycleRecords`, `readMany`                      | Batched by `spec-git-read-reuse.md`   |
+
+The name lookups come from `artifactAliasLookup`, `resolveAliases`, `resolveTerminalAliases` and
+`StoreDependencyResolver.resolveName`. A placement listing filters after decoding (`filterListingLocations`). Each
+history walk is two `rev-list` starts, and its callers are `storeLineageEnumeration`, `resolveTerminalAliases`,
+`terminalPrerequisiteRecord` (paused work) and the scratch plan's `terminalAliasRecord`. The probes' other store
+reads are one or two calls each and read the same capture: the Errand and claim listings (`acquireStoreErrands`),
+the lineage and project-identity listings, and the personal records. `arc status`'s and `arc inbox`'s reads are not
+yet listed against this table.
+
+- **The session is a store view, not a new interface.** `lookup` and `list` with a placement filter are already
+  questions and not scans, so the session is a read-only `Store` view over one capture that the handler passes to its
+  probes where it passes the store today, as `storeAtVersion` already is for one probe. It offers `readMany` and
+  `lookupSlugs`. Former names need no new read either (below), so the `Store` contract gains nothing here.
+- **Sized by need, in three places.**
+    - _Names._ A live unit's current name is in its tree (`meta-<slug>.md` under `refs/arc/work/<uid>`), and an
+      archived unit's is its folder name in the quarter's tree. The capture builds one index from those paths and
+      from the registry's former names, and parses a unit's metadata only when a lookup matches it. Today
+      `captureLookupTrees` reads and parses every `metadata-*.json` in every captured tree, archives included, and a
+      slug lookup scans every tree (`preferredNameTrees`).
+    - _Placement._ A listing filtered by placement decides from each live unit's metadata and decodes record content
+      only for the units it returns. An archived unit's placement is its quarter ref, so no archived metadata is
+      parsed for it.
+    - _Former names._ The registry's metadata records former names by UID (`lineageFormerSlugs`, written by
+      `renameLineageOwner` at every rename of a unit with a UID, and merged at sync), and `lineageCandidates` already
+      resolves lineage lookups from it. `decodeRecord` reads the same entry for a lineage record, so a listed
+      lineage record can carry its owner's former names as `aliases`, as a work unit's primary record does, and
+      `readTerminalReferenceAliases` reads them there with no history walk: 96 starts here, and 200 of the
+      prototype's 251 at 200 units. Measured in this repository's store with plain Git: for all 17 ended units the
+      history holds no other name and the registry has no entry, so the two agree and the walks return nothing.
+      Still to show: a unit renamed and then ended, on a fixture and through each writer of the entry.
+- **What this does not yet prove.** One metadata parse costs 0.1–0.5 ms (`parseRefMetadata` took 97 ms at 200 units
+  in the level-3 profile, over an unknown number of parses a unit), so parsing every unit's metadata once is 0.2–1 s
+  at 2,000 units and cannot be assumed inside a 1 s bar. The three reads above parse live and matched units only and
+  read ended units' names from tree paths, which is cheaper but unmeasured at 2,000 units. Decision 5's claim that A
+  with D holds the bar at ten times the store is therefore unproven until D is run on a store that size.
+- **The command holds the session.** Session start already composes one operational store
+  (`createSessionStatusContext`) and passes it to every store-backed probe, so the handler opens the session on it
+  after the pull and closes it at the end. `arc locus`'s probe composes its own store
+  (`runDerivedLocusStateProbe`), and the projection hooks compose theirs (`lib/store/projection/command-hooks.ts`);
+  those hooks stay outside the session, since they write.
+- **Identity needs no new rule.** `createDefaultStorePorts` already takes a resolved identity. Session start
+  supplies it (`createSessionStatusContext`) and read `arc.identity` once in the traced run. `arc locus`'s probe
+  composes its store without the identity it holds, so the ref backend resolved it again in each operation
+  (`withOperationIdentity`): 19 `config` reads in one run. Each bound command composes its store with its resolved
+  identity. No configuration answer is shared beyond one operation, so inbound `83957ea2`'s `arc.identity` share is
+  answered for commands by composition and stays a measurement for the store suites.
+- **Decoded results are shared frozen.** The prototype cloned each result it handed out; the session returns
+  results its callers cannot change, so nothing is copied.
+
+### What the prototype showed
+
+A throwaway prototype of A (decision 8), built in a scratch clone at `a6cb1bece0` behind a switch and run only on
+copies of `git-read-reuse`'s two session-start fixtures (one checkout, no remote). Level 1 shares one operation scope
+and batch reader across a backend's read operations; level 2 also takes the tip listing once; level 3 also reuses
+decoded listings and the lookup capture. Mutating and sync operations close the shared reader and drop what was
+remembered, and `revalidateLifecycleRecords` takes one fresh listing of its own. Session start's output equals the
+unswitched run's at every level on both fixtures. Three runs each, at load 5.5–5.9:
+
+| Fixture   | Level 0            | Level 1     | Level 2     | Level 3     |
+| --------- | ------------------ | ----------- | ----------- | ----------- |
+| 20 units  | 215 starts, 0.93 s | 139, 0.79 s | 71, 0.72 s  | 71, 0.66 s  |
+| 200 units | 845 starts, 2.76 s | 454, 2.04 s | 251, 1.62 s | 251, 1.56 s |
+
+- **A does what § Where session start would land expected.** One tip listing and one reader take session start from
+  845 starts to 251 at 200 units, and from 2.8 s to 1.6 s.
+- **What remains is the history walks and a fixed 51.** Of the 251 starts, 200 are `rev-list` under
+  `readTerminalReferenceAliases` (`readHistoricalGraph`), two for each unit with a transition; at 20 units they are 20
+  of 71. With those read as one batch, session start's starts would not depend on the store's size on this fixture.
+- **Time still grows with the store after the starts stop growing.** At level 3 the profile's decoding
+  (`decodeCapturedRef`, `parseRefMetadata`, `lookupCapturedRefTrees`' matching, schema parsing) takes about
+  0.2–0.3 s more at 200 units than at 20: 1–1.5 ms a unit, or 2–3 s at 2,000 units. A alone does not hold the bar at
+  ten times the store; D is required for it, as the cost model predicted.
+- **Level 3's effect on time is unresolved.** It removed no starts. Its three runs (1.52–1.70 s) overlap level 2's
+  (1.58–1.72 s), and the builder's own medians put it slower than level 2 (2.03 s against 1.56 s). Results are
+  returned by reference, so the prototype cloned each one it handed out, but the level-3 profile holds about 1 ms in
+  `structuredClone`, so the clone is not what the time went to.
+- **Limits.** The fixtures have one checkout, no remote, small records, and exercise neither archived lookups nor a
+  read after the command's own write. The prototype resolved the configured identity inside each operation as today,
+  so it says nothing about sharing `arc.identity`. It was not run against a real repository, so the figures for this
+  repository in § Where session start would land remain estimates. A measurement at this repository's shape needs the
+  check's own fixture, with twenty checkouts.
+
+What a real design has to answer, from building it:
+
+- A reader shared across operations must not keep the finished command alive; the prototype dereferenced the
+  reader's process and pipes while idle.
+- The session sat in the read coordinator of one backend instance (`createRefReadCoordinator`). A command that
+  composes several stores gets several sessions unless the command itself holds one.
+- `readUidRefRecord` reads a unit's ref by name without a tip listing, so pinning revalidation to one fresh listing
+  meant passing that listing into the UID path.
+- Decoded results need to be immutable, or cheap to copy, before they can be shared.
+- `readCapturedLookupTrees`' module cache holds one capture a checkout, so two identities or a saved-state read evict
+  each other.
+- The nested store path (`RefOperationScope.wrapStore`) was left on independent operations.
 
 ### Where session start would land (estimates)
 
@@ -244,59 +400,17 @@ for this repository stay estimates until the check's fixture can measure them.
 | One `git worktree list` a command; no tracked-state check on unmoved `HEAD` |         ~30 | 0.8–1.0 s |
 
 - The last row's time is the 0.2 s floor, about 30 starts, one decode of about 200 units, and the probes' own work.
-  The pull's two remote round trips add 0.55 s here, outside the bar as decided.
+  The two remote round trips add 0.55 s here, outside the bar as decided.
 - One cost this table does not remove: matching each alias candidate against the lookup capture
   (`lookupCapturedRefTrees`) took 1.3 s in process for about 820 candidates, and batching the listing does not change
   it. Whether `lookupSlugs` matches through a name index built once is `git-read-reuse`'s build, measured at its
   landing; if it does not, the name index is the first read sized by need here.
 
-### What the prototype showed
-
-A throwaway prototype of A, built in a scratch clone at `a6cb1bece0` behind a switch and run only on copies of
-`git-read-reuse`'s two session-start fixtures (one checkout, no remote). Level 1 shares one operation scope and batch
-reader across a backend's read operations; level 2 also takes the tip listing once; level 3 also reuses decoded
-listings and the lookup capture. Mutating and sync operations close the shared reader and drop what was remembered,
-and `revalidateLifecycleRecords` takes one fresh listing of its own. Session start's output equals the unswitched
-run's at every level on both fixtures. Three runs each:
-
-| Fixture   | Level 0            | Level 1     | Level 2     | Level 3     |
-| --------- | ------------------ | ----------- | ----------- | ----------- |
-| 20 units  | 215 starts, 0.93 s | 139, 0.79 s | 71, 0.72 s  | 71, 0.66 s  |
-| 200 units | 845 starts, 2.76 s | 454, 2.04 s | 251, 1.62 s | 251, 1.56 s |
-
-- **A does what the table above expected.** One tip listing and one reader take session start from 845 starts to 251
-  at 200 units, and from 2.8 s to 1.6 s.
-- **What remains is the history walks and a fixed 51.** Of the 251 starts, 200 are `rev-list` under
-  `readTerminalReferenceAliases` (`readHistoricalGraph`), two for each unit with a transition; at 20 units they are 20
-  of 71. With those read as one batch, session start's starts would not depend on the store's size on this fixture.
-- **Time still grows with the store after the starts stop growing.** At level 3 and 200 units the profile holds
-  about 0.2–0.3 s of decoding (`decodeCapturedRef`, `parseRefMetadata`, schema parsing) against almost none at 20
-  units: 1–1.5 ms a unit, or 2–3 s at 2,000 units. A alone does not hold the bar at ten times the store; D is
-  required for it, as the cost model predicted.
-- **Reusing decoded results gained little here.** Level 3 removed no starts and under 0.1 s. Results are returned by
-  reference, so the prototype cloned each one it handed out, and the clone cost about what the reuse saved.
-- **Limits.** The fixtures have one checkout, no remote, small records, and exercise neither archived lookups nor a
-  read after the command's own write. The prototype was not run against a real repository, so the figures for this
-  repository in the table above remain estimates. A measurement at this repository's shape needs the check's own
-  fixture, with twenty checkouts.
-
-What a real design has to answer, from building it:
-
-- A reader shared across operations must not keep the finished command alive; the prototype dereferenced the
-  reader's process and pipes while idle.
-- The session sat in the read coordinator of one backend instance (`createRefReadCoordinator`). A command that
-  composes several stores gets several sessions unless the command itself holds one.
-- `readUidRefRecord` reads a unit's ref by name without a tip listing, so pinning revalidation to one fresh listing
-  meant passing that listing into the UID path.
-- Decoded results need to be immutable, or cheap to copy, before they can be shared.
-- `readCapturedLookupTrees`' module cache holds one capture a checkout, so two identities or a saved-state read evict
-  each other.
-- The nested store path (`RefOperationScope.wrapStore`) was left on independent operations.
-
 ### The pull at session start
 
-- Skip the lock and capture for an incoming ref whose tip equals the captured local tip, keeping the locked re-check
-  for every ref that differs (leaning, with inbound `6fc9f9d9`'s rule that each reuse site is confirmed in source).
+- **Skip the lock and capture for an incoming ref whose tip equals the captured local tip** (leaning), keeping the
+  locked re-check for every ref that differs, with inbound `6fc9f9d9`'s rule that each reuse site is confirmed in
+  source.
     - _What the locked re-check does today._ Under `withRefLocks`, `mergeCapturedSyncRef` re-reads the live tip and
       returns `restart` when it no longer equals the captured one, then returns unchanged when it equals the incoming
       tip or descends from it (`syncRefIsAncestor`).
@@ -304,9 +418,17 @@ What a real design has to answer, from building it:
       writer has since advanced still descends from the incoming tip, so the restarted merge would also end
       unchanged. The case to rule out in source is a local rewrite that is not a descendant, and whether anything
       after the merge reads that ref's lock or capture as evidence.
+    - _Read at source._ The skip applies only where the incoming ref is its own source (`source === ref`, no
+      lifecycle route) and `local.get(ref) === next`. It keeps the endpoint check, which reads both objects through
+      the batch reader and starts no process. In that case the unchanged return comes before the quarter checks and
+      before `onApplied`, so nothing downstream reads the lock or the capture. If another writer replaces the ref
+      with a tip that does not descend from it, the skipped pull reports what a pull finishing just before that
+      write would have reported, and the next pull merges it. A ref whose local tip is ahead of the incoming one
+      (nine here, each one `merge-base`) keeps the locked path.
     - `spec-storage-ref-hardening.md` left dropping a `readSyncRefs` capture inside a sync call out of its own
       scope; it set no rule against it.
-- Leave the pull as it is and state the bar without it.
+- **Leave the pull as it is and state the bar without it.** Decision 1 counts the pull's local work inside the bar,
+  so this stands only if the skip cannot be shown safe.
 
 ### The latency check
 
@@ -319,15 +441,41 @@ What a real design has to answer, from building it:
   times the size is the same builder with larger counts, built in seconds, not one command a unit. The projection
   timing test already links twenty real checkouts to it. What it lacks for this check is the history a long-lived
   project has: renamed, abandoned and decomposed units, which drive the history walks.
-- **Exact measures block; time is bounded by median (leaning).** Two measures are exact on any runner: Git starts,
+- **Exact measures block; time is bounded by median (decision 6).** Two measures are exact on any runner: Git starts,
   and records decoded, which the read session can count because every read passes through it. The check fails a
   change that raises either past its bound, or that makes either differ between the two store sizes. Wall time needs
   repeated samples and a per-platform bound, and is enforced where the timing suites are already calibrated.
-- **The override is a reviewed change to the bounds.** The bounds live in one checked-in table beside
+- **The override is a reviewed change to the bounds (decision 7).** The bounds live in one checked-in table beside
   `projectionPerformanceBounds`. Raising one is a diff a code owner approves by merging it, with no separate waiver
   mechanism.
-- **The counter.** `spec-git-read-reuse.md` § 5.1 keeps its counter as measurement tooling, not shipped code. A
-  declared check needs a counter that ships; Git's trace alone gives the count without that unit's attribution.
+- **The counter (leaning).** Git's own trace (`GIT_TRACE2_EVENT`) gives an exact count of starts with no shipped
+  code, which is all a blocking bound needs. `spec-git-read-reuse.md` § 5.1's counter stays that unit's measurement
+  tooling: attribution by caller is for diagnosing a failure, not for failing.
+- **The count repeats exactly on a settled checkout.** Measured at `a6cb1bece0` on two fresh copies of each fixture,
+  four runs each: the first run took 215 and 845 starts, and every later run 212 and 842. The three extra are the
+  projection's first-run set-up (one `config` read and two `check-ignore`). The check counts after one warm-up run.
+  The prototype's table counted first runs, so each of its figures includes those three.
+- **What "records decoded" counts (leaning, open under decision 6).** A record is decoded when its content is parsed
+  (`decodeRecord`), counted there through a test-only port, since `revalidateLifecycleRecords` reads outside the
+  session. Metadata blobs parsed are counted apart, as units scanned. Decision 6's equality at two sizes binds starts
+  and records decoded. Units scanned is reported at both sizes and held by the time bound.
+- **What the larger store grows (leaning, open).** The two fixtures hold the same live state: the same checkouts,
+  current unit, active and backlog units and personal records. The larger adds ten times the ended units: archived,
+  abandoned, decomposed and renamed. That is how a long-running project grows, and it is the case in which a
+  command's cost should follow what is active. A command whose answer is every live unit (`arc status --project`)
+  is bounded at the live count both fixtures share. Its cost: the live-unit slope measured above (about 1 ms a unit,
+  passing 1 s at 500–600 live units) is not exercised, so a project whose live backlog grows that far meets
+  `query-cache`'s tripwire unreported. Time at the larger size still reports the ended-unit slope.
+- **What the fixture needs beyond the timing builder:**
+    - a local remote, so the pull's local work is inside the measure (decision 1), with no network;
+    - a current unit whose records are this unit's size (22 KB) or larger, since alias candidates grow with record
+      text;
+    - renamed, abandoned and decomposed units with their history, a quarter of the store each way as
+      `spec-git-read-reuse.md` § 5.5 has them;
+    - twenty linked checkouts, as the projection timing test already builds.
+- **Bounds.** Each bound is set from the fixture once the build lands: the measured count, with no margin, for
+  starts and for records decoded, and a median bound for time, set as the timing suites set theirs. The draft fixes
+  the rule, not the numbers.
 
 ### Sharing across store calls (the first charter)
 
@@ -411,6 +559,26 @@ reasonable … but a real team with a long running project - we need scalability
    built in a scratch copy with nothing committed to this unit's branch, replaces § Where session start would land's
    estimates.
 
+### Open
+
+Shaped as leanings in § The read session, shaped, § The pull at session start and § The latency check, and waiting
+on agreement:
+
+- The session as a store view held by the command, with no change to the `Store` contract.
+- Membership: what stays live, and that the comparing checks may read the snapshot.
+- The counted unit of "records decoded", and what the larger fixture grows.
+- Whether D is prototyped on a 2,000-unit store before the spec, as A was.
+
+Not yet shaped:
+
+- Former names for a unit renamed and then ended, through each writer of `lineageFormerSlugs`.
+- Which declared check carries the blocking counts and at which deadline. The timing suites are a Vitest project
+  (`integration-timing`) that CI's `portability-timing` job runs on dispatch and schedule, not on every pull
+  request, and no declared check names them.
+- The same per-step table for the 1 s commands, with `arc status`'s and `arc inbox`'s reads.
+- The fan-out's change in detail (personal capture `66d98e09`; one `git worktree list` a command).
+- The store-suite tail's text.
+
 ### Unmeasured
 
 - Every figure above is Linux. Hosted Windows and macOS are unmeasured for commands.
@@ -458,10 +626,8 @@ Dependencies: designed on `spec-git-read-reuse.md`; built after `git-read-reuse`
   cost grows with every unit recorded; the bar's coverage, the go/no-go, that the unit stays whole, the scale target
   with its seams for a later index, the check's enforcement and override; and, by prototype, that one tip listing and
   one reader remove the starts they were expected to while decoding still grows with the store.
-- **Open:** the list of question-shaped reads the session offers and what each decodes; who holds the session when
-  a command composes several stores; the check's fixture; the same table for the 1 s commands; the pull's and the
-  fan-out's changes in detail; the store-suite tail's text.
-- **Next:** write the session's question-shaped reads against the probes, starting with the history walks and the
-  per-unit decode the prototype left; then the check's fixture and its bounds.
+- **Open:** § Open.
+- **Next:** take the answers on § Open's leanings; then the items under "Not yet shaped"; then the planning pass
+  over the inbound list.
 
 ---
