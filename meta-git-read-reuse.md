@@ -9,7 +9,7 @@
 
 - **Origin:** [internal]
 - **Design:** `spec-git-read-reuse.md`
-- **Task List:** [none]
+- **Task List:** `tasks-git-read-reuse.md`
 - **Review Rubric:** [none]
 
 - **Current Workflow:** `generate-tasks`
@@ -17,7 +17,7 @@
 - **Next Task:** [none]
 - **Blockers:** [none]
 
-- **Next Action:** generate-tasks Step 1 — inbound entry check, then spec § 6's re-read of the right-sizing design
+- **Next Action:** Task list finalized — ready to activate
 
 - **State at Handoff:** `88d220a71c4cd38bf639a0a27d9ca24668880cd1`
 - **Commit at Handoff:** `00c64171c004a79b2418f2aff49d3708f7fcfe61`
