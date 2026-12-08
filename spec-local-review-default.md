@@ -95,8 +95,8 @@ ADR: covered by the new ADR (D8).
 By default, code review runs for a work unit delivered as one change and for an Errand under `branch.protection:
 full`. Three limits are accepted as they stand:
 
-- **Errand under `partial` protection (the shipped value).** It is not reviewed. `arc errand open` claims no branch, so
-  `arc review local prepare` refuses ("No single work unit or Errand is active at this checkout to review for.").
+- **Errand under `partial` protection (the shipped value).** It is not reviewed. `arc errand open` opens no branch and
+  records no claim, so `arc review local prepare` refuses ("No single work unit or Errand is active at this checkout to review for.").
   `run-errand` § Ship — partial protection also has no review step. Nothing is reviewed by default today, so this is
   no regression.
 - **Work unit with a private delivery plan.** It is blocked before publication, where today's empty list lets it
