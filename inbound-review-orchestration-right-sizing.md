@@ -133,32 +133,6 @@
 - _Captured during:_ `review-signal-convergence` Member 5 adversarial verification, from live PR #584 evidence,
   2026-09-10.
 
-### `[ ]` **Admit review fixes that correctly land outside a finding's cited file**
-- _WU_Target:_ `delivery-rebuild-continuity`
-- _Shapes:_ `Scope boundary: review-fix authorization at the authoring rebind, which the re-scope must admit`
-- _Created:_ `2026-09-16`
-- _Id:_ `fc876e9d`
-
-- _Routed from:_ `USER-INBOX § Work Unit`, housekeep drain (2026-09-16).
-
-
-- _Observation:_ A PR #609 finding cited `.github/workflows/ci.yml:345`, but its approved correction belonged
-  in the shared CI budget reporter and its unit test. The stacked-delivery authoring rebind refused
-  `authoring-rebind-finding-path-missing` because no changed path equaled the cited workflow file. A truthful
-  workflow comment about the new warning was added to satisfy that file-presence check; the actual behavioral
-  fix and tests were already committed. The current check proves path overlap, not correction relevance.
-
-- _Approach:_ preserve the exact approved finding, authoring locus, and changed-head checks while allowing a
-  source-verified cross-file fix. Assess whether the normal path can establish a bounded relationship from
-  changed files and approved disposition evidence, or whether an explicit Owner/operator override should
-  authorize the nonlocal correction. Any override should name the exact finding, changed paths, and head
-  rather than silently disabling the guard.
-
-- _Boundary:_ delivery review-fix admission only; do not relax review finding provenance, disposition approval,
-  or general delivery-member authoring scope.
-
-- _Captured during:_ `test-suite-right-sizing` member 5 correction, PR #609, 2026-09-12.
-
 ### `[ ]` **Give exact Errand targets an Owner-accepted review terminus**
 - _Created:_ `2026-09-07`
 - _Id:_ `df71b130`
