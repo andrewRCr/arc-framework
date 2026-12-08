@@ -1,4 +1,4 @@
-/** Capability-selected decomposition over one operational store and lifecycle executor. */
+/** Decomposition over one operational store and lifecycle executor. */
 import { readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import type { DecomposeCommandInput, DecomposeDispatchRefusal } from "./decompose.js";
@@ -17,7 +17,7 @@ import { runStoreDecomposeDiscard } from "../lib/decompose/discard.js";
 import { runStoreDecomposeRevisionStarter } from "../lib/decompose/revision-starter.js";
 import { runStoreDecomposeRevision } from "../lib/decompose/revision.js";
 
-/** Run one validated store-mode invocation without touching repository-backed decomposition. */
+/** Run one validated decomposition invocation over the store. */
 export async function runStoreDecomposeCommand(input: DecomposeCommandInput,
   base: Omit<VerbBase, "identity" | "store"> & { store: Store }): Promise<DecomposeResult<unknown> | DecomposeDispatchRefusal> {
   let identity: string;
