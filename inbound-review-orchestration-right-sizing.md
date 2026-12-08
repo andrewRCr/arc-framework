@@ -174,3 +174,32 @@
 - _Captured during:_ housekeep drain session, integrating the `planning-path-subcohort-depth` Errand ahead of the
   paused housekeep PR, 2026-09-30.
 
+### `[ ]` **Let an Owner's stop at the disposition turn bind through the fix it approves**
+- _Shapes:_ `The head-bound model and its records: the Owner-accepted stop`
+- _Created:_ `2026-12-08`
+- _Id:_ `885a69d7`
+- _Routed from:_ c1df4ad2-ea45-4e8d-9852-2546ab41f01b § Inbound
+
+- _Observation:_ on PR #759 the Owner approved a disposition set with one fix and agreed to stop review in the same
+  turn. The fix moved the head, `arc review status` reported `review-required` ("the new head still requires
+  review", `retrigger: full-final`), and a second metered CodeRabbit pass was requested on that basis. Nothing at
+  the disposition turn could carry the Owner's stop through the fix:
+    - `review-triage`'s next-pass recommendation covers only passes beyond the routed obligation. The re-review a fix
+      triggers is never presented as spend the Owner can decline, so "stop" there means "no extra pass", not "no
+      more review".
+    - `run-errand`'s Owner-directed review stop is the Errand's only route, and it is per-head by design: open PR
+      only, refused while any review request is pending, and any changed target "requires a new exact offer …
+      never carry the prior acceptance forward". An approved fix always changes the target, so the stop cannot be
+      given in the turn that approves the fix.
+    - The agent compounded it by presenting the re-review as the policy's call instead of offering that stop.
+
+- _Principle (Owner, 2026-10-01):_ Owner acceptance overrides routed review policy by design. ARC must never
+  overrule the Owner, above all on token spend.
+
+- _Approach:_ fold into the draft's "sharp form" item (the acceptance destroyed by the fix it authorized) and extend
+  it to the Errand vehicle and the disposition turn. Show the re-review a fix will trigger beside the disposition
+  set, and let a stop given there bind through the approved fix's head movement — recorded as accepted residual
+  risk, never provider clean.
+
+- _Captured during:_ Errand `review-evidence-record`, 2026-10-01 (PR #759, second standard pass).
+
