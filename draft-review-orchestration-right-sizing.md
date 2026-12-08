@@ -72,6 +72,10 @@
       would otherwise trigger. A finding that arrives later (from a hosted reviewer a project opted into, say) does
       not end the stop; it is verified and brought as its own dispositions ask. The record keeps the head and pass
       count the stop was given at as provenance and reads as accepted risk, never as a clean result.
+    - Fresh-context review is on in the shipped default for planning audits, the verification read and code review,
+      each with its own off setting (the Owner, 2026-12-08); `cohort-review-right-sizing.md` holds the posture. For
+      this unit: the criteria read runs unless a project sets its audit to `none`, and then the author's criteria
+      walk is the only verification and the report says so.
     - The independent criteria read always runs and stays its own lens. Across many work units it has nearly always
       found a gap, so it is not an offer and does not fold into the code pass. Its findings are mostly of the kind
       "met, but not under this condition or on this arm", seldom a core design that fails its criteria (the Owner).
