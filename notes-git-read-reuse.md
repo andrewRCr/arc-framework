@@ -496,8 +496,28 @@ Rubric: task-audit at full depth with its source-grounding floor at artifact sco
   `cutover-notes-removal`, whose edits touch only the session-init end-to-end suite and its fixtures. The review
   paths' measured repeats go to `review-orchestration-right-sizing` as a design input, and the seam-memo question to
   `store-cross-call-sharing`. The cut continues this review loop rather than restarting it (pass 2 of 2 follows).
-    - Spec review over the cut (author): coherent, with every changed claim grounded at source.
+    - Spec review over the cut (author, reader checks and grounding over the changed footprint), run after round 2
+      launched: the Non-Goals sentence "no answer is shared across readers in a command" contradicts § 3.1 and § 3.2,
+      § 1 names no holder for § 3.2's push URL (both also round 2's R2-F4), and § 6's claim that
+      `review-orchestration-right-sizing` keeps the local review commands is not grounded. The changed claims about
+      shipped code hold (`RepositoryGitCommonStatePublisher` drops a failed resolution, `git-common-state.ts`).
     - Fix check round 2: headless Codex `gpt-6.2-sol`, xhigh, without the notes, over spec `6f712c40` → `4ead6b06`
-      and tasks `c08e4a54` → `ebf854e7`. Prompt `d8aa8ffd`.
+      and tasks `c08e4a54` → `ebf854e7`. Prompt `d8aa8ffd`, independent runner.
+        - 5 findings (2 major, 3 minor), all verified at source: R2-F1 `RepositoryDeliveryMemberLookup` builds its own
+          publisher on a delivery member's prepare and attest; R2-F2 `artifactAliasTransitions` skips indexed
+          candidates and `revalidateLifecycleRecords` stops at the first conflict, so a workload can count flat
+          before the change; R2-F3 Task 1.5's Goal still covers `readPairedReferenceOwners`; R2-F4 as above;
+          R2-F5 `objectsName` scans reachable objects only (`rev-list --objects --all`).
+        - Third consecutive look on two causes (`c61e28de`): the publishers a local review builds (pass 1, R1-F3,
+          R2-F1) and the loops' counting tests (pass 1, R1-F4/R1-F5, R2-F2). `project-manager.ARC` favors narrowing
+          the publisher rule to work-unit and Errand reviews (9:19 am CT).
+        - Approved 9:27 am CT, every finding `fix`, the two recurring causes cut back: R2-F1 as one rule over a
+          work-unit or Errand local review with a counting test as its check (a delivery member's review keeps its
+          lookup's publisher); R2-F2 as one property (each loop's own starts grow with the item count at the base and
+          not after); R2-F3, R2-F4 and R2-F5 as worded. Also § 6's unverified sentence cut. No round 3: pass 2
+          re-attacks these repairs. Settled versions spec `79f5294a`, tasks `18593f8d`; report `94404b9d`.
+    - Review pass 2 (last of 2): headless Codex `gpt-6.2-astra`, xhigh, without the notes, over the whole reduced plan
+      at spec `79f5294a` and tasks `18593f8d`, with pass 1's and both rounds' findings and actions as its account.
+      Prompt `1dbcf2e4`.
 
 ---
