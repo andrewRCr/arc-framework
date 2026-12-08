@@ -37,6 +37,10 @@ opt-in. The lane's removal was planned there as mostly deletion. Four design rev
 Any change that takes something away from the review model meets both. `review-orchestration-right-sizing` chose "stored
 review shapes only gain" for that reason.
 
+**Success signal.** `arc review frontline` and the frontline settings no longer exist, and source, tests and shipped
+content no longer name the lane. A unit that crosses the boundary in the middle of its review reaches
+`candidate-publish-ready` again by attesting and reviewing on the new build, with no hand edit of a record.
+
 ## Design
 
 The direction is the Owner's (2026-12-08, 3:06 and 3:13 pm CT). Everything below it is this unit's to design.
@@ -124,6 +128,32 @@ A bounded read by this session with two partial source inventories. Treat it as 
   so it is not constant across records.
 - **An inert lane** (remove what starts frontline work, keep every continuation, delete later): unneeded once a boundary
   exists, and `frontlineActive` on every standard record never drains.
+
+## Traced
+
+Read at source on 2026-12-08 in `local-review-default`'s planning, at `a6cb1bece0`.
+
+- **What stored records embed.** `ReviewEvidenceObjectSchema` stores the response's whole policy request under
+  `ReviewPolicyCommandRequestSchema`, a strict object whose keys include `lane` and `frontlineActive`. The integration
+  boundary stores two optional `FrontlineResolveRequestSchema` values and a reservation
+  (`StandardReviewReservationV1Schema`) that holds the obligation's routing reasons. The outcome schema embeds
+  `FrontlineOutcomeBindingSchema`, and the operation state embeds `PortableFrontlineAdmissionSchema` and
+  `BoundFrontlineResponseBindingSchema`. Following schema imports from the stored review kinds and the in-flight record
+  reaches seven lane-named modules, 943 lines; the frontline resolve request's module is an eighth.
+- **Who reads them.** `deriveReviewReadinessBinding` and `checkReviewOutcome` list every record of a kind for one owner
+  and parse before they filter. `prepareLocalReview` runs a source sweep in which `createNativeLocalSourceSweepRecords`
+  parses the in-flight record of every pinned local review, whoever owns it. `review/outcome` and `review/decision` are
+  create-only in `KIND_MECHANISMS`, and no command removes a live unit's review records.
+- **The routing reason is not constant.** `bindReviewMethodActivity` reads the `code-review-frontline` method's `active`
+  flag, and `resolveReviewRouting` adds `frontline-inactive` only when that flag is off. The packaged method ships off;
+  this repository's copy is on, with `review.frontline_sources: []`, so its standard reviews do not carry the reason.
+- **Seen in `local-review-default`'s walk.** On a default install every standard review's requirement carried
+  `frontline-inactive` and its stored policy request `frontlineActive: false`; `arc review pre-publication` printed "The
+  frontline lane has no durable progress at this head…" on calls that found frontline progress unrecorded and went on to
+  succeed (`unrecordedLaneAdvisory`).
+- **A corpus for the boundary's check.** In this repository's store on 2026-12-08 the 2026 Q4 archive held 458 review
+  records, all parsing at `a6cb1bece0`, among them frontline outcomes and decisions. The count is one session's
+  measurement.
 
 ## Size
 
