@@ -26,7 +26,7 @@ that head. The baselines the success criteria compare against are retaken at the
 | `store-ref-follow-copy-handoff.test.ts` (24 cases)          |  17,520 |      730 |
 | `store-ref-copy-journal-exits.test.ts` (21 cases)           |  12,833 |      611 |
 
-- **Session start.** Of the 2,564 starts, two loops account for 1,584.
+- **Session start.** Of the 2,564 starts, 1,584 are two loops' tip listings.
     - In the current work unit's reconcile (`createStoreReconcilePrepareContext`), `artifactAliasTransitions` calls
       `store.lookup` once for each alias candidate, which is 1,410 tip listings. `artifactAliasCandidates` takes every
       hyphenated lowercase token in the current work unit's records as a candidate, so this loop grows with the
@@ -40,9 +40,9 @@ that head. The baselines the success criteria compare against are retaken at the
       (`readUidRefRecord`), and otherwise lists the tips, searching the archive when the ref is absent
       (`readArchivedRecord`).
 - **Review and candidate commands.** Under § 5's definition, a start that repeats an identical successful read made
-  earlier in the same invocation is 44.6% of `pre-publication-delta`'s starts and 55.5% of
+  earlier in the same invocation is 44.6% of `pre-publication-delta`'s starts and 55.0% of
   `review-status-base-movement`'s.
-    - Reads a command-scoped memo could serve (§ 5.3) are 26.9% and 34.6%.
+    - Reads a command-scoped memo could serve (§ 5.3) are 26.9% and 34.5%.
     - The rest are reads the design keeps fresh or does not change, such as `HEAD` and base movement checks, store
       listings and `arc.identity`.
 - **Hot readers.** Two files carry the trigger's measure. In each, the readers that make the servable repeats
@@ -142,7 +142,10 @@ Every part of this design applies one rule.
 
   The unit test "checks endpoint movement before the subject-equality fast path" shows one endpoint observation. A
   read keyed only by full object IDs answers the same whatever moves, so it may be shared even when an observer
-  makes it.
+  makes it, until the command takes a review lock.
+- **Review locks.** An object answer read before a review lock (`withRepositoryReviewOperationLock`,
+  `withRepositoryLocalReviewLock`) is taken never serves a read made while that lock is held. A read under the lock
+  may share answers read under the same hold.
 - **Exact forms.** An immutable answer is keyed by repository, every argument (global options included) and every
   execution option that changes it. A diff never qualifies: its rename detection and path quoting follow later
   options and configuration.
@@ -177,7 +180,8 @@ exactly as today.
     - It takes one tip listing per attempt, listed again within the attempt only when a listing is torn, as
       `retryTornRefListing` retries it today. A work-item or cohort UID read whose live UID ref resolves to a commit
       takes no listing (`readUidRefRecord`). Every other item, an archive fallback among them, shares that one
-      listing.
+      listing. An item refused because its conflict evidence is missing names its history refs from the attempt's
+      listing when one was taken, and otherwise lists the tips as today (`missingHistoryRefs`).
     - It reads objects through that operation's batch reader (`GitBatchReadScope`), and resolves identity once
       (`withOperationIdentity`).
     - `lookupSlugs` takes one lookup capture (`readLookupTrees`) and matches every slug against it through
@@ -193,9 +197,16 @@ exactly as today.
   observations (a batch write's `observations`) as the check that binds what they acted on.
 - **Who offers them.**
     - The ref backend implements both in `refReadOperations`, so the read-source view (`createRefReadSourceBackend`)
-      carries them.
-    - A wrapper that passes `read` and `lookup` through unchanged forwards both when its inner store offers them:
-      `lazyReadStore`, `lazyStore` and `RefOperationScope.wrapStore`.
+      carries them. The store that refuses tracked state (`refusingStore`) offers them too: each item gets its
+      refusal, and nothing starts.
+    - `lazyStore` and `lazyReadStore` build their backend on first use, so they fix the capability when they are
+      composed, as they fix `stateOffBranch`. `selectStore`'s in-repository override does not offer them; its ref
+      path (the ref backend, or the refusing store over tracked state), `createRefStore` and `createReadSourceStore`
+      do. An empty batch returns no results without building the backend.
+    - `withFanOut`, which `createStore` puts around every operational store, forwards both when its inner store
+      offers them.
+    - `RefOperationScope.wrapStore` runs both through `nested`, as it runs `read` and `lookup`: the outer batch reader
+      is reset before the call and the configuration refreshed after it, on refusal or throw too.
     - A wrapper or view that changes, pins, observes or retries a read does not offer them, so its callers read item
       by item through its own `read` and `lookup`, as today. That includes `storeAtVersion`, the projection
       preparation view (`createProjectionPreparationView`), the rename plan view in `rename-admission.ts`, and
@@ -248,7 +259,9 @@ fresh (item 3), and the local review target's `readGit`, whose sharing is declin
 2. **The Candidate subject.** `collectGitCandidateSubject`'s merge-base read (`resolveSoleMergeBase`'s
    `merge-base --all` of two full IDs) and `readEntries`' `ls-tree` of a revision by full ID stop repeating for the
    same subject revision. The subject's changed-path diff (`diff --name-only`, which rename detection changes) and a
-   staged subject's index reads (`ls-files --stage`, `diff --cached`) keep their forms and are read as today.
+   staged subject's index reads (`ls-files --stage`, `diff --cached`) keep their forms and are read as today. When
+   publication refreshes the Candidate authorization under the review operation lock
+   (`refreshCandidateAuthorization`), the subject is read again (§ 1, review locks).
 3. **The Candidate target base.** `readGitCandidateTargetBase`'s merge-base read (`resolveSoleMergeBase` of two full
    IDs) stops repeating for the same pair, whichever caller asks. In the trigger files the callers are the hosted
    applicability context's endpoint observation (`observeEndpoints` in `hosted-applicability-context.ts`) and the
@@ -291,7 +304,7 @@ After the reader fixes, § 5's counter measures servable repeats (§ 5.3) in `pr
       should remove; servable reads the design keeps fresh or leaves unshared, such as
       `projectGitCandidateEffectiveTarget`'s `readCommit` of a target by full ID and the local review target's
       `readGit`, count toward the trigger and are named there;
-    - the repeats that are not servable, as their own figure (17.7% and 20.9% at `00c64171`), which no memo could
+    - the repeats that are not servable, as their own figure (17.7% and 20.5% at `00c64171`), which no memo could
       serve;
     - the concurrent duplicates (§ 5.2), as their own figure (1.1% and 0.2% at `00c64171`), which only a holder that
       shares a pending read serves.
@@ -328,8 +341,8 @@ After the reader fixes, § 5's counter measures servable repeats (§ 5.3) in `pr
 - **Files only.** Phase 3 changes only tests and test helpers, and shares no file with phases 1 and 2.
 - **Declined suites,** each on its measurement at `00c64171`:
     - `pre-publication-correction-proof.test.ts`: its fixtures (`candidateFix`, `publishedSingletonFix`) make 32.4% of
-      its starts across about 14 variants in 26 cases, so building each once saves little. Its servable repeats
-      (39.1%) come from § 3.1's readers, and its per-command target rests on phases 1 and 2.
+      its starts across about 14 variants in 26 cases, so building each once saves little. Its per-command target
+      rests on phases 1 and 2.
     - `review-fan-out-lifecycle.test.ts`: its harnesses (`createHarness`, `createEightMemberHarness`) made 8.7% of the
       starts over the 13 of its 38 cases counted before the run reached its memory cap.
     - `session-init.e2e.test.ts`: it already builds its repository templates once in `beforeAll`.
@@ -343,9 +356,9 @@ evidence, not shipped code.
 
 - **What counts.** Every Git process a Node process launches while a test file runs, directly or through a shell, the
   tests' own included. Git's own trace (`GIT_TRACE2_EVENT`) records each Git process with its ancestry
-  (`cmd_ancestry`): a process counts when its nearest ancestor other than a shell is Node. A launch that fails before
-  Git runs, such as one refused with `ENOENT`, starts no process. The tests stay unchanged
-  between the two counts of a per-command criterion.
+  (`cmd_ancestry`): a process counts when its nearest ancestor other than a shell is Node. A launch that reports a
+  spawn error with no signal or timeout, such as one refused with `ENOENT`, starts no process; one stopped by a signal
+  or timeout ran. The tests stay unchanged between the two counts of a per-command criterion.
 - **Reported beside it.** The same trace reports, for each file, the Git processes outside the population, which still
   cost time on Windows:
     - those launched by other processes, such as a fixture's fake host CLI (`gh`, 1,172 in
@@ -354,7 +367,9 @@ evidence, not shipped code.
       `pre-publication-delta`).
 - **Attribution.** Each Node process's spawn record (`ChildProcess.prototype.spawn` and the synchronous spawn
   functions) attributes its launches to readers and invocations, and marks a launch that failed, synchronous ones
-  included. At `00c64171`, its launches that ran match the trace's count in every file measured.
+  included. At `00c64171`, its launches that ran match the trace's count in every file measured. A run where they
+  differ, or with a read form the counter does not recognize (§ 5.3), reports itself incomplete and gives no trigger
+  decision.
 - **Invocation.**
     - A Node process with no test code in it, such as the CLI, is one invocation.
     - In a test process, each call from test code to a function not defined in test code, made while no invocation is
@@ -363,7 +378,8 @@ evidence, not shipped code.
       test helper's single Git call is an invocation of one start.
     - A start outside every invocation is its own invocation, and its count is reported (none in the target files at
       `00c64171`).
-- **Repository.** A start's repository is its working directory, resolved with any `-C` operand.
+- **Repository.** A start's repository is its working directory, resolved with any `-C` operand. A `-c` option
+  changes how Git runs, not which repository it acts on.
 - **Checkout.** The counter runs the measured checkout's own tests and Vitest configuration, and records that
   checkout's head with each run.
 
@@ -374,8 +390,9 @@ successful read started earlier in the same invocation, by any reader. A repeat 
 finished is a concurrent duplicate, also reported on its own.
 
 - **Identity.** Two reads are identical when their repository, every argument, global options included, and
-  answer-changing Git environment (`GIT_DIR`, `GIT_INDEX_FILE`, `GIT_OBJECT_DIRECTORY`, configuration parameters and
-  the like) are the same.
+  answer-changing Git environment (`GIT_DIR`, `GIT_INDEX_FILE`, `GIT_OBJECT_DIRECTORY`, configuration parameters, the
+  variables that choose configuration files such as `GIT_CONFIG_GLOBAL`, `GIT_CONFIG_SYSTEM`, `HOME` and
+  `XDG_CONFIG_HOME`, and the like) are the same.
 - **Stretches.** A ref-moving write to that repository ends the stretch: `update-ref`, `commit`, `fetch`, `push`,
   `reset`, `switch`, a branch or tag change, and the like. Any `git config` the counter does not recognize as a read,
   a `--get` or `--list` form or a lone key with only options that do not write, ends every stretch in the invocation,
@@ -391,7 +408,8 @@ invalidation. This is a closed list:
 - **Object reads by full ID.** `rev-parse`, `cat-file`, `ls-tree`, `diff-tree`, `merge-base`, `rev-list`, `show` and
   `log`, when every revision operand is a full object ID, optionally peeled (`^{commit}`, `^{tree}`). Each command's
   options are a closed list too: those that select no refs, reflogs or input and do not change the answer between
-  identical calls, such as `--verify`, `cat-file -t`, `ls-tree --full-tree` and `merge-base --all`. A full-ID read
+  identical calls, such as `--verify`, `cat-file -t`, `ls-tree --full-tree` and `merge-base --all`. A `log` or
+  `show` format may use only placeholders the mailmap cannot change (`%H`, `%P`, `%T`, `%B` and the like). A full-ID read
   with any other option is not servable, and the counter reports how many such reads each run had (none at
   `00c64171`). `diff` and `merge-tree` are not on the list: a diff's output follows later options and configuration,
   and `merge-tree` writes objects.
@@ -513,7 +531,7 @@ The concern stays one work unit: Git process cost, designed as one reuse rule ov
   trigger files' starts, and the repository's object format, which the check would need, costs one read per
   invocation.
 - **The trigger's numerator.** Servable repeats only, chosen. Repeats the design keeps fresh or does not change are
-  17.7% and 20.9% at `00c64171`. Counted, they would fire the trigger whatever the reader fixes did, and a memo could
+  17.7% and 20.5% at `00c64171`. Counted, they would fire the trigger whatever the reader fixes did, and a memo could
   serve none of them.
 - **The store suites' remaining cost.** Each slow fixture built once per file, chosen: it removes the per-case
   rebuild, 18–35% of the follow and copy suites' starts. The rejected or deferred alternatives:
@@ -594,6 +612,8 @@ The concern stays one work unit: Git process cost, designed as one reuse rule ov
     - A batched read that throws after an earlier item's refusal still yields today's refusal from
       `recheckDecomposeAdditiveRefusal`; one that throws while today's loop then completes returns that loop's
       result.
+    - § 1's review-lock rule: publication's refresh of the Candidate authorization under the review operation lock
+      reads the subject's merge base again, counted by a test.
     - § 3.1's markdown fix keeps its containment refusals with the directories resolved once.
     - § 3.2 has its value-change tests.
 - **Compatibility.** The `Store` contract gains two optional members. A store that lacks them reads item by item, as
@@ -619,11 +639,11 @@ for scale.
 | `store-ref-copy-journal-exits.test.ts`, per case         | 611 starts       | at least 12% fewer after phase 3         |
 
 - **Per command:** a file's total starts before and after phases 1 and 2, with the file's tests unchanged.
-- **Per case:** a file's total starts, setup and hooks included, divided by its cases, counted the same way on both
+- **Per case:** a file's total starts, setup and hooks included, divided by the cases the test runner reports it ran, counted the same way on both
   revisions.
 - **Bases.** Each target sits under its basis at `00c64171`:
     - `pre-publication-delta` per command: servable repeats are 26.9% of starts.
-    - `review-status-base-movement` per command: servable repeats are 34.6%.
+    - `review-status-base-movement` per command: servable repeats are 34.5%.
     - `pre-publication-correction-proof` per command: servable repeats are 39.1%.
     - `markdown-fix`: per-path directory resolution is 1,124 of 1,183 starts.
     - Follow and copy suites: the fixture makes 34.8% and 18.4%. Built once in each file, it saves about 31% and
