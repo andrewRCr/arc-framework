@@ -218,7 +218,10 @@ ambient context (§ 1).
   § Execution), it governs answers a command holds in memory, so an index persisted across commands and validated
   against current tips is outside it too; the amend-design entry gate's step 1 held (the ADR still records reuse
   within one command and never across commands), so no amendment. The ADR directory keeps no index (its README finds
-  records by filename), so no entry was added.
+  records by filename), so no entry was added. An independent read of the draft led to eight corrections toward the
+  spec: every decline of § Alternatives & Rationale restored as a rejected alternative, the batched reads' listing
+  exceptions stated, the wrapper rule narrowed to point reads and slug lookups, and the gain limited to the two loops.
+  Its finding that every read under a review lock should read fresh, wider than § 1's object-read rule, awaits review.
 
 ### `[ ]` **2.4 The Markdown fix's count** — validate exit criterion at segment scope
 
