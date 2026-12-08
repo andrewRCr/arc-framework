@@ -1166,6 +1166,16 @@ describe("session-init envelope schema", () => {
     const missingSweep = fixture("orient");
     delete missingSweep.sweep;
     expectInvalid(missingSweep);
+
+    let failedWorktree: Record<string, unknown> = {
+      ...fixture("orient"),
+      worktree: { ok: false, error: { kind: "runtime", message: "degraded" } },
+    };
+    for (const key of ["sweep", "orphanBranchSweep", "errandSweep", "inboxState", "pausedWork", "errandState"]) {
+      failedWorktree = withoutKey(failedWorktree, key);
+    }
+    expectValid(failedWorktree);
+    expectInvalid({ ...failedWorktree, sweep: fixture("orient").sweep });
   });
 
   it("requires current-husk at a linked branchless locus and forbids it elsewhere", () => {

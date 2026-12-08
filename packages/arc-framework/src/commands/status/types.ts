@@ -233,7 +233,7 @@ export interface StatusResult {
 
 /** Session-init-scoped composite result — `--session-init` consumer shape. */
 export interface SessionInitProbeResult {
-  /** Paused work for the resolved identity; dormant until off-branch state is active. */
+  /** Paused work for the resolved identity, in the primary checkout only; dormant until off-branch state is active. */
   pausedWork?: Probe<PausedWorkResult>;
   /** Current work unit's inbound figures; dormant until off-branch state is active. */
   inboundBackPressure?: Probe<InboundBackPressureResult>;
@@ -300,9 +300,8 @@ export interface SessionInitProbeResult {
    */
   recovery?: Probe<SessionInitRecoveryValue>;
   /**
-   * Pre-computed residue sweep. Primary sessions consume the public roster;
-   * linked sessions consume a private cleanup-only roster and exclude their
-   * exact current path. Absent when the applicable roster fails.
+   * Pre-computed residue sweep over the public roster, in the primary checkout
+   * only. Absent in a linked checkout and when the roster fails.
    */
   sweep?: Probe<StaleWorktreeSweepResult>;
   /**
@@ -321,8 +320,7 @@ export interface SessionInitProbeResult {
    * verdicts. A `shippedWorkUnit` orphan earns the re-runnable
    * `arc teardown <name>` offer; otherwise a `merged` orphan earns the
    * interlock-gated `git branch -d` offer, and an unmerged one is surfaced as
-   * not-removable (never `-D`). Present in primary and identity-known linked
-   * sessions; linked rendering combines it with sibling husks.
+   * not-removable (never `-D`). Present in the primary checkout only.
    */
   orphanBranchSweep?: Probe<OrphanBranchSweepResult>;
   /**

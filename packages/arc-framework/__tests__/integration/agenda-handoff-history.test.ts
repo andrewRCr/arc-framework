@@ -119,8 +119,12 @@ it("reports the unit's own cohort record, resolved by exact owner, and no other 
   const baseline = await f.settle();
   success(await f.store.write(update(f, own)));
   success(await f.store.write(update(f, other)));
+  const read = vi.spyOn(f.store, "read");
 
   const note = await compileStateFreshness(f.store, baseline, item.reference, "cohort-one");
   expect(note?.text).toContain("cohort/document cohort-one");
   expect(note?.text).not.toContain("cohort-two");
+  const cohortReads = read.mock.calls.map(([input]) => input).filter(input => input.reference.kind === "cohort/document");
+  expect(cohortReads).toHaveLength(1);
+  expect(cohortReads[0]).not.toHaveProperty("asOf");
 });

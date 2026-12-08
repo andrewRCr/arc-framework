@@ -385,12 +385,13 @@ selector. `canonicalize-provisional` resumes the matching delivery-entry route. 
 ## Crash Recovery
 
 On session resume after a suspected agent crash mid-cascade, run the recovery scan. Read the meta's `**Next Action:**`
-workflow-step pointer and session-init's freshness note, which lists each state change since the handoff's state
-version with the verb that wrote it; list the state edited since the last save with `arc selection --changed`; and
-read the commits no task has closed yet, `arc locus --json`'s `active.context.unclosedTaskCommits`. Then inspect
-`git status --porcelain`, `git diff --cached --stat`, and recent commits (`git log --oneline -n 10`). Surface any
-mismatch between the workflow pointer, the state, staged changes, and commit history, and prompt the user to continue
-the interrupted cascade or roll it back.
+workflow-step pointer and session-init's freshness note, which lists each change to the work unit's records and its
+cohort's record since the handoff's state version with the verb that wrote it (a record created and removed in between
+is not listed); list the state edited since the last save with `arc selection --changed`; and read the commits no task
+has closed yet, `arc locus --json`'s `active.context.unclosedTaskCommits`. Then inspect `git status --porcelain`,
+`git diff --cached --stat`, and recent commits (`git log --oneline -n 10`). Surface any mismatch between the workflow
+pointer, the state, staged changes, and commit history, and prompt the user to continue the interrupted cascade or roll
+it back.
 
 On continue, reconcile the listed SHAs with the approved task IDs and commit plan. Resume the remaining commits of an
 unfinished split before closing its tasks. Once the planned final commit for those tasks is confirmed, run

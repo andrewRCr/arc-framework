@@ -566,8 +566,6 @@ const SessionInitProbeResultRuntimeSchema =
       || worktreeIdentity.kind === "primary";
     requireExactPresence(value, context, "roster", rosterRequired);
 
-    requireExactPresence(value, context, "sweep", worktreeIdentity.kind === "primary" && rosterSuccessful);
-
     // Presence is exact rather than merely permitted: omission means the locus is
     // inapplicable, so an eligible locus that omitted the slot would hide a failed
     // probe as inapplicability instead of publishing it as `{ ok: false }`.
@@ -585,6 +583,7 @@ const SessionInitProbeResultRuntimeSchema =
   const recoveryRequired = worktree?.state === "branch-gone" && rosterSuccessful;
   requireExactPresence(value, context, "recovery", recoveryRequired);
 
+  requireExactPresence(value, context, "sweep", primaryCheckout && rosterSuccessful);
   requireExactPresence(value, context, "orphanBranchSweep", primaryCheckout);
 
   for (const key of ["retiredSubdirs", "partialPushMarker"] as const) {
