@@ -35,17 +35,10 @@ planning basis and § References outside the import graph.
 - _Goal:_ `handleDecompose` passes every validated invocation inside an ARC project to `runStoreDecomposeCommand`,
   whichever store it composed, and nothing in the command reaches the repository-backed machine.
 
-    - `handlers/decompose.ts`: remove the `usesOffBranchState` branch and the arm after it, with
-      `inRepoDecomposeDispatchRefusal`, `readAdvanceBaseMap`, `emitV3DecomposeRefusal`, `v3DecomposeInvocation`,
-      `v3DecomposeEmissionMode` and their imports. The input schema, its option mapping and the routing exports stay.
-      `DecomposeDispatchRefusal` stays exported for `decompose-store.ts` as a plain type of the same shape:
-      `DecomposeDispatchRefusalSchema` loses its last value use with the arm, and `@typescript-eslint/no-unused-vars`
-      rejects a value used only as a type.
-    - `lib/store/pre-flip-steps.ts`: remove `decomposeRevisionStep` and `decomposeDiscardStep`.
-    - `unit/handlers/decompose-dispatch.test.ts` shows a validated request on a store without off-branch state
-      reaching `runStoreDecomposeCommand`, in place of its refusal cases.
-    - Other tests: `notes-cutover-decompose-removal.md` § Tests, Task 1.2.
-    - Prune the suppression record.
+- _Outcome:_ `handleDecompose` keeps the schema parse and the project-root check, then passes the request to
+  `runStoreDecomposeCommand` whichever store it composed; `DecomposeDispatchRefusal` is a plain type. The arm's suites
+  and cases went as `notes-cutover-decompose-removal.md` § Tests lists them; `decompose-dispatch.test.ts` now shows an
+  in-repo store reaching the store implementation.
 
 ### `[ ]` **1.3 Remove the decomposition-candidate callers from teardown and in-flight derivation**
 
