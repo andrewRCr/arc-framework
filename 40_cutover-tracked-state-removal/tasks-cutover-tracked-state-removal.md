@@ -1,0 +1,536 @@
+# Task List: Cutover Tracked-State Removal
+
+- **Design:** `spec-cutover-tracked-state-removal.md`
+
+---
+
+## **Phase 1:** The census at the flip's landing, and the personal-key rule
+
+_Purpose:_ Re-measure the inventory against the flip as merged and amend this list in place, confirm the store facts the
+design rests on, and make the personal key check refuse a `.internal` folder at any depth, so every removal starts from
+a confirmed inventory and the one rule this change corrects is settled first.
+
+_Mode:_ `layer` — closes on a confirmed inventory and the store's personal-key admission settled.
+
+_Exit criterion:_ The census at the merged flip places every surface it finds under § 2's rules or another change's
+share, with this list amended to match and the result recorded; the window has closed; no personal ref holds a key with
+a `.internal` segment, at its tip or in its history, and no checkout of the owner's holds a `.internal` folder below the
+identity root's own; `cohort.member-sections` refuses an orphan hand edit; and the key check refuses a `.internal`
+folder at every segment, with the remedy named.
+
+### `[x]` **1.1 The census at the flip's landing — § 2.11**
+
+- _Goal:_ This list removes what the flip, as merged, leaves dead: every surface the census finds sits under a rule here
+  or another change's share, the list is amended in place to match, and the store facts the design rests on hold.
+
+- **Additional Context:** `notes-cutover-tracked-state-removal.md` § Census before task generation, the baseline, and
+  § Census at the flip's landing, which the pre-activation census filled at `37a9701d4f` with `main` merged in. This
+  task re-runs the census from that head and records what changed since in the same section.
+
+    - `[x]` **1.1.a Confirm the window has closed**
+        - `cutover-flip` merged as `62ebc321b8`, and `main` is merged in at `96e0ee0276`. In the one clone, where the
+          window ran, its close passed and no `refs/arc-window/` or `refs/notes/` ref remains; separately, the held
+          delivery work resolves from the store, and its meta, draft, and spec each read from the store by kind
+          (`notes-cutover-tracked-state-removal.md` § Task 1.1, at `96e0ee0276`).
+
+    - `[x]` **1.1.b Re-run the census and amend this list**
+        - Every member held at `96e0ee0276`: the merge of #1419–#1429 changed no census class's surface and added no
+          reference to a removed one, so the list needs no amendment. The inbox-title help is already gone, and the
+          correction Errands that edit tasks 3.3–3.5's files have landed (§ Task 1.1).
+
+    - `[x]` **1.1.c Confirm the store facts**
+        - No personal ref holds a key with a `.internal` segment, at its tip or in its history, locally or on `origin`,
+          and no checkout holds a `.internal` folder below an identity root. `cohort.member-sections` refuses an orphan
+          hand edit with nothing written, admits a completed member's section, and lets a verb's write through
+          (§ Task 1.1).
+
+### `[x]` **1.2 A personal key with a `.internal` folder at any depth is refused — § 2.9, D4**
+
+- _Goal:_ A personal key that names a `.internal` folder at any segment is refused when written or read, with the
+  remedy named, and decodes to no reference; only the identity root's `.internal/` stays machine-local, in the key check
+  and in every reader of the machine-local rule.
+
+- _Outcome:_ `MACHINE_LOCAL_PATHS` keeps only `<identity>/.internal/**`, and `malformedKeyProblem` refuses a personal
+  key with a `.internal` segment anywhere, the last included, when written, read (`checkRefKey`), or decoded
+  (`storedKeyProblem`), its problem naming its kind so the refusal carries the remedy; the memory double matches. The
+  projection walks a nested `.internal` folder, write-back refuses its files with the remedy and keeps their bytes, and
+  retirement counts them as unindexed. Commit `35fd7b9f53`.
+
+## **Phase 2:** The one-time cutover machinery
+
+_Purpose:_ Delete the window's tooling first, since it imports the import transform, the ROADMAP remedy library, and the
+parked-pointer records the later phases remove; then the import with `arc store migrate --import` and the code only it
+reaches.
+
+_Mode:_ `replication` through Phase 5 — closes when every census member is removed with its references and the tree
+passes batch verification.
+
+_Design decisions:_ `notes-cutover-tracked-state-removal.md` § Removal rules, § Removal order, § Removal mechanics, and
+§ Removal decisions govern every phase of this segment.
+
+### `[x]` **2.1 The window's tooling — § 2.8**
+
+- _Goal:_ Nothing of the window's tooling remains in source, tests, scripts, or lint configuration except what stays for
+  other changes, the sealing guard's reach to `arc user load` and the provenance field on the in-repo composition's
+  result, and the build, both type checks, and the test tiers pass without it.
+    - _Amended in:_ review-fix (A3)
+
+    - `[x]` **2.1.a Delete the tooling and its tests**
+        - `src/scripts/cutover-window/`, its test helpers and tests (180 files, about 13,800 lines), the root
+          `cutover-window` script, the `createRefStore` allowlist entries, the two `store-suites.json` rows, and the
+          import-order suite's reach into window modules are gone. `listInboxEntryTitles` and `requireLiveInboxTitle`
+          (`lib/user-sync/inbox-writer.ts`), which only the tooling reached, went with their cases, and
+          `GIT_OBJECT_ID_PATTERN` and `DecodedWorktreeMarkerOwnership` became private to their modules.
+
+    - `[x]` **2.1.b Remove its lint exemptions and references**
+        - The four `subtree("scripts/cutover-window")` ignores and their pinning cases are gone, and no reference to
+          the tooling remains. `trackedStateRefusal` opens by saying whether the repository holds a store and prints
+          four steps for the base and any live branch: a `pin_tips` shell block that looks each branch up by its exact
+          name and checks `FETCH_HEAD` and the name again after the fetch; integration in a new worktree with sparse
+          settings off; checks of the state roots, each pinned tip's ancestry, and the archive trees; and a pull
+          confirmed twice before carrying changes from history and the index. The pin block returns rather than exits
+          on failure, so it can run in the reader's own shell, where step 4 reuses its lookup (a fix from review). The
+          five recovery cases, the lookup races, and the lookalike refs run the printed commands, passing on Linux and
+          on Windows under Git Bash. The sealing guard's call in `runUserLoad` and `provenanceBySlug` stay with their
+          cases.
+
+- _Outcome:_ Both subtasks landed in one commit, `ce21133700`.
+
+### `[x]` **2.2 The import transform and `arc store migrate --import` — § 2.7**
+
+- _Goal:_ `arc store migrate` accepts no `--import` and reports no field only the import filled, its other modes
+  (`--to`, `--trial`, `--leave-source`, and the reconcile with no target) behave as before, and no remedy names the
+  option.
+    - _Amended in:_ 6.1 (A1)
+    - _Amended in:_ review-fix (A3)
+
+- _Outcome:_ `lib/store/ref/import/` and its 39 suites, the hidden `--import` option, its dispatch and ports
+  (`importSource`, `reviewMapping`, and `fs.readBytes`, which only the transform used), the import-only report fields
+  and `import-refused` code, and the two transform constants in `migrate-layout-build.ts` are gone; migrate's other
+  modes and their suites are unchanged. Notes sync is still registered, so the notes helpers and writers keep their
+  callers and stay, and the review mapping stays for task 2.3. `refs/arc/tmp/migrate/` held no ref in the one clone
+  before the commit. The tracked-state refusal's arm for a base that still tracks state checks the base by its exact
+  name and prints the hand migration, which its case follows to a second clone pulling the registry; that case
+  commits the install with hooks off, since a fresh install fails its own link check until capture `68a0714a` is
+  placed. Commit `5b3c4c3fd6`.
+
+### `[x]` **2.3 The review mapping only the import reaches — § 2.7**
+
+- _Goal:_ The surviving review tests write their stored records into the store directly and assert what they asserted
+  before, and the mapping modules only the import reached are gone.
+
+    - `[x]` **2.3.a Seed stored review records into the store directly**
+        - `storedLocalApproval` and `storedCandidateApproval` prepare and conclude their review through the stored review
+          ports (a new `fixtures/stored-local-producer.ts`), publish the approval natively, and write the Candidate with
+          `writeCandidateRecord`; their shape is unchanged. The tests that mapped gate files, among them the frontline,
+          hosted, and lane-policy cases, run through native lane transitions, and the converter callers take literal
+          records. The response-source case's duplicate origin row went, its source-coordinate assertions kept. Every
+          test passed with the mapping still present. Commit `d1f855a31d`.
+
+    - `[x]` **2.3.b Delete the mapping modules only the import reached**
+        - The sixteen import-only modules, `mapping-listing`, and `mapping-types` went with their fourteen suites and
+          `fixtures/review-mapping-boundary.ts`; `indexReviewMappingSources` and `mappingLegacyDurableRef` left
+          `mapping-sources.ts`, whose sources now take a flat receipt list, and the two types moved into
+          `fixtures/review-mapping.ts`. `mapReviewAttempt` and its modules stay, `mapReviewSource` has its own test,
+          and the README describes the remaining mapping. Commit `794f86a716`.
+
+- _Outcome:_ The surviving review tests passed both with the mapping present (`d1f855a31d`) and after its removal
+  (`794f86a716`).
+
+## **Phase 3:** The command surface
+
+_Purpose:_ Remove each verb and option whose store arm refuses on every input or acts on nothing, with the code only it
+reaches and every reference to it.
+
+### `[x]` **3.1 `arc park`, with `runPark` and the pointer record — § 2.1**
+
+- _Goal:_ `arc park` is not registered, the lifecycle table has no park verb and still classifies every cell, nothing
+  outside dormant code names it, and `runResume` with its tests works without `runPark`.
+
+    - `[x]` **3.1.a Seed `runResume`'s tests without `runPark`**
+        - `seedParkedWorkUnit` (`helpers/parked-work-unit.ts`) removes the work unit's worktree, keeps its branch, and
+          commits the pointer meta, byte-identical to `composePointerRecord`'s, with the rendered ROADMAP, as
+          `parkAndShip` committed them; the roundtrip's resume cases seed through it and keep their assertions, and the
+          `runResume` unit cases are unchanged. Commit `63d415ff79`.
+
+    - `[x]` **3.1.b Remove the verb, the code only it reaches, and its references and tests**
+        - The registration, `handlePark`, `runPark` and its park-only helpers, `pointer-record.ts`, the landing half of
+          `park-planning-landing.ts` with the non-strict validator, `prepareGitRefVerification`, park's lifecycle rows
+          and dispatch entries, help, input policy, matrix row and lint arm are gone; `runResume`, its narrowed
+          `ParkResumeFs`, and the strict validator stay. Stand-in cases moved to `deactivate`, `demote`, and `abandon`,
+          and the teardown cases build their relocation with Git and pass without `--force`. Beyond the named files,
+          park comments in the branch, worktree, resolver, deactivate, and teardown modules took the transition's terms,
+          the work-organization strategy's park bullet went (both copies), the documented-surface test exempts
+          `pause-handover.ts`'s dormant `arc park` remedy, and the no-input matrix's pinned counts dropped with its row.
+          Commit `6df4f4ea43`.
+
+### `[x]` **3.2 `arc resume --here`, `arc user open`, and `arc user close` — § 2.1**
+
+- _Goal:_ None of the three is registered; `arc resume` without `--here` and the personal space keep working; and
+  `runUserOpen` and `runUserClose` stay for the dormant arms that reach them.
+
+    - `[x]` **3.2.a `arc resume --here`**
+        - The option, the `here` field and mapping, `ResumeOptions`, `handleResume`'s in-place branch, and the store
+          arm's refusal with `runResumePaused`'s and `handleStoreResume`'s `here` parameter are gone; `runResume`'s
+          in-place arm stays with its library tests, whose titles now name `inPlace: true`. Commit `875a54f4dc`.
+
+    - `[x]` **3.2.b `arc user open` and `arc user close`**
+        - Both registrations, `handleUserOpen` with its stale-subdirectory prompt and policy, `handleUserClose`, their
+          input schemas and re-exports, `findStaleUserWuSubdirs`, `listUserWuSubdirContents`, and
+          `reconcileRetiredSubdirsStandalone` are gone with their tests and help; `runUserOpen`, `runUserClose`, and
+          `removeStaleUserWuSubdir` stay for the lifecycle code that reaches them. The documented-surface test keeps one
+          named list of dormant emitters, the three `arc user close` sites and 3.1.b's `arc park` remedy. Commit
+          `2cddc19001`.
+
+### `[x]` **3.3 The title-keyed inbox operands and `arc user inbox-mark-execute-bound` — § 2.1**
+
+- _Goal:_ On the store, a command takes an inbox entry only by its ID, no help describes an entry title,
+  `arc agenda --errand` still tells an entry ID from free text, and `arc errand queue set` alone orders execute-bound
+  captures.
+
+    - `[x]` **3.3.a `arc user inbox-mark-execute-bound`**
+        - The command, its handler, schemas, policies, help and matrix row, `markCurrentInboxEntriesExecuteBound`,
+          `markInboxEntriesExecuteBoundInOrder`, and the `mark` mutation are gone with their tests; the fixture cases mark
+          their entries literally, and the two lock-failure cases that marked now exercise unmarking with their failure
+          and retry assertions. Commit `0ba223d7f6`.
+
+    - `[x]` **3.3.b The title operands**
+        - `arc user inbox-remove`'s title positional and both file options, `runUserInboxRemove` with its types, and the
+          title-file options on `arc errand open` and `arc errand link`, with the operand's file and standard-input reads,
+          are gone; `UserInboxRemoveInputSchema` requires `--id` and `--expected-version`, `--from-inbox` is required on
+          link, and `resolveInboxEntryOperand` keeps its ID check, now synchronous. The matrix row takes
+          `--from-inbox personal:00000000`, and the remedies and help name the ID form. Commit `544a6c84c8`.
+
+### `[x]` **3.4 The write-context classifiers `arc plan check` and `arc housekeep check` — § 2.1**
+
+- _Goal:_ Neither command group is registered, and no shipped text tells an agent to run either.
+
+- _Outcome:_ Both command groups, their handlers, registry entries, help, and tests are gone, with the draft E2E's
+  preflight run and the documented-surface case for the quick references' comment. `draft-design.md` (both copies)
+  checks the work unit with `arc status <slug>` and keeps the start, stub, and Errand routes, its heading now "Planning
+  entry"; both quick references drop the `arc plan check` line. The write-context guard stays for the in-repo removal.
+  Commit `9a456c0b83`, with `66ad23dbca` restoring the grooming resume's backlog-stub clause the first commit dropped.
+
+### `[x]` **3.5 `arc decompose --advance-base` and `--finish` given a map — § 2.1**
+
+- _Goal:_ `arc decompose` takes no `--advance-base` and no map with `--finish`, its input schema has no field for
+  either, and its store arm carries no refusal for either.
+
+- _Outcome:_ Both options, the schema fields and mode key, the handler's `finish-preview`, `finish-apply`, and
+  `advance-base` branches with `readAdvanceBaseMap`, the store arm's two refusals, and the store reason
+  `finish-map-operand` are gone with their tests; parser cases show the CLI refuses both forms. The in-repo `--finish`
+  refuses with `finish-map-operand`, and `finishGitV3Extraction` and `advanceGitDecomposeTransitionBase` stay, now
+  uncalled, for the decomposition removal. Commit `db72bc5334`.
+
+### `[x]` **3.6 The options the store arms ignore — § 2.1**
+
+- _Goal:_ No option on `arc activate`, `arc publish`, `arc teardown`, `arc active in-flight`, or `arc errand check` is
+  accepted and ignored, and no shipped text tells an agent to pass one.
+
+    - `[x]` **3.6.a `arc activate --task`, `arc publish --last-completed`, and `arc teardown --force`**
+        - The three options, their schema fields, option types, mapping, and pass-throughs are gone, with the text naming
+          them (the teardown refinements and `--branch` refusal, the handler doc comments, the two transition comments,
+          both quick references, and `prepare-work-unit.md`); the dormant library parameters and `LAST_COMPLETED_REMEDY`
+          stay. The `--force` teardown cases reach the abandoned mode by default, and the publication fixtures carry a
+          completed parent task the in-repo arm reads as "Task 1.1 — Verification". Commit `4bb8a9b292`.
+
+    - `[x]` **3.6.b `--local` and `--no-fetch` on `arc active in-flight` and `arc errand check`**
+        - Both options, their option and schema fields, mapping, and the `localOnly` derivations are gone; both handlers
+          pass `localOnly: false`, and the library's local-only arms stay. `in-flight-scope-check.md` (both copies) drops
+          the option, and the Errand overlap case keeps its assertions without it. Commit `afac1b642d`.
+
+- _Outcome:_ The shared handler code passes what each removed option's absence meant, so the in-repo `arc activate`
+  now refuses every input for want of `--task`, and the in-repo `arc teardown` of an unshipped unit takes the
+  abandoned mode by default.
+
+## **Phase 4:** The hook checks, their keys, and the ROADMAP remedy
+
+_Purpose:_ Remove every pre-commit check whose input is a tracked ARC state path, with the scripts and keys only they
+use, and the ROADMAP conflict remedy with every surface that installs or invokes it, in one change.
+
+### `[x]` **4.1 The lifecycle hook checks and the scripts only they run — § 2.2, § 2.6**
+
+- _Goal:_ The pre-commit hook, in both copies, runs no check whose input is a tracked ARC state path; the record rules
+  those checks carried still refuse at the store write, and the tracked-file advisories and the ROADMAP checks retire
+  with them.
+
+    - `[x]` **4.1.a Remove the eight checks from the hook**
+        - The eight checks leave both hook copies with the `arc_role` read, the contributor notice,
+          `skip_source_only_check`, and `task_numbering_mode`; `pm_mode` stays. The hooks `README.md` drops their
+          warnings and the two nothing implemented, and § Role-Aware Behavior describes the contributor footer warning.
+          `strategy-work-organization.md` says an orphan section is refused when the cohort record is edited;
+          `strategy-concurrent-work.md`'s pointer left with `cutover-documentation`'s merge. Commit `969f23d66d`.
+
+    - `[x]` **4.1.b Delete the scripts only they run**
+        - The four scripts are gone with `cohort-live-context.ts`, `buildCohortMembership`,
+          `reportOrphanCohortMemberSections`, the assert-only ROADMAP code, their tests and cases in shared suites, their
+          lint entries, and the re-exports only they used; `metaCohortDir`, the cohort heading parsers, and the staged
+          renderers stay. The two in-repo originating-meta cases now run in `unit/release/wu-resolution.test.ts`. Commit
+          `9885665627`.
+
+    - `[x]` **4.1.c Confirm the rules survive in their homes**
+        - `task-list.segmentation` refuses new numeric third-level grammar, `cohort.member-sections` refuses an orphan
+          hand edit with nothing written, and the meta kind keeps `meta.field-block` and `meta.stage`; their seven test
+          files pass unchanged from `main`, and `lint:md:descriptors`, which reads `template-tasks.md`, passes. No
+          tracked change.
+
+### `[x]` **4.2 `hooks.contributor_protected_paths` and `hooks.task_numbering` — § 2.2**
+
+- _Goal:_ Neither key is in the configuration schema, its validator, or the shipped configuration, and a configuration
+  that still holds one draws `arc config validate`'s unknown-key warning.
+
+    - Both keys are gone from `lib/config/schema.ts`, the validator's domain order, both copies of `arc-config.yml`,
+      and the hooks `README.md`'s configuration table; `config-validate.e2e.test.ts` shows `hooks.task_numbering` drawing
+      the unknown-key warning, and the status and config samples moved to `hooks.pre_push`. Commit `94a1a7021b`.
+
+### `[x]` **4.3 The ROADMAP conflict remedy and its merge driver, in one change — § 2.5, D6**
+
+- _Goal:_ The remedy command, its library, base merge's remedy application, the hook's remedy block, and the merge
+  driver whose failure text names the command leave in one commit, so no hook or installed driver is ever left calling
+  a command that is gone, and the type checks pass at that commit.
+
+    - `[x]` **4.3.a Move the hook-copy identity case out of the remedy tests**
+        - The identity case now sits in the hook invocation `describe` of `pre-commit-shell-invocation.test.ts`. Commit
+          `4e1f16b908`.
+
+    - `[x]` **4.3.b Remove the remedy, the merge driver, and every surface that invokes them, in one commit**
+        - The remedy command and library, `--regenerate-roadmap` with base merge's remedy application and its
+          `regenerable-refused` arm, the hook's remedy block with `pm_mode`, and the `arc-roadmap` driver with its
+          installer, attribute writer, retry helper, and this repository's `.gitattributes` line leave in one commit,
+          with their tests (all of `unit/setup.test.ts`, which held only the driver's cases). The delivery eligibility
+          tests' driver is now `fixture-merge`; the `reconcile-regenerable` offer and its continuations stay. Commit
+          `e3ba47e152`.
+
+### `[x]` **4.4 `arc status --project --staged` and the ROADMAP render helpers — § 2.5**
+
+- _Goal:_ `arc status --project` takes no `--staged` or `--write` and keeps no staged render, and the ROADMAP render
+  helpers nothing reaches are gone.
+
+    - `[x]` **4.4.a `arc status --project --staged` and `--write`**
+        - The options, their input fields and help, whose "Project rendering:" heading held only them, the staged status
+          branch with `handleStagedProjectStatus`, and `resolveStagedTransitionOverlays` with the helpers only it used
+          are gone; so is `createValidatedTransitionOverlay` (`lib/work-unit/transition-overlay.ts`), whose last caller
+          that resolver was. The derived-readiness diagnostic carries no remedy. `strategy-concurrent-work.md`'s bullet
+          and clause had already left with `cutover-documentation`'s merge. Commit `4cedc314c2`.
+
+    - `[x]` **4.4.b The ROADMAP render helpers nothing reaches**
+        - `renderRoadmapFromIndexResult`, `renderRoadmapFromIndex`, `withTrailingNewline`, `RoadmapIndexRenderResult`,
+          and `ROADMAP_PATH` are gone; `renderRoadmapFromIndexViewResult` and `createIndexProjectViewFs` stay for rename
+          and the executor, and the module's comments describe the index render. The render-assert, archive-staging, and
+          render-identity tests read the view's Markdown, the identity fixture unchanged; the file's suppressions had
+          already shrunk with 4.4.a's prune. Commit `3363c81dee`.
+
+## **Phase 5:** The planning lane, the merge-gate recipe, and the notice
+
+_Purpose:_ Remove everything that classifies a change as planning-only by its tracked paths, with the recipe built
+around that lane, then add the changelog notice and remove the window's leftovers from the owner's clones.
+
+_Exit criterion:_ The census at this branch's head, with `main` merged in, finds no surface of the classes it walks that
+the flip made refusal-only, inert, or vacuous, outside the shares § Non-Goals names; the build, both type checks, the
+unit, integration, E2E, and content tiers, and the link audit pass; the reference search finds a removed surface only
+where § 1 exempts it; and § 2.10's leftovers are gone from each of the owner's clones that held them.
+
+### `[x]` **5.1 The planning-grooming command and its routing input — § 2.3, D11**
+
+- _Goal:_ No caller can assert the planning lane: the planning-grooming command is gone, `planning-grooming` is not a
+  surface authority, no routing path produces `auto-eligible-planning`, and every review record in this repository's
+  store, with the legacy local requirement for pull request #932, still parses.
+
+    - `[x]` **5.1.a Remove the planning-grooming command**
+        - The command, its schema and envelope, and every registration and mention the task names are gone, with its
+          test file, schema IDs, and its cases in the CLI surface, help, schema, inventory, and no-input tests; the
+          tests asserting shipped text names no planning-grooming stay. Commit `f80c554feb`.
+
+    - `[x]` **5.1.b Remove `planning-grooming` from the routing input**
+        - `SurfaceAuthoritySchema` and the schemas embedding it refuse `planning-grooming`; routine documentation always
+          takes the `reviewed-routine-documentation` route, and the routing matrix produces no `auto-eligible-planning`,
+          which `CoreRoutingReasonSchema` still parses (a legacy requirement in `review-retained-contracts/records.json`
+          keeps it under test). The local routing input drops its refusal, and a `planning-grooming` value there takes
+          the conservative route as an unrecognized authority does. Each behavior failed before its change. Commit
+          `f80c554feb`.
+
+    - `[x]` **5.1.c Parse every review record under the changed schemas**
+        - All 366 records the `review` listing returns parse under the changed schemas, and so does the #932 legacy
+          requirement; five archived candidates the listing refuses as malformed are refused identically by `main`'s
+          code, so they predate this change (capture `ffd94f46`). Counts and command in
+          `notes-cutover-tracked-state-removal.md` § Removal decisions. No tracked change.
+
+- _Outcome:_ Tasks 5.1.a and 5.1.b landed together in `f80c554feb`, so no commit on the branch lets a local review
+  assert the planning lane while the command its refusal names is gone.
+
+### `[x]` **5.2 `arc review planning-lane`, the lane attestation, and the merge-gate recipe — § 2.3, § 2.4, D10**
+
+- _Goal:_ Nothing in the CLI or CI attests a planning lane, no project installs the merge-gate recipe, and nothing
+  installed names it.
+
+    - `[x]` **5.2.a `arc review planning-lane` and the lane attestation**
+        - The command, its handler, help, and policy entries, `classify-change.sh`'s `planning-lane` command with its
+          variables, `arc-lane-attestation.yml` with its corpus entry, and `confirm-live-change-pair.sh` (both copies)
+          with its recipe, manifest, and README entries, `LIVE_PAIR_SCRIPT`, and its test are gone, with the named test
+          cases; `strategy-review-projection.md` drops the attestation guard. `TECHNICAL-OVERVIEW.md`'s merge-gating
+          entry named neither the attestation nor the recipe. Commit `dee5c51035`.
+
+    - `[x]` **5.2.b The merge-gate recipe, whole**
+        - Both copies of `merge-gate/` and `setup-merge-gate.md` are gone with their recipe and manifest entries, the
+          onboarding offers and link definitions, the template index entry, and the coupling audit's path; the four
+          `review-gate-workflows.test.ts` recipe cases keep their guards on surviving files. § Auto-Merge Lane had
+          already left `strategy-work-organization.md` with `cutover-documentation`'s merge, and nothing links to it.
+          ADR-021 takes its dated amendment citing ADR-035. Commit `dee5c51035`.
+
+- _Outcome:_ Tasks 5.2.a and 5.2.b landed together in `dee5c51035`, so no commit installs a recipe whose CI calls a
+  command that is gone.
+
+### `[x]` **5.3 The CI lane, the planning classifier, and the CODEOWNERS block — § 2.3**
+
+- _Goal:_ CI classifies no lane and still runs every job a pull request needs, `lib/change-facts.ts` exports no planning
+  classifier, and this repository's CODEOWNERS carries no auto-merge block or description of one.
+
+    - `[x]` **5.3.a The classifier and CI's lane**
+        - The planning classifier, the `lane` projection and `lane-paths` command, and `classify-change.sh`'s `lane`
+          command are gone; `isIntegrationTargetPath` keeps only its `backlog/` and `completed/` exclusions. `ci.yml`'s
+          `classify` job computes no lane, and the integration, store, E2E, and Linux portability jobs run on pull
+          requests by weight alone, the flip guards, other outputs, and `portability-timing` among `ci-ok`'s needs kept.
+          `DEV-RULES.PROJECT.md` and `TECHNICAL-OVERVIEW.md` describe the portability job and CI weight without the
+          lane; the auto-merge mentions in `integrate-work-unit.md` and `session-handoff.template.md` had already gone.
+          Commit `78a0d4141e`.
+
+    - `[x]` **5.3.b The CODEOWNERS block**
+        - The auto-merge block is gone, the header and section heading describe the catch-all owner and the
+          constitutional surfaces, and `TECHNICAL-OVERVIEW.md` says what CODEOWNERS assigns.
+          `review-gate-workflows.test.ts` now requires every pattern to name an owner, replacing its transition-history
+          case. Commit `231bf59d5c`.
+
+### `[x]` **5.4 The changelog notice — D7**
+
+- _Goal:_ A project updating past this change learns from `arc update` every removal that asks something of it: the
+  retired merge-gate recipe and the CI job to drop, the removed commands and options, the retired configuration keys,
+  the retired ROADMAP merge driver, and the hook change.
+
+- _Outcome:_ The `0.1.0` entry, keyed by `package.json`'s version, carries one highlight and seven breaking lines: the
+  recipe with the `classify` job, `needs: classify` and lane conditions, and `ci-ok` need a project drops; the removed
+  commands and options with their replacements; the ID-only inbox operands; the two keys; the driver's configuration and
+  attribute line; and the hook's dropped checks. It is dated the day it was written; setting the landing day and the
+  release re-key are recorded in `notes-cutover-tracked-state-removal.md` § At landing and release. Commit `d66a21bce5`.
+
+### `[x]` **5.5 The window's leftovers, listed on each of the owner's clones — § 2.10, D5**
+
+- _Goal:_ Each of the owner's clones has a preliminary record of the window's leftovers it holds, which task 5.6 lists
+  again at its approval point, once the merged head's census and gates pass, before removing what that list shows.
+
+- _Outcome:_ This machine's clone, the only one in scope, holds all six residue refs, the `merge.arc-roadmap.*`
+  configuration, and the primary checkout's identity-root `STATUS.USER.md`, and nothing under `refs/arc-window/`; the
+  listing is in `notes-cutover-tracked-state-removal.md` § The window's leftovers. Nothing was deleted. No tracked
+  change.
+
+### `[x]` **5.6 The inventory exhausted** — validate exit criterion at segment scope
+
+- _Goal:_ The segment's exit criterion holds at this branch's head with `main` merged in, the head terminal verification
+  starts from, and the window's leftovers are gone from each of the owner's clones; verification runs the census again
+  if the head moves after.
+
+- _Outcome:_ At `d94fab23ff`, with `main` at `0d8d09d32d` merged in, the census finds every inventory member absent and
+  none joined, and no personal ref holds a `.internal` segment at either tip or in its history. `arc check segment`, the
+  merge gate with its CI-only checks, and the content tier pass, with the store suites run in full, and the reference
+  search's 195 hits each sit under a § 1 exemption. Listed again at the approval point, this clone's six residue refs,
+  its `merge.arc-roadmap` configuration, and the primary checkout's identity-root `STATUS.USER.md` were removed with the
+  Owner's approval, and a final listing shows none of them; `notes-cutover-tracked-state-removal.md` § Task 5.6 records
+  what was deleted.
+
+## **Phase 6:** Verification
+
+### `[x]` **6.1 Complete verification** — load and follow `verify-work-unit.md`
+
+- _Captures:_ inbound `bcc95649`, "Find what leaves `.arc/user/README.md` ignored after the hand migration, failing its
+  install's first commit", rejected (Owner, 2026-12-04). The cause reproduces only where a project's own rule ignores
+  `.arc/user/` itself: the installed link check then refuses `AGENT-BRIEF.CONTRIBUTOR.md`'s link to `user/README.md`.
+  That rule came from the 2026-12-02 runtime check's fixture, and no project the hand migration serves carries one:
+  CineXplorer and bookstore-app ignore `.arc/user/*/` and track `.arc/user/README.md`, and arc-portfolio and TaskFocus's
+  ARC branch ignore nothing under it. A remedy step for it would answer no observed failure.
+- _Quality gates:_ at `5dbf293d44`, `main` merged through #1455: `arc check gate merge --force` passed 21 checks, the
+  store suites in full (an earlier attempt's two snapshot-failed checks were rerun), and hosted CI run 47850441019
+  passed, dispatched with no diagnostic inputs. Runs at superseded heads: 47377810491 (`674e9824bf`) and 47834808126
+  (`c1c12d7b37`).
+- _Success criteria:_ 16 criteria: 15 met, one with a deviation (A1), and 1 superseded (A2). The author walk ran
+  whole-target over 669 files after the change-set resolver suggested chunks. The independent companion's pass 1 of 2
+  reported five: F2 and F4 fixed (`7c9b2473b3`, `5dbf293d44`), F3 closed by A2, F1 (owned by
+  `adopter-install-authority`) and F5 (older than this branch) rejected; its fix check found nothing, and no second pass
+  ran. The author check before it closed with 9 fixes (A1 among them) and 3 rejects.
+
+---
+
+## Success Criteria
+
+- `[x]` The census at the verified head, with `main` merged in, finds no surface the flip made refusal-only, inert, or
+        vacuous outside the shares § Non-Goals names (task 5.6).
+
+- `[x]` The pre-commit hook, in both copies, has no check whose input is a tracked ARC state path and no ROADMAP remedy
+        block, and the configuration schema has neither `hooks.contributor_protected_paths` nor `hooks.task_numbering`.
+
+- `[x]` The CLI registers no `arc review planning-lane`, `arc review planning-grooming`, `arc
+        hook-remedy-roadmap-conflict`, `arc plan`, `arc housekeep`, or `arc park`, listed or hidden, and no `arc store
+        migrate --import`.
+
+- `[x]` Nothing of the window's tooling remains in source or the shipped scripts but the sealing guard's reach to `arc
+        user load` and the provenance field on the in-repo composition's result (`ComposedLifecycleIndexResult`).
+
+- `[x]` `task-list.segmentation` refuses a numeric third task segment, `cohort.member-sections` refuses a hand edit
+        naming an orphan member section, and `lint:md:descriptors` lints the task-list template.
+
+- `[x]` `ci.yml` classifies no lane, `scripts/classify-change.sh` has no `lane` or `planning-lane` command,
+        `lib/change-facts.ts` exports no planning classifier, `arc-lane-attestation.yml` is gone, and CODEOWNERS carries
+        no auto-merge block and no description of one.
+
+- `[x]` `init-recipe.json` installs no merge-gate file and no script only the lane attestation ran, and nothing it
+        installs names a removed command, option, check, or key.
+
+- `[~]` `SurfaceAuthoritySchema` has no `planning-grooming`, no routing path produces `auto-eligible-planning`, every
+        review record in this repository's store parses, and so does the legacy local requirement for pull request #932
+        (task 5.1.c).
+        - **Superseded:** A2 (2026-12-07) replaces it with the last criterion: five archived 2026-q3 Candidates fail
+          identically at the merge base, and capture `ffd94f46` owns clearing them.
+
+- `[x]` `MACHINE_LOCAL_PATHS` holds the identity root's `.internal/` and no `<identity>/*/.internal/**`, a personal key
+        with a `.internal` segment at any depth is refused with the remedy named, and no personal ref holds such a key,
+        at its tip or in its history (tasks 1.1.c and 5.6).
+
+- `[x]` A search of the repository's tracked files outside `docs/` finds a removed command, option, key, exported
+        symbol, or file path only in D7's changelog entry, the point-in-time records § 1 exempts, tests that assert a
+        removed surface is absent, the dormant code § Non-Goals keeps, the old decomposition machine, and the
+        regenerable reconcile § 2.5 keeps.
+
+- `[x]` The six residue refs, any `refs/arc-window/` hold, leftover `STATUS.USER.md` files, and the local
+        `merge.arc-roadmap.*` configuration are gone from each of the owner's clones that held them (tasks 5.5 and
+        5.6).
+
+- `[~]` The tracked-state refusal names the hand migration, not the import, where the base branch still tracks state,
+        with the personal files moved out of the repository first; on the base branch and any other live branch, its
+        steps need none of the window's tooling, change nothing in the refused checkout, and publish nothing. Its tests
+        pass, the refused command succeeding in the new worktree on a branch with no `refs/arc-window/` refs among them
+        (tasks 2.1 and 2.2).
+        - _Amended in:_ review-fix (A3)
+        - **Deviation:** A1: the hand migration copies `.arc/` outside the repository, clears what Git does not track
+          there, and moves it with `git mv`, rather than moving `.arc/user/` aside. Until `adopter-install-authority`
+          lands, the install's commit fails the shipped link check where hooks run (Errand `f1002422` turns its hooks
+          on then).
+
+- `[x]` All quality gates pass: the build, both type checks, the unit, integration, and E2E tiers, the content tier,
+        and the link audit.
+
+- `[x]` Ready for integration.
+
+- `[~]` On a base whose own ignore rules keep files under `.arc/` beyond `.arc/user/`, the hand migration's move and
+        install commits hold none of those files, which it saves outside the repository first (task 2.2, A1).
+        - _Amended in:_ review-fix (A3)
+
+- `[x]` `SurfaceAuthoritySchema` has no `planning-grooming`, no routing path produces `auto-eligible-planning`, every
+        review record in this repository's store parses under the changed schemas but the five archived Candidates
+        `main`'s reader also refuses (capture `ffd94f46`), and so does the legacy local requirement for pull request
+        #932 (task 5.1.c, A2).
+
+- `[x]` The tracked-state refusal names its condition and, in prose with no printed scripts, the hand migration of a
+        base branch that still tracks state and the outcome any other branch must reach, naming neither the import nor
+        the window's tooling; following its base steps on a project that tracks state lets `arc status` succeed, the
+        install committed without its hooks until a fresh install passes its own link check (review-fix, A3).
+
+- `[x]` The tracked-state refusal's base route names carrying the state the project still needs from `.arc-legacy/`
+        and the saved copy into the store before the base and the store are published (review-fix, A4).
