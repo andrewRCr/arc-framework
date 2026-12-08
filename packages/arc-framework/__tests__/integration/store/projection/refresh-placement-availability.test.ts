@@ -7,7 +7,9 @@ import { overrideEngineStore } from "../../../helpers/store/projection/engine-fi
 import { cohortDoc } from "../../../helpers/store/cohort-rule-input.js";
 import { makeMetaFixture } from "../../../helpers/meta-fixture.js";
 import { removeGitBackedDirs } from "../../../helpers/temp-repo.js";
-import { seed, success, update } from "../../../helpers/store/suite-tools.js";
+import { seed, success, testProvenance, update } from "../../../helpers/store/suite-tools.js";
+import { ConflictRecordSchema } from "../../../../src/lib/store/index.js";
+import { canonicalize } from "../../../../src/lib/kernel/canonical/canonical-json.js";
 import { OwnerIdentitySchema, recordReferences, RecordReferenceSchema } from "../../../../src/lib/store/identity.js";
 import { StoreRefusalSchema } from "../../../../src/lib/store/refusal.js";
 import { startProjection, endProjection } from "../../../../src/lib/store/projection/engine.js";
@@ -142,4 +144,57 @@ it("lays a peer's update from its own primary while the active inventory listing
   expect(parseStampedFile(await readFile(join(h.f.root, peerPath), "utf8")).content).toBe(updated);
   expect(inventoryReads).toEqual([]);
   expect((await h.disk()).state).toBe(version);
+}, AVAILABILITY_TIMEOUT_MS);
+
+async function laidPeerNotes(h: Awaited<ReturnType<typeof fixture>>) {
+  const notes = await seed(h.f, recordReferences["work-item/notes"](h.peer.reference.owner), "Peer notes.\n");
+  await h.cycle();
+  const path = ".arc/active/in-flight/beta/notes-beta.md";
+  expect(parseStampedFile(await readFile(join(h.f.root, path), "utf8")).content).toBe("Peer notes.\n");
+  return { notes, path };
+}
+
+it("holds a peer's changed notes while its owner listing omits its unreadable metadata", async () => {
+  const h = await fixture();
+  const { notes, path } = await laidPeerNotes(h);
+  const before = await h.disk();
+  success(await h.f.store.write(update(h.f, h.peer, h.peer.content.replace("Initial peer action", "Updated peer action"))));
+  success(await h.f.store.write(update(h.f, notes, "Updated peer notes.\n")));
+  const version = success(await h.f.store.version());
+  let failed = true;
+  const store = overrideEngineStore(h.f.store, {
+    list: async input => {
+      const listing = await h.f.store.list(input);
+      if (!failed || input.owner?.name !== "beta" || listing.status !== "ok" || listing.result.status !== "complete") return listing;
+      return { status: "ok", result: { ...listing.result, missed: true,
+        records: listing.result.records.filter(record => record.reference.kind !== "work-item/meta"),
+        diagnostics: [{ kind: "unreadable", key: "meta", condition: "Peer metadata unreadable.", remedy: { text: "Repair it." } }] } };
+    },
+  });
+  await h.cycle(store);
+  expect(parseStampedFile(await readFile(join(h.f.root, path), "utf8")).content).toBe("Peer notes.\n");
+  expect((await h.disk()).state).toBe(before.state);
+  failed = false;
+  await h.cycle(store);
+  expect(parseStampedFile(await readFile(join(h.f.root, path), "utf8")).content).toBe("Updated peer notes.\n");
+  expect((await h.disk()).state).toBe(version);
+}, AVAILABILITY_TIMEOUT_MS);
+
+it("lays a visible peer's notes while another re-planned peer's metadata holds a stored conflict", async () => {
+  const h = await fixture();
+  const { notes, path } = await laidPeerNotes(h);
+  const gamma = await seed(h.f, recordReferences["work-item/meta"](OwnerIdentitySchema.parse({ type: "work-item", name: "gamma" })),
+    makeMetaFixture("gamma", { state: "Active", owner: "andrew", workClass: "Light", priority: "P1",
+      currentWorkflow: "process-task-loop" }), { kind: "active" });
+  await h.cycle();
+  const value = { reference: gamma.reference, content: gamma.content, version: gamma.version, formatVersion: gamma.formatVersion,
+    ...(gamma.placement ? { placement: gamma.placement } : {}) };
+  const label = { actor: "external-writer", time: "2026-01-01T00:00:00.000Z" };
+  success(await h.f.store.write({ action: "put", expected: null, provenance: testProvenance,
+    reference: RecordReferenceSchema.parse({ owner: gamma.reference.owner, kind: "work-item/conflict-record", key: "external-conflict" }),
+    content: canonicalize(ConflictRecordSchema.parse({ record: gamma.reference, location: { kind: "record" }, base: value,
+      current: { value, label }, incoming: { value: null, label } })) }));
+  success(await h.f.store.write(update(h.f, notes, "Updated peer notes.\n")));
+  await h.cycle();
+  expect(parseStampedFile(await readFile(join(h.f.root, path), "utf8")).content).toBe("Updated peer notes.\n");
 }, AVAILABILITY_TIMEOUT_MS);
