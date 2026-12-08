@@ -231,7 +231,8 @@ A's fixed floor is the CLI's own start (0.2 s) plus, at session start, the pull'
 ### Where session start would land (estimates)
 
 In a checkout holding a current unit, at 20 checkouts and about 200 live records. Every row after the first is an
-estimate from one traced run; a prototype of the read session replaces them before the spec commits to numbers.
+estimate from one traced run. § What the prototype showed confirms the third row's mechanism on fixtures; the rows
+for this repository stay estimates until the check's fixture can measure them.
 
 | Step                                                                        | Starts left | Time      |
 | --------------------------------------------------------------------------- | ----------: | --------- |
@@ -249,10 +250,62 @@ estimate from one traced run; a prototype of the read session replaces them befo
   it. Whether `lookupSlugs` matches through a name index built once is `git-read-reuse`'s build, measured at its
   landing; if it does not, the name index is the first read sized by need here.
 
+### What the prototype showed
+
+A throwaway prototype of A, built in a scratch clone at `a6cb1bece0` behind a switch and run only on copies of
+`git-read-reuse`'s two session-start fixtures (one checkout, no remote). Level 1 shares one operation scope and batch
+reader across a backend's read operations; level 2 also takes the tip listing once; level 3 also reuses decoded
+listings and the lookup capture. Mutating and sync operations close the shared reader and drop what was remembered,
+and `revalidateLifecycleRecords` takes one fresh listing of its own. Session start's output equals the unswitched
+run's at every level on both fixtures. Three runs each:
+
+| Fixture   | Level 0            | Level 1     | Level 2     | Level 3     |
+| --------- | ------------------ | ----------- | ----------- | ----------- |
+| 20 units  | 215 starts, 0.93 s | 139, 0.79 s | 71, 0.72 s  | 71, 0.66 s  |
+| 200 units | 845 starts, 2.76 s | 454, 2.04 s | 251, 1.62 s | 251, 1.56 s |
+
+- **A does what the table above expected.** One tip listing and one reader take session start from 845 starts to 251
+  at 200 units, and from 2.8 s to 1.6 s.
+- **What remains is the history walks and a fixed 51.** Of the 251 starts, 200 are `rev-list` under
+  `readTerminalReferenceAliases` (`readHistoricalGraph`), two for each unit with a transition; at 20 units they are 20
+  of 71. With those read as one batch, session start's starts would not depend on the store's size on this fixture.
+- **Time still grows with the store after the starts stop growing.** At level 3 and 200 units the profile holds
+  about 0.2–0.3 s of decoding (`decodeCapturedRef`, `parseRefMetadata`, schema parsing) against almost none at 20
+  units: 1–1.5 ms a unit, or 2–3 s at 2,000 units. A alone does not hold the bar at ten times the store; D is
+  required for it, as the cost model predicted.
+- **Reusing decoded results gained little here.** Level 3 removed no starts and under 0.1 s. Results are returned by
+  reference, so the prototype cloned each one it handed out, and the clone cost about what the reuse saved.
+- **Limits.** The fixtures have one checkout, no remote, small records, and exercise neither archived lookups nor a
+  read after the command's own write. The prototype was not run against a real repository, so the figures for this
+  repository in the table above remain estimates. A measurement at this repository's shape needs the check's own
+  fixture, with twenty checkouts.
+
+What a real design has to answer, from building it:
+
+- A reader shared across operations must not keep the finished command alive; the prototype dereferenced the
+  reader's process and pipes while idle.
+- The session sat in the read coordinator of one backend instance (`createRefReadCoordinator`). A command that
+  composes several stores gets several sessions unless the command itself holds one.
+- `readUidRefRecord` reads a unit's ref by name without a tip listing, so pinning revalidation to one fresh listing
+  meant passing that listing into the UID path.
+- Decoded results need to be immutable, or cheap to copy, before they can be shared.
+- `readCapturedLookupTrees`' module cache holds one capture a checkout, so two identities or a saved-state read evict
+  each other.
+- The nested store path (`RefOperationScope.wrapStore`) was left on independent operations.
+
 ### The pull at session start
 
 - Skip the lock and capture for an incoming ref whose tip equals the captured local tip, keeping the locked re-check
   for every ref that differs (leaning, with inbound `6fc9f9d9`'s rule that each reuse site is confirmed in source).
+    - _What the locked re-check does today._ Under `withRefLocks`, `mergeCapturedSyncRef` re-reads the live tip and
+      returns `restart` when it no longer equals the captured one, then returns unchanged when it equals the incoming
+      tip or descends from it (`syncRefIsAncestor`).
+    - _What the skip must show._ When the captured local tip already equals the incoming tip, a ref that another
+      writer has since advanced still descends from the incoming tip, so the restarted merge would also end
+      unchanged. The case to rule out in source is a local rewrite that is not a descendant, and whether anything
+      after the merge reads that ref's lock or capture as evidence.
+    - `spec-storage-ref-hardening.md` left dropping a `readSyncRefs` capture inside a sync call out of its own
+      scope; it set no rule against it.
 - Leave the pull as it is and state the bar without it.
 
 ### The latency check
@@ -402,11 +455,13 @@ Dependencies: designed on `spec-git-read-reuse.md`; built after `git-read-reuse`
 
 - **Resolved:** the measured baseline and its attribution; that session start stays over the bar after
   `git-read-reuse`; that half its cost is in-process decoding; that the pull takes a lock and a capture per ref; that
-  cost grows with every unit recorded; the bar's coverage, the go/no-go, that the unit stays whole, and the scale
-  target with its seams for a later index.
-- **Open:** the list of question-shaped reads the session offers; the check's fixture; the same table for the 1 s
-  commands; the pull's and the fan-out's changes in detail; the store-suite tail's text.
-- **Next:** prototype the read session on session start to replace the estimates; then write the session's reads and
-  the check's fixture.
+  cost grows with every unit recorded; the bar's coverage, the go/no-go, that the unit stays whole, the scale target
+  with its seams for a later index, the check's enforcement and override; and, by prototype, that one tip listing and
+  one reader remove the starts they were expected to while decoding still grows with the store.
+- **Open:** the list of question-shaped reads the session offers and what each decodes; who holds the session when
+  a command composes several stores; the check's fixture; the same table for the 1 s commands; the pull's and the
+  fan-out's changes in detail; the store-suite tail's text.
+- **Next:** write the session's question-shaped reads against the probes, starting with the history walks and the
+  per-unit decode the prototype left; then the check's fixture and its bounds.
 
 ---
