@@ -1,0 +1,120 @@
+You are performing one fresh adversarial-review pass.
+
+Use only the context supplied in this prompt plus source files you inspect directly.
+Do not rely on the primary agent's intent, unstated assumptions, or prior session context.
+Personal files under `.arc/user/` and a meta's session context carry that context; read them only where this prompt
+names them.
+
+Goal: this is a fix check, round 4. It covers one change to a specification since the previous fix-check round: § 3.1
+item 4 ("The local review repository target"), the test added for it under Cross-cutting Considerations › Testing, and
+the sentence in § 1 "Where an answer lives" that names its holder. Answer: does the change close the finding it
+answers, is it grounded in the source at this checkout, does it reach everything it governs, and does it introduce a
+new defect? Every other change listed below is context only; do not review it.
+
+Rubric (four axes):
+- closure: does the change resolve its finding?
+- behavioral grounding: .arc/system/methods/source-grounding.md at `fold` scope, probe-backed. Every claim the changed
+  text makes about what shipped code does must hold at source; trace the named path or probe it.
+- propagation and completeness: source-grounding's sweep. Search everything the change governs in the spec, its
+  upstream chain and the source, including every caller and composition that derives or confirms a local review
+  target.
+- new failure: did the change introduce a defect, such as a contradiction with § 1's reuse rule or with unchanged
+  text, a freshness check it weakens, or a holder with no stated owner?
+The spec's standing rubric, for context: .arc/system/methods/spec-review.md at the `detailed` form. Standing rules:
+.arc/system/rules/DEV-RULES.ARC.md and .arc/system/rules/DEV-RULES.PROJECT.md.
+
+Artifacts (paths relative to this clone — read them directly before forming any finding):
+- The specification, both kept versions (copied in; not tracked in Git here):
+  - previous round: review-versions/spec-round3.md
+  - current: .arc/active/current/spec-git-read-reuse.md
+- Upstream chain: .arc/active/current/draft-git-read-reuse.md, the approved design draft.
+- The previous round's report: review-evidence/fixcheck3-report.md.
+- Measurement evidence, if useful: review-evidence/counter/ holds the counter's current analysis (`count-v5.mjs`) and
+  its outputs (`summaries-v5/`), whose servable-repeat rankings attribute repeats to readers. The raw runs are at
+  /home/andrew/dev/agents/arc-framework/runs/git-read-reuse/counter/runs/<run>/ (rows/*.jsonl carry each Git start's
+  arguments, stack and invocation scope); read them there without writing. Run names: ppd-base
+  (pre-publication-delta.test.ts), rsbm-base (review-status-base-movement.test.ts), ppcp-base
+  (pre-publication-correction-proof.test.ts).
+- Source: packages/arc-framework/src and packages/arc-framework/__tests__ at this checkout (main 00c64171). The spec
+  names symbols in backticks; locate them with grep.
+
+Orientation (paths — read them directly before forming any finding):
+- .arc/reference/briefs/AGENT-BRIEF.ARC.md
+- .arc/reference/briefs/AGENT-BRIEF.PROJECT.md
+
+Read the complete current artifacts, their upstream chain, and the four-axis rubric.
+Derive the change from both kept versions of each touched artifact, then check the
+findings' approved actions and the listed corrections and other approved changes
+against that diff. Attack the change in its whole-artifact context for closure,
+grounding, propagation, completeness, and new failure. The change, not the account,
+is the search frontier. If kept versions are unavailable, scope from the account
+alone and state that limitation in the report.
+
+Prior findings and fixes:
+
+The previous round's findings as reported (review-evidence/fixcheck3-report.md), each with its approved action:
+
+1. [major] "The coverage figures credit reads that occur in separate target derivations". Fix: § 3.1 item 4 —
+   `readGit`'s reads by full ID are shared across the command's target derivations (the derivation a local review
+   prepares from and `confirmLocalReviewTarget`'s re-derivation), held by an object the command creates and passes
+   down; its `HEAD`, base ref, ref-format and worktree-status reads stay fresh. § 1 "Where an answer lives" names the
+   holder. Testing gains: a target moved between the derivations is still reported as `stale-target`. The coverage
+   statements are unchanged.
+2. [major] "Synchronous launch failures can become successful repeat candidates". Fix: § 5.1 "Attribution"; the
+   spawn hook. Context only.
+3. [major] "Trace2 nesting can put Node-launched Git in the Git-child bucket". Fix: § 5.1 "What counts" and "Reported
+   beside it"; count-v5.mjs. Context only.
+4. [major] "A configuration write can bypass the invocation-wide stretch reset". Fix: § 5.2 "Stretches";
+   count-v5.mjs. Context only.
+5. [major] "The closed servable list still admits ref selection". Fix: § 5.3, closed option lists per command;
+   count-v5.mjs. Context only.
+6. [major] "The two-commit merge-tree write can still count as a read". Fix: § 5.2 "Not repeats" and § 5.3;
+   count-v5.mjs. Context only.
+
+Other changes since the previous round's versions:
+- Alternatives › "A command-wide merge-tree capability answer" is rewrapped.
+- The work unit's notes also changed (a "Fix check, round 3" entry). They are outside this round and not supplied.
+
+Authored partition:
+None. No authored partition applies to this call.
+
+Aggregate evidence:
+None. This is not an authored-partition aggregate call.
+
+Partition map:
+None. No partition map applies to this call.
+
+Attack the artifact against the rubric. Try to break it. Do not manufacture findings:
+if the artifact holds up, say that plainly and specifically.
+
+`withstood` records decision-relevant attention without a finding. It does not mean the
+artifact is correct, complete, or cleared. Include it only where the absence of a finding
+is informative; do not enumerate every touched region.
+
+Do not edit the target, assign dispositions, close conversations, or attest the result.
+Do not decide loop state, continuation, or authorization.
+
+Scope: you may write only under review-probes/ in this clone and the report file; change no file under review and
+no repository. Probes that would mutate a repository run against a disposable copy under review-probes/. Do the work
+yourself; don't delegate.
+
+Return exactly this report shape, then a short list of what you could not check:
+
+```yaml
+findings:
+  - title:      # one line
+    severity:   # critical | major | minor
+    locus:      # the specific passage, file, symbol, or diff region at issue
+    evidence:   # paths + source-grounded observations
+    rationale:  # why it breaks, or what two competent engineers would build differently
+    fails:      # supplied rubric item it fails, in the review's terms; none with its reason
+
+withstood:
+  - # decision-relevant claim or region examined with no finding to report
+
+verdict:        # one line keyed to the gate question; name the runner (author | separation-failure | independent)
+                #   by source-grounding's rule, and any session files you loaded yourself
+```
+
+For each finding, include source-grounded evidence. The primary will verify every
+finding against source before acting on it.
