@@ -95,4 +95,95 @@ Dispositions, each `fix`:
 - `guidance.ARC` answered on 2026-12-08 at 3:11 pm CT that none of its queued recovery changes adds or removes an audit
   status or relaxes `ready`.
 
+#### Fresh loop, pass 1 of 2 (2026-12-08), ended as re-entered
+
+- **Artifact:** `draft-review-evaluator-isolation.md`, sha256
+  `0306b086889e1b440794fe2e7da22e46a66a4ea922fb5d22800a87e8eac3572f`.
+- **Look:** one fresh whole-target reviewer, headless Codex on the registry's review route, on a rebuilt push-disabled
+  disposable clone detached at fc3d5274b3. Given the reshaped draft, the cohort record, the same neutral key-file list
+  and the first loop's 13 findings as context only. It reported loading no author-side session files. 483 s.
+- **Rubric:** unchanged; digest `sha256:0f81b73fe523b4f576e8f20cae077869342d4d06216fd9b94c4688fd2e243264`.
+- **Look files,** in the unit's scratch folder under `adversarial-review/`: prompt
+  `09cb283a9c5d4a8ebc915de6ec23010cfc3341b173c608c844d06c181b748e78.md`; report
+  `9ddcd0dddd0beddbbc3214342667544119777f143d61551ce8c8ffbb8aa834a5.md`.
+- **Result:** 13 findings, verified at source as 3 critical, 9 major and 1 minor; none unsupported. 12 originate in the
+  reshape's folds, 5 of them in the refusal at attest (F2, F7, F8, F9, F11).
+- **Approval:** the author first recommended cutting the refusal to method text and routing F4 away (3:36 pm CT). The
+  Owner asked what cutting solves (3:38 pm) and approved keeping the refusal and completing it at every command (3:40
+  pm, "yes, agreed"). The complete set, 13 fixes as revised after a trace of every command that touches a local result,
+  was approved at 3:50 pm CT with: the fourth statement narrowed; a void concerning coverage; the void made to hold in
+  this unit; a new planned unit for an evaluator ARC launches; sandboxing decided out; and the return to shaping.
+- **Stop reason:** re-entered, on the method's sustained non-convergence signal: most material findings came from an
+  earlier look's new-design folds and their fixes were new design again. The fix check was declined because the reshape
+  supersedes the folds. Stored record: `draft-readiness` number 2, version
+  `sha256:02f8c84cd5cd738e67cc7e1ff00d3288699918b3daefe214b0c6f28bc94e7cb5`.
+
+Dispositions, each `fix`:
+
+- **F1.** Verified critical. New design. Origin: the reshape's recovery fold (no hook change, the seed command writes
+  nothing). `buildRecoveryInstructions` sends a fallback marker's session to `arc status --session-init
+  --write-compaction-seed --json`, and `handleSessionInitStatus` prints the whole session-init result, whose load set
+  `resolveLoadSetManifest` fills with working memory. Fix: every form of session-init answers for a review root with no
+  load set and reports the seed skipped for that reason.
+- **F2.** Verified critical. New design. Origin: the reshape's refusal at attest. `replayRequestFromState` keeps the
+  prepared evaluator identity and `createLocalReviewReceipt` rejects any other. Fix: the refusal stays; an evaluator
+  identity names a kind and `reviewRunId` the run, so a fresh evaluator of the same kind attests on the same prepared
+  review through prepare's replay, and a different kind is cancel and prepare again.
+- **F3.** Verified critical. New design. Origin: the reshape's void fold. `review-triage.md` allows `reject` only for an
+  invalid, conflicting or out-of-scope finding. Fix: a void concerns a run's coverage; its findings are dispositioned on
+  their merits and the additional pass follows once that look converges. Changes the Owner's 2:45 pm wording, approved
+  at 3:50 pm CT.
+- **F4.** Verified major. New design. Origin: the reshape's void fold. `readRoutedObligation` discards
+  `composeNativePublishedStatusGrants`' judgment and `readUnreservedObligation` reports a publish-ready Candidate
+  settled; `persistPrePublicationOutcome` writes no boundary for an earlier locus. Fix: the void is made to hold in this
+  unit after the Candidate is marked ready to publish (the Owner, 3:50 pm CT); the path is traced in shaping and brought
+  back before the fresh loop.
+- **F5.** Verified major. Local correction. Origin: the reshape's widened fourth statement. `source-grounding.md` §
+  Runner counts a run that loaded an author-side file itself. Fix: the fourth statement covers only what the caller
+  supplied; self-loaded files stay in the first. Narrows the 3:12 pm widening, approved at 3:50 pm CT.
+- **F6.** Verified major. Local correction. Origin: the reshape's second statement. Fix: the second statement names
+  every other review's report or record the evaluator read; only the current pass's chunk and seam reports, listed as
+  contributors with their own disclosures, are inputs.
+- **F7.** Verified major. New design. Origin: the reshape's acceptance. Fix: the refusal returns a digest of the
+  submitted result and the acceptance must carry it; the acceptor is checked as a disposition approver is
+  (`validateActors`).
+- **F8.** Verified major. Local correction. Origin: the reshape's chunked-pass rule. Fix: the session reads each
+  contributor's disclosure as its report returns; a rerun replaces that contributor and every report that read it, and
+  unaffected chunks stand (`adversarial-review.md` § Bounded orchestration and reuse).
+- **F9.** Verified major. Local correction. Origin: the reshape's required member. Fix: the disclosure is optional in
+  the request and enforced only when a complete result is first recorded, after the failed, unavailable and partial
+  branches of `attestLocalReviewFromWorkingState`.
+- **F10.** Verified major. Local correction. Origin: the original artifact (the line on attest's response only).
+  `resumeEndedLocalReview` and `reduceLocalReceipt` return a receipt reference and findings. Fix: both also return the
+  disclosure line from the receipt.
+- **F11.** Verified major. Local correction. Origin: the reshape's required member. Fix: the same placement as F9, after
+  both comparisons against a recorded receipt (`replayEndedLocalAttestation` and the `existing` branch), so a retry of a
+  recorded attest is never refused.
+- **F12.** Verified major. Local correction. Origin: the reshape's rule that the invocation directory decides.
+  `session-recover.md` says an explicit seed path binds the audit wherever it runs. Fix: the draft names both workflow
+  passages for the rule files' lane.
+- **F13.** Verified minor. Local correction. Origin: the reshape. `emitCompactionSeed` already returns `skipped` or
+  `failed`. Fix: the sentence is corrected.
+
+### Shaping after the second re-entry
+
+- The reshape (2026-12-08, after 3:50 pm CT) rewrote Decisions, Design, Size, Alternatives, Unknowns, Scope boundary and
+  Coordination. Design now states, command by command, what a disclosure, a stop and an acceptance do.
+- Author grounding at fold scope, each read at fc3d5274b3: an evaluator identity is a kind and `reviewRunId` the run;
+  attest's check point follows both receipt comparisons; `validateActors` requires the active local identity; cancel
+  consumes no pass; `deriveReviewReadinessBinding` hashes only approved-fix pass decisions;
+  `readAdvancedPrePublicationReentry` recomposes when progress changed; `prepare-work-unit.md` stops before publication;
+  `pre-compact-seed.mjs` reads `compactionSeedWrite.status`; the in-repo store is selected only by an environment
+  override. Read at source and not run: the fallback marker path in a review root, and `arc publish`'s refusal after a
+  binding change.
+- Proportionality, re-read over the settled design: each mechanism traces to the unit's goal or a verified finding (the
+  three stops and the digest to "a reviewer is never the author" and the trust boundary at attest; the binding change to
+  the Owner's void; session-init's answer to the observed exposure). No mechanism was added for symmetry.
+- Scope calls under the 3:47 pm rule that every routed item lands in a unit that holds it: `review-evaluator-launch`
+  minted (planned, `Heavy`, `P2`, depending on this unit and `local-review-default`; the project manager read no edge to
+  `frontline-lane-removal`); sandboxing decided out; the second-reviewer non-goal cited to the Owner's decision in
+  `local-review-default`'s planning.
+- `review-orchestration-right-sizing`'s session answered at 3:53 pm CT: make the readiness-binding change here, and it
+  can hold a void after the pull request is open as an inbound entry.
+
 ---
