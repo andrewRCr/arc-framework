@@ -1,5 +1,5 @@
 /** Agenda comparisons across stored handoff history and identity boundaries. */
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { compileResumeContext, compileStateFreshness } from "../../src/commands/agenda/context.js";
 import { ArchiveQuarterSchema } from "../../src/lib/kernel/index.js";
 import { SlugSchema } from "../../src/lib/kernel/schema/slug.js";
@@ -33,16 +33,16 @@ it("reports the missing archived history and its remedy when comparing a reachab
   } });
   if (comparison.status !== "refused") throw new Error("Expected missing archived history");
 
-  const note = await compileStateFreshness(f.store, baseline, item.reference, "andrew");
+  const note = await compileStateFreshness(f.store, baseline, item.reference, null);
   expect(note?.text).toContain(comparison.refusal.condition);
   expect(note?.text).toContain(comparison.refusal.remedy.text);
   expect(note?.text).not.toContain(`baseline '${baseline}' is unreachable`);
 
   await git("git", ["update-ref", history, tip]);
-  expect((await compileStateFreshness(f.store, baseline, item.reference, "andrew"))?.text).toContain("work-item/meta");
+  expect((await compileStateFreshness(f.store, baseline, item.reference, null))?.text).toContain("work-item/meta");
 });
 
-it.each([false, true])("reports shared handover and includes scratch edits with a personal baseline=%s", async bounded => {
+it.each([false, true])("reports a shared handover and leaves the recipient's scratch edits out, same clone=%s", async bounded => {
   const { a, b } = await refSyncFixture();
   const sender = createRefStore({ ...a.ports, identity: async () => SlugSchema.parse("alice"),
     actor: async () => "alice@00000000-0000-4000-8000-000000000001" });
@@ -89,6 +89,38 @@ it.each([false, true])("reports shared handover and includes scratch edits with 
   const [note] = steps.flatMap(step => step.type === "note" && step.surface === "freshness-gap" ? [step.text] : []);
   expect(note).toContain("work-item/meta work by handover");
   expect(note).not.toContain("scratch/before-handoff.md");
-  if (bounded) expect(note).toContain("scratch/after-handoff.md");
-  else expect(note).not.toContain("scratch/after-handoff.md");
+  expect(note).not.toContain("scratch/after-handoff.md");
+});
+
+it("compares only the entering unit's records, by exact reference, on the ref store", async () => {
+  const f = await createRefFixture();
+  const item = await seed(f, f.reference("work-item/meta"));
+  const other = await seed(f, f.reference("work-item/meta", "two"));
+  const baseline = await f.settle();
+  const notes = RecordReferenceSchema.parse({ kind: "work-item/notes", owner: item.reference.owner });
+  await seed(f, notes, "# Notes\n\nParser findings.\n");
+  success(await f.store.write(update(f, other)));
+  const changes = vi.spyOn(f.store, "changes");
+
+  const note = await compileStateFreshness(f.store, baseline, item.reference, null);
+  expect(note?.text).toContain("work-item/notes work-item-one");
+  expect(note?.text).not.toContain("work-item-two");
+  expect(changes).toHaveBeenCalledTimes(1);
+  const references = changes.mock.calls[0]?.[0].references ?? [];
+  expect(references.length).toBeGreaterThan(0);
+  expect(references.map(reference => reference.owner)).toEqual(references.map(() => item.reference.owner));
+});
+
+it("reports the unit's own cohort record, resolved by exact owner, and no other cohort's on the ref store", async () => {
+  const f = await createRefFixture();
+  const own = await seed(f, f.reference("cohort/document"));
+  const other = await seed(f, f.reference("cohort/document", "two"));
+  const item = await seed(f, f.reference("work-item/meta"));
+  const baseline = await f.settle();
+  success(await f.store.write(update(f, own)));
+  success(await f.store.write(update(f, other)));
+
+  const note = await compileStateFreshness(f.store, baseline, item.reference, "cohort-one");
+  expect(note?.text).toContain("cohort/document cohort-one");
+  expect(note?.text).not.toContain("cohort-two");
 });
