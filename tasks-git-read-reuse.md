@@ -25,35 +25,38 @@ compares the same tests on both revisions.
 - _Goal:_ Every target, and § 5.5's session-start measurement, compares against a count taken with § 5's counter at
   the work branch's base, before any change, and recorded with that head.
 
-- _Note:_ The counter is `count-v7.mjs`, with its spawn hook and its Vitest configuration rendered for the measured
-  checkout, kept with this unit's run evidence. It is measurement tooling and is never committed. A run that reports
-  itself incomplete gives no figure.
-
     - `[ ]` **1.1.a The file baselines**
-        - Count `markdown-fix.test.ts`'s five large-corpus cases, `store-ref-follow-copy-handoff.test.ts` and
-          `store-ref-copy-journal-exits.test.ts`. Record total starts, the runner's case count and the fixture
-          shares.
-        - Compare each with its basis at `00c64171` in the spec's Success Criteria. If a basis has moved so far that its
-          target no longer sits under it, stop for the Owner before Task 1.2: the targets are commitments, and
-          restating one is not this list's call.
+        - Counted at `a6cb1bec`, each run passing and complete on a clean checkout. `markdown-fix.test.ts`'s five
+          large-corpus cases (the two bounded-literal-batch cases and the three large-corpus preflights) start 1,188
+          Git processes, 1,124 of them the per-path directory reads. `store-ref-follow-copy-handoff.test.ts` starts
+          17,520 over 24 cases, 730 per case, `lateFollowFixture` 6,102 (34.8%) in all 24.
+          `store-ref-copy-journal-exits.test.ts` starts 12,833 over 21, 611 per case, `lateFollowFixture` 2,367 (18.4%)
+          in 9.
+        - Every target still sits under its basis: the directory reads are 94.6% of the five cases against an 80%
+          target, and the fixture built once saves about 31% and 15.5% against 15% and 12%.
 
     - `[ ]` **1.1.b The session-start fixture and its first counts — § 5.5**
-        - Build the fixture as measurement tooling beside the counter: a checkout holding a current work-unit claim,
-          with the invoking person's inbox and working memory, over two stores of 20 and 200 work units, a quarter of
-          them carrying a renamed alias and a quarter an abandon or decompose transition.
-        - Count one `arc status --session-init` on each store. Report separately the history walks per probe
-          (`store.history` in `storeLineageEnumeration` and `resolveTerminalAliases`) and the personal alias lookups
-          (`resolveTerminalAliases`' lookup of each former name, and `resolveAliases`).
+        - Built through the CLI as measurement tooling beside the counter, snapshotted for the recount after phase 1:
+          stores of 20 and 200 work units, 5 and 50 renamed, 5 and 50 abandoned or decomposed (3 + 2, 25 + 25), the
+          current unit claimed, and the person's inbox and working memory citing live and terminal former names.
+        - One `arc status --session-init` at `a6cb1bec` starts 215 Git processes at 20 units and 845 at 200. History
+          walks: 5 and 50 per probe, in both the current-unit and the user-reference probe, 3 starts each. Personal
+          alias lookups, one start each: 2 and 10 terminal former names, 3 and 40 live aliases. By stack,
+          `artifactAliasTransitions` starts 16 at both sizes (it grows with the current unit's text, not the store),
+          and `revalidateLifecycleRecords` 7 and 52, without its batch readers' starts, which carry no caller frames.
 
     - `[ ]` **1.1.c The two loops' counts at two item counts**
-        - Write the workloads Tasks 1.4.b and 1.5.b's counting tests use, and record each loop's starts at both item
-          counts on each command path, before any change: session start's user-reference reconcile and current-unit
-          reconcile probe, and publication's reconcile and its revalidation. They are the loops' baseline in the
-          spec's Success Criteria.
-        - Each count takes only the Git processes started inside the loop's own call (`revalidateLifecycleRecords`,
-          `artifactAliasTransitions`) on the store the command composes.
-        - At the base each count grows with the item count. A workload whose count does not grow is corrected before
-          Task 1.2.
+        - `__tests__/helpers/store/reconcile-loop-workload.ts` builds a ref-store repository through the store the
+          commands compose (`createStore` over the default ports), sized by other work units, distinct words in the
+          current unit's notes and its companions, with the person's inbox and working memory and the checkout's claim.
+          `countLoopStarts` counts the Git processes started inside the store calls a loop makes, through a
+          pass-through view that keeps the store's members as they are and an async context around each call, since
+          a batch reader's process starts with no caller frames on its stack.
+        - At `a6cb1bec`, at the two sizes (2 units, 5 words, 1 companion; 8, 20, 4): session start's user-reference
+          revalidation 9 starts for 5 records, 15 for 11; the current-unit probe's alias loop 18 for 9 lookups, 54 for
+          27; publication's alias loop the same; publication's revalidation 3 for 3 records, 6 for 6. Every count grows
+          with the item count. The § 5 counter run over the same workload matches the alias counts exactly and the
+          revalidation counts by row order.
 
 ### `[ ]` **1.2 Batched point reads in the ref backend — § 2.1**
 
