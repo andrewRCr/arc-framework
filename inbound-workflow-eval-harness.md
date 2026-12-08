@@ -167,3 +167,39 @@
 
 - _Captured during:_ `adr-accept-timing`'s draft-design, 2026-11-04 (Owner-approved capture).
 
+### `[ ]` **A two-arm guidance ablation that ran end to end, and what it could not show (guidance audit)**
+- _Created:_ `2026-12-08`
+- _Id:_ `912ba401`
+
+- _Observation:_ The guidance audit ran a pilot ablation on 2026-12-08: two Errand-sized tasks (inbox entries
+  `76cb27f6` and `b24319dc`), two arms, three replicates, twelve headless Codex runs against `bab79775fd`.
+  - **Method.** Each arm was a commit on the pinned base in its own clone, so a task patch never showed the arm. The
+    minimal arm removed 30.3 KB of 72.9 KB from `DEV-RULES.ARC`, `DEV-RULES.PROJECT` and `AGENT-BRIEF.ARC`, shipped and
+    installed copies alike, from a line-level classification table. Before any run: a scan for cut lines surviving
+    elsewhere in the tree (none), and the focused test, type check and lint on both arm bases (equal). Scoring had two
+    parts: tests, type check, lint and the new test against unfixed source in scoring clones; and a judge from another
+    model given only the patches under labels drawn before the runs. Each run's event log was checked for the rule
+    files it read, any read of history, any `arc` command and any commit. The pass definition, the violation each cut
+    block could show and the use a result may be put to were written down before the first run.
+  - **Result.** The arms could not be told apart. All twelve passed the four mechanical measures. The judge failed all
+    twelve for the same two reasons, one for each task, both following from the task statements' own approach: so the
+    judged pass rate was zero in both arms and the comparison had no power.
+  - **Cost.** About three and a half minutes for each run, four at a time, then nine minutes to score and judge all
+    twelve. The minimal arm used 23% fewer input tokens on average, inside the spread of single runs.
+
+- _Approach:_ what the harness should design around.
+  - Headless build tasks exercise little of the guidance: of 30.3 KB cut, these tasks could show a violation of
+    4.0 KB. Rules about commits, routing, review, handoff and recovery need scenarios that reach those steps.
+  - Fix the pass definition to the stated behavior, or give each task a reference solution, before the runs. A strict
+    judge put both arms on the floor.
+  - Three replicates show only a gross loss, and one combined cut cannot attribute a loss to a block.
+  - The cheapest ablation is a test run: applying the cut and running the 44 test files that mention the rule files
+    took one routed job and showed that 11 of 1,248 tests fail on the cut.
+  - Scenario seeds from 56 transcripts: recovery after compaction from the audit's result alone (`session-recover.md`
+    was read 508 times); the review chain on an Errand; closing a task (commit, close, save, confirm stored); a
+    refusal with a remedy; a delegated build keeping planning references out of code without the brief restating the
+    rule.
+
+- _Captured during:_ the guidance audit (`audit.ARC`, 2026-12-08), an investigation that changes no file. The runs
+  were in scratch clones with pushing disabled, and nothing was merged.
+
