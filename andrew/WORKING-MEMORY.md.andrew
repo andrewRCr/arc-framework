@@ -47,14 +47,14 @@ _Remove when: `review-request-contracts` ships `D4.4` — `arc review resolve` a
 `standardReview` projection itself._
 _Id:_ `27687548`
 
-Every review verb now prints its request schema with `--schema`; read that, not source, for a request's shape. Two
-gaps remain: `arc review resolve -` still demands a `standardReview` projection no command emits, and
+Every review verb now prints its request schema with `--schema`; read that, not source, for a request's shape. Two gaps
+remain: `arc review resolve -` still demands a `standardReview` projection no command emits, and
 `arc review frontline resolve -` types `changeSet` as unknown although it is the routing facts. Compose the facts from
-the five caller-owned judgments plus what `handlers/review.ts` (~1476) supplies for an Errand: `changeSetState:
-"known"`, `assurance: { workContext: "errand", workClass: "none" }`, and the method activity from
-`composePlanningGroomingMethodActivity(createLocalReviewMethodFilePort({ cwd }))`. Run them through
-`resolveReviewRouting` and `projectStandardReviewObligation` in a scratch `.mts` under `packages/arc-framework` — a
-`.ts` at the repository root loads as CommonJS and fails on top-level await — then pass the facts unchanged as
+the five caller-owned judgments plus what `handlers/review.ts` (~1476) supplies for an Errand:
+`changeSetState: "known"`, `assurance: { workContext: "errand", workClass: "none" }`, and the method activity from
+`resolveReviewMethodActivity(bindReviewMethodActivity(createLocalReviewMethodFilePort({ cwd })).activityPort)`. Run them
+through `resolveReviewRouting` and `projectStandardReviewObligation` in a scratch `.mts` under `packages/arc-framework`
+— a `.ts` at the repository root loads as CommonJS and fails on top-level await — then pass the facts unchanged as
 frontline's `changeSet` and the projection as `standardReview`. Never hand-write the projection or its rubric identity.
 
 **Leave `docs/` alone — it is deliberately stale until a holistic pre-1.0 rewrite:**
